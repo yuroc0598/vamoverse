@@ -46,7 +46,7 @@ async function entrants(db: Db, optionId: string, seeded: boolean): Promise<Entr
        r.photo_consent AS "photoConsent", r.seed, r.booked_by_user_id AS "bookedBy",
        p.utr_singles AS "utrSingles", p.utr_doubles AS "utrDoubles", p.ntrp, p.wtn, p.utr_profile_id AS "utrProfileId", p.tier
      FROM event_registrations r LEFT JOIN players p ON p.id = r.player_id
-     WHERE r.option_id = $1 AND ${seeded ? 'r.seed IS NOT NULL' : `r.status = 'confirmed'`} ORDER BY r.created_at`, [optionId])
+     WHERE r.option_id = $1 AND ${seeded ? 'r.seed IS NOT NULL' : `r.status = 'confirmed'`} ORDER BY r.created_at, r.id`, [optionId])
 }
 
 export const publicName = (name: string) => {
@@ -262,7 +262,7 @@ export async function clearResult(db: Db, m: MatchRow): Promise<void> {
 
 export async function walkoverFor(db: Db, registrationId: string): Promise<void> {
   const matches = await db.query<MatchRow>(
-    `SELECT ${MATCH_COLUMNS} FROM event_matches WHERE status <> 'completed' AND (entry_a LIKE '%' || $1 || '%' OR entry_b LIKE '%' || $1 || '%') ORDER BY round`, [registrationId])
+    `SELECT ${MATCH_COLUMNS} FROM event_matches WHERE status <> 'completed' AND (entry_a LIKE '%' || $1 || '%' OR entry_b LIKE '%' || $1 || '%') ORDER BY round, id`, [registrationId])
   for (const m of matches) {
     const out: 'a' | 'b' = m.a?.includes(registrationId) ? 'a' : 'b'
     const other = out === 'a' ? m.b : m.a
@@ -309,7 +309,7 @@ export async function nextMatchFor(db: Db, registrationId: string, d: (Division 
   const m = await maybeOne<{ id: string }>(db,
     `SELECT m.id FROM event_matches m JOIN event_draws dr ON dr.option_id = m.option_id AND dr.status = 'published'
      WHERE m.option_id = $2 AND m.status <> 'completed' AND (m.entry_a LIKE '%' || $1 || '%' OR m.entry_b LIKE '%' || $1 || '%')
-     ORDER BY m.round, m.starts_at NULLS LAST LIMIT 1`, [registrationId, d.id])
+     ORDER BY m.round, m.starts_at NULLS LAST, m.id LIMIT 1`, [registrationId, d.id])
   if (!m) return null
   const view = await drawView(db, d, { isHost: false, ownRegistrationIds: [registrationId], canRunDraw: false, canScore: false })
   const match = view.rounds.flatMap((r) => r.matches).find((x) => x.id === m.id)!

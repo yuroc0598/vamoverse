@@ -88,7 +88,7 @@ describe('Settings → Privacy', () => {
     serve(false)
     const html = await settings(maya.userId)
     expect(labelsInOrder(html)).toEqual(['Account', 'General', 'Help'])
-    expect(html).not.toContain('Who can find me')
+    expect(html).not.toContain('Who can find you')
     expect(html).not.toContain('me.newGroupName')
     expect(html).toMatch(/<a [^>]*href="\/settings\/privacy"[^>]*>/)
     const account = section(html, 'Account')
@@ -100,29 +100,31 @@ describe('Settings → Privacy', () => {
     expect(account).not.toMatch(/\/settings\/account"/)
     const general = section(html, 'General')
     expect(general).toContain('Calendar sync')
-    expect((general.match(/<li/g) ?? []).length).toBe(1)
+    expect(general).toContain('Connect an AI agent')
+    expect((general.match(/<li/g) ?? []).length).toBe(2)
   })
 
-  it('puts Who can find me first and the new switch second on the Privacy page, under its own header with Back to Settings', async () => {
+  it('puts Who can find you first and the new switch second on the Privacy page, under its own header with Back to Settings', async () => {
     const maya = await makeUser('Maya Chen')
     serve(false)
     const html = await privacy(maya.userId)
     expect(labelsInOrder(html)).toEqual(['Privacy'])
     const own = section(html, 'Privacy')
-    expect(own.indexOf('Who can find me')).toBeGreaterThan(-1)
-    expect(own.indexOf('Who can find me')).toBeLessThan(own.indexOf('Show my name and photo in new groups'))
+    expect(own.indexOf('Who can find you')).toBeGreaterThan(-1)
+    expect(own.indexOf('Who can find you')).toBeLessThan(own.indexOf('Show your name and photo in new groups'))
     expect((own.match(/<li/g) ?? []).length).toBe(2)
     expect(html).toMatch(/<h1[^>]*>Privacy<\/h1>/)
     expect(html).toMatch(/<a aria-label="Settings"[^>]*href="\/settings"/)
   })
 
-  it('leaves General with only Calendar sync for a player and a coach, with no Start coaching row', async () => {
+  it('leaves General with Calendar sync plus the connector row for a player and a coach, with no Start coaching row', async () => {
     const maya = await makeUser('Maya Chen')
     serve(false)
     const general = section(await settings(maya.userId), 'General')
     expect(general).not.toContain('Start coaching')
     expect(general).not.toContain('/settings/business')
-    expect((general.match(/<li/g) ?? []).length).toBe(1)
+    expect(general).toContain('Connect an AI agent')
+    expect((general.match(/<li/g) ?? []).length).toBe(2)
     const coach = await makeProvider('Alex Rivera')
     const coachGeneral = section(await settings(coach.userId), 'General')
     expect(coachGeneral).not.toContain('Start coaching')
@@ -135,7 +137,7 @@ describe('Settings → Privacy', () => {
       serve(flag)
       const sw = switchHtml(await privacy(maya.userId))
       expect(sw).toContain(`role="switch" aria-checked="${checked}"`)
-      expect(sw).toContain('Show my name and photo in new groups')
+      expect(sw).toContain('Show your name and photo in new groups')
       expect(sw).not.toContain('<svg')
       expect(sw).not.toMatch(/ aria-busy=/)
       expect(sw).not.toMatch(/ aria-disabled=/)
@@ -156,7 +158,7 @@ describe('Settings → Privacy', () => {
     } else {
       expect(html).not.toContain('me.newGroupName')
     }
-    expect(section(html, 'Privacy')).toContain('Who can find me')
+    expect(section(html, 'Privacy')).toContain('Who can find you')
   })
 
   it('removing the property from an otherwise real read is a missing key, distinct from an explicit false and from a pass-through', async () => {
@@ -164,7 +166,7 @@ describe('Settings → Privacy', () => {
     omit()
     const missing = await privacy(maya.userId)
     expect(missing).not.toContain('me.newGroupName')
-    expect(section(missing, 'Privacy')).toContain('Who can find me')
+    expect(section(missing, 'Privacy')).toContain('Who can find you')
     serve(false)
     expect(switchHtml(await privacy(maya.userId))).toContain('aria-checked="false"')
   })
@@ -175,8 +177,8 @@ describe('Settings → Privacy', () => {
       served()
       const html = await privacy(maya.userId)
       expect(html, String(request.flag)).not.toContain('me.newGroupName')
-      expect(html).not.toContain('Show my name and photo in new groups')
-      expect(section(html, 'Privacy')).toContain('Who can find me')
+      expect(html).not.toContain('Show your name and photo in new groups')
+      expect(section(html, 'Privacy')).toContain('Who can find you')
       expect((section(html, 'Privacy').match(/<li/g) ?? []).length).toBe(1)
     }
   })
@@ -186,7 +188,7 @@ describe('Settings → Privacy', () => {
     serve(true)
     request.failAccount = true
     const html = await privacy(maya.userId)
-    expect(html).not.toContain('Who can find me')
+    expect(html).not.toContain('Who can find you')
     expect(html).not.toContain('me.newGroupName')
     expect((section(html, 'Privacy').match(/<li/g) ?? []).length).toBe(0)
     const index = await settings(maya.userId)
@@ -199,7 +201,7 @@ describe('Settings → Privacy', () => {
     serve(true)
     request.failMe = true
     const html = await privacy(maya.userId)
-    expect(section(html, 'Privacy')).toContain('Who can find me')
+    expect(section(html, 'Privacy')).toContain('Who can find you')
     expect(switchHtml(html)).toContain('aria-checked="true"')
     expect(html).not.toContain('Start coaching')
   })
@@ -219,7 +221,7 @@ describe('Settings → Privacy', () => {
     request.headers = new Headers({ host: 'localhost:3000', authorization: `Bearer ${s.token}` })
     const bearer = renderToStaticMarkup((await PrivacyPage()) as ReactElement)
     expect(bearer).not.toContain('me.newGroupName')
-    expect(section(bearer, 'Privacy')).toContain('Who can find me')
+    expect(section(bearer, 'Privacy')).toContain('Who can find you')
     expect((section(bearer, 'Privacy').match(/<li/g) ?? []).length).toBe(1)
   })
 
@@ -228,7 +230,7 @@ describe('Settings → Privacy', () => {
     serve(false)
     const html = await privacy(coach.userId)
     expect(labelsInOrder(html)).toEqual(['Privacy'])
-    const find = /<button[^>]*class="[^"]*"[^>]*><svg[^>]*lucide-eye[^>]*>.*?Who can find me.*?<\/button>/s.exec(section(html, 'Privacy'))?.[0] ?? ''
+    const find = /<button[^>]*class="[^"]*"[^>]*><svg[^>]*lucide-eye[^>]*>.*?Who can find you.*?<\/button>/s.exec(section(html, 'Privacy'))?.[0] ?? ''
     expect(find).toContain('<span class="sr-only">')
     expect(find).toContain('lucide-chevron-right')
   })

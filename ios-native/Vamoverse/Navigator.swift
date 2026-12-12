@@ -40,7 +40,7 @@ struct Resume: Equatable {
 
 @MainActor @Observable
 final class Navigator {
-    var selected: AppTab = .calendar
+    var selected: AppTab = .chat
     @ObservationIgnored let meStore = MeSnapshotStore()
     var paths: [AppTab: [AppLink]] = [:]
     var pending: AppLink?
@@ -126,7 +126,7 @@ final class Navigator {
         sheetPath = []
         assistantOpen = false
         requestsFromQR = false
-        selected = .calendar
+        selected = .chat
     }
 
     func openRequestsFromQR(isProvider: Bool) {
@@ -177,6 +177,7 @@ struct LinkDestination: View {
     let link: AppLink
     let account: Account
     @Environment(Navigator.self) private var navigator
+    @Environment(CapabilitiesStore.self) private var capabilities
 
     var body: some View { destination.sagePush() }
 
@@ -226,12 +227,23 @@ struct LinkDestination: View {
         case .hitting: LessonsScreen(kind: "hitting")
         case .students: StudentsScreen(account: account)
         case .invite: InviteScreen()
+        case .aiConnect:
+            if capabilities.enabled(.connector) {
+                ConnectorPage()
+            } else {
+                ContentUnavailableView(ConnectorCopy.pageTitle, systemImage: "lock")
+            }
         case .publicEdit: PublicPageEditScreen()
         case .myPageEdit: MyPageEditScreen()
         case .prices: BusinessPartScreen(part: .prices)
         case .myPublicPage: MyPublicPageScreen(account: account)
         case .cancelRules: CoachingCancelScreen()
-        case .manageSession(let id): ManageSessionScreen(sessionId: id)
+        case .manageSession(let id):
+            if capabilities.enabled(.eventDetails) {
+                EventDetailsScreen(sessionId: id)
+            } else {
+                ManageSessionScreen(sessionId: id)
+            }
         case .newOffering(let kind, let date, let time): NewOfferingScreen(kind: kind, date: date, time: time)
         case .newLesson(let date, let time): SingleLessonScreen(initialDate: date, initialTime: time)
         case .offering(let id): OfferingScreen(offeringId: id)

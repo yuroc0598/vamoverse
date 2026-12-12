@@ -17,7 +17,7 @@ export type PricingMode = 'options' | 'full' | 'per_day'
 export type EventStatus = 'draft' | 'published' | 'cancelled' | 'completed'
 export type HostRole = 'creator' | 'cohost'
 
-export const REG_SEAT_SQL = `('held','confirmed','offered','invited')`
+export const REG_SEAT_SQL = `('held','confirmed','offered')`
 export const REG_OPEN_SQL = `('held','confirmed','waitlisted','offered','invited')`
 export const REG_OWED_SQL = `r.status = 'confirmed' AND r.payment_status IN ('due','failed')`
 
@@ -56,6 +56,20 @@ export async function requireEventRow(db: Db, eventId: string, opts: { forUpdate
   const row = await getEventRow(db, eventId, opts)
   if (!row) throw fail.notFound('Event')
   return row
+}
+
+// Camp 'View camp' deep link: the sessionManage path with the next upcoming
+// scheduled day id (evd_*); fallback the event's first day. Non-camp events
+// and day-less camps return null (callers keep /events/<id>).
+export async function campDayViewPath(db: Db, eventId: string, now: Date): Promise<string | null> {
+  const [ev] = await db.query<{ kind: string }>(`SELECT kind FROM events WHERE id = $1`, [eventId])
+  if (!ev || ev.kind !== 'camp') return null
+  const upcoming = await db.query<{ id: string }>(
+    `SELECT id FROM event_days WHERE event_id = $1 AND status = 'scheduled' AND ends_at > $2::timestamptz ORDER BY starts_at LIMIT 1`,
+    [eventId, now])
+  const days = upcoming.length ? upcoming : await db.query<{ id: string }>(
+    `SELECT id FROM event_days WHERE event_id = $1 ORDER BY starts_at LIMIT 1`, [eventId])
+  return days.length ? `/sessions/${days[0].id}` : null
 }
 
 const levelFields = z.object({
@@ -412,7 +426,7 @@ export async function updateEvent(db: Db, event: EventRow, input: EventUpdateInp
   if (movedPlace && event.status === 'published') {
     const where = nextCourt ? (await maybeOne<{ name: string }>(db, `SELECT name FROM courts WHERE id = $1`, [nextCourt]))?.name : nextPlace
     const people = await db.query<{ id: string; userId: string }>(
-      `SELECT DISTINCT ON (booked_by_user_id) id, booked_by_user_id AS "userId" FROM event_registrations WHERE event_id = $1 AND status IN ${REG_OPEN_SQL} ORDER BY booked_by_user_id, created_at`, [event.id])
+      `SELECT DISTINCT ON (booked_by_user_id) id, booked_by_user_id AS "userId" FROM event_registrations WHERE event_id = $1 AND status IN ${REG_OPEN_SQL} ORDER BY booked_by_user_id, created_at, id`, [event.id])
     const { registrationPath } = await import('./links')
     const { enqueue } = await import('../notifications/outbox')
     for (const p of people) {
@@ -431,7 +445,7 @@ async function tellEventMethodsGone(db: Db, event: EventRow, gone: PayMethod[], 
     `SELECT DISTINCT ON (r.booked_by_user_id) r.id, r.booked_by_user_id AS "userId", u.display_name AS coach
      FROM event_registrations r JOIN providers pr ON pr.id = r.provider_id JOIN users u ON u.id = pr.user_id
      WHERE r.event_id = $1 AND r.pay_method = ANY($2) AND r.payment_status IN ('due','failed') AND r.sent_at IS NULL AND r.status IN ${REG_OPEN_SQL}
-     ORDER BY r.booked_by_user_id, r.created_at`, [event.id, gone])
+     ORDER BY r.booked_by_user_id, r.created_at, r.id`, [event.id, gone])
   const { registrationPath } = await import('./links')
   const { enqueue } = await import('../notifications/outbox')
   const how: Record<PayMethod, string> = { card: 'by card', venmo: 'by Venmo', zelle: 'by Zelle', cash: 'in cash' }

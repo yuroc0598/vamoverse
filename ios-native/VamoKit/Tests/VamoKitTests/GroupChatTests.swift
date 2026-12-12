@@ -11,8 +11,8 @@ struct GroupChatTests {
         try FixtureTests.decode(try #require(FixtureTests.fixtures.first { $0.file == file }, "missing \(file)").data, as: GroupMembership.self)
     }
 
-    private func thread(kind: String = "event", title: String = "Winter Junior Camp", subtitle: String? = "Dec 21–23", muted: Bool? = nil, coach: Bool? = nil) -> Conversation.Thread {
-        Conversation.Thread(id: "cnv_1", title: title, kind: kind, subtitle: subtitle, muted: muted, coach: coach)
+    private func thread(kind: String = "event", title: String = "Winter Junior Camp", subtitle: String? = "Dec 21–23", muted: Bool? = nil, coach: Bool? = nil, nextOccurrenceSessionId: String? = nil) -> Conversation.Thread {
+        Conversation.Thread(id: "cnv_1", title: title, kind: kind, subtitle: subtitle, muted: muted, coach: coach, nextOccurrenceSessionId: nextOccurrenceSessionId)
     }
 
     @Test func anOlderThreadWithMissingOrMalformedFieldsDecodesButNothingBecomesAGuess() throws {
@@ -50,8 +50,28 @@ struct GroupChatTests {
         #expect(Command<ThreadModeInput, ThreadModeResult>.messagesSetMode.name == "messages.setMode")
         let sent = try JSONSerialization.jsonObject(with: JSONEncoder().encode(ThreadModeInput(threadId: "cnv_1", mode: "announcement"))) as? [String: String]
         #expect(sent == ["threadId": "cnv_1", "mode": "announcement"])
-        #expect(GroupChatCopy.whoCanSend == "Who can send messages" && GroupChatCopy.everyone == "Everyone" && GroupChatCopy.onlyMe == "Only me")
-        #expect(GroupChatCopy.postingValue("chat") == "Everyone" && GroupChatCopy.postingValue("announcement") == "Only me")
+        #expect(GroupChatCopy.whoCanSend == "Who can send messages" && GroupChatCopy.everyone == "Everyone" && GroupChatCopy.onlyMe == "Only you")
+        #expect(GroupChatCopy.postingValue("chat") == "Everyone" && GroupChatCopy.postingValue("announcement") == "Only you")
+    }
+
+    @Test func theChatDetailsEntryMapsAGroupThreadToItsNextUpcomingOccurrenceForTheCoachOnly() {
+        #expect(EventDetailsLink.sessionId(for: thread(kind: "offering", coach: true, nextOccurrenceSessionId: "ses_9"), coachSide: true) == "ses_9")
+        #expect(EventDetailsLink.sessionId(for: thread(kind: "event", coach: true, nextOccurrenceSessionId: "ses_9"), coachSide: true) == "ses_9")
+        #expect(EventDetailsLink.sessionId(for: thread(kind: "group", coach: true, nextOccurrenceSessionId: "ses_9"), coachSide: true) == "ses_9")
+        #expect(EventDetailsLink.sessionId(for: thread(kind: "offering", coach: true, nextOccurrenceSessionId: "ses_9"), coachSide: false) == nil)
+        #expect(EventDetailsLink.sessionId(for: thread(kind: "offering", coach: true), coachSide: true) == nil)
+        #expect(EventDetailsLink.sessionId(for: thread(kind: "offering", coach: true, nextOccurrenceSessionId: "  "), coachSide: true) == nil)
+        #expect(EventDetailsLink.sessionId(for: thread(kind: "direct", coach: false, nextOccurrenceSessionId: "ses_9"), coachSide: true) == nil)
+        #expect(EventDetailsLink.sessionId(for: thread(kind: "pair", coach: false, nextOccurrenceSessionId: "ses_9"), coachSide: true) == nil)
+    }
+
+    @Test func theThreadWireDecodesTheNextUpcomingOccurrenceTolerantly() throws {
+        func decode(_ extra: String) throws -> Conversation.Thread {
+            try VamoJSON.decoder().decode(Conversation.self, from: Data(#"{"thread":{"id":"c","title":"T","kind":"offering"\#(extra)},"messages":[]}"#.utf8)).thread
+        }
+        #expect(try decode(#","nextOccurrenceSessionId":"ses_9""#).nextOccurrenceSessionId == "ses_9")
+        #expect(try decode("").nextOccurrenceSessionId == nil)
+        #expect(try decode(#","nextOccurrenceSessionId":9"#).nextOccurrenceSessionId == nil)
     }
 
     @Test func eachSettingsWriteIsDispatchedOnlyWhileTheLatestMembershipAndRoleStillAllowIt() throws {
@@ -137,8 +157,8 @@ struct GroupChatTests {
         let booked = try members("messages.members.player.group.json")
         #expect(booked.canLeave == false && booked.leaveReason == GroupChatCopy.serverBookedReason)
         let member = thread(coach: false)
-        #expect(GroupChat.menu(member, membership: booked, muted: false) == [.settings, .leave(enabled: false, note: "I can leave after my last booking ends.")])
-        #expect(GroupChatCopy.leaveDisabledNote == "I can leave after my last booking ends.")
+        #expect(GroupChat.menu(member, membership: booked, muted: false) == [.settings, .leave(enabled: false, note: "You can leave after your last booking ends.")])
+        #expect(GroupChatCopy.leaveDisabledNote == "You can leave after your last booking ends.")
         let parent = try members("messages.members.parent.group.json")
         #expect(GroupChat.menu(member, membership: parent, muted: false) == [.settings, .leave(enabled: false, note: GroupChatCopy.leaveDisabledNote)])
     }
@@ -187,11 +207,11 @@ struct GroupChatTests {
     }
 
     @Test func theConfirmationAlwaysUsesTheShortSentenceAndAddsTheParentCaveatOnlyWhenTheServerSaysSo() {
-        #expect(GroupChatCopy.showName == "Show my name and photo in this group")
-        #expect(GroupChatCopy.showNameConfirmTitle == "Show my name and photo?" && GroupChatCopy.showNameConfirmButton == "Show")
-        #expect(GroupChatCopy.showNameConfirmText(parentWarning: false) == "Members see my name and photo, not a child’s.")
-        #expect(GroupChatCopy.showNameConfirmText(parentWarning: true) == "Members see my name and photo, not a child’s. Other parents may work out which kids are mine.")
-        #expect(GroupChatCopy.showNameParentWarning == "Other parents may work out which kids are mine.")
+        #expect(GroupChatCopy.showName == "Show your name and photo in this group")
+        #expect(GroupChatCopy.showNameConfirmTitle == "Show your name and photo?" && GroupChatCopy.showNameConfirmButton == "Show")
+        #expect(GroupChatCopy.showNameConfirmText(parentWarning: false) == "Members see your name and photo, not a child’s.")
+        #expect(GroupChatCopy.showNameConfirmText(parentWarning: true) == "Members see your name and photo, not a child’s. Other parents may work out which kids are yours.")
+        #expect(GroupChatCopy.showNameParentWarning == "Other parents may work out which kids are yours.")
     }
 
     @Test func theParentWarningIsDecodedOnlyWhenItIsABooleanAndNeverGuessed() throws {
@@ -222,8 +242,8 @@ struct GroupChatTests {
     }
 
     @Test func theLeaveCopyIsTheApprovedTourWording() {
-        #expect(GroupChatCopy.leaveConfirmTitle == "Leave group?" && GroupChatCopy.leaveConfirmMessage == "This removes the group from my Chat list.")
-        #expect(GroupChatCopy.leaveConfirmButton == "Leave" && GroupChatCopy.left == "I left the group." && GroupChatCopy.leave == "Leave" && GroupChatCopy.settings == "Settings")
+        #expect(GroupChatCopy.leaveConfirmTitle == "Leave group?" && GroupChatCopy.leaveConfirmMessage == "This removes the group from your Chat list.")
+        #expect(GroupChatCopy.leaveConfirmButton == "Leave" && GroupChatCopy.left == "You left the group." && GroupChatCopy.leave == "Leave" && GroupChatCopy.settings == "Settings")
     }
 
     @Test func actionAnswersAndErrorsDecodeAndInputsEncode() throws {

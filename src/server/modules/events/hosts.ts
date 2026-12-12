@@ -27,7 +27,7 @@ export async function inviteHost(db: Db, event: EventRow, byUserId: string, cont
     `SELECT COALESCE(($3::text IS NOT NULL AND lower(invite_email) = $3) OR ($4::text IS NOT NULL AND invite_phone = $4), false) AS "sameContact"
      FROM event_hosts WHERE event_id = $1 AND status IN ('invited','accepted')
        AND (($2::text IS NOT NULL AND user_id = $2) OR ($3::text IS NOT NULL AND lower(invite_email) = $3) OR ($4::text IS NOT NULL AND invite_phone = $4))
-     ORDER BY 1 DESC LIMIT 1`,
+     ORDER BY 1 DESC, id DESC LIMIT 1`,
     [event.id, user?.id ?? null, email, phone])
   if (existing?.sameContact) throw fail.conflict('They’re already invited.', { reason: 'already_host' })
   const id = newId('eho')
@@ -81,7 +81,7 @@ export async function attachPendingInvites(db: Db, userId: string): Promise<numb
          AND NOT EXISTS (SELECT 1 FROM user_blocks ub WHERE (ub.blocker_user_id = $1 AND ub.blocked_user_id = p.invited_by_user_id) OR (ub.blocker_user_id = p.invited_by_user_id AND ub.blocked_user_id = $1))
          AND NOT EXISTS (SELECT 1 FROM provider_blocks pb JOIN providers bp ON bp.id = pb.provider_id
            WHERE (bp.user_id = $1 AND pb.user_id = p.invited_by_user_id) OR (bp.user_id = p.invited_by_user_id AND pb.user_id = $1))
-       ORDER BY p.event_id, p.invited_at)
+       ORDER BY p.event_id, p.invited_at, p.id)
      RETURNING h.event_id AS "eventId"`, [userId, user.email, user.phone])
   for (const { eventId } of attached) {
     const e = await maybeOne<{ id: string; title: string; creatorName: string }>(db,

@@ -38,7 +38,8 @@ public enum DirectChat {
     public static func actions(_ thread: Conversation.Thread) -> [DirectAction] {
         guard isOneToOne(thread), role(thread) != nil else { return [] }
         var out: [DirectAction] = []
-        if thread.canBlock == true, let blocked = thread.iBlocked { out.append(blocked ? .unblock : .block) }
+        if thread.pairBlocked == true { out.append(.unblock) }
+        else if thread.canBlock == true, let blocked = thread.iBlocked { out.append(blocked ? .unblock : .block) }
         out.append(.report)
         return out
     }
@@ -60,6 +61,7 @@ public enum DirectChat {
     public static func muteFeedback(muted: Bool) -> String? { nil }
 
     public static func restriction(_ thread: Conversation.Thread) -> String? {
+        if isOneToOne(thread), thread.pairBlocked == true { return "You reported \(thread.title). You can't message, book or invite each other." }
         guard let text = thread.cantSend, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         if isOneToOne(thread) { return text }
         return GroupChat.postingNotice(thread)

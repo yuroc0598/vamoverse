@@ -50,7 +50,7 @@ struct FindSearchTests {
         let filters = FindFilters()
         let input = filters.input(query: "", viewer: Self.adult)
         #expect(input == FindSearchInput(what: nil, forPlayer: .selfFit, matchLevel: true))
-        #expect(filters.levelLabel(Self.adult) == "My level")
+        #expect(filters.levelLabel(Self.adult) == "Your level")
         var any = FindFilters()
         any.anyLevel = true
         #expect(any.input(query: "", viewer: Self.adult).matchLevel == false)

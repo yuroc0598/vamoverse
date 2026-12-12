@@ -137,7 +137,7 @@ describe('saving the new-group preference', () => {
 
 describe('the new-group switch row', () => {
   it('uses the exact label with no icon, helper or footer', () => {
-    expect(SETTINGS_PAGE_COPY.newGroupName).toBe('Show my name and photo in new groups')
+    expect(SETTINGS_PAGE_COPY.newGroupName).toBe('Show your name and photo in new groups')
     expect(row).toContain('{C.newGroupName}')
     expect(row).not.toMatch(/lucide-react|<Icon|aria-describedby|text-xs|text-muted-foreground/)
   })

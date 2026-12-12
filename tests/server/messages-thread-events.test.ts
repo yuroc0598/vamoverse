@@ -44,7 +44,7 @@ describe('messages.threadEvents', () => {
     expect(seen.labels).toHaveLength(seen.todayCount)
     expect(seen.recap).toHaveLength(5)
     expect(seen.recap[0]).toMatchObject({
-      title: 'I booked a private lesson with Thread Coach', detail: 'Sun, Jan 10, 10 AM', date: 'Jan 10',
+      title: 'You booked a private lesson with Thread Coach', detail: 'Sun, Jan 10, 10 AM', date: 'Jan 10',
     })
     const coachSeen = await as(coach)('messages.threadEvents', { threadId }) as unknown as typeof seen
     expect(coachSeen.todayCount).toBe(5)

@@ -25,7 +25,7 @@ describe('iOS chat invitations (6.3): the Requests card is gone, invitations liv
     expect(inbox).toContain('.popover(isPresented: $plusOpen, attachmentAnchor: .point(.bottom), arrowEdge: .top)')
     expect(inbox).toContain('controlsTopPadding: 10')
     expect(inbox).toContain('.presentationCompactAdaptation(.popover)')
-    expect(inbox).toContain('ForEach(ChatPlusItem.items(), id: \\.label)')
+    expect(inbox).toContain('ForEach(ChatPlusItem.items(connector: capabilities.enabled(.connector)), id: \\.label)')
     expect(inbox).toContain('case .newMessage: showNewMessage = true')
     expect(inbox).toContain('case .newGroup: showNewGroup = true')
     expect(inbox).toContain('NavigationLink(value: AppLink.conversation(id: thread.id))')
@@ -95,7 +95,7 @@ describe('iOS chat invitations (6.3): the Requests card is gone, invitations liv
   })
 
   it('the + menu defers nothing and fails audibly: unique rows, stable identifiers, no silent guard', () => {
-    expect(inbox).toContain('ForEach(ChatPlusItem.items(), id: \\.label)')
+    expect(inbox).toContain('ForEach(ChatPlusItem.items(connector: capabilities.enabled(.connector)), id: \\.label)')
     expect(inbox).not.toContain('pendingPlus')
     expect(inbox).toContain('toasts.error(APIError(code: "signed_out", message: InvitationsCopy.unavailable, status: 401))')
     expect(connections).toContain('public static let unavailable = "Sign in to view invitations."')

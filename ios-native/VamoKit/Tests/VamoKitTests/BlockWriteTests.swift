@@ -149,7 +149,7 @@ struct BlockWriteTests {
         #expect(written.revision == 1 && !written.unchanged)
         let outcome = session.finish(begun.ticket, result: .success(written), current: scope, cancelled: false, form: &form, model: &model)
         guard case .applied(let unchanged) = outcome else { Issue.record("expected applied"); return }
-        #expect(!unchanged && form.phase == .done && model.revision == 1 && model.needsReconcile && form.successLine == "Blocked. My page skips it.")
+        #expect(!unchanged && form.phase == .done && model.revision == 1 && model.needsReconcile && form.successLine == "Blocked. Your page skips it.")
         let after = try layout(model)
         let busy = try #require(after.layout.entries.first { $0.kind == .busy })
         #expect(busy.visibleLabel == "Busy" && busy.accessibilityLabel == "Busy" && busy.start == utc("2027-03-10T18:00:00.000Z") && busy.end == utc("2027-03-10T19:00:00.000Z"))

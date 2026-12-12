@@ -47,7 +47,7 @@ struct SignInFlowTests {
         #expect(flow.message == "Too many tries. Please wait a bit and try again." && flow.focus == .error)
         ticket = flow.beginLogin(passwordFilled: true)!
         _ = flow.finishLogin(ticket, .failure(APIError(code: "x", message: "raw server sentence", status: 500)))
-        #expect(flow.message == "I couldn’t continue. Try again." && !(flow.message ?? "").contains("raw"))
+        #expect(flow.message == "Couldn’t continue. Try again." && !(flow.message ?? "").contains("raw"))
     }
 
     @Test func aLoginResultAfterTheFlowMovedOnIsIgnored() {
@@ -230,7 +230,7 @@ struct SignInFlowTests {
         let conflict = Self.error("sign_up_unavailable", status: 409)
         let lost = APIError(code: "network", message: "", status: 0)
         var flow = completing([lost])
-        #expect(flow.unansweredToken != nil && flow.step != .phone && flow.message == "I couldn’t continue. Try again.")
+        #expect(flow.unansweredToken != nil && flow.step != .phone && flow.message == "Couldn’t continue. Try again.")
         flow = completing([conflict])
         #expect(flow.intent == .login && flow.notice == SignInCopy.startAgain && flow.unansweredToken == nil)
         flow = completing([lost, conflict])

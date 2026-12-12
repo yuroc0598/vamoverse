@@ -32,12 +32,12 @@ export async function block(t: Db, providerId: string, userId: string): Promise<
   const bookings = await t.query<{ id: string }>(
     `SELECT b.id FROM bookings b JOIN sessions s ON s.id = b.session_id
      WHERE s.provider_id = $1 AND ${FAMILY_SQL('b.booked_by_user_id', 'b.player_id')}
-       AND b.status IN ('waitlisted','offered','held','invited','requested') AND s.starts_at > $3::timestamptz ORDER BY s.starts_at`, [providerId, userId, businessNow()])
+       AND b.status IN ('waitlisted','offered','held','invited','requested') AND s.starts_at > $3::timestamptz ORDER BY s.starts_at, b.id`, [providerId, userId, businessNow()])
   for (const b of bookings) addEffects(effects, (await cancelBooking(t, b.id, { byProvider: true })).effects)
   const regs = await t.query<{ id: string }>(
     `SELECT r.id FROM event_registrations r JOIN events e ON e.id = r.event_id
      WHERE e.creator_provider_id = $1 AND ${FAMILY_SQL('r.booked_by_user_id', 'r.player_id')}
-       AND r.status IN ('waitlisted','offered','held') ORDER BY r.created_at`, [providerId, userId])
+       AND r.status IN ('waitlisted','offered','held') ORDER BY r.created_at, r.id`, [providerId, userId])
   for (const r of regs) addEffects(effects, (await removeRegistration(t, r.id, 'full', coach)).effects)
   return effects
 }
@@ -56,6 +56,58 @@ export async function eitherBlocked(db: Db, a: string, b: string): Promise<boole
      UNION ALL
      SELECT 1 FROM provider_blocks pb JOIN providers pr ON pr.id = pb.provider_id WHERE (pr.user_id = $1 AND pb.user_id = $2) OR (pr.user_id = $2 AND pb.user_id = $1)
      LIMIT 1`, [a, b]))
+}
+
+// Report v3 pairwise gate: refuses interaction between two users blocked in
+// EITHER direction. Neutral on purpose — the message never names a side and
+// never mentions a report (the reported side must not learn one exists).
+export async function requirePairNotBlocked(db: Db, a: string, b: string): Promise<void> {
+  if (a !== b && (await eitherBlocked(db, a, b))) {
+    throw fail.forbidden(MESSAGE_COPY.pairBlocked, { reason: 'blocked_pair' })
+  }
+}
+
+// CTO rule 3 (16f-7): the coach-side invite paths (bookings.invite,
+// events.inviteToOption) refuse REPORT pairs with the neutral blocked_pair,
+// while plain blocks keep requireCanReach's existing named copy. Gates on the
+// report table joined to the pair block row, so Unblock (which deletes only
+// the block row and keeps the report) restores invites.
+export async function requireReportPairNotBlocked(db: Db, a: string, b: string): Promise<void> {
+  if (a === b) return
+  const row = await maybeOne(db,
+    `SELECT 1 FROM message_reports r
+     WHERE ((r.reporter_user_id = $1 AND r.reported_user_id = $2) OR (r.reporter_user_id = $2 AND r.reported_user_id = $1))
+       AND EXISTS (SELECT 1 FROM user_blocks ub
+         WHERE (ub.blocker_user_id = $1 AND ub.blocked_user_id = $2) OR (ub.blocker_user_id = $2 AND ub.blocked_user_id = $1))`,
+    [a, b])
+  if (row) throw fail.forbidden(MESSAGE_COPY.pairBlocked, { reason: 'blocked_pair' })
+}
+
+export async function providerUserId(db: Db, providerId: string): Promise<string> {
+  const [row] = await db.query<{ userId: string }>(`SELECT user_id AS "userId" FROM providers WHERE id = $1`, [providerId])
+  if (!row) throw fail.notFound('Coach')
+  return row.userId
+}
+
+export type PairBlockState = 'none' | 'byMe' | 'byThem'
+
+// Page-read pair state. Derives ONLY from the blocks tables (never from
+// message_reports), so it is report-blind: a v3 report-block and a plain
+// block write byte-identical rows. Intentionally flag-independent — plain
+// blocks exist with the flag off too. Mutual rows report 'byMe' (the
+// viewer's own action first).
+export async function pairBlockState(db: Db, viewer: string, other: string): Promise<PairBlockState> {
+  if (viewer === other) return 'none'
+  const [row] = await db.query<{ mine: boolean; theirs: boolean }>(
+    `SELECT
+       EXISTS (SELECT 1 FROM user_blocks WHERE blocker_user_id = $1 AND blocked_user_id = $2) OR
+       EXISTS (SELECT 1 FROM provider_blocks pb JOIN providers pr ON pr.id = pb.provider_id
+              WHERE pr.user_id = $1 AND pb.user_id = $2) AS mine,
+       EXISTS (SELECT 1 FROM user_blocks WHERE blocker_user_id = $2 AND blocked_user_id = $1) OR
+       EXISTS (SELECT 1 FROM provider_blocks pb JOIN providers pr ON pr.id = pb.provider_id
+              WHERE pr.user_id = $2 AND pb.user_id = $1) AS theirs`, [viewer, other])
+  if (!row) return 'none'
+  return row.mine ? 'byMe' : row.theirs ? 'byThem' : 'none'
 }
 
 export async function blockUser(t: Db, blocker: string, blocked: string): Promise<void> {

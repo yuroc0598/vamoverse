@@ -57,6 +57,7 @@ interface Shared {
   miaSwitch?: { registrationId: string; playerId: string; optionId: string; priceCents: number }
   campCancel?: { registrationId: string; eventId: string }
   miaCamp?: { registrationId: string; eventId: string }
+  event?: { session: string; title: string; search: string; waitlist?: string }
 }
 
 const leoOwedLesson = (db: Db) => one<{ bookingId: string; sessionId: string }>(db, `
@@ -1527,5 +1528,91 @@ export const nativeJourneys: NativeStep[] = [
     name: 'A player opens My page from Me, taps the screen coordinate at the live Edit centre, sees the existing Profile, and Back returns to the same My page',
     test: 'Journeys/test81a_MyPageEditOpensProfileFromACoordinateTapAtItsLiveCenter',
     check: async () => 'a coordinate tap computed from the live mypage.edit frame opens Profile; the navigation Back restores the same My page; no field, Start coaching or setup touched',
+  },
+  {
+    name: 'A coach sees the event details page with roster statuses and the offering form behind Edit',
+    test: 'Journeys/test85_CoachSeesEventDetailsPage',
+    prepare: async (db, shared) => {
+      const session = await one<{ id: string; title: string }>(db, `
+        SELECT s.id, o.title FROM sessions s JOIN offerings o ON o.id = s.offering_id
+        JOIN providers pr ON pr.id = s.provider_id JOIN users u ON u.id = pr.user_id
+        WHERE lower(u.email) = 'alex@demo.vamoverse.app' AND s.status = 'scheduled' AND s.starts_at > now()
+        AND (SELECT count(*) FROM bookings b WHERE b.session_id = s.id AND b.status NOT IN ('expired', 'cancelled')) >= 1
+        ORDER BY s.starts_at LIMIT 1`)
+      shared.event = { session: session.id, title: session.title, search: '' }
+      return { VAMO_EVENT_SESSION: session.id, VAMO_EVENT_TITLE: session.title }
+    },
+    check: async () => 'event details title, subtitle, Edit, spots, search, Message group and Cancel; a player status; Edit opens the offering form',
+  },
+  {
+    name: 'A coach sees per-status player sheets on the event page',
+    test: 'Journeys/test86_EventPlayerMenuPerStatus',
+    prepare: async (_db, shared) => {
+      if (!shared.event) throw new Error('Event session fixture stopped: run the event details page flow first.')
+      return { VAMO_EVENT_SESSION: shared.event.session, VAMO_EVENT_TITLE: shared.event.title }
+    },
+    check: async () => 'paid rows offer Remove only; unpaid add reminder and mark paid; invited add cancel invite',
+  },
+  {
+    name: 'A coach searches invite suggestions and the phone row on the event page',
+    test: 'Journeys/test89_EventInviteSearchRenders',
+    prepare: async (db, shared) => {
+      if (!shared.event) throw new Error('Event session fixture stopped: run the event details page flow first.')
+      const hit = await one<{ name: string }>(db, `
+        SELECT p.display_name AS name FROM clients c JOIN players p ON p.id = c.player_id
+        JOIN providers pr ON pr.id = c.provider_id JOIN users u ON u.id = pr.user_id
+        WHERE lower(u.email) = 'alex@demo.vamoverse.app' AND c.status = 'active'
+        AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = $1 AND b.player_id = p.id
+          AND b.status IN ('held', 'invited', 'requested', 'confirmed', 'waitlisted', 'offered'))
+        LIMIT 1`, [shared.event.session])
+      shared.event.search = hit.name
+      return { VAMO_EVENT_SESSION: shared.event.session, VAMO_EVENT_TITLE: shared.event.title, VAMO_EVENT_SEARCH: hit.name }
+    },
+    check: async () => 'Invite suggestion with avatar and parent line; no-match message; phone row at 7 digits',
+  },
+  {
+    name: 'A coach taps a player name through to the student page',
+    test: 'Journeys/test90_EventWaitlistRowAndNameTap',
+    prepare: async (_db, shared) => {
+      if (!shared.event) throw new Error('Event session fixture stopped: run the event details page flow first.')
+      return { VAMO_EVENT_SESSION: shared.event.session, VAMO_EVENT_TITLE: shared.event.title }
+    },
+    check: async () => 'name tap opens the student page',
+  },
+  {
+    name: 'A coach sees a waitlisted row with Remove on the event page',
+    test: 'Journeys/test90b_EventWaitlistRenders',
+    prepare: async (db, shared) => {
+      if (!shared.event) throw new Error('Event session fixture stopped: run the event details page flow first.')
+      const { rows: [alex] } = await db.query<{ id: string; user: string }>(`
+        SELECT pr.id, pr.user_id AS "user" FROM providers pr JOIN users u ON u.id = pr.user_id
+        WHERE lower(u.email) = 'alex@demo.vamoverse.app'`)
+      if (!alex) throw new Error('Event waitlist fixture stopped: alex@demo.vamoverse.app is missing.')
+      const { rows: [cand] } = await db.query<{ session: string; offering: string; player: string; name: string }>(`
+        SELECT s.id AS "session", s.offering_id AS "offering", p.id AS "player", p.display_name AS "name" FROM sessions s, players p
+        WHERE s.id = $1 AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.player_id = p.id
+          AND b.status IN ('held', 'invited', 'requested', 'confirmed', 'waitlisted', 'offered')) LIMIT 1`, [shared.event.session])
+      if (!cand) throw new Error('Event waitlist fixture stopped: no player free for the session.')
+      const id = `bk_e2e_${Date.now().toString(36)}`
+      await db.query(`INSERT INTO bookings (id, session_id, offering_id, provider_id, player_id, player_name, booked_by_user_id, status, payment_rule, price_cents, waitlisted_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, 'waitlisted', 'free', 0, now())`,
+        [id, cand.session, cand.offering, alex.id, cand.player, cand.name, alex.user])
+      shared.event.waitlist = id
+      return { VAMO_EVENT_SESSION: shared.event.session, VAMO_EVENT_TITLE: shared.event.title, VAMO_EVENT_WAITLIST: id }
+    },
+    check: async (db, shared) => {
+      if (shared.event?.waitlist) await db.query(`DELETE FROM bookings WHERE id = $1`, [shared.event.waitlist])
+      return 'waitlist row with status and a Remove sheet; seed row cleaned up'
+    },
+  },
+  {
+    name: 'A player opens Connect AI agents from Settings and reaches the Allow screen and back',
+    test: 'Journeys/test91_ConnectorSettingsToAllow',
+    check: async () => 'settings.connectAgents opens the page; provider steps with Copy and Next; Allow screen with Allow and Cancel; Cancel returns to steps',
+  },
+  {
+    name: 'A player sees every agent once on the empty Connect page',
+    test: 'Journeys/test92_ConnectorEmptyStateListsAllAgentsOnce',
+    check: async () => 'empty text with Claude, ChatGPT and Other assistant each Connectable; no agent under both sections',
   },
 ]

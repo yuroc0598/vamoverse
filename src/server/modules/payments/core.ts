@@ -89,7 +89,7 @@ export async function createCheckoutPayment(db: Db, p: NewPayment): Promise<stri
 }
 
 export async function defaultPaymentMethod(db: Db, userId: string): Promise<{ id: string; brand: string | null; last4: string | null } | null> {
-  return maybeOne(db, `SELECT id, brand, last4 FROM payment_methods WHERE user_id = $1 ORDER BY is_default DESC, created_at DESC LIMIT 1`, [userId])
+  return maybeOne(db, `SELECT id, brand, last4 FROM payment_methods WHERE user_id = $1 ORDER BY is_default DESC, created_at DESC, id DESC LIMIT 1`, [userId])
 }
 
 type OffSessionOutcome = { paymentId: string; deferred: boolean } | { blocked: 'no_card' }
@@ -299,7 +299,7 @@ export async function chargePendingOffSession(db: Db, onOutcome: ChargeOutcomeHa
     `SELECT ${PAYMENT_COLUMNS}, pr.stripe_account_id AS "accountId" FROM payments p JOIN providers pr ON pr.id = p.provider_id
      WHERE p.mode = 'off_session' AND p.status = 'pending' AND p.attempts < $1
        AND pr.charges_enabled AND pr.stripe_account_id IS NOT NULL ${paymentIds ? 'AND p.id = ANY($2)' : ''}
-     ORDER BY p.created_at LIMIT 100`, paymentIds ? [MAX_CHARGE_ATTEMPTS, paymentIds] : [MAX_CHARGE_ATTEMPTS])
+     ORDER BY p.created_at, p.id LIMIT 100`, paymentIds ? [MAX_CHARGE_ATTEMPTS, paymentIds] : [MAX_CHARGE_ATTEMPTS])
   let settled = 0
   for (const payment of pending) {
     const claimed = await db.query(`UPDATE payments SET attempts = attempts + 1 WHERE id = $1 AND status = 'pending' AND attempts = $2 RETURNING id`, [payment.id, payment.attempts])

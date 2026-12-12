@@ -65,7 +65,7 @@ const LESSON_SQL = (lock: string) => `
   JOIN bookings b ON b.session_id = s.id AND b.player_id = $2 AND b.status IN ${PARTICIPANT_SQL}
   LEFT JOIN players p ON p.id = b.player_id LEFT JOIN users g ON g.id = p.guardian_user_id
   WHERE s.id = $1
-  ORDER BY CASE b.status WHEN 'attended' THEN 0 WHEN 'confirmed' THEN 1 ELSE 2 END
+  ORDER BY CASE b.status WHEN 'attended' THEN 0 WHEN 'confirmed' THEN 1 ELSE 2 END, b.id
   LIMIT 1 ${lock}`
 
 const notFound = () => fail.notFound('Lesson')
@@ -111,7 +111,7 @@ async function rosterOf(db: Db, row: LessonRow): Promise<RosterLine[]> {
      FROM bookings b JOIN players p ON p.id = b.player_id LEFT JOIN users g ON g.id = p.guardian_user_id
      WHERE b.session_id = $1 AND b.status IN ${PARTICIPANT_SQL} AND p.removed_at IS NULL
        AND NOT ${PERSON_BLOCK_SQL('$2', 'COALESCE(p.guardian_user_id, p.user_id)')}
-     ORDER BY CASE b.status WHEN 'attended' THEN 0 WHEN 'confirmed' THEN 1 ELSE 2 END, b.created_at`, [row.sessionId, row.providerUserId])
+     ORDER BY CASE b.status WHEN 'attended' THEN 0 WHEN 'confirmed' THEN 1 ELSE 2 END, b.created_at, b.id`, [row.sessionId, row.providerUserId])
   return rows.map((r) => ({ playerId: r.playerId, name: r.name, guardianName: r.guardianName, attendance: r.attendance, payment: { status: r.paymentStatus, text: paymentLabel(r.paymentStatus, r.payMethod) } }))
 }
 

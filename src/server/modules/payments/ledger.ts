@@ -3,6 +3,7 @@ import { eventDateRange } from '@/lib/events-format'
 import { formatDateTime, zonedParts, zonedToUtc } from '@/lib/time'
 import type { PayMethod } from '@/lib/pay-methods'
 import type { Db } from '../../db'
+import { businessNow } from '../../business-clock'
 import { AppError } from '../../errors'
 import type { Actor } from '../users/accounts'
 import { fallbackZone, validTimeZone } from '../calendar/list'
@@ -10,6 +11,7 @@ import { remindedText } from '../bookings/owed'
 import { playersText } from './orders'
 import { issueMessageRef } from './message-ref'
 import { pendingGroups, type StatusAction, type StatusDestination, type StatusGroup } from './order-status'
+import { campDayViewPath } from '../events/events'
 import { regDaysSql } from '../events/coverage'
 import { paidFixes, type PaidFix } from './paid-fix'
 
@@ -241,8 +243,9 @@ async function directRefundEvents(db: Db, actor: Actor, before: Date, cap: numbe
     [actor.userId, actor.providerId ?? null, before, includePending])
 }
 
-function directRefundRows(events: DirectRefundEvent[], actor: Actor, zone: string): LedgerRow[] {
-  return events.flatMap((e) => {
+async function directRefundRows(db: Db, events: DirectRefundEvent[], actor: Actor, zone: string): Promise<LedgerRow[]> {
+  const out: LedgerRow[] = []
+  for (const e of events) {
     const kind = e.bookingId ? 'booking' : 'registration'
     const ref = e.bookingId ?? e.registrationId!
     const player = first(e.player)
@@ -250,6 +253,8 @@ function directRefundRows(events: DirectRefundEvent[], actor: Actor, zone: strin
     const whenText = eventWhenText(e)
     const m = method(e.method)
     const sides = [] as LedgerRow[]
+    // Camp registrations resolve to the upcoming camp day page; everything else keeps its link.
+    const campPath = e.eventId ? await campDayViewPath(db, e.eventId, businessNow()) : null
     const row = (side: LedgerRow['side'], state: LedgerState, actions: StatusAction[]): LedgerRow => {
       const payer = side === 'pay'
       const person = first(payer ? e.providerName : e.payerName)
@@ -258,8 +263,8 @@ function directRefundRows(events: DirectRefundEvent[], actor: Actor, zone: strin
         : state === 'due' ? LEDGER_COPY.refundTo.replace('{person}', person) : LEDGER_COPY.refunded
       const amountCents = payer ? e.price : -e.price
       const path = payer
-        ? (kind === 'booking' ? `/b/${ref}` : `/r/${ref}`)
-        : (e.sessionId ? `/sessions/${e.sessionId}` : e.eventId ? `/events/${e.eventId}` : null)
+        ? (kind === 'booking' ? `/b/${ref}` : (campPath ?? `/r/${ref}`))
+        : (e.sessionId ? `/sessions/${e.sessionId}` : e.eventId ? (campPath ?? `/events/${e.eventId}`) : null)
       const built: LedgerRow = {
         id: `directRefund:${e.rowId}:${side}`, kind, ref, side, amountCents, amountText: signed(amountCents),
         person, what: e.what ?? '', photoUrl: null, title, whenText, dateText: occurrenceDate(e, new Date(e.sentAt ?? e.createdAt), zone), at: new Date(e.sentAt ?? e.createdAt), state, label, method: m, remindedText: null, actions,
@@ -282,8 +287,9 @@ function directRefundRows(events: DirectRefundEvent[], actor: Actor, zone: strin
       if (e.providerId === actor.providerId) sides.push(row('receive', 'refunded', []))
       if (e.payerId === actor.userId && !e.needsAck) sides.push(row('pay', 'refunded', []))
     }
-    return sides
-  })
+    out.push(...sides)
+  }
+  return out
 }
 
 const eventWhenText = (e: MoneyEvent) => e.startsAt && e.timezone
@@ -368,7 +374,7 @@ export async function moneyLedger(db: Db, actor: Actor, input: { timezone?: stri
     upperMonth ? Promise.resolve<PendingResult>({ rows: [], omitted: 0 }) : pendingWithInventory(db, actor),
   ])
   await withCampReminders(db, pendingResult.rows)
-  const pending = [...pendingResult.rows, ...directRefundRows(direct.filter((e) => e.pending), actor, timezone)]
+  const pending = [...pendingResult.rows, ...(await directRefundRows(db, direct.filter((e) => e.pending), actor, timezone))]
     .sort((a, b) => b.at.getTime() - a.at.getTime() || a.id.localeCompare(b.id))
   const directCompleted = direct.filter((e) => !e.pending)
   const truncated = [pay, refund, outside, directCompleted].filter((list) => list.length > cap)
@@ -377,7 +383,7 @@ export async function moneyLedger(db: Db, actor: Actor, input: { timezone?: stri
   const rows = [
     ...completedRows(pay.slice(0, cap), 'pay', actor, timezone), ...completedRows(outside.slice(0, cap), 'outside', actor, timezone),
     ...completedRows(refund.slice(0, cap), 'refund', actor, timezone), ...completedRows(directPage.filter((e) => !e.ackRequired), 'directRefund', actor, timezone),
-    ...directRefundRows(directPage.filter((e) => e.ackRequired), actor, timezone),
+    ...(await directRefundRows(db, directPage.filter((e) => e.ackRequired), actor, timezone)),
   ]
   await withPaidFixes(db, rows)
   await withPhotos(db, actor, [...pending, ...rows])

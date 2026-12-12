@@ -46,7 +46,7 @@ private struct FamilyHub: View {
     private var title: String {
         switch shown {
         case .index: "Family"
-        case .add: "Add my child"
+        case .add: "Add your child"
         case .child(let id): juniors.first { $0.id == id }?.displayName ?? "Family"
         }
     }
@@ -85,14 +85,14 @@ private struct FamilyHub: View {
                     }
                 }
                 Section {
-                    Button { pane = .add } label: { HubLabel(title: "Add my child", symbol: "person.badge.plus") }
+                    Button { pane = .add } label: { HubLabel(title: "Add your child", symbol: "person.badge.plus") }
                         .accessibilityIdentifier("family.add")
                 }
             }
             .refreshable { await reload() }
         case .add:
             EPPageScreen(title: nil, header: {
-                EPPageHeader(title: "Add my child", back: { goBack() })
+                EPPageHeader(title: "Add your child", back: { goBack() })
             }) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
@@ -281,7 +281,7 @@ private struct AddJuniorSection: View {
                 FormField("Birth year", text: $year, keyboard: .numberPad, boxed: true)
                     .onChange(of: year) { _, now in year = String(now.filter(\.isNumber).prefix(4)) }
                 Toggle(Labels.shared.onboardingCopy("kidConsent", ["name": childName.isEmpty ? Labels.shared.onboardingCopy("thisChild", fallback: "this child") : childName],
-                                                    fallback: "I’m \(childName.isEmpty ? "this child" : childName)’s parent or legal guardian"), isOn: $consent)
+                                                    fallback: "I'm \(childName.isEmpty ? "this child" : childName)’s parent or legal guardian"), isOn: $consent)
                     .accessibilityIdentifier("family.consent")
             }
             EPPrimaryButton(title: adding ? "Adding…" : "Continue", identifier: "family.addJunior", enabled: !adding && valid, action: add)

@@ -83,7 +83,7 @@ describe('New group with the switch on', () => {
     const user = await makeUser('Maya Chen')
     await signIn(user.userId)
     const m = await html(NewGroupPage())
-    expect(m).toContain('My connections')
+    expect(m).toContain('Your connections')
     expect(m).toContain('Loading my connections…')
     expect(m).toContain('>Cancel<')
     expect(m).not.toContain(user.userId)

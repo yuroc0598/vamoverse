@@ -43,7 +43,7 @@ struct ClaimRefusalTests {
     }
 
     @Test func theInlineLineIsExactlyTheApprovedSentenceAndTheReasonConstantIsTheTypedReason() {
-        #expect(ClaimRefusal.cardCheckoutPendingLine == "My card payment is still processing.")
+        #expect(ClaimRefusal.cardCheckoutPendingLine == "Your card payment is still processing.")
         #expect(ClaimRefusal.cardCheckoutPendingReason == "card_checkout_pending")
         #expect(!ClaimRefusal.cardCheckoutPendingLine.contains("\n"))
     }

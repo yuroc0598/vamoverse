@@ -228,7 +228,10 @@ describe('overlap review fixes', () => {
     const preview = await as(coach)('offerings.movePreview', { offeringId: created.offering.id, repeatWeekdays: [newDay], startDate: daysFromToday(4), startTime: '18:00' })
     expect(preview.text).toMatch(/^[A-Z][a-z]{2}.* → .+\. Maya Chen will be told\. They can cancel free until it starts\./)
     expect(await db.query(`SELECT 1 FROM notifications WHERE user_id = $1 AND kind = 'session.moved'`, [maya.userId])).toHaveLength(0)
-    await as(coach)('offerings.move', { offeringId: created.offering.id, repeatWeekdays: [newDay], startDate: daysFromToday(4), startTime: '18:00' })
+    const movedResult = await as(coach)('offerings.move', { offeringId: created.offering.id, repeatWeekdays: [newDay], startDate: daysFromToday(4), startTime: '18:00' })
+    // Root-cause pin (16e shard-4/4 red): the move result message tells whether anyone was told.
+    // told-message + missing notification row = write lost downstream (infra); untold-message = notice never generated (product path).
+    expect(movedResult.message).toMatch(/told/)
     const rows = await db.query<{ weekday: number; local: string; invited: number }>(
       `SELECT extract(dow FROM s.starts_at AT TIME ZONE 'America/Los_Angeles')::int AS weekday, to_char(s.starts_at AT TIME ZONE 'America/Los_Angeles', 'HH24:MI') AS local,
          (SELECT count(*)::int FROM bookings b WHERE b.session_id = s.id AND b.status = 'invited' AND b.player_id = $2) AS invited

@@ -29,7 +29,7 @@ beforeEach(async () => {
   dropOAuthAuthCache()
   await resetDb()
   jar.appToken = null
-  vi.stubEnv('VAMO_CONNECTOR', '')
+  vi.stubEnv('VAMO_CONNECTOR', '0')
 })
 
 afterEach(() => {

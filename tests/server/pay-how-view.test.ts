@@ -21,7 +21,7 @@ async function screenshot(text: string): Promise<string> {
 const byMethod = (view: Awaited<ReturnType<typeof getView>>) => Object.fromEntries(view.methods.map((m) => [m.method, m]))
 const getView = (actor: Parameters<typeof as>[0]) => as(actor)('payHow.get', {})
 
-describe('payHow.get: the provider’s own How I get paid', () => {
+describe('payHow.get: the provider’s own How you get paid', () => {
   it('lists Venmo, Zelle, Card and Cash in that order with on/off and a one-line summary, and follows every edit', async () => {
     const coach = await makeProvider('Alex Rivera')
     const empty = await getView(coach)

@@ -60,7 +60,7 @@ export async function reverseReceipt(t: Db, receiptId: string): Promise<void> {
 interface Live { id: string; providerId: string; amountCents: number; method: string | null; receivedAt: Date }
 
 async function liveReceipts(t: Db, col: 'booking_id' | 'registration_id', id: string): Promise<Live[]> {
-  return t.query<Live>(`SELECT id, provider_id AS "providerId", amount_cents AS "amountCents", method, received_at AS "receivedAt" FROM outside_receipts WHERE ${col} = $1 AND ${LIVE_RECEIPTS} ORDER BY received_at`, [id])
+  return t.query<Live>(`SELECT id, provider_id AS "providerId", amount_cents AS "amountCents", method, received_at AS "receivedAt" FROM outside_receipts WHERE ${col} = $1 AND ${LIVE_RECEIPTS} ORDER BY received_at, id`, [id])
 }
 
 export async function fixCheck(t: Db, col: 'booking_id' | 'registration_id', id: string, paymentStatus: string): Promise<void> {

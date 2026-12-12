@@ -19,7 +19,7 @@ export const FIND_R4_COPY = {
   role: 'Role',
   area: 'Area',
   any: 'Any',
-  myLevel: 'My level',
+  myLevel: 'Your level',
   childLevel: '{name}’s level',
   anyDay: 'Any day',
   anyTime: 'Any time',

@@ -4,6 +4,8 @@ import { ratingText, type Level } from '../clients/people'
 import type { Tier } from '@/lib/format'
 import { PICKER_GUARDIAN_SQL, PICKER_PROVIDER_SQL, PICKER_ROLE_SQL, PICKER_SELF_LEVEL_COLS, PICKER_SELF_LEVEL_SQL, pickerRatingNumbers, type PickerRoleLabel } from '../clients/picker-display'
 import { listThreads, type Thread } from './messages'
+import { eitherBlocked, providerUserId } from '../clients/blocks'
+import { reportV3Enabled } from '../app/commands'
 
 type Target = { providerId: string } | { playerId: string } | { userId: string }
 
@@ -19,7 +21,7 @@ async function coachesOf(db: Db, actor: Actor): Promise<Contact[]> {
      FROM clients c JOIN players p ON p.id = c.player_id JOIN providers pr ON pr.id = c.provider_id JOIN users u ON u.id = pr.user_id
      WHERE c.status = 'active' AND p.removed_at IS NULL AND (p.user_id = $1 OR p.guardian_user_id = $1) AND pr.user_id <> $1
        AND NOT EXISTS (SELECT 1 FROM provider_blocks bl WHERE bl.provider_id = pr.id AND bl.user_id = $1)
-     ORDER BY name`, [actor.userId])
+     ORDER BY name, pr.id`, [actor.userId])
   return rows.map((r) => ({ label: r.name, username: r.username, target: { providerId: r.providerId }, area: r.area, ntrp: null, utr: null, roleLabel: 'Coach' as PickerRoleLabel }))
 }
 
@@ -56,7 +58,7 @@ async function othersOf(db: Db, actor: Actor): Promise<Contact[]> {
        AND NOT EXISTS (SELECT 1 FROM clients cl JOIN players p ON p.id = cl.player_id JOIN providers pr ON pr.id = cl.provider_id
          WHERE cl.status = 'active' AND p.removed_at IS NULL AND ((pr.user_id = u.id AND (p.user_id = $1 OR p.guardian_user_id = $1)) OR (pr.user_id = $1 AND (p.user_id = u.id OR p.guardian_user_id = u.id))))
        AND NOT EXISTS (SELECT 1 FROM user_blocks ub WHERE (ub.blocker_user_id = $1 AND ub.blocked_user_id = u.id) OR (ub.blocker_user_id = u.id AND ub.blocked_user_id = $1))
-     ORDER BY u.display_name`, [actor.userId])
+     ORDER BY u.display_name, u.id`, [actor.userId])
   return rows.map((r) => ({
     label: r.name, username: r.username, target: { userId: r.userId },
     area: r.area, ...pickerRatingNumbers({ ntrp: r.selfNtrp, utrSingles: r.selfUtrSingles }), roleLabel: r.roleLabel,
@@ -80,5 +82,46 @@ export async function searchChat(db: Db, actor: Actor, q: string): Promise<{ thr
       if (f.names.some(has)) people.push({ name: f.label, username: f.username, playerId: f.firstPlayerId, target: f.target, area: f.area, ntrp: f.ntrp, utr: f.utr, roleLabel: f.roleLabel })
     }
   }
+  if (reportV3Enabled()) return excludePairBlocked(db, actor.userId, threads, people)
   return { threads, people }
+}
+
+// Report v3: silently drop 1:1 threads and people entries whose counterpart
+// is pairwise-blocked with the viewer (no hint that a block or report exists).
+async function excludePairBlocked(db: Db, viewer: string, threads: Thread[], people: Found[]): Promise<{ threads: Thread[]; people: Found[] }> {
+  const ids = threads.filter((t) => t.kind === 'direct' || t.kind === 'pair').map((t) => t.id)
+  const counter: Record<string, string> = {}
+  if (ids.length) {
+    const rows = await db.query<{ id: string; providerUser: string | null; directUser: string | null }>(
+      `SELECT c.id, pr.user_id AS "providerUser", c.direct_user_id AS "directUser" FROM conversations c
+       LEFT JOIN providers pr ON pr.id = c.provider_id WHERE c.id = ANY($1::text[])`, [ids])
+    for (const r of rows) counter[r.id] = r.providerUser === viewer ? r.directUser ?? '' : r.providerUser ?? ''
+  }
+  const blocked = new Set<string>()
+  const check = async (other: string) => {
+    if (!other || other === viewer || blocked.has(other)) return
+    if (await eitherBlocked(db, viewer, other)) blocked.add(other)
+  }
+  for (const t of threads) if (counter[t.id]) await check(counter[t.id])
+  const personUser = async (f: Found): Promise<string> => {
+    if ('providerId' in f.target) return providerUserId(db, f.target.providerId).catch(() => '')
+    if ('userId' in f.target) return f.target.userId
+    if (f.playerId) {
+      const [row] = await db.query<{ user: string | null }>(
+        `SELECT COALESCE(user_id, guardian_user_id) AS user FROM players WHERE id = $1`, [f.playerId])
+      return row?.user ?? ''
+    }
+    return ''
+  }
+  const personBlocked: Found[] = []
+  for (const f of people) {
+    const u = await personUser(f)
+    if (u) await check(u)
+    if (u && blocked.has(u)) continue
+    personBlocked.push(f)
+  }
+  return {
+    threads: threads.filter((t) => !counter[t.id] || !blocked.has(counter[t.id])),
+    people: personBlocked,
+  }
 }

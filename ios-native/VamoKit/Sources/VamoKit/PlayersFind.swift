@@ -212,8 +212,9 @@ public struct PlayerProfile: Decodable, Sendable, Equatable {
     public let target: PlayerTarget?
     public let aboutMe: String?
     public let connection: String?
+    public let blocked: String?
 
-    private enum Keys: String, CodingKey { case userId, name, username, photoUrl, roleLabel, city, ratingText, target, aboutMe, connection }
+    private enum Keys: String, CodingKey { case userId, name, username, photoUrl, roleLabel, city, ratingText, target, aboutMe, connection, blocked }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
@@ -227,9 +228,10 @@ public struct PlayerProfile: Decodable, Sendable, Equatable {
         target = (try? c.decodeIfPresent(PlayerTarget.self, forKey: .target)) ?? nil
         aboutMe = try c.decodeIfPresent(String.self, forKey: .aboutMe)
         connection = (try? c.decodeIfPresent(String.self, forKey: .connection)) ?? nil
+        blocked = (try? c.decodeIfPresent(String.self, forKey: .blocked)) ?? nil
     }
 
-    public init(userId: String, name: String, username: String, photoUrl: String?, roleLabel: String, city: String?, ratingText: String?, target: PlayerTarget?, aboutMe: String? = nil, connection: String? = nil) {
+    public init(userId: String, name: String, username: String, photoUrl: String?, roleLabel: String, city: String?, ratingText: String?, target: PlayerTarget?, aboutMe: String? = nil, connection: String? = nil, blocked: String? = nil) {
         self.userId = userId
         self.name = name
         self.username = username
@@ -240,6 +242,7 @@ public struct PlayerProfile: Decodable, Sendable, Equatable {
         self.target = target
         self.aboutMe = aboutMe
         self.connection = connection
+        self.blocked = blocked
     }
 
     public var providerSlug: String? {

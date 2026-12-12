@@ -311,7 +311,7 @@ describe('website coach follow-ups', () => {
     const today = daysFromToday(0)
     const { weeks } = await as(coach)('calendar.weeks', { from: today, count: 1, weekStart: weekdayOf(today) })
     expect(weeks[0]).toMatchObject({ hours: null, counts: null, notBooked: 'Not booked yet: 1 not confirmed', emptyText: null })
-    expect(await as(coach)('sessions.get', { sessionId: created.sessionId! })).toMatchObject({ seatsTaken: 1, invitedCount: 1 })
+    expect(await as(coach)('sessions.get', { sessionId: created.sessionId! })).toMatchObject({ seatsTaken: 0, invitedCount: 1 })
   })
 
   it('suggests the first free whole hour from the day’s first session, and an earlier hour when the evening is full', async () => {

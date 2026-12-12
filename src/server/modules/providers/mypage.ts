@@ -61,7 +61,7 @@ export async function listMyPageUpcoming(db: Db, providerId: string): Promise<My
      WHERE s.provider_id = $1 AND s.status = 'scheduled' AND o.status = 'active' AND o.visibility = 'public'
        AND s.starts_at > $2::timestamptz
        AND NOT EXISTS (SELECT 1 FROM my_page_hidden_offerings h WHERE h.provider_id = $1 AND h.offering_id = o.id)
-     ORDER BY s.starts_at`,
+     ORDER BY s.starts_at, s.id`,
     [providerId, businessNow()])
   const hidden = new Set((await db.query<{ sessionId: string }>(
     `SELECT session_id AS "sessionId" FROM my_page_hidden_sessions WHERE provider_id = $1`, [providerId])).map((h) => h.sessionId))

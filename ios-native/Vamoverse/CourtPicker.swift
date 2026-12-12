@@ -341,7 +341,7 @@ struct FindCourtSheet: View {
                                     .font(.system(size: 22))
                                     .foregroundStyle(EP.green)
                                     .accessibilityHidden(true)
-                                Text("Add to my home courts")
+                                Text("Add to your home courts")
                                     .font(.system(size: 15))
                                     .foregroundStyle(EP.ink)
                             }
@@ -351,7 +351,7 @@ struct FindCourtSheet: View {
                         .padding(.horizontal, 2)
                         .listRowInsets(EdgeInsets())
                         .listRowSeparator(.hidden)
-                        .accessibilityLabel("Add to my home courts")
+                        .accessibilityLabel("Add to your home courts")
                         .accessibilityIdentifier("\(scope).addHome")
                         EPPrimaryButton(title: saving ? "Saving…" : "Use this court", identifier: "\(scope).use", buttonHeight: 46, enabled: !saving) {
                             use(picked)
@@ -389,7 +389,7 @@ struct FindCourtSheet: View {
             defer { saving = false }
             let input = CourtInput(name: picked.name, address: picked.address.isEmpty ? nil : picked.address, notes: nil, bookingUrl: nil, bookingNote: nil, latitude: picked.latitude, longitude: picked.longitude, placeId: picked.placeId)
             if let saved: Court = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.courtsSave, input) }) {
-                toasts.success("Added to my home courts.")
+                toasts.success("Added to your home courts.")
                 useSaved(CourtOption(saved))
                 dismiss()
             }

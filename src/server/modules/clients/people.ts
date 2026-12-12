@@ -9,6 +9,8 @@ import { COACH_PHOTO_SQL, playerRatings } from '../users/players'
 import { groupThread } from '../messaging/messages'
 import { recordGroupFirstJoin, tombstoneGroupRemoval } from '../users/first-join'
 import { inviteUrl, listClients, listInvites, type Invite } from './clients'
+import { pairBlockState, type PairBlockState } from './blocks'
+import type { Actor } from '../users/accounts'
 import { onClientList, progressFor, type Progress } from '../progress/progress'
 
 interface Row { title: string; whenText: string; statusText: string | null; sessionId: string | null; eventId: string | null }
@@ -29,6 +31,7 @@ interface PersonPage {
   comingUp: { title: string; rows: Row[] }
   history: { title: string; rows: { sessionId: string; title: string; whenText: string; came: boolean; text: string }[] }
   threadTarget: { playerId: string }
+  blocked: PairBlockState
   bookFor: { playerId: string } | null
   removeConfirm: string
   progress: Progress | null
@@ -43,10 +46,11 @@ export function ratingText(p: Level): string | null {
 }
 
 
-export async function personPage(db: Db, providerId: string, playerId: string): Promise<PersonPage> {
-  const person = await maybeOne<Level & { playerName: string; junior: boolean; age: number | null; contactName: string; contactUsername: string; removed: boolean; notes: string | null; photoUrl: string | null }>(db,
+export async function personPage(db: Db, actor: Actor, playerId: string): Promise<PersonPage> {
+  const providerId = actor.providerId!
+  const person = await maybeOne<Level & { playerName: string; junior: boolean; age: number | null; contactUserId: string; contactName: string; contactUsername: string; removed: boolean; notes: string | null; photoUrl: string | null }>(db,
     `SELECT p.display_name AS "playerName", p.guardian_user_id IS NOT NULL AS junior, ${COACH_PHOTO_SQL('$1', 'p')} AS "photoUrl",
-       CASE WHEN p.birth_date IS NOT NULL THEN date_part('year', age(p.birth_date))::int END AS age, u.display_name AS "contactName", u.username AS "contactUsername", p.removed_at IS NOT NULL AS removed, c.notes,
+       CASE WHEN p.birth_date IS NOT NULL THEN date_part('year', age(p.birth_date))::int END AS age, u.id AS "contactUserId", u.display_name AS "contactName", u.username AS "contactUsername", p.removed_at IS NOT NULL AS removed, c.notes,
        p.utr_singles AS "utrSingles", p.utr_doubles AS "utrDoubles", p.ntrp, p.wtn, p.utr_profile_id AS "utrProfileId", p.tier
      FROM clients c JOIN players p ON p.id = c.player_id JOIN users u ON u.id = COALESCE(p.guardian_user_id, p.user_id)
      WHERE c.provider_id = $1 AND c.player_id = $2`, [providerId, playerId])
@@ -55,25 +59,25 @@ export async function personPage(db: Db, providerId: string, playerId: string): 
     `SELECT s.id AS "sessionId", o.title, s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone, b.status
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id
      WHERE b.player_id = $1 AND b.provider_id = $2 AND s.status = 'scheduled' AND s.starts_at > $3::timestamptz
-       AND b.status IN ('held','invited','requested','confirmed','waitlisted','offered') ORDER BY s.starts_at LIMIT 20`, [playerId, providerId, businessNow()])
+       AND b.status IN ('held','invited','requested','confirmed','waitlisted','offered') ORDER BY s.starts_at, s.id LIMIT 20`, [playerId, providerId, businessNow()])
   const camps = await db.query<{ eventId: string; title: string; startDate: string; endDate: string; status: string }>(
     `SELECT e.id AS "eventId", e.title, r.status,
        (SELECT min(date)::text FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled') AS "startDate",
        (SELECT max(date)::text FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled') AS "endDate"
      FROM event_registrations r JOIN events e ON e.id = r.event_id
      WHERE r.player_id = $1 AND e.creator_provider_id = $2 AND e.status = 'published' AND r.status IN ('held','confirmed','waitlisted','offered')
-       AND (SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id) > $3::timestamptz ORDER BY 4`, [playerId, providerId, businessNow()])
+       AND (SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id) > $3::timestamptz ORDER BY 4, e.id`, [playerId, providerId, businessNow()])
   const past = await db.query<{ sessionId: string; title: string; startsAt: Date; endsAt: Date; timezone: string; came: boolean }>(
     `SELECT s.id AS "sessionId", o.title, s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone, b.status = 'attended' AS came
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id
-     WHERE b.player_id = $1 AND b.provider_id = $2 AND b.status IN ('attended', 'no_show') ORDER BY s.starts_at DESC LIMIT 30`, [playerId, providerId])
+     WHERE b.player_id = $1 AND b.provider_id = $2 AND b.status IN ('attended', 'no_show') ORDER BY s.starts_at DESC, s.id DESC LIMIT 30`, [playerId, providerId])
   const family = await db.query<{ playerId: string; name: string; age: number | null; photoUrl: string | null }>(
     `SELECT p.id AS "playerId", p.display_name AS name, CASE WHEN p.birth_date IS NOT NULL THEN date_part('year', age(p.birth_date))::int END AS age,
        ${COACH_PHOTO_SQL('$1', 'p')} AS "photoUrl"
      FROM clients c JOIN players p ON p.id = c.player_id
      WHERE c.provider_id = $1 AND COALESCE(p.guardian_user_id, p.user_id) = (SELECT COALESCE(guardian_user_id, user_id) FROM players WHERE id = $2)
        AND (p.removed_at IS NULL OR p.id = $2)
-     ORDER BY p.guardian_user_id IS NOT NULL, p.display_name`, [providerId, playerId])
+     ORDER BY p.guardian_user_id IS NOT NULL, p.display_name, p.id`, [providerId, playerId])
   const active = await onClientList(db, providerId, playerId)
   const [owed] = await listClients(db, providerId, { playerId, includeArchived: true })
   const notPaidCents = owed?.owedCents ?? 0
@@ -89,7 +93,7 @@ export async function personPage(db: Db, providerId: string, playerId: string): 
       ],
     },
     history: { title: STUDENT_COPY.historyTitle, rows: past.map((r) => ({ sessionId: r.sessionId, title: r.title, whenText: formatSessionRange(r.startsAt, r.endsAt, r.timezone), came: r.came, text: r.came ? STUDENT_COPY.came : STUDENT_COPY.missed })) },
-    threadTarget: { playerId }, bookFor: person.removed ? null : { playerId },
+    threadTarget: { playerId }, blocked: await pairBlockState(db, actor.userId, person.contactUserId), bookFor: person.removed ? null : { playerId },
     removeConfirm: STUDENT_COPY.removeConfirm.replaceAll('{name}', person.playerName),
     progress: active ? await progressFor(db, playerId, true) : null,
   }

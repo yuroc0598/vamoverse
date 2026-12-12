@@ -73,7 +73,7 @@ async function openRequestBetween(db: Db, from: string, to: string): Promise<{ i
   return maybeOne(db, `SELECT id, from_user_id = $1 AS mine FROM connection_requests
      WHERE ((from_user_id = $1 AND to_user_id = $2 AND status IN ('pending', 'declined')) OR (from_user_id = $2 AND to_user_id = $1 AND status = 'pending'))
        AND ${LIVE('', 3)}
-     ORDER BY created_at DESC LIMIT 1`, [from, to, liveCutoff()])
+     ORDER BY created_at DESC, id DESC LIMIT 1`, [from, to, liveCutoff()])
 }
 
 export async function requestConnection(db: Db, actor: Actor, userId: string, note: string | null): Promise<{ requestId: string; state: 'sent' }> {
@@ -191,12 +191,12 @@ export async function listRequests(db: Db, actor: Actor): Promise<{ incoming: { 
      FROM connection_requests r JOIN users u ON u.id = r.from_user_id LEFT JOIN providers pr ON pr.user_id = u.id
      WHERE r.to_user_id = $1 AND r.status = 'pending' AND ${LIVE('r.', 2)} AND ${hidden}
        AND NOT EXISTS (SELECT 1 FROM user_blocks ub WHERE (ub.blocker_user_id = $1 AND ub.blocked_user_id = u.id) OR (ub.blocker_user_id = u.id AND ub.blocked_user_id = $1))
-     ORDER BY r.created_at DESC`, [actor.userId, liveCutoff()])
+     ORDER BY r.created_at DESC, r.id DESC`, [actor.userId, liveCutoff()])
   const out = await db.query<{ requestId: string; person: RawPerson; sentAt: Date }>(
     `SELECT r.id AS "requestId", ${PERSON_SQL('u')} AS person, r.created_at AS "sentAt"
      FROM connection_requests r JOIN users u ON u.id = r.to_user_id LEFT JOIN providers pr ON pr.user_id = u.id
      WHERE r.from_user_id = $1 AND r.status IN ('pending', 'declined') AND ${LIVE('r.', 2)} AND ${hidden}
-     ORDER BY r.created_at DESC`, [actor.userId, liveCutoff()])
+     ORDER BY r.created_at DESC, r.id DESC`, [actor.userId, liveCutoff()])
   const past = await listPastInvitations(db, actor)
   return { incoming: inc.map((r) => ({ ...r, person: person(r.person) })), outgoing: out.map((r) => ({ ...r, person: person(r.person) })), past }
 }
@@ -220,7 +220,7 @@ async function listPastInvitations(db: Db, actor: Actor): Promise<PastInvitation
      SELECT r.id AS "requestId", ${PERSON_SQL('u')} AS person, r.note, r.status, 'outgoing' AS direction, r.decided_at AS "decidedAt"
      FROM connection_requests r JOIN users u ON u.id = r.to_user_id LEFT JOIN providers pr ON pr.user_id = u.id
      WHERE r.from_user_id = $1 AND r.status = 'accepted' AND ${unhidden}
-     ORDER BY "decidedAt" DESC`, [actor.userId])
+     ORDER BY "decidedAt" DESC, "requestId" DESC`, [actor.userId])
   return rows.map((r) => ({ ...r, person: person(r.person) }))
 }
 

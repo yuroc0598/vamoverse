@@ -18,7 +18,7 @@ public enum AdultGroupPosting: String, Sendable, Equatable, CaseIterable {
     public var label: String {
         switch self {
         case .everyone: "Everyone"
-        case .adminOnly: "Only me"
+        case .adminOnly: "Only you"
         }
     }
 }

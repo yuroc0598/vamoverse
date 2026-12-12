@@ -65,13 +65,16 @@ export async function postBookingConfirmedUpdate(
 }
 
 export async function postInviteUpdate(
-  t: Db, booking: BookingLite, session: Pick<SessionView, 'providerId' | 'providerName' | 'title'>,
+  t: Db, booking: BookingLite, session: Pick<SessionView, 'providerId' | 'providerName' | 'kind' | 'title' | 'startsAt' | 'timezone'>,
 ): Promise<boolean> {
   const { familyUserId, familyName } = await parties(t, booking)
+  // Mock 4828/6029: "Alex invited me to a private lesson Thu at 7 PM." — generic
+  // lowercase type plus day/time folded into the item; named offerings keep their title.
+  const item = `${lessonItem(session.kind, session.title, '', false)} ${shortDay(session.startsAt, session.timezone)} at ${clock(new Date(session.startsAt), session.timezone)}`
   const r = await postUpdate(t, {
     kind: 'invite', eventKey: `invite:${booking.id}:invited`, actor: 'coach',
     target: { direct: { providerId: session.providerId, familyUserId } },
-    params: { family: familyName, item: session.title, coach: first(session.providerName) },
+    params: { family: familyName, item, coach: first(session.providerName) },
     subject: { type: 'booking', id: booking.id },
   })
   return r.posted.length > 0
@@ -86,7 +89,7 @@ export async function postBookingCancelledUpdate(
   const r = await postUpdate(t, {
     kind: 'booking_cancelled', eventKey: `booking_cancelled:${booking.id}:cancelled`, actor: 'coach',
     target: { direct: { providerId: session.providerId, familyUserId } },
-    params: { item, coach: first(session.providerName), when: when(session.startsAt, session.timezone), mine: oneOnOne ? (isJunior ? item : `my ${KIND_NOUN[session.kind] ?? 'lesson'}`) : item },
+    params: { item, coach: first(session.providerName), when: when(session.startsAt, session.timezone), mine: oneOnOne ? (isJunior ? item : `your ${KIND_NOUN[session.kind] ?? 'lesson'}`) : item },
     subject: { type: 'booking', id: booking.id },
   })
   return r.posted.length > 0
@@ -102,8 +105,8 @@ export async function postBookingMovedUpdate(
   const newStart = new Date(session.startsAt)
   const date = oneOnOne ? ` ${dated(newStart, session.timezone)}` : ''
   const mine = oneOnOne
-    ? (isJunior ? `${kid}’s lesson` : 'my lesson')
-    : (isJunior ? `${kid}’s ${fullWeekday(newStart, session.timezone)} group` : `my ${fullWeekday(newStart, session.timezone)} group`)
+    ? (isJunior ? `${kid}’s lesson` : 'your lesson')
+    : (isJunior ? `${kid}’s ${fullWeekday(newStart, session.timezone)} group` : `your ${fullWeekday(newStart, session.timezone)} group`)
   const r = await postUpdate(t, {
     kind: 'booking_moved', eventKey: `booking_moved:${booking.id}:to${new Date(session.startsAt).getTime()}`, actor: 'coach',
     target: { direct: { providerId: session.providerId, familyUserId } },

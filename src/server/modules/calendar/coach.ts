@@ -4,6 +4,7 @@ import { HOURS_COPY } from '@/lib/format'
 import { getEventRow } from '../events/events'
 import { listOptions, toEventCard } from '../events/views'
 import { seriesStatuses } from '../schedule/series-status'
+import { sessionInvitees, type SessionInvitee } from '../schedule/sessions'
 import { clockText, daysText } from '../schedule/series-notice'
 import { CANCEL_RULE_COPY, FIND_CARD_COPY, formatMoney, KIND_LABELS, OFFERING_FACT_COPY, WEEKDAY_LABELS, type OfferingKind } from '@/lib/format'
 import { addDays, formatDateTime, formatTime, todayIn, weekdayOf, zonedParts, zonedToUtc } from '@/lib/time'
@@ -34,6 +35,8 @@ export interface CalendarItem {
   dayText: string | null
   notPaid: string | null
   payTag: { kind: 'paid' | 'prepaid'; text: string } | null
+  invitees?: SessionInvitee[]
+  isInvite?: boolean
   photoUrl: string | null
   alerts: string[]
   open: boolean
@@ -140,15 +143,16 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
   }
   const sessions = await db.query<{
     id: string; offeringId: string; kind: OfferingKind; title: string; startsAt: Date; endsAt: Date; status: string; capacity: number
-    courtStatus: string; place: string | null; names: string | null; cancelledNames: string | null; lateNames: string | null; seats: number; confirmed: number; requested: number; offered: number; weekly: boolean; slots: boolean
+    courtStatus: string; place: string | null; names: string | null; cancelledNames: string | null; lateNames: string | null; seats: number; invitedSeats: number; confirmed: number; requested: number; offered: number; weekly: boolean; slots: boolean
   }>(
     `SELECT s.id, o.id AS "offeringId", o.kind, o.title, s.starts_at AS "startsAt", s.ends_at AS "endsAt", s.status, s.capacity,
        s.court_status AS "courtStatus", COALESCE(c.name, o.location_name) AS place, o.repeat_weekdays IS NOT NULL AS weekly, o.slots_per_day > 1 AS slots,
        CASE WHEN s.status = 'cancelled' THEN (SELECT string_agg(DISTINCT b.player_name, ', ') FROM bookings b WHERE b.session_id = s.id AND b.status = 'cancelled')
-         ELSE (SELECT string_agg(b.player_name || CASE WHEN b.status = 'invited' THEN ' · ' || $4 WHEN b.status = 'offered' THEN ' · ' || $5 ELSE '' END, ', ' ORDER BY b.created_at) FROM bookings b WHERE b.session_id = s.id AND b.status IN ${SEAT_SQL}) END AS names,
+         ELSE (SELECT string_agg(b.player_name || CASE WHEN b.status = 'invited' THEN ' · ' || $4 WHEN b.status = 'offered' THEN ' · ' || $5 ELSE '' END, ', ' ORDER BY b.created_at, b.id) FROM bookings b WHERE b.session_id = s.id AND (b.status IN ${SEAT_SQL} OR b.status = 'invited')) END AS names,
        CASE WHEN o.visibility = 'invite' AND s.status = 'scheduled' THEN (SELECT string_agg(DISTINCT split_part(b.player_name, ' ', 1), ', ') FROM bookings b WHERE b.session_id = s.id AND b.status IN ('cancelled','late_cancelled','declined')) END AS "cancelledNames",
        CASE WHEN s.status = 'scheduled' THEN (SELECT string_agg(DISTINCT split_part(b.player_name, ' ', 1), ', ') FROM bookings b WHERE b.session_id = s.id AND b.status = 'late_cancelled') END AS "lateNames",
        (SELECT count(*) FROM bookings b WHERE b.session_id = s.id AND b.status IN ${SEAT_SQL})::int AS seats,
+       (SELECT count(*) FROM bookings b WHERE b.session_id = s.id AND b.status = 'invited')::int AS "invitedSeats",
        (SELECT count(*) FROM bookings b WHERE b.session_id = s.id AND b.status IN ('confirmed','attended','no_show'))::int AS confirmed,
        (SELECT count(*) FROM bookings b WHERE b.session_id = s.id AND b.status = 'requested')::int AS requested,
        (SELECT count(*) FROM bookings b WHERE b.session_id = s.id AND b.status = 'offered')::int AS offered
@@ -157,6 +161,7 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
        AND (s.status <> 'cancelled' OR (NOT s.series_cancel AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status = 'cancelled')
          AND NOT EXISTS (SELECT 1 FROM sessions l WHERE l.offering_id = s.offering_id AND l.status = 'scheduled' AND (l.starts_at AT TIME ZONE o.timezone)::date = (s.starts_at AT TIME ZONE o.timezone)::date)))
      ORDER BY s.starts_at, s.created_at, s.id`, [providerId, start, end, COACH_CALENDAR_COPY.invitedWho, COACH_CALENDAR_COPY.offeredWho])
+  const inviteMap = await sessionInvitees(db, sessions.map((x) => x.id))
   const solo = new Map<string, string>()
   for (const r of await db.query<{ sessionId: string; playerId: string }>(
     `SELECT b.session_id AS "sessionId", min(b.player_id) AS "playerId"
@@ -173,20 +178,21 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
     const kind = kindOf(s.kind)
     const cancelled = s.status === 'cancelled'
     const named = kind !== 'group_lesson' && s.capacity <= 4
-    const open = !cancelled && s.seats === 0 && named
+    const open = !cancelled && s.seats === 0 && s.invitedSeats === 0 && named
     const alerts = [
       ...(s.requested > 0 && !cancelled ? [`${s.requested} asking to join`] : []),
       ...(s.offered > 0 && !cancelled && !named ? [COACH_CALENDAR_COPY.offeredWho] : []),
       ...(s.courtStatus === 'needs_booking' && !cancelled && new Date(s.startsAt).getTime() > now ? [COACH_CALENDAR_COPY.bookCourt] : []),
     ]
     return {
-      date: zonedParts(new Date(s.startsAt), timeZone).date, side: 'teach', state: cancelled ? 'cancelled' : s.confirmed > 0 ? 'confirmed' : s.seats > 0 ? 'pending' : 'unbooked',
-      counted: !cancelled && s.confirmed > 0, pending: !cancelled && s.seats > 0 && s.confirmed === 0, eventId: null, eventTitle: null, offeringKind: s.kind, offeringId: s.offeringId, weekly: s.weekly, slots: s.slots,
+      date: zonedParts(new Date(s.startsAt), timeZone).date, side: 'teach', state: cancelled ? 'cancelled' : s.confirmed > 0 ? 'confirmed' : s.seats > 0 || s.invitedSeats > 0 ? 'pending' : 'unbooked',
+      counted: !cancelled && s.confirmed > 0, pending: !cancelled && (s.seats > 0 || s.invitedSeats > 0) && s.confirmed === 0, eventId: null, eventTitle: null, offeringKind: s.kind, offeringId: s.offeringId, weekly: s.weekly, slots: s.slots,
       item: {
         id: `session:${s.id}`, kind, kindLabel: CALENDAR_KIND_LABELS[kind], title: s.title, startsAt: s.startsAt, endsAt: s.endsAt,
         timeText: timeRangeText(s.startsAt, s.endsAt, timeZone), place: s.place,
         who: named ? (s.names ?? (s.lateNames ? COACH_CALENDAR_COPY.cancelledLateBy.replace('{name}', s.lateNames) : s.cancelledNames ? COACH_CALENDAR_COPY.cancelledBy.replace('{name}', s.cancelledNames) : COACH_CALENDAR_COPY.noOneBooked)) : `${s.seats} of ${Math.max(s.seats, s.capacity)}`,
         dayText: null, notPaid: cancelled ? null : notPaidText(unpaid.sessions.get(s.id)),
+        invitees: inviteMap.get(s.id) ?? [], isInvite: (inviteMap.get(s.id) ?? []).length > 0,
         payTag: cancelled ? null : payTag(s.id), photoUrl: cancelled ? null : photoUrl(s.id), alerts, open, cancelled,
         statusLabel: cancelled ? COACH_CALENDAR_COPY.cancelled : !s.seats && s.lateNames ? COACH_CALENDAR_COPY.cancelledLate : s.offered > 0 && s.confirmed === 0 ? COACH_CALENDAR_COPY.offeredWho : null, link: { sessionId: s.id, eventId: null, dayId: null, bookingId: null, registrationId: null },
       },
@@ -489,7 +495,7 @@ export async function offeringsTab(db: Db, providerId: string, userId: string, t
     `SELECT ${OFFERING_CARD_SQL('$4', '$5')}
      FROM offerings o WHERE o.provider_id = $1 AND o.status = 'active' AND o.kind = ANY($2) AND (o.repeat_weekdays IS NOT NULL) = $3
        AND (o.repeat_weekdays IS NOT NULL OR o.start_date >= $4::date)
-     ORDER BY o.start_date, o.start_time`, [providerId, kinds, weekly, today, fixtureTime])
+     ORDER BY o.start_date, o.start_time, o.id`, [providerId, kinds, weekly, today, fixtureTime])
   const shown = new Set(weekly ? [] : entries.map((e) => e.offeringId))
   const offerings = await offeringCards(db, rows.filter((o) => !shown.has(o.id)), timeZone, providerId)
   const noun = tab === 'hitting' ? 'paid hitting times' : 'lessons'

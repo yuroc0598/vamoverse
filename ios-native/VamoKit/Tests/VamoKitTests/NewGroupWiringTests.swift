@@ -19,8 +19,8 @@ struct AdultGroupPresentationTests {
     }
 
     @Test func theNewGroupMenuEntryIsOnByDefaultAndTheExistingItemIsUnchanged() {
-        #expect(ChatPlusItem.items() == [.newMessage, .newGroup, .invitations], "New message stays the first peer, New group the second, Invitations last")
-        #expect(ChatPlusItem.items(newGroup: false) == [.newMessage, .invitations], "the flag still gates only the new entry")
+        #expect(ChatPlusItem.items(connector: false) == [.newMessage, .newGroup, .invitations], "New message stays the first peer, New group the second, Invitations last")
+        #expect(ChatPlusItem.items(newGroup: false, connector: false) == [.newMessage, .invitations], "the flag still gates only the new entry")
         #expect(ChatPlusItem.newGroup.label == "New group" && ChatPlusItem.newMessage.label == "New message", "labels")
         #expect(ChatPlusItem.newMessage.systemImage == "bubble.left", "the existing icon is unchanged")
         #expect(ChatPlusItem.newGroup.systemImage == "person.2", "the New group icon")
@@ -75,7 +75,7 @@ struct NewGroupWiringTests {
         #expect(Self.count(of: "showNewGroup = true", in: inbox) == 1, "one entry")
         #expect(inbox.contains(".navigationDestination(isPresented: $showNewGroup)"), "pushed like New message")
         #expect(inbox.contains("case .newGroup: showNewGroup = true"), "the menu item opens the flow")
-        #expect(inbox.contains("ForEach(ChatPlusItem.items(), id: \\.label)"), "the item list is the menu source")
+        #expect(inbox.contains("ChatPlusItem.items(connector:"), "the item list is the menu source")
         #expect(inbox.contains("opened: { threadId in open(threadId, closing: $showNewGroup) }"), "opens the one thread and returns to Chat")
         #expect(inbox.contains("cancelled: { showNewGroup = false })"), "cancel returns to Chat")
         #expect(Self.count(of: "GroupContext.live(", in: inbox) == 6, "no new group-context site")

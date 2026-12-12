@@ -1,5 +1,6 @@
 import { closeDb } from '../src/server/db'
 import { chatRequestsReport, seedChatRequestsFixture } from './seed-data'
+process.env.VAMO_SEED_SILENT = '1'
 
 seedChatRequestsFixture()
   .then(async (done) => {

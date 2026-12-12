@@ -22,7 +22,7 @@ struct AboutMeTests {
     @Test func autosavesOnlyAChangedIntroAndTheRowSummaryIsTheFirstLineOrThePrompt() {
         #expect(!AboutMe.shouldSave(draft: "Hi ", saved: "Hi") && AboutMe.shouldSave(draft: "Hi!", saved: "Hi") && !AboutMe.shouldSave(draft: "", saved: nil) && AboutMe.shouldSave(draft: "", saved: "Hi"))
         #expect(AboutMe.summary(nil) == "Add a short intro" && AboutMe.summary("  ") == "Add a short intro" && AboutMe.summary("I play doubles.\nSecond line") == "I play doubles.")
-        #expect(AboutMe.caption == "Changes save automatically." && AboutMe.title == "About me")
+        #expect(AboutMe.caption == "Changes save automatically." && AboutMe.title == "About you")
     }
 
     @Test func aBlankIntroRendersNothingOnAnyProfile() {

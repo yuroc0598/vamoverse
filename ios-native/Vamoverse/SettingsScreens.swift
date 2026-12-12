@@ -1192,7 +1192,7 @@ private struct BusinessForm: View {
                 Picker("No-show", selection: binding.noShowFeePct) {
                     ForEach(Self.percents, id: \.self) { Text($0 == 0 ? "No fee" : "\($0)% of the price").tag($0) }
                 }
-                if part == .all { Toggle("Show me in Find (players searching for coaches and hitters)", isOn: binding.listed) }
+                if part == .all { Toggle("Appear in Find (players searching for coaches and hitters)", isOn: binding.listed) }
                 saveButton
             } header: { SageCopy {
                 Text("Cancellation policy")

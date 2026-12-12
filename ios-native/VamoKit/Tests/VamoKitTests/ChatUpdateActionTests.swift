@@ -227,7 +227,7 @@ struct ChatUpdateActionTests {
         #expect(ChatRowCopy.updateShortLabel("booking_cancelled") == "lesson cancelled")
         #expect(ChatRowCopy.updateShortLabel("payment_remind") == "payment reminder")
         #expect(ChatRowCopy.updateShortLabel("payment_sent") == "payment sent")
-        #expect(ChatRowCopy.updateShortLabel("payment_received") == "payment sent")
+        #expect(ChatRowCopy.updateShortLabel("payment_received") == "payment received")
         #expect(ChatRowCopy.updateShortLabel("dispute") == "payment not received")
         #expect(ChatRowCopy.updateShortLabel("refund") == "refund sent")
         #expect(ChatRowCopy.updateShortLabel("waitlist") == "waitlist update")

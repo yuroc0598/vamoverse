@@ -33,7 +33,7 @@ struct AssistantSheet: View {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 10) {
                             if lines.isEmpty {
-                                Text("Ask in plain words. I’ll show you any change before it happens.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                                Text("Ask in plain words. Each change is shown before it happens.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                                 ForEach(suggestions, id: \.self) { s in
                                     Button { send(s) } label: {
                                         Text(s).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading).padding(12)

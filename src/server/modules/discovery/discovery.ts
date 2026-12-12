@@ -52,7 +52,7 @@ export async function findProviders(db: Db, input: z.output<typeof findInput>): 
        AND ($2::text IS NULL OR pr.home_area ILIKE '%' || $2 || '%'
             OR EXISTS (SELECT 1 FROM courts c WHERE c.provider_id = pr.id AND (c.name ILIKE '%' || $2 || '%' OR c.address ILIKE '%' || $2 || '%')))
        AND ($3::text IS NULL OR u.display_name ILIKE '%' || $3 || '%' OR pr.headline ILIKE '%' || $3 || '%' OR pr.bio ILIKE '%' || $3 || '%')
-     ORDER BY "nextOpening" NULLS LAST, name LIMIT 50`,
+     ORDER BY "nextOpening" NULLS LAST, name, pr.id LIMIT 50`,
     [input.type, input.area || null, input.query || null])
   return rows.map(({ utrSingles, utrDoubles, ntrp, wtn, utrProfileId, ...p }) => ({ ...p, ratings: playerRatings({ utrSingles, utrDoubles, ntrp, wtn, utrProfileId }) }))
 }
@@ -64,6 +64,6 @@ export async function findSessions(db: Db, input: z.output<typeof findInput>): P
        AND ($1 = 'any' OR (o.kind = 'hitting') = ($1 = 'hitting'))
        AND ($2::text IS NULL OR pr.home_area ILIKE '%' || $2 || '%' OR c.name ILIKE '%' || $2 || '%' OR c.address ILIKE '%' || $2 || '%' OR o.location_name ILIKE '%' || $2 || '%')
        AND ($3::text IS NULL OR o.title ILIKE '%' || $3 || '%' OR u.display_name ILIKE '%' || $3 || '%')
-     ORDER BY s.starts_at LIMIT 30`,
+     ORDER BY s.starts_at, s.id LIMIT 30`,
     [input.type, input.area || null, input.query || null])
 }

@@ -19,6 +19,6 @@ describe('calendar Switch on connected rows (282)', () => {
     const copy = kit('CalendarSync.swift')
     expect(copy).toContain('public static let `switch` = "Switch"')
     expect(copy).toContain('public static let disconnectTitle = "Disconnect calendar?"')
-    expect(copy).toContain('public static let disconnectMessage = "My bookings stay in Vamoverse."')
+    expect(copy).toContain('public static let disconnectMessage = "Your bookings stay in Vamoverse."')
   })
 })

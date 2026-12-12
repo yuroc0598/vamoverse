@@ -92,8 +92,8 @@ struct EventSignUpSheet: View {
                         Section {
                             Picker("Partner", selection: $partnerMode) {
                                 Text("Find me a partner").tag("looking")
-                                Text("I’ll send my partner a link after signing up").tag("link")
-                                if !partnerCode.isEmpty { Text("Play with the partner who invited me").tag("code") }
+                                Text("You’ll send your partner a link after signing up").tag("link")
+                                if !partnerCode.isEmpty { Text("Play with the partner who invited you").tag("code") }
                             }
                             .pickerStyle(.inline).labelsHidden()
                             if partnerMode == "code" { FormField("Partner code", text: $partnerCode, capitalization: .none, autocorrect: false) }
@@ -104,7 +104,7 @@ struct EventSignUpSheet: View {
                         } }
                     }
                     if !free && !payOptions.isEmpty && !usesPaySheet {
-                        Section(header: SageHeader("How I’ll pay")) {
+                        Section(header: SageHeader("How you’ll pay")) {
                             if payOptions.count > 1 {
                                 PayOptionPicker(options: payOptions, selection: Binding { method ?? "" } set: { method = $0 }, showsFee: false)
                             }
@@ -127,7 +127,7 @@ struct EventSignUpSheet: View {
                     if let waiver = page.waiver {
                         Section(header: SageHeader("Waiver (version \(waiver.version))")) {
                             ScrollView { Text(waiver.body).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: 220)
-                            Toggle("I agree to the waiver", isOn: $agree).accessibilityIdentifier("signup.agree")
+                            Toggle("You agree to the waiver", isOn: $agree).accessibilityIdentifier("signup.agree")
                             FormField("Type your full name to sign", text: $signature, contentType: .name, capitalization: .words)
                         }
                     }
@@ -179,7 +179,7 @@ struct EventSignUpSheet: View {
     }
 
     private func memberRow(_ m: EventPublic.FamilyMember) -> some View {
-        let name = m.junior ? m.displayName : "\(m.displayName) (me)"
+        let name = m.junior ? m.displayName : "\(m.displayName) (you)"
         let on = playerIds.contains(m.playerId)
         let taken = m.attend == "signed_up"
         return Button {

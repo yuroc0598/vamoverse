@@ -1,6 +1,7 @@
 import { tx, type Db } from '../../db'
 import { logMcpAudit } from '../auth'
 import { clearOAuthLoginSessions } from './users'
+import { deletePreapprovals, familyForClient } from '../../modules/connect/preapprovals'
 
 export async function revokeAssistantGrant(dbh: Db, userId: string, clientId: string): Promise<{ revoked: boolean }> {
   return tx(async (t) => {
@@ -13,6 +14,8 @@ export async function revokeAssistantGrant(dbh: Db, userId: string, clientId: st
     await t.query(`DELETE FROM "oauthAccessToken" WHERE "userId" = $1 AND "clientId" = $2`, [userId, clientId])
     await t.query(`DELETE FROM "oauthRefreshToken" WHERE "userId" = $1 AND "clientId" = $2`, [userId, clientId])
     await t.query(`DELETE FROM "oauthConsent" WHERE "userId" = $1 AND "clientId" = $2`, [userId, clientId])
+    // Disconnect burns the pre-approval with the tokens.
+    await deletePreapprovals(t, userId, (await familyForClient(t, clientId)) ?? undefined)
     if (updated.length) {
       await logMcpAudit(t, {
         grantId: clientId,
@@ -36,6 +39,7 @@ export async function revokeAllAssistantGrants(dbh: Db, userId: string): Promise
     await t.query(`DELETE FROM "oauthAccessToken" WHERE "userId" = $1`, [userId])
     await t.query(`DELETE FROM "oauthRefreshToken" WHERE "userId" = $1`, [userId])
     await t.query(`DELETE FROM "oauthConsent" WHERE "userId" = $1`, [userId])
+    await deletePreapprovals(t, userId)
     await clearOAuthLoginSessions(t, userId)
     await logMcpAudit(t, {
       grantId: null,

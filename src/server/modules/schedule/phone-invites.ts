@@ -48,7 +48,7 @@ export async function holdForPhone(t: Db, providerId: string, offeringId: string
   return inviteId
 }
 
-export async function textInvite(db: Db, inviteId: string, accountUserId: string | null, kind: 'lesson' | 'join' = 'lesson', send = true): Promise<{ capped: boolean }> {
+export async function textInvite(db: Db, inviteId: string, accountUserId: string | null, kind: 'lesson' | 'join' | 'event' = 'lesson', send = true): Promise<{ capped: boolean }> {
   const done = { capped: false }
   const invite = await maybeOne<{ providerId: string; phone: string; name: string; coach: string; slug: string; code: string; lastTexted: Date | null }>(db,
     `SELECT i.provider_id AS "providerId", i.phone, i.name, u.display_name AS coach, pr.slug, pr.invite_code AS code,
@@ -67,12 +67,12 @@ export async function textInvite(db: Db, inviteId: string, accountUserId: string
   const link = inviteUrl(invite.slug, invite.code)
   if (accountUserId) {
     const join = kind === 'join'
-    await enqueue(db, { userId: accountUserId, kind: 'invite.connect', title: (join ? PHONE_INVITE_COPY.joinNoticeTitle : PHONE_INVITE_COPY.noticeTitle).replace('{coach}', invite.coach), body: join ? PHONE_INVITE_COPY.joinNoticeBody : PHONE_INVITE_COPY.noticeBody,
+    await enqueue(db, { userId: accountUserId, kind: 'invite.connect', title: (kind === 'event' ? PHONE_INVITE_COPY.eventNoticeTitle : join ? PHONE_INVITE_COPY.joinNoticeTitle : PHONE_INVITE_COPY.noticeTitle).replace('{coach}', invite.coach), body: kind === 'event' ? PHONE_INVITE_COPY.eventNoticeBody : join ? PHONE_INVITE_COPY.joinNoticeBody : PHONE_INVITE_COPY.noticeBody,
       link: new URL(link).pathname + new URL(link).search, dedupeKey: `phone-invite:${invite.providerId}:${accountUserId}:${Date.now()}` })
     return done
   }
   const first = plainWords(invite.name, 1, 20)
-  const body = (kind === 'join' ? PHONE_INVITE_COPY.joinText : PHONE_INVITE_COPY.text)
+  const body = (kind === 'join' ? PHONE_INVITE_COPY.joinText : kind === 'event' ? PHONE_INVITE_COPY.eventText : PHONE_INVITE_COPY.text)
     .replace('{hi}', first ? PHONE_INVITE_COPY.hi.replace('{first}', first) : PHONE_INVITE_COPY.hiNoName)
     .replace('{coach}', plainWords(invite.coach, 4, 40) || PHONE_INVITE_COPY.yourCoach).replace('{link}', link)
   await db.query(

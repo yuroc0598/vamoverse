@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { addDays, todayIn, weekdayOf } from '@/lib/time'
 import { getCommand } from '@/server/commands/run'
 import { db, type Db } from '@/server/db'
@@ -11,10 +11,11 @@ import { as } from '../helpers/run'
 import type { Actor } from '@/server/modules/users/accounts'
 
 beforeEach(async () => {
+  vi.stubEnv('VAMO_REPORT_V3', '0')
   await resetDb()
   process.env.ADULT_GROUPS_ENABLED = '1'
 })
-afterEach(() => { delete process.env.ADULT_GROUPS_ENABLED })
+afterEach(() => { delete process.env.ADULT_GROUPS_ENABLED; vi.unstubAllEnvs() })
 
 const connect = async (a: Actor, b: Actor) => {
   const [lo, hi] = a.userId < b.userId ? [a.userId, b.userId] : [b.userId, a.userId]
@@ -122,13 +123,15 @@ describe('messages.reportGroup: who may report and what is written', () => {
     expect(await groupRows()).toHaveLength(0)
   })
 
-  it('refuses a 1:1 chat for its members, and the 1:1 report keeps blocking exactly as before', async () => {
+  it('refuses a 1:1 chat for its members, and the 1:1 report no longer blocks', async () => {
     const w = await world()
     await expect(report(w.maya, w.direct)).rejects.toMatchObject({ code: 'bad_request', status: 400, details: { reason: 'not_group' } })
     await expect(report(w.coach, w.direct)).rejects.toMatchObject({ code: 'bad_request', details: { reason: 'not_group' } })
     expect(await groupRows()).toHaveLength(0)
-    expect(await as(w.coach)('messages.report', { threadId: w.direct, reason: 'Selling things' })).toEqual({ reported: true, blocked: true })
+    expect(await as(w.coach)('messages.report', { threadId: w.direct, reason: 'Selling things' })).toEqual({ reported: true, blocked: false })
     expect(await db.query(`SELECT target_type, reported_user_id, reason FROM message_reports`)).toEqual([{ target_type: 'user', reported_user_id: w.maya.userId, reason: 'Selling things' }])
+    expect(await db.query(`SELECT 1 FROM user_blocks`)).toEqual([])
+    expect(await db.query(`SELECT 1 FROM provider_blocks`)).toEqual([])
     await expect(as(w.coach)('messages.report', { threadId: w.offering })).rejects.toMatchObject({ code: 'bad_request' })
   })
 

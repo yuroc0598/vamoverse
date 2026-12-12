@@ -8,7 +8,7 @@ public enum ChangeMobileCopy {
     public static let verifyTitle = "Verify mobile number"
     public static let profileRow = "Mobile"
     public static let currentLabel = "Current mobile"
-    public static let helper = "I’ll verify my new number before it replaces my current one."
+    public static let helper = "Your new number is verified before it replaces your current one."
     public static let numberLabel = "New mobile number"
     public static let passwordLabel = "Current password"
     public static let send = "Send code"
@@ -22,7 +22,7 @@ public enum ChangeMobileCopy {
     public static let edit = "Edit number"
     public static let checkProfile = "Check Profile"
     public static let signInAgain = "Sign in again"
-    public static let updated = "My mobile number was updated."
+    public static let updated = "Your mobile number was updated."
     public static let codeRequested = "Code requested."
     public static let tryAgain = "Try again"
     public static let couldntConfirmRequest = "We couldn't confirm that. Try again."
@@ -37,7 +37,7 @@ public enum ChangeMobileCopy {
     public static let expired = "Code expired."
     public static let reauth = "Sign in again to continue."
     public static let unconfirmed = "Couldn't confirm the change."
-    public static let changedElsewhere = "My mobile number changed."
+    public static let changedElsewhere = "Your mobile number changed."
 
     public static func enter(_ formatted: String) -> String { "Enter the code for \(formatted)." }
 

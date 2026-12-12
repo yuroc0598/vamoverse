@@ -50,7 +50,7 @@ const ROLES = {
 
 const SECTIONS = [
   ['Account', [['Profile', '/settings/profile'], ['Notifications', '/settings/notifications'], ['Privacy', '/settings/privacy'], ['Password', '/settings/password']]],
-  ['General', [['Calendar sync', '/settings/calendar']]],
+  ['General', [['Calendar sync', '/settings/calendar'], ['Connect an AI agent', '/settings/connections']]],
   ['Help', [['Help & support', '/help'], ['Terms & privacy', '/settings/legal']]],
 ] as const
 const COACHING = ['Coaching', [['Home courts', '/settings/coaching/courts'], ['Time between lessons', '/settings/coaching/gap'], ['Cancellation rules', '/me/cancel-rules']]] as const
@@ -73,7 +73,7 @@ describe.each(Object.entries(ROLES))('Web Settings index (r6 p. 15) for the %s',
     sections.forEach(([, rows], n) => expect(summary(found[n].items)).toEqual(rows.map(([name, href]) => [name, href])))
     expect(summary(found.at(-1)!.items)).toEqual(ACTIONS.map(([name, href]) => [name, href]))
     expect(found[2].items.map(text)).not.toContain('Delete account')
-    expect(page).not.toMatch(/Change password|Start coaching|Add my child/)
+    expect(page).not.toMatch(/Change password|Start coaching|Add your child/)
     expect(page.indexOf('Terms &amp; privacy')).toBeLessThan(page.indexOf('>Sign out<'))
   })
 
@@ -108,7 +108,7 @@ describe.each(Object.entries(ROLES))('Web Settings index (r6 p. 15) for the %s',
   it('keeps a visible focus ring on every row so focus is not only a pearl fill', async () => {
     const actor = await make()
     const rows = [...(await html(actor.userId)).matchAll(/<(?:a|button)\b[^>]*min-h-\[53px\][^>]*>/g)].map((m) => m[0])
-    expect(rows).toHaveLength(coaching ? 12 : 9)
+    expect(rows).toHaveLength(coaching ? 13 : 10)
     for (const row of rows) expect(row).toContain('focus-visible:outline-emerald-pearl-emerald-green')
   })
 

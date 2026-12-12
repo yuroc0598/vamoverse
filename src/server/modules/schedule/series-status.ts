@@ -22,7 +22,7 @@ export async function seriesStatuses(db: Db, offeringIds: string[]): Promise<Map
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = s.offering_id
      WHERE s.offering_id = ANY($1) AND o.visibility = 'invite' AND s.status = 'scheduled' AND s.starts_at > $2::timestamptz
        AND b.status IN ('held','invited','confirmed','offered')
-     GROUP BY s.offering_id, b.player_name ORDER BY s.offering_id, min(b.created_at)`, [offeringIds, businessNow()])
+     GROUP BY s.offering_id, b.player_name ORDER BY s.offering_id, min(b.created_at), min(b.id)`, [offeringIds, businessNow()])
   const out = new Map<string, string[]>()
   for (const r of rows) out.set(r.offeringId, [...(out.get(r.offeringId) ?? []), studentText(r, r.repeating)])
   return new Map([...out].map(([id, parts]) => [id, parts.join(', ')]))
@@ -39,12 +39,12 @@ export async function inviteText(db: Db, where: { offeringId?: string; sessionId
 export async function sessionWho(db: Db, sessionIds: string[]): Promise<Map<string, string>> {
   if (!sessionIds.length) return new Map()
   const rows = await db.query<{ sessionId: string; text: string }>(
-    `SELECT b.session_id AS "sessionId", string_agg(b.player_name || CASE WHEN b.status = 'invited' THEN ' · ' || $2 ELSE '' END, ', ' ORDER BY b.created_at) AS text
+    `SELECT b.session_id AS "sessionId", string_agg(b.player_name || CASE WHEN b.status = 'invited' THEN ' · ' || $2 ELSE '' END, ', ' ORDER BY b.created_at, b.id) AS text
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = s.offering_id
      WHERE b.session_id = ANY($1) AND o.visibility = 'invite' AND b.status IN ('held','invited','confirmed','offered','attended') GROUP BY b.session_id`, [sessionIds, COACH_CALENDAR_COPY.invitedWho])
   const out = new Map(rows.map((r) => [r.sessionId, r.text]))
   const gone = await db.query<{ sessionId: string; names: string }>(
-    `SELECT b.session_id AS "sessionId", string_agg(DISTINCT split_part(b.player_name, ' ', 1), ', ') AS names
+    `SELECT b.session_id AS "sessionId", string_agg(DISTINCT split_part(b.player_name, ' ', 1), ', ' ORDER BY split_part(b.player_name, ' ', 1)) AS names
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = s.offering_id
      WHERE b.session_id = ANY($1) AND o.visibility = 'invite' AND s.status = 'scheduled' AND b.status IN ('cancelled','late_cancelled','declined') GROUP BY b.session_id`, [sessionIds])
   for (const g of gone) if (!out.has(g.sessionId)) out.set(g.sessionId, COACH_CALENDAR_COPY.cancelledBy.replace('{name}', g.names))

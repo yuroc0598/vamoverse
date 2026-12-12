@@ -7,7 +7,7 @@ const all = (over: Partial<Record<PaidMethod['method'], PaidMethod>> = {}): Paid
 ]
 const src = (methods: PaidMethod[], venmoQr: string | null = 'https://venmo.com/u/alex-tennis', zelleQr: string | null = null): PaidSource => ({ venmoQr, zelleQr, methods })
 
-describe('How I get paid rows', () => {
+describe('How you get paid rows', () => {
   it('maps payHow.get methods to titled rows in the server order, with the server summary', () => {
     expect(paidRows(src(all())).map((r) => [r.id, r.title, r.summary, r.on])).toEqual([
       ['venmo', 'Venmo', '@alex-tennis', true], ['zelle', 'Zelle', 'alex@example.test', true], ['card', 'Card', 'Payouts connected', true], ['cash', 'Cash at court', 'On', true],
@@ -39,7 +39,7 @@ describe('unknown methods', () => {
   })
 })
 
-describe('How I get paid entry subtitle', () => {
+describe('How you get paid entry subtitle', () => {
   it('lists the methods that are on, in order, with Cash short', () => {
     expect(paidSubtitle(src(all()), 'No methods')).toBe('Venmo · Zelle · Card · Cash')
     expect(paidSubtitle(src(all({ venmo: m('venmo', false, 'Not set'), card: m('card', false, 'Payouts not connected') })), 'No methods')).toBe('Zelle · Cash')

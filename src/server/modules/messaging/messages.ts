@@ -10,6 +10,7 @@ import { adultVisibleUsers, canSee } from '../discovery/players'
 import { isConnected, notConnected } from '../connections/connections'
 import { CHAT_UPDATE_ACTIONS, CHAT_UPDATE_SECOND_ACTIONS, CONNECT_COPY, MESSAGE_COPY, type ChatUpdateKind } from '@/lib/format'
 import { assignAliases } from './aliases'
+import { reportV3Enabled } from '../app/commands'
 import { memberRef } from './adult-group-ref'
 import { groupSubtitles, groupThreadPresentation, type EventDateSpan } from './subtitles'
 import { mentionSpansFor, type MentionSpan } from './mention-labels'
@@ -88,6 +89,7 @@ export interface ThreadView {
   bookThemIn: { players: Person[] } | null
   canBlock: boolean
   iBlocked: boolean
+  pairBlocked?: boolean
   canReportGroup: boolean
   peer: ThreadPeer | null
   offeringId: string | null
@@ -713,6 +715,7 @@ export async function threadViewOf(db: Db, actor: Actor, convo: Awaited<ReturnTy
     bookThemIn: coach && !blocked ? await bookThemIn(db, convo) : null,
     canBlock: Boolean(blocks && (coach || !blocks.theirs)),
     iBlocked: Boolean(blocks?.mine),
+    ...(direct && reportV3Enabled() && blocks?.mine ? { pairBlocked: true as const } : {}),
     offeringId: convo.offeringId,
     eventId: convo.eventId,
     optionId: null,

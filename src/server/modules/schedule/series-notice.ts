@@ -34,7 +34,7 @@ export async function notifySeries(t: Db, sessionIds: string[], kind: string, ti
        EXISTS (SELECT 1 FROM bookings x WHERE x.session_id = ANY($1) AND x.booked_by_user_id = b.booked_by_user_id AND x.status = 'invited') AS pending,
        (SELECT count(*)::int FROM bookings x WHERE x.session_id = ANY($1) AND x.booked_by_user_id = b.booked_by_user_id AND x.status IN ${OPEN_SQL}) AS count
      FROM bookings b JOIN sessions s ON s.id = b.session_id LEFT JOIN players p ON p.id = b.player_id
-     WHERE b.session_id = ANY($1) AND b.status IN ${OPEN_SQL} ORDER BY b.booked_by_user_id, s.starts_at`, [sessionIds])
+     WHERE b.session_id = ANY($1) AND b.status IN ${OPEN_SQL} ORDER BY b.booked_by_user_id, s.starts_at, b.id`, [sessionIds])
   for (const b of bookers) {
     await enqueue(t, { userId: b.userId, kind, title: title({ you: Boolean(b.you), name: b.name.trim().split(/\s+/)[0] || b.name, pending: b.pending, count: b.count }), body: [extra ? await extra(b.userId) : '', body].filter(Boolean).join(' '), link: bookingPath(b.bookingId), dedupeKey: `series:${tag}:${b.userId}` })
   }
@@ -49,7 +49,7 @@ export async function familiesOf(t: Db, sessionIds: string[]): Promise<Family[]>
     `SELECT b.booked_by_user_id AS "userId", b.id AS "bookingId", (p.user_id = b.booked_by_user_id) AS you, b.player_name AS name, u.display_name AS "providerName"
      FROM bookings b JOIN sessions s ON s.id = b.session_id LEFT JOIN players p ON p.id = b.player_id
      JOIN providers pr ON pr.id = b.provider_id JOIN users u ON u.id = pr.user_id
-     WHERE b.session_id = ANY($1) AND b.status IN ${OPEN_SQL} ORDER BY s.starts_at`, [sessionIds])
+     WHERE b.session_id = ANY($1) AND b.status IN ${OPEN_SQL} ORDER BY s.starts_at, b.id`, [sessionIds])
   const byUser = new Map<string, Family>()
   for (const r of rows) {
     const f = byUser.get(r.userId) ?? { userId: r.userId, bookingIds: [], you: Boolean(r.you), name: r.name.trim().split(/\s+/)[0] || r.name, providerName: r.providerName }
@@ -73,7 +73,7 @@ export async function moneyBackLine(t: Db, family: Family): Promise<string> {
 export async function namesOf(t: Db, userIds: Iterable<string>): Promise<string[]> {
   const ids = [...new Set(userIds)]
   if (!ids.length) return []
-  return (await t.query<{ name: string }>(`SELECT display_name AS name FROM users WHERE id = ANY($1) ORDER BY display_name`, [ids])).map((r) => r.name)
+  return (await t.query<{ name: string }>(`SELECT display_name AS name FROM users WHERE id = ANY($1) ORDER BY display_name, id`, [ids])).map((r) => r.name)
 }
 
 export async function notifyFamilies(t: Db, families: Family[], kind: string, title: (f: Family) => string, body: (f: Family) => Promise<string>, tag: string): Promise<void> {

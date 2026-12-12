@@ -277,7 +277,7 @@ extension APIClientTests {
         await toCode(engine)
         engine.code = "123456"
         _ = await engine.verify()
-        #expect(engine.flow.step == .number && engine.failureLine(context: .start) == "My mobile number changed.")
+        #expect(engine.flow.step == .number && engine.failureLine(context: .start) == "Your mobile number changed.")
     }
 
     @Test @MainActor func resendFollowsTheServerGateAcknowledgesAndNeverOnAnExpiredChallenge() async throws {

@@ -112,7 +112,8 @@ describe('invites.targets: groups', () => {
     const stranger = await coachWorld('Other Coach')
     await makeSeries(stranger, { kind: 'group', title: 'Elsewhere', capacity: 4, audience: 'adults' })
     const result = await targets(coach, mine(maya))
-    expect(result.groups.map((g) => g.title)).toEqual(['Open clinic'])
+    // Invited holds no seat: the Full clinic (Zoe invited, capacity 1) still has a free seat.
+    expect(result.groups.map((g) => g.title)).toEqual(['Open clinic', 'Full clinic'])
     const group = result.groups[0]
     expect(group).toMatchObject({ offeringId: open.offering.id, nextSessionId: open.sessionIds[0], eligible: true })
     expect(Object.keys(group).sort()).toEqual(['eligible', 'nextSessionId', 'nextStartsAt', 'offeringId', 'subtitle', 'title'])

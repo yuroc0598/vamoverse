@@ -8,7 +8,7 @@ type MoneyLedgerPage = LedgerPage<MoneyLedgerRow> & { timezone: string }
 
 export const MONEY_LEDGER_READ_COPY = {
   loading: 'Loading payments…',
-  failed: 'I couldn’t load payments.',
+  failed: 'Couldn’t load payments.',
   incomplete: 'Some payments aren’t shown yet.',
   retry: 'Try again',
   pending: 'Pending',

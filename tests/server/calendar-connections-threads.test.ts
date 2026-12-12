@@ -95,7 +95,7 @@ describe('connection request + Maya–Alex direct thread', () => {
       id: expect.any(String),
       kind: 'payment_remind',
       title: 'Payment',
-      detail: 'I reminded Maya to pay $150 for Winter Break Camp.',
+      detail: 'You reminded Maya to pay $150 for Winter Break Camp.',
       date: 'Nov 30',
       action: { label: 'View payment', path: '/money' },
       secondAction: null,

@@ -1,5 +1,6 @@
 import { closeDb } from '../src/server/db'
 import { seedCalendarFixture } from './calendar-fixture'
+process.env.VAMO_SEED_SILENT = '1'
 
 process.env.LOG_SINK = 'off'
 

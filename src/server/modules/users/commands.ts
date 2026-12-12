@@ -1,6 +1,11 @@
 import { z } from 'zod'
 import { command } from '../../commands/define'
+import { privacyEnabled } from '../app/commands'
 import { maybeOne, tx, updateRow, type Db } from '../../db'
+
+function requirePrivacy(): void {
+  if (!privacyEnabled()) throw fail.forbidden('Privacy switches are not on yet.', { reason: 'privacy_off' })
+}
 import { AppError, fail } from '../../errors'
 import { personName } from '../../schemas'
 import { createProvider } from '../providers/profile'
@@ -31,6 +36,27 @@ async function saveOwnLevel(t: Db, actor: Actor, playsTennis: boolean, level: Le
 }
 
 const ALREADY_SET_UP = 'You’re already set up.'
+
+const privacyLevel = z.enum(['everyone', 'connections', 'none'])
+type PrivacyLevel = z.output<typeof privacyLevel>
+
+const PRIVACY_COLS = { findByName: 'name_searchable', findByUsername: 'find_by_username', findByPhone: 'find_by_phone', findByEmail: 'find_by_email' } as const
+
+async function isJunior(db: Db, userId: string): Promise<boolean> {
+  // Juniors hold guardian-linked player rows, never user accounts; a login
+  // without adult confirmation is treated as a minor here.
+  return Boolean(await maybeOne(db,
+    `SELECT 1 FROM users WHERE id = $1 AND adult_confirmed_at IS NULL`, [userId]))
+}
+
+async function readPrivacy(db: Db, userId: string) {
+  const [row] = await db.query<{ findByName: PrivacyLevel; findByUsername: PrivacyLevel; findByPhone: PrivacyLevel; findByEmail: PrivacyLevel }>(
+    `SELECT name_searchable AS "findByName", find_by_username AS "findByUsername", find_by_phone AS "findByPhone", find_by_email AS "findByEmail" FROM users WHERE id = $1`, [userId])
+  if (!row) throw fail.notFound('Account')
+  const kids = await db.query<{ name: string }>(
+    `SELECT display_name AS name FROM players WHERE guardian_user_id = $1 AND removed_at IS NULL ORDER BY display_name, id`, [userId])
+  return { ...row, hasJunior: kids.length > 0, juniorNames: kids.map((k) => k.name) }
+}
 
 export const userCommands = {
   'account.me': command({
@@ -88,7 +114,7 @@ export const userCommands = {
         if (input.notifyEmail && !(await maybeOne<{ email: string | null }>(t, `SELECT email FROM users WHERE id = $1`, [actor.userId]))?.email) {
           throw fail.badRequest(ME_TABS_COPY.emailRequired, { reason: 'email_required', field: 'email' })
         }
-        await updateRow(t, 'users', actor.userId, { notify_email: input.notifyEmail, notify_sms: input.notifySms, notify_push: input.notifyPush, timezone: input.timezone, find_visibility: input.findVisibility, city: input.city, about_me: aboutMe })
+        await updateRow(t, 'users', actor.userId, { notify_email: input.notifyEmail, notify_sms: input.notifySms, notify_push: input.notifyPush, timezone: input.timezone, find_visibility: input.findVisibility, ...(input.findVisibility !== undefined ? { name_searchable: input.findVisibility, find_by_username: input.findVisibility, find_by_phone: input.findVisibility, find_by_email: input.findVisibility } : {}), city: input.city, about_me: aboutMe })
         if (input.showNameInNewGroups !== undefined) await setShowNameInNewGroups(t, actor, input.showNameInNewGroups)
         if (input.username) await setUsername(t, actor.userId, input.username)
         if (input.displayName) await renamePlayer(t, actor.playerId, input.displayName)
@@ -97,8 +123,39 @@ export const userCommands = {
     },
   }),
 
-  'account.suggestUsername': command({
-    summary: 'A free @username made from a name, to pre-fill sign-up or Me. Kids have no username.',
+  'me.privacy.get': command({
+    summary: 'Who can find you: per-channel switches (name, phone, email). Only you can see this.',
+    access: 'user',
+    mutates: false,
+    input: z.object({}),
+    run: ({ actor, db }) => {
+      requirePrivacy()
+      return readPrivacy(db, actor.userId)
+    },
+  }),
+
+  'me.privacy.set': command({
+    summary: 'Set who can find you per channel. Juniors cap at connections (a guardian never widens to everyone).',
+    access: 'user',
+    mutates: true,
+    input: z.object({ findByName: privacyLevel.optional(), findByUsername: privacyLevel.optional(), findByPhone: privacyLevel.optional(), findByEmail: privacyLevel.optional() }),
+    run: async ({ actor, db }, input) => {
+      requirePrivacy()
+      const patch: Record<string, PrivacyLevel> = {}
+      for (const [key, col] of Object.entries(PRIVACY_COLS)) {
+        const v = input[key as keyof typeof input]
+        if (v !== undefined) patch[col] = v
+      }
+      if (!Object.keys(patch).length) return readPrivacy(db, actor.userId)
+      if (Object.values(patch).includes('everyone') && await isJunior(db, actor.userId)) {
+        throw fail.forbidden('Juniors can be found by connections at most.', { reason: 'junior_cap' })
+      }
+      await updateRow(db, 'users', actor.userId, patch)
+      return readPrivacy(db, actor.userId)
+    },
+  }),
+
+  'account.suggestUsername': command({    summary: 'A free @username made from a name, to pre-fill sign-up or Me. Kids have no username.',
     access: 'user',
     levelGate: 'exempt',
     mutates: false,

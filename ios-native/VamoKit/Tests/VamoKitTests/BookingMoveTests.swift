@@ -37,15 +37,15 @@ struct BookingMoveTests {
 
     @Test func sheetCopyMatchesTheMock() {
         #expect(BookingReschedule.subtitle(coach: "Alex", childFirstName: "Leo") == "Alex’s availability Leo isn’t already in.")
-        #expect(BookingReschedule.subtitle(coach: "Alex", childFirstName: nil) == "Alex’s availability I’m not already in.")
+        #expect(BookingReschedule.subtitle(coach: "Alex", childFirstName: nil) == "Alex’s availability you're not already in.")
         #expect(BookingReschedule.emptyText(coach: "Alex") == "Alex has no other availability for this. Message Alex to find one.")
         #expect(BookingReschedule.messageLabel(coach: "Alex") == "Message Alex")
     }
 
     @Test func confirmAndToastCopyMatchesTheMock() {
         #expect(BookingReschedule.confirmTitle(dayText: "Wed, Dec 3", timeText: "9:00 AM – 10:00 AM") == "Move to Wed, Dec 3, 9:00 AM – 10:00 AM?")
-        #expect(BookingReschedule.confirmBody(currentDay: "Mon, Dec 1", isPaid: true, coach: "Alex") == "My Mon, Dec 1 spot opens up for others. My payment moves over. Alex is told.")
-        #expect(BookingReschedule.confirmBody(currentDay: "Mon, Dec 1", isPaid: false, coach: "Alex") == "My Mon, Dec 1 spot opens up for others. Alex is told.")
+        #expect(BookingReschedule.confirmBody(currentDay: "Mon, Dec 1", isPaid: true, coach: "Alex") == "Your Mon, Dec 1 spot opens up for others. My payment moves over. Alex is told.")
+        #expect(BookingReschedule.confirmBody(currentDay: "Mon, Dec 1", isPaid: false, coach: "Alex") == "Your Mon, Dec 1 spot opens up for others. Alex is told.")
         #expect(BookingReschedule.movedToast(dayText: "Wed, Dec 3", coach: "Alex") == "Moved to Wed, Dec 3. Alex is told.")
         #expect(BookingReschedule.movedBanner(fromDay: "Mon, Dec 1", coach: "Alex") == "Moved here from Mon, Dec 1. Alex was told.")
     }

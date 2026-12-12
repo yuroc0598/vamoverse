@@ -65,6 +65,7 @@ public enum AppLink: Hashable, Sendable {
     case crew
     case students
     case invite
+    case aiConnect
     case publicEdit
     case myPageEdit
     case prices
@@ -181,6 +182,7 @@ public enum AppLink: Hashable, Sendable {
         case "myPageEdit": return .myPageEdit
         case "students": return .students
         case "invite": return .invite
+        case "connectAgents": return .aiConnect
         case "prices": return .prices
         case "cancelRules": return .cancelRules
         case "student": return params["id"].map { .student(id: $0) }
@@ -252,6 +254,7 @@ public enum AppLink: Hashable, Sendable {
         case .crew: "/crew"
         case .students: "/students"
         case .invite: "/crew"
+        case .aiConnect: "/connect"
         case .publicEdit: "/me/public-page"
         case .myPageEdit: "/me/my-page/edit"
         case .prices: "/me/prices"

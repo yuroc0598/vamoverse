@@ -53,7 +53,7 @@ describe('Me: r4 light profile band and flat groups', () => {
     expect(m).not.toContain('lucide-camera')
     expect(m).not.toContain('aria-label="Your photo"')
     expect(m).toContain('data-log="me.publicPage"')
-    expect(m).toContain('aria-label="Open my public page"')
+    expect(m).toContain('aria-label="Open your public page"')
     expect(m).not.toContain('data-log="me.editName"')
     const maya = await makeUser('Maya Chen')
     const player = await html(maya.userId)
@@ -138,7 +138,7 @@ describe('Me: r4 light profile band and flat groups', () => {
       expect(m.indexOf('>When and where<')).toBeGreaterThan(-1)
       expect(m.indexOf('>When and where<')).toBeLessThan(m.indexOf('>Current<'))
       expect(m).toContain('href="/calendar"')
-      expect(m).toContain('>Set when I’m available<')
+      expect(m).toContain('>Set when you’re available<')
       for (const href of ['/settings/payouts', '/me/prices', '/me/cancel-rules']) expect(m).toContain(`href="${href}?from=${origin}"`)
       expect(m.indexOf(`href="/me/prices?from=${origin}"`)).toBeGreaterThan(m.indexOf('>Current<'))
     }

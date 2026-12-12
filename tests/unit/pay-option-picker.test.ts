@@ -13,10 +13,10 @@ const render = (props: Partial<React.ComponentProps<typeof PayOptionPicker>> = {
 const legend = (markup: string) => markup.match(/<legend[^>]*>([^<]*)<\/legend>/)?.[1]
 
 describe('the booking payment picker default heading', () => {
-  it('reads How I’ll pay, in first person, with the same typographic apostrophe the screen already used', () => {
-    expect(legend(render())).toBe('How I’ll pay')
-    expect(render()).not.toContain('How you’ll pay')
-    expect(render()).not.toContain('How you&#x27;ll pay')
+  it('reads How you’ll pay, in first person, with the same typographic apostrophe the screen already used', () => {
+    expect(legend(render())).toBe('How you’ll pay')
+    expect(render()).not.toContain('How I’ll pay')
+    expect(render()).not.toContain('How I&#x27;ll pay')
   })
 
   it('still lets a caller pass its own heading, so an override is shown exactly as given', () => {
@@ -58,7 +58,7 @@ describe('the callers keep the screens they had', () => {
     expect(format).toContain("method_required: 'Choose how you’ll pay.'")
     expect(format).toContain("howPay: 'How will you pay?'")
     expect(format).toContain("title: 'How you get paid'")
-    expect(source('src/components/pay-option-picker.tsx').match(/How I’ll pay/g)).toHaveLength(1)
-    expect(source('src/components/pay-option-picker.tsx')).not.toContain('How you’ll pay')
+    expect(source('src/components/pay-option-picker.tsx').match(/How you’ll pay/g)).toHaveLength(1)
+    expect(source('src/components/pay-option-picker.tsx')).not.toContain('How I’ll pay')
   })
 })

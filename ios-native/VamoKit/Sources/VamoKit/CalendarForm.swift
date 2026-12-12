@@ -25,9 +25,9 @@ public struct PrivateNote: Sendable, Equatable, CustomStringConvertible, CustomD
 
 public enum BlockCopy {
     public static let title = "Block this time"
-    public static let once = "Blocked. My page skips it."
+    public static let once = "Blocked. Your page skips it."
     public static let justThisDay = "Just this day."
-    public static let notePlaceholder = "Note (only I can see it)"
+    public static let notePlaceholder = "Note (only you can see it)"
     public static let onceLabel = "Once"
     public static let weeklyLabel = "Weekly"
     public static let untilLabel = "Until (optional)"
@@ -49,7 +49,7 @@ public enum BlockCopy {
         return "\(weekdaysShort[parts.weekday]), \(months[parts.month - 1]) \(parts.day)"
     }
 
-    public static func subtitle(date: String) -> String? { shortDate(date).map { "\($0). People can’t book me then." } }
+    public static func subtitle(date: String) -> String? { shortDate(date).map { "\($0). People can’t book you then." } }
 
     public static func repeatSummary(date: String, until: String?) -> String? {
         guard let parts = parts(date) else { return nil }
@@ -59,7 +59,7 @@ public enum BlockCopy {
         return "Every \(name) until \(end)."
     }
 
-    public static func weekly(date: String, until: String?) -> String? { repeatSummary(date: date, until: until).map { "\($0) My page skips it." } }
+    public static func weekly(date: String, until: String?) -> String? { repeatSummary(date: date, until: until).map { "\($0) Your page skips it." } }
 }
 
 public enum CalendarWriteRequest: Sendable, Equatable {

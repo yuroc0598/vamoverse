@@ -7,15 +7,15 @@ struct ChangeMobileCopyTests {
 
     @Test func theApprovedStringsAreExact() {
         #expect(C.title == "Change mobile number" && C.verifyTitle == "Verify mobile number" && C.currentLabel == "Current mobile")
-        #expect(C.helper == "I’ll verify my new number before it replaces my current one.")
+        #expect(C.helper == "Your new number is verified before it replaces your current one.")
         #expect(C.numberLabel == "New mobile number" && C.passwordLabel == "Current password" && C.send == "Send code" && C.sendNew == "Send new code")
         #expect(C.codeLabel == "Verification code" && C.codePlaceholder == "6-digit code" && C.verify == "Verify number" && C.resend == "Resend code" && C.edit == "Edit number")
         #expect(C.requesting == "Requesting code…" && C.verifying == "Verifying…" && C.codeRequested == "Code requested.")
-        #expect(C.checkProfile == "Check Profile" && C.signInAgain == "Sign in again" && C.updated == "My mobile number was updated.")
+        #expect(C.checkProfile == "Check Profile" && C.signInAgain == "Sign in again" && C.updated == "Your mobile number was updated.")
         #expect(C.enter("(415) 555-0199") == "Enter the code for (415) 555-0199.")
         #expect(C.invalidNumber == "Enter a valid mobile number with area code." && C.unsupportedNumber == C.invalidNumber, "one line for invalid format and unsupported region")
         #expect(C.wrongPassword == "That current password didn’t match." && C.wrongCode == "That code didn't match." && C.expired == "Code expired.")
-        #expect(C.reauth == "Sign in again to continue." && C.unconfirmed == "Couldn't confirm the change." && C.changedElsewhere == "My mobile number changed.")
+        #expect(C.reauth == "Sign in again to continue." && C.unconfirmed == "Couldn't confirm the change." && C.changedElsewhere == "Your mobile number changed.")
     }
 
     @Test func noApprovedLineStillOffersAnICanClause() {

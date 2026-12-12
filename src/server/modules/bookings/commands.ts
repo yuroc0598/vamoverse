@@ -1,5 +1,5 @@
 import { processingFeeCents } from '@/lib/fees'
-import { requireCanReach, requireNotBlocked } from '../clients/blocks'
+import { requireCanReach, requireNotBlocked, requireReportPairNotBlocked } from '../clients/blocks'
 import { requireCanTakeBookings } from '../providers/setup'
 import { z } from 'zod'
 import { PAY_METHODS, SENT_METHODS } from '@/lib/pay-methods'
@@ -13,6 +13,13 @@ import { fail } from '../../errors'
 import { isoDate, optionalText } from '../../schemas'
 import { runEffects } from '../payments/settlement'
 import { coachBusyAt, requireOwnSession, requireSession, type SessionView } from '../schedule/sessions'
+import { getOffering } from '../schedule/offerings'
+import { holdForPhone, inviteToLessons, playerWithPhone, textInvite } from '../schedule/phone-invites'
+import { isBlocked, eitherBlocked, requirePairNotBlocked, providerUserId } from '../clients/blocks'
+import { phoneInviteAllowed } from '../discovery/players'
+import { reportV3Enabled } from '../app/commands'
+import { isConnected, requireConnectedPlayer } from '../connections/connections'
+import { normalizePhone } from '../users/accounts'
 import { lessonsNoun } from '../schedule/series-notice'
 import { enqueue } from '../notifications/outbox'
 import type { Actor } from '../users/accounts'
@@ -107,7 +114,7 @@ export const bookingCommands = {
         ? await db.query<{ id: string; playerId: string; status: string }>(
           `SELECT b.id, b.player_id AS "playerId", b.status FROM bookings b JOIN players p ON p.id = b.player_id
            WHERE b.session_id = $1 AND (b.booked_by_user_id = $2 OR p.user_id = $2 OR p.guardian_user_id = $2)
-           ORDER BY b.created_at DESC`, [sessionId, actor.userId])
+           ORDER BY b.created_at DESC, b.id DESC`, [sessionId, actor.userId])
         : []
       if (!mine.length && actor?.providerId !== session.providerId) await assertCanSee(db, session, actor)
       const payOptions = payOptionsFor(session)
@@ -151,6 +158,7 @@ export const bookingCommands = {
       const target = await requireSession(db, input.sessionId)
       const providerId = target.providerId
       await requireNotBlocked(db, providerId, actor.userId)
+      if (reportV3Enabled()) await requirePairNotBlocked(db, actor.userId, await providerUserId(db, providerId))
       await requireCanTakeBookings(db, providerId, target.priceCents)
       const useCredit = input.useCredit && target.priceCents > 0
         && (!input.method || await prepaidBalance(db, actor.userId, target) > 0)
@@ -296,6 +304,9 @@ export const bookingCommands = {
       const booking = await requirePlayerSide(db, actor, bookingId, token, 'accept')
       if (booking.playerId) requireLevel((await getPlayer(db, booking.playerId))!)
       await requireNotBlocked(db, booking.providerId, booking.bookedByUserId)
+      if (reportV3Enabled()) {
+        await requirePairNotBlocked(db, booking.bookedByUserId, await providerUserId(db, booking.providerId))
+      }
       const seriesPrice = allInSeries
         ? (await db.query<{ top: number }>(`SELECT COALESCE(max(b.price_cents), 0)::int AS top FROM bookings b JOIN sessions s ON s.id = b.session_id
             WHERE b.offering_id = $1 AND b.player_id IS NOT DISTINCT FROM $2 AND b.status = 'invited' AND s.status = 'scheduled' AND s.starts_at > $3::timestamptz`, [booking.offeringId, booking.playerId, businessNow()]))[0].top
@@ -306,7 +317,7 @@ export const bookingCommands = {
         await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [booking.providerId])
         const ids = series
           ? (await t.query<{ id: string }>(`SELECT b.id FROM bookings b JOIN sessions s ON s.id = b.session_id
-              WHERE b.offering_id = $1 AND b.player_id = $2 AND b.status = 'invited' AND s.status = 'scheduled' AND s.starts_at > $3::timestamptz ORDER BY s.starts_at FOR UPDATE OF b`, [booking.offeringId, booking.playerId, businessNow()])).map((r) => r.id)
+              WHERE b.offering_id = $1 AND b.player_id = $2 AND b.status = 'invited' AND s.status = 'scheduled' AND s.starts_at > $3::timestamptz ORDER BY s.starts_at, b.id FOR UPDATE OF b`, [booking.offeringId, booking.playerId, businessNow()])).map((r) => r.id)
           : [bookingId]
         let checkout: string | null = null
         const done: SessionView[] = []
@@ -385,7 +396,7 @@ export const bookingCommands = {
       }
       await requireCanReach(db, actor.providerId, player.userId ?? player.guardianUserId!)
       const sessionIds = allFuture
-        ? (await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at >= $2 ORDER BY starts_at`, [first.offeringId, first.startsAt])).map((r) => r.id)
+        ? (await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at >= $2 ORDER BY starts_at, id`, [first.offeringId, first.startsAt])).map((r) => r.id)
         : [sessionId]
       const results: { sessionId: string; status: string; bookingId?: string; startsAt?: string; priceCents?: number; reason?: string; message?: string }[] = []
       const quiet = sessionIds.length > 1
@@ -412,6 +423,64 @@ export const bookingCommands = {
       const head = !added ? null : allFuture && added > 1 ? TOLD_COPY.addedTo.replace('{name}', player.displayName).replace('{n}', String(added)).replace('{lessons}', 'lessons') : TOLD_COPY.added.replace('{name}', player.displayName)
       const message = [head, added && invited ? TOLD_COPY.needsConfirm.replace('{who}', confirmer) : null, ...skipped].filter(Boolean).join(' ')
       return { added, results, message }
+    },
+  }),
+
+  'bookings.invite': command({
+    summary: 'Invite a client-list player to one session: a pending ‘Invited’ row on the roster; they Accept (join + pay like a booking) or Decline in chat. Repeat call returns the same pending booking.',
+    access: 'provider',
+    mutates: true,
+    input: z.object({ sessionId: z.string(), playerId: z.string() }),
+    run: async ({ actor, db }, { sessionId, playerId }) => {
+      const first = await requireOwnSession(db, actor.providerId, sessionId)
+      const player = await getPlayer(db, playerId)
+      if (!player || !(await isClientOf(db, actor.providerId, playerId))) throw fail.notFound('Student')
+      await requireConnectedPlayer(db, actor.providerId, player.id)
+      await requireReportPairNotBlocked(db, await providerUserId(db, actor.providerId), player.userId ?? player.guardianUserId!)
+      await requireCanReach(db, actor.providerId, player.userId ?? player.guardianUserId!)
+      const [existing] = await db.query<{ id: string; status: string }>(
+        `SELECT id, status FROM bookings WHERE session_id = $1 AND player_id = $2 AND status NOT IN ('cancelled', 'expired', 'declined')`,
+        [sessionId, playerId])
+      if (existing) {
+        if (existing.status !== 'invited') throw fail.conflict('They’re already on this session.', { reason: 'already_booked' })
+        return { bookingId: existing.id, status: 'invited' as const, sessionId }
+      }
+      const offering = await getOffering(db, first.offeringId)
+      if (!offering) throw fail.notFound('Session')
+      const placed = await tx((t) => inviteToLessons(t, offering, player, [sessionId], true))
+      if (!placed) throw fail.conflict('Couldn’t invite them to this session.', { reason: 'invite_failed' })
+      return { bookingId: placed.id, status: placed.status, sessionId }
+    },
+  }),
+
+  'bookings.invitePhone': command({
+    summary: 'Text a one-time session invite to a phone number: pending ‘Invited’ row once they join; cancel with clients.removeInvite. Recurring series are refused (seriesScoped:false) — phone holds are offering-scoped in 6.6.',
+    access: 'provider',
+    mutates: true,
+    input: z.object({ sessionId: z.string(), phone: z.string().trim().min(7).max(32), name: optionalText(80) }),
+    run: async ({ actor, db }, { sessionId, phone: rawPhone, name }) => {
+      const first = await requireOwnSession(db, actor.providerId, sessionId)
+      const phone = normalizePhone(rawPhone)
+      if (!phone) throw fail.badRequest('Enter a valid phone number.', { reason: 'invalid_phone' })
+      const label = name?.trim() || phone
+      const offering = await getOffering(db, first.offeringId)
+      if (!offering) throw fail.notFound('Session')
+      const oneTime = !offering.repeatWeekdays?.length && offering.slotsPerDay === 1
+      if (!oneTime) throw fail.badRequest('Phone invites are for one-time sessions.', { reason: 'series_not_supported', seriesScoped: false })
+      const account = await playerWithPhone(db, phone)
+      const blocked = account ? (await isBlocked(db, actor.providerId, account.userId!)) || (await eitherBlocked(db, actor.userId, account.userId!)) : false
+      if (account?.userId && !(await phoneInviteAllowed(db, actor.userId, actor.providerId, account.userId))) {
+        throw fail.forbidden('They can’t be reached by phone invites.', { reason: 'not_visible' })
+      }
+      if (account?.userId && reportV3Enabled()) await requirePairNotBlocked(db, actor.userId, account.userId)
+      const connected = account && !blocked ? await isConnected(db, actor.userId, account.userId!) : false
+      const inviteId = await tx(async (t) => {
+        const held = await holdForPhone(t, actor.providerId, offering.id, phone, label, connected)
+        if (connected && account) await inviteToLessons(t, offering, { ...account, displayName: label }, [sessionId], true)
+        return held
+      })
+      if (!connected) await textInvite(db, inviteId, account?.userId ?? null)
+      return { inviteId, seriesScoped: false as const }
     },
   }),
 

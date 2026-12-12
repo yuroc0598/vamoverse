@@ -13,7 +13,7 @@ public enum AccountFields {
     public static let emailRule = "Enter a valid email."
     public static let emailForNotifications = "Add an email in Profile to get emails."
     public static let cityTooLong = "Use 80 characters or fewer."
-    public static let notConfirmed = "I couldn’t confirm that change."
+    public static let notConfirmed = "Couldn’t confirm that change."
     public static let notSaved = "That change didn’t go through."
 
     public static func normalizedName(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }

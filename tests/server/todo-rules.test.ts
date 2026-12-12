@@ -49,7 +49,7 @@ describe('To do holds only what the person must act on now', () => {
     await as(maya)('bookings.create', { sessionId: a.sessionIds[0], method: 'cash' })
     await as(maya)('bookings.create', { sessionId: b.sessionIds[0], method: 'venmo' })
     const cards = await payCards(maya)
-    expect(cards.map((c) => c.text)).toEqual([`I need to pay Alex $25 for Cardio on ${dayOf(6)}.`])
+    expect(cards.map((c) => c.text)).toEqual([`You need to pay Alex $25 for Cardio on ${dayOf(6)}.`])
   })
 
   it('never puts the viewer’s own name in their own item, but keeps a kid’s name for the parent', async () => {
@@ -59,7 +59,7 @@ describe('To do holds only what the person must act on now', () => {
     const mia = (await as(dave)('family.addJunior', { displayName: 'Mia Kim', birthDate: `${new Date().getUTCFullYear() - 10}-03-03`, guardianConsent: true, level: { tier: 'green_ball' } }))!
     await as(dave)('bookings.create', { sessionId, playerIds: [mia.id], method: 'venmo' })
     const [card] = await payCards(dave)
-    expect(card.text).toBe(`I need to pay Alex $30 for Mia’s Juniors on ${dayOf(5)}.`)
+    expect(card.text).toBe(`You need to pay Alex $30 for Mia’s Juniors on ${dayOf(5)}.`)
     expect(card.text).not.toContain('Dave')
 
     const own = await makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 6000, methods: ['venmo'], repeatWeekdays: null, startDate: daysFromToday(6) })
@@ -67,7 +67,7 @@ describe('To do holds only what the person must act on now', () => {
     await as(maya)('bookings.create', { sessionId: own.sessionIds[0], method: 'venmo' })
     const mine = (await payCards(maya)).map((c) => c.text)
     expect(mine).toHaveLength(1)
-    expect(mine[0]).toBe(`I need to pay Alex $60 for Clinic on ${dayOf(6)}.`)
+    expect(mine[0]).toBe(`You need to pay Alex $60 for Clinic on ${dayOf(6)}.`)
     expect(mine[0]).not.toMatch(/Maya|\(/)
   })
 
@@ -85,9 +85,9 @@ describe('To do holds only what the person must act on now', () => {
     await as(dave)('bookings.create', { sessionId: owned.sessionIds[0], playerIds: [mia.id], method: 'venmo' })
     await as(dave)('bookings.create', { sessionId: camp.sessionIds[0], playerIds: [mia.id, leo.id], method: 'venmo' })
     const texts = (await payCards(dave)).map((c) => c.text)
-    expect(texts).toContain(`I need to pay Alex $35 for Leo’s Junior Development (10–14) on ${dayOf(5)}.`)
-    expect(texts).toContain(`I need to pay Alex $30 for Mia’s Clinic on ${dayOf(6)}.`)
-    expect(texts.filter((t) => t.includes('Camp Day'))).toEqual([expect.stringMatching(new RegExp(`^I need to pay Alex \\$50 for Camp Day \\((Mia and Leo|Leo and Mia)\\) on ${dayOf(7)}\\.$`))])
+    expect(texts).toContain(`You need to pay Alex $35 for Leo’s Junior Development (10–14) on ${dayOf(5)}.`)
+    expect(texts).toContain(`You need to pay Alex $30 for Mia’s Clinic on ${dayOf(6)}.`)
+    expect(texts.filter((t) => t.includes('Camp Day'))).toEqual([expect.stringMatching(new RegExp(`^You need to pay Alex \\$50 for Camp Day \\((Mia and Leo|Leo and Mia)\\) on ${dayOf(7)}\\.$`))])
     expect(texts.some((t) => /Mia’s Mia’s|Leo’s Leo’s/.test(t))).toBe(false)
   })
 
@@ -111,7 +111,7 @@ describe('To do holds only what the person must act on now', () => {
     await db.query(`UPDATE bookings SET player_id = $2 WHERE id = $1`, [lent.id, other.playerId])
     const texts = (await payCards(dave)).map((c) => c.text)
     const find = (title: string) => texts.filter((t) => t.includes(title))
-    expect(find('Solo Clinic')).toEqual([`I need to pay Alex $30 for Mia’s Solo Clinic on ${dayOf(6)}.`])
+    expect(find('Solo Clinic')).toEqual([`You need to pay Alex $30 for Mia’s Solo Clinic on ${dayOf(6)}.`])
     expect(find('Twin Camp')).toHaveLength(1)
     expect(find('Twin Camp')[0]).not.toContain('’s')
     expect(find('Family Camp')).toHaveLength(1)
@@ -137,10 +137,10 @@ describe('To do holds only what the person must act on now', () => {
     await as(dave)('bookings.create', { sessionId: mine.sessionIds[0], method: 'venmo' })
     const texts = (await payCards(dave)).map((c) => c.text).sort()
     expect(texts).toEqual([
-      `I need to pay Alex $35 for Mia’s Junior Development (10–14) on ${dayOf(7)}.`,
-      `I need to pay Alex $70 for a private lesson on ${dayOf(8)}.`,
-      `I need to pay Alex $80 for Mia’s Private Lesson Pro on ${dayOf(6)}.`,
-      `I need to pay Alex $90 for Mia’s private lesson on ${dayOf(5)}.`,
+      `You need to pay Alex $35 for Mia’s Junior Development (10–14) on ${dayOf(7)}.`,
+      `You need to pay Alex $70 for a private lesson on ${dayOf(8)}.`,
+      `You need to pay Alex $80 for Mia’s Private Lesson Pro on ${dayOf(6)}.`,
+      `You need to pay Alex $90 for Mia’s private lesson on ${dayOf(5)}.`,
     ].sort())
   })
 
@@ -192,8 +192,8 @@ describe('a Pay To do says who is paid and on which day, from the booked session
     await setStart(la.sessionIds[0], '2026-12-04T03:30:00Z', 'America/Los_Angeles')
     await setStart(tokyo.sessionIds[0], '2026-12-03T20:30:00Z', 'Asia/Tokyo')
     const texts = Object.fromEntries((await payCards(maya)).map((c) => [c.path.split('?')[0], c.text]))
-    expect(texts[`/b/${a.booking.id}`]).toBe('I need to pay Alex $90 for a private lesson on Thu, Dec 3.')
-    expect(texts[`/b/${b.booking.id}`]).toBe('I need to pay Alex $60 for Clinic on Fri, Dec 4.')
+    expect(texts[`/b/${a.booking.id}`]).toBe('You need to pay Alex $90 for a private lesson on Thu, Dec 3.')
+    expect(texts[`/b/${b.booking.id}`]).toBe('You need to pay Alex $60 for Clinic on Fri, Dec 4.')
   })
 
   it('keeps two payable bookings of the same class on the same weekday distinct by their own dates, and each keeps its amount and target', async () => {
@@ -206,8 +206,8 @@ describe('a Pay To do says who is paid and on which day, from the booked session
     const second = await as(dave)('bookings.create', { sessionId: two.sessionIds[0], playerIds: [leo.id], method: 'venmo' })
     const cards = await payCards(dave)
     expect(cards.map((c) => c.text).sort()).toEqual([
-      `I need to pay Alex $35 for Leo’s Junior Development on ${dayOf(5)}.`,
-      `I need to pay Alex $35 for Leo’s Junior Development on ${dayOf(12)}.`,
+      `You need to pay Alex $35 for Leo’s Junior Development on ${dayOf(5)}.`,
+      `You need to pay Alex $35 for Leo’s Junior Development on ${dayOf(12)}.`,
     ].sort())
     expect(dayOf(5).split(',')[0]).toBe(dayOf(12).split(',')[0])
     expect(dayOf(5)).not.toBe(dayOf(12))
@@ -223,8 +223,8 @@ describe('a Pay To do says who is paid and on which day, from the booked session
     await as(maya)('bookings.create', { sessionId: priv.sessionIds[0], method: 'venmo' })
     await as(maya)('bookings.create', { sessionId: group.sessionIds[0], method: 'venmo' })
     expect((await payCards(maya)).map((c) => c.text).sort()).toEqual([
-      `I need to pay Alex $90 for a private lesson on ${dayOf(5)}.`,
-      `I need to pay Alex $60 for group lesson on ${dayOf(6)}.`,
+      `You need to pay Alex $90 for a private lesson on ${dayOf(5)}.`,
+      `You need to pay Alex $60 for group lesson on ${dayOf(6)}.`,
     ].sort())
   })
 
@@ -275,8 +275,8 @@ describe('a Pay To do says who is paid and on which day, from the booked session
     await as(maya)('bookings.create', { sessionId: a.sessionIds[0], method: 'venmo' })
     await as(maya)('bookings.create', { sessionId: b.sessionIds[0], method: 'venmo' })
     expect((await payCards(maya)).map((c) => c.text).sort()).toEqual([
-      `I need to pay {amount} $60 for {date} Clinic on ${dayOf(6)}.`,
-      `I need to pay {amount} $70 for {what} & $& Clinic on ${dayOf(7)}.`,
+      `You need to pay {amount} $60 for {date} Clinic on ${dayOf(6)}.`,
+      `You need to pay {amount} $70 for {what} & $& Clinic on ${dayOf(7)}.`,
     ].sort())
   })
 
@@ -289,7 +289,7 @@ describe('a Pay To do says who is paid and on which day, from the booked session
     expect(booked.booking.status).toBe('held')
     const cards = await payCards(maya)
     expect(cards).toHaveLength(1)
-    expect(cards[0].text).toMatch(new RegExp(`^I need to pay \\$\\d+\\.\\d\\d for Cardio on ${dayOf(6).replace(/\./g, '\\.')}\\.$`))
+    expect(cards[0].text).toMatch(new RegExp(`^You need to pay \\$\\d+\\.\\d\\d for Cardio on ${dayOf(6).replace(/\./g, '\\.')}\\.$`))
     expect(cards[0].text).not.toContain('Alex')
     expect(cards[0].person).toBeNull()
   })

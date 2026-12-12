@@ -13,7 +13,7 @@ const buttonAttrs = (m: string, label: string): string | null => new RegExp(`<bu
 const enabled = (m: string, label: string) => { const attrs = buttonAttrs(m, label); return attrs !== null && !attrs.includes('disabled=""') }
 const disabled = (m: string, label: string) => { const attrs = buttonAttrs(m, label); return attrs !== null && attrs.includes('disabled=""') }
 
-describe('My connections', () => {
+describe('Your connections', () => {
   it('lists people with an explicit checked state, a count, Continue disabled at zero and a working Cancel', () => {
     const none = html(state())
     expect(none).toContain(`>${C.myConnections}<`)
@@ -47,7 +47,7 @@ describe('My connections', () => {
   })
 
   it('shows the selection-gone notice on the picker and disables the controls while sending or locked', () => {
-    expect(html(state({ notice: 'selection_gone' }))).toContain('One of my selections is no longer available. I can go back to choose again.')
+    expect(html(state({ notice: 'selection_gone' }))).toContain('One of your selections is no longer available. You can go back to choose again.')
     const sending = html(state({ selected: ['u1'], phase: 'sending' }))
     expect(count(sending, 'disabled=""')).toBeGreaterThanOrEqual(4)
   })
@@ -80,7 +80,7 @@ describe('Name the group', () => {
 
   it('shows the exact definite-refusal copy while the draft stays editable', () => {
     const m = html(naming({ name: 'Sunday hitters', phase: 'refused' }))
-    expect(m).toContain('Couldn’t create the group. My draft is still here.')
+    expect(m).toContain('Couldn’t create the group. Your draft is still here.')
     expect(m).not.toContain('readOnly')
     expect(m).not.toContain('readonly')
     expect(m).toContain('Create group')
@@ -88,8 +88,8 @@ describe('Name the group', () => {
 
   it('keeps the unknown outcome apart: its own copy, a locked draft, the identical retry and an explicit discard, no Create', () => {
     const m = html(naming({ name: 'Sunday hitters', phase: 'uncertain', locked: true, retryable: true }))
-    expect(m).toContain('Couldn’t confirm whether the group was created. My draft is still here.')
-    expect(m).not.toContain('Couldn’t create the group. My draft is still here.')
+    expect(m).toContain('Couldn’t confirm whether the group was created. Your draft is still here.')
+    expect(m).not.toContain('Couldn’t create the group. Your draft is still here.')
     expect(m).toContain('readOnly')
     expect(m).toContain('>Discard draft<')
     expect(m).not.toContain('>Create group<')

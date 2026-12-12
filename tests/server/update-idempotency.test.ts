@@ -47,7 +47,7 @@ describe('the same action twice posts one update line per kind', () => {
     const when = `${datedAt(sess.startsAt, sess.timezone)} at 5 PM`
     expect(await bodies()).toEqual([
       { audience: 'coach', body: `Dave booked Noah’s private lesson for ${when}.`, title: 'Booking confirmed' },
-      { audience: 'others', body: `I booked Noah’s private lesson with Alex for ${when}.`, title: 'Booking confirmed' },
+      { audience: 'others', body: `You booked Noah’s private lesson with Alex for ${when}.`, title: 'Booking confirmed' },
     ])
 
     const from = new Date(new Date(sess.startsAt).getTime() - 3600_000)
@@ -57,24 +57,24 @@ describe('the same action twice posts one update line per kind', () => {
     const movedTitle = `${wkd(from, sess.timezone)} lesson moved`
     const moved = await bodies('booking_moved')
     expect(moved).toEqual([
-      { audience: 'coach', body: `I moved Noah’s private lesson from 4 to 5 PM on ${datedAt(sess.startsAt, sess.timezone)}.`, title: movedTitle },
-      { audience: 'others', body: `Alex moved Noah’s lesson to 5 PM ${datedAt(sess.startsAt, sess.timezone)}. Can I make it?`, title: movedTitle },
+      { audience: 'coach', body: `You moved Noah’s private lesson from 4 to 5 PM on ${datedAt(sess.startsAt, sess.timezone)}.`, title: movedTitle },
+      { audience: 'others', body: `Alex moved Noah’s lesson to 5 PM ${datedAt(sess.startsAt, sess.timezone)}.`, title: movedTitle },
     ])
 
     await postBookingCancelledUpdate(db, lite, session)
     await postBookingCancelledUpdate(db, lite, session)
     expect(await count()).toBe(6)
 
-    await postInviteUpdate(db, lite, { providerId: coach.providerId, providerName: 'Alex Rivera', title: 'Private lesson' })
-    await postInviteUpdate(db, lite, { providerId: coach.providerId, providerName: 'Alex Rivera', title: 'Private lesson' })
+    await postInviteUpdate(db, lite, { providerId: coach.providerId, providerName: 'Alex Rivera', kind: 'private' as const, title: 'Private lesson', startsAt: sess.startsAt, timezone: sess.timezone })
+    await postInviteUpdate(db, lite, { providerId: coach.providerId, providerName: 'Alex Rivera', kind: 'private' as const, title: 'Private lesson', startsAt: sess.startsAt, timezone: sess.timezone })
     expect(await count()).toBe(8)
 
     await postPaymentSentUpdate(db, lite, { providerId: coach.providerId, providerName: 'Alex Rivera', kind: 'private', title: 'Private lesson' }, 9000, 'venmo')
     await postPaymentSentUpdate(db, lite, { providerId: coach.providerId, providerName: 'Alex Rivera', kind: 'private', title: 'Private lesson' }, 9000, 'venmo')
     expect(await count()).toBe(10)
     expect(await bodies('payment_sent')).toEqual([
-      { audience: 'coach', body: 'Dave says they sent $90 by Venmo for private lesson. Did I get it?', title: 'Payment' },
-      { audience: 'others', body: 'I sent $90 · waiting for Alex.', title: 'Payment' },
+      { audience: 'coach', body: 'Dave says they sent $90 by Venmo for private lesson.', title: 'Payment' },
+      { audience: 'others', body: 'You sent $90 · waiting for Alex.', title: 'Payment' },
     ])
 
     await postWaitlistUpdate(db, lite, { providerId: coach.providerId, title: 'Private lesson' }, 2)
@@ -108,6 +108,6 @@ describe('the same action twice posts one update line per kind', () => {
     await postPaymentReceivedUpdate(db, lite, session, 9000)
     const stored = await db.query<{ audience: string; body: string }>(
       `SELECT audience, body FROM messages WHERE conversation_id = $1 AND kind = 'update' AND update_kind = 'payment_received' ORDER BY audience`, [threadId])
-    expect(stored).toEqual([{ audience: 'coach', body: 'I marked it received.' }])
+    expect(stored).toEqual([{ audience: 'coach', body: 'You marked it received.' }])
   })
 })

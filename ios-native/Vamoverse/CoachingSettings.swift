@@ -3,11 +3,11 @@ import VamoKit
 
 enum CoachingChrome {
     static let courtsTitle = "Home courts"
-    static let courtsNote = "These show first when I create a lesson or make time available."
+    static let courtsNote = "These show first when you create a lesson or make time available."
     static let courtsUnavailable = "Home courts aren’t available here."
     static let renameTitle = "Rename court"
     static let gapTitle = "Time between lessons"
-    static let gapNote = "Time I keep free between back-to-back lessons."
+    static let gapNote = "Time you keep free between back-to-back lessons."
     static let gapUnavailable = "Time between lessons isn’t available here."
 }
 
@@ -379,7 +379,7 @@ private struct CoachingCancelContent: View {
 
     var body: some View {
         ScrollView {
-            SageCopy { Text("How late I allow free cancellation, and what I charge after that.") }
+            SageCopy { Text("How late you allow free cancellation, and what you charge after that.") }
                 .padding(.horizontal, 16)
                 .padding(.top, 12)
                 .accessibilityIdentifier("coaching.cancel.note")

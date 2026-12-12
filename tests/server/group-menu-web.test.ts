@@ -131,8 +131,8 @@ describe('Settings (group): Notifications, Show name, Who can post, Leave', () =
     expect(html).toContain('>Settings<')
     expect(html).toContain(`href="/messages/${w.threadId}/info/notifications"`)
     expect(html).toContain('data-log="chatInfo.showName"')
-    expect(html).toMatch(/role="switch"[^>]*data-log="chatInfo\.showName"[^>]*>(<span[^>]*>)?Show my name and photo in this group</)
-    expect(html).not.toContain('>Show my name and photo<')
+    expect(html).toMatch(/role="switch"[^>]*data-log="chatInfo\.showName"[^>]*>(<span[^>]*>)?Show your name and photo in this group</)
+    expect(html).not.toContain('>Show your name and photo<')
     expect(html).not.toContain('chatInfo.mode')
     expect(html).not.toContain('chatInfo.mute"')
     expect(html).not.toContain('chatInfo.block')
@@ -156,7 +156,7 @@ describe('Settings (group): Notifications, Show name, Who can post, Leave', () =
     expect(html.indexOf('data-log="chatInfo.notifications"')).toBeLessThan(html.indexOf('data-log="chatInfo.posting"'))
   })
 
-  it('shows the current mode on the Who can send messages row, then offers Everyone before Only me on its own screen with Back to Settings', async () => {
+  it('shows the current mode on the Who can send messages row, then offers Everyone before Only you on its own screen with Back to Settings', async () => {
     const w = await world()
     const page = await posting(w.coach.userId, w.threadId)
     expect(page).toContain('>Who can send messages<')
@@ -164,12 +164,12 @@ describe('Settings (group): Notifications, Show name, Who can post, Leave', () =
     expect(page).toContain('role="radiogroup"')
     expect(page.indexOf('data-log="chatInfo.mode.chat"')).toBeLessThan(page.indexOf('data-log="chatInfo.mode.announcement"'))
     expect(page).toMatch(/role="radio" aria-checked="true"[^>]*data-log="chatInfo\.mode\.chat"[^>]*>.*?<svg[^>]*lucide-check[^>]*>.*?<span>Everyone<\/span><\/button>/)
-    expect(page).toMatch(/role="radio" aria-checked="false"[^>]*data-log="chatInfo\.mode\.announcement"[^>]*><span[^>]*><\/span><span>Only me<\/span><\/button>/)
+    expect(page).toMatch(/role="radio" aria-checked="false"[^>]*data-log="chatInfo\.mode\.announcement"[^>]*><span[^>]*><\/span><span>Only you<\/span><\/button>/)
     await as(w.coach)('messages.setMode', { threadId: w.threadId, mode: 'announcement' })
     const after = await posting(w.coach.userId, w.threadId)
-    expect(after).toMatch(/aria-checked="true"[^>]*data-log="chatInfo\.mode\.announcement"[^>]*>.*?<svg[^>]*lucide-check[^>]*>.*?<span>Only me<\/span><\/button>/)
+    expect(after).toMatch(/aria-checked="true"[^>]*data-log="chatInfo\.mode\.announcement"[^>]*>.*?<svg[^>]*lucide-check[^>]*>.*?<span>Only you<\/span><\/button>/)
     expect(after).toMatch(/aria-checked="false"[^>]*data-log="chatInfo\.mode\.chat"[^>]*><span[^>]*><\/span><span>Everyone<\/span><\/button>/)
-    expect(await settings(w.coach.userId, w.threadId)).toMatch(/<a [^>]*data-log="chatInfo\.posting"[^>]*><span[^>]*>Who can send messages<\/span><span class="contents"><span[^>]*>Only me<\/span><svg/)
+    expect(await settings(w.coach.userId, w.threadId)).toMatch(/<a [^>]*data-log="chatInfo\.posting"[^>]*><span[^>]*>Who can send messages<\/span><span class="contents"><span[^>]*>Only you<\/span><svg/)
   })
 
   it('refuses the posting screen to a member, a stranger, a signed-out visitor and a 1:1', async () => {
@@ -231,7 +231,7 @@ describe('Settings (group): Notifications, Show name, Who can post, Leave', () =
     expect(html).not.toMatch(/\bclay-|text-red-700|bg-gray-/)
   })
 
-  it('draws the posting screen on the Emerald page with one Back to Settings, the settled title, and Everyone then Only me as bordered rows with a leading circle and an emerald selected row', async () => {
+  it('draws the posting screen on the Emerald page with one Back to Settings, the settled title, and Everyone then Only you as bordered rows with a leading circle and an emerald selected row', async () => {
     const w = await world()
     const page = await posting(w.coach.userId, w.threadId)
     expect(page).toContain('data-ep-page')

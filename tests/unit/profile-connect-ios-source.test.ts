@@ -22,6 +22,6 @@ describe('profile Add / Requested (280)', () => {
     expect(profile).toContain('"Waiting for \\(first) to accept."')
     expect(profile).toContain('EPModalTitleBand(title: "Add \\(first)")')
     expect(profile).toContain('.accessibilityIdentifier("player.sendRequest")')
-    expect(profile).toContain('"Request sent. I\'m connected when \\(first) accepts."')
+    expect(profile).toContain('"Request sent. You’ll be connected when \\(first) accepts."')
   })
 })

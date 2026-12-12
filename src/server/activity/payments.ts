@@ -24,7 +24,7 @@ export async function recordProcessorEvent(db: Db, eventId: string, event: Proce
     if (!key) return
     const [p] = await db.query<PaymentRow>(
       `SELECT id, payer_user_id AS "userId", purpose, amount_cents AS "amountCents", booking_id AS "bookingId", registration_id AS "registrationId", package_purchase_id AS "packagePurchaseId"
-         FROM payments WHERE ${byIntent ? 'payment_intent_id' : 'id'} = $1 ORDER BY created_at LIMIT 1`, [key])
+         FROM payments WHERE ${byIntent ? 'payment_intent_id' : 'id'} = $1 ORDER BY created_at, id LIMIT 1`, [key])
     if (!p) return
     recordEvent({
       source, name, userId: p.userId, requestId: eventId, ok: true,

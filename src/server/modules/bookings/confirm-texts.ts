@@ -132,7 +132,7 @@ function toldText(rows: PayerRow[]): string {
 
 export async function cancelConfirmText(db: Db, session: { id: string; title: string; startsAt: Date; timezone: string }): Promise<string> {
   const rows = await db.query<PayerRow>(
-    `SELECT ${MONEY_ROW_SQL} FROM bookings b JOIN users u ON u.id = b.booked_by_user_id WHERE b.session_id = $1 AND b.status IN ${OPEN_SQL} ORDER BY b.created_at`, [session.id])
+    `SELECT ${MONEY_ROW_SQL} FROM bookings b JOIN users u ON u.id = b.booked_by_user_id WHERE b.session_id = $1 AND b.status IN ${OPEN_SQL} ORDER BY b.created_at, b.id`, [session.id])
   const head = fill(CANCEL_COPY.confirm, { title: session.title, date: formatDateTime(session.startsAt, session.timezone, { hour: undefined, minute: undefined }) })
   if (!rows.length) return `${head} ${CANCEL_COPY.nobody}`
   return [head, ...moneyLines(rows), toldText(rows)].join(' ')
@@ -141,7 +141,7 @@ export async function cancelConfirmText(db: Db, session: { id: string; title: st
 export async function rainOutConfirmText(db: Db, sessionIds: string[], dayText: string, later: boolean): Promise<string> {
   const rows = await db.query<PayerRow>(
     `SELECT ${MONEY_ROW_SQL} FROM bookings b JOIN users u ON u.id = b.booked_by_user_id JOIN sessions s ON s.id = b.session_id
-     WHERE b.session_id = ANY($1) AND b.status IN ${OPEN_SQL} ORDER BY s.starts_at, b.created_at`, [sessionIds])
+     WHERE b.session_id = ANY($1) AND b.status IN ${OPEN_SQL} ORDER BY s.starts_at, b.created_at, b.id`, [sessionIds])
   const n = sessionIds.length
   const head = fill(later ? CANCEL_COPY.rainOutLater : n === 1 ? CANCEL_COPY.rainOutOne : n === 2 ? CANCEL_COPY.rainOutTwo : CANCEL_COPY.rainOutAll, { n, date: dayText })
   if (!rows.length) return `${head} ${CANCEL_COPY.nobody}`

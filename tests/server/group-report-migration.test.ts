@@ -35,6 +35,10 @@ const REVERT = [
   `ALTER TABLE message_reports DROP CONSTRAINT message_reports_target_type_check`,
   `ALTER TABLE message_reports DROP COLUMN target_type`,
   `ALTER TABLE message_reports ALTER COLUMN reported_user_id SET NOT NULL`,
+  // 0149 (Report v3) also touches message_reports; revert it to reach the pre-0074 shape.
+  `ALTER TABLE message_reports DROP COLUMN status`,
+  // 0152 (Report back-compat) also touches message_reports; revert it too.
+  `ALTER TABLE message_reports DROP COLUMN client_shape`,
 ]
 
 class RolledBack extends Error {}
@@ -49,7 +53,12 @@ describe('0074 on a database that already holds person reports', () => {
       expect(preShape).not.toEqual(postShape)
       const later = files.slice(files.indexOf(THIS) + 1)
       expect(later[0]).toBe('0075_phone_change_challenges.sql')
-      for (const file of later) expect(readFileSync(join(DIR, file), 'utf8')).not.toContain('message_reports')
+      for (const file of later) {
+        // 0149 legitimately extends message_reports (Report v3 review status + evidence table).
+        // 0152 legitimately extends message_reports (Report back-compat client_shape flag).
+        if (file === '0149_report_v3.sql' || file === '0150_report_evidence_rls.sql' || file === '0152_report_client_shape.sql') continue
+        expect(readFileSync(join(DIR, file), 'utf8')).not.toContain('message_reports')
+      }
 
       const coach = await makeProvider('Alex Rivera')
       const [maya, sam] = [await makeUser('Maya Chen'), await makeUser('Sam Okafor')]
@@ -71,11 +80,16 @@ describe('0074 on a database that already holds person reports', () => {
         expect(before.map((r) => r.conversation_id)).toEqual([direct, direct, null, null])
 
         for (const statement of statementsOf(THIS)) await t.query(statement)
+        // 0149 (Report v3) also touches message_reports; restore it to reach the full post shape.
+        await t.query(`ALTER TABLE message_reports ADD COLUMN status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','reviewed','actioned','dismissed'))`)
+        // 0152 (Report back-compat) also touches message_reports; restore it too.
+        await t.query(`ALTER TABLE message_reports ADD COLUMN client_shape text NOT NULL DEFAULT 'v3' CHECK (client_shape IN ('v3','legacy'))`)
 
         expect(await shape((sql) => t.query(sql))).toEqual(postShape)
         const after = await t.query<Record<string, unknown>>(`SELECT * FROM message_reports ORDER BY id`)
         expect(after.map((r) => r.target_type)).toEqual(['user', 'user', 'user', 'user'])
-        expect(after.map(({ target_type: _t, ...rest }) => rest)).toEqual(before)
+        // 0149 adds status with DEFAULT 'pending', 0152 adds client_shape: strip both alongside target_type for the row comparison.
+        expect(after.map(({ target_type: _t, status: _s, client_shape: _c, ...rest }) => rest)).toEqual(before)
 
         await t.query(`INSERT INTO message_reports (id, reporter_user_id, reported_user_id, reason) VALUES ('rpt_old5', $1, $2, 'free text')`, [maya.userId, coach.userId])
         expect(await t.query(`SELECT target_type FROM message_reports WHERE id = 'rpt_old5'`)).toEqual([{ target_type: 'user' }])

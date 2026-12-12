@@ -14,7 +14,7 @@ import { enqueue } from '../notifications/outbox'
 import type { Actor } from '../users/accounts'
 import { ageOn, effectiveBirthDate, playerRatings, type Rating } from '../users/players'
 import type { Tier } from '@/lib/format'
-import { eventSpan, REG_OWED_SQL, type EventRow } from './events'
+import { eventSpan, REG_OWED_SQL, requireEventRow, type EventRow } from './events'
 import { registrationPath, verifyRegistrationToken } from './links'
 import { partnerLinkFor } from './pairing'
 import { paidFixes, type OutsideMethod, type PaidFix, markPaidWaysFor } from '../payments/paid-fix'
@@ -63,6 +63,24 @@ const owedSql = REG_OWED_SQL
 
 const CLOSED_STATUSES: readonly string[] = ['cancelled', 'withdrawn', 'expired', 'declined']
 
+export interface RosterSpots { taken: number; invited: number; waitlist: number; capacity: number | null }
+
+export async function rosterSpots(db: Db, eventId: string, optionId?: string): Promise<RosterSpots> {
+  const event = await requireEventRow(db, eventId)
+  const [counts] = await db.query<{ taken: number; invited: number; waitlist: number }>(
+    `SELECT count(*) FILTER (WHERE r.status IN ('held','confirmed','offered'))::int AS taken,
+       count(*) FILTER (WHERE r.status = 'invited')::int AS invited,
+       count(*) FILTER (WHERE r.status = 'waitlisted')::int AS waitlist
+     FROM event_registrations r WHERE r.event_id = $1 AND ($2::text IS NULL OR r.option_id = $2) AND r.status <> 'expired'`,
+    [eventId, optionId ?? null])
+  let capacity: number | null = event.capacity
+  if (optionId) {
+    const [o] = await db.query<{ capacity: number | null }>(`SELECT capacity FROM event_options WHERE id = $1`, [optionId])
+    capacity = o?.capacity ?? event.capacity
+  }
+  return { taken: counts?.taken ?? 0, invited: counts?.invited ?? 0, waitlist: counts?.waitlist ?? 0, capacity }
+}
+
 export async function listRegistrations(db: Db, event: EventRow, opts: { optionId?: string; canManageMoney: boolean; canMove: boolean; canWithdraw: boolean; canAttendance: boolean; canRunDraw?: boolean }): Promise<RegistrationRowView[]> {
   const span = await eventSpan(db, event.id)
   const rows = await db.query<RawRow>(
@@ -81,13 +99,13 @@ export async function listRegistrations(db: Db, event: EventRow, opts: { optionI
        (SELECT COALESCE(sum(p.refund_requested_cents + p.fee_refund_requested_cents), 0) FROM payments p WHERE p.registration_id = r.id)::int AS "cardBackCents",
        (SELECT COALESCE(sum(p.fee_refund_requested_cents), 0) FROM payments p WHERE p.registration_id = r.id)::int AS "cardFeeBackCents",
        (SELECT mo.label FROM event_registration_changes c JOIN event_registrations n ON n.id = c.after->>'registrationId' JOIN event_options mo ON mo.id = n.option_id
-          WHERE c.registration_id = r.id AND c.kind = 'move' ORDER BY c.at DESC LIMIT 1) AS "movedToLabel"
+          WHERE c.registration_id = r.id AND c.kind = 'move' ORDER BY c.at DESC, c.id DESC LIMIT 1) AS "movedToLabel"
      FROM event_registrations r JOIN event_options o ON o.id = r.option_id LEFT JOIN players p ON p.id = r.player_id
      LEFT JOIN event_registrations pr ON pr.id = r.partner_registration_id
      JOIN users u ON u.id = r.booked_by_user_id LEFT JOIN event_waivers w ON w.id = r.waiver_id
      WHERE r.event_id = $1 AND ($2::text IS NULL OR r.option_id = $2) AND r.status NOT IN ('expired')
      ORDER BY CASE r.status WHEN 'confirmed' THEN 0 WHEN 'held' THEN 1 WHEN 'offered' THEN 1 WHEN 'waitlisted' THEN 2 ELSE 3 END,
-       r.waitlisted_at NULLS FIRST, r.created_at`, [event.id, opts.optionId ?? null])
+       r.waitlisted_at NULLS FIRST, r.created_at, r.id`, [event.id, opts.optionId ?? null])
   const marks = await db.query<{ registrationId: string; dayId: string; status: 'present' | 'absent' }>(
     `SELECT a.registration_id AS "registrationId", a.event_day_id AS "dayId", a.status FROM event_attendance a
      JOIN event_registrations r ON r.id = a.registration_id WHERE r.event_id = $1`, [event.id])
@@ -198,7 +216,7 @@ export async function attendanceFor(db: Db, event: EventRow, dayId: string): Pro
     `SELECT r.id AS "registrationId", r.player_name AS "playerName", p.guardian_user_id IS NOT NULL AS junior, NOT r.photo_consent AS "noPhotos", a.status
      FROM event_registrations r JOIN event_options o ON o.id = r.option_id LEFT JOIN players p ON p.id = r.player_id
      LEFT JOIN event_attendance a ON a.registration_id = r.id AND a.event_day_id = $2
-     WHERE r.event_id = $1 AND $2 = ANY(${regDaysSql('r', 'o')}) AND r.status = 'confirmed' ORDER BY r.player_name`, [event.id, dayId])
+     WHERE r.event_id = $1 AND $2 = ANY(${regDaysSql('r', 'o')}) AND r.status = 'confirmed' ORDER BY r.player_name, r.id`, [event.id, dayId])
   return { day, rows, timezone: event.timezone }
 }
 
@@ -306,7 +324,7 @@ export async function myRegistrations(db: Db, actor: Actor, scope: 'upcoming' | 
     `SELECT ${REGISTRATION_COLUMNS}, (SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = r.event_id) AS "lastEndsAt"
      ${REGISTRATION_FROM} LEFT JOIN players p ON p.id = r.player_id
      WHERE (r.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1) AND r.status <> 'expired'
-     ORDER BY r.created_at DESC LIMIT 100`, [actor.userId])
+     ORDER BY r.created_at DESC, r.id DESC LIMIT 100`, [actor.userId])
   const now = businessNow().getTime()
   return rows.filter((r) => {
     const upcoming = new Date(r.lastEndsAt).getTime() > now && ['held', 'confirmed', 'waitlisted', 'offered'].includes(r.status)
@@ -325,7 +343,7 @@ export async function listOwedRegistrations(db: Db, providerId: string): Promise
        (SELECT count(*) FROM payment_reminders p WHERE p.registration_id = r.id AND NOT p.skipped)::int AS "remindersSent"
      FROM event_registrations r JOIN events e ON e.id = r.event_id
        LEFT JOIN players pl ON pl.id = r.player_id JOIN users ub ON ub.id = r.booked_by_user_id
-     WHERE r.provider_id = $1 AND ${owedSql} ORDER BY "firstDay" DESC LIMIT 100`, [providerId])
+     WHERE r.provider_id = $1 AND ${owedSql} ORDER BY "firstDay" DESC, r.id DESC LIMIT 100`, [providerId])
   return rows.map(({ sentMethod, sentAt, sentCents, sentBackCents, notReceivedAt, timezone, payerName, methods, paymentStatus, ...r }) => {
     const claim = { sentMethod, sentAt, sentCents, sentBackCents, notReceivedAt }
     const sentClaim = sentClaimOf(claim)

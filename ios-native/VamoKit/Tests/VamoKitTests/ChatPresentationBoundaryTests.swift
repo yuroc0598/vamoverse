@@ -559,7 +559,7 @@ struct ChatPresentationBoundaryTests {
         #expect(wrappers.contains("private func refresh(initiatedBy initiating: GroupContext? = nil) async {\n        _ = await refreshResult(initiatedBy: initiating)\n    }"), "the Void wrapper discards the result")
         #expect(wrappers.components(separatedBy: "await refreshResult(").count - 1 == 2 && screen.components(separatedBy: "refreshResult(").count - 1 == 3)
         #expect(screen.components(separatedBy: "refreshAccepted(").count - 1 == 2 && screen.components(separatedBy: "recover: { await refreshAccepted(initiatedBy: $0) }) { initiating in await refresh(initiatedBy: initiating) }").count - 1 == 1)
-        let directScreen = String(screen[(try #require(screen.range(of: "DirectSettingsScreen(threadId: threadId, thread: conversation.thread, mute: $muteState) {"))).lowerBound...].prefix(160))
+        let directScreen = String(screen[(try #require(screen.range(of: "DirectSettingsScreen(threadId: threadId, thread: conversation.thread, messages: conversation.messages, mute: $muteState) {"))).lowerBound...].prefix(160))
         #expect(directScreen.contains("{ initiating in await refresh(initiatedBy: initiating) }") && !directScreen.contains("refreshAccepted") && !directScreen.contains("recover:"))
         let clear = try #require(screen.range(of: "private func clearConversation() {"))
         let clearBody = String(screen[clear.upperBound...].prefix(400))

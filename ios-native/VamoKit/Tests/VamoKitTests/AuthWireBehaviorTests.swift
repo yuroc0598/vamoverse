@@ -190,7 +190,7 @@ actor WireTokens {
             var result: Result<AuthSignedIn, APIError>
             do throws(APIError) { result = .success(try await CodeFlowGateway.complete(client(), token: token, name: "Alex", password: "correct horse")) } catch { result = .failure(error) }
             _ = flow.finishComplete(ticket, result)
-            #expect(WireStub.requests.count == 1 && flow.unansweredToken == "tok.sig" && flow.step == .details(token) && flow.message == "I couldn’t continue. Try again.", "\(label): no automatic replay, still on the step")
+            #expect(WireStub.requests.count == 1 && flow.unansweredToken == "tok.sig" && flow.step == .details(token) && flow.message == "Couldn’t continue. Try again.", "\(label): no automatic replay, still on the step")
             ticket = flow.beginComplete(nameFilled: true, passwordFilled: true, now: Self.now)!
             always(.recorded("complete_replay_sign_up_unavailable"))
             do throws(APIError) { result = .success(try await CodeFlowGateway.complete(client(), token: token, name: "Alex", password: "correct horse")) } catch { result = .failure(error) }

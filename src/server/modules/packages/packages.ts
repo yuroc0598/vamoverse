@@ -84,7 +84,7 @@ const USABLE_PACK_SQL = `k.active AND cardinality(k.kinds) > 0 AND (NOT (k.kinds
 
 export async function listPackages(db: Db, providerId: string, opts: { activeOnly?: boolean } = {}): Promise<Package[]> {
   return (await db.query<PackageRow>(
-    `SELECT ${PACKAGE_COLUMNS} FROM packages k WHERE k.provider_id = $1 AND k.deleted_at IS NULL ${opts.activeOnly ? `AND ${USABLE_PACK_SQL}` : ''} ORDER BY k.price_cents`, [providerId])).map(withFee)
+    `SELECT ${PACKAGE_COLUMNS} FROM packages k WHERE k.provider_id = $1 AND k.deleted_at IS NULL ${opts.activeOnly ? `AND ${USABLE_PACK_SQL}` : ''} ORDER BY k.price_cents, k.id`, [providerId])).map(withFee)
 }
 
 export async function getPackage(db: Db, packageId: string): Promise<Package | null> {
@@ -171,5 +171,5 @@ export async function creditBalance(db: Db, ownerUserId: string, providerId: str
 export async function listPurchases(db: Db, where: { ownerUserId?: string; providerId?: string }): Promise<PackagePurchase[]> {
   return db.query<PackagePurchase>(
     `${PURCHASE_SELECT} WHERE pp.status IN ('active','refunded') AND ($1::text IS NULL OR pp.owner_user_id = $1) AND ($2::text IS NULL OR pp.provider_id = $2)
-     ORDER BY pp.created_at DESC LIMIT 200`, [where.ownerUserId ?? null, where.providerId ?? null])
+     ORDER BY pp.created_at DESC, pp.id DESC LIMIT 200`, [where.ownerUserId ?? null, where.providerId ?? null])
 }

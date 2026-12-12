@@ -508,9 +508,9 @@ struct OfferingForm<Header: View>: View {
                 hi: Binding(get: { form.ageMax ?? AgeRange.max }, set: { form.setAge(lo: form.ageMin ?? AgeRange.min, hi: $0) }),
                 identifier: "offering.ages")
             Picker("Who can see it", selection: $form.visibility) {
-                Text("Anyone with my page link").tag("public")
-                Text("Only my students").tag("clients")
-                Text("Only players I add").tag("invite")
+                Text("Anyone with your page link").tag("public")
+                Text("Only your students").tag("clients")
+                Text("Only players you add").tag("invite")
             }
             }
         } header: { SageCopy {

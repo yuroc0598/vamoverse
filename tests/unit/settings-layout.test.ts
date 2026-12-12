@@ -3,7 +3,8 @@ import { canAddFirstChild, FIRST_CHILD_HREF, meGroupRows, privacyItems, settings
 
 const labels = {
   account: 'Account', profile: 'Profile', password: 'Password', privacy: 'Privacy', general: 'General', notifications: 'Notifications', calendarSync: 'Calendar sync',
-  addChild: 'Add my child', termsPrivacy: 'Terms & privacy', helpHeading: 'Help', help: 'Help & support', signOut: 'Sign out', deleteAccount: 'Delete account',
+  addChild: 'Add your child', termsPrivacy: 'Terms & privacy', helpHeading: 'Help', help: 'Help & support', signOut: 'Sign out', deleteAccount: 'Delete account',
+  connectAgent: null,
 }
 const row = (key: string) => ({ key })
 const keys = (items: { kind: string; key?: string }[]) => items.map((i) => (i.kind === 'link' ? i.key : i.kind))

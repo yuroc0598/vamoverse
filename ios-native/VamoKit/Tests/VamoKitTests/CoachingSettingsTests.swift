@@ -87,8 +87,8 @@ struct CoachingSettingsTests {
     @Test(.enabled(if: !CoachingSettingsTests.source("CoachingSettings.swift").isEmpty)) func theCoachingScreensMatchTheMockFrames() {
         let settings = Self.source("CoachingSettings.swift")
         #expect(settings.contains("static let courtsTitle = \"Home courts\"") && settings.contains("static let gapTitle = \"Time between lessons\"") && settings.contains("static let renameTitle = \"Rename court\""))
-        #expect(settings.contains("These show first when I create a lesson or make time available."))
-        #expect(settings.contains("Time I keep free between back-to-back lessons."))
+        #expect(settings.contains("These show first when you create a lesson or make time available."))
+        #expect(settings.contains("Time you keep free between back-to-back lessons."))
         #expect(settings.contains("\"coaching.courts.up.\\(court.id)\"") && settings.contains("\"coaching.courts.down.\\(court.id)\""))
         #expect(settings.contains("\"coaching.courts.rename.\\(court.id)\"") && settings.contains("\"coaching.courts.remove.\\(court.id)\""))
         #expect(settings.contains("NavigationLink(value: AppLink.renameCourt(id: court.id))"))

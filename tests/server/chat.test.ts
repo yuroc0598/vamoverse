@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, tx } from '@/server/db'
 import { postSystemMessage } from '@/server/modules/messaging/system'
 import { parseDayTime } from '@/server/modules/messaging/book-draft'
@@ -12,7 +12,8 @@ import { as } from '../helpers/run'
 import type { Actor } from '@/server/modules/users/accounts'
 import type { ProviderActor } from '@/server/commands/define'
 
-beforeEach(resetDb)
+beforeEach(async () => { vi.stubEnv('VAMO_REPORT_V3', '0'); await resetDb() })
+afterEach(() => { vi.unstubAllEnvs() })
 
 const addKid = (parent: Actor, name: string) =>
   as(parent)('family.addJunior', { displayName: name, birthDate: '2014-03-03', guardianConsent: true, level: { tier: 'green_ball' } })
@@ -99,14 +100,18 @@ describe('1:1s need a connection', () => {
     expect((await directs(coach))[0]).not.toHaveProperty('question')
   })
 
-  it('lets the coach block and report; a blocked person can’t message, join or book, and Unblock undoes it', async () => {
+  it('lets the coach report without blocking, and block separately; a blocked person can’t message, join or book, and Unblock undoes it', async () => {
     const coach = await makeProvider('Alex Rivera')
     const spam = await makeUser('Spam')
     await as(spam)('clients.join', { code: await inviteCode(coach) })
     const { threadId } = await as(spam)('messages.start', { providerId: coach.providerId })
     await as(spam)('messages.send', { threadId, body: 'buy now' })
-    expect(await as(coach)('messages.report', { threadId, reason: 'Selling things' })).toEqual({ reported: true, blocked: true })
+    expect(await as(coach)('messages.report', { threadId, reason: 'Selling things' })).toEqual({ reported: true, blocked: false })
     expect(await db.query(`SELECT reason FROM message_reports`)).toEqual([{ reason: 'Selling things' }])
+    expect(await db.query(`SELECT 1 FROM provider_blocks`)).toEqual([])
+    expect(await db.query(`SELECT 1 FROM user_blocks`)).toEqual([])
+    await as(spam)('messages.send', { threadId, body: 'still here' })
+    expect(await as(coach)('messages.block', { threadId })).toEqual({ blocked: true })
     const blocked = { code: 'forbidden', message: 'Alex Rivera isn’t taking bookings or messages from you.' }
     await expect(as(spam)('messages.send', { threadId, body: 'hello?' })).rejects.toMatchObject(blocked)
     await expect(as(spam)('messages.start', { providerId: coach.providerId })).rejects.toMatchObject(blocked)
@@ -290,7 +295,7 @@ describe('groups', () => {
     await expect(as(dave)('messages.leave', { threadId })).rejects.toMatchObject({ code: 'conflict' })
   })
 
-  it('shows other families as made-up names, never real names or kids, unless they turn on Show my name', async () => {
+  it('shows other families as made-up names, never real names or kids, unless they turn on Show your name', async () => {
     const coach = await makeProvider('Alex Rivera')
     const { offering, sessionIds: [sessionId] } = await juniorGroup(coach)
     const [dave, ana] = [await makeUser('Dave Chen'), await makeUser('Ana Ruiz')]

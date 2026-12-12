@@ -126,7 +126,7 @@ describe('Me: provider Share my page QR entry', () => {
   })
 
   it('without a drawable QR the link and both actions remain', () => {
-    const body = renderToStaticMarkup(createElement(ProviderShareBody, { url: 'http://localhost:3000/p/alex', text: 'Book a lesson with me on Vamoverse: http://localhost:3000/p/alex', qr: null }))
+    const body = renderToStaticMarkup(createElement(ProviderShareBody, { url: 'http://localhost:3000/p/alex', text: 'Book a lesson on Vamoverse: http://localhost:3000/p/alex', qr: null }))
     expect(body).not.toContain('role="img"')
     expect(body).toContain('value="http://localhost:3000/p/alex"')
     expect(body).toContain('>Copy link<')

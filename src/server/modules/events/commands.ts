@@ -1,6 +1,8 @@
 import { optionDaysText, REGISTRATION_STATUS_LABELS } from '@/lib/events-format'
 import { requireCanTakeBookings } from '../providers/setup'
-import { requireNotBlocked } from '../clients/blocks'
+import { requireNotBlocked, requirePairNotBlocked, providerUserId } from '../clients/blocks'
+import { phoneInviteAllowed } from '../discovery/players'
+import { reportV3Enabled } from '../app/commands'
 import { closeCheckouts } from '../payments/core'
 import { z } from 'zod'
 import { PAY_METHODS, SENT_METHODS } from '@/lib/pay-methods'
@@ -23,6 +25,8 @@ import { listCourts } from '../providers/courts'
 import { requireProvider } from '../providers/profile'
 import { createThreadRowsInTx, settleAliases } from '../messaging/messages'
 import type { Actor } from '../users/accounts'
+import { normalizePhone } from '../users/accounts'
+import { textInvite } from '../schedule/phone-invites'
 import { listFamily } from '../users/players'
 import {
   audienceBlocker, createBlocker, createEvent, eventInput, eventUpdateInput, MAX_DIVISION_CAPACITY, MAX_EVENT_CAPACITY, MAX_OPTIONS,
@@ -33,16 +37,16 @@ import { campQuote, campQuoteInput } from './quote'
 import { MAX_ORDER_PLAYERS, orderSummary } from '../payments/orders'
 import { registrationPath } from './links'
 import {
-  admitRegistration, cancelEventDay, cancelRegistration, cancelSignupDay, cancelWholeEvent, getRegistration, inviteToOption, moveRegistration, promoteEventWaitlist, moveTargets, register, registerOrder, registrationView, removeRegistration,
+  admitRegistration, cancelEventDay, cancelInvite, cancelRegistration, cancelSignupDay, cancelWholeEvent, getRegistration, holdEventPhoneInvite, inviteToOption, moveRegistration, playerForVerifiedPhone, promoteEventWaitlist, moveTargets, register, registerOrder, registrationView, removeRegistration, remindInvite,
   requireRegistration, settleOutside, unsettleOutside, changeRegistrationPaidMethod, markRegistrationNotPaid, withdrawRegistration, type DirectRefund, type SignupDayCancelOutcome,
 } from './registrations'
-import { attendanceFor, listRegistrations, markAttendance, myRegistrations, registrationAccess, registrationDetail, registrationsCsv } from './signups'
+import { attendanceFor, listRegistrations, markAttendance, myRegistrations, registrationAccess, registrationDetail, registrationsCsv, remindRegistration, rosterSpots } from './signups'
 import { markRegistrationSent, registrationRefundSent } from './sent'
 import { inviteHost, leaveEvent, removeHost, respondHost } from './hosts'
 import { eventSchedule, findEvents, hostingEvents, range } from './lists'
 import { businessNow, fixtureBusinessNow } from '../../business-clock'
 import { nextMatchFor, publicName, requireDivision } from './draws'
-import { eventDetail, eventPublic, hostAccess, listDays, permissionsFor, signupCount, toEventCard, type EventPermissions, type HostAccess } from './views'
+import { eventDetail, eventPublic, hostAccess, listDays, listOptions, permissionsFor, signupCount, toEventCard, type EventPermissions, type HostAccess } from './views'
 
 type Need = 'creator' | 'host' | 'invitee'
 
@@ -175,7 +179,7 @@ export const eventCommands = {
     run: async ({ actor, db }, input) => {
       await requireRole(db, actor, input.eventId, 'creator', 'canEditEvent')
       return dryRun(async (t) => {
-        const before = await t.query<{ id: string; name: string }>(`SELECT id, player_name AS name FROM event_registrations WHERE event_id = $1 AND status = 'waitlisted' ORDER BY waitlisted_at, created_at`, [input.eventId])
+        const before = await t.query<{ id: string; name: string }>(`SELECT id, player_name AS name FROM event_registrations WHERE event_id = $1 AND status = 'waitlisted' ORDER BY waitlisted_at, created_at, id`, [input.eventId])
         await applyEventUpdate(t, input)
         return movingIn(t, 'event_registrations', before)
       })
@@ -360,6 +364,7 @@ export const eventCommands = {
       if (!entries.length) throw fail.badRequest('Pick who’s playing.', { reason: 'players_required', field: 'entries' })
       const creatorProviderId = (await requireEventRow(db, input.eventId)).creatorProviderId
       await requireNotBlocked(db, creatorProviderId, actor.userId)
+      if (reportV3Enabled()) await requirePairNotBlocked(db, actor.userId, await providerUserId(db, creatorProviderId))
       await requireCanTakeBookings(db, creatorProviderId)
       if (new Set(entries.map((e) => e.playerId)).size !== entries.length) throw fail.badRequest('Each player can only be picked once.', { reason: 'players_repeated', field: 'entries' })
       if (entries.length > 1) {
@@ -502,6 +507,17 @@ export const eventCommands = {
     },
   }),
 
+  'events.rosterSummary': command({
+    summary: 'Spots summary for the roster header (hosts): taken excludes invites, waitlist is separate.',
+    access: 'user',
+    mutates: false,
+    input: z.object({ eventId: z.string(), optionId: z.string().optional() }),
+    run: async ({ actor, db }, { eventId: id, optionId }) => {
+      await requirePerms(db, actor, id, 'canViewSignups')
+      return rosterSpots(db, id, optionId)
+    },
+  }),
+
   'events.registrationsCsv': command({
     summary: 'The sign-up list as a CSV file (no contact details).',
     access: 'user',
@@ -598,6 +614,7 @@ export const eventCommands = {
     run: async ({ actor, db }, { registrationId }) => {
       const reg = await requireRegistration(db, registrationId)
       await requirePerms(db, actor, reg.eventId, 'canEditEvent')
+      if (reportV3Enabled()) await requirePairNotBlocked(db, actor.userId, reg.bookedByUserId)
       return tx((t) => admitRegistration(t, registrationId))
     },
   }),
@@ -708,6 +725,76 @@ export const eventCommands = {
         const summary = `Day cancelled; ${done.notified} told. ${done.refundsLine}`
         return { result: { notified: done.notified, refundedCents: done.refundedCents, owedReducedCents: done.owedReducedCents, directRefunds: done.directRefunds, summary }, effects: done.effects }
       })
+    },
+  }),
+
+  'events.remindRegistration': command({
+    summary: 'Remind an unpaid signer to pay (organizer only): records a manual payment reminder and notifies the payer.',
+    access: 'user',
+    mutates: true,
+    input: z.object({ registrationId: z.string() }),
+    run: async ({ actor, db }, { registrationId }) => {
+      const reg = await requireRegistration(db, registrationId)
+      await requirePerms(db, actor, reg.eventId, 'canManageMoney')
+      const event = await getEventRow(db, reg.eventId)
+      const providerId = actor.providerId
+      if (!event || !providerId || event.creatorProviderId !== providerId) throw fail.forbidden('Only the camp organizer can remind.', { reason: 'not_organizer' })
+      return tx((t) => remindRegistration(t, providerId, registrationId, actor.userId))
+    },
+  }),
+
+  'events.remindInvite': command({
+    summary: 'Remind a pending camp invite (organizer only): re-notifies the family. Rate-limited like payment reminders.',
+    access: 'provider',
+    mutates: true,
+    assistant: false,
+    input: z.object({ registrationId: z.string() }),
+    run: async ({ actor, db }, input) => tx((t) => remindInvite(t, actor, input.registrationId)),
+  }),
+
+  'events.cancelInvite': command({
+    summary: 'Cancel a pending camp invite (organizer only): withdraws it and tells the family the invite is off.',
+    access: 'provider',
+    mutates: true,
+    assistant: false,
+    input: z.object({ registrationId: z.string().optional(), inviteId: z.string().optional() })
+      .refine((v) => Boolean(v.registrationId) !== Boolean(v.inviteId), 'Send registrationId or inviteId.'),
+    run: async ({ actor, db }, input) => tx((t) => cancelInvite(t, actor, input)),
+  }),
+
+  'events.inviteByPhone': command({
+    summary: 'Text a camp-option invite to a phone number (organizer only): a verified player on that number joins as an invited registration, otherwise they get a join text and convert on join. No seat is held until they join.',
+    access: 'provider',
+    mutates: true,
+    assistant: false,
+    input: z.object({ eventId: z.string(), optionId: z.string(), phone: z.string().min(7).max(20), name: optionalText(80) }),
+    run: async ({ actor, db }, input) => {
+      const phone = normalizePhone(input.phone)
+      if (!phone) throw fail.badRequest('Enter a valid phone number.', { reason: 'invalid_phone' })
+      const event = await requireEventRow(db, input.eventId)
+      if (event.kind !== 'camp') throw fail.forbidden('Invites are for camps.', { reason: 'event_not_camp' })
+      if (event.creatorProviderId !== actor.providerId) throw fail.forbidden('Only the camp organizer can invite.', { reason: 'not_organizer' })
+      const option = (await listOptions(db, event)).find((o) => o.id === input.optionId)
+      if (!option) throw fail.notFound('Option')
+      const player = await playerForVerifiedPhone(db, phone, event.audience === 'juniors')
+      if (player) {
+        try {
+          const [target] = await db.query<{ id: string }>(
+            `SELECT id FROM users WHERE phone = $1 AND phone_verified_at IS NOT NULL`, [phone])
+          // Privacy: hidden numbers get the uniform shape with nothing sent (no oracle).
+          if (target && !(await phoneInviteAllowed(db, actor.userId, actor.providerId, target.id))) {
+            return { ok: true as const, registrationId: null as string | null, inviteId: null as string | null }
+          }
+          const direct = await tx((t) => inviteToOption(t, actor, { eventId: event.id, optionId: option.id, playerId: player.id }))
+          return { ok: true as const, registrationId: direct.registrationId, inviteId: null as string | null }
+        } catch (e) {
+          if ((e as { details?: { reason?: string } })?.details?.reason !== 'not_connected') throw e
+        }
+      }
+      const name = input.name?.trim() || phone
+      const held = await tx((t) => holdEventPhoneInvite(t, actor.providerId, event.id, option.id, phone, name))
+      await textInvite(db, held.inviteId, null, 'event')
+      return { ok: true as const, registrationId: null as string | null, inviteId: held.inviteId }
     },
   }),
 

@@ -130,7 +130,7 @@ struct AdultGroupAdminFlowTests {
             default: ticket = flow.beginLeave(state: state)!
             }
             #expect(flow.finish(ticket, .unconfirmed, current: "thr_1") == .refresh, "\(action)")
-            #expect(flow.banner == .neutral("I’m not sure that went through. The list shows the current group."), "\(action)")
+            #expect(flow.banner == .neutral("Not sure that went through. The list shows the current group."), "\(action)")
             #expect(!(flow.banner?.text ?? "").lowercased().contains("nothing changed") && !(flow.banner?.text ?? "").lowercased().contains("busy"), "\(action)")
             #expect(!flow.isBusy)
         }
@@ -209,7 +209,7 @@ struct AdultGroupAdminFlowTests {
         let dup = [AdultGroupPerson(userId: "u1", name: "A"), AdultGroupPerson(userId: "u1", name: "A again"), AdultGroupPerson(userId: "u2", name: "B")]
         #expect(AdultGroupPickerContent.from(.success(dup)) == .people([dup[0], dup[2]]))
         #expect(AdultGroupPickerContent.from(.failure(.unavailable)) == .failed("Adding people isn’t available right now."))
-        #expect(AdultGroupPickerContent.from(.failure(.busy)) == .failed("Couldn’t load my connections."))
+        #expect(AdultGroupPickerContent.from(.failure(.busy)) == .failed("Couldn’t load your connections."))
         #expect(AdultGroupCopy.empty == "No eligible connections yet.")
         #expect(AdultGroupCopy.selected(3) == "3 selected")
     }

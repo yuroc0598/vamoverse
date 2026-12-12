@@ -35,7 +35,7 @@ describe('coach cancel day (build #11, mock cancelDayDlg)', () => {
     const tests = readFileSync('ios-native/VamoKit/Tests/VamoKitTests/SessionCancelDayTests.swift', 'utf8')
     for (const s of [
       'Cancel everything on Mon, Dec 7?',
-      'Private lesson at 5 PM and 3.5 Doubles Clinic at 6 PM. 8 players will be told. 6 paid by card get a full refund. 2 paid by Venmo or Zelle: I’ll need to send the refund myself.',
+      'Private lesson at 5 PM and 3.5 Doubles Clinic at 6 PM. 8 players will be told. 6 paid by card get a full refund. 2 paid by Venmo or Zelle: You’ll need to send the refund yourself.',
     ]) expect(tests).toContain(s)
   })
 })

@@ -150,6 +150,6 @@ struct ChatSearchTests {
         #expect(inbox.contains("trailingCluster(thread: conversation.thread)") && inbox.contains("ToolbarItem(placement: .topBarTrailing) { clusterRow(thread: thread) }"))
         #expect(inbox.contains("ChatSearchScreen(threadId: threadId, context: { currentContext() }, backToChat: { showSearch = false })"))
         #expect(inbox.contains("        showSearch = false\n        pins = nil"))
-        #expect(inbox.contains("DirectSettingsScreen(threadId: threadId, thread: conversation.thread, mute: $muteState)"))
+        #expect(inbox.contains("DirectSettingsScreen(threadId: threadId, thread: conversation.thread, messages: conversation.messages, mute: $muteState)"))
     }
 }

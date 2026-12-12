@@ -33,7 +33,7 @@ export async function registrationCheckoutUrl(db: Db, regId: string): Promise<st
   }
   const row = await maybeOne<{ holdExpiresAt: Date | null; offerExpiresAt: Date | null }>(db,
     `SELECT hold_expires_at AS "holdExpiresAt", offer_expires_at AS "offerExpiresAt" FROM event_registrations WHERE id = $1`, [regId])
-  let pending = await maybeOne<{ id: string }>(db, `SELECT id FROM payments WHERE registration_id = $1 AND status = 'pending' AND mode = 'checkout' AND amount_cents = $2 ORDER BY created_at DESC LIMIT 1`, [regId, reg.priceCents])
+  let pending = await maybeOne<{ id: string }>(db, `SELECT id FROM payments WHERE registration_id = $1 AND status = 'pending' AND mode = 'checkout' AND amount_cents = $2 ORDER BY created_at DESC, id DESC LIMIT 1`, [regId, reg.priceCents])
   if (!pending) {
     pending = { id: await tx((t) => createCheckoutPayment(t, { providerId: reg.providerId, payerUserId: reg.bookedByUserId, purpose: 'event', amountCents: reg.priceCents, registrationId: regId })) }
   }
@@ -61,7 +61,7 @@ export async function registrationBalanceUrl(db: Db, regId: string): Promise<str
       throw fail.conflict(CLAIMS_COPY.waitingConfirm.replaceAll('{coach}', await organizerFirstName(t, reg.eventId)), { reason: 'claim_pending' })
     }
     let pending = await maybeOne<{ id: string }>(t,
-      `SELECT id FROM payments WHERE registration_id = $1 AND status = 'pending' AND mode = 'checkout' AND amount_cents = $2 ORDER BY created_at DESC LIMIT 1`, [regId, amount])
+      `SELECT id FROM payments WHERE registration_id = $1 AND status = 'pending' AND mode = 'checkout' AND amount_cents = $2 ORDER BY created_at DESC, id DESC LIMIT 1`, [regId, amount])
     if (!pending) pending = { id: await createCheckoutPayment(t, { providerId: reg.providerId, payerUserId: reg.bookedByUserId, purpose: 'event', amountCents: amount, registrationId: regId, processingFeeCents: cardFeeNow(amount) }) }
     return pending.id
   })

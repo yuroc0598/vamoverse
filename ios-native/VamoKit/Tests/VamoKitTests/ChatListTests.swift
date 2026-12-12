@@ -210,9 +210,9 @@ struct ChatListTests {
         let mine = MessageThread(id: "g", kind: "offering", title: "Clinic", subtitle: "Tue/Thu 4 PM · 6 kids", lastMessage: "See you there", lastMessageMine: true)
         let none = MessageThread(id: "g", kind: "offering", title: "Clinic", subtitle: "Tue/Thu 4 PM · 6 kids", lastMessage: nil)
         #expect(ChatList.preview(other) == "Bring water")
-        #expect(ChatList.preview(mine) == "Me: See you there" && ChatList.mePrefix == "Me: ")
+        #expect(ChatList.preview(mine) == "You: See you there" && ChatList.mePrefix == "You: ")
         #expect(ChatList.preview(none) == "No messages yet")
-        #expect(ChatList.preview(MessageThread(id: "d", kind: "direct", title: "Dave", lastMessage: "Hi", lastMessageMine: true)) == "Me: Hi")
+        #expect(ChatList.preview(MessageThread(id: "d", kind: "direct", title: "Dave", lastMessage: "Hi", lastMessageMine: true)) == "You: Hi")
     }
 
     @Test func theThreadWireCarriesTheMineMarkerAndTheCappedPhotoTilesAndOlderPayloadsStillDecode() throws {
@@ -228,6 +228,6 @@ struct ChatListTests {
     }
 
     @Test func thePlusMenuOffersNewMessage() {
-        #expect(ChatPlusItem.items() == [.newMessage, .newGroup, .invitations] && ChatPlusItem.newMessage.label == "New message")
+        #expect(ChatPlusItem.items(connector: false) == [.newMessage, .newGroup, .invitations] && ChatPlusItem.newMessage.label == "New message")
     }
 }

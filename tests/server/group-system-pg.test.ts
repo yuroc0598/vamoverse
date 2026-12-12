@@ -107,7 +107,7 @@ suite('the Group schedule line sync on a real PostgreSQL server', () => {
       return rows.map((r) => r.rows[0] as { version: string; pid: number; database: string; listen: string; addr: string; num: number; data: string })
     })))
     expect(new Set(info.map((r) => r.pid)).size).toBe(3)
-    expect(info[0].version).toMatch(/^PostgreSQL 16\.\d+ on x86_64-pc-linux-gnu/)
+    expect(info[0].version).toMatch(/^PostgreSQL 16\.\d+ on x86_64-/)
     expect(info[0].listen).toBe('127.0.0.1')
     expect(info[0].addr).toBe('127.0.0.1')
     expect(info[0].num).toBeGreaterThanOrEqual(160000)

@@ -171,8 +171,8 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCardX[]> {
       const movedKid = first(b.playerName || '')
       const movedWeekday = new Intl.DateTimeFormat('en-US', { timeZone: b.timezone, weekday: 'long' }).format(new Date(b.startsAt))
       const movedItem = movedOneOnOne
-        ? (b.self ? 'my lesson' : `${movedKid}’s lesson`)
-        : (b.self ? `my ${movedWeekday} group` : `${movedKid}’s ${movedWeekday} group`)
+        ? (b.self ? 'your lesson' : `${movedKid}’s lesson`)
+        : (b.self ? `your ${movedWeekday} group` : `${movedKid}’s ${movedWeekday} group`)
       const movedTo = movedOneOnOne
         ? `${shortTime(b.startsAt, b.timezone)} ${formatDateTime(b.startsAt, b.timezone, { hour: undefined, minute: undefined })}`
         : shortTime(b.startsAt, b.timezone)
@@ -203,7 +203,7 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCardX[]> {
      ORDER BY r.created_at, r.player_name, r.id`, [actor.userId])
   for (const r of invitedSignups) {
     const path = `/events/${r.eventId}?option=${r.optionId}`
-    const text = r.self ? `${r.coach} invited me to ${r.title}.` : `${r.coach} invited me to ${r.title} for ${first(r.playerName)}.`
+    const text = r.self ? `${r.coach} invited you to ${r.title}.` : `${r.coach} invited you to ${r.title} for ${first(r.playerName)}.`
     cards.push({ id: `event_invite:${r.id}`, kind: 'event_invite', badge: true, path, person: person(r.coach, r.coachPhoto),
       r6: { title: `${first(r.coach)} invited ${r.self ? 'you' : first(r.playerName)} to ${r.title}`, context: r.title },
       text, actions: [open('signup', 'Sign up', path)] })
@@ -263,7 +263,7 @@ async function coachCards(db: Db, actor: Actor, providerId: string, at?: Date | 
     `SELECT b.id, b.player_name AS "playerName", ${COACH_ADULT_PHOTO_SQL('pr.id', 'pl')} AS "photoUrl", o.title, s.starts_at AS "startsAt", o.timezone, s.id AS "sessionId",
        (pr.offers_hitting AND o.kind = 'hitting' AND o.status = 'active' AND b.price_cents > 0 AND s.price_cents > 0) AS "messageableKind"
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN providers pr ON pr.id = b.provider_id LEFT JOIN players pl ON pl.id = b.player_id
-     WHERE b.provider_id = $1 AND b.status = 'requested' AND s.status = 'scheduled' AND ${futureWhere} ORDER BY s.starts_at, b.created_at`, futureParams)
+     WHERE b.provider_id = $1 AND b.status = 'requested' AND s.status = 'scheduled' AND ${futureWhere} ORDER BY s.starts_at, b.created_at, b.id`, futureParams)
   for (const r of requests) {
     cards.push({ id: `request:${r.id}`, kind: 'join_request', badge: true, path: `/sessions/${r.sessionId}`, person: person(r.playerName, r.photoUrl),
       r6: { title: TODO_THREAD_COPY.request.replace('{name}', r.playerName).replace('{title}', r.title), context: when(r.startsAt, r.timezone) },
@@ -275,7 +275,7 @@ async function coachCards(db: Db, actor: Actor, providerId: string, at?: Date | 
   const waiting = await db.query<{ id: string; playerName: string; photoUrl: string | null; contactName: string; payMethod: string | null; sessionId: string }>(
     `SELECT b.id, b.player_name AS "playerName", ${COACH_ADULT_PHOTO_SQL('b.provider_id', 'pl')} AS "photoUrl", u.display_name AS "contactName", b.pay_method AS "payMethod", s.id AS "sessionId"
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN users u ON u.id = b.booked_by_user_id LEFT JOIN players pl ON pl.id = b.player_id
-     WHERE b.provider_id = $1 AND b.status = 'waitlisted' AND s.status = 'scheduled' AND ${futureWhere} ORDER BY s.starts_at, b.waitlisted_at, b.created_at`, futureParams)
+     WHERE b.provider_id = $1 AND b.status = 'waitlisted' AND s.status = 'scheduled' AND ${futureWhere} ORDER BY s.starts_at, b.waitlisted_at, b.created_at, b.id`, futureParams)
   for (const w of waiting) {
     const session = await getSession(db, w.sessionId)
     if (!session) continue

@@ -113,12 +113,12 @@ describe('inline outcomes use the approved copy exactly', () => {
     expect(text(html)).toContain('Sign in again to continue.')
     expect(button(html, 'Sign in again')).toContain('mobileChange.signIn')
   })
-  it('an unknown change outcome says Couldn\'t confirm the change. with Check Profile, and changed elsewhere says My mobile number changed. with Check Profile', () => {
+  it('an unknown change outcome says Couldn\'t confirm the change. with Check Profile, and changed elsewhere says Your mobile number changed. with Check Profile', () => {
     const unknown = render(atCode({ uncertain: 'verify', readback: 'different', problem: problem('unconfirmed') }))
     expect(text(unknown)).toContain('Couldn\'t confirm the change.')
     expect(button(unknown, 'Check Profile')).toContain('mobileChange.checkProfile')
     const changed = render(numberStep({ problem: problem('changed', { reason: 'phone_changed' }) }))
-    expect(text(changed)).toContain('My mobile number changed.')
+    expect(text(changed)).toContain('Your mobile number changed.')
     expect(button(changed, 'Check Profile')).not.toBe('')
   })
   it('pending shows Requesting code… and disables the send button while it is in flight', () => {

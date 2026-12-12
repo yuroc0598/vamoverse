@@ -65,7 +65,7 @@ async function activeGrant(dbh: Db, userId: string, clientId?: string | null): P
     )
     : await dbh.query<{ clientId: string; clientName: string; scopes: string[]; roles: string[] }>(
       `SELECT client_id AS "clientId", client_name AS "clientName", scopes, roles FROM assistant_grants
-       WHERE user_id = $1 AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1`,
+       WHERE user_id = $1 AND revoked_at IS NULL ORDER BY created_at DESC, client_id DESC LIMIT 1`,
       [userId],
     )
   if (!row) return null
@@ -77,7 +77,7 @@ async function activeGrant(dbh: Db, userId: string, clientId?: string | null): P
   }
 }
 
-async function computedRoles(dbh: Db, actor: Actor): Promise<McpRole[]> {
+export async function computedRoles(dbh: Db, actor: Actor): Promise<McpRole[]> {
   const roles: McpRole[] = []
   const [provider] = actor.providerId
     ? await dbh.query<{ coaching: boolean; hitting: boolean }>(
@@ -183,7 +183,7 @@ export interface ToolDeps {
 /** Resolves the active grant key (client_id; the audit row's user_id disambiguates) or null when no grant exists. */
 export async function activeGrantKey(dbh: Db, userId: string): Promise<string | null> {
   const [row] = await dbh.query<{ clientId: string }>(
-    `SELECT client_id AS "clientId" FROM assistant_grants WHERE user_id = $1 AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1`,
+    `SELECT client_id AS "clientId" FROM assistant_grants WHERE user_id = $1 AND revoked_at IS NULL ORDER BY created_at DESC, client_id DESC LIMIT 1`,
     [userId],
   )
   return row?.clientId ?? null

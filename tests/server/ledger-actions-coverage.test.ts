@@ -396,7 +396,7 @@ const COMMAND_CLASS: Record<string, CommandClass> = {
 }
 const OUTSIDE_PENDING: Record<string, string> = {
   'money.monthCsv': 'CSV export of a Completed month on the Money screen: a separate cutover item, not a Pending row action',
-  'payouts.refresh': 'payout setup status refresh on How I get paid',
+  'payouts.refresh': 'payout setup status refresh on How you get paid',
   'bookings.cancel': 'cancel a lesson from the detail page', 'events.cancelRegistration': 'cancel a camp registration from the detail page',
   'bookings.acceptInvite': 'accept an invited lesson', 'bookings.declineInvite': 'decline an invited lesson',
   'bookings.move': 'reschedule a lesson', 'bookings.moveAnswer': 'answer a coach reschedule', 'messages.start': 'message the coach',

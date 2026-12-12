@@ -66,7 +66,7 @@ describe('bookings.mine canShowPayerCardStatus is permission to show the caption
     const pendingForMaya = await mine(maya)
     expect(pendingForMaya).toEqual([expect.objectContaining({ id: booked.booking.id, canShowPayerCardStatus: false, orderStatus: null })])
     expect(pendingForMaya[0].canShowPayerCardStatus).toBe(false)
-    expect((await mine(dave)).map((r) => [r.id, r.canShowPayerCardStatus, r.orderStatus?.label])).toEqual([[booked.booking.id, true, 'I paid $90 · waiting for Alex']])
+    expect((await mine(dave)).map((r) => [r.id, r.canShowPayerCardStatus, r.orderStatus?.label])).toEqual([[booked.booking.id, true, 'You paid $90 · waiting for Alex']])
     await as(coach)('bookings.markPaid', { bookingId: booked.booking.id, method: 'venmo' })
     expect(await mine(maya)).toEqual([expect.objectContaining({ id: booked.booking.id, paymentStatus: 'paid_external', canShowPayerCardStatus: false, orderStatus: null })])
     expect((await mine(dave))[0]).toMatchObject({ canShowPayerCardStatus: true, orderStatus: null })

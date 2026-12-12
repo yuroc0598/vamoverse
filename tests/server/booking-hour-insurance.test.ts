@@ -58,13 +58,13 @@ describe('PST/PDT hour insurance (Dec + Jul bookings)', () => {
     const { coach, family } = await pair()
     fixtureEnv('2026-12-01T00:25:00Z')
     const bodies = await bookDecemberJuly(coach, family, '2026-12-07', '18:00', '2026-12-08T02:00:00.000Z')
-    expect(bodies.find((b) => b.audience === 'others')!.body).toMatch(/I booked a private lesson with Alex for \w+, Dec 7 at 6 PM\./)
+    expect(bodies.find((b) => b.audience === 'others')!.body).toMatch(/You booked a private lesson with Alex for \w+, Dec 7 at 6 PM\./)
   })
 
   it('a July (PDT) 6 PM booking prints 6 PM in both stored bodies and recap rows', async () => {
     const { coach, family } = await pair()
     fixtureEnv('2027-07-01T00:25:00Z')
     const bodies = await bookDecemberJuly(coach, family, '2027-07-07', '18:00', '2027-07-08T01:00:00.000Z')
-    expect(bodies.find((b) => b.audience === 'others')!.body).toMatch(/I booked a private lesson with Alex for \w+, Jul 7 at 6 PM\./)
+    expect(bodies.find((b) => b.audience === 'others')!.body).toMatch(/You booked a private lesson with Alex for \w+, Jul 7 at 6 PM\./)
   })
 })

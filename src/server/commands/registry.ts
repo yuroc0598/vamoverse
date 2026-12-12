@@ -1,4 +1,5 @@
 import type { z } from 'zod'
+import { appCommands } from '../modules/app/commands'
 import { assistantCommands } from '../modules/assistant/commands'
 import { bookingCommands } from '../modules/bookings/commands'
 import { clientCommands } from '../modules/clients/commands'
@@ -17,6 +18,7 @@ import { orderCommands } from '../modules/payments/order-commands'
 import { progressCommands } from '../modules/progress/commands'
 import { photoCommands } from '../modules/photos/commands'
 import { connectionCommands } from '../modules/connections/commands'
+import { connectCommands } from '../modules/connect/commands'
 import { qrCommands } from '../modules/connections/qr-commands'
 import { availabilityCommands } from '../modules/availability/commands'
 import { providerCommands } from '../modules/providers/commands'
@@ -46,10 +48,12 @@ export const commands = {
   ...eventCommands,
   ...drawCommands,
   ...calendarCommands,
+  ...appCommands,
   ...assistantCommands,
   ...progressCommands,
   ...photoCommands,
   ...connectionCommands,
+  ...connectCommands,
   ...qrCommands,
 }
 

@@ -1,16 +1,17 @@
-import { CalendarDays, CircleHelp, Eye, Lock, MapPin, ScrollText, Settings, ShieldCheck, SlidersHorizontal, UserRound, type LucideIcon } from 'lucide-react'
+import { CalendarDays, CircleHelp, Eye, Lock, MapPin, ScrollText, Settings, ShieldCheck, SlidersHorizontal, Sparkles, UserRound, type LucideIcon } from 'lucide-react'
 import { EmeraldPage } from '@/components/emerald/page'
 import { EpBackLink, EpList, EpRow, EpSection } from '@/components/me-settings/ep-parts'
-import { ME_COPY, ME_TABS_COPY, SETTINGS_PAGE_COPY as C } from '@/lib/format'
+import { CONNECTOR_COPY, ME_COPY, ME_TABS_COPY, SETTINGS_PAGE_COPY as C } from '@/lib/format'
 import { appVersionFooter } from '@/lib/app-version'
 import { settingsLayout, type SettingsItem } from '@/lib/settings-layout'
 import { requireOnboarded } from '@/server/auth/guards'
+import { connectorEnabled } from '@/server/modules/connect/flag'
 import { SignOutButton } from '../me/sign-out-button'
 
 const ICONS: Record<string, LucideIcon> = {
   profile: UserRound, notifications: Settings, privacy: Eye, password: ShieldCheck,
   calendarSync: CalendarDays, help: CircleHelp, legal: Lock, delete: ShieldCheck,
-  homeCourts: MapPin, coachGap: SlidersHorizontal, cancelRules: ScrollText,
+  homeCourts: MapPin, coachGap: SlidersHorizontal, cancelRules: ScrollText, connectAgent: Sparkles,
 }
 
 const ICON_INK = '[&_svg]:!text-emerald-pearl-text-on-white'
@@ -25,6 +26,7 @@ export default async function SettingsPage() {
   const layout = settingsLayout({
     account: C.account, profile: C.profile, password: C.password, privacy: C.privacy, general: C.general, termsPrivacy: C.termsPrivacy, helpHeading: C.helpHeading, help: C.help,
     notifications: ME_COPY.notifications, calendarSync: ME_COPY.calendarSync, addChild: ME_COPY.addChild,
+    connectAgent: connectorEnabled() ? CONNECTOR_COPY.connectAgent : null,
     signOut: ME_COPY.signOut, deleteAccount: ME_COPY.deleteAccount,
   })
   const render = (item: SettingsItem) => {

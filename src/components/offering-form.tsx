@@ -251,9 +251,9 @@ export function OfferingForm({ settings, courts, offering, today, start, initial
               onChange={(ageMin, ageMax) => setForm((f) => ({ ...f, ageMin, ageMax }))} />
           )}
           <SelectField label="Who can see it" value={form.visibility} onChange={(e) => set('visibility', e.target.value as typeof form.visibility)} options={[
-            { value: 'public', label: 'Anyone with my page link' },
-            { value: 'clients', label: 'Only my students' },
-            { value: 'invite', label: 'Only players I add' },
+            { value: 'public', label: 'Anyone with your page link' },
+            { value: 'clients', label: 'Only your students' },
+            { value: 'invite', label: 'Only players you add' },
           ]} />
           </>}
         </div>

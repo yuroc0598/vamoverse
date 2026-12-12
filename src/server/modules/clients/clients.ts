@@ -11,7 +11,8 @@ import { COACH_OWED_SQL, OWED_AMOUNT_SQL, PLAYER_OWES_SQL, UPCOMING_UNPAID_SQL }
 import { unclaimedSql } from '../payments/direct'
 import { REG_OPEN_SQL, REG_OWED_SQL } from '../events/events'
 import { newId } from '../../ids'
-import { requireNotBlocked } from './blocks'
+import { requireNotBlocked, requirePairNotBlocked, providerUserId, pairBlockState, type PairBlockState } from './blocks'
+import { reportV3Enabled } from '../app/commands'
 import { postJoined } from '../messaging/system'
 import { connectClient } from '../connections/connections'
 import { normalizeEmail, normalizePhone, type Actor } from '../users/accounts'
@@ -96,7 +97,7 @@ export async function listClients(db: Db, providerId: string, opts: { search?: s
      WHERE c.provider_id = $1 AND ($2 OR (c.status = 'active' AND p.removed_at IS NULL)) AND ($4::text IS NULL OR p.id = $4)
        AND (NOT $5::boolean OR ${BOOKED_SQL('c.provider_id', 'p.id')})
        AND ($3::text IS NULL OR p.display_name ILIKE '%' || $3 || '%' OR u.display_name ILIKE '%' || $3 || '%' OR u.username ILIKE ltrim($3, '@') || '%')
-     ORDER BY p.display_name`, [providerId, Boolean(opts.includeArchived), opts.search?.trim() || null, opts.playerId ?? null, Boolean(opts.booked), now])
+     ORDER BY p.display_name, p.id`, [providerId, Boolean(opts.includeArchived), opts.search?.trim() || null, opts.playerId ?? null, Boolean(opts.booked), now])
   const membership = rows.length ? await db.query<{ playerId: string; offeringId: string; title: string }>(
     `SELECT DISTINCT b.player_id AS "playerId", o.id AS "offeringId", o.title
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id
@@ -125,6 +126,7 @@ export async function listClients(db: Db, providerId: string, opts: { search?: s
 type MarkPaidWays = { markPaidMethods: OutsideMethod[]; markPaidMethod: OutsideMethod | null }
 
 export interface StudentPage extends Client {
+  blocked: PairBlockState
   lessons: { sessionId: string; title: string; whenText: string; statusLabel: string }[]
   camps: { eventId: string; registrationId: string; title: string; dateText: string; statusLabel: string }[]
   campsTitle: string
@@ -175,7 +177,7 @@ export async function getStudent(db: Db, providerId: string, playerId: string): 
        b.payment_status AS "paymentStatus", b.pay_method AS "payMethod", b.price_cents AS "priceCents", b.card_timing AS "cardTiming", pr.cancel_window_hours AS "windowHours",
        CASE WHEN ${UPCOMING_UNPAID_SQL} THEN ${unclaimedSql('b', OWED_AMOUNT_SQL, PLAYER_OWES_SQL)} ELSE 0 END AS "unpaidCents"
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN providers pr ON pr.id = b.provider_id
-     WHERE b.player_id = $1 AND b.provider_id = $2 AND s.starts_at > now() AND b.status IN ${OPEN_SQL} ORDER BY s.starts_at LIMIT 60`.replace(/\bnow\(\)/gi, 'COALESCE($3::timestamptz, now())'), [playerId, providerId, businessNow()])
+     WHERE b.player_id = $1 AND b.provider_id = $2 AND s.starts_at > now() AND b.status IN ${OPEN_SQL} ORDER BY s.starts_at, b.id LIMIT 60`.replace(/\bnow\(\)/gi, 'COALESCE($3::timestamptz, now())'), [playerId, providerId, businessNow()])
   const comingRows: Omit<NonNullable<StudentPage['comingUp']>['rows'][number], keyof MarkPaidWays>[] = []
   const invitedSeries = new Map<string, typeof lessons>()
   for (const l of lessons) if (l.status === 'invited' && l.weekdays?.length) invitedSeries.set(l.offeringId, [...(invitedSeries.get(l.offeringId) ?? []), l])
@@ -214,7 +216,7 @@ export async function getStudent(db: Db, providerId: string, playerId: string): 
      WHERE b.player_id = $1 AND b.provider_id = $2 AND s.starts_at > $3::timestamptz AND b.status IN ('cancelled','late_cancelled') AND NOT b.invite_withdrawn
        AND NOT (s.status = 'cancelled' AND s.series_cancel)
        AND NOT EXISTS (SELECT 1 FROM bookings x WHERE x.session_id = s.id AND x.player_id = b.player_id AND x.status IN ${OPEN_SQL})
-     ORDER BY s.starts_at LIMIT 20`, [playerId, providerId, businessNow()])
+     ORDER BY s.starts_at, s.id LIMIT 20`, [playerId, providerId, businessNow()])
   const whenOf = new Map([...lessons.map((l) => [l.bookingId, new Date(l.startsAt).getTime()] as const), ...gone.map((g) => [g.bookingId, new Date(g.startsAt).getTime()] as const)])
   for (const g of gone) {
     comingRows.push({ sessionId: g.sessionId, bookingId: g.bookingId, title: g.title, whenText: formatSessionRange(g.startsAt, g.endsAt, g.timezone), amountCents: 0, paymentText: null, markPaidConfirm: null,
@@ -226,7 +228,7 @@ export async function getStudent(db: Db, providerId: string, playerId: string): 
        (SELECT min(date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('r', 'o')}) AND d.status = 'scheduled') AS "startDate",
        (SELECT max(date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('r', 'o')}) AND d.status = 'scheduled') AS "endDate", r.status
      FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN event_options o ON o.id = r.option_id
-     WHERE r.player_id = $1 AND r.provider_id = $2 AND r.status IN ${REG_OPEN_SQL} ORDER BY 4`, [playerId, providerId])
+     WHERE r.player_id = $1 AND r.provider_id = $2 AND r.status IN ${REG_OPEN_SQL} ORDER BY 4, e.id`, [playerId, providerId])
   const lessonsWhere = (where: string) => db.query<{ bookingId: string; title: string; startsAt: Date; endsAt: Date; timezone: string; amountCents: number }>(
     `SELECT b.id AS "bookingId", o.title, s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone, ${unclaimedSql('b', OWED_AMOUNT_SQL, PLAYER_OWES_SQL)} AS "amountCents"
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id
@@ -257,7 +259,7 @@ export async function getStudent(db: Db, providerId: string, playerId: string): 
          r.status, ${FATE_SQL('registration_id', 'r.id')}
        FROM event_registrations r JOIN events e ON e.id = r.event_id
        WHERE r.player_id = $1 AND r.provider_id = $2 AND (r.payment_status IN ('paid','paid_external') OR (r.payment_status IN ('refunded','partially_refunded') AND r.status IN ('cancelled','withdrawn')))
-     ) x WHERE "paidAt" > now() - interval '90 days' ORDER BY "paidAt" DESC LIMIT 20`, [playerId, providerId])
+     ) x WHERE "paidAt" > now() - interval '90 days' ORDER BY "paidAt" DESC, "bookingId", "registrationId"` , [playerId, providerId])
   const fixes = await paidFixes(db, { bookingIds: paidRows.flatMap((r) => (r.bookingId ? [r.bookingId] : [])), registrationIds: paidRows.flatMap((r) => (r.registrationId ? [r.registrationId] : [])) })
   const ways = await markPaidWays(db, { bookingIds: [...rows.map((r) => r.bookingId), ...comingRows.map((r) => r.bookingId)].filter((x): x is string => Boolean(x)), registrationIds: rows.map((r) => r.registrationId).filter((x): x is string => Boolean(x)) })
   const waysFor = (r: { bookingId: string | null; registrationId?: string | null; markPaidConfirm: string | null }): MarkPaidWays => (r.markPaidConfirm
@@ -265,6 +267,7 @@ export async function getStudent(db: Db, providerId: string, playerId: string): 
     : { markPaidMethods: [], markPaidMethod: null })
   return {
     ...client,
+    blocked: await pairBlockState(db, await providerUserId(db, providerId), client.contactUserId),
     paid: paidRows.length ? {
       title: STUDENT_COPY.paidTitle,
       rows: paidRows.map((r) => ({
@@ -402,7 +405,7 @@ export async function listInvites(db: Db, providerId: string): Promise<Invite[]>
   const rows = await db.query<Omit<Invite, 'subject' | 'message' | 'phoneText'> & { coachName: string; slug: string; code: string }>(
     `SELECT i.id, i.name, i.email, i.phone, i.created_at AS "createdAt", u.display_name AS "coachName", pr.slug, pr.invite_code AS code
      FROM client_invites i JOIN providers pr ON pr.id = i.provider_id JOIN users u ON u.id = pr.user_id
-     WHERE i.provider_id = $1 AND i.status = 'pending' ORDER BY i.name`, [providerId])
+     WHERE i.provider_id = $1 AND i.status = 'pending' ORDER BY i.name, i.id`, [providerId])
   return rows.map(({ coachName, slug, code, ...invite }) => ({ ...invite, phoneText: formatPhone(invite.phone), ...inviteText(invite.name, coachName, inviteUrl(slug, code)) }))
 }
 
@@ -447,6 +450,7 @@ export async function joinCrew(db: Db, actor: Actor, code: string, playerId?: st
   if (!provider) throw fail.forbidden(MESSAGE_COPY.needsInvite)
   const player = await requireManagedPlayer(db, actor, playerId ?? actor.playerId)
   await requireNotBlocked(db, provider.id, actor.userId)
+  if (reportV3Enabled()) await requirePairNotBlocked(db, actor.userId, await providerUserId(db, provider.id))
   const existing = await maybeOne<{ status: string }>(db, `SELECT status FROM clients WHERE provider_id = $1 AND player_id = $2`, [provider.id, player.id])
   if (existing?.status === 'archived') throw fail.forbidden(MESSAGE_COPY.rejoin.replace('{coach}', provider.displayName))
   const joinedInviteIds = await addClient(db, provider.id, player.id, 'join')
@@ -467,7 +471,7 @@ export async function listMyCoaches(db: Db, actor: Actor): Promise<MyCoach[]> {
     `SELECT DISTINCT pr.id AS "providerId", pr.slug, u.display_name AS name, pr.headline,
        pr.offers_coaching AS "offersCoaching", pr.offers_hitting AS "offersHitting"
      FROM clients c JOIN players p ON p.id = c.player_id JOIN providers pr ON pr.id = c.provider_id JOIN users u ON u.id = pr.user_id
-     WHERE c.status = 'active' AND p.removed_at IS NULL AND (p.user_id = $1 OR p.guardian_user_id = $1) ORDER BY name`, [actor.userId])
+     WHERE c.status = 'active' AND p.removed_at IS NULL AND (p.user_id = $1 OR p.guardian_user_id = $1) ORDER BY name, pr.id`, [actor.userId])
 }
 
 export async function isClientOf(db: Db, providerId: string, playerId: string): Promise<boolean> {

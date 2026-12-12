@@ -26,7 +26,7 @@ export interface PendingSafety { providerId: string; name: string; email: string
 export async function listPendingSafety(db: Db): Promise<PendingSafety[]> {
   return db.query<PendingSafety>(
     `SELECT p.id AS "providerId", u.display_name AS name, u.email, p.safety_evidence AS evidence, p.updated_at AS "submittedAt"
-     FROM providers p JOIN users u ON u.id = p.user_id WHERE p.safety_status = 'pending' ORDER BY p.updated_at`)
+     FROM providers p JOIN users u ON u.id = p.user_id WHERE p.safety_status = 'pending' ORDER BY p.updated_at, p.id`)
 }
 
 export async function reviewSafetyCheck(db: Db, adminUserId: string, providerId: string, approve: boolean): Promise<void> {

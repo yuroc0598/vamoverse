@@ -244,7 +244,7 @@ struct AvailabilityBookScreen: View {
                             Button { playerId = player.id } label: {
                                 HStack {
                                     Image(systemName: playerId == player.id ? "checkmark.circle.fill" : "circle").foregroundStyle(playerId == player.id ? Color.accentColor : SagePaint.secondaryText)
-                                    Text(player.isJunior ? player.displayName : "\(player.displayName) (me)").foregroundStyle(.primary)
+                                    Text(player.isJunior ? player.displayName : "\(player.displayName) (you)").foregroundStyle(.primary)
                                     Spacer()
                                 }
                                 .frame(minHeight: 44)
@@ -257,7 +257,7 @@ struct AvailabilityBookScreen: View {
                     }
                 }
                 if invite == nil && step == .pay {
-                    Section(header: SageHeader("How I’ll pay")) {
+                    Section(header: SageHeader("How you’ll pay")) {
                         if prepaidAvailable {
                             PrepaidOptionRow(left: slotQuote?.credits ?? 0, selected: creditPays) { prepaid = true }
                         }

@@ -22,7 +22,7 @@ describe('coach-profile pack Buy price (#38 follow-up, 52)', () => {
     expect(visitor).toContain('ScrollView {')
     expect(visitor).toContain('.padding(17)')
     expect(visitor).toContain('visitorLabel("Lessons and prices")')
-    expect(visitor).toContain('visitorLabel("Where I teach")')
+    expect(visitor).toContain('visitorLabel("Where \\(first) teaches")')
     expect(visitor).toContain('visitorLabel("Credentials")')
     expect(provider).toContain('Array(certifications.enumerated())')
     expect(provider.match(/if index > 0 \{ Divider\(\) \}/g)).toHaveLength(3)

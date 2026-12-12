@@ -16,7 +16,7 @@ describe('coach cancel copy builder (build #11, mock cancelDayDlg)', () => {
 
   it('groups refunds by payment method with the mock wording', () => {
     expect(builder).toContain('paid by card \\(input.cardCount == 1 ? "gets" : "get") a full refund.')
-    expect(builder).toContain('paid by Venmo or Zelle: I’ll need to send the refund myself.')
+    expect(builder).toContain('paid by Venmo or Zelle: You’ll need to send the refund yourself.')
     expect(builder).toContain('hadn’t paid yet, so there’s nothing to refund.')
   })
 
@@ -33,11 +33,11 @@ describe('coach cancel copy builder (build #11, mock cancelDayDlg)', () => {
   it('pins the three mock cases with their exact strings', () => {
     for (const s of [
       'Cancel 3.5 Doubles Clinic on Wed, Dec 9?',
-      '3.5 Doubles Clinic at 6 PM. 6 players will be told. 4 paid by card get a full refund. 1 paid by Venmo or Zelle: I’ll need to send the refund myself. Omar hadn’t paid yet, so there’s nothing to refund.',
+      '3.5 Doubles Clinic at 6 PM. 6 players will be told. 4 paid by card get a full refund. 1 paid by Venmo or Zelle: You’ll need to send the refund yourself. Omar hadn’t paid yet, so there’s nothing to refund.',
       'Cancel Private lesson on Mon, Dec 7?',
       'Private lesson at 5 PM. 1 player will be told: Maya. 1 paid by card gets a full refund.',
       'Cancel everything on Mon, Dec 7?',
-      'Private lesson at 5 PM and 3.5 Doubles Clinic at 6 PM. 8 players will be told. 6 paid by card get a full refund. 2 paid by Venmo or Zelle: I’ll need to send the refund myself.',
+      'Private lesson at 5 PM and 3.5 Doubles Clinic at 6 PM. 8 players will be told. 6 paid by card get a full refund. 2 paid by Venmo or Zelle: You’ll need to send the refund yourself.',
     ]) expect(tests).toContain(s)
   })
 

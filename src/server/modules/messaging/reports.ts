@@ -1,32 +1,97 @@
-import { tx, type Db } from '../../db'
+import { type Db, tx } from '../../db'
 import { businessNow } from '../../business-clock'
-import { runEffects } from '../payments/settlement'
 import { fail } from '../../errors'
 import { newId } from '../../ids'
 import type { Actor } from '../users/accounts'
-import { block, blockUser } from '../clients/blocks'
 import { MESSAGE_COPY } from '@/lib/format'
 import { userBlockTarget, requireCoachThread, loadConvo, groupReportAccess, memberCurrentSql, HOST_SQL, type Convo, type GroupReportAccess, type ThreadKind } from './messages'
+import { blockUser, lockBlockPair } from '../clients/blocks'
+import { reportV3Enabled } from '../app/commands'
 
-export async function reportThread(db: Db, actor: Actor, threadId: string, reason: string | null): Promise<void> {
+export const REPORT_REASONS = ['spam', 'harassment', 'other'] as const
+export type ReportReason = (typeof REPORT_REASONS)[number]
+
+export interface ThreadReportResult { reported: true; alreadyReported: boolean; blocked: boolean }
+
+export async function reportThread(
+  db: Db, actor: Actor, threadId: string, reason: string | null, evidenceMessageIds?: string[],
+): Promise<ThreadReportResult> {
   const other = await userBlockTarget(db, actor, threadId)
   if (other) {
-    await tx(async (t) => {
-      await t.query(`INSERT INTO message_reports (id, conversation_id, reporter_user_id, reported_user_id, reason) VALUES ($1, $2, $3, $4, $5)`,
+    if (!reportV3Enabled()) {
+      await db.query(`INSERT INTO message_reports (id, conversation_id, reporter_user_id, reported_user_id, reason) VALUES ($1, $2, $3, $4, $5)`,
         [newId('rpt'), threadId, actor.userId, other, reason || null])
-      await blockUser(t, actor.userId, other)
-    })
-    return
+      return { reported: true, alreadyReported: false, blocked: false }
+    }
+    return reportV3(db, actor, threadId, null, other, reason, evidenceMessageIds)
   }
   const convo = await requireCoachThread(db, actor, threadId)
   if (!convo.directUserId) throw fail.badRequest(MESSAGE_COPY.oneToOneOnly)
   const reported = convo.directUserId
-  await runEffects(db, await tx(async (t) => {
-    await t.query(
+  if (!reportV3Enabled()) {
+    await db.query(
       `INSERT INTO message_reports (id, provider_id, conversation_id, reporter_user_id, reported_user_id, reason) VALUES ($1, $2, $3, $4, $5, $6)`,
       [newId('rpt'), convo.providerId, convo.id, actor.userId, reported, reason || null])
-    return block(t, convo.providerId, reported)
-  }))
+    return { reported: true, alreadyReported: false, blocked: false }
+  }
+  return reportV3(db, actor, threadId, convo.providerId, reported, reason, evidenceMessageIds)
+}
+
+// Report v3: reason + 1..20 evidence messages from the thread (at least one
+// sent by the reported user), a 'pending' report row + evidence rows, and a
+// PAIRWISE user_blocks row (reporter -> reported; every enforcement check is
+// bidirectional, so one row blocks both directions). Unblock removes only the
+// block row — the report row stays.
+async function reportV3(
+  db: Db, actor: Actor, threadId: string, providerId: string | null, reported: string, reason: string | null, evidenceMessageIds?: string[],
+): Promise<ThreadReportResult> {
+  const ids = [...new Set((evidenceMessageIds ?? []).map((s) => s.trim()).filter(Boolean))]
+  if (!ids.length) {
+    // Legacy 6.5 shape (reason only, no evidence): accept with 200, flag the
+    // row for review, and apply the same pairwise block. 6.5 reasons are free
+    // text, so no enum check here — the value is stored as-is.
+    return tx(async (t) => {
+      await lockBlockPair(t, actor.userId, reported)
+      const [existing] = await t.query<{ id: string }>(
+        `SELECT id FROM message_reports WHERE conversation_id = $1 AND reporter_user_id = $2 AND reported_user_id = $3 AND target_type = 'user'`,
+        [threadId, actor.userId, reported])
+      const reportId = existing?.id ?? newId('rpt')
+      if (!existing) {
+        await t.query(
+          `INSERT INTO message_reports (id, provider_id, conversation_id, reporter_user_id, reported_user_id, reason, status, client_shape) VALUES ($1, $2, $3, $4, $5, $6, 'pending', 'legacy')`,
+          [reportId, providerId, threadId, actor.userId, reported, reason || null])
+      }
+      await blockUser(t, actor.userId, reported)
+      return { reported: true as const, alreadyReported: Boolean(existing), blocked: true }
+    })
+  }
+  if (!reason || !(REPORT_REASONS as readonly string[]).includes(reason)) {
+    throw fail.badRequest('Pick a reason for the report.', { reason: 'reason_required' })
+  }
+  if (ids.length > 20) throw fail.badRequest('Pick at most 20 messages as evidence.', { reason: 'evidence_too_many' })
+  const rows = await db.query<{ id: string; sender: string | null }>(
+    `SELECT id, sender_user_id AS sender FROM messages WHERE conversation_id = $1 AND id = ANY($2::text[])`, [threadId, ids])
+  if (rows.length !== ids.length) throw fail.badRequest('Evidence must come from this conversation.', { reason: 'evidence_foreign' })
+  if (!rows.some((r) => r.sender === reported)) {
+    throw fail.badRequest('Evidence must include a message from the reported person.', { reason: 'evidence_reported_missing' })
+  }
+  return tx(async (t) => {
+    await lockBlockPair(t, actor.userId, reported)
+    const [existing] = await t.query<{ id: string }>(
+      `SELECT id FROM message_reports WHERE conversation_id = $1 AND reporter_user_id = $2 AND reported_user_id = $3 AND target_type = 'user'`,
+      [threadId, actor.userId, reported])
+    const reportId = existing?.id ?? newId('rpt')
+    if (!existing) {
+      await t.query(
+        `INSERT INTO message_reports (id, provider_id, conversation_id, reporter_user_id, reported_user_id, reason, status) VALUES ($1, $2, $3, $4, $5, $6, 'pending')`,
+        [reportId, providerId, threadId, actor.userId, reported, reason])
+    }
+    for (const id of ids) {
+      await t.query(`INSERT INTO message_report_evidence (report_id, message_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [reportId, id])
+    }
+    await blockUser(t, actor.userId, reported)
+    return { reported: true as const, alreadyReported: Boolean(existing), blocked: true }
+  })
 }
 
 export const GROUP_REPORT_REASONS = ['spam', 'harassment', 'other'] as const

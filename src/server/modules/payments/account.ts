@@ -143,7 +143,7 @@ export async function moneySummary(db: Db, providerId: string, days = 30): Promi
   const recent = await db.query<Payment & { payerName: string }>(
     `SELECT ${PAYMENT_COLUMNS}, u.display_name AS "payerName" FROM payments p JOIN users u ON u.id = p.payer_user_id
      WHERE p.provider_id = $1 AND p.status <> 'pending' AND p.purpose <> 'card_setup' AND p.created_at > now() - make_interval(days => $2)
-     ORDER BY p.created_at DESC LIMIT 50`, [providerId, days])
+     ORDER BY p.created_at DESC, p.id DESC LIMIT 50`, [providerId, days])
   const owedEvents = (await listOwedRegistrations(db, providerId)).filter((o) => !(o.sentClaim && o.amountCents === 0))
   const toRefund = await listToRefund(db, providerId)
   const unpaid = [...owed, ...owedEvents].filter((o) => o.amountCents > 0)
@@ -174,7 +174,7 @@ export async function listMyPayments(db: Db, actor: Actor): Promise<(Payment & {
   return db.query<Payment & { providerName: string }>(
     `SELECT ${PAYMENT_COLUMNS}, u.display_name AS "providerName" FROM payments p
      JOIN providers pr ON pr.id = p.provider_id JOIN users u ON u.id = pr.user_id
-     WHERE p.payer_user_id = $1 AND p.status <> 'pending' AND p.purpose <> 'card_setup' ORDER BY p.created_at DESC LIMIT 100`, [actor.userId])
+     WHERE p.payer_user_id = $1 AND p.status <> 'pending' AND p.purpose <> 'card_setup' ORDER BY p.created_at DESC, p.id DESC LIMIT 100`, [actor.userId])
 }
 
 async function claimChecksGroup(db: Db, providerId: string): Promise<{ title: string; rows: ClaimCheckRow[] } | null> {

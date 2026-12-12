@@ -17,6 +17,7 @@ struct ProviderScreen: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
+    @Environment(CapabilitiesStore.self) private var capabilities
     @Environment(\.dismiss) private var dismiss
     @Environment(\.visitorSignUp) private var visitorSignUp
     @State private var checkout: HostedPage?
@@ -49,10 +50,37 @@ struct ProviderScreen: View {
         let canBook = ProviderBookEntry.shows(isSelf: false, offersCoaching: provider.offersCoaching, offersHitting: provider.offersHitting)
         let canMessage = account != nil && joined
         let lessons = lessonGroups(data.schedule.sessions)
+        let first = providerFirstName(provider.displayName)
+        let pairBlocked = capabilities.enabled(.reportV3) && PairBlocked(data.schedule.blocked ?? provider.blocked).isBlocked
         return VStack(spacing: 0) {
-                band(provider: provider, canBook: canBook, canMessage: canMessage, isSelf: false)
+                band(provider: provider, canBook: canBook, canMessage: canMessage, isSelf: false, pairBlocked: pairBlocked)
+                    // A back-navigation can show a pre-report snapshot (Loaded runs
+                    // once): re-read while unblocked so a fresh byMe/byThem gates.
+                    .onAppear { if !pairBlocked { Task { await reload() } } }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
+                        if pairBlocked {
+                            Text(PairBlocked(data.schedule.blocked ?? provider.blocked) == .byMe ? "You can’t book, invite or message \(provider.displayName). To undo this, unblock them in chat Settings." : "You can’t book or message \(provider.displayName).")
+                                .font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(12)
+                                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(.systemGray6)))
+                                .accessibilityIdentifier("provider.blockedNote")
+                            if PairBlocked(data.schedule.blocked ?? provider.blocked) == .byMe {
+                                Button { Task { await unblockProvider(provider, reload: reload) } } label: {
+                                    Text("Unblock \(providerFirstName(provider.displayName))").font(.subheadline.weight(.semibold))
+                                        .frame(maxWidth: .infinity, minHeight: 44)
+                                }
+                                .buttonStyle(.bordered)
+                                .disabled(busy)
+                                .accessibilityIdentifier("provider.unblock")
+                            }
+#if VAMO_DIAG
+                            Text(verbatim: "pairdiag blocked:" + (data.schedule.blocked ?? "nil") + " caps:" + String(capabilities.enabled(.reportV3)))
+                                .font(.system(size: 8)).foregroundStyle(SagePaint.secondaryText)
+                                .accessibilityIdentifier("provider.pairdiag")
+#endif
+                        }
                         header(provider, joined: joined, isSelf: false, reload: reload)
                         if !lessons.isEmpty || (!data.packages.isEmpty && provider.acceptsPayments) {
                             VStack(alignment: .leading, spacing: 0) {
@@ -64,14 +92,14 @@ struct ProviderScreen: View {
                                 if !data.packages.isEmpty && provider.acceptsPayments {
                                     ForEach(Array(data.packages.enumerated()), id: \.element.id) { pindex, pack in
                                         if !lessons.isEmpty || pindex > 0 { Divider() }
-                                        packRow(pack)
+                                        packRow(pack, pairBlocked: pairBlocked)
                                     }
                                 }
                             }
                         }
                         if let courts = data.schedule.courts, !courts.isEmpty {
                             VStack(alignment: .leading, spacing: 0) {
-                                visitorLabel("Where I teach")
+                                visitorLabel("Where \(first) teaches")
                                 ForEach(Array(courts.enumerated()), id: \.element.id) { index, court in
                                     if index > 0 { Divider() }
                                     Button { booking = true } label: {
@@ -82,6 +110,8 @@ struct ProviderScreen: View {
                                         }
                                     }
                                     .buttonStyle(.plain)
+                                    .disabled(pairBlocked)
+                                    .opacity(pairBlocked ? 0.4 : 1)
                                     .accessibilityIdentifier("provider.court.\(court.id)")
                                 }
                             }
@@ -121,7 +151,7 @@ struct ProviderScreen: View {
             .accessibilityAddTraits(.isHeader)
     }
 
-    private func band(provider: PublicSchedule.Provider, canBook: Bool, canMessage: Bool, isSelf: Bool) -> some View {
+    private func band(provider: PublicSchedule.Provider, canBook: Bool, canMessage: Bool, isSelf: Bool, pairBlocked: Bool = false) -> some View {
         HStack(spacing: 8) {
             Button { dismiss() } label: {
                 Image(systemName: "chevron.left")
@@ -165,6 +195,8 @@ struct ProviderScreen: View {
                         .background(Capsule().fill(Color.white))
                 }
                 .buttonStyle(.plain)
+                .disabled(pairBlocked)
+                .opacity(pairBlocked ? 0.4 : 1)
                 .accessibilityIdentifier("provider.book")
             }
             if canMessage {
@@ -178,7 +210,8 @@ struct ProviderScreen: View {
                         .background(Capsule().fill(Color.white))
                 }
                 .buttonStyle(.plain)
-                .disabled(busy)
+                .disabled(busy || pairBlocked)
+                .opacity(pairBlocked ? 0.4 : 1)
                 .accessibilityIdentifier("provider.message")
             }
         }
@@ -228,7 +261,7 @@ struct ProviderScreen: View {
                 }
             }
             if let about = AboutMe.shown(provider.aboutMe) ?? AboutMe.shown(provider.bio) {
-                visitorLabel("About me")
+                visitorLabel("About")
                     .accessibilityIdentifier("provider.aboutMeLabel")
                 Text(about).font(.subheadline).accessibilityIdentifier("provider.aboutMe")
             }
@@ -296,7 +329,7 @@ struct ProviderScreen: View {
         .accessibilityIdentifier("provider.lesson.\(group.id)")
     }
 
-    private func packRow(_ pack: CreditPackage) -> some View {
+    private func packRow(_ pack: CreditPackage, pairBlocked: Bool = false) -> some View {
         HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(pack.name).fontWeight(.medium)
@@ -316,7 +349,8 @@ struct ProviderScreen: View {
             .background(Capsule().fill(Color.white))
             .overlay(Capsule().stroke(EP.green, lineWidth: 1))
             .buttonStyle(.plain)
-            .disabled(busy)
+            .disabled(busy || pairBlocked)
+            .opacity(pairBlocked ? 0.4 : 1)
             .accessibilityIdentifier("packs.buy.\(pack.id)")
         }
         .font(.subheadline)
@@ -332,6 +366,15 @@ struct ProviderScreen: View {
             toasts.success(Labels.shared.myCoaches("joined", ["coach": first], fallback: "Joined"))
             await reload()
         }
+    }
+
+    private func unblockProvider(_ provider: PublicSchedule.Provider, reload: @escaping @MainActor () async -> Void) async {
+        busy = true
+        defer { busy = false }
+        guard let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesStart, StartThreadInput(providerId: provider.id)) }) else { return }
+        guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesUnblock, ThreadActionInput(threadId: started.threadId)) }) != nil else { return }
+        toasts.success("Unblocked.")
+        await reload()
     }
 
     private func message(_ providerId: String) async {

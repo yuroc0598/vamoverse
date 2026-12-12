@@ -198,11 +198,11 @@ public enum AdultGroupFailure: Error, Sendable, Equatable {
 
 public enum AdultGroupCopy {
     public static let newGroup = "New group"
-    public static let pickerTitle = "My connections"
+    public static let pickerTitle = "Your connections"
     public static let nameTitle = "Name the group"
     public static let stepPeople = "1 of 2 · People"
     public static let stepName = "2 of 2 · Name"
-    public static let pickerHelper = "I can add eligible adults from My connections. I’ll be the admin of this group."
+    public static let pickerHelper = "You can add eligible adults from your connections. You'll be the admin of this group."
     public static let connectionsHeader = "MY CONNECTIONS"
     public static let nameHeader = "NAME THE GROUP"
     public static let groupNamePrompt = "For example, Saturday hitting"
@@ -211,23 +211,23 @@ public enum AdultGroupCopy {
     public static let createLabel = "Create group"
     public static let cancel = "Cancel"
     public static let empty = "No eligible connections yet."
-    public static let refused = "Couldn’t create the group. My draft is still here."
-    public static let selectionGone = "One of my selections is no longer available. I can go back to choose again."
+    public static let refused = "Couldn’t create the group. Your draft is still here."
+    public static let selectionGone = "One of your selections is no longer available. You can go back to choose again."
     public static let admin = "Admin"
     public static let leaveGroup = "Leave group"
 
-    public static let unconfirmed = "Couldn’t confirm whether the group was created. My draft is still here."
+    public static let unconfirmed = "Couldn’t confirm whether the group was created. Your draft is still here."
     public static let retry = "Retry"
     public static let unavailable = "New groups aren’t available right now."
     public static let addUnavailable = "Adding people isn’t available right now."
-    public static let setupRequired = "Finish setting up my account to start a group."
+    public static let setupRequired = "Finish setting up your account to start a group."
     public static let full = "A group can have up to 100 people."
     public static let rateLimited = "Too many tries. Try again later."
     public static let busy = "Vamoverse is busy. Nothing was created. Try again."
     public static let nameTooLong = "The group name can be up to 60 characters."
-    public static let loadFailed = "Couldn’t load my connections."
+    public static let loadFailed = "Couldn’t load your connections."
     public static let someoneCouldNotBeAdded = "Someone could not be added."
-    public static let actionUnconfirmed = "I’m not sure that went through. The list shows the current group."
+    public static let actionUnconfirmed = "Not sure that went through. The list shows the current group."
 
     public static func selected(_ count: Int) -> String { "\(count) selected" }
 

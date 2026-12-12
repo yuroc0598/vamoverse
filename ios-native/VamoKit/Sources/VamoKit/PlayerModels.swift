@@ -54,9 +54,17 @@ public struct SessionView: Codable, Sendable, Equatable, Identifiable, Hashable 
     public let noShowFeePct: Int
     public let mine: String?
     public let mineChild: MineChildField?
+    public let invitees: [SessionInvitee]?
+    public let isInvite: Bool?
+    public let eventId: String?
+    public let optionId: String?
+    public let eventTitle: String?
+    public let focus: SessionFocus?
+    public let priceFromCents: Int?
 
     public var isFull: Bool { seatsTaken >= capacity }
     public var isCancelled: Bool { status == "cancelled" }
+    public var invitePending: Bool { isInvite == true }
 }
 
 public struct SessionActions: Codable, Sendable, Equatable, Hashable {
@@ -211,6 +219,7 @@ public struct BookingDetail: Decodable, Sendable, Equatable {
 
     public let booking: Booking
     public let session: SessionView
+    public let focus: SessionFocus?
     public let playerName: String
     public let pendingPayment: Bool
     public let refundedCents: Int
@@ -244,6 +253,7 @@ public struct SessionPage: Decodable, Sendable, Equatable {
     }
 
     public let session: SessionView
+    public let focus: SessionFocus?
     public let family: [Player]
     public let bookings: [ExistingBooking]
     public let credits: Int
@@ -299,6 +309,7 @@ public struct PublicSchedule: Decodable, Sendable, Equatable {
         public let tier: String?
         public let roleLabel: String?
         public let aboutMe: String?
+        public let blocked: String?
     }
 
     public struct PublicCourt: Decodable, Sendable, Equatable, Identifiable {
@@ -310,6 +321,9 @@ public struct PublicSchedule: Decodable, Sendable, Equatable {
     public let sessions: [SessionView]
     public let events: [EventCard]?
     public let courts: [PublicCourt]?
+    /// Pair-block state, TOP-LEVEL on schedule.public (siblings of provider/
+    /// sessions). Provider.blocked is legacy and stays as fallback.
+    public let blocked: String?
 }
 
 public struct CreditPackage: Decodable, Sendable, Equatable, Identifiable {
@@ -422,15 +436,24 @@ public struct Conversation: Decodable, Sendable, Equatable {
         public let mode: String?
         public let username: String?
         public let admin: Bool?
+        public let nextOccurrenceSessionId: String?
+        public let pairBlocked: Bool?
         public var displayTitle: String { kind == "offering" ? "👥 \(title)" : title }
 
-        public init(id: String, title: String, kind: String, subtitle: String? = nil, muted: Bool? = nil, coach: Bool? = nil, cantSend: String? = nil, peer: ChatPeer? = nil, notify: NotifySetting? = nil, canBlock: Bool? = nil, iBlocked: Bool? = nil, mode: String? = nil, username: String? = nil, admin: Bool? = nil) {
+        public init(id: String, title: String, kind: String, subtitle: String? = nil, muted: Bool? = nil, coach: Bool? = nil, cantSend: String? = nil, peer: ChatPeer? = nil, notify: NotifySetting? = nil, canBlock: Bool? = nil, iBlocked: Bool? = nil, mode: String? = nil, username: String? = nil, admin: Bool? = nil, nextOccurrenceSessionId: String? = nil, pairBlocked: Bool? = nil) {
             self.mode = mode
             self.admin = admin
             self.id = id; self.title = title; self.kind = kind; self.subtitle = subtitle; self.muted = muted; self.coach = coach; self.cantSend = cantSend; self.peer = peer; self.notify = notify; self.canBlock = canBlock; self.iBlocked = iBlocked; self.username = username
+            self.nextOccurrenceSessionId = nextOccurrenceSessionId
+            self.pairBlocked = pairBlocked
         }
 
-        private enum Keys: String, CodingKey { case id, title, kind, subtitle, muted, coach, cantSend, peer, canBlock, iBlocked, mode, username, admin }
+        public func keepingCapabilities(of known: Thread?) -> Thread {
+            guard let known, known.id == id else { return self }
+            return Thread(id: id, title: title, kind: kind, subtitle: subtitle, muted: muted, coach: coach ?? known.coach, cantSend: cantSend, peer: peer ?? known.peer, notify: notify, canBlock: canBlock ?? known.canBlock, iBlocked: iBlocked ?? known.iBlocked, mode: mode, username: username, admin: admin, nextOccurrenceSessionId: nextOccurrenceSessionId ?? known.nextOccurrenceSessionId, pairBlocked: pairBlocked ?? known.pairBlocked)
+        }
+
+        private enum Keys: String, CodingKey { case id, title, kind, subtitle, muted, coach, cantSend, peer, canBlock, iBlocked, mode, username, admin, nextOccurrenceSessionId, pairBlocked }
 
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: Keys.self)
@@ -446,14 +469,11 @@ public struct Conversation: Decodable, Sendable, Equatable {
             iBlocked = (try? c.decodeIfPresent(Bool.self, forKey: .iBlocked)) ?? nil
             username = (try? c.decodeIfPresent(String.self, forKey: .username)) ?? nil
             admin = (try? c.decodeIfPresent(Bool.self, forKey: .admin)) ?? nil
+            nextOccurrenceSessionId = (try? c.decodeIfPresent(String.self, forKey: .nextOccurrenceSessionId)) ?? nil
+            pairBlocked = (try? c.decodeIfPresent(Bool.self, forKey: .pairBlocked)) ?? nil
             notify = try? NotifySetting(from: decoder)
             let rawMode = (try? c.decodeIfPresent(String.self, forKey: .mode)) ?? nil
             mode = rawMode == "chat" || rawMode == "announcement" ? rawMode : nil
-        }
-
-        public func keepingCapabilities(of known: Thread?) -> Thread {
-            guard let known, known.id == id else { return self }
-            return Thread(id: id, title: title, kind: kind, subtitle: subtitle, muted: muted, coach: coach ?? known.coach, cantSend: cantSend, peer: peer ?? known.peer, notify: notify, canBlock: canBlock ?? known.canBlock, iBlocked: iBlocked ?? known.iBlocked, mode: mode, username: username, admin: admin)
         }
     }
 
@@ -493,6 +513,7 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
     public let updateAction: UpdateAction?
     public let secondAction: UpdateAction?
     public let updateBookingId: String?
+    public let sentViaAgent: String?
 
     public var displayText: AttributedString { MentionText.attributed(body: body, spans: mentionSpans) }
     public var displayString: String { MentionText.plain(body: body, spans: mentionSpans) }
@@ -500,16 +521,17 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
     public init(id: String, senderName: String, body: String, createdAt: Date, mine: Bool, kind: String? = nil, senderPhotoUrl: String? = nil,
                 senderShownAs: ChatShownAs? = nil, senderProfile: ChatProfileTarget? = nil, mentionSpans: [MentionSpan]? = nil, isAnnouncement: Bool = false,
                 updateKind: String? = nil, updateTitle: String? = nil, updateAction: UpdateAction? = nil, secondAction: UpdateAction? = nil,
-                updateBookingId: String? = nil) {
+                updateBookingId: String? = nil, sentViaAgent: String? = nil) {
         self.id = id; self.senderName = senderName; self.body = body; self.createdAt = createdAt; self.mine = mine; self.kind = kind
         self.senderPhotoUrl = senderPhotoUrl; self.senderShownAs = senderShownAs; self.senderProfile = senderProfile
         self.mentionSpans = MentionText.isTextKind(kind) ? MentionText.validated(mentionSpans, in: body) : nil
         self.isAnnouncement = isAnnouncement && MentionText.isTextKind(kind)
         self.updateKind = updateKind; self.updateTitle = updateTitle; self.updateAction = updateAction; self.secondAction = secondAction
         self.updateBookingId = updateBookingId
+        self.sentViaAgent = sentViaAgent
     }
 
-    private enum Keys: String, CodingKey { case id, senderName, body, createdAt, mine, kind, senderPhotoUrl, senderShownAs, senderProfile, mentionSpans, isAnnouncement, update }
+    private enum Keys: String, CodingKey { case id, senderName, body, createdAt, mine, kind, senderPhotoUrl, senderShownAs, senderProfile, mentionSpans, isAnnouncement, update, sentVia }
 
     private struct UpdateMeta: Decodable {
         let kind: String?
@@ -574,6 +596,7 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
         updateAction = kind == "system" ? UpdateAction.make(kind: meta?.kind, title: meta?.title, label: meta?.action?.label, path: meta?.action?.path) : nil
         secondAction = kind == "system" ? UpdateAction.make(kind: meta?.kind, title: meta?.title, label: meta?.secondAction?.label, path: meta?.secondAction?.path) : nil
         updateBookingId = kind == "system" ? meta?.bookingId : nil
+        sentViaAgent = (try? c.decodeIfPresent(String.self, forKey: .sentVia)) ?? nil
     }
 }
 

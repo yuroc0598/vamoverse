@@ -233,7 +233,7 @@ export async function listMyBookings(db: Db, userId: string, scope: 'upcoming' |
      LEFT JOIN players p ON p.id = b.player_id JOIN sessions s ON s.id = b.session_id
      WHERE (b.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1)
        AND ${scope === 'upcoming' ? `s.ends_at > $3::timestamptz AND b.status = ANY($2)` : `(s.ends_at <= $3::timestamptz OR NOT (b.status = ANY($2)))`}
-     ORDER BY s.starts_at ${scope === 'upcoming' ? 'ASC' : 'DESC'} LIMIT 100`, [userId, OPEN_STATUSES, at])
+     ORDER BY s.starts_at ${scope === 'upcoming' ? 'ASC' : 'DESC'}, b.id ${scope === 'upcoming' ? 'ASC' : 'DESC'} LIMIT 100`, [userId, OPEN_STATUSES, at])
   if (!rows.length) return []
   const sessions = await db.query<SessionView>(`${SESSION_SELECT} WHERE s.id = ANY($1)`, [[...new Set(rows.map((r) => r.sessionId))]])
   const byId = new Map(sessions.map((s) => [s.id, s]))
@@ -358,7 +358,7 @@ export async function listRoster(db: Db, providerId: string, sessionId: string):
        LEFT JOIN users g ON g.id = p.guardian_user_id
      WHERE b.session_id = $1 AND b.provider_id = $2 AND b.status NOT IN ('expired')
      ORDER BY CASE b.status WHEN 'confirmed' THEN 0 WHEN 'attended' THEN 0 WHEN 'held' THEN 1 WHEN 'invited' THEN 1 WHEN 'offered' THEN 1
-       WHEN 'requested' THEN 2 WHEN 'waitlisted' THEN 3 ELSE 4 END, b.waitlisted_at NULLS FIRST, b.created_at`,
+       WHEN 'requested' THEN 2 WHEN 'waitlisted' THEN 3 ELSE 4 END, b.waitlisted_at NULLS FIRST, b.created_at, b.id`,
     [sessionId, providerId])
   const session = await getSession(db, sessionId)
   const started = Boolean(session) && new Date(session!.startsAt).getTime() <= businessNow().getTime()

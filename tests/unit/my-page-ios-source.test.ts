@@ -17,7 +17,7 @@ describe('Native player My page source contract', () => {
     expect(me).toContain('case .myPublicPage: return .myPublicPage')
     expect(me).toContain('case .provider(let slug, _): return .provider(slug: slug)')
     expect(me).toContain('guard account.isProvider,')
-    expect(me).toContain('.accessibilityHint("Open my public page")')
+    expect(me).toContain('.accessibilityHint("Open your public page")')
     expect(me).toContain('.accessibilityHint("Open Profile")')
     expect(me).not.toContain('editingName')
     expect(me).not.toContain('NameSheet')

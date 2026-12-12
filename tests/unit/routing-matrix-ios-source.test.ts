@@ -18,10 +18,10 @@ describe('Update-action routing matrix (#13)', () => {
     expect(inbox).toContain('checkoutPage = HostedPage(url: url)')
     expect(inbox).toContain('.confirmationDialog("Decline this invite?", isPresented: $declining')
     expect(inbox).toContain('try await session.api.run(.bookingsDeclineInvite, BookingInput(bookingId: bookingId))')
-    expect(inbox).toContain('toasts.success("I declined.")')
+    expect(inbox).toContain('toasts.success("You declined.")')
   })
 
   it('collapses lesson invites as "invite" and camp invites as "camp invite"', () => {
-    expect(inbox).toContain('ChatRowCopy.updateShortLabel($0.updateKind, bookingId: $0.updateBookingId)')
+    expect(inbox).toContain('Text(events.collapsedSummary)')
   })
 })

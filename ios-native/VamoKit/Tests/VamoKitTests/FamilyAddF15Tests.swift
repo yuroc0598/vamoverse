@@ -17,7 +17,7 @@ struct FamilyAddF15Tests {
 
     @Test(.enabled(if: FamilyAddF15Tests.appSources != nil)) func theAddChildPaneUsesTheLeadingTitlePageHeader() {
         let family = Self.source("FamilyScreen.swift")
-        for token in ["EPPageScreen(title: nil, header: {", "EPPageHeader(title: \"Add my child\", back: { goBack() })",
+        for token in ["EPPageScreen(title: nil, header: {", "EPPageHeader(title: \"Add your child\", back: { goBack() })",
                       "AddJuniorSection(reload: reload, added: { addOpener = false; pane = .index })"] {
             #expect(family.contains(token), "\(token)")
         }

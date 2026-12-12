@@ -19,7 +19,7 @@ describe("Every photo entry opens the one My photo sheet (release 6.5 #262)", ()
     const photo = me.slice(me.indexOf('struct PhotoButton: View {'), me.indexOf('private struct AvatarKey'))
     expect(photo).toContain('.sheet(isPresented: $choosing) {')
     expect(photo).not.toContain('.confirmationDialog(mine ? "My photo"')
-    expect(photo).toContain('Text(mine ? "My photo" : "\\(first)’s photo")')
+    expect(photo).toContain('Text(mine ? "Your photo" : "\\(first)’s photo")')
     expect(photo).toContain('.presentationDetents([.medium])')
   })
 

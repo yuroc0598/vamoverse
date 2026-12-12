@@ -35,7 +35,7 @@ public enum ChatList {
         ChatSections(threads: threads)
     }
 
-    public static let mePrefix = "Me: "
+    public static let mePrefix = "You: "
 
     public static func preview(_ thread: MessageThread) -> String {
         guard isKnownKind(thread.kind) else { return "" }
@@ -335,12 +335,14 @@ public enum ChatPlusItem: Sendable, Equatable {
     case newMessage
     case newGroup
     case invitations
+    case connectAgent
 
     public var label: String {
         switch self {
         case .newMessage: "New message"
         case .newGroup: AdultGroupCopy.newGroup
         case .invitations: "Invitations"
+        case .connectAgent: ConnectorCopy.plusItem
         }
     }
 
@@ -349,10 +351,14 @@ public enum ChatPlusItem: Sendable, Equatable {
         case .newMessage: "bubble.left"
         case .newGroup: "person.2"
         case .invitations: "envelope"
+        case .connectAgent: "sparkles"
         }
     }
 
-    public static func items(newGroup: Bool = AdultGroupsFeature.newGroupEntry) -> [ChatPlusItem] { (newGroup ? [.newMessage, .newGroup] : [.newMessage]) + [.invitations] }
+    public static func items(newGroup: Bool = AdultGroupsFeature.newGroupEntry, connector: Bool = true) -> [ChatPlusItem] {
+        let all: [ChatPlusItem] = (newGroup ? [.newMessage, .newGroup] : [.newMessage]) + [.invitations] + (connector ? [.connectAgent] : [])
+        return all
+    }
 }
 
 extension Command where Input == NoInput, Output == ChatContacts { public static var messagesContacts: Self { .init("messages.contacts") } }

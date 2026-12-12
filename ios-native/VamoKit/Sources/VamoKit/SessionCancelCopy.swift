@@ -129,7 +129,7 @@ public enum SessionCancelCopy {
             lines.append("\(input.cardCount) paid by card \(input.cardCount == 1 ? "gets" : "get") a full refund.")
         }
         if input.directCount > 0 {
-            lines.append("\(input.directCount) paid by Venmo or Zelle: I’ll need to send the refund myself.")
+            lines.append("\(input.directCount) paid by Venmo or Zelle: You’ll need to send the refund yourself.")
         }
         if !input.unpaidNames.isEmpty {
             lines.append("\(andList(input.unpaidNames)) hadn’t paid yet, so there’s nothing to refund.")

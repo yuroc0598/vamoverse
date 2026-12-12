@@ -4,6 +4,7 @@ import VamoKit
 struct SwitchButton: View {
     let on: Bool
     let action: () -> Void
+    var label = "Toggle"
 
     var body: some View {
         Button(action: action) {
@@ -20,5 +21,10 @@ struct SwitchButton: View {
         }
         .buttonStyle(.borderless)
         .animation(.easeInOut(duration: 0.15), value: on)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(label)
+        .accessibilityValue(on ? "On" : "Off")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
