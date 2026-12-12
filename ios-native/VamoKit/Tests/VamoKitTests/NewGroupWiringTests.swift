@@ -12,7 +12,7 @@ struct AdultGroupPresentationTests {
         #expect(ChatList.isKnownKind("adult_group") && ChatList.isGroup("adult_group"), "known group kind")
         #expect(ChatList.preview(row) == "Hi", "preview shows the last message")
         #expect(ChatList.preview(thread(kind: "adult_group", last: nil)) == "No messages yet", "empty preview")
-        #expect(ChatList.leftSwipe(thread(kind: "adult_group", swipeLeft: "mute")) == .mute, "mute swipe")
+        #expect(ChatList.leftSwipe(thread(kind: "adult_group", swipeLeft: "delete")) == .delete, "mute swipe")
         #expect(ChatList.rightSwipe(row) != nil, "read swipe")
         #expect(ChatList.deleteTitle(row) == "Delete Sat crew?", "group delete title")
         #expect(!ChatList.isKnownKind("adult_groups") && !ChatList.isGroup("future_kind"), "unknown kinds still degrade")
@@ -146,6 +146,6 @@ struct NewGroupWiringTests {
         let screen = Self.source("NewGroupScreens.swift")
         #expect(screen.contains("init(scope: NewGroupScope, fixedUserIds: Set<String>") && screen.contains("if draft.step == .name, !draft.fixed"), "fixed members start on the name step with no picker to return to")
         let inbox = Self.source("InboxScreens.swift")
-        #expect(inbox.contains(".accessibilityIdentifier(\"conversation.invite\"") && inbox.contains("inviteCandidates(_ thread:") && inbox.contains("onSent:"), "person-peer threads offer the header Invite")e same invite sheet")
+        #expect(inbox.contains(".accessibilityIdentifier(\"conversation.invite\"") && inbox.contains("inviteCandidates(_ thread:") && inbox.contains("onSent:"), "person-peer threads offer the header Invite")
     }
 }

@@ -1,10 +1,12 @@
 import { maybeOne, type Db } from '../../db'
+import { fail, isUniqueViolation } from '../../errors'
 import { businessNow } from '../../business-clock'
 import { newId } from '../../ids'
 import { consume } from '../../ratelimit'
 import { BOOKING_COPY, formatMoney, PHONE_INVITE_COPY } from '@/lib/format'
 import { lockSession, placeBooking } from '../bookings/engine'
-import { isBlocked } from '../clients/blocks'
+import { isBlocked, eitherBlocked, providerUserId } from '../clients/blocks'
+import { reportV3Enabled } from '../app/commands'
 import { inviteUrl } from '../clients/clients'
 import { enqueue } from '../notifications/outbox'
 import { withinInviteTextBudget } from '../users/auth'
@@ -40,12 +42,22 @@ export async function playerWithPhone(db: Db, phone: string): Promise<Player | n
   return row ? getPlayer(db, row.id) : null
 }
 
-export async function holdForPhone(t: Db, providerId: string, offeringId: string, phone: string, name: string, delivered: boolean): Promise<string> {
+export async function holdForPhone(t: Db, providerId: string, offeringId: string, phone: string, name: string, delivered: boolean): Promise<{ inviteId: string; fresh: boolean }> {
   const existing = await maybeOne<{ id: string }>(t, `SELECT id FROM client_invites WHERE provider_id = $1 AND phone = $2 AND status = 'pending'`, [providerId, phone])
   const inviteId = existing?.id ?? newId('inv')
+  const prior = await maybeOne<{ id: string }>(t, `SELECT invite_id AS id FROM offering_phone_invites WHERE offering_id = $1`, [offeringId])
+  if (prior) {
+    if (prior.id === inviteId) return { inviteId, fresh: false }
+    throw fail.conflict('You already invited someone by phone to this session.', { reason: 'phone_already_invited' })
+  }
   if (!existing) await t.query(`INSERT INTO client_invites (id, provider_id, name, phone) VALUES ($1, $2, $3, $4)`, [inviteId, providerId, name, phone])
-  await t.query(`INSERT INTO offering_phone_invites (offering_id, invite_id, delivered_at) VALUES ($1, $2, CASE WHEN $3 THEN now() END)`, [offeringId, inviteId, delivered])
-  return inviteId
+  try {
+    await t.query(`INSERT INTO offering_phone_invites (offering_id, invite_id, delivered_at) VALUES ($1, $2, CASE WHEN $3 THEN now() END)`, [offeringId, inviteId, delivered])
+  } catch (e) {
+    if (isUniqueViolation(e, 'offering_phone_invites_pkey')) throw fail.conflict('You already invited someone by phone to this session.', { reason: 'phone_already_invited' })
+    throw e
+  }
+  return { inviteId, fresh: true }
 }
 
 export async function textInvite(db: Db, inviteId: string, accountUserId: string | null, kind: 'lesson' | 'join' | 'event' = 'lesson', send = true): Promise<{ capped: boolean }> {
@@ -101,6 +113,10 @@ export async function deliverWaitingLessons(t: Db, providerId: string, userId: s
   const self = await maybeOne<{ id: string }>(t, `SELECT id FROM players WHERE user_id = $1`, [userId])
   const player = self ? await getPlayer(t, self.id) : null
   if (!waiting.length || !player || await isBlocked(t, providerId, userId)) return 0
+  // Claim-time pair gate (unmatched-number invites can predate the block):
+  // a pair-blocked joiner never gets waiting lessons. Flag-gated like every
+  // other v3 gate so OFF stays exact 6.5.
+  if (reportV3Enabled() && await eitherBlocked(t, await providerUserId(t, providerId), userId)) return 0
   let delivered = 0
   for (const { offeringId } of waiting) {
     const offering = await getOffering(t, offeringId)

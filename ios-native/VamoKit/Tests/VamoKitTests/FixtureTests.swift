@@ -310,7 +310,7 @@ struct FixtureTests {
         #expect(try detail("events.view.parent.json", EventPublic.self).options.allSatisfy { $0.publicLine != nil })
         #expect(try detail("events.mine.parent.json", [MyRegistration].self).allSatisfy { $0.groupLine != nil && $0.statusText?.hasPrefix("Signed up") == true })
         #expect(try detail("events.view.parent.json", EventPublic.self).family.allSatisfy { ["pick", "signed_up", "hidden"].contains($0.attend ?? "") })
-        #expect(Labels.shared.myCoaches("remove", ["coach": "Alex Rivera"], fallback: "") == "Remove Alex Rivera from my coaches")
+        #expect(Labels.shared.myCoaches("remove", ["coach": "Alex Rivera"], fallback: "") == "Remove Alex Rivera from your coaches")
         #expect(try detail("offerings.get.coach.json", Offering.self).upcoming?.contains { $0.statusLabel?.hasPrefix("Invited") == true } == true)
         #expect(try detail("events.get.coach.json", EventDetail.self).counts.text?.contains(" signed up") == true)
         let holidays = try #require(Self.fixtures.first { $0.file == "offerings.create.coach.error-holidays.json" })

@@ -147,8 +147,8 @@ export const scheduleCommands = {
         const ids = all.filter((id) => !skipped.includes(id))
         const sessionId = oneTime ? ids[0] ?? null : null
         if (phone) {
-          const inviteId = await holdForPhone(t, actor.providerId, offering.id, phone, forName!, connected)
-          if (connected) await inviteToLessons(t, offering, { ...account!, displayName: forName! }, ids, oneTime)
+          const { inviteId, fresh } = await holdForPhone(t, actor.providerId, offering.id, phone, forName!, connected)
+          if (fresh && connected) await inviteToLessons(t, offering, { ...account!, displayName: forName! }, ids, oneTime)
           return { sessionId, booking: null, booked: 0, textInviteId: connected || blocked ? null : inviteId }
         }
         if (!player) return { sessionId, booking: null, booked: 0, textInviteId: null }

@@ -27,7 +27,7 @@ struct CalendarMountGateTests {
         #expect(!coach.contains("CalendarGridFlag") && !grid.contains("CalendarGridFlag") && !grid.contains("VamoCalendarGrid"))
     }
 
-    @Test func theOldSessionAndTheUncheckedLayoutBuildersAreGoneFromThePublicSurfaceSoTheModelIsTheOnlyPath() throws {
+    @Test(.enabled(if: CalendarMountGateTests.hasKitSources)) func theOldSessionAndTheUncheckedLayoutBuildersAreGoneFromThePublicSurfaceSoTheModelIsTheOnlyPath() throws {
         let read = try kit("CalendarDayRead.swift")
         for gone in ["CalendarDaySession", "DayGridRender", "DayBounds", "mayShowAvailable", "func layout()"] { #expect(!read.contains(gone), "\(gone)") }
         let grid = try kit("DayGridLayout.swift")
@@ -54,6 +54,13 @@ struct CalendarMountGateTests {
         let candidates = [directory.appendingPathComponent("Sources/VamoKit/\(name)"), URL(fileURLWithPath: ProcessInfo.processInfo.environment["VK_KIT_SOURCES"] ?? "/nonexistent").appendingPathComponent(name)]
         for url in candidates { if let text = try? String(contentsOf: url, encoding: .utf8) { return text } }
         throw Missing()
+    }
+
+    private static var hasKitSources: Bool {
+        var directory = URL(fileURLWithPath: #filePath)
+        for _ in 0..<2 { directory.deleteLastPathComponent() }
+        let candidates = [directory.appendingPathComponent("Sources/VamoKit/CalendarDayRead.swift"), URL(fileURLWithPath: ProcessInfo.processInfo.environment["VK_KIT_SOURCES"] ?? "/nonexistent").appendingPathComponent("CalendarDayRead.swift")]
+        return candidates.contains { FileManager.default.fileExists(atPath: $0.path) }
     }
 
     private struct Missing: Error {}

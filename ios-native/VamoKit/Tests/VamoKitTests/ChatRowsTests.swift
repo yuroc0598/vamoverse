@@ -218,6 +218,14 @@ struct ChatRowsTests {
 
 struct GroupOwnFaceTests {
     private let current = GroupContext(userId: "usr_a", threadId: "cnv_1", signInGeneration: 1)
+    private let calendar = ChatMessageTime.calendar(TimeZone(identifier: "America/Los_Angeles")!)
+    private let loaded = UpdateRuns.Cut(older: false, newer: false)
+
+    private func date(_ iso: String) -> Date { ISO8601DateFormatter().date(from: iso)! }
+
+    private func update(_ id: String, _ at: String, title: String? = "Lesson moved", kind: String? = "booking_moved") -> ChatMessage {
+        ChatMessage(id: id, senderName: "", body: "I moved a lesson.", createdAt: date(at), mine: false, kind: "system", updateKind: kind, updateTitle: title)
+    }
 
     private func own(kind: String? = "text", shownAs: ChatShownAs? = .real, photo: String? = "https://cdn.example/me.jpg", name: String = "Alex Rivera", mine: Bool = true) -> ChatMessage {
         ChatMessage(id: "m", senderName: name, body: "Hi", createdAt: Date(timeIntervalSince1970: 1), mine: mine, kind: kind, senderPhotoUrl: photo, senderShownAs: shownAs)

@@ -329,6 +329,11 @@
       "target": "native"
     },
     {
+      "pattern": "/me/my-page/edit",
+      "screen": "myPageEdit",
+      "target": "native"
+    },
+    {
       "pattern": "/me/public",
       "screen": "publicPage",
       "target": "native"

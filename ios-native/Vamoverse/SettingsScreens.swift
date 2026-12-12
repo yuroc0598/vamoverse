@@ -1258,15 +1258,15 @@ private struct CourtsSection: View {
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
-    @State private var finding = false
+    @State private var name = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            EPGroupedCard {
+            EPGroupedCard(content: {
                 ForEach(Array(courts.enumerated()), id: \.element.id) { index, court in
                     if index > 0 { EPCardDivider() }
                     Button { Task { await setActive(court, !(court.active ?? true)) } } label: {
-                        HStack(spacing: 12) {
+                        HStack(spacing: 0) {
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
                                 .fill(EP.white)
                                 .frame(width: 22, height: 22)
@@ -1282,25 +1282,35 @@ private struct CourtsSection: View {
                             Text(court.name).fontWeight(.medium)
                             Spacer()
                         }
-                        .frame(minHeight: 42)
+                        .frame(minHeight: 44)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("courts.check.\(court.id)")
                 }
-            }
-            .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
-            Button("+ Add a court") { finding = true }
-                .buttonStyle(.plain)
-                .fontWeight(.semibold)
-                .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
+            }, inset: 18)
+            .padding(.horizontal, 17)
+            FormField("Add a court", text: $name, identifier: "courts.name", boxed: true)
+                .padding(.horizontal, 17)
                 .padding(.top, 12)
-                .accessibilityIdentifier("courts.find")
-                .sheet(isPresented: $finding) {
-                    FindCourtSheet(scope: "settings", useSaved: { _ in _ = Task { await reload() } }, usePlace: { _ in })
-                }
+            Button("Add court", action: add)
+                .buttonStyle(EPButtonStyle(role: .outlined))
+                .padding(.horizontal, 17)
+                .padding(.top, 12)
         }
         .padding(.vertical, 12)
+    }
+
+    private func add() {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        let input = CourtInput(name: trimmed, address: nil, notes: nil, bookingUrl: nil, bookingNote: nil)
+        Task {
+            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.courtsSave, input) }) != nil {
+                name = ""
+                await reload()
+            }
+        }
     }
 
     private func remove(_ court: Court) async {

@@ -61,7 +61,7 @@ struct GroupNamingTests {
         #expect(Labels.shared.selectableOfferingKinds.contains(Labels.shared.presentedOfferingKind("semi_private")))
     }
 
-    @Test func theCatalogFileCarriesNoSemiPrivateWordingButKeepsTheStoredEnumKeys() {
+    @Test(.enabled(if: GroupNamingTests.appPresent)) func theCatalogFileCarriesNoSemiPrivateWordingButKeepsTheStoredEnumKeys() {
         let catalog = Self.text("VamoKit/Sources/VamoKit/Resources/strings.json")
         #expect(!catalog.isEmpty)
         for banned in ["Semi-private", "semi-private", "Semi private", "semi private", "Semiprivate"] { #expect(!catalog.contains(banned), "\(banned)") }

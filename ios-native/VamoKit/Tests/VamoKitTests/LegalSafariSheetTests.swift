@@ -26,7 +26,7 @@ struct LegalSafariSheetTests {
         #expect(documents.map(\.title) == ["Terms", "Privacy"])
         #expect(documents.map { $0.url.absoluteString } == ["http://127.0.0.1:3000/terms", "http://127.0.0.1:3000/privacy"])
         #expect(documents.map { $0.url } == MeLayout.legalURLs(base: base).map(\.url))
-        #expect(documents.allSatisfy(\.opensInSheet))
+        #expect(documents.allSatisfy { $0.opensInSheet })
         #expect(Set(documents.map(\.id)).count == 2)
     }
 

@@ -50,12 +50,12 @@ describe('packages quote + buy with method (210 shared Pay sheet)', () => {
     const maya = (await loadActor(db, m.id))!
     const bought = await runAs(maya)('packages.buy', { packageId: pack.id, method: 'venmo' }) as unknown as { purchase: { id: string }; checkoutUrl: string | null; message: string }
     expect(bought.checkoutUrl).toBeNull()
-    expect(bought.message).toMatch(/Thanks\./)
+    expect(bought.message).toBe('Payment reported to Alex.')
     const [row] = await db.query<{ status: string; method: string | null }>(
       `SELECT status, pay_method AS method FROM package_purchases WHERE id = $1`, [bought.purchase.id])
     expect(row).toMatchObject({ status: 'active', method: 'venmo' })
     const cash = await runAs(maya)('packages.buy', { packageId: pack.id, method: 'cash' }) as unknown as { message: string }
-    expect(cash.message).toMatch(/at the court/)
+    expect(cash.message).toBe('Pay Alex at your next session.')
     const card = await runAs(maya)('packages.buy', { packageId: pack.id, method: 'card' }) as unknown as { checkoutUrl: string | null }
     expect(typeof card.checkoutUrl).toBe('string')
     const legacy = await runAs(maya)('packages.buy', { packageId: pack.id }) as unknown as { checkoutUrl: string | null }

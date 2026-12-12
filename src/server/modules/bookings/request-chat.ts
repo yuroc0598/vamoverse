@@ -38,7 +38,7 @@ export async function startForBooking(actor: Actor, bookingId: string): Promise<
            SELECT 1 FROM guardian_consents g WHERE g.player_id = p.id AND g.guardian_user_id = u.id AND g.revoked_at IS NULL
          )))`, [booking.bookedByUserId, booking.playerId, providerId])
     if (!adult) throw noAdult()
-    if (await eitherBlocked(t, userId, adult.id)) throw fail.forbidden(MESSAGE_COPY.requestBlocked, { reason: 'blocked' })
+    if (await eitherBlocked(t, userId, adult.id)) throw fail.forbidden(MESSAGE_COPY.pairBlocked, { reason: 'blocked_pair' })
     if (!(await isConnected(t, userId, adult.id))) throw noAdult()
     return directThread(t, providerId, adult.id)
   })

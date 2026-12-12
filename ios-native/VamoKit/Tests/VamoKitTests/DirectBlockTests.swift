@@ -8,7 +8,7 @@ struct DirectBlockTests {
     }
 
     private func familyContext(userId: String? = "usr_dave") -> GroupContext {
-        ChatProfileTap.live(userId: userId, threadId: "cnv_1f85cc075da24e688ec5120e3b8f39f3", signInGeneration: 1, confirmedGeneration: 1)
+        GroupContext.live(userId: userId, threadId: "cnv_1f85cc075da24e688ec5120e3b8f39f3", signInGeneration: 1, confirmedGeneration: 1)
     }
 
     @Test func familyViewerSeesBlockAndReportOnTheProviderThread() {
@@ -24,7 +24,7 @@ struct DirectBlockTests {
     }
 
     @Test func generationNilUserIdKillsTheTapSilently() {
-        let stale = ChatProfileTap.live(userId: "usr_dave", threadId: "cnv_1f85cc075da24e688ec5120e3b8f39f3", signInGeneration: 1, confirmedGeneration: 2)
+        let stale = GroupContext.live(userId: "usr_dave", threadId: "cnv_1f85cc075da24e688ec5120e3b8f39f3", signInGeneration: 1, confirmedGeneration: 2)
         #expect(stale.userId == nil && !DirectActionGate.contextValid(userId: stale.userId))
         var machine = DirectActionMachine()
         #expect(machine.tap(.block, available: [.block, .report], context: stale) == .none)
@@ -53,14 +53,14 @@ struct DirectBlockTests {
         #expect(machine.activeID == nil)
     }
 
-    @Test func aFailedMuteLeavesTheMachineReconcilingUntilRefreshed() {
+    @Test func aFailedMuteReturnsToIdleForRetry() {
         let context = familyContext()
         var machine = MuteMachine()
         _ = machine.tap(true, context: context)
         let id = machine.activeID!
         _ = machine.dispatch(id: id, current: context, cancelled: false)
         _ = machine.failed(id: id)
-        #expect(machine.activeID == id)
+        #expect(machine.activeID == nil)
         _ = machine.refreshed(id: id)
         #expect(machine.activeID == nil)
     }

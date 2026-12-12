@@ -56,6 +56,7 @@ export const APP_ROUTES: AppRoute[] = [
   native('/settings/family', 'settingsFamily', { query: ['welcome'] }),
   native('/settings/business', 'settingsBusiness', { query: ['welcome'] }),
   native('/me/public-page', 'publicPageEdit'),
+  native('/me/my-page/edit', 'myPageEdit'),
   native('/me/public', 'publicPage'),
   native('/me/prices', 'prices'),
   native('/me/cancel-rules', 'cancelRules'),

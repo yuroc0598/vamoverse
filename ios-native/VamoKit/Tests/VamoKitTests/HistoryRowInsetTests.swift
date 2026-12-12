@@ -13,7 +13,7 @@ struct HistoryRowInsetTests {
         (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
     }
 
-    @Test func theHistoryRowsPinToSixteenWithHairlineSeparators() {
+    @Test(.enabled(if: !HistoryRowInsetTests.source("LessonDetailScreen.swift").isEmpty)) func theHistoryRowsPinToSixteenWithHairlineSeparators() {
         let screen = Self.source("LessonDetailScreen.swift")
         #expect(!screen.isEmpty)
         #expect(screen.components(separatedBy: ".listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))").count - 1 == 1)

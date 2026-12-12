@@ -21,7 +21,8 @@ import type { Actor } from '../users/accounts'
 import { assertJuniorBookable } from '../users/guardians'
 import { getPlayer, requireManagedPlayer } from '../users/players'
 import { requireConnectedPlayer } from '../connections/connections'
-import { isBlocked, requireCanReach, requireReportPairNotBlocked, providerUserId } from '../clients/blocks'
+import { isBlocked, eitherBlocked, requireCanReach, requireReportPairNotBlocked, providerUserId } from '../clients/blocks'
+import { reportV3Enabled } from '../app/commands'
 import { postUpdate } from '../messaging/updates'
 import { remindedTodayError } from '../bookings/owed'
 import { eventSpan, getEventRow, refuseUnfinishedPricing, requireEventRow, REG_OPEN_SQL, REG_SEAT_SQL, type EventRow } from './events'
@@ -276,6 +277,10 @@ export async function deliverWaitingEvents(t: Db, providerId: string, userId: st
   if (!inviteIds.length) return 0
   const verified = await maybeOne<{ phone: string }>(t, `SELECT phone FROM users WHERE id = $1 AND phone_verified_at IS NOT NULL`, [userId])
   if (!verified || await isBlocked(t, providerId, userId)) return 0
+  // Claim-time pair gate (unmatched-number invites can predate the block):
+  // a pair-blocked joiner never gets waiting events. Flag-gated like every
+  // other v3 gate so OFF stays exact 6.5.
+  if (reportV3Enabled() && await eitherBlocked(t, await providerUserId(t, providerId), userId)) return 0
   const account = await phonePlayers(t, userId)
   if (!account.self && !account.junior) return 0
   const waiting = await t.query<{ eventId: string; optionId: string; inviteId: string }>(

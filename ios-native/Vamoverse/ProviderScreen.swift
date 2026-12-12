@@ -67,7 +67,9 @@ struct ProviderScreen: View {
                                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(.systemGray6)))
                                 .accessibilityIdentifier("provider.blockedNote")
                             if PairBlocked(data.schedule.blocked ?? provider.blocked) == .byMe {
-                                Button { Task { await unblockProvider(provider, reload: reload) } } label: {
+                                Button { Task {
+                                    if let tid = await threadIdFor(provider) { await unblockProvider(provider, threadId: tid, reload: reload) }
+                                } } label: {
                                     Text("Unblock \(providerFirstName(provider.displayName))").font(.subheadline.weight(.semibold))
                                         .frame(maxWidth: .infinity, minHeight: 44)
                                 }
@@ -92,7 +94,7 @@ struct ProviderScreen: View {
                                 if !data.packages.isEmpty && provider.acceptsPayments {
                                     ForEach(Array(data.packages.enumerated()), id: \.element.id) { pindex, pack in
                                         if !lessons.isEmpty || pindex > 0 { Divider() }
-                                        packRow(pack, pairBlocked: pairBlocked)
+                                        packRow(pack, pairBlocked: pairBlocked || (capabilities.enabled(.reportV3) && PairBlocked(pack.blocked).isBlocked))
                                     }
                                 }
                             }
@@ -368,11 +370,18 @@ struct ProviderScreen: View {
         }
     }
 
-    private func unblockProvider(_ provider: PublicSchedule.Provider, reload: @escaping @MainActor () async -> Void) async {
+    // The report came from an existing thread, and a family/player cannot
+    // messages.start with a coach (403) -- so resolve that thread instead of
+    // starting one. No thread => tap does nothing (row hides when unresolvable).
+    private func threadIdFor(_ provider: PublicSchedule.Provider) async -> String? {
+        guard let threads = await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.messagesThreads) }) else { return nil }
+        return threads.first(where: { $0.providerId == provider.id })?.id
+    }
+
+    private func unblockProvider(_ provider: PublicSchedule.Provider, threadId: String, reload: @escaping @MainActor () async -> Void) async {
         busy = true
         defer { busy = false }
-        guard let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesStart, StartThreadInput(providerId: provider.id)) }) else { return }
-        guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesUnblock, ThreadActionInput(threadId: started.threadId)) }) != nil else { return }
+        guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesUnblock, ThreadActionInput(threadId: threadId)) }) != nil else { return }
         toasts.success("Unblocked.")
         await reload()
     }

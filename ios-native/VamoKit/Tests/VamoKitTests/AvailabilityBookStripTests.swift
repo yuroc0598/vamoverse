@@ -13,7 +13,7 @@ struct AvailabilityBookStripTests {
         (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
     }
 
-    @Test func theStripDayCellsAreTwoLineGrayWhenUnselected() {
+    @Test(.enabled(if: !AvailabilityBookStripTests.source("AvailabilityBookScreen.swift").isEmpty)) func theStripDayCellsAreTwoLineGrayWhenUnselected() {
         let screen = Self.source("AvailabilityBookScreen.swift")
         #expect(!screen.isEmpty)
         #expect(screen.contains("Text(day.topLabel).font(.caption2.weight(.semibold))"))

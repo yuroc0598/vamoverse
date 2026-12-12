@@ -76,11 +76,11 @@ struct GroupMemberTapTests {
 
     @Test func aTapWithAnUnusableTargetStaysInert() {
         #expect(GroupMemberTap.action(for: member("Maya Chen", tap: MemberTap(kind: "student"))) == .inert)
-        #expect(GroupMemberTap.action(for: member("Maya Chen", tap: MemberTap(kind: "student", playerId: "../crew")))) == .inert)
+        #expect(GroupMemberTap.action(for: member("Maya Chen", tap: MemberTap(kind: "student", playerId: "../crew"))) == .inert)
         #expect(GroupMemberTap.action(for: member("Rae Outsider", tap: MemberTap(kind: "player", userId: ""))) == .inert)
         #expect(GroupMemberTap.action(for: member("Alex Rivera", tap: MemberTap(kind: "provider", slug: "Alex-Rivera"))) == .inert)
         #expect(GroupMemberTap.action(for: member("Maya Chen", tap: MemberTap(kind: "crew", playerId: "ply_1"))) == .inert)
-        #expect(GroupMemberTap.action(for: member("Maya Chen", tap: MemberTap())) == .inert)
+        #expect(GroupMemberTap.action(for: member("Maya Chen", tap: MemberTap(kind: "coach"))) == .inert)
         #expect(GroupMemberTap.action(for: member("Maya Chen", me: true, tap: MemberTap(kind: "student", playerId: "ply_1"))) == .inert)
     }
 

@@ -101,7 +101,7 @@ struct DirectChatTests {
     @Test func aRestrictedOneToOneKeepsReadableHistoryAndShowsTheServersOwnCopyInsteadOfTheComposer() throws {
         let cases: [(file: String, copy: String)] = [
             ("messages.read.player.restricted-you-blocked.json", "You blocked "),
-            ("messages.read.player.restricted-coach-blocked.json", "isn’t taking bookings or messages from you"),
+            ("messages.read.player.restricted-coach-blocked.json", "You can’t message "),
             ("messages.read.coach.restricted-you-blocked.json", "You blocked "),
             ("messages.read.coach.restricted-cant-message.json", "You can’t message "),
         ]
@@ -113,6 +113,14 @@ struct DirectChatTests {
             #expect(text == conversation.thread.cantSend && text.contains(item.copy), "\(item.file)")
             #expect(DirectChat.menu(conversation.thread, muted: conversation.thread.muted) == [.settings], "mute stays reachable on \(item.file)")
         }
+    }
+
+    @Test func aPairBlockedReporterSeesTheReporterLineInsteadOfTheServerCopy() throws {
+        let conversation = try read("messages.read.player.restricted-pair-reported.json")
+        #expect(!conversation.messages.isEmpty, "history stays readable")
+        #expect(conversation.thread.pairBlocked == true)
+        #expect(DirectChat.restriction(conversation.thread) == "You reported Dave Kim. You can't message, book or invite each other.")
+        #expect(DirectChat.footer(conversation.thread) == .restricted("You reported Dave Kim. You can't message, book or invite each other."))
     }
 
     @Test func theComposerReturnsWhenTheServerReportsNoRestriction() throws {
@@ -141,7 +149,7 @@ struct DirectChatTests {
     }
 
     @Test func theRestrictionIsReturnedVerbatimAndTrimmingOnlyDecidesWhetherItIsEmpty() {
-        let padded = "  You blocked Alex Rivera.\n"
+        let padded = "  You blocked Alex Rivera. You can’t message, book or invite each other.\n"
         let thread = Conversation.Thread(id: "c", title: "Alex Rivera", kind: "direct", cantSend: padded)
         #expect(DirectChat.restriction(thread) == padded)
         #expect(DirectChat.footer(thread) == .restricted(padded))

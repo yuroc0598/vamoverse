@@ -17,9 +17,10 @@ describe('provider pair-blocked', () => {
     expect(screen).toContain('.disabled(pairBlocked)');
     expect(screen).toContain('.disabled(busy || pairBlocked)');
   });
-  it('byMe offers Unblock (start thread, unblock, toast, reload)', () => {
+  it('byMe offers Unblock (resolve thread, unblock, toast, reload)', () => {
     expect(screen).toContain('"provider.unblock"');
-    expect(screen).toContain('.messagesUnblock, ThreadActionInput(threadId: started.threadId)');
+    expect(screen).toContain('if let tid = await threadIdFor(provider) { await unblockProvider(provider, threadId: tid, reload: reload) }');
+    expect(screen).toContain('.messagesUnblock, ThreadActionInput(threadId: threadId)');
     expect(screen).toContain('"Unblocked."');
   });
   it('DIAG probe exposes raw blocked + caps flag', () => {

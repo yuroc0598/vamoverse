@@ -146,7 +146,7 @@ public enum EmeraldPearl {
         public static let actionTarget = 44.0
         public static let toastRadius = 14.0
         public static let toastBottomInset = 12.0
-        public static let toastMaxWidth = 358.0
+        public static let toastMaxWidth = 330.0
         public static let toastHorizontalPadding = 16.0
         public static let toastVerticalPadding = 10.0
     }

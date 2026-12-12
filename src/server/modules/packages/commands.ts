@@ -1,12 +1,11 @@
 import { z } from 'zod'
 import { PAY_METHODS, type PayMethod } from '@/lib/pay-methods'
-import { formatMoney } from '@/lib/format'
 import { command } from '../../commands/define'
 import { returnUrl } from '../../return-url'
 import { profileSlug } from '../../schemas'
 import { maybeOne, tx } from '../../db'
 import { fail } from '../../errors'
-import { requirePairNotBlocked, providerUserId } from '../clients/blocks'
+import { requirePairNotBlocked, providerUserId, pairBlockState } from '../clients/blocks'
 import { reportV3Enabled } from '../app/commands'
 import { suggestedMethod } from '../bookings/invite-texts'
 import { createCheckoutPayment, openCheckout } from '../payments/core'
@@ -36,7 +35,15 @@ export const packageCommands = {
     access: 'public',
     mutates: false,
     input: z.object({ slug: profileSlug }),
-    run: async ({ db }, { slug }) => listPackages(db, (await requirePublicProvider(db, slug)).id, { activeOnly: true }),
+    run: async ({ actor, db }, { slug }) => {
+      const provider = await requirePublicProvider(db, slug)
+      // Per-row viewer state (always present so strict clients never see a
+      // missing key; signed-out reads 'none'). Old builds ignore the key.
+      const blocked = actor
+        ? await pairBlockState(db, actor.userId, await providerUserId(db, provider.id))
+        : 'none' as const
+      return (await listPackages(db, provider.id, { activeOnly: true })).map((pkg) => ({ ...pkg, blocked }))
+    },
   }),
 
   'packages.delete': command({
@@ -96,12 +103,12 @@ export const packageCommands = {
         return { pkg, paymentId, purchaseId }
       })
       if (sold.paymentId === null) {
-        const [coach] = await db.query<{ name: string }>(`SELECT display_name AS name FROM users WHERE id = $1`, [sold.pkg.providerId])
+        const [coach] = await db.query<{ name: string }>(
+          `SELECT u.display_name AS name FROM users u JOIN providers p ON p.user_id = u.id WHERE p.id = $1`, [sold.pkg.providerId])
         const first = (coach?.name ?? 'Your coach').trim().split(/\s+/)[0] || 'Your coach'
-        const amount = formatMoney(sold.pkg.priceCents)
         const message = payMethod === 'cash'
-          ? `Done. Pay ${first} ${amount} at the court.`
-          : `Thanks. ${first} is told you sent ${amount}.`
+          ? `Pay ${first} at your next session.`
+          : `Payment reported to ${first}.`
         return { purchase: { id: sold.purchaseId }, checkoutUrl: null, message }
       }
       const url = await openCheckout(db, sold.paymentId, {

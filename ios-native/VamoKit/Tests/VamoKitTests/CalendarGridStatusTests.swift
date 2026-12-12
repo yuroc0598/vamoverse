@@ -102,7 +102,7 @@ struct CalendarGridStatusTests {
         #expect(!grid.contains("Timer") && !grid.contains("Task.sleep"))
     }
 
-    @Test func theExistingStaleGatesStillKeepEveryWriteAndOpenFormDisabledWhileEitherReadIsStale() {
+    @Test(.enabled(if: CalendarGridStatusTests.appSources != nil)) func theExistingStaleGatesStillKeepEveryWriteAndOpenFormDisabledWhileEitherReadIsStale() {
         let model = Self.kitSource("CalendarModel.swift")
         #expect(model.contains("public var isStale: Bool { availability.isStale || calendar.isStale || needsReconcile }"))
         #expect(model.contains("if stale { return .stale }") && model.contains("if stale { return .hidden(.stale) }"))

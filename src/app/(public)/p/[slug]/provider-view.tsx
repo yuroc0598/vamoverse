@@ -37,7 +37,7 @@ const eventMine = (e: object): EventMine | null => ('mine' in e ? (e.mine as Eve
 export async function ProviderView({ slug, invite, owner = false }: { slug: string; invite: string | null; owner?: boolean }) {
   const actor = await currentVisitor()
   const { provider, sessions, events } = await orNotFound(runAs(actor)('schedule.public', { slug }))
-  const [me, packages] = await Promise.all([viewer(actor, provider.id), runAs(null)('packages.public', { slug })])
+  const [me, packages] = await Promise.all([viewer(actor, provider.id), runAs(actor)('packages.public', { slug })])
   const roles = [provider.offersCoaching && 'Tennis coach', provider.offersHitting && 'Paid hitting partner'].filter(Boolean).join(' · ')
   return (
     <div className="space-y-6">

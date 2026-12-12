@@ -281,11 +281,11 @@ async function blockState(db: Db, convo: Convo, userId: string): Promise<BlockSt
   return { other, mine: r.mine || (coachSide && coachBlocked), theirs: r.theirs || (!coachSide && coachBlocked) || crossPair, coachBlocked }
 }
 
-interface GroupSendBlock { message: string; reason: 'blocked' | 'announcement' }
+interface GroupSendBlock { message: string; reason: 'blocked_pair' | 'announcement' }
 
 async function groupSendBlock(db: Db, actor: Actor, convo: Convo): Promise<GroupSendBlock | null> {
   const coachName = convo.coachName!
-  if (actor.userId !== convo.providerUserId && await isBlocked(db, convo.providerId!, actor.userId)) return { message: MESSAGE_COPY.blocked.replace('{coach}', coachName), reason: 'blocked' }
+  if (actor.userId !== convo.providerUserId && await isBlocked(db, convo.providerId!, actor.userId)) return { message: MESSAGE_COPY.cantMessage.replace('{name}', coachName), reason: 'blocked_pair' }
   if (convo.mode === 'announcement' && !(await isHost(db, convo, actor.userId))) return { message: MESSAGE_COPY.announcement.replace('{coach}', coachName), reason: 'announcement' }
   return null
 }
@@ -309,7 +309,7 @@ async function sendBlocker(db: Db, actor: Actor, convo: Convo): Promise<string |
   const coachSide = actor.userId === convo.providerUserId
   const b = await blockState(db, convo, actor.userId)
   if (b.mine) return MESSAGE_COPY.youBlocked.replace('{name}', coachSide ? await nameOf(db, familyUserId) : coachName)
-  if (b.theirs) return !coachSide && b.coachBlocked ? MESSAGE_COPY.blocked.replace('{coach}', coachName) : MESSAGE_COPY.cantMessage.replace('{name}', coachSide ? await nameOf(db, familyUserId) : coachName)
+  if (b.theirs) return MESSAGE_COPY.cantMessage.replace('{name}', coachSide ? await nameOf(db, familyUserId) : coachName)
   const s = await standing(db, providerId, familyUserId)
   if (removed(s)) {
     return coachSide ? MESSAGE_COPY.removedByCoach.replace('{name}', await removedName(db, providerId, familyUserId))
@@ -715,7 +715,12 @@ export async function threadViewOf(db: Db, actor: Actor, convo: Awaited<ReturnTy
     bookThemIn: coach && !blocked ? await bookThemIn(db, convo) : null,
     canBlock: Boolean(blocks && (coach || !blocks.theirs)),
     iBlocked: Boolean(blocks?.mine),
-    ...(direct && reportV3Enabled() && blocks?.mine ? { pairBlocked: true as const } : {}),
+    // Reporter banner flag: true ONLY when the viewer filed a report against
+    // the peer (plain self-blocks keep the youBlocked self-state instead).
+    // Reported-side and plain-blocked views never carry it (no oracle).
+    ...(direct && reportV3Enabled() && blocks?.mine && other && other.id !== actor.userId && (await maybeOne(db,
+      `SELECT 1 FROM message_reports WHERE reporter_user_id = $1 AND reported_user_id = $2`,
+      [actor.userId, other.id])) ? { pairBlocked: true as const } : {}),
     offeringId: convo.offeringId,
     eventId: convo.eventId,
     optionId: null,
@@ -824,8 +829,8 @@ async function providerStartRefusal(db: Db, actor: Actor, providerId: string): P
     `SELECT pr.user_id AS "userId", u.display_name AS name FROM providers pr JOIN users u ON u.id = pr.user_id WHERE pr.id = $1`, [providerId])
   if (!provider) return fail.notFound('Coach')
   if (provider.userId === actor.userId) return fail.badRequest(MESSAGE_COPY.ownPage)
-  if (await isBlocked(db, providerId, actor.userId)) return fail.forbidden(MESSAGE_COPY.blocked.replace('{coach}', provider.name))
-  if (await eitherBlocked(db, actor.userId, provider.userId)) return fail.forbidden(MESSAGE_COPY.cantMessage.replace('{name}', provider.name))
+  if (await isBlocked(db, providerId, actor.userId)) return fail.forbidden(MESSAGE_COPY.pairBlocked, { reason: 'blocked_pair' })
+  if (await eitherBlocked(db, actor.userId, provider.userId)) return fail.forbidden(MESSAGE_COPY.pairBlocked, { reason: 'blocked_pair' })
   const s = await standing(db, providerId, actor.userId)
   if (removed(s)) return fail.forbidden(MESSAGE_COPY.removedStudent.replace('{coach}', provider.name))
   if (!(await isConnected(db, actor.userId, provider.userId))) return notConnected(provider.name)
@@ -855,7 +860,7 @@ export async function startWithUser(db: Db, actor: Actor, userId: string): Promi
   if (!target) throw fail.notFound('Person')
   const connected = await isConnected(db, actor.userId, userId)
   if (!connected && !(await canSee(db, actor, userId))) throw fail.notFound('Person')
-  if (await eitherBlocked(db, actor.userId, userId)) throw fail.forbidden(MESSAGE_COPY.cantMessage.replace('{name}', await nameOf(db, userId)))
+  if (await eitherBlocked(db, actor.userId, userId)) throw fail.forbidden(MESSAGE_COPY.pairBlocked, { reason: 'blocked_pair' })
   if (target.providerId && !actor.providerId) return startWithProvider(db, actor, target.providerId)
   if (!connected) throw notConnected(await nameOf(db, userId))
   return oneToOneThread(db, actor.userId, userId)
