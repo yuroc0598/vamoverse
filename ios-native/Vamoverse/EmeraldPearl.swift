@@ -952,7 +952,7 @@ struct EPModalTitleBand: View {
                 .accessibilityIdentifier("epSheetClose")
         }
         .padding(.horizontal, 16)
-        .frame(maxWidth: .infinity, minHeight: 51, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 51, maxHeight: 51, alignment: .leading)
         .background(EP.hero)
         .overlay(alignment: .bottom) {
             Rectangle()

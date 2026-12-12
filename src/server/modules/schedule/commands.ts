@@ -16,6 +16,8 @@ import { namesOf } from './series-notice'
 const fill = (text: string, values: Record<string, string | number>) => Object.entries(values).reduce((s, [k, v]) => s.replaceAll(`{${k}}`, String(v)), text)
 import { fail } from '../../errors'
 import { lockSession, notifySessionMoved, promoteWaitlist, refreshOfferDeadlines } from '../bookings/engine'
+import { postBookingMovedUpdate } from '../bookings/booking-updates'
+import { OPEN_STATUSES } from '../bookings/status'
 import { postGroupLessonMoved } from '../messaging/group-events'
 import { createThreadRowsInTx, settleAliases } from '../messaging/messages'
 import { getPlayer } from '../users/players'
@@ -28,7 +30,7 @@ import { bookedIn, changeText, movePreview } from './move-preview'
 import { cancelDay, dayCancelDoneText } from './day-cancel'
 import { addDateBack, applyOfferingUpdate, createOffering, listOfferings, type Offering, offeringInput, offeringUpdateInput, requireOwnOffering, seriesGaps, updateOffering } from './offerings'
 import { inviteText, seriesStatuses, emptyInviteDates, sessionWho } from './series-status'
-import { listOfferingSessions, listProviderSessions, listPublicSessions, managedSession, mineChildNames, mySessionStates, sessionUpdateInput, updateSession } from './sessions'
+import { listOfferingSessions, listProviderSessions, listPublicSessions, managedSession, mineChildNames, mySessionStates, removeSeries, sessionUpdateInput, updateSession } from './sessions'
 import { focusView, offeringFocus } from '../progress/progress'
 import { holdForPhone, inviteToLessons, playerWithPhone, textInvite } from './phone-invites'
 import { normalizePhone } from '../users/accounts'
@@ -50,10 +52,16 @@ const range = z.object({
 async function applySessionUpdate(t: Db, providerId: string, input: z.output<typeof sessionUpdateInput>, opts: { allowMove?: boolean } = {}) {
   const before = await lockSession(t, input.sessionId)
   const result = await updateSession(t, providerId, input, opts)
-  if (result.moved) await checkOverlaps(t, providerId, [result.session.id], input)
+  if (result.moved) await checkOverlaps(t, providerId, [result.session.id], { ...input, allowBookedOverlap: input.allowOverlap })
   if (result.moved) await refreshOfferDeadlines(t, result.session)
   const notified = result.moved ? await notifySessionMoved(t, result.session, before.startsAt) : 0
   if (result.moved) await postGroupLessonMoved(t, result.session, before.startsAt)
+  if (result.moved && result.session.capacity === 1) {
+    const moved = await t.query<{ id: string; providerId: string; playerId: string | null; playerName: string; bookedByUserId: string }>(
+      `SELECT id, provider_id AS "providerId", player_id AS "playerId", player_name AS "playerName", booked_by_user_id AS "bookedByUserId"
+       FROM bookings WHERE session_id = $1 AND status = ANY($2)`, [result.session.id, OPEN_STATUSES])
+    for (const b of moved) await postBookingMovedUpdate(t, b, result.session, before.startsAt)
+  }
   if (input.capacity !== undefined) await promoteWaitlist(t, await lockSession(t, input.sessionId))
   return { ...result, notified }
 }
@@ -82,7 +90,7 @@ const startOf = (t: Db, sessionId: string) => maybeOne<{ startsAt: Date; timezon
   `SELECT s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = $1`, [sessionId])
 
 const firstStartOf = (t: Db, offeringId: string) => maybeOne<{ id: string; startsAt: Date; timezone: string }>(t,
-  `SELECT s.id, s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at LIMIT 1`, [offeringId])
+  `SELECT s.id, s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.starts_at > $2::timestamptz ORDER BY s.starts_at LIMIT 1`, [offeringId, businessNow()])
 
 export const scheduleCommands = {
   'day.cancelPreview': command({
@@ -184,7 +192,7 @@ export const scheduleCommands = {
       if (input.capacity !== undefined) {
         const waiting = await db.query<{ id: string }>(
           `SELECT DISTINCT s.id FROM sessions s JOIN bookings b ON b.session_id = s.id AND b.status = 'waitlisted'
-           WHERE s.offering_id = $1 AND s.starts_at > now() AND s.status = 'scheduled'`, [input.offeringId])
+           WHERE s.offering_id = $1 AND s.starts_at > $2::timestamptz AND s.status = 'scheduled'`, [input.offeringId, businessNow()])
         for (const { id } of waiting) await tx(async (t) => promoteWaitlist(t, await lockSession(t, id)))
       }
       return { ...result, message }
@@ -220,7 +228,7 @@ export const scheduleCommands = {
       const offerings = await listOfferings(db, actor.providerId)
       const names = await db.query<{ offeringId: string; names: string | null }>(
         `SELECT b.offering_id AS "offeringId", string_agg(DISTINCT b.player_name, ', ') AS names FROM bookings b JOIN sessions s ON s.id = b.session_id
-         WHERE b.provider_id = $1 AND s.starts_at > now() AND b.status IN ('held','invited','confirmed','offered') GROUP BY b.offering_id`, [actor.providerId])
+         WHERE b.provider_id = $1 AND s.starts_at > $2::timestamptz AND b.status IN ('held','invited','confirmed','offered') GROUP BY b.offering_id`, [actor.providerId, businessNow()])
       const byOffering = new Map(names.map((n) => [n.offeringId, n.names]))
       return offerings.filter((o) => o.repeatWeekdays?.length).map((o) => ({ ...o, label: seriesLabel(o, byOffering.get(o.id) ?? null) }))
     },
@@ -290,11 +298,19 @@ export const scheduleCommands = {
   }),
 
   'sessions.update': command({
-    summary: 'Edit one session: move it (booked players are told), change duration/capacity/price, add a note, or record the court booking.',
+    summary: 'Edit one session: move it (booked players are told), change duration/capacity/price, add a note, record the court booking, or — for an open block with no bookings — change its court or switch it between Once and Every week.',
     access: 'provider',
     mutates: true,
     input: sessionUpdateInput,
     run: ({ actor }, input) => tx((t) => applySessionUpdate(t, actor.providerId, input)),
+  }),
+
+  'sessions.removeSeries': command({
+    summary: 'Remove every future week of an open repeating block (open sessions only; refuses when any future week has bookings).',
+    access: 'provider',
+    mutates: true,
+    input: z.object({ sessionId: z.string() }),
+    run: ({ actor }, input) => tx((t) => removeSeries(t, actor.providerId, input.sessionId)),
   }),
 
   'sessions.updatePreview': command({
@@ -345,10 +361,10 @@ export const scheduleCommands = {
     run: async ({ actor, db }, { allowOverlap, removeEmpty, skipEventDays, holidays, ...input }) => {
       await requireOwnOffering(db, actor.providerId, input.offeringId)
       return dryRun(async (t) => {
-        const sessionIds = (await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > now()`, [input.offeringId])).map((r) => r.id)
+        const sessionIds = (await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > $2::timestamptz`, [input.offeringId, businessNow()])).map((r) => r.id)
         const booked = await bookedIn(t, sessionIds)
         const before = await firstStartOf(t, input.offeringId)
-        await applyOfferingUpdate(t, actor.providerId, input, { allowOverlap, removeEmpty, skipEventDays, holidays }, { allowMove: true })
+        await applyOfferingUpdate(t, actor.providerId, input, { allowOverlap, allowBookedOverlap: allowOverlap, removeEmpty, skipEventDays, holidays }, { allowMove: true })
         const same = before ? await maybeOne<{ startsAt: Date; timezone: string }>(t, `SELECT s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = $1 AND s.status = 'scheduled'`, [before.id]) : null
         const after = same ?? await firstStartOf(t, input.offeringId)
         const cancelled = (await t.query<{ id: string }>(`SELECT id FROM sessions WHERE id = ANY($1) AND status = 'cancelled'`, [sessionIds])).map((r) => r.id)
@@ -363,7 +379,7 @@ export const scheduleCommands = {
     mutates: true,
     input: offeringMoveInput,
     run: async ({ actor, db }, { allowOverlap, removeEmpty, skipEventDays, holidays, ...input }) => {
-      const { effects, told, ...result } = await updateOffering(db, actor.providerId, input, { allowOverlap, removeEmpty, skipEventDays, holidays }, { allowMove: true })
+      const { effects, told, ...result } = await updateOffering(db, actor.providerId, input, { allowOverlap, allowBookedOverlap: allowOverlap, removeEmpty, skipEventDays, holidays }, { allowMove: true })
       await runEffects(db, effects)
       return { ...result, message: told.length ? fill(result.timeChanged ? TOLD_COPY.savedToldTime : TOLD_COPY.savedTold, toldWho(told)) : TOLD_COPY.saved }
     },

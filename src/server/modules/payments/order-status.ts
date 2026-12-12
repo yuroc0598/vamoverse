@@ -4,6 +4,7 @@ import { eventDateRange } from '@/lib/events-format'
 import { formatDateTime } from '@/lib/time'
 import type { PayMethod } from '@/lib/pay-methods'
 import type { Db } from '../../db'
+import { businessNow } from '../../business-clock'
 import type { Actor } from '../users/accounts'
 import { canRemind, COACH_OWED_SQL, EARLY_COACH_SQL, MANUAL_GAP_MS, OWED_AMOUNT_SQL, OWED_SQL, payWindowOpen, PLAYER_OWES_SQL } from '../bookings/owed'
 import { markPaidWaysFor, outsideMethods, type OutsideMethod } from './paid-fix'
@@ -93,10 +94,11 @@ async function pendingMembers(db: Db, actor: StatusViewer, scope?: StatusScope, 
        JOIN providers pr ON pr.id = b.provider_id JOIN users pu ON pu.id = pr.user_id JOIN users ub ON ub.id = b.booked_by_user_id LEFT JOIN players pl ON pl.id = b.player_id
      WHERE (${PAYER_SQL('b', 'pl', '$1')} OR b.provider_id = $2)
        AND ((${OWED_SQL}) OR (b.status = 'held' AND b.hold_expires_at > now()))
-       AND ($3::text[] IS NULL OR b.id = ANY($3) OR b.order_id IN (SELECT x.order_id FROM bookings x WHERE x.id = ANY($3) AND x.order_id IS NOT NULL))`, [actor.userId, actor.providerId ?? null, bookingIds])
+       AND ($3::text[] IS NULL OR b.id = ANY($3) OR b.order_id IN (SELECT x.order_id FROM bookings x WHERE x.id = ANY($3) AND x.order_id IS NOT NULL))
+     ORDER BY b.order_position, b.created_at, b.id`, [actor.userId, actor.providerId ?? null, bookingIds])
   const registrations = await db.query<PendingRaw>(
     `SELECT r.id, r.order_id AS "orderId",
-       (${PAYER_SQL('r', 'pl', '$1')} AND (${REG_OWED_SQL} OR (r.status = 'held' AND r.hold_expires_at > now()))) AS "asPayer",
+       (${PAYER_SQL('r', 'pl', '$1')} AND (${REG_OWED_SQL} OR (r.status = 'held' AND r.hold_expires_at > $4::timestamptz))) AS "asPayer",
        (r.provider_id = $2 AND ${REG_OWED_SQL}) AS "asProvider",
        false AS "asEarly",
        r.status, r.payment_status AS "paymentStatus", r.pay_method AS "payMethod", NULL::text AS "cardTiming",
@@ -115,8 +117,9 @@ async function pendingMembers(db: Db, actor: StatusViewer, scope?: StatusScope, 
      FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN event_options o ON o.id = r.option_id
        JOIN providers pr ON pr.id = r.provider_id JOIN providers ep ON ep.id = e.creator_provider_id JOIN users pu ON pu.id = pr.user_id JOIN users ub ON ub.id = r.booked_by_user_id LEFT JOIN players pl ON pl.id = r.player_id
      WHERE (${PAYER_SQL('r', 'pl', '$1')} OR r.provider_id = $2)
-       AND (${REG_OWED_SQL} OR (r.status = 'held' AND r.hold_expires_at > now()))
-       AND ($3::text[] IS NULL OR r.id = ANY($3) OR r.order_id IN (SELECT x.order_id FROM event_registrations x WHERE x.id = ANY($3) AND x.order_id IS NOT NULL))`, [actor.userId, actor.providerId ?? null, registrationIds])
+       AND (${REG_OWED_SQL} OR (r.status = 'held' AND r.hold_expires_at > $4::timestamptz))
+       AND ($3::text[] IS NULL OR r.id = ANY($3) OR r.order_id IN (SELECT x.order_id FROM event_registrations x WHERE x.id = ANY($3) AND x.order_id IS NOT NULL))
+     ORDER BY r.order_position, r.created_at, r.id`, [actor.userId, actor.providerId ?? null, registrationIds, businessNow()])
   const members: PendingMember[] = []
   const add = (kind: PendingMember['kind'], raw: PendingRaw) => {
     const held = raw.status === 'held'
@@ -187,7 +190,7 @@ export interface StatusGroup {
 
 const everyone = (group: PendingMember[], test: (m: PendingMember) => boolean) => group.every(test)
 const common = (group: PendingMember[], pick: (m: PendingMember) => string[]) => pick(group[0]).filter((v) => group.every((m) => pick(m).includes(v)))
-const cardTrouble = (m: PendingMember) => m.paymentStatus === 'failed' || (m.method === 'card' && m.startsAt !== null && new Date(m.startsAt).getTime() <= Date.now())
+const cardTrouble = (m: PendingMember) => m.paymentStatus === 'failed' || (m.method === 'card' && m.startsAt !== null && new Date(m.startsAt).getTime() <= businessNow().getTime())
 
 function canRemindNow(m: PendingMember): boolean {
   if (m.kind === 'booking') {
@@ -247,7 +250,9 @@ function actionsOf(group: PendingMember[], whole: boolean, orderLive: number, mo
       : lead.state === 'sent' || whole ? null
         : markPaidConfirm(lead.player, memberCents(lead), lead.kind === 'booking' && lead.startsAt ? lessonWhat(lead.title, lead.startsAt, lead.providerZone) : lead.eventTitle)
     const input = pinned ? { ...target, ledgerSnapshot: orderPaymentSnapshot(lead.orderId!, amountCents, group.map((m) => m.id)) } : target
-    out.push({ key: 'gotIt', command: `${ns}.markPaid`, input, methods: ways, defaultMethod, confirm })
+    out.push(lead.state === 'sent'
+      ? { key: 'gotIt', command: `${ns}.markPaid`, input, confirm }
+      : { key: 'gotIt', command: `${ns}.markPaid`, input, methods: ways, defaultMethod, confirm })
   }
   if ((whole ? money && everyone(group, (m) => !m.early && m.baseCents > 0 && canRemindNow(m)) : !lead.orderId && !lead.early && canRemindNow(lead))) {
     out.push({ key: 'remind', command: 'money.remind', input: target })

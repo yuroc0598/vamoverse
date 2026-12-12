@@ -362,15 +362,13 @@ final class Journeys: XCTestCase {
     @MainActor
     func test05_CoachAddsStudent() {
         let app = launch(as: "alex@demo.vamoverse.app", open: "/sessions/\(env("VAMO_SESSION_ID"))")
-        let picker = app.buttons["manage.addPlayer.picker"]
-        XCTAssertTrue(picker.waitForExistence(timeout: 20), "the add-a-student picker")
-        scrolledTo(picker, in: app).tap()
-        let sarah = app.buttons["Sarah Patel"]
-        XCTAssertTrue(sarah.waitForExistence(timeout: 5), "Sarah in the picker")
-        sarah.tap()
+        XCTAssertTrue(app.buttons["Message players"].waitForExistence(timeout: 20), "the session screen")
+        let search = scrolledTo(app.textFields["manage.addPlayer.search"], in: app)
+        XCTAssertTrue(search.exists, "the add-a-student search")
+        search.tap()
         let weekly = app.switches["manage.addPlayer.weekly"]
         if weekly.exists, (weekly.value as? String) == "1" { weekly.tap() }
-        scrolledTo(app.buttons["manage.addPlayer.add"], in: app).tap()
+        scrolledTo(app.buttons["manage.addPlayer.row.Sarah Patel"], in: app).tap()
         let message = toastText(app)
         XCTAssertTrue(message.hasPrefix("Added "), "toast: \(message)")
     }
@@ -387,6 +385,9 @@ final class Journeys: XCTestCase {
         minutes.adjust(toPickerWheelValue: "30")
         app.navigationBars.firstMatch.tap()
         scrolledTo(app.buttons["manage.save"], in: app).tap()
+        let clash = app.alerts["I’m busy then"]
+        XCTAssertTrue(clash.waitForExistence(timeout: 10), "the clash dialog")
+        clash.buttons["Move anyway"].tap()
         let message = toastText(app)
         XCTAssertTrue(message.hasPrefix("You already have "), "toast: \(message)")
     }
@@ -936,17 +937,15 @@ final class Journeys: XCTestCase {
     @MainActor
     func test28_CoachMakesWeeklyRegular() {
         let app = launch(as: "alex@demo.vamoverse.app", open: "/sessions/\(env("VAMO_SESSION_ID"))")
-        let picker = app.buttons["manage.addPlayer.picker"]
-        XCTAssertTrue(picker.waitForExistence(timeout: 20), "the add-a-student picker")
-        scrolledTo(picker, in: app).tap()
-        let sarah = app.buttons["Sarah Patel"]
-        XCTAssertTrue(sarah.waitForExistence(timeout: 5), "Sarah in the picker")
-        sarah.tap()
+        XCTAssertTrue(app.buttons["Message players"].waitForExistence(timeout: 20), "the session screen")
+        let search = scrolledTo(app.textFields["manage.addPlayer.search"], in: app)
+        XCTAssertTrue(search.exists, "the add-a-student search")
+        search.tap()
         let weekly = scrolledTo(app.switches["manage.addPlayer.weekly"], in: app)
         let weeklySwitch = weekly.switches.firstMatch.exists ? weekly.switches.firstMatch : weekly
         if (weeklySwitch.value as? String) != "1" { weeklySwitch.tap() }
         waitFor(weeklySwitch, named: "Every week", "value == %@", "1", timeout: 5)
-        scrolledTo(app.buttons["manage.addPlayer.add"], in: app).tap()
+        scrolledTo(app.buttons["manage.addPlayer.row.Sarah Patel"], in: app).tap()
         let message = toastText(app)
         XCTAssertTrue(message.hasPrefix("Added ") && message.contains(" lessons"), "a weekly regular is booked into more than one week: \(message)")
     }
@@ -1439,17 +1438,15 @@ final class Journeys: XCTestCase {
     @MainActor
     func test49_CoachAddsJuniorEveryWeek() {
         let app = launch(as: "alex@demo.vamoverse.app", open: "/sessions/\(env("VAMO_SESSION_ID"))")
-        let picker = app.buttons["manage.addPlayer.picker"]
-        XCTAssertTrue(picker.waitForExistence(timeout: 20), "the add-a-student picker")
-        scrolledTo(picker, in: app).tap()
-        let leo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Leo Kim")).firstMatch
-        XCTAssertTrue(leo.waitForExistence(timeout: 5), "Leo in the picker")
-        leo.tap()
+        XCTAssertTrue(app.buttons["Message players"].waitForExistence(timeout: 20), "the session screen")
+        let search = scrolledTo(app.textFields["manage.addPlayer.search"], in: app)
+        XCTAssertTrue(search.exists, "the add-a-student search")
+        search.tap()
         let weekly = scrolledTo(app.switches["manage.addPlayer.weekly"], in: app)
         let weeklySwitch = weekly.switches.firstMatch.exists ? weekly.switches.firstMatch : weekly
         if (weeklySwitch.value as? String) != "1" { weeklySwitch.tap() }
         waitFor(weeklySwitch, named: "Every week", "value == %@", "1", timeout: 5)
-        scrolledTo(app.buttons["manage.addPlayer.add"], in: app).tap()
+        scrolledTo(app.buttons["manage.addPlayer.row.Leo Kim"], in: app).tap()
         let message = toastText(app)
         XCTAssertTrue(message.hasPrefix("Added ") && message.contains(" lessons"), "Leo is added to every week: \(message)")
     }
@@ -2324,8 +2321,8 @@ final class Journeys: XCTestCase {
         let photo = app.buttons["photo.mine"]
         XCTAssertTrue(photo.waitForExistence(timeout: 10), "your photo in Profile")
         photo.tap()
-        let library = app.buttons["Photo library"]
-        XCTAssertTrue(library.waitForExistence(timeout: 5), "Photo library is offered directly")
+        let library = app.buttons["Choose from library"]
+        XCTAssertTrue(library.waitForExistence(timeout: 5), "Choose from library is offered directly")
         XCTAssertTrue(app.buttons["Take photo"].exists || app.buttons["Camera unavailable"].exists, "Camera is offered beside it")
         XCTAssertFalse(app.staticTexts["Your photo"].exists, "no Your photo title")
         XCTAssertFalse(app.buttons["Remove photo"].exists, "nothing to remove yet")
@@ -2344,13 +2341,26 @@ final class Journeys: XCTestCase {
         photo.tap()
         let remove = app.buttons["Remove photo"]
         XCTAssertTrue(remove.waitForExistence(timeout: 5), "Remove photo")
-        XCTAssertTrue(app.buttons["Photo library"].exists, "Photo library")
+        XCTAssertTrue(app.buttons["Choose from library"].exists, "Choose from library")
         remove.tap()
         let confirm = app.alerts.firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "asks first")
         XCTAssertEqual(confirm.label, "Remove your photo?")
         confirm.buttons["Remove"].tap()
         waitFor(app.buttons["toast"], named: "the removed message", "label == %@", "Photo removed.")
+    }
+
+    @MainActor
+    func test78b_PlayerViewsAProvidersPhotoLarge() {
+        let app = launch(as: "maya@demo.vamoverse.app", open: "/p/sam-okafor")
+        let photo = app.buttons["provider.photo"]
+        XCTAssertTrue(photo.waitForExistence(timeout: 20), "Sam's photo on his page")
+        photo.tap()
+        XCTAssertTrue(app.staticTexts["Sam’s photo"].waitForExistence(timeout: 5), "the view-only photo sheet")
+        XCTAssertFalse(app.buttons["Take photo"].exists, "no Take photo on someone else's photo")
+        XCTAssertFalse(app.buttons["Remove photo"].exists, "no Remove on someone else's photo")
+        app.buttons["provider.photo.cancel"].tap()
+        XCTAssertTrue(app.buttons["provider.photo"].waitForExistence(timeout: 5), "back on Sam's page")
     }
 
     @MainActor

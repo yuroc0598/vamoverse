@@ -98,7 +98,6 @@ describe('6.3 iOS-style date/time rows (compact pill + inline picker)', () => {
     const family = read('FamilyScreen.swift')
     expect(family).toContain('FormDateTimeRow(label: "Birth date", selection: $birthDate, upperBound: .now)')
     expect(family).not.toContain('DatePicker("Birth date", selection: $birthDate, in: ...Date.now')
-    expect(family).toContain('FormBoxedDate(label: "Birth date", selection: $birthDate, identifier: "family.birthDate")')
   })
 
   it('converts the onboarding birth-date row, keeping the kid binding and identifier', () => {

@@ -174,12 +174,23 @@ describe('messages.groupDetails: authorization', () => {
 describe('messages.groupDetails: held and bounded parts', () => {
   it('projects only viewer-safe member display fields: no child players, no handles, for the coach, members, the parent and an event co-host', async () => {
     const w = await world()
-    const safe = ['coach', 'label', 'me', 'photoUrl', 'profile', 'shownAs']
+    const safe = ['coach', 'label', 'me', 'photoUrl', 'profile', 'shownAs', 'tap']
     for (const viewer of [w.coach, w.maya, w.sam, w.olive, w.dana]) {
       const d = await details(viewer, w.threadId)
       for (const member of d.members) expect(Object.keys(member).sort()).toEqual(safe)
       const text = JSON.stringify(d.members)
-      expect(text).not.toContain(w.kid.id)
+      const students = d.members.flatMap((m) => {
+        const tap = m.tap as { kind?: string; playerId?: string } | null
+        return tap?.kind === 'student' && tap.playerId ? [tap.playerId] : []
+      })
+      if (viewer === w.coach) {
+        let scrubbed = text
+        for (const id of new Set(students)) scrubbed = scrubbed.split(id).join('')
+        expect(scrubbed).not.toContain(w.kid.id)
+      } else {
+        expect(students).toEqual([])
+        expect(text).not.toContain(w.kid.id)
+      }
       expect(text).not.toContain(w.dana.username)
       expect(text).not.toContain(w.sam.username)
     }
@@ -202,8 +213,18 @@ describe('messages.groupDetails: held and bounded parts', () => {
     for (const viewer of [coach, nina, parent]) {
       const d = await details(viewer, threadId)
       for (const member of d.members) expect(Object.keys(member).sort()).toEqual(safe)
-      expect(JSON.stringify(d)).not.toContain(camper.id)
-      expect(JSON.stringify(d)).not.toContain('Ivy')
+      const students = d.members.flatMap((m) => {
+        const tap = m.tap as { kind?: string; playerId?: string } | null
+        return tap?.kind === 'student' && tap.playerId ? [tap.playerId] : []
+      })
+      let text = JSON.stringify(d)
+      if (viewer === coach) {
+        for (const id of new Set(students)) text = text.split(id).join('')
+      } else {
+        expect(students).toEqual([])
+      }
+      expect(text).not.toContain(camper.id)
+      expect(text).not.toContain('Ivy')
     }
     expect((await as(coach)('messages.members', { threadId })).members.find((m) => m.label === 'Pia Ray')?.players?.map((p) => p.playerId)).toEqual([camper.id])
   })

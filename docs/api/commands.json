@@ -3569,6 +3569,72 @@
       }
     },
     {
+      "name": "events.cancelSignupDay",
+      "access": "user",
+      "mutates": true,
+      "summary": "Cancel one camp day of a sign-up: that day’s share back per the refund rule, the rest of the days stay; cancelling the last remaining day cancels the whole sign-up.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "registrationId": {
+            "type": "string"
+          },
+          "dayId": {
+            "type": "string"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "registrationId",
+          "dayId"
+        ]
+      }
+    },
+    {
+      "name": "events.cancelSignupDayPreview",
+      "access": "user",
+      "mutates": false,
+      "summary": "What cancelling one camp day of a sign-up would do, before confirming: the day’s share, the rule and the refund line.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "registrationId": {
+            "type": "string"
+          },
+          "dayId": {
+            "type": "string"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "registrationId",
+          "dayId"
+        ]
+      }
+    },
+    {
       "name": "events.changePaid",
       "access": "user",
       "mutates": true,
@@ -4307,6 +4373,32 @@
       }
     },
     {
+      "name": "events.inviteToOption",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Invite a player to a camp option: holds a spot as an invited registration that the family signs up through the camp page.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "optionId": {
+            "type": "string"
+          },
+          "playerId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "eventId",
+          "optionId",
+          "playerId"
+        ]
+      }
+    },
+    {
       "name": "events.leave",
       "access": "user",
       "mutates": true,
@@ -4580,6 +4672,48 @@
       }
     },
     {
+      "name": "events.postDayPlan",
+      "access": "user",
+      "mutates": true,
+      "summary": "Post a camp day’s plan (skills plus an optional note): one update per day, the latest text wins and re-posts edit it in place.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "dayId": {
+            "type": "string"
+          },
+          "skills": {
+            "minItems": 1,
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "eventId",
+          "dayId",
+          "skills"
+        ]
+      }
+    },
+    {
       "name": "events.publish",
       "access": "user",
       "mutates": true,
@@ -4594,6 +4728,37 @@
         },
         "required": [
           "eventId"
+        ]
+      }
+    },
+    {
+      "name": "events.quote",
+      "access": "user",
+      "mutates": false,
+      "summary": "A camp option with its pay options, the suggested method and the organizer’s pay details, for the shared Pay sheet: same shape as packages.quote.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "optionId": {
+            "type": "string"
+          },
+          "playerIds": {
+            "minItems": 1,
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "eventId",
+          "optionId",
+          "playerIds"
         ]
       }
     },
@@ -6141,10 +6306,20 @@
             "minLength": 1,
             "maxLength": 80
           },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
           "birthDate": {
             "type": "string",
             "format": "date",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "birthYear": {
+            "type": "integer",
+            "minimum": 2008,
+            "maximum": 9007199254740991
           },
           "gender": {
             "anyOf": [
@@ -6252,10 +6427,7 @@
           }
         },
         "required": [
-          "displayName",
-          "birthDate",
-          "guardianConsent",
-          "level"
+          "guardianConsent"
         ]
       }
     },
@@ -7249,7 +7421,7 @@
       "name": "messages.groupDetails",
       "access": "user",
       "mutates": false,
-      "summary": "Group details for one group chat you are in: title, time, place, description and plan (each null when there is no source; the coach’s own description and plan if set, else the published lesson or event description), the first page of pinned items and of announcements (more through messages.groupRecords), the members (name or made-up name, photo, whether it is you or the coach, shownAs and profile as in messages.members, at most 100 with membersTruncated and an exact memberCount; no children and no handles), whether the group has ended, and what you can do (can.edit is false until the reviewed edit ships; can.announce and can.pin are true for the coach only). Photos are not available yet (unavailable lists them). 1:1 chats are refused.",
+      "summary": "Group details for one group chat you are in: title, time, place, description and plan (each null when there is no source; the coach’s own description and plan if set, else the published lesson or event description), the first page of pinned items and of announcements (more through messages.groupRecords), the members (name or made-up name, photo, whether it is you or the coach, shownAs and profile as in messages.members plus tap for photo taps (the coach’s own active client by player id, a visible adult by user id, coaches by profile link, made-up names, else null), at most 100 with membersTruncated and an exact memberCount; no children and no handles), whether the group has ended, and what you can do (can.edit is false until the reviewed edit ships; can.announce and can.pin are true for the coach only). Photos are not available yet (unavailable lists them). 1:1 chats are refused.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -9919,10 +10091,20 @@
                   "minLength": 1,
                   "maxLength": 80
                 },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
                 "birthDate": {
                   "type": "string",
                   "format": "date",
                   "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "birthYear": {
+                  "type": "integer",
+                  "minimum": 2008,
+                  "maximum": 9007199254740991
                 },
                 "gender": {
                   "anyOf": [
@@ -10029,9 +10211,6 @@
                 }
               },
               "required": [
-                "displayName",
-                "birthDate",
-                "level",
                 "guardianConsent"
               ]
             }
@@ -10218,7 +10397,41 @@
       "name": "packages.buy",
       "access": "user",
       "mutates": true,
-      "summary": "Get the checkout link to buy a package.",
+      "summary": "Buy a package with a pay method: card returns hosted checkout, anything else records the order with that method and activates the pack.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "packageId": {
+            "type": "string"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "card",
+                  "venmo",
+                  "zelle",
+                  "cash"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "packageId"
+        ]
+      }
+    },
+    {
+      "name": "packages.delete",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Delete a pack: it goes off sale and disappears from the pack lists; buyers keep their credits.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -10260,6 +10473,24 @@
         },
         "required": [
           "slug"
+        ]
+      }
+    },
+    {
+      "name": "packages.quote",
+      "access": "user",
+      "mutates": false,
+      "summary": "A pack with its pay options, the suggested method and the coach’s pay details, for the shared Pay sheet.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "packageId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "packageId"
         ]
       }
     },
@@ -10950,6 +11181,17 @@
               }
             ]
           },
+          "roleLabel": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "homeArea": {
             "anyOf": [
               {
@@ -11321,6 +11563,16 @@
               }
             ]
           },
+          "courtId": {
+            "type": "string"
+          },
+          "repeat": {
+            "type": "string",
+            "enum": [
+              "once",
+              "every_week"
+            ]
+          },
           "allowOverlap": {
             "default": false,
             "type": "boolean"
@@ -11402,6 +11654,16 @@
               }
             ]
           },
+          "courtId": {
+            "type": "string"
+          },
+          "repeat": {
+            "type": "string",
+            "enum": [
+              "once",
+              "every_week"
+            ]
+          },
           "allowOverlap": {
             "default": false,
             "type": "boolean"
@@ -11409,6 +11671,24 @@
           "removeEmpty": {
             "default": false,
             "type": "boolean"
+          }
+        },
+        "required": [
+          "sessionId"
+        ]
+      }
+    },
+    {
+      "name": "sessions.removeSeries",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Remove every future week of an open repeating block (open sessions only; refuses when any future week has bookings).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
           }
         },
         "required": [
@@ -11474,7 +11754,7 @@
       "name": "sessions.update",
       "access": "provider",
       "mutates": true,
-      "summary": "Edit one session: move it (booked players are told), change duration/capacity/price, add a note, or record the court booking.",
+      "summary": "Edit one session: move it (booked players are told), change duration/capacity/price, add a note, record the court booking, or — for an open block with no bookings — change its court or switch it between Once and Every week.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -11535,6 +11815,16 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "courtId": {
+            "type": "string"
+          },
+          "repeat": {
+            "type": "string",
+            "enum": [
+              "once",
+              "every_week"
             ]
           },
           "allowOverlap": {
@@ -11616,6 +11906,16 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "courtId": {
+            "type": "string"
+          },
+          "repeat": {
+            "type": "string",
+            "enum": [
+              "once",
+              "every_week"
             ]
           },
           "allowOverlap": {

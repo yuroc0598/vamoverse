@@ -4,7 +4,7 @@ import { formatDateTime } from '@/lib/time'
 import { fail } from '../../errors'
 import { maybeOne, type Db } from '../../db'
 import type { Actor } from '../users/accounts'
-import { HOST_SQL, isHost, memberLabel, memberPhoto, oneToOne, PAST_SQL, profileTargets, requireMember, shownAsOf, type Member, type ShownAs } from './messages'
+import { HOST_SQL, isHost, memberLabel, memberPhoto, memberTaps, oneToOne, PAST_SQL, requireMember, shownAsOf, type Member, type ShownAs } from './messages'
 import { mentionSpansFor, type MentionSpan } from './mention-labels'
 import { UPDATE_VISIBLE_SQL } from './visibility'
 import { weeklyText } from './subtitles'
@@ -42,7 +42,7 @@ export interface GroupDetails {
 
 export const GROUP_DETAILS_MEMBER_LIMIT = 100
 
-export type DetailsMember = Pick<Member, 'label' | 'photoUrl' | 'me' | 'coach' | 'shownAs' | 'profile'>
+export type DetailsMember = Pick<Member, 'label' | 'photoUrl' | 'me' | 'coach' | 'shownAs' | 'profile' | 'tap'>
 
 export interface Facts { time: string | null; place: { name: string; note: string | null } | null; description: string | null }
 
@@ -201,11 +201,12 @@ export async function groupDetails(db: Db, actor: Actor, conversationId: string,
      FROM conversation_members m JOIN conversations c ON c.id = m.conversation_id LEFT JOIN providers pr ON pr.id = c.provider_id
      WHERE m.conversation_id = $1 AND m.left_at IS NULL`, [conversationId]))!
   const shownFor = (r: (typeof roster)[number]) => ({ ...r, mine: r.userId === actor.userId })
-  const targets = await profileTargets(db, actor.userId, roster.map((r) => ({ userId: r.userId, shownAs: shownAsOf(viewerHost, shownFor(r)) })))
+  const taps = await memberTaps(db, actor, roster.map((r) => ({ userId: r.userId, shownAs: shownAsOf(viewerHost, shownFor(r)) })))
   const members = roster.map((r): DetailsMember => {
     const shown = shownFor(r)
     const shownAs = shownAsOf(viewerHost, shown)
-    return { label: memberLabel(viewerHost, shown), photoUrl: memberPhoto(viewerHost, shown), me: shown.mine, coach: r.host, shownAs, profile: shownAs === 'real' ? targets.get(r.userId) ?? null : null }
+    const entry = taps.get(r.userId)
+    return { label: memberLabel(viewerHost, shown), photoUrl: memberPhoto(viewerHost, shown), me: shown.mine, coach: r.host, shownAs, profile: shownAs === 'real' ? entry?.profile ?? null : null, tap: entry?.tap ?? null }
   })
   const response: GroupDetails = {
     threadId: conversationId, kind, title: convo.title, ended,

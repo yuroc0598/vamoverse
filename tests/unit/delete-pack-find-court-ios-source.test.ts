@@ -1,0 +1,41 @@
+import { readFileSync } from 'fs'
+import { describe, expect, it } from 'vitest'
+
+// Source pins: 278 Delete pack (row + alert + command, buyers keep credits via
+// server NO credit mutation) and 285 Settings home-courts find sheet.
+const app = (name: string) => readFileSync(`ios-native/Vamoverse/${name}`, 'utf8')
+const kit = (name: string) => readFileSync(`ios-native/VamoKit/Sources/VamoKit/${name}`, 'utf8')
+
+describe('delete pack (278)', () => {
+  it('row + alert use the approved copy, no sold-pack refusal', () => {
+    const screen = app('PacksScreens.swift')
+    expect(screen).toContain('Text(PackText.deleteAction)')
+    expect(screen).toContain('accessibilityIdentifier("packs.delete")')
+    expect(screen).toContain('PackText.deleteTitle')
+    expect(screen).toContain('PackText.deleteBody')
+    expect(screen).not.toContain('Hide it instead')
+    const text = kit('PackEditor.swift')
+    expect(text).toContain('deleteTitle = "Delete pack?"')
+    expect(text).toContain('Existing buyers keep their credits. This pack will no longer be available to buy.')
+  })
+  it('delete calls packages.delete with the draft id and dismisses', () => {
+    const screen = app('PacksScreens.swift')
+    expect(screen).toContain('.packagesDelete, PackageIdInput(packageId: draft.id)')
+    expect(screen).toContain('PackText.deletedToast')
+    expect(kit('ProviderCommands.swift')).toContain('packagesDelete: Self { .init("packages.delete") }')
+  })
+  it('client mutates no credits (server rule: purchases untouched)', () => {
+    const screen = app('PacksScreens.swift')
+    expect(screen).not.toContain('credit')
+  })
+})
+
+describe('settings home-courts find sheet (285)', () => {
+  it('add opens the shared find sheet and reloads on save', () => {
+    const settings = app('SettingsScreens.swift')
+    expect(settings).toContain('Button("+ Add a court") { finding = true }')
+    expect(settings).toContain('FindCourtSheet(scope: "settings"')
+    expect(settings).toContain('accessibilityIdentifier("courts.find")')
+    expect(settings).not.toContain('identifier: "courts.name"')
+  })
+})

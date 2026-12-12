@@ -5,7 +5,7 @@ public enum DirectAction: String, Sendable, Equatable, Hashable {
     case unblock
     case report
 
-    public var needsConfirmation: Bool { self != .unblock }
+    public var needsConfirmation: Bool { true }
 }
 
 public enum DirectRole: Sendable, Equatable {
@@ -27,21 +27,16 @@ public enum DirectActionCopy {
     public static func title(_ action: DirectAction, name: String) -> String? {
         switch action {
         case .block: "Block \(name)?"
-        case .report: "Report \(name)?"
-        case .unblock: nil
+        case .report: "Send report?"
+        case .unblock: "Unblock \(name)?"
         }
     }
 
-    private static let coachConsequence = "They won’t be able to message you or make new bookings with you. This may cancel pending bookings or registrations, with refunds where applicable."
-    private static let personConsequence = "You won’t be able to find or message each other."
-
     public static func message(_ action: DirectAction, name: String, role: DirectRole) -> String? {
         switch (action, role) {
-        case (.block, .coachToFamily): coachConsequence
-        case (.block, .person): personConsequence
-        case (.report, .coachToFamily): "This sends a report and blocks \(name). \(coachConsequence)"
-        case (.report, .person): "This sends a report and blocks \(name). \(personConsequence)"
-        case (.unblock, _): nil
+        case (.block, _): "Messages from this account will be blocked."
+        case (.report, _): "We’ll take a look."
+        case (.unblock, _): "Messaging will be available again."
         }
     }
 
@@ -49,14 +44,21 @@ public enum DirectActionCopy {
         switch action {
         case .block: "Blocked."
         case .unblock: "Unblocked."
-        case .report: "Reported. They can’t reach you now."
+        case .report: "Report sent."
         }
     }
 }
 
 public struct ThreadActionInput: Encodable, Sendable, Equatable {
     public let threadId: String
-    public init(threadId: String) { self.threadId = threadId }
+    public let reason: String?
+    public init(threadId: String, reason: String? = nil) { self.threadId = threadId; self.reason = reason }
+}
+
+public enum DirectReportReason: String, Sendable, CaseIterable {
+    case spam = "Spam"
+    case harassment = "Harassment"
+    case other = "Something else"
 }
 
 public struct ThreadBlockResult: Decodable, Sendable, Equatable { public let blocked: Bool }
@@ -71,6 +73,35 @@ extension Command where Input == ThreadActionInput, Output == ThreadBlockResult 
 }
 extension Command where Input == ThreadActionInput, Output == ThreadReportResult {
     public static var messagesReport: Self { .init("messages.report") }
+}
+
+public struct UpdateAnswerInput: Encodable, Sendable, Equatable {
+    public let bookingId: String
+    public init(bookingId: String) { self.bookingId = bookingId }
+}
+
+public struct MoveAnswerInput: Encodable, Sendable, Equatable {
+    public let bookingId: String
+    public let answer: String
+    public let token: String?
+    public init(bookingId: String, answer: String = "ok", token: String? = nil) { self.bookingId = bookingId; self.answer = answer; self.token = token }
+}
+
+public struct UpdateAnswerResult: Decodable, Sendable, Equatable {
+    public let message: String?
+    public init(from decoder: any Decoder) throws {
+        message = try? decoder.container(keyedBy: Keys.self).decodeIfPresent(String.self, forKey: .message)
+    }
+    private enum Keys: String, CodingKey { case message }
+}
+
+extension Command where Input == UpdateAnswerInput, Output == UpdateAnswerResult {
+    public static var bookingsMarkPaid: Self { .init("bookings.markPaid") }
+    public static var bookingsCancel: Self { .init("bookings.cancel") }
+    public static var moneyRemind: Self { .init("money.remind") }
+}
+extension Command where Input == MoveAnswerInput, Output == UpdateAnswerResult {
+    public static var bookingsMoveAnswer: Self { .init("bookings.moveAnswer") }
 }
 
 public struct DirectActionMachine: Sendable, Equatable {

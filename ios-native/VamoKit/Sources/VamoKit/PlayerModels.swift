@@ -114,6 +114,9 @@ public struct Booking: Codable, Sendable, Equatable, Identifiable, Hashable {
     public let holdExpiresAt: Date?
     public let offerExpiresAt: Date?
     public let createdAt: Date
+    public let rescheduledFrom: String?
+    public let rescheduledBy: String?
+    public let movedByCoach: Bool?
 
     public static let openStatuses: Set<String> = ["held", "invited", "requested", "confirmed", "waitlisted", "offered"]
     public var isOpen: Bool { Self.openStatuses.contains(status) }
@@ -222,6 +225,15 @@ public struct BookingDetail: Decodable, Sendable, Equatable {
     public let cancelTerms: CancelTerms?
     public let headline: Headline
     public let prepaidLessonsLeft: Int?
+    public let rescheduledFrom: String?
+    public let rescheduledBy: String?
+    public let moveAsk: MoveAsk?
+
+    public struct MoveAsk: Decodable, Sendable, Equatable {
+        public let text: String
+        public let okLabel: String
+        public let cantLabel: String
+    }
 }
 
 public struct SessionPage: Decodable, Sendable, Equatable {
@@ -285,6 +297,7 @@ public struct PublicSchedule: Decodable, Sendable, Equatable {
         public let certifications: [PublicCertification]?
         public let ratings: [Rating]?
         public let tier: String?
+        public let roleLabel: String?
         public let aboutMe: String?
     }
 
@@ -437,10 +450,20 @@ public struct Conversation: Decodable, Sendable, Equatable {
             let rawMode = (try? c.decodeIfPresent(String.self, forKey: .mode)) ?? nil
             mode = rawMode == "chat" || rawMode == "announcement" ? rawMode : nil
         }
+
+        public func keepingCapabilities(of known: Thread?) -> Thread {
+            guard let known, known.id == id else { return self }
+            return Thread(id: id, title: title, kind: kind, subtitle: subtitle, muted: muted, coach: coach ?? known.coach, cantSend: cantSend, peer: peer ?? known.peer, notify: notify, canBlock: canBlock ?? known.canBlock, iBlocked: iBlocked ?? known.iBlocked, mode: mode, username: username, admin: admin)
+        }
     }
 
     public let thread: Thread
     public let messages: [ChatMessage]
+
+    public init(thread: Thread, messages: [ChatMessage]) {
+        self.thread = thread
+        self.messages = messages
+    }
 }
 
 public enum ChatShownAs: String, Sendable, Equatable {
@@ -468,18 +491,22 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
     public let updateKind: String?
     public let updateTitle: String?
     public let updateAction: UpdateAction?
+    public let secondAction: UpdateAction?
+    public let updateBookingId: String?
 
     public var displayText: AttributedString { MentionText.attributed(body: body, spans: mentionSpans) }
     public var displayString: String { MentionText.plain(body: body, spans: mentionSpans) }
 
     public init(id: String, senderName: String, body: String, createdAt: Date, mine: Bool, kind: String? = nil, senderPhotoUrl: String? = nil,
                 senderShownAs: ChatShownAs? = nil, senderProfile: ChatProfileTarget? = nil, mentionSpans: [MentionSpan]? = nil, isAnnouncement: Bool = false,
-                updateKind: String? = nil, updateTitle: String? = nil, updateAction: UpdateAction? = nil) {
+                updateKind: String? = nil, updateTitle: String? = nil, updateAction: UpdateAction? = nil, secondAction: UpdateAction? = nil,
+                updateBookingId: String? = nil) {
         self.id = id; self.senderName = senderName; self.body = body; self.createdAt = createdAt; self.mine = mine; self.kind = kind
         self.senderPhotoUrl = senderPhotoUrl; self.senderShownAs = senderShownAs; self.senderProfile = senderProfile
         self.mentionSpans = MentionText.isTextKind(kind) ? MentionText.validated(mentionSpans, in: body) : nil
         self.isAnnouncement = isAnnouncement && MentionText.isTextKind(kind)
-        self.updateKind = updateKind; self.updateTitle = updateTitle; self.updateAction = updateAction
+        self.updateKind = updateKind; self.updateTitle = updateTitle; self.updateAction = updateAction; self.secondAction = secondAction
+        self.updateBookingId = updateBookingId
     }
 
     private enum Keys: String, CodingKey { case id, senderName, body, createdAt, mine, kind, senderPhotoUrl, senderShownAs, senderProfile, mentionSpans, isAnnouncement, update }
@@ -488,14 +515,18 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
         let kind: String?
         let title: String?
         let action: ActionMeta?
+        let secondAction: ActionMeta?
+        let bookingId: String?
 
-        private enum Keys: String, CodingKey { case kind, title, action }
+        private enum Keys: String, CodingKey { case kind, title, action, secondAction, bookingId }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: Keys.self)
             kind = (try? c.decodeIfPresent(String.self, forKey: .kind)) ?? nil
             title = (try? c.decodeIfPresent(String.self, forKey: .title)) ?? nil
             action = (try? c.decodeIfPresent(ActionMeta.self, forKey: .action)) ?? nil
+            secondAction = (try? c.decodeIfPresent(ActionMeta.self, forKey: .secondAction)) ?? nil
+            bookingId = (try? c.decodeIfPresent(String.self, forKey: .bookingId)) ?? nil
         }
     }
 
@@ -541,6 +572,8 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
         updateKind = kind == "system" ? meta?.kind : nil
         updateTitle = kind == "system" ? meta?.title : nil
         updateAction = kind == "system" ? UpdateAction.make(kind: meta?.kind, title: meta?.title, label: meta?.action?.label, path: meta?.action?.path) : nil
+        secondAction = kind == "system" ? UpdateAction.make(kind: meta?.kind, title: meta?.title, label: meta?.secondAction?.label, path: meta?.secondAction?.path) : nil
+        updateBookingId = kind == "system" ? meta?.bookingId : nil
     }
 }
 

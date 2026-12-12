@@ -52,16 +52,12 @@ describe('iOS group thread strip and announcement bubble keep the Sage & Mint an
     expect(strip).toContain('.fixedSize()')
   })
 
-  it('draws the Mint Tint announcement with readable Ink and a Deep Sage left bar in the thread and anchored window', () => {
+  it('draws the Mint Tint announcement with readable Ink and a Deep Sage left bar in the thread (announcement jump opens the live thread)', () => {
     expect(look).toContain('.chatBubbleOrAnnouncementLook(mine: Bool, announcement: Bool)'.replace('.chat', 'func chat'))
     const bubble = look.slice(look.indexOf('struct AnnouncementBubbleLook: ViewModifier'))
     expect(bubble).toContain('.foregroundStyle(EP.ink)\n            .background(EP.tintMint, in: shape)')
     expect(bubble).toContain('.overlay(alignment: .leading) { Rectangle().fill(EP.green).frame(width: GroupLookSpec.announcementBarWidth) }')
-    expect(details).toContain('.modifier(AnchoredBubbleFill(mine: message.mine, announcement: message.isAnnouncement))')
-    const anchored = details.slice(details.indexOf('struct AnchoredBubbleFill'), details.indexOf('private struct GroupAnnounceLabelLook'))
-    expect(anchored).toContain('if announcement {\n            content.modifier(AnnouncementBubbleLook())')
-    expect(anchored).toContain('content.background(mine ? Color.accentColor.opacity(0.18) : SagePaint.bubble, in: RoundedRectangle(cornerRadius: 16))')
-    const label = details.slice(details.indexOf('struct AnnouncementLabel'), details.indexOf('struct AnchoredBubbleFill'))
+    const label = details.slice(details.indexOf('struct AnnouncementLabel'), details.indexOf('private struct GroupAnnounceLabelLook'))
     expect(label).toContain('.font(.caption2.weight(.bold))')
     expect(label).toContain('.foregroundStyle(EP.readable)')
     expect(label).toMatch(/\.overlay\(alignment: \.bottom\) \{ Rectangle\(\)\.fill\((?:EP\.hairline|Color\(hex: GroupLookSpec\.announcementDivider\))\)\.frame\(height: 1\) \}/)

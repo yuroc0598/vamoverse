@@ -90,6 +90,10 @@ describe('messaging', () => {
     await as(maya)('bookings.create', { sessionId: second })
     await as(maya)('messages.send', { threadId, body: 'Booked again' })
     await as(coach)('messages.send', { threadId, body: 'Great' })
-    expect((await as(coach)('messages.read', { threadId })).messages.map((m) => m.body)).toEqual(['See you Tuesday', 'Still on for Tuesday?', 'Booked again', 'Great'])
+    const bodies = (await as(coach)('messages.read', { threadId })).messages.map((m) => m.body)
+    expect(bodies.slice(0, 2)).toEqual(['See you Tuesday', 'Still on for Tuesday?'])
+    expect(bodies.slice(-2)).toEqual(['Booked again', 'Great'])
+    // The re-book posts a booking_confirmed update (date varies with the fixture clock).
+    expect(bodies).toContainEqual(expect.stringContaining('Maya booked Clinic for '))
   })
 })

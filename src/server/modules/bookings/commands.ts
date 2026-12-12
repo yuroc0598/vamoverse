@@ -298,7 +298,7 @@ export const bookingCommands = {
       await requireNotBlocked(db, booking.providerId, booking.bookedByUserId)
       const seriesPrice = allInSeries
         ? (await db.query<{ top: number }>(`SELECT COALESCE(max(b.price_cents), 0)::int AS top FROM bookings b JOIN sessions s ON s.id = b.session_id
-            WHERE b.offering_id = $1 AND b.player_id IS NOT DISTINCT FROM $2 AND b.status = 'invited' AND s.status = 'scheduled' AND s.starts_at > now()`, [booking.offeringId, booking.playerId]))[0].top
+            WHERE b.offering_id = $1 AND b.player_id IS NOT DISTINCT FROM $2 AND b.status = 'invited' AND s.status = 'scheduled' AND s.starts_at > $3::timestamptz`, [booking.offeringId, booking.playerId, businessNow()]))[0].top
         : 0
       await requireCanTakeBookings(db, booking.providerId, Math.max(booking.priceCents, seriesPrice))
       const series = allInSeries
@@ -306,7 +306,7 @@ export const bookingCommands = {
         await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [booking.providerId])
         const ids = series
           ? (await t.query<{ id: string }>(`SELECT b.id FROM bookings b JOIN sessions s ON s.id = b.session_id
-              WHERE b.offering_id = $1 AND b.player_id = $2 AND b.status = 'invited' AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at FOR UPDATE OF b`, [booking.offeringId, booking.playerId])).map((r) => r.id)
+              WHERE b.offering_id = $1 AND b.player_id = $2 AND b.status = 'invited' AND s.status = 'scheduled' AND s.starts_at > $3::timestamptz ORDER BY s.starts_at FOR UPDATE OF b`, [booking.offeringId, booking.playerId, businessNow()])).map((r) => r.id)
           : [bookingId]
         let checkout: string | null = null
         const done: SessionView[] = []
@@ -387,14 +387,14 @@ export const bookingCommands = {
       const sessionIds = allFuture
         ? (await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at >= $2 ORDER BY starts_at`, [first.offeringId, first.startsAt])).map((r) => r.id)
         : [sessionId]
-      const results: { sessionId: string; status: string; bookingId?: string; reason?: string; message?: string }[] = []
+      const results: { sessionId: string; status: string; bookingId?: string; startsAt?: string; priceCents?: number; reason?: string; message?: string }[] = []
       const quiet = sessionIds.length > 1
       for (const id of sessionIds) {
         results.push(await tx(async (t) => {
           const session = await lockSession(t, id)
           const placed = await placeBooking(t, { session, player, bookedByUserId: player.userId ?? player.guardianUserId!, useCredit: true, byProvider: true, quiet })
           await addClient(t, session.providerId, player.id, 'booking')
-          return { sessionId: id, status: placed.booking.status as string, bookingId: placed.booking.id }
+          return { sessionId: id, status: placed.booking.status as string, bookingId: placed.booking.id, startsAt: new Date(session.startsAt).toISOString(), priceCents: session.priceCents }
         }).catch(async (error) => {
           const reason = error instanceof Error ? error.message : 'Could not add'
           const session = await requireSession(db, id)
@@ -536,8 +536,8 @@ export const bookingCommands = {
     run: async ({ actor, db }, { date, reason }) => {
       const tz = (await maybeOne<{ tz: string }>(db, `SELECT timezone AS tz FROM providers WHERE id = $1`, [actor.providerId]))!.tz
       const ids = (await db.query<{ id: string }>(
-        `SELECT id FROM sessions WHERE provider_id = $1 AND status = 'scheduled' AND starts_at >= $2 AND starts_at < $3 AND starts_at > now()`,
-        [actor.providerId, zonedToUtc(date, '00:00', tz), zonedToUtc(addDays(date, 1), '00:00', tz)])).map((r) => r.id)
+        `SELECT id FROM sessions WHERE provider_id = $1 AND status = 'scheduled' AND starts_at >= $2 AND starts_at < $3 AND starts_at > $4::timestamptz`,
+        [actor.providerId, zonedToUtc(date, '00:00', tz), zonedToUtc(addDays(date, 1), '00:00', tz), businessNow()])).map((r) => r.id)
       let notified = 0
       for (const id of ids) {
         notified += await withEffects(db, async (t) => {

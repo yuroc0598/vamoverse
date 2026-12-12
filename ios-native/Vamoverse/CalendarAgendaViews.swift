@@ -168,6 +168,7 @@ struct AgendaSections: View {
     let selected: String
     let zone: String
     let notes: [String: [String]]
+    var rowBottomPad: CGFloat = 0
     @Environment(\.colorScheme) private var scheme
     @Environment(\.epActive) private var epActive
 
@@ -176,14 +177,14 @@ struct AgendaSections: View {
             AgendaEmpty(empty: empty).listRowSeparator(.hidden)
         } else {
             let days = CalendarAgenda.agenda(scope.visibleItems(selected), today: scope.today)
-            ForEach(days) { day in
+            ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
                 Section {
                     if day.emptyToday {
                         Text(CalendarAgenda.nothingToday).font(.subheadline).foregroundStyle(epActive ? EP.ink : AgendaLook.sub(scheme == .light)).listRowSeparator(.hidden)
                     } else {
                         ForEach(day.items) { item in
                             AgendaRow(item: item, zone: zone, notes: notes[item.id] ?? [])
-                                .listRowInsets(EdgeInsets(top: epActive ? 0 : 4, leading: 16, bottom: epActive ? 0 : 4, trailing: 16))
+                                .listRowInsets(EdgeInsets(top: epActive ? 0 : 4, leading: 16, bottom: epActive ? rowBottomPad : 4, trailing: 16))
                                 .listRowSeparator(.hidden)
                                 .listRowBackground(Color.clear)
                         }
@@ -191,11 +192,12 @@ struct AgendaSections: View {
                 } header: { SageCopy {
                     if epActive {
                         Text(day.title).font(.footnote.weight(.bold)).foregroundStyle(EP.ink).textCase(nil).accessibilityAddTraits(.isHeader)
-                            .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8).background(EP.white)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 0).padding(.bottom, index == 0 ? -8 : 0).background(EP.white)
                     } else {
                         Text(day.title).font(.subheadline.weight(.semibold)).textCase(nil).accessibilityAddTraits(.isHeader)
                     }
                 } }
+                .id("agenda.section.\(index)")
             }
         }
     }
@@ -207,7 +209,6 @@ struct AgendaMonthView: View {
     let anchor: String
     let onMove: (String) -> Void
     let onDate: (String) -> Void
-    var showsToday = true
     var part = Part.all
     @Environment(\.colorScheme) private var scheme
     @Environment(\.epActive) private var epActive
@@ -264,10 +265,8 @@ struct AgendaMonthView: View {
             Spacer(minLength: 0)
             Text(model.title).font(.headline).accessibilityAddTraits(.isHeader).accessibilityIdentifier("calendar.month.title")
             Spacer(minLength: 0)
-            if showsToday {
-                Button { onMove(today) } label: { Text("Today").font(.subheadline.weight(.semibold)).frame(minHeight: AgendaLook.target).padding(.horizontal, 8).contentShape(Rectangle()) }
-                    .accessibilityIdentifier("calendar.month.today")
-            }
+            Button { onMove(today) } label: { Text("Today").font(.subheadline.weight(.semibold)).frame(minHeight: AgendaLook.target).padding(.horizontal, 8).contentShape(Rectangle()) }
+                .accessibilityIdentifier("calendar.month.today")
             if CalendarAgenda.inRange(next, today: today) {
                 Button { onMove(next) } label: { Image(systemName: "chevron.right").frame(width: AgendaLook.target, height: AgendaLook.target).contentShape(Rectangle()) }
                     .accessibilityLabel("Later")
@@ -340,6 +339,7 @@ struct CoachAgendaHost: View {
     @Binding var choice: CalendarChipChoice
     @Binding var monthDate: String?
     let onDate: (String) -> Void
+    var scrollToken: Int = 0
 
     @Environment(SessionStore.self) private var session
     @Environment(\.scenePhase) private var scenePhase
@@ -409,11 +409,19 @@ struct CoachAgendaHost: View {
                         }
                 }
                 EPSheet {
-                    List {
-                        AgendaSections(scope: scope, selected: selected, zone: snapshot.zone, notes: [:])
+                    ScrollViewReader { proxy in
+                        List {
+                            AgendaSections(scope: scope, selected: selected, zone: snapshot.zone, notes: [:], rowBottomPad: 15)
+                        }
+                        .listStyle(.plain)
+                        .padding(.top, -16)
+                        .refreshable { await load(loadKey) }
+                        .onChange(of: scrollToken) { _, _ in
+                            if !scope.visibleItems(selected).isEmpty {
+                                proxy.scrollTo("agenda.section.0", anchor: .top)
+                            }
+                        }
                     }
-                    .listStyle(.plain)
-                    .refreshable { await load(loadKey) }
                 }
             }
         case .month:
@@ -421,7 +429,7 @@ struct CoachAgendaHost: View {
                 EPGreenRegion(content: {
                     VStack(alignment: .leading, spacing: 8) {
                         AgendaChipBar(scope: scope, choice: $choice)
-                        AgendaMonthView(model: month, today: scope.today, anchor: snapshot.month, onMove: { monthDate = $0 }, onDate: onDate, showsToday: false, part: .header)
+                        AgendaMonthView(model: month, today: scope.today, anchor: snapshot.month, onMove: { monthDate = $0 }, onDate: onDate, part: .header)
                     }
                 }, bottomPadding: 10)
                 .padding(.top, EmeraldPearl.Geometry.controlsGap)
@@ -433,7 +441,7 @@ struct CoachAgendaHost: View {
                 }
                 EPSheet {
                     ScrollView {
-                        AgendaMonthView(model: month, today: scope.today, anchor: snapshot.month, onMove: { monthDate = $0 }, onDate: onDate, showsToday: false, part: .grid)
+                        AgendaMonthView(model: month, today: scope.today, anchor: snapshot.month, onMove: { monthDate = $0 }, onDate: onDate, part: .grid)
                     }
                     .refreshable { await load(loadKey) }
                 }

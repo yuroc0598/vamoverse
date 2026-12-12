@@ -18,6 +18,7 @@ export interface Package {
   durationMinutes: number | null
   kinds: OfferingKind[]
   active: boolean
+  deletedAt: Date | null
 }
 
 export interface PackagePurchase {
@@ -36,7 +37,7 @@ export interface PackagePurchase {
 }
 
 const PACKAGE_COLUMNS = `k.id, k.provider_id AS "providerId", k.name, k.credits, k.price_cents AS "priceCents",
-  k.valid_days AS "validDays", k.duration_minutes AS "durationMinutes", k.kinds, k.active`
+  k.valid_days AS "validDays", k.duration_minutes AS "durationMinutes", k.kinds, k.active, k.deleted_at AS "deletedAt"`
 
 const PURCHASE_SELECT = `SELECT pp.id, pp.package_id AS "packageId", pp.provider_id AS "providerId", u.display_name AS "providerName",
   pp.owner_user_id AS "ownerUserId", k.name, pp.kinds, pp.credits_total AS "creditsTotal", pp.credits_used AS "creditsUsed",
@@ -83,7 +84,7 @@ const USABLE_PACK_SQL = `k.active AND cardinality(k.kinds) > 0 AND (NOT (k.kinds
 
 export async function listPackages(db: Db, providerId: string, opts: { activeOnly?: boolean } = {}): Promise<Package[]> {
   return (await db.query<PackageRow>(
-    `SELECT ${PACKAGE_COLUMNS} FROM packages k WHERE k.provider_id = $1 ${opts.activeOnly ? `AND ${USABLE_PACK_SQL}` : ''} ORDER BY k.price_cents`, [providerId])).map(withFee)
+    `SELECT ${PACKAGE_COLUMNS} FROM packages k WHERE k.provider_id = $1 AND k.deleted_at IS NULL ${opts.activeOnly ? `AND ${USABLE_PACK_SQL}` : ''} ORDER BY k.price_cents`, [providerId])).map(withFee)
 }
 
 export async function getPackage(db: Db, packageId: string): Promise<Package | null> {
@@ -101,15 +102,22 @@ export async function savePackage(db: Db, providerId: string, input: z.output<ty
   const rows = input.id && !CLIENT_PACKAGE_ID.test(input.id)
     ? await db.query<PackageRow>(
       `UPDATE packages k SET name = $3, credits = $4, price_cents = $5, valid_days = $6, kinds = $7, active = $8, duration_minutes = $9
-       WHERE k.id = $1 AND k.provider_id = $2 RETURNING ${PACKAGE_COLUMNS}`, [input.id, providerId, ...values])
+       WHERE k.id = $1 AND k.provider_id = $2 AND k.deleted_at IS NULL RETURNING ${PACKAGE_COLUMNS}`, [input.id, providerId, ...values])
     : await db.query<PackageRow>(
       `INSERT INTO packages AS k (id, provider_id, name, credits, price_cents, valid_days, kinds, active, duration_minutes)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, credits = EXCLUDED.credits, price_cents = EXCLUDED.price_cents, valid_days = EXCLUDED.valid_days,
          kinds = EXCLUDED.kinds, active = EXCLUDED.active, duration_minutes = EXCLUDED.duration_minutes
-       WHERE k.provider_id = EXCLUDED.provider_id RETURNING ${PACKAGE_COLUMNS}`, [input.id ?? newId('pkg'), providerId, ...values])
+       WHERE k.provider_id = EXCLUDED.provider_id AND k.deleted_at IS NULL RETURNING ${PACKAGE_COLUMNS}`, [input.id ?? newId('pkg'), providerId, ...values])
   if (!rows[0]) throw fail.notFound('Package')
   return withFee(rows[0])
+}
+
+export async function deletePackage(db: Db, providerId: string, packageId: string): Promise<{ deleted: boolean }> {
+  const rows = await db.query<{ id: string }>(
+    `UPDATE packages k SET deleted_at = now() WHERE k.id = $1 AND k.provider_id = $2 RETURNING k.id`, [packageId, providerId])
+  if (!rows[0]) throw fail.notFound('Package')
+  return { deleted: true }
 }
 
 export async function createPurchase(db: Db, pkg: Package, ownerUserId: string): Promise<string> {

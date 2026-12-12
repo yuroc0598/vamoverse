@@ -24,7 +24,7 @@ struct ThreadHeaderBookTests {
         #expect(inbox.contains("navigator.open(.provider(slug: slug), isProvider: session.account?.isProvider ?? false)"))
         #expect(inbox.contains("guard DirectChat.isOneToOne(thread), thread.coach == false,"), "coach is the viewer flag: Book shows for the family viewer, not the coach")
         #expect(inbox.contains("case .provider(let slug)? = peer.profile, ChatProfileTap.isSafeSlug(slug) else { return nil }"))
-        #expect(inbox.contains("HStack(spacing: 8) {") && inbox.contains("trailingCluster(thread: conversation.thread, openInvite: openInvite)"), "Book shares the single trailing slot with the menu")
+        #expect(inbox.contains("HStack(spacing: 8) {") && inbox.contains("trailingCluster(thread: conversation.thread)"), "Book shares the single trailing slot with the menu")
         #expect(inbox.contains(".frame(minWidth: 59, minHeight: 42)"), "Book pill is 59 by 42")
     }
 

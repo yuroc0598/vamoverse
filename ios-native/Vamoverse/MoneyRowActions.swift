@@ -14,6 +14,13 @@ struct MoneyRowActionBar: View {
     @Environment(Toasts.self) private var toasts
     @State private var bookingPage: HostedPage?
     @State private var checkoutPage: HostedPage?
+    @State private var paySheet: PaySheetSource?
+    @State private var confirmingSent: SentConfirmation?
+
+    private struct SentConfirmation {
+        let action: MoneyLedgerAction
+        let method: String?
+    }
 
     var body: some View {
         let actions = row.actions.compactMap(rowAction) + (messageAction.map { [$0] } ?? [])
@@ -22,6 +29,21 @@ struct MoneyRowActionBar: View {
         }
         .bookingCheckout($bookingPage) { _ in Task { await reload() } }
         .checkoutSession($checkoutPage) { _ in Task { await reload() } }
+        .sheet(item: $paySheet) { source in
+            PackPaySheet(source: source, paid: { await reload() }) { url in
+                if case .balance(let pay) = source, pay.kind == .bookingBalance || pay.kind == .bookingCheckout {
+                    bookingPage = HostedPage.booking(url: url, bookingId: pay.ref, capturedViewer: checkoutScope(session), session: session)
+                } else {
+                    checkoutPage = HostedPage(url: url)
+                }
+            }
+        }
+        .confirmationDialog(SentConfirmCopy.title, isPresented: Binding { confirmingSent != nil } set: { if !$0 { confirmingSent = nil } }, titleVisibility: .visible) {
+            Button(SentConfirmCopy.confirm) { if let pending = confirmingSent { confirmingSent = nil; Task { await run(pending.action, method: pending.method) } } }
+            Button(SentConfirmCopy.back, role: .cancel) {}
+        } message: {
+            Text(SentConfirmCopy.message(amount: VamoFormat.money(abs(row.amountCents)), coachName: row.person))
+        }
     }
 
     private var messageAction: RowAction? {
@@ -49,14 +71,35 @@ struct MoneyRowActionBar: View {
             return RowAction(id: action.key, label: label, role: role, emphasis: emphasis, confirm: confirm ?? .init(title: label, yes: label),
                              choices: methods.filter { seen.insert($0).inserted }.map { method in
                 RowAction.Choice(label: moneyMethodLabel(method), preferred: method == action.defaultMethod) {
-                    await run(action, method: method)
+                    await sendOrConfirm(action, method: method)
                 }
             }) {}
         }
-        return RowAction(id: action.key, label: label, role: role, emphasis: emphasis, confirm: confirm) { await run(action) }
+        return RowAction(id: action.key, label: label, role: role, emphasis: emphasis, confirm: confirm) { await sendOrConfirm(action) }
+    }
+
+    private func sendOrConfirm(_ action: MoneyLedgerAction, method: String? = nil) async {
+        guard action.key == "iPaid" else { await run(action, method: method); return }
+        confirmingSent = SentConfirmation(action: action, method: method)
     }
 
     private func run(_ action: MoneyLedgerAction, method: String? = nil) async {
+        if (action.key == "pay" || action.key == "checkout"),
+           action.command.hasPrefix("bookings.") || action.command.hasPrefix("events.") {
+            let kind: BalancePay.Kind?
+            let ref: String?
+            if action.command.hasPrefix("bookings.") {
+                ref = action.input["bookingId"]
+                kind = action.key == "checkout" ? .bookingCheckout : .bookingBalance
+            } else {
+                ref = action.input["registrationId"]
+                kind = action.key == "checkout" ? .eventCheckout : .eventBalance
+            }
+            if let kind, let ref, !ref.isEmpty {
+                paySheet = .balance(BalancePay(title: row.title, subtitle: row.what, kind: kind, ref: ref, token: nil))
+                return
+            }
+        }
         var input = action.input
         if let method { input["method"] = method }
         let viewer = checkoutScope(session)

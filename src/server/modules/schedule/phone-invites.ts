@@ -1,4 +1,5 @@
 import { maybeOne, type Db } from '../../db'
+import { businessNow } from '../../business-clock'
 import { newId } from '../../ids'
 import { consume } from '../../ratelimit'
 import { BOOKING_COPY, formatMoney, PHONE_INVITE_COPY } from '@/lib/format'
@@ -105,7 +106,7 @@ export async function deliverWaitingLessons(t: Db, providerId: string, userId: s
     const offering = await getOffering(t, offeringId)
     if (!offering || offering.status !== 'active') continue
     const ids = (await t.query<{ id: string }>(
-      `SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > now() ORDER BY starts_at`, [offeringId])).map((r) => r.id)
+      `SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > $2::timestamptz ORDER BY starts_at`, [offeringId, businessNow()])).map((r) => r.id)
     if (!ids.length) continue
     await inviteToLessons(t, offering, player, ids, !offering.repeatWeekdays?.length && offering.slotsPerDay === 1)
     delivered += 1

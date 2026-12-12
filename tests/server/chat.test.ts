@@ -237,6 +237,23 @@ describe('blocking', () => {
     await as(maya)('events.cancelRegistration', { registrationId: mayaReg.id })
     expect([await statusOf('bookings', waiting.booking.id), await statusOf('event_registrations', registration.id)]).toEqual(['waitlisted', 'waitlisted'])
   })
+
+  it('user-user block writes user_blocks, locks the thread for both sides, and unblock restores', async () => {
+    const [abe, beth] = [await makeUser('Abe', { onboard: true }), await makeUser('Beth', { onboard: true })]
+    const { requestId } = await as(abe)('connections.request', { userId: beth.userId })
+    await as(beth)('connections.accept', { requestId })
+    const { threadId } = await as(abe)('messages.start', { userId: beth.userId })
+    await as(abe)('messages.send', { threadId, body: 'hi' })
+    await as(abe)('messages.block', { threadId })
+    expect(await db.query(`SELECT blocker_user_id AS b, blocked_user_id AS d FROM user_blocks`))
+      .toEqual([{ b: abe.userId, d: beth.userId }])
+    await expect(as(beth)('messages.send', { threadId, body: 'yo' })).rejects.toMatchObject({ code: 'forbidden' })
+    expect((await as(abe)('messages.read', { threadId })).thread).toMatchObject({ blocked: true, cantSend: 'You blocked Beth.' })
+    expect((await as(beth)('messages.read', { threadId })).thread).toMatchObject({ blocked: true, cantSend: 'You can’t message Abe.' })
+    await as(abe)('messages.unblock', { threadId })
+    expect(await db.query(`SELECT 1 FROM user_blocks`)).toEqual([])
+    await as(beth)('messages.send', { threadId, body: 'back' })
+  })
 })
 
 describe('groups', () => {

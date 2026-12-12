@@ -131,3 +131,48 @@ describe('Calendar Week: read-only roles (ReadOnlyWeekView)', () => {
     expect(read('CalendarWeekStrip.swift')).toContain('Text(hasMarks(day) ? "•" : " ").font(.system(size: 8))')
   })
 })
+
+describe('6.5 Calendar Week/List header spacing (build #4)', () => {
+  it('holds the Week canvas 14pt below the band without moving the green region', () => {
+    const grid = read('CalendarDayGrid.swift')
+    expect(grid).toContain('onDismissMenu: { selection.dismissMenu(current: scope) })\n            .padding(.top, 14)')
+  })
+  it('starts List section headers flush (no top pad)', () => {
+    expect(read('CalendarAgendaViews.swift')).toContain('.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 0)')
+  })
+})
+
+describe('6.5 Calendar List/Week header spacing (build #6)', () => {
+  it('pulls the agenda List up 16pt so first header ink lands on the mock', () => {
+    expect(read('CalendarAgendaViews.swift')).toContain('.listStyle(.plain)\n                        .padding(.top, -16)')
+  })
+  it('holds the Week canvas 14pt below the band without moving the green region', () => {
+    const grid = read('CalendarDayGrid.swift')
+    expect(grid).toContain('onDismissMenu: { selection.dismissMenu(current: scope) })\n            .padding(.top, 14)')
+  })
+})
+
+describe('6.5 Calendar List first-row spacing (build #8)', () => {
+  it('pulls only the first section header bottom up 8pt, keeping header ink and row pitch', () => {
+    const views = read('CalendarAgendaViews.swift')
+    expect(views).toContain('ForEach(Array(days.enumerated()), id: \\.element.id) { index, day in')
+    expect(views).toContain('.padding(.top, 0).padding(.bottom, index == 0 ? -8 : 0).background(EP.white)')
+    expect(views).not.toContain('epRowInset - 8')
+    expect(views).toContain('EdgeInsets(top: epActive ? 0 : 4, leading: 16, bottom: epActive ? rowBottomPad : 4, trailing: 16)')
+  })
+})
+
+describe('6.5 Calendar List row pitch (build #9)', () => {
+  it('adds List-only bottom spacing so pitch lands on the mock, first item unmoved', () => {
+    const views = read('CalendarAgendaViews.swift')
+    expect(views).toContain('var rowBottomPad: CGFloat = 0')
+    expect(views).toContain('bottom: epActive ? rowBottomPad : 4')
+    expect(views).toContain('notes: [:], rowBottomPad: 15)')
+  })
+  it('leaves the shared row surface and header cuts untouched', () => {
+    const views = read('CalendarAgendaViews.swift')
+    expect(views).toContain('.padding(.bottom, index == 0 ? -8 : 0)')
+    expect(views).not.toContain('epRowInset - ')
+    expect(views).not.toContain('epRowInset+')
+  })
+})

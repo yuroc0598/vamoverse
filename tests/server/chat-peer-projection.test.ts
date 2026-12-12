@@ -46,14 +46,14 @@ describe('thread.peer in a 1:1', () => {
     expect(read.thread.title).toBe(read.thread.peer!.label)
   })
 
-  it('never proxies a child: a guardian peer gets no person target and no child field appears', async () => {
+  it('shows a guardian’s client kids to the coach only, never to anyone else', async () => {
     const w = await world()
     const asCoach = await as(w.coach)('messages.read', { threadId: w.danaThread })
-    expect(asCoach.thread.peer).toEqual({ label: 'Dana Cruz', photoUrl: null, shownAs: 'real', profile: null })
-    const text = JSON.stringify(asCoach.thread.peer)
-    expect(text).not.toContain(w.kid.id)
-    expect(text).not.toContain('Leo')
-    expect(Object.keys(asCoach.thread.peer!).sort()).toEqual(['label', 'photoUrl', 'profile', 'shownAs'])
+    // Dana is a guardian and Leo is the coach's client: the invite flow needs him on the peer.
+    expect(asCoach.thread.peer).toEqual({ label: 'Dana Cruz', photoUrl: null, shownAs: 'real', profile: null,
+      children: [{ id: w.kid.id, name: 'Leo Cruz', invitable: false }] })
+    const asDana = await as(w.dana)('messages.read', { threadId: w.danaThread })
+    expect(Object.keys(asDana.thread.peer!).sort()).toEqual(['label', 'photoUrl', 'profile', 'shownAs'])
   })
 
   it('fails closed to a null profile when the viewer’s client row for that person is not active, and for a non-provider viewer', async () => {

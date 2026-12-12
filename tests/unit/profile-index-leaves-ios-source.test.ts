@@ -33,6 +33,7 @@ describe('Native Profile index and one-field leaves (r6)', () => {
     expect(leaf).toContain('Text(field.title)')
     expect(leaf).toContain('.padding(.top, 36)')
     expect(leaf).toContain('.toolbar(.hidden, for: .navigationBar)')
+    expect(leaf).toContain('EPPageHeader(title: field.title, back: { open = nil })')
     expect(leaf).not.toContain('.font(.largeTitle.weight(.bold))')
     expect(editor.match(/FormField\(|KeypadField\(/g)).toHaveLength(4)
   })
@@ -40,7 +41,8 @@ describe('Native Profile index and one-field leaves (r6)', () => {
   it('pushes each leaf from a Profile-owned navigationDestination(item:) on the Form, never a NavigationLink(value:) with a private enum and never a new AppLink', () => {
     expect(profile).toContain('@State private var open: Field?')
     expect(profile).toContain('@State private var ratingShown = false')
-    expect(profile).toContain('.navigationDestination(isPresented: $ratingShown) { if let me = data.me { RatingScreen(player: me, reload: reload) } }')
+    expect(profile).toContain('.navigationDestination(isPresented: $ratingShown) { if let me = data.me { RatingScreen(player: me, reload: reload, close: { ratingShown = false }) } }')
+    expect(profile).toContain('AboutMeScreen(initial: details.aboutMe, reload: reload, close: { aboutShown = false })')
     expect(row).toContain('Button { open = field } label: {')
     expect(index).toContain('.navigationDestination(item: $open) { fieldLeaf($0) }')
     expect(profile.match(/navigationDestination\(/g)).toHaveLength(4)

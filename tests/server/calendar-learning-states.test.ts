@@ -50,11 +50,11 @@ describe('learning states (recap, About me, packs, Dec 7 availability)', () => {
     expect(((await as(maya)('account.get', {})) as unknown as { aboutMe: string | null }).aboutMe).toBeTruthy()
     expect(((await as(alex)('account.get', {})) as unknown as { aboutMe: string | null }).aboutMe).toBeNull()
     const own = (await as(alex)('packages.list', {})) as unknown as { name: string; active: boolean }[]
-    expect(own.length).toBe(3)
-    expect(own.filter((p) => p.active).length).toBe(2)
+    expect(own.length).toBe(4)
+    expect(own.filter((p) => p.active).length).toBe(3)
     const slug = ((await as(alex)('provider.settings', {})) as unknown as { slug: string }).slug
     const pub = (await as(maya)('packages.public', { slug })) as unknown as { name: string }[]
-    expect(pub.length).toBe(2)
+    expect(pub.length).toBe(3)
     const [daveU] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = 'dave@demo.vamoverse.app'`)
     const dave = (await loadActor(db, daveU.id))!
     const [leo] = await db.query<{ id: string }>(`SELECT id FROM players WHERE guardian_user_id = $1 AND display_name = 'Leo Kim'`, [daveU.id])

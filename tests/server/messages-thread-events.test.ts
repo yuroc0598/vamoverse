@@ -29,7 +29,7 @@ async function world() {
   await postUpdate(db, { kind: 'payment_remind', eventKey: `payment_remind:${bookingId}:t2`, actor: 'coach', target,
     params: { family: 'Thread Fan', item: 'a private lesson', coach: 'Thread Coach', amount: '$90' }, subject: { type: 'booking', id: bookingId } })
   await postUpdate(db, { kind: 'booking_cancelled', eventKey: `booking_cancelled:${bookingId}:t1`, actor: 'coach', target,
-    params: { item: 'a private lesson', coach: 'Thread Coach', when: 'Thu, Jan 10, 10 AM' }, subject: { type: 'booking', id: bookingId } })
+    params: { item: 'a private lesson', mine: 'my private lesson', coach: 'Thread Coach', when: 'Thu, Jan 10, 10 AM' }, subject: { type: 'booking', id: bookingId } })
   return { coach, family, threadId, bookingId }
 }
 
@@ -38,16 +38,18 @@ describe('messages.threadEvents', () => {
     const { coach, family, threadId } = await world()
     const seen = await as(family)('messages.threadEvents', { threadId }) as unknown as {
       todayCount: number; labels: string[]; recap: { id: string; title: string; detail: string; date: string }[] }
-    expect(seen.todayCount).toBe(4)
-    expect(seen.labels).toEqual(['lesson booked', 'lesson cancelled', 'payment reminder +2'])
-    expect(seen.recap).toHaveLength(1)
+    expect(seen.todayCount).toBe(5)
+    // 233: one short label per today-visible update, in time order, no dedupe, no cap.
+    expect(seen.labels).toEqual(['lesson booked', 'lesson booked', 'payment reminder', 'payment reminder', 'lesson cancelled'])
+    expect(seen.labels).toHaveLength(seen.todayCount)
+    expect(seen.recap).toHaveLength(5)
     expect(seen.recap[0]).toMatchObject({
       title: 'I booked a private lesson with Thread Coach', detail: 'Sun, Jan 10, 10 AM', date: 'Jan 10',
     })
     const coachSeen = await as(coach)('messages.threadEvents', { threadId }) as unknown as typeof seen
-    expect(coachSeen.todayCount).toBe(4)
+    expect(coachSeen.todayCount).toBe(5)
     expect(coachSeen.labels).toEqual(seen.labels)
-    expect(coachSeen.recap).toHaveLength(1)
+    expect(coachSeen.recap).toHaveLength(5)
     expect(coachSeen.recap[0]).toMatchObject({ title: 'Thread Fan booked a private lesson', detail: 'Sun, Jan 10, 10 AM', date: 'Jan 10' })
   })
 

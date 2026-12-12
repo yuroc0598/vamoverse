@@ -2,6 +2,7 @@ import { formatDateTime } from '@/lib/time'
 import { collectionOf } from '@/lib/pay-methods'
 import { BOOKING_COPY, TO_PAY_COPY, formatMoney } from '@/lib/format'
 import type { Booking } from './engine'
+import { businessNow } from '../../business-clock'
 import { cashWhen, dueAfterFailure, payDeadline } from './owed'
 import type { SessionView } from '../schedule/sessions'
 
@@ -27,7 +28,7 @@ export function bookingHeadline(booking: Booking, session: SessionView, opts: { 
     if (!session.startsAt) return null
     const deadline = dueAfterFailure(payDeadline(session, session.cancelWindowHours ?? 0, booking.payMethod, booking.cardTiming), opts.failedAt)
     const day = formatDateTime(deadline, session.timezone, { hour: undefined, minute: undefined })
-    return (deadline.getTime() > Date.now() ? BOOKING_COPY.payByDay : BOOKING_COPY.wasDueDay).replace('{when}', day)
+    return (deadline.getTime() > businessNow().getTime() ? BOOKING_COPY.payByDay : BOOKING_COPY.wasDueDay).replace('{when}', day)
   }
   switch (booking.status) {
     case 'confirmed':
@@ -35,7 +36,7 @@ export function bookingHeadline(booking: Booking, session: SessionView, opts: { 
       if (booking.paymentStatus === 'failed') return declined()
       if (owesDirect) {
         const deadline = payDeadline(session, session.cancelWindowHours, booking.payMethod, booking.cardTiming)
-        if (deadline.getTime() > Date.now()) {
+        if (deadline.getTime() > businessNow().getTime()) {
           const by = formatDateTime(deadline, session.timezone)
           const body = booking.payMethod === 'cash' ? `${TO_PAY_COPY.bringCash.replace('{amount}', formatMoney(opts.owedCents ?? booking.priceCents)).replace('{when}', cashWhen(session.startsAt, session.timezone))}.` : BOOKING_COPY.payByBody.replace('{when}', by)
           return wait(BOOKING_COPY.payByTitle.replace('{coach}', session.providerName).replace('{when}', by), body)

@@ -11,11 +11,13 @@ import { tombstonePlayerGroups } from './first-join'
 import { ageOn, getPlayer, levelInput, requireManagedPlayer, resolveLevel, SETTLING_SQL, UPCOMING_COUNT_SQL, type Player } from './players'
 
 export const addJuniorInput = z.object({
-  displayName: personName,
-  birthDate: isoDate,
+  displayName: personName.optional(),
+  name: personName.optional(),
+  birthDate: isoDate.optional(),
+  birthYear: z.number().int().min(new Date().getFullYear() - 18).optional(),
   gender,
   guardianConsent: z.literal(true, { error: ERROR_REASONS.guardian_consent_required }),
-  level: levelInput,
+  level: levelInput.optional(),
 })
 
 export type NewJunior = z.output<typeof addJuniorInput>
@@ -32,19 +34,25 @@ function checkJuniorAge(birthDate: string, field?: string): void {
 }
 
 export async function insertJunior(t: Db, guardian: { userId: string; displayName: string }, input: NewJunior, ip: string | null, field?: string): Promise<string> {
-  checkJuniorAge(input.birthDate, field && `${field}.birthDate`)
+  const displayName = input.displayName ?? input.name
+  if (!displayName) throw fail.badRequest('Give a name.', { reason: 'name_required', ...(field ? { field: `${field}.displayName` } : {}) })
+  const hasDate = !!input.birthDate
+  const hasYear = input.birthYear != null
+  if (hasDate === hasYear) throw fail.badRequest('Give either a birth date or a birth year.', { reason: 'birth_required', ...(field ? { field: `${field}.birthDate` } : {}) })
+  const birthDate = input.birthDate ?? `${input.birthYear}-12-31`
+  checkJuniorAge(birthDate, field && `${field}.birthDate`)
   let level: ReturnType<typeof resolveLevel>
   try {
-    level = resolveLevel(null, input.level, { junior: true, required: true })
+    level = resolveLevel(null, input.level ?? {}, { junior: true, required: false })
   } catch (error) {
     if (field && error instanceof AppError) throw fail.badRequest(error.message, { ...(error.details as object), field: `${field}.level` })
     throw error
   }
   const playerId = newId('ply')
   await t.query(
-    `INSERT INTO players (id, guardian_user_id, display_name, birth_date, gender, utr_singles, utr_doubles, ntrp, wtn, utr_profile_id, tier)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-    [playerId, guardian.userId, input.displayName, input.birthDate, input.gender ?? null,
+    `INSERT INTO players (id, guardian_user_id, display_name, birth_date, birth_year, gender, utr_singles, utr_doubles, ntrp, wtn, utr_profile_id, tier)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+    [playerId, guardian.userId, displayName, input.birthDate ?? null, input.birthYear ?? null, input.gender ?? null,
       level.utrSingles, level.utrDoubles, level.ntrp, level.wtn, level.utrProfileId, level.tier])
   await t.query(
     `INSERT INTO guardian_consents (id, player_id, guardian_user_id, signature_name, ip) VALUES ($1, $2, $3, $4, $5)`,

@@ -10,13 +10,15 @@ import { fail } from '../../errors'
 import { newId } from '../../ids'
 import { isoDate, optionalText, sessionPrice, updateShape, wallTime } from '../../schemas'
 import { getCourt } from '../providers/courts'
-import { OPEN_SQL } from '../bookings/status'
+import { postGroupCourtChanged, postGroupLessonMoved } from '../messaging/group-events'
+import { OPEN_SQL, OPEN_STATUSES } from '../bookings/status'
 
 const LIVE_BOOKING_SQL = `('held','invited','confirmed','offered','attended','no_show')`
 import { requireProvider, type ProviderSettings } from '../providers/profile'
 import { expand, GENERATION_HORIZON_DAYS, type RecurrenceSpec } from './recurrence'
 import { checkHolidays, checkOverlaps, type OverlapChoice } from './overlap'
 import { cancelSession, lockSession, markMovedByCoach, placeBooking, recordMovedFrom, refreshOfferDeadlines, type Effects } from '../bookings/engine'
+import { postBookingMovedUpdate } from '../bookings/booking-updates'
 import { getPlayer } from '../users/players'
 import { enqueue } from '../notifications/outbox'
 import { bookingPath } from '../bookings/links'
@@ -138,21 +140,21 @@ function toSpec(o: Pick<Offering, 'timezone' | 'startDate' | 'startTime' | 'dura
 
 async function studentsOf(t: Db, offeringId: string): Promise<{ playerId: string }[]> {
   return t.query<{ playerId: string }>(`SELECT DISTINCT b.player_id AS "playerId" FROM bookings b JOIN sessions s ON s.id = b.session_id
-    WHERE b.offering_id = $1 AND b.player_id IS NOT NULL AND b.status IN ${OPEN_SQL} AND s.starts_at > now() AND s.status = 'scheduled'`, [offeringId])
+    WHERE b.offering_id = $1 AND b.player_id IS NOT NULL AND b.status IN ${OPEN_SQL} AND s.starts_at > $2::timestamptz AND s.status = 'scheduled'`, [offeringId, businessNow()])
 }
 
 async function cancelledDays(db: Db, offering: Pick<Offering, 'id' | 'timezone'>): Promise<Set<string>> {
   return new Set((await db.query<{ startsAt: Date }>(
-    `SELECT starts_at AS "startsAt" FROM sessions WHERE offering_id = $1 AND status = 'cancelled' AND NOT series_cancel AND starts_at > now()
-     UNION ALL SELECT original_starts_at FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND original_starts_at IS NOT NULL AND original_starts_at > now()`, [offering.id]))
+    `SELECT starts_at AS "startsAt" FROM sessions WHERE offering_id = $1 AND status = 'cancelled' AND NOT series_cancel AND starts_at > $2::timestamptz
+     UNION ALL SELECT original_starts_at FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND original_starts_at IS NOT NULL AND original_starts_at > $2::timestamptz`, [offering.id, businessNow()]))
     .map((c) => zonedParts(new Date(c.startsAt), offering.timezone).date))
 }
 
-async function generateSessions(db: Db, offering: Offering, from: string, through: string, skipDays?: Set<string>): Promise<number> {
+export async function generateSessions(db: Db, offering: Offering, from: string, through: string, skipDays?: Set<string>): Promise<number> {
   const now = businessNow().getTime()
   const skip = skipDays ?? await cancelledDays(db, offering)
   const keptDays = new Set((await db.query<{ startsAt: Date }>(
-    `SELECT starts_at AS "startsAt" FROM sessions WHERE offering_id = $1 AND detached AND status = 'scheduled' AND starts_at > now()`, [offering.id]))
+    `SELECT starts_at AS "startsAt" FROM sessions WHERE offering_id = $1 AND detached AND status = 'scheduled' AND starts_at > $2::timestamptz`, [offering.id, businessNow()]))
     .map((k) => zonedParts(new Date(k.startsAt), offering.timezone).date))
   const occurrences = expand(toSpec(offering), from, through).filter((o) => {
     const day = zonedParts(o.startsAt, offering.timezone).date
@@ -174,7 +176,7 @@ export async function seriesGaps(db: Db, offering: Offering, through: Date | nul
   if (!offering.repeatWeekdays?.length || !through) return []
   const fmt = (at: Date) => formatDateTime(at, offering.timezone, { hour: undefined, minute: undefined })
   const rows = await db.query<{ startsAt: Date; status: string; seriesCancel: boolean; reason: string | null }>(
-    `SELECT starts_at AS "startsAt", status, series_cancel AS "seriesCancel", cancel_reason AS reason FROM sessions WHERE offering_id = $1 AND starts_at > now() AND starts_at <= $2`, [offering.id, through])
+    `SELECT starts_at AS "startsAt", status, series_cancel AS "seriesCancel", cancel_reason AS reason FROM sessions WHERE offering_id = $1 AND starts_at > $3::timestamptz AND starts_at <= $2`, [offering.id, through, businessNow()])
   const dayOf = (at: Date | string) => zonedParts(new Date(at), offering.timezone).date
   const live = new Set(rows.filter((r) => r.status === 'scheduled').map((r) => dayOf(r.startsAt)))
   const cancelled = rows.filter((r) => r.status === 'cancelled' && !r.seriesCancel && !live.has(dayOf(r.startsAt)))
@@ -182,9 +184,9 @@ export async function seriesGaps(db: Db, offering: Offering, through: Date | nul
   const anyRow = new Set(rows.map((r) => dayOf(r.startsAt)))
   const why = new Map((await db.query<{ date: string; reason: string; detail: string | null }>(`SELECT date::text, reason, detail FROM series_skips WHERE offering_id = $1`, [offering.id])).map((r) => [r.date, r]))
   const add = offering.status === 'active' ? SERIES_GAP_COPY.addBack : null
-  const today = todayIn(offering.timezone)
+  const today = todayIn(offering.timezone, businessNow())
   const last = zonedParts(through, offering.timezone).date
-  const skipped = expand(toSpec(offering), today, last).filter((o) => o.startsAt.getTime() > Date.now())
+  const skipped = expand(toSpec(offering), today, last).filter((o) => o.startsAt.getTime() > businessNow().getTime())
     .filter((o) => !anyRow.has(zonedParts(o.startsAt, offering.timezone).date))
   const skippedText = (at: Date) => {
     const r = why.get(dayOf(at))
@@ -224,8 +226,8 @@ async function eventOverlaps(db: Db, providerId: string, offeringId: string): Pr
      FROM sessions s JOIN event_days d ON d.starts_at < s.ends_at AND d.ends_at > s.starts_at AND d.status = 'scheduled'
      JOIN events e ON e.id = d.event_id AND e.status IN ('draft','published')
      JOIN event_hosts h ON h.event_id = e.id AND h.status = 'accepted' JOIN providers hp ON hp.user_id = h.user_id AND hp.id = $1
-     WHERE s.offering_id = $2 AND s.status = 'scheduled' AND s.starts_at > now()
-     ORDER BY date LIMIT 20`, [providerId, offeringId])
+     WHERE s.offering_id = $2 AND s.status = 'scheduled' AND s.starts_at > $3::timestamptz
+     ORDER BY date LIMIT 20`, [providerId, offeringId, businessNow()])
 }
 
 const DEFAULT_START_TIME = '18:00'
@@ -281,17 +283,17 @@ export function defaultStart(timeZone: string, now = new Date(), busy: Busy[] = 
 export async function usualStart(db: Db, providerId: string): Promise<string> {
   const booked = await maybeOne<{ time: string }>(db,
     `SELECT to_char(s.starts_at AT TIME ZONE pr.timezone, 'HH24:MI') AS time, count(*) AS n FROM sessions s JOIN providers pr ON pr.id = s.provider_id
-     WHERE s.provider_id = $1 AND s.status <> 'cancelled' AND s.starts_at > now() - interval '60 days' AND s.starts_at < now() + interval '60 days'
+     WHERE s.provider_id = $1 AND s.status <> 'cancelled' AND s.starts_at > $2::timestamptz - interval '60 days' AND s.starts_at < $2::timestamptz + interval '60 days'
        AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status IN ${LIVE_BOOKING_SQL})
-     GROUP BY 1 ORDER BY n DESC, time LIMIT 1`, [providerId])
+     GROUP BY 1 ORDER BY n DESC, time LIMIT 1`, [providerId, businessNow()])
   if (booked) return booked.time
   const row = await maybeOne<{ time: string }>(db,
     `SELECT time FROM (
        SELECT to_char(s.starts_at AT TIME ZONE pr.timezone, 'HH24:MI') AS time FROM sessions s JOIN providers pr ON pr.id = s.provider_id
-       WHERE s.provider_id = $1 AND s.status <> 'cancelled' AND s.starts_at > now() - interval '60 days' AND s.starts_at <= now()
+       WHERE s.provider_id = $1 AND s.status <> 'cancelled' AND s.starts_at > $2::timestamptz - interval '60 days' AND s.starts_at <= $2::timestamptz
        UNION ALL
        SELECT to_char(o.start_time, 'HH24:MI') FROM offerings o WHERE o.provider_id = $1 AND o.status = 'active' AND o.repeat_weekdays IS NOT NULL
-     ) t GROUP BY time ORDER BY count(*) DESC, time LIMIT 1`, [providerId])
+     ) t GROUP BY time ORDER BY count(*) DESC, time LIMIT 1`, [providerId, businessNow()])
   return row?.time ?? DEFAULT_START_TIME
 }
 
@@ -365,7 +367,7 @@ export async function applyOfferingUpdate(t: Db, providerId: string, input: z.ou
   const collect = (e: Effects) => { effects.refunds.push(...e.refunds); effects.charges.push(...e.charges) }
 
   if (scheduleChanged && !endOnly && !opts.allowMove && await maybeOne(t,
-    `SELECT 1 FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.starts_at > now() AND b.status IN ${OPEN_SQL}`, [offeringId])) {
+    `SELECT 1 FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.starts_at > $2::timestamptz AND b.status IN ${OPEN_SQL}`, [offeringId, businessNow()])) {
     throw fail.conflict(MOVE_COPY.needPreview, { reason: 'move_needed', preview: 'offering', id: offeringId })
   }
   await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [providerId])
@@ -380,22 +382,22 @@ export async function applyOfferingUpdate(t: Db, providerId: string, input: z.ou
     start_time: next.startTime, duration_minutes: next.durationMinutes, slots_per_day: next.slotsPerDay,
     repeat_weekdays: next.repeatWeekdays, repeat_every_weeks: next.repeatEveryWeeks, end_date: next.endDate,
   })
-  await t.query(`SELECT id FROM sessions WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled' FOR UPDATE`, [offeringId])
+  await t.query(`SELECT id FROM sessions WHERE offering_id = $1 AND starts_at > $2::timestamptz AND status = 'scheduled' FOR UPDATE`, [offeringId, businessNow()])
   await t.query(
     `UPDATE sessions SET capacity = $2, price_cents = $3, updated_at = now()
-     WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled' AND NOT detached`,
-    [offeringId, next.capacity, next.priceCents])
+     WHERE offering_id = $1 AND starts_at > $4::timestamptz AND status = 'scheduled' AND NOT detached`,
+    [offeringId, next.capacity, next.priceCents, businessNow()])
   let keptWithBookings = 0
   const notices: string[] = []
   const told = new Set<string>()
   const tell = (ids: string[]) => { for (const id of ids) told.add(id) }
   if (moveBooked) {
-    const future = await t.query<{ id: string; startsAt: Date }>(`SELECT id, starts_at AS "startsAt" FROM sessions WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled' ORDER BY starts_at`, [offeringId])
+    const future = await t.query<{ id: string; startsAt: Date }>(`SELECT id, starts_at AS "startsAt" FROM sessions WHERE offering_id = $1 AND starts_at > $2::timestamptz AND status = 'scheduled' ORDER BY starts_at`, [offeringId, businessNow()])
     const moved: string[] = []
     const movedFrom = new Map<string, Date>()
     for (const f of future) {
       const startsAt = zonedToUtc(zonedParts(new Date(f.startsAt), current.timezone).date, next.startTime.slice(0, 5), current.timezone)
-      if (startsAt.getTime() <= Date.now()) {
+      if (startsAt.getTime() <= businessNow().getTime()) {
         notices.push(`Today’s lesson stays at ${formatTime(f.startsAt, current.timezone)} because ${formatTime(startsAt, current.timezone)} has already passed.`)
         continue
       }
@@ -410,7 +412,23 @@ export async function applyOfferingUpdate(t: Db, providerId: string, input: z.ou
     await checkOverlaps(t, providerId, moved, choice)
     await recordMovedFrom(t, movedFrom)
     await markMovedByCoach(t, moved)
+    if (next.capacity === 1) {
+      for (const id of moved) {
+        const sess = await lockSession(t, id)
+        const bs = await t.query<{ id: string; providerId: string; playerId: string | null; playerName: string; bookedByUserId: string }>(
+          `SELECT id, provider_id AS "providerId", player_id AS "playerId", player_name AS "playerName", booked_by_user_id AS "bookedByUserId"
+           FROM bookings WHERE session_id = $1 AND status = ANY($2)`, [id, OPEN_STATUSES])
+        for (const b of bs) await postBookingMovedUpdate(t, b, sess, movedFrom.get(id)!)
+      }
+    }
     for (const id of moved) await refreshOfferDeadlines(t, await lockSession(t, id))
+    for (const id of moved) {
+      const [g] = await t.query<{ id: string; offeringId: string; title: string; providerName: string; timezone: string; startsAt: Date }>(
+        `SELECT s.id, s.offering_id AS "offeringId", o.title, u.display_name AS "providerName", o.timezone, s.starts_at AS "startsAt"
+         FROM sessions s JOIN offerings o ON o.id = s.offering_id JOIN providers pr ON pr.id = s.provider_id JOIN users u ON u.id = pr.user_id
+         WHERE s.id = $1`, [id])
+      if (g) await postGroupLessonMoved(t, g, movedFrom.get(id)!)
+    }
     const ids = moved
     const from = await seriesFrom(t, ids, current.timezone)
     const days = next.repeatWeekdays?.length ? `${daysText(next.repeatWeekdays, false)} ` : ''
@@ -420,14 +438,14 @@ export async function applyOfferingUpdate(t: Db, providerId: string, input: z.ou
     const students = current.visibility === 'invite' ? await studentsOf(t, offeringId) : []
     const cutoff = next.endDate ? zonedToUtc(addDays(next.endDate, 1), '00:00', current.timezone) : null
     if (cutoff) {
-      const after = (await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at >= $2 AND starts_at > now() ORDER BY starts_at`, [offeringId, cutoff])).map((r) => r.id)
+      const after = (await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at >= $2 AND starts_at > $3::timestamptz ORDER BY starts_at`, [offeringId, cutoff, businessNow()])).map((r) => r.id)
       const families = await familiesOf(t, after)
       tell(families.map((f) => f.userId))
       for (const id of after) {
         const res = await cancelSession(t, providerId, id, null, { quiet: true, bySeries: true })
         collect(res.effects)
       }
-      const [last] = await t.query<{ startsAt: Date | null }>(`SELECT max(starts_at) AS "startsAt" FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > now()`, [offeringId])
+      const [last] = await t.query<{ startsAt: Date | null }>(`SELECT max(starts_at) AS "startsAt" FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > $2::timestamptz`, [offeringId, businessNow()])
       const endText = last?.startsAt ? formatDateTime(last.startsAt, current.timezone, { hour: undefined, minute: undefined }) : formatDateTime(zonedToUtc(next.endDate!, '12:00', current.timezone), current.timezone, { hour: undefined, minute: undefined })
       const days = next.repeatWeekdays?.length ? `${daysText(next.repeatWeekdays, false)} ` : ''
       await notifyFamilies(t, families, 'session.cancelled',
@@ -435,9 +453,9 @@ export async function applyOfferingUpdate(t: Db, providerId: string, input: z.ou
         (f) => moneyBackLine(t, f), `${offeringId}:end:${next.endDate}`)
     }
     const before = new Set((await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1`, [offeringId])).map((r) => r.id))
-    const today = todayIn(current.timezone)
+    const today = todayIn(current.timezone, businessNow())
     await generateSessions(t, (await getOffering(t, offeringId))!, today, addDays(today, GENERATION_HORIZON_DAYS), skipDays)
-    const generated = (await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > now() ORDER BY starts_at`, [offeringId])).map((r) => r.id).filter((id) => !before.has(id))
+    const generated = (await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > $2::timestamptz ORDER BY starts_at`, [offeringId, businessNow()])).map((r) => r.id).filter((id) => !before.has(id))
     const holidaySkipped = next.repeatWeekdays?.length ? await checkHolidays(t, generated, choice) : []
     const skippedAdded = await checkOverlaps(t, providerId, generated.filter((id) => !holidaySkipped.includes(id)), { ...choice, events: true })
     const added = generated.filter((id) => !skippedAdded.includes(id) && !holidaySkipped.includes(id))
@@ -453,16 +471,16 @@ export async function applyOfferingUpdate(t: Db, providerId: string, input: z.ou
   } else if (scheduleChanged && current.visibility === 'invite' && (current.slotsPerDay !== 1 || next.slotsPerDay !== 1)) {
     const students = await t.query<{ playerId: string }>(
       `SELECT DISTINCT b.player_id AS "playerId" FROM bookings b JOIN sessions s ON s.id = b.session_id
-       WHERE b.offering_id = $1 AND b.player_id IS NOT NULL AND b.status IN ${OPEN_SQL} AND s.starts_at > now() AND s.status = 'scheduled'`, [offeringId])
-    const old = await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled' ORDER BY starts_at`, [offeringId])
+       WHERE b.offering_id = $1 AND b.player_id IS NOT NULL AND b.status IN ${OPEN_SQL} AND s.starts_at > $2::timestamptz AND s.status = 'scheduled'`, [offeringId, businessNow()])
+    const old = await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND starts_at > $2::timestamptz AND status = 'scheduled' ORDER BY starts_at`, [offeringId, businessNow()])
     const oldFamilies = new Map((await familiesOf(t, old.map((o) => o.id))).map((f) => [f.userId, f]))
     for (const o of old) {
       const res = await cancelSession(t, providerId, o.id, null, { quiet: true, bySeries: true })
       collect(res.effects)
     }
-    const today = todayIn(current.timezone)
+    const today = todayIn(current.timezone, businessNow())
     await generateSessions(t, (await getOffering(t, offeringId))!, today, addDays(today, GENERATION_HORIZON_DAYS), skipDays)
-    const fresh = await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled' ORDER BY starts_at`, [offeringId])
+    const fresh = await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND starts_at > $2::timestamptz AND status = 'scheduled' ORDER BY starts_at`, [offeringId, businessNow()])
     const generatedIds = fresh.map((r) => r.id)
     if (!generatedIds.length) throw fail.badRequest('That schedule has no upcoming dates. Check the start date, days, and end date.', { reason: 'no_upcoming_dates' })
     const skippedFresh = await checkOverlaps(t, providerId, generatedIds, { ...choice, events: true })
@@ -495,19 +513,20 @@ export async function applyOfferingUpdate(t: Db, providerId: string, input: z.ou
     }
   } else if (scheduleChanged) {
     const kept = await t.query<{ id: string }>(
-      `UPDATE sessions SET detached = true WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled'
+      `UPDATE sessions SET detached = true WHERE offering_id = $1 AND starts_at > $2::timestamptz AND status = 'scheduled'
          AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = sessions.id AND b.status IN ${OPEN_SQL})
-       RETURNING id`, [offeringId])
+       RETURNING id`, [offeringId, businessNow()])
     keptWithBookings = kept.length
     await t.query(
-      `DELETE FROM sessions WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled' AND NOT detached
-         AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = sessions.id)`, [offeringId])
-    const today = todayIn(current.timezone)
+      `DELETE FROM sessions WHERE offering_id = $1 AND starts_at > $2::timestamptz AND status = 'scheduled' AND NOT detached
+         AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = sessions.id)`, [offeringId, businessNow()])
+    const today = todayIn(current.timezone, businessNow())
     await generateSessions(t, (await getOffering(t, offeringId))!, today, addDays(today, GENERATION_HORIZON_DAYS), skipDays)
-    const fresh = await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled' AND NOT detached ORDER BY starts_at`, [offeringId])
+    const fresh = await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND starts_at > $2::timestamptz AND status = 'scheduled' AND NOT detached ORDER BY starts_at`, [offeringId, businessNow()])
     const freshIds = fresh.map((r) => r.id)
     await checkOverlaps(t, providerId, freshIds, { ...choice, ignoreKeptOf: offeringId, events: true })
   }
+  if (next.courtId && next.courtId !== current.courtId) await postGroupCourtChangedForOffering(t, providerId, offeringId, next)
   if (PLACE_KEYS.some((k) => JSON.stringify(next[k]) !== JSON.stringify(current[k]))) tell(await tellPlace(t, offeringId, next, next.courtId !== current.courtId || (next.locationName ?? null) !== (current.locationName ?? null)))
   const goneMethods = current.methods.filter((m) => m !== 'card' && !next.methods.includes(m))
   if (goneMethods.length) tell(await tellMethodsGone(t, offeringId, goneMethods, next))
@@ -522,7 +541,7 @@ export async function extendAllSessions(db: Db): Promise<number> {
      WHERE o.status = 'active' AND o.repeat_weekdays IS NOT NULL AND (o.end_date IS NULL OR o.end_date >= CURRENT_DATE)`)
   let created = 0
   await forEachIsolated(offerings, 'offerings.extend_failed', (o) => o.id, async (offering) => {
-    const today = todayIn(offering.timezone)
+    const today = todayIn(offering.timezone, businessNow())
     const through = addDays(today, GENERATION_HORIZON_DAYS)
     if (offering.generatedThrough && offering.generatedThrough >= through) return
     created += await tx((t) => generateSessions(t, offering, offering.generatedThrough ? addDays(offering.generatedThrough, 1) : today, through))
@@ -537,10 +556,25 @@ async function placeText(t: Db, o: Pick<Offering, 'courtId' | 'locationName' | '
   return [o.locationName || court, o.locationNote].filter(Boolean).join(' · ') || SERIES_MOVE_COPY.noPlace
 }
 
+async function postGroupCourtChangedForOffering(t: Db, providerId: string, offeringId: string, next: Offering): Promise<void> {
+  const [sess] = await t.query<{ id: string; startsAt: Date }>(
+    `SELECT s.id, s.starts_at AS "startsAt" FROM sessions s WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.starts_at > $2::timestamptz
+       AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status IN ${OPEN_SQL}) ORDER BY s.starts_at LIMIT 1`, [offeringId, businessNow()])
+  if (!sess) return
+  const court = (await maybeOne<{ name: string }>(t, `SELECT name FROM courts WHERE id = $1 AND provider_id = $2`, [next.courtId, providerId]))?.name
+  const place = await placeText(t, next)
+  if (!court || !place) return
+  const [coach] = await t.query<{ name: string }>(
+    `SELECT u.display_name AS name FROM providers pr JOIN users u ON u.id = pr.user_id WHERE pr.id = $1`, [providerId])
+  if (!coach?.name) return
+  await postGroupCourtChanged(t,
+    { id: sess.id, offeringId, title: next.title, providerName: coach.name, timezone: next.timezone, startsAt: sess.startsAt }, court, place)
+}
+
 async function tellPlace(t: Db, offeringId: string, next: Offering, newPlace: boolean): Promise<string[]> {
   const ids = (await t.query<{ id: string }>(
-    `SELECT s.id FROM sessions s WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.starts_at > now()
-       AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status IN ${OPEN_SQL}) ORDER BY s.starts_at`, [offeringId])).map((r) => r.id)
+    `SELECT s.id FROM sessions s WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.starts_at > $2::timestamptz
+       AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status IN ${OPEN_SQL}) ORDER BY s.starts_at`, [offeringId, businessNow()])).map((r) => r.id)
   if (!ids.length) return []
   if (newPlace) await markMovedByCoach(t, ids)
   const families = await familiesOf(t, ids)
@@ -558,18 +592,18 @@ async function movePublicSeries(t: Db, providerId: string, current: Offering, ne
   const tz = current.timezone
   const effects: Effects = { refunds: [], charges: [] }
   const booked = await t.query<{ id: string; startsAt: Date; endsAt: Date }>(
-    `SELECT s.id, s.starts_at AS "startsAt", s.ends_at AS "endsAt" FROM sessions s WHERE s.offering_id = $1 AND s.starts_at > now() AND s.status = 'scheduled'
-       AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status IN ${OPEN_SQL}) ORDER BY s.starts_at`, [current.id])
-  const today = todayIn(tz)
+    `SELECT s.id, s.starts_at AS "startsAt", s.ends_at AS "endsAt" FROM sessions s WHERE s.offering_id = $1 AND s.starts_at > $2::timestamptz AND s.status = 'scheduled'
+       AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status IN ${OPEN_SQL}) ORDER BY s.starts_at`, [current.id, businessNow()])
+  const today = todayIn(tz, businessNow())
   const occurrences = expand(toSpec(next), today, addDays(today, GENERATION_HORIZON_DAYS))
-    .filter((o) => o.startsAt.getTime() > Date.now() && !skipDays.has(zonedParts(o.startsAt, tz).date))
+    .filter((o) => o.startsAt.getTime() > businessNow().getTime() && !skipDays.has(zonedParts(o.startsAt, tz).date))
   if (!occurrences.length) throw fail.badRequest('That schedule has no upcoming dates. Check the start date, days, and end date.', { reason: 'no_upcoming_dates' })
   const families = await familiesOf(t, booked.map((b) => b.id))
   const sessionOf = new Map((await t.query<{ bookingId: string; sessionId: string }>(
     `SELECT id AS "bookingId", session_id AS "sessionId" FROM bookings WHERE session_id = ANY($1)`, [booked.map((b) => b.id)])).map((r) => [r.bookingId, r.sessionId]))
   await t.query(
-    `DELETE FROM sessions WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled'
-       AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = sessions.id)`, [current.id])
+    `DELETE FROM sessions WHERE offering_id = $1 AND starts_at > $2::timestamptz AND status = 'scheduled'
+       AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = sessions.id)`, [current.id, businessNow()])
   const oldDays = [...(current.repeatWeekdays ?? [])].sort()
   const used = new Set<number>()
   const moved = new Map<string, Date>()
@@ -603,7 +637,7 @@ async function movePublicSeries(t: Db, providerId: string, current: Offering, ne
   for (const id of moved.keys()) await refreshOfferDeadlines(t, await lockSession(t, id))
   await generateSessions(t, (await getOffering(t, current.id))!, today, addDays(today, GENERATION_HORIZON_DAYS), skipDays)
   const fresh = (await t.query<{ id: string }>(
-    `SELECT id FROM sessions s WHERE s.offering_id = $1 AND s.starts_at > now() AND s.status = 'scheduled' AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id) ORDER BY starts_at`, [current.id])).map((r) => r.id)
+    `SELECT id FROM sessions s WHERE s.offering_id = $1 AND s.starts_at > $2::timestamptz AND s.status = 'scheduled' AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id) ORDER BY starts_at`, [current.id, businessNow()])).map((r) => r.id)
   const skippedFresh = await checkOverlaps(t, providerId, fresh, { ...choice, events: true })
   const fmt = (at: Date) => formatDateTime(at, tz, { hour: undefined, minute: undefined })
   const told: string[] = []
@@ -655,7 +689,7 @@ export async function addDateBack(db: Db, providerId: string, offeringId: string
   const offering = await requireOwnOffering(db, providerId, offeringId)
   if (offering.status !== 'active') throw fail.conflict(SERIES_GAP_COPY.stopped, { reason: 'series_stopped' })
   const startsAt = zonedToUtc(date, offering.startTime.slice(0, 5), offering.timezone)
-  if (startsAt.getTime() <= Date.now()) throw fail.badRequest('Pick a time in the future.', { reason: 'start_passed' })
+  if (startsAt.getTime() <= businessNow().getTime()) throw fail.badRequest('Pick a time in the future.', { reason: 'start_passed' })
   return tx(async (t) => {
     await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [providerId])
     const taken = await maybeOne(t, `SELECT 1 FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND (starts_at AT TIME ZONE $2)::date = $3::date`, [offeringId, offering.timezone, date])

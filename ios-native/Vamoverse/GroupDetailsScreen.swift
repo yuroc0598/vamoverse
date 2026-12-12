@@ -4,7 +4,6 @@ import VamoKit
 private enum GroupDetailsPush: Hashable {
     case edit
     case announce
-    case anchor(String)
 }
 
 struct GroupDetailsScreen: View {
@@ -14,12 +13,14 @@ struct GroupDetailsScreen: View {
     let changed: @MainActor (GroupRecordPage<PinRecord>) -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
+    @Environment(Navigator.self) private var navigator
     @State private var details: GroupDetails?
     @State private var announcements: GroupRecordPage<AnnouncementRecord>?
     @State private var loadedFor: GroupContext?
     @State private var failed: APIError?
     @State private var loadingMore = false
     @State private var push: GroupDetailsPush?
+    @State private var memberAlias: MemberAliasCard?
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View { chatBody.chatScreen() }
@@ -73,6 +74,7 @@ struct GroupDetailsScreen: View {
         }
         .task(id: context()) { await load() }
         .navigationDestination(item: $push) { destination($0) }
+        .sheet(item: $memberAlias) { card in AliasCardSheet(name: card.name) }
         .onChange(of: context()) { _, _ in push = nil }
     }
 
@@ -84,8 +86,6 @@ struct GroupDetailsScreen: View {
             }
         case .announce:
             AnnounceScreen(threadId: threadId, context: context) { change in await posted(change) }
-        case .anchor(let target):
-            AnchoredMessagesScreen(threadId: threadId, messageId: target, context: context)
         }
     }
 
@@ -125,20 +125,8 @@ struct GroupDetailsScreen: View {
                 }
             } }
             Section {
-                ForEach(Array(details.members.enumerated()), id: \.offset) { _, member in
-                    HStack(spacing: 12) {
-                        FaceAvatar(face: member.face, size: 30)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(member.label.trimmingCharacters(in: .whitespacesAndNewlines)).fontWeight(.semibold)
-                            if member.me || member.coach {
-                                Text(member.me ? GroupDetailsCopy.you : GroupDetailsCopy.coach).font(.caption).foregroundStyle(SagePaint.secondaryText)
-                            }
-                        }
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 61, alignment: .leading)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("details.member")
-                    .epRow()
+                ForEach(Array(details.members.enumerated()), id: \.offset) { index, member in
+                    memberRow(index: index, member: member)
                 }
             } header: { SageCopy {
                 Text(GroupMembers.heading(details)).accessibilityIdentifier("details.members.heading").font(.subheadline.weight(.semibold)).epText(.secondary).textCase(.uppercase)
@@ -149,6 +137,60 @@ struct GroupDetailsScreen: View {
         .listStyle(.plain)
         .environment(\.defaultMinListRowHeight, 20)
         .refreshable { await load() }
+    }
+
+    @ViewBuilder private func memberRow(index: Int, member: GroupDetailsMember) -> some View {
+        let body = HStack(spacing: 12) {
+            memberFace(index: index, member: member, standalone: GroupMemberTap.isTappable(member))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(member.label.trimmingCharacters(in: .whitespacesAndNewlines)).fontWeight(.semibold)
+                if member.me || member.coach {
+                    Text(member.me ? GroupDetailsCopy.you : GroupDetailsCopy.coach).font(.caption).foregroundStyle(SagePaint.secondaryText)
+                }
+            }
+            .accessibilityElement(children: .combine)
+        }
+        .frame(maxWidth: .infinity, minHeight: 61, alignment: .leading)
+        .contentShape(Rectangle())
+        .accessibilityIdentifier("details.member")
+        .epRow()
+        if GroupMemberTap.isTappable(member) {
+            Button { openMember(member) } label: { body }
+                .buttonStyle(.plain)
+                .accessibilityLabel(GroupMemberTap.openLabel(for: member))
+        } else {
+            body
+        }
+    }
+
+    @ViewBuilder private func memberFace(index: Int, member: GroupDetailsMember, standalone: Bool = true) -> some View {
+        if standalone, GroupMemberTap.isTappable(member) {
+            Button { openMember(member) } label: {
+                FaceAvatar(face: member.face, size: 30)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(GroupMemberTap.openLabel(for: member))
+            .accessibilityIdentifier("group.member.\(index)")
+        } else {
+            FaceAvatar(face: member.face, size: 30)
+        }
+    }
+
+    private func openMember(_ member: GroupDetailsMember) {
+        switch GroupMemberTap.action(for: member) {
+        case .student(let id):
+            navigator.open(.student(id: id), isProvider: session.account?.isProvider ?? false)
+        case .player(let id):
+            navigator.open(.player(userId: id), isProvider: session.account?.isProvider ?? false)
+        case .provider(let slug):
+            navigator.open(.provider(slug: slug), isProvider: session.account?.isProvider ?? false)
+        case .aliasCard(let name):
+            memberAlias = MemberAliasCard(name: name)
+        case .inert:
+            break
+        }
     }
 
     @ViewBuilder private func fact(_ label: String, _ value: String) -> some View {
@@ -189,7 +231,7 @@ struct GroupDetailsScreen: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(minHeight: AnnouncementRowLook.minHeight)
         if let target = GroupRecords.jumpTarget(record.jump) {
-            Button { push = .anchor(target) } label: { LocalPushLabel { line } }
+            Button { navigator.open(.conversation(id: threadId, anchor: target), isProvider: session.account?.isProvider ?? false) } label: { LocalPushLabel { line } }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("details.announcement.\(record.id)")
                 .epRow()
@@ -325,19 +367,6 @@ struct AnnouncementLabel: View {
     }
 }
 
-struct AnchoredBubbleFill: ViewModifier {
-    let mine: Bool
-    let announcement: Bool
-
-    func body(content: Content) -> some View {
-        if announcement {
-            content.modifier(AnnouncementBubbleLook())
-        } else {
-            content.background(mine ? Color.accentColor.opacity(0.18) : SagePaint.bubble, in: RoundedRectangle(cornerRadius: 16))
-        }
-    }
-}
-
 struct RecordAvatar: View {
     let author: GroupRecordAuthor
     let size: CGFloat
@@ -370,6 +399,11 @@ private struct GroupAnnounceLabelLook: ViewModifier {
             content
         }
     }
+}
+
+private struct MemberAliasCard: Identifiable, Equatable {
+    let name: String
+    var id: String { name }
 }
 
 struct FaceAvatar: View {
@@ -422,81 +456,6 @@ struct PinnedMessageScreen: View {
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("pinned.back")
             }
-        }
-    }
-}
-
-struct AnchoredMessagesScreen: View {
-    let threadId: String
-    let messageId: String
-    let context: @MainActor () -> GroupContext
-    @Environment(SessionStore.self) private var session
-    @State private var window: AnchoredWindow?
-    @State private var loadedFor: GroupContext?
-    @State private var failed: APIError?
-
-    var body: some View { chatBody.chatScreen() }
-
-    @ViewBuilder private var chatBody: some View {
-        Group {
-            if let window, loadedFor?.accepts(context()) == true {
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        LazyVStack(spacing: 8) {
-                            ForEach(window.messages) { message in
-                                bubble(message, anchor: message.id == window.anchorId).id(message.id)
-                            }
-                        }
-                        .padding()
-                    }
-                    .onAppear { proxy.scrollTo(window.anchorId, anchor: .center) }
-                }
-            } else if let failed {
-                ContentUnavailableView("Something went wrong", systemImage: "exclamationmark.triangle", description: Text(failed.message))
-            } else {
-                ProgressView()
-            }
-        }
-        .navigationTitle(GroupDetailsCopy.announcements)
-        .navigationBarTitleDisplayMode(.inline)
-        .task(id: context()) { await load() }
-    }
-
-    private func bubble(_ message: ChatMessage, anchor: Bool) -> some View {
-        VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {
-            if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(EP.ink) }
-            Group {
-                if message.isAnnouncement {
-                    VStack(alignment: .leading, spacing: GroupLookSpec.announcementLabelGap) {
-                        AnnouncementLabel()
-                        Text(message.displayText)
-                    }
-                } else {
-                    Text(message.displayText)
-                }
-            }
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .modifier(AnchoredBubbleFill(mine: message.mine, announcement: message.isAnnouncement))
-                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(anchor ? Color.accentColor : Color.clear, lineWidth: 2))
-        }
-        .frame(maxWidth: .infinity, alignment: message.mine ? .trailing : .leading)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(anchor ? "anchored.anchor" : "anchored.message")
-    }
-
-    private func load() async {
-        let started = context()
-        guard started.userId != nil else { return }
-        do {
-            let fresh = try await session.api.run(.messagesReadAround, ReadAroundInput(threadId: threadId, messageId: messageId))
-            guard !Task.isCancelled, started.accepts(context()) else { return }
-            window = fresh
-            loadedFor = started
-            failed = nil
-        } catch {
-            guard !Task.isCancelled, started.accepts(context()) else { return }
-            session.handle(error)
-            if window == nil { failed = error }
         }
     }
 }

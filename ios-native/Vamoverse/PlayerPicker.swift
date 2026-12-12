@@ -18,6 +18,7 @@ struct PlayerPicker: View {
     var onAdd: (() -> Void)? = nil
     var onClose: (() -> Void)? = nil
     var onHeight: ((CGFloat) -> Void)? = nil
+    var revealRowsOnFocus = false
     @Environment(SessionStore.self) private var session
     @FocusState private var searchFocused
     @State private var query = ""
@@ -59,21 +60,19 @@ struct PlayerPicker: View {
             Text(PlayerPickerModel.emptyHint(query: query))
                 .font(.footnote)
                 .foregroundStyle(SagePaint.secondaryText)
+                .padding(.leading, inSheet ? 28 : 0)
                 .accessibilityIdentifier(identifier + ".empty")
         }
         ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
             rowButton(row)
-                .overlay(alignment: .bottom) {
-                    if index < rows.count - 1 {
-                        Rectangle().fill(EP.hairline).frame(height: 1).padding(.leading, -28).padding(.trailing, -16)
-                    }
-                }
+            if index < rows.count - 1 {
+                Rectangle().fill(EP.hairline).frame(height: 1)
+            }
         }
         if let invite {
             inviteButton(invite)
         }
         }
-        .padding(.leading, inSheet ? 12 : 0)
     }
 
     var body: some View {
@@ -110,17 +109,18 @@ struct PlayerPicker: View {
             .accessibilityIdentifier(identifier + ".search")
             if inSheet {
                 ScrollView { rowsBlock }
-            } else {
+                    .padding(.horizontal, inSheet ? -16 : 0)
+            } else if !revealRowsOnFocus || searchFocused || typing {
                 rowsBlock
             }
             if showAdd {
                 Button { onAdd?() } label: {
                     Text("Add \(addCount)").frame(maxWidth: .infinity, minHeight: 42)
                 }
-                .buttonStyle(EPButtonStyle(role: .primary))
+                .buttonStyle(EPButtonStyle(role: .primary, minHeight: 46))
                 .disabled(addCount == 0)
                 .padding(.top, 8)
-                .padding(.horizontal, 4)
+                .padding(.horizontal, inSheet ? 1 : 4)
                 .accessibilityIdentifier(identifier + ".add")
             }
             }
@@ -217,7 +217,9 @@ struct PlayerPicker: View {
                     .accessibilityHidden(true)
                 }
             }
-            .frame(minHeight: 56)
+            .frame(height: 56)
+            .padding(.leading, inSheet ? 28 : 0)
+            .padding(.trailing, inSheet ? 16 : 0)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -251,6 +253,8 @@ struct PlayerPicker: View {
                 Spacer(minLength: 8)
             }
             .frame(minHeight: 40)
+            .padding(.leading, inSheet ? 28 : 0)
+            .padding(.trailing, inSheet ? 16 : 0)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

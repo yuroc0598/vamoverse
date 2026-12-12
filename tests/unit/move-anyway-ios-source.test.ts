@@ -1,0 +1,29 @@
+import { readFileSync } from 'fs'
+import { describe, expect, it } from 'vitest'
+
+const manage = readFileSync('ios-native/Vamoverse/ManageSessionScreen.swift', 'utf8')
+const sheet = readFileSync('ios-native/Vamoverse/CoachMoveSheet.swift', 'utf8')
+const form = readFileSync('ios-native/Vamoverse/OfferingScreens.swift', 'utf8')
+
+describe('227 Move-anyway resends allowOverlap on the same operation', () => {
+  it('server respects the command-scoped booked-overlap override on overlap_booked', () => {
+    const overlap = readFileSync('src/server/modules/schedule/overlap.ts', 'utf8')
+    expect(overlap).toContain('if (booked && !choice.allowBookedOverlap)')
+  })
+
+  it('edit-section clash retry keeps the move flag', () => {
+    expect(manage).toContain('retry.allowOverlap = true')
+    expect(manage).toContain('Task { await commit(retry, move: move) }')
+  })
+
+  it('move sheet retries flag both commits', () => {
+    expect(sheet.split('if overlap { input.allowOverlap = true }')).toHaveLength(3)
+    expect(sheet).toContain('toasts.success(movedText(result.notified, result.message))')
+  })
+
+  it('series form retries resend the same move or update', () => {
+    expect(form).toContain('request.allowOverlap = true')
+    expect(form).toContain('overlapMove = move')
+    expect(form.split('send(request, move: overlapMove)')).toHaveLength(4)
+  })
+})

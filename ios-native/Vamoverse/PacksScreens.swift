@@ -126,6 +126,7 @@ struct PackEditorScreen: View {
     @State private var fieldError: FieldError?
     @State private var saveTask: Task<Void, Never>?
     @State private var confirmingHide = false
+    @State private var confirmingDelete = false
     let hittingOnly: Bool
 
     init(_ draft: PackDraft, hittingOnly: Bool = false) {
@@ -233,6 +234,14 @@ struct PackEditorScreen: View {
                     .accessibilityIdentifier("packs.hide")
                 }
             }
+            if exists {
+                Group {
+                    Button(role: .destructive) { confirmingDelete = true } label: {
+                        Text(PackText.deleteAction).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("packs.delete")
+                }
+            }
         }
         .padding(.leading, 17)
         .padding(.trailing, 17)
@@ -246,6 +255,10 @@ struct PackEditorScreen: View {
             Button(PackText.cancel, role: .cancel) {}
             Button(PackText.hideConfirm, role: .destructive) { Task { await hide() } }
         } message: { Text(PackText.hideBody) }
+        .alert(PackText.deleteTitle, isPresented: $confirmingDelete) {
+            Button(PackText.cancel, role: .cancel) {}
+            Button(PackText.deleteConfirm, role: .destructive) { Task { await remove() } }
+        } message: { Text(PackText.deleteBody) }
         .onChange(of: draft) { _, _ in scheduleSave() }
         .onDisappear {
             saveTask?.cancel()
@@ -305,6 +318,15 @@ struct PackEditorScreen: View {
             dismiss()
         }
     }
+
+    private func remove() async {
+        saveTask?.cancel()
+        guard !draft.id.isEmpty else { return }
+        if await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.packagesDelete, PackageIdInput(packageId: draft.id)) }) != nil {
+            toasts.success(PackText.deletedToast)
+            dismiss()
+        }
+    }
 }
 
 struct ProviderPacksSection: View {
@@ -316,6 +338,7 @@ struct ProviderPacksSection: View {
     @Environment(Toasts.self) private var toasts
     @Environment(\.visitorSignUp) private var visitorSignUp
     @State private var checkout: HostedPage?
+    @State private var paySheet: PaySheetSource?
     @State private var busy = false
 
     private var isSelf: Bool { session.account?.providerId == provider.id }
@@ -328,6 +351,11 @@ struct ProviderPacksSection: View {
                 Text(PackText.heading).font(.subheadline.weight(.bold)).textCase(.uppercase).foregroundStyle(SagePaint.secondaryText).padding(.leading, -9.5)
                     .background { Color.clear.checkoutSession($checkout) { _ in Task { await onPurchased() } } }
             } }
+            .sheet(item: $paySheet) { source in
+                PackPaySheet(source: source, paid: { await onPurchased() }) { url in
+                    checkout = HostedPage(url: url)
+                }
+            }
         }
     }
 
@@ -356,12 +384,8 @@ struct ProviderPacksSection: View {
             visitorSignUp.start(Resume(link: .provider(slug: provider.slug, invite: invite)))
             return
         }
-        Task {
-            busy = true
-            defer { busy = false }
-            if let link = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.packagesBuy, PackageIdInput(packageId: pack.id)) }) {
-                checkout = HostedPage(url: link.checkoutUrl)
-            }
-        }
+        let trimmed = provider.displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let first = trimmed.split(separator: " ").first.map(String.init) ?? trimmed
+        paySheet = .pack(pack: pack, coachFirst: first)
     }
 }

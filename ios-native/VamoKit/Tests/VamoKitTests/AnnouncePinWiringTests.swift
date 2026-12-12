@@ -74,18 +74,17 @@ struct AnnouncePinWiringTests {
         #expect(details.contains("Button(GroupDetailsCopy.announce) { endEditingThen { Task { await send() } } }") && details.contains(".disabled(busy)"))
     }
 
-    @Test(.enabled(if: AnnouncePinWiringTests.appSources != nil)) func theJumpIsAReadOnlyBoundedWindowThatNeverMarksReadNeverWritesAndExistsOnlyForAServerJumpTarget() {
+    @Test(.enabled(if: AnnouncePinWiringTests.appSources != nil)) func theJumpOpensTheGroupChatAnchoredOnTheMessage() {
         let details = Self.source("GroupDetailsScreen.swift")
-        let window = Self.section(of: details, from: "struct AnchoredMessagesScreen: View {", to: "\nstruct PinBarView")
-        #expect(!window.isEmpty && window.contains(".messagesReadAround, ReadAroundInput(threadId: threadId, messageId: messageId)"))
-        for forbidden in [".messagesRead,", "messagesMarkUnread", "messagesSend", "MessageComposer", "MultilineField", "while ", "Task.sleep", "markRead", "session.dataChanged()"] {
-            #expect(!window.contains(forbidden), "\(forbidden)")
-        }
-        #expect(details.contains("if let target = GroupRecords.jumpTarget(record.jump) {") && details.contains("AnchoredMessagesScreen(threadId: threadId, messageId: target, context: context)"))
-        #expect(Self.count(of: "AnchoredMessagesScreen(", in: details) == 1)
+        #expect(details.contains("if let target = GroupRecords.jumpTarget(record.jump) {"))
+        #expect(details.contains("navigator.open(.conversation(id: threadId, anchor: target), isProvider: session.account?.isProvider ?? false)"))
+        #expect(!details.contains("AnchoredMessagesScreen"))
+        #expect(!details.contains("push = .anchor("))
         let inbox = Self.source("InboxScreens.swift")
-        #expect(!inbox.contains("AnchoredMessagesScreen") && !Self.section(of: details, from: "struct PinBarView: View {", to: "\n}\n").contains("AnchoredMessagesScreen"))
-        #expect(window.contains("proxy.scrollTo(window.anchorId, anchor: .center)"))
+        #expect(inbox.contains("var anchorMessageId: String? = nil"))
+        #expect(inbox.contains("proxy.scrollTo(anchor, anchor: .center)"))
+        #expect(inbox.contains(".messagesReadAround, ReadAroundInput(threadId: threadId, messageId: anchor)"))
+        #expect(!inbox.contains("AnchoredMessagesScreen"))
     }
 
     @Test(.enabled(if: AnnouncePinWiringTests.appSources != nil)) func theThreadShowsThePinBarOnlyForAGroupInTheLiveContextAndOffersPinAndUnpinOnlyToAServerCoachOnPinnableMessages() {
@@ -145,13 +144,13 @@ struct AnnouncePinWiringTests {
         #expect(Self.count(of: "ContentUnavailableView(\"Something went wrong\"", in: details) == 2)
         #expect(!details.contains("author.photoUrl") && !details.contains("member.photoUrl") && !details.contains("member.id") && !details.contains("memberRef") && !details.contains("playerId"))
         #expect(Self.count(of: "details.members.enumerated()", in: details) == 1 && Self.count(of: ".members", in: details) == 3 && Self.count(of: "details.members", in: details) == 3)
-        #expect(details.contains("ForEach(Array(details.members.enumerated()), id: \\.offset) { _, member in") && details.contains("FaceAvatar(face: member.face, size: 30)") && details.contains("Text(member.label.trimmingCharacters(in: .whitespacesAndNewlines)).fontWeight(.semibold)") && details.contains("Text(member.me ? GroupDetailsCopy.you : GroupDetailsCopy.coach).font(.caption).foregroundStyle(SagePaint.secondaryText)"))
+        #expect(details.contains("ForEach(Array(details.members.enumerated()), id: \\.offset) { index, member in") && details.contains("FaceAvatar(face: member.face, size: 30)") && details.contains("Text(member.label.trimmingCharacters(in: .whitespacesAndNewlines)).fontWeight(.semibold)") && details.contains("Text(member.me ? GroupDetailsCopy.you : GroupDetailsCopy.coach).font(.caption).foregroundStyle(SagePaint.secondaryText)"))
         #expect(details.contains("Text(GroupMembers.heading(details)).accessibilityIdentifier(\"details.members.heading\")") && details.contains("if let footer = GroupMembers.footer(details) { Text(footer).epText(.secondary).accessibilityIdentifier(\"details.members.footer\") }"))
         let faceHelpers = Self.section(of: details, from: "struct RecordAvatar: View {", to: "struct PinnedMessageScreen: View {")
         #expect(faceHelpers.contains("FaceAvatar(face: author.face, size: size)") && faceHelpers.contains("case .generated(let name): Avatar(name: name, photoUrl: nil, size: size)") && faceHelpers.contains("case .photo(let name, let url): Avatar(name: name, photoUrl: url, size: size)"))
         #expect(Self.count(of: "Avatar(name:", in: faceHelpers) == 2 && Self.count(of: "case .", in: faceHelpers) == 3 && Self.count(of: "photoUrl: nil", in: faceHelpers) == 1 && !faceHelpers.contains("where "))
         let outsideHelpers = details.replacingOccurrences(of: faceHelpers, with: "").replacingOccurrences(of: "FaceAvatar(", with: "").replacingOccurrences(of: "RecordAvatar(", with: "")
-        #expect(!outsideHelpers.contains("Avatar(") && Self.count(of: "RecordAvatar(author:", in: details) == 3 && Self.count(of: "FaceAvatar(", in: details) == 2)
+        #expect(!outsideHelpers.contains("Avatar(") && Self.count(of: "RecordAvatar(author:", in: details) == 3 && Self.count(of: "FaceAvatar(", in: details) == 3)
         #expect(!details.contains("AppLink") && !details.contains("profileTap") && !details.contains("ChatProfileTap.destination") && !details.contains(".profile") && !details.contains("session.api.run(.players") && Self.count(of: "userId", in: details) == 2 && Self.count(of: "guard started.userId != nil else { return }", in: details) == 2)
         #expect(details.contains("Text(record.author.label)") && Self.count(of: "record.author.label", in: details) == 1)
         #expect(details.contains("fact(GroupDetailsCopy.description, details.description ?? GroupDetailsCopy.noDescription)"))

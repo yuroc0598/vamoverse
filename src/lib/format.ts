@@ -603,7 +603,7 @@ export function upcomingText(c: { lessons: number; camps: number; tournaments: n
 }
 
 export const CHAT_UPDATE_KINDS = [
-  'booking_confirmed', 'booking_moved', 'booking_cancelled', 'invite', 'payment_remind', 'payment_sent',
+  'booking_confirmed', 'booking_moved', 'booking_cancelled', 'invite', 'payment_remind', 'payment_sent', 'payment_received', 'dispute', 'refund', 'waitlist',
   'lesson_moved', 'court_changed', 'lesson_cancelled', 'camp_day_cancelled', 'camp_day_plan',
 ] as const
 export type ChatUpdateKind = (typeof CHAT_UPDATE_KINDS)[number]
@@ -624,16 +624,28 @@ export interface ChatUpdateCopy {
 export const CHAT_UPDATE_COPY: Record<ChatUpdateKind, ChatUpdateCopy> = {
   booking_confirmed: { scope: 'direct', title: 'Booking confirmed', actors: ['coach', 'family', 'system'], required: ['family', 'item', 'coach', 'when'],
     coach: { text: '{family} booked {item} for {when}.' }, others: { text: '{item} with {coach} is booked for {when}.', self: 'I booked {item} with {coach} for {when}.' } },
-  booking_moved: { scope: 'direct', title: 'Lesson moved', actors: ['coach'], required: ['item', 'coach', 'from', 'to', 'day'],
-    coach: { text: 'I moved {item} from {from} to {to} on {day}.', self: 'I moved {item} from {from} to {to} on {day}.' }, others: { text: '{coach} moved {item} from {from} to {to} on {day}. Can I make it?' } },
-  booking_cancelled: { scope: 'direct', title: 'Lesson cancelled', actors: ['coach'], required: ['item', 'coach', 'when'],
-    coach: { text: 'I cancelled {item} on {when}.' }, others: { text: '{coach} cancelled {item} on {when}.' } },
-  invite: { scope: 'direct', title: 'Invite', actors: ['coach'], required: ['family', 'item', 'coach'],
+  booking_moved: { scope: 'direct', title: 'Lesson moved', actors: ['coach'], required: ['item', 'coach', 'from', 'to', 'day', 'mine'], optional: { headline: '', date: '' },
+    coach: { text: 'I moved {item} from {from} to {to} on {day}.', self: 'I moved {item} from {from} to {to} on {day}.' }, others: { text: '{coach} moved {mine} to {to}{date}. Can I make it?' } },
+  booking_cancelled: { scope: 'direct', title: 'Lesson cancelled', actors: ['coach'], required: ['item', 'coach', 'when', 'mine'],
+    coach: { text: 'I cancelled {item} on {when}.' }, others: { text: '{coach} cancelled {mine} on {when}.' } },
+  invite: { scope: 'direct', title: 'Invite', actors: ['coach'], required: ['family', 'item', 'coach'], optional: { headline: '' },
     coach: { text: 'I invited {family} to {item}.' }, others: { text: '{coach} invited me to {item}.' } },
   payment_remind: { scope: 'direct', title: 'Payment', actors: ['coach'], required: ['family', 'item', 'coach', 'amount'],
     coach: { text: 'I reminded {family} to pay {amount} for {item}.' }, others: { text: '{coach} reminded me to pay {amount} for {item}.' } },
-  payment_sent: { scope: 'direct', title: 'Payment', actors: ['family'], required: ['family', 'item', 'amount', 'method'],
-    coach: { text: '{family} says they sent {amount} by {method} for {item}. Did I get it?' }, others: null },
+  payment_sent: { scope: 'direct', title: 'Payment', actors: ['family'], required: ['family', 'item', 'amount', 'method', 'coach'],
+    coach: { text: '{family} says they sent {amount} by {method} for {item}. Did I get it?' },
+    others: { text: 'I sent {amount} · waiting for {coach}.', self: 'I sent {amount} · waiting for {coach}.' } },
+  payment_received: { scope: 'direct', title: 'Payment', actors: ['coach'], required: ['family', 'item', 'amount', 'coach'],
+    coach: { text: '{family} says they paid {amount} outside the app.', self: 'I marked it received.' },
+    others: null },
+  dispute: { scope: 'direct', title: 'Payment', actors: ['coach'], required: ['family', 'item', 'coach', 'amount'],
+    coach: { text: 'I haven’t received {amount} for {item}.' }, others: null },
+  refund: { scope: 'direct', title: 'Refund sent', actors: ['coach'], required: ['family', 'item', 'amount', 'coach'],
+    coach: { text: 'I sent {family} a {amount} refund for {item}.', self: 'I sent {family} a {amount} refund for {item}.' },
+    others: { text: '{coach} sent me a {amount} refund for {item}.' } },
+  waitlist: { scope: 'direct', title: 'Waitlist', actors: ['system'], required: ['family', 'position', 'item'],
+    coach: { text: '{family} is #{position} on the waitlist for {item}.' },
+    others: { text: 'I’m #{position} on the waitlist for {item}.', self: 'I’m #{position} on the waitlist for {item}.' } },
   lesson_moved: { scope: 'group', title: 'Lesson moved', actors: ['coach'], required: ['coach', 'title', 'day', 'from', 'to'],
     coach: { text: 'I moved {day}’s {title} from {from} to {to}.' }, others: { text: '{coach} moved {day}’s {title} from {from} to {to}.' } },
   court_changed: { scope: 'group', title: 'Court changed', actors: ['coach'], required: ['coach', 'title', 'day', 'court', 'place'],
@@ -642,12 +654,29 @@ export const CHAT_UPDATE_COPY: Record<ChatUpdateKind, ChatUpdateCopy> = {
     coach: { text: 'I cancelled {day}’s {title}.' }, others: { text: '{coach} cancelled {day}’s {title}.' } },
   camp_day_cancelled: { scope: 'group', title: 'Camp cancelled', actors: ['coach'], required: ['coach', 'title', 'day'],
     coach: { text: 'I cancelled {day}’s {title}.' }, others: { text: '{coach} cancelled {day}’s {title}.' } },
-  camp_day_plan: { scope: 'group', title: 'Day plan', actors: ['coach'], required: ['coach', 'title', 'day'],
-    coach: { text: 'I posted {day}’s plan.' }, others: { text: '{coach} posted {day}’s plan.' } },
+  camp_day_plan: { scope: 'group', title: 'Day plan', actors: ['coach'], required: ['coach', 'title', 'day', 'text'],
+    coach: { text: 'I posted {day}’s plan: {text}.' }, others: { text: '{coach} posted {day}’s plan: {text}.' } },
 }
 
 export const CHAT_UPDATE_ACTIONS: Partial<Record<ChatUpdateKind, { label: string; path: string }>> = {
   payment_remind: { label: 'View payment', path: '/money' },
+  payment_sent: { label: 'View payment', path: '/money' },
+  payment_received: { label: 'View payment', path: '/money' },
+  refund: { label: 'View refund', path: '/money' },
+  invite: { label: 'View invite', path: '/crew' },
+  booking_confirmed: { label: 'View booking', path: '/sessions' },
+  booking_moved: { label: 'View booking', path: '/sessions' },
+  booking_cancelled: { label: 'View booking', path: '/sessions' },
+  waitlist: { label: 'View lesson', path: '/sessions' },
+  lesson_moved: { label: 'View lesson', path: '/sessions' },
+  lesson_cancelled: { label: 'View lesson', path: '/sessions' },
+  court_changed: { label: 'View lesson', path: '/sessions' },
+  camp_day_cancelled: { label: 'View day', path: '/events' },
+  camp_day_plan: { label: 'Day plan', path: '/events' },
+}
+
+export const CHAT_UPDATE_SECOND_ACTIONS: Partial<Record<ChatUpdateKind, { label: string; path: string }>> = {
+  payment_sent: { label: 'Check payment', path: '/money' },
 }
 
 export const CHAT_UPDATE_GROUP_FORBIDDEN = ['kid', 'family', 'amount', 'method', 'item'] as const
@@ -904,6 +933,7 @@ export const TODO_THREAD_COPY = {
   offer: 'A spot opened in {title}',
   confirmBy: 'confirm by {time}',
   moved: '{whose} lesson moved',
+  movedGroup: '{whose} group moved',
   your: 'Your',
   pay: 'Pay for {what}',
   check: 'Check {payer}’s payment',
@@ -954,7 +984,7 @@ export const TODO_LIST_COPY = {
   payFeeTo: 'I need to pay {coach} {amount} {fee} for {what}.',
   payOn: '{what} on {date}',
   payAmount: 'Pay {amount}',
-  moved: '{coach} moved {whose} {title} to {when}. Can I make it?',
+  moved: '{coach} moved {item} to {when}. Can I make it?',
   my: 'my',
   theirs: 'the',
   noShowFee: 'no-show fee',

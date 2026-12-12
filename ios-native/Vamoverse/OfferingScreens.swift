@@ -192,6 +192,7 @@ struct OfferingForm<Header: View>: View {
     @State private var overlap: String?
     @State private var overlapChoices: OverlapChoices?
     @State private var overlapRequest: OfferingInput?
+    @State private var overlapMove = false
     @State private var moveRequest: OfferingInput?
     @State private var movePrompt: String?
     @State private var eventClash: String?
@@ -229,6 +230,9 @@ struct OfferingForm<Header: View>: View {
         var ageMin: Int?
         var ageMax: Int?
         var visibility = "public"
+        var invitePhone = ""
+        var inviteName = ""
+        var inviteNameMissing = false
         var courtId = ""
         var locationName = ""
         var locationNote = ""
@@ -247,6 +251,13 @@ struct OfferingForm<Header: View>: View {
     }
     private var oneOnOne: Bool { form.kind == "private" || form.kind == "hitting" }
     private var canPickStudent: Bool { offering == nil && form.repeatMode != "slots" && (form.kind == "private" || form.kind == "semi_private") }
+    private var forHitting: Bool { offering == nil && form.kind == "hitting" }
+    private var hittingPick: PickedPlayer? { students.first(where: { $0.playerId == form.playerId }).map(PickedPlayer.init(student:)) }
+    private var hittingForChips: [PickedPlayer] {
+        if let pick = hittingPick { return [pick] }
+        if !form.invitePhone.isEmpty { return [PickedPlayer.invite(digits: form.invitePhone)] }
+        return []
+    }
     private var forStudent: Bool { canPickStudent && !form.playerId.isEmpty }
     private var isOnce: Bool { offering.map { $0.repeatWeekdays == nil && $0.slotsPerDay <= 1 } ?? (form.repeatMode == "once") }
 
@@ -321,7 +332,7 @@ struct OfferingForm<Header: View>: View {
                 Button(skip) {
                     guard var request = overlapRequest else { return }
                     request.skipEventDays = true
-                    send(request)
+                    send(request, move: overlapMove)
                 }
             }
             Button(eventClashCancel ?? "Pick another time", role: .cancel) {}
@@ -421,6 +432,29 @@ struct OfferingForm<Header: View>: View {
 
     private var whoSection: some View {
         Section {
+            if forHitting {
+                PlayerPickerField(title: "For", placeholder: "Search a player",
+                    text: hittingPick?.name ?? (form.invitePhone.isEmpty ? "" : "Text an invite to " + PickedPlayer.formatInvitePhone(form.invitePhone)),
+                    chips: hittingForChips, onRemoveChip: { _ in form.playerId = ""; form.invitePhone = ""; form.inviteName = "" },
+                    students: students.map(PickedPlayer.init(student:)), identifier: "offering.for",
+                    onPick: { pick in
+                        form.playerId = pick.playerId ?? ""
+                        form.invitePhone = ""
+                        form.inviteName = ""
+                    }, onInvitePhone: { digits in
+                        form.playerId = ""
+                        form.invitePhone = digits
+                        form.inviteName = ""
+                        toasts.success("Invite text ready for \(PickedPlayer.formatInvitePhone(digits)).")
+                    })
+                if !form.invitePhone.isEmpty {
+                    FormField("Name for text", text: $form.inviteName, prompt: "Their name", identifier: "offering.forName", boxed: true, labelWeight: .regular)
+                    if form.inviteNameMissing {
+                        Text("Add their name for the text.").font(.caption).foregroundStyle(Color.red)
+                            .accessibilityIdentifier("offering.forNameMissing")
+                    }
+                }
+            }
             if canPickStudent && !students.isEmpty {
                 Picker("Student (optional)", selection: $form.playerId) {
                     Text("Anyone can book").tag("")
@@ -499,6 +533,9 @@ struct OfferingForm<Header: View>: View {
     private func choose(_ kind: String) {
         let defaultTitles = Set(["private", "semi_private", "group", "hitting"].map { Labels.shared.offeringKind($0) })
         form.kind = kind
+        form.playerId = ""
+        form.invitePhone = ""
+        form.inviteName = ""
         form.capacity = offeringDefaultCapacity[kind] ?? 1
         form.price = settings.rate(for: kind).map(dollars) ?? ""
         if form.title.isEmpty || defaultTitles.contains(form.title) { form.title = Labels.shared.offeringKind(kind) }
@@ -588,6 +625,13 @@ struct OfferingForm<Header: View>: View {
             ageMin: form.ageMin, ageMax: form.ageMax)
         var request = input
         request.playerId = canPickStudent && !form.playerId.isEmpty ? form.playerId : nil
+        request.forPlayerId = forHitting && !form.playerId.isEmpty ? form.playerId : nil
+        if forHitting, !form.invitePhone.isEmpty {
+            guard !form.inviteName.trimmingCharacters(in: .whitespaces).isEmpty else { form.inviteNameMissing = true; return }
+            form.inviteNameMissing = false
+            request.forPhone = form.invitePhone
+            request.forName = form.inviteName.trimmingCharacters(in: .whitespaces)
+        }
         if offering == nil && form.repeatMode == "once", let start = Zoned.date(day, time, timeZone: tz), start <= .now {
             pastStart = true
             return
@@ -599,17 +643,18 @@ struct OfferingForm<Header: View>: View {
     private func resendHolidays(_ choice: String) {
         guard var request = overlapRequest else { return }
         request.holidays = choice
-        send(request)
+        send(request, move: overlapMove)
     }
 
     private func retry(removeEmpty: Bool) {
         guard var request = overlapRequest else { return }
         request.allowOverlap = true
         request.removeEmpty = removeEmpty ? true : nil
-        send(request)
+        send(request, move: overlapMove)
     }
 
     private func send(_ request: OfferingInput, move: Bool = false) {
+        overlapMove = move
         saving = true
         fieldError = nil
         Task {
@@ -657,7 +702,7 @@ struct OfferingForm<Header: View>: View {
         if error.reason == "overlap_empty" {
             overlapRequest = request
             overlapChoices = error.overlapChoices
-            overlap = error.message
+            overlap = SessionMoveClash.message(for: error)
             return
         }
         session.handle(error)

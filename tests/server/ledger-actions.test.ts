@@ -67,7 +67,7 @@ describe('pending rows carry only the actions their existing commands allow, wit
     expect(mine).toMatchObject({ state: 'sent', actions: [], destination: { path: `/b/${booked.booking.id}` } })
     const [theirs] = await pending(coach)
     expect(keys(theirs.actions)).toEqual(['gotIt', 'remind'])
-    expect(theirs.actions[0]).toMatchObject({ defaultMethod: 'venmo', confirm: null })
+    expect(theirs.actions[0]).toEqual({ key: 'gotIt', command: 'bookings.markPaid', input: { bookingId: booked.booking.id }, confirm: null })
     expect(theirs.actions[1]).toMatchObject({ command: 'money.remind', input: { bookingId: booked.booking.id } })
     await as(coach)('money.remind', { bookingId: booked.booking.id })
     const claim = await db.query<{ sent_at: Date | null; sent_method: string | null; not_received_at: Date | null }>(`SELECT sent_at, sent_method, not_received_at FROM bookings WHERE id = $1`, [booked.booking.id])
@@ -166,6 +166,16 @@ describe('whole orders: one row, the exact order command, payer or manager autho
     expect(notices).toEqual([{ body: 'Noah and Leo · $80.' }])
     expect((await pending(coach))[0].actions.map((a) => a.key)).toEqual(['gotIt'])
     await expect(as(coach)('money.remind', { orderId })).rejects.toMatchObject({ details: { reason: 'reminded_today' } })
+  })
+
+  it('member order follows the booking arrangement, not insertion luck: reversed player order reminds reversed', async () => {
+    const w = await world()
+    const sessionId = await w.lesson({ kind: 'group', capacity: 4, priceCents: 4000 })
+    const booked = await as(w.dave)('bookings.create', { sessionId, playerIds: [w.leo, w.noah], method: 'venmo', requestId: 'req-ledger-actions-rev' })
+    await startSession(sessionId)
+    await as(w.coach)('money.remind', { orderId: booked.order!.id })
+    const notices = await db.query<{ body: string }>(`SELECT body FROM notifications WHERE user_id = $1 AND kind = 'payment.reminder'`, [w.dave.userId])
+    expect(notices).toEqual([{ body: 'Leo and Noah · $80.' }])
   })
 
   it('rejects a changed total without settling or closing a checkout, then accepts a fresh confirmation', async () => {
@@ -368,7 +378,7 @@ describe('camps', () => {
     expect(JSON.stringify(listed)).toContain(signed.registrations[0].id)
     expect(JSON.stringify(listed)).toContain(signed.registrations[1].id)
     await as(dave)('orders.markSent', { orderId, method: 'venmo' })
-    expect((await pending(coach))[0].actions).toEqual([expect.objectContaining({ key: 'gotIt', command: 'orders.markPaid', input: { orderId, ledgerSnapshot: expect.stringMatching(/^[a-f0-9]{64}$/) }, defaultMethod: 'venmo', confirm: null })])
+    expect((await pending(coach))[0].actions).toEqual([expect.objectContaining({ key: 'gotIt', command: 'orders.markPaid', input: { orderId, ledgerSnapshot: expect.stringMatching(/^[a-f0-9]{64}$/) }, confirm: null })])
   })
 })
 

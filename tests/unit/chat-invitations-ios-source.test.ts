@@ -64,8 +64,8 @@ describe('iOS chat invitations (6.3): the Requests card is gone, invitations liv
 
   it('the thread toolbar hides the iOS 26 shared glass on both clusters and the To do row keeps its divider', () => {
     expect(inbox).toContain('@ToolbarContentBuilder')
-    expect(inbox).toContain('private func trailingCluster(thread: Conversation.Thread, openInvite: (() -> Void)?) -> some ToolbarContent')
-    expect(inbox).toContain('ToolbarItem(placement: .topBarTrailing) { clusterRow(thread: thread, openInvite: openInvite) }')
+    expect(inbox).toContain('private func trailingCluster(thread: Conversation.Thread) -> some ToolbarContent')
+    expect(inbox).toContain('ToolbarItem(placement: .topBarTrailing) { clusterRow(thread: thread) }')
     expect(inbox).toContain('.listRowSeparator(.visible, edges: .bottom)')
   })
 
@@ -92,5 +92,15 @@ describe('iOS chat invitations (6.3): the Requests card is gone, invitations liv
     expect(pearl).toContain('.frame(width: 43, height: 43)')
     expect(inbox).toContain('EPHeaderDotButton(systemName: "plus"')
     expect(inbox).toContain('accessibilityIdentifier("chat.plus")')
+  })
+
+  it('the + menu defers nothing and fails audibly: unique rows, stable identifiers, no silent guard', () => {
+    expect(inbox).toContain('ForEach(ChatPlusItem.items(), id: \\.label)')
+    expect(inbox).not.toContain('pendingPlus')
+    expect(inbox).toContain('toasts.error(APIError(code: "signed_out", message: InvitationsCopy.unavailable, status: 401))')
+    expect(connections).toContain('public static let unavailable = "Sign in to view invitations."')
+    expect(inbox).toContain('accessibilityIdentifier("chat.plus.\\(item.label.lowercased().replacingOccurrences(of: " ", with: "-"))")')
+    expect(chatList).toContain('case .newMessage: "New message"')
+    expect(chatList).toContain('case .invitations: "Invitations"')
   })
 })

@@ -83,8 +83,11 @@ struct ChatRowsTests {
     @Test func labelsSayTodayYesterdayOrTheDateByTheSameLocalCalendar() {
         let now = date("2026-12-04T22:30:00Z")
         #expect(UpdateRuns.label(count: 3, day: "2026-12-04", now: now, calendar: calendar) == "3 updates today")
+        #expect(UpdateRuns.label(count: 1, day: "2026-12-04", now: now, calendar: calendar) == "1 update today")
         #expect(UpdateRuns.label(count: 2, day: "2026-12-03", now: now, calendar: calendar) == "2 updates yesterday")
+        #expect(UpdateRuns.label(count: 1, day: "2026-12-03", now: now, calendar: calendar) == "1 update yesterday")
         #expect(UpdateRuns.label(count: 4, day: "2026-12-02", now: now, calendar: calendar) == "4 updates Dec 2")
+        #expect(UpdateRuns.label(count: 1, day: "2026-12-02", now: now, calendar: calendar) == "1 update Dec 2")
         #expect(UpdateRuns.label(count: 2, day: "2025-12-31", now: now, calendar: calendar) == "2 updates Dec 31, 2025")
         #expect(UpdateRuns.label(count: 2, day: "2026-12-04", now: date("2026-12-05T07:59:00Z"), calendar: calendar) == "2 updates today")
         #expect(UpdateRuns.label(count: 2, day: "2026-12-04", now: date("2026-12-05T08:01:00Z"), calendar: calendar) == "2 updates yesterday")
@@ -96,6 +99,10 @@ struct ChatRowsTests {
         #expect(UpdateRuns.summary(["A", "B"]) == "A, B")
         #expect(UpdateRuns.summary(["A", "B", "C"]) == "A, B, C")
         #expect(UpdateRuns.summary(["A", "B", "C", "D", "E"]) == "A, B, C +2")
+    }
+
+    @Test func identicalLabelsAreListedPerUpdateWithNoTimesGrouping() {
+        #expect(UpdateRuns.summary(Array(repeating: "lesson booked", count: 22)) == "lesson booked, lesson booked, lesson booked +19")
     }
 
     @Test func messageTimeShowsOnlyTheTimeTodayAndKeepsTheTimeOnOlderRows() {
@@ -246,5 +253,13 @@ struct GroupOwnFaceTests {
         #expect(GroupDetailsCopy.nextPinLabel == "Next pin")
         #expect(GroupDetailsCopy.pinPosition(index: 0, count: 2) == "1 of 2" && GroupDetailsCopy.pinPosition(index: 1, count: 2) == "2 of 2")
         #expect(GroupDetailsCopy.nextPin(index: 0, count: 2) == "1 of 2 ›")
+    }
+
+    @Test func threeSameDayUpdatesCollapseToOneRowWhoseExpansionShowsAllThreeLines() {
+        let rows = UpdateRuns.group([update("a", "2026-12-04T18:00:00Z"), update("b", "2026-12-04T19:00:00Z"), update("c", "2026-12-04T20:00:00Z")], calendar: calendar, cut: loaded)
+        #expect(rows.count == 1)
+        guard case .run(let run) = rows[0] else { Issue.record("expected a run"); return }
+        #expect(run.messages.count == 3)
+        #expect(UpdateRuns.label(count: run.messages.count, day: run.day, now: date("2026-12-04T22:30:00Z"), calendar: calendar) == "3 updates today")
     }
 }

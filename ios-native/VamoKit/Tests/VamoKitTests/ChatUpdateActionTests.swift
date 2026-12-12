@@ -15,6 +15,27 @@ struct ChatUpdateActionTests {
         #expect(ChatRowCopy.actionLink(message) == .money(month: nil))
     }
 
+    @Test func everyWiredRecapPathAlsoResolvesInline() throws {
+        let booking = try decode(row(update: #"{"kind":"booking_confirmed","title":"Booking","action":{"label":"View booking","path":"/sessions/ses1"}}"#))
+        #expect(ChatRowCopy.actionLink(booking) == .manageSession(id: "ses1"))
+        let lesson = try decode(row(update: #"{"kind":"booking_moved","title":"Lesson moved","action":{"label":"View lesson","path":"/s/ses2"}}"#))
+        #expect(ChatRowCopy.actionLink(lesson) == .session(id: "ses2"))
+        let invite = try decode(row(update: #"{"kind":"invite","title":"Invite","action":{"label":"View invite","path":"/crew"}}"#))
+        #expect(ChatRowCopy.actionLink(invite) == .invite)
+        let day = try decode(row(update: #"{"kind":"camp_plan","title":"Day plan","action":{"label":"Day plan","path":"/events/ev1/days/d2"}}"#))
+        #expect(ChatRowCopy.actionLink(day) == .eventAttendance(eventId: "ev1", dayId: "d2"))
+        let unwired = try decode(row(update: #"{"kind":"booking_moved","title":"Lesson moved","action":{"label":"OK","path":"/nowhere"}}"#))
+        #expect(unwired.updateAction == UpdateAction(label: "OK", path: "/nowhere") && ChatRowCopy.actionLink(unwired) == nil)
+    }
+
+    @Test func aSecondActionDecodesOnInlineRowsBesideTheFirst() throws {
+        let message = try decode(row(update: #"{"kind":"payment_sent","title":"Payment","action":{"label":"View payment","path":"/money"},"secondAction":{"label":"Check payment","path":"/money"}}"#))
+        #expect(message.secondAction == UpdateAction(label: "Check payment", path: "/money"))
+        #expect(ChatRowCopy.recapLink(message.secondAction!) == .money(month: nil))
+        let plain = try decode(row(update: #"{"kind":"payment_remind","title":"Payment","action":{"label":"View payment","path":"/money"}}"#))
+        #expect(plain.secondAction == nil)
+    }
+
     @Test func noActionMeansNoLinkAndAnActionNeverComesFromTheBodyOrATextRow() throws {
         #expect(try decode(row(update: #"{"kind":"booking_moved","title":"Lesson moved","action":null}"#)).updateAction == nil)
         #expect(try decode(row(update: #"{"kind":"booking_moved","title":"Lesson moved"}"#)).updateAction == nil)
@@ -102,8 +123,11 @@ struct ChatUpdateActionTests {
     @Test func theTapOpensMoneyOnlyForTheSameConfirmedViewerThreadAndAcceptedReadWhileTheSameRowAndActionRemain() {
         #expect(tap([payment()]) == .money(month: nil))
         #expect(tap([payment()], kind: "pair") == .money(month: nil))
+        #expect(tap([payment()], kind: "group") == .money(month: nil))
+        #expect(tap([payment()], kind: "offering") == .money(month: nil))
+        #expect(tap([payment()], kind: "event") == .money(month: nil))
         #expect(tap([payment()], ok: false) == nil)
-        for kind in ["offering", "event", "group", "mystery", ""] { #expect(tap([payment()], kind: kind) == nil, "\(kind)") }
+        for kind in ["mystery", ""] { #expect(tap([payment()], kind: kind) == nil, "\(kind)") }
         for other in [GroupContext(userId: "usr_other", threadId: "cnv_1", signInGeneration: 1), GroupContext(userId: "usr_maya", threadId: "cnv_2", signInGeneration: 1),
                       GroupContext(userId: "usr_maya", threadId: "cnv_1", signInGeneration: 2), GroupContext(userId: nil, threadId: "cnv_1", signInGeneration: 1)] {
             #expect(tap([payment()], current: other) == nil)
@@ -176,5 +200,85 @@ struct ChatUpdateActionTests {
         let root = navigator.components(separatedBy: "private func rootTab(for link: AppLink, isProvider: Bool) -> AppTab? {")[1].components(separatedBy: "\n    }\n")[0]
         #expect(!root.contains(".money") && root.contains("default: nil"))
         #expect(navigator.contains("paths[selected, default: []].append(link)"))
+    }
+
+    @Test func aNullPathActionSurvivesAsAWriteCommandWithNoNavigationLink() throws {
+        let message = try decode(row(update: #"{"kind":"payment_sent","title":"Payment","action":{"label":"Got it","path":null},"secondAction":{"label":"Remind","path":null},"bookingId":"bkg1"}"#))
+        #expect(message.updateAction == UpdateAction(label: "Got it", path: nil))
+        #expect(message.secondAction == UpdateAction(label: "Remind", path: nil))
+        #expect(message.updateBookingId == "bkg1")
+        #expect(ChatRowCopy.actionLink(message) == nil)
+        #expect(ChatRowCopy.recapLink(message.secondAction!) == nil)
+    }
+
+    @Test func aCampInviteEventPathResolvesToThePublicEventPageWithItsOption() throws {
+        #expect(ChatRowCopy.recapLink(UpdateAction(label: "View invite", path: "/events/ev1?option=op2")) == .event(id: "ev1", option: "op2", partner: nil))
+        #expect(ChatRowCopy.recapLink(UpdateAction(label: "View invite", path: "/events/ev1")) == .event(id: "ev1", option: nil, partner: nil))
+        #expect(ChatRowCopy.recapLink(UpdateAction(label: "View invite", path: "/events/ev1?tab=signups")) == nil)
+        #expect(ChatRowCopy.recapLink(UpdateAction(label: "View invite", path: "/crew")) == .invite)
+    }
+
+    @Test func updateShortLabelsMirrorTheServerLabelTable() throws {
+        #expect(ChatRowCopy.updateShortLabel("booking_confirmed") == "lesson booked")
+        #expect(ChatRowCopy.updateShortLabel("booking_moved") == "lesson moved")
+        #expect(ChatRowCopy.updateShortLabel("lesson_moved") == "lesson moved")
+        #expect(ChatRowCopy.updateShortLabel("invite") == "camp invite")
+        #expect(ChatRowCopy.updateShortLabel("invite", bookingId: "bkg1") == "invite")
+        #expect(ChatRowCopy.updateShortLabel("booking_cancelled") == "lesson cancelled")
+        #expect(ChatRowCopy.updateShortLabel("payment_remind") == "payment reminder")
+        #expect(ChatRowCopy.updateShortLabel("payment_sent") == "payment sent")
+        #expect(ChatRowCopy.updateShortLabel("payment_received") == "payment sent")
+        #expect(ChatRowCopy.updateShortLabel("dispute") == "payment not received")
+        #expect(ChatRowCopy.updateShortLabel("refund") == "refund sent")
+        #expect(ChatRowCopy.updateShortLabel("waitlist") == "waitlist update")
+        #expect(ChatRowCopy.updateShortLabel("court_changed") == "court changed")
+        #expect(ChatRowCopy.updateShortLabel("camp_day_cancelled") == "camp day cancelled")
+        #expect(ChatRowCopy.updateShortLabel("camp_day_plan") == "day plan posted")
+        #expect(ChatRowCopy.updateShortLabel("nope") == nil)
+        #expect(ChatRowCopy.updateShortLabel(nil) == nil)
+    }
+
+    @Test func movedAnswersSurviveForEveryViewerRole() throws {
+        let update = #"{"kind":"booking_moved","title":"Lesson moved","action":{"label":"OK","path":null},"secondAction":{"label":"Can't make it","path":null},"bookingId":"bkg9"}"#
+        for mine in [true, false] {
+            let message = try decode(#"{"id":"m9","senderName":"","body":"Alex moved my lesson","createdAt":"2026-12-04T18:00:00Z","mine":\#(mine),"kind":"system","update":\#(update)}"#)
+            #expect(message.updateKind == "booking_moved" && message.updateBookingId == "bkg9")
+            #expect(message.updateAction == UpdateAction(label: "OK", path: nil))
+            #expect(message.secondAction == UpdateAction(label: "Can't make it", path: nil))
+            #expect(ChatRowCopy.actionLink(message) == nil)
+        }
+    }
+}
+
+struct AnsweredUpdateLineTests {
+    @Test func theReceivedLineHidesItsStaleNavigationButtonWhileLiveLinesKeepTheirs() {
+        #expect(ChatRowCopy.hidesStaleAction(kind: "payment_received"))
+        #expect(!ChatRowCopy.hidesStaleAction(kind: "payment_sent"))
+        #expect(!ChatRowCopy.hidesStaleAction(kind: "payment_remind"))
+        #expect(!ChatRowCopy.hidesStaleAction(kind: "booking_moved"))
+        #expect(!ChatRowCopy.hidesStaleAction(kind: nil))
+    }
+
+    @Test func aGroupAudienceMovedRowKeepsItsViewLessonAction() throws {
+        let message = try VamoJSON.decoder().decode(ChatMessage.self, from: Data(#"{"id":"g7","senderName":"","body":"Alex moved Doubles Clinic","createdAt":"2026-12-04T18:00:00Z","mine":false,"kind":"system","update":{"kind":"lesson_moved","title":"Lesson moved","action":{"label":"View lesson","path":"/s/ses9"},"secondAction":null,"bookingId":null}}"#.utf8))
+        #expect(message.updateKind == "lesson_moved")
+        #expect(message.updateAction == UpdateAction(label: "View lesson", path: "/s/ses9"))
+        #expect(ChatRowCopy.actionLink(message, coachSide: false) == .session(id: "ses9"))
+        #expect(GroupRowStyle.of(kind: message.kind) == .neutralLine)
+    }
+
+    @Test func aGroupMemberTapOpensTheLessonInsteadOfNoOp() throws {
+        let message = try VamoJSON.decoder().decode(ChatMessage.self, from: Data(#"{"id":"g7","senderName":"","body":"Alex moved Doubles Clinic","createdAt":"2026-12-04T18:00:00Z","mine":false,"kind":"system","update":{"kind":"lesson_moved","title":"Lesson moved","action":{"label":"View lesson","path":"/s/ses9"},"secondAction":null,"bookingId":null}}"#.utf8))
+        let opening = GroupContext(userId: "usr_maya", threadId: "cnv_1", signInGeneration: 1)
+        #expect(ChatRowCopy.tapLink(messageId: "g7", expecting: .session(id: "ses9"), in: [message], threadKind: "group", rendered: opening, loaded: opening, current: opening, readSucceeded: true) == .session(id: "ses9"))
+    }
+
+    @Test func anInvitedSideLessonInviteKeepsViewBookingAndTheDeclineMarker() throws {
+        let message = try VamoJSON.decoder().decode(ChatMessage.self, from: Data(#"{"id":"i3","senderName":"","body":"Alex invited me to a private lesson","createdAt":"2026-12-04T18:00:00Z","mine":false,"kind":"system","update":{"kind":"invite","title":"Invite","action":{"label":"View booking","path":"/sessions/ses9"},"secondAction":{"label":"Decline","path":null},"bookingId":"bkg1"}}"#.utf8))
+        #expect(message.updateKind == "invite" && message.updateBookingId == "bkg1")
+        #expect(message.updateAction == UpdateAction(label: "View booking", path: "/sessions/ses9"))
+        #expect(message.secondAction == UpdateAction(label: "Decline", path: nil))
+        #expect(ChatRowCopy.actionLink(message, coachSide: false) == .session(id: "ses9"))
+        #expect(ChatRowCopy.actionLink(message, coachSide: true) == .manageSession(id: "ses9"))
     }
 }

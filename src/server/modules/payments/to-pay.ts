@@ -3,6 +3,7 @@ import { cardFeeNow, processingFeeCents } from '@/lib/fees'
 import { eventDateRange, optionDaysText } from '@/lib/events-format'
 import { formatDateTime, formatTime } from '@/lib/time'
 import type { Db } from '../../db'
+import { businessNow } from '../../business-clock'
 import { cashWhen, dueAfterFailure, OWED_AMOUNT_SQL, payDeadlineSql, OWED_SQL, PLAYER_OWES_SQL } from '../bookings/owed'
 import { playersText } from './orders'
 import { bookingPath } from '../bookings/links'
@@ -61,7 +62,7 @@ interface Due { method: string | null; failed: boolean; failedAt: Date | null; d
 function dueText(d: Due, amountCents: number): string {
   const cash = d.method === 'cash' && !d.failed
   const due = dueAfterFailure(new Date(cash ? d.startsAt : d.dueAt), d.failedAt)
-  if (new Date(due).getTime() <= Date.now()) return TO_PAY_COPY.wasDue.replace('{when}', day(due, d.timeZone))
+  if (new Date(due).getTime() <= businessNow().getTime()) return TO_PAY_COPY.wasDue.replace('{when}', day(due, d.timeZone))
   if (cash) return d.event ? TO_PAY_COPY.bringCashCamp.replace('{amount}', formatMoney(amountCents)).replace('{when}', day(d.startsAt, d.timeZone)) : TO_PAY_COPY.bringCash.replace('{amount}', formatMoney(amountCents)).replace('{when}', cashWhen(d.startsAt, d.timeZone))
   return TO_PAY_COPY.payBy.replace('{when}', day(due, d.timeZone))
 }
@@ -97,8 +98,8 @@ export async function toPayRead(db: Db, userId: string): Promise<{ toPay: ToPay 
      SELECT NULL, r.id, r.order_id, r.player_name, e.title || ' · ' || o.label, NULL, ARRAY(SELECT d.date::text FROM event_days d WHERE d.id = ANY(${regDaysSql('r', 'o')}) AND d.status = 'scheduled' ORDER BY d.date), o.label, e.timezone, r.hold_expires_at,
        (SELECT COALESCE(sum(x.amount_cents + x.processing_fee_cents), 0)::int FROM payments x WHERE x.registration_id = r.id AND x.status = 'pending' AND x.purpose <> 'card_setup'), r.order_position, (p.user_id = $1 OR r.player_id IS NULL), r.player_id, (p.guardian_user_id = $1)
      FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN event_options o ON o.id = r.option_id LEFT JOIN players p ON p.id = r.player_id
-     WHERE (r.booked_by_user_id = $1 OR p.guardian_user_id = $1) AND r.status = 'held' AND r.hold_expires_at > now()
-     ORDER BY until, pos`, [userId])
+     WHERE (r.booked_by_user_id = $1 OR p.guardian_user_id = $1) AND r.status = 'held' AND r.hold_expires_at > $2::timestamptz
+     ORDER BY until, pos`, [userId, businessNow()])
   const rows: (Omit<ToPayItem, 'whose' | 'atCourt'> & { self: boolean; playerId: string | null; managed: boolean; due: Due | null; card: Card; orCard: OrCard; claim: string | null; claimCents: number })[] = [
     ...held.filter((h) => h.amountCents > 0).map((h) => ({
       names: first(h.playerName), self: h.self, playerId: h.playerId, managed: h.managed, coachName: '', note: null, waiting: false, cardFailed: false, feeKind: null,
@@ -173,7 +174,7 @@ export async function toPayRead(db: Db, userId: string): Promise<{ toPay: ToPay 
     const item = { ...raw, amountCents: cents, amountText: formatMoney(raw.waiting ? claimCents : cents), ...(orCardHow ? { howText: orCardHow, method: orCard!.ways[0] } : {}), ...(raw.waiting ? { howText: null, method: null } : {}) }
     const waitingLine = claim ? TO_PAY_COPY.waitingConfirm.replace('{coach}', claim).replace('{amount}', formatMoney(claimCents)) : null
     const line = waitingLine ?? (due ? dueText(due, item.amountCents) : item.dueText)
-    const atCourt = Boolean(due && due.method === 'cash' && !due.failed && !claim && new Date(dueAfterFailure(new Date(due.startsAt), due.failedAt)).getTime() > Date.now())
+    const atCourt = Boolean(due && due.method === 'cash' && !due.failed && !claim && new Date(dueAfterFailure(new Date(due.startsAt), due.failedAt)).getTime() > businessNow().getTime())
     return { ...item, dueText: line, howText: line?.startsWith('Bring ') ? null : item.howText, whose: kids.length ? playersText(kids) : '', atCourt }
   })
   if (!items.length) return { toPay: null, solo, regMembers }

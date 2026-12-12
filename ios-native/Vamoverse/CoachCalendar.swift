@@ -42,6 +42,7 @@ struct AddMenuCopy {
     static func label(for key: String, fallback: String) -> String {
         switch key {
         case "lesson": return "Lesson"
+        case "hitting": return "Paid hitting"
         case "camp": return "Camp"
         case "tournament": return "Tournament"
         default: return fallback
@@ -154,13 +155,133 @@ struct CalendarItemCard: View {
 
 struct CalendarItemRow: View {
     let item: CalendarItem
+    @State private var showOpen = false
 
     var body: some View {
-        if let link = item.appLink {
+        if item.open, item.link.sessionId != nil {
+            Button { showOpen = true } label: { CalendarItemCard(item: item) }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("calendar.openAvailable")
+                .sheet(isPresented: $showOpen) {
+                    AvailableSessionSheet(item: item, done: { showOpen = false })
+                }
+        } else if let link = item.appLink {
             NavigationLink(value: link) { CalendarItemCard(item: item) }
         } else {
             CalendarItemCard(item: item)
         }
+    }
+}
+
+struct AvailableSessionSheet: View {
+    let item: CalendarItem
+    let done: () -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @State private var view: SessionView?
+    @State private var editing = false
+    @State private var start = Date()
+    @State private var end = Date()
+    @State private var saving = false
+    @State private var confirmingRemove = false
+    @State private var courts: [Court] = []
+    @State private var courtId = ""
+    @State private var courtPlace = ""
+    @State private var repeatWeekly = false
+
+    private var line: String {
+        [item.dayText, item.timeText].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            EPModalTitleBand(title: "Available", close: done)
+            VStack(alignment: .leading, spacing: 12) {
+                Text(line).font(.headline).accessibilityIdentifier("calendar.openAvailable.line")
+                if view?.oneTime != true { Text("Every week").foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("calendar.openAvailable.weekly") }
+                Button("Edit time") { editing = true }
+                    .buttonStyle(.bordered).frame(maxWidth: .infinity)
+                    .accessibilityIdentifier("calendar.openAvailable.edit")
+                Button(role: .destructive) {
+                    if view?.oneTime != true { confirmingRemove = true } else { Task { await remove() } }
+                } label: { Text("Remove").foregroundStyle(SagePaint.destructive) }
+                    .buttonStyle(.bordered).frame(maxWidth: .infinity)
+                    .accessibilityIdentifier("calendar.openAvailable.remove")
+                Spacer()
+            }
+            .padding()
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityIdentifier("calendar.openAvailableSheet")
+        .task { await load() }
+        .confirmationDialog("Remove available time?", isPresented: $confirmingRemove, titleVisibility: .visible) {
+            Button("Just this time", role: .destructive) { Task { await remove() } }
+            Button("Every week", role: .destructive) { Task { await removeSeries() } }
+            Button("Back", role: .cancel) {}
+        }
+        .sheet(isPresented: $editing) {
+            VStack(spacing: 0) {
+                EPModalTitleBand(title: "Edit time", close: { editing = false })
+                Form {
+                    FormDateTimeRow(label: "Start", selection: $start)
+                    FormDateTimeRow(label: "End", selection: $end)
+                    CourtPicker(courtId: $courtId, place: $courtPlace,
+                                courts: courts.map(CourtOption.init), scope: "calendar.openAvailable.court", labelCaps: false)
+                        .accessibilityIdentifier("calendar.openAvailable.court")
+                    Picker("Repeat", selection: Binding(get: { repeatWeekly ? "weekly" : "once" }, set: { repeatWeekly = $0 == "weekly" })) {
+                        Text("Once").tag("once")
+                        Text("Every week").tag("weekly")
+                    }
+                    .accessibilityIdentifier("calendar.openAvailable.repeat")
+                    Button(saving ? "Saving…" : "Save") { Task { await save() } }.disabled(saving)
+                        .accessibilityIdentifier("calendar.openAvailable.save")
+                }
+            }
+            .epSheetPresentation(height: 420)
+        }
+    }
+
+    private func load() async {
+        guard let sid = item.link.sessionId else { return }
+        if let got = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.sessionsGet, SessionIdInput(sessionId: sid)) }) {
+            view = got
+            start = got.startsAt
+            end = got.endsAt
+            repeatWeekly = got.oneTime != true
+        }
+        if let list = await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.courtsList) }) {
+            courts = list
+        }
+    }
+
+    private func save() async {
+        guard let v = view, let sid = item.link.sessionId else { return }
+        saving = true
+        defer { saving = false }
+        let local = Zoned.strings(start, timeZone: v.timezone)
+        let minutes = max(15, Int(end.timeIntervalSince(start) / 60))
+        var input = UpdateSessionInput(sessionId: sid, date: local.date, startTime: local.time, durationMinutes: minutes, capacity: v.capacity,
+                                       note: v.note, courtStatus: v.courtStatus ?? "unknown", courtConfirmation: v.courtConfirmation)
+        input.courtId = courtId.isEmpty ? nil : courtId
+        input.repeatChoice = repeatWeekly ? "every_week" : "once"
+        guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.sessionsUpdate, input) }) != nil else { return }
+        session.dataChanged()
+        editing = false
+        done()
+    }
+
+    private func remove() async {
+        guard let sid = item.link.sessionId else { return }
+        guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.sessionsCancel, CancelSessionInput(sessionId: sid, reason: nil)) }) != nil else { return }
+        session.dataChanged()
+        done()
+    }
+
+    private func removeSeries() async {
+        guard let sid = item.link.sessionId else { return }
+        guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.sessionsRemoveSeries, RemoveSeriesInput(sessionId: sid)) }) != nil else { return }
+        session.dataChanged()
+        done()
     }
 }
 
@@ -222,17 +343,11 @@ struct CoachAddMenu: View {
     @Environment(\.epActive) private var epActive
 
     static func link(_ key: String, date: String?, time: String?) -> AppLink? {
-        switch key {
-        case "lesson": .newLesson(date: date, time: time)
-        case "hitting": .newOffering(kind: "hitting", date: date, time: time)
-        case "camp": .newEvent(kind: "camp", date: date)
-        case "tournament": .newEvent(kind: "match", date: date)
-        default: nil
-        }
+        CoachAddLink.route(key, date: date, time: time)
     }
 
     static func items(navigator: Navigator, date: String?, time: String?) -> [(key: String, label: String, link: AppLink)] {
-        (navigator.coachNav?.add ?? []).filter { ["lesson", "camp", "tournament"].contains($0.key) }.compactMap { item in Self.link(item.key, date: date, time: time).map { (item.key, item.label, $0) } }
+        (navigator.coachNav?.add ?? []).compactMap { item in Self.link(item.key, date: date, time: time).map { (item.key, item.label, $0) } }
     }
 
     private func link(_ key: String) -> AppLink? { Self.link(key, date: date, time: time) }
@@ -312,10 +427,8 @@ struct CoachCalendarScreen: View {
                 .layoutPriority(1)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("calendar.heading")
-            if showsToday {
-                EPTodayPill(action: goToday)
-                    .fixedSize()
-            }
+            EPTodayPill(action: goToday)
+                .fixedSize()
             CoachAddMenu(date: tab == .week ? CalendarDates.startOfWeek(current) : current, framed: true) { date, time in menuRequest = CoachMenuRequest(date: date, time: time) }.fixedSize()
         }
         .frame(minHeight: CoachCalendarChrome.target)
@@ -327,11 +440,9 @@ struct CoachCalendarScreen: View {
 
     private var gridIdentity: String { "\(tab == .week ? "week" : "day:\(dayDate ?? today)"):\(todayStamp)" }
 
-    private var showsToday: Bool { CoachCalendarChrome.showsToday(tab: tab, current: current, monthAnchor: monthAnchor, today: today) }
-
     private func goToday() {
         switch tab {
-        case .list: break
+        case .list: todayStamp += 1
         case .day, .week:
             dayDate = today
             anchor = today
@@ -369,7 +480,7 @@ struct CoachCalendarScreen: View {
             }
             switch tab {
             case .list:
-                CoachAgendaHost(mode: .list, choice: $choice, monthDate: $monthAnchor, onDate: { _ in })
+                CoachAgendaHost(mode: .list, choice: $choice, monthDate: $monthAnchor, onDate: { _ in }, scrollToken: todayStamp)
             case .month:
                 CoachAgendaHost(mode: .month, choice: $choice, monthDate: $monthAnchor, onDate: { date in
                     anchor = date

@@ -1,4 +1,4 @@
-import { formatMoney, PAYMENT_REMINDER_COPY } from '@/lib/format'
+import { formatMoney, PAYMENT_REMINDER_COPY, type OfferingKind } from '@/lib/format'
 import type { PayMethod } from '@/lib/pay-methods'
 import { addDays, formatDateTime, formatTime, zonedParts, zonedToUtc } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
@@ -8,6 +8,7 @@ import { enqueue } from '../notifications/outbox'
 import { claimColumns, clearClaimIfSettled, paidByCardTooText, sentClaimOf, type ClaimColumns } from '../payments/direct'
 import { providerTimeZone } from '../providers/profile'
 import { bookingPath } from './links'
+import { postDisputeUpdate, postPaymentRemindUpdate } from './booking-updates'
 
 export const CHARGE_AFTER_END_HOURS = 2
 
@@ -68,6 +69,7 @@ export interface OwedBooking extends ClaimColumns {
   playerName: string
   payerName: string | null
   sessionTitle: string
+  sessionKind: OfferingKind
   startsAt: Date
   endsAt: Date
   timezone: string
@@ -89,7 +91,7 @@ const EARLY_CARD_SQL = `(b.payment_status = 'due' AND b.card_timing = 'day_befor
 const OWED_SELECT = `
   SELECT b.id AS "bookingId", b.session_id AS "sessionId", o.pay_methods AS "acceptedMethods", ${claimColumns('b')}, b.provider_id AS "providerId", b.booked_by_user_id AS "bookedByUserId", b.player_name AS "playerName",
     CASE WHEN pl.guardian_user_id IS NOT NULL THEN ub.display_name END AS "payerName",
-    o.title AS "sessionTitle", s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone, u.display_name AS "providerName",
+    o.title AS "sessionTitle", o.kind AS "sessionKind", s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone, u.display_name AS "providerName",
     ${OWED_AMOUNT_SQL} AS "amountCents", b.pay_method AS "payMethod", b.card_timing AS "cardTiming", b.payment_status AS "paymentStatus", b.status, pr.cancel_window_hours AS "cancelWindowHours",
     ${PLAYER_OWES_SQL} AS "playerOwes",
     ((${PLAYER_OWES_SQL} OR ${EARLY_CARD_SQL}) AND pr.charges_enabled AND pr.stripe_account_id IS NOT NULL AND 'card' = ANY(o.pay_methods)) AS "canPayByCard",
@@ -105,15 +107,19 @@ export async function listOwed(db: Db, providerId: string, limit = 100, at?: Dat
   return db.query<OwedBooking>(where.replace(/\bnow\(\)/gi, 'COALESCE($3::timestamptz, now())'), [providerId, limit, at])
 }
 
-export async function listUpcomingUnpaid(db: Db, providerId: string, limit = 100): Promise<OwedBooking[]> {
-  return db.query<OwedBooking>(`${OWED_SELECT} WHERE b.provider_id = $1 AND ${UPCOMING_UNPAID_SQL} ORDER BY s.starts_at LIMIT $2`, [providerId, limit])
+export async function listUpcomingUnpaid(db: Db, providerId: string, limit = 100, at?: Date | null): Promise<OwedBooking[]> {
+  const where = `${OWED_SELECT} WHERE b.provider_id = $1 AND ${UPCOMING_UNPAID_SQL} ORDER BY s.starts_at LIMIT $2`
+  if (at === undefined) return db.query<OwedBooking>(where, [providerId, limit])
+  return db.query<OwedBooking>(where.replace(/\bnow\(\)/gi, 'COALESCE($3::timestamptz, now())'), [providerId, limit, at])
 }
 
 export const payWindowOpen = (o: { startsAt: Date | string; endsAt: Date | string; paymentStatus: string; status: string; cancelWindowHours: number; payMethod: string | null; cardTiming: string | null }, now = Date.now()) =>
   payDeadline(o, o.cancelWindowHours, o.payMethod, o.cardTiming).getTime() <= now || o.paymentStatus === 'failed' || o.status === 'late_cancelled' || o.status === 'no_show'
 
-export async function getOwed(db: Db, bookingId: string): Promise<OwedBooking | null> {
-  return maybeOne<OwedBooking>(db, `${OWED_SELECT} WHERE b.id = $1 AND ((${OWED_SQL} AND ${PLAYER_OWES_SQL}) OR ${EARLY_CARD_SQL})`, [bookingId])
+export async function getOwed(db: Db, bookingId: string, at?: Date | null): Promise<OwedBooking | null> {
+  const where = `${OWED_SELECT} WHERE b.id = $1 AND ((${OWED_SQL} AND ${PLAYER_OWES_SQL}) OR ${EARLY_CARD_SQL})`
+  if (at === undefined) return maybeOne<OwedBooking>(db, where, [bookingId])
+  return maybeOne<OwedBooking>(db, where.replace(/\bnow\(\)/gi, 'COALESCE($2::timestamptz, now())'), [bookingId, at])
 }
 
 export const whoText = (playerName: string, parentName: string | null) => (parentName && parentName !== playerName ? `${playerName} · parent ${parentName}` : playerName)
@@ -160,6 +166,12 @@ export async function remindNow(db: Db, providerId: string, bookingId: string, b
     `INSERT INTO payment_reminders (id, booking_id, kind, sent_by_user_id) VALUES ($1, $2, 'manual', $3) RETURNING sent_at AS "sentAt"`,
     [id, bookingId, byUserId])
   await send(db, owed, `unpaid-manual:${id}`)
+  const lite = { id: bookingId, providerId: owed.providerId, playerId: null, playerName: owed.playerName, bookedByUserId: owed.bookedByUserId }
+  const session = { providerId: owed.providerId, providerName: owed.providerName, kind: owed.sessionKind, title: owed.sessionTitle, startsAt: owed.startsAt, timezone: owed.timezone }
+  const familyName = owed.payerName ?? owed.playerName
+  const suffix = id.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 60) || 'manual'
+  await postPaymentRemindUpdate(db, lite, session, owed.amountCents, suffix, familyName)
+  await postDisputeUpdate(db, lite, session, owed.amountCents, suffix, familyName)
   return { remindedAt: sentAt, nextAllowedAt: new Date(new Date(sentAt).getTime() + MANUAL_GAP_MS) }
 }
 
@@ -170,8 +182,8 @@ export function reminderTime(endsAt: Date, timeZone: string, index: number): Dat
 
 export async function enqueuePaymentReminders(db: Db, now = new Date()): Promise<number> {
   const candidates = await db.query<OwedBooking>(
-    `${OWED_SELECT} WHERE ${OWED_SQL} AND ${PLAYER_OWES_SQL} AND s.ends_at < now() AND s.ends_at > now() - interval '9 days'
-       AND (SELECT count(*) FROM payment_reminders r WHERE r.booking_id = b.id AND r.kind = 'auto') < ${REMINDER_DAYS.length}`)
+    `${OWED_SELECT} WHERE ${OWED_SQL} AND ${PLAYER_OWES_SQL} AND s.ends_at < $1::timestamptz AND s.ends_at > $1::timestamptz - interval '9 days'
+       AND (SELECT count(*) FROM payment_reminders r WHERE r.booking_id = b.id AND r.kind = 'auto') < ${REMINDER_DAYS.length}`, [now])
   let sent = 0
   for (const o of candidates) {
     const index = REMINDER_DAYS.findIndex((_, i) => {

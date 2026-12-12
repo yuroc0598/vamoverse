@@ -224,6 +224,11 @@ public enum PackText {
     public static let hideBody = "Existing buyers keep their credits. This pack will be removed from your profile and will no longer be available to buy."
     public static let hideConfirm = "Hide pack"
     public static let hiddenToast = "Pack hidden"
+    public static let deleteAction = "Delete pack"
+    public static let deleteTitle = "Delete pack?"
+    public static let deleteBody = "Existing buyers keep their credits. This pack will no longer be available to buy."
+    public static let deleteConfirm = "Delete"
+    public static let deletedToast = "Pack deleted"
     public static let cancel = "Cancel"
     public static let showOnProfile = "Show on my profile"
 

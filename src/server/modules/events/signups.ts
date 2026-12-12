@@ -7,11 +7,12 @@ import type { PayMethod } from '@/lib/pay-methods'
 import { cardQuote, type CardQuote } from '@/lib/fees'
 import { addDays, formatDateTime, formatTime, zonedParts, zonedToUtc } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
+import { businessNow } from '../../business-clock'
 import { fail } from '../../errors'
 import { newId } from '../../ids'
 import { enqueue } from '../notifications/outbox'
 import type { Actor } from '../users/accounts'
-import { ageOn, playerRatings, type Rating } from '../users/players'
+import { ageOn, effectiveBirthDate, playerRatings, type Rating } from '../users/players'
 import type { Tier } from '@/lib/format'
 import { eventSpan, REG_OWED_SQL, type EventRow } from './events'
 import { registrationPath, verifyRegistrationToken } from './links'
@@ -49,7 +50,7 @@ export interface RegistrationRowView {
 }
 
 interface RawRow extends ClaimColumns, RefundSums {
-  registrationId: string; playerId: string | null; playerName: string; junior: boolean; birthDate: string | null
+  registrationId: string; playerId: string | null; playerName: string; junior: boolean; birthDate: string | null; birthYear: number | null
   utrSingles: number | null; utrDoubles: number | null; ntrp: number | null; wtn: number | null; utrProfileId: string | null; tier: Tier | null
   photoConsent: boolean; bookerName: string; optionId: string; optionLabel: string; status: RegistrationView['status']; payMethod: string | null; paymentStatus: string
   priceCents: number; balanceDueCents: number | null; paidCents: number; paidExternalCents: number; feeLeftCents: number;  lastRemindedAt: Date | null; waiverVersion: number | null; waiverAgreedAt: Date | null
@@ -65,7 +66,7 @@ const CLOSED_STATUSES: readonly string[] = ['cancelled', 'withdrawn', 'expired',
 export async function listRegistrations(db: Db, event: EventRow, opts: { optionId?: string; canManageMoney: boolean; canMove: boolean; canWithdraw: boolean; canAttendance: boolean; canRunDraw?: boolean }): Promise<RegistrationRowView[]> {
   const span = await eventSpan(db, event.id)
   const rows = await db.query<RawRow>(
-    `SELECT r.id AS "registrationId", r.player_id AS "playerId", r.player_name AS "playerName", p.guardian_user_id IS NOT NULL AS junior, p.birth_date AS "birthDate",
+    `SELECT r.id AS "registrationId", r.player_id AS "playerId", r.player_name AS "playerName", p.guardian_user_id IS NOT NULL AS junior, p.birth_date AS "birthDate", p.birth_year AS "birthYear",
        p.utr_singles AS "utrSingles", p.utr_doubles AS "utrDoubles", p.ntrp, p.wtn, p.utr_profile_id AS "utrProfileId", p.tier,
        r.photo_consent AS "photoConsent", u.display_name AS "bookerName", r.option_id AS "optionId", o.label AS "optionLabel", r.status,
        r.pay_method AS "payMethod", r.payment_status AS "paymentStatus", r.price_cents AS "priceCents", r.balance_due_cents AS "balanceDueCents", ${claimColumns('r')},
@@ -117,8 +118,8 @@ export async function listRegistrations(db: Db, event: EventRow, opts: { optionI
       if (full) freedTexts.set(r.registrationId, await freedSpotText(db, event, full))
     }
   }
-  const holds = new Map((await db.query<{ id: string; until: Date }>(`SELECT id, hold_expires_at AS until FROM event_registrations WHERE id = ANY($1) AND status = 'held' AND hold_expires_at > now()`,
-    [rows.filter((r) => r.status === 'held').map((r) => r.registrationId)])).map((h) => [h.id, h.until]))
+  const holds = new Map((await db.query<{ id: string; until: Date }>(`SELECT id, hold_expires_at AS until FROM event_registrations WHERE id = ANY($1) AND status = 'held' AND hold_expires_at > $2::timestamptz`,
+    [rows.filter((r) => r.status === 'held').map((r) => r.registrationId), businessNow()])).map((h) => [h.id, h.until]))
   return rows.map((r) => {
     const owed = r.status === 'confirmed' && (r.paymentStatus === 'due' || r.paymentStatus === 'failed')
     const remindable = owed && opts.canManageMoney && (!r.lastRemindedAt || Date.now() - new Date(r.lastRemindedAt).getTime() >= MANUAL_GAP_MS)
@@ -126,10 +127,11 @@ export async function listRegistrations(db: Db, event: EventRow, opts: { optionI
     const removable = opts.canManageMoney && (open.includes(r.status) || r.status === 'withdrawn')
     const attendance: Record<string, 'present' | 'absent'> = {}
     for (const m of marks) if (m.registrationId === r.registrationId) attendance[m.dayId] = m.status
+    const born = effectiveBirthDate(r)
     return {
       registrationId: r.registrationId, playerId: r.playerId, playerName: r.playerName, junior: r.junior,
-      age: r.birthDate && ageDate ? ageOn(r.birthDate, ageDate) : null,
-      ageText: r.birthDate && ageDate ? (event.kind === 'match' ? EVENT_COPY.ageOnDec31.replace('{age}', String(ageOn(r.birthDate, ageDate))) : String(ageOn(r.birthDate, ageDate))) : null, ratings: playerRatings(r), tier: r.tier, noPhotos: !r.photoConsent,
+      age: born && ageDate ? ageOn(born, ageDate) : null,
+      ageText: born && ageDate ? (event.kind === 'match' ? EVENT_COPY.ageOnDec31.replace('{age}', String(ageOn(born, ageDate))) : String(ageOn(born, ageDate))) : null, ratings: playerRatings(r), tier: r.tier, noPhotos: !r.photoConsent,
       bookerName: r.bookerName, optionId: r.optionId, optionLabel: r.optionLabel, status: r.status, markPaidLabel: sentClaim ? MARK_PAID_COPY.gotIt : MARK_PAID_COPY.button, statusLabel: holds.has(r.registrationId) ? TO_PAY_COPY.heldUntil.replace('{time}', formatTime(holds.get(r.registrationId)!, event.timezone).replace(/\u202f/g, ' ')) : REGISTRATION_STATUS_LABELS[r.status] ?? r.status, whoText: whoText(r.playerName, r.junior ? r.bookerName : null),
       paymentText: signupPaymentText(r, owed, owed ? unclaimed(r.balanceDueCents ?? r.priceCents, sentClaim) : 0),
       freedText: removable ? freedTexts.get(r.registrationId) ?? null : null,
@@ -253,11 +255,11 @@ function headlineFor(r: RegistrationView, organizer: string, paidCents = 0, body
 function payWhenText(method: string | null, failed: boolean, owedCents: number, firstStartsAt: Date, event: EventRow): string {
   if (method === 'cash' && !failed) {
     const day = formatDateTime(firstStartsAt, event.timezone, { weekday: undefined, hour: undefined, minute: undefined })
-    return new Date(firstStartsAt).getTime() > Date.now() ? TO_PAY_COPY.bringCashOn.replace('{amount}', formatMoney(owedCents)).replace('{when}', day) : TO_PAY_COPY.wasDue.replace('{when}', day)
+    return new Date(firstStartsAt).getTime() > businessNow().getTime() ? TO_PAY_COPY.bringCashOn.replace('{amount}', formatMoney(owedCents)).replace('{when}', day) : TO_PAY_COPY.wasDue.replace('{when}', day)
   }
   const due = new Date(new Date(firstStartsAt).getTime() - event.refundFullDaysBefore * 86_400_000)
   const day = formatDateTime(due, event.timezone, { hour: undefined, minute: undefined })
-  return (due.getTime() > Date.now() ? TO_PAY_COPY.payBy : TO_PAY_COPY.wasDue).replace('{when}', day)
+  return (due.getTime() > businessNow().getTime() ? TO_PAY_COPY.payBy : TO_PAY_COPY.wasDue).replace('{when}', day)
 }
 
 export async function registrationDetail(db: Db, actor: Actor, id: string, token: string | null | undefined, event: EventRow): Promise<RegistrationDetail> {
@@ -288,13 +290,13 @@ export async function registrationDetail(db: Db, actor: Actor, id: string, token
     orderStatus: await orderStatusFor(db, actor, { kind: 'registration', id }, access === 'owner' ? 'pay' : 'receive'),
     hold: access === 'owner' && reg.status === 'held'
       ? await heldFor(db, 'registration_id', id, (await maybeOne<{ until: Date | null }>(db, `SELECT hold_expires_at AS until FROM event_registrations WHERE id = $1`, [id]))?.until ?? null, event.timezone,
-        (await maybeOne<{ self: boolean }>(db, `SELECT p.user_id IS NOT NULL AND p.user_id = r.booked_by_user_id AS self FROM event_registrations r JOIN players p ON p.id = r.player_id WHERE r.id = $1`, [id]))?.self ? null : reg.playerName.trim().split(/\s+/)[0]) : null,
+        (await maybeOne<{ self: boolean }>(db, `SELECT p.user_id IS NOT NULL AND p.user_id = r.booked_by_user_id AS self FROM event_registrations r JOIN players p ON p.id = r.player_id WHERE r.id = $1`, [id]))?.self ? null : reg.playerName.trim().split(/\s+/)[0], businessNow().getTime()) : null,
     pendingPayment: Boolean(pending), refundedCents: refunded?.n ?? 0, balanceDueCents: unclaimed(owed, sentClaimOf(reg)), canPayBalance,
     ...refunds, paidCents: paid?.n ?? 0, payByCard: canPayBalance ? cardQuote(owedNow) : null,
     howToPay: access === 'owner' ? await registrationHowToPay(db, event, together ? { ...reg, playerName: together.players } : reg, together?.cents) : null,
     cancelTerms: access === 'owner' ? cancelTermsFor(reg, event, span?.firstStartsAt ?? null) : null, movedTo: reg.status === 'cancelled' ? await movedTo(db, id) : null, headline: headlineFor(registration, event.creatorName, paid?.n ?? 0, owed > 0 && !sentClaimOf(reg) && span?.firstStartsAt ? payWhenText(reg.payMethod, reg.paymentStatus === 'failed', owed, span.firstStartsAt, event) : null), groupLine,
     claimState: access === 'owner' ? await claimStateFor(db, { registrationId: id }) : null,
-    calendarUrl: CLOSED_STATUSES.includes(reg.status) || !days.some((d) => d.status === 'scheduled' && new Date(d.endsAt).getTime() > Date.now()) ? null : `/api/registrations/${id}/calendar`, notice: null,
+    calendarUrl: CLOSED_STATUSES.includes(reg.status) || !days.some((d) => d.status === 'scheduled' && new Date(d.endsAt).getTime() > businessNow().getTime()) ? null : `/api/registrations/${id}/calendar`, notice: null,
     partnerLink: access === 'owner' && pair ? partnerLinkFor(pair) : null, partnerName: pair?.partnerName ?? null, lookingForPartner: pair?.lookingForPartner ?? false,
   }
 }
@@ -305,7 +307,7 @@ export async function myRegistrations(db: Db, actor: Actor, scope: 'upcoming' | 
      ${REGISTRATION_FROM} LEFT JOIN players p ON p.id = r.player_id
      WHERE (r.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1) AND r.status <> 'expired'
      ORDER BY r.created_at DESC LIMIT 100`, [actor.userId])
-  const now = Date.now()
+  const now = businessNow().getTime()
   return rows.filter((r) => {
     const upcoming = new Date(r.lastEndsAt).getTime() > now && ['held', 'confirmed', 'waitlisted', 'offered'].includes(r.status)
     return scope === 'upcoming' ? upcoming : !upcoming
@@ -365,9 +367,9 @@ export async function remindRegistration(db: Db, providerId: string, registratio
   return { remindedAt: sentAt, nextAllowedAt: new Date(new Date(sentAt).getTime() + MANUAL_GAP_MS) }
 }
 
-export async function enqueueRegistrationReminders(db: Db, now = new Date()): Promise<number> {
+export async function enqueueRegistrationReminders(db: Db, now = businessNow()): Promise<number> {
   const candidates = await db.query<OwedForReminder>(
-    `${OWED_REMINDER_SELECT} WHERE ${owedSql} AND ${LAST_ENDS_SQL} < now() AND ${LAST_ENDS_SQL} > now() - interval '9 days'`)
+    `${OWED_REMINDER_SELECT} WHERE ${owedSql} AND ${LAST_ENDS_SQL} < $1::timestamptz AND ${LAST_ENDS_SQL} > $1::timestamptz - interval '9 days'`, [now])
   const at = (o: OwedForReminder, n: number) => zonedToUtc(addDays(zonedParts(new Date(o.lastEndsAt), o.timezone).date, n), '09:00', o.timezone)
   let sent = 0
   for (const o of candidates) {
@@ -392,7 +394,7 @@ export async function enqueueEventStartingReminders(db: Db): Promise<number> {
     `SELECT r.id, r.booked_by_user_id AS "userId", e.title, r.player_name AS "playerName", d.starts_at AS "startsAt", e.timezone, COALESCE(c.name, e.location_name) AS location
      FROM event_registrations r JOIN events e ON e.id = r.event_id LEFT JOIN courts c ON c.id = e.court_id
      JOIN LATERAL (SELECT starts_at FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled' ORDER BY starts_at LIMIT 1) d ON true
-     WHERE r.status = 'confirmed' AND e.status = 'published' AND d.starts_at > now() AND d.starts_at <= now() + interval '24 hours'`)
+     WHERE r.status = 'confirmed' AND e.status = 'published' AND d.starts_at > $1::timestamptz AND d.starts_at <= $1::timestamptz + interval '24 hours'`, [businessNow()])
   for (const r of rows) {
     await enqueue(db, { userId: r.userId, kind: 'event.starting', title: `${startsDayWord(r.startsAt, r.timezone)}: ${r.title}`,
       body: `${r.playerName} · ${formatDateTime(r.startsAt, r.timezone)}${r.location ? ` at ${r.location}` : ''}.`, link: registrationPath(r.id), dedupeKey: `event.starting:${r.id}` })

@@ -25,15 +25,13 @@ struct CoachCalendarChromeTests {
         return String(text[from.lowerBound..<to.lowerBound])
     }
 
-    private func shows(_ tab: CalendarViewTab, _ current: String, _ month: String? = nil) -> Bool {
-        CoachCalendarChrome.showsToday(tab: tab, current: current, monthAnchor: month, today: "2026-12-04")
-    }
-
-    @Test func todayIsNeverOnListAndOnlyAwayFromTheDayWeekAndMonthDefaults() {
-        #expect(!shows(.list, "2026-12-20") && !shows(.list, "2026-12-04"))
-        #expect(!shows(.day, "2026-12-04") && shows(.day, "2026-12-05") && shows(.day, "2026-12-03"))
-        #expect(!shows(.week, "2026-12-04") && !shows(.week, "2026-11-29") && !shows(.week, "2026-12-05") && shows(.week, "2026-12-06") && shows(.week, "2026-11-28"))
-        #expect(!shows(.month, "2026-12-04", nil) && !shows(.month, "2026-12-04", "2026-12-25") && shows(.month, "2026-12-04", "2027-01-01") && shows(.month, "2026-12-04", "2026-11-30"))
+    @Test(.enabled(if: CoachCalendarChromeTests.appSources != nil)) func todayIsAlwaysVisibleOnEveryCalendarTab() {
+        let coach = Self.source("CoachCalendar.swift")
+        #expect(!coach.contains("showsToday"))
+        #expect(coach.contains("EPTodayPill(action: goToday)"))
+        let views = Self.source("CalendarAgendaViews.swift")
+        #expect(!views.contains("showsToday"))
+        #expect(views.contains(".accessibilityIdentifier(\"calendar.month.today\")"))
     }
 
     @Test func thePlusKeepsTheWhiteFaceAndTheFortyFourPointTarget() {
@@ -44,8 +42,8 @@ struct CoachCalendarChromeTests {
         let coach = Self.source("CoachCalendar.swift")
         let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
         #expect(screen.contains(".navigationTitle(\"\")") && screen.contains(".accessibilityAddTraits(.isHeader)"))
-        #expect(screen.contains("if showsToday {") && screen.contains("CoachAddMenu(date:"))
-        #expect(screen.contains("private var showsToday: Bool { CoachCalendarChrome.showsToday(tab: tab, current: current, monthAnchor: monthAnchor, today: today) }"))
+        #expect(!screen.contains("showsToday") && screen.contains("CoachAddMenu(date:"))
+        #expect(!screen.contains("showsToday") && screen.contains("EPTodayPill(action: goToday)"))
         #expect(screen.contains("EPTodayPill(action: goToday)"))
         #expect(!screen.contains("ellipsis") && !screen.contains("\"Courts\"") && !screen.contains("Time between lessons") && !screen.contains("Menu {"))
         let add = Self.section(of: coach, from: "struct CoachAddMenu: View {", to: "struct CoachCalendarMoreMenu: View {")
@@ -58,10 +56,10 @@ struct CoachCalendarChromeTests {
         let coach = Self.source("CoachCalendar.swift")
         let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
         let today = Self.section(of: screen, from: "    private func goToday() {", to: "    private var selection: Binding<CalendarViewTab> {")
-        #expect(today.contains("case .list: break") && today.contains("dayDate = today\n            anchor = today\n            todayStamp += 1") && today.contains("case .month: monthAnchor = nil"))
+        #expect(today.contains("case .list: todayStamp += 1") && today.contains("dayDate = today\n            anchor = today\n            todayStamp += 1") && today.contains("case .month: monthAnchor = nil"))
         #expect(!today.contains("choice.reset()") && !today.contains("choice ="))
         let views = Self.source("CalendarAgendaViews.swift")
-        #expect(views.contains("onDate: onDate, showsToday: false, part: .header)") && views.contains("onDate: onDate, showsToday: false, part: .grid)") && views.contains("var showsToday = true") && views.contains("@Binding var monthDate: String?"))
+        #expect(!views.contains("showsToday") && views.contains("onDate: onDate, part: .header)") && views.contains("onDate: onDate, part: .grid)") && views.contains("@Binding var monthDate: String?"))
         let home = Self.source("HomeScreen.swift")
         #expect(!home.contains("showsToday"))
     }
@@ -94,8 +92,8 @@ struct CoachCalendarChromeTests {
         #expect(!header.isEmpty && header.components(separatedBy: "Text(headerTitle)").count - 1 == 1)
         #expect(screen.contains("private var headerTitle: String { navigator.coachNav?.tabs.first { $0.key == \"calendar\" }?.label ?? \"Calendar\" }"))
         #expect(header.contains("Text(headerTitle)\n                .font(.system(size: EmeraldPearl.Geometry.pageTitleSize, weight: .bold))\n                .frame(maxWidth: .infinity, alignment: .leading)\n                .layoutPriority(1)\n                .accessibilityAddTraits(.isHeader)\n                .accessibilityIdentifier(\"calendar.heading\")"))
-        let order = ["Text(headerTitle)", "if showsToday {", "EPTodayPill(action: goToday)", "CoachAddMenu(date:"].compactMap { header.range(of: $0)?.lowerBound }
-        #expect(order.count == 4 && order == order.sorted())
+        let order = ["Text(headerTitle)", "EPTodayPill(action: goToday)", "CoachAddMenu(date:"].compactMap { header.range(of: $0)?.lowerBound }
+        #expect(order.count == 3 && order == order.sorted())
         #expect(!coach.contains("CoachCalendarMoreMenu().fixedSize()"), "Courts and Time between lessons moved to Settings → Coaching")
         #expect(header.contains("EPTodayPill(action: goToday)\n                    .fixedSize()"))
         #expect(header.contains(".frame(minHeight: CoachCalendarChrome.target)") && !header.contains(".padding(.horizontal, 16)"), "the green region owns the 16pt padding")

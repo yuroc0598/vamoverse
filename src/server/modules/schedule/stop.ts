@@ -2,6 +2,7 @@ import { enqueue } from '../notifications/outbox'
 import { bookingPath } from '../bookings/links'
 import { nameList, OFFERING_NOUNS, STOP_SERIES_COPY } from '@/lib/format'
 import { tx, type Db } from '../../db'
+import { businessNow } from '../../business-clock'
 import { OPEN_SQL } from '../bookings/status'
 import { cancelSession, noEffects, addEffects, type Effects } from '../bookings/engine'
 import { requireOwnOffering, type Offering } from './offerings'
@@ -15,8 +16,8 @@ const plural = (offering: Pick<Offering, 'kind'>, count: number) => `${OFFERING_
 
 async function bookedSessions(db: Db, offeringId: string, confirmedOnly = false): Promise<string[]> {
   return (await db.query<{ id: string }>(
-    `SELECT s.id FROM sessions s WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.starts_at > now()
-       AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status IN ${OPEN_SQL} AND ($2::boolean IS FALSE OR b.status <> 'invited')) ORDER BY s.starts_at`, [offeringId, confirmedOnly])).map((r) => r.id)
+    `SELECT s.id FROM sessions s WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.starts_at > $3::timestamptz
+       AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status IN ${OPEN_SQL} AND ($2::boolean IS FALSE OR b.status <> 'invited')) ORDER BY s.starts_at`, [offeringId, confirmedOnly, businessNow()])).map((r) => r.id)
 }
 
 async function bookers(db: Db, sessionIds: string[]): Promise<string[]> {
@@ -41,8 +42,8 @@ async function seriesName(db: Db, offering: Offering, sessionIds: string[]): Pro
 async function cancelLeftovers(t: Db, offeringId: string): Promise<void> {
   await t.query(
     `UPDATE sessions SET status = 'cancelled', series_cancel = true, updated_at = now()
-     WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > now()
-       AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = sessions.id AND b.status IN ${OPEN_SQL})`, [offeringId])
+     WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > $2::timestamptz
+       AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = sessions.id AND b.status IN ${OPEN_SQL})`, [offeringId, businessNow()])
 }
 
 type StopRow = PayerRow & { startsAt: Date; timezone: string; status: string; sessionId: string; bookingId: string }
@@ -100,8 +101,8 @@ export async function archiveOffering(db: Db, providerId: string, offeringId: st
     await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [providerId])
     await t.query(`UPDATE offerings SET status = 'archived', updated_at = now() WHERE id = $1`, [offeringId])
     await t.query(
-      `DELETE FROM sessions WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled'
-         AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = sessions.id)`, [offeringId])
+      `DELETE FROM sessions WHERE offering_id = $1 AND starts_at > $2::timestamptz AND status = 'scheduled'
+         AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = sessions.id)`, [offeringId, businessNow()])
     const effects = noEffects()
     const booked = await bookedSessions(t, offeringId)
     if (cancelBooked && booked.length) {

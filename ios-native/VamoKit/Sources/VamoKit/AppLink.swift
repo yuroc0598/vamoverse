@@ -22,7 +22,7 @@ public enum AppLink: Hashable, Sendable {
     case sessionFromFind(id: String)
     case booking(id: String, token: String?)
     case messages
-    case conversation(id: String)
+    case conversation(id: String, anchor: String? = nil)
     case notifications
     case settings
     case settingsHub
@@ -79,6 +79,7 @@ public enum AppLink: Hashable, Sendable {
     case editEvent(id: String)
     case manageEvent(id: String, tab: String? = nil)
     case eventAttendance(eventId: String, dayId: String)
+    case eventDay(eventId: String, dayId: String)
     case event(id: String, option: String? = nil, partner: String? = nil)
     case draw(eventId: String, optionId: String)
     case registration(id: String, token: String?)
@@ -210,7 +211,7 @@ public enum AppLink: Hashable, Sendable {
         case .sessionFromFind(let id): "/s/\(id)"
         case .booking(let id, let token): "/b/\(id)" + (token.map { "?t=\($0)" } ?? "")
         case .messages: "/messages"
-        case .conversation(let id): "/messages/\(id)"
+        case .conversation(let id, _): "/messages/\(id)"
         case .notifications: "/notifications"
         case .settings: "/settings"
         case .settingsHub: "/settings"
@@ -265,6 +266,7 @@ public enum AppLink: Hashable, Sendable {
         case .editEvent(let id): "/events/\(id)/edit"
         case .manageEvent(let id, let tab): "/events/\(id)" + (tab.map { "?tab=\($0)" } ?? "")
         case .eventAttendance(let eventId, let dayId): "/events/\(eventId)/days/\(dayId)"
+        case .eventDay(let eventId, let dayId): "/events/\(eventId)/days/\(dayId)"
         case .event(let id, let option, let partner):
             "/e/\(id)" + ([option.map { "option=\($0)" }, partner.map { "partner=\($0)" }].compactMap { $0 }.joined(separator: "&").nonEmpty.map { "?\($0)" } ?? "")
         case .draw(let eventId, let optionId): "/e/\(eventId)/draws/\(optionId)"

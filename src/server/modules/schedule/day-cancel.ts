@@ -1,6 +1,7 @@
 import { DAY_CANCEL_COPY, formatMoney, nameList, PAY_METHOD_LABELS } from '@/lib/format'
 import { addDays, formatDateTime, formatTime, zonedToUtc } from '@/lib/time'
 import type { Db } from '../../db'
+import { businessNow } from '../../business-clock'
 import { fail } from '../../errors'
 import { addEffects, cancelSession, noEffects, type Effects } from '../bookings/engine'
 import { OPEN_STATUSES } from '../bookings/status'
@@ -44,13 +45,13 @@ export async function cancelDay(t: Db, providerId: string, userId: string, date:
   const end = zonedToUtc(addDays(date, 1), '00:00', timeZone)
   await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [providerId])
   const sessions = await t.query<{ id: string; title: string; startsAt: Date }>(
-    `SELECT s.id, o.title, s.starts_at AS "startsAt" FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.provider_id = $1 AND s.status = 'scheduled' AND s.starts_at >= $2 AND s.starts_at < $3 AND s.starts_at > now() ORDER BY s.starts_at`,
-    [providerId, start, end])
+    `SELECT s.id, o.title, s.starts_at AS "startsAt" FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.provider_id = $1 AND s.status = 'scheduled' AND s.starts_at >= $2 AND s.starts_at < $3 AND s.starts_at > $4::timestamptz ORDER BY s.starts_at, s.created_at, s.id`,
+    [providerId, start, end, businessNow()])
   const days = await t.query<{ id: string; eventId: string; title: string; startsAt: Date }>(
     `SELECT d.id, d.event_id AS "eventId", e.title, d.starts_at AS "startsAt" FROM event_days d JOIN events e ON e.id = d.event_id
      JOIN event_hosts h ON h.event_id = e.id AND h.user_id = $1 AND h.role = 'creator' AND h.status = 'accepted'
-     WHERE e.status = 'published' AND d.status = 'scheduled' AND d.starts_at >= $2 AND d.starts_at < $3 AND d.starts_at > now() ORDER BY d.starts_at`,
-    [userId, start, end])
+     WHERE e.status = 'published' AND d.status = 'scheduled' AND d.starts_at >= $2 AND d.starts_at < $3 AND d.starts_at > $4::timestamptz ORDER BY d.starts_at, d.id`,
+    [userId, start, end, businessNow()])
   if (!sessions.length && !days.length) throw fail.badRequest(DAY_CANCEL_COPY.nothing, { reason: 'nothing_to_cancel' })
   const sessionIds = sessions.map((s) => s.id)
   const dayIds = days.map((d) => d.id)
@@ -61,8 +62,8 @@ export async function cancelDay(t: Db, providerId: string, userId: string, date:
        FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.session_id = ANY($1) AND b.status = ANY($3)
        UNION ALL
        SELECT COALESCE(r.player_id, r.id), r.booked_by_user_id, r.player_name, NULL, r.id, NULL, ${regDaysSql('r', 'o')}, (SELECT min(d.starts_at) FROM event_days d WHERE d.id = ANY($2) AND d.id = ANY(${regDaysSql('r', 'o')})), r.created_at
-       FROM event_registrations r JOIN event_options o ON o.id = r.option_id WHERE ${regDaysSql('r', 'o')} && $2::text[] AND r.status IN ('held','confirmed','offered') AND NOT (r.status = 'held' AND r.hold_expires_at < now()) AND NOT (r.status = 'offered' AND r.offer_expires_at < now())
-     ) p ORDER BY at, made`, [sessionIds, dayIds, OPEN_STATUSES])
+       FROM event_registrations r JOIN event_options o ON o.id = r.option_id WHERE ${regDaysSql('r', 'o')} && $2::text[] AND r.status IN ('held','confirmed','offered') AND NOT (r.status = 'held' AND r.hold_expires_at < $4::timestamptz) AND NOT (r.status = 'offered' AND r.offer_expires_at < $4::timestamptz)
+     ) p ORDER BY at, made`, [sessionIds, dayIds, OPEN_STATUSES, businessNow()])
   const firstNames = (list: { name: string }[]) => [...new Set(list.map((p) => p.name.trim().split(/\s+/)[0]))]
   const item = (kind: 'lesson' | 'camp_day', title: string, at: Date, who: { name: string }[]) => {
     const timeText = formatTime(at, timeZone).replace(/\u202f/g, ' ')

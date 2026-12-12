@@ -200,7 +200,7 @@ describe('a camp registration Remind in the existing direct chat', () => {
     expect((await pendingRow(w.coach)).remindedText).toBeNull()
   })
 
-  it('booking and whole-order reminders stay as they were: one notice, no chat line, no indicator', async () => {
+  it('booking reminders post the manual reminder and not-received lines, one notice, no indicator', async () => {
     const coach = await makeProvider('Alex Rivera')
     await connectPayouts(coach)
     await verifySafety(coach)
@@ -212,8 +212,21 @@ describe('a camp registration Remind in the existing direct chat', () => {
     await startSession(sessionId)
     const threadId = (await as(dave)('messages.start', { providerId: coach.providerId })).threadId
     await as(coach)('money.remind', { bookingId: booked.booking.id })
-    expect(await counts()).toEqual({ reminders: 1, notices: 1, updates: 0, threads: 1 })
-    expect(await lines(threadId)).toEqual([])
+    expect(await counts()).toEqual({ reminders: 1, notices: 1, updates: 3, threads: 1 })
+    const [sess] = await db.query<{ startsAt: Date; timezone: string }>(
+      `SELECT s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = $1`, [sessionId])
+    const item = `${new Intl.DateTimeFormat('en-US', { timeZone: sess.timezone, weekday: 'short' }).format(new Date(sess.startsAt))}\u2019s private lesson`
+    const rows = await lines(threadId)
+    expect(rows.map((r) => `${r.audience}|${r.body}`).sort()).toEqual([
+      `coach|I haven\u2019t received $90 for ${item}.`,
+      `coach|I reminded Dave to pay $90 for ${item}.`,
+      `others|Alex reminded me to pay $90 for ${item}.`,
+    ])
+    for (const r of rows) {
+      expect(r.subjectType).toBe('booking')
+      expect(r.subjectId).toBe(booked.booking.id)
+      expect(r.recipient).toBe(r.audience === 'coach' ? coach.userId : dave.userId)
+    }
     expect((await pendingRow(coach)).remindedText).toBeNull()
   })
 })

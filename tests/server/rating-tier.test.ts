@@ -116,13 +116,17 @@ describe('profile rules', () => {
     expect(me.needsRatingOrTier).toBe(false)
   })
 
-  it('needs a level for every junior, and kids’ tiers are for juniors', async () => {
+  it('leaves juniors without a level unset, and kids’ tiers are for juniors', async () => {
     const dave = await makeUser('Dave')
     const birthDate = `${new Date().getUTCFullYear() - 9}-05-01`
-    await expect(as(dave)('family.addJunior', { displayName: 'Kai', birthDate, guardianConsent: true, level: {} }))
-      .rejects.toMatchObject({ details: { reason: 'rating_or_tier_missing' } })
-    const kai = await as(dave)('family.addJunior', { displayName: 'Kai', birthDate, guardianConsent: true, level: { tier: 'orange_ball' } })
-    expect(kai.tier).toBe('orange_ball')
+    const kai = await as(dave)('family.addJunior', { displayName: 'Kai', birthDate, guardianConsent: true })
+    expect(kai.tier).toBeNull()
+    const listed = await as(dave)('family.list', {})
+    expect(listed.find((p) => p.id === kai.id)?.needsRatingOrTier).toBe(true)
+    await expect(as(dave)('family.addJunior', { displayName: 'Kim', birthDate, guardianConsent: true, level: { ntrp: 4, tier: 'orange_ball' } }))
+      .rejects.toMatchObject({ details: { reason: 'tier_with_rating' } })
+    const ora = await as(dave)('family.addJunior', { displayName: 'Ora', birthDate, guardianConsent: true, level: { tier: 'orange_ball' } })
+    expect(ora.tier).toBe('orange_ball')
   })
 
   it('offers kids’ tiers only for juniors', async () => {

@@ -30,6 +30,7 @@ private struct ManageSessionContent: View {
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
     @State private var alert: String?
+    @State private var moving = false
 
     private var s: SessionView { data.session }
     private var scheduled: Bool { s.status == "scheduled" }
@@ -65,18 +66,27 @@ private struct ManageSessionContent: View {
             Section(header: SageHeader("Details")) { SessionDetails(session: s, coach: true) }
             Section {
                 RosterList(entries: data.roster, timeZone: s.timezone, reload: reload)
-                if scheduled && (s.actions?.addStudent ?? !(s.oneTime == true && s.seatsTaken >= s.capacity)) {
-                    let booked = Set(data.roster.filter { !["cancelled", "late_cancelled", "declined"].contains($0.status) }.compactMap(\.playerId))
-                    AddStudent(sessionId: s.id, oneTime: !(s.actions?.addEveryWeek ?? (s.oneTime != true)), clients: data.clients.filter { !booked.contains($0.playerId) }, reload: reload) { alert = $0 }
-                }
             } header: { SageCopy {
-                Text(s.seatsTaken > s.capacity ? "Players (\(s.seatsTaken) booked · limit \(s.capacity))" : "Players (\(s.seatsTaken)/\(s.capacity))")
+                Text(s.seatsTaken > s.capacity ? "Players (\(s.seatsTaken) booked · limit \(s.capacity))" : "Players (\(s.seatsTaken) of \(s.capacity) spots taken)")
             } } footer: { SageCopy {
                 if s.waitlistCount > 0 || (s.requestedCount ?? 0) > 0 { Text("\(s.waitlistCount) waiting · \(s.requestedCount ?? 0) asking to join") }
             } }
+            if scheduled && (s.actions?.addStudent ?? !(s.oneTime == true && s.seatsTaken >= s.capacity)) {
+                Section(header: SageHeader("Add a student")) {
+                    let booked = Set(data.roster.filter { !["cancelled", "late_cancelled", "declined"].contains($0.status) }.compactMap(\.playerId))
+                    AddStudent(sessionId: s.id, oneTime: !(s.actions?.addEveryWeek ?? (s.oneTime != true)), clients: data.clients.filter { !booked.contains($0.playerId) }, reload: reload) { alert = $0 }
+                }
+            }
             if scheduled {
                 if s.actions?.change ?? true { EditSessionSection(session: s, reload: reload) { alert = $0 } }
-                if s.actions.map({ $0.cancel || $0.rainOut }) ?? true { CancelSessionSection(session: s, reload: reload) { alert = $0 } }
+                if s.actions?.change ?? true {
+                    Section {
+                        Button { moving = true } label: { Text("Move").frame(minHeight: 44) }
+                            .accessibilityIdentifier("manage.move")
+                    }
+                    .sheet(isPresented: $moving) { CoachMoveSheet(session: s, kids: data.roster.contains { $0.junior }, toldNames: data.roster.filter { !["cancelled", "late_cancelled", "declined"].contains($0.status) }.map { $0.junior ? ($0.contactName ?? $0.playerName) : $0.playerName }, reload: reload) }
+                }
+                if s.actions.map({ $0.cancel || $0.rainOut }) ?? true { CancelSessionSection(session: s, roster: data.roster, reload: reload) { alert = $0 } }
             }
         }
         .alert(alert ?? "", isPresented: Binding { alert != nil } set: { if !$0 { alert = nil } }) { Button("OK") {} }
@@ -85,7 +95,9 @@ private struct ManageSessionContent: View {
     }
 
     private func messagePlayers() async {
-        if let started = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.messagesStart, StartThreadInput(offeringId: s.offeringId)) }) {
+        let players = data.roster.filter { !["cancelled", "late_cancelled", "declined"].contains($0.status) }.compactMap(\.playerId)
+        let target = MessageStartTarget.input(kind: s.kind, offeringId: s.offeringId, bookedPlayerIds: players)
+        if let started = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.messagesStart, target) }) {
             navigator.open(.conversation(id: started.threadId), isProvider: true)
         }
     }
@@ -249,47 +261,32 @@ struct AddStudent: View {
     let alert: (String) -> Void
     @Environment(SessionStore.self) private var store
     @Environment(Toasts.self) private var toasts
-    @State private var playerId = ""
     @State private var allFuture = false
-    @State private var adding = false
+    @State private var addingId = ""
 
     var body: some View {
         if clients.isEmpty {
             Text("Add students in Students to book them here.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
         } else {
             PlayerPicker(students: clients.map(PickedPlayer.init(student:)), identifier: "manage.addPlayer", onPick: { pick in
-                if let pid = pick.playerId, clients.contains(where: { $0.playerId == pid }) {
-                    playerId = pid
-                }
-            })
-            .onChange(of: clients) { _, now in if !now.contains(where: { $0.playerId == playerId }) { playerId = "" } }
-            if let picked = clients.first(where: { $0.playerId == playerId }) {
-                Button { playerId = "" } label: {
-                    HStack {
-                        Text(picked.playerName).foregroundStyle(.primary)
-                        Spacer()
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(Color.secondary)
-                    }
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("manage.addPlayer.picked")
-            }
+                add(pick)
+            }, revealRowsOnFocus: true)
             if !oneTime { Toggle("Every week", isOn: $allFuture).accessibilityIdentifier("manage.addPlayer.weekly") }
-            Button("Add", action: add).disabled(adding || playerId.isEmpty).accessibilityIdentifier("manage.addPlayer.add")
         }
     }
 
-    private func add() {
-        adding = true
+    private func add(_ pick: PickedPlayer) {
+        guard let pid = pick.playerId, clients.contains(where: { $0.playerId == pid }), addingId.isEmpty else { return }
+        addingId = pid
         Task {
-            defer { adding = false }
-            let input = AddPlayerInput(sessionId: sessionId, playerId: playerId, allFuture: !oneTime && allFuture)
+            defer { addingId = "" }
+            let input = AddPlayerInput(sessionId: sessionId, playerId: pid, allFuture: !oneTime && allFuture)
             guard let result = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.bookingsAddPlayer, input) }) else { return }
             let skipped = result.results.filter { $0.status == "skipped" }.count
             if let message = result.message {
                 toasts.success(message)
             } else {
-                alert("Added to \(result.added) lesson\(result.added == 1 ? "" : "s").\(skipped > 0 ? " \(skipped) skipped (full or not eligible)." : "")")
+                alert(SessionAddStudent.addedSummary(added: result.added, skipped: skipped))
             }
             await reload()
         }
@@ -319,6 +316,7 @@ private struct CompactSessionContent: View {
     @Environment(Navigator.self) private var navigator
     @State private var alert: String?
     @State private var editing = false
+    @State private var moving = false
 
     private var s: SessionView { data.session }
     private var player: RosterEntry? { data.roster.first }
@@ -366,13 +364,14 @@ private struct CompactSessionContent: View {
                                 .buttonStyle(EPButtonStyle(role: .secondary, minHeight: 47))
                                 .frame(maxWidth: .infinity, minHeight: 47)
                                 .accessibilityIdentifier("compact.edit")
-                            Button("Move") { editing.toggle() }
+                            Button("Move") { moving = true }
                                 .buttonStyle(EPButtonStyle(role: .secondary, minHeight: 47))
                                 .frame(maxWidth: .infinity, minHeight: 47)
                                 .accessibilityIdentifier("compact.move")
                         }
+                        .sheet(isPresented: $moving) { CoachMoveSheet(session: s, kids: data.roster.contains { $0.junior }, toldNames: data.roster.filter { !["cancelled", "late_cancelled", "declined"].contains($0.status) }.map { $0.junior ? ($0.contactName ?? $0.playerName) : $0.playerName }, reload: reload) }
                         if s.actions.map({ $0.cancel || $0.rainOut }) ?? true {
-                            CancelSessionSection(session: s, reload: reload, alert: { alert = $0 }, compact: true)
+                            CancelSessionSection(session: s, roster: data.roster, reload: reload, alert: { alert = $0 }, compact: true)
                         }
                     }
                     if editing && (s.actions?.change ?? true) {
@@ -401,7 +400,9 @@ private struct CompactSessionContent: View {
     }
 
     private func messagePlayers() async {
-        if let started = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.messagesStart, StartThreadInput(offeringId: s.offeringId)) }) {
+        let players = data.roster.filter { !["cancelled", "late_cancelled", "declined"].contains($0.status) }.compactMap(\.playerId)
+        let target = MessageStartTarget.input(kind: s.kind, offeringId: s.offeringId, bookedPlayerIds: players)
+        if let started = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.messagesStart, target) }) {
             navigator.open(.conversation(id: started.threadId), isProvider: true)
         }
     }
@@ -422,8 +423,10 @@ private struct EditSessionSection: View {
     @State private var saving = false
     @State private var filled = false
     @State private var moveIn: String?
-    @State private var overlap: String?
-    @State private var overlapChoices: OverlapChoices?
+    @State private var clashMessage: String?
+    @State private var clashInput: UpdateSessionInput?
+    @State private var clashMove = false
+    @State private var clashRetried = false
     @State private var movePrompt: String?
     @State private var pendingMove: UpdateSessionInput?
 
@@ -465,21 +468,25 @@ private struct EditSessionSection: View {
             Button("Move") { if let pendingMove { Task { await commit(pendingMove, move: true) } } }
                 .accessibilityIdentifier("manage.move.confirm")
         }
-        .alert(overlap ?? "", isPresented: Binding { overlap != nil } set: { if !$0 { overlap = nil } }) {
-            if let remove = overlapChoices?.remove {
-                Button(remove, role: .destructive) {
-                    var retry = input
+        .alert(SessionMoveClash.title, isPresented: Binding { clashMessage != nil } set: { if !$0 { clashMessage = nil } }) {
+            Button(SessionMoveClash.moveAnyway) {
+                if var retry = clashInput {
                     retry.allowOverlap = true
-                    retry.removeEmpty = true
-                    Task { await commit(retry) }
+                    clashRetried = true
+                    let move = clashMove
+                    clashMessage = nil
+                    clashInput = nil
+                    Task { await commit(retry, move: move) }
                 }
             }
-            Button(overlapChoices?.keep ?? "Save anyway") {
-                var retry = input
-                retry.allowOverlap = true
-                Task { await commit(retry) }
+            .accessibilityIdentifier("manage.move.anyway")
+            Button(SessionMoveClash.back, role: .cancel) {
+                clashMessage = nil
+                clashInput = nil
+                clashRetried = false
             }
-            Button(overlapChoices?.cancel ?? "Cancel", role: .cancel) {}
+        } message: {
+            Text(clashMessage ?? "")
         }
     }
 
@@ -502,12 +509,28 @@ private struct EditSessionSection: View {
 
     private func save() {
         saving = true
+        clashMessage = nil
+        clashInput = nil
+        clashRetried = false
         Task {
             let input = self.input
             if capacity > session.capacity {
-                guard let preview = await perform(store, toasts, refresh: false, { () async throws(APIError) in try await store.api.run(.sessionsUpdatePreview, input) }) else { saving = false; return }
-                if let text = preview.text {
-                    moveIn = text
+                do throws(APIError) {
+                    let preview = try await store.api.run(.sessionsUpdatePreview, input)
+                    if let text = preview.text {
+                        moveIn = text
+                        saving = false
+                        return
+                    }
+                } catch {
+                    if SessionMoveClash.isClash(reason: error.reason) {
+                        clashInput = input
+                        clashMove = false
+                        clashMessage = SessionMoveClash.message(for: error)
+                    } else {
+                        store.handle(error)
+                        toasts.error(error)
+                    }
                     saving = false
                     return
                 }
@@ -530,23 +553,31 @@ private struct EditSessionSection: View {
                     pendingMove = input
                     movePrompt = text
                 } catch {
-                    if error.reason == "overlap_empty" {
-                        overlapChoices = error.overlapChoices
-                        overlap = error.message
+                    if SessionMoveClash.isClash(reason: error.reason) {
+                        clashInput = input
+                        clashMove = true
+                        clashMessage = SessionMoveClash.message(for: error)
                     } else {
                         store.handle(error)
                         toasts.error(error)
                     }
                 }
-            } else if error.reason == "overlap_empty" {
-                overlapChoices = error.overlapChoices
-                overlap = error.message
+            } else if SessionMoveClash.isClash(reason: error.reason) {
+                if clashRetried {
+                    store.handle(error)
+                    toasts.error(error)
+                } else {
+                    clashInput = input
+                    clashMove = move
+                    clashMessage = SessionMoveClash.message(for: error)
+                }
             } else {
                 store.handle(error)
                 toasts.error(error)
             }
             return
         }
+        clashRetried = false
         do {
             if let message = result.message { toasts.success(message) } else if let notified = result.notified, notified > 0 { alert("\(notified) player\(notified == 1 ? "" : "s") notified of the new time.") }
             await reload()
@@ -556,17 +587,15 @@ private struct EditSessionSection: View {
 
 private struct CancelSessionSection: View {
     let session: SessionView
+    let roster: [RosterEntry]
     let reload: @MainActor () async -> Void
     let alert: (String) -> Void
     var compact = false
     @Environment(SessionStore.self) private var store
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
-    @State private var reason = ""
-    @State private var confirm: Confirm?
+    @State private var confirming = false
     @State private var busy = false
-
-    enum Confirm { case one, day }
 
     private var day: String { Zoned.strings(session.startsAt, timeZone: session.timezone).date }
     private var canCancel: Bool { session.actions?.cancel ?? true }
@@ -574,37 +603,39 @@ private struct CancelSessionSection: View {
     private var restOfDay: Bool { session.started == true }
     private var rainOutLabel: String { Labels.shared.session(restOfDay ? "cancelRestOfToday" : "rainOut") }
 
+    private var copy: CancelCopy {
+        let zone = session.timezone
+        let booked = roster.filter { !["cancelled", "late_cancelled", "declined"].contains($0.status) }
+        return SessionCancelCopy.make(SessionCancelCopy.rosterInput(
+            lessons: [CancelCopyLesson(title: session.title, timeText: SessionCancelCopy.shortTime(session.startsAt, timeZone: zone))],
+            dateShort: VamoFormat.date(session.startsAt, timeZone: zone),
+            roster: booked.map { RosterCancelRow(name: $0.playerName, paymentStatus: $0.paymentStatus) },
+            isDay: false))
+    }
+
     var body: some View {
         if compact {
             HStack(spacing: 12) {
                 if canCancel {
-                    Button(role: .destructive) { confirm = .one } label: { Text("Cancel").frame(maxWidth: .infinity, minHeight: 47) }
+                    Button(role: .destructive) { confirming = true } label: { Text("Cancel").frame(maxWidth: .infinity, minHeight: 47) }
                         .buttonStyle(CancelOutlineStyle())
                         .accessibilityIdentifier("compact.cancel")
                 }
                 if canRainOut {
-                    Button { confirm = .day } label: { Text("Cancel day").frame(maxWidth: .infinity, minHeight: 47) }
+                    Button { navigator.open(.cancelDay(date: day), isProvider: true) } label: { Text("Cancel day").frame(maxWidth: .infinity, minHeight: 47) }
                         .buttonStyle(CancelOutlineStyle())
                         .disabled(busy)
                         .accessibilityIdentifier("compact.cancelDay")
                 }
             }
             .listRowSeparator(.hidden)
-            .sheet(isPresented: Binding { confirm != nil } set: { if !$0 { confirm = nil } }) {
-                ReasonSheet(title: confirm == .day ? (session.rainOutConfirm ?? (restOfDay ? "Cancel your lessons later on \(day)?" : "Cancel ALL your lessons on \(day)?")) : session.cancelConfirm ?? "Cancel this \(Labels.shared.offeringNoun(session.kind)) and tell everyone?",
-                            confirmLabel: confirm == .day ? rainOutLabel : "Cancel this \(Labels.shared.offeringNoun(session.kind))",
-                            text: $reason) {
-                    let which = confirm
-                    confirm = nil
-                    Task { await cancel(which) }
-                }
-            }
+            .sheet(isPresented: $confirming) { cancelSheet }
         } else {
         Section {
-            if canCancel { Button(role: .destructive) { confirm = .one } label: { Text("Cancel this \(Labels.shared.offeringNoun(session.kind))").foregroundStyle(SagePaint.destructive).frame(minHeight: 44) }.disabled(busy) }
+            if canCancel { Button(role: .destructive) { confirming = true } label: { Text("Cancel this \(Labels.shared.offeringNoun(session.kind))").foregroundStyle(SagePaint.destructive).frame(minHeight: 44) }.disabled(busy) }
             if canRainOut {
                 if restOfDay {
-                    Button { confirm = .day } label: { Text(rainOutLabel).frame(minHeight: 44) }.disabled(busy).accessibilityIdentifier("manage.cancelDay")
+                    Button { navigator.open(.cancelDay(date: day), isProvider: true) } label: { Text(rainOutLabel).frame(minHeight: 44) }.disabled(busy).accessibilityIdentifier("manage.cancelDay")
                 } else {
                     NavigationLink(value: AppLink.cancelDay(date: Zoned.strings(session.startsAt, timeZone: session.timezone).date)) { Text(rainOutLabel).frame(minHeight: 44) }
                         .disabled(busy).accessibilityIdentifier("manage.cancelDay")
@@ -612,32 +643,24 @@ private struct CancelSessionSection: View {
             }
         } header: { SageCopy {
             Text("Cancel")
-                .sheet(isPresented: Binding { confirm != nil } set: { if !$0 { confirm = nil } }) {
-                    ReasonSheet(title: confirm == .day ? (session.rainOutConfirm ?? (restOfDay ? "Cancel your lessons later on \(day)?" : "Cancel ALL your lessons on \(day)?")) : session.cancelConfirm ?? "Cancel this \(Labels.shared.offeringNoun(session.kind)) and tell everyone?",
-                                confirmLabel: confirm == .day ? rainOutLabel : "Cancel this \(Labels.shared.offeringNoun(session.kind))",
-                                text: $reason) {
-                        let which = confirm
-                        confirm = nil
-                        Task { await cancel(which) }
-                    }
-                }
+                .sheet(isPresented: $confirming) { cancelSheet }
         } }
         }
     }
 
-    private func cancel(_ which: Confirm?) async {
+    private var cancelSheet: some View {
+        CoachCancelDialog(title: copy.title, message: copy.body, confirmLabel: copy.confirm) {
+            confirming = false
+            Task { await cancelOne() }
+        }
+    }
+
+    private func cancelOne() async {
         busy = true
         defer { busy = false }
-        let reasonText = reason.isEmpty ? nil : reason
-        if which == .day {
-            guard let result = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.sessionsCancelDay, CancelDayInput(date: day, reason: reasonText)) }) else { return }
-            toasts.alert = result.message ?? "Cancelled \(result.cancelled) lessons. \(result.notified) players told."
-            await reload()
-        } else {
-            guard let result = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.sessionsCancel, CancelSessionInput(sessionId: session.id, reason: reasonText)) }) else { return }
-            alert(result.message ?? "Cancelled. \(result.notified) notified.")
-            await reload()
-        }
+        guard let result = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.sessionsCancel, CancelSessionInput(sessionId: session.id, reason: nil)) }) else { return }
+        alert(result.message ?? "Cancelled. \(result.notified) notified.")
+        await reload()
     }
 }
 

@@ -134,6 +134,21 @@ describe('court picker everywhere (#court-picker)', () => {
     for (const plist of [debug, release]) expect(plist).toContain('NSLocationWhenInUseUsageDescription')
   })
 
+  it('renders distances in simulator captures via the -VamoMockLocation launch-arg seam (166, 6.5)', () => {
+    for (const token of [
+      'applyMockLocationIfPresent()',
+      '"-VamoMockLocation"',
+      'ProcessInfo.processInfo.arguments',
+      'guard userLocation == nil else { return }',
+      'userLocation = CLLocation(latitude: parts[0], longitude: parts[1])',
+    ]) expect(picker, token).toContain(token)
+  })
+
+  it('sets result-row insets for screen x30/31 ink (166, 6.5b3; sheet full-bleed at rows, ~1.5 glyph bearing)', () => {
+    expect(picker).toContain('.padding(.leading, 29)')
+    expect(picker).toContain('.padding(.trailing, 29)')
+  })
+
   it('shows row distances like "1.2 mi" once a device location exists (166 accepted: simulator has none)', () => {
     for (const token of [
       'var distanceText: String?',

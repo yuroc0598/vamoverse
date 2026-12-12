@@ -151,7 +151,7 @@ export const userCommands = {
         else await claimUsername(t, actor.userId, input.displayName)
         const ids: { id: string; displayName: string }[] = []
         for (const [i, kid] of kids.entries()) {
-          ids.push({ id: await insertJunior(t, { userId: actor.userId, displayName: input.displayName }, { ...kid, guardianConsent: true }, ip, `kids.${i}`), displayName: kid.displayName })
+          ids.push({ id: await insertJunior(t, { userId: actor.userId, displayName: input.displayName }, { ...kid, guardianConsent: true }, ip, `kids.${i}`), displayName: kid.displayName ?? kid.name ?? '' })
         }
         if (input.offersCoaching || input.offersHitting) {
           await createProvider(t, { ...actor, displayName: input.displayName, adultConfirmed: true }, input)

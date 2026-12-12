@@ -14,6 +14,7 @@ public struct ProviderSettings: Decodable, Sendable, Equatable {
     public let displayName: String
     public let offersCoaching: Bool
     public let offersHitting: Bool
+    public let roleLabel: String?
     public let headline: String?
     public let bio: String?
     public let homeArea: String?
@@ -177,6 +178,7 @@ public struct Client: Decodable, Sendable, Equatable, Identifiable {
     public let notes: String?
     public let upcoming: Int
     public let lastSessionAt: Date?
+    public let lastEndedAt: Date?
     public let nextSession: NextSession
     public let owedCents: Int
     public let groups: [ClientGroup]?
@@ -184,7 +186,7 @@ public struct Client: Decodable, Sendable, Equatable, Identifiable {
 
     private enum CodingKeys: String, CodingKey {
         case playerId, playerName, photoUrl, junior, age, upcomingText, contactName, contactUsername, contactUserId, ratingText, area, ntrp, utr, roleLabel, whoText
-        case status, notes, upcoming, lastSessionAt, nextSessionAt, owedCents, groups
+        case status, notes, upcoming, lastSessionAt, lastEndedAt, nextSessionAt, owedCents, groups
     }
 
     public init(from decoder: any Decoder) throws {
@@ -208,6 +210,7 @@ public struct Client: Decodable, Sendable, Equatable, Identifiable {
         notes = try c.decodeIfPresent(String.self, forKey: .notes)
         upcoming = try c.decode(Int.self, forKey: .upcoming)
         lastSessionAt = try c.decodeIfPresent(Date.self, forKey: .lastSessionAt)
+        lastEndedAt = try c.decodeIfPresent(Date.self, forKey: .lastEndedAt)
         if c.contains(.nextSessionAt) {
             nextSession = try c.decodeNil(forKey: .nextSessionAt) ? .noUpcoming : .at(try c.decode(Date.self, forKey: .nextSessionAt))
         } else {
@@ -521,12 +524,75 @@ public struct DayCancelPreview: Decodable, Sendable, Equatable {
         public let method: PayMethod
         public let amountText: String
     }
+    public struct Lesson: Decodable, Sendable, Equatable {
+        public let title: String
+        public let timeText: String
+    }
+    public struct CardRefunds: Decodable, Sendable, Equatable {
+        public let count: Int
+    }
     public let dayText: String
     public let lessons: Int
     public let campDays: Int
     public let items: [Item]
     public let directRefunds: [DirectRefund]
     public let text: String
+    public let dateShort: String?
+    public let dayLessons: [Lesson]?
+    public let told: Int?
+    public let toldNames: [String]?
+    public let names: [String]?
+    public let cardRefunds: CardRefunds?
+    public let cardCount: Int?
+    public let directCount: Int?
+    public let unpaidNames: [String]?
+
+    private enum Keys: String, CodingKey {
+        case dayText, lessons, campDays, items, directRefunds, text, dateShort, dayLessons,
+             told, toldNames, names, cardRefunds, cardCount, directCount, unpaidNames
+    }
+
+    public init(dayText: String, lessons: Int, campDays: Int, items: [Item], directRefunds: [DirectRefund], text: String,
+                dateShort: String?, dayLessons: [Lesson]?, told: Int?, toldNames: [String]?, names: [String]?,
+                cardRefunds: CardRefunds?, cardCount: Int?, directCount: Int?, unpaidNames: [String]?) {
+        self.dayText = dayText
+        self.lessons = lessons
+        self.campDays = campDays
+        self.items = items
+        self.directRefunds = directRefunds
+        self.text = text
+        self.dateShort = dateShort
+        self.dayLessons = dayLessons
+        self.told = told
+        self.toldNames = toldNames
+        self.names = names
+        self.cardRefunds = cardRefunds
+        self.cardCount = cardCount
+        self.directCount = directCount
+        self.unpaidNames = unpaidNames
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        dayText = (try? c.decodeIfPresent(String.self, forKey: .dayText)) ?? ""
+        let count = (try? c.decodeIfPresent(Int.self, forKey: .lessons)) ?? nil
+        let lines = (try? c.decodeIfPresent([Lesson].self, forKey: .lessons)) ?? nil
+            ?? (try? c.decodeIfPresent([Lesson].self, forKey: .dayLessons)) ?? nil
+        lessons = count ?? lines?.count ?? 0
+        dayLessons = lines
+        campDays = (try? c.decodeIfPresent(Int.self, forKey: .campDays)) ?? 0
+        items = (try? c.decodeIfPresent([Item].self, forKey: .items)) ?? []
+        directRefunds = (try? c.decodeIfPresent([DirectRefund].self, forKey: .directRefunds)) ?? []
+        text = (try? c.decodeIfPresent(String.self, forKey: .text)) ?? ""
+        dateShort = (try? c.decodeIfPresent(String.self, forKey: .dateShort)) ?? nil
+        told = (try? c.decodeIfPresent(Int.self, forKey: .told)) ?? nil
+        toldNames = (try? c.decodeIfPresent([String].self, forKey: .toldNames)) ?? nil
+        names = (try? c.decodeIfPresent([String].self, forKey: .names)) ?? nil
+        cardRefunds = (try? c.decodeIfPresent(CardRefunds.self, forKey: .cardRefunds)) ?? nil
+        cardCount = (try? c.decodeIfPresent(Int.self, forKey: .cardCount)) ?? nil
+        directCount = (try? c.decodeIfPresent(Int.self, forKey: .directCount)) ?? nil
+        unpaidNames = (try? c.decodeIfPresent([String].self, forKey: .unpaidNames)) ?? nil
+    }
 }
 
 public struct DayCancelDone: Decodable, Sendable, Equatable {
@@ -557,6 +623,20 @@ public struct PlayersAdded: Decodable, Sendable, Equatable {
     public struct Result: Decodable, Sendable, Equatable {
         public let sessionId: String
         public let status: String
+        public let bookingId: String?
+        public let startsAt: String?
+        public let priceCents: Int?
+
+        private enum Keys: String, CodingKey { case sessionId, status, bookingId, startsAt, priceCents }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: Keys.self)
+            sessionId = try c.decode(String.self, forKey: .sessionId)
+            status = try c.decode(String.self, forKey: .status)
+            bookingId = (try? c.decodeIfPresent(String.self, forKey: .bookingId)) ?? nil
+            startsAt = (try? c.decodeIfPresent(String.self, forKey: .startsAt)) ?? nil
+            priceCents = (try? c.decodeIfPresent(Int.self, forKey: .priceCents)) ?? nil
+        }
     }
 
     public let added: Int

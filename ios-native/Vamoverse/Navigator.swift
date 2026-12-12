@@ -191,7 +191,7 @@ struct LinkDestination: View {
         case .sessionFromFind(let id): SessionScreen(sessionId: id, entry: .find)
         case .booking(let id, let token): BookingScreen(bookingId: id, token: token)
         case .messages: MessagesScreen()
-        case .conversation(let id): ConversationScreen(threadId: id)
+        case .conversation(let id, let anchor): ConversationScreen(threadId: id, anchorMessageId: anchor)
         case .settings: MeScreen(account: account)
         case .settingsHub: SettingsScreen(store: navigator.meStore)
         case .help: HelpScreen()
@@ -243,9 +243,10 @@ struct LinkDestination: View {
         case .newEvent(let kind, let date): EventFormScreen(eventId: nil, kind: kind, date: date)
         case .editEvent(let id): EventFormScreen(eventId: id)
         case .manageEvent(let id, let tab): if tab == "signups" { EventSignupsScreen(eventId: id) } else { EventManageScreen(eventId: id) }
-        case .event(let id, _, let partner): EventScreen(eventId: id, partnerCode: partner)
+        case .event(let id, let option, let partner): EventScreen(eventId: id, optionId: option, partnerCode: partner)
         case .registration(let id, let token): RegistrationScreen(registrationId: id, token: token)
         case .eventAttendance(let eventId, let dayId): EventAttendanceScreen(eventId: eventId, dayId: dayId)
+        case .eventDay(let eventId, let dayId): EventDayScreen(eventId: eventId, dayId: dayId)
         case .calendar: CalendarScreen()
         case .draw(let eventId, let optionId): DrawScreen(eventId: eventId, optionId: optionId)
         case .onboarding, .web:

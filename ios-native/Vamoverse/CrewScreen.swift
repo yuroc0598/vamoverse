@@ -64,7 +64,6 @@ struct StudentsScreen: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 chip("All", id: "students.filter.all", selected: groupId == nil && filter == .all) { filter = .all; groupId = nil }
-                chip("Not paid", id: "students.filter.notPaid", selected: groupId == nil && filter == .notPaid) { filter = .notPaid; groupId = nil }
                 if let first = chips.first {
                     chip(first.title, id: "students.filter.group", selected: groupId == first.id) { filter = .all; groupId = first.id }
                 }
@@ -270,6 +269,7 @@ private struct InviteContent: View {
     @State private var preview: ImportPreview?
     @State private var phoneName = ""
     @State private var phone = ""
+    @State private var phoneBoxFocused = false
     @State private var sendingPhone = false
     @State private var phoneError: String?
     @State private var resending: String?
@@ -311,7 +311,7 @@ private struct InviteContent: View {
             } }
 
             Section {
-                FormField("Phone number", text: $phone, keyboard: .phonePad, contentType: .telephoneNumber, identifier: "invite.phone.number")
+                FormField("Phone number", text: $phone, keyboard: .phonePad, contentType: .telephoneNumber, identifier: "invite.phone.number", tapFocus: $phoneBoxFocused)
                 if let phoneError { Text(phoneError).font(.caption).foregroundStyle(SagePaint.error).accessibilityIdentifier("invite.phone.error") }
                 FormField("Name (optional)", text: $phoneName, contentType: .name, capitalization: .words, identifier: "invite.phone.name")
                 Button(sendingPhone ? "Saving…" : "Send") { endEditingThen { Task { await invitePhone() } } }
@@ -515,6 +515,17 @@ private struct MoreCardTopKey: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
+private extension View {
+    @ViewBuilder
+    func hideSystemLinkIndicator() -> some View {
+        if #available(iOS 18.4, *) {
+            self.navigationLinkIndicatorVisibility(.hidden)
+        } else {
+            self
+        }
+    }
+}
+
 private struct ClientRow: View {
     let client: Client
     let timeZone: String
@@ -535,6 +546,7 @@ private struct ClientRow: View {
         } else {
             NavigationLink(value: AppLink.student(id: client.playerId)) { content }
                 .buttonStyle(.plain)
+                .hideSystemLinkIndicator()
                 .listRowSeparator(.hidden)
                 .accessibilityAddTraits(.isLink)
                 .accessibilityIdentifier("student.\(client.playerName)")

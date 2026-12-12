@@ -6,8 +6,9 @@ import type { PayMethod } from '@/lib/pay-methods'
 import { processingFeeSql } from '@/lib/fees'
 import { payOptionsFor, type PayOption } from '../payments/payhow'
 import { maybeOne, type Db } from '../../db'
+import { businessNow } from '../../business-clock'
 import { fail } from '../../errors'
-import { ageOn, hasLevel, type Player, type PlayerView } from '../users/players'
+import { ageOn, effectiveBirthDate, hasLevel, type Player, type PlayerView } from '../users/players'
 import type { Actor } from '../users/accounts'
 import {
   REG_OPEN_SQL, REG_SEAT_SQL, eventSpan, getEventRow, refundRuleLabel, type EventKind, type EventLevelLimit,
@@ -101,10 +102,10 @@ const OPTION_SEATS_SQL = `(SELECT count(*) FROM event_registrations r WHERE r.op
 export async function listDays(db: Db, eventId: string): Promise<EventDayView[]> {
   return db.query<EventDayView>(
     `SELECT d.id, d.date::text AS date, d.starts_at AS "startsAt", d.ends_at AS "endsAt", d.status, d.cancel_reason AS "cancelReason",
-       (d.status = 'scheduled' AND d.starts_at > now()) AS "canCancel",
+       (d.status = 'scheduled' AND d.starts_at > $2::timestamptz) AS "canCancel",
        ARRAY(SELECT skill FROM event_day_focus f WHERE f.event_day_id = d.id ORDER BY ${SKILL_ORDER_SQL}) AS skills,
        ${DAY_SEATS_SQL} AS "seatsTaken"
-     FROM event_days d WHERE d.event_id = $1 ORDER BY d.date`, [eventId])
+     FROM event_days d WHERE d.event_id = $1 ORDER BY d.date`, [eventId, businessNow()])
 }
 
 type DivisionGender = 'boys' | 'girls' | 'men' | 'women' | 'mixed' | 'open'
@@ -216,7 +217,7 @@ export async function currentWaiver(db: Db, eventId: string) {
     `SELECT id, version, body, created_at AS "createdAt" FROM event_waivers WHERE event_id = $1 ORDER BY version DESC LIMIT 1`, [eventId])
 }
 
-export function signupState(e: Pick<EventRow, 'status' | 'signupDeadline'>, firstStartsAt: Date | null, now = Date.now()): { open: boolean; reason: 'not_published' | 'cancelled' | 'deadline_passed' | 'started' | null } {
+export function signupState(e: Pick<EventRow, 'status' | 'signupDeadline'>, firstStartsAt: Date | null, now = businessNow().getTime()): { open: boolean; reason: 'not_published' | 'cancelled' | 'deadline_passed' | 'started' | null } {
   if (e.status === 'cancelled') return { open: false, reason: 'cancelled' }
   if (e.status !== 'published') return { open: false, reason: 'not_published' }
   if (!firstStartsAt || new Date(firstStartsAt).getTime() <= now) return { open: false, reason: 'started' }
@@ -354,8 +355,9 @@ export function eligibilityFor(e: LimitSource & Partial<Pick<Limits, 'gender' | 
   if (genders && !genders.includes(player.gender)) return no('gender')
   if (!hasLevel(player) && (e.levelSystem || e.levelTiers?.length)) return no('rating_or_tier_missing')
   if ((e.ageMin !== null || e.ageMax !== null) && opts.ageOnDate) {
-    if (!player.birthDate) return no(e.ageMin !== null ? 'too_young' : 'too_old')
-    const age = ageOn(player.birthDate, opts.ageOnDate)
+    const born = effectiveBirthDate(player)
+    if (!born) return no(e.ageMin !== null ? 'too_young' : 'too_old')
+    const age = ageOn(born, opts.ageOnDate)
     const range = e.ageMin !== null && e.ageMax !== null ? `${e.ageMin}–${e.ageMax}` : e.ageMin !== null ? ATTEND_COPY.andUp.replace('{min}', String(e.ageMin)) : ATTEND_COPY.andUnder.replace('{max}', String(e.ageMax))
     const ageText = ATTEND_COPY.age.replace('{name}', player.displayName.trim().split(/\s+/)[0] || player.displayName).replace('{age}', String(age)).replace('{what}', opts.what ?? 'camp').replace('{range}', range)
     if (e.ageMin !== null && age < e.ageMin) return { ...no('too_young'), message: ageText }
@@ -384,7 +386,7 @@ export function eligibilityFor(e: LimitSource & Partial<Pick<Limits, 'gender' | 
 
 export interface RegistrationView {
   id: string; eventId: string; optionId: string; optionLabel: string; playerId: string | null; playerName: string
-  status: 'held' | 'confirmed' | 'waitlisted' | 'offered' | 'cancelled' | 'expired' | 'declined' | 'withdrawn'
+  status: 'held' | 'confirmed' | 'waitlisted' | 'offered' | 'cancelled' | 'expired' | 'declined' | 'withdrawn' | 'invited'
   payMethod: PayMethod | null; priceCents: number; processingFeeCents: number; paymentStatus: string; holdExpiresAt: Date | null; offerExpiresAt: Date | null
   waitlistedAt: Date | null; waiverVersion: number | null; photoConsent: boolean; createdAt: Date
 }

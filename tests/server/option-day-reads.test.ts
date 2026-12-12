@@ -17,8 +17,8 @@ const OPTION_ONLY: Record<string, { tokens: string[]; why: string }> = {
   },
   'src/server/modules/events/views.ts': { tokens: ['o.day_ids'], why: 'listOptions returns an option’s own days; its seatsLeft is computed from the per-day seatsTaken that follows the registration expression' },
   'src/server/modules/events/registrations.ts': {
-    tokens: ['o.day_ids', 'r.day_ids', 'r.day_ids'],
-    why: 'admitSize is the option-level waitlist cap (a chosen-day registration is never waitlisted); the two r.day_ids are refuseSelectedDayCancellation reading the registration column',
+    tokens: ['day_ids', 'o.day_ids', 'r.day_ids', 'r.day_ids'],
+    why: 'admitSize is the option-level waitlist cap (a chosen-day registration is never waitlisted); the two r.day_ids are refuseSelectedDayCancellation reading the registration column; the bare day_ids is cancelSignupDay persisting the remaining days after a per-day cancel (CTO 206)',
   },
 }
 
@@ -40,7 +40,7 @@ describe('every remaining day_ids read in the source is a named option-only exce
     const users = outside.filter((file) => readFileSync(file, 'utf8').includes('regDaysSql('))
     expect(users.sort()).toEqual([
       'src/server/modules/availability/derive.ts', 'src/server/modules/bookings/everyone-came.ts', 'src/server/modules/calendar/coach.ts', 'src/server/modules/calendar/feed.ts', 'src/server/modules/calendar/list.ts', 'src/server/modules/calendar/todo-list.ts',
-      'src/server/modules/clients/clients.ts', 'src/server/modules/payments/claims-list.ts', 'src/server/modules/payments/ledger.ts', 'src/server/modules/payments/order-status.ts',
+      'src/server/modules/clients/clients.ts', 'src/server/modules/messaging/group-events.ts', 'src/server/modules/payments/claims-list.ts', 'src/server/modules/payments/ledger.ts', 'src/server/modules/payments/order-status.ts',
       'src/server/modules/payments/to-pay.ts', 'src/server/modules/progress/progress.ts', 'src/server/modules/schedule/day-cancel.ts',
     ])
   })

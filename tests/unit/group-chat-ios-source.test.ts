@@ -12,7 +12,7 @@ describe('iOS pin strip and full pinned record show the projected author', () =>
     expect(bar.indexOf('RecordAvatar(author: pin.author, size: GroupLookSpec.pinAvatarSize)')).toBeLessThan(bar.indexOf('Text(pin.displayText)'))
     expect(bar).toContain('.accessibilityLabel("\\(pin.label): \\(pin.displayString)")')
     expect(bar).toContain('GroupDetailsCopy.nextPin(index: shown, count: count)')
-    const full = details.slice(details.indexOf('struct PinnedMessageScreen'), details.indexOf('struct AnchoredMessagesScreen'))
+    const full = details.slice(details.indexOf('struct PinnedMessageScreen'), details.indexOf('struct PinBarView'))
     expect(full).toContain('RecordAvatar(author: record.author, size: 32)')
     expect(full.indexOf('RecordAvatar(author: record.author, size: 32)')).toBeLessThan(full.indexOf('Text(record.author.label)'))
     expect(full).toContain('Button(GroupDetailsCopy.backToChat) { dismiss() }')
@@ -38,15 +38,14 @@ describe('the Announcement label sits inside the group bubble on Web and iOS', (
   const page = readFileSync('src/app/(app)/messages/[id]/page.tsx', 'utf8')
   const model = readFileSync('ios-native/VamoKit/Sources/VamoKit/PlayerModels.swift', 'utf8')
 
-  it('renders the same label in the thread bubble and the anchored window, above the text and inside the bubble, with mention styling and the pin menu untouched', () => {
+  it('renders the same label in the thread bubble, above the text and inside the bubble, with mention styling and the pin menu untouched', () => {
     const bubble = inbox.slice(inbox.indexOf('private func bubble(_ message: ChatMessage, threadKind: String)'), inbox.indexOf('private func avatar(_ message: ChatMessage'))
     expect(bubble).toContain('VStack(alignment: .leading, spacing: 2) {\n                    if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(EP.ink) }\n                    groupBubbleBody(message)\n                }\n                    .padding(.horizontal, 12).padding(.vertical, 8)\n                    .chatBubbleOrAnnouncementLook(mine: message.mine, announcement: message.isAnnouncement)\n                    .contextMenu { pinMenu(message) }')
     const content = inbox.slice(inbox.indexOf('private func bubbleContent(_ message: ChatMessage)'), inbox.indexOf('private func avatar(_ message: ChatMessage'))
     expect(content).toContain('if message.isAnnouncement {\n            VStack(alignment: .leading, spacing: GroupLookSpec.announcementLabelGap) {\n                AnnouncementLabel()\n                Text(message.displayText)\n            }\n        } else {\n            Text(message.displayText)\n        }')
-    const anchored = details.slice(details.indexOf('private func bubble(_ message: ChatMessage, anchor: Bool)'), details.indexOf('private func load() async', details.indexOf('struct AnchoredMessagesScreen')))
-    expect(anchored).toContain('if message.isAnnouncement {')
-    expect(anchored.indexOf('AnnouncementLabel()')).toBeLessThan(anchored.indexOf('Text(message.displayText)'))
-    expect(anchored).toContain('} else {\n                    Text(message.displayText)\n                }')
+    const label = details.slice(details.indexOf('struct AnnouncementLabel: View {'), details.indexOf('struct RecordAvatar: View {'))
+    expect(label).toContain('Text(GroupDetailsCopy.announcementLabel)')
+    expect(label.indexOf('Text(GroupDetailsCopy.announcementLabel)')).toBeLessThan(label.indexOf('.accessibilityIdentifier("message.announcementLabel")'))
     expect(details).toContain('Text(GroupDetailsCopy.announcementLabel)')
     expect(details).toContain('.accessibilityIdentifier("message.announcementLabel")')
   })
@@ -67,7 +66,7 @@ describe('the Announcement label sits inside the group bubble on Web and iOS', (
 })
 
 describe('iOS Details lists the projected members', () => {
-  it('renders Members from the existing groupDetails projection with its own count, truncation footer and no tap, lookup or Photos', () => {
+  it('renders Members from the existing groupDetails projection with its own count, truncation footer and a photo button per tappable member', () => {
     const body = details.slice(details.indexOf('private func content('), details.indexOf('private func fact('))
     const members = body.slice(body.indexOf('ForEach(Array(details.members.enumerated())'))
     expect(body.indexOf('details.announce')).toBeLessThan(body.indexOf('ForEach(Array(details.members.enumerated())'))
@@ -76,7 +75,8 @@ describe('iOS Details lists the projected members', () => {
     expect(members).toContain('Text(member.me ? GroupDetailsCopy.you : GroupDetailsCopy.coach).font(.caption).foregroundStyle(SagePaint.secondaryText)')
     expect(members).toContain('Text(GroupMembers.heading(details)).accessibilityIdentifier("details.members.heading")')
     expect(members).toContain('if let footer = GroupMembers.footer(details) { Text(footer).epText(.secondary).accessibilityIdentifier("details.members.footer") }')
-    expect(members).not.toMatch(/Button|NavigationLink|onTapGesture|session\.api|\.run\(|Photos/)
+    expect(members).toContain('memberRow(index: index, member: member)')
+    expect(members).not.toMatch(/NavigationLink|onTapGesture|session\.api|\.run\(|Photos/)
     expect(records).toContain('public static func members(_ count: Int) -> String { "Members · \\(count)" }')
     expect(records).toContain('if details.membersTruncated && hosts == details.members.count { return nil }')
     expect(records).toContain('return details.memberCount + hosts')
@@ -93,7 +93,7 @@ describe('the pinned record freezes its opening context and also needs the live 
     expect(bar).toContain('.navigationDestination(isPresented: $presented) {')
     expect(bar).toContain('PinnedMessageScreen(record: GroupRecords.pin(withId: id, in: pins), accepts: { context.accepts(current()) && stillShown() })')
     expect(bar).not.toContain('NavigationLink')
-    const full = details.slice(details.indexOf('struct PinnedMessageScreen'), details.indexOf('struct AnchoredMessagesScreen'))
+    const full = details.slice(details.indexOf('struct PinnedMessageScreen'), details.indexOf('struct PinBarView'))
     expect(full).toContain('let record: PinRecord?')
     expect(full).toContain('if let record, accepts() { content(record) } else { Color.clear.onAppear { dismiss() } }')
   })
@@ -133,7 +133,7 @@ describe('iOS group Settings wires only the existing member and coach controls t
     expect(screen).toContain('let recover: @MainActor (GroupContext) async -> Bool\n    let reconcile: @MainActor (GroupContext) async -> Void')
     expect(screen).toContain('if thread.coach == true, denied { recoveryRows }')
     expect(screen).toContain('.accessibilityIdentifier("group.settings.recoveryFailed")')
-    expect(screen).toContain('private func tap(_ wanted: Bool) {\n        guard !working else { return }')
+    expect(screen).toContain('SwitchButton(on: muteFlip.shown)')
     expect(inbox).toContain('context: { currentContext() }, recover: { await refreshAccepted(initiatedBy: $0) }) { initiating in await refresh(initiatedBy: initiating) }')
     const accepted = inbox.slice(inbox.indexOf('private func refreshAccepted(initiatedBy'), inbox.indexOf('private func refreshResult(initiatedBy'))
     expect(accepted).toContain('let accepted = await refreshResult(initiatedBy: initiating)\n        return accepted && initiating.accepts(currentContext())')
@@ -157,25 +157,26 @@ describe('iOS group Settings wires only the existing member and coach controls t
   })
 
   it('opens each confirmation with the tapped viewer, thread and generation, and cancels or clears it when the scope, the membership or the capability changes', () => {
-    expect(screen).toContain('@State private var showIntent: ShowIntent?')
-    expect(screen).toContain('@State private var leaveIntent: GroupContext?')
-    expect(screen).toContain('let tapped = context()\n        guard tapped.userId != nil, !writesBusy, GroupChat.canDispatchShowName(wanted, membership: loaded) else { return }')
-    expect(screen).toContain('showIntent = ShowIntent(context: tapped, warning: warning)')
-    expect(screen).toContain('Button(role: .destructive) { leaveIntent = context() } label: {')
-    expect(screen).toContain('titleVisibility: .visible, presenting: showIntent) { intent in')
-    expect(screen).toContain('titleVisibility: .visible, presenting: leaveIntent) { intended in')
-    expect(screen).toContain('Button(GroupChatCopy.leaveConfirmButton, role: .destructive) { Task { await leave(intended: intended) } }')
-    expect(screen.match(/Button\("Cancel", role: \.cancel\) \{\}/g)).toHaveLength(2)
+    expect(screen).toContain('@State private var confirm: GroupConfirm?')
+    expect(screen).toContain('let tapped = context()\n        guard tapped.userId != nil, !working, GroupChat.canDispatchShowName(wanted, membership: loaded) else { return }')
+    expect(screen).toContain('confirm = .showName(ShowIntent(context: tapped, warning: warning))')
+    expect(screen).toContain('Button(role: .destructive) { if enabled { confirm = .leave(context()) } } label: {')
+    expect(screen).toContain('titleVisibility: .visible, presenting: confirm) { item in')
+    expect(screen).toContain('Button(confirmAction, role: .destructive) { Task { await go(item) } }')
+    expect(screen.match(/Button\("Cancel", role: \.cancel\)/g)).toHaveLength(1)
     expect(screen).toContain('.onChange(of: context()) { _, _ in clearIntents(); push = nil; mode = nil; modeFor = nil }')
     expect(screen).toContain('.onChange(of: loadedMembership) { _, _ in clearIntents() }')
-    expect(screen).toContain('showIntent = nil\n        leaveIntent = nil')
+    expect(screen).toContain('private func clearIntents() {\n        confirm = nil\n    }')
   })
 
   it('rechecks the intended scope and the latest eligibility immediately before every write, never overlaps the Mute machine, and ignores a stale completion', () => {
     expect(screen).toContain('private var writesBusy: Bool { working || machine.activeID != nil }')
-    expect(screen).toContain('.disabled(machine.activeID != nil || working)')
-    expect(screen).toContain('guard intended.userId != nil, intended.accepts(context()), !denied, !writesBusy, GroupChat.canDispatchShowName(show, confirmedWarning: warning, membership: loadedMembership) else { return }')
-    expect(screen).toContain('Button(GroupChatCopy.showNameConfirmButton) { Task { await setShowName(true, intended: intent.context, warning: intent.warning) } }')
+    expect(screen).not.toContain('.disabled(machine.activeID != nil || working)')
+    expect(screen).toContain('guard muteFlip.begin(want: wanted) else { return }')
+    expect(screen).toContain('guard showFlip.begin(want: show) else { return }')
+    expect(screen).toContain('GroupChat.canDispatchShowName(show, confirmedWarning: warning, membership: loadedMembership) else {')
+    expect(screen).toContain('if intended.accepts(context()) { toasts.warn(GroupChatCopy.notApplied) }')
+    expect(screen).toContain('await setShowName(true, intended: intent.context, warning: intent.warning)')
     expect(screen).toContain('guard intended.userId != nil, intended.accepts(context()), !denied, !writesBusy, GroupChat.canDispatchLeave(thread, membership: loadedMembership) else { return }')
     expect(screen).toContain('guard intended.userId != nil, intended.accepts(context()), live(), !denied, !writesBusy, GroupChat.canDispatchMode(thread, value: value, shown: shownMode) else { return }')
     const send = screen.slice(screen.indexOf('private func dispatch<T>'), screen.indexOf('private func setShowName'))
@@ -185,7 +186,7 @@ describe('iOS group Settings wires only the existing member and coach controls t
     for (const effect of ['toasts.success(GroupChatCopy.saved)\n        await loadMembership()', 'toasts.success(GroupChatCopy.left)', 'mode = result.mode']) {
       const at = screen.indexOf(effect)
       expect(at).toBeGreaterThan(-1)
-      expect(screen.slice(Math.max(0, at - 90), at)).toContain('guard !Task.isCancelled, intended.accepts(context()) else { return }')
+      expect(screen.slice(Math.max(0, at - 90), at)).toContain('guard !Task.isCancelled, intended.accepts(context()) else { return')
     }
     expect(send).toContain('if GroupChat.isDenial(error) { clearMembership() } else { toasts.error(error) }')
     expect(screen).toContain('try await session.api.run(.messagesSetShowName, ShowNameInput(threadId: threadId, show: show))')
@@ -277,5 +278,27 @@ describe('iOS direct thread header shows the handle and a 59 Book pill (frames 1
     const row = inbox.slice(inbox.indexOf('private func clusterRow('), inbox.indexOf('private func requestInvite('))
     expect(row).toContain('.frame(minWidth: 59, minHeight: 42)')
     expect(row).toContain('accessibilityIdentifier("conversation.book")')
+  })
+})
+
+describe('iOS announcement row tap opens the group thread anchored on the message, not the bubbles screen', () => {
+  const inbox = readFileSync('ios-native/Vamoverse/InboxScreens.swift', 'utf8')
+  const navigator = readFileSync('ios-native/Vamoverse/Navigator.swift', 'utf8')
+  const link = readFileSync('ios-native/VamoKit/Sources/VamoKit/AppLink.swift', 'utf8')
+
+  it('routes the Details row to the conversation link with the jump target as anchor', () => {
+    expect(details).toContain('navigator.open(.conversation(id: threadId, anchor: target), isProvider: session.account?.isProvider ?? false)')
+    expect(details).not.toContain('AnchoredMessagesScreen')
+    expect(details).not.toContain('push = .anchor(')
+    expect(link).toContain('case conversation(id: String, anchor: String? = nil)')
+    expect(navigator).toContain('case .conversation(let id, let anchor): ConversationScreen(threadId: id, anchorMessageId: anchor)')
+  })
+
+  it('centers the anchored message in the live thread, loading its window when it is not in the latest read', () => {
+    expect(inbox).toContain('var anchorMessageId: String? = nil')
+    expect(inbox).toContain('proxy.scrollTo(anchor, anchor: .center)')
+    expect(inbox).toContain('.messagesReadAround, ReadAroundInput(threadId: threadId, messageId: anchor)')
+    expect(inbox).toContain('merged.sort { $0.createdAt < $1.createdAt }')
+    expect(inbox).not.toContain('AnchoredMessagesScreen')
   })
 })

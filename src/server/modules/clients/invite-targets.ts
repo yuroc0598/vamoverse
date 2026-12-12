@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
+import { businessNow } from '../../business-clock'
 import { checkEligibility } from '../bookings/eligibility'
 import { SEAT_SQL } from '../bookings/status'
 import { isConnected } from '../connections/connections'
@@ -62,11 +63,11 @@ async function groupTargets(db: Db, providerId: string, player: NonNullable<Awai
   const rows = await db.query<{ offeringId: string; title: string; weekdays: number[] | null; startTime: string; sessionId: string }>(
     `SELECT o.id AS "offeringId", o.title, o.repeat_weekdays AS weekdays, o.start_time::text AS "startTime", ns.id AS "sessionId"
      FROM offerings o
-     JOIN LATERAL (SELECT s.id, s.starts_at FROM sessions s WHERE s.offering_id = o.id AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at LIMIT 1) ns ON true
+     JOIN LATERAL (SELECT s.id, s.starts_at FROM sessions s WHERE s.offering_id = o.id AND s.status = 'scheduled' AND s.starts_at > $3::timestamptz ORDER BY s.starts_at LIMIT 1) ns ON true
      WHERE o.provider_id = $1 AND o.status = 'active' AND o.kind IN ('group', 'semi_private')
        AND NOT EXISTS (SELECT 1 FROM bookings b JOIN sessions bs ON bs.id = b.session_id
-         WHERE b.offering_id = o.id AND b.player_id = $2 AND b.status IN ('confirmed','invited','requested','held') AND bs.starts_at > now())
-     ORDER BY ns.starts_at, o.id LIMIT 50`, [providerId, player.id])
+         WHERE b.offering_id = o.id AND b.player_id = $2 AND b.status IN ('confirmed','invited','requested','held') AND bs.starts_at > $3::timestamptz)
+     ORDER BY ns.starts_at, o.id LIMIT 50`, [providerId, player.id, businessNow()])
   const out: InviteTargets['groups'] = []
   for (const r of rows) {
     const session = await getSession(db, r.sessionId)

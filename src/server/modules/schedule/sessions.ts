@@ -1,12 +1,15 @@
 import { z } from 'zod'
-import { addDays, formatDateTime, zonedParts, zonedToUtc } from '@/lib/time'
+import { addDays, formatDateTime, todayIn, zonedParts, zonedToUtc } from '@/lib/time'
 import { coachSeatsLabel, ERROR_REASONS, MOVE_COPY, queueText, ROSTER_STATUS_LABELS, SERIES_GAP_COPY, SESSION_STATUS_COPY } from '@/lib/format'
 import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
 import { isoDate, optionalText, sessionPrice, wallTime } from '../../schemas'
-import { OPEN_STATUSES, SEAT_SQL } from '../bookings/status'
+import { OPEN_SQL, OPEN_STATUSES, SEAT_SQL } from '../bookings/status'
 import { businessNow } from '../../business-clock'
 import { inviteText, sessionWho } from './series-status'
+import { generateSessions, getOffering, requireOwnOffering } from './offerings'
+import { GENERATION_HORIZON_DAYS } from './recurrence'
+import { getCourt } from '../providers/courts'
 import { cancelConfirmText, rainOutConfirmText } from '../bookings/confirm-texts'
 import type { LevelSystem, OfferingKind, Tier } from '@/lib/format'
 import { focusView, sessionFocus, type EditableFocus } from '../progress/progress'
@@ -146,7 +149,7 @@ export async function listProviderSessions(db: Db, providerId: string, from: Dat
 }
 
 export async function listOfferingSessions(db: Db, offeringId: string): Promise<(SessionView & { whoText: string | null; statusLabel: string | null })[]> {
-  const rows = await db.query<SessionView>(`${SESSION_SELECT} WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.ends_at > now() ORDER BY s.starts_at`, [offeringId])
+  const rows = await db.query<SessionView>(`${SESSION_SELECT} WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.ends_at > $2::timestamptz ORDER BY s.starts_at`, [offeringId, businessNow()])
   const who = await sessionWho(db, rows.map((r) => r.id))
   return rows.map((r) => ({ ...r, whoText: who.get(r.id) ?? null, statusLabel: sessionStatusLabel(r) }))
 }
@@ -173,10 +176,10 @@ export async function listPublicSessions(db: Db, providerId: string, days = 28):
   return db.query<SessionView>(
     `${SESSION_SELECT}
      WHERE s.provider_id = $1 AND s.status = 'scheduled' AND o.status = 'active' AND o.visibility = 'public'
-       AND s.starts_at > now() AND s.starts_at < now() + make_interval(days => $2)
+       AND s.starts_at > $3::timestamptz AND s.starts_at < $3::timestamptz + make_interval(days => $2)
        AND ${COACH_FREE_SQL}
      ORDER BY s.starts_at`,
-    [providerId, days])
+    [providerId, days, businessNow()])
 }
 
 export type MySessionState = 'booked' | 'invited' | 'waitlisted' | 'requested'
@@ -225,22 +228,75 @@ export const sessionUpdateInput = z.object({
   note: optionalText(500).optional(),
   courtStatus: z.enum(['unknown', 'walk_up', 'booked', 'needs_booking']).optional(),
   courtConfirmation: optionalText(120).optional(),
+  courtId: z.string().optional(),
+  repeat: z.enum(['once', 'every_week']).optional(),
   allowOverlap: z.boolean().default(false),
   removeEmpty: z.boolean().default(false),
 })
 
-export async function updateSession(db: Db, providerId: string, input: z.output<typeof sessionUpdateInput>, opts: { allowMove?: boolean } = {}): Promise<{ session: SessionView; moved: boolean }> {
+const OPEN_BOOKING_SQL = `SELECT 1 FROM bookings WHERE session_id = $1 AND status = ANY($2)`
+
+async function requireOpenSession(db: Db, sessionId: string): Promise<void> {
+  if (await maybeOne(db, OPEN_BOOKING_SQL, [sessionId, OPEN_STATUSES])) {
+    throw fail.conflict('This session has bookings, so its court and repeat can’t be changed here.', { reason: 'has_bookings' })
+  }
+}
+
+async function requireOpenSeries(db: Db, offeringId: string): Promise<void> {
+  const booked = await db.query<{ id: string }>(
+    `SELECT s.id FROM sessions s WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.starts_at > $2::timestamptz
+     AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status IN ${OPEN_SQL}) ORDER BY s.starts_at`, [offeringId, businessNow()])
+  if (booked.length) throw fail.conflict('This series has bookings, so its repeat can’t be changed here.', { reason: 'series_has_bookings', count: booked.length })
+}
+
+export async function updateSession(db: Db, providerId: string, input: z.output<typeof sessionUpdateInput>, opts: { allowMove?: boolean } = {}): Promise<{ session: SessionView; moved: boolean; repeat: 'once' | 'every_week'; futureSessions: number; courtId: string | null }> {
   const current = await requireOwnSession(db, providerId, input.sessionId)
   if (current.status !== 'scheduled') throw fail.conflict('This session is no longer scheduled.')
-  if (current.started) throw fail.conflict('This session has started, so it can’t be changed.', { reason: 'session_started' })
+  if (new Date(current.startsAt).getTime() <= businessNow().getTime()) throw fail.conflict('This session has started, so it can’t be changed.', { reason: 'session_started' })
   if (input.priceCents && !current.methods.length) throw fail.badRequest('Choose the ways to pay for the series first.', { reason: 'no_payment_method' })
   if (input.priceCents === 0 && current.methods.length) throw fail.badRequest(ERROR_REASONS.price_required, { reason: 'price_required' })
+  if (input.courtId !== undefined || input.repeat !== undefined) {
+    if (current.seatsTaken > 0) {
+      throw fail.conflict('This session has bookings, so its court and repeat can’t be changed here.', { reason: 'has_bookings' })
+    }
+    await requireOpenSession(db, current.id)
+  }
+  const offering = (input.courtId !== undefined || input.repeat !== undefined) ? await requireOwnOffering(db, providerId, current.offeringId) : null
+  if (input.courtId !== undefined) {
+    if (!(await getCourt(db, providerId, input.courtId))) throw fail.notFound('Court')
+    if (offering!.courtId !== input.courtId) {
+      await db.query(`UPDATE offerings SET court_id = $2, updated_at = now() WHERE id = $1`, [offering!.id, input.courtId])
+    }
+  }
+  if (input.repeat !== undefined) {
+    if (offering!.slotsPerDay !== 1) throw fail.badRequest('Only single sessions can change repeat here.', { reason: 'series_not_supported' })
+    const was = offering!.repeatWeekdays?.length ? 'every_week' : 'once'
+    if (input.repeat !== was) {
+      await requireOpenSeries(db, offering!.id)
+      if (input.repeat === 'every_week') {
+        const local = zonedParts(new Date(current.startsAt), offering!.timezone)
+        const weekday = new Date(`${local.date}T12:00:00Z`).getUTCDay()
+        await db.query(
+          `UPDATE offerings SET repeat_weekdays = $2, repeat_every_weeks = 1, start_date = $3, start_time = $4, updated_at = now() WHERE id = $1`,
+          [offering!.id, [weekday], local.date, local.time.slice(0, 5)])
+        const next = (await getOffering(db, offering!.id))!
+        const today = todayIn(next.timezone, businessNow())
+        const created = await generateSessions(db, next, today, addDays(today, GENERATION_HORIZON_DAYS))
+        if (!created) throw fail.badRequest('That schedule has no upcoming dates. Check the start date and end date.', { reason: 'no_upcoming_dates' })
+      } else {
+        await db.query(
+          `UPDATE sessions SET status = 'cancelled', series_cancel = true, updated_at = now()
+           WHERE offering_id = $1 AND id <> $2 AND status = 'scheduled' AND starts_at > $3::timestamptz`, [offering!.id, current.id, businessNow()])
+        await db.query(`UPDATE offerings SET repeat_weekdays = NULL, updated_at = now() WHERE id = $1`, [offering!.id])
+      }
+    }
+  }
   const local = zonedParts(new Date(current.startsAt), current.timezone)
   const startsAt = zonedToUtc(input.date ?? local.date, input.startTime ?? local.time, current.timezone)
   const duration = input.durationMinutes ?? Math.round((new Date(current.endsAt).getTime() - new Date(current.startsAt).getTime()) / 60_000)
   const endsAt = new Date(startsAt.getTime() + duration * 60_000)
   const moved = startsAt.getTime() !== new Date(current.startsAt).getTime() || endsAt.getTime() !== new Date(current.endsAt).getTime()
-  if (moved && startsAt.getTime() <= Date.now()) throw fail.badRequest('Pick a time in the future.')
+  if (moved && startsAt.getTime() <= businessNow().getTime()) throw fail.badRequest('Pick a time in the future.')
   if (moved && !opts.allowMove && await maybeOne(db, `SELECT 1 FROM bookings WHERE session_id = $1 AND status = ANY($2)`, [current.id, OPEN_STATUSES])) {
     throw fail.conflict(MOVE_COPY.needPreview, { reason: 'move_needed', preview: 'session', id: current.id })
   }
@@ -257,5 +313,25 @@ export async function updateSession(db: Db, providerId: string, input: z.output<
      WHERE id = $1`,
     [current.id, startsAt, endsAt, input.capacity ?? null, input.priceCents ?? null, input.note !== undefined, input.note ?? null,
       input.courtStatus ?? null, input.courtConfirmation !== undefined, input.courtConfirmation ?? null])
-  return { session: (await getSession(db, current.id))!, moved }
+  const state = (await maybeOne<{ repeatWeekdays: number[] | null; courtId: string | null }>(db,
+    `SELECT repeat_weekdays AS "repeatWeekdays", court_id AS "courtId" FROM offerings WHERE id = $1`, [current.offeringId]))!
+  const futureSessions = (await db.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > $2::timestamptz`, [current.offeringId, businessNow()]))[0].n
+  return { session: (await getSession(db, current.id))!, moved, repeat: state.repeatWeekdays?.length ? 'every_week' : 'once', futureSessions, courtId: state.courtId }
+}
+
+export async function removeSeries(db: Db, providerId: string, sessionId: string): Promise<{ offeringId: string; cancelledIds: string[] }> {
+  const current = await requireOwnSession(db, providerId, sessionId)
+  if (current.status !== 'scheduled') throw fail.conflict('This session is no longer scheduled.')
+  if (new Date(current.startsAt).getTime() <= businessNow().getTime()) throw fail.conflict('This session has started, so its series can’t be removed.', { reason: 'session_started' })
+  await requireOpenSession(db, current.id)
+  const future = await db.query<{ id: string }>(
+    `SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > $2::timestamptz ORDER BY starts_at`, [current.offeringId, businessNow()])
+  if (!future.length) throw fail.conflict('There are no future weeks left to remove.', { reason: 'nothing_future' })
+  await requireOpenSeries(db, current.offeringId)
+  await db.query(
+    `UPDATE sessions SET status = 'cancelled', series_cancel = true, updated_at = now()
+     WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > $2::timestamptz`, [current.offeringId, businessNow()])
+  await db.query(`UPDATE offerings SET repeat_weekdays = NULL, updated_at = now() WHERE id = $1`, [current.offeringId])
+  return { offeringId: current.offeringId, cancelledIds: future.map((f) => f.id) }
 }

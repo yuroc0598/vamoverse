@@ -31,6 +31,10 @@ function getPool(): Pool {
   return pool
 }
 
+export function sharedPool(): Pool {
+  return getPool()
+}
+
 export const db: Db = {
   async query(text, params) {
     const result = await getPool().query(text, params)

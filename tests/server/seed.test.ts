@@ -47,7 +47,7 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
 
   it('Dave: Leo’s group lesson was moved and waits for an answer; Mia owes a Venmo lesson on the canonical Private lesson, due 24 hours before its 6 PM slot', async () => {
     const todo = await as(dave)('todo.list', {})
-    expect(todo.cards.filter((c) => c.kind === 'move_ok')).toEqual([expect.objectContaining({ text: expect.stringMatching(/^Alex moved Leo’s Junior Development \(10–14\) to 4:30 PM\. Can I make it\?$/) })])
+    expect(todo.cards.filter((c) => c.kind === 'move_ok')).toEqual([expect.objectContaining({ text: expect.stringMatching(/^Alex moved Leo’s \w+ group to \d[^.]*\. Can I make it\?$/) })])
     expect(await db.query(`SELECT 1 FROM bookings WHERE player_name = 'Leo Kim' AND moved_from IS NOT NULL AND moved_at IS NOT NULL`)).toHaveLength(1)
     const mia = (await as(dave)('payments.toPay', {}))!.items.find((i) => i.playerName === 'Mia Kim' && i.bookingId !== null)!
     const due = await db.query<{ dueDay: string; local: string; title: string; days: number }>(

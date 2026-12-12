@@ -174,6 +174,12 @@ private struct JuniorSection: View {
     private var first: String { String(junior.displayName.split(separator: " ").first ?? Substring(junior.displayName)) }
 
     var body: some View {
+        Section {
+            HStack(spacing: 12) {
+                PhotoButton(playerId: junior.id, name: junior.displayName, photoUrl: junior.photoUrl, size: 56, saved: reload)
+                Text("Only \(first)’s coaches see this photo.").font(.caption).foregroundStyle(SagePaint.secondaryText)
+            }
+        }
         if let axes = progress?.axes, ProgressRadar.hasAnyLevel(axes) {
             Section {
                 ProgressRadarView(axes: axes)
@@ -249,12 +255,19 @@ private struct AddJuniorSection: View {
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
     @State private var name = ""
-    @State private var birthDate = Calendar.current.date(byAdding: .year, value: -10, to: .now) ?? .now
-    @State private var gender = ""
+    @State private var year = ""
     @State private var consent = false
-    @State private var level = LevelDraft()
-    @State private var tiers: [TierOptions.Option] = []
     @State private var adding = false
+
+    private var birthYear: Int? {
+        guard year.count == 4, let value = Int(year) else { return nil }
+        let current = Calendar.current.component(.year, from: Date.now)
+        return (current - 17 ... current).contains(value) ? value : nil
+    }
+
+    private var valid: Bool {
+        !name.trimmingCharacters(in: .whitespaces).isEmpty && birthYear != nil && consent
+    }
 
     var body: some View {
         let childName = name.trimmingCharacters(in: .whitespaces)
@@ -265,30 +278,28 @@ private struct AddJuniorSection: View {
                 .accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: 12) {
                 FormField("Junior’s name", text: $name, contentType: .name, capitalization: .words, boxed: true)
-                FormBoxedDate(label: "Birth date", selection: $birthDate, identifier: "family.birthDate")
-                GenderPicker(selection: $gender)
-                LevelFields(draft: $level, tiers: tiers)
+                FormField("Birth year", text: $year, keyboard: .numberPad, boxed: true)
+                    .onChange(of: year) { _, now in year = String(now.filter(\.isNumber).prefix(4)) }
                 Toggle(Labels.shared.onboardingCopy("kidConsent", ["name": childName.isEmpty ? Labels.shared.onboardingCopy("thisChild", fallback: "this child") : childName],
                                                     fallback: "I’m \(childName.isEmpty ? "this child" : childName)’s parent or legal guardian"), isOn: $consent)
                     .accessibilityIdentifier("family.consent")
             }
-            EPPrimaryButton(title: adding ? "Adding…" : "Add junior", identifier: "family.addJunior", enabled: !adding && level.invalidFields.isEmpty, action: add)
+            EPPrimaryButton(title: adding ? "Adding…" : "Continue", identifier: "family.addJunior", enabled: !adding && valid, action: add)
             SageCopy {
                 Text("Juniors don’t get their own login. You book, pay, and receive every message for them.")
             }
         }
-        .task { tiers = (try? await session.api.run(.profileTierOptions, TierOptionsInput(junior: true)).tiers) ?? [] }
     }
 
     private func add() {
+        guard let birthYear else { return }
         adding = true
         Task {
             defer { adding = false }
-            let input = AddJuniorInput(displayName: name, birthDate: calendarDate(birthDate), gender: gender.isEmpty ? nil : gender,
-                                       level: level.input.isEmpty ? nil : level.input, guardianConsent: consent)
+            let input = AddJuniorInput(name: name.trimmingCharacters(in: .whitespaces), birthYear: birthYear, guardianConsent: consent)
             if let newJunior = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.familyAddJunior, input) }) {
                 toasts.success("Junior added")
-                name = ""; gender = ""; consent = false; level = LevelDraft()
+                name = ""; year = ""; consent = false
                 if navigator.resume?.backAfterAddingChild == true {
                     navigator.resume?.playerIds.append(newJunior.id)
                     navigator.resume?.backAfterAddingChild = false

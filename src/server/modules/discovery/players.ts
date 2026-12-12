@@ -55,6 +55,17 @@ const VISIBLE_SQL = (viewer: string, target: string) => `(
 export async function canSee(db: Db, viewer: Actor, userId: string): Promise<boolean> {
   return Boolean(await maybeOne(db, `SELECT 1 WHERE ${VISIBLE_SQL('$1', '$2')}`, [viewer.userId, userId]))
 }
+
+export async function adultVisibleUsers(db: Db, viewerUserId: string, isProvider: boolean, userIds: string[]): Promise<Set<string>> {
+  const unique = [...new Set(userIds)]
+  if (!unique.length) return new Set()
+  const rows = await db.query<{ userId: string }>(
+    `SELECT u.id AS "userId" FROM users u LEFT JOIN providers pr ON pr.user_id = u.id
+     WHERE u.id = ANY($2::text[]) AND u.id <> $1 AND u.onboarded_at IS NOT NULL AND u.deleted_at IS NULL AND u.adult_confirmed_at IS NOT NULL
+       AND ($3::boolean OR pr.id IS NOT NULL OR u.plays_tennis)
+       AND ${VISIBLE_SQL('$1', 'u.id')}`, [viewerUserId, unique, isProvider])
+  return new Set(rows.map((r) => r.userId))
+}
 function phoneOf(query: string): string | null {
   if (!/^[\d\s()+.-]+$/.test(query) || query.replace(/\D/g, '').length < 10) return null
   try {

@@ -3,6 +3,7 @@ import VamoKit
 
 struct EventSignUpSheet: View {
     let page: EventPublic
+    let optionId: String?
     let done: (_ registered: Registered) -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
@@ -11,6 +12,7 @@ struct EventSignUpSheet: View {
     @State private var playerIds: [String]
     @State private var options: [String: String] = [:]
     @State private var photoConsent: Bool?
+    @State private var signupPay: EventSignupPay?
     @State private var agree = false
     @State private var signature = ""
     @State private var addingLevel: Player?
@@ -22,8 +24,9 @@ struct EventSignUpSheet: View {
     @State private var quote: OrderQuote?
     @State private var requestId = UUID().uuidString
 
-    init(page: EventPublic, partnerCode: String? = nil, playerIds: [String] = [], done: @escaping (_ registered: Registered) -> Void) {
+    init(page: EventPublic, partnerCode: String? = nil, playerIds: [String] = [], optionId: String? = nil, done: @escaping (_ registered: Registered) -> Void) {
         self.page = page
+        self.optionId = optionId
         self.done = done
         _family = State(initialValue: page.family)
         _partnerCode = State(initialValue: partnerCode ?? "")
@@ -51,6 +54,14 @@ struct EventSignUpSheet: View {
         payOptions.count == 1 ? payOptions[0] : payOptions.first { $0.method == method }
     }
     private var anyWaitlist: Bool { members.contains { m in m.options.first { $0.optionId == options[m.playerId] }?.waitlist == true } }
+    private var singleOptionId: String? {
+        let ids = Set(entries.map(\.optionId))
+        return ids.count == 1 ? ids.first : nil
+    }
+    private var usesPaySheet: Bool {
+        !free && !anyWaitlist && !members.isEmpty && entries.count == members.count && singleOptionId != nil
+            && entries.allSatisfy { $0.partnerCode == nil && $0.lookingForPartner == nil }
+    }
     private var quoteInput: OrderQuoteInput? {
         guard !free, !entries.isEmpty, entries.count == members.count else { return nil }
         return OrderQuoteInput(eventId: page.event.id, entries: entries.map { OrderEntry(playerId: $0.playerId, optionId: $0.optionId) }, method: payWith?.method)
@@ -92,7 +103,7 @@ struct EventSignUpSheet: View {
                             Text("Each player signs up and pays. After signing up you get a link to send your partner; the organizers pair anyone still looking before the draw.")
                         } }
                     }
-                    if !free && !payOptions.isEmpty {
+                    if !free && !payOptions.isEmpty && !usesPaySheet {
                         Section(header: SageHeader("How I’ll pay")) {
                             if payOptions.count > 1 {
                                 PayOptionPicker(options: payOptions, selection: Binding { method ?? "" } set: { method = $0 }, showsFee: false)
@@ -138,6 +149,12 @@ struct EventSignUpSheet: View {
                         .sagePush()
                         .navigationTitle(player.displayName)
                         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { addingLevel = nil } } }
+                }
+            }
+            .sheet(item: $signupPay) { pay in
+                PackPaySheet(source: .signup(pay), paid: {}, checkout: { _ in }) { result in
+                    requestId = UUID().uuidString
+                    done(result)
                 }
             }
             .onAppear {
@@ -215,6 +232,10 @@ struct EventSignUpSheet: View {
 
     private func pickDefault(_ member: EventPublic.FamilyMember) {
         guard options[member.playerId] == nil else { return }
+        if let optionId, member.options.contains(where: { $0.optionId == optionId && ($0.eligible || $0.waitlist) }) {
+            options[member.playerId] = optionId
+            return
+        }
         let open = page.options.filter { option in member.options.contains { $0.optionId == option.id && ($0.eligible || $0.waitlist) } }
         if page.options.count == 1 || open.count == 1 { options[member.playerId] = (page.options.count == 1 ? page.options[0] : open[0]).id }
     }
@@ -224,13 +245,13 @@ struct EventSignUpSheet: View {
         let register = Labels.shared.eventCopy("register", fallback: "Register")
         guard entries.count == members.count else { return register }
         if anyWaitlist { return "Join the waitlist" }
-        guard !free, let pay = payWith, pay.method == "card", let quote else { return register }
+        guard !usesPaySheet, !free, let pay = payWith, pay.method == "card", let quote else { return register }
         return "\(Labels.shared.eventCopy("registerAndPay", fallback: "Register and pay")) \(quote.totalText)"
     }
 
     private var ready: Bool {
         guard !members.isEmpty, entries.count == members.count, photoConsent != nil, !members.contains(where: \.needsRatingOrTier) else { return false }
-        if !free && payOptions.count > 1 && payWith == nil { return false }
+        if !usesPaySheet, !free && payOptions.count > 1 && payWith == nil { return false }
         if page.waiver != nil { return agree && !signature.trimmingCharacters(in: .whitespaces).isEmpty }
         return true
     }
@@ -243,6 +264,13 @@ struct EventSignUpSheet: View {
         guard let photoConsent else { return }
         let waiver = page.waiver.map { RegisterInput.Waiver(waiverId: $0.id, signatureName: signature.trimmingCharacters(in: .whitespaces)) }
         let input = RegisterInput(eventId: page.event.id, requestId: requestId, method: free ? nil : payWith?.method, photoConsent: photoConsent, waiver: waiver, entries: entries)
+        if usesPaySheet {
+            let names = ListFormatter.localizedString(byJoining: members.map(\.displayName))
+            let host = page.hosts.first?.name.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let first = host.split(separator: " ").first.map(String.init) ?? host
+            signupPay = EventSignupPay(title: page.event.title, subtitle: names.isEmpty ? nil : names, payeeFirst: first, input: input)
+            return
+        }
         saving = true
         Task {
             defer { saving = false }
@@ -268,6 +296,9 @@ struct RegistrationScreen: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @State private var checkout: HostedPage?
+    @State private var paySheet: PaySheetSource?
+    @State private var dayPreview: SignupDayCancel?
+    @State private var previewingDay: String?
     @State private var confirmCancel = false
     @State private var busy = false
     @State private var another: EventPublic?
@@ -317,7 +348,7 @@ struct RegistrationScreen: View {
                     if d.registration.paymentStatus == "charging" {
                         Text("Charging your card…").font(.subheadline).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("registration.charging")
                     } else if d.access == "owner" && ["held", "offered"].contains(d.registration.status) {
-                        Button(d.registration.status == "offered" ? "Take the spot and pay" : "Pay to confirm") { Task { await pay(.eventsCheckout) } }
+                        Button(d.registration.status == "offered" ? "Take the spot and pay" : "Pay to confirm") { Task { await pay(.eventsCheckout, title: d.event.title, subtitle: balancePaySubtitle(d)) } }
                             .buttonStyle(.borderedProminent).accessibilityIdentifier("registration.pay")
                     }
                     if d.registration.paymentStatus == "charging" {
@@ -325,16 +356,18 @@ struct RegistrationScreen: View {
                         if let order = d.order {
                             Text("\(order.playersText) · \(order.totalText)").font(.subheadline.weight(.medium)).accessibilityIdentifier("registration.order")
                         }
-                        if how.method == nil, let quote = d.payByCard {
-                            PayByCardButton(quote: quote, id: "registration.payBalance") { Task { await pay(.eventsPayBalance) } }
+                        if how.payNow {
+                            Button { Task { await pay(.eventsPayBalance, title: d.event.title, subtitle: balancePaySubtitle(d)) } } label: { Text("Pay \(VamoFormat.money(d.balanceDueCents > 0 ? d.balanceDueCents : how.amountCents))").frame(maxWidth: .infinity) }
+                                .buttonStyle(.borderedProminent)
+                                .accessibilityIdentifier("registration.payBalance")
+                        } else {
+                            HowToPayCard(how: how, othersBehindDisclosure: true, directPayEnabled: false) { await markSent($0, order: d.order, reload) }
+                                .listRowInsets(EdgeInsets())
+                                .listRowBackground(Color.clear)
                         }
-                        HowToPayCard(how: how, othersBehindDisclosure: true,
-                                     anotherWay: how.method != nil ? d.payByCard.map { quote in AnyView(PayByCardButton(quote: quote, id: "registration.payBalance") { Task { await pay(.eventsPayBalance) } }) } : nil) { await markSent($0, order: d.order, reload) }
-                            .listRowInsets(EdgeInsets())
-                            .listRowBackground(Color.clear)
                     } else if d.balanceDueCents > 0 {
                         if let quote = d.payByCard {
-                            PayByCardButton(quote: quote, id: "registration.payBalance") { Task { await pay(.eventsPayBalance) } }
+                            PayByCardButton(quote: quote, id: "registration.payBalance") { Task { await pay(.eventsPayBalance, title: d.event.title, subtitle: balancePaySubtitle(d)) } }
                         } else {
                             Text("\(VamoFormat.money(d.balanceDueCents)) left to pay. Please pay by cash, Venmo or Zelle.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                         }
@@ -356,10 +389,42 @@ struct RegistrationScreen: View {
                 }
                 Section(header: SageHeader("Days")) {
                     ForEach(d.days) { day in
-                        HStack {
-                            Text(VamoFormat.sessionRange(start: day.startsAt, end: day.endsAt, timeZone: d.event.timezone)).font(.subheadline)
-                                .strikethrough(day.status == "cancelled")
-                            if day.status == "cancelled" { StatusBadge(text: "Cancelled", variant: "error") }
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text(VamoFormat.sessionRange(start: day.startsAt, end: day.endsAt, timeZone: d.event.timezone)).font(.subheadline)
+                                    .strikethrough(day.status == "cancelled")
+                                if day.status == "cancelled" { StatusBadge(text: "Cancelled", variant: "error") }
+                                Spacer(minLength: 0)
+                                if canCancelDay(d, day) {
+                                    if previewingDay == day.id {
+                                        ProgressView().controlSize(.small)
+                                            .accessibilityIdentifier("registration.dayCancelling.\(day.id)")
+                                    } else {
+                                        Button("Cancel", role: .destructive) { Task { await previewDayCancel(day, d.event.title, reload) } }
+                                            .buttonStyle(.bordered).controlSize(.small)
+                                            .disabled(busy)
+                                            .accessibilityIdentifier("registration.dayCancel.\(day.id)")
+                                    }
+                                }
+                            }
+                            if let preview = dayPreview, preview.dayId == day.id {
+                                Card {
+                                    Text(SessionCancelCopy.playerTitle(kind: "camp")).font(.headline)
+                                        .accessibilityIdentifier("registration.dayCancelTitle")
+                                    Text(SessionCancelCopy.campDayMessage(rule: preview.rule, refundLine: preview.refundLine))
+                                        .font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                                        .accessibilityIdentifier("registration.dayCancelRule")
+                                    HStack {
+                                        Button(role: .destructive) { Task { await cancelDay(preview, hostName: d.hosts.first?.name ?? "", reload) } } label: { Text(SessionCancelCopy.playerConfirm(kind: "camp")).frame(maxWidth: .infinity) }
+                                            .buttonStyle(.borderedProminent)
+                                            .disabled(busy)
+                                            .accessibilityIdentifier("registration.dayCancelConfirm")
+                                        Button { dayPreview = nil } label: { Text("Back").frame(maxWidth: .infinity) }
+                                            .buttonStyle(.bordered)
+                                            .accessibilityIdentifier("registration.dayCancelBack")
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -377,6 +442,11 @@ struct RegistrationScreen: View {
             .disabled(busy)
             .refreshable { await reload() }
             .checkoutSession($checkout) { _ in Task { await reload() } }
+            .sheet(item: $paySheet) { source in
+                PackPaySheet(source: source, paid: { await reload() }) { url in
+                    checkout = HostedPage(url: url)
+                }
+            }
             .sheet(item: $another, onDismiss: {
                 guard let result = anotherResult else { return }
                 anotherResult = nil
@@ -418,11 +488,40 @@ struct RegistrationScreen: View {
         another = await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.eventsView, EventIdInput(eventId: eventId)) })
     }
 
-    private func pay(_ command: Command<RegistrationInput, CheckoutLink>) async {
+    private func pay(_ command: Command<RegistrationInput, CheckoutLink>, title: String, subtitle: String) async {
+        let kind: BalancePay.Kind = command.name == "events.checkout" ? .eventCheckout : .eventBalance
+        paySheet = .balance(BalancePay(title: title, subtitle: subtitle, kind: kind, ref: registrationId, token: token))
+    }
+
+    private func balancePaySubtitle(_ d: RegistrationDetail) -> String {
+        "\(d.registration.playerName) · \(d.groupLine ?? d.registration.optionLabel)"
+    }
+
+    private func canCancelDay(_ d: RegistrationDetail, _ day: EventDayView) -> Bool {
+        d.access == "owner" && ["held", "confirmed", "offered"].contains(d.registration.status) && day.status == "scheduled" && day.canCancel
+    }
+
+    private func previewDayCancel(_ day: EventDayView, _ title: String, _ reload: @escaping @MainActor () async -> Void) async {
+        previewingDay = day.id
+        defer { previewingDay = nil }
         busy = true
         defer { busy = false }
-        if let link = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(command, RegistrationInput(registrationId: registrationId, token: token)) }) {
-            checkout = HostedPage(url: link.checkoutUrl)
+        if let preview = await perform(session, toasts, { () async throws(APIError) in
+            try await session.api.run(.eventsCancelSignupDayPreview, SignupDayCancelInput(registrationId: registrationId, dayId: day.id, token: token))
+        }) {
+            dayPreview = preview
+        }
+    }
+
+    private func cancelDay(_ preview: SignupDayCancel, hostName: String, _ reload: @escaping @MainActor () async -> Void) async {
+        busy = true
+        defer { busy = false }
+        if await perform(session, toasts, { () async throws(APIError) in
+            try await session.api.run(.eventsCancelSignupDay, SignupDayCancelInput(registrationId: registrationId, dayId: preview.dayId, token: token))
+        }) != nil {
+            dayPreview = nil
+            toasts.success(SessionCancelCopy.campDayCancelToast(hostName: hostName))
+            await reload()
         }
     }
 

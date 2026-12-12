@@ -9,6 +9,7 @@ import { refuseWhileCheckoutPending } from './pending-checkout'
 import { bookingPath } from './links'
 import { markRefundSent, refundSentText} from '../payments/refunds-due'
 import { getOwed, type OwedBooking } from './owed'
+import { postPaymentSentUpdate, postRefundUpdate } from './booking-updates'
 import { fail } from '../../errors'
 
 const day = (o: OwedBooking) => formatDateTime(o.startsAt, o.timezone, { hour: undefined, minute: undefined })
@@ -40,6 +41,7 @@ export async function markBookingSent(t: Db, bookingId: string, method: SentMeth
     body: `${owed.sessionTitle}, ${day(owed)}. Check your ${PAY_METHOD_LABELS[method]} and mark it paid.`,
     link: `/sessions/${owed.sessionId}`, dedupeKey: `payment.sent:${bookingId}:${new Date(sentAt).getTime()}`,
   })
+  await postPaymentSentUpdate(t, booking, { providerId: owed.providerId, providerName: owed.providerName, kind: owed.sessionKind, title: owed.sessionTitle }, owed.amountCents, method)
 }
 
 export async function bookingRefundSent(t: Db, providerId: string, bookingId: string, byUserId: string, refundId?: string): Promise<boolean> {
@@ -52,5 +54,12 @@ export async function bookingRefundSent(t: Db, providerId: string, bookingId: st
     userId: booking.bookedByUserId, kind: 'payment.refund_sent', title: refundSentText(coach!.name, done.amountCents, done.method),
     body: `${coach!.title} · ${booking.playerName}.`, link: bookingPath(bookingId), dedupeKey: `payment.refund_sent:${done.ids.join(',')}`,
   })
+  const [sess] = await t.query<{ startsAt: Date; timezone: string }>(
+    `SELECT s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = $1`, [booking.sessionId])
+  if (sess) {
+    await postRefundUpdate(t, booking,
+      { providerId: booking.providerId, providerName: coach!.name, startsAt: sess.startsAt, timezone: sess.timezone },
+      done.amountCents, done.ids[0]?.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 60) || 'sent')
+  }
   return true
 }

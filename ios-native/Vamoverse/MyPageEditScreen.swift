@@ -1,6 +1,29 @@
 import SwiftUI
 import VamoKit
 
+extension View {
+    func savePlayerRating(session: SessionStore, toasts: Toasts, player: Player, text: String) async -> Bool {
+    let shown = RatingScreen.display(player)
+    if text == shown.text { return true }
+    guard let (kind, value) = RatingScreen.parse(text, fallback: shown.kind) else {
+        toasts.warn("Enter a rating like UTR 9.4.")
+        return false
+    }
+    let digits = value.map(RatingScreen.number) ?? ""
+    var ntrp = RatingScreen.numberOrEmpty(player.ntrp)
+    var utrSingles = RatingScreen.numberOrEmpty(player.utrSingles)
+    switch kind {
+    case .utr: utrSingles = digits
+    case .ntrp: ntrp = digits
+    }
+    let input = UpdatePlayerInput(playerId: player.id, displayName: player.displayName, birthDate: player.birthDate, gender: player.gender,
+                                  ntrp: ntrp, utrSingles: utrSingles, utrDoubles: RatingScreen.numberOrEmpty(player.utrDoubles),
+                                  wtn: RatingScreen.numberOrEmpty(player.wtn), utrProfileId: player.utrProfileId, tier: player.tier)
+    let done: Player? = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.playersUpdate, input) })
+    return done != nil
+    }
+}
+
 struct MyPageEditScreen: View {
     @Environment(SessionStore.self) private var session
     @Environment(\.dismiss) private var dismiss
@@ -171,6 +194,24 @@ private struct CoachMyPageEdit: View {
     @Environment(Toasts.self) private var toasts
     @State private var areaShown = false
     @State private var area = ""
+    @State private var role = ""
+    @State private var rating = ""
+    @State private var renameCourt: Court?
+    @State private var findingCourt = false
+
+    static func flagsDefault(_ settings: ProviderSettings) -> String {
+        switch (settings.offersCoaching, settings.offersHitting) {
+        case (true, true): return "Coach · Paid hitting"
+        case (true, false): return "Coach"
+        case (false, true): return "Paid hitting"
+        case (false, false): return ""
+        }
+    }
+
+    static func roleText(_ settings: ProviderSettings) -> String {
+        let custom = (settings.roleLabel ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return custom.isEmpty ? flagsDefault(settings) : custom
+    }
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
@@ -181,7 +222,8 @@ private struct CoachMyPageEdit: View {
             let offerings: [Offering] = try await session.api.run(.offeringsList)
             let packs: [OwnPackage] = try await session.api.run(.packagesList)
             let pagePublic = try await session.api.run(.schedulePublic, SlugInput(slug: settings.slug))
-            return (page, settings, courts, certs, offerings, packs, pagePublic.events ?? [], pagePublic.provider)
+            let family = try await session.api.run(.familyList)
+            return (page, settings, courts, certs, offerings, packs, pagePublic.events ?? [], pagePublic.provider, family)
         }, reloadsOnDataChange: false) { data, reload in
             let page = data.0
             let settings = data.1
@@ -205,7 +247,12 @@ private struct CoachMyPageEdit: View {
                         }
                         .accessibilityIdentifier("mypageEdit.photoName")
                         Divider().padding(.leading, 14)
-                        Button { area = settings.homeArea ?? ""; areaShown = true } label: {
+                        Button {
+                            area = settings.homeArea ?? ""
+                            role = Self.roleText(settings)
+                            rating = coachPlayer(data.8).map { RatingScreen.display($0).text } ?? ""
+                            areaShown = true
+                        } label: {
                             HStack {
                                 Text(coachLine(settings, provider: data.7)).font(.subheadline.weight(.medium)).foregroundStyle(CalendarInkStyle())
                                 Spacer(minLength: 0)
@@ -232,6 +279,9 @@ private struct CoachMyPageEdit: View {
                     MyPageCard {
                         courtRows(courts: data.2, reload: reload)
                     }
+                    .sheet(item: $renameCourt) { court in
+                        RenameCourtSheet(court: court) { await reload() }
+                    }
                     MyPageSectionLabel(title: MyPageEditCopy.credentials, isOn: Binding(get: { page.showCredentials }, set: { _ in Task { await setVisibility(showCredentials: !page.showCredentials, reload: reload) } }))
                     if page.showCredentials {
                         CertificationsSection(certifications: data.3, reload: reload, collapsed: true)
@@ -253,12 +303,24 @@ private struct CoachMyPageEdit: View {
                 .padding(16)
             }
             .navigationDestination(isPresented: $areaShown) {
+                let player = coachPlayer(data.8)
                 Form {
+                    Text(MyPageEditCopy.roleRatingAreaTitle).font(.headline)
+                    FormField(MyPageEditCopy.roleField, text: $role, identifier: "mypageEdit.role")
+                        .onChange(of: role) { _, now in if now.count > 40 { role = String(now.prefix(40)) } }
+                    if player != nil {
+                        FormField(MyPageEditCopy.ratingField, text: $rating, identifier: "mypageEdit.rating")
+                    }
                     FormField(MyPageEditCopy.areaField, text: $area, identifier: "mypageEdit.area")
                     Button(MyPageEditCopy.save) {
                         Task {
+                            if let player {
+                                guard await savePlayerRating(session: session, toasts: toasts, player: player, text: rating) else { return }
+                            }
                             var input = ProviderUpdateInput(settings)
                             input.homeArea = area.trimmingCharacters(in: .whitespacesAndNewlines)
+                            let roleTrimmed = role.trimmingCharacters(in: .whitespacesAndNewlines)
+                            input.roleLabel = roleTrimmed.isEmpty ? nil : String(roleTrimmed.prefix(40))
                             if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.providerUpdate, input) }) != nil {
                                 toasts.success(MyPageEditCopy.saved)
                                 areaShown = false
@@ -272,12 +334,15 @@ private struct CoachMyPageEdit: View {
         }
     }
 
+    private func coachPlayer(_ family: [Player]) -> Player? {
+        guard let playerId = session.account?.playerId else { return nil }
+        return family.first { $0.id == playerId }
+    }
+
     private func coachLine(_ settings: ProviderSettings, provider: PublicSchedule.Provider?) -> String {
-        var roles: [String] = []
-        if settings.offersCoaching { roles.append("Coach") }
-        if settings.offersHitting { roles.append("Paid hitting") }
-        let level = provider.flatMap { VamoFormat.levelSummary(ratings: $0.ratings, tier: $0.tier) }
-        return ([roles.joined(separator: " · "), level, settings.homeArea].compactMap { $0 }.filter { !$0.isEmpty }).joined(separator: " · ")
+        let level = provider.flatMap { VamoFormat.levelShortSummary(ratings: $0.ratings, tier: $0.tier) }
+        let role = provider?.roleLabel ?? Self.roleText(settings)
+        return ([role, level, settings.homeArea].compactMap { $0 }.filter { !$0.isEmpty }).joined(separator: " · ")
     }
 
     @MainActor
@@ -344,19 +409,22 @@ private struct CoachMyPageEdit: View {
         ForEach(Array(courts.enumerated()), id: \.element.id) { index, court in
             if index > 0 { Divider().padding(.leading, 14) }
             MyPageEditRow(title: court.name, sub: nil,
-                onEdit: { navigator.open(.calendarCourts, isProvider: true) },
+                onEdit: { renameCourt = court },
                 onRemove: { Task { await removeCourt(court, reload: reload) } },
                 removeLabel: MyPageEditCopy.remove,
                 editId: "mypageEdit.courtEdit.\(court.id)", removeId: "mypageEdit.courtRemove.\(court.id)")
         }
         if !courts.isEmpty { Divider().padding(.leading, 14) }
-        Button { navigator.open(.calendarCourts, isProvider: true) } label: {
+        Button { findingCourt = true } label: {
             Text(MyPageEditCopy.addCourt).font(.subheadline.weight(.semibold)).foregroundStyle(EP.green)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
         }
         .accessibilityIdentifier("mypageEdit.addCourt")
+        .sheet(isPresented: $findingCourt) {
+            FindCourtSheet(scope: "mypageEdit", useSaved: { _ in _ = Task { await reload() } }, usePlace: { _ in })
+        }
     }
 
     @MainActor
@@ -365,6 +433,56 @@ private struct CoachMyPageEdit: View {
         toasts.success(MyPageEditCopy.removed)
         await reload()
     }
+
+private struct RenameCourtSheet: View {
+    let court: Court
+    let reload: @MainActor () async -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @Environment(\.dismiss) private var dismiss
+    @State private var name: String
+    @State private var saving = false
+
+    init(court: Court, reload: @escaping @MainActor () async -> Void) {
+        self.court = court
+        self.reload = reload
+        _name = State(initialValue: court.name)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                FormField("Court", text: $name, prompt: "Court or park", identifier: "mypageEdit.courtName")
+                Section {
+                    Button(saving ? "Saving…" : "Save", action: save)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .disabled(saving)
+                        .transaction { $0.animation = nil }
+                        .accessibilityIdentifier("mypageEdit.courtRename.save")
+                }
+            }
+            .navigationTitle(CoachingChrome.renameTitle)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+        }
+    }
+
+    private func save() {
+        guard let input = CourtRename.renameInput(court: court, name: name) else { dismiss(); return }
+        saving = true
+        Task {
+            defer { saving = false }
+            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.courtsSave, input) }) != nil {
+                await reload()
+                dismiss()
+            }
+        }
+    }
+}
 
     @ViewBuilder
     private func upcomingGroups(page: MyPageState, reload: @escaping @MainActor () async -> Void) -> some View {
@@ -444,6 +562,7 @@ private struct PlayerMyPageEdit: View {
     @Environment(Toasts.self) private var toasts
     @State private var areaShown = false
     @State private var area = ""
+    @State private var rating = ""
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
@@ -452,7 +571,7 @@ private struct PlayerMyPageEdit: View {
             let account = data.0
             let selfPlayer = data.1.first { $0.userId == session.account?.userId }
             let isPlayer = selfPlayer != nil
-            let level = selfPlayer.flatMap { VamoFormat.levelSummary(ratings: $0.ratings, tier: $0.tier) }
+            let level = selfPlayer.flatMap { VamoFormat.levelShortSummary(ratings: $0.ratings, tier: $0.tier) }
             let roleLine = ([MyPage.role(data.2)?.rawValue, level, account.city].compactMap { $0 }.filter { !$0.isEmpty }).joined(separator: " · ")
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
@@ -473,7 +592,11 @@ private struct PlayerMyPageEdit: View {
                         }
                         .accessibilityIdentifier("mypageEdit.photoName")
                         Divider().padding(.leading, 14)
-                        Button { area = account.city ?? ""; areaShown = true } label: {
+                        Button {
+                            area = account.city ?? ""
+                            rating = selfPlayer.map { RatingScreen.display($0).text } ?? ""
+                            areaShown = true
+                        } label: {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     if isPlayer {
@@ -502,9 +625,16 @@ private struct PlayerMyPageEdit: View {
             }
             .navigationDestination(isPresented: $areaShown) {
                 Form {
+                    Text(MyPageEditCopy.ratingAreaTitle).font(.headline)
+                    if selfPlayer != nil {
+                        FormField(MyPageEditCopy.ratingField, text: $rating, identifier: "mypageEdit.rating")
+                    }
                     FormField(MyPageEditCopy.areaField, text: $area, identifier: "mypageEdit.area")
                     Button(MyPageEditCopy.save) {
                         Task {
+                            if let selfPlayer {
+                                guard await savePlayerRating(session: session, toasts: toasts, player: selfPlayer, text: rating) else { return }
+                            }
                             let trimmed = area.trimmingCharacters(in: .whitespacesAndNewlines)
                             let patch = AccountPatchInput(city: trimmed.isEmpty ? .clear : .set(trimmed))
                             if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.accountPatch, patch) }) != nil {

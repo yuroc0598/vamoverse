@@ -1,4 +1,5 @@
 import type { Db } from '../../db'
+import { businessNow } from '../../business-clock'
 import { MESSAGE_COPY, WEEKDAY_LABELS } from '@/lib/format'
 import { eventDateRange } from '@/lib/events-format'
 import { formatDateTime } from '@/lib/time'
@@ -31,11 +32,11 @@ export async function groupThreadPresentation(db: Db, threadIds: string[]): Prom
          WHERE gm.group_id = c.group_id AND p.guardian_user_id IS NOT NULL)) AS juniors,
        CASE c.kind
          WHEN 'offering' THEN (SELECT count(DISTINCT b.player_id) FROM bookings b JOIN sessions s ON s.id = b.session_id
-           WHERE b.offering_id = o.id AND b.status = 'confirmed' AND s.status = 'scheduled' AND s.starts_at > now())
+           WHERE b.offering_id = o.id AND b.status = 'confirmed' AND s.status = 'scheduled' AND s.starts_at > $2::timestamptz)
          WHEN 'event' THEN (SELECT count(DISTINCT r.player_id) FROM event_registrations r WHERE r.event_id = c.event_id AND r.status = 'confirmed')
          ELSE (SELECT count(*) FROM student_group_members gm WHERE gm.group_id = c.group_id) END::int AS people
      FROM conversations c LEFT JOIN offerings o ON o.id = c.offering_id LEFT JOIN events e ON e.id = c.event_id
-     WHERE c.id = ANY($1::text[]) AND c.kind NOT IN ('direct', 'adult_group')`, [threadIds])
+     WHERE c.id = ANY($1::text[]) AND c.kind NOT IN ('direct', 'adult_group')`, [threadIds, businessNow()])
   for (const r of rows) {
     const who = count(r.juniors ? MESSAGE_COPY.kids : MESSAGE_COPY.players, r.people)
     if (r.kind === 'event' && r.startDate && r.endDate) {

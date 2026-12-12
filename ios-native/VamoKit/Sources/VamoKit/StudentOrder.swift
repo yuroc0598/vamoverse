@@ -1,17 +1,17 @@
 import Foundation
 
 public enum StudentOrder {
-    public static func hasNextLesson(_ client: Client) -> Bool {
+    public static func hasNextLesson(_ client: Client, now: Date = Business.now()) -> Bool {
         guard client.status != "archived" else { return false }
         switch client.nextSession {
-        case .at: return true
+        case .at(let when): return when >= now
         case .noUpcoming: return false
         case .notSent: return client.upcoming > 0
         }
     }
 
-    public static func sorted(_ clients: [Client]) -> [Client] {
-        let upcoming = clients.filter(hasNextLesson).sorted { a, b in
+    public static func sorted(_ clients: [Client], now: Date = Business.now()) -> [Client] {
+        let upcoming = clients.filter { hasNextLesson($0, now: now) }.sorted { a, b in
             switch (a.nextSession, b.nextSession) {
             case let (.at(x), .at(y)) where x != y: return x < y
             case (.at, .at): return byName(a, b)
@@ -20,7 +20,7 @@ public enum StudentOrder {
             default: return byName(a, b)
             }
         }
-        let past = clients.filter { !hasNextLesson($0) }.sorted { a, b in
+        let past = clients.filter { !hasNextLesson($0, now: now) }.sorted { a, b in
             switch (a.lastSessionAt, b.lastSessionAt) {
             case let (x?, y?) where x != y: return x > y
             case (.some, nil): return true
@@ -38,10 +38,10 @@ public enum StudentOrder {
 }
 
 public enum StudentFact {
-    public static func text(_ client: Client, timeZone: String) -> String? {
-        if StudentOrder.hasNextLesson(client) {
+    public static func text(_ client: Client, timeZone: String, now: Date = Business.now()) -> String? {
+        if StudentOrder.hasNextLesson(client, now: now) {
             guard case .at(let when) = client.nextSession else { return nil }
-            return "Next: \(VamoFormat.weekdayTime(when, timeZone: timeZone))"
+            return "Next: \(VamoFormat.weekdayMonthDayTime(when, timeZone: timeZone))"
         }
         return client.lastSessionAt.map { last($0, timeZone: timeZone) }
     }

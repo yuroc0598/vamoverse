@@ -62,6 +62,7 @@ struct ProgressRadarView: View {
 
 struct SetLevelsScreen: View {
     let playerId: String
+    let name: String
     @State var progress: PlayerProgress
     let changed: @MainActor (PlayerProgress) -> Void
     @Environment(SessionStore.self) private var session
@@ -69,9 +70,11 @@ struct SetLevelsScreen: View {
     @State private var busy = false
     @Environment(Navigator.self) private var navigator
 
+    private var first: String { String(name.split(separator: " ").first ?? Substring(name)) }
+
     var body: some View {
         EPPageScreen(title: nil, header: {
-            EPPageHeader(title: ProgressRadar.setLevelsTitle, back: { navigator.pop() })
+            EPPageHeader(title: "Levels · \(first)", back: { navigator.pop() })
         }) {
         List {
             ForEach(progress.axes) { axis in

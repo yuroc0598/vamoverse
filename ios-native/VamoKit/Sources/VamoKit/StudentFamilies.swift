@@ -8,36 +8,34 @@ public enum StudentFamilies {
     }
 
     public enum Filter: String, CaseIterable, Identifiable, Sendable {
-        case all, notPaid, lapsed
+        case all, lapsed
 
         public var id: String { rawValue }
 
         public var label: String {
             switch self {
             case .all: "All"
-            case .notPaid: "Not paid"
             case .lapsed: "Not back in 30+ days"
             }
         }
 
-        public func includes(_ client: Client, now: Date = Date()) -> Bool {
+        public func includes(_ client: Client, now: Date = Business.now()) -> Bool {
             switch self {
             case .all: true
-            case .notPaid: client.owedCents > 0
             case .lapsed: StudentFamilies.isLapsed(client, now: now)
             }
         }
     }
 
-    public static func isLapsed(_ client: Client, now: Date = Date()) -> Bool {
-        guard let last = client.lastSessionAt, !StudentOrder.hasNextLesson(client) else { return false }
+    public static func isLapsed(_ client: Client, now: Date = Business.now()) -> Bool {
+        guard let last = client.lastSessionAt, !StudentOrder.hasNextLesson(client, now: now) else { return false }
         return now.timeIntervalSince(last) >= 30 * 86400
     }
 
-    public static func groupChips(_ clients: [Client]) -> [ClientGroup] {
+    public static func groupChips(_ clients: [Client], now: Date = Business.now()) -> [ClientGroup] {
         var seen = Set<String>()
         var out: [ClientGroup] = []
-        for client in StudentOrder.sorted(clients) {
+        for client in StudentOrder.sorted(clients, now: now) {
             for group in client.groups ?? [] where seen.insert(group.id).inserted {
                 out.append(group)
             }
@@ -67,10 +65,10 @@ public enum StudentFamilies {
         return "\(familyName(first.contactName)) family · \(kids) · parent \(firstName(first.contactName))"
     }
 
-    public static func groups(_ clients: [Client]) -> [Group] {
+    public static func groups(_ clients: [Client], now: Date = Business.now()) -> [Group] {
         var order: [String] = []
         var members: [String: [Client]] = [:]
-        for client in StudentOrder.sorted(clients) {
+        for client in StudentOrder.sorted(clients, now: now) {
             let k = key(client)
             if members[k] == nil { order.append(k) }
             members[k, default: []].append(client)
@@ -78,10 +76,10 @@ public enum StudentFamilies {
         return order.map { Group(id: $0, header: header(members[$0] ?? []), clients: members[$0] ?? []) }
     }
 
-    public static func shown(_ clients: [Client], filter: Filter, groupId: String? = nil, query: String, now: Date = Date()) -> [Group] {
+    public static func shown(_ clients: [Client], filter: Filter, groupId: String? = nil, query: String, now: Date = Business.now()) -> [Group] {
         var list = clients.filter { filter.includes($0, now: now) }
         if let groupId { list = list.filter { inGroup($0, groupId: groupId) } }
-        return groups(StudentSearch.filter(list, query: query))
+        return groups(StudentSearch.filter(list, query: query), now: now)
     }
 
     public static func profileLine(_ client: Client) -> String? {
@@ -93,14 +91,18 @@ public enum StudentFamilies {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    public static func scheduleLine(_ client: Client, timeZone: String) -> String? {
+    public static func scheduleLine(_ client: Client, timeZone: String, now: Date = Business.now()) -> String? {
         var parts: [String] = []
-        if StudentOrder.hasNextLesson(client) {
-            if case .at(let when) = client.nextSession { parts.append("Next: \(VamoFormat.weekdayTime(when, timeZone: timeZone))") }
+        if StudentOrder.hasNextLesson(client, now: now) {
+            if case .at(let when) = client.nextSession { parts.append("Next: \(VamoFormat.weekdayMonthDayTime(when, timeZone: timeZone))") }
         } else {
             parts.append("Nothing booked")
         }
-        if let last = client.lastSessionAt { parts.append("Last: \(VamoFormat.monthDay(last, timeZone: timeZone))") }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        if let last = client.lastEndedAt ?? client.lastSessionAt {
+            parts.append("Last: \(VamoFormat.monthDay(last, timeZone: timeZone))")
+        } else {
+            parts.append("Last: none yet")
+        }
+        return parts.joined(separator: " · ")
     }
 }

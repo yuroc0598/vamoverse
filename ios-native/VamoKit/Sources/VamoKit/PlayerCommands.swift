@@ -82,12 +82,36 @@ public struct ThreadEventRecap: Decodable, Sendable, Equatable, Identifiable {
     public let title: String
     public let detail: String
     public let date: String
+    public let action: UpdateAction?
+    public let secondAction: UpdateAction?
+    public let kind: String?
+    public let bookingId: String?
+
+    private enum CodingKeys: String, CodingKey { case id, title, detail, date, action, secondAction, kind, bookingId }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        title = try c.decode(String.self, forKey: .title)
+        detail = try c.decode(String.self, forKey: .detail)
+        date = try c.decode(String.self, forKey: .date)
+        action = try? c.decodeIfPresent(UpdateAction.self, forKey: .action)
+        secondAction = try? c.decodeIfPresent(UpdateAction.self, forKey: .secondAction)
+        kind = try? c.decodeIfPresent(String.self, forKey: .kind)
+        bookingId = try? c.decodeIfPresent(String.self, forKey: .bookingId)
+    }
 }
 
 public struct ThreadEvents: Decodable, Sendable, Equatable {
     public let todayCount: Int
     public let labels: [String]
     public let recap: [ThreadEventRecap]
+
+    public var collapsedSummary: String {
+        let shown = Array(labels.prefix(3)).joined(separator: ", ")
+        let tail = labels.count > 3 ? " +\(labels.count - 3)" : ""
+        return "\(todayCount) updates today" + (shown.isEmpty ? "" : " · " + shown) + tail
+    }
 }
 
 public struct SendMessageInput: Encodable, Sendable {
@@ -120,13 +144,11 @@ public struct PlayerIdInput: Encodable, Sendable {
 }
 
 public struct AddJuniorInput: Encodable, Sendable {
-    public let displayName: String
-    public let birthDate: String
-    public let gender: String?
-    public let level: LevelInput?
+    public let name: String
+    public let birthYear: Int
     public let guardianConsent: Bool
-    public init(displayName: String, birthDate: String, gender: String?, level: LevelInput?, guardianConsent: Bool) {
-        self.displayName = displayName; self.birthDate = birthDate; self.gender = gender; self.level = level; self.guardianConsent = guardianConsent
+    public init(name: String, birthYear: Int, guardianConsent: Bool) {
+        self.name = name; self.birthYear = birthYear; self.guardianConsent = guardianConsent
     }
 }
 
@@ -210,7 +232,62 @@ public struct TextInvitesResult: Decodable, Sendable, Equatable {
 
 extension Command where Input == NoInput, Output == InvitePage { public static var invitesPage: Self { .init("invites.page") } }
 extension Command where Input == TextInvitesInput, Output == TextInvitesResult { public static var invitesText: Self { .init("invites.text") } }
-extension Command where Input == PackageIdInput, Output == CheckoutLink { public static var packagesBuy: Self { .init("packages.buy") } }
+public struct PackageQuoteInput: Encodable, Sendable, Equatable {
+    public let packageId: String
+
+    public init(packageId: String) { self.packageId = packageId }
+}
+
+public struct PackageQuote: Decodable, Sendable, Equatable {
+    public struct Package: Decodable, Sendable, Equatable {
+        public let id: String
+        public let name: String
+        public let credits: Int
+        public let priceCents: Int
+        public let durationMinutes: Int?
+        public let kinds: [String]
+        public let validDays: Int?
+    }
+
+    public let package: Package
+    public let payOptions: [PayOption]
+    public let suggestedMethod: PayMethod?
+    public let payHow: PackPayHow?
+}
+
+public struct PackPayHow: Decodable, Sendable, Equatable {
+    public struct Choice: Decodable, Sendable, Equatable {
+        public let value: PayMethod
+        public let allowed: Bool
+    }
+
+    public let venmoHandle: String?
+    public let venmoQr: String?
+    public let zelleQr: String?
+    public let zelleContact: String?
+    public let takesCash: Bool
+    public let methodChoices: [Choice]
+}
+
+public struct PackageBuyInput: Encodable, Sendable, Equatable {
+    public let packageId: String
+    public let method: PayMethod?
+
+    public init(packageId: String, method: PayMethod? = nil) { self.packageId = packageId; self.method = method }
+}
+
+public struct PackageBuyResult: Decodable, Sendable, Equatable {
+    public let purchase: PackPurchaseRef?
+    public let checkoutUrl: URL?
+    public let message: String?
+}
+
+public struct PackPurchaseRef: Decodable, Sendable, Equatable {
+    public let id: String
+}
+
+extension Command where Input == PackageQuoteInput, Output == PackageQuote { public static var packagesQuote: Self { .init("packages.quote") } }
+extension Command where Input == PackageBuyInput, Output == PackageBuyResult { public static var packagesBuy: Self { .init("packages.buy") } }
 extension Command where Input == NoInput, Output == [PackagePurchase] { public static var creditsMine: Self { .init("credits.mine") } }
 extension Command where Input == NoInput, Output == [MyCoach] { public static var coachesMine: Self { .init("coaches.mine") } }
 extension Command where Input == NoInput, Output == [MessageThread] { public static var messagesThreads: Self { .init("messages.threads") } }

@@ -5,6 +5,8 @@ struct InviteSheet: View {
     let playerId: String
     let finished: @MainActor () -> Void
     var onPrivate: (@MainActor (InviteTargets.Player) -> Void)? = nil
+    var onSent: (@MainActor (InviteSent) -> Void)? = nil
+    var addressee: String? = nil
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(\.dismiss) private var dismiss
@@ -67,8 +69,8 @@ struct InviteSheet: View {
             Button { dismiss(); onPrivate?(player) } label: { rowLabel(row, symbol: "tennis.racket") }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("invite.private")
-        case .group(let sessionId):
-            Button { Task { await add(sessionId, player) } } label: { rowLabel(row, symbol: "person.2") }
+        case .group:
+            Button { Task { await add(row, player) } } label: { rowLabel(row, symbol: "person.2") }
                 .buttonStyle(.plain)
                 .disabled(busy)
                 .accessibilityIdentifier("invite.group")
@@ -103,10 +105,17 @@ struct InviteSheet: View {
         }
     }
 
-    private func add(_ sessionId: String, _ player: InviteTargets.Player) async {
+    private func add(_ row: InviteOptions.Row, _ player: InviteTargets.Player) async {
+        guard case .group(let sessionId) = row.kind else { return }
         busy = true
         defer { busy = false }
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.bookingsAddPlayer, AddPlayerInput(sessionId: sessionId, playerId: player.id, allFuture: false)) }) != nil {
+        guard let added = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.bookingsAddPlayer, AddPlayerInput(sessionId: sessionId, playerId: player.id, allFuture: false)) }) else { return }
+        let result = added.results.first
+        let sent = InviteSent.makeGroup(addressee: addressee ?? player.displayName, sessionTitle: row.title, startsAtISO: result?.startsAt, priceCents: result?.priceCents, fallbackWhen: row.subtitle)
+        if let onSent {
+            dismiss()
+            onSent(sent)
+        } else {
             toasts.success(InviteOptions.pending(player))
             dismiss()
             finished()

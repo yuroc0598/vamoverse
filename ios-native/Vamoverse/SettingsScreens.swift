@@ -85,6 +85,7 @@ struct RatingRoute: View {
 struct RatingScreen: View {
     let player: Player
     let reload: @MainActor () async -> Void
+    let close: (@MainActor () -> Void)?
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
     @Environment(Toasts.self) private var toasts
@@ -93,36 +94,37 @@ struct RatingScreen: View {
     private let initialText: String
     private let initialKind: RatingKind
 
-    init(player: Player, reload: @escaping @MainActor () async -> Void) {
+    init(player: Player, reload: @escaping @MainActor () async -> Void, close: (@MainActor () -> Void)? = nil) {
         self.player = player
         self.reload = reload
+        self.close = close
         let shown = Self.display(player)
         _text = State(initialValue: shown.text)
         initialText = shown.text
         initialKind = shown.kind
     }
 
-    private enum RatingKind {
+    enum RatingKind {
         case utr, ntrp
 
         var tag: String { self == .utr ? "UTR" : "NTRP" }
     }
 
-    private static func number(_ value: Double) -> String {
+    static func number(_ value: Double) -> String {
         value == value.rounded() ? String(Int(value)) : String(value)
     }
 
-    private static func numberOrEmpty(_ value: Double?) -> String {
+    static func numberOrEmpty(_ value: Double?) -> String {
         value.map(number) ?? ""
     }
 
-    private static func display(_ player: Player) -> (kind: RatingKind, text: String) {
+    static func display(_ player: Player) -> (kind: RatingKind, text: String) {
         if let value = player.utrSingles { return (.utr, "UTR \(number(value))") }
         if let value = player.ntrp { return (.ntrp, "NTRP \(number(value))") }
         return (.utr, "")
     }
 
-    private static func parse(_ raw: String, fallback: RatingKind) -> (RatingKind, Double?)? {
+    static func parse(_ raw: String, fallback: RatingKind) -> (RatingKind, Double?)? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty { return (fallback, nil) }
         var kind = fallback
@@ -136,7 +138,7 @@ struct RatingScreen: View {
 
     var body: some View {
         EPPageScreen(title: nil, header: {
-            EPPageHeader(title: "Rating", back: { navigator.pop() })
+            EPPageHeader(title: "Rating", back: { if let close { close() } else { navigator.pop() } })
         }) {
             List {
                 VStack(alignment: .leading, spacing: 8) {
@@ -326,8 +328,8 @@ private struct ProfileForm: View {
             if current != scope { scope = nil }
         }
         .navigationDestination(item: $open) { fieldLeaf($0) }
-        .navigationDestination(isPresented: $ratingShown) { if let me = data.me { RatingScreen(player: me, reload: reload) } }
-        .navigationDestination(isPresented: $aboutShown) { AboutMeScreen(initial: details.aboutMe, reload: reload) }
+        .navigationDestination(isPresented: $ratingShown) { if let me = data.me { RatingScreen(player: me, reload: reload, close: { ratingShown = false }) } }
+        .navigationDestination(isPresented: $aboutShown) { AboutMeScreen(initial: details.aboutMe, reload: reload, close: { aboutShown = false }) }
         .navigationDestination(isPresented: Binding(get: { mobileShown }, set: { shown in if !shown { closeMobile() } })) {
             if let mobile { ChangeMobileEntryScreen(model: mobile, complete: { finishMobile() }, leaveToProfile: { finishMobile() }) }
         }
@@ -443,7 +445,7 @@ private struct ProfileForm: View {
 
     private func fieldLeaf(_ field: Field) -> some View {
         EPPageScreen(title: nil, header: {
-            EPPageHeader(title: field.title, back: { navigator.pop() })
+            EPPageHeader(title: field.title, back: { open = nil })
         }) {
             List {
                 VStack(alignment: .leading, spacing: 8) {
@@ -1256,8 +1258,7 @@ private struct CourtsSection: View {
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
-    @State private var name = ""
-    @State private var saving = false
+    @State private var finding = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -1289,32 +1290,17 @@ private struct CourtsSection: View {
                 }
             }
             .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
-            FormField("Add a court", text: $name, identifier: "courts.name", boxed: true)
+            Button("+ Add a court") { finding = true }
+                .buttonStyle(.plain)
+                .fontWeight(.semibold)
                 .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
                 .padding(.top, 12)
-            Button("Add court", action: add)
-                .buttonStyle(EPButtonStyle(role: .outlined))
-                .disabled(saving || name.trimmingCharacters(in: .whitespaces).isEmpty)
-                .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
-                .padding(.top, 8)
-                .accessibilityIdentifier("courts.add")
+                .accessibilityIdentifier("courts.find")
+                .sheet(isPresented: $finding) {
+                    FindCourtSheet(scope: "settings", useSaved: { _ in _ = Task { await reload() } }, usePlace: { _ in })
+                }
         }
         .padding(.vertical, 12)
-    }
-
-    private func add() {
-        saving = true
-        Task {
-            defer { saving = false }
-            let trimmed = name.trimmingCharacters(in: .whitespaces)
-            guard !trimmed.isEmpty else { return }
-            let input = CourtInput(name: trimmed, address: nil, notes: nil, bookingUrl: nil, bookingNote: nil, id: nil, active: nil)
-            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.courtsSave, input) }) != nil {
-                toasts.success("Court saved")
-                name = ""
-                await reload()
-            }
-        }
     }
 
     private func remove(_ court: Court) async {

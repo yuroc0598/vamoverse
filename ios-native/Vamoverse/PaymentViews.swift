@@ -170,11 +170,13 @@ struct HowToPayCard: View {
     var sentShownAbove = false
     var anotherWay: AnyView? = nil
     var inlineNotice: String? = nil
+    var directPayEnabled = true
     let markSent: (PayMethod) async -> Void
     @Environment(\.openURL) private var openURL
     @Environment(Toasts.self) private var toasts
     @State private var showingVenmoQr = false
     @State private var choosingSentMethod = false
+    @State private var pendingSentMethod: PayMethod?
     @State private var busy = false
     @State private var sentFrom = ClaimNoticeAnchor.primary
     @State private var othersExpanded = false
@@ -246,7 +248,7 @@ struct HowToPayCard: View {
                 Divider()
                 methodBlock(method)
             }
-            if how.payNow && collapse, let chosen = order.first {
+            if how.payNow && collapse, directPayEnabled, let chosen = order.first {
                 if how.canMarkSent && chosen != "cash" {
                     sentButton(chosen, id: ClaimNoticeAnchor.primary)
                     noticeLine(below: ClaimNoticeAnchor.primary)
@@ -268,7 +270,7 @@ struct HowToPayCard: View {
             } else if let anotherWay {
                 anotherWay
             }
-            if !(how.payNow && collapse) && showsIPaid {
+            if directPayEnabled, !(how.payNow && collapse) && showsIPaid {
                 Divider()
                 Button {
                     if sendable.count == 1 { send(sendable[0], from: ClaimNoticeAnchor.primary) } else { choosingSentMethod = true }
@@ -287,6 +289,12 @@ struct HowToPayCard: View {
             ForEach(sendable, id: \.self) { method in
                 Button(Labels.shared.payMethod(method)) { send(method, from: ClaimNoticeAnchor.primary) }
             }
+        }
+        .confirmationDialog(SentConfirmCopy.title, isPresented: Binding { pendingSentMethod != nil } set: { if !$0 { pendingSentMethod = nil } }, titleVisibility: .visible) {
+            Button(SentConfirmCopy.confirm) { confirmSent() }
+            Button(SentConfirmCopy.back, role: .cancel) {}
+        } message: {
+            Text(SentConfirmCopy.message(amount: amount, coachName: how.payeeName))
         }
     }
 
@@ -323,6 +331,13 @@ struct HowToPayCard: View {
 
     private func send(_ method: PayMethod, from id: String) {
         sentFrom = id
+        choosingSentMethod = false
+        pendingSentMethod = method
+    }
+
+    private func confirmSent() {
+        guard let method = pendingSentMethod else { return }
+        pendingSentMethod = nil
         busy = true
         Task {
             await markSent(method)

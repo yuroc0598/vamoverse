@@ -1,5 +1,6 @@
 import { fail } from '../../errors'
 import { maybeOne, type Db } from '../../db'
+import { businessNow } from '../../business-clock'
 import type { Actor } from '../users/accounts'
 import { requireStillReader } from './group-details'
 import { loadConvo, NOT_BLOCKED, oneToOne, qualifyingSql, type Convo } from './messages'
@@ -21,7 +22,7 @@ export async function requireReadEntitlement(db: Db, actor: Actor, conversationI
   } else if (!oneToOne(convo.kind)) {
     const eligible = await maybeOne<{ ok: boolean }>(db,
       `SELECT EXISTS (SELECT 1 FROM (SELECT pr.user_id AS u, '-infinity'::timestamptz AS since FROM conversations c JOIN providers pr ON pr.id = c.provider_id WHERE c.id = $1
-         UNION ALL ${qualifyingSql(convo.kind)}) q WHERE q.u = $2 AND ${NOT_BLOCKED}) AS ok`, [conversationId, actor.userId])
+         UNION ALL ${qualifyingSql(convo.kind, false, '$3')}) q WHERE q.u = $2 AND ${NOT_BLOCKED}) AS ok`, [conversationId, actor.userId, businessNow()])
     if (!eligible?.ok) throw fail.notFound('Conversation')
     await requireStillReader(db, conversationId, actor.userId)
   }

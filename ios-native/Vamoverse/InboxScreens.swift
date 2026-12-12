@@ -9,6 +9,7 @@ struct MessagesScreen: View {
     @State private var search: SearchState = .idle
     @State private var searchGate = ChatSearchGate()
     @State private var deleting: MessageThread?
+    @State private var moreThread: MessageThread?
     @State private var showRequests = false
     @State private var requests: RequestsModel?
     @State private var showInvitations = false
@@ -106,6 +107,7 @@ struct MessagesScreen: View {
             } message: { thread in
                 Text(ChatList.deleteMessage(thread))
             }
+            .sheet(item: $moreThread) { thread in menuSheet(thread) }
             .refreshable { await reload() }
         }
     }
@@ -125,8 +127,8 @@ struct MessagesScreen: View {
                         case .invitations: beginInvitations()
                         }
                     } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: item.systemImage)
+                        HStack(spacing: 10) {
+                            Image(systemName: item.systemImage).frame(width: 16)
                             Text(item.label)
                             if item == .invitations, pendingInvitations > 0 {
                                 Circle().fill(SagePaint.destructive).frame(width: 9, height: 9)
@@ -210,13 +212,33 @@ struct MessagesScreen: View {
             if let right = ChatList.rightSwipe(thread) {
                 Button(right.label) { Task { await apply(right, to: thread) } }.tint(SagePaint.link).accessibilityIdentifier("chat.swipe.\(right.label.lowercased())")
             }
-        }
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            if let left = ChatList.leftSwipe(thread) {
-                Button(left.label, role: left == .delete ? .destructive : nil) { Task { await apply(left, to: thread) } }
-                    .tint(left == .delete ? SagePaint.destructive : SagePaint.neutralAction).accessibilityIdentifier("chat.swipe.\(left.label.lowercased())")
+            if let mute = ChatList.muteRow(thread) {
+                Button(mute.label) { Task { await apply(mute, to: thread) } }.tint(SagePaint.neutralAction).accessibilityIdentifier("chat.swipe.\(mute.label.lowercased())")
             }
         }
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            Button("More") { moreThread = thread }
+                .tint(SagePaint.neutralAction).accessibilityIdentifier("chat.swipe.more")
+        }
+    }
+
+    private func menuSheet(_ thread: MessageThread) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(thread.title).font(.headline).padding(.horizontal, 16).padding(.vertical, 12)
+                .accessibilityIdentifier("chat.menu.title")
+            ForEach(ChatList.menuRows(thread), id: \.self) { swipe in
+                Button(swipe.label, role: swipe == .delete ? .destructive : nil) {
+                    moreThread = nil
+                    Task { await apply(swipe, to: thread) }
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+                .accessibilityIdentifier("chat.menu.\(swipe.label.lowercased())")
+                Divider()
+            }
+        }
+        .padding(.bottom, 12)
+        .presentationDetents([.medium])
     }
 
     @ViewBuilder private var searchSections: some View {
@@ -333,7 +355,10 @@ struct MessagesScreen: View {
     }
 
     private func beginRequests() {
-        guard let userId = session.account?.userId else { return }
+        guard let userId = session.account?.userId else {
+            toasts.error(APIError(code: "signed_out", message: InvitationsCopy.unavailable, status: 401))
+            return
+        }
         let model = RequestsModel()
         model.start(userId: userId, signInGeneration: session.signInGeneration, navigator: navigator)
         requests = model
@@ -342,7 +367,10 @@ struct MessagesScreen: View {
     }
 
     private func beginInvitations() {
-        guard let userId = session.account?.userId else { return }
+        guard let userId = session.account?.userId else {
+            toasts.error(APIError(code: "signed_out", message: InvitationsCopy.unavailable, status: 401))
+            return
+        }
         let model = RequestsModel()
         model.start(userId: userId, signInGeneration: session.signInGeneration, navigator: navigator)
         invitations = model
@@ -783,7 +811,7 @@ private struct AliasCard: Identifiable, Equatable {
     var id: String { messageId }
 }
 
-private struct AliasCardSheet: View {
+struct AliasCardSheet: View {
     let name: String
     @Environment(\.dismiss) private var dismiss
 
@@ -803,18 +831,128 @@ private struct AliasCardSheet: View {
     }
 }
 
+private struct UpdateAnswerButtons: View {
+    let kind: String?
+    let bookingId: String?
+    let first: UpdateAction?
+    let second: UpdateAction?
+    let firstId: String
+    let secondId: String
+    let tall: Bool
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @State private var answering = false
+    @State private var checkoutPage: HostedPage?
+    @State private var declining = false
+
+    private func canAnswer(second: Bool) -> Bool {
+        guard let kind, bookingId != nil else { return false }
+        switch (kind, second) {
+        case (ChatRowCopy.paymentSentKind, _), (ChatRowCopy.bookingMovedKind, _): return true
+        case (ChatRowCopy.inviteKind, true): return true
+        default: return false
+        }
+    }
+
+    private var showsAccept: Bool {
+        kind == ChatRowCopy.inviteKind && bookingId != nil && second?.path == nil
+    }
+
+    private func runAnswer(second: Bool) async {
+        guard let kind, let bookingId else { return }
+        answering = true
+        defer { answering = false }
+        let result: UpdateAnswerResult?
+        switch (kind, second) {
+        case (ChatRowCopy.paymentSentKind, false):
+            result = await perform(session, toasts, refresh: true) { () async throws(APIError) in
+                try await session.api.run(.bookingsMarkPaid, UpdateAnswerInput(bookingId: bookingId)) }
+        case (ChatRowCopy.paymentSentKind, true):
+            result = await perform(session, toasts, refresh: true) { () async throws(APIError) in
+                try await session.api.run(.moneyRemind, UpdateAnswerInput(bookingId: bookingId)) }
+        case (ChatRowCopy.bookingMovedKind, false):
+            result = await perform(session, toasts, refresh: true) { () async throws(APIError) in
+                try await session.api.run(.bookingsMoveAnswer, MoveAnswerInput(bookingId: bookingId)) }
+        case (ChatRowCopy.bookingMovedKind, true):
+            result = await perform(session, toasts, refresh: true) { () async throws(APIError) in
+                try await session.api.run(.bookingsCancel, UpdateAnswerInput(bookingId: bookingId)) }
+        case (ChatRowCopy.inviteKind, true):
+            declining = true
+            result = nil
+        default: result = nil
+        }
+        if let result { toasts.success(result.message ?? "Done.") }
+    }
+
+    private func runAccept(bookingId: String) async {
+        answering = true
+        defer { answering = false }
+        let accepted = await perform(session, toasts, refresh: true) { () async throws(APIError) in
+            try await session.api.run(.bookingsAcceptInvite, AcceptInviteInput(bookingId: bookingId, token: nil, allInSeries: false)) }
+        if let url = accepted?.checkoutUrl {
+            checkoutPage = HostedPage(url: url)
+        } else if accepted != nil {
+            toasts.success("Done.")
+        }
+    }
+
+    private func runDecline(bookingId: String) async {
+        declining = false
+        answering = true
+        defer { answering = false }
+        let result: Ignored? = await perform(session, toasts, refresh: true) { () async throws(APIError) in
+            try await session.api.run(.bookingsDeclineInvite, BookingInput(bookingId: bookingId)) }
+        if result != nil { toasts.success("I declined.") }
+    }
+
+    @ViewBuilder
+    private func slot(_ action: UpdateAction?, second: Bool, id: String) -> some View {
+        if let action, action.path == nil, canAnswer(second: second) {
+            Button(action.label) { Task { await runAnswer(second: second) } }
+                .font(.footnote.weight(.semibold))
+                .frame(minHeight: tall ? 44 : nil)
+                .disabled(answering)
+                .accessibilityIdentifier(id)
+        }
+    }
+
+    var body: some View {
+        Group {
+            slot(first, second: false, id: firstId)
+            if showsAccept, let bookingId {
+                Button("Accept") { Task { await runAccept(bookingId: bookingId) } }
+                    .font(.footnote.weight(.semibold))
+                    .frame(minHeight: tall ? 44 : nil)
+                    .disabled(answering)
+                    .accessibilityIdentifier(firstId + ".accept")
+                    .checkoutSession($checkoutPage) { _ in }
+            }
+            slot(second, second: true, id: secondId)
+        }
+        .confirmationDialog("Decline this invite?", isPresented: $declining, titleVisibility: .visible) {
+            Button("Decline") { if let bookingId { Task { await runDecline(bookingId: bookingId) } } }
+            Button("Back", role: .cancel) { declining = false }
+        }
+    }
+}
+
 private struct ThreadEventsSummary: View {
     let events: ThreadEvents
+    let lines: [ChatMessage]
+    let coachSide: Bool
+    let openLine: (ChatMessage, AppLink) -> Void
+    @Environment(Navigator.self) private var navigator
+    @Environment(SessionStore.self) private var session
     @State private var collapsed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Button { collapsed.toggle() } label: {
                 HStack(spacing: 4) {
-                    Text("\(events.todayCount) updates today" + (events.labels.isEmpty ? "" : " · " + events.labels.joined(separator: " · ")))
+                    Text(events.collapsedSummary)
                         .font(.subheadline.weight(.semibold)).epText(.primary)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).epText(.secondary)
+                    Image(systemName: collapsed ? "chevron.right" : "minus").font(.footnote.weight(.semibold)).epText(.secondary)
                         .accessibilityHidden(true)
                 }
                 .contentShape(Rectangle())
@@ -822,10 +960,25 @@ private struct ThreadEventsSummary: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("conversation.updatesToggle")
             if !collapsed {
+                if events.recap.isEmpty {
+                    ForEach(lines) { message in fallbackLine(message) }
+                } else {
                 ForEach(events.recap) { row in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(row.title).font(.subheadline.weight(.medium)).epText(.primary)
                     Text("\(row.detail) · \(row.date)").font(.footnote).epText(.primary)
+                    if let action = row.action, let link = ChatRowCopy.recapLink(action, coachSide: coachSide), !ChatRowCopy.hidesStaleAction(kind: row.kind) {
+                        Button(action.label) { navigator.open(link, isProvider: session.account?.isProvider ?? false) }
+                            .font(.footnote.weight(.semibold))
+                            .accessibilityIdentifier("conversation.recap.action.\(row.id)")
+                    }
+                    if let second = row.secondAction, let secondLink = ChatRowCopy.recapLink(second, coachSide: coachSide), !ChatRowCopy.hidesStaleAction(kind: row.kind) {
+                        Button(second.label) { navigator.open(secondLink, isProvider: session.account?.isProvider ?? false) }
+                            .font(.footnote.weight(.semibold))
+                            .accessibilityIdentifier("conversation.recap.secondAction.\(row.id)")
+                    }
+                    UpdateAnswerButtons(kind: row.kind, bookingId: row.bookingId, first: row.action, second: row.secondAction,
+                                        firstId: "conversation.recap.answer.\(row.id)", secondId: "conversation.recap.secondAnswer.\(row.id)", tall: false)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)
@@ -833,16 +986,42 @@ private struct ThreadEventsSummary: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("conversation.recap.\(row.id)")
                 }
+                }
             }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .epRow()
     }
+
+    private func fallbackLine(_ message: ChatMessage) -> some View {
+        VStack(spacing: 2) {
+            Text(message.body).font(.footnote).multilineTextAlignment(.center).foregroundStyle(ChatMutedStyle())
+            if let action = message.updateAction, let link = ChatRowCopy.actionLink(message, coachSide: coachSide), !ChatRowCopy.hidesStaleAction(kind: message.updateKind) {
+                Button(action.label) { openLine(message, link) }
+                    .font(.footnote.weight(.semibold))
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("conversation.recap.line.action.\(message.id)")
+            }
+            if let second = message.secondAction, let secondLink = ChatRowCopy.recapLink(second, coachSide: coachSide), !ChatRowCopy.hidesStaleAction(kind: message.updateKind) {
+                Button(second.label) { openLine(message, secondLink) }
+                    .font(.footnote.weight(.semibold))
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("conversation.recap.line.secondAction.\(message.id)")
+            }
+            UpdateAnswerButtons(kind: message.updateKind, bookingId: message.updateBookingId, first: message.updateAction, second: message.secondAction,
+                                firstId: "conversation.recap.line.answer.\(message.id)", secondId: "conversation.recap.line.secondAnswer.\(message.id)", tall: true)
+            Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(EP.ink)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("conversation.recap.line.\(message.id)")
+    }
 }
 
 struct ConversationScreen: View {
     let threadId: String
+    var anchorMessageId: String? = nil
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
@@ -859,6 +1038,9 @@ struct ConversationScreen: View {
     @State private var showInvite = false
     @State private var inviteBook: InviteTargets.Player?
     @State private var invitePlayerId: String?
+    @State private var inviteKids: [PeerChild]?
+    @State private var inviteAddressee: String?
+    @State private var sentInvite: InviteSent?
     @State private var inviteSettings: ProviderSettings?
     @State private var pins: GroupRecordPage<PinRecord>?
     @State private var pinsFor: GroupContext?
@@ -866,6 +1048,7 @@ struct ConversationScreen: View {
     @State private var pinIndex = 0
     @State private var openRuns: Set<String> = []
     @State private var loadedContext: GroupContext?
+    @State private var jumpedAnchor = false
     @State private var readSucceeded = true
     @State private var aliasCard: AliasCard?
     @State private var threadEvents: ThreadEvents?
@@ -877,7 +1060,6 @@ struct ConversationScreen: View {
 
     private var chatBody: some View {
         let visible = ChatRead.visible(loaded: loadedContext, current: currentContext())
-        let openInvite: (() -> Void)? = conversation.flatMap { invitePeerId($0.thread) }.map { pid in { requestInvite(playerId: pid) } }
         return Group {
             if let conversation, visible, GroupChat.isGroup(conversation.thread) {
                 groupPage(conversation)
@@ -893,18 +1075,18 @@ struct ConversationScreen: View {
                                 if DirectChat.isOneToOne(conversation.thread) {
                                     ForEach(directRows(conversation)) { directRow($0, threadKind: conversation.thread.kind) }
                                 } else {
-                                    ForEach(conversation.messages) { groupRow($0, threadKind: conversation.thread.kind) }
+                                    ForEach(conversation.messages) { groupRow($0, threadKind: conversation.thread.kind).id($0.id) }
                                 }
                                 Color.clear.frame(height: 1).id("bottom")
                             }
                             .padding()
                         }
                         .chatThreadBackground()
-                        .onAppear { proxy.scrollTo("bottom") }
-                        .onChange(of: conversation.messages.count) { _, _ in withAnimation { proxy.scrollTo("bottom") } }
+                        .onAppear { settle(proxy) }
+                        .onChange(of: conversation.messages.count) { _, _ in settle(proxy) }
                     }
-                    if DirectChat.isOneToOne(conversation.thread), let events = threadEvents, events.todayCount > 0 {
-                        ThreadEventsSummary(events: events)
+                    if DirectChat.isOneToOne(conversation.thread), let events = threadEvents, events.todayCount >= 2 {
+                        ThreadEventsSummary(events: events, lines: todayUpdates(conversation), coachSide: coachSide, openLine: { message, link in activateUpdate(message.id, expecting: link, rendered: loadedContext) })
                     }
                     switch DirectChat.footer(conversation.thread) {
                     case .composer:
@@ -940,15 +1122,15 @@ struct ConversationScreen: View {
                                     .popover(isPresented: $menuOpen) {
                                         VStack(spacing: 0) {
                                             Button { menuOpen = false; showSearch = true } label: {
-                                                Label(ChatSearchCopy.menu, systemImage: "magnifyingglass").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                                ChatMenuRowLabel(title: ChatSearchCopy.menu, systemImage: "magnifyingglass")
                                             }
                                             .accessibilityIdentifier("group.menu.search")
                                             Button { menuOpen = false; showDetails = true } label: {
-                                                Text(GroupDetailsCopy.details).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                                ChatMenuRowLabel(title: GroupDetailsCopy.details, systemImage: "info.circle")
                                             }
                                             .accessibilityIdentifier("group.menu.details")
                                             Button { menuOpen = false; showSettings = true } label: {
-                                                Label(GroupChatCopy.settings, systemImage: "gearshape").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                                ChatMenuRowLabel(title: GroupChatCopy.settings, systemImage: "gearshape")
                                             }
                                             .accessibilityIdentifier("group.menu.settings")
                                         }
@@ -961,7 +1143,7 @@ struct ConversationScreen: View {
                         }
                     }
                     if DirectChat.isOneToOne(conversation.thread), !DirectChat.menu(conversation.thread, muted: muteState.value).isEmpty {
-                        trailingCluster(thread: conversation.thread, openInvite: openInvite)
+                        trailingCluster(thread: conversation.thread)
                     }
                 }
             } else if let failed {
@@ -1006,7 +1188,16 @@ struct ConversationScreen: View {
         }
         .sheet(isPresented: $showInvite) {
             if let playerId = invitePlayerId {
-                InviteSheet(playerId: playerId, finished: {}, onPrivate: { inviteBook = $0 })
+                InviteSheet(playerId: playerId, finished: {}, onPrivate: { inviteBook = $0 }, onSent: { sentInvite = $0; showInvite = false }, addressee: inviteAddressee)
+            }
+        }
+        .navigationDestination(item: $sentInvite) { sent in
+            InviteSentScreen(sent: sent, done: { sentInvite = nil })
+        }
+        .sheet(isPresented: Binding(get: { inviteKids != nil }, set: { if !$0 { inviteKids = nil } })) {
+            InviteKidsChooser(kids: inviteKids ?? []) { id in
+                inviteKids = nil
+                DispatchQueue.main.async { requestInvite(playerId: id) }
             }
         }
         .navigationDestination(item: $inviteBook) { book in
@@ -1106,10 +1297,30 @@ struct ConversationScreen: View {
     private func groupNeutralLine(_ message: ChatMessage) -> some View {
         VStack(spacing: 2) {
             Text(message.displayText).font(.footnote).multilineTextAlignment(.center).foregroundStyle(ChatMutedStyle())
+            groupNeutralActions(message)
+            UpdateAnswerButtons(kind: message.updateKind, bookingId: message.updateBookingId, first: message.updateAction, second: message.secondAction,
+                                firstId: "conversation.update.answer", secondId: "conversation.update.secondAnswer", tall: true)
             Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(ChatMutedStyle())
         }
         .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder
+    private func groupNeutralActions(_ message: ChatMessage) -> some View {
+        let rendered = loadedContext
+        if let action = message.updateAction, let link = ChatRowCopy.actionLink(message, coachSide: coachSide), !ChatRowCopy.hidesStaleAction(kind: message.updateKind) {
+            Button(action.label) { activateUpdate(message.id, expecting: link, rendered: rendered) }
+                .font(.footnote.weight(.semibold))
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("conversation.update.action")
+        }
+        if let second = message.secondAction, let secondLink = ChatRowCopy.recapLink(second, coachSide: coachSide), !ChatRowCopy.hidesStaleAction(kind: message.updateKind) {
+            Button(second.label) { activateUpdate(message.id, expecting: secondLink, rendered: rendered) }
+                .font(.footnote.weight(.semibold))
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("conversation.update.secondAction")
+        }
     }
 
     @ViewBuilder
@@ -1131,6 +1342,14 @@ struct ConversationScreen: View {
 
     private func directRows(_ conversation: Conversation) -> [ChatRow] {
         UpdateRuns.group(conversation.messages, calendar: ChatMessageTime.calendar(), cut: UpdateRuns.Cut(older: conversation.messages.count >= UpdateRuns.windowRows, newer: false))
+    }
+
+    private func todayUpdates(_ conversation: Conversation) -> [ChatMessage] {
+        let calendar = ChatMessageTime.calendar()
+        let today = ChatMessageTime.civilDay(Date(), calendar: calendar)
+        return conversation.messages.filter {
+            UpdateRuns.isTypedUpdate($0) && ChatMessageTime.civilDay($0.createdAt, calendar: calendar) == today
+        }
     }
 
     @ViewBuilder
@@ -1163,14 +1382,16 @@ struct ConversationScreen: View {
     private func stripText(_ run: UpdateRun) -> some View {
         ChatUpdateStripText(
             when: UpdateRuns.label(count: run.messages.count, day: run.day, now: Date(), calendar: ChatMessageTime.calendar()),
-            titles: " · " + UpdateRuns.summary(run.messages.compactMap(\.updateTitle))
+            titles: " · " + UpdateRuns.summary(run.messages.compactMap { ChatRowCopy.updateShortLabel($0.updateKind, bookingId: $0.updateBookingId) ?? $0.updateTitle })
         )
     }
+
+    private var coachSide: Bool { (session.account?.isProvider ?? false) && conversation?.thread.coach == true }
 
     private func activateUpdate(_ id: String, expecting: AppLink, rendered: GroupContext?) {
         let tapContext = currentContext()
         guard let conversation,
-              let link = ChatRowCopy.tapLink(messageId: id, expecting: expecting, in: conversation.messages, threadKind: conversation.thread.kind, rendered: rendered, loaded: loadedContext, current: tapContext, readSucceeded: readSucceeded),
+              let link = ChatRowCopy.tapLink(messageId: id, expecting: expecting, in: conversation.messages, threadKind: conversation.thread.kind, rendered: rendered, loaded: loadedContext, current: tapContext, readSucceeded: readSucceeded, coachSide: coachSide),
               tapContext.accepts(currentContext()) else { return }
         navigator.open(link, isProvider: session.account?.isProvider ?? false)
     }
@@ -1184,13 +1405,24 @@ struct ConversationScreen: View {
         let rendered = loadedContext
         VStack(spacing: 2) {
             Text(message.body).font(.footnote).multilineTextAlignment(.center).foregroundStyle(ChatMutedStyle())
-            if let action = message.updateAction, let link = ChatRowCopy.actionLink(message) {
+            if let action = message.updateAction, let link = ChatRowCopy.actionLink(message, coachSide: coachSide), !ChatRowCopy.hidesStaleAction(kind: message.updateKind) {
                 Button(action.label) { activateUpdate(message.id, expecting: link, rendered: rendered) }
                     .font(.footnote.weight(.semibold))
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("conversation.update.action")
             }
+            if let second = message.secondAction, let secondLink = ChatRowCopy.recapLink(second, coachSide: coachSide), !ChatRowCopy.hidesStaleAction(kind: message.updateKind) {
+                Button(second.label) { activateUpdate(message.id, expecting: secondLink, rendered: rendered) }
+                    .font(.footnote.weight(.semibold))
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("conversation.update.secondAction")
+            }
+            UpdateAnswerButtons(kind: message.updateKind, bookingId: message.updateBookingId, first: message.updateAction, second: message.secondAction,
+                                firstId: "conversation.update.answer", secondId: "conversation.update.secondAnswer", tall: true)
             Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(EP.ink)
+            if message.updateKind == ChatRowCopy.paymentSentKind || message.updateKind == ChatRowCopy.paymentReceivedKind {
+                Text("Only I can see this").font(.caption2).foregroundStyle(SagePaint.secondaryText)
+            }
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .contain)
@@ -1297,10 +1529,23 @@ struct ConversationScreen: View {
         }
     }
 
-    private func invitePeerId(_ thread: Conversation.Thread) -> String? {
-        guard DirectChat.isOneToOne(thread), let peer = thread.peer, peer.shownAs == .real,
-              case .person(let playerId)? = peer.profile else { return nil }
-        return playerId
+    private func inviteCandidates(_ thread: Conversation.Thread) -> [(id: String, name: String)] {
+        guard DirectChat.isOneToOne(thread), let peer = thread.peer, peer.shownAs == .real else { return [] }
+        let kids = peer.children.filter { $0.invitable }.map { (id: $0.id, name: $0.name) }
+        if !kids.isEmpty { return kids }
+        if case .person(let playerId)? = peer.profile { return [(id: playerId, name: peer.label)] }
+        return []
+    }
+
+    private func beginInvite(_ thread: Conversation.Thread) {
+        let candidates = inviteCandidates(thread)
+        guard !candidates.isEmpty else { return }
+        inviteAddressee = thread.peer?.label
+        if candidates.count == 1 {
+            requestInvite(playerId: candidates[0].id)
+        } else {
+            inviteKids = (thread.peer?.children ?? []).filter { $0.invitable }
+        }
     }
 
     private func leadingCluster(thread: Conversation.Thread) -> some View {
@@ -1324,21 +1569,33 @@ struct ConversationScreen: View {
     }
 
     @ToolbarContentBuilder
-    private func trailingCluster(thread: Conversation.Thread, openInvite: (() -> Void)?) -> some ToolbarContent {
+    private func trailingCluster(thread: Conversation.Thread) -> some ToolbarContent {
         #if compiler(>=6.2)
         if #available(iOS 26.0, *), scheme == .light {
-            ToolbarItem(placement: .topBarTrailing) { clusterRow(thread: thread, openInvite: openInvite) }
+            ToolbarItem(placement: .topBarTrailing) { clusterRow(thread: thread) }
                 .sharedBackgroundVisibility(.hidden)
         } else {
-            ToolbarItem(placement: .topBarTrailing) { clusterRow(thread: thread, openInvite: openInvite) }
+            ToolbarItem(placement: .topBarTrailing) { clusterRow(thread: thread) }
         }
         #else
-        ToolbarItem(placement: .topBarTrailing) { clusterRow(thread: thread, openInvite: openInvite) }
+        ToolbarItem(placement: .topBarTrailing) { clusterRow(thread: thread) }
         #endif
     }
 
-    private func clusterRow(thread: Conversation.Thread, openInvite: (() -> Void)?) -> some View {
+    private func clusterRow(thread: Conversation.Thread) -> some View {
         HStack(spacing: 8) {
+            if bookSlug(thread) == nil, !inviteCandidates(thread).isEmpty {
+                Button { beginInvite(thread) } label: {
+                    Text(GroupChatCopy.invite)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(EP.green)
+                        .padding(.horizontal, 7)
+                        .fixedSize(horizontal: true, vertical: true)
+                        .frame(minWidth: 59, minHeight: 42)
+                        .background(EP.white, in: Capsule())
+                }
+                .accessibilityIdentifier("conversation.invite")
+            }
             if let slug = bookSlug(thread) {
                 Button { navigator.open(.provider(slug: slug), isProvider: session.account?.isProvider ?? false) } label: {
                     Text(ProviderBookEntry.label)
@@ -1351,7 +1608,7 @@ struct ConversationScreen: View {
                 }
                 .accessibilityIdentifier("conversation.book")
             }
-            DirectMenuButton(openSearch: { showSearch = true }, openSettings: { showSettings = true }, openInvite: openInvite)
+            DirectMenuButton(openSearch: { showSearch = true }, openSettings: { showSettings = true })
         }
     }
 
@@ -1370,18 +1627,18 @@ struct ConversationScreen: View {
                             if DirectChat.isOneToOne(conversation.thread) {
                                 ForEach(directRows(conversation)) { directRow($0, threadKind: conversation.thread.kind) }
                             } else {
-                                ForEach(conversation.messages) { groupRow($0, threadKind: conversation.thread.kind) }
+                                ForEach(conversation.messages) { groupRow($0, threadKind: conversation.thread.kind).id($0.id) }
                             }
                             Color.clear.frame(height: 1).id("bottom")
                         }
                         .padding()
                     }
                     .chatThreadBackground()
-                    .onAppear { proxy.scrollTo("bottom") }
-                    .onChange(of: conversation.messages.count) { _, _ in withAnimation { proxy.scrollTo("bottom") } }
+                    .onAppear { settle(proxy) }
+                    .onChange(of: conversation.messages.count) { _, _ in settle(proxy) }
                 }
-                if DirectChat.isOneToOne(conversation.thread), let events = threadEvents, events.todayCount > 0 {
-                    ThreadEventsSummary(events: events)
+                if DirectChat.isOneToOne(conversation.thread), let events = threadEvents, events.todayCount >= 2 {
+                    ThreadEventsSummary(events: events, lines: todayUpdates(conversation), coachSide: coachSide, openLine: { message, link in activateUpdate(message.id, expecting: link, rendered: loadedContext) })
                 }
                 switch DirectChat.footer(conversation.thread) {
                 case .composer:
@@ -1416,15 +1673,15 @@ struct ConversationScreen: View {
             .popover(isPresented: $menuOpen) {
                 VStack(spacing: 0) {
                     Button { menuOpen = false; showSearch = true } label: {
-                        Label(ChatSearchCopy.menu, systemImage: "magnifyingglass").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        ChatMenuRowLabel(title: ChatSearchCopy.menu, systemImage: "magnifyingglass")
                     }
                     .accessibilityIdentifier("group.menu.search")
                     Button { menuOpen = false; showDetails = true } label: {
-                        Text(GroupDetailsCopy.details).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        ChatMenuRowLabel(title: GroupDetailsCopy.details, systemImage: "info.circle")
                     }
                     .accessibilityIdentifier("group.menu.details")
                     Button { menuOpen = false; showSettings = true } label: {
-                        Label(GroupChatCopy.settings, systemImage: "gearshape").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        ChatMenuRowLabel(title: GroupChatCopy.settings, systemImage: "gearshape")
                     }
                     .accessibilityIdentifier("group.menu.settings")
                 }
@@ -1513,6 +1770,35 @@ struct ConversationScreen: View {
         GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration)
     }
 
+    private func settle(_ proxy: ScrollViewProxy) {
+        guard let anchor = anchorMessageId, !jumpedAnchor else {
+            withAnimation { proxy.scrollTo("bottom") }
+            return
+        }
+        if conversation?.messages.contains(where: { $0.id == anchor }) == true {
+            jumpedAnchor = true
+            proxy.scrollTo(anchor, anchor: .center)
+        } else {
+            Task { await loadAnchor(proxy, anchor) }
+        }
+    }
+
+    private func loadAnchor(_ proxy: ScrollViewProxy, _ anchor: String) async {
+        guard !jumpedAnchor, let current = conversation, !Task.isCancelled else { return }
+        guard let window = try? await session.api.run(.messagesReadAround, ReadAroundInput(threadId: threadId, messageId: anchor)),
+              !Task.isCancelled else { return }
+        var seen = Set(current.messages.map(\.id))
+        var merged = current.messages
+        for message in window.messages where seen.insert(message.id).inserted { merged.append(message) }
+        merged.sort { $0.createdAt < $1.createdAt }
+        if merged.contains(where: { $0.id == anchor }) {
+            conversation = Conversation(thread: current.thread, messages: merged)
+        } else {
+            jumpedAnchor = true
+            proxy.scrollTo("bottom")
+        }
+    }
+
     private func refreshAccepted(initiatedBy initiating: GroupContext) async -> Bool {
         let accepted = await refreshResult(initiatedBy: initiating)
         return accepted && initiating.accepts(currentContext())
@@ -1535,7 +1821,10 @@ struct ConversationScreen: View {
                 if ChatRead.clearsStale(start, current: currentContext(), cancelled: Task.isCancelled, gate: readGate) { clearConversation() }
                 return false
             }
-            if fresh != conversation { conversation = fresh }
+            if fresh != conversation {
+                let kept = Conversation(thread: fresh.thread.keepingCapabilities(of: conversation?.thread), messages: fresh.messages)
+                if kept != conversation { conversation = kept }
+            }
             loadedContext = start.context
             readSucceeded = true
             if DirectChat.isOneToOne(fresh.thread) {
@@ -1587,8 +1876,9 @@ private struct GroupSettingsScreen: View {
     @State private var fetched: GroupMembership?
     @State private var membershipFor: GroupContext?
     @State private var membershipFailed = false
-    @State private var showIntent: ShowIntent?
-    @State private var leaveIntent: GroupContext?
+    @State private var confirm: GroupConfirm?
+    @State private var muteFlip = OptimisticToggle(shown: false)
+    @State private var showFlip = OptimisticToggle(shown: false)
     @State private var working = false
     @State private var mode: String?
     @State private var modeFor: GroupContext?
@@ -1604,6 +1894,11 @@ private struct GroupSettingsScreen: View {
         let warning: Bool
     }
 
+    private enum GroupConfirm {
+        case showName(ShowIntent)
+        case leave(GroupContext)
+    }
+
     private var loadedMembership: GroupMembership? { membershipFor?.accepts(context()) == true ? fetched : nil }
     private var shownMode: String? { modeFor?.accepts(context()) == true ? (mode ?? thread.mode) : thread.mode }
     private var writesBusy: Bool { working || machine.activeID != nil }
@@ -1614,7 +1909,6 @@ private struct GroupSettingsScreen: View {
     }
 
     private var listBody: some View {
-        let taskID = machine.activeID
         let setting = notify.value
         return List {
             if let setting, NotifyOptions.available(oneToOne: false, setting: setting) {
@@ -1627,11 +1921,16 @@ private struct GroupSettingsScreen: View {
             }
             ForEach(GroupChat.settingsRows(thread, membership: membership, muted: mute.value), id: \.self) { row in
                 if case .mute(let muted) = row, setting == nil {
-                    Toggle("Mute", isOn: Binding(get: { muted }, set: { tap($0) }))
-                        .frame(minHeight: 44)
-                        .epRow()
-                        .disabled(machine.activeID != nil || working)
-                        .accessibilityIdentifier("group.settings.mute")
+                    HStack {
+                        Text("Mute").font(.subheadline)
+                        Spacer(minLength: 0)
+                        SwitchButton(on: muteFlip.shown) { setMute(!muteFlip.shown) }
+                            .accessibilityLabel("Mute")
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .accessibilityIdentifier("group.settings.mute")
+                    .onAppear { muteFlip.reseed(muted) }
+                    .onChange(of: muted) { _, next in muteFlip.reseed(next) }
                 }
             }
             if thread.coach == true, denied { recoveryRows }
@@ -1639,49 +1938,46 @@ private struct GroupSettingsScreen: View {
             if GroupChat.isAdultGroup(thread) { AdultGroupSettingsMount(threadId: threadId, thread: thread, context: context, store: adultStore, openAddPeople: { push = .addPeople }) }
             if PostingGate.capable(canSetMode: GroupChat.canSetMode(thread), accepted: accepted), !denied { postingRow }
         }
-        .confirmationDialog(GroupChatCopy.showNameConfirmTitle, isPresented: Binding(get: { showIntent != nil }, set: { if !$0 { showIntent = nil } }), titleVisibility: .visible, presenting: showIntent) { intent in
-            Button(GroupChatCopy.showNameConfirmButton) { Task { await setShowName(true, intended: intent.context, warning: intent.warning) } }
-            Button("Cancel", role: .cancel) {}
-        } message: { intent in Text(GroupChatCopy.showNameConfirmText(parentWarning: intent.warning)) }
-        .confirmationDialog(GroupChatCopy.leaveConfirmTitle, isPresented: Binding(get: { leaveIntent != nil }, set: { if !$0 { leaveIntent = nil } }), titleVisibility: .visible, presenting: leaveIntent) { intended in
-            Button(GroupChatCopy.leaveConfirmButton, role: .destructive) { Task { await leave(intended: intended) } }
-            Button("Cancel", role: .cancel) {}
-        } message: { _ in Text(GroupChat.isAdultGroup(thread) ? AdultGroupAdminCopy.leaveMessage(isAdmin: thread.admin == true) : GroupChatCopy.leaveConfirmMessage) }
+        .confirmationDialog(confirmTitle, isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }), titleVisibility: .visible, presenting: confirm) { item in
+            Button(confirmAction, role: .destructive) { Task { await go(item) } }
+            Button("Cancel", role: .cancel) { showFlip.reseed(shownValue()) }
+        } message: { item in Text(confirmMessage(item)) }
         .navigationDestination(item: $push) { destination($0) }
         .onChange(of: thread.mode, initial: true) { _, new in authoritative = new; mode = nil; modeFor = nil }
         .onChange(of: PostingGate.capable(canSetMode: GroupChat.canSetMode(thread), accepted: accepted), initial: true) { _, able in capable = able }
         .onChange(of: context()) { _, _ in clearIntents(); push = nil; mode = nil; modeFor = nil }
         .onChange(of: loadedMembership) { _, _ in clearIntents() }
-        .task(id: taskID) { await run(taskID) }
         .task(id: context()) { await loadMembership() }
     }
 
     @ViewBuilder private var memberRows: some View {
         if let loaded = loadedMembership, !denied {
             if let shown = loaded.showName {
-                Toggle(GroupChatCopy.showName, isOn: Binding(get: { shown }, set: { tapShowName($0, loaded) }))
-                    .frame(minHeight: 44)
-                    .epRow()
-                    .disabled(writesBusy)
+                HStack {
+                        Text(GroupChatCopy.showName).font(.subheadline)
+                        Spacer(minLength: 0)
+                        SwitchButton(on: showFlip.shown) { flipShowName(!showFlip.shown, loaded) }
+                            .accessibilityLabel(GroupChatCopy.showName)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .accessibilityIdentifier("group.settings.showName")
+                    .onAppear { showFlip.reseed(shown) }
+                    .onChange(of: shown) { _, next in showFlip.reseed(next) }
             }
             if GroupReport.canReport(loaded) {
                 Button { push = .report(context()) } label: {
                     Text(GroupReportCopy.row).epText(.destructive).frame(maxWidth: .infinity, minHeight: 44)
                         .overlay(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.buttonRadius, style: .continuous).strokeBorder(Color(ep: EmeraldPearl.fieldBorder), lineWidth: EmeraldPearl.Geometry.hairline))
                 }
-                .buttonStyle(.plain)
-                .epRow()
-                .disabled(writesBusy)
+                .buttonStyle(.borderless)
                 .accessibilityIdentifier("group.settings.report")
             }
             ForEach(Array(GroupChat.menu(thread, membership: loaded, muted: nil).enumerated()), id: \.offset) { _, item in
                 if case .leave(let enabled, let note) = item {
-                    Button(role: .destructive) { leaveIntent = context() } label: {
+                    Button(role: .destructive) { if enabled { confirm = .leave(context()) } } label: {
                         Text(GroupChat.isAdultGroup(thread) ? AdultGroupCopy.leaveGroup : GroupChatCopy.leave).foregroundStyle(SagePaint.destructive).epText(.destructive).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }
-                    .epRow()
-                    .disabled(!enabled || writesBusy)
+                    .buttonStyle(.borderless)
                     .accessibilityIdentifier("group.settings.leave")
                     if let note { Text(note).font(.footnote).epText(.secondary).epRow().accessibilityIdentifier("group.settings.leaveNote") }
                 }
@@ -1738,20 +2034,76 @@ private struct GroupSettingsScreen: View {
     }
 
     private func clearIntents() {
-        showIntent = nil
-        leaveIntent = nil
+        confirm = nil
     }
 
-    private func tapShowName(_ wanted: Bool, _ loaded: GroupMembership) {
+    private var confirmTitle: String {
+        if case .showName = confirm { return GroupChatCopy.showNameConfirmTitle }
+        return GroupChatCopy.leaveConfirmTitle
+    }
+
+    private var confirmAction: String {
+        if case .showName = confirm { return GroupChatCopy.showNameConfirmButton }
+        return GroupChatCopy.leaveConfirmButton
+    }
+
+    private func confirmMessage(_ item: GroupConfirm) -> String {
+        switch item {
+        case .showName(let intent): return GroupChatCopy.showNameConfirmText(parentWarning: intent.warning)
+        case .leave: return GroupChat.isAdultGroup(thread) ? AdultGroupAdminCopy.leaveMessage(isAdmin: thread.admin == true) : GroupChatCopy.leaveConfirmMessage
+        }
+    }
+
+    private func shownValue() -> Bool { loadedMembership?.showName ?? false }
+
+    private func go(_ item: GroupConfirm) async {
+        switch item {
+        case .showName(let intent):
+            guard showFlip.begin(want: true) else { return }
+            let ok = await setShowName(true, intended: intent.context, warning: intent.warning)
+            showFlip.resolve(ok: ok, want: true)
+        case .leave(let intended): await leave(intended: intended)
+        }
+    }
+
+    private func setMute(_ wanted: Bool) {
+        guard muteFlip.begin(want: wanted) else { return }
+        Task {
+            do throws(APIError) {
+                let result = try await session.api.run(.messagesMute, ThreadMuteInput(threadId: threadId, muted: wanted))
+                mute.applied(result.muted)
+                session.dataChanged()
+                muteFlip.resolve(ok: true, want: wanted)
+            } catch {
+                muteFlip.resolve(ok: false, want: wanted)
+                session.handle(error)
+                toasts.error(error)
+            }
+        }
+    }
+
+    private func flipShowName(_ wanted: Bool, _ loaded: GroupMembership) {
         let tapped = context()
-        guard tapped.userId != nil, !writesBusy, GroupChat.canDispatchShowName(wanted, membership: loaded) else { return }
+        guard tapped.userId != nil, !working, GroupChat.canDispatchShowName(wanted, membership: loaded) else { return }
         switch GroupChat.showNameChange(loaded) {
         case .confirmThenShow(let warning):
-            if wanted { showIntent = ShowIntent(context: tapped, warning: warning) }
+            if wanted {
+                confirm = .showName(ShowIntent(context: tapped, warning: warning))
+            } else {
+                postShowName(false, intended: tapped)
+            }
         case .hideNow:
-            if !wanted { Task { await setShowName(false, intended: tapped) } }
+            postShowName(wanted, intended: tapped)
         case .unavailable:
             break
+        }
+    }
+
+    private func postShowName(_ show: Bool, intended: GroupContext, warning: Bool? = nil) {
+        guard showFlip.begin(want: show) else { return }
+        Task {
+            let ok = await setShowName(show, intended: intended, warning: warning)
+            showFlip.resolve(ok: ok, want: show)
         }
     }
 
@@ -1805,14 +2157,18 @@ private struct GroupSettingsScreen: View {
         }
     }
 
-    private func setShowName(_ show: Bool, intended: GroupContext, warning: Bool? = nil) async {
-        guard intended.userId != nil, intended.accepts(context()), !denied, !writesBusy, GroupChat.canDispatchShowName(show, confirmedWarning: warning, membership: loadedMembership) else { return }
+    private func setShowName(_ show: Bool, intended: GroupContext, warning: Bool? = nil) async -> Bool {
+        guard intended.userId != nil, intended.accepts(context()), !denied, !writesBusy, GroupChat.canDispatchShowName(show, confirmedWarning: warning, membership: loadedMembership) else {
+            if intended.accepts(context()) { toasts.warn(GroupChatCopy.notApplied) }
+            return false
+        }
         working = true
         defer { working = false }
-        guard await dispatch(intended, { () async throws(APIError) in try await session.api.run(.messagesSetShowName, ShowNameInput(threadId: threadId, show: show)) }) != nil else { return }
-        guard !Task.isCancelled, intended.accepts(context()) else { return }
+        guard await dispatch(intended, { () async throws(APIError) in try await session.api.run(.messagesSetShowName, ShowNameInput(threadId: threadId, show: show)) }) != nil else { return false }
+        guard !Task.isCancelled, intended.accepts(context()) else { return false }
         toasts.success(GroupChatCopy.saved)
         await loadMembership()
+        return true
     }
 
     private func leave(intended: GroupContext) async {
@@ -1837,34 +2193,7 @@ private struct GroupSettingsScreen: View {
         await reconcile(intended)
     }
 
-    private func tap(_ wanted: Bool) {
-        guard !working else { return }
-        _ = machine.tap(wanted, context: GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration))
-    }
-
-    private func run(_ taskID: Int?) async {
-        guard let id = taskID else { return }
-        func current() -> GroupContext { GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration) }
-        guard let ticket = machine.dispatch(id: id, current: current(), cancelled: Task.isCancelled) else { return }
-        let started = ticket.context
-        do throws(APIError) {
-            let result = try await session.api.run(.messagesMute, ThreadMuteInput(threadId: threadId, muted: ticket.wanted))
-            guard started.accepts(current(), cancelled: Task.isCancelled) else { _ = machine.cancelled(id: id); return }
-            let effects = machine.succeeded(id: id, muted: result.muted)
-            if let applied = effects.applied { mute.applied(applied) }
-            if let toast = effects.toast { toasts.success(ChatList.muteToast(muted: toast)) }
-            session.dataChanged()
-            if effects.refresh { await reconcile(started) }
-            _ = machine.refreshed(id: id)
-        } catch {
-            guard started.accepts(current(), cancelled: Task.isCancelled) else { _ = machine.cancelled(id: id); return }
-            _ = machine.failed(id: id)
-            session.handle(error)
-            toasts.error(error)
-        }
-    }
 }
-
 private struct PostingScreen: View {
     let opened: GroupContext
     @Binding var authoritative: String?
@@ -2011,10 +2340,47 @@ struct NotificationsScreen: View {
     }
 }
 
+
+private struct ChatMenuRowLabel: View {
+    let title: String
+    let systemImage: String
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: systemImage).frame(width: 16)
+            Text(title)
+        }
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+    }
+}
+
+private struct InviteKidsChooser: View {
+    let kids: [PeerChild]
+    let onPick: (String) -> Void
+    var body: some View {
+        VStack(spacing: 0) {
+            EPModalTitleBand(title: "Invite")
+            ForEach(kids) { kid in
+                Button { onPick(kid.id) } label: {
+                    HStack(spacing: 10) {
+                        Text(kid.name).font(.subheadline.weight(.bold))
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("invite.kid.\(kid.id)")
+            }
+        }
+        .epSheetPresentation(height: 370)
+    }
+}
+
 private struct DirectMenuButton: View {
     let openSearch: () -> Void
     let openSettings: () -> Void
-    var openInvite: (() -> Void)? = nil
     @State private var open = false
 
     var body: some View {
@@ -2031,19 +2397,13 @@ private struct DirectMenuButton: View {
             .popover(isPresented: $open) {
                 VStack(spacing: 0) {
                     Button { open = false; openSearch() } label: {
-                        Label(ChatSearchCopy.menu, systemImage: "magnifyingglass").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        ChatMenuRowLabel(title: ChatSearchCopy.menu, systemImage: "magnifyingglass")
                     }
                     .accessibilityIdentifier("direct.menu.search")
                     Button { open = false; openSettings() } label: {
-                        Label(GroupChatCopy.settings, systemImage: "gearshape").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        ChatMenuRowLabel(title: GroupChatCopy.settings, systemImage: "gearshape")
                     }
                     .accessibilityIdentifier("direct.menu.settings")
-                    if let openInvite {
-                        Button { open = false; openInvite() } label: {
-                            Label(GroupChatCopy.invite, systemImage: "envelope").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        }
-                        .accessibilityIdentifier("direct.menu.invite")
-                    }
                 }
                 .padding(.horizontal, 16).frame(minWidth: 220)
                 .foregroundStyle(EP.ink)
@@ -2062,166 +2422,106 @@ private struct DirectSettingsScreen: View {
     let reconcile: @MainActor (GroupContext) async -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
-    @State private var machine = MuteMachine()
     @State private var actions = DirectActionMachine()
     @State private var asking: DirectAction?
-    @State private var showSearch = false
-    @Environment(\.dismiss) private var dismiss
+    @State private var reportReason: DirectReportReason?
+    @State private var reportPush = false
+    @State private var muteFlip = OptimisticToggle(shown: false)
     @Environment(Navigator.self) private var navigator
 
     private var available: [DirectAction] { DirectChat.actions(thread) }
 
-    private var positions: DirectSettingsLayout.Positions {
-        DirectSettingsLayout.positions(hasMute: !DirectChat.settingsRows(thread, muted: mute.value).isEmpty, actions: available)
-    }
-
-    @ViewBuilder
-    private var settingsPortrait: some View {
-        switch ChatPeerHeader.settingsFace(thread) {
-        case .none:
-            EmptyView()
-        case .generated(let name):
-            Avatar(name: name, photoUrl: nil, size: 36).accessibilityHidden(true)
-        case .photo(let name, let url):
-            Avatar(name: name, photoUrl: url, size: 36).accessibilityHidden(true)
-        }
-    }
-
     private var confirmName: String { DirectChat.settingsSubtitle(thread) ?? thread.title }
 
-    private var searchPosition: DirectSettingsPosition {
-        DirectSettingsPosition(isFirst: profileSlug == nil && positions.mute == nil, isLast: available.isEmpty)
-    }
-
-    private var profileSlug: String? {
-        guard DirectChat.isOneToOne(thread), let peer = thread.peer, peer.shownAs == .real,
-              case .provider(let slug)? = peer.profile, ChatProfileTap.isSafeSlug(slug) else { return nil }
-        return slug
-    }
-
-    private var profilePosition: DirectSettingsPosition {
-        DirectSettingsPosition(isFirst: true, isLast: false)
-    }
-
-    private var mutePosition: DirectSettingsPosition? {
-        positions.mute.map { _ in DirectSettingsPosition(isFirst: profileSlug == nil, isLast: false) }
-    }
-
-    private func actionPosition(_ action: DirectAction) -> DirectSettingsPosition? {
-        positions.actions[action].map { DirectSettingsPosition(isFirst: false, isLast: $0.isLast) }
-    }
+    private var contextValid: Bool { DirectActionGate.contextValid(userId: liveContext().userId) }
 
     var body: some View {
-        VStack(spacing: 0) {
-            headerBar
-            chatBody.chatScreen()
-        }
-    }
-
-    private var headerBar: some View {
-        HStack(spacing: 11) {
-            Button { navigator.pop() } label: {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(EP.text(.primary, on: .green))
-                    .frame(width: 42, height: 42)
-                    .background(Circle().fill(Color.white))
-                    .accessibilityHidden(true)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Back")
-            settingsPortrait
-            Text(confirmName)
-                .font(.system(size: 22, weight: .bold))
-                .foregroundStyle(EP.text(.primary, on: .green))
-                .lineLimit(1)
-        }
-        .padding(.leading, 11)
-        .padding(.trailing, 16)
-        .frame(maxWidth: .infinity, minHeight: 62, alignment: .leading)
-        .background(EP.hero)
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(EP.hairline)
-                .frame(height: 1)
-                .accessibilityHidden(true)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private var chatBody: some View {
-        let taskID = machine.activeID
         let actionTaskID = actions.activeID
         return List {
-            if let slug = profileSlug {
-                Button { navigator.open(.provider(slug: slug), isProvider: session.account?.isProvider ?? false) } label: {
-                    HStack(spacing: 0) {
-                        Text(GroupChatCopy.profile).font(.body.bold()).foregroundStyle(EP.ink)
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .padding(.leading, 18)
-                }
-                .buttonStyle(.plain)
-                .disabled(machine.activeID != nil || actions.busy)
-                .accessibilityIdentifier("direct.settings.profile")
-                .directSettingsRow(icon: nil, position: profilePosition)
-            }
             ForEach(DirectChat.settingsRows(thread, muted: mute.value), id: \.self) { row in
                 if case .mute(let muted) = row {
-                    Toggle("Mute", isOn: Binding(get: { muted }, set: { tap($0) }))
-                        .font(.body.bold())
-                        .foregroundStyle(EP.ink)
-                        .frame(minHeight: 44)
-                        .padding(.leading, 18)
-                        .disabled(machine.activeID != nil || actions.busy)
-                        .accessibilityIdentifier("direct.settings.mute")
-                        .directSettingsRow(icon: nil, position: mutePosition)
+                    HStack(spacing: 14) {
+                        Image(systemName: "bell.slash").font(.system(size: 20)).foregroundStyle(EP.ink).frame(width: 22)
+                        Text("Mute").font(.system(size: 15, weight: .semibold))
+                        Spacer(minLength: 0)
+                        SwitchButton(on: muteFlip.shown) { setMute(!muteFlip.shown) }
+                            .accessibilityLabel("Mute")
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 53, alignment: .leading)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                    .accessibilityIdentifier("direct.settings.mute")
+                    .onAppear { muteFlip.reseed(muted) }
+                    .onChange(of: muted) { _, next in muteFlip.reseed(next) }
                 }
             }
-            Button { showSearch = true } label: {
-                HStack(spacing: 0) {
-                    Text(ChatSearchCopy.title).font(.body.bold()).foregroundStyle(EP.ink)
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
-                }
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .padding(.leading, 18)
-            }
-            .buttonStyle(.plain)
-            .disabled(machine.activeID != nil || actions.busy)
-            .accessibilityIdentifier("direct.settings.search")
-            .directSettingsRow(icon: nil, position: searchPosition)
             ForEach(available, id: \.self) { action in
                 Button(role: action == .unblock ? nil : .destructive) { startAction(action) } label: {
-                    Text(DirectActionCopy.label(action))
-                        .font(.body.bold())
-                        .foregroundStyle(action == .unblock ? EP.green : EP.ink)
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        .padding(.leading, 18)
+                    HStack(spacing: 14) {
+                        Image(systemName: action == .report ? "flag" : "checkmark.shield").font(.system(size: 20)).foregroundStyle(EP.red).frame(width: 22)
+                        Text(DirectActionCopy.label(action))
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(EP.red)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 53, alignment: .leading)
                 }
-                .buttonStyle(.plain)
-                .disabled(machine.activeID != nil || actions.busy)
+                .buttonStyle(.borderless)
+                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                 .accessibilityIdentifier("direct.settings.\(action.rawValue)")
-                .directSettingsRow(icon: nil, position: actionPosition(action))
             }
         }
-        .directSettingsList()
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                VStack(spacing: 0) {
+                    Text("Settings").font(.system(size: 28, weight: .bold)).foregroundStyle(EP.ink)
+                    Text(confirmName).font(.system(size: 13)).foregroundStyle(SagePaint.secondaryText).lineLimit(1)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Settings for \(confirmName)")
+            }
+        }
         .alert(asking.flatMap { DirectActionCopy.title($0, name: confirmName) } ?? "", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } })) {
             Button(asking.map(DirectActionCopy.label) ?? "", role: .destructive) { answer(true) }
-            Button(DirectActionCopy.cancel, role: .cancel) { answer(false) }
+            Button("Back", role: .cancel) { reportReason = nil; answer(false) }
         } message: {
             if let asking, let role = DirectChat.role(thread), let text = DirectActionCopy.message(asking, name: confirmName, role: role) { Text(text) }
         }
-        .onDisappear { actions.reset(); asking = nil }
-        .navigationDestination(isPresented: $showSearch) {
-            ChatSearchScreen(threadId: threadId, context: liveContext, backToChat: { dismiss() }).sagePush()
+        .navigationDestination(isPresented: $reportPush) {
+            ReportReasonScreen(confirmed: { reason in
+                reportReason = reason
+                reportPush = false
+                if actions.confirming == nil {
+                    actions.reset()
+                    _ = actions.tap(.report, available: available, context: liveContext())
+                }
+                _ = actions.confirm(true, available: available, current: liveContext())
+            })
         }
-        .toolbar(.hidden, for: .navigationBar)
-        .task(id: taskID) { await run(taskID) }
         .task(id: actionTaskID) { await runAction(actionTaskID) }
         .task(id: DirectChat.role(thread) == nil) { if DirectChat.role(thread) == nil { await reconcile(liveContext()) } }
+        .task(id: contextValid) { if !contextValid { await session.reload() } }
+
+        .onDisappear { actions.reset(); asking = nil }
+    }
+
+    private func setMute(_ wanted: Bool) {
+        if !contextValid {
+            Task { await session.reload() }
+            return
+        }
+        guard muteFlip.begin(want: wanted) else { return }
+        Task {
+            do throws(APIError) {
+                let result = try await session.api.run(.messagesMute, ThreadMuteInput(threadId: threadId, muted: wanted))
+                mute.applied(result.muted)
+                session.dataChanged()
+                muteFlip.resolve(ok: true, want: wanted)
+            } catch {
+                muteFlip.resolve(ok: false, want: wanted)
+                session.handle(error)
+                toasts.error(error)
+            }
+        }
     }
 
     private func liveContext() -> GroupContext {
@@ -2229,15 +2529,20 @@ private struct DirectSettingsScreen: View {
     }
 
     private func startAction(_ action: DirectAction) {
-        guard machine.activeID == nil, !actions.busy || (actions.confirming != nil && asking == nil) else { return }
+        guard !muteFlip.busy, !actions.busy || (actions.confirming != nil && asking == nil) else { return }
         if actions.confirming != nil && asking == nil { actions.reset() }
-        switch actions.tap(action, available: available, context: liveContext(), muteBusy: machine.activeID != nil) {
-        case .confirm(let wanted): asking = wanted
-        case .run, .none: break
+        switch actions.tap(action, available: available, context: liveContext(), muteBusy: muteFlip.busy) {
+        case .confirm(let wanted):
+            if wanted == .report { reportPush = true } else { asking = wanted }
+        case .run: break
+        case .none:
+            toasts.warn("That didn’t go through — please try again.")
+            Task { await session.reload() }
         }
     }
 
     private func answer(_ accepted: Bool) {
+        if !accepted { reportReason = nil }
         asking = nil
         _ = actions.confirm(accepted, available: available, current: liveContext())
     }
@@ -2250,10 +2555,11 @@ private struct DirectSettingsScreen: View {
             switch dispatch.action {
             case .block: _ = try await session.api.run(.messagesBlock, ThreadActionInput(threadId: threadId))
             case .unblock: _ = try await session.api.run(.messagesUnblock, ThreadActionInput(threadId: threadId))
-            case .report: _ = try await session.api.run(.messagesReport, ThreadActionInput(threadId: threadId))
+            case .report: _ = try await session.api.run(.messagesReport, ThreadActionInput(threadId: threadId, reason: reportReason?.rawValue))
             }
             guard started.accepts(liveContext(), cancelled: Task.isCancelled) else { actions.cancelled(id: id); return }
             _ = actions.succeeded(id: id)
+            if dispatch.action == .report { reportReason = nil }
             toasts.success(DirectActionCopy.done(dispatch.action))
             session.dataChanged()
             await reconcile(started)
@@ -2268,29 +2574,38 @@ private struct DirectSettingsScreen: View {
         }
     }
 
-    private func tap(_ wanted: Bool) {
-        guard !actions.busy else { return }
-        _ = machine.tap(wanted, context: GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration))
-    }
+}
+private struct ReportReasonScreen: View {
+    let confirmed: (DirectReportReason) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var pending: DirectReportReason?
 
-    private func run(_ taskID: Int?) async {
-        guard let id = taskID else { return }
-        func current() -> GroupContext { GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration) }
-        guard let ticket = machine.dispatch(id: id, current: current(), cancelled: Task.isCancelled) else { return }
-        let started = ticket.context
-        do throws(APIError) {
-            let result = try await session.api.run(.messagesMute, ThreadMuteInput(threadId: threadId, muted: ticket.wanted))
-            guard started.accepts(current(), cancelled: Task.isCancelled) else { _ = machine.cancelled(id: id); return }
-            let effects = machine.succeeded(id: id, muted: result.muted)
-            if let applied = effects.applied { mute.applied(applied) }
-            session.dataChanged()
-            if effects.refresh { await reconcile(started) }
-            _ = machine.refreshed(id: id)
-        } catch {
-            guard started.accepts(current(), cancelled: Task.isCancelled) else { _ = machine.cancelled(id: id); return }
-            _ = machine.failed(id: id)
-            session.handle(error)
-            toasts.error(error)
+    var body: some View {
+        List(DirectReportReason.allCases, id: \.self) { reason in
+            Button {
+                pending = reason
+            } label: {
+                HStack {
+                    Text(reason.rawValue).font(.system(size: 15)).foregroundStyle(EP.ink)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
+                }
+                .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            }
+            .accessibilityIdentifier("direct.report.reason.\(reason)")
+        }
+        .navigationTitle(DirectActionCopy.label(.report))
+        .accessibilityIdentifier("direct.report.reasons")
+        .alert("Send report?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } })) {
+            Button("Report", role: .destructive) {
+                if let reason = pending {
+                    pending = nil
+                    confirmed(reason)
+                }
+            }
+            Button("Back", role: .cancel) { pending = nil }
+        } message: {
+            Text("We’ll take a look.")
         }
     }
 }

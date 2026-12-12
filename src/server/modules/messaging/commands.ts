@@ -8,7 +8,7 @@ import { MEMBER_REF_FORMAT } from './adult-group-ref'
 import { updateGroupDetails } from './group-details-edit'
 import { announce, pinMessage, unpin } from './group-actions'
 import { readAround } from './anchored-read'
-import { eventThread, groupThread, leaveThread, listMembers, listThreads, offeringThread, userBlockTarget, readThread, requireCoachThread, sendMessage, setMode, setMuted, setNotify, setShowName, setUnread, hideThread, startForRegistration, startWithClient, startWithProvider, startWithUser } from './messages'
+import { eventThread, groupThread, leaveThread, listMembers, listThreads, startOfferingThread, userBlockTarget, readThread, requireCoachThread, sendMessage, setMode, setMuted, setNotify, setShowName, setUnread, hideThread, startForRegistration, startWithClient, startWithProvider, startWithUser } from './messages'
 import { threadEvents } from './thread-events'
 import { fixtureBusinessNow } from '../../business-clock'
 import { maybeOne, tx } from '../../db'
@@ -84,11 +84,12 @@ export const messagingCommands = {
         if (!host) throw fail.notFound('Event')
         return { threadId: await eventThread(db, input.eventId) }
       }
+      if (input.offeringId) return { threadId: await startOfferingThread(db, actor, input.offeringId) }
       if (!actor.providerId) throw fail.forbidden()
       const provider = { ...actor, providerId: actor.providerId }
       if (input.playerId) return { threadId: await startWithClient(db, provider, input.playerId) }
       if (input.groupId) return { threadId: await groupThread(db, actor.providerId, input.groupId) }
-      return { threadId: await offeringThread(db, actor.providerId, input.offeringId!) }
+      throw fail.badRequest('Choose who to message.')
     },
   }),
 
@@ -174,7 +175,7 @@ export const messagingCommands = {
   }),
 
   'messages.groupDetails': command({
-    summary: 'Group details for one group chat you are in: title, time, place, description and plan (each null when there is no source; the coach’s own description and plan if set, else the published lesson or event description), the first page of pinned items and of announcements (more through messages.groupRecords), the members (name or made-up name, photo, whether it is you or the coach, shownAs and profile as in messages.members, at most 100 with membersTruncated and an exact memberCount; no children and no handles), whether the group has ended, and what you can do (can.edit is false until the reviewed edit ships; can.announce and can.pin are true for the coach only). Photos are not available yet (unavailable lists them). 1:1 chats are refused.',
+    summary: 'Group details for one group chat you are in: title, time, place, description and plan (each null when there is no source; the coach’s own description and plan if set, else the published lesson or event description), the first page of pinned items and of announcements (more through messages.groupRecords), the members (name or made-up name, photo, whether it is you or the coach, shownAs and profile as in messages.members plus tap for photo taps (the coach’s own active client by player id, a visible adult by user id, coaches by profile link, made-up names, else null), at most 100 with membersTruncated and an exact memberCount; no children and no handles), whether the group has ended, and what you can do (can.edit is false until the reviewed edit ships; can.announce and can.pin are true for the coach only). Photos are not available yet (unavailable lists them). 1:1 chats are refused.',
     access: 'user',
     mutates: false,
     input: threadInput,

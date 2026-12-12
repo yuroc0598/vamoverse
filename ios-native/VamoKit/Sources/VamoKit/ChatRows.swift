@@ -34,9 +34,31 @@ public enum ChatMessageTime {
     }
 }
 
-public struct UpdateAction: Sendable, Equatable {
+public struct UpdateAction: Sendable, Equatable, Decodable {
     public let label: String
-    public let path: String
+    public let path: String?
+
+    private enum CodingKeys: String, CodingKey { case label, path }
+
+    init(label: String, path: String?) { self.label = label; self.path = path }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        guard let label = try c.decodeIfPresent(String.self, forKey: .label),
+              !label.isEmpty, label == label.trimmingCharacters(in: .whitespacesAndNewlines) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "update action needs an exact label"))
+        }
+        if let path = try c.decodeIfPresent(String.self, forKey: .path) {
+            guard path.hasPrefix("/"), !path.hasPrefix("//"), !path.contains(where: \.isWhitespace) else {
+                throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "update action needs a root-relative path"))
+            }
+            self.label = label
+            self.path = path
+        } else {
+            self.label = label
+            self.path = nil
+        }
+    }
 
     public static func make(kind: String?, title: String?, label: String?, path: String?) -> UpdateAction? {
         func filled(_ text: String?) -> Bool { !(text?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true) }
@@ -44,9 +66,12 @@ public struct UpdateAction: Sendable, Equatable {
             guard let text, !text.isEmpty, text == text.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
             return text
         }
-        guard filled(kind), filled(title), let label = exact(label), let path = exact(path) else { return nil }
-        guard path.hasPrefix("/"), !path.hasPrefix("//"), !path.contains(where: \.isWhitespace) else { return nil }
-        return UpdateAction(label: label, path: path)
+        guard filled(kind), filled(title), let label = exact(label) else { return nil }
+        if let path {
+            guard let exactPath = exact(path), exactPath.hasPrefix("/"), !exactPath.hasPrefix("//"), !exactPath.contains(where: \.isWhitespace) else { return nil }
+            return UpdateAction(label: label, path: exactPath)
+        }
+        return UpdateAction(label: label, path: nil)
     }
 }
 
@@ -116,7 +141,7 @@ public enum UpdateRuns {
         let yesterday = calendar.date(byAdding: .day, value: -1, to: now).map { ChatMessageTime.civilDay($0, calendar: calendar) }
         let when: String
         if day == today { when = "today" } else if day == yesterday { when = "yesterday" } else { when = dateLabel(day, today: today) }
-        return "\(count) updates \(when)"
+        return "\(count) update\(count == 1 ? "" : "s") \(when)"
     }
 
     private static let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -138,19 +163,94 @@ public enum ChatRowCopy {
     public static let me = "Me"
 
     public static let paymentRemindKind = "payment_remind"
+    public static let bookingMovedKind = "booking_moved"
+    public static let dayPlanKind = "camp_day_plan"
+    public static let dayPlanLabel = "Day plan"
+    public static let paymentSentKind = "payment_sent"
+    public static let paymentReceivedKind = "payment_received"
+    public static let inviteKind = "invite"
     public static let viewPaymentLabel = "View payment"
     public static let viewPaymentPath = "/money"
 
-    public static func actionLink(_ message: ChatMessage) -> AppLink? {
-        guard UpdateRuns.isTypedUpdate(message), message.updateKind == paymentRemindKind, let action = message.updateAction,
-              action.label == viewPaymentLabel, action.path == viewPaymentPath else { return nil }
-        return .money(month: nil)
+    public static func hidesStaleAction(kind: String?) -> Bool { kind == paymentReceivedKind }
+    public static let viewBookingLabel = "View booking"
+    public static let viewBookingPathPrefix = "/sessions/"
+    public static let viewLessonPathPrefix = "/s/"
+    public static let viewInvitePath = "/crew"
+
+    public static func updateShortLabel(_ kind: String?, bookingId: String? = nil) -> String? {
+        switch kind {
+        case "booking_confirmed": return "lesson booked"
+        case "booking_moved", "lesson_moved": return "lesson moved"
+        case "invite": return bookingId != nil ? "invite" : "camp invite"
+        case "booking_cancelled", "lesson_cancelled": return "lesson cancelled"
+        case "payment_remind": return "payment reminder"
+        case "payment_sent", "payment_received": return "payment sent"
+        case "dispute": return "payment not received"
+        case "refund": return "refund sent"
+        case "waitlist": return "waitlist update"
+        case "court_changed": return "court changed"
+        case "camp_day_cancelled": return "camp day cancelled"
+        case "camp_day_plan": return "day plan posted"
+        default: return nil
+        }
     }
 
-    public static func tapLink(messageId: String, expecting: AppLink, in messages: [ChatMessage], threadKind: String, rendered: GroupContext?, loaded: GroupContext?, current: GroupContext, readSucceeded: Bool) -> AppLink? {
-        guard readSucceeded, ChatList.oneToOneKinds.contains(threadKind), let rendered, rendered.accepts(current), ChatRead.visible(loaded: loaded, current: current),
-              let message = messages.first(where: { $0.id == messageId }), let link = actionLink(message), link == expecting else { return nil }
-        return link
+    public static func actionLink(_ message: ChatMessage, coachSide: Bool = true) -> AppLink? {
+        if UpdateRuns.isTypedUpdate(message), message.updateKind == paymentRemindKind, let action = message.updateAction,
+              action.label == viewPaymentLabel, action.path == viewPaymentPath { return .money(month: nil) }
+        if let action = message.updateAction { return recapLink(action, coachSide: coachSide) }
+        return nil
+    }
+
+    public static func dayPlanLink(_ message: ChatMessage) -> AppLink? {
+        guard UpdateRuns.isTypedUpdate(message), message.updateKind == dayPlanKind, let action = message.updateAction,
+              action.label == dayPlanLabel, let path = action.path else { return nil }
+        let parts = path.split(separator: "/").map(String.init)
+        guard parts.count >= 2, parts[0] == "events", !parts[1].isEmpty else { return nil }
+        if parts.count >= 4, parts[2] == "days", !parts[3].isEmpty { return .eventDay(eventId: parts[1], dayId: parts[3]) }
+        return .event(id: parts[1], option: nil, partner: nil)
+    }
+
+    public static func recapLink(_ action: UpdateAction, coachSide: Bool = true) -> AppLink? {
+        guard let path = action.path else { return nil }
+        if path == viewPaymentPath { return .money(month: nil) }
+        if path == viewInvitePath { return .invite }
+        if action.label == viewBookingLabel, path.hasPrefix(viewBookingPathPrefix) {
+            let id = String(path.dropFirst(viewBookingPathPrefix.count))
+            guard !id.isEmpty, !id.contains("/"), !id.contains(where: \.isWhitespace) else { return nil }
+            return coachSide ? .manageSession(id: id) : .session(id: id)
+        }
+        if path.hasPrefix(viewLessonPathPrefix) {
+            let id = String(path.dropFirst(viewLessonPathPrefix.count))
+            guard !id.isEmpty, !id.contains("/"), !id.contains(where: \.isWhitespace) else { return nil }
+            return .session(id: id)
+        }
+        return eventLink(path: path)
+    }
+
+    public static func eventLink(path: String) -> AppLink? {
+        let core = path.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+        guard core.count <= 2, let clean = core.first, !clean.isEmpty else { return nil }
+        let query = core.count == 2 ? core[1] : ""
+        let items = query.split(separator: "&").map(String.init)
+        if items.contains(where: { $0 == "tab" || $0.hasPrefix("tab=") }) { return nil }
+        let option = items.first(where: { $0.hasPrefix("option=") }).map { String($0.dropFirst("option=".count)) }
+            .flatMap { $0.isEmpty || $0.contains("/") || $0.contains(where: \.isWhitespace) ? nil : $0 }
+        let parts = clean.split(separator: "/").map(String.init)
+        if parts.count == 4, parts[0] == "events", parts[2] == "days", !parts[1].isEmpty, !parts[3].isEmpty, core.count == 1 {
+            return .eventAttendance(eventId: parts[1], dayId: parts[3])
+        }
+        guard parts.count == 2, parts[0] == "events", !parts[1].isEmpty else { return nil }
+        return .event(id: parts[1], option: option, partner: nil)
+    }
+
+    public static func tapLink(messageId: String, expecting: AppLink, in messages: [ChatMessage], threadKind: String, rendered: GroupContext?, loaded: GroupContext?, current: GroupContext, readSucceeded: Bool, coachSide: Bool = true) -> AppLink? {
+        guard readSucceeded, ChatList.oneToOneKinds.contains(threadKind) || ChatList.isGroup(threadKind), let rendered, rendered.accepts(current), ChatRead.visible(loaded: loaded, current: current),
+              let message = messages.first(where: { $0.id == messageId }) else { return nil }
+        let links = [actionLink(message, coachSide: coachSide), message.secondAction.flatMap { recapLink($0, coachSide: coachSide) }].compactMap { $0 }
+        guard links.contains(expecting) else { return nil }
+        return expecting
     }
 
     public static func author(_ message: ChatMessage) -> String? {

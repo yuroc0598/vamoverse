@@ -42,7 +42,7 @@ describe('the exact stock seed: an authorized open outside-payment claim shows i
       id: `pending:booking:${claim.id}:receive`, kind: 'booking', side: 'receive', state: 'sent', person: 'Sarah', title: 'Saturday Match Play · Sarah', amountCents: 3000, amountText: '+$30', method: 'venmo',
       label: 'Sarah says they paid $30', destination: { kind: 'lesson', path: expect.stringMatching(/^\/sessions\/ses_/) },
     })])
-    expect(mine[0].actions).toEqual([{ key: 'gotIt', command: 'bookings.markPaid', input: { bookingId: claim.id }, methods: expect.arrayContaining(['venmo']), defaultMethod: 'venmo', confirm: null }])
+    expect(mine[0].actions).toEqual([{ key: 'gotIt', command: 'bookings.markPaid', input: { bookingId: claim.id }, confirm: null }])
     expect(rows.flatMap((r) => r.actions).map((a) => a.key)).not.toContain('notYet')
     expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length)
     expect(rows.filter((r) => r.title.startsWith('Saturday Match Play'))).toHaveLength(2)
@@ -94,7 +94,7 @@ describe('a parent’s claim before the pay window, in both shapes', () => {
     const before = await snapshot()
     const early = await pending(coach)
     expect(early).toEqual([expect.objectContaining({ id: `pending:booking:${bookingId}:receive`, ref: bookingId, kind: 'booking', state: 'sent', amountCents: 9000, person: 'Dave' })])
-    expect(early[0].actions).toEqual([expect.objectContaining({ key: 'gotIt', command: 'bookings.markPaid', input: { bookingId }, defaultMethod: 'venmo', confirm: null })])
+    expect(early[0].actions).toEqual([{ key: 'gotIt', command: 'bookings.markPaid', input: { bookingId }, confirm: null }])
     await expect(as(coach)('money.remind', { bookingId })).rejects.toBeTruthy()
     expect((await pending(dave)).map((r) => [r.ref, r.side, r.state, r.actions.length])).toEqual([[bookingId, 'pay', 'sent', 0]])
     expect(await pending(ken)).toEqual([])

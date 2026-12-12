@@ -197,7 +197,7 @@ extension ChatVisualWiringTests {
         #expect(inbox.contains("NavigationLink(value: AppLink.conversation(id: thread.id))"), "a tap on a chat row navigates to the thread")
         #expect(inbox.contains("case .newMessage: showNewMessage = true") && inbox.contains("case .newGroup: showNewGroup = true") && inbox.contains("case .invitations: beginInvitations()"), "a tap on a + menu row opens its destination")
         #expect(inbox.contains(".listRowSeparator(.visible, edges: .bottom)"), "the To do row keeps its divider")
-        #expect(inbox.contains("@ToolbarContentBuilder") && inbox.contains("private func trailingCluster(thread: Conversation.Thread, openInvite: (() -> Void)?) -> some ToolbarContent"), "the trailing cluster hides the shared glass as ToolbarContent")
+        #expect(inbox.contains("@ToolbarContentBuilder") && inbox.contains("private func trailingCluster(thread: Conversation.Thread) -> some ToolbarContent"), "the trailing cluster hides the shared glass as ToolbarContent")
         let picker = Self.source("PlayerPicker.swift")
         #expect(picker.contains("size: 36)") && picker.contains(".frame(minHeight: 48)"), "rows pitch 56 with 36 avatars")
         #expect(picker.contains(".frame(width: 20, height: 20)") && picker.contains("EP.headerMint, in: RoundedRectangle(cornerRadius: 12"), "20 check discs and the mint invite card")

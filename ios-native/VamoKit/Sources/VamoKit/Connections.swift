@@ -15,6 +15,14 @@ public struct ConnectionReportInput: Encodable, Sendable {
     }
 }
 
+public struct ConnectionSendInput: Encodable, Sendable {
+    public let userId: String
+    public let note: String?
+    public init(userId: String, note: String? = nil) { self.userId = userId; self.note = note }
+}
+
+public struct ConnectionSent: Decodable, Sendable, Equatable { public let requestId: String }
+
 public struct ConnectionAccepted: Decodable, Sendable, Equatable { public let threadId: String }
 public struct ConnectionDeclined: Decodable, Sendable, Equatable { public let declined: Bool }
 public struct ConnectionHidden: Decodable, Sendable, Equatable { public let hidden: Bool }
@@ -25,6 +33,7 @@ public struct ConnectionReported: Decodable, Sendable, Equatable {
 }
 
 extension Command where Input == ConnectionRequestInput, Output == ConnectionAccepted { public static var connectionsAccept: Self { .init("connections.accept") } }
+extension Command where Input == ConnectionSendInput, Output == ConnectionSent { public static var connectionsRequest: Self { .init("connections.request") } }
 extension Command where Input == ConnectionRequestInput, Output == ConnectionDeclined { public static var connectionsDecline: Self { .init("connections.decline") } }
 extension Command where Input == ConnectionRequestInput, Output == ConnectionBlocked { public static var connectionsBlock: Self { .init("connections.block") } }
 extension Command where Input == ConnectionReportInput, Output == ConnectionReported { public static var connectionsReport: Self { .init("connections.report") } }
@@ -71,6 +80,7 @@ public enum InvitationsCopy {
     public static let noPending = "No pending invitations."
     public static let deleted = "Deleted."
     public static let pendingDot = "Unanswered invitations"
+    public static let unavailable = "Sign in to view invitations."
 }
 
 public struct RequestsBoard: Sendable, Equatable {

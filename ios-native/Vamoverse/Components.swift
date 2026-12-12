@@ -740,6 +740,7 @@ struct KeypadField: UIViewRepresentable {
         field.addTarget(context.coordinator, action: #selector(Coordinator.ended(_:)), for: .editingDidEnd)
         field.addTarget(context.coordinator, action: #selector(Coordinator.began(_:)), for: .editingDidBegin)
         field.delegate = context.coordinator
+        context.coordinator.view = field
         if usesDoneBar {
             let bar = UIToolbar()
             bar.items = [UIBarButtonItem(systemItem: .flexibleSpace), UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak field] _ in field?.resignFirstResponder() })]
@@ -792,8 +793,18 @@ struct KeypadField: UIViewRepresentable {
         var onSubmit: (@MainActor () -> Void)?
         var onEnd: (@MainActor () -> Void)?
         var format: (@MainActor (String) -> String)?
-        var focus: Binding<Bool>?
+        weak var view: UITextField?
+        var focus: Binding<Bool>? {
+            didSet { focusChanged() }
+        }
         init(text: Binding<String>) { self.text = text }
+        private func focusChanged() {
+            guard focus?.wrappedValue == true, view?.isFirstResponder == false else { return }
+            DispatchQueue.main.async { [weak self] in
+                guard let view = self?.view, !view.isFirstResponder else { return }
+                view.becomeFirstResponder()
+            }
+        }
         @objc func began(_ field: UITextField) {
             focus?.wrappedValue = true
         }
@@ -972,6 +983,20 @@ struct MultilineField: UIViewRepresentable {
     }
 }
 
+struct TapToFocus: ViewModifier {
+    var focus: Binding<Bool>?
+    func body(content: Content) -> some View {
+        if let focus {
+            content
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture { focus.wrappedValue = true }
+        } else {
+            content
+        }
+    }
+}
+
 struct FormField: View {
     let label: String
     @Binding var text: String
@@ -985,6 +1010,7 @@ struct FormField: View {
     var identifier: String?
     var format: (@MainActor (String) -> String)?
     var onEnd: (@MainActor () -> Void)?
+    var tapFocus: Binding<Bool>? = nil
     var boxed = false
     var labelWeight: Font.Weight = .semibold
     var multilineHeight: CGFloat? = nil
@@ -992,7 +1018,7 @@ struct FormField: View {
 
     init(_ label: String, text: Binding<String>, prompt: String = "", multiline: Bool = false, keyboard: UIKeyboardType = .default, hint: String? = nil,
          contentType: UITextContentType? = nil, capitalization: UITextAutocapitalizationType = .sentences, autocorrect: Bool = true, identifier: String? = nil,
-         format: (@MainActor (String) -> String)? = nil, onEnd: (@MainActor () -> Void)? = nil, boxed: Bool = false, labelWeight: Font.Weight = .semibold, multilineHeight: CGFloat? = nil, lines: ClosedRange<Int> = 3...8) {
+         format: (@MainActor (String) -> String)? = nil, onEnd: (@MainActor () -> Void)? = nil, tapFocus: Binding<Bool>? = nil, boxed: Bool = false, labelWeight: Font.Weight = .semibold, multilineHeight: CGFloat? = nil, lines: ClosedRange<Int> = 3...8) {
         self.label = label
         self._text = text
         self.prompt = prompt
@@ -1005,6 +1031,7 @@ struct FormField: View {
         self.identifier = identifier
         self.format = format
         self.onEnd = onEnd
+        self.tapFocus = tapFocus
         self.boxed = boxed
         self.labelWeight = labelWeight
         self.multilineHeight = multilineHeight
@@ -1023,7 +1050,7 @@ struct FormField: View {
                     MultilineField(label: label, placeholder: prompt, text: $text, lines: lines, identifier: identifier)
                 } else {
                     KeypadField(label: label, placeholder: prompt, text: $text, alignment: .natural, keyboard: keyboard, contentType: contentType,
-                                capitalization: capitalization, autocorrect: autocorrect, identifier: identifier, onEnd: onEnd, format: format)
+                                capitalization: capitalization, autocorrect: autocorrect, identifier: identifier, onEnd: onEnd, format: format, isFocused: tapFocus)
                 }
             }
             .keyboardType(keyboard)
@@ -1031,6 +1058,7 @@ struct FormField: View {
             .modifier(FormBoxedChrome(boxed: boxed, multiline: multiline, multilineHeight: multilineHeight))
             if let hint { Text(hint).font(.caption).foregroundStyle(SagePaint.secondaryText).fixedSize(horizontal: false, vertical: true) }
         }
+        .modifier(TapToFocus(focus: tapFocus))
     }
 }
 

@@ -22,6 +22,7 @@ struct AdultQRShareScreen: View {
     @Environment(Toasts.self) private var toasts
     @Environment(\.scenePhase) private var scenePhase
     @State private var shown: (viewer: QRViewer, url: URL?)?
+    @State private var textInvite = false
 
     private var viewer: QRViewer? {
         guard scenePhase == .active, let account = session.account, account.adultConfirmed, !account.isProvider else { return nil }
@@ -47,6 +48,9 @@ struct AdultQRShareScreen: View {
                             toasts.success("Link copied.")
                         }
                         .frame(minHeight: 44)
+                        Button("Text invite") { textInvite = true }
+                            .frame(minHeight: 44)
+                            .accessibilityIdentifier("share.textInvite")
                     }
                 } else {
                     Text(unavailableQR)
@@ -55,6 +59,7 @@ struct AdultQRShareScreen: View {
                 ProgressView()
             }
         }
+        .sheet(isPresented: $textInvite) { TextInviteSheet() }
         .navigationTitle("Share my QR")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: viewer) { await load() }

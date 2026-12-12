@@ -35,13 +35,15 @@ public struct UpdateSessionInput: Encodable, Sendable {
     public let courtConfirmation: String?
     public var allowOverlap: Bool?
     public var removeEmpty: Bool?
+    public var courtId: String?
+    public var repeatChoice: String?
 
     public init(sessionId: String, date: String, startTime: String, durationMinutes: Int, capacity: Int, note: String?, courtStatus: String, courtConfirmation: String?) {
         self.sessionId = sessionId; self.date = date; self.startTime = startTime; self.durationMinutes = durationMinutes
         self.capacity = capacity; self.note = note; self.courtStatus = courtStatus; self.courtConfirmation = courtConfirmation
     }
 
-    private enum Keys: String, CodingKey { case sessionId, date, startTime, durationMinutes, capacity, note, courtStatus, courtConfirmation, allowOverlap, removeEmpty }
+    private enum Keys: String, CodingKey { case sessionId, date, startTime, durationMinutes, capacity, note, courtStatus, courtConfirmation, allowOverlap, removeEmpty, courtId, repeatChoice = "repeat" }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: Keys.self)
@@ -55,6 +57,8 @@ public struct UpdateSessionInput: Encodable, Sendable {
         try c.encode(courtConfirmation, forKey: .courtConfirmation)
         try c.encodeIfPresent(allowOverlap, forKey: .allowOverlap)
         try c.encodeIfPresent(removeEmpty, forKey: .removeEmpty)
+        try c.encodeIfPresent(courtId, forKey: .courtId)
+        try c.encodeIfPresent(repeatChoice, forKey: .repeatChoice)
     }
 }
 
@@ -73,6 +77,14 @@ public struct CancelDayInput: Encodable, Sendable {
     public let date: String
     public let reason: String?
     public init(date: String, reason: String?) { self.date = date; self.reason = reason }
+}
+
+public struct PostDayPlanInput: Encodable, Sendable {
+    public let eventId: String
+    public let dayId: String
+    public let skills: [String]
+    public let note: String?
+    public init(eventId: String, dayId: String, skills: [String], note: String?) { self.eventId = eventId; self.dayId = dayId; self.skills = skills; self.note = note }
 }
 
 public struct OfferingInput: Encodable, Sendable {
@@ -105,6 +117,7 @@ public struct OfferingInput: Encodable, Sendable {
     public var repeatEveryWeeks: Int
     public var endDate: String?
     public var playerId: String?
+    public var forPlayerId: String?
     public var forPhone: String?
     public var forName: String?
     public var allowOverlap: Bool?
@@ -128,13 +141,14 @@ public struct OfferingInput: Encodable, Sendable {
     private enum Keys: String, CodingKey {
         case offeringId, kind, title, description, discipline, audience, ageMin, ageMax, capacity, priceCents, methods, cardTiming, acceptsCredits, levelSystem,
              levelMin, levelMax, visibility, courtId, locationName, locationNote, startDate, startTime, durationMinutes, slotsPerDay,
-             repeatWeekdays, repeatEveryWeeks, endDate, levelTiers, playerId, forPhone, forName, allowOverlap, removeEmpty, skipEventDays, holidays
+             repeatWeekdays, repeatEveryWeeks, endDate, levelTiers, playerId, forPlayerId, forPhone, forName, allowOverlap, removeEmpty, skipEventDays, holidays
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: Keys.self)
         try c.encodeIfPresent(offeringId, forKey: .offeringId)
         try c.encodeIfPresent(playerId, forKey: .playerId)
+        try c.encodeIfPresent(forPlayerId, forKey: .forPlayerId)
         try c.encodeIfPresent(forPhone, forKey: .forPhone)
         try c.encodeIfPresent(forName, forKey: .forName)
         try c.encodeIfPresent(kind, forKey: .kind)
@@ -568,6 +582,7 @@ public struct ProviderUpdateInput: Encodable, Sendable {
     public var timezone: String
     public var offersCoaching: Bool
     public var offersHitting: Bool
+    public var roleLabel: String?
     public var ratePrivateCents: Int?
     public var rateSemiPrivateCents: Int?
     public var rateGroupCents: Int?
@@ -579,13 +594,13 @@ public struct ProviderUpdateInput: Encodable, Sendable {
 
     public init(_ s: ProviderSettings) {
         slug = s.slug; headline = s.headline ?? ""; bio = s.bio ?? ""; homeArea = s.homeArea ?? ""; timezone = s.timezone
-        offersCoaching = s.offersCoaching; offersHitting = s.offersHitting
+        offersCoaching = s.offersCoaching; offersHitting = s.offersHitting; roleLabel = s.roleLabel
         ratePrivateCents = s.ratePrivateCents; rateSemiPrivateCents = s.rateSemiPrivateCents; rateGroupCents = s.rateGroupCents; rateHittingCents = s.rateHittingCents
         cancelWindowHours = s.cancelWindowHours; lateCancelFeePct = s.lateCancelFeePct; noShowFeePct = s.noShowFeePct; listed = s.listed
     }
 
     private enum Keys: String, CodingKey {
-        case slug, headline, bio, homeArea, timezone, offersCoaching, offersHitting, ratePrivateCents, rateSemiPrivateCents, rateGroupCents,
+        case slug, headline, bio, homeArea, timezone, offersCoaching, offersHitting, roleLabel, ratePrivateCents, rateSemiPrivateCents, rateGroupCents,
              rateHittingCents, cancelWindowHours, lateCancelFeePct, noShowFeePct, listed
     }
 
@@ -598,6 +613,7 @@ public struct ProviderUpdateInput: Encodable, Sendable {
         try c.encode(timezone, forKey: .timezone)
         try c.encode(offersCoaching, forKey: .offersCoaching)
         try c.encode(offersHitting, forKey: .offersHitting)
+        try c.encodeIfPresent(roleLabel, forKey: .roleLabel)
         try c.encode(ratePrivateCents, forKey: .ratePrivateCents)
         try c.encode(rateSemiPrivateCents, forKey: .rateSemiPrivateCents)
         try c.encode(rateGroupCents, forKey: .rateGroupCents)
@@ -671,6 +687,19 @@ public struct PackageInput: Encodable, Sendable {
     }
 }
 
+public struct OfferingMoveInput: Encodable, Sendable {
+    public let offeringId: String
+    public let startDate: String?
+    public let startTime: String?
+    public var allowOverlap: Bool?
+    public var removeEmpty: Bool?
+    public init(offeringId: String, startDate: String? = nil, startTime: String? = nil) {
+        self.offeringId = offeringId
+        self.startDate = startDate
+        self.startTime = startTime
+    }
+}
+
 extension Command where Input == NoInput, Output == ProviderSettings { public static var providerSettings: Self { .init("provider.settings") } }
 extension Command where Input == SessionsListInput, Output == [SessionView] { public static var sessionsList: Self { .init("sessions.list") } }
 extension Command where Input == SessionIdInput, Output == SessionView { public static var sessionsGet: Self { .init("sessions.get") } }
@@ -681,9 +710,21 @@ extension Command where Input == UpdateSessionInput, Output == MovePreview { pub
 extension Command where Input == UpdateSessionInput, Output == Notified { public static var sessionsMove: Self { .init("sessions.move") } }
 extension Command where Input == BookingInput, Output == AdmitResult { public static var bookingsAdmit: Self { .init("bookings.admit") } }
 extension Command where Input == CancelSessionInput, Output == DayCancelled { public static var sessionsCancel: Self { .init("sessions.cancel") } }
+
+public struct RemoveSeriesInput: Encodable, Sendable {
+    public let sessionId: String
+    public init(sessionId: String) { self.sessionId = sessionId }
+}
+
+public struct RemoveSeriesResult: Decodable, Sendable, Equatable {
+    public let cancelledIds: [String]?
+}
+
+extension Command where Input == RemoveSeriesInput, Output == RemoveSeriesResult { public static var sessionsRemoveSeries: Self { .init("sessions.removeSeries") } }
 extension Command where Input == CancelDayInput, Output == DayCancelled { public static var sessionsCancelDay: Self { .init("sessions.cancelDay") } }
 extension Command where Input == DayInput, Output == DayCancelPreview { public static var dayCancelPreview: Self { .init("day.cancelPreview") } }
 extension Command where Input == CancelDayInput, Output == DayCancelDone { public static var dayCancel: Self { .init("day.cancel") } }
+extension Command where Input == PostDayPlanInput, Output == Notified { public static var eventsPostDayPlan: Self { .init("events.postDayPlan") } }
 extension Command where Input == AddPlayerInput, Output == PlayersAdded { public static var bookingsAddPlayer: Self { .init("bookings.addPlayer") } }
 extension Command where Input == BookingInput, Output == Answered {
     public static var bookingsApprove: Self { .init("bookings.approve") }
@@ -701,6 +742,8 @@ extension Command where Input == OfferingInput, Output == OfferingSaved {
     public static var offeringsMove: Self { .init("offerings.move") }
 }
 extension Command where Input == OfferingInput, Output == MovePreview { public static var offeringsMovePreview: Self { .init("offerings.movePreview") } }
+extension Command where Input == OfferingMoveInput, Output == Notified { public static var offeringsMoveDates: Self { .init("offerings.move") } }
+extension Command where Input == OfferingMoveInput, Output == MovePreview { public static var offeringsMoveDatesPreview: Self { .init("offerings.movePreview") } }
 extension Command where Input == ArchiveInput, Output == SeriesStopped { public static var offeringsArchive: Self { .init("offerings.archive") } }
 extension Command where Input == ClientsListInput, Output == [Client] { public static var clientsList: Self { .init("clients.list") } }
 extension Command where Input == NoInput, Output == [Invite] { public static var clientsInvites: Self { .init("clients.invites") } }
@@ -714,6 +757,7 @@ extension Command where Input == NoInput, Output == [SoldPackage] { public stati
 extension Command where Input == NoInput, Output == [OwnPackage] { public static var packagesList: Self { .init("packages.list") } }
 extension Command where Input == PackageInput, Output == Ignored { public static var packagesSave: Self { .init("packages.save") } }
 extension Command where Input == PackageIdInput, Output == Ignored { public static var packagesDeactivate: Self { .init("packages.deactivate") } }
+extension Command where Input == PackageIdInput, Output == Ignored { public static var packagesDelete: Self { .init("packages.delete") } }
 extension Command where Input == NoInput, Output == MyPayments { public static var paymentsMine: Self { .init("payments.mine") } }
 extension Command where Input == NoInput, Output == AccountDetails { public static var accountGet: Self { .init("account.get") } }
 extension Command where Input == AccountUpdateInput, Output == Ignored { public static var accountUpdate: Self { .init("account.update") } }

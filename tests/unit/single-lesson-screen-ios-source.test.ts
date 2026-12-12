@@ -47,10 +47,40 @@ describe('05/105 single-lesson screen (#28)', () => {
     expect(screen).not.toMatch(/^\s*Section \{$/m)
   })
 
+  it('clears every local error flag through one clearErrors on every change', () => {
+    expect(screen).toContain('private func clearErrors()')
+    expect(screen).toContain('pastStart = false')
+    expect(screen).toContain('inviteNameMissing = false')
+    for (const st of ['day', 'starts', 'length', 'repeatWeekly', 'kind', 'price', 'playerId', 'invitePhone', 'inviteName', 'groupPlayers', 'players', 'courtId', 'locationName', 'levelSystem', 'ageLo', 'ageHi']) {
+      expect(screen).toContain(`.onChange(of: ${st}) { clearErrors() }`)
+    }
+  })
+
+  it('clears the publish banner from the form-owned state every picker writes to', () => {
+    expect(screen).toContain('FormBoxedDate(label: "Date", selection: $day')
+    expect(screen).toContain('FormBoxedDate(label: "Starts", selection: $starts')
+    expect(rows).toContain('selection = date')
+    expect(screen).toContain('selection: $kind')
+    expect(screen).toContain('text: $price')
+    expect(screen).toContain('text: $players')
+    expect(screen).toContain('playerId = pick.playerId ?? ""')
+    const rootAt = screen.indexOf('.background(EP.white)')
+    expect(screen.indexOf('.onChange(of: day)', rootAt)).toBeGreaterThan(rootAt)
+  })
+
   it('creates a one-time offering and opens the session', () => {
     expect(screen).toContain('try await session.api.run(.offeringsCreate, input)')
     expect(screen).toContain('slotsPerDay: 1')
     expect(screen).toContain('input.playerId = !isGroup && !playerId.isEmpty ? playerId : nil')
+    expect(screen).toContain('.onChange(of: day) { clearErrors() }')
+    expect(screen).toContain('.onChange(of: starts) { clearErrors() }')
+    expect(screen).toContain('.onChange(of: length) { clearErrors() }')
+    expect(screen).toContain('.onChange(of: kind) { clearErrors() }')
+    expect(screen).toContain('.onChange(of: price) { clearErrors() }')
+    expect(screen).toContain('.onChange(of: playerId) { clearErrors() }')
+    expect(screen).toContain('.onChange(of: invitePhone) { clearErrors() }')
+    expect(screen).toContain('.onChange(of: inviteName) { clearErrors() }')
+    expect(screen).toContain('.onChange(of: groupPlayers) { clearErrors() }')
     expect(screen).toContain('publishError = error.plainMessage')
     expect(screen).toContain('.accessibilityIdentifier("lessonForm.publishError")')
     expect(screen).toContain("Couldn't add \\(failed.joined(separator: \", \")) to the session.")
@@ -136,5 +166,20 @@ describe('05/105 single-lesson screen (#28)', () => {
     expect(screen).not.toContain('labelsHidden')
     expect(screen).not.toContain('Text("Repeat weekly")')
     expect(pearl).toContain('var showLabel = true')
+  })
+
+  it('publishes groups with chips only: no forPhone create, phone chips via one nameless invites.text send, no name field', () => {
+    expect(screen).toContain('if !isGroup, !invitePhone.isEmpty {')
+    expect(screen.match(/input\.forPhone/g)?.length).toBe(1)
+    expect(screen.match(/input\.forName/g)?.length).toBe(1)
+    expect(screen).toContain('PickedPlayer.invite(digits: digits)')
+    expect(screen).toContain('if !groupPlayers.contains(where: { $0.key == chip.key }) {')
+    expect(screen).toContain('groupPlayers.append(chip)')
+    expect(screen).toContain('onRemoveChip: toggleGroup')
+    expect(screen).toContain('groupPlayers.filter(\\.isPhoneInvite)')
+    expect(screen).toContain('try await session.api.run(.invitesText, TextInvitesInput(people:')
+    expect(screen).toContain('TextInvitesInput.Person(name: nil, phone:')
+    expect(screen).toContain('toasts.success(sent.message)')
+    expect(screen).toContain('.onChange(of: groupPlayers) { clearErrors() }')
   })
 })

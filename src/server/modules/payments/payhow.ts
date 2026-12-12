@@ -2,6 +2,7 @@ import { ERROR_REASONS, GET_PAID_COPY, nameList, PAY_HOW_COPY } from '@/lib/form
 import jsQR from 'jsqr'
 import sharp, { type Metadata } from 'sharp'
 import type { Db } from '../../db'
+import { businessNow } from '../../business-clock'
 import { canDrawQr } from '../../qr-svg'
 import { fail } from '../../errors'
 import { normalizePhone } from '../users/accounts'
@@ -100,8 +101,8 @@ async function titlesUsing(db: Db, providerId: string, method: PayMethod): Promi
     `SELECT title FROM offerings WHERE provider_id = $1 AND status = 'active' AND $2 = ANY(pay_methods)
      UNION ALL
      SELECT e.title FROM events e WHERE e.creator_provider_id = $1 AND e.status IN ('draft','published') AND $2 = ANY(e.pay_methods)
-       AND EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = e.id AND d.ends_at > now())
-     ORDER BY 1`, [providerId, method])
+       AND EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = e.id AND d.ends_at > $3::timestamptz)
+     ORDER BY 1`, [providerId, method, businessNow()])
   const [{ owed }] = await db.query<{ owed: number }>(
     `SELECT (SELECT count(*) FROM bookings b WHERE b.provider_id = $1 AND b.pay_method = $2 AND b.payment_status IN ('due','failed') AND b.status IN ('confirmed','attended','late_cancelled','no_show'))::int
        + (SELECT count(*) FROM event_registrations r WHERE r.provider_id = $1 AND r.pay_method = $2 AND r.payment_status IN ('due','failed') AND r.status = 'confirmed')::int AS owed`, [providerId, method])

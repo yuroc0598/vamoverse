@@ -262,6 +262,7 @@ async function classify(legacy: Legacy, viewer: Actor): Promise<Verdict> {
   if (exact) {
     const { a } = exact
     if (legacy.action === 'gotIt') {
+      if (exact.r.state === 'sent') return { legacy, cls: (a.confirm ?? null) === (legacy.confirm ?? null) ? 'same' : 'gap_confirmation_differs' }
       const methodOk = a.defaultMethod === (legacy.method ?? null) && (legacy.method === null || (a.methods ?? []).includes(legacy.method!))
       if (!methodOk) return { legacy, cls: `MISSING method semantics ${legacy.item}` }
       return { legacy, cls: (a.confirm ?? null) === (legacy.confirm ?? null) ? 'same' : 'gap_confirmation_differs' }

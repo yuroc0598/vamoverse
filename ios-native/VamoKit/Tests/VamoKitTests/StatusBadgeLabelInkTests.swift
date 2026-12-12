@@ -75,6 +75,13 @@ struct StatusBadgeLabelInkTests {
         #expect(manage.contains("Avatar(name: player?.playerName ?? s.title, photoUrl: player?.photoUrl, size: 44)"), "frame 08/141 header avatar")
         #expect(manage.contains("EPHero {") && manage.contains(".epNavigationBar()") && manage.contains("CancelSessionSection(session: s, reload: reload, alert: { alert = $0 }, compact: true)") && manage.contains("CancelOutlineStyle") && manage.contains(".accessibilityIdentifier(\"compact.cancelDay\")"), "R4-1 green header band plus outlined red Cancel buttons")
         #expect(manage.components(separatedBy: "Divider().overlay(EP.hairline)").count - 1 == 5, "header bottom hairline plus four row hairlines")
+    }
+
+    @Test(.enabled(if: !StatusBadgeLabelInkTests.source("ManageSessionScreen.swift").isEmpty)) func thePlayersSectionSeparatesAddStudentWithSpotsTakenCount() {
+        let manage = StatusBadgeLabelInkTests.source("ManageSessionScreen.swift")
+        #expect(manage.contains("Section(header: SageHeader(\"Add a student\"))"), "add-student lives in its own section, not inside Players")
+        #expect(manage.contains("revealRowsOnFocus: true"), "picker rows hide until the coach focuses search")
+        #expect(manage.contains("of \\(s.capacity) spots taken") && !manage.contains("(\\(s.seatsTaken)/\\(s.capacity))"), "count reads N of C spots taken")
         #expect(!manage.contains(".padding(.top, 12)"), "header hairline to Date row is ~1pt per r7-141 (gap about 44 hairline to first row line), not 12")
     }
 }

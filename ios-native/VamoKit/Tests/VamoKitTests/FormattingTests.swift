@@ -65,6 +65,16 @@ struct FormattingTests {
         for v in Self.vectors.formatMoney { #expect(VamoFormat.money(int(v.args[0])) == string(v.out), "\(v.args)") }
     }
 
+    @Test func weekdayMonthDayTime() {
+        let when = VamoJSON.parseDate("2026-12-10T02:00:00.000Z")!
+        #expect(VamoFormat.weekdayMonthDayTime(when, timeZone: "America/Los_Angeles") == "Wed Dec 9, 6:00 PM")
+    }
+
+    @Test func ratingShortOmitsTheSource() {
+        #expect(VamoFormat.ratingShort(Rating(system: "ntrp", value: 3.5, source: "self_reported")) == "NTRP 3.5")
+        #expect(VamoFormat.levelShortSummary(ratings: [Rating(system: "utr", value: 11.2, source: "verified")], tier: nil) == "UTR 11.2")
+    }
+
     @Test func priceLabels() {
         for v in Self.vectors.priceLabel {
             #expect(VamoFormat.priceLabel(cents: int(v.args[0]), methods: strings(v.args[1])) == string(v.out), "\(v.args)")

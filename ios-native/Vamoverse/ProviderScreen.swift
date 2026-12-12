@@ -22,6 +22,8 @@ struct ProviderScreen: View {
     @State private var checkout: HostedPage?
     @State private var busy = false
     @State private var booking = false
+    @State private var payPack: CreditPackage?
+    @State private var showingPhoto = false
 
     struct Data: Sendable {
         let schedule: PublicSchedule
@@ -102,6 +104,9 @@ struct ProviderScreen: View {
             }
             .toolbar(.hidden)
             .checkoutSession($checkout) { _ in Task { await reload() } }
+            .sheet(item: $payPack) { pack in
+                PackPaySheet(pack: pack, coachFirst: providerFirstName(provider.displayName), paid: { await reload() }, checkout: { checkout = HostedPage(url: $0) })
+            }
             .navigationDestination(isPresented: $booking) {
                 AvailabilityBookScreen(slug: provider.slug, role: ProviderBookEntry.role(offersCoaching: provider.offersCoaching, offersHitting: provider.offersHitting))
                     .sagePush()
@@ -193,8 +198,27 @@ struct ProviderScreen: View {
     private func header(_ provider: PublicSchedule.Provider, joined: Bool, isSelf: Bool, reload: @escaping @MainActor () async -> Void) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 14) {
-                Avatar(name: provider.displayName, photoUrl: provider.avatarUrl, size: 56)
-                    .accessibilityIdentifier("provider.photo")
+                Button { showingPhoto = true } label: {
+                    Avatar(name: provider.displayName, photoUrl: provider.avatarUrl, size: 56)
+                }
+                .accessibilityIdentifier("provider.photo")
+                .accessibilityLabel("\(providerFirstName(provider.displayName))’s photo")
+                .sheet(isPresented: $showingPhoto) {
+                    VStack(spacing: 12) {
+                        Text("\(providerFirstName(provider.displayName))’s photo")
+                            .font(.headline)
+                            .accessibilityAddTraits(.isHeader)
+                        Avatar(name: provider.displayName, photoUrl: provider.avatarUrl, size: 96)
+                        Button("Cancel", role: .cancel) { showingPhoto = false }
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                            .contentShape(Rectangle())
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("provider.photo.cancel")
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 24)
+                    .presentationDetents([.medium])
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(provider.displayName).font(.system(size: 18, weight: .bold))
                     Text(([provider.offersCoaching ? "Coach" : nil, provider.offersHitting ? "Hitting partner" : nil].compactMap { $0 }
@@ -282,13 +306,7 @@ struct ProviderScreen: View {
             Spacer(minLength: 8)
             Button("Buy") {
                 if account == nil, let visitorSignUp { visitorSignUp.start(Resume(link: .provider(slug: slug, invite: invite))); return }
-                Task {
-                    busy = true
-                    defer { busy = false }
-                    if let link = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.packagesBuy, PackageIdInput(packageId: pack.id)) }) {
-                        checkout = HostedPage(url: link.checkoutUrl)
-                    }
-                }
+                payPack = pack
             }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(EP.green)

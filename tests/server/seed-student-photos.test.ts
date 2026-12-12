@@ -1,3 +1,4 @@
+import sharp from 'sharp'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
 import { loadActor, type Actor } from '@/server/modules/users/accounts'
@@ -35,8 +36,11 @@ describe('seeded student photos', () => {
     const mayaItem = days.days[0].items.find((i) => i.who.includes('Maya') && i.timeText.startsWith('5:00'))
     expect(mayaItem?.photoUrl).toMatch(/^\/api\/photos\/pho_[0-9a-f]{32}$/)
     const served = await getPhoto(db, mayaItem!.photoUrl!.split('/').pop()!, alex)
-    expect(served?.bytes.length).toBeGreaterThan(0)
+    expect(served?.bytes.length).toBeGreaterThan(2000)
     expect(served?.contentType).toBe('image/jpeg')
+    const meta = await sharp(served!.bytes).metadata()
+    expect(meta.width).toBe(256)
+    expect(meta.height).toBe(256)
     const [m] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = 'maya@demo.vamoverse.app'`)
     const mayaActor = (await loadActor(db, m.id))!
     const [p] = await db.query<{ id: string }>(`SELECT id FROM players WHERE user_id = $1`, [m.id])

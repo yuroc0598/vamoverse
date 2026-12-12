@@ -19,18 +19,18 @@ describe('15/113 updates-today summary + booking-recap rows', () => {
 
   it('renders the band between the message list and the composer for 1:1 threads with updates today', () => {
     expect(screen).toContain('@State private var threadEvents: ThreadEvents?')
-    expect(screen).toContain('if DirectChat.isOneToOne(conversation.thread), let events = threadEvents, events.todayCount > 0 {')
-    expect(screen).toContain('ThreadEventsSummary(events: events)')
-    const list = screen.indexOf('ThreadEventsSummary(events: events)')
+    expect(screen).toContain('if DirectChat.isOneToOne(conversation.thread), let events = threadEvents, events.todayCount >= 2 {')
+    expect(screen).toContain('ThreadEventsSummary(events: events, lines:')
+    const list = screen.indexOf('ThreadEventsSummary(events: events, lines:')
     expect(screen.indexOf('.chatThreadBackground()')).toBeLessThan(list)
     expect(list).toBeLessThan(screen.indexOf('switch DirectChat.footer(conversation.thread)'))
   })
 
   it('keeps the band display-only with the agreed copy and identifiers', () => {
-    expect(summary).toContain('updates today')
+    expect(summary).toContain('Text(events.collapsedSummary)')
     expect(summary).toContain('.accessibilityIdentifier("conversation.updatesToggle")')
     expect(summary).toContain('.accessibilityIdentifier("conversation.recap.\\(row.id)")')
-    expect(summary).toContain('Image(systemName: "chevron.right")')
+    expect(summary).toContain('Image(systemName: collapsed ? "chevron.right" : "minus")')
     expect(summary).not.toMatch(/NavigationLink|onTapGesture/)
     expect(screen).toContain('try? await session.api.run(.messagesThreadEvents, ThreadEventsInput(threadId: threadId))')
   })

@@ -51,6 +51,7 @@ struct MyPageEditTests {
         let json = #"{"id":"pr_1","slug":"alex","displayName":"Alex","offersCoaching":true,"offersHitting":false,"headline":null,"bio":null,"homeArea":null,"timezone":"America/Los_Angeles","ratePrivateCents":null,"rateSemiPrivateCents":null,"rateGroupCents":null,"rateHittingCents":null,"cancelWindowHours":24,"lateCancelFeePct":100,"noShowFeePct":100,"listed":true,"chargesEnabled":false,"payoutsEnabled":false,"stripeAccountId":null,"safetyStatus":"none","payHow":{"venmoHandle":null,"venmoQr":null,"zelleQr":null,"zelleContact":null,"methodChoices":[]},"weeklyCardText":null,"defaultStart":null}"#
         let settings = try VamoJSON.decoder().decode(ProviderSettings.self, from: Data(json.utf8))
         #expect(settings.showCredentials == nil && settings.showUpcoming == nil)
+        #expect(settings.roleLabel == nil, "the role label tolerates backends that do not send it yet")
     }
 
     @Test func editCopyMatchesTheMockWording() {

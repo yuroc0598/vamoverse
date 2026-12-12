@@ -47,6 +47,15 @@ public enum BusinessClockLaunch {
         return .active(BusinessClock(anchor: anchor, launch: systemNow, timeZone: zone))
     }
 
+    public static func warning(for outcome: Outcome, fixtureBuild: Bool) -> String? {
+        guard fixtureBuild else { return nil }
+        switch outcome {
+        case .active: return nil
+        case .rejected(let reason): return reason
+        case .disabled: return "fixture clock off: relaunch with \(nowKey) <UTC instant> \(zoneKey) <IANA zone>"
+        }
+    }
+
     static func strictInstant(_ text: String) -> Date? {
         guard text.count == 20, text.hasSuffix("Z"), text.dropFirst(10).first == "T" else { return nil }
         let formatter = ISO8601DateFormatter()

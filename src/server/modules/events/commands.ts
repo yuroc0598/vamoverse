@@ -10,6 +10,7 @@ import { command } from '../../commands/define'
 import { appUrl } from '../../config'
 import { dryRun, maybeOne, tx, type Db } from '../../db'
 import { movingIn } from '../bookings/waitlist-preview'
+import { postCampDayPlan } from './day-plan'
 import { fail } from '../../errors'
 import { newId } from '../../ids'
 import { optionalText, personName } from '../../schemas'
@@ -28,17 +29,18 @@ import {
   getEventRow, refuseUnfinishedPricing, requireEventRow, updateEvent, type EventRow,
 } from './events'
 import { registrationBalanceUrl, registrationCheckoutUrl, registrationOrderBalanceUrl, registrationOrderCheckoutUrl } from './checkout'
+import { campQuote, campQuoteInput } from './quote'
 import { MAX_ORDER_PLAYERS, orderSummary } from '../payments/orders'
 import { registrationPath } from './links'
 import {
-  admitRegistration, cancelEventDay, cancelRegistration, cancelWholeEvent, getRegistration, moveRegistration, promoteEventWaitlist, moveTargets, register, registerOrder, registrationView, removeRegistration,
-  requireRegistration, settleOutside, unsettleOutside, changeRegistrationPaidMethod, markRegistrationNotPaid, withdrawRegistration, type DirectRefund,
+  admitRegistration, cancelEventDay, cancelRegistration, cancelSignupDay, cancelWholeEvent, getRegistration, inviteToOption, moveRegistration, promoteEventWaitlist, moveTargets, register, registerOrder, registrationView, removeRegistration,
+  requireRegistration, settleOutside, unsettleOutside, changeRegistrationPaidMethod, markRegistrationNotPaid, withdrawRegistration, type DirectRefund, type SignupDayCancelOutcome,
 } from './registrations'
 import { attendanceFor, listRegistrations, markAttendance, myRegistrations, registrationAccess, registrationDetail, registrationsCsv } from './signups'
 import { markRegistrationSent, registrationRefundSent } from './sent'
 import { inviteHost, leaveEvent, removeHost, respondHost } from './hosts'
 import { eventSchedule, findEvents, hostingEvents, range } from './lists'
-import { fixtureBusinessNow } from '../../business-clock'
+import { businessNow, fixtureBusinessNow } from '../../business-clock'
 import { nextMatchFor, publicName, requireDivision } from './draws'
 import { eventDetail, eventPublic, hostAccess, listDays, permissionsFor, signupCount, toEventCard, type EventPermissions, type HostAccess } from './views'
 
@@ -89,8 +91,8 @@ async function partnerInvite(db: Db, eventId: string, code: string | null | unde
 
 interface CancelOutcome { notified: number; refundedCents: number; directRefunds: DirectRefund[]; refundsLine: string }
 
-class PreviewRollback extends Error {
-  constructor(readonly outcome: CancelOutcome) { super('preview') }
+class PreviewRollback<T = CancelOutcome> extends Error {
+  constructor(readonly outcome: T) { super('preview') }
 }
 
 async function previewCancel(run: (t: Db, event: EventRow) => Promise<CancelOutcome>, eventId: string) {
@@ -189,7 +191,7 @@ export const eventCommands = {
     run: async ({ actor, db }, { eventId: id }) => {
       const { access } = await requireRole(db, actor, id, 'creator', 'canPublish')
       refuseUnfinishedPricing((await requireEventRow(db, id)))
-      const future = await maybeOne(db, `SELECT 1 FROM event_days WHERE event_id = $1 AND status = 'scheduled' AND starts_at > now()`, [id])
+      const future = await maybeOne(db, `SELECT 1 FROM event_days WHERE event_id = $1 AND status = 'scheduled' AND starts_at > $2::timestamptz`, [id, businessNow()])
       if (!future) throw fail.badRequest('Add a day in the future before publishing.', { reason: 'schedule_empty' })
       const threadId = await tx(async (t) => {
         const flipped = await t.query<{ title: string; audience: string; providerId: string }>(
@@ -329,6 +331,15 @@ export const eventCommands = {
     run: ({ db }, input) => findEvents(db, input),
   }),
 
+  'events.quote': command({
+    summary: 'A camp option with its pay options, the suggested method and the organizer’s pay details, for the shared Pay sheet: same shape as packages.quote.',
+    access: 'user',
+    mutates: false,
+    assistant: false,
+    input: campQuoteInput,
+    run: ({ actor, db }, input) => campQuote(db, actor, input),
+  }),
+
   'events.register': command({
     summary: 'Sign up yourself and/or juniors you manage for an event: photo consent and the waiver (if any) once for everyone; `entries` lists each player and their option (or division). Several players sign up together: one sign-up, one payment for the total (one card fee), one “I’ve sent it”; if any of them can’t, nobody is signed up. For doubles, sign up one player at a time with a partner’s invite code or “looking for a partner”. `method` is one of the option’s payOptions. `requestId` makes retries safe. Card returns a checkout link; Venmo, Zelle and cash sign up right away and are paid to the organizer; a single full option joins the waitlist.',
     access: 'user',
@@ -444,6 +455,38 @@ export const eventCommands = {
       return withEffects(db, async (t) => {
         const done = await cancelRegistration(t, registrationId)
         return { result: { registration: await registrationView(t, registrationId), summary: done.summary }, effects: done.effects }
+      })
+    },
+  }),
+
+  'events.cancelSignupDayPreview': command({
+    summary: 'What cancelling one camp day of a sign-up would do, before confirming: the day’s share, the rule and the refund line.',
+    access: 'user',
+    mutates: false,
+    input: z.object({ registrationId: z.string(), dayId: z.string(), token: z.string().max(64).nullish() }),
+    run: async ({ actor, db }, { registrationId, dayId, token }) => {
+      if (await registrationAccess(db, actor, registrationId, token) !== 'owner') throw fail.forbidden('Only the family can cancel; the organizer removes sign-ups.', { reason: 'not_allowed' })
+      try {
+        await tx(async (t) => { throw new PreviewRollback(await cancelSignupDay(t, registrationId, dayId)) })
+      } catch (e) {
+        if (!(e instanceof PreviewRollback)) throw e
+        const o: SignupDayCancelOutcome = e.outcome as unknown as SignupDayCancelOutcome
+        return { dayId: o.dayId, dayLabel: o.dayLabel, shareCents: o.shareCents, feeKeptCents: o.feeKeptCents, refundedCents: o.refundedCents, priceAfterCents: o.priceAfterCents, remainingDays: o.remainingDays, wholeCancelled: o.wholeCancelled, rule: o.rule, refundLine: o.refundLine, summary: o.summary }
+      }
+      throw fail.conflict('Could not preview.')
+    },
+  }),
+
+  'events.cancelSignupDay': command({
+    summary: 'Cancel one camp day of a sign-up: that day’s share back per the refund rule, the rest of the days stay; cancelling the last remaining day cancels the whole sign-up.',
+    access: 'user',
+    mutates: true,
+    input: z.object({ registrationId: z.string(), dayId: z.string(), token: z.string().max(64).nullish() }),
+    run: async ({ actor, db }, { registrationId, dayId, token }) => {
+      if (await registrationAccess(db, actor, registrationId, token) !== 'owner') throw fail.forbidden('Only the family can cancel; the organizer removes sign-ups.', { reason: 'not_allowed' })
+      return withEffects(db, async (t) => {
+        const done = await cancelSignupDay(t, registrationId, dayId)
+        return { result: { registration: await registrationView(t, registrationId), dayId: done.dayId, dayLabel: done.dayLabel, shareCents: done.shareCents, feeKeptCents: done.feeKeptCents, refundedCents: done.refundedCents, priceAfterCents: done.priceAfterCents, remainingDays: done.remainingDays, wholeCancelled: done.wholeCancelled, rule: done.rule, refundLine: done.refundLine, summary: done.summary }, effects: done.effects }
       })
     },
   }),
@@ -665,6 +708,27 @@ export const eventCommands = {
         const summary = `Day cancelled; ${done.notified} told. ${done.refundsLine}`
         return { result: { notified: done.notified, refundedCents: done.refundedCents, owedReducedCents: done.owedReducedCents, directRefunds: done.directRefunds, summary }, effects: done.effects }
       })
+    },
+  }),
+
+  'events.inviteToOption': command({
+    summary: 'Invite a player to a camp option: holds a spot as an invited registration that the family signs up through the camp page.',
+    access: 'provider',
+    mutates: true,
+    assistant: false,
+    input: z.object({ eventId: z.string(), optionId: z.string(), playerId: z.string() }),
+    run: async ({ actor, db }, input) => tx((t) => inviteToOption(t, actor, input)),
+  }),
+
+  'events.postDayPlan': command({
+    summary: 'Post a camp day’s plan (skills plus an optional note): one update per day, the latest text wins and re-posts edit it in place.',
+    access: 'user',
+    mutates: true,
+    assistant: false,
+    input: z.object({ eventId: z.string(), dayId: z.string(), skills: z.array(z.string()).min(1).max(8), note: z.string().trim().max(120).nullish() }),
+    run: async ({ actor, db }, { eventId: id, dayId, skills, note }) => {
+      const { event } = await requirePerms(db, actor, id, 'canEditEvent')
+      return tx((t) => postCampDayPlan(t, event, { eventId: id, dayId, skills, note: note ?? null }))
     },
   }),
 

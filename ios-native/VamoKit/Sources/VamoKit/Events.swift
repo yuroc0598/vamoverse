@@ -51,6 +51,9 @@ public struct EventDayView: Codable, Sendable, Equatable, Identifiable, Hashable
     public let cancelReason: String?
     public let seatsTaken: Int
     public let canCancel: Bool
+    public let plan: String?
+    public let planSkills: [String]?
+    public let planNote: String?
 }
 
 public struct EventOptionView: Codable, Sendable, Equatable, Identifiable, Hashable {
@@ -623,6 +626,45 @@ public struct RegistrationInput: Encodable, Sendable {
     public init(registrationId: String, token: String? = nil) { self.registrationId = registrationId; self.token = token }
 }
 
+public struct EventsQuoteInput: Encodable, Sendable, Equatable {
+    public let eventId: String
+    public let optionId: String
+    public let playerIds: [String]
+    public init(eventId: String, optionId: String, playerIds: [String]) { self.eventId = eventId; self.optionId = optionId; self.playerIds = playerIds }
+}
+
+public struct EventQuote: Decodable, Sendable, Equatable {
+    public struct Event: Decodable, Sendable, Equatable {
+        public let id: String
+        public let title: String
+    }
+    public struct Option: Decodable, Sendable, Equatable {
+        public let id: String
+        public let label: String
+        public let priceCents: Int
+    }
+    public let event: Event
+    public let option: Option
+    public let playerCount: Int
+    public let payOptions: [PayOption]
+    public let suggestedMethod: PayMethod?
+    public let payHow: PackPayHow?
+
+    private enum Keys: String, CodingKey { case event, option, playerCount, payOptions, suggestedMethod, payHow }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        event = try c.decode(Event.self, forKey: .event)
+        option = try c.decode(Option.self, forKey: .option)
+        playerCount = (try? c.decodeIfPresent(Int.self, forKey: .playerCount)) ?? 0
+        payOptions = (try? c.decodeIfPresent([PayOption].self, forKey: .payOptions)) ?? []
+        suggestedMethod = (try? c.decodeIfPresent(PayMethod.self, forKey: .suggestedMethod)) ?? nil
+        payHow = (try? c.decodeIfPresent(PackPayHow.self, forKey: .payHow)) ?? nil
+    }
+}
+
+extension Command where Input == EventsQuoteInput, Output == EventQuote { public static var eventsQuote: Self { .init("events.quote") } }
+
 public struct RegistrationDetail: Decodable, Sendable, Equatable {
     public struct CancelTerms: Decodable, Sendable, Equatable {
         public let refundCents: Int
@@ -854,6 +896,51 @@ extension Command where Input == RegistrationInput, Output == CheckoutLink {
     public static var eventsPayBalance: Self { .init("events.payBalance") }
 }
 extension Command where Input == RegistrationInput, Output == RegistrationCancelled { public static var eventsCancelRegistration: Self { .init("events.cancelRegistration") } }
+
+public struct SignupDayCancelInput: Encodable, Sendable, Equatable {
+    public let registrationId: String
+    public let dayId: String
+    public let token: String?
+    public init(registrationId: String, dayId: String, token: String? = nil) { self.registrationId = registrationId; self.dayId = dayId; self.token = token }
+}
+
+public struct SignupDayCancel: Decodable, Sendable, Equatable {
+    public let dayId: String
+    public let dayLabel: String
+    public let shareCents: Int
+    public let feeKeptCents: Int
+    public let refundedCents: Int
+    public let priceAfterCents: Int
+    public let remainingDays: Int
+    public let wholeCancelled: Bool
+    public let rule: String
+    public let refundLine: String
+    public let summary: String
+    public let registration: RegistrationView?
+
+    private enum Keys: String, CodingKey { case dayId, dayLabel, shareCents, feeKeptCents, refundedCents, priceAfterCents, remainingDays, wholeCancelled, rule, refundLine, summary, registration }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        dayId = try c.decode(String.self, forKey: .dayId)
+        dayLabel = try c.decode(String.self, forKey: .dayLabel)
+        shareCents = (try? c.decodeIfPresent(Int.self, forKey: .shareCents)) ?? 0
+        feeKeptCents = (try? c.decodeIfPresent(Int.self, forKey: .feeKeptCents)) ?? 0
+        refundedCents = (try? c.decodeIfPresent(Int.self, forKey: .refundedCents)) ?? 0
+        priceAfterCents = (try? c.decodeIfPresent(Int.self, forKey: .priceAfterCents)) ?? 0
+        remainingDays = (try? c.decodeIfPresent(Int.self, forKey: .remainingDays)) ?? 0
+        wholeCancelled = (try? c.decodeIfPresent(Bool.self, forKey: .wholeCancelled)) ?? false
+        rule = (try? c.decodeIfPresent(String.self, forKey: .rule)) ?? ""
+        refundLine = (try? c.decodeIfPresent(String.self, forKey: .refundLine)) ?? ""
+        summary = (try? c.decodeIfPresent(String.self, forKey: .summary)) ?? ""
+        registration = (try? c.decodeIfPresent(RegistrationView.self, forKey: .registration)) ?? nil
+    }
+}
+
+extension Command where Input == SignupDayCancelInput, Output == SignupDayCancel {
+    public static var eventsCancelSignupDayPreview: Self { .init("events.cancelSignupDayPreview") }
+    public static var eventsCancelSignupDay: Self { .init("events.cancelSignupDay") }
+}
 extension Command where Input == MineInput, Output == [MyRegistration] { public static var eventsMine: Self { .init("events.mine") } }
 extension Command where Input == RegistrationsInput, Output == [RegistrationRow] { public static var eventsRegistrations: Self { .init("events.registrations") } }
 extension Command where Input == EventIdInput, Output == CSVExport { public static var eventsRegistrationsCsv: Self { .init("events.registrationsCsv") } }

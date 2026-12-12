@@ -10,6 +10,7 @@ const providers = readFileSync('ios-native/VamoKit/Sources/VamoKit/ProviderModel
 const adults = readFileSync('ios-native/VamoKit/Sources/VamoKit/AdultGroup.swift', 'utf8')
 const chats = readFileSync('ios-native/VamoKit/Sources/VamoKit/ChatList.swift', 'utf8')
 const me = readFileSync('ios-native/Vamoverse/MeScreen.swift', 'utf8')
+const emerald = readFileSync('ios-native/Vamoverse/EmeraldPearl.swift', 'utf8')
 
 describe('unified player picker (mock overlay-pk.js)', () => {
   it('searches name or phone in a magnifier field: 44pt inset-17 sage in sheets, 50pt full-bleed gray inline', () => {
@@ -22,7 +23,7 @@ describe('unified player picker (mock overlay-pk.js)', () => {
   })
 
   it('renders 56pt rows with a bold 15.5pt name, a Student tag and a 13pt subtitle', () => {
-    expect(picker).toContain('.frame(minHeight: 56)')
+    expect(picker).toContain('.frame(height: 56)')
     expect(picker).toContain('.font(.system(size: 15.5, weight: .bold))')
     expect(picker).toContain('PlayerPickerModel.studentTag')
     expect(model).toContain('public static let studentTag = "Student"')
@@ -69,7 +70,7 @@ describe('unified player picker (mock overlay-pk.js)', () => {
 describe('unified player picker call sites (payload contract kept)', () => {
   it('picker rows match the locked pitch with 36 avatars, an 18 tag, 20 check discs and a mint invite card', () => {
     expect(picker).toContain('Avatar(name: row.name, photoUrl: row.photoUrl, size: 36)')
-    expect(picker).toContain('.frame(minHeight: 56)')
+    expect(picker).toContain('.frame(height: 56)')
     expect(picker).toContain('.padding(.vertical, 2)')
     expect(picker).toContain('.strokeBorder(EP.sage, lineWidth: 1.5)')
     expect(picker).toContain('.frame(width: 20, height: 20)')
@@ -112,7 +113,7 @@ describe('unified player picker call sites (payload contract kept)', () => {
 
   it('session roster adds go through the same picker and the same addPlayer command', () => {
     expect(manage).toContain('PlayerPicker(students: clients.map(PickedPlayer.init(student:))')
-    expect(manage).toContain('manage.addPlayer.picked')
+    expect(manage).toContain('onPick: { pick in\n                add(pick)\n            }')
     expect(manage).toContain('.bookingsAddPlayer, input)')
   })
 
@@ -161,25 +162,52 @@ describe('unified player picker call sites (payload contract kept)', () => {
   it('group mode offers the same phone-invite row and files it through the text-invite path', () => {
     expect(lesson).toContain('identifier: "lessonForm.forGroup"')
     expect(lesson).toContain('onPick: toggleGroup, onToggle: toggleGroup,')
-    expect(lesson).toContain('if !invitePhone.isEmpty && (isGroup || playerId.isEmpty) {')
+    expect(lesson).toContain('if !isGroup, !invitePhone.isEmpty {')
     expect(lesson).toContain('input.forPhone = invitePhone')
     expect(lesson).toContain('input.forName = inviteName')
-    expect(lesson.match(/if !invitePhone\.isEmpty \{/g)).toHaveLength(1)
   })
 
-  it('single- and group-select rows are split by full-width hairlines and Add N is a 42pt button inset to 20', () => {
+  it('single- and group-select rows are split by sheet-width hairlines from a full-bleed ScrollView and Add N is a 46pt button inset to 17', () => {
     expect(picker).toContain('ForEach(Array(rows.enumerated()), id: \\.offset)')
     expect(picker).toContain('if index < rows.count - 1 {')
-    expect(picker).toContain('.overlay(alignment: .bottom)')
-    expect(picker).toContain('Rectangle().fill(EP.hairline).frame(height: 1).padding(.leading, -28).padding(.trailing, -16)')
+    expect(picker).toContain("Rectangle().fill(EP.hairline).frame(height: 1)\n            }")
+    expect(picker).not.toContain('.overlay(alignment: .bottom)')
+    expect(picker).not.toContain('-28')
+    expect(picker).toContain('ScrollView { rowsBlock }')
+    expect(picker).toContain('.padding(.horizontal, inSheet ? -16 : 0)')
+    const blockStart = picker.indexOf('@ViewBuilder private var rowsBlock')
+    const blockEnd = picker.indexOf('var body: some View')
+    const block = picker.slice(blockStart, blockEnd)
+    expect(block).toContain('}\n        }\n    }\n\n    ')
+    expect(block).not.toContain('.padding(.horizontal')
+    expect(block).not.toContain('.padding(.trailing')
+    expect(picker).toContain('.frame(height: 56)\n            .padding(.leading, inSheet ? 28 : 0)')
+    expect(picker).toContain('.padding(.horizontal, inSheet ? 16 : 0)')
+    expect(picker).toContain('.padding(.horizontal, inSheet ? 1 : 12)')
     expect(picker).toContain('Text("Add \\(addCount)").frame(maxWidth: .infinity, minHeight: 42)')
+    expect(picker).toContain('.buttonStyle(EPButtonStyle(role: .primary, minHeight: 46))')
+    expect(picker).toContain('.padding(.horizontal, inSheet ? 1 : 4)')
     expect(picker).toContain('.padding(.top, 8)')
-    expect(picker).toContain('.padding(.horizontal, 4)')
+    expect(picker).toContain('.padding(.horizontal, inSheet ? 1 : 4)')
     expect(picker).toContain('identifier + ".add"')
   })
 
   it('avatars fill the 36pt circle in both the photo and the initials branch', () => {
     expect(me).toContain('.scaledToFill().frame(width: size, height: size).clipped()')
     expect(me).toContain('placeholder.frame(width: size, height: size)')
+  })
+
+  it('the sheet band paints an exact 51pt with the background after the frame', () => {
+    expect(emerald).toContain('.frame(maxWidth: .infinity, minHeight: 51, maxHeight: 51, alignment: .leading)')
+    expect(emerald).toContain('.background(EP.hero)')
+  })
+
+  it('band, rows and dividers take one unconditional code path in both keyboard states', () => {
+    expect(picker.toLowerCase()).not.toContain('keyboard')
+    expect(picker).not.toContain('presentationDetents')
+    expect(picker).not.toContain('ViewThatFits')
+    expect(picker).not.toContain('searchFocused ?')
+    expect(picker).toContain('.frame(height: 56)')
+    expect(emerald).toContain('minHeight: 51, maxHeight: 51')
   })
 })

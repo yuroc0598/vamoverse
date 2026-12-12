@@ -6,13 +6,13 @@ export interface HeldNotice { expiresAt: Date; text: string; payLabel: string; l
 
 const clock = (at: Date, timeZone: string) => formatTime(at, timeZone).replace(/\u202f/g, ' ')
 
-function heldNotice(expiresAt: Date | null, timeZone: string): HeldNotice | null {
-  if (!expiresAt || new Date(expiresAt).getTime() <= Date.now()) return null
+function heldNotice(expiresAt: Date | null, timeZone: string, now = Date.now()): HeldNotice | null {
+  if (!expiresAt || new Date(expiresAt).getTime() <= now) return null
   return { expiresAt, text: HOLD_COPY.held.replace('{time}', clock(new Date(expiresAt), timeZone)), payLabel: HOLD_COPY.payNow, letGoLabel: HOLD_COPY.letGo }
 }
 
-export async function heldFor(db: Db, col: 'booking_id' | 'registration_id', id: string, expiresAt: Date | null, timeZone: string, kid: string | null): Promise<HeldNotice | null> {
-  const base = heldNotice(expiresAt, timeZone)
+export async function heldFor(db: Db, col: 'booking_id' | 'registration_id', id: string, expiresAt: Date | null, timeZone: string, kid: string | null, now = Date.now()): Promise<HeldNotice | null> {
+  const base = heldNotice(expiresAt, timeZone, now)
   if (!base) return null
   const pending = await maybeOne<{ purpose: string; cents: number; names: string[] }>(db,
     `SELECT p.purpose, sum(g.amount_cents + g.processing_fee_cents)::int AS cents, array_agg(COALESCE(b.player_name, r.player_name) ORDER BY COALESCE(b.order_position, r.order_position), g.created_at, g.id) AS names

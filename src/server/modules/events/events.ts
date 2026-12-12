@@ -17,8 +17,8 @@ export type PricingMode = 'options' | 'full' | 'per_day'
 export type EventStatus = 'draft' | 'published' | 'cancelled' | 'completed'
 export type HostRole = 'creator' | 'cohost'
 
-export const REG_SEAT_SQL = `('held','confirmed','offered')`
-export const REG_OPEN_SQL = `('held','confirmed','waitlisted','offered')`
+export const REG_SEAT_SQL = `('held','confirmed','offered','invited')`
+export const REG_OPEN_SQL = `('held','confirmed','waitlisted','offered','invited')`
 export const REG_OWED_SQL = `r.status = 'confirmed' AND r.payment_status IN ('due','failed')`
 
 const LEVEL_RANGES: Record<LevelSystem, [number, number]> = { utr: [1, 16.5], ntrp: [1, 7], wtn: [1, 40] }

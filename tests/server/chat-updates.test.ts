@@ -6,10 +6,11 @@ import { CHAT_UPDATE_COPY, CHAT_UPDATE_KINDS, type ChatUpdateKind } from '@/lib/
 import { newId } from '@/server/ids'
 import { oneToOneThread, unreadCount } from '@/server/modules/messaging/messages'
 import { postUpdate, renderUpdate, type PostUpdateInput } from '@/server/modules/messaging/updates'
+import { postBookingMovedUpdate } from '@/server/modules/bookings/booking-updates'
 import { UPDATE_VISIBLE_SQL } from '@/server/modules/messaging/visibility'
 import { resetDb } from '../helpers/db'
 import { identityLeaks } from '../helpers/mentions'
-import { makeProvider, makeSeries, makeUser } from '../helpers/factories'
+import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
 import type { Actor } from '@/server/modules/users/accounts'
 import type { ProviderActor } from '@/server/commands/define'
@@ -36,7 +37,7 @@ async function world(): Promise<World> {
 const directMoved = (w: World, transition: string): PostUpdateInput => ({
   kind: 'booking_moved', eventKey: `booking_moved:bkg_1:${transition}`, actor: 'coach',
   target: { direct: { providerId: w.coach.providerId, familyUserId: w.maya.userId } },
-  params: { item: 'Leo’s private lesson', coach: 'Alex', from: '5 PM', to: '6 PM', day: 'Thu, Dec 3' }, subject: { type: 'booking', id: 'bkg_1' },
+  params: { item: 'Leo’s private lesson', coach: 'Alex', from: '5 PM', to: '6 PM', day: 'Thu, Dec 3', date: ' Thu, Dec 3', mine: 'Leo’s lesson' }, subject: { type: 'booking', id: 'bkg_1' },
 })
 const groupMoved = (w: World, transition: string): PostUpdateInput => ({
   kind: 'lesson_moved', eventKey: `lesson_moved:ses_1:${transition}`, actor: 'coach', target: { conversationId: w.group }, recipients: 'all',
@@ -48,6 +49,83 @@ const rows = (conversationId: string) => db.query<{ audience: string; recipient:
 const seenBy = async (who: Actor, threadId: string) => (await as(who)('messages.read', { threadId })).messages.filter((m) => m.update)
 
 describe('the typed writer', () => {
+  it('family side of a group move uses the kid possessive weekday group with no from and no date', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await verifySafety(coach)
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { capacity: 4, audience: 'juniors' })
+    const dave = await makeUser('Dave Kim')
+    const noahId = (await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-03-01', guardianConsent: true, level: { tier: 'green_ball' } }) as unknown as { id: string }).id
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [noahId], method: 'venmo' }) as unknown as { booking: { id: string } }
+    const threadId = (await as(dave)('messages.start', { providerId: coach.providerId })).threadId
+    const [sess] = await db.query<{ startsAt: Date; timezone: string }>(
+      `SELECT s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = $1`, [sessionId])
+    const lite = { id: booked.booking.id, providerId: coach.providerId, playerId: noahId, playerName: 'Noah Kim', bookedByUserId: dave.userId }
+    const session = { providerId: coach.providerId, providerName: 'Alex Rivera', kind: 'group' as const, title: 'Clinic', startsAt: sess.startsAt, timezone: sess.timezone }
+    const from = new Date(new Date(sess.startsAt).getTime() - 3600_000)
+    expect(await postBookingMovedUpdate(db, lite, session, from)).toBe(true)
+    const bodies = await db.query<{ audience: string; body: string }>(
+      `SELECT audience, body FROM messages WHERE conversation_id = $1 AND kind = 'update' AND update_kind = 'booking_moved' ORDER BY created_at`, [threadId])
+    const at = new Date(sess.startsAt)
+    const weekday = new Intl.DateTimeFormat('en-US', { timeZone: sess.timezone, weekday: 'long' }).format(at)
+    const time = new Intl.DateTimeFormat('en-US', { timeZone: sess.timezone, hour: 'numeric', minute: '2-digit' }).format(at).replace(/[ ‪‬]/g, ' ').replace(':00 ', ' ')
+    expect(bodies).toHaveLength(2)
+    expect(bodies[1]).toMatchObject({ audience: 'others', body: `Alex moved Noah’s ${weekday} group to ${time}. Can I make it?` })
+    expect(bodies[1].body).not.toMatch(/from|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec/)
+    expect(bodies[0].body).toMatch(/^I moved Clinic from .* to .* on .*\.$/)
+  })
+
+  it('a cross-day private move never doubles the date on either side', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { kind: 'private', capacity: 1, title: 'Private lesson' })
+    const maya = await makeUser('Maya Chen')
+    await as(maya)('bookings.create', { sessionId, method: 'venmo' })
+    const threadId = (await as(maya)('messages.start', { providerId: coach.providerId })).threadId
+    const [sess] = await db.query<{ startsAt: Date }>(`SELECT s.starts_at AS "startsAt" FROM sessions s WHERE s.id = $1`, [sessionId])
+    const later = new Date(new Date(sess.startsAt).getTime() + 2 * 86_400_000).toISOString().slice(0, 10)
+    await as(coach)('sessions.move', { sessionId, date: later, startTime: '12:00' })
+    const bodies = await db.query<{ audience: string; body: string }>(
+      `SELECT audience, body FROM messages WHERE conversation_id = $1 AND kind = 'update' AND update_kind = 'booking_moved' ORDER BY created_at`, [threadId])
+    expect(bodies).toHaveLength(2)
+    const family = bodies.find((b) => b.audience === 'others')!.body
+    expect(family).toMatch(/^Alex moved my lesson to \d{1,2}(:\d{2})? (AM|PM) \w+, \w+ \d{1,2}\. Can I make it\?$/)
+    expect(family).not.toMatch(/(Mon|Tue|Wed|Thu|Fri|Sat|Sun).*\1/)
+    const side = bodies.find((b) => b.audience === 'coach')!.body
+    expect(side).toMatch(/^I moved .* from .* to \d{1,2}(:\d{2})? (AM|PM) on \w+, \w+ \d{1,2}\.$/)
+  })
+
+  it('an unanswered move carries OK / Can\u2019t make it answer actions for the asked viewer, parent or self', async () => {
+    const setup = async (junior: boolean) => {
+      const coach = await makeProvider('Alex Rivera')
+      if (junior) await verifySafety(coach)
+      const { sessionIds: [sessionId] } = await makeSeries(coach, { kind: 'private', capacity: 1, title: 'Private lesson', ...(junior ? { audience: 'juniors' } : {}) })
+      const dave = await makeUser('Dave Kim')
+      const player = junior
+        ? (await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-03-01', guardianConsent: true, level: { tier: 'green_ball' } }) as unknown as { id: string }).id
+        : null
+      const booked = await as(dave)('bookings.create', { sessionId, ...(player ? { playerIds: [player] } : {}), method: 'venmo' }) as unknown as { booking: { id: string } }
+      const threadId = (await as(dave)('messages.start', { providerId: coach.providerId })).threadId
+      await as(coach)('sessions.move', { sessionId, startTime: '15:00' })
+      return { coach, dave, threadId, bookingId: booked.booking.id }
+    }
+    for (const junior of [true, false]) {
+      const { dave, threadId, bookingId } = await setup(junior)
+      const inline = (await as(dave)('messages.read', { threadId })).messages.filter((m) => m.update).map((m) => m.update!)
+      const moved = inline.find((u) => u.kind === 'booking_moved')!
+      expect(moved.bookingId).toBe(bookingId)
+      expect(moved.action).toEqual({ label: 'OK', path: null })
+      expect(moved.secondAction).toEqual({ label: 'Can\u2019t make it', path: null })
+      const recap = await as(dave)('messages.threadEvents', { threadId }) as unknown as {
+        recap: { kind: string; action: unknown; secondAction: unknown; bookingId: string }[] }
+      const child = recap.recap.find((r) => r.kind === 'booking_moved')!
+      expect(child.bookingId).toBe(bookingId)
+      expect(child.action).toEqual({ label: 'OK', path: null })
+      expect(child.secondAction).toEqual({ label: 'Can\u2019t make it', path: null })
+      await as(dave)('bookings.moveAnswer', { bookingId, answer: 'ok' })
+      const after = (await as(dave)('messages.read', { threadId })).messages.filter((m) => m.update).map((m) => m.update!)
+      expect(after.find((u) => u.kind === 'booking_moved')!.action).toEqual({ label: 'View booking', path: expect.stringMatching(/^\/sessions\//) })
+    }
+  })
+
   it('posts one row per audience in a direct thread, each bound to its own recipient, with the actor choosing wording only', async () => {
     const w = await world()
     expect(await postUpdate(db, directMoved(w, 't1'))).toEqual({ posted: ['coach', 'others'], skipped: null })
@@ -55,8 +133,11 @@ describe('the typed writer', () => {
     expect([coachRow.audience, coachRow.recipient]).toEqual(['coach', w.coach.userId])
     expect([familyRow.audience, familyRow.recipient]).toEqual(['others', w.maya.userId])
     expect(coachRow.body).toBe('I moved Leo’s private lesson from 5 PM to 6 PM on Thu, Dec 3.')
-    expect(familyRow.body).toBe('Alex moved Leo’s private lesson from 5 PM to 6 PM on Thu, Dec 3. Can I make it?')
+    expect(familyRow.body).toBe('Alex moved Leo’s lesson to 6 PM Thu, Dec 3. Can I make it?')
     expect([coachRow.title, familyRow.title]).toEqual(['Lesson moved', 'Lesson moved'])
+    await postUpdate(db, { ...directMoved(w, 'titled'), eventKey: 'booking_moved:bkg_1:titled',
+      params: { ...directMoved(w, 'titled').params, headline: 'Thu lesson moved' } })
+    expect((await rows(w.direct)).slice(2).map((r) => r.title)).toEqual(['Thu lesson moved', 'Thu lesson moved'])
     const confirmed = (actor: 'coach' | 'family' | 'system') => renderUpdate('booking_confirmed', actor, { family: 'Dave', item: 'Leo’s private lesson', coach: 'Alex', when: 'Thu 5 PM' })
     expect(confirmed('family')).toMatchObject({ coach: 'Dave booked Leo’s private lesson for Thu 5 PM.', others: 'I booked Leo’s private lesson with Alex for Thu 5 PM.' })
     expect(confirmed('coach').others).toBe('Leo’s private lesson with Alex is booked for Thu 5 PM.')
@@ -165,8 +246,9 @@ describe('the typed writer', () => {
     const sample: Record<ChatUpdateKind, Record<string, string>> = {
       lesson_moved: { coach: 'Alex', title: 'Clinic', day: 'Wed', from: '3 PM', to: '4 PM' }, court_changed: { coach: 'Alex', title: 'Clinic', day: 'Wed', court: 'Court 2', place: 'Fremont' },
       lesson_cancelled: { coach: 'Alex', title: 'Clinic', day: 'Wed' }, camp_day_cancelled: { coach: 'Alex', title: 'Camp', day: 'Tue' },
-      camp_day_plan: { coach: 'Alex', title: 'Camp', day: 'Wed' },
+      camp_day_plan: { coach: 'Alex', title: 'Camp', day: 'Wed', text: 'serves and point play' },
       booking_confirmed: {}, booking_moved: {}, booking_cancelled: {}, invite: {}, payment_remind: {}, payment_sent: {},
+      payment_received: {}, dispute: {}, refund: {}, waitlist: {},
     }
     for (const kind of CHAT_UPDATE_KINDS.filter((k) => CHAT_UPDATE_COPY[k].scope === 'group')) {
       const out = renderUpdate(kind, 'coach', sample[kind])
@@ -187,10 +269,10 @@ describe('viewer-safe reads', () => {
     expect(JSON.stringify(threads)).not.toMatch(/Can I make it|PM/)
     expect((await seenBy(w.coach, w.direct)).map((m) => m.body)).toEqual(['I moved Leo’s private lesson from 5 PM to 6 PM on Thu, Dec 3.'])
     const mayaSees = await seenBy(w.maya, w.direct)
-    expect(mayaSees.map((m) => m.body)).toEqual(['Alex moved Leo’s private lesson from 5 PM to 6 PM on Thu, Dec 3. Can I make it?'])
+    expect(mayaSees.map((m) => m.body)).toEqual(['Alex moved Leo’s lesson to 6 PM Thu, Dec 3. Can I make it?'])
     expect((await seenBy(w.coach, w.group)).map((m) => m.body)).toEqual(['I moved Wed’s Clinic from 3:30 PM to 4:30 PM.'])
     expect((await seenBy(w.sam, w.group)).map((m) => m.body)).toEqual(['Alex moved Wed’s Clinic from 3:30 PM to 4:30 PM.'])
-    expect(mayaSees[0]).toMatchObject({ kind: 'system', mine: false, senderName: '', senderUsername: null, senderPhotoUrl: null, update: { kind: 'booking_moved', title: 'Lesson moved', action: null } })
+    expect(mayaSees[0]).toMatchObject({ kind: 'system', mine: false, senderName: '', senderUsername: null, senderPhotoUrl: null, update: { kind: 'booking_moved', title: 'Lesson moved', action: { label: 'View booking', path: '/sessions' } } })
     await expect(as(w.outsider)('messages.read', { threadId: w.direct })).rejects.toMatchObject({ code: 'not_found' })
   })
 
@@ -344,7 +426,7 @@ describe('corrections to the dormant core', () => {
 
   it('has no free-text slot: a coach reason or plan is not a parameter of any generated line', () => {
     const base = { coach: 'Alex', title: 'Clinic', day: 'Wed' }
-    for (const kind of ['lesson_cancelled', 'camp_day_cancelled', 'camp_day_plan'] as const) {
+    for (const kind of ['lesson_cancelled', 'camp_day_cancelled'] as const) {
       expect(() => renderUpdate(kind, 'coach', { ...base, reason: ' because of rain' })).toThrow(/does not take reason/)
       expect(() => renderUpdate(kind, 'coach', { ...base, plan: 'serves' })).toThrow(/does not take plan/)
     }

@@ -72,6 +72,10 @@ public enum VamoFormat {
         "\(Labels.shared.ratingSystem(r.system)) \(number(r.value)) (\(Labels.shared.ratingSource(r.source)))"
     }
 
+    public static func ratingShort(_ r: Rating) -> String {
+        "\(Labels.shared.ratingSystem(r.system)) \(number(r.value))"
+    }
+
     public static func levelLimitLabel(system: String?, min: Double?, max: Double?, tiers: [String]?) -> String? {
         let rating = levelLabel(system: system, min: min, max: max)
         let tierText = (tiers ?? []).isEmpty ? nil : tiers!.map { Labels.shared.tier($0) }.joined(separator: ", ")
@@ -81,6 +85,11 @@ public enum VamoFormat {
 
     public static func levelSummary(ratings: [Rating]?, tier: String?) -> String? {
         if let ratings, !ratings.isEmpty { return ratings.map(ratingLabel).joined(separator: " · ") }
+        return tier.map { Labels.shared.tier($0) }
+    }
+
+    public static func levelShortSummary(ratings: [Rating]?, tier: String?) -> String? {
+        if let ratings, !ratings.isEmpty { return ratings.map(ratingShort).joined(separator: " · ") }
         return tier.map { Labels.shared.tier($0) }
     }
 
@@ -131,6 +140,11 @@ public enum VamoFormat {
 
     public static func weekdayTime(_ date: Date, timeZone: String) -> String {
         "\(weekdays[parts(date, timeZone).weekday]) \(time(date, timeZone: timeZone))"
+    }
+
+    public static func weekdayMonthDayTime(_ date: Date, timeZone: String) -> String {
+        let p = parts(date, timeZone)
+        return "\(weekdays[p.weekday]) \(months[p.month]) \(p.day), \(time(date, timeZone: timeZone))"
     }
 
     public static func monthDay(_ date: Date, timeZone: String) -> String {

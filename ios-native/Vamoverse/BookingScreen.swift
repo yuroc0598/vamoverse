@@ -39,7 +39,6 @@ private struct BookingContent: View {
     let reload: @MainActor () async -> Void
     let reloadsCompleted: Int
     @Environment(SessionStore.self) private var session
-    @Environment(PushCenter.self) private var push
     @Environment(Toasts.self) private var toasts
     @State private var busy = false
     @State private var claimNotice: ClaimNotice?
@@ -47,13 +46,25 @@ private struct BookingContent: View {
     @State private var viewActive = false
     @State private var controlsLive = false
     @State private var checkout: HostedPage?
+    @State private var paySheet: PaySheetSource?
     @State private var checkingPayment = false
     @State private var confirmCancel = false
+    @State private var confirmMoveCant = false
     @State private var addingToCalendar = false
     @State private var method: PayMethod?
     @State private var confirmCancelAll = false
     @State private var newMethod: PayMethod?
+    @State private var showReschedule = false
+    @State private var targets: MoveTargetsResponse?
+    @State private var loadingTargets = false
+    @State private var selectedTarget: MoveTimeOption?
+    @State private var confirmMove = false
     @Environment(Navigator.self) private var navigator
+
+    private var canReschedule: Bool { BookingReschedule.canOffer(detail: detail) }
+    private var rescheduleCoach: String { BookingReschedule.coachFirst(detail.session.providerName) }
+    private var rescheduleFrom: String? { detail.rescheduledFrom ?? booking.rescheduledFrom }
+    private var rescheduleBy: String? { detail.rescheduledBy ?? booking.rescheduledBy }
 
     private var iPaidControlsPresent: Bool {
         guard let how = detail.howToPay else { return false }
@@ -102,8 +113,34 @@ private struct BookingContent: View {
                         .background(SagePaint.infoFill, in: RoundedRectangle(cornerRadius: 12))
                 }
                 headline
-                if detail.headline.tone == "good" && session.account != nil && push.status == .notDetermined {
-                    Card { PushPrompt(message: "Get a reminder before it starts and a heads-up if anything changes.") }
+                if BookingReschedule.showsFamilyBanner(rescheduledBy: rescheduleBy), let from = rescheduleFrom {
+                    Text(BookingReschedule.movedBanner(fromDay: from, coach: rescheduleCoach))
+                        .font(.subheadline).padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(SagePaint.infoFill, in: RoundedRectangle(cornerRadius: 12))
+                        .accessibilityIdentifier("booking.movedFrom")
+                }
+                if let ask = detail.moveAsk {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(ask.text)
+                            .font(.subheadline)
+                            .accessibilityIdentifier("booking.moveAsk")
+                        HStack(spacing: 12) {
+                            Button { Task { await answerMove() } } label: { Text(ask.okLabel).frame(maxWidth: .infinity) }
+                                .buttonStyle(EPButtonStyle(role: .primary))
+                                .accessibilityIdentifier("booking.moveOk")
+                            Button { confirmMoveCant = true } label: { Text(ask.cantLabel).frame(maxWidth: .infinity) }
+                                .buttonStyle(EPButtonStyle(role: .secondary))
+                                .accessibilityIdentifier("booking.moveCant")
+                        }
+                    }
+                    .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(SagePaint.infoFill, in: RoundedRectangle(cornerRadius: 12))
+                    .confirmationDialog(SessionCancelCopy.playerTitle(kind: detail.session.kind), isPresented: $confirmMoveCant, titleVisibility: .visible) {
+                        Button(SessionCancelCopy.playerConfirm(kind: detail.session.kind), role: .destructive) { Task { await cancel() } }
+                        Button("Back", role: .cancel) {}
+                    } message: {
+                        Text(cancelSentence)
+                    }
                 }
                 Card {
                     NavigationLink(value: AppLink.provider(slug: detail.session.providerSlug)) { Text(detail.session.providerName).font(.subheadline).tapTarget() }
@@ -157,6 +194,12 @@ private struct BookingContent: View {
             let owner = navigator.beginReturnRefresh(bookingId: booking.id, viewer: viewer)
             Task { await refetchAfterCheckout(owner: owner) }
         }
+        .sheet(item: $paySheet) { source in
+            PackPaySheet(source: source, paid: { await reload() }) { url in
+                let viewer = checkoutScope(session)
+                checkout = HostedPage.booking(url: url, bookingId: booking.id, capturedViewer: viewer, session: session)
+            }
+        }
         .task {
             let viewer = checkoutScope(session)
             if navigator.takeCheckoutReturn(bookingId: booking.id, viewer: viewer) {
@@ -169,6 +212,21 @@ private struct BookingContent: View {
                           location: [detail.session.locationName, detail.session.locationAddress].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "),
                           url: session.api.baseURL.appending(path: "b/\(booking.id)")) { addingToCalendar = false }
                 .ignoresSafeArea()
+        }
+        .sheet(isPresented: $showReschedule) {
+            NavigationStack {
+                RescheduleSheet(detail: detail, accountPlayerId: session.account?.playerId, targets: targets, loading: loadingTargets,
+                                onPick: { selectedTarget = $0; confirmMove = true },
+                                onMessage: { showReschedule = false; Task { await message(detail.session.providerId) } })
+                    .navigationTitle("Reschedule")
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { showReschedule = false } } }
+            }
+        }
+        .alert(moveConfirmTitle, isPresented: $confirmMove) {
+            Button("Move") { Task { await move() } }
+            Button("Back", role: .cancel) {}
+        } message: {
+            Text(moveConfirmBody)
         }
     }
 
@@ -237,9 +295,18 @@ private struct BookingContent: View {
                 Card {
                     Text(detail.invite?.payTitle ?? Labels.shared.inviteCopy("howPay", fallback: "How will you pay?")).font(.subheadline.weight(.medium))
                     PayOptionPicker(options: invitePay, selection: Binding { method ?? "" } set: { method = $0 })
+                    if let chosen {
+                        if chosen.method == "card", chosen.processingFeeCents > 0 {
+                            Text("Card fee \(VamoFormat.money(chosen.processingFeeCents))").font(.caption).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        Text("Total \(VamoFormat.money(chosen.totalCents))").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityIdentifier("booking.offer.total")
+                    }
                 }
             } else if status == "invited", let only = invitePay.first {
                 Text(PayText.fee(only.processingFeeCents)).font(.caption).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity, alignment: .leading)
+                Text("Total \(VamoFormat.money(only.totalCents))").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("booking.offer.total")
             }
             if status == "invited", let card = cardOneAtATime {
                 Button { Task { await accept(allInSeries: false) } } label: { Text(card.label).frame(maxWidth: .infinity) }
@@ -256,7 +323,7 @@ private struct BookingContent: View {
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("booking.confirmOne")
                 } else {
-                    Button { Task { await accept(allInSeries: false) } } label: { Text("Confirm").frame(maxWidth: .infinity) }
+                    Button { Task { await accept(allInSeries: false) } } label: { Text("Accept").frame(maxWidth: .infinity) }
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("booking.confirm")
                 }
@@ -276,12 +343,14 @@ private struct BookingContent: View {
                 if let order = detail.order {
                     Text("\(order.playersText) · \(order.totalText)").font(.subheadline.weight(.medium)).accessibilityIdentifier("booking.order")
                 }
-                if how.method == nil, let quote = detail.payByCard {
-                    PayByCardButton(quote: quote) { Task { await payBalance() } }
+                if how.payNow {
+                    Button { Task { await payBalance() } } label: { Text("Pay \(VamoFormat.money(balance > 0 ? balance : how.amountCents))").frame(maxWidth: .infinity) }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("booking.payBalance")
+                } else {
+                    HowToPayCard(how: how, othersBehindDisclosure: true, sentShownAbove: how.sent != nil && detail.headline.tone == "wait",
+                                 inlineNotice: visibleClaimNotice, directPayEnabled: false) { await markSent($0, order: detail.order) }
                 }
-                HowToPayCard(how: how, othersBehindDisclosure: true, sentShownAbove: how.sent != nil && detail.headline.tone == "wait",
-                             anotherWay: how.method != nil ? detail.payByCard.map { quote in AnyView(PayByCardButton(quote: quote) { Task { await payBalance() } }) } : nil,
-                             inlineNotice: visibleClaimNotice) { await markSent($0, order: detail.order) }
             } else if balance > 0 && detail.access != "provider" {
                 if let quote = detail.payByCard {
                     PayByCardButton(quote: quote) { Task { await payBalance() } }
@@ -291,16 +360,29 @@ private struct BookingContent: View {
                 }
             }
             if status == "invited" {
-                Button { Task { await decline() } } label: { Text("Can’t make it").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
+                Button { Task { await decline() } } label: { Text("Decline").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
             }
             if detail.calendarUrl != nil {
                 Button { addingToCalendar = true } label: { Label("Add to calendar", systemImage: "calendar.badge.plus").frame(maxWidth: .infinity) }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("booking.calendar")
             }
+            if detail.session.kind != "private" {
+                Button { Task { await messageGroup() } } label: { Label("Group chat", systemImage: "bubble.left.and.bubble.right").frame(maxWidth: .infinity) }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("booking.groupChat")
+            }
+            if canReschedule {
+                Button { Task { await openReschedule() } } label: { Text("Reschedule").frame(maxWidth: .infinity) }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("booking.reschedule")
+            }
             if canCancel && status != "invited" {
                 Card {
                     if confirmCancel {
+                        Text(SessionCancelCopy.playerTitle(kind: detail.session.kind))
+                            .font(.headline)
+                            .accessibilityIdentifier("booking.cancelTitle")
                         Text(cancelSentence)
                             .font(.subheadline)
                             .fixedSize(horizontal: false, vertical: true)
@@ -367,10 +449,7 @@ private struct BookingContent: View {
     }
 
     private func pay() async {
-        let captured = checkoutScope(session)
-        if let link = await run({ () async throws(APIError) in try await session.api.run(.bookingsCheckout, BookingInput(bookingId: booking.id, token: token)) }) {
-            checkout = HostedPage.booking(url: link.checkoutUrl, bookingId: booking.id, capturedViewer: captured, session: session)
-        }
+        paySheet = .balance(BalancePay(title: detail.session.title, subtitle: detail.order.map { "\($0.playersText) · \($0.totalText)" }, kind: .bookingCheckout, ref: detail.booking.id, token: token))
     }
 
     private enum ClaimOutcome<Value> {
@@ -420,10 +499,7 @@ private struct BookingContent: View {
     }
 
     private func payBalance() async {
-        let captured = checkoutScope(session)
-        if let link = await run({ () async throws(APIError) in try await session.api.run(.bookingsPayBalance, BookingInput(bookingId: booking.id, token: token)) }) {
-            checkout = HostedPage.booking(url: link.checkoutUrl, bookingId: booking.id, capturedViewer: captured, session: session)
-        }
+        paySheet = .balance(BalancePay(title: detail.session.title, subtitle: detail.order.map { "\($0.playersText) · \($0.totalText)" }, kind: .bookingBalance, ref: detail.booking.id, token: token))
     }
 
     private func accept(allInSeries: Bool) async {
@@ -449,6 +525,12 @@ private struct BookingContent: View {
         }
     }
 
+    private func messageGroup() async {
+        if let started = await run({ () async throws(APIError) in try await session.api.run(.messagesStart, StartThreadInput(offeringId: detail.session.offeringId)) }) {
+            navigator.open(.conversation(id: started.threadId), isProvider: session.account?.isProvider ?? false)
+        }
+    }
+
     private func decline() async {
         if await run({ () async throws(APIError) in try await session.api.run(.bookingsDeclineInvite, BookingInput(bookingId: booking.id, token: token)) }) != nil {
             toasts.success("Declined")
@@ -459,6 +541,45 @@ private struct BookingContent: View {
     private func cancel(allInSeries: Bool = false) async {
         if let result = await run({ () async throws(APIError) in try await session.api.run(.bookingsCancel, CancelBookingInput(bookingId: booking.id, token: token, allInSeries: allInSeries ? true : nil)) }) {
             toasts.success(result.message ?? result.summary)
+            await reload()
+        }
+    }
+
+    private var moveConfirmTitle: String {
+        guard let target = selectedTarget else { return "" }
+        return BookingReschedule.confirmTitle(dayText: target.dayText, timeText: target.timeText)
+    }
+
+    private var moveConfirmBody: String {
+        guard selectedTarget != nil else { return "" }
+        return BookingReschedule.confirmBody(currentDay: VamoFormat.date(detail.session.startsAt, timeZone: detail.session.timezone), isPaid: detail.paidCents > 0, coach: rescheduleCoach)
+    }
+
+    private func answerMove() async {
+        guard let result: UpdateAnswerResult = await perform(session, toasts, { () async throws(APIError) in
+            try await session.api.run(.bookingsMoveAnswer, MoveAnswerInput(bookingId: booking.id, token: token))
+        }) else { return }
+        toasts.success(result.message ?? "Thanks. See you then.")
+        await reload()
+    }
+
+    private func openReschedule() async {
+        showReschedule = true
+        loadingTargets = true
+        defer { loadingTargets = false }
+        if let result = await run({ () async throws(APIError) in try await session.api.run(.bookingsMoveTargets, BookingInput(bookingId: booking.id, token: token)) }) {
+            targets = result
+        }
+    }
+
+    private func move() async {
+        guard let target = selectedTarget else { return }
+        if await run({ () async throws(APIError) in try await session.api.run(.bookingsMove, MoveBookingInput(bookingId: booking.id, sessionId: target.sessionId, token: token)) }) != nil {
+            showReschedule = false
+            confirmMove = false
+            selectedTarget = nil
+            targets = nil
+            toasts.success(BookingReschedule.movedToast(dayText: target.dayText, coach: rescheduleCoach))
             await reload()
         }
     }
@@ -474,5 +595,64 @@ private struct BookingContent: View {
             try? await Task.sleep(for: .seconds(2))
         }
         await reload()
+    }
+}
+
+private struct RescheduleSheet: View {
+    let detail: BookingDetail
+    let accountPlayerId: String?
+    let targets: MoveTargetsResponse?
+    let loading: Bool
+    let onPick: (MoveTimeOption) -> Void
+    let onMessage: () -> Void
+
+    private var coach: String { BookingReschedule.coachFirst(detail.session.providerName) }
+    private var child: String? { BookingReschedule.childFirstName(playerName: detail.playerName, bookingPlayerId: detail.booking.playerId, accountPlayerId: accountPlayerId) }
+
+    var body: some View {
+        List {
+            Section {
+                if loading && targets == nil {
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("booking.rescheduleLoading")
+                } else if let targets {
+                    if targets.allowed {
+                        Text(targets.times.isEmpty ? BookingReschedule.emptyText(coach: coach) : BookingReschedule.subtitle(coach: coach, childFirstName: child))
+                            .font(.subheadline)
+                            .foregroundStyle(SagePaint.secondaryText)
+                            .accessibilityIdentifier("booking.rescheduleSubtitle")
+                        ForEach(targets.times) { option in
+                            Button { onPick(option) } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("\(option.dayText) · \(option.timeText)")
+                                        .font(.subheadline.weight(.medium))
+                                    if let spots = option.spotsText {
+                                        Text(spots)
+                                            .font(.caption)
+                                            .foregroundStyle(SagePaint.secondaryText)
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.vertical, 8)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("booking.rescheduleOption")
+                        }
+                    } else {
+                        Text(targets.reason ?? BookingReschedule.emptyText(coach: coach))
+                            .font(.subheadline)
+                            .foregroundStyle(SagePaint.secondaryText)
+                            .accessibilityIdentifier("booking.rescheduleSubtitle")
+                    }
+                    if targets.times.isEmpty {
+                        Button(BookingReschedule.messageLabel(coach: coach)) { onMessage() }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("booking.rescheduleMessage")
+                    }
+                }
+            }
+        }
     }
 }

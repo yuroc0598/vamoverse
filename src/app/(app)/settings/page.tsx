@@ -2,6 +2,7 @@ import { CalendarDays, CircleHelp, Eye, Lock, MapPin, ScrollText, Settings, Shie
 import { EmeraldPage } from '@/components/emerald/page'
 import { EpBackLink, EpList, EpRow, EpSection } from '@/components/me-settings/ep-parts'
 import { ME_COPY, ME_TABS_COPY, SETTINGS_PAGE_COPY as C } from '@/lib/format'
+import { appVersionFooter } from '@/lib/app-version'
 import { settingsLayout, type SettingsItem } from '@/lib/settings-layout'
 import { requireOnboarded } from '@/server/auth/guards'
 import { SignOutButton } from '../me/sign-out-button'
@@ -52,6 +53,7 @@ export default async function SettingsPage() {
         <div className="mt-4 border-t border-emerald-pearl-jade-mint/30 pt-1">
           <EpList>{layout.bottom.map((i, n) => <li key={`bottom:${n}`}>{render(i)}</li>)}</EpList>
         </div>
+        <p className="mt-6 text-center text-xs text-muted-foreground select-text">{appVersionFooter()}</p>
       </div>
     </EmeraldPage>
   )

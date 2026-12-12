@@ -5,12 +5,13 @@ public struct ChatPeer: Decodable, Sendable, Equatable {
     public let photoUrl: String?
     public let shownAs: ChatShownAs?
     public let profile: ChatProfileTarget?
+    public let children: [PeerChild]
 
-    public init(label: String, photoUrl: String? = nil, shownAs: ChatShownAs? = nil, profile: ChatProfileTarget? = nil) {
-        self.label = label; self.photoUrl = photoUrl; self.shownAs = shownAs; self.profile = profile
+    public init(label: String, photoUrl: String? = nil, shownAs: ChatShownAs? = nil, profile: ChatProfileTarget? = nil, children: [PeerChild] = []) {
+        self.label = label; self.photoUrl = photoUrl; self.shownAs = shownAs; self.profile = profile; self.children = children
     }
 
-    private enum Keys: String, CodingKey { case label, photoUrl, shownAs, profile }
+    private enum Keys: String, CodingKey { case label, photoUrl, shownAs, profile, children }
 
     private struct Target: Decodable {
         let type: String?
@@ -29,6 +30,26 @@ public struct ChatPeer: Decodable, Sendable, Equatable {
         case ("person", _, let playerId?): profile = .person(playerId: playerId)
         default: profile = nil
         }
+        children = (try? c.decodeIfPresent([PeerChild].self, forKey: .children)) ?? []
+    }
+}
+
+public struct PeerChild: Decodable, Sendable, Equatable, Identifiable {
+    public let id: String
+    public let name: String
+    public let invitable: Bool
+
+    public init(id: String, name: String, invitable: Bool = true) {
+        self.id = id; self.name = name; self.invitable = invitable
+    }
+
+    private enum Keys: String, CodingKey { case id, name, invitable }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        invitable = (try? c.decodeIfPresent(Bool.self, forKey: .invitable)) ?? true
     }
 }
 

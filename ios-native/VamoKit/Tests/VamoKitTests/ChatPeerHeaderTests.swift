@@ -253,7 +253,7 @@ struct ChatPeerHeaderTests {
         #expect(screen.components(separatedBy: ".sharedBackgroundVisibility(.hidden)").count - 1 == 2, "leading and trailing clusters both hide the iOS 26 glass")
         let item = try #require(screen.range(of: "ToolbarItem(placement: .topBarLeading) { leadingCluster(thread: conversation.thread) }"))
         let shows = try #require(screen.range(of: "if ChatPeerHeader.shows(thread, loaded: loadedContext, current: currentContext()) {"))
-        let more = try #require(screen.range(of: "trailingCluster(thread: conversation.thread, openInvite: openInvite)"))
+        let more = try #require(screen.range(of: "trailingCluster(thread: conversation.thread)"))
         #expect(item.lowerBound < more.lowerBound)
         #expect(screen.contains(".navigationBarBackButtonHidden(true)") && screen.contains(".accessibilityLabel(\"Back\")") && !screen.contains(".topBarLeading) { Button"))
         #expect(screen.contains("Button { menuOpen = true } label: { Image(systemName: \"ellipsis\")") && screen.contains(".accessibilityLabel(\"More\").accessibilityIdentifier(\"direct.menu\")"))

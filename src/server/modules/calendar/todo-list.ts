@@ -1,6 +1,7 @@
 import { formatMoney, KIND_LABELS, type OfferingKind, PAY_METHOD_LABELS, TODO_COPY, TODO_LIST_COPY as T, TODO_THREAD_COPY } from '@/lib/format'
 import { formatDateTime, formatTime, zonedParts } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
+import { businessNow } from '../../business-clock'
 import type { Actor } from '../users/accounts'
 import { openClaimChecks } from '../payments/claim-checks'
 import { readClaims } from '../payments/claims-list'
@@ -140,9 +141,9 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCardX[]> {
        s.starts_at AS "startsAt", o.timezone, (b.moved_at IS NOT NULL AND b.move_answered_at IS NULL) AS moved, b.offer_expires_at AS "offerUntil"
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN providers pr ON pr.id = b.provider_id JOIN users u ON u.id = pr.user_id
      LEFT JOIN players p ON p.id = b.player_id
-     WHERE (b.booked_by_user_id = $1 OR p.guardian_user_id = $1) AND s.status = 'scheduled' AND s.starts_at > now()
+     WHERE (b.booked_by_user_id = $1 OR p.guardian_user_id = $1) AND s.status = 'scheduled' AND s.starts_at > $2::timestamptz
        AND (b.status IN ('invited','offered') OR (b.status = 'confirmed' AND b.moved_at IS NOT NULL AND b.move_answered_at IS NULL))
-     ORDER BY s.starts_at, b.created_at, b.player_name, b.id`, [actor.userId])
+     ORDER BY s.starts_at, b.created_at, b.player_name, b.id`, [actor.userId, businessNow()])
   const seriesKey = (b: (typeof mine)[number]) => `${b.offeringId}:${b.playerId}`
   const invitesBySeries = new Map<string, (typeof mine)[number][]>()
   for (const b of mine) if (b.status === 'invited' && b.playerId) invitesBySeries.set(seriesKey(b), [...(invitesBySeries.get(seriesKey(b)) ?? []), b])
@@ -166,9 +167,19 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCardX[]> {
         text: T.offered.replace('{title}', b.title).replace('{when}', when(b.startsAt, b.timezone)).replace('{time}', b.offerUntil ? formatTime(b.offerUntil, b.timezone) : ''),
         actions: [open('confirm', T.confirm, path)] })
     } else if (b.moved) {
+      const movedOneOnOne = b.kind === 'private' || b.kind === 'hitting'
+      const movedKid = first(b.playerName || '')
+      const movedWeekday = new Intl.DateTimeFormat('en-US', { timeZone: b.timezone, weekday: 'long' }).format(new Date(b.startsAt))
+      const movedItem = movedOneOnOne
+        ? (b.self ? 'my lesson' : `${movedKid}’s lesson`)
+        : (b.self ? `my ${movedWeekday} group` : `${movedKid}’s ${movedWeekday} group`)
+      const movedTo = movedOneOnOne
+        ? `${shortTime(b.startsAt, b.timezone)} ${formatDateTime(b.startsAt, b.timezone, { hour: undefined, minute: undefined })}`
+        : shortTime(b.startsAt, b.timezone)
+      const movedWhose = b.self ? TODO_THREAD_COPY.your : T.kids.replace('{kid}', movedKid)
       cards.push({ id: `move:${b.id}`, kind: 'move_ok', badge: true, path, person: person(b.coach, b.coachPhoto),
-        r6: { title: TODO_THREAD_COPY.moved.replace('{whose}', b.self ? TODO_THREAD_COPY.your : T.kids.replace('{kid}', first(b.playerName || ''))), context: `${b.title} · ${movedWhen(b.movedFrom, b.startsAt, b.timezone)}` },
-        text: T.moved.replace('{coach}', first(b.coach)).replace('{whose}', b.self ? T.my : b.playerName ? T.kids.replace('{kid}', first(b.playerName)) : T.theirs).replace('{title}', b.title).replace('{when}', movedWhen(b.movedFrom, b.startsAt, b.timezone)),
+        r6: { title: (movedOneOnOne ? TODO_THREAD_COPY.moved : TODO_THREAD_COPY.movedGroup).replace('{whose}', movedWhose), context: `${b.title} · ${movedWhen(b.movedFrom, b.startsAt, b.timezone)}` },
+        text: T.moved.replace('{coach}', first(b.coach)).replace('{whose}', b.self ? T.my : b.playerName ? T.kids.replace('{kid}', first(b.playerName)) : T.theirs).replace('{item}', movedItem).replace('{when}', movedTo),
         actions: [run('ok', T.ok, 'bookings.moveAnswer', { bookingId: b.id, answer: 'ok' }), open('cant', T.cantGo, path, 'secondary')] })
     }
   }
@@ -181,6 +192,21 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCardX[]> {
       r6: { title: TODO_THREAD_COPY.offer.replace('{title}', r.title), context: `${r.startsAt ? when(r.startsAt, r.timezone) : ''}${r.offerUntil ? `${r.startsAt ? ' · ' : ''}${TODO_THREAD_COPY.confirmBy.replace('{time}', formatTime(r.offerUntil, r.timezone))}` : ''}` },
       text: T.offered.replace('{title}', r.title).replace('{when}', r.startsAt ? when(r.startsAt, r.timezone) : '').replace('{time}', r.offerUntil ? formatTime(r.offerUntil, r.timezone) : ''),
       actions: [open('confirm', T.confirm, `/r/${r.id}`)] })
+  }
+  const invitedSignups = await db.query<{ id: string; eventId: string; optionId: string; title: string; playerName: string; self: boolean; coach: string; coachPhoto: string | null }>(
+    `SELECT r.id, r.event_id AS "eventId", r.option_id AS "optionId", e.title, r.player_name AS "playerName",
+       (p.user_id = $1 OR (r.player_id IS NULL AND r.booked_by_user_id = $1)) AS self,
+       u.display_name AS coach, u.avatar_url AS "coachPhoto"
+     FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN providers pr ON pr.id = r.provider_id JOIN users u ON u.id = pr.user_id
+     LEFT JOIN players p ON p.id = r.player_id
+     WHERE (r.booked_by_user_id = $1 OR p.guardian_user_id = $1) AND r.status = 'invited' AND e.status = 'published'
+     ORDER BY r.created_at, r.player_name, r.id`, [actor.userId])
+  for (const r of invitedSignups) {
+    const path = `/events/${r.eventId}?option=${r.optionId}`
+    const text = r.self ? `${r.coach} invited me to ${r.title}.` : `${r.coach} invited me to ${r.title} for ${first(r.playerName)}.`
+    cards.push({ id: `event_invite:${r.id}`, kind: 'event_invite', badge: true, path, person: person(r.coach, r.coachPhoto),
+      r6: { title: `${first(r.coach)} invited ${r.self ? 'you' : first(r.playerName)} to ${r.title}`, context: r.title },
+      text, actions: [open('signup', 'Sign up', path)] })
   }
   const { toPay, solo, regMembers } = await toPayRead(db, actor.userId)
   const owed = (toPay?.items ?? []).filter((item) => !item.waiting && !item.atCourt)
@@ -265,7 +291,7 @@ async function coachCards(db: Db, actor: Actor, providerId: string, at?: Date | 
   const ended = await db.query<{ id: string; title: string; startsAt: Date; timezone: string }>(
     `SELECT s.id, o.title, s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id
      WHERE s.provider_id = $1 AND s.status = 'scheduled' AND ${endedWhere}
-       AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status = 'confirmed') ORDER BY s.starts_at`,
+       AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status = 'confirmed') ORDER BY s.starts_at, s.created_at, s.id`,
     at === undefined ? [providerId] : [providerId, at])
   for (const s of ended) {
     cards.push({ id: `attendance:${s.id}`, kind: 'attendance', badge: true, path: `/sessions/${s.id}`, person: null,
