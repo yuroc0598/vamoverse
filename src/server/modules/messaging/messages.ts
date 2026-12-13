@@ -61,7 +61,7 @@ export interface ThreadPhotoTile { photoUrl: string | null }
 
 export const THREAD_TILE_CAP = 4
 
-export interface Message { id: string; sentVia: string | null; mentionsMe: boolean; mentionSpans?: MentionSpan[]; personSpans?: PersonSpan[]; isAnnouncement?: true; kind: 'text' | 'system'; body: string; createdAt: Date; mine: boolean; fromCoach: boolean; senderName: string; senderUsername: string | null; senderPhotoUrl: string | null; system: { kind: 'booked' | 'joined' } | null; update: { kind: ChatUpdateKind; title: string; action: { label: string; path: string | null } | null; secondAction: { label: string; path: string | null } | null; bookingId: string | null; paymentId: string | null } | null; senderShownAs: ShownAs | null; senderProfile: ProfileTarget | null }
+export interface Message { id: string; sentVia: string | null; mentionsMe: boolean; mentionSpans?: MentionSpan[]; personSpans?: PersonSpan[]; isAnnouncement?: true; kind: 'text' | 'system'; body: string; createdAt: Date; mine: boolean; fromCoach: boolean; senderName: string; senderUsername: string | null; senderPhotoUrl: string | null; system: { kind: 'booked' | 'joined' } | null; update: { kind: ChatUpdateKind; title: string; action: { label: string; path: string | null } | null; secondAction: { label: string; path: string | null } | null; bookingId: string | null; registrationId: string | null; paymentId: string | null } | null; senderShownAs: ShownAs | null; senderProfile: ProfileTarget | null }
 
 interface Person { playerId: string; name: string }
 

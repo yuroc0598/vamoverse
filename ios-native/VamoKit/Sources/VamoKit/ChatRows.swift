@@ -293,7 +293,7 @@ public enum ChatRowCopy {
 
     public static func actionLink(_ message: ChatMessage, coachSide: Bool = true) -> AppLink? {
         if UpdateRuns.isTypedUpdate(message), message.updateKind == paymentRemindKind, let action = message.updateAction,
-              action.label == viewPaymentLabel, action.path == viewPaymentPath { return moneyLink(focus: focusRef(message)) }
+              action.label == viewPaymentLabel, isViewPaymentPath(action.path) { return moneyLink(focus: focusRef(message)) }
         if let action = message.updateAction { return recapLink(action, coachSide: coachSide, focus: focusRef(message)) }
         return nil
     }
@@ -305,6 +305,14 @@ public enum ChatRowCopy {
         guard parts.count >= 2, parts[0] == "events", !parts[1].isEmpty else { return nil }
         if parts.count >= 4, parts[2] == "days", !parts[3].isEmpty { return .eventDay(eventId: parts[1], dayId: parts[3]) }
         return .event(id: parts[1], option: nil, partner: nil)
+    }
+
+    public static func isViewPaymentPath(_ path: String?) -> Bool {
+        guard let path else { return false }
+        if path == viewPaymentPath { return true }
+        guard path.hasPrefix(viewPaymentPath + "?") else { return false }
+        let query = path.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).last.map(String.init) ?? ""
+        return query.split(separator: "&").contains { $0.hasPrefix("focus=") && $0.count > "focus=".count }
     }
 
     public static func moneyLink(focus: String?) -> AppLink {
@@ -323,7 +331,7 @@ public enum ChatRowCopy {
 
     public static func recapLink(_ action: UpdateAction, coachSide: Bool = true, focus: String? = nil) -> AppLink? {
         guard let path = action.path else { return nil }
-        if path == viewPaymentPath { return moneyLink(focus: focus) }
+        if isViewPaymentPath(path) { return moneyLink(focus: focus) }
         if path == viewInvitePath { return .invite }
         if action.label == viewBookingLabel, path.hasPrefix(viewBookingPathPrefix) {
             let id = String(path.dropFirst(viewBookingPathPrefix.count))

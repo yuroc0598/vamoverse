@@ -2,7 +2,7 @@
 
 import * as Dialog from '@radix-ui/react-dialog'
 import Link from 'next/link'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Avatar, initialsOf } from '@/components/avatar'
 import { photoSrc } from '@/lib/photo-src'
@@ -39,9 +39,11 @@ function AmountText({ text }: { text: string }) {
   )
 }
 
-export function MoneyLedgerRowView({ row, isPending, reload, origin }: { row: MoneyRowData; isPending: boolean; reload: () => Promise<void>; origin?: string }) {
+export function MoneyLedgerRowView({ row, isPending, reload, origin, focused = false }: { row: MoneyRowData; isPending: boolean; reload: () => Promise<void>; origin?: string; focused?: boolean }) {
   const inFlight = useRef(false)
   const opener = useRef<HTMLButtonElement | null>(null)
+  const self = useRef<HTMLLIElement | null>(null)
+  useEffect(() => { if (focused) self.current?.scrollIntoView({ block: 'center' }) }, [focused])
   const [busy, setBusy] = useState(false)
   const [asking, setAsking] = useState<Action | null>(null)
   const detail = [row.dateText, row.method && moneyMethodLabel(row.method), compactLedgerLabel(row.label)].filter(Boolean).join(' · ')
@@ -88,7 +90,7 @@ export function MoneyLedgerRowView({ row, isPending, reload, origin }: { row: Mo
   }
 
   return (
-    <li className={cn(EP.row, 'relative py-1')}>
+    <li ref={self} data-ledger-ref={row.ref} aria-current={focused || undefined} className={cn(EP.row, 'relative py-1', focused && 'bg-emerald-pearl-pearl-white')}>
       {row.destination ? <Link href={origin ? withFrom(row.destination.path, origin) : row.destination.path} className={primary}>{copy}</Link> : <div className={primary}>{copy}</div>}
       {offered.length > 0 && (
         <div className="flex flex-wrap gap-x-2 pl-[38px]">

@@ -69,6 +69,9 @@ describe('sysline v6 viewer rewrite and payment focus', () => {
 
   it('the booking-or-registration ref focuses Money, absent ref keeps the unfocused route', () => {
     expect(rows).toContain('public static func moneyLink(focus: String?) -> AppLink');
+    expect(rows).toContain('public static func isViewPaymentPath(_ path: String?) -> Bool');
+    expect(rows).toContain('isViewPaymentPath(action.path)');
+    expect(rows).toContain('if isViewPaymentPath(path) { return moneyLink(focus: focus) }');
     expect(rows).toContain('public static func focusRef(_ message: ChatMessage) -> String?');
     expect(rows).toContain('public static func focusRef(_ row: ThreadEventRecap) -> String?');
     expect(models).toContain('public let updateRegistrationId: String?');

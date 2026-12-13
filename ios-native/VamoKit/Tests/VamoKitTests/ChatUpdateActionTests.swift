@@ -295,6 +295,8 @@ struct AnsweredUpdateLineTests {
         #expect(ChatRowCopy.actionLink(reminder) == .moneyPayment(id: "bkg_8e1b"))
         let plain = typed(kind: "payment_remind", label: "View payment", path: "/money")
         #expect(ChatRowCopy.actionLink(plain) == .money(month: nil))
+        let focused = typed(kind: "payment_remind", label: "View payment", path: "/money?focus=bkg_8e1b")
+        #expect(ChatRowCopy.actionLink(focused) == .money(month: nil))
     }
 
     @Test func eventDayCueRoutesByAudience() {

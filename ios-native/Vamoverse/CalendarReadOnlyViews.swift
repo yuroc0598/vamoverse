@@ -5,7 +5,8 @@ enum ReadOnlyPart {
     case all, header, sheet
 }
 
-private enum ReadOnlyGrid {
+enum ReadOnlyGrid {
+    static let now = "calendar.readonly.now"
     static let gutter: CGFloat = 44
     static let weekGutter: CGFloat = 30
     static let weekHeader: CGFloat = 44
@@ -97,10 +98,13 @@ struct ReadOnlyDayGrid: View {
 
     var body: some View {
         let metrics = DayGridMetrics(layout: layout)
+        let now = Business.now()
+        let nowRow: Int? = (now >= layout.dayStart && now < layout.dayEnd)
+            ? metrics.anchorRow(entries: layout.entries, now: now, isToday: true) : nil
         let labels = RepeatedHourLabels(identifier: zone)
         ZStack(alignment: .topLeading) {
             VStack(spacing: 0) {
-                ForEach(layout.rows) { row in
+                ForEach(Array(layout.rows.enumerated()), id: \.element.id) { index, row in
                     HStack(alignment: .top, spacing: 0) {
                         Text(labels?.label(row.label, at: row.start) ?? row.label)
                             .font(.caption2).foregroundStyle(GridInk.gutter(epActive))
@@ -110,6 +114,7 @@ struct ReadOnlyDayGrid: View {
                         Rectangle().fill(GridInk.line(epActive)).frame(height: 1)
                     }
                     .frame(height: metrics.hourHeight, alignment: .top)
+                    .id(nowRow == index ? ReadOnlyGrid.now : "cal-ro-row-\(index)")
                 }
             }
             GeometryReader { geometry in
@@ -136,6 +141,7 @@ struct ReadOnlyDateNav: View {
     let today: String
     let onMove: (String) -> Void
     let idPrefix: String
+    var onToday: (() -> Void)? = nil
     @Environment(\.colorScheme) private var scheme
     @Environment(\.epActive) private var epActive
 
@@ -147,7 +153,7 @@ struct ReadOnlyDateNav: View {
             Spacer(minLength: 0)
             Text(title).font(.headline).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader).accessibilityIdentifier("\(idPrefix).title")
             Spacer(minLength: 0)
-            Button { onMove(today) } label: { Text("Today").font(.subheadline.weight(.semibold)).frame(minHeight: AgendaLook.target).padding(.horizontal, 8).contentShape(Rectangle()) }
+            Button { if let onToday { onToday() } else { onMove(today) } } label: { Text("Today").font(.subheadline.weight(.semibold)).frame(minHeight: AgendaLook.target).padding(.horizontal, 8).contentShape(Rectangle()) }
                 .accessibilityIdentifier("\(idPrefix).today")
             arrow("chevron.right", label: "Later", target: next)
         }
@@ -172,6 +178,7 @@ struct ReadOnlyDayView: View {
     let date: String
     let onDate: (String) -> Void
     var part = ReadOnlyPart.all
+    var onToday: (() -> Void)? = nil
     @Environment(\.colorScheme) private var scheme
     @Environment(\.epActive) private var epActive
 
@@ -189,7 +196,7 @@ struct ReadOnlyDayView: View {
         VStack(spacing: 8) {
             if part != .sheet {
                 CalendarWeekStrip(date: date, today: scope.today, hasMarks: { AgendaWeek.marks(on: $0, in: items) > 0 }, hop: { hop($0) }, onDate: onDate)
-                ReadOnlyDateNav(title: CalendarAgenda.title(date, today: scope.today), previous: hop(-1), next: hop(1), today: scope.today, onMove: onDate, idPrefix: "calendar.day")
+                ReadOnlyDateNav(title: CalendarAgenda.title(date, today: scope.today), previous: hop(-1), next: hop(1), today: scope.today, onMove: onDate, idPrefix: "calendar.day", onToday: onToday)
             }
             if part != .header {
                 if let empty = scope.empty {

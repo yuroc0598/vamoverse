@@ -13,6 +13,7 @@ struct PlayerRangeHost: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var read = ScopedRead<Snapshot>()
     @State private var loadError: APIError?
+    @State private var scrollNow = 0
 
     struct Snapshot: Sendable {
         let rangeKey: String
@@ -65,24 +66,30 @@ struct PlayerRangeHost: View {
                     AgendaChipBar(scope: scope, choice: $choice)
                     switch tab {
                     case .month:
-                        AgendaMonthView(model: month, today: scope.today, anchor: CalendarAgenda.monthStart(anchor), onMove: onAnchor, onDate: onDay, onToday: onToday, part: .header)
+                        AgendaMonthView(model: month, today: scope.today, anchor: CalendarAgenda.monthStart(anchor), onMove: onAnchor, onDate: onDay, onToday: { onToday?(); scrollNow += 1 }, part: .header)
                     case .week:
                         ReadOnlyWeekView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, onDay: onDay, part: .header)
                     case .day, .list:
-                        ReadOnlyDayView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, part: .header)
+                        ReadOnlyDayView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, part: .header, onToday: { onAnchor(scope.today); scrollNow += 1 })
                     }
                 }
             }
             EPSheet {
+                ScrollViewReader { proxy in
                 ScrollView {
                     switch tab {
                     case .month:
-                        AgendaMonthView(model: month, today: scope.today, anchor: CalendarAgenda.monthStart(anchor), onMove: onAnchor, onDate: onDay, onToday: onToday, part: .grid)
+                        AgendaMonthView(model: month, today: scope.today, anchor: CalendarAgenda.monthStart(anchor), onMove: onAnchor, onDate: onDay, onToday: { onToday?(); scrollNow += 1 }, part: .grid)
                     case .week:
                         ReadOnlyWeekView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, onDay: onDay, part: .sheet)
                     case .day, .list:
                         ReadOnlyDayView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, part: .sheet)
                     }
+                }
+                .onChange(of: scrollNow) {
+                    let id = ReadOnlyGrid.now
+                    Task { @MainActor in proxy.scrollTo(id, anchor: .top) }
+                }
                 }
             }
         }

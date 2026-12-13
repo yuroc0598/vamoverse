@@ -637,6 +637,7 @@ struct EPSegmented<Value: Hashable>: View {
                 let option = options[index]
                 Button { selection = option.value } label: { Text(option.label).lineLimit(1) }
                     .buttonStyle(EPSegmentStyle(selected: selection == option.value, buttonHeight: buttonHeight))
+                    .accessibilityLabel(option.label)
                     .accessibilityAddTraits(selection == option.value ? .isSelected : [])
                     .accessibilityIdentifier(optionIdentifier?(option.value) ?? "")
                     .padding(.vertical, EmeraldPearl.Geometry.segmentInset)
@@ -650,7 +651,6 @@ struct EPSegmented<Value: Hashable>: View {
                 .strokeBorder(EP.hairline, lineWidth: EmeraldPearl.Geometry.hairline)
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(label ?? "")
         .accessibilityIdentifier(identifier ?? "")
     }
 }
