@@ -229,4 +229,17 @@ describe('a camp registration Remind in the existing direct chat', () => {
     }
     expect((await pendingRow(coach)).remindedText).toBeNull()
   })
+
+  it('registration reminder rows carry paymentId for Money focus', async () => {
+    const w = await world()
+    const threadId = await withThread(w)
+    await as(w.coach)('money.remind', { registrationId: w.registrationId })
+    const [prm] = await db.query<{ id: string }>(
+      `SELECT id FROM payment_reminders WHERE registration_id = $1 ORDER BY sent_at DESC LIMIT 1`, [w.registrationId])
+    expect(prm?.id).toMatch(/^prm_/)
+    const read = await as(w.coach)('messages.read', { threadId }) as unknown as { messages: Record<string, unknown>[] }
+    const upd = read.messages.filter((m) => (m.update as { kind: string } | null)?.kind === 'payment_remind')
+    expect(upd.length).toBeGreaterThan(0)
+    for (const m of upd) expect((m.update as { paymentId: string | null }).paymentId).toBe(prm.id)
+  })
 })

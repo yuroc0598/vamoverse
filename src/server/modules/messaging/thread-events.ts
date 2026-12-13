@@ -4,7 +4,8 @@ import { businessNow } from '../../business-clock'
 import { type Db } from '../../db'
 import { fail } from '../../errors'
 import type { Actor } from '../users/accounts'
-import { requireMember, resolveUpdateButtons } from './messages'
+import { requireMember, resolvePaymentId, resolveUpdateButtons } from './messages'
+import { personSpans } from './person-spans'
 import { UPDATE_VISIBLE_SQL } from './visibility'
 
 export interface ThreadEventAction {
@@ -21,6 +22,10 @@ export interface ThreadEventRecap {
   action: ThreadEventAction | null
   secondAction: ThreadEventAction | null
   bookingId: string | null
+  // 6.8 syslines: personSpans indexes `detail`, except booking_confirmed
+  // where it indexes `title`; paymentId is the Money focus row (nullable).
+  personSpans?: import('./person-spans').PersonSpan[]
+  paymentId?: string | null
 }
 
 export interface ThreadEvents {
@@ -53,15 +58,15 @@ const SHORT_LABELS: Record<string, string> = {
 }
 
 export async function threadEvents(db: Db, actor: Actor, threadId: string, at?: Date | null): Promise<ThreadEvents> {
-  const [convo] = await db.query<{ providerId: string; kind: string; timezone: string }>(
-    `SELECT c.provider_id AS "providerId", c.kind, pr.timezone FROM conversations c JOIN providers pr ON pr.id = c.provider_id WHERE c.id = $1`, [threadId])
+  const [convo] = await db.query<{ providerId: string; kind: string; timezone: string; directUserId: string | null }>(
+    `SELECT c.provider_id AS "providerId", c.kind, pr.timezone, c.direct_user_id AS "directUserId" FROM conversations c JOIN providers pr ON pr.id = c.provider_id WHERE c.id = $1`, [threadId])
   if (!convo || convo.kind !== 'direct') throw fail.notFound('Conversation')
   await requireMember(db, actor, threadId)
   const [viewer] = await db.query<{ timezone: string | null }>(`SELECT timezone FROM users WHERE id = $1`, [actor.userId])
   const viewerTz = viewer?.timezone ?? convo.timezone
   const ref = (at ?? businessNow()).toISOString()
-  const rows = await db.query<{ id: string; updateKind: string; title: string; body: string; createdAt: Date; subjectType: string | null; subjectId: string | null }>(
-    `SELECT m.id, m.update_kind AS "updateKind", m.title, m.body, m.created_at AS "createdAt",
+  const rows = await db.query<{ id: string; updateKind: string; title: string; body: string; audience: string | null; createdAt: Date; subjectType: string | null; subjectId: string | null }>(
+    `SELECT m.id, m.update_kind AS "updateKind", m.title, m.body, m.audience, m.created_at AS "createdAt",
        m.subject_type AS "subjectType", m.subject_id AS "subjectId" FROM messages m
      JOIN conversations c ON c.id = m.conversation_id JOIN providers pr ON pr.id = c.provider_id
      WHERE m.conversation_id = $1 AND m.kind = 'update' AND ${UPDATE_VISIBLE_SQL('m', '$2', 'c', 'pr')}
@@ -69,6 +74,14 @@ export async function threadEvents(db: Db, actor: Actor, threadId: string, at?: 
      ORDER BY m.created_at, m.id`, [threadId, actor.userId, ref, viewerTz])
   const labels: string[] = rows.map((r) =>
     r.updateKind === 'invite' && r.subjectType !== 'registration' ? 'invite' : (SHORT_LABELS[r.updateKind] ?? r.updateKind))
+  // 6.8 syslines: span candidates (coach + family) resolved once per call.
+  const [pr] = await db.query<{ userId: string; coach: string }>(
+    `SELECT pr.user_id AS "userId", u.display_name AS coach FROM providers pr JOIN users u ON u.id = pr.user_id WHERE pr.id = $1`, [convo.providerId])
+  const [fam] = convo.directUserId
+    ? await db.query<{ userId: string; family: string }>(`SELECT id AS "userId", display_name AS family FROM users WHERE id = $1`, [convo.directUserId])
+    : []
+  const people = [...(pr ? [{ userId: pr.userId, name: pr.coach }] : []), ...(fam ? [{ userId: fam.userId, name: fam.family }] : [])]
+  const viewerPerson = { userId: actor.userId, name: actor.displayName }
   const recap: ThreadEventRecap[] = []
   for (const row of rows) {
     if (row.updateKind === 'booking_confirmed') {
@@ -82,19 +95,24 @@ export async function threadEvents(db: Db, actor: Actor, threadId: string, at?: 
       const noun = KIND_NOUNS[b.kind] ?? 'lesson'
       const when = whenText(new Date(b.startsAt), viewerTz)
       const base = CHAT_UPDATE_ACTIONS['booking_confirmed' as ChatUpdateKind]
+      const title = actor.userId === b.coachUserId ? `${b.family} booked ${noun}` : `You booked ${noun} with ${b.coach}`
       recap.push({
         id: row.id,
         kind: 'booking_confirmed',
-        title: actor.userId === b.coachUserId ? `${b.family} booked ${noun}` : `You booked ${noun} with ${b.coach}`,
+        title,
         detail: when,
         date: shortDate(new Date(b.startsAt), viewerTz),
         action: base ? { label: base.label, path: `/sessions/${b.sessionId}` } : null,
         secondAction: null,
         bookingId: b.bookingId,
+        personSpans: personSpans(title, people, viewerPerson),
       })
       continue
     }
     const buttons = await resolveUpdateButtons(db, row.updateKind as ChatUpdateKind, row.subjectType, row.subjectId, row.id)
+    const theyLink = row.updateKind === 'payment_sent' && row.audience === 'coach' && fam
+      ? [{ word: 'they', userId: fam.userId, name: fam.family.trim().split(/\s+/)[0] ?? fam.family }]
+      : undefined
     recap.push({
       id: row.id,
       kind: row.updateKind as ChatUpdateKind,
@@ -104,6 +122,8 @@ export async function threadEvents(db: Db, actor: Actor, threadId: string, at?: 
       action: buttons.action,
       secondAction: buttons.secondAction,
       bookingId: row.subjectType === 'booking' ? row.subjectId : null,
+      personSpans: personSpans(row.body, people, viewerPerson, theyLink),
+      paymentId: await resolvePaymentId(db, row.updateKind as ChatUpdateKind, row.subjectType, row.subjectId),
     })
   }
   return { todayCount: rows.length, labels, recap }

@@ -9,14 +9,15 @@ const summary = inbox.slice(inbox.indexOf('private struct ThreadEventsSummary'),
 
 describe('chat system-update strip (collapsed + expansion)', () => {
   it('renders the collapsed strip with today count, labels and disclosure toggle', () => {
-    expect(summary).toContain('Text(events.collapsedSummary)')
+    expect(summary).toContain('UpdateRuns.label(count: recapCount, day: recapDay')
     expect(summary).toContain('.accessibilityIdentifier("conversation.updatesToggle")')
     expect(summary).toContain('collapsed.toggle()')
   })
 
-  it('expands into recap cards keyed per recap id with title, detail and date', () => {
+  it('expands into recap info lines keyed per recap id with detail, cue and weekday date', () => {
     expect(summary).toContain('.accessibilityIdentifier("conversation.recap.\\(row.id)")')
-    expect(summary).toContain('row.title')
+    expect(summary).toContain('ViewerName.text(row.detail, spans: row.personSpans, viewerId: viewer)')
+    expect(summary).toContain('UpdateRuns.displayDate(row.date')
     expect(summary).toContain('row.detail')
     expect(summary).toContain('row.date')
   })

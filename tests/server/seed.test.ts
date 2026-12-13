@@ -38,7 +38,8 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     const [line] = await db.query<{ body: string }>(
       `SELECT m.body FROM messages m JOIN conversations c ON c.id = m.conversation_id JOIN users u ON u.id = c.direct_user_id WHERE u.display_name = 'Olivia Martinez' AND m.kind = 'system'`)
     const day = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(Date.now() - 12 * 86_400_000)).replace(',', '')
-    expect(line.body).toBe(`Olivia booked a private lesson with Alex · ${day}, 10 AM`)
+    const dayComma = day.replace(/^(\w+) /, '$1, ')
+    expect(line.body).toBe(`Olivia booked a private lesson with Alex for ${dayComma} at 10 AM`)
   })
 
   it('runs once', async () => {

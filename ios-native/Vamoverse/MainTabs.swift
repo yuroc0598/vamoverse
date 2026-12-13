@@ -78,11 +78,13 @@ struct MainTabs: View {
         }
         .onAppear {
             navigator.reset(isProvider: account.isProvider)
+            CalendarViewMemory.resetToList()
             openPendingLinks()
             if session.assistantEnabled && AppConfig.openAssistantOnLaunch { navigator.assistantOpen = true }
         }
         .onChange(of: account.userId) { _, _ in
             navigator.reset(isProvider: account.isProvider)
+            CalendarViewMemory.resetToList()
             navigator.coachNav = nil
         }
         .onChange(of: navigator.selected) { _, _ in Task { await loadNav() } }
@@ -119,9 +121,17 @@ struct MainTabs: View {
         }
     }
 
+    private func tapTab(_ tab: AppTab) {
+        if tab == navigator.selected, tab == .calendar {
+            navigator.popToRootTab(tab)
+        } else {
+            navigator.selected = tab
+        }
+    }
+
     @ViewBuilder private var bottomBar: some View {
         if !keyboardVisible {
-            EPTabBar(items: AppTab.allCases.map { EPTabBar.Item(tab: $0, label: tabLabel($0), badge: badge($0)) }, selected: navigator.selected) { self.navigator.selected = $0 }
+            EPTabBar(items: AppTab.allCases.map { EPTabBar.Item(tab: $0, label: tabLabel($0), badge: badge($0)) }, selected: navigator.selected) { self.tapTab($0) }
         }
     }
 

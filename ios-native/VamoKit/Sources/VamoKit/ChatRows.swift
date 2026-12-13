@@ -75,6 +75,72 @@ public struct UpdateAction: Sendable, Equatable, Decodable {
     }
 }
 
+public struct PersonSpan: Decodable, Sendable, Equatable {
+    public let userId: String
+    public let start: Int
+    public let length: Int
+    public let name: String
+
+    public init(userId: String, start: Int, length: Int, name: String) {
+        self.userId = userId; self.start = start; self.length = length; self.name = name
+    }
+
+    private enum Keys: String, CodingKey { case userId, start, length, name }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        userId = (try? c.decodeIfPresent(String.self, forKey: .userId)) ?? ""
+        start = (try? c.decodeIfPresent(Int.self, forKey: .start)) ?? -1
+        length = (try? c.decodeIfPresent(Int.self, forKey: .length)) ?? 0
+        name = (try? c.decodeIfPresent(String.self, forKey: .name)) ?? ""
+    }
+
+    var isUsable: Bool { !userId.isEmpty && start >= 0 && length > 0 && !name.isEmpty }
+}
+
+public enum ViewerName {
+    public static func text(_ body: String, spans: [PersonSpan], viewerId: String?) -> String {
+        guard let viewerId, !viewerId.isEmpty else { return body }
+        let units = body.utf16
+        func slice(_ from: Int, _ to: Int) -> String {
+            let lo = units.index(units.startIndex, offsetBy: from, limitedBy: units.endIndex) ?? units.endIndex
+            let hi = units.index(units.startIndex, offsetBy: to, limitedBy: units.endIndex) ?? units.endIndex
+            return String(decoding: units[lo..<hi], as: Unicode.UTF16.self)
+        }
+        struct Cut { let start: Int; let end: Int; let word: String; let sayFix: Bool }
+        var cuts: [Cut] = []
+        for span in spans where span.isUsable && span.userId == viewerId {
+            guard span.start + span.length <= units.count else { continue }
+            let lo = units.index(units.startIndex, offsetBy: span.start)
+            let hi = units.index(lo, offsetBy: span.length)
+            guard let from = String.Index(lo, within: body), let to = String.Index(hi, within: body),
+                  String(body[from..<to]) == span.name else { continue }
+            var end = span.start + span.length
+            var possessive = false
+            let tail2 = slice(end, end + 2)
+            if tail2 == "'s" || tail2 == "\u{2019}s" { end += 2; possessive = true }
+            let before = span.start >= 2 ? slice(span.start - 2, span.start) : ""
+            let atStart = span.start == 0 || before == ". " || before == "? " || before == "! "
+            let word = possessive ? (atStart ? "Your" : "your") : (atStart ? "You" : "you")
+            var sayFix = false
+            if !possessive && atStart && slice(end, end + 5) == " says" { sayFix = true }
+            cuts.append(Cut(start: span.start, end: end, word: word, sayFix: sayFix))
+        }
+        cuts.sort { $0.start < $1.start }
+        var out = ""
+        var cursor = 0
+        for cut in cuts {
+            guard cut.start >= cursor else { continue }
+            out += slice(cursor, cut.start)
+            out += cut.word
+            cursor = cut.end
+            if cut.sayFix { out += " say"; cursor += 5 }
+        }
+        out += slice(cursor, units.count)
+        return out
+    }
+}
+
 public struct UpdateRun: Sendable, Equatable, Identifiable {
     public let key: String
     public let day: String
@@ -144,13 +210,40 @@ public enum UpdateRuns {
         return "\(count) update\(count == 1 ? "" : "s") \(when)"
     }
 
-    private static let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
     private static func dateLabel(_ day: String, today: String) -> String {
+        return chipLabel(day: day, calendar: Calendar(identifier: .gregorian), today: today)
+    }
+
+    public static func displayYmd(_ text: String, now: Date, calendar: Calendar) -> String? {
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: " ")
+        guard words.count == 2 else { return nil }
+        let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        guard let month = months.firstIndex(of: String(words[0])) else { return nil }
+        guard let day = Int(words[1]), (1...31).contains(day) else { return nil }
+        let today = calendar.dateComponents([.year, .month, .day], from: now)
+        guard let year = today.year, let thisMonth = today.month, let thisDay = today.day else { return nil }
+        let past = (month + 1, day) <= (thisMonth, thisDay)
+        let ymd = String(format: "%04d-%02d-%02d", past ? year : year - 1, month + 1, day)
+        return ymd
+    }
+
+    public static func displayDate(_ text: String, now: Date, calendar: Calendar) -> String {
+        guard let ymd = displayYmd(text, now: now, calendar: calendar) else { return text }
+        return chipLabel(day: ymd, calendar: calendar)
+    }
+
+    public static func chipLabel(day: String, calendar: Calendar, today: String? = nil) -> String {
         let parts = day.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3, (1...12).contains(parts[1]) else { return day }
-        let base = "\(months[parts[1] - 1]) \(parts[2])"
-        return day.prefix(4) == today.prefix(4) ? base : "\(base), \(parts[0])"
+        var comps = DateComponents()
+        comps.year = parts[0]; comps.month = parts[1]; comps.day = parts[2]
+        guard let date = calendar.date(from: comps) else { return day }
+        let weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+        let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        let base = "\(weekdays[(calendar.component(.weekday, from: date) + 6) % 7]), \(months[parts[1] - 1]) \(parts[2])"
+        guard let today, day.prefix(4) != today.prefix(4) else { return base }
+        return "\(base), \(parts[0])"
     }
 
     public static func summary(_ titles: [String]) -> String {
@@ -171,6 +264,7 @@ public enum ChatRowCopy {
     public static let inviteKind = "invite"
     public static let viewPaymentLabel = "View payment"
     public static let viewPaymentPath = "/money"
+    public static let viewRefundLabel = "View refund"
 
     public static func hidesStaleAction(kind: String?) -> Bool { kind == paymentReceivedKind }
     public static let viewBookingLabel = "View booking"
@@ -199,8 +293,8 @@ public enum ChatRowCopy {
 
     public static func actionLink(_ message: ChatMessage, coachSide: Bool = true) -> AppLink? {
         if UpdateRuns.isTypedUpdate(message), message.updateKind == paymentRemindKind, let action = message.updateAction,
-              action.label == viewPaymentLabel, action.path == viewPaymentPath { return .money(month: nil) }
-        if let action = message.updateAction { return recapLink(action, coachSide: coachSide) }
+              action.label == viewPaymentLabel, action.path == viewPaymentPath { return moneyLink(paymentId: message.paymentId) }
+        if let action = message.updateAction { return recapLink(action, coachSide: coachSide, paymentId: message.paymentId) }
         return nil
     }
 
@@ -213,9 +307,14 @@ public enum ChatRowCopy {
         return .event(id: parts[1], option: nil, partner: nil)
     }
 
-    public static func recapLink(_ action: UpdateAction, coachSide: Bool = true) -> AppLink? {
+    public static func moneyLink(paymentId: String?) -> AppLink {
+        if let paymentId, !paymentId.isEmpty { return .moneyPayment(id: paymentId) }
+        return .money(month: nil)
+    }
+
+    public static func recapLink(_ action: UpdateAction, coachSide: Bool = true, paymentId: String? = nil) -> AppLink? {
         guard let path = action.path else { return nil }
-        if path == viewPaymentPath { return .money(month: nil) }
+        if path == viewPaymentPath { return moneyLink(paymentId: paymentId) }
         if path == viewInvitePath { return .invite }
         if action.label == viewBookingLabel, path.hasPrefix(viewBookingPathPrefix) {
             let id = String(path.dropFirst(viewBookingPathPrefix.count))

@@ -3,6 +3,7 @@ import VamoKit
 
 struct MoneyLedgerScreen: View {
     var entryHost: MoneyHost?
+    var focusPaymentId: String? = nil
     @Environment(SessionStore.self) private var session
     @Environment(\.scenePhase) private var scenePhase
     @State private var selection = MoneyLedgerSegment.pending
@@ -11,6 +12,7 @@ struct MoneyLedgerScreen: View {
     @State private var checks: MoneySummary.ClaimChecks?
     @State private var claimsRequest = 0
     @State private var detail: MoneyPaymentDetailID?
+    @State private var focused = false
 
     var body: some View {
         let status = ledger.status(selection)
@@ -70,10 +72,16 @@ struct MoneyLedgerScreen: View {
         .navigationDestination(item: $detail) { selected in
             MoneyPaymentDetailScreen(row: ledgerRow(selected.id), reload: refresh)
         }
-        .task { await refresh() }
+        .task { await refresh(); focusRow() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, ledger.snapshot != nil { Task { await refresh() } }
         }
+    }
+
+    private func focusRow() {
+        guard !focused, let id = focusPaymentId, !id.isEmpty else { return }
+        focused = true
+        if ledgerRow(id) != nil { detail = MoneyPaymentDetailID(id: id) }
     }
 
     private func ledgerRow(_ id: String) -> MoneyLedgerRow? {

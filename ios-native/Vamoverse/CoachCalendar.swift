@@ -398,7 +398,7 @@ struct CoachCalendarMoreMenu: View {
 
 struct CoachCalendarScreen: View {
     let tabRoot: Bool
-    @AppStorage(CoachPrefs.calendarView) private var stored = "day"
+    @AppStorage(CoachPrefs.calendarView) private var stored = "list"
     @State private var choice = CalendarChipChoice()
     @State private var dayDate: String?
     @State private var anchor: String?

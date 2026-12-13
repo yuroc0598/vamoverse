@@ -7,7 +7,7 @@ const screen = readFileSync('ios-native/Vamoverse/InboxScreens.swift', 'utf8')
 
 describe('thread update strip + recap actions (build #9)', () => {
   it('renders the collapsed strip with today count and labels', () => {
-    expect(screen).toContain('Text(events.collapsedSummary)')
+    expect(screen).toContain('UpdateRuns.label(count: recapCount, day: recapDay')
     expect(screen).toContain('.accessibilityIdentifier("conversation.updatesToggle")')
   })
 
@@ -24,7 +24,7 @@ describe('thread update strip + recap actions (build #9)', () => {
   it('renders the recap action button only when it resolves to a destination', () => {
     expect(screen).toContain('.accessibilityIdentifier("conversation.recap.\\(row.id)")')
     expect(screen).toContain('.accessibilityIdentifier("conversation.recap.action.\\(row.id)")')
-    expect(rows).toContain('public static func recapLink(_ action: UpdateAction, coachSide: Bool = true) -> AppLink?')
+    expect(rows).toContain('public static func recapLink(_ action: UpdateAction, coachSide: Bool = true, paymentId: String? = nil) -> AppLink?')
     expect(rows).toContain('return coachSide ? .manageSession(id: id) : .session(id: id)')
     expect(rows).toContain('return .session(id: id)')
     expect(rows).toContain('return .eventAttendance(eventId: parts[1], dayId: parts[3])')
@@ -53,12 +53,12 @@ describe('thread update strip + recap actions (build #9)', () => {
     expect(screen).toContain('!ChatRowCopy.hidesStaleAction(kind: message.updateKind)')
   })
 
-  it('renders the v4 system line: centered 12.5pt grey, 56pt margins, whole-row 44pt tap', () => {
-    expect(screen).toContain('Text(message.body).font(.system(size: 12.5)).multilineTextAlignment(.center).foregroundStyle(ChatMutedStyle())')
+  it('renders the v6 system line: centered footnote grey, 56pt margins, whole-row 44pt tap', () => {
+    expect(screen).toContain('Text(viewerLine(message, viewerId: session.account?.userId)).font(.footnote).multilineTextAlignment(.center).foregroundStyle(ChatMutedStyle())')
     expect(screen).toContain('.padding(.horizontal, 56)')
     expect(screen).toContain('.frame(maxWidth: .infinity, minHeight: 44)')
-    expect(screen).toContain('+ Text(action.label + " ›").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(EP.green)')
-    expect(screen).toContain('Text(meta).font(.system(size: 11)).foregroundStyle(ChatMutedStyle())')
+    expect(screen).toContain('+ Text(cueWords(action.label)).font(.footnote.weight(.semibold)).foregroundStyle(EP.green)')
+    expect(screen).toContain('Text(meta).font(.caption2).foregroundStyle(ChatMutedStyle())')
   })
 
   it('renders answer rows as pill-button cards driven by the same predicates', () => {
@@ -72,7 +72,8 @@ describe('thread update strip + recap actions (build #9)', () => {
   })
 
   it('renders the ruled collapse strip with a Hide label when open', () => {
-    expect(screen).toContain('Rectangle().fill(EP.line).frame(height: 1)')
+    expect(screen).toContain('Rectangle().fill(EP.syslineBorder).frame(minWidth: 0, maxWidth: .infinity).frame(height: 1)')
+    expect(screen).toContain('.lineLimit(1)')
     expect(screen).toContain('Text(open ? "Hide \\(run.messages.count) updates ⌃"')
     expect(screen).toContain('UpdateRuns.label(count: run.messages.count, day: run.day')
     expect(screen).toContain('.accessibilityIdentifier("conversation.updates")')

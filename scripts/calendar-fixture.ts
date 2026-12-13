@@ -8,6 +8,7 @@ import { db, tx } from '../src/server/db'
 import { newId } from '../src/server/ids'
 import { addClient } from '../src/server/modules/clients/clients'
 import { postUpdate } from '../src/server/modules/messaging/updates'
+import { dayLabel } from '../src/server/modules/messaging/group-events'
 import { postBookingMovedUpdate } from '../src/server/modules/bookings/booking-updates'
 import { simulate } from '../src/server/modules/payments/simulator'
 import sharp from 'sharp'
@@ -291,9 +292,26 @@ export async function seedCalendarFixture(): Promise<boolean> {
     await t.query(`UPDATE sessions SET starts_at = starts_at + interval '30 minutes', ends_at = ends_at + interval '30 minutes' WHERE id = $1`, [movedId])
   })
   const cancelAt = async (sessionId: string) => {
+    // The session is in the past relative to the real clock, so shift it
+    // forward to cancel, then shift back. The cancel renders update bodies
+    // while shifted (wrong weekday, e.g. 'Sun, Dec 2' for a Wednesday), so
+    // re-label stored update bodies at the true date afterwards.
+    const [s] = await db.query<{ startsAt: Date; timezone: string }>(
+      `SELECT s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = $1`, [sessionId])
+    const now = fixtureBusinessNow() ?? new Date()
+    const trueLabel = dayLabel(new Date(s.startsAt), s.timezone, 'short', now)
     await db.query(`UPDATE sessions SET starts_at = starts_at + interval '3 years', ends_at = ends_at + interval '3 years' WHERE id = $1`, [sessionId])
+    const [sh] = await db.query<{ startsAt: Date }>(`SELECT starts_at AS "startsAt" FROM sessions WHERE id = $1`, [sessionId])
+    const shiftedLabel = dayLabel(new Date(sh.startsAt), s.timezone, 'short', now)
     await coach('sessions.cancel', { sessionId })
     await db.query(`UPDATE sessions SET starts_at = starts_at - interval '3 years', ends_at = ends_at - interval '3 years' WHERE id = $1`, [sessionId])
+    if (shiftedLabel !== trueLabel) {
+      const bookingIds = (await db.query<{ id: string }>(`SELECT id FROM bookings WHERE session_id = $1`, [sessionId])).map((b) => b.id)
+      await db.query(
+        `UPDATE messages SET body = REPLACE(body, $1, $2)
+         WHERE kind = 'update' AND ((subject_type = 'session' AND subject_id = $3) OR (subject_type = 'booking' AND subject_id = ANY($4::text[])))`,
+        [shiftedLabel, trueLabel, sessionId, bookingIds])
+    }
   }
   await cancelAt(made.get('3.5 Doubles Clinic|18:00')!.sessions.find((x) => x.date === '2026-12-02')!.id)
   await cancelAt(singles.get('refund')!.sessionId)
@@ -351,6 +369,65 @@ export async function seedClinicThreadBackAndForth(): Promise<{ threadId: string
     posted += 1
   }
   return { threadId, posted }
+}
+
+export async function seedJDThreadUpdates(guardianEmail = 'dave@demo.vamoverse.app'): Promise<{ threadId: string; posted: number }> {
+  assertCalendarFixtureEnv()
+  const [offering] = await db.query<{ id: string; providerId: string }>(
+    `SELECT id, provider_id AS "providerId" FROM offerings WHERE title = 'Junior Development (10–14)' AND kind = 'group' ORDER BY created_at LIMIT 1`)
+  // Partial test worlds have no JD offering: skip (the lane checker verifies
+  // the real lane carries the updates).
+  if (!offering) return { threadId: '', posted: 0 }
+  const [coachUser] = await db.query<{ userId: string }>(`SELECT user_id AS "userId" FROM providers WHERE id = $1`, [offering.providerId])
+  const coachActor = (await loadActor(db, coachUser.userId)) as ProviderActor
+  const { threadId } = await runAs(coachActor)('messages.start', { offeringId: offering.id })
+  // Lane clock, not wall clock: fixtures live Dec 1–10 under business now
+  // 2026-12-01T00:25Z, so SQL now() (real date) would early-return on lanes
+  // booted after ~Dec 11 and post nothing.
+  const nowIso = (fixtureBusinessNow() ?? new Date()).toISOString()
+  const [ses] = await db.query<{ id: string; startsAt: Date; timezone: string }>(
+    `SELECT s.id, s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id
+     WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.starts_at > $2::timestamptz + interval '1 day'
+     ORDER BY (SELECT count(*) FROM bookings b WHERE b.session_id = s.id AND b.status <> 'cancelled') DESC, s.starts_at LIMIT 1`, [offering.id, nowIso])
+  if (!ses) return { threadId, posted: 0 }
+  // Group updates need booked recipients. Prefer a session that already has
+  // bookings (no new rows on full lanes); otherwise seat one junior.
+  const [seated] = await db.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM bookings WHERE session_id = $1 AND status <> 'cancelled'`, [ses.id])
+  if (!seated.n) {
+    const [guardian] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = $1`, [guardianEmail.toLowerCase()])
+    if (guardian) {
+      const actor = await loadActor(db, guardian.id)
+      const [kid] = await db.query<{ id: string }>(`SELECT id FROM players WHERE guardian_user_id = $1 AND removed_at IS NULL ORDER BY id LIMIT 1`, [guardian.id])
+      if (actor && kid) {
+        await runAs(actor)('bookings.create', { sessionId: ses.id, playerIds: [kid.id], method: 'venmo' })
+      }
+    }
+  }
+  const have = await db.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM messages WHERE conversation_id = $1 AND kind = 'update' AND update_kind = 'lesson_moved'`, [threadId])
+  if (have[0].n >= 4) return { threadId, posted: 0 }
+  // Two move forth-and-back pairs (net-zero time change): the first pair is
+  // backdated a day for the date chip, the second stays for today's run.
+  const hhmm = (d: Date, tz: string) =>
+    new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false }).format(d)
+  const t0 = new Date(ses.startsAt).getTime()
+  const plus30 = hhmm(new Date(t0 + 30 * 60000), ses.timezone)
+  const back = hhmm(new Date(t0), ses.timezone)
+  const move = (startTime: string) => runAs(coachActor)('sessions.move', { sessionId: ses.id, startTime })
+  await move(plus30)
+  await move(back)
+  await move(plus30)
+  await move(back)
+  const pair = await db.query<{ id: string }>(
+    `SELECT id FROM messages WHERE conversation_id = $1 AND kind = 'update' AND update_kind = 'lesson_moved' AND event_key LIKE $2 ORDER BY created_at, id LIMIT 2`,
+    [threadId, `lesson_moved:${ses.id}:%`])
+  if (pair.length === 2) {
+    await db.query(`UPDATE messages SET created_at = created_at - interval '1 day' WHERE id = ANY($1::text[])`, [pair.map((r) => r.id)])
+  }
+  const [done] = await db.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM messages WHERE conversation_id = $1 AND kind = 'update' AND update_kind = 'lesson_moved'`, [threadId])
+  return { threadId, posted: done.n }
 }
 
 export async function seedDaveBio(): Promise<void> {
@@ -610,8 +687,8 @@ export async function seedSamBooksAlexPrivate(): Promise<{ sessionId: string; bo
   }
   const [open] = await db.query<{ n: string }>(
     `SELECT count(*) AS n FROM sessions s JOIN offerings o ON o.id = s.offering_id
-     WHERE o.provider_id = $1 AND s.status = 'scheduled' AND s.starts_at > now() AND s.id <> $2
-       AND (SELECT count(*) FROM bookings WHERE session_id = s.id AND status <> 'cancelled') < o.capacity`, [a.id, session.id])
+     WHERE o.provider_id = $1 AND s.status = 'scheduled' AND s.starts_at > $3::timestamptz AND s.id <> $2
+       AND (SELECT count(*) FROM bookings WHERE session_id = s.id AND status <> 'cancelled') < o.capacity`, [a.id, session.id, (fixtureBusinessNow() ?? new Date()).toISOString()])
   if (Number(open.n) < 1) throw new Error('Sam-books-Alex fixture stopped: Alex has no other open slot for Reschedule.')
   return { sessionId: session.id, bookingId }
 }
@@ -907,6 +984,7 @@ export async function seedRichStates(): Promise<{
   const rich = marker.length > 0 && shapeCovers(await currentShape(stock.providerId), RICH_FIXTURE_SHAPE)
   if (!rich) await seedCalendarFixture()
   const thread = await seedClinicThreadBackAndForth()
+  const jdUpdates = await seedJDThreadUpdates()
   const fresh = await seedFreshAccounts()
   const invites = await seedConnectionInvites()
   const cardioDue = await seedMayaCardioDue()
