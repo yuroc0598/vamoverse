@@ -6,6 +6,7 @@ struct MoneyLedgerRowView: View {
     let isPending: Bool
     let reload: @MainActor () async -> Void
     var open: (@MainActor (String) -> Void)? = nil
+    var highlighted: Bool = false
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -43,6 +44,7 @@ struct MoneyLedgerRowView: View {
                     .padding(.leading, typeSize.isAccessibilitySize ? 0 : 38)
             }
         }
+        .background(highlighted ? EP.tintMint : Color.clear)
     }
 
     private var summary: some View {

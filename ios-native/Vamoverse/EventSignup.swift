@@ -361,7 +361,7 @@ struct RegistrationScreen: View {
                                 .buttonStyle(.borderedProminent)
                                 .accessibilityIdentifier("registration.payBalance")
                         } else {
-                            HowToPayCard(how: how, othersBehindDisclosure: true, directPayEnabled: false) { await markSent($0, order: d.order, reload) }
+                            HowToPayCard(how: how, othersBehindDisclosure: true, directPayEnabled: false) { await markSent($0, order: d.order, detail: d, reload) }
                                 .listRowInsets(EdgeInsets())
                                 .listRowBackground(Color.clear)
                         }
@@ -525,18 +525,26 @@ struct RegistrationScreen: View {
         }
     }
 
-    private func markSent(_ method: PayMethod, order: OrderSummary?, _ reload: @escaping @MainActor () async -> Void) async {
+    private func markSent(_ method: PayMethod, order: OrderSummary?, detail: RegistrationDetail, _ reload: @escaping @MainActor () async -> Void) async {
         busy = true
         defer { busy = false }
         if let order {
             if let sent = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.ordersMarkSent, OrderMarkSentInput(orderId: order.id, method: method)) }) {
                 if let message = sent.message { toasts.success(message) }
+                else {
+                    let payee = detail.howToPay?.payeeName ?? detail.hosts.first?.name ?? ""
+                    let first = payee.split(separator: " ").first.map(String.init) ?? payee
+                    toasts.success(PackPay.doneMessage(method: method, coachFirst: first, amountCents: detail.howToPay?.amountCents ?? detail.balanceDueCents, serverMessage: nil))
+                }
                 await reload()
             }
             return
         }
         let input = EventMarkSentInput(registrationId: registrationId, token: token, method: method)
         if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsMarkSent, input) }) != nil {
+            let payee = detail.howToPay?.payeeName ?? detail.hosts.first?.name ?? ""
+            let first = payee.split(separator: " ").first.map(String.init) ?? payee
+            toasts.success(PackPay.doneMessage(method: method, coachFirst: first, amountCents: detail.howToPay?.amountCents ?? detail.balanceDueCents, serverMessage: nil))
             await reload()
         }
     }

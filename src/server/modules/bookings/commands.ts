@@ -4,7 +4,7 @@ import { requireCanTakeBookings } from '../providers/setup'
 import { z } from 'zod'
 import { PAY_METHODS, SENT_METHODS } from '@/lib/pay-methods'
 import { formatDateTime, formatTime } from '@/lib/time'
-import { ADMIT_COPY, BOOKING_COPY, CANCEL_RULE_COPY, cancelDoneText, formatMoney, MOVE_COPY, REMOVE_COPY, MARK_PAID_COPY, PAID_FIX_COPY, PAY_METHOD_LABELS, TOLD_COPY    } from '@/lib/format'
+import { ADMIT_COPY, BOOKING_COPY, CANCEL_RULE_COPY, cancelDoneText, formatMoney, MESSAGE_COPY, MOVE_COPY, REMOVE_COPY, MARK_PAID_COPY, PAID_FIX_COPY, PAY_METHOD_LABELS, TOLD_COPY    } from '@/lib/format'
 import { UNDO_MINUTES } from '../payments/receipts'
 import { payOptionsFor } from '../payments/payhow'
 import { command } from '../../commands/define'
@@ -278,10 +278,19 @@ export const bookingCommands = {
     input: z.object({ bookingId: z.string(), sessionId: z.string(), token: tokenField }),
     run: async ({ actor, db }, { bookingId, sessionId, token }) => {
       const booking = await requirePlayerSide(db, actor, bookingId, token, 'pick another time')
-      await requireNotBlocked(db, booking.providerId, booking.bookedByUserId)
       if (reportV3Enabled()) {
-        await requirePairNotBlocked(db, booking.bookedByUserId, await providerUserId(db, booking.providerId))
+        // Build 70: the move refusal matches the booking-refusal toast
+        // byte-identically (MESSAGE_COPY.cantBook, coach full name), with the
+        // same blocked_pair status/shape across plain/provider/reported pairs.
+        // Runs BEFORE requireNotBlocked so plain blocks get this copy too.
+        const providerUser = await providerUserId(db, booking.providerId)
+        if (booking.bookedByUserId !== providerUser && (await eitherBlocked(db, booking.bookedByUserId, providerUser))) {
+          const [coach] = await db.query<{ name: string }>(
+            `SELECT u.display_name AS name FROM users u JOIN providers p ON p.user_id = u.id WHERE p.id = $1`, [booking.providerId])
+          throw fail.forbidden(MESSAGE_COPY.cantBook.replace('{name}', coach?.name ?? 'your coach'), { reason: 'blocked_pair' })
+        }
       }
+      await requireNotBlocked(db, booking.providerId, booking.bookedByUserId)
       return tx((t) => moveToTime(t, bookingId, sessionId))
     },
   }),

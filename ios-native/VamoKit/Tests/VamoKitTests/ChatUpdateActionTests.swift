@@ -2,6 +2,10 @@ import Foundation
 import Testing
 @testable import VamoKit
 
+private func typed(kind: String, label: String, path: String, systemKind: String = "system") -> ChatMessage {
+    ChatMessage(id: "m", senderName: "", body: "b", createdAt: Date(), mine: false, kind: systemKind, updateKind: kind, updateTitle: "Payment", updateAction: UpdateAction(label: label, path: path))
+}
+
 struct ChatUpdateActionTests {
     private func decode(_ json: String) throws -> ChatMessage { try VamoJSON.decoder().decode(ChatMessage.self, from: Data(json.utf8)) }
 
@@ -90,10 +94,6 @@ struct ChatUpdateActionTests {
             #expect(first.updateKind == "payment_remind" && first.updateTitle == "Payment" && first.updateAction == nil && UpdateRuns.isTypedUpdate(first), "\(action)")
             #expect(UpdateRuns.group([first, second], calendar: calendar, cut: cut).map(\.id) == UpdateRuns.group(clean, calendar: calendar, cut: cut).map(\.id), "\(action)")
         }
-    }
-
-    private func typed(kind: String, label: String, path: String, systemKind: String = "system") -> ChatMessage {
-        ChatMessage(id: "m", senderName: "", body: "b", createdAt: Date(), mine: false, kind: systemKind, updateKind: kind, updateTitle: "Payment", updateAction: UpdateAction(label: label, path: path))
     }
 
     @Test func onlyThePaymentReminderViewPaymentActionToTheExactMoneyPathOpensAndItOpensTheExistingMoneyLink() {
@@ -287,5 +287,21 @@ struct AnsweredUpdateLineTests {
         #expect(message.secondAction == UpdateAction(label: "Decline", path: nil))
         #expect(ChatRowCopy.actionLink(message, coachSide: false) == .session(id: "ses9"))
         #expect(ChatRowCopy.actionLink(message, coachSide: true) == .manageSession(id: "ses9"))
+    }
+
+    @Test func paymentReminderCueFocusesMoneyOnTheBookingRef() throws {
+        let reminder = try VamoJSON.decoder().decode(ChatMessage.self, from: Data(#"{"id":"r1","senderName":"","body":"You reminded Maya to pay.","createdAt":"2026-12-04T18:00:00Z","mine":false,"kind":"system","update":{"kind":"payment_remind","title":"Payment","action":{"label":"View payment","path":"/money"},"bookingId":"bkg_8e1b","registrationId":null,"paymentId":"prm_1"}}"#.utf8))
+        #expect(reminder.updateBookingId == "bkg_8e1b" && reminder.paymentId == "prm_1")
+        #expect(ChatRowCopy.actionLink(reminder) == .moneyPayment(id: "bkg_8e1b"))
+        let plain = typed(kind: "payment_remind", label: "View payment", path: "/money")
+        #expect(ChatRowCopy.actionLink(plain) == .money(month: nil))
+    }
+
+    @Test func eventDayCueRoutesByAudience() {
+        let day = typed(kind: "camp_day_plan", label: "View day", path: "/events/ev1/days/day2")
+        #expect(ChatRowCopy.actionLink(day, coachSide: true) == .eventAttendance(eventId: "ev1", dayId: "day2"))
+        #expect(ChatRowCopy.actionLink(day, coachSide: false) == .event(id: "ev1", option: nil, partner: nil))
+        let plan = typed(kind: "camp_day_plan", label: "Day plan", path: "/events/ev1/days/day2")
+        #expect(ChatRowCopy.actionLink(plan, coachSide: false) == .event(id: "ev1", option: nil, partner: nil))
     }
 }

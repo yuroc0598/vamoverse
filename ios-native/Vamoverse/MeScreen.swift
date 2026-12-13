@@ -361,12 +361,8 @@ private struct SettingsContent: View {
 
     private var versionFooter: String {
         let info = Bundle.main.infoDictionary
-        let version = info?["CFBundleShortVersionString"] as? String ?? ""
         let buildNumber = info?["CFBundleVersion"] as? String ?? ""
-        let commit = info?["VamoCommit"] as? String ?? ""
-        var text = "Vamoverse \(version) (build \(buildNumber))"
-        if !commit.isEmpty { text += " · \(commit)" }
-        return text
+        return "Vamoverse build \(buildNumber)"
     }
 
     static func cancelSummary(window: Int, fee: Int) -> String {

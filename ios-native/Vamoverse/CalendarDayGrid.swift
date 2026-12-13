@@ -16,7 +16,7 @@ private enum GridConstants {
     static let weekGutter: CGFloat = 45
     static let menuWidth: CGFloat = 220
     static let menuRow: CGFloat = 48
-    static let weekHeader: CGFloat = 44
+    static let weekHeader: CGFloat = 38
     static let weekHourHeight: CGFloat = 34
     static let avatarSize: CGFloat = 24
     static let avatarGap: CGFloat = 5
@@ -597,7 +597,7 @@ struct CalendarDayGridScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             EPGreenRegion(content: {
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 6) {
                     if view == .day {
                         CalendarWeekStrip(date: date, today: navigator.coachNav?.today ?? CalendarDates.phoneToday, hasMarks: { layout(for: $0)?.layout.entries.contains { $0.kind != .available } == true },
                                           hop: { CalendarDates.add($0, to: date) }, onDate: { setDate($0) })
@@ -605,7 +605,7 @@ struct CalendarDayGridScreen: View {
                     header
                     statusBar
                 }
-            }, bottomPadding: view == .day ? 4 : 5)
+            }, bottomPadding: view == .day ? 4 : 11)
             .overlay(alignment: .bottom) {
                 Rectangle()
                     .fill(EP.hairline)
@@ -749,7 +749,7 @@ struct CalendarDayGridScreen: View {
                            focusedTarget: $focusedTarget, menuFocused: $menuFocused,
                            onSlotTap: { slotTapped($0) }, onAvailableTap: { availableTapped($0) }, onOpenSession: { openItem = $0 },
                            onDismissMenu: { selection.dismissMenu(current: scope) })
-            .padding(.top, 14)
+            .padding(.top, 10)
         case .useList:
             weekFallbackList
         }

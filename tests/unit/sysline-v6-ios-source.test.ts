@@ -8,6 +8,7 @@ const models = readFileSync(new URL('../../ios-native/VamoKit/Sources/VamoKit/Pl
 const links = readFileSync(new URL('../../ios-native/VamoKit/Sources/VamoKit/AppLink.swift', import.meta.url), 'utf8');
 const nav = readFileSync(new URL('../../ios-native/Vamoverse/Navigator.swift', import.meta.url), 'utf8');
 const money = readFileSync(new URL('../../ios-native/Vamoverse/MoneyScreen.swift', import.meta.url), 'utf8');
+const commands = readFileSync(new URL('../../ios-native/VamoKit/Sources/VamoKit/PlayerCommands.swift', import.meta.url), 'utf8');
 const ledger = readFileSync(new URL('../../ios-native/Vamoverse/MoneyLedgerScreen.swift', import.meta.url), 'utf8');
 const theme = readFileSync(new URL('../../ios-native/VamoKit/Sources/VamoKit/EmeraldPearlTheme.swift', import.meta.url), 'utf8');
 
@@ -66,12 +67,19 @@ describe('sysline v6 viewer rewrite and payment focus', () => {
     expect(rows).toContain('public static func text(_ body: String, spans: [PersonSpan], viewerId: String?) -> String');
   });
 
-  it('payment id focuses Money, absent id keeps the unfocused route', () => {
-    expect(rows).toContain('public static func moneyLink(paymentId: String?) -> AppLink');
+  it('the booking-or-registration ref focuses Money, absent ref keeps the unfocused route', () => {
+    expect(rows).toContain('public static func moneyLink(focus: String?) -> AppLink');
+    expect(rows).toContain('public static func focusRef(_ message: ChatMessage) -> String?');
+    expect(rows).toContain('public static func focusRef(_ row: ThreadEventRecap) -> String?');
+    expect(models).toContain('public let updateRegistrationId: String?');
+    expect(commands).toContain('public let registrationId: String?');
     expect(links).toContain('case moneyPayment(id: String)');
     expect(links).toContain('if let payment = query["payment"], !payment.isEmpty { return .moneyPayment(id: payment) }');
-    expect(nav).toContain('case .moneyPayment(let id): MoneyScreen(isProvider: account.isProvider, host: .money(month: nil), focusPaymentId: id)');
-    expect(money).toContain('var focusPaymentId: String?');
-    expect(ledger).toContain('if ledgerRow(id) != nil { detail = MoneyPaymentDetailID(id: id) }');
+    expect(nav).toContain('case .moneyPayment(let id): MoneyScreen(isProvider: account.isProvider, host: .money(month: nil), focusRef: id)');
+    expect(money).toContain('var focusRef: String?');
+    expect(ledger).toContain('let pendingId = snapshot.pending.first { $0.ref == ref }?.id');
+    expect(ledger).toContain('proxy.scrollTo(id, anchor: .center)');
+    expect(ledger).toContain('ScrollViewReader { proxy in');
+    expect(ledger).toContain('highlighted: highlightId == row.id');
   });
 });

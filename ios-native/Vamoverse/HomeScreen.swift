@@ -31,7 +31,7 @@ struct HomeScreen: View {
                 }
                 if tab != .list {
                     PlayerRangeHost(tab: tab, anchor: anchor ?? CalendarAgenda.today(zone: data.zone) ?? "", choice: $choice,
-                                    onAnchor: { anchor = $0 }, onDay: { anchor = $0; tab = .day })
+                                    onAnchor: { anchor = $0 }, onDay: { anchor = $0; tab = .day }, onToday: { anchor = CalendarAgenda.today(zone: data.zone) ?? anchor; tab = .day })
                 } else {
                     if scope.chips.count > 1 { EPGreenRegion { AgendaChipBar(scope: scope, choice: $choice) } }
                     EPSheet {

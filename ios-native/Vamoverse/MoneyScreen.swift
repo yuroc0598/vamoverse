@@ -5,13 +5,13 @@ struct MoneyScreen: View {
     var isProvider = true
     var month: String?
     var host: MoneyHost = .money(month: nil)
-    var focusPaymentId: String?
+    var focusRef: String?
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
 
-    init(isProvider: Bool = true, month: String? = nil, host: MoneyHost = .money(month: nil), focusPaymentId: String? = nil) {
+    init(isProvider: Bool = true, month: String? = nil, host: MoneyHost = .money(month: nil), focusRef: String? = nil) {
         self.isProvider = isProvider
-        self.focusPaymentId = focusPaymentId
+        self.focusRef = focusRef
         self.month = month
         self.host = host
     }
@@ -32,7 +32,7 @@ struct MoneyScreen: View {
                 } else if let month, isProvider {
                     YouGetPaidList(month: month == "" ? nil : month)
                 } else {
-                    MoneyLedgerScreen(entryHost: isProvider ? host : nil, focusPaymentId: focusPaymentId)
+                    MoneyLedgerScreen(entryHost: isProvider ? host : nil, focusRef: focusRef)
                         .id(session.signInGeneration)
                 }
             }

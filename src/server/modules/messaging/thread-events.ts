@@ -22,6 +22,7 @@ export interface ThreadEventRecap {
   action: ThreadEventAction | null
   secondAction: ThreadEventAction | null
   bookingId: string | null
+  registrationId: string | null
   // 6.8 syslines: personSpans indexes `detail`, except booking_confirmed
   // where it indexes `title`; paymentId is the Money focus row (nullable).
   personSpans?: import('./person-spans').PersonSpan[]
@@ -105,6 +106,7 @@ export async function threadEvents(db: Db, actor: Actor, threadId: string, at?: 
         action: base ? { label: base.label, path: `/sessions/${b.sessionId}` } : null,
         secondAction: null,
         bookingId: b.bookingId,
+        registrationId: null,
         personSpans: personSpans(title, people, viewerPerson),
       })
       continue
@@ -122,6 +124,7 @@ export async function threadEvents(db: Db, actor: Actor, threadId: string, at?: 
       action: buttons.action,
       secondAction: buttons.secondAction,
       bookingId: row.subjectType === 'booking' ? row.subjectId : null,
+      registrationId: row.subjectType === 'registration' ? row.subjectId : null,
       personSpans: personSpans(row.body, people, viewerPerson, theyLink),
       paymentId: await resolvePaymentId(db, row.updateKind as ChatUpdateKind, row.subjectType, row.subjectId),
     })

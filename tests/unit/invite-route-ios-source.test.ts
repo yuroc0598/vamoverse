@@ -10,7 +10,7 @@ const signup = read('EventSignup.swift')
 
 describe('Camp-invite View invite routes a parent to the event page (257)', () => {
   it('resolves /events/{id}?option={option} to the public event link, never the provider invite screen', () => {
-    expect(rows).toContain('return eventLink(path: path)')
+    expect(rows).toContain('return eventLink(path: path, coachSide: coachSide)')
     expect(rows).toContain('return .event(id: parts[1], option: option, partner: nil)')
     expect(rows).toContain('if items.contains(where: { $0 == "tab" || $0.hasPrefix("tab=") }) { return nil }')
   })

@@ -221,7 +221,7 @@ describe('rendering', () => {
     expect(html.match(/aria-current="date"/g)).toHaveLength(1)
     expect(html).toMatch(/data-date="2026-12-04"[^>]*aria-current="date"|aria-current="date"[^>]*data-date="2026-12-04"/)
     const away = renderToStaticMarkup(createElement(CalendarContent, { frame: { tabs: null }, scope: scopeOfRead(twoKids()), mode: 'month', zone: NY, date: '2026-11-01' }))
-    expect(away).toContain('href="/calendar?view=month&amp;date=2026-12-04"')
+    expect(away).toContain('href="/calendar?view=day&amp;date=2026-12-04&amp;now=1"')
     expect(away).not.toContain('aria-current')
     expect(html).not.toContain('who=')
     expect(html).not.toContain(MIA_ID)

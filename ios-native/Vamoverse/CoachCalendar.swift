@@ -441,14 +441,13 @@ struct CoachCalendarScreen: View {
     private var gridIdentity: String { "\(tab == .week ? "week" : "day:\(dayDate ?? today)"):\(todayStamp)" }
 
     private func goToday() {
-        switch tab {
-        case .list: todayStamp += 1
-        case .day, .week:
-            dayDate = today
-            anchor = today
-            todayStamp += 1
-        case .month: monthAnchor = nil
-        }
+        // BUILD 70: Today jumps to Day from any view; counts as a user choice (memory keeps Day).
+        let wasMonth = (tab == .month)
+        if tab != .day { selection.wrappedValue = .day }
+        dayDate = today
+        anchor = today
+        todayStamp += 1
+        if wasMonth { monthAnchor = nil }
     }
 
     private var selection: Binding<CalendarViewTab> {
@@ -464,10 +463,12 @@ struct CoachCalendarScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             EPGreenRegion(content: {
-                VStack(alignment: .leading, spacing: 17) {
+                VStack(alignment: .leading, spacing: 16) {
                     coachHeader
                         .padding(.top, 21)
-                    EPSegmented(selection: selection, options: CalendarViewTab.allCases.map { (value: $0, label: $0.label) }, label: "View", identifier: "calendar.view",
+                    EPSegmented(selection: selection, options: CalendarViewTab.allCases.map { (value: $0, label: $0.label) },
+                                label: "View", identifier: "calendar.view",
+                                buttonHeight: 46,
                                 optionIdentifier: { "calendar.view.\($0.rawValue)" })
                         .padding(.horizontal, 2)
                 }
@@ -487,7 +488,7 @@ struct CoachCalendarScreen: View {
                     dayDate = date
                     choice.reset()
                     stored = CalendarViewTab.day.rawValue
-                })
+                }, onToday: goToday)
             case .day, .week:
                 CoachScopeHost(sides: sides, choice: $gridChoice) { projection in
                     CalendarDayGridScreen(date: tab == .week ? CalendarDates.startOfWeek(current) : (dayDate ?? today), view: tab == .week ? .week : .day,

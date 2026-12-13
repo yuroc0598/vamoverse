@@ -293,8 +293,8 @@ public enum ChatRowCopy {
 
     public static func actionLink(_ message: ChatMessage, coachSide: Bool = true) -> AppLink? {
         if UpdateRuns.isTypedUpdate(message), message.updateKind == paymentRemindKind, let action = message.updateAction,
-              action.label == viewPaymentLabel, action.path == viewPaymentPath { return moneyLink(paymentId: message.paymentId) }
-        if let action = message.updateAction { return recapLink(action, coachSide: coachSide, paymentId: message.paymentId) }
+              action.label == viewPaymentLabel, action.path == viewPaymentPath { return moneyLink(focus: focusRef(message)) }
+        if let action = message.updateAction { return recapLink(action, coachSide: coachSide, focus: focusRef(message)) }
         return nil
     }
 
@@ -307,14 +307,23 @@ public enum ChatRowCopy {
         return .event(id: parts[1], option: nil, partner: nil)
     }
 
-    public static func moneyLink(paymentId: String?) -> AppLink {
-        if let paymentId, !paymentId.isEmpty { return .moneyPayment(id: paymentId) }
+    public static func moneyLink(focus: String?) -> AppLink {
+        if let focus, !focus.isEmpty { return .moneyPayment(id: focus) }
         return .money(month: nil)
     }
 
-    public static func recapLink(_ action: UpdateAction, coachSide: Bool = true, paymentId: String? = nil) -> AppLink? {
+    public static func focusRef(bookingId: String?, registrationId: String?) -> String? {
+        let ref = (bookingId ?? registrationId) ?? ""
+        return ref.isEmpty ? nil : ref
+    }
+
+    public static func focusRef(_ message: ChatMessage) -> String? { focusRef(bookingId: message.updateBookingId, registrationId: message.updateRegistrationId) }
+
+    public static func focusRef(_ row: ThreadEventRecap) -> String? { focusRef(bookingId: row.bookingId, registrationId: row.registrationId) }
+
+    public static func recapLink(_ action: UpdateAction, coachSide: Bool = true, focus: String? = nil) -> AppLink? {
         guard let path = action.path else { return nil }
-        if path == viewPaymentPath { return moneyLink(paymentId: paymentId) }
+        if path == viewPaymentPath { return moneyLink(focus: focus) }
         if path == viewInvitePath { return .invite }
         if action.label == viewBookingLabel, path.hasPrefix(viewBookingPathPrefix) {
             let id = String(path.dropFirst(viewBookingPathPrefix.count))
@@ -326,10 +335,10 @@ public enum ChatRowCopy {
             guard !id.isEmpty, !id.contains("/"), !id.contains(where: \.isWhitespace) else { return nil }
             return .session(id: id)
         }
-        return eventLink(path: path)
+        return eventLink(path: path, coachSide: coachSide)
     }
 
-    public static func eventLink(path: String) -> AppLink? {
+    public static func eventLink(path: String, coachSide: Bool = true) -> AppLink? {
         let core = path.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
         guard core.count <= 2, let clean = core.first, !clean.isEmpty else { return nil }
         let query = core.count == 2 ? core[1] : ""
@@ -339,7 +348,8 @@ public enum ChatRowCopy {
             .flatMap { $0.isEmpty || $0.contains("/") || $0.contains(where: \.isWhitespace) ? nil : $0 }
         let parts = clean.split(separator: "/").map(String.init)
         if parts.count == 4, parts[0] == "events", parts[2] == "days", !parts[1].isEmpty, !parts[3].isEmpty, core.count == 1 {
-            return .eventAttendance(eventId: parts[1], dayId: parts[3])
+            if coachSide { return .eventAttendance(eventId: parts[1], dayId: parts[3]) }
+            return .event(id: parts[1], option: nil, partner: nil)
         }
         guard parts.count == 2, parts[0] == "events", !parts[1].isEmpty else { return nil }
         return .event(id: parts[1], option: option, partner: nil)
@@ -348,7 +358,7 @@ public enum ChatRowCopy {
     public static func tapLink(messageId: String, expecting: AppLink, in messages: [ChatMessage], threadKind: String, rendered: GroupContext?, loaded: GroupContext?, current: GroupContext, readSucceeded: Bool, coachSide: Bool = true) -> AppLink? {
         guard readSucceeded, ChatList.oneToOneKinds.contains(threadKind) || ChatList.isGroup(threadKind), let rendered, rendered.accepts(current), ChatRead.visible(loaded: loaded, current: current),
               let message = messages.first(where: { $0.id == messageId }) else { return nil }
-        let links = [actionLink(message, coachSide: coachSide), message.secondAction.flatMap { recapLink($0, coachSide: coachSide) }].compactMap { $0 }
+        let links = [actionLink(message, coachSide: coachSide), message.secondAction.flatMap { recapLink($0, coachSide: coachSide, focus: focusRef(message)) }].compactMap { $0 }
         guard links.contains(expecting) else { return nil }
         return expecting
     }

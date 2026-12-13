@@ -6,7 +6,7 @@ const app = (name: string) => readFileSync(`ios-native/Vamoverse/${name}`, 'utf8
 
 describe('List Today scrollback', () => {
   it('Today tap bumps the stamp on List too', () => {
-    expect(app('CoachCalendar.swift')).toContain('case .list: todayStamp += 1')
+    expect(app('CoachCalendar.swift')).toContain('if tab != .day { selection.wrappedValue = .day }')
   })
   it('List host takes the stamp and scrolls to the first section', () => {
     const views = app('CalendarAgendaViews.swift')

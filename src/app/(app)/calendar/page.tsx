@@ -24,7 +24,7 @@ import { COACH_CALENDAR_COPY } from '@/lib/calendar-format'
 import { calendarOrigin, originPath, originScope } from '@/lib/calendar-origin'
 import { listOriginScope } from '@/lib/return-origin'
 import { CALENDAR_VIEW_COOKIE, CALENDAR_VIEW_LABELS, WEEK_START, calendarHref, calendarState, inCalendarRange, type CalendarState, type CalendarView } from '@/lib/calendar-view'
-import { addDays, todayIn } from '@/lib/time'
+import { addDays, nowMinutesIn, todayIn } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
 import { calendarScopeMarker } from '@/server/auth/calendar-scope'
@@ -40,7 +40,7 @@ import { RememberView } from './remember-view'
 const PLAYER_VIEWS: readonly CalendarView[] = ['list', 'day', 'week', 'month']
 const COACH_VIEWS: readonly CalendarView[] = ['list', 'day', 'week', 'month']
 
-type Params = { view?: string; date?: string; who?: string }
+type Params = { view?: string; date?: string; who?: string; now?: string }
 
 async function scopeFor(userId: string, list: Awaited<ReturnType<typeof calendarList>>) {
   const auth = await resolveAuth()
@@ -54,6 +54,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   if (actor.providerId) return <CoachCalendar params={params} saved={saved} />
   const zone = await viewerTimeZone()
   const today = todayIn(zone)
+  const nowMin = params.now === '1' ? nowMinutesIn(zone) : null
   const state = calendarState(params, { today, saved, fallback: 'list', available: PLAYER_VIEWS })
   const run = runAs(actor)
   const week = weekDatesOf(state.date)
@@ -66,7 +67,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <RememberView view={state.view} />
-      <CalendarContent key={scope.signature} scope={scope} mode={state.view} zone={zone} date={state.date} frame={{ tabs }} after={<PlayerBookings actor={actor} extrasOnly />} />
+      <CalendarContent key={scope.signature} scope={scope} mode={state.view} zone={zone} date={state.date} frame={{ tabs }} after={<PlayerBookings actor={actor} extrasOnly />} nowMin={nowMin} />
     </>
   )
 }
@@ -77,7 +78,8 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
   const [nav, setup, requestHeaders] = await Promise.all([run('coach.nav', {}), run('coach.setup', {}), headers()])
   const fallback = userAgent({ headers: requestHeaders }).device.type === 'mobile' ? 'day' : 'week'
   const state = calendarState(params, { today: nav.today, saved, fallback, available: COACH_VIEWS })
-  const header = <CalendarActions today={todayOffScreen(state.view, state.date, nav.today) ? calendarHref({ ...state, date: nav.today }) : null} addItems={nav.add} addOrigin={calendarOrigin(state)} moreItems={[]} />
+  const nowMin = params.now === '1' ? nowMinutesIn(await viewerTimeZone()) : null
+  const header = <CalendarActions today={todayOffScreen(state.view, state.date, nav.today) ? calendarHref({ ...state, view: 'day', date: nav.today, now: '1' }) : null} addItems={nav.add} addOrigin={calendarOrigin(state)} moreItems={[]} />
   const tabs = (dayInView: string) => (
     <Segments light full options={COACH_VIEWS.map((v) => ({ href: calendarHref({ view: v, date: v === 'day' ? dayInView : state.date }), label: CALENDAR_VIEW_LABELS[v], active: v === state.view }))} />
   )
@@ -156,7 +158,7 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
   const availabilityKnown = read !== null
   const list = scoped ? <ScopedNode nodes={{ all: listFor('all', availabilityKnown), teach: listFor('teach', availabilityKnown), play: listFor('play', availabilityKnown) }} /> : listFor('all', availabilityKnown)
   const grid = gridOk && read ? (
-    <CalendarGrid key={`${state.view}:${from}`} view={week ? 'week' : 'day'} dates={dates} read={read} sources={sources} today={nav.today} fallback={list} dayHrefs={Object.fromEntries(dates.map((date) => [date, calendarHref({ ...state, view: 'day', date })]))} />
+    <CalendarGrid key={`${state.view}:${from}`} view={week ? 'week' : 'day'} dates={dates} read={read} sources={sources} today={nav.today} fallback={list} nowMin={nowMin} dayHrefs={Object.fromEntries(dates.map((date) => [date, calendarHref({ ...state, view: 'day', date })]))} />
   ) : null
   const cancelDay = read !== null && !week && state.date >= nav.today && days[0]?.items.some((i) => !i.cancelled && !i.open)
     ? <div className="flex justify-end"><CancelDay date={state.date} size="sm" /></div> : null

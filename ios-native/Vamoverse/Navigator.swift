@@ -263,7 +263,7 @@ struct LinkDestination: View {
         case .student(let id): StudentScreen(playerId: id)
         case .packEditor(let id, let hittingOnly): PackEditorRoute(packId: id, hittingOnly: hittingOnly)
         case .money(let month): MoneyScreen(isProvider: account.isProvider, month: month, host: .money(month: month))
-        case .moneyPayment(let id): MoneyScreen(isProvider: account.isProvider, host: .money(month: nil), focusPaymentId: id)
+        case .moneyPayment(let id): MoneyScreen(isProvider: account.isProvider, host: .money(month: nil), focusRef: id)
         case .hosting: HostingScreen()
         case .newEvent(let kind, let date): EventFormScreen(eventId: nil, kind: kind, date: date)
         case .editEvent(let id): EventFormScreen(eventId: id)

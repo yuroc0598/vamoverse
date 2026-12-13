@@ -686,6 +686,7 @@ export const MESSAGE_COPY = {
   removedByCoach: '{name} isn’t on your client list anymore.',
   youBlocked: 'You blocked {name}. You can’t message, book or invite each other.',
   cantMessage: 'You can’t message {name}.',
+  cantBook: 'You can’t book {name}.',
   pairBlocked: 'This isn’t available right now.',
   announcement: 'Only {coach} can post here. Your reply goes to them privately.',
   leaveBooked: 'You can leave once you’re not booked in it.',

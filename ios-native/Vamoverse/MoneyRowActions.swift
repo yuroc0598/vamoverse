@@ -108,6 +108,10 @@ struct MoneyRowActionBar: View {
         }), checkoutScope(session) == viewer else { return }
         if case .object(let fields) = output {
             if case .string(let message)? = fields["message"], !message.isEmpty { toasts.success(message) }
+            else if action.key == "iPaid" {
+                let first = row.person.split(separator: " ").first.map(String.init) ?? row.person
+                toasts.success(PackPay.doneMessage(method: method, coachFirst: first, amountCents: abs(row.amountCents), serverMessage: nil))
+            }
             if (action.key == "pay" || action.key == "checkout"),
                case .string(let link)? = fields["checkoutUrl"], let url = URL(string: link) {
                 if let booking = action.input["bookingId"] {

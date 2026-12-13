@@ -43,10 +43,10 @@ struct ViewerNameTests {
         #expect(ViewerName.text(body, spans: [PersonSpan(userId: "", start: 16, length: 4, name: "Alex")], viewerId: "usr_alex") == body)
     }
 
-    @Test func moneyLinkFocusesWhenAPaymentIdIsPresent() {
-        #expect(ChatRowCopy.moneyLink(paymentId: "pay_1") == .moneyPayment(id: "pay_1"))
-        #expect(ChatRowCopy.moneyLink(paymentId: nil) == .money(month: nil))
-        #expect(ChatRowCopy.moneyLink(paymentId: "") == .money(month: nil))
+    @Test func moneyLinkFocusesWhenAFocusRefIsPresent() {
+        #expect(ChatRowCopy.moneyLink(focus: "bkg_1") == .moneyPayment(id: "bkg_1"))
+        #expect(ChatRowCopy.moneyLink(focus: nil) == .money(month: nil))
+        #expect(ChatRowCopy.moneyLink(focus: "") == .money(month: nil))
         #expect(AppLink.parse("/money?payment=pay_1") == .moneyPayment(id: "pay_1"))
         #expect(AppLink.parse("/money") == .money(month: nil))
         #expect(AppLink.moneyPayment(id: "pay_1").path == "/money?payment=pay_1")
@@ -65,8 +65,14 @@ struct ViewerNameTests {
         let message = try VamoJSON.decoder().decode(ChatMessage.self, from: Data(json.utf8))
         #expect(message.personSpans == [PersonSpan(userId: "usr_alex", start: 16, length: 4, name: "Alex")])
         #expect(message.paymentId == "pay_9")
+        #expect(message.updateRegistrationId == nil && ChatRowCopy.focusRef(message) == nil)
         #expect(ViewerName.text(message.body, spans: message.personSpans, viewerId: "usr_alex") == "Mia booked with you.")
         let bare = try VamoJSON.decoder().decode(ChatMessage.self, from: Data(#"{"id":"m","senderName":"","body":"b","createdAt":"2026-12-03T12:20:30.902Z","mine":false,"kind":"system"}"#.utf8))
-        #expect(bare.personSpans == [] && bare.paymentId == nil)
+        #expect(bare.personSpans == [] && bare.paymentId == nil && bare.updateRegistrationId == nil)
+        let reg = try VamoJSON.decoder().decode(ChatMessage.self, from: Data(#"{"id":"m","senderName":"","body":"b","createdAt":"2026-12-03T12:20:30.902Z","mine":false,"kind":"system","update":{"kind":"camp_reminder","title":"Camp","bookingId":null,"registrationId":"reg_7","paymentId":null}}"#.utf8))
+        #expect(reg.updateBookingId == nil && reg.updateRegistrationId == "reg_7")
+        #expect(ChatRowCopy.focusRef(reg) == "reg_7")
+        #expect(ChatRowCopy.focusRef(bookingId: "bkg_1", registrationId: "reg_7") == "bkg_1")
+        #expect(ChatRowCopy.focusRef(bookingId: nil, registrationId: nil) == nil)
     }
 }

@@ -27,10 +27,10 @@ describe('Inline update answer buttons (Got it / Remind, OK / Can\'t make it)', 
 
   it('drops the stale View payment button once the line is answered, leaving status only', () => {
     expect(rows).toContain('public static func hidesStaleAction(kind: String?) -> Bool { kind == paymentReceivedKind }')
-    expect(inbox).toContain('let link = ChatRowCopy.recapLink(action, coachSide: coachSide, paymentId: row.paymentId), !ChatRowCopy.hidesStaleAction(kind: row.kind)')
-    expect(inbox).toContain('let secondLink = ChatRowCopy.recapLink(second, coachSide: coachSide, paymentId: row.paymentId), !ChatRowCopy.hidesStaleAction(kind: row.kind)')
+    expect(inbox).toContain('let link = ChatRowCopy.recapLink(action, coachSide: coachSide, focus: ChatRowCopy.focusRef(row)), !ChatRowCopy.hidesStaleAction(kind: row.kind)')
+    expect(inbox).toContain('let secondLink = ChatRowCopy.recapLink(second, coachSide: coachSide, focus: ChatRowCopy.focusRef(row)), !ChatRowCopy.hidesStaleAction(kind: row.kind)')
     expect(inbox).toContain('let link = ChatRowCopy.actionLink(message, coachSide: coachSide), !ChatRowCopy.hidesStaleAction(kind: message.updateKind)')
-    expect(inbox).toContain('let secondLink = ChatRowCopy.recapLink(second, coachSide: coachSide, paymentId: message.paymentId), !ChatRowCopy.hidesStaleAction(kind: message.updateKind)')
+    expect(inbox).toContain('let secondLink = ChatRowCopy.recapLink(second, coachSide: coachSide, focus: ChatRowCopy.focusRef(message)), !ChatRowCopy.hidesStaleAction(kind: message.updateKind)')
   })
 
   it('keeps the existing button slots and navigation identifiers', () => {

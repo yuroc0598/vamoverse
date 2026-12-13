@@ -158,26 +158,26 @@ describe('the coach route', () => {
     const c = await coach()
     expect(headerProps(await page(c.userId, { view: 'day', date: TODAY })).today).toBeNull()
     const other = addDays(TODAY, 3)
-    expect(headerProps(await page(c.userId, { view: 'day', date: other })).today).toBe(`/calendar?view=day&date=${TODAY}`)
+    expect(headerProps(await page(c.userId, { view: 'day', date: other })).today).toBe(`/calendar?view=day&date=${TODAY}&now=1`)
   })
 
-  it('Week: no Today while the shown week contains today; otherwise Today returns to the current week in the same view', async () => {
+  it('Week: no Today while the shown week contains today; otherwise Today opens Day on today', async () => {
     const c = await coach()
     expect(headerProps(await page(c.userId, { view: 'week', date: TODAY })).today).toBeNull()
-    expect(headerProps(await page(c.userId, { view: 'week', date: addDays(TODAY, 8) })).today).toBe(`/calendar?view=week&date=${TODAY}`)
+    expect(headerProps(await page(c.userId, { view: 'week', date: addDays(TODAY, 8) })).today).toBe(`/calendar?view=day&date=${TODAY}&now=1`)
   })
 
-  it('Month: no Today in the current month; elsewhere it goes to the current month; List never has it', async () => {
+  it('Month: no Today in the current month; elsewhere it opens Day on today; List never has it', async () => {
     const c = await coach()
     expect(headerProps(await page(c.userId, { view: 'month', date: TODAY })).today).toBeNull()
-    expect(headerProps(await page(c.userId, { view: 'month', date: addDays(TODAY, 35) })).today).toBe(`/calendar?view=month&date=${TODAY}`)
+    expect(headerProps(await page(c.userId, { view: 'month', date: addDays(TODAY, 35) })).today).toBe(`/calendar?view=day&date=${TODAY}&now=1`)
     expect(headerProps(await page(c.userId, { view: 'list' })).today).toBeNull()
   })
 
   it('Today keeps the chosen scope; ⋯ is retired (Courts and Time between lessons live in Settings → Coaching), Add items still come from coach.nav', async () => {
     const c = await coach()
     const props = headerProps(await page(c.userId, { view: 'day', date: addDays(TODAY, 2), who: 'teach' }))
-    expect(props.today).toBe(`/calendar?view=day&date=${TODAY}&who=teach`)
+    expect(props.today).toBe(`/calendar?view=day&date=${TODAY}&who=teach&now=1`)
     expect(props.moreItems).toEqual([])
     expect(props.addItems.length).toBeGreaterThan(0)
   })
@@ -203,7 +203,9 @@ describe('the coach route', () => {
     const playerTree = await page(player.userId, { view: 'month', date: addDays(TODAY, 35) })
     const [pc] = findDeep(playerTree, (el) => el.type === CalendarContent)
     expect(pc.props.hideToday).toBeUndefined()
-    expect(renderToStaticMarkup({ ...pc, props: { ...pc.props, after: undefined } } as ReactElement).match(/>Today</g)).toHaveLength(1)
+    const phtml = renderToStaticMarkup({ ...pc, props: { ...pc.props, after: undefined } } as ReactElement)
+    expect(phtml.match(/>Today</g)).toHaveLength(1)
+    expect(phtml).toMatch(/href="\/calendar\?view=day&amp;date=\d{4}-\d{2}-\d{2}&amp;now=1">Today</)
     expect(findDeep(playerTree, (el) => el.type === CalendarActions)).toHaveLength(0)
   })
 })

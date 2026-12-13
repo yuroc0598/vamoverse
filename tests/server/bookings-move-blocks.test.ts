@@ -47,6 +47,19 @@ describe('bookings.move refuses reported and plain-blocked pairs identically', (
     const amyErr = await errJson(as(amy)('bookings.move', { bookingId: amyBk.booking.id, sessionId: b }))
     const danaErr = await errJson(as(dana)('bookings.move', { bookingId: danaBk.booking.id, sessionId: b }))
     expect(amyErr).toBe(danaErr)
-    expect(JSON.parse(amyErr)).toMatchObject({ status: 403, code: 'forbidden', details: { reason: 'blocked_pair' } })
+    expect(JSON.parse(amyErr)).toMatchObject({ status: 403, code: 'forbidden', message: 'You can’t book Alex Rivera.', details: { reason: 'blocked_pair' } })
+  })
+
+  it('provider-blocked Cara gets the identical refusal', async () => {
+    const coach = await makeProvider('Alex Rivera', { coaching: true })
+    await verifySafety(coach)
+    await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
+    const a = (((await makeSeries(coach, { title: 'Group A', kind: 'group', capacity: 4, audience: 'all', methods: ['cash'], priceCents: 9000 })).sessionIds) as string[])[0]
+    const b = (((await makeSeries(coach, { title: 'Group B', kind: 'group', capacity: 4, audience: 'all', methods: ['cash'], priceCents: 9000 })).sessionIds) as string[])[0]
+    const cara = await makeUser('Cara Doe')
+    const caraBk = await as(cara)('bookings.create', { sessionId: a, method: 'cash' }) as unknown as { booking: { id: string } }
+    await db.query(`INSERT INTO provider_blocks (provider_id, user_id) VALUES ($1, $2)`, [coach.providerId, cara.userId])
+    const caraErr = await errJson(as(cara)('bookings.move', { bookingId: caraBk.booking.id, sessionId: b }))
+    expect(JSON.parse(caraErr)).toMatchObject({ status: 403, code: 'forbidden', message: 'You can’t book Alex Rivera.', details: { reason: 'blocked_pair' } })
   })
 })
