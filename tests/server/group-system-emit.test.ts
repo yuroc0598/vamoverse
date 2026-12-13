@@ -61,7 +61,7 @@ describe('a real single-session move posts one generated line to the people it a
     expect(mayaSees).toHaveLength(1)
     expect(mayaSees[0]).toMatchObject({ kind: 'system', mine: false, mentionsMe: false, senderName: '', senderUsername: null, senderPhotoUrl: null, senderShownAs: null, senderProfile: null, system: null,
       body: `Alex moved ${day}’s Clinic from 6 to 7:30 PM.`, update: { kind: 'lesson_moved', title: 'Lesson moved', action: { label: 'View lesson', path: expect.stringMatching(/^\/s\//) } } })
-    expect(Object.keys(mayaSees[0].update!).sort()).toEqual(['action', 'bookingId', 'kind', 'paymentId', 'secondAction', 'title'])
+    expect(Object.keys(mayaSees[0].update!).sort()).toEqual(['action', 'bookingId', 'kind', 'paymentId', 'registrationId', 'secondAction', 'title'])
     const at = new Date(mayaSees[0].createdAt).getTime()
     expect(at).toBeGreaterThanOrEqual(clockBefore - 5_000)
     expect(at).toBeLessThanOrEqual(clockAfter + 5_000)

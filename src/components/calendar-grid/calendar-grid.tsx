@@ -22,6 +22,7 @@ import { calendarOrigin, withCalendarOrigin } from '@/lib/calendar-origin'
 import { cn } from '@/lib/utils'
 import { EP } from '@/components/emerald/styles'
 import { DayGrid, type OverlayContext } from './day-grid'
+import { ScrollToNow } from '@/components/calendar-day/scroll-to-now'
 import { LOOK } from './look'
 import { BlockSheet, EditorSheet, RemoveSheet, SlotMenu, ViewSheet } from './availability-sheet'
 import { useDayScope } from '@/components/calendar-day/day-scope'
@@ -36,6 +37,7 @@ export interface CalendarGridProps {
   writer?: Writer
   dayHrefs?: Record<string, string>
   now?: () => number
+  nowMin?: number | null
 }
 
 interface Target { day: GridDay; fragment: FragmentInfo; startMin: number; endMin: number }
@@ -70,7 +72,7 @@ function WeekDayHead({ day, href }: { day: GridDay; href?: string }) {
     : <span data-date={day.date} className={box}><span className="sr-only">{day.title}</span>{body}</span>
 }
 
-export function CalendarGrid({ view, dates, read: initial, sources, today, fallback, writer = httpWriter, dayHrefs, now = Date.now }: CalendarGridProps) {
+export function CalendarGrid({ view, dates, read: initial, sources, today, fallback, writer = httpWriter, dayHrefs, now = Date.now, nowMin = null }: CalendarGridProps) {
   const scope = useDayScope()
   const [read, setRead] = useState<LiveRead>(initial)
   const grid = useMemo(() => gridFrom({ read, days: sources, dates }), [read, sources, dates])
@@ -345,7 +347,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
     <div ref={container} data-calendar-view={view}>
       {banner && mode === null && <p ref={bannerEl} tabIndex={-1} role="alert" data-grid-banner className={cn(EP.pearlStrip, 'mb-3 text-sm outline-none')}>{banner}</p>}
       {!week && days[0] && (
-        <DayGrid model={withWeekOrigin(scopedModel(days[0].model, scope), dayOrigin)} range={rangeOfDay(days[0])} toneOf={dayToneOf} renderSpan={scope === 'play' ? undefined : renderSpan(days[0])} overlay={scope === 'play' ? undefined : overlayFor(days[0])} />
+        <><DayGrid model={withWeekOrigin(scopedModel(days[0].model, scope), dayOrigin)} range={rangeOfDay(days[0])} toneOf={dayToneOf} renderSpan={scope === 'play' ? undefined : renderSpan(days[0])} overlay={scope === 'play' ? undefined : overlayFor(days[0])} />{nowMin != null && days[0].date === today && <ScrollToNow date={days[0].date} nowMin={nowMin} {...rangeOfDay(days[0])} />}</>
       )}
       {week && (
         <div className={cn('overflow-x-auto rounded-[7px] border', EP.hairline, LOOK.sheet, LOOK.focus)} role="region" tabIndex={0} aria-label={`${days[0].title} – ${days[days.length - 1].title}`} data-week>

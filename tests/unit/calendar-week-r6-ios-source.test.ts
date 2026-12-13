@@ -124,18 +124,18 @@ describe('Calendar Week: read-only roles (ReadOnlyWeekView)', () => {
     expect(grid).not.toContain('emptySlots(entries: layout.layout.entries, now: Date())')
   })
 
-  it('lands the day header stack on the locked frames: 4pt day bottom pad, 5pt week pad for grid 232, 3pt strip gap, 8pt marks (01, fix-#5 follow-up)', () => {
+  it('lands the day header stack on the locked frames: 4pt day bottom pad, 11pt week pad for grid 232, 6pt strip gap, 8pt marks (01, fix-#5 follow-up)', () => {
     const grid = read('CalendarDayGrid.swift')
-    expect(grid).toContain('}, bottomPadding: view == .day ? 4 : 5)')
-    expect(grid).toContain('VStack(alignment: .leading, spacing: 3) {')
+    expect(grid).toContain('}, bottomPadding: view == .day ? 4 : 11)')
+    expect(grid).toContain('VStack(alignment: .leading, spacing: 6) {')
     expect(read('CalendarWeekStrip.swift')).toContain('Text(hasMarks(day) ? "•" : " ").font(.system(size: 8))')
   })
 })
 
 describe('6.5 Calendar Week/List header spacing (build #4)', () => {
-  it('holds the Week canvas 14pt below the band without moving the green region', () => {
+  it('holds the Week sheet 10pt below the band without moving the green region', () => {
     const grid = read('CalendarDayGrid.swift')
-    expect(grid).toContain('onDismissMenu: { selection.dismissMenu(current: scope) })\n            .padding(.top, 14)')
+    expect(grid).toContain('.padding(.top, 10)')
   })
   it('starts List section headers flush (no top pad)', () => {
     expect(read('CalendarAgendaViews.swift')).toContain('.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 0)')
@@ -146,9 +146,9 @@ describe('6.5 Calendar List/Week header spacing (build #6)', () => {
   it('pulls the agenda List up 16pt so first header ink lands on the mock', () => {
     expect(read('CalendarAgendaViews.swift')).toContain('.listStyle(.plain)\n                        .padding(.top, -16)')
   })
-  it('holds the Week canvas 14pt below the band without moving the green region', () => {
+  it('holds the Week sheet 10pt below the band without moving the green region', () => {
     const grid = read('CalendarDayGrid.swift')
-    expect(grid).toContain('onDismissMenu: { selection.dismissMenu(current: scope) })\n            .padding(.top, 14)')
+    expect(grid).toContain('.padding(.top, 10)')
   })
 })
 

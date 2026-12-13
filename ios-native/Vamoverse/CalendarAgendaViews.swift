@@ -4,13 +4,14 @@ import VamoKit
 struct AgendaChipBar: View {
     let scope: CalendarAgendaScope
     @Binding var choice: CalendarChipChoice
+    var minHeight: CGFloat = 31
 
     var body: some View {
         if scope.chips.count > 1 {
             let selected = choice.selected(in: scope)
             AgendaFlow {
                 ForEach(scope.chips, id: \.key) { chip in
-                    Button { choice.pick(chip.key, in: scope) } label: { chipLabel(chip).agendaChipLook(selected: selected == chip.key) }
+                    Button { choice.pick(chip.key, in: scope) } label: { chipLabel(chip).agendaChipLook(selected: selected == chip.key, minHeight: minHeight) }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(selected == chip.key ? .isSelected : [])
                         .accessibilityIdentifier("calendar.chip.\(chip.key)")
@@ -223,6 +224,7 @@ struct AgendaMonthView: View {
     let anchor: String
     let onMove: (String) -> Void
     let onDate: (String) -> Void
+    var onToday: (() -> Void)? = nil
     var part = Part.all
     @Environment(\.colorScheme) private var scheme
     @Environment(\.epActive) private var epActive
@@ -279,7 +281,7 @@ struct AgendaMonthView: View {
             Spacer(minLength: 0)
             Text(model.title).font(.headline).accessibilityAddTraits(.isHeader).accessibilityIdentifier("calendar.month.title")
             Spacer(minLength: 0)
-            Button { onMove(today) } label: { Text("Today").font(.subheadline.weight(.semibold)).frame(minHeight: AgendaLook.target).padding(.horizontal, 8).contentShape(Rectangle()) }
+            Button { if let onToday { onToday() } else { onMove(today) } } label: { Text("Today").font(.subheadline.weight(.semibold)).frame(minHeight: AgendaLook.target).padding(.horizontal, 8).contentShape(Rectangle()) }
                 .accessibilityIdentifier("calendar.month.today")
             if CalendarAgenda.inRange(next, today: today) {
                 Button { onMove(next) } label: { Image(systemName: "chevron.right").frame(width: AgendaLook.target, height: AgendaLook.target).contentShape(Rectangle()) }
@@ -354,6 +356,7 @@ struct CoachAgendaHost: View {
     @Binding var monthDate: String?
     let onDate: (String) -> Void
     var scrollToken: Int = 0
+    var onToday: (() -> Void)? = nil
 
     @Environment(SessionStore.self) private var session
     @Environment(\.scenePhase) private var scenePhase
@@ -443,7 +446,7 @@ struct CoachAgendaHost: View {
                 EPGreenRegion(content: {
                     VStack(alignment: .leading, spacing: 8) {
                         AgendaChipBar(scope: scope, choice: $choice)
-                        AgendaMonthView(model: month, today: scope.today, anchor: snapshot.month, onMove: { monthDate = $0 }, onDate: onDate, part: .header)
+                        AgendaMonthView(model: month, today: scope.today, anchor: snapshot.month, onMove: { monthDate = $0 }, onDate: onDate, onToday: onToday, part: .header)
                     }
                 }, bottomPadding: 10)
                 .padding(.top, EmeraldPearl.Geometry.controlsGap)
@@ -455,7 +458,7 @@ struct CoachAgendaHost: View {
                 }
                 EPSheet {
                     ScrollView {
-                        AgendaMonthView(model: month, today: scope.today, anchor: snapshot.month, onMove: { monthDate = $0 }, onDate: onDate, part: .grid)
+                        AgendaMonthView(model: month, today: scope.today, anchor: snapshot.month, onMove: { monthDate = $0 }, onDate: onDate, onToday: onToday, part: .grid)
                     }
                     .refreshable { await load(loadKey) }
                 }

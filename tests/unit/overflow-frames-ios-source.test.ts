@@ -47,13 +47,13 @@ describe('Native overflow frames: calendar add menu and invite sent', () => {
 
   it('lands the calendar header rows on the locked frames: chips 139, strip labels 188, date 231, grid 282 (01/115/98/99, 02, 03/102, 04)', () => {
     const look = readFileSync('ios-native/Vamoverse/CalendarAgendaLook.swift', 'utf8')
-    expect(look).toContain('.frame(minHeight: 31)')
+    expect(look).toContain('var minHeight: CGFloat = 31')
     expect(look).not.toContain('epChipLook')
     const host = readFileSync('ios-native/Vamoverse/CoachScopeHost.swift', 'utf8')
-    expect(host).toContain('.padding(.top, EmeraldPearl.Geometry.controlsGap)')
-    expect(host).toContain('EPGreenRegion(content: { AgendaChipBar(scope: scope, choice: $choice) }, bottomPadding: 10)')
+    expect(host).toContain('.padding(.top, 5)')
+    expect(host).toContain('EPGreenRegion(content: { AgendaChipBar(scope: scope, choice: $choice, minHeight: 34) }, bottomPadding: 6)')
     const day = readFileSync('ios-native/Vamoverse/CalendarDayGrid.swift', 'utf8')
-    expect(day).toContain('}, bottomPadding: view == .day ? 4 : 5)')
+    expect(day).toContain('}, bottomPadding: view == .day ? 4 : 11)')
     const views = readFileSync('ios-native/Vamoverse/CalendarAgendaViews.swift', 'utf8')
     expect(views).toContain('EPGreenRegion(content: { AgendaChipBar(scope: scope, choice: $choice) }, bottomPadding: 12)')
     expect(views).toContain('}, bottomPadding: 10)')

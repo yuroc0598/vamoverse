@@ -88,6 +88,7 @@ struct AgendaRowSurface: ViewModifier {
 
 struct AgendaChipLook: ViewModifier {
     let selected: Bool
+    var minHeight: CGFloat = 31
     @Environment(\.colorScheme) private var scheme
     @Environment(\.epActive) private var epActive
     @Environment(\.epSurface) private var surface
@@ -110,7 +111,7 @@ struct AgendaChipLook: ViewModifier {
             .lineLimit(1)
             .foregroundStyle(Color(ep: spec.foreground))
             .padding(.horizontal, 12)
-            .frame(minHeight: 31)
+            .frame(minHeight: minHeight)
             .background(shape.fill(spec.fill.map { Color(ep: $0) } ?? Color.clear))
             .contentShape(Rectangle())
     }
@@ -245,7 +246,7 @@ struct AgendaFlow: Layout {
 
 extension View {
     func agendaRowSurface(slot: Int, dashed: Bool, cancelled: Bool) -> some View { modifier(AgendaRowSurface(slot: slot, dashed: dashed, cancelled: cancelled)) }
-    func agendaChipLook(selected: Bool) -> some View { modifier(AgendaChipLook(selected: selected)) }
+    func agendaChipLook(selected: Bool, minHeight: CGFloat = 31) -> some View { modifier(AgendaChipLook(selected: selected, minHeight: minHeight)) }
     func agendaTabLook(selected: Bool) -> some View { modifier(AgendaTabLook(selected: selected)) }
     func agendaPayTagLook(notPaid: Bool) -> some View { modifier(AgendaPayTagLook(notPaid: notPaid)) }
 }

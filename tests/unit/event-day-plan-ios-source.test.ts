@@ -40,6 +40,13 @@ describe('coach day-plan flow (build #10)', () => {
     expect(link).toContain('case eventDay(eventId: String, dayId: String)')
     expect(app('Navigator.swift')).toContain('EventDayScreen(eventId: eventId, dayId: dayId)')
   })
+  it('event day cues route by audience: coach to attendance, family to the event page', () => {
+    const rows = kit('ChatRows.swift')
+    expect(rows).toContain('public static func eventLink(path: String, coachSide: Bool = true) -> AppLink?')
+    expect(rows).toContain('if coachSide { return .eventAttendance(eventId: parts[1], dayId: parts[3]) }')
+    expect(rows).toContain('return .event(id: parts[1], option: nil, partner: nil)')
+    expect(rows).toContain('return eventLink(path: path, coachSide: coachSide)')
+  })
   it('event page day rows open the day and show the plan', () => {
     const screens = app('EventScreens.swift')
     expect(screens).toContain('AppLink.eventDay(eventId: e.id, dayId: day.id)')

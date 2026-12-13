@@ -348,4 +348,17 @@ struct ClaimRefusalTests {
         #expect(eventUnaffected)
         #expect(callers == 1)
     }
+
+    @Test(.enabled(if: ClaimRefusalTests.appSources != nil)) func bothDirectMarkSentBranchesToastTheSharedDoneMessage() {
+        let booking = Self.source("BookingScreen.swift")
+        let bookingSent = Self.section(of: booking, from: "private func markSent(", to: "private func payBalance(")
+        let event = Self.source("EventSignup.swift")
+        let eventSent = Self.section(of: event, from: "private func markSent(", to: "private func cancel(")
+        let bookingToasts = bookingSent.contains("toasts.success(PackPay.doneMessage(method: method,")
+        let eventToasts = eventSent.contains("toasts.success(PackPay.doneMessage(method: method,")
+        print("F1 WIRING executed: bookingMarkSentToasts=\(bookingToasts) eventMarkSentToasts=\(eventToasts)")
+        #expect(!bookingSent.isEmpty && !eventSent.isEmpty)
+        #expect(bookingToasts)
+        #expect(eventToasts)
+    }
 }

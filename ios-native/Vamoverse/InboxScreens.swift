@@ -1061,7 +1061,7 @@ private struct ThreadEventsSummary: View {
                     .background(EP.syslineCard, in: RoundedRectangle(cornerRadius: 14))
                     .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(EP.syslineBorder, lineWidth: 1) }
                     .accessibilityIdentifier("conversation.recap.\(row.id)")
-                } else if let action = row.action, let link = ChatRowCopy.recapLink(action, coachSide: coachSide, paymentId: row.paymentId), !ChatRowCopy.hidesStaleAction(kind: row.kind) {
+                } else if let action = row.action, let link = ChatRowCopy.recapLink(action, coachSide: coachSide, focus: ChatRowCopy.focusRef(row)), !ChatRowCopy.hidesStaleAction(kind: row.kind) {
                     Button { navigator.open(link, isProvider: session.account?.isProvider ?? false) } label: {
                         VStack(spacing: 2) {
                             (Text(ViewerName.text(row.detail, spans: row.personSpans, viewerId: viewer)).font(.footnote).foregroundStyle(ChatMutedStyle())
@@ -1076,7 +1076,7 @@ private struct ThreadEventsSummary: View {
                     }
                     .buttonStyle(SyslinePressStyle())
                     .accessibilityIdentifier("conversation.recap.action.\(row.id)")
-                } else if let second = row.secondAction, let secondLink = ChatRowCopy.recapLink(second, coachSide: coachSide, paymentId: row.paymentId), !ChatRowCopy.hidesStaleAction(kind: row.kind) {
+                } else if let second = row.secondAction, let secondLink = ChatRowCopy.recapLink(second, coachSide: coachSide, focus: ChatRowCopy.focusRef(row)), !ChatRowCopy.hidesStaleAction(kind: row.kind) {
                     Button { navigator.open(secondLink, isProvider: session.account?.isProvider ?? false) } label: {
                         VStack(spacing: 2) {
                             Text(cueWords(second.label)).font(.footnote.weight(.semibold)).foregroundStyle(EP.green)
@@ -1113,7 +1113,7 @@ private struct ThreadEventsSummary: View {
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("conversation.recap.line.action.\(message.id)")
             }
-            if let second = message.secondAction, let secondLink = ChatRowCopy.recapLink(second, coachSide: coachSide, paymentId: message.paymentId), !ChatRowCopy.hidesStaleAction(kind: message.updateKind) {
+            if let second = message.secondAction, let secondLink = ChatRowCopy.recapLink(second, coachSide: coachSide, focus: ChatRowCopy.focusRef(message)), !ChatRowCopy.hidesStaleAction(kind: message.updateKind) {
                 Button(cueWords(second.label)) { openLine(message, secondLink) }
                     .font(.footnote.weight(.semibold)).foregroundStyle(EP.green)
                     .frame(minHeight: 44)
@@ -1514,7 +1514,7 @@ struct ConversationScreen: View {
         let rendered = loadedContext
         let stale = ChatRowCopy.hidesStaleAction(kind: message.updateKind)
         let link = !stale ? ChatRowCopy.actionLink(message, coachSide: coachSide) : nil
-        let secondLink = !stale ? message.secondAction.flatMap({ ChatRowCopy.recapLink($0, coachSide: coachSide, paymentId: message.paymentId) }) : nil
+        let secondLink = !stale ? message.secondAction.flatMap({ ChatRowCopy.recapLink($0, coachSide: coachSide, focus: ChatRowCopy.focusRef(message)) }) : nil
         VStack(spacing: 2) {
             if let link, let action = message.updateAction {
                 Button { activateUpdate(message.id, expecting: link, rendered: rendered) } label: {
@@ -1645,7 +1645,7 @@ struct ConversationScreen: View {
         let rendered = loadedContext
         let stale = ChatRowCopy.hidesStaleAction(kind: message.updateKind)
         let link = !message.mine && !stale ? ChatRowCopy.actionLink(message, coachSide: coachSide) : nil
-        let secondLink = !message.mine && !stale ? message.secondAction.flatMap({ ChatRowCopy.recapLink($0, coachSide: coachSide, paymentId: message.paymentId) }) : nil
+        let secondLink = !message.mine && !stale ? message.secondAction.flatMap({ ChatRowCopy.recapLink($0, coachSide: coachSide, focus: ChatRowCopy.focusRef(message)) }) : nil
         let answers = UpdateAnswerButtons.answersShown(kind: message.updateKind, bookingId: message.updateBookingId, first: message.updateAction, second: message.secondAction, canAct: !message.mine)
         VStack(spacing: 2) {
             if answers {

@@ -7,6 +7,7 @@ struct PlayerRangeHost: View {
     @Binding var choice: CalendarChipChoice
     let onAnchor: (String) -> Void
     let onDay: (String) -> Void
+    var onToday: (() -> Void)? = nil
 
     @Environment(SessionStore.self) private var session
     @Environment(\.scenePhase) private var scenePhase
@@ -64,7 +65,7 @@ struct PlayerRangeHost: View {
                     AgendaChipBar(scope: scope, choice: $choice)
                     switch tab {
                     case .month:
-                        AgendaMonthView(model: month, today: scope.today, anchor: CalendarAgenda.monthStart(anchor), onMove: onAnchor, onDate: onDay, part: .header)
+                        AgendaMonthView(model: month, today: scope.today, anchor: CalendarAgenda.monthStart(anchor), onMove: onAnchor, onDate: onDay, onToday: onToday, part: .header)
                     case .week:
                         ReadOnlyWeekView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, onDay: onDay, part: .header)
                     case .day, .list:
@@ -76,7 +77,7 @@ struct PlayerRangeHost: View {
                 ScrollView {
                     switch tab {
                     case .month:
-                        AgendaMonthView(model: month, today: scope.today, anchor: CalendarAgenda.monthStart(anchor), onMove: onAnchor, onDate: onDay, part: .grid)
+                        AgendaMonthView(model: month, today: scope.today, anchor: CalendarAgenda.monthStart(anchor), onMove: onAnchor, onDate: onDay, onToday: onToday, part: .grid)
                     case .week:
                         ReadOnlyWeekView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, onDay: onDay, part: .sheet)
                     case .day, .list:

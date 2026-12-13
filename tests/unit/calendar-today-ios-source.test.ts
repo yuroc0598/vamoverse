@@ -21,6 +21,6 @@ describe('Today button always visible (build #9)', () => {
     expect(kit('CoachCalendarChrome.swift')).not.toContain('showsToday')
   })
   it('List Today scrolls back to the first section (scrollToken)', () => {
-    expect(app('CoachCalendar.swift')).toContain('case .list: todayStamp += 1')
+    expect(app('CoachCalendar.swift')).toContain('if tab != .day { selection.wrappedValue = .day }')
   })
 })

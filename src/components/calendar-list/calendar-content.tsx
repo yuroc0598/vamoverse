@@ -6,6 +6,8 @@ import { EmeraldPage } from '@/components/emerald/page'
 import { EP, epChip } from '@/components/emerald/styles'
 import { EmptyState } from '@/components/page'
 import { DayGrid } from '@/components/calendar-grid/day-grid'
+import { ScrollToNow } from '@/components/calendar-day/scroll-to-now'
+import { visibleRange } from '@/lib/calendar-grid/model'
 import { LOOK } from '@/components/calendar-grid/look'
 import { DayStrip, Nav } from '@/components/calendar-day/date-nav'
 import { agendaTitle, buildAgenda, isDashed } from '@/lib/calendar-agenda'
@@ -35,7 +37,7 @@ const PILL = cn(epChip({ surface: 'sheet', selected: false }), 'min-h-0 rounded-
 
 export const tonedBlock = (item: ScopeItem) => (isDashed(item) ? EP.pendingBlock : EP.block)
 
-export function CalendarContent({ scope, mode, zone, date, hideToday = false, frame, after }: { scope: CalendarScope; mode: CalendarMode; zone: string; date: string; hideToday?: boolean; frame: CalendarFrame; after?: ReactNode }) {
+export function CalendarContent({ scope, mode, zone, date, hideToday = false, frame, after, nowMin = null }: { scope: CalendarScope; mode: CalendarMode; zone: string; date: string; hideToday?: boolean; frame: CalendarFrame; after?: ReactNode; nowMin?: number | null }) {
   const [picked, setPicked] = useState<{ signature: string; key: string } | null>(() => { const key = heldChip(scope.signature); return key ? { signature: scope.signature, key } : null })
   const selected = selectedKey(scope.chips, picked && picked.signature === scope.signature ? picked.key : null)
   const items = inScope(scope.items, selected)
@@ -56,7 +58,7 @@ export function CalendarContent({ scope, mode, zone, date, hideToday = false, fr
       <div className="space-y-4">
         {frame.above}
         {mode === 'list' && <Agenda scope={scope} items={items} zone={zone} />}
-        {mode === 'day' && <Day scope={scope} items={items} zone={zone} date={date} />}
+        {mode === 'day' && <Day scope={scope} items={items} zone={zone} date={date} nowMin={nowMin} />}
         {mode === 'week' && <Week scope={scope} items={items} zone={zone} date={date} />}
         {mode === 'month' && <Month scope={scope} items={items} date={date} />}
         {after}
@@ -111,7 +113,7 @@ function MonthNav({ scope, date, hideToday }: { scope: CalendarScope; date: stri
   const next = nextMonth(date)
   return (
     <Nav title={model.title} prev={inCalendarRange(prev, scope.today) ? calendarHref({ view: 'month', date: prev }) : null} next={inCalendarRange(next, scope.today) ? calendarHref({ view: 'month', date: next }) : null}
-      today={!hideToday && todayOffScreen('month', date, scope.today) ? calendarHref({ view: 'month', date: scope.today }) : null} />
+      today={!hideToday && todayOffScreen('month', date, scope.today) ? calendarHref({ view: 'day', date: scope.today, now: '1' }) : null} />
   )
 }
 
@@ -145,18 +147,18 @@ function DayNav({ scope, items, date, hideToday }: { scope: CalendarScope; items
     <div className="space-y-2">
       <DayStrip date={date} today={scope.today} marked={marked} />
       <Nav title={agendaTitle(date, scope.today)} prev={hop(addDays(date, -1))} next={hop(addDays(date, 1))} tabular
-        today={!hideToday && todayOffScreen('day', date, scope.today) ? calendarHref({ view: 'day', date: scope.today }) : null} />
+        today={!hideToday && todayOffScreen('day', date, scope.today) ? calendarHref({ view: 'day', date: scope.today, now: '1' }) : null} />
     </div>
   )
 }
 
-function Day({ scope, items, zone, date }: { scope: CalendarScope; items: ScopeItem[]; zone: string; date: string }) {
+function Day({ scope, items, zone, date, nowMin = null }: { scope: CalendarScope; items: ScopeItem[]; zone: string; date: string; nowMin?: number | null }) {
   const dayItems = items.filter((i) => i.date === date)
   const model = dayModelOf(date, zone, dayItems)
   const live = dayItems.filter((i) => i.status?.key !== 'cancelled')
   return scope.empty ? <EmptyState title={scope.empty.text} action={{ href: scope.empty.action.path, label: scope.empty.action.label }} />
     : !live.length ? <p className={cn('text-sm', EP.text.secondary)}>{CALENDAR_LIST_COPY.nothingOnDay}</p>
-      : model.status === 'ok' ? <DayGrid model={model} toneOf={toneOf(dayItems)} />
+      : model.status === 'ok' ? <><DayGrid model={model} toneOf={toneOf(dayItems)} />{nowMin != null && date === scope.today && <ScrollToNow date={date} nowMin={nowMin} {...visibleRange(model.frame, [...model.items.filter((i) => !i.cancelled), ...model.busy.filter((i) => !i.cancelled), ...model.availability.spans])} />}</>
         : <div>{dayItems.map((i) => <AgendaRow key={i.id} item={i} zone={zone} />)}</div>
 }
 
@@ -170,7 +172,7 @@ function WeekNav({ scope, date, hideToday }: { scope: CalendarScope; date: strin
   const hop = (to: string) => (inCalendarRange(to, scope.today) ? calendarHref({ view: 'week', date: to }) : null)
   return (
     <Nav title={`${shortDay(dates[0])} – ${shortDay(dates[6])}`} prev={hop(addDays(date, -7))} next={hop(addDays(date, 7))} tabular
-      today={!hideToday && todayOffScreen('week', date, scope.today) ? calendarHref({ view: 'week', date: scope.today }) : null} />
+      today={!hideToday && todayOffScreen('week', date, scope.today) ? calendarHref({ view: 'day', date: scope.today, now: '1' }) : null} />
   )
 }
 

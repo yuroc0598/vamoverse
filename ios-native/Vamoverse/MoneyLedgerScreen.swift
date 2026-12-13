@@ -3,7 +3,7 @@ import VamoKit
 
 struct MoneyLedgerScreen: View {
     var entryHost: MoneyHost?
-    var focusPaymentId: String? = nil
+    var focusRef: String? = nil
     @Environment(SessionStore.self) private var session
     @Environment(\.scenePhase) private var scenePhase
     @State private var selection = MoneyLedgerSegment.pending
@@ -13,6 +13,7 @@ struct MoneyLedgerScreen: View {
     @State private var claimsRequest = 0
     @State private var detail: MoneyPaymentDetailID?
     @State private var focused = false
+    @State private var highlightId: String?
 
     var body: some View {
         let status = ledger.status(selection)
@@ -24,7 +25,8 @@ struct MoneyLedgerScreen: View {
             }
             MoneySegmentBar(selection: Binding(get: { selection }, set: { segmentChosen = true; selection = $0 }))
         }, content: {
-            List {
+            ScrollViewReader { proxy in
+                List {
                 if let entryHost {
                     HowIGetPaidEntry(host: entryHost, embedded: true).epRow()
                 }
@@ -49,13 +51,13 @@ struct MoneyLedgerScreen: View {
                 if let snapshot {
                     if selection == .pending {
                         ForEach(snapshot.pending) { row in
-                            MoneyLedgerRowView(row: row, isPending: true, reload: refresh, open: { detail = MoneyPaymentDetailID(id: $0) }).epRow()
+                            MoneyLedgerRowView(row: row, isPending: true, reload: refresh, open: { detail = MoneyPaymentDetailID(id: $0) }, highlighted: highlightId == row.id).epRow().id(row.id)
                         }
                     } else {
                         ForEach(snapshot.completed) { month in
                             Section {
                                 ForEach(month.rows) { row in
-                                    MoneyLedgerRowView(row: row, isPending: false, reload: refresh, open: { detail = MoneyPaymentDetailID(id: $0) }).epRow()
+                                    MoneyLedgerRowView(row: row, isPending: false, reload: refresh, open: { detail = MoneyPaymentDetailID(id: $0) }, highlighted: highlightId == row.id).epRow().id(row.id)
                                 }
                             }
                         }
@@ -67,21 +69,30 @@ struct MoneyLedgerScreen: View {
                     }
                 }
             }
-            .refreshable { await refresh() }
-        })
+                .refreshable { await refresh() }
+                .task { await refresh(); focusRow(proxy: proxy) }
+                }
+            })
         .navigationDestination(item: $detail) { selected in
             MoneyPaymentDetailScreen(row: ledgerRow(selected.id), reload: refresh)
         }
-        .task { await refresh(); focusRow() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, ledger.snapshot != nil { Task { await refresh() } }
         }
     }
 
-    private func focusRow() {
-        guard !focused, let id = focusPaymentId, !id.isEmpty else { return }
+    private func focusRow(proxy: ScrollViewProxy) {
+        guard !focused, let ref = focusRef, !ref.isEmpty, let snapshot = ledger.snapshot else { return }
         focused = true
-        if ledgerRow(id) != nil { detail = MoneyPaymentDetailID(id: id) }
+        let pendingId = snapshot.pending.first { $0.ref == ref }?.id
+        let completedId = pendingId == nil ? snapshot.completed.lazy.flatMap(\.rows).first { $0.ref == ref }?.id : nil
+        guard let id = pendingId ?? completedId else { return }
+        if completedId != nil { segmentChosen = true; selection = .completed }
+        highlightId = id
+        Task {
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            proxy.scrollTo(id, anchor: .center)
+        }
     }
 
     private func ledgerRow(_ id: String) -> MoneyLedgerRow? {

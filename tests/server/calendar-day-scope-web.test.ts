@@ -5,7 +5,7 @@ import { createSession } from '@/server/auth/sessions'
 import { webCookieName } from '@/server/auth/web-session'
 import { db } from '@/server/db'
 import { AppError } from '@/server/errors'
-import { daysFromToday } from '@/lib/time'
+import { daysFromToday, todayIn } from '@/lib/time'
 import { holdScope } from '@/lib/calendar-day-scope'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
@@ -107,6 +107,7 @@ async function world(options: { selfPlay?: boolean; hittingOnly?: boolean } = {}
 }
 
 const grid = (tree: unknown) => ofType(tree, CalendarGrid)[0]
+const gridNowMin = (tree: unknown) => (ofType(tree, CalendarGrid)[0]?.props as unknown as { nowMin?: number | null } | undefined)?.nowMin ?? null
 const provider = (tree: unknown) => ofType(tree, DayScopeProvider)[0]
 
 function rendered(tree: unknown, scope: 'all' | 'teach' | 'play') {
@@ -364,5 +365,19 @@ describe('inline status and Retry', () => {
     const theirs = JSON.stringify(await page(other.userId, { view: 'day', date: D }))
     expect(mine).toContain('Confirmed clinic')
     for (const title of ['Confirmed clinic', 'Open clinic', 'Casey clinic', 'Kids hour', 'Sam Student']) expect(theirs).not.toContain(title)
+  })
+})
+
+describe('Today-tap Day scroll flag', () => {
+  it('sets nowMin on the Day grid only when opened by a Today tap (?now=1)', async () => {
+    const { alex } = await world()
+    const TODAY = todayIn('America/Los_Angeles')
+    const tapped = await page(alex.userId, { view: 'day', date: TODAY, now: '1' })
+    const tappedMin = gridNowMin(tapped)
+    expect(typeof tappedMin).toBe('number')
+    expect(tappedMin!).toBeGreaterThanOrEqual(0)
+    expect(tappedMin!).toBeLessThan(24 * 60)
+    const manual = await page(alex.userId, { view: 'day', date: TODAY })
+    expect(gridNowMin(manual)).toBeNull()
   })
 })

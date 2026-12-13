@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { formatMoney } from '@/lib/format'
 import { PAY_METHODS, type PayMethod } from '@/lib/pay-methods'
 import { command } from '../../commands/define'
 import { returnUrl } from '../../return-url'
@@ -108,7 +109,7 @@ export const packageCommands = {
         const first = (coach?.name ?? 'Your coach').trim().split(/\s+/)[0] || 'Your coach'
         const message = payMethod === 'cash'
           ? `Pay ${first} at your next session.`
-          : `Payment reported to ${first}.`
+          : `Thanks. ${first} is told you sent ${formatMoney(sold.pkg.priceCents)}.`
         return { purchase: { id: sold.purchaseId }, checkoutUrl: null, message }
       }
       const url = await openCheckout(db, sold.paymentId, {

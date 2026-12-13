@@ -510,11 +510,19 @@ private struct BookingContent: View {
         if let order {
             if let sent = await recordClaim({ () async throws(APIError) in try await session.api.run(.ordersMarkSent, OrderMarkSentInput(orderId: order.id, method: method)) }) {
                 if let message = sent.message { toasts.success(message) }
+                else {
+                    let payee = detail.howToPay?.payeeName ?? detail.session.providerName
+                    let first = payee.split(separator: " ").first.map(String.init) ?? payee
+                    toasts.success(PackPay.doneMessage(method: method, coachFirst: first, amountCents: detail.howToPay?.amountCents ?? detail.balanceDueCents ?? 0, serverMessage: nil))
+                }
                 await reload()
             }
             return
         }
         if await recordClaim({ () async throws(APIError) in try await session.api.run(.bookingsMarkSent, MarkSentInput(bookingId: booking.id, token: token, method: method)) }) != nil {
+            let payee = detail.howToPay?.payeeName ?? detail.session.providerName
+            let first = payee.split(separator: " ").first.map(String.init) ?? payee
+            toasts.success(PackPay.doneMessage(method: method, coachFirst: first, amountCents: detail.howToPay?.amountCents ?? detail.balanceDueCents ?? 0, serverMessage: nil))
             await reload()
         }
     }

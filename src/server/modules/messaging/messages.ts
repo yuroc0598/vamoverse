@@ -700,7 +700,7 @@ export async function presentMessages(db: Db, actor: Actor, convo: Convo, rows: 
       senderPhotoUrl: r.kind !== 'text' ? null : direct ? (faceOk(r) ? r.photoUrl : null) : memberPhoto(viewerHost, shown),
       system: r.systemKind ? { kind: r.systemKind } : null,
       update: r.kind === 'update' && r.updateKind && r.updateTitle
-        ? { kind: r.updateKind, title: r.updateTitle, bookingId: r.subjectType === 'booking' ? r.subjectId : null, paymentId: payIds.get(r.id) ?? null, ...(buttons.get(r.id) ?? { action: CHAT_UPDATE_ACTIONS[r.updateKind] ?? null, secondAction: CHAT_UPDATE_SECOND_ACTIONS[r.updateKind] ?? null }) }
+        ? { kind: r.updateKind, title: r.updateTitle, bookingId: r.subjectType === 'booking' ? r.subjectId : null, registrationId: r.subjectType === 'registration' ? r.subjectId : null, paymentId: payIds.get(r.id) ?? null, ...(buttons.get(r.id) ?? { action: CHAT_UPDATE_ACTIONS[r.updateKind] ?? null, secondAction: CHAT_UPDATE_SECOND_ACTIONS[r.updateKind] ?? null }) }
         : null,
       senderShownAs: r.kind === 'text' ? shownAsFor(r) : null,
       senderProfile: r.kind === 'text' && r.senderUserId && shownAsFor(r) === 'real' && faceOk(r) ? targets.get(r.senderUserId) ?? null : null,

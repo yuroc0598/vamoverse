@@ -78,6 +78,11 @@ export function weekdayOf(date: string): number {
   return new Date(Date.UTC(y, m - 1, d)).getUTCDay()
 }
 
+export function nowMinutesIn(timeZone: string, now = new Date()): number {
+  const [h, m] = zonedParts(now, timeZone).time.split(':').map(Number)
+  return h * 60 + m
+}
+
 export function todayIn(timeZone: string, now = new Date()): string {
   return zonedParts(now, timeZone).date
 }
