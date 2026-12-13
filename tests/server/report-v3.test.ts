@@ -181,6 +181,19 @@ describe('messages.report v3 writes + pairwise block', () => {
 })
 
 describe('messages.report v3 reported-side secrecy', () => {
+  it('plain self-block carries no pairBlocked and the extended youBlocked banner', async () => {
+    const w = await world()
+    await as(w.dave)('messages.block', { threadId: w.threadId })
+    const view = (await as(w.dave)('messages.read', { threadId: w.threadId })).thread as unknown as Record<string, unknown>
+    expect('pairBlocked' in view).toBe(false)
+    expect(view).toMatchObject({ iBlocked: true, cantSend: 'You blocked Alex Rivera. You can’t message, book or invite each other.' })
+    // Reported side is neutral: no pairBlocked, You-can't-message copy only.
+    const other = (await as(w.coach)('messages.read', { threadId: w.threadId })).thread as unknown as Record<string, unknown>
+    expect('pairBlocked' in other).toBe(false)
+    expect(other).toMatchObject({ iBlocked: false })
+    expect(String((other as { cantSend: string }).cantSend)).toMatch(/^You can’t message .+\.$/)
+  })
+
   it('reported side payload reveals nothing (no pairBlocked, no report fields)', async () => {
     const w = await world()
     const ev = [await coachMsg(w.threadId, w.coach.userId)]

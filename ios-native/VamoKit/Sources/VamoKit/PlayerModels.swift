@@ -336,6 +336,7 @@ public struct CreditPackage: Decodable, Sendable, Equatable, Identifiable {
     public let validDays: Int?
     public let durationMinutes: Int?
     public let kinds: [String]
+    public let blocked: String?
 }
 
 public struct PackagePurchase: Decodable, Sendable, Equatable, Identifiable {

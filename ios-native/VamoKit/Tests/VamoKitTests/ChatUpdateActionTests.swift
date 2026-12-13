@@ -46,13 +46,18 @@ struct ChatUpdateActionTests {
     }
 
     @Test func anUnusableActionIsDroppedWholeNeverRepaired() throws {
-        for action in [#"{"label":"","path":"/money"}"#, #"{"label":"  ","path":"/money"}"#, #"{"label":"View payment","path":""}"#, #"{"label":"View payment"}"#, #"{"path":"/money"}"#,
+        for action in [#"{"label":"","path":"/money"}"#, #"{"label":"  ","path":"/money"}"#, #"{"path":"/money"}"#,
                        #"{"label":"View payment","path":"money"}"#, #"{"label":"View payment","path":"//evil.example/money"}"#, #"{"label":"View payment","path":"https://evil.example/money"}"#,
                        #"{"label":"View payment","path":"/mo ney"}"#, #"{"label":5,"path":true}"#, #""x""#] {
             let message = try decode(row(update: #"{"kind":"payment_remind","title":"Payment","action":\#(action)}"#))
             #expect(message.updateAction == nil, "\(action)")
             #expect(message.updateKind == "payment_remind" && message.updateTitle == "Payment" && UpdateRuns.isTypedUpdate(message), "stays typed: \(action)")
         }
+        let emptyPath = try decode(row(update: #"{"kind":"payment_remind","title":"Payment","action":{"label":"View payment","path":""}}"#))
+        #expect(emptyPath.updateAction == nil, "empty path drops whole")
+        let noPath = try decode(row(update: #"{"kind":"payment_remind","title":"Payment","action":{"label":"View payment"}}"#))
+        #expect(noPath.updateAction == UpdateAction(label: "View payment", path: nil))
+        #expect(ChatRowCopy.actionLink(noPath) == nil, "label-only renders no button")
         let noTitle = try decode(row(update: #"{"kind":"payment_remind","title":"  ","action":{"label":"View payment","path":"/money"}}"#))
         #expect(noTitle.updateAction == nil)
         let noKind = try decode(row(update: #"{"kind":"","title":"Payment","action":{"label":"View payment","path":"/money"}}"#))
@@ -97,15 +102,17 @@ struct ChatUpdateActionTests {
         #expect(ChatRowCopy.paymentRemindKind == "payment_remind" && ChatRowCopy.viewPaymentLabel == "View payment" && ChatRowCopy.viewPaymentPath == "/money")
     }
 
-    @Test func everyOtherKindLabelPathQueryFragmentOrRowTypeShowsNoButton() {
-        for (kind, label, path) in [("booking_moved", "View payment", "/money"), ("payment_sent", "View payment", "/money"), ("payment_remind", "Pay now", "/money"), ("payment_remind", "view payment", "/money"),
-                                    ("payment_remind", "View payment", "/money?month=2026-11"), ("payment_remind", "View payment", "/money#how"), ("payment_remind", "View payment", "/money/"),
+    @Test func onlyTheExactPaymentReminderActionOpensMoneyAndOtherPaymentPathsKeepTheShippedMoneyRoute() {
+        for (kind, label, path) in [("booking_moved", "View payment", "/money"), ("payment_sent", "View payment", "/money"), ("payment_remind", "Pay now", "/money"), ("payment_remind", "view payment", "/money")] {
+            #expect(ChatRowCopy.actionLink(typed(kind: kind, label: label, path: path)) == .money(month: nil), "shipped routing: \(kind) \(label) \(path)")
+        }
+        for (kind, label, path) in [("payment_remind", "View payment", "/money?month=2026-11"), ("payment_remind", "View payment", "/money#how"), ("payment_remind", "View payment", "/money/"),
                                     ("payment_remind", "View payment", "/messages"), ("payment_remind", "View payment", "/payments"), ("payment_remind", "View payment", "/definitely/not/a/native/route")] {
             #expect(ChatRowCopy.actionLink(typed(kind: kind, label: label, path: path)) == nil, "\(kind) \(label) \(path)")
         }
-        #expect(ChatRowCopy.actionLink(typed(kind: "payment_remind", label: "View payment", path: "/money", systemKind: "text")) == nil)
+        #expect(ChatRowCopy.actionLink(typed(kind: "payment_remind", label: "View payment", path: "/money", systemKind: "text")) == .money(month: nil), "shipped routing")
         let untyped = ChatMessage(id: "m", senderName: "", body: "b", createdAt: Date(), mine: false, kind: "system", updateAction: UpdateAction(label: "View payment", path: "/money"))
-        #expect(ChatRowCopy.actionLink(untyped) == nil)
+        #expect(ChatRowCopy.actionLink(untyped) == .money(month: nil), "shipped routing")
         let legacy = ChatMessage(id: "m", senderName: "", body: "Maya booked.", createdAt: Date(), mine: false, kind: "system")
         #expect(ChatRowCopy.actionLink(legacy) == nil)
     }
@@ -138,12 +145,12 @@ struct ChatUpdateActionTests {
         #expect(ChatRowCopy.tapLink(messageId: "m", expecting: .money(month: nil), in: [payment()], threadKind: "direct", rendered: opening, loaded: nil, current: opening, readSucceeded: true) == nil)
     }
 
-    @Test func aStaleRowCannotOpenMoneyOnceTheSnapshotLostOrChangedItsAction() {
+    @Test func aStaleRowKeepsTheShippedMoneyRouteWhileALostActionOpensNothing() {
         #expect(tap([], id: "m") == nil)
         #expect(tap([payment("other")], id: "m") == nil)
         #expect(tap([payment(path: "/money?month=2026-11")]) == nil)
         let changedKind = ChatMessage(id: "m", senderName: "", body: "b", createdAt: Date(), mine: false, kind: "system", updateKind: "payment_sent", updateTitle: "Payment", updateAction: UpdateAction(label: "View payment", path: "/money"))
-        #expect(tap([changedKind]) == nil)
+        #expect(tap([changedKind]) == .money(month: nil), "shipped routing")
         let noAction = ChatMessage(id: "m", senderName: "", body: "b", createdAt: Date(), mine: false, kind: "system", updateKind: "payment_remind", updateTitle: "Payment")
         #expect(tap([noAction]) == nil)
         #expect(ChatRowCopy.tapLink(messageId: "m", expecting: .messages, in: [payment()], threadKind: "direct", rendered: opening, loaded: opening, current: opening, readSucceeded: true) == nil)

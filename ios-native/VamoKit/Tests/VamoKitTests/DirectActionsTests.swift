@@ -82,13 +82,13 @@ struct DirectActionsTests {
         #expect(DirectChat.actions(thread(kind: "pair", coach: nil, canBlock: true, iBlocked: false)) == [.block, .report])
     }
 
-    @Test func copyTitlesAreTheNameQuestionAndOnlyBlockAndReportAskFirst() {
+    @Test func copyTitlesAskFirstWithReportV3Copy() {
         #expect(DirectActionCopy.label(.block) == "Block" && DirectActionCopy.label(.unblock) == "Unblock" && DirectActionCopy.label(.report) == "Report")
         #expect(DirectActionCopy.title(.block, name: "Alex Rivera") == "Block Alex Rivera?")
-        #expect(DirectActionCopy.title(.report, name: "Alex Rivera") == "Report Alex Rivera?")
-        #expect(DirectActionCopy.title(.unblock, name: "Alex Rivera") == nil)
-        #expect(DirectAction.block.needsConfirmation && DirectAction.report.needsConfirmation && !DirectAction.unblock.needsConfirmation)
-        #expect(DirectActionCopy.done(.block) == "Blocked." && DirectActionCopy.done(.unblock) == "Unblocked." && DirectActionCopy.done(.report) == "Reported. They can’t reach you now.")
+        #expect(DirectActionCopy.title(.report, name: "Alex Rivera") == "Send report?")
+        #expect(DirectActionCopy.title(.unblock, name: "Alex Rivera") == "Unblock Alex Rivera?")
+        #expect(DirectAction.block.needsConfirmation && DirectAction.report.needsConfirmation && DirectAction.unblock.needsConfirmation)
+        #expect(DirectActionCopy.done(.block) == "Blocked." && DirectActionCopy.done(.unblock) == "Unblocked." && DirectActionCopy.done(.report) == "Report sent.")
         #expect(DirectActionCopy.cancel == "Cancel")
     }
 
@@ -229,11 +229,11 @@ struct DirectActionsTests {
         #expect(outcome14)
     }
 
-    @Test func unblockHasNoConfirmationAndRunsDirectly() {
+    @Test func unblockAsksFirstThenRuns() {
         var machine = DirectActionMachine()
-        let outcome15 = (machine.tap(.unblock, available: [.unblock, .report], context: context) == .run(id: 1))
+        let outcome15 = (machine.tap(.unblock, available: [.unblock, .report], context: context) == .confirm(.unblock))
         #expect(outcome15)
-        #expect(machine.confirming == nil && machine.activeID == 1)
+        #expect(machine.confirming == .unblock && machine.activeID == nil)
     }
 
     @Test func anActionTheCurrentStateDoesNotOfferIsRefusedAtTapConfirmAndBegin() {
@@ -246,6 +246,7 @@ struct DirectActionsTests {
         let outcome18 = (machine.confirm(true, available: [.unblock, .report], current: context) == .none && machine.phase == .idle)
         #expect(outcome18)
         _ = machine.tap(.unblock, available: [.unblock, .report], context: context)
+        _ = machine.confirm(true, available: [.unblock, .report], current: context)
         let outcome19 = (machine.begin(id: 1, available: [.block, .report], current: context, cancelled: false) == nil && machine.phase == .idle)
         #expect(outcome19)
     }
@@ -316,17 +317,7 @@ struct DirectActionsTests {
         #expect(machine.phase == .idle && machine.initiating == nil)
     }
 
-    private static let appSources: URL? = {
-        var directory = URL(fileURLWithPath: #filePath)
-        for _ in 0..<4 { directory.deleteLastPathComponent() }
-        let candidate = directory.appendingPathComponent("Vamoverse", isDirectory: true)
-        return FileManager.default.fileExists(atPath: candidate.appendingPathComponent("InboxScreens.swift").path) ? candidate : nil
-    }()
 
-    private static func source(_ name: String) -> String {
-        guard let root = appSources else { return "" }
-        return (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
-    }
 
     private static func section(of text: String, from start: String, to end: String) -> String {
         guard let from = text.range(of: start), let to = text.range(of: end, range: from.upperBound..<text.endIndex) else { return "" }
@@ -334,7 +325,7 @@ struct DirectActionsTests {
     }
 
     @Test(.enabled(if: DirectActionsTests.appSources != nil)) func theSettingsScreenKeepsTheMuteSwitchAddsOnlyTheThreeRowsAndNothingElseCallsThem() {
-        let inbox = Self.source("InboxScreens.swift")
+        let inbox = Self.appSource("InboxScreens.swift")
         let direct = Self.section(of: inbox, from: "private struct DirectSettingsScreen: View {", to: "private struct GroupTitleView: View {")
         for token in ["Toggle(\"Mute\", isOn: Binding(get: { muted }, set: { tap($0) }))", ".accessibilityIdentifier(\"direct.settings.mute\")", "@State private var actions = DirectActionMachine()", "private var available: [DirectAction] { DirectChat.actions(thread) }",
                       "ForEach(available, id: \\.self) { action in", "Button(role: action == .unblock ? nil : .destructive) { startAction(action) } label: {", ".frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)",
@@ -356,7 +347,7 @@ struct DirectActionsTests {
             #expect(inbox.components(separatedBy: command).count - 1 == 1, "\(command) is used once, in Direct Settings")
         }
         for name in ["GroupDetailsScreen.swift", "ChatSearchScreen.swift", "MainTabs.swift", "FamilyScreen.swift"] {
-            let text = Self.source(name)
+            let text = Self.appSource(name)
             for command in [".messagesBlock", ".messagesUnblock", ".messagesReport", "DirectAction"] { #expect(!text.contains(command), "\(name) \(command)") }
         }
         let requests = Self.section(of: inbox, from: "struct RequestsListScreen: View {", to: "struct NewMessageScreen: View {")
@@ -366,7 +357,7 @@ struct DirectActionsTests {
     }
 
     @Test(.enabled(if: DirectActionsTests.appSources != nil)) func moreIsOfferedForAnyEligibleSettingsRowNotOnlyMute() {
-        let inbox = Self.source("InboxScreens.swift")
+        let inbox = Self.appSource("InboxScreens.swift")
         #expect(inbox.contains("if DirectChat.isOneToOne(conversation.thread), !DirectChat.menu(conversation.thread, muted: muteState.value).isEmpty {"))
         #expect(!inbox.contains("DirectChat.hasMuteRow(conversation.thread, muted: muteState.value)"))
     }

@@ -190,11 +190,12 @@ struct EPCardDivider: View {
 
 struct EPGroupedCard<Content: View>: View {
     @ViewBuilder let content: Content
+    var inset: CGFloat = EmeraldPearl.Geometry.sheetPadding
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.cardRadius, style: .continuous)
         VStack(spacing: 0) { content }
-            .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
+            .padding(.horizontal, inset)
             .background(shape.fill(EP.white))
             .clipShape(shape)
             .overlay(shape.strokeBorder(EP.hairline, lineWidth: EmeraldPearl.Geometry.hairline))

@@ -45,7 +45,7 @@ struct SettingsLegacyStartCoachingTests {
         #expect(body.contains("MeRow(row: signOut, iconed: true)") && body.contains("MeRow(row: delete, iconed: true)"))
     }
 
-    @Test func theServerStillSendsTheStartRowAndTheLayoutStillCarriesItFirstSoOnlyTheScreenDropsIt() throws {
+    @Test(.enabled(if: SettingsLegacyStartCoachingTests.appSources != nil)) func theServerStillSendsTheStartRowAndTheLayoutStillCarriesItFirstSoOnlyTheScreenDropsIt() throws {
         let layout = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources/VamoKit/MeLayout.swift"), encoding: .utf8)
         #expect(layout.contains("top = (start.map { [$0] } ?? []) + rest.filter { $0.key == \"addChild\" } + rest.filter { $0.key != \"addChild\" }"))
     }

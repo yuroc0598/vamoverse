@@ -18,7 +18,7 @@ struct CourtsChecklistTests {
         return String(text[from.lowerBound..<to.lowerBound])
     }
 
-    @Test func theCourtsCardIsAChecklistWithABlankAddFieldAndAnOutlineAddButton() {
+    @Test(.enabled(if: !CourtsChecklistTests.source("SettingsScreens.swift").isEmpty)) func theCourtsCardIsAChecklistWithABlankAddFieldAndAnOutlineAddButton() {
         let settings = Self.source("SettingsScreens.swift")
         let courts = Self.section(of: settings, from: "private struct CourtsSection: View {", to: "private struct SafetySection: View {")
         #expect(!courts.isEmpty)

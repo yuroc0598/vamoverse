@@ -19,11 +19,11 @@ struct RestrictedProfileEvidenceTests {
     private var cases: [Case] {
         [
             Case(file: "messages.read.player.contract-direct-open.json", kind: "direct", footer: nil, incomingProfile: alex, incomingName: "Alex Rivera"),
-            Case(file: "messages.read.player.contract-you-blocked.json", kind: "direct", footer: "You blocked Alex Rivera.", incomingProfile: alex, incomingName: "Alex Rivera"),
-            Case(file: "messages.read.player.contract-coach-blocked-you.json", kind: "direct", footer: "Alex Rivera isn’t taking bookings or messages from you.", incomingProfile: alex, incomingName: "Alex Rivera"),
+            Case(file: "messages.read.player.contract-you-blocked.json", kind: "direct", footer: "You blocked Alex Rivera. You can’t message, book or invite each other.", incomingProfile: alex, incomingName: "Alex Rivera"),
+            Case(file: "messages.read.player.contract-coach-blocked-you.json", kind: "direct", footer: "You can’t message Alex Rivera.", incomingProfile: alex, incomingName: "Alex Rivera"),
             Case(file: "messages.read.coach.contract-pair-open.json", kind: "pair", footer: nil, incomingProfile: sam, incomingName: "Sam Okafor"),
             Case(file: "messages.read.hitter.contract-pair-open.json", kind: "pair", footer: nil, incomingProfile: alex, incomingName: "Alex Rivera"),
-            Case(file: "messages.read.coach.contract-pair-you-blocked.json", kind: "pair", footer: "You blocked Sam Okafor.", incomingProfile: sam, incomingName: "Sam Okafor"),
+            Case(file: "messages.read.coach.contract-pair-you-blocked.json", kind: "pair", footer: "You blocked Sam Okafor. You can’t message, book or invite each other.", incomingProfile: sam, incomingName: "Sam Okafor"),
             Case(file: "messages.read.hitter.contract-pair-cant-message.json", kind: "pair", footer: "You can’t message Alex Rivera.", incomingProfile: alex, incomingName: "Alex Rivera"),
             Case(file: "messages.read.coach.contract-pair-cross-block.json", kind: "pair", footer: "You can’t message Sam Okafor.", incomingProfile: sam, incomingName: "Sam Okafor"),
             Case(file: "messages.read.hitter.contract-pair-cross-block.json", kind: "pair", footer: "You can’t message Alex Rivera.", incomingProfile: alex, incomingName: "Alex Rivera"),

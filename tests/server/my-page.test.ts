@@ -96,6 +96,10 @@ describe('My page: a self-only screen for a non-provider', () => {
     expect(matchAppRoute('/settings/business?welcome=1')?.route.screen).toBe('settingsBusiness')
   })
 
+  it('routes /me/my-page/edit to the native MyPageEdit screen', async () => {
+    expect(matchAppRoute('/me/my-page/edit')?.route.screen).toBe('myPageEdit')
+  })
+
   it('offers a confirmed adult parent the same Start coaching, after Edit, to the same setup form, with the Parent label and nothing about the children', async () => {
     const dave = await makeUser('Dave Kim')
     await junior(dave)

@@ -73,8 +73,8 @@ struct EmeraldPearlWiringTests {
         let root = Self.section(of: file, from: "struct EPTabRootScreen<Trailing: View, Controls: View, Content: View>: View {", to: "struct EPPageScreen<Header: View, Content: View>: View {")
         #expect(root.contains(".toolbar(.hidden, for: .navigationBar)"))
         let me = Self.source("MeScreen.swift")
-        let root = Self.section(of: me, from: "struct MeScreen: View {", to: "@MainActor")
-        #expect(!root.contains(".navigationBarTitleDisplayMode("))
+        let meRoot = Self.section(of: me, from: "struct MeScreen: View {", to: "@MainActor")
+        #expect(!meRoot.contains(".navigationBarTitleDisplayMode("))
     }
 
     @Test(.enabled(if: EmeraldPearlWiringTests.appSources != nil)) func controlStylesResolveTheirColorsFromTheSurfaceThroughTheSpec() {

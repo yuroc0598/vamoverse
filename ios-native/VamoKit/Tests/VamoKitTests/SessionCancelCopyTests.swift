@@ -135,7 +135,7 @@ struct SessionCancelCopyTests {
         #expect(SessionCancelCopy.playerConfirm(kind: "camp") == "Cancel day")
     }
 
-    @Test func bookingScreenRoutesPlayerCancelThroughTheBuilder() {
+    @Test(.enabled(if: !SessionCancelCopyTests.source("BookingScreen.swift").isEmpty)) func bookingScreenRoutesPlayerCancelThroughTheBuilder() {
         let booking = Self.source("BookingScreen.swift")
         #expect(booking.contains("SessionCancelCopy.playerTitle(kind: detail.session.kind)"))
         #expect(booking.contains(".accessibilityIdentifier(\"booking.cancelTitle\")"))

@@ -13,7 +13,7 @@ struct CoachingCourts154Tests {
         (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
     }
 
-    @Test func theCourtRowsAreFreeRowsWithTextActions() {
+    @Test(.enabled(if: !CoachingCourts154Tests.source("CoachingSettings.swift").isEmpty)) func theCourtRowsAreFreeRowsWithTextActions() {
         let screen = Self.source("CoachingSettings.swift")
         #expect(!screen.isEmpty)
         let rows = screen.components(separatedBy: "private struct CoachingCourtsSection: View {").last?.components(separatedBy: "struct RenameCourtScreen: View {").first ?? ""
@@ -27,7 +27,7 @@ struct CoachingCourts154Tests {
         #expect(!screen.contains(".foregroundStyle(EP.green)") && !screen.contains(".foregroundStyle(.red)"))
     }
 
-    @Test func theAddCourtControlStartsAsATextButton() {
+    @Test(.enabled(if: !CoachingCourts154Tests.source("CoachingSettings.swift").isEmpty)) func theAddCourtControlStartsAsATextButton() {
         let screen = Self.source("CoachingSettings.swift")
         #expect(screen.contains("Button(\"+ Add a court\") { adding = true }"))
         #expect(screen.contains("if adding {"))

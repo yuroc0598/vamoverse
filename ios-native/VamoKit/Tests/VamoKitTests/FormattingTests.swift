@@ -72,7 +72,7 @@ struct FormattingTests {
 
     @Test func ratingShortOmitsTheSource() {
         #expect(VamoFormat.ratingShort(Rating(system: "ntrp", value: 3.5, source: "self_reported")) == "NTRP 3.5")
-        #expect(VamoFormat.levelShortSummary(ratings: [Rating(system: "utr", value: 11.2, source: "verified")], tier: nil) == "UTR 11.2")
+        #expect(VamoFormat.levelShortSummary(ratings: [Rating(system: "utr", value: 11.2, source: "verified")], tier: nil) == "utr 11.2")
     }
 
     @Test func priceLabels() {

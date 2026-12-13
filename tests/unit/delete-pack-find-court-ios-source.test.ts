@@ -31,11 +31,12 @@ describe('delete pack (278)', () => {
 })
 
 describe('settings home-courts find sheet (285)', () => {
-  it('add opens the shared find sheet and reloads on save', () => {
+  it('add uses the inline courts form and reloads on save', () => {
     const settings = app('SettingsScreens.swift')
-    expect(settings).toContain('Button("+ Add a court") { finding = true }')
-    expect(settings).toContain('FindCourtSheet(scope: "settings"')
-    expect(settings).toContain('accessibilityIdentifier("courts.find")')
-    expect(settings).not.toContain('identifier: "courts.name"')
+    expect(settings).toContain('FormField("Add a court"')
+    expect(settings).toContain('identifier: "courts.name"')
+    expect(settings).toContain('Button("Add court", action: add)')
+    expect(settings).toContain('await reload()')
+    expect(settings).not.toContain('FindCourtSheet(scope: "settings"')
   })
 })

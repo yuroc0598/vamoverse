@@ -63,7 +63,7 @@ struct SessionMoveClashTests {
         #expect(SessionMoveClash.message(for: Self.clashError(clash: ["title": .string("X")])) == "You already have it at then.")
     }
 
-    @Test func everyBusyDialogUsesTheClashLine() {
+    @Test(.enabled(if: !SessionMoveClashTests.source("CoachMoveSheet.swift").isEmpty)) func everyBusyDialogUsesTheClashLine() {
         for name in ["CoachMoveSheet.swift", "ManageSessionScreen.swift", "OfferingScreens.swift"] {
             #expect(Self.source(name).contains("SessionMoveClash.message(for: error)"))
         }

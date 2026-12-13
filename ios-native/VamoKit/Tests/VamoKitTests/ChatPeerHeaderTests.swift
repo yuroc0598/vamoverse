@@ -185,8 +185,8 @@ struct ChatPeerHeaderTests {
 
     @Test func restrictedAndBlockedThreadsKeepTheServerFooterAndTheSameHeaderEligibility() throws {
         let expected: [(String, String, ChatPeerHeader.Action)] = [
-            ("messages.read.player.peer-you-blocked.json", "You blocked Alex Rivera.", .provider(slug: alexSlug)),
-            ("messages.read.player.peer-coach-blocked-you.json", "Alex Rivera isn’t taking bookings or messages from you.", .provider(slug: alexSlug)),
+            ("messages.read.player.peer-you-blocked.json", "You blocked Alex Rivera. You can’t message, book or invite each other.", .provider(slug: alexSlug)),
+            ("messages.read.player.peer-coach-blocked-you.json", "You can’t message Alex Rivera.", .provider(slug: alexSlug)),
             ("messages.read.coach.peer-cant-message.json", "You can’t message Maya Chen.", .inert),
             ("messages.read.hitter.peer-pair-cross-block.json", "You can’t message Alex Rivera.", .provider(slug: alexSlug)),
         ]

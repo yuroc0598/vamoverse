@@ -38,7 +38,7 @@ import { MAX_ORDER_PLAYERS, orderSummary } from '../payments/orders'
 import { registrationPath } from './links'
 import {
   admitRegistration, cancelEventDay, cancelInvite, cancelRegistration, cancelSignupDay, cancelWholeEvent, getRegistration, holdEventPhoneInvite, inviteToOption, moveRegistration, playerForVerifiedPhone, promoteEventWaitlist, moveTargets, register, registerOrder, registrationView, removeRegistration, remindInvite,
-  requireRegistration, settleOutside, unsettleOutside, changeRegistrationPaidMethod, markRegistrationNotPaid, withdrawRegistration, type DirectRefund, type SignupDayCancelOutcome,
+  requireRegistration, settleOutside, unsettleOutside, changeRegistrationPaidMethod, markRegistrationNotPaid, withdrawRegistration, type DirectRefund, type SignupDayCancelOutcome, deliverWaitingEvents,
 } from './registrations'
 import { attendanceFor, listRegistrations, markAttendance, myRegistrations, registrationAccess, registrationDetail, registrationsCsv, remindRegistration, rosterSpots } from './signups'
 import { markRegistrationSent, registrationRefundSent } from './sent'
@@ -201,6 +201,18 @@ export const eventCommands = {
         const flipped = await t.query<{ title: string; audience: string; providerId: string }>(
           `UPDATE events SET status = 'published', published_at = now(), updated_at = now() WHERE id = $1 AND status = 'draft' RETURNING title, audience, creator_provider_id AS "providerId"`, [id])
         if (!flipped.length) return null
+        // Attach-on-publish flush: phone invites held while the camp was a
+        // draft never delivered at join time. Deliver now through the same
+        // neutral claim logic (blocked pairs/providers get 0 rows, silently;
+        // re-publish is a no-op since the flip only fires once).
+        const waiting = await t.query<{ inviteId: string; userId: string }>(
+          `SELECT DISTINCT w.invite_id AS "inviteId", u.id AS "userId" FROM event_phone_invites w
+           JOIN client_invites i ON i.id = w.invite_id
+           JOIN users u ON u.phone = i.phone AND u.phone_verified_at IS NOT NULL
+           WHERE w.event_id = $1 AND w.delivered_at IS NULL`, [id])
+        for (const wrow of waiting) {
+          await deliverWaitingEvents(t, flipped[0].providerId, wrow.userId, [wrow.inviteId])
+        }
         return createThreadRowsInTx(t, { kind: 'event', providerId: flipped[0].providerId, title: flipped[0].title, audience: flipped[0].audience, column: 'event_id', value: id })
       })
       if (threadId) await settleAliases(threadId)

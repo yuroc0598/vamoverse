@@ -471,6 +471,6 @@ describe('the private Reply to the coach', () => {
     const { threadId: direct } = await w.as(w.dave)('messages.start', { providerId: w.coach.providerId! })
     await w.as(w.coach)('messages.block', { threadId: direct })
     await expect(w.as(w.dave)('messages.read', { threadId: w.threadId })).rejects.toMatchObject({ code: 'not_found' })
-    await expect(w.as(w.dave)('messages.start', { providerId: w.coach.providerId! })).rejects.toMatchObject({ code: 'forbidden', message: 'Alex Rivera isn’t taking bookings or messages from you.' })
+    await expect(w.as(w.dave)('messages.start', { providerId: w.coach.providerId! })).rejects.toMatchObject({ code: 'forbidden', message: 'This isn’t available right now.', details: { reason: 'blocked_pair' } })
   })
 })

@@ -51,8 +51,8 @@ struct BlockFormTests {
         #expect(BlockCopy.subtitle(date: "2026-12-04") == "Fri, Dec 4. People can’t book you then." && BlockCopy.subtitle(date: "nope") == nil)
         #expect(BlockCopy.repeatSummary(date: "2026-12-04", until: nil) == "Every Friday. No end date.")
         #expect(BlockCopy.repeatSummary(date: "2026-12-04", until: "2027-02-12") == "Every Friday until Fri, Feb 12.")
-        #expect(BlockCopy.weekly(date: "2026-12-04", until: nil) == "Every Friday. No end date. My page skips it.")
-        #expect(BlockCopy.weekly(date: "2026-12-06", until: "2027-03-14") == "Every Sunday until Sun, Mar 14. My page skips it.")
+        #expect(BlockCopy.weekly(date: "2026-12-04", until: nil) == "Every Friday. No end date. Your page skips it.")
+        #expect(BlockCopy.weekly(date: "2026-12-06", until: "2027-03-14") == "Every Sunday until Sun, Mar 14. Your page skips it.")
         #expect(BlockCopy.repeatSummary(date: "2026-12-04", until: "bad") == nil && BlockCopy.repeatSummary(date: "bad", until: nil) == nil)
         let weekdays = (0..<7).compactMap { BlockCopy.repeatSummary(date: CivilDate.add("2026-12-06", days: $0)!, until: nil) }
         #expect(weekdays == ["Every Sunday. No end date.", "Every Monday. No end date.", "Every Tuesday. No end date.", "Every Wednesday. No end date.", "Every Thursday. No end date.", "Every Friday. No end date.", "Every Saturday. No end date."])

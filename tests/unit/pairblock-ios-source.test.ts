@@ -33,7 +33,7 @@ describe('pairwise block surfaces', () => {
   });
   it('page controls disable at 40% (tap audit)', () => {
     expect(provider).toContain('.opacity(pairBlocked ? 0.4 : 1)');
-    expect(provider).toContain('packRow(pack, pairBlocked: pairBlocked)');
+    expect(provider).toContain('packRow(pack, pairBlocked: pairBlocked || (capabilities.enabled(.reportV3) && PairBlocked(pack.blocked).isBlocked))');
   });
   it('neutral write toast helper', () => {
     expect(kit).toContain('You can’t book \\(name).');

@@ -58,7 +58,12 @@ struct GroupPostingNoticeTests {
         #expect(oneToOne.count >= 20)
         for item in oneToOne {
             let text = item.conversation.thread.cantSend
-            let expected: DirectChat.Footer = text.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }.map(DirectChat.Footer.restricted) ?? .composer
+            let expected: DirectChat.Footer
+            if item.conversation.thread.pairBlocked == true {
+                expected = .restricted("You reported \(item.conversation.thread.title). You can't message, book or invite each other.")
+            } else {
+                expected = text.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }.map(DirectChat.Footer.restricted) ?? .composer
+            }
             #expect(DirectChat.footer(item.conversation.thread) == expected, "\(item.file)")
         }
         #expect(oneToOne.contains { DirectChat.footer($0.conversation.thread) != .composer })

@@ -23,6 +23,7 @@ struct PackPayTests {
     @Test func theDoneMessagePrefersTheServerConfirmation() {
         #expect(PackPay.doneMessage(method: "venmo", coachFirst: "Alex", amountCents: 80000, serverMessage: "Paid.") == "Paid.")
         #expect(PackPay.doneMessage(method: "cash", coachFirst: "Alex", amountCents: 80000, serverMessage: nil) == "Done. Pay Alex $800 at the court.")
+        #expect(PackPay.doneMessage(method: "card", coachFirst: "Alex", amountCents: 80000, serverMessage: nil) == "Paid. Alex is told.")
         #expect(PackPay.doneMessage(method: "zelle", coachFirst: "Sam", amountCents: 27500, serverMessage: "  ") == "Thanks. Sam is told you sent $275.")
         #expect(PackPay.doneMessage(method: nil, coachFirst: "Sam", amountCents: 27500, serverMessage: nil) == "Thanks. Sam is told you sent $275.")
     }

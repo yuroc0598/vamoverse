@@ -39,14 +39,14 @@ describe('report-pair invite gate (rule 3)', () => {
       .rejects.toMatchObject({ details: expect.objectContaining({ reason: 'blocked_pair' }) })
   })
 
-  it('bookings.invite keeps the existing copy for a plain block', async () => {
+  it('bookings.invite refuses a plain block with the same neutral blocked_pair (sweep supersedes the old named copy)', async () => {
     const alex = await makeProvider('Alex Rivera', { coaching: true })
     const maya = await makeUser('Maya Chen')
     await as(maya)('clients.join', { code: await inviteCode(alex) })
     await db.query(`INSERT INTO user_blocks (blocker_user_id, blocked_user_id) VALUES ($1, $2)`, [maya.userId, alex.userId])
     const player = (await db.query<{ id: string }>(`SELECT id FROM players WHERE user_id = $1`, [maya.userId]))[0]
     await expect(as(alex)('bookings.invite', { sessionId: await sessionFor(alex), playerId: player.id }))
-      .rejects.toMatchObject({ details: expect.objectContaining({ reason: 'blocked' }) })
+      .rejects.toMatchObject({ code: 'forbidden', message: 'This isn’t available right now.', details: expect.objectContaining({ reason: 'blocked_pair' }) })
   })
 
   it('unblock restores bookings.invite (report stays, gate passes)', async () => {

@@ -9,7 +9,7 @@ beforeEach(resetDb)
 
 const command = 'messages.start'
 const unavailable = { code: 'conflict', details: { reason: 'no_reachable_adult' } }
-const blocked = { code: 'forbidden', details: { reason: 'blocked' } }
+const blocked = { code: 'forbidden', details: { reason: 'blocked_pair' } }
 const outOfScope = { code: 'bad_request', details: { reason: 'not_a_hitting_request' } }
 const stale = { code: 'conflict', details: { reason: 'request_not_pending' } }
 

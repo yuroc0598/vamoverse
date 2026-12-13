@@ -88,4 +88,23 @@ describe('bookings.invitePhone (one-time only)', () => {
     expect(row.name).toBe('+14155550105')
     await as(w.coach)('clients.removeInvite', { inviteId: (done as { inviteId: string }).inviteId })
   })
+
+  it('second distinct-number invite to one session is a neutral 409, nothing written', async () => {
+    const w = await clinicWorld()
+    const first = await as(w.coach)('bookings.invitePhone', { sessionId: w.sessionId, phone: '+14155550105', name: 'Sam' })
+    await expect(as(w.coach)('bookings.invitePhone', { sessionId: w.sessionId, phone: '+14155550106', name: 'Pat' }))
+      .rejects.toMatchObject({ code: 'conflict', details: { reason: 'phone_already_invited' } })
+    const rows = await db.query<{ n: string }>(`SELECT COUNT(*)::int AS n FROM offering_phone_invites`)
+    expect(rows[0].n).toBe(1)
+    expect((first as { inviteId: string }).inviteId).toMatch(/^inv_/)
+  })
+
+  it('same-number re-invite is idempotent (200, one row, no duplicate lesson)', async () => {
+    const w = await clinicWorld()
+    const first = await as(w.coach)('bookings.invitePhone', { sessionId: w.sessionId, phone: '+14155550105', name: 'Sam' })
+    const again = await as(w.coach)('bookings.invitePhone', { sessionId: w.sessionId, phone: '+14155550105', name: 'Sam' })
+    expect((again as { inviteId: string }).inviteId).toBe((first as { inviteId: string }).inviteId)
+    const rows = await db.query<{ n: string }>(`SELECT COUNT(*)::int AS n FROM offering_phone_invites`)
+    expect(rows[0].n).toBe(1)
+  })
 })

@@ -813,10 +813,8 @@
     "messageCopy": {
       "removedStudent": "You can message {coach} again once you book with them.",
       "removedByCoach": "{name} isn’t on your client list anymore.",
-      "blocked": "{coach} isn’t taking bookings or messages from you.",
-      "youBlocked": "You blocked {name}.",
+      "youBlocked": "You blocked {name}. You can’t message, book or invite each other.",
       "cantMessage": "You can’t message {name}.",
-      "cantInvite": "You can’t book or invite {name}.",
       "pairBlocked": "This isn’t available right now.",
       "announcement": "Only {coach} can post here. Your reply goes to them privately.",
       "leaveBooked": "You can leave once you’re not booked in it.",

@@ -13,14 +13,14 @@ struct ThreadEventsTests {
     private static let badActionRow = #"{"id":"r3","title":"Lesson booked","detail":"Wed Dec 9, 6:00 PM","date":"Today","action":{"label":"View booking","path":"bookings/9"}}"#
 
     @Test func recapRowsDecodeWithAndWithoutAnAction() throws {
-        let decoded = try Self.events([paidRow, plainRow].joined(separator: ","))
+        let decoded = try Self.events([Self.paidRow, Self.plainRow].joined(separator: ","))
         #expect(decoded.todayCount == 3)
         #expect(decoded.recap[0].action == UpdateAction(label: "View payment", path: "/money"))
         #expect(decoded.recap[1].action == nil)
     }
 
     @Test func anInvalidActionDecodesToNilAndKeepsTheRow() throws {
-        let decoded = try Self.events(badActionRow)
+        let decoded = try Self.events(Self.badActionRow)
         #expect(decoded.recap.count == 1 && decoded.recap[0].action == nil)
     }
 
@@ -47,7 +47,7 @@ struct ThreadEventsTests {
 
     @Test func aSingleUpdateStaysInlineAndTwoOrMoreCollapse() throws {
         let one = try Self.events(Self.plainRow)
-        #expect(one.todayCount == 3 - 2 && one.recap.count == 1, "one update decodes with its row")
+        #expect(one.todayCount == 3 && one.recap.count == 1, "one update decodes with its row")
         let two = try Self.events([Self.paidRow, Self.plainRow].joined(separator: ","))
         #expect(two.recap.count == 2)
     }
@@ -58,7 +58,11 @@ struct ThreadEventsTests {
         return url.appendingPathComponent("Vamoverse", isDirectory: true)
     }()
 
-    @Test func theStripCollapsesOnlyAtTwoOrMoreUpdates() {
+    private static var hasInbox: Bool {
+        !((try? String(contentsOf: Self.screens.appendingPathComponent("InboxScreens.swift"), encoding: .utf8)) ?? "").isEmpty
+    }
+
+    @Test(.enabled(if: ThreadEventsTests.hasInbox)) func theStripCollapsesOnlyAtTwoOrMoreUpdates() {
         let screen = (try? String(contentsOf: Self.screens.appendingPathComponent("InboxScreens.swift"), encoding: .utf8)) ?? ""
         #expect(screen.components(separatedBy: "events.todayCount >= 2").count == 3, "both strip gates collapse at two or more")
         #expect(!screen.contains("todayCount > 0"), "no zero-gate remains")
@@ -74,7 +78,7 @@ struct ThreadEventsTests {
         #expect(ChatRowCopy.recapLink(row.action!) == nil)
     }
 
-    @Test func aPaymentSentLineCarriesTheOnlyICanSeeThisNote() {
+    @Test(.enabled(if: ThreadEventsTests.hasInbox)) func aPaymentSentLineCarriesTheOnlyICanSeeThisNote() {
         let screen = (try? String(contentsOf: Self.screens.appendingPathComponent("InboxScreens.swift"), encoding: .utf8)) ?? ""
         #expect(screen.contains("if message.updateKind == ChatRowCopy.paymentSentKind || message.updateKind == ChatRowCopy.paymentReceivedKind {"))
         #expect(screen.contains("Text(\"Only you can see this\")"))

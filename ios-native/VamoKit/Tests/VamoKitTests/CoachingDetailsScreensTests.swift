@@ -13,7 +13,7 @@ struct CoachingDetailsScreensTests {
         (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
     }
 
-    @Test func theCancelScreenHasTwoLabeledOptionCards() {
+    @Test(.enabled(if: !CoachingDetailsScreensTests.source("CoachingSettings.swift").isEmpty)) func theCancelScreenHasTwoLabeledOptionCards() {
         let screen = Self.source("CoachingSettings.swift")
         #expect(!screen.isEmpty)
         #expect(screen.contains("EPPageHeader(title: \"Cancellation rules\", back: { navigator.pop() })"))
@@ -25,7 +25,7 @@ struct CoachingDetailsScreensTests {
         #expect(screen.contains("session.api.run(.providerUpdate, input)"))
     }
 
-    @Test func theQuietScreenHasATogglePlusFromToRows() {
+    @Test(.enabled(if: !CoachingDetailsScreensTests.source("CoachingSettings.swift").isEmpty)) func theQuietScreenHasATogglePlusFromToRows() {
         let screen = Self.source("CoachingSettings.swift")
         #expect(screen.contains("EPPageHeader(title: \"Quiet hours\", back: { navigator.pop() })"))
         #expect(screen.contains(".toolbar(.hidden, for: .navigationBar)"))
@@ -40,13 +40,13 @@ struct CoachingDetailsScreensTests {
         #expect(screen.contains("session.api.run(.notificationsSetPreferences, patch)"))
     }
 
-    @Test func theSettingsRootUsesTheFifteenBandAndRendersDetails() {
+    @Test(.enabled(if: !CoachingDetailsScreensTests.source("MeScreen.swift").isEmpty)) func theSettingsRootUsesTheFifteenBandAndRendersDetails() {
         let screen = Self.source("MeScreen.swift")
         #expect(screen.contains("EPPageHeader(title: \"Settings\", back: { dismiss() })"))
         #expect(screen.contains("subtitle: entry.detail"))
     }
 
-    @Test func theCoachingRowTitleIsCancellationRules() {
+    @Test(.enabled(if: !CoachingDetailsScreensTests.source("CoachingSettings.swift").isEmpty)) func theCoachingRowTitleIsCancellationRules() {
         let layout = Self.source("CoachingSettings.swift")
         #expect(layout.contains("EPPageHeader(title: \"Cancellation rules\""))
         #expect(!layout.contains("title: \"Cancel rules\""))

@@ -52,7 +52,8 @@ struct AvailabilityGapTests {
         #expect(!value.unchanged && value.read.gapMinutes == 30 && value.read.revision == 8)
         let hoisted2 = try (try result(gap: 15, revision: 8, unchanged: true).unchanged)
         #expect(hoisted2)
-        #expect(throws: (any Error).self) { try JSONDecoder().decode(AvailabilityGapResult.self, from: Data(self.readJSON(gap: 15, revision: 8).utf8)) }
+        let badData = Data(self.readJSON(gap: 15, revision: 8).utf8)
+        #expect(throws: (any Error).self) { try JSONDecoder().decode(AvailabilityGapResult.self, from: badData) }
         #expect(throws: (any Error).self) { try JSONDecoder().decode(AvailabilityGapResult.self, from: Data(#"{"unchanged":true}"#.utf8)) }
     }
 

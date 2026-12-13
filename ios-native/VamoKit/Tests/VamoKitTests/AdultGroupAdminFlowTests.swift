@@ -89,7 +89,7 @@ struct AdultGroupAdminFlowTests {
         #expect(same == nil)
         let change = flow.beginPosting(.adminOnly, state: state)
         #expect(change?.action == .setPosting(.adminOnly))
-        #expect(AdultGroupPosting.everyone.label == "Everyone" && AdultGroupPosting.adminOnly.label == "Only me")
+        #expect(AdultGroupPosting.everyone.label == "Everyone" && AdultGroupPosting.adminOnly.label == "Only you")
         var other = AdultGroupAdminFlow()
         let member = other.beginPosting(.adminOnly, state: Self.state(admin: false))
         #expect(member == nil)

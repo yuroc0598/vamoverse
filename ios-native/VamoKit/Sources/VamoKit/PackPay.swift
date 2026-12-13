@@ -11,6 +11,7 @@ public enum PackPay {
         if let serverMessage, !serverMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return serverMessage }
         let amount = VamoFormat.money(amountCents)
         if method == "cash" { return "Done. Pay \(coachFirst) \(amount) at the court." }
+        if method == "card" { return "Paid. \(coachFirst) is told." }
         return "Thanks. \(coachFirst) is told you sent \(amount)."
     }
 }

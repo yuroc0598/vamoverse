@@ -11,7 +11,7 @@ import { COACH_OWED_SQL, OWED_AMOUNT_SQL, PLAYER_OWES_SQL, UPCOMING_UNPAID_SQL }
 import { unclaimedSql } from '../payments/direct'
 import { REG_OPEN_SQL, REG_OWED_SQL } from '../events/events'
 import { newId } from '../../ids'
-import { requireNotBlocked, requirePairNotBlocked, providerUserId, pairBlockState, type PairBlockState } from './blocks'
+import { isBlocked, requireNotBlocked, requirePairNotBlocked, providerUserId, pairBlockState, type PairBlockState } from './blocks'
 import { reportV3Enabled } from '../app/commands'
 import { postJoined } from '../messaging/system'
 import { connectClient } from '../connections/connections'
@@ -449,6 +449,14 @@ export async function joinCrew(db: Db, actor: Actor, code: string, playerId?: st
     `SELECT pr.id, u.display_name AS "displayName" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE pr.invite_code = $1`, [code])
   if (!provider) throw fail.forbidden(MESSAGE_COPY.needsInvite)
   const player = await requireManagedPlayer(db, actor, playerId ?? actor.playerId)
+  // Claim-time no-reveal (CTO): a provider block refuses with the exact
+  // neutral pair payload — same status, shape, reason and copy. Pre-check
+  // (not catch) because requireNotBlocked carries no reason details, and the
+  // shared named copy stays untouched for every other surface. Flag-gated so
+  // OFF stays exact 6.5.
+  if (reportV3Enabled() && await isBlocked(db, provider.id, actor.userId)) {
+    throw fail.forbidden(MESSAGE_COPY.pairBlocked, { reason: 'blocked_pair' })
+  }
   await requireNotBlocked(db, provider.id, actor.userId)
   if (reportV3Enabled()) await requirePairNotBlocked(db, actor.userId, await providerUserId(db, provider.id))
   const existing = await maybeOne<{ status: string }>(db, `SELECT status FROM clients WHERE provider_id = $1 AND player_id = $2`, [provider.id, player.id])

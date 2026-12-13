@@ -279,6 +279,9 @@ export const bookingCommands = {
     run: async ({ actor, db }, { bookingId, sessionId, token }) => {
       const booking = await requirePlayerSide(db, actor, bookingId, token, 'pick another time')
       await requireNotBlocked(db, booking.providerId, booking.bookedByUserId)
+      if (reportV3Enabled()) {
+        await requirePairNotBlocked(db, booking.bookedByUserId, await providerUserId(db, booking.providerId))
+      }
       return tx((t) => moveToTime(t, bookingId, sessionId))
     },
   }),
@@ -475,9 +478,9 @@ export const bookingCommands = {
       if (account?.userId && reportV3Enabled()) await requirePairNotBlocked(db, actor.userId, account.userId)
       const connected = account && !blocked ? await isConnected(db, actor.userId, account.userId!) : false
       const inviteId = await tx(async (t) => {
-        const held = await holdForPhone(t, actor.providerId, offering.id, phone, label, connected)
-        if (connected && account) await inviteToLessons(t, offering, { ...account, displayName: label }, [sessionId], true)
-        return held
+        const { inviteId, fresh } = await holdForPhone(t, actor.providerId, offering.id, phone, label, connected)
+        if (fresh && connected && account) await inviteToLessons(t, offering, { ...account, displayName: label }, [sessionId], true)
+        return inviteId
       })
       if (!connected) await textInvite(db, inviteId, account?.userId ?? null)
       return { inviteId, seriesScoped: false as const }

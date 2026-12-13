@@ -11,9 +11,9 @@ export async function isBlocked(db: Db, providerId: string, userId: string): Pro
 
 export async function requireNotBlocked(db: Db, providerId: string, userId: string): Promise<void> {
   if (!(await isBlocked(db, providerId, userId))) return
-  const coach = await maybeOne<{ name: string }>(db,
-    `SELECT u.display_name AS name FROM providers pr JOIN users u ON u.id = pr.user_id WHERE pr.id = $1`, [providerId])
-  throw fail.forbidden(MESSAGE_COPY.blocked.replace('{coach}', coach?.name ?? ''))
+  // Neutrality sweep: identical neutral refusal for every block kind. The
+  // coach-naming copy is retired from refusals (banner case included).
+  throw fail.forbidden(MESSAGE_COPY.pairBlocked, { reason: 'blocked_pair' })
 }
 
 const FAMILY_SQL = (col: string, player: string) =>
@@ -44,10 +44,10 @@ export async function block(t: Db, providerId: string, userId: string): Promise<
 
 export async function requireCanReach(db: Db, providerId: string, userId: string): Promise<void> {
   await requireNotBlocked(db, providerId, userId)
-  const row = await maybeOne<{ name: string }>(db,
-    `SELECT u.display_name AS name FROM providers pr JOIN user_blocks ub ON (ub.blocker_user_id = pr.user_id AND ub.blocked_user_id = $2) OR (ub.blocker_user_id = $2 AND ub.blocked_user_id = pr.user_id)
-     JOIN users u ON u.id = $2 WHERE pr.id = $1 LIMIT 1`, [providerId, userId])
-  if (row) throw fail.forbidden(MESSAGE_COPY.cantInvite.replace('{name}', row.name), { reason: 'blocked' })
+  const row = await maybeOne<{ y: number }>(db,
+    `SELECT 1 AS y FROM providers pr JOIN user_blocks ub ON (ub.blocker_user_id = pr.user_id AND ub.blocked_user_id = $2) OR (ub.blocker_user_id = $2 AND ub.blocked_user_id = pr.user_id)
+     WHERE pr.id = $1 LIMIT 1`, [providerId, userId])
+  if (row) throw fail.forbidden(MESSAGE_COPY.pairBlocked, { reason: 'blocked_pair' })
 }
 
 export async function eitherBlocked(db: Db, a: string, b: string): Promise<boolean> {
@@ -77,8 +77,10 @@ export async function requireReportPairNotBlocked(db: Db, a: string, b: string):
   const row = await maybeOne(db,
     `SELECT 1 FROM message_reports r
      WHERE ((r.reporter_user_id = $1 AND r.reported_user_id = $2) OR (r.reporter_user_id = $2 AND r.reported_user_id = $1))
-       AND EXISTS (SELECT 1 FROM user_blocks ub
-         WHERE (ub.blocker_user_id = $1 AND ub.blocked_user_id = $2) OR (ub.blocker_user_id = $2 AND ub.blocked_user_id = $1))`,
+       AND (EXISTS (SELECT 1 FROM user_blocks ub
+         WHERE (ub.blocker_user_id = $1 AND ub.blocked_user_id = $2) OR (ub.blocker_user_id = $2 AND ub.blocked_user_id = $1))
+         OR EXISTS (SELECT 1 FROM provider_blocks pb JOIN providers pr ON pr.id = pb.provider_id
+           WHERE (pr.user_id = $1 AND pb.user_id = $2) OR (pr.user_id = $2 AND pb.user_id = $1)))`,
     [a, b])
   if (row) throw fail.forbidden(MESSAGE_COPY.pairBlocked, { reason: 'blocked_pair' })
 }
