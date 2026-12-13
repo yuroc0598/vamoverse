@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { MoneyLedgerRowView } from '@/app/(app)/money/money-ledger-row'
 import { daysFromToday } from '@/lib/time'
 import { ledgerRowHref } from '@/lib/ledger-link'
 import { matchAppRoute } from '@/lib/app-routes'
@@ -79,5 +82,20 @@ describe('money.ledger rows and the detail pages they can open', () => {
   it('purchase and payment rows have no detail page', () => {
     expect(ledgerRowHref({ kind: 'purchase', ref: 'pkg_1' })).toBeNull()
     expect(ledgerRowHref({ kind: 'payment', ref: 'pay_1' })).toBeNull()
+  })
+
+  it('a focused ledger row carries its ref, highlight and current marker; others carry only the ref', () => {
+    const row = {
+      ref: 'bkg_1', person: 'Alex', what: 'Private lesson', photoUrl: null, dateText: 'Dec 1', method: null,
+      label: 'x', amountText: '$90', remindedText: null, actions: [], destination: null,
+    } as never
+    const reload = async () => {}
+    const html = renderToStaticMarkup(createElement(MoneyLedgerRowView, { row, isPending: true, reload, focused: true }))
+    expect(html).toContain('data-ledger-ref="bkg_1"')
+    expect(html).toContain('aria-current="true"')
+    expect(html).toContain('bg-emerald-pearl-pearl-white')
+    const plain = renderToStaticMarkup(createElement(MoneyLedgerRowView, { row, isPending: true, reload }))
+    expect(plain).toContain('data-ledger-ref="bkg_1"')
+    expect(plain).not.toContain('aria-current')
   })
 })

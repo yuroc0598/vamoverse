@@ -12,13 +12,13 @@ struct AgendaChipBar: View {
             AgendaFlow {
                 ForEach(scope.chips, id: \.key) { chip in
                     Button { choice.pick(chip.key, in: scope) } label: { chipLabel(chip).agendaChipLook(selected: selected == chip.key, minHeight: minHeight) }
+                        .accessibilityLabel(chip.label)
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(selected == chip.key ? .isSelected : [])
                         .accessibilityIdentifier("calendar.chip.\(chip.key)")
                 }
             }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Show")
             .accessibilityIdentifier("calendar.chips")
         }
     }

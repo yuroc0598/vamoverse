@@ -78,7 +78,6 @@ private struct MyPageTopBar: View {
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(scheme == .light ? Color(red: 0.91, green: 0.965, blue: 0.937) : Color.clear))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -121,6 +120,10 @@ private struct MyPageEditRow: View {
     let removeLabel: String
     let editId: String
     let removeId: String
+    var rowMinHeight: CGFloat? = nil
+    var rowVPadding: CGFloat = 18
+    var rowHPadding: CGFloat = 14
+    var fillHeight: Bool = false
 
     var body: some View {
         HStack {
@@ -130,22 +133,25 @@ private struct MyPageEditRow: View {
                     Text(sub).font(.footnote).foregroundStyle(CalendarMutedStyle())
                 }
             }
+            .frame(minHeight: rowMinHeight)
             Spacer(minLength: 8)
             if let onEdit {
                 Button(MyPageEditCopy.edit, action: onEdit)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(EP.green)
                     .accessibilityIdentifier(editId)
+                    .frame(maxHeight: fillHeight ? .infinity : nil)
             }
             if let onRemove {
                 Button(removeLabel, action: onRemove)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Color(red: 0.655, green: 0.125, blue: 0.176))
                     .accessibilityIdentifier(removeId)
+                    .frame(maxHeight: fillHeight ? .infinity : nil)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 18)
+        .padding(.horizontal, rowHPadding)
+        .padding(.vertical, rowVPadding)
     }
 }
 
@@ -407,14 +413,14 @@ private struct CoachMyPageEdit: View {
     @ViewBuilder
     private func courtRows(courts: [Court], reload: @escaping @MainActor () async -> Void) -> some View {
         ForEach(Array(courts.enumerated()), id: \.element.id) { index, court in
-            if index > 0 { Divider().padding(.leading, 14) }
+            if index > 0 { Divider() }
             MyPageEditRow(title: court.name, sub: nil,
                 onEdit: { renameCourt = court },
                 onRemove: { Task { await removeCourt(court, reload: reload) } },
                 removeLabel: MyPageEditCopy.remove,
-                editId: "mypageEdit.courtEdit.\(court.id)", removeId: "mypageEdit.courtRemove.\(court.id)")
+                editId: "mypageEdit.courtEdit.\(court.id)", removeId: "mypageEdit.courtRemove.\(court.id)",
+                rowMinHeight: 28, rowVPadding: 8, rowHPadding: 12, fillHeight: true)
         }
-        if !courts.isEmpty { Divider().padding(.leading, 14) }
         Button { findingCourt = true } label: {
             Text(MyPageEditCopy.addCourt).font(.subheadline.weight(.semibold)).foregroundStyle(EP.green)
                 .frame(maxWidth: .infinity, alignment: .leading)

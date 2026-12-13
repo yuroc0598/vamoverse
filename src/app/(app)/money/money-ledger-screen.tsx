@@ -15,7 +15,7 @@ import { MoneyLedgerRowView } from './money-ledger-row'
 
 const segments = ['completed', 'pending'] as const
 
-export function MoneyLedgerScreen({ timeZone, isProvider, back, howIGetPaid, initialView = null }: { timeZone: string; isProvider: boolean; back: React.ReactNode; howIGetPaid?: React.ReactNode; initialView?: MoneyView | null }) {
+export function MoneyLedgerScreen({ timeZone, isProvider, back, howIGetPaid, initialView = null, focus = null }: { timeZone: string; isProvider: boolean; back: React.ReactNode; howIGetPaid?: React.ReactNode; initialView?: MoneyView | null; focus?: string | null }) {
   const [segment, setSegment] = useState<MoneyLedgerSegment>(initialView ?? 'pending')
   const [ledger, setLedger] = useState(initialMoneyLedgerRead)
   const [checks, setChecks] = useState<MoneyClaimChecksData | null>(null)
@@ -89,6 +89,12 @@ export function MoneyLedgerScreen({ timeZone, isProvider, back, howIGetPaid, ini
   const message = status === 'empty' ? (pending ? copy.pendingEmpty : copy.completedEmpty) : status === 'loaded' ? null : copy[status]
   const retry = status === 'failed' || status === 'incomplete'
 
+  const focusIn = (ref: string) => focus != null && ref === focus
+  useEffect(() => {
+    if (focus == null || segmentChosen.current) return
+    if (!rows.some((r) => focusIn(r.ref)) && completed.some((m) => m.rows.some((r) => focusIn(r.ref)))) setSegment('completed')
+  }, [focus, rows, completed])
+
   const totals = moneyTotalsView(ledger, segment)
   const controls = (
     <>
@@ -138,11 +144,11 @@ export function MoneyLedgerScreen({ timeZone, isProvider, back, howIGetPaid, ini
           </div>
         )}
         {pending
-          ? rows.length > 0 && <ul>{rows.map((row) => <MoneyLedgerRowView key={row.id} row={row} isPending reload={reload} origin={moneyOrigin('pending')} />)}</ul>
+          ? rows.length > 0 && <ul>{rows.map((row) => <MoneyLedgerRowView key={row.id} row={row} isPending reload={reload} origin={moneyOrigin('pending')} focused={focusIn(row.ref)} />)}</ul>
           : completed.map((month) => (
             <Fragment key={month.month}>
               <h2 className="sr-only">{month.monthText}</h2>
-              <ul>{month.rows.map((row) => <MoneyLedgerRowView key={row.id} row={row} isPending={false} reload={reload} origin={moneyOrigin('completed')} />)}</ul>
+              <ul>{month.rows.map((row) => <MoneyLedgerRowView key={row.id} row={row} isPending={false} reload={reload} origin={moneyOrigin('completed')} focused={focusIn(row.ref)} />)}</ul>
             </Fragment>
           ))}
         {canLoadOlder && <div ref={tail} className="h-px" aria-hidden="true" />}

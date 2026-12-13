@@ -22,13 +22,14 @@ import { resolveTap, tapPhoto } from '@/lib/photo-tap'
 import { runWhileLive } from '@/lib/surface-life'
 import { isSessionChanged, startThreadPolling, type ThreadPollHandle } from '@/lib/thread-poll'
 import { cn } from '@/lib/utils'
+import { moneyFocusHref } from '@/lib/money-focus'
 
-export interface Item { id: string; kind: 'text' | 'system'; senderName: string; senderPhotoUrl: string | null; body: string; createdAt: string; mine: boolean; fromCoach: boolean; senderShownAs: unknown; senderProfile: unknown; updateAction?: { label: string; path: string | null } | null; update?: { kind: string; title: string } | null; mentionSpans?: unknown; isAnnouncement?: true }
+export interface Item { id: string; kind: 'text' | 'system'; senderName: string; senderPhotoUrl: string | null; body: string; createdAt: string; mine: boolean; fromCoach: boolean; senderShownAs: unknown; senderProfile: unknown; updateAction?: { label: string; path: string | null } | null; update?: { kind: string; title: string; bookingId: string | null; registrationId: string | null } | null; mentionSpans?: unknown; isAnnouncement?: true }
 
 const POLL_MS = 5000
-const toItem = (m: Omit<Item, 'createdAt' | 'updateAction'> & { createdAt: Date | string; update?: { kind: string; title: string; action: { label: string; path: string | null } | null } | null }): Item => ({
+const toItem = (m: Omit<Item, 'createdAt' | 'updateAction'> & { createdAt: Date | string; update?: { kind: string; title: string; bookingId: string | null; registrationId: string | null; action: { label: string; path: string | null } | null } | null }): Item => ({
   id: m.id, kind: m.kind, senderName: m.senderName, senderPhotoUrl: m.senderPhotoUrl, body: m.body, createdAt: new Date(m.createdAt).toISOString(), mine: m.mine, fromCoach: m.fromCoach,
-  senderShownAs: m.senderShownAs, senderProfile: m.senderProfile, updateAction: m.update?.action ?? null, update: m.update ? { kind: m.update.kind, title: m.update.title } : null, mentionSpans: m.mentionSpans, ...(m.isAnnouncement ? { isAnnouncement: true as const } : {}),
+  senderShownAs: m.senderShownAs, senderProfile: m.senderProfile, updateAction: m.update?.action ?? null, update: m.update ? { kind: m.update.kind, title: m.update.title, bookingId: m.update.bookingId, registrationId: m.update.registrationId } : null, mentionSpans: m.mentionSpans, ...(m.isAnnouncement ? { isAnnouncement: true as const } : {}),
 })
 
 export function Conversation({ threadId, chatBoundary, initial, initialDraft = '', group, cantSend, replyPrivately, jump = null, zone = 'UTC' }: {
@@ -259,12 +260,12 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
             <li key={m.id} className={cn('text-center text-emerald-pearl-text-on-white', m.updateAction ? 'text-[13px]' : 'text-xs')}>
               {m.body}
               <time dateTime={m.createdAt} className="block text-[11px] text-emerald-pearl-readable" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
-              {m.updateAction?.path && <Link href={m.updateAction.path} data-log="chat.updateAction" className={cn(epButton({ surface: 'sheet', variant: 'secondary' }), 'mt-1 text-[13px]')}>{m.updateAction.label}</Link>}
+              {m.updateAction?.path && <Link href={moneyFocusHref(m.updateAction.path, m.update?.bookingId ?? null, m.update?.registrationId ?? null) ?? m.updateAction.path} data-log="chat.updateAction" className={cn(epButton({ surface: 'sheet', variant: 'secondary' }), 'mt-1 text-[13px]')}>{m.updateAction.label}</Link>}
             </li>
           ) : m.kind === 'system' ? (
             <li key={m.id} className="text-center text-xs text-emerald-pearl-readable">
               {m.body}
-              {m.updateAction && <>{m.updateAction.path && <Link href={m.updateAction.path} className="inline-flex min-h-11 items-center font-semibold text-emerald-pearl-emerald-green underline">{m.updateAction.label}</Link>}</>}
+              {m.updateAction && <>{m.updateAction.path && <Link href={moneyFocusHref(m.updateAction.path, m.update?.bookingId ?? null, m.update?.registrationId ?? null) ?? m.updateAction.path} className="inline-flex min-h-11 items-center font-semibold text-emerald-pearl-emerald-green underline">{m.updateAction.label}</Link>}</>}
               <time dateTime={m.createdAt} className="block text-[11px] text-emerald-pearl-readable" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
             </li>
           ) : !group ? (
