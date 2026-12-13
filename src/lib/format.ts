@@ -710,7 +710,7 @@ export const MESSAGE_COPY = {
   oneToOneOnly: 'You can do this from a 1:1 chat.',
   reportGroupNotGroup: 'You can report a group from a group chat.',
   reportGroupAdmin: 'Group admins can’t report their own group.',
-  sysBooked: '{who} booked {what} with {coach} · {when}',
+  sysBooked: '{who} booked {what} with {coach} for {when}',
   sysJoined: '{who} joined through {coach}’s link',
   sysWhat: { private: 'a private lesson', hitting: 'a paid hitting session' },
 } as const

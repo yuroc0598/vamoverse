@@ -27,6 +27,9 @@ enum EP {
     static let hairline = Color(hex: EmeraldPearl.hairline)
     static let radarFill = Color(hex: 0xE2EBE7)
     static let line = Color(ep: EmeraldPearl.line)
+    static let syslineBorder = Color(ep: EmeraldPearl.syslineBorder)
+    static let syslineCard = Color(ep: EmeraldPearl.syslineCard)
+    static let syslinePressed = Color(ep: EmeraldPearl.syslinePressed)
     static let hero = headerMint
 
     static var sheetShape: UnevenRoundedRectangle {

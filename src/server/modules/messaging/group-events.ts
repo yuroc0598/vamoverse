@@ -17,7 +17,7 @@ function usable(value: string | null | undefined): string {
 export const clock = (at: Date, timeZone: string) => formatTime(at, timeZone).replace(/[\u202f\u00a0]/g, ' ').replace(':00 ', ' ')
 export const dated = (at: Date, timeZone: string) => formatDateTime(at, timeZone, { hour: undefined, minute: undefined })
 
-function dayLabel(at: Date, timeZone: string, weekday: 'short' | 'long', now = businessNow()): string {
+export function dayLabel(at: Date, timeZone: string, weekday: 'short' | 'long', now = businessNow()): string {
   const ahead = at.getTime() - now.getTime()
   return ahead >= -DAY_MS && ahead < 7 * DAY_MS ? new Intl.DateTimeFormat('en-US', { timeZone, weekday }).format(at) : dated(at, timeZone)
 }

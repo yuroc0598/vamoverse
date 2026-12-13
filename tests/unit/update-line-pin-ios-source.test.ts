@@ -7,6 +7,8 @@ const inbox = readFileSync(new URL('../../ios-native/Vamoverse/InboxScreens.swif
 
 describe('direct update lines (P0)', () => {
   it('directRow sends typed updates to the system line regardless of kind', () => {
-    expect(inbox).toContain('if message.kind == "text" && !UpdateRuns.isTypedUpdate(message) { directBubble(message, threadKind: threadKind) } else { directSystemLine(message) }');
+    expect(inbox).toContain('directSystemLine(message).padding(.top, 16)');
+    expect(inbox).toContain('dateChip(ChatMessageTime.civilDay(message.createdAt, calendar: ChatMessageTime.calendar()))');
+    expect(inbox).toContain('ViewerName.text(message.body, spans: message.personSpans, viewerId: viewerId)');
   });
 });

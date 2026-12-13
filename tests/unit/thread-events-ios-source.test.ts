@@ -27,10 +27,10 @@ describe('15/113 updates-today summary + booking-recap rows', () => {
   })
 
   it('keeps the band display-only with the agreed copy and identifiers', () => {
-    expect(summary).toContain('Text(events.collapsedSummary)')
+    expect(summary).toContain('Text(collapsed ? UpdateRuns.label(count: recapCount, day: recapDay')
     expect(summary).toContain('.accessibilityIdentifier("conversation.updatesToggle")')
     expect(summary).toContain('.accessibilityIdentifier("conversation.recap.\\(row.id)")')
-    expect(summary).toContain('Image(systemName: collapsed ? "chevron.right" : "minus")')
+    expect(summary).toContain('UpdateRuns.label(count: recapCount, day: recapDay')
     expect(summary).not.toMatch(/NavigationLink|onTapGesture/)
     expect(screen).toContain('try? await session.api.run(.messagesThreadEvents, ThreadEventsInput(threadId: threadId))')
   })

@@ -73,7 +73,7 @@ describe('the same action twice posts one update line per kind', () => {
     await postPaymentSentUpdate(db, lite, { providerId: coach.providerId, providerName: 'Alex Rivera', kind: 'private', title: 'Private lesson' }, 9000, 'venmo')
     expect(await count()).toBe(10)
     expect(await bodies('payment_sent')).toEqual([
-      { audience: 'coach', body: 'Dave says they sent $90 by Venmo for private lesson.', title: 'Payment' },
+      { audience: 'coach', body: 'Dave says they sent $90 by Venmo for Noah’s private lesson.', title: 'Payment' },
       { audience: 'others', body: 'You sent $90 · waiting for Alex.', title: 'Payment' },
     ])
 

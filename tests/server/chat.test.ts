@@ -55,7 +55,7 @@ describe('one chat per family', () => {
     const read = await as(dave)('messages.read', { threadId: direct.id })
     expect(read.messages).toHaveLength(1)
     expect(read.messages[0]).toMatchObject({ kind: 'system', system: { kind: 'booked' }, senderName: '' })
-    expect(read.messages[0].body).toMatch(/^Mia booked a private lesson with Alex · [A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}, 6 PM$/)
+    expect(read.messages[0].body).toMatch(/^Mia booked a private lesson with Alex for [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2} at 6 PM$/)
     expect((await as(coach)('messages.start', { playerId: leo.id })).threadId).toBe(direct.id)
     const coachView = await as(coach)('messages.read', { threadId: direct.id })
     expect(coachView.thread).toMatchObject({ title: 'Dave Chen', people: [{ name: 'Leo' }, { name: 'Mia' }], bookThemIn: { players: [{ name: 'Leo' }, { name: 'Mia' }] } })

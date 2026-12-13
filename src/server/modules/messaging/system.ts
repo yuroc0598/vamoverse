@@ -7,7 +7,7 @@ import { directThread } from './messages'
 const first = (name: string) => name.trim().split(/\s+/)[0] || name
 
 function shortWhen(startsAt: Date, timeZone: string): string {
-  return `${formatDateTime(startsAt, timeZone, { hour: undefined, minute: undefined }).replace(',', '')}, ${formatTime(startsAt, timeZone).replace(':00', '')}`
+  return `${formatDateTime(startsAt, timeZone, { hour: undefined, minute: undefined })} at ${formatTime(startsAt, timeZone).replace(/[\u202f\u00a0]/g, ' ').replace(':00 ', ' ')}`
 }
 
 async function coachFirstName(t: Db, providerId: string): Promise<string> {
@@ -36,8 +36,13 @@ export async function postSystemMessage(t: Db, input: { kind: 'booked'; bookingI
     if (done.has(key)) continue
     done.add(key)
     if (await existingThread(t, r.providerId, r.familyUserId)) continue
-    const who = [...new Set(rows.filter((x) => `${x.providerId}:${x.familyUserId}` === key).map((x) => first(x.who)))].join(MESSAGE_COPY.listAnd)
-    const body = MESSAGE_COPY.sysBooked.replace('{who}', who).replace('{what}', MESSAGE_COPY.sysWhat[r.kind]).replace('{coach}', await coachFirstName(t, r.providerId))
+    const group = rows.filter((x) => `${x.providerId}:${x.familyUserId}` === key)
+    const who = [...new Set(group.map((x) => first(x.who)))].join(MESSAGE_COPY.listAnd)
+    // Veto rule: the line's subject is always the player, so the session
+    // noun stays bare ('Mia booked a private lesson…'); the possessive form
+    // ('Dave booked Leo's…') belongs to the booking_confirmed update template.
+    const what = `a ${MESSAGE_COPY.sysWhat[r.kind].replace(/^a /, '')}`
+    const body = MESSAGE_COPY.sysBooked.replace('{who}', who).replace('{what}', what).replace('{coach}', await coachFirstName(t, r.providerId))
       .replace('{when}', shortWhen(r.startsAt, r.timezone))
     await createWithLine(t, r.providerId, r.familyUserId, 'booked', body)
   }

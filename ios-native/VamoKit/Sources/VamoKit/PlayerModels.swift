@@ -515,6 +515,8 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
     public let secondAction: UpdateAction?
     public let updateBookingId: String?
     public let sentViaAgent: String?
+    public let personSpans: [PersonSpan]
+    public let paymentId: String?
 
     public var displayText: AttributedString { MentionText.attributed(body: body, spans: mentionSpans) }
     public var displayString: String { MentionText.plain(body: body, spans: mentionSpans) }
@@ -522,7 +524,7 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
     public init(id: String, senderName: String, body: String, createdAt: Date, mine: Bool, kind: String? = nil, senderPhotoUrl: String? = nil,
                 senderShownAs: ChatShownAs? = nil, senderProfile: ChatProfileTarget? = nil, mentionSpans: [MentionSpan]? = nil, isAnnouncement: Bool = false,
                 updateKind: String? = nil, updateTitle: String? = nil, updateAction: UpdateAction? = nil, secondAction: UpdateAction? = nil,
-                updateBookingId: String? = nil, sentViaAgent: String? = nil) {
+                updateBookingId: String? = nil, sentViaAgent: String? = nil, personSpans: [PersonSpan] = [], paymentId: String? = nil) {
         self.id = id; self.senderName = senderName; self.body = body; self.createdAt = createdAt; self.mine = mine; self.kind = kind
         self.senderPhotoUrl = senderPhotoUrl; self.senderShownAs = senderShownAs; self.senderProfile = senderProfile
         self.mentionSpans = MentionText.isTextKind(kind) ? MentionText.validated(mentionSpans, in: body) : nil
@@ -530,9 +532,11 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
         self.updateKind = updateKind; self.updateTitle = updateTitle; self.updateAction = updateAction; self.secondAction = secondAction
         self.updateBookingId = updateBookingId
         self.sentViaAgent = sentViaAgent
+        self.personSpans = personSpans
+        self.paymentId = paymentId
     }
 
-    private enum Keys: String, CodingKey { case id, senderName, body, createdAt, mine, kind, senderPhotoUrl, senderShownAs, senderProfile, mentionSpans, isAnnouncement, update, sentVia }
+    private enum Keys: String, CodingKey { case id, senderName, body, createdAt, mine, kind, senderPhotoUrl, senderShownAs, senderProfile, mentionSpans, isAnnouncement, update, sentVia, personSpans }
 
     private struct UpdateMeta: Decodable {
         let kind: String?
@@ -540,8 +544,10 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
         let action: ActionMeta?
         let secondAction: ActionMeta?
         let bookingId: String?
+        let paymentId: String?
+        let personSpans: [PersonSpan]?
 
-        private enum Keys: String, CodingKey { case kind, title, action, secondAction, bookingId }
+        private enum Keys: String, CodingKey { case kind, title, action, secondAction, bookingId, paymentId, personSpans }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: Keys.self)
@@ -550,6 +556,8 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
             action = (try? c.decodeIfPresent(ActionMeta.self, forKey: .action)) ?? nil
             secondAction = (try? c.decodeIfPresent(ActionMeta.self, forKey: .secondAction)) ?? nil
             bookingId = (try? c.decodeIfPresent(String.self, forKey: .bookingId)) ?? nil
+            paymentId = (try? c.decodeIfPresent(String.self, forKey: .paymentId)) ?? nil
+            personSpans = (try? c.decodeIfPresent([PersonSpan].self, forKey: .personSpans)) ?? nil
         }
     }
 
@@ -598,6 +606,9 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
         secondAction = kind == "system" ? UpdateAction.make(kind: meta?.kind, title: meta?.title, label: meta?.secondAction?.label, path: meta?.secondAction?.path) : nil
         updateBookingId = kind == "system" ? meta?.bookingId : nil
         sentViaAgent = (try? c.decodeIfPresent(String.self, forKey: .sentVia)) ?? nil
+        paymentId = kind == "system" ? meta?.paymentId : nil
+        let topSpans = (try? c.decodeIfPresent([PersonSpan].self, forKey: .personSpans)) ?? nil
+        personSpans = topSpans ?? meta?.personSpans ?? []
     }
 }
 

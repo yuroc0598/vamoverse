@@ -53,7 +53,7 @@ describe('F1–F12 walked through the server', () => {
     expect((await as(emma)('bookings.get', { bookingId: booked.booking.id })).booking).toMatchObject({ status: 'confirmed', paymentStatus: 'paid' })
     const [thread] = await as(emma)('messages.threads', {})
     expect(thread).toMatchObject({ kind: 'direct', title: 'Alex Rivera' })
-    expect((await as(emma)('messages.read', { threadId: thread.id })).messages.map((m) => m.body)).toEqual([expect.stringMatching(/^Emma booked a private lesson with Alex · /)])
+    expect((await as(emma)('messages.read', { threadId: thread.id })).messages.map((m) => m.body)).toEqual([expect.stringMatching(/^Emma booked a private lesson with Alex for /)])
     const calendar = await as(emma)('calendar.list', { from: day(0), to: day(7) })
     expect(JSON.stringify(calendar)).toContain(sessionId)
   })

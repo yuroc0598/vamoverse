@@ -74,6 +74,7 @@ public enum AppLink: Hashable, Sendable {
     case student(id: String)
     case packEditor(id: String?, hittingOnly: Bool)
     case money(month: String? = nil)
+    case moneyPayment(id: String)
     case calendar
     case hosting(kind: String? = nil)
     case newEvent(kind: String? = nil, date: String? = nil)
@@ -186,7 +187,9 @@ public enum AppLink: Hashable, Sendable {
         case "prices": return .prices
         case "cancelRules": return .cancelRules
         case "student": return params["id"].map { .student(id: $0) }
-        case "money": return .money(month: query["month"].flatMap { $0.isEmpty ? nil : $0 })
+        case "money":
+            if let payment = query["payment"], !payment.isEmpty { return .moneyPayment(id: payment) }
+            return .money(month: query["month"].flatMap { $0.isEmpty ? nil : $0 })
         case "verifyPhone": return .account
         case "levelGate": return .account
         case "settingsCalendar": return .calendar
@@ -263,6 +266,7 @@ public enum AppLink: Hashable, Sendable {
         case .student(let id): "/crew/\(id)"
         case .packEditor(let id, _): "/packs/" + (id ?? "new")
         case .money(let month): "/money" + (month.map { "?month=\($0)" } ?? "")
+        case .moneyPayment(let id): "/money?payment=\(id)"
         case .calendar: "/settings/calendar"
         case .hosting(let kind): "/events" + (kind.map { "?kind=\($0)" } ?? "")
         case .newEvent(let kind, let date): "/events/new" + Self.query(["kind": kind, "date": date])

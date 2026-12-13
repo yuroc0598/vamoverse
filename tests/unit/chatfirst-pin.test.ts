@@ -20,7 +20,7 @@ describe('chat-first launch', () => {
     expect(nav).toContain('case .find: .find');
   });
   it('pending links override after reset', () => {
-    const i = tabs.indexOf('navigator.reset(isProvider: account.isProvider)\n            openPendingLinks()');
+    const i = tabs.indexOf('navigator.reset(isProvider: account.isProvider)\n            CalendarViewMemory.resetToList()\n            openPendingLinks()');
     expect(i).toBeGreaterThan(-1);
     expect(tabs).toContain('.onChange(of: navigator.pending)');
   });

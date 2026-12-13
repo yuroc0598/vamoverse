@@ -90,6 +90,9 @@ public enum EmeraldPearl {
     }
 
     public static let line = EPColor(hairline)
+    public static let syslineBorder = EPColor(EmeraldPearlTheme.syslineBorder)
+    public static let syslineCard = EPColor(EmeraldPearlTheme.syslineCard)
+    public static let syslinePressed = EPColor(EmeraldPearlTheme.syslinePressed)
     public static let fieldBorder = EPColor(sage)
     public static let headerFieldBorder = EPColor(green)
     public static let tabBarBorder = EPColor(hairline)

@@ -11,8 +11,10 @@ describe('Recap band falls back to inline lines when recap is empty (231/233)', 
     expect(inbox).toContain('ChatMessageTime.civilDay(Date(), calendar: calendar)')
   })
 
-  it('shows minus when expanded and chevron when collapsed, per the mock', () => {
-    expect(inbox).toContain('Image(systemName: collapsed ? "chevron.right" : "minus")')
+  it('toggle is the v6 collapse row with hairlines and one-line label', () => {
+    expect(inbox).toContain('UpdateRuns.label(count: recapCount, day: recapDay')
+    expect(inbox).toContain('Rectangle().fill(EP.syslineBorder).frame(minWidth: 0, maxWidth: .infinity).frame(height: 1)')
+    expect(inbox).toContain('.accessibilityValue(collapsed ? "Expanded" : "Collapsed")')
   })
 
   it('routes fallback line taps through the same tap verification with distinct identifiers', () => {

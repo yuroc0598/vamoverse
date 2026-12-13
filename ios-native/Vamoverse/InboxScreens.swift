@@ -955,7 +955,7 @@ private struct UpdateAnswerButtons: View {
     private func pill(_ label: String, primary: Bool, id: String, run: @escaping () async -> Void) -> some View {
         Button { Task { await run() } } label: {
             Text(label)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.subheadline.weight(.semibold))
                 .frame(maxWidth: .infinity, minHeight: 36)
         }
         .buttonStyle(.plain)
@@ -1012,48 +1012,89 @@ private struct ThreadEventsSummary: View {
     let openLine: (ChatMessage, AppLink) -> Void
     @Environment(Navigator.self) private var navigator
     @Environment(SessionStore.self) private var session
-    @State private var collapsed = false
+    @State private var collapsed = true
+
+    private var recapCount: Int { events.recap.isEmpty ? lines.count : events.recap.count }
+
+    private var recapDay: String {
+        let calendar = ChatMessageTime.calendar()
+        if let first = events.recap.first, let ymd = UpdateRuns.displayYmd(first.date, now: Date(), calendar: calendar) { return ymd }
+        if let first = lines.first { return ChatMessageTime.civilDay(first.createdAt, calendar: calendar) }
+        return ChatMessageTime.civilDay(Date(), calendar: calendar)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Button { collapsed.toggle() } label: {
-                HStack(spacing: 4) {
-                    Text(events.collapsedSummary)
-                        .font(.subheadline.weight(.semibold)).epText(.primary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: collapsed ? "chevron.right" : "minus").font(.footnote.weight(.semibold)).epText(.secondary)
-                        .accessibilityHidden(true)
+                HStack(spacing: 10) {
+                    Rectangle().fill(EP.syslineBorder).frame(minWidth: 0, maxWidth: .infinity).frame(height: 1)
+                    Text(collapsed ? UpdateRuns.label(count: recapCount, day: recapDay, now: Date(), calendar: ChatMessageTime.calendar()) + " ›" : "Hide \(recapCount) updates ⌃")
+                        .font(.footnote.weight(.semibold)).foregroundStyle(ChatMutedStyle()).lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false).layoutPriority(1)
+                    Rectangle().fill(EP.syslineBorder).frame(minWidth: 0, maxWidth: .infinity).frame(height: 1)
                 }
+                .frame(minHeight: 44)
+                .padding(.top, 16)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityValue(collapsed ? "Expanded" : "Collapsed")
             .accessibilityIdentifier("conversation.updatesToggle")
             if !collapsed {
                 if events.recap.isEmpty {
                     ForEach(lines) { message in fallbackLine(message) }
                 } else {
                 ForEach(events.recap) { row in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(row.title).font(.subheadline.weight(.medium)).epText(.primary)
-                    Text("\(row.detail) · \(row.date)").font(.footnote).epText(.primary)
-                    if let action = row.action, let link = ChatRowCopy.recapLink(action, coachSide: coachSide), !ChatRowCopy.hidesStaleAction(kind: row.kind) {
-                        Button(action.label) { navigator.open(link, isProvider: session.account?.isProvider ?? false) }
-                            .font(.footnote.weight(.semibold))
-                            .accessibilityIdentifier("conversation.recap.action.\(row.id)")
+                let answers = UpdateAnswerButtons.answersShown(kind: row.kind, bookingId: row.bookingId, first: row.action, second: row.secondAction, canAct: true)
+                let viewer = session.account?.userId
+                let showDate = UpdateRuns.displayYmd(row.date, now: Date(), calendar: ChatMessageTime.calendar()) != recapDay
+                if answers {
+                    VStack(spacing: 6) {
+                        Text(ViewerName.text(row.detail, spans: row.personSpans, viewerId: viewer)).font(.footnote).multilineTextAlignment(.center).foregroundStyle(EP.ink)
+                        if showDate { Text(UpdateRuns.displayDate(row.date, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(ChatMutedStyle()) }
+                        UpdateAnswerButtons(kind: row.kind, bookingId: row.bookingId, first: row.action, second: row.secondAction,
+                                            firstId: "conversation.recap.answer.\(row.id)", secondId: "conversation.recap.secondAnswer.\(row.id)", tall: true, card: true)
                     }
-                    if let second = row.secondAction, let secondLink = ChatRowCopy.recapLink(second, coachSide: coachSide), !ChatRowCopy.hidesStaleAction(kind: row.kind) {
-                        Button(second.label) { navigator.open(secondLink, isProvider: session.account?.isProvider ?? false) }
-                            .font(.footnote.weight(.semibold))
-                            .accessibilityIdentifier("conversation.recap.secondAction.\(row.id)")
+                    .padding(.top, 12)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 8)
+                    .background(EP.syslineCard, in: RoundedRectangle(cornerRadius: 14))
+                    .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(EP.syslineBorder, lineWidth: 1) }
+                    .accessibilityIdentifier("conversation.recap.\(row.id)")
+                } else if let action = row.action, let link = ChatRowCopy.recapLink(action, coachSide: coachSide, paymentId: row.paymentId), !ChatRowCopy.hidesStaleAction(kind: row.kind) {
+                    Button { navigator.open(link, isProvider: session.account?.isProvider ?? false) } label: {
+                        VStack(spacing: 2) {
+                            (Text(ViewerName.text(row.detail, spans: row.personSpans, viewerId: viewer)).font(.footnote).foregroundStyle(ChatMutedStyle())
+                            + Text("\u{a0}·\u{a0}").font(.footnote).foregroundStyle(ChatMutedStyle())
+                            + Text(cueWords(action.label)).font(.footnote.weight(.semibold)).foregroundStyle(EP.green))
+                                .multilineTextAlignment(.center)
+                                .lineSpacing(12.5 * 0.35)
+                            if showDate { Text(UpdateRuns.displayDate(row.date, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(ChatMutedStyle()) }
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
                     }
-                    UpdateAnswerButtons(kind: row.kind, bookingId: row.bookingId, first: row.action, second: row.secondAction,
-                                        firstId: "conversation.recap.answer.\(row.id)", secondId: "conversation.recap.secondAnswer.\(row.id)", tall: false)
+                    .buttonStyle(SyslinePressStyle())
+                    .accessibilityIdentifier("conversation.recap.action.\(row.id)")
+                } else if let second = row.secondAction, let secondLink = ChatRowCopy.recapLink(second, coachSide: coachSide, paymentId: row.paymentId), !ChatRowCopy.hidesStaleAction(kind: row.kind) {
+                    Button { navigator.open(secondLink, isProvider: session.account?.isProvider ?? false) } label: {
+                        VStack(spacing: 2) {
+                            Text(cueWords(second.label)).font(.footnote.weight(.semibold)).foregroundStyle(EP.green)
+                            if showDate { Text(UpdateRuns.displayDate(row.date, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(ChatMutedStyle()) }
+                        }
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(SyslinePressStyle())
+                    .accessibilityIdentifier("conversation.recap.secondAction.\(row.id)")
+                } else {
+                    VStack(spacing: 2) {
+                        Text(ViewerName.text(row.detail, spans: row.personSpans, viewerId: viewer)).font(.footnote).multilineTextAlignment(.center).foregroundStyle(ChatMutedStyle()).lineSpacing(12.5 * 0.35)
+                        if showDate { Text(UpdateRuns.displayDate(row.date, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(ChatMutedStyle()) }
+                    }
+                    .accessibilityIdentifier("conversation.recap.\(row.id)")
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(12)
-                .background(SagePaint.infoFill, in: RoundedRectangle(cornerRadius: 12))
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("conversation.recap.\(row.id)")
                 }
                 }
             }
@@ -1065,26 +1106,60 @@ private struct ThreadEventsSummary: View {
 
     private func fallbackLine(_ message: ChatMessage) -> some View {
         VStack(spacing: 2) {
-            Text(message.body).font(.footnote).multilineTextAlignment(.center).foregroundStyle(ChatMutedStyle())
+            Text(viewerLine(message, viewerId: session.account?.userId)).font(.footnote).multilineTextAlignment(.center).foregroundStyle(ChatMutedStyle()).lineSpacing(12.5 * 0.35)
             if let action = message.updateAction, let link = ChatRowCopy.actionLink(message, coachSide: coachSide), !ChatRowCopy.hidesStaleAction(kind: message.updateKind) {
-                Button(action.label) { openLine(message, link) }
-                    .font(.footnote.weight(.semibold))
+                Button(cueWords(action.label)) { openLine(message, link) }
+                    .font(.footnote.weight(.semibold)).foregroundStyle(EP.green)
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("conversation.recap.line.action.\(message.id)")
             }
-            if let second = message.secondAction, let secondLink = ChatRowCopy.recapLink(second, coachSide: coachSide), !ChatRowCopy.hidesStaleAction(kind: message.updateKind) {
-                Button(second.label) { openLine(message, secondLink) }
-                    .font(.footnote.weight(.semibold))
+            if let second = message.secondAction, let secondLink = ChatRowCopy.recapLink(second, coachSide: coachSide, paymentId: message.paymentId), !ChatRowCopy.hidesStaleAction(kind: message.updateKind) {
+                Button(cueWords(second.label)) { openLine(message, secondLink) }
+                    .font(.footnote.weight(.semibold)).foregroundStyle(EP.green)
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("conversation.recap.line.secondAction.\(message.id)")
             }
             UpdateAnswerButtons(kind: message.updateKind, bookingId: message.updateBookingId, first: message.updateAction, second: message.secondAction,
                                 firstId: "conversation.recap.line.answer.\(message.id)", secondId: "conversation.recap.line.secondAnswer.\(message.id)", tall: true)
-            Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(EP.ink)
+            updateTimeNote(message)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("conversation.recap.line.\(message.id)")
+    }
+}
+
+struct SyslinePressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        if configuration.isPressed {
+            configuration.label.background(EP.syslinePressed, in: RoundedRectangle(cornerRadius: 12))
+        } else {
+            configuration.label
+        }
+    }
+}
+
+private func viewerLine(_ message: ChatMessage, viewerId: String?) -> String {
+    ViewerName.text(message.body, spans: message.personSpans, viewerId: viewerId)
+}
+
+private func cueWords(_ label: String) -> String {
+    label.replacingOccurrences(of: " ", with: "\u{a0}") + "\u{a0}›"
+}
+
+private func dateChip(_ day: String) -> some View {
+    Text(UpdateRuns.chipLabel(day: day, calendar: ChatMessageTime.calendar()))
+        .font(.caption2.weight(.semibold)).foregroundStyle(ChatMutedStyle())
+        .frame(maxWidth: .infinity).padding(.top, 16)
+        .accessibilityIdentifier("conversation.dateChip")
+}
+
+@ViewBuilder
+private func updateTimeNote(_ message: ChatMessage) -> some View {
+    let note = (message.updateKind == ChatRowCopy.paymentSentKind || message.updateKind == ChatRowCopy.paymentReceivedKind) ? "Only you can see this" : nil
+    let meta = [ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar()), note].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+    if !meta.isEmpty {
+        Text(meta).font(.caption2).foregroundStyle(ChatMutedStyle())
     }
 }
 
@@ -1145,7 +1220,7 @@ struct ConversationScreen: View {
                                 if DirectChat.isOneToOne(conversation.thread) {
                                     ForEach(directRows(conversation)) { directRow($0, threadKind: conversation.thread.kind).id($0.id) }
                                 } else {
-                                    ForEach(conversation.messages) { groupRow($0, threadKind: conversation.thread.kind).id($0.id) }
+                                    ForEach(groupRows(conversation)) { groupChatRow($0, threadKind: conversation.thread.kind).id($0.id) }
                                 }
                                 Color.clear.frame(height: 1).id("bottom")
                             }
@@ -1156,7 +1231,7 @@ struct ConversationScreen: View {
                         .onChange(of: conversation.messages.count) { _, _ in settle(proxy) }
                     }
                     if DirectChat.isOneToOne(conversation.thread), let events = threadEvents, events.todayCount >= 2 {
-                        ThreadEventsSummary(events: events, lines: todayUpdates(conversation), coachSide: coachSide, openLine: { message, link in activateUpdate(message.id, expecting: link, rendered: loadedContext) })
+                        ThreadEventsSummary(events: events, lines: todayUpdates(conversation), coachSide: coachSide, openLine: { message, link in activateUpdate(message.id, expecting: link, rendered: loadedContext) }).id(conversation.thread.id)
                     }
                     switch DirectChat.footer(conversation.thread) {
                     case .composer:
@@ -1390,33 +1465,96 @@ struct ConversationScreen: View {
         }
     }
 
-    private func groupNeutralLine(_ message: ChatMessage) -> some View {
-        VStack(spacing: 2) {
-            Text(message.displayText).font(.footnote).multilineTextAlignment(.center).foregroundStyle(ChatMutedStyle())
-            groupNeutralActions(message)
-            UpdateAnswerButtons(kind: message.updateKind, bookingId: message.updateBookingId, first: message.updateAction, second: message.secondAction,
-                                firstId: "conversation.update.answer", secondId: "conversation.update.secondAnswer", tall: true)
-            Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(ChatMutedStyle())
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .contain)
+    private func groupRows(_ conversation: Conversation) -> [ChatRow] {
+        UpdateRuns.group(conversation.messages, calendar: ChatMessageTime.calendar(),
+                         cut: UpdateRuns.Cut(older: conversation.messages.count >= UpdateRuns.windowRows, newer: false))
     }
 
     @ViewBuilder
-    private func groupNeutralActions(_ message: ChatMessage) -> some View {
+    private func groupChatRow(_ row: ChatRow, threadKind: String) -> some View {
+        switch row {
+        case .message(let message):
+            if UpdateRuns.isTypedUpdate(message)
+                && ChatMessageTime.civilDay(message.createdAt, calendar: ChatMessageTime.calendar())
+                    != ChatMessageTime.civilDay(Date(), calendar: ChatMessageTime.calendar()) {
+                VStack(spacing: 0) {
+                    dateChip(ChatMessageTime.civilDay(message.createdAt, calendar: ChatMessageTime.calendar()))
+                    groupRow(message, threadKind: threadKind).padding(.top, 16)
+                }
+            } else if UpdateRuns.isTypedUpdate(message) {
+                groupRow(message, threadKind: threadKind).padding(.top, 16)
+            } else { groupRow(message, threadKind: threadKind) }
+        case .run(let run):
+            let open = openRuns.contains(run.key)
+            VStack(spacing: 16) {
+                if run.day != ChatMessageTime.civilDay(Date(), calendar: ChatMessageTime.calendar()) { dateChip(run.day) }
+                Button { toggleRun(run.key) } label: {
+                    HStack(spacing: 10) {
+                        Rectangle().fill(EP.syslineBorder).frame(minWidth: 0, maxWidth: .infinity).frame(height: 1)
+                        Text(open ? "Hide \(run.messages.count) updates ⌃" : UpdateRuns.label(count: run.messages.count, day: run.day, now: Date(), calendar: ChatMessageTime.calendar()) + " ›")
+                            .font(.footnote.weight(.semibold)).foregroundStyle(ChatMutedStyle()).lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false).layoutPriority(1)
+                        Rectangle().fill(EP.syslineBorder).frame(minWidth: 0, maxWidth: .infinity).frame(height: 1)
+                    }
+                    .frame(minHeight: 44)
+                    .padding(.horizontal, 56)
+                    .padding(.top, 16)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityValue(open ? "Expanded" : "Collapsed")
+                .accessibilityIdentifier("conversation.updates")
+                if open { ForEach(run.messages) { groupRow($0, threadKind: threadKind) } }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func groupNeutralLine(_ message: ChatMessage) -> some View {
         let rendered = loadedContext
-        if let action = message.updateAction, let link = ChatRowCopy.actionLink(message, coachSide: coachSide), !ChatRowCopy.hidesStaleAction(kind: message.updateKind) {
-            Button(action.label) { activateUpdate(message.id, expecting: link, rendered: rendered) }
-                .font(.footnote.weight(.semibold))
-                .frame(minHeight: 44)
+        let stale = ChatRowCopy.hidesStaleAction(kind: message.updateKind)
+        let link = !stale ? ChatRowCopy.actionLink(message, coachSide: coachSide) : nil
+        let secondLink = !stale ? message.secondAction.flatMap({ ChatRowCopy.recapLink($0, coachSide: coachSide, paymentId: message.paymentId) }) : nil
+        VStack(spacing: 2) {
+            if let link, let action = message.updateAction {
+                Button { activateUpdate(message.id, expecting: link, rendered: rendered) } label: {
+                    VStack(spacing: 2) {
+                        (Text(viewerLine(message, viewerId: viewerId)).font(.footnote).foregroundStyle(ChatMutedStyle())
+                                                + Text("\u{a0}·\u{a0}").font(.footnote).foregroundStyle(ChatMutedStyle())
+                        + Text(cueWords(action.label)).font(.footnote.weight(.semibold)).foregroundStyle(EP.green))
+                            .multilineTextAlignment(.center)
+                            .lineSpacing(12.5 * 0.35)
+                        updateTimeNote(message)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(SyslinePressStyle())
                 .accessibilityIdentifier("conversation.update.action")
-        }
-        if let second = message.secondAction, let secondLink = ChatRowCopy.recapLink(second, coachSide: coachSide), !ChatRowCopy.hidesStaleAction(kind: message.updateKind) {
-            Button(second.label) { activateUpdate(message.id, expecting: secondLink, rendered: rendered) }
-                .font(.footnote.weight(.semibold))
-                .frame(minHeight: 44)
+            } else if let secondLink, let second = message.secondAction {
+                Button { activateUpdate(message.id, expecting: secondLink, rendered: rendered) } label: {
+                    VStack(spacing: 2) {
+                        Text(second.label).font(.footnote).foregroundStyle(ChatMutedStyle())
+                        updateTimeNote(message)
+                    }
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(SyslinePressStyle())
                 .accessibilityIdentifier("conversation.update.secondAction")
+            } else {
+                VStack(spacing: 2) {
+                    Text(viewerLine(message, viewerId: viewerId)).font(.footnote).multilineTextAlignment(.center).foregroundStyle(ChatMutedStyle()).lineSpacing(12.5 * 0.35)
+                    updateTimeNote(message)
+                }
+            }
+            UpdateAnswerButtons(kind: message.updateKind, bookingId: message.updateBookingId, first: message.updateAction, second: message.secondAction,
+                                firstId: "conversation.update.answer", secondId: "conversation.update.secondAnswer", tall: true)
         }
+        .padding(.horizontal, 56)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
     }
 
     @ViewBuilder
@@ -1452,19 +1590,30 @@ struct ConversationScreen: View {
     private func directRow(_ row: ChatRow, threadKind: String) -> some View {
         switch row {
         case .message(let message):
-            if message.kind == "text" && !UpdateRuns.isTypedUpdate(message) { directBubble(message, threadKind: threadKind) } else { directSystemLine(message) }
+            if message.kind == "text" && !UpdateRuns.isTypedUpdate(message) { directBubble(message, threadKind: threadKind) }
+            else if UpdateRuns.isTypedUpdate(message)
+                && ChatMessageTime.civilDay(message.createdAt, calendar: ChatMessageTime.calendar())
+                    != ChatMessageTime.civilDay(Date(), calendar: ChatMessageTime.calendar()) {
+                VStack(spacing: 0) {
+                    dateChip(ChatMessageTime.civilDay(message.createdAt, calendar: ChatMessageTime.calendar()))
+                    directSystemLine(message).padding(.top, 16)
+                }
+            } else { directSystemLine(message).padding(.top, 16) }
         case .run(let run):
             let open = openRuns.contains(run.key)
-            VStack(spacing: 8) {
+            VStack(spacing: 16) {
+                if run.day != ChatMessageTime.civilDay(Date(), calendar: ChatMessageTime.calendar()) { dateChip(run.day) }
                 Button { toggleRun(run.key) } label: {
                     HStack(spacing: 10) {
-                        Rectangle().fill(EP.line).frame(height: 1)
+                        Rectangle().fill(EP.syslineBorder).frame(minWidth: 0, maxWidth: .infinity).frame(height: 1)
                         Text(open ? "Hide \(run.messages.count) updates ⌃" : UpdateRuns.label(count: run.messages.count, day: run.day, now: Date(), calendar: ChatMessageTime.calendar()) + " ›")
-                            .font(.system(size: 12.5, weight: .semibold)).foregroundStyle(ChatMutedStyle())
-                        Rectangle().fill(EP.line).frame(height: 1)
+                            .font(.footnote.weight(.semibold)).foregroundStyle(ChatMutedStyle()).lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false).layoutPriority(1)
+                        Rectangle().fill(EP.syslineBorder).frame(minWidth: 0, maxWidth: .infinity).frame(height: 1)
                     }
                     .frame(minHeight: 44)
                     .padding(.horizontal, 56)
+                    .padding(.top, 16)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -1476,6 +1625,8 @@ struct ConversationScreen: View {
     }
 
     private var coachSide: Bool { (session.account?.isProvider ?? false) && conversation?.thread.coach == true }
+
+    private var viewerId: String? { session.account?.userId }
 
     private func activateUpdate(_ id: String, expecting: AppLink, rendered: GroupContext?) {
         let tapContext = currentContext()
@@ -1494,49 +1645,51 @@ struct ConversationScreen: View {
         let rendered = loadedContext
         let stale = ChatRowCopy.hidesStaleAction(kind: message.updateKind)
         let link = !message.mine && !stale ? ChatRowCopy.actionLink(message, coachSide: coachSide) : nil
-        let secondLink = !message.mine && !stale ? message.secondAction.flatMap({ ChatRowCopy.recapLink($0, coachSide: coachSide) }) : nil
+        let secondLink = !message.mine && !stale ? message.secondAction.flatMap({ ChatRowCopy.recapLink($0, coachSide: coachSide, paymentId: message.paymentId) }) : nil
         let answers = UpdateAnswerButtons.answersShown(kind: message.updateKind, bookingId: message.updateBookingId, first: message.updateAction, second: message.secondAction, canAct: !message.mine)
         VStack(spacing: 2) {
             if answers {
                 VStack(spacing: 6) {
-                    Text(message.body).font(.system(size: 12.5)).multilineTextAlignment(.center).foregroundStyle(EP.ink)
+                    Text(viewerLine(message, viewerId: viewerId)).font(.footnote).multilineTextAlignment(.center).foregroundStyle(EP.ink)
                     updateTimeNote(message)
                     UpdateAnswerButtons(kind: message.updateKind, bookingId: message.updateBookingId, first: message.updateAction, second: message.secondAction,
                                         firstId: "conversation.update.answer", secondId: "conversation.update.secondAnswer", tall: true, canAct: !message.mine, card: true)
                 }
-                .padding(.vertical, 12)
+                .padding(.top, 12)
                 .padding(.horizontal, 12)
-                .background(SagePaint.infoFill, in: RoundedRectangle(cornerRadius: 12))
-                .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(EP.line, lineWidth: 1) }
+                .padding(.bottom, 8)
+                .background(EP.syslineCard, in: RoundedRectangle(cornerRadius: 14))
+                .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(EP.syslineBorder, lineWidth: 1) }
             } else if let link, let action = message.updateAction {
                 Button { activateUpdate(message.id, expecting: link, rendered: rendered) } label: {
                     VStack(spacing: 2) {
-                        Text(message.body).font(.system(size: 12.5)).foregroundStyle(ChatMutedStyle())
-                        + Text("  ·  ").font(.system(size: 12.5)).foregroundStyle(ChatMutedStyle())
-                        + Text(action.label + " ›").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(EP.green)
+                        (Text(viewerLine(message, viewerId: viewerId)).font(.footnote).foregroundStyle(ChatMutedStyle())
+                                                + Text("\u{a0}·\u{a0}").font(.footnote).foregroundStyle(ChatMutedStyle())
+                        + Text(cueWords(action.label)).font(.footnote.weight(.semibold)).foregroundStyle(EP.green))
+                            .multilineTextAlignment(.center)
+                            .lineSpacing(12.5 * 0.35)
                         updateTimeNote(message)
                     }
-                    .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SyslinePressStyle())
                 .accessibilityIdentifier("conversation.update.action")
             } else if let secondLink, let second = message.secondAction {
                 Button { activateUpdate(message.id, expecting: secondLink, rendered: rendered) } label: {
                     VStack(spacing: 2) {
-                        Text(second.label).font(.system(size: 12.5)).foregroundStyle(ChatMutedStyle())
+                        Text(second.label).font(.footnote).foregroundStyle(ChatMutedStyle())
                         updateTimeNote(message)
                     }
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SyslinePressStyle())
                 .accessibilityIdentifier("conversation.update.secondAction")
             } else {
                 VStack(spacing: 2) {
-                    Text(message.body).font(.system(size: 12.5)).multilineTextAlignment(.center).foregroundStyle(ChatMutedStyle())
+                    Text(viewerLine(message, viewerId: viewerId)).font(.footnote).multilineTextAlignment(.center).foregroundStyle(ChatMutedStyle()).lineSpacing(12.5 * 0.35)
                     updateTimeNote(message)
                 }
             }
@@ -1546,14 +1699,6 @@ struct ConversationScreen: View {
         .accessibilityElement(children: .contain)
     }
 
-    @ViewBuilder
-    private func updateTimeNote(_ message: ChatMessage) -> some View {
-        let note = (message.updateKind == ChatRowCopy.paymentSentKind || message.updateKind == ChatRowCopy.paymentReceivedKind) ? "Only you can see this" : nil
-        let meta = [ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar()), note].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
-        if !meta.isEmpty {
-            Text(meta).font(.system(size: 11)).foregroundStyle(ChatMutedStyle())
-        }
-    }
 
     private func directBubble(_ message: ChatMessage, threadKind: String) -> some View {
         ChatRowWidth(kind: .message(mine: message.mine)) {
@@ -1767,7 +1912,7 @@ struct ConversationScreen: View {
                             if DirectChat.isOneToOne(conversation.thread) {
                                 ForEach(directRows(conversation)) { directRow($0, threadKind: conversation.thread.kind).id($0.id) }
                             } else {
-                                ForEach(conversation.messages) { groupRow($0, threadKind: conversation.thread.kind).id($0.id) }
+                                ForEach(groupRows(conversation)) { groupChatRow($0, threadKind: conversation.thread.kind).id($0.id) }
                             }
                             Color.clear.frame(height: 1).id("bottom")
                         }
@@ -1778,7 +1923,7 @@ struct ConversationScreen: View {
                     .onChange(of: conversation.messages.count) { _, _ in settle(proxy) }
                 }
                 if DirectChat.isOneToOne(conversation.thread), let events = threadEvents, events.todayCount >= 2 {
-                    ThreadEventsSummary(events: events, lines: todayUpdates(conversation), coachSide: coachSide, openLine: { message, link in activateUpdate(message.id, expecting: link, rendered: loadedContext) })
+                    ThreadEventsSummary(events: events, lines: todayUpdates(conversation), coachSide: coachSide, openLine: { message, link in activateUpdate(message.id, expecting: link, rendered: loadedContext) }).id(conversation.thread.id)
                 }
                 switch DirectChat.footer(conversation.thread) {
                 case .composer:

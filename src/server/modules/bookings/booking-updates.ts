@@ -224,11 +224,11 @@ export async function postPaymentSentUpdate(
   t: Db, booking: Pick<BookingLite, 'id' | 'providerId' | 'playerId' | 'playerName' | 'bookedByUserId'>,
   session: Pick<SessionView, 'providerId' | 'providerName' | 'kind' | 'title'>, amountCents: number, method: SentMethod,
 ): Promise<boolean> {
-  const { familyUserId, familyName } = await parties(t, booking)
+  const { familyUserId, familyName, kid, isJunior } = await parties(t, booking)
   const r = await postUpdate(t, {
     kind: 'payment_sent', eventKey: `payment_sent:${booking.id}:sent`, actor: 'family',
     target: { direct: { providerId: session.providerId, familyUserId } },
-    params: { family: familyName, item: KIND_NOUN[session.kind] ?? session.title, amount: formatMoney(amountCents), method: PAY_METHOD_LABELS[method], coach: first(session.providerName) },
+    params: { family: familyName, item: lessonItem(session.kind, session.title, kid, isJunior), amount: formatMoney(amountCents), method: PAY_METHOD_LABELS[method], coach: first(session.providerName) },
     subject: { type: 'booking', id: booking.id },
   })
   return r.posted.length > 0

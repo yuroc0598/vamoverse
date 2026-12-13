@@ -6,6 +6,13 @@ import { CALENDAR_FIXTURE_NOW, currentShape, seedCalendarFixture, seedCampEvent 
 import { seedConnectionAndDirectThread, seedCampPaymentReminder, seedMayaAlexDirectThread, seedPendingConnectionRequest } from '../../scripts/seed-connections-threads'
 import { seed } from '../../scripts/seed-data'
 import { resetDb } from '../helpers/db'
+
+const reminderIdFor = async (messageId: string) => {
+  const [r] = await db.query<{ id: string }>(
+    `SELECT pr.id FROM payment_reminders pr JOIN messages m ON m.subject_id = pr.registration_id
+     WHERE m.id = $1 AND m.subject_type = 'registration' ORDER BY pr.sent_at DESC LIMIT 1`, [messageId])
+  return r?.id ?? null
+}
 import { as } from '../helpers/run'
 
 function fixtureEnv(options: { optIn?: boolean } = {}) {
@@ -100,6 +107,12 @@ describe('connection request + Maya–Alex direct thread', () => {
       action: { label: 'View payment', path: '/money' },
       secondAction: null,
       bookingId: null,
+      // Leg-D(3): registration reminders resolve to their payment_reminders row.
+      paymentId: await reminderIdFor(events.recap[0].id),
+      personSpans: [
+        { userId: expect.any(String), start: 0, length: 3, name: 'Alex' },
+        { userId: expect.any(String), start: 13, length: 4, name: 'Maya' },
+      ],
     }])
 
     const remind2 = await seedCampPaymentReminder()

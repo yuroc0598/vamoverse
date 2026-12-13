@@ -23,6 +23,13 @@ enum AppTab: String, Hashable, CaseIterable {
     }
 }
 
+/// 6.8 calendar view memory: LIST default on launch/sign-in; session state otherwise untouched.
+enum CalendarViewMemory {
+    static func resetToList(_ defaults: UserDefaults = .standard) {
+        defaults.set("list", forKey: CoachPrefs.calendarView)
+    }
+}
+
 enum CoachPrefs {
     static let calendarView = "coach.calendarView"
     static let lessonsSchedule = "coach.lessonsSchedule"
@@ -92,6 +99,11 @@ final class Navigator {
             if paths[selected]?.isEmpty == false { paths[selected]?.removeLast() }
             paths[selected, default: []].append(link)
         }
+    }
+
+    /// Re-tap support (6.8 view memory): pop one tab to root, keeping all view state.
+    func popToRootTab(_ tab: AppTab) {
+        paths[tab] = []
     }
 
     func pop() {
@@ -251,6 +263,7 @@ struct LinkDestination: View {
         case .student(let id): StudentScreen(playerId: id)
         case .packEditor(let id, let hittingOnly): PackEditorRoute(packId: id, hittingOnly: hittingOnly)
         case .money(let month): MoneyScreen(isProvider: account.isProvider, month: month, host: .money(month: month))
+        case .moneyPayment(let id): MoneyScreen(isProvider: account.isProvider, host: .money(month: nil), focusPaymentId: id)
         case .hosting: HostingScreen()
         case .newEvent(let kind, let date): EventFormScreen(eventId: nil, kind: kind, date: date)
         case .editEvent(let id): EventFormScreen(eventId: id)

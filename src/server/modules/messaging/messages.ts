@@ -10,6 +10,7 @@ import { adultVisibleUsers, canSee } from '../discovery/players'
 import { isConnected, notConnected } from '../connections/connections'
 import { CHAT_UPDATE_ACTIONS, CHAT_UPDATE_SECOND_ACTIONS, CONNECT_COPY, MESSAGE_COPY, type ChatUpdateKind } from '@/lib/format'
 import { assignAliases } from './aliases'
+import { personSpans, type PersonSpan } from './person-spans'
 import { reportV3Enabled } from '../app/commands'
 import { memberRef } from './adult-group-ref'
 import { groupSubtitles, groupThreadPresentation, type EventDateSpan } from './subtitles'
@@ -60,7 +61,7 @@ export interface ThreadPhotoTile { photoUrl: string | null }
 
 export const THREAD_TILE_CAP = 4
 
-export interface Message { id: string; sentVia: string | null; mentionsMe: boolean; mentionSpans?: MentionSpan[]; isAnnouncement?: true; kind: 'text' | 'system'; body: string; createdAt: Date; mine: boolean; fromCoach: boolean; senderName: string; senderUsername: string | null; senderPhotoUrl: string | null; system: { kind: 'booked' | 'joined' } | null; update: { kind: ChatUpdateKind; title: string; action: { label: string; path: string | null } | null; secondAction: { label: string; path: string | null } | null; bookingId: string | null } | null; senderShownAs: ShownAs | null; senderProfile: ProfileTarget | null }
+export interface Message { id: string; sentVia: string | null; mentionsMe: boolean; mentionSpans?: MentionSpan[]; personSpans?: PersonSpan[]; isAnnouncement?: true; kind: 'text' | 'system'; body: string; createdAt: Date; mine: boolean; fromCoach: boolean; senderName: string; senderUsername: string | null; senderPhotoUrl: string | null; system: { kind: 'booked' | 'joined' } | null; update: { kind: ChatUpdateKind; title: string; action: { label: string; path: string | null } | null; secondAction: { label: string; path: string | null } | null; bookingId: string | null; paymentId: string | null } | null; senderShownAs: ShownAs | null; senderProfile: ProfileTarget | null }
 
 interface Person { playerId: string; name: string }
 
@@ -559,9 +560,9 @@ export function memberLabel(viewerHost: boolean, s: Shown): string {
 export const memberPhoto = (viewerHost: boolean, s: Shown) => (visible(viewerHost, s) ? s.photoUrl : null)
 const memberUsername = (viewerHost: boolean, s: Shown) => (visible(viewerHost, s) ? s.username ?? null : null)
 
-export type MessageRow = { mentionsMe: boolean; id: string; kind: 'text' | 'system' | 'update'; body: string; senderUserId: string | null; sentVia: string | null; createdAt: Date; mine: boolean; host: boolean; showName: boolean; alias: string | null; name: string | null; username: string | null; photoUrl: string | null; systemKind: 'booked' | 'joined' | null; updateKind: ChatUpdateKind | null; updateTitle: string | null; subjectType: string | null; subjectId: string | null }
+export type MessageRow = { mentionsMe: boolean; id: string; kind: 'text' | 'system' | 'update'; body: string; audience: string | null; senderUserId: string | null; sentVia: string | null; createdAt: Date; mine: boolean; host: boolean; showName: boolean; alias: string | null; name: string | null; username: string | null; photoUrl: string | null; systemKind: 'booked' | 'joined' | null; updateKind: ChatUpdateKind | null; updateTitle: string | null; subjectType: string | null; subjectId: string | null }
 
-export const MESSAGE_COLUMNS_SQL = `EXISTS (SELECT 1 FROM chat_message_mentions mmm WHERE mmm.message_id = m.id AND mmm.mentioned_user_id = $2) AS "mentionsMe", m.id, m.kind, m.body, m.sender_user_id AS "senderUserId", m.created_at AS "createdAt", COALESCE(m.sender_user_id = $2, false) AS mine,
+export const MESSAGE_COLUMNS_SQL = `EXISTS (SELECT 1 FROM chat_message_mentions mmm WHERE mmm.message_id = m.id AND mmm.mentioned_user_id = $2) AS "mentionsMe", m.id, m.kind, m.body, m.audience, m.sender_user_id AS "senderUserId", m.created_at AS "createdAt", COALESCE(m.sender_user_id = $2, false) AS mine,
        COALESCE(${HOST_SQL('m.sender_user_id')}, false) AS host, COALESCE(sm.show_name, false) AS "showName", sm.alias, u.display_name AS name, u.username,
        u.avatar_url AS "photoUrl", m.system_kind AS "systemKind", m.update_kind AS "updateKind", m.title AS "updateTitle", m.sent_via AS "sentVia", m.subject_type AS "subjectType", m.subject_id AS "subjectId"`
 
@@ -570,6 +571,32 @@ export const MESSAGE_JOINS_SQL = `FROM messages m JOIN conversations c ON c.id =
 
 type UpdateButton = { label: string; path: string | null }
 type UpdateButtons = { action: UpdateButton | null; secondAction: UpdateButton | null }
+
+// 6.8 syslines: optional Money focus for payment cues. Latest backing row per
+// kind (subject booking or registration); null when none — the client opens
+// Money unfocused. Refunds link payments only by booking; registration
+// refunds stay null (approved fail-soft).
+export async function resolvePaymentId(db: Db, kind: ChatUpdateKind, subjectType: string | null, subjectId: string | null): Promise<string | null> {
+  if (!subjectId || (subjectType !== 'booking' && subjectType !== 'registration')) return null
+  const col = subjectType === 'booking' ? 'booking_id' : 'registration_id'
+  const latest = async (table: string, order: string): Promise<string | null> => {
+    const [row] = await db.query<{ id: string }>(
+      `SELECT id FROM ${table} WHERE ${col} = $1 ORDER BY ${order} DESC LIMIT 1`, [subjectId])
+    return row?.id ?? null
+  }
+  if (kind === 'payment_remind') return latest('payment_reminders', 'sent_at')
+  if (kind === 'payment_sent') return latest('claim_checks', 'claimed_at')
+  if (kind === 'payment_received') return latest('outside_receipts', 'received_at')
+  if (kind === 'refund' && subjectType === 'booking') {
+    const [pay] = await db.query<{ id: string }>(
+      `SELECT id FROM payments WHERE booking_id = $1 ORDER BY created_at DESC LIMIT 1`, [subjectId])
+    if (!pay) return null
+    const [rfd] = await db.query<{ id: string }>(
+      `SELECT id FROM payment_refunds WHERE payment_id = $1 ORDER BY refunded_at DESC LIMIT 1`, [pay.id])
+    return rfd?.id ?? null
+  }
+  return null
+}
 
 export async function resolveUpdateButtons(db: Db, kind: ChatUpdateKind, subjectType: string | null, subjectId: string | null, messageId: string): Promise<UpdateButtons> {
   const secondAction = CHAT_UPDATE_SECOND_ACTIONS[kind] ?? null
@@ -638,16 +665,42 @@ export async function presentMessages(db: Db, actor: Actor, convo: Convo, rows: 
   await Promise.all(rows
     .filter((r) => r.kind === 'update' && r.updateKind && r.updateTitle)
     .map(async (r) => { buttons.set(r.id, await resolveUpdateButtons(db, r.updateKind!, r.subjectType, r.subjectId, r.id)) }))
+  const payIds = new Map<string, string | null>()
+  await Promise.all(rows
+    .filter((r) => r.kind === 'update' && r.updateKind)
+    .map(async (r) => { payIds.set(r.id, await resolvePaymentId(db, r.updateKind!, r.subjectType, r.subjectId)) }))
+  // 6.8 syslines: person spans for system + update rows (direct: coach +
+  // family candidates; groups: coach only). Fail-closed: ambiguous names are
+  // omitted and the client renders the canonical body.
+  const spanIds = [...new Set([convo.providerUserId, convo.kind === 'direct' ? convo.directUserId : null].filter((x): x is string => !!x))]
+  const spanNames = spanIds.length
+    ? await db.query<{ id: string; name: string }>(`SELECT id, display_name AS name FROM users WHERE id = ANY($1::text[])`, [spanIds])
+    : []
+  const spanById = new Map(spanNames.map((n) => [n.id, n.name]))
+  const spanPeople = spanIds
+    .map((id) => ({ userId: id, name: spanById.get(id) ?? '' }))
+    .filter((p) => p.name)
+  const spanViewer = { userId: actor.userId, name: actor.displayName }
+  const spanMap = new Map<string, PersonSpan[]>()
+  for (const r of rows) {
+    if (r.kind === 'text') continue
+    const familyId = convo.kind === 'direct' ? convo.directUserId : null
+    const familyName = familyId ? spanById.get(familyId) : undefined
+    const pronouns = r.updateKind === 'payment_sent' && r.audience === 'coach' && familyId && familyName
+      ? [{ word: 'they', userId: familyId, name: familyName.trim().split(/\s+/)[0] ?? familyName }]
+      : undefined
+    spanMap.set(r.id, personSpans(r.body, spanPeople, spanViewer, pronouns))
+  }
   return rows.map((r) => {
     const shown = { ...r, name: r.name ?? '' }
     return {
-      id: r.id, sentVia: r.mine ? (r.sentVia ?? null) : null, mentionsMe: r.mentionsMe, ...(spans.has(r.id) ? { mentionSpans: spans.get(r.id) } : {}), ...(announced.has(r.id) ? { isAnnouncement: true as const } : {}), kind: r.kind === 'text' ? 'text' : 'system', body: r.body, createdAt: r.createdAt, mine: r.mine, fromCoach: r.host,
+      id: r.id, sentVia: r.mine ? (r.sentVia ?? null) : null, mentionsMe: r.mentionsMe, ...(spans.has(r.id) ? { mentionSpans: spans.get(r.id) } : {}), ...(spanMap.has(r.id) ? { personSpans: spanMap.get(r.id)! } : {}), ...(announced.has(r.id) ? { isAnnouncement: true as const } : {}), kind: r.kind === 'text' ? 'text' : 'system', body: r.body, createdAt: r.createdAt, mine: r.mine, fromCoach: r.host,
       senderName: r.kind !== 'text' ? '' : direct ? shown.name : memberLabel(viewerHost, shown),
       senderUsername: r.kind !== 'text' ? null : direct ? (faceOk(r) ? r.username : null) : memberUsername(viewerHost, shown),
       senderPhotoUrl: r.kind !== 'text' ? null : direct ? (faceOk(r) ? r.photoUrl : null) : memberPhoto(viewerHost, shown),
       system: r.systemKind ? { kind: r.systemKind } : null,
       update: r.kind === 'update' && r.updateKind && r.updateTitle
-        ? { kind: r.updateKind, title: r.updateTitle, bookingId: r.subjectType === 'booking' ? r.subjectId : null, ...(buttons.get(r.id) ?? { action: CHAT_UPDATE_ACTIONS[r.updateKind] ?? null, secondAction: CHAT_UPDATE_SECOND_ACTIONS[r.updateKind] ?? null }) }
+        ? { kind: r.updateKind, title: r.updateTitle, bookingId: r.subjectType === 'booking' ? r.subjectId : null, paymentId: payIds.get(r.id) ?? null, ...(buttons.get(r.id) ?? { action: CHAT_UPDATE_ACTIONS[r.updateKind] ?? null, secondAction: CHAT_UPDATE_SECOND_ACTIONS[r.updateKind] ?? null }) }
         : null,
       senderShownAs: r.kind === 'text' ? shownAsFor(r) : null,
       senderProfile: r.kind === 'text' && r.senderUserId && shownAsFor(r) === 'real' && faceOk(r) ? targets.get(r.senderUserId) ?? null : null,

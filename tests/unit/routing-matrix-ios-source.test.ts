@@ -6,8 +6,10 @@ const inbox = readFileSync('ios-native/Vamoverse/InboxScreens.swift', 'utf8')
 describe('Update-action routing matrix (#13)', () => {
   it('passes the viewer side (never hardcoded) at every update-action render site', () => {
     expect(inbox).toContain('ChatRowCopy.actionLink(message, coachSide: coachSide)')
-    expect(inbox).toContain('ChatRowCopy.recapLink(second, coachSide: coachSide)')
-    expect(inbox).toContain('groupNeutralActions(message)')
+    expect(inbox).toContain('ChatRowCopy.recapLink(second, coachSide: coachSide, paymentId: message.paymentId)')
+    expect(inbox).toContain('Button(cueWords(action.label)) { openLine(message, link) }')
+    expect(inbox).toContain('private func cueWords(_ label: String) -> String')
+    expect(inbox).toContain('.buttonStyle(SyslinePressStyle())')
     expect(inbox).not.toContain('coachSide: true)')
   })
 
@@ -22,6 +24,6 @@ describe('Update-action routing matrix (#13)', () => {
   })
 
   it('collapses lesson invites as "invite" and camp invites as "camp invite"', () => {
-    expect(inbox).toContain('Text(events.collapsedSummary)')
+    expect(inbox).toContain('UpdateRuns.label(count: recapCount, day: recapDay')
   })
 })
