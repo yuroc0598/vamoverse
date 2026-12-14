@@ -1389,10 +1389,20 @@ export async function seedCampEvent(): Promise<{ eventId: string }> {
   let [found] = await db.query<{ id: string; status: string }>(
     `SELECT id, status FROM events WHERE creator_provider_id = $1 AND title = $2`, [a.id, CAMP_TITLE])
   if (!found) {
+    // Findability: the camp must open in the future on the seed-run day, so anchor
+    // the Mon–Fri window to real now (first day tomorrow), never fixed dates (a fixed
+    // Dec 14–18 window goes stale intraday: find.events drops camps whose first day
+    // already started). Any 7-day window holds exactly 5 weekdays. Create-only:
+    // reruns keep their dates so the idempotence snapshot stays clean.
+    const first = new Date()
+    first.setUTCDate(first.getUTCDate() + 1)
+    const last = new Date(first)
+    last.setUTCDate(last.getUTCDate() + 6)
+    const isoDay = (d: Date) => d.toISOString().slice(0, 10)
     const created = await coach('events.create', { kind: 'camp', title: CAMP_TITLE,
       description: 'Five mornings of rallies, serves and match play.', audience: 'all', courtId: court.id,
       methods: ['card', 'cash'], capacity: 12, refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 },
-      schedule: { startDate: '2026-12-14', endDate: '2026-12-18', weekdays: [1, 2, 3, 4, 5], startTime: '09:00', endTime: '12:00' },
+      schedule: { startDate: isoDay(first), endDate: isoDay(last), weekdays: [1, 2, 3, 4, 5], startTime: '09:00', endTime: '12:00' },
       pricing: { mode: 'full', priceCents: 15000 } })
     found = { id: (created.event as { id: string }).id, status: 'draft' }
   }

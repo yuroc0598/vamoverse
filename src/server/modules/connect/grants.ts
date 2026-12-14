@@ -97,11 +97,12 @@ export async function maybeAutoApprove(db: Db, userId: string, clientId: string,
 
 export async function updateConnectScopes(db: Db, userId: string, clientId: string, scopes: AssistantScope[]): Promise<{ grant: ConnectGrant }> {
   if (!scopes.length) throw fail.badRequest('Choose at least read-only access.', { reason: 'empty_scopes' })
-  // Built-in families work with no pre-seeded oauthClient row (fresh lanes
-  // ship an empty table); a seeded row still narrows the offered scopes.
-  const known = listConnectClients().clients.some((c) => c.key === clientId)
-  if (!known) throw fail.badRequest('Unknown assistant client.', { reason: 'invalid_client' })
+  // Seeded or DCR-minted clients validate against their oauthClient row;
+  // built-in families also work with no row (fresh lanes ship an empty table).
   const client = await getOAuthClient(db, clientId)
+  if (!client && !listConnectClients().clients.some((c) => c.key === clientId)) {
+    throw fail.badRequest('Unknown assistant client.', { reason: 'invalid_client' })
+  }
   const offered = client ? client.scopes : [...ASSISTANT_SCOPES]
   const unknown = scopes.filter((s) => !offered.includes(s))
   if (unknown.length) throw fail.badRequest(`That assistant does not offer ${unknown.join(', ')} access.`, { reason: 'scope_not_offered' })

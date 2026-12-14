@@ -70,6 +70,16 @@ describe('connect.*', () => {
       .rejects.toMatchObject({ details: { reason: 'invalid_client' } })
   })
 
+  it('narrows scopes on a DCR-minted client id (black-box OAuth flow)', async () => {
+    on()
+    const maya = await makeUser('Maya Chen')
+    const dcr = await registeredClient()
+    await seedGrant(maya.userId, dcr, 'Test Assistant', ['read', 'write'])
+    const done = await as(maya)('connect.updateScopes', { clientId: dcr, scopes: ['read'] })
+    expect(done.grant.scopes).toEqual(['read'])
+    expect(done.grant.clientName).toBe('Test Assistant')
+  })
+
   it('disconnects at once and reports repeat revokes', async () => {
     on()
     const maya = await makeUser('Maya Chen')
