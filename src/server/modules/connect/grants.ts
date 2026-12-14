@@ -48,17 +48,21 @@ export async function listConnectGrants(db: Db, userId: string): Promise<{ grant
 
 /** In-app Allow: records a pre-approval (user + family + level, 24 h TTL).
  *  No grant row and no token until the agent completes OAuth; the consent
- *  page auto-approves within the level, single-use. */
+ *  page auto-approves within the level, single-use.
+ *  The family is validated against the built-in client list — no pre-seeded
+ *  oauthClient row is required (fresh lanes ship an empty table). */
 export async function allowConnectGrant(db: Db, userId: string, clientKey: string, scopes: AssistantScope[]): Promise<{ preApproved: true; clientId: string; clientName: string; scopes: AssistantScope[]; expiresAt: Date }> {
   if (!scopes.length) throw fail.badRequest('Choose at least read-only access.', { reason: 'empty_scopes' })
   await checkPreapprovalAllowed(db, userId)
   const family = clientKey as PreapprovalFamily
+  const known = listConnectClients().clients.find((c) => c.key === family)
+  if (!known) throw fail.badRequest('Unknown assistant client.', { reason: 'invalid_client' })
   const client = await getOAuthClient(db, family)
-  if (!client) throw fail.badRequest('Unknown assistant client.', { reason: 'invalid_client' })
-  const unknown = scopes.filter((s) => !client.scopes.includes(s))
+  const offered = client ? client.scopes : [...ASSISTANT_SCOPES]
+  const unknown = scopes.filter((s) => !offered.includes(s))
   if (unknown.length) throw fail.badRequest(`That assistant does not offer ${unknown.join(', ')} access.`, { reason: 'scope_not_offered' })
   await upsertPreapproval(db, userId, family, scopes.join(' '))
-  return { preApproved: true as const, clientId: family, clientName: client.clientName, scopes,
+  return { preApproved: true as const, clientId: family, clientName: client?.clientName ?? known.name, scopes,
     expiresAt: new Date(Date.now() + PREAPPROVAL_TTL_MS) }
 }
 
@@ -93,9 +97,14 @@ export async function maybeAutoApprove(db: Db, userId: string, clientId: string,
 
 export async function updateConnectScopes(db: Db, userId: string, clientId: string, scopes: AssistantScope[]): Promise<{ grant: ConnectGrant }> {
   if (!scopes.length) throw fail.badRequest('Choose at least read-only access.', { reason: 'empty_scopes' })
+  // Seeded or DCR-minted clients validate against their oauthClient row;
+  // built-in families also work with no row (fresh lanes ship an empty table).
   const client = await getOAuthClient(db, clientId)
-  if (!client) throw fail.badRequest('Unknown assistant client.', { reason: 'invalid_client' })
-  const unknown = scopes.filter((s) => !client.scopes.includes(s))
+  if (!client && !listConnectClients().clients.some((c) => c.key === clientId)) {
+    throw fail.badRequest('Unknown assistant client.', { reason: 'invalid_client' })
+  }
+  const offered = client ? client.scopes : [...ASSISTANT_SCOPES]
+  const unknown = scopes.filter((s) => !offered.includes(s))
   if (unknown.length) throw fail.badRequest(`That assistant does not offer ${unknown.join(', ')} access.`, { reason: 'scope_not_offered' })
   const [current] = await db.query<{ scopes: string[] }>(
     `SELECT scopes FROM assistant_grants WHERE user_id = $1 AND client_id = $2 AND revoked_at IS NULL`, [userId, clientId])

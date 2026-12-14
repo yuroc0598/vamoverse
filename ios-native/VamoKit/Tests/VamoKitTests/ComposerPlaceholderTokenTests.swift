@@ -21,7 +21,7 @@ struct ComposerPlaceholderTokenTests {
         let inbox = Self.source("InboxScreens.swift")
         #expect(inbox.contains("onSelection: selectionHandler, placeholderColor: UIColor(EP.readable))"))
         #expect(inbox.components(separatedBy: "placeholderColor:").count - 1 == 1)
-        #expect(inbox.contains("MultilineField(label: \"Message\", placeholder: \"Message\", text: textBinding, lines: 1...5, doneBar: false, identifier: \"conversation.composer\", focusRequest: focusRequest,"))
+        #expect(inbox.contains("MultilineField(label: \"Message\", placeholder: \"Message\", text: textBinding, lines: 1...5, doneBar: true, identifier: \"conversation.composer\", focusRequest: focusRequest,"))
         for name in ["CrewScreen.swift", "EventForm.swift", "EventScreens.swift", "GroupDetailsEditScreen.swift", "GroupDetailsScreen.swift", "OfferingScreens.swift"] {
             #expect(!Self.source(name).contains("placeholderColor"), "\(name)")
         }

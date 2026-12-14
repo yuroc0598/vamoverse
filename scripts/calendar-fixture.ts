@@ -1389,10 +1389,20 @@ export async function seedCampEvent(): Promise<{ eventId: string }> {
   let [found] = await db.query<{ id: string; status: string }>(
     `SELECT id, status FROM events WHERE creator_provider_id = $1 AND title = $2`, [a.id, CAMP_TITLE])
   if (!found) {
+    // Findability: the camp must open in the future on the seed-run day, so anchor
+    // the Mon–Fri window to real now (first day tomorrow), never fixed dates (a fixed
+    // Dec 14–18 window goes stale intraday: find.events drops camps whose first day
+    // already started). Any 7-day window holds exactly 5 weekdays. Create-only:
+    // reruns keep their dates so the idempotence snapshot stays clean.
+    const first = new Date()
+    first.setUTCDate(first.getUTCDate() + 1)
+    const last = new Date(first)
+    last.setUTCDate(last.getUTCDate() + 6)
+    const isoDay = (d: Date) => d.toISOString().slice(0, 10)
     const created = await coach('events.create', { kind: 'camp', title: CAMP_TITLE,
       description: 'Five mornings of rallies, serves and match play.', audience: 'all', courtId: court.id,
       methods: ['card', 'cash'], capacity: 12, refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 },
-      schedule: { startDate: '2026-12-14', endDate: '2026-12-18', weekdays: [1, 2, 3, 4, 5], startTime: '09:00', endTime: '12:00' },
+      schedule: { startDate: isoDay(first), endDate: isoDay(last), weekdays: [1, 2, 3, 4, 5], startTime: '09:00', endTime: '12:00' },
       pricing: { mode: 'full', priceCents: 15000 } })
     found = { id: (created.event as { id: string }).id, status: 'draft' }
   }
@@ -1628,6 +1638,11 @@ export async function seedJuniorCampInvite(): Promise<{ eventId: string; registr
     params: { family: 'Dave', item: 'Junior Camp for Leo', coach: 'Alex', who: 'you' },
     subject: { type: 'registration', id: registrationId },
   }))
+  // Historical invite: stamp the post back to Nov 29 so the thread reads as an
+  // old invite instead of piling onto the seed-run day. Keyed by event_key (the
+  // post's own dedup key): fixed value, so reruns converge and nothing else moves.
+  await db.query(`UPDATE messages SET created_at = '2026-11-29T17:05:00.000Z' WHERE event_key = $1`,
+    [`invite:${registrationId}:invited`])
   if (posted.posted.length === 0 && posted.skipped === 'no_thread') {
     throw new Error('Camp-invite fixture stopped: the Dave↔Alex direct thread is missing.')
   }
@@ -1780,6 +1795,11 @@ export async function seedCoachMovedLesson(): Promise<{ sessionId: string; booki
         startsAt: new Date(times.starts), timezone: 'America/Los_Angeles' } as Parameters<typeof postBookingMovedUpdate>[2],
       new Date(times.movedFrom ?? (check.from as string)))
   })
+  // Historical move: the Dec-1 lesson's move was announced the day before, so stamp
+  // the update to Nov 30 instead of the seed-run day. Scoped to this booking's moved
+  // update: fixed value, reruns converge, other threads untouched.
+  await db.query(`UPDATE messages SET created_at = '2026-11-30T23:00:00.000Z'
+    WHERE subject_id = $1 AND update_kind = 'booking_moved'`, [booking.id])
   return { sessionId: session.id, bookingId: booking.id }
 }
 

@@ -4,7 +4,7 @@ import VamoKit
 enum AgendaLook {
     static let rowRadius: CGFloat = 12
     static let timeColumn: CGFloat = 62
-    static let epTimeColumn: CGFloat = 55
+    static let epTimeColumn: CGFloat = 64
     static let epIconColumn: CGFloat = 32
     static let epStatusColumn: CGFloat = 76
     static let epColumnGap: CGFloat = 8

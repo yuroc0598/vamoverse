@@ -48,9 +48,14 @@ describe('camp event (BE2 slice of the rich seed, for frame 121)', () => {
     expect(row).toMatchObject({ title: 'Winter Break Camp', status: 'published', listed: true, kind: 'camp', audience: 'all', capacity: 12, court: 'Fremont Tennis Center' })
     const days = await db.query<{ date: string; status: string }>(
       `SELECT d.date::text AS date, d.status FROM event_days d WHERE d.event_id = $1 ORDER BY d.date`, [eventId])
-    expect(days.map((d) => [d.date, d.status])).toEqual([
-      ['2026-12-14', 'scheduled'], ['2026-12-15', 'scheduled'], ['2026-12-16', 'scheduled'], ['2026-12-17', 'scheduled'], ['2026-12-18', 'scheduled'],
-    ])
+    // Rolling window (seed-run tomorrow + 6 days): exactly the 5 weekdays, all scheduled.
+    const want: string[] = []
+    for (let i = 1; want.length < 5; i++) {
+      const d = new Date()
+      d.setUTCDate(d.getUTCDate() + i)
+      if (d.getUTCDay() >= 1 && d.getUTCDay() <= 5) want.push(d.toISOString().slice(0, 10))
+    }
+    expect(days.map((d) => [d.date, d.status])).toEqual(want.map((w) => [w, 'scheduled']))
     const options = await db.query<{ label: string; price: number }>(
       `SELECT label, price_cents AS price FROM event_options WHERE event_id = $1`, [eventId])
     expect(options).toEqual([{ label: 'Whole camp', price: 15000 }])

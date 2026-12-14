@@ -144,7 +144,7 @@ struct ChatVisualWiringTests {
         #expect(inbox.contains("chat.plus.\\(item"), "every + item, Invitations included, carries its label identifier")
         #expect(inbox.contains("let textBinding = Binding<String>(get: { draft.text }"))
         #expect(inbox.contains("MultilineField(label: \"Message\", placeholder: \"Message\", text: textBinding,"))
-        #expect(inbox.contains("lines: 1...5, doneBar: false, identifier: \"conversation.composer\", focusRequest: focusRequest"))
+        #expect(inbox.contains("lines: 1...5, doneBar: true, identifier: \"conversation.composer\", focusRequest: focusRequest"))
         #expect(inbox.contains("onTextEdit: editHandler") && inbox.contains("onSelection: selectionHandler"))
         #expect(inbox.contains(".disabled(sending || draft.unverified)"), "the Send pill stays filled with an empty composer; send() itself guards empty bodies")
         let look = Self.source("ChatLook.swift")
@@ -168,7 +168,7 @@ struct ChatVisualWiringTests {
         #expect(inbox.contains("leadingCluster(thread: conversation.thread)") && inbox.contains("if let identity = DirectChat.identity(thread) {"), "the 15/113 title leads instead of centering")
         #expect(inbox.contains("Text(ProviderBookEntry.label)\n                        .font(.subheadline.weight(.semibold))\n                        .foregroundStyle(EP.green)\n                        .padding(.horizontal, 7)"), "Book renders the full 61 pill")
         #expect(inbox.contains("VStack(alignment: .leading, spacing: 2) {\n                    if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(EP.ink) }\n                    groupBubbleBody(message)"), "the group sender name sits inside the bubble")
-        #expect(inbox.contains(".accessibilityIdentifier(\"conversation.updatesToggle\")") && inbox.contains("Image(systemName: \"chevron.right\")"), "the updates row carries its chevron")
+        #expect(!inbox.contains("conversation.updatesToggle") && !inbox.contains("ThreadEventsSummary"), "the duplicate bottom updates bar is gone; only the in-thread run remains")
         #expect(inbox.contains(".padding(.horizontal, 10)") && inbox.contains("struct ChatRequestActionStyle: ButtonStyle"), "Accept and Decline render 69 and 76 wide")
         #expect(inbox.contains(".listRowSeparator(index == 0 ? .hidden : .automatic, edges: .top)"), "no separator between the To do and Requests rows")
     }

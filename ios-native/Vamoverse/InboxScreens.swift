@@ -1147,147 +1147,6 @@ private func isAnswerable(_ m: ChatMessage) -> Bool {
     return !ChatRowCopy.hidesStaleAction(kind: m.updateKind) && (answer(m.updateAction) || answer(m.secondAction))
 }
 
-private struct ThreadEventsSummary: View {
-    let events: ThreadEvents
-    let needsAction: Bool
-    let lines: [ChatMessage]
-    let coachSide: Bool
-    let openLine: (ChatMessage, AppLink) -> Void
-    @Environment(Navigator.self) private var navigator
-    @Environment(SessionStore.self) private var session
-    @State private var collapsed = true
-
-    private var recapCount: Int { events.recap.isEmpty ? lines.count : events.recap.count }
-
-    private var recapDay: String {
-        let calendar = ChatMessageTime.calendar()
-        if let first = events.recap.first, let ymd = UpdateRuns.displayYmd(first.date, now: Date(), calendar: calendar) { return ymd }
-        if let first = lines.first { return ChatMessageTime.civilDay(first.createdAt, calendar: calendar) }
-        return ChatMessageTime.civilDay(Date(), calendar: calendar)
-    }
-
-    private var hasOpenAction: Bool {
-        needsAction && lines.contains { isAnswerable($0) }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Button { collapsed.toggle() } label: {
-                HStack(spacing: 10) {
-                    Rectangle().fill(EP.syslineBorder).frame(minWidth: 0, maxWidth: .infinity).frame(height: 1)
-                    if hasOpenAction {
-                        Circle().fill(Color(red: 0.85, green: 0.45, blue: 0.05)).frame(width: 9, height: 9)
-                            .accessibilityLabel("Needs your answer")
-                    }
-                    Text(collapsed ? UpdateRuns.label(count: recapCount, day: recapDay, now: Date(), calendar: ChatMessageTime.calendar()) + " ›" : "Hide \(recapCount) updates ⌃")
-                        .font(.footnote.weight(.semibold)).foregroundStyle(ChatMutedStyle()).lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false).layoutPriority(1)
-                    Rectangle().fill(EP.syslineBorder).frame(minWidth: 0, maxWidth: .infinity).frame(height: 1)
-                }
-                .frame(minHeight: 44)
-                .padding(.top, 16)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityValue(collapsed ? "Expanded" : "Collapsed")
-            .accessibilityIdentifier("conversation.updatesToggle")
-            if !collapsed {
-                if events.recap.isEmpty {
-                    ForEach(lines) { message in fallbackLine(message) }
-                } else {
-                ForEach(events.recap) { row in
-                let answers = UpdateAnswerButtons.answersShown(kind: row.kind, bookingId: row.bookingId, first: row.action, second: row.secondAction, canAct: true)
-                let viewer = session.account?.userId
-                let showDate = UpdateRuns.displayYmd(row.date, now: Date(), calendar: ChatMessageTime.calendar()) != recapDay
-                if answers {
-                    recapAnswerCard(row: row, viewer: viewer, showDate: showDate)
-                } else if let action = row.action, let link = ChatRowCopy.recapLink(action, coachSide: coachSide, focus: ChatRowCopy.focusRef(row)), !ChatRowCopy.hidesStaleAction(kind: row.kind) {
-                    Button { navigator.open(link, isProvider: session.account?.isProvider ?? false) } label: {
-                        VStack(spacing: 2) {
-                            (Text(ViewerName.text(row.detail, spans: row.personSpans, viewerId: viewer)).font(.footnote).foregroundStyle(ChatMutedStyle())
-                            + Text("\u{a0}·\u{a0}").font(.footnote).foregroundStyle(ChatMutedStyle())
-                            + Text(cueWords(action.label)).font(.footnote.weight(.semibold)).foregroundStyle(EP.green))
-                                .multilineTextAlignment(.center)
-                                .lineSpacing(12.5 * 0.35)
-                            if showDate { Text(UpdateRuns.displayDate(row.date, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(ChatMutedStyle()) }
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(SyslinePressStyle())
-                    .accessibilityIdentifier("conversation.recap.action.\(row.id)")
-                } else if let second = row.secondAction, let secondLink = ChatRowCopy.recapLink(second, coachSide: coachSide, focus: ChatRowCopy.focusRef(row)), !ChatRowCopy.hidesStaleAction(kind: row.kind) {
-                    Button { navigator.open(secondLink, isProvider: session.account?.isProvider ?? false) } label: {
-                        VStack(spacing: 2) {
-                            Text(cueWords(second.label)).font(.footnote.weight(.semibold)).foregroundStyle(EP.green)
-                            if showDate { Text(UpdateRuns.displayDate(row.date, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(ChatMutedStyle()) }
-                        }
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(SyslinePressStyle())
-                    .accessibilityIdentifier("conversation.recap.secondAction.\(row.id)")
-                } else {
-                    VStack(spacing: 2) {
-                        Text(ViewerName.text(row.detail, spans: row.personSpans, viewerId: viewer)).font(.footnote).multilineTextAlignment(.center).foregroundStyle(ChatMutedStyle()).lineSpacing(12.5 * 0.35)
-                        if showDate { Text(UpdateRuns.displayDate(row.date, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(ChatMutedStyle()) }
-                    }
-                    .accessibilityIdentifier("conversation.recap.\(row.id)")
-                }
-                }
-                }
-            }
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .epRow()
-    }
-
-    @ViewBuilder
-    private func recapAnswerCard(row: ThreadEventRecap, viewer: String?, showDate: Bool) -> some View {
-        VStack(spacing: 6) {
-            Text(ViewerName.text(row.detail, spans: row.personSpans, viewerId: viewer)).font(.footnote).multilineTextAlignment(.center).foregroundStyle(EP.ink)
-            if showDate { Text(UpdateRuns.displayDate(row.date, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(ChatMutedStyle()) }
-            if row.kind == ChatRowCopy.inviteKind, let bookingId = row.bookingId {
-                InviteLessonBlock(bookingId: bookingId, cancelled: row.inviteState == "cancelled")
-            }
-            UpdateAnswerButtons(kind: row.kind, bookingId: row.bookingId, first: row.action, second: row.secondAction,
-                                firstId: "conversation.recap.answer.\(row.id)", secondId: "conversation.recap.secondAnswer.\(row.id)", tall: true, card: true, inviteState: row.inviteState, isOwnInvite: coachSide)
-        }
-        .padding(.top, 12)
-        .padding(.horizontal, 12)
-        .padding(.bottom, 8)
-        .background(EP.syslineCard, in: RoundedRectangle(cornerRadius: 14))
-        .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(EP.syslineBorder, lineWidth: 1) }
-        .accessibilityIdentifier("conversation.recap.\(row.id)")
-    }
-
-    private func fallbackLine(_ message: ChatMessage) -> some View {
-        VStack(spacing: 2) {
-            Text(viewerLine(message, viewerId: session.account?.userId)).font(.footnote).multilineTextAlignment(.center).foregroundStyle(ChatMutedStyle()).lineSpacing(12.5 * 0.35)
-            if let action = message.updateAction, let link = ChatRowCopy.actionLink(message, coachSide: coachSide), !ChatRowCopy.hidesStaleAction(kind: message.updateKind) {
-                Button(cueWords(action.label)) { openLine(message, link) }
-                    .font(.footnote.weight(.semibold)).foregroundStyle(EP.green)
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("conversation.recap.line.action.\(message.id)")
-            }
-            if let second = message.secondAction, let secondLink = ChatRowCopy.recapLink(second, coachSide: coachSide, focus: ChatRowCopy.focusRef(message)), !ChatRowCopy.hidesStaleAction(kind: message.updateKind) {
-                Button(cueWords(second.label)) { openLine(message, secondLink) }
-                    .font(.footnote.weight(.semibold)).foregroundStyle(EP.green)
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("conversation.recap.line.secondAction.\(message.id)")
-            }
-            UpdateAnswerButtons(kind: message.updateKind, bookingId: message.updateBookingId, first: message.updateAction, second: message.secondAction,
-                                firstId: "conversation.recap.line.answer.\(message.id)", secondId: "conversation.recap.line.secondAnswer.\(message.id)", tall: true, inviteState: message.updateInviteState)
-            updateTimeNote(message)
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("conversation.recap.line.\(message.id)")
-    }
-}
-
 struct SyslinePressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         if configuration.isPressed {
@@ -1399,9 +1258,6 @@ struct ConversationScreen: View {
                         .dismissKeyboardOnTapOutside()
                         .onAppear { settle(proxy) }
                         .onChange(of: conversation.messages.count) { _, _ in settle(proxy) }
-                    }
-                    if DirectChat.isOneToOne(conversation.thread), let events = threadEvents, events.todayCount >= 2 {
-                        ThreadEventsSummary(events: events, needsAction: conversation.thread.needsAction ?? false, lines: todayUpdates(conversation), coachSide: coachSide, openLine: { message, link in activateUpdate(message.id, expecting: link, rendered: loadedContext) }).id(conversation.thread.id)
                     }
                     switch DirectChat.footer(conversation.thread) {
                     case .composer:
@@ -2109,9 +1965,6 @@ struct ConversationScreen: View {
                     .dismissKeyboardOnTapOutside()
                     .onAppear { settle(proxy) }
                     .onChange(of: conversation.messages.count) { _, _ in settle(proxy) }
-                }
-                if DirectChat.isOneToOne(conversation.thread), let events = threadEvents, events.todayCount >= 2 {
-                    ThreadEventsSummary(events: events, needsAction: conversation.thread.needsAction ?? false, lines: todayUpdates(conversation), coachSide: coachSide, openLine: { message, link in activateUpdate(message.id, expecting: link, rendered: loadedContext) }).id(conversation.thread.id)
                 }
                 switch DirectChat.footer(conversation.thread) {
                 case .composer:
@@ -3375,7 +3228,7 @@ private struct MessageComposer: View, Equatable {
                     }
                     .accessibilityIdentifier("conversation.invitePlus")
                 }
-                MultilineField(label: "Message", placeholder: "Message", text: textBinding, lines: 1...5, doneBar: false, identifier: "conversation.composer", focusRequest: focusRequest,
+                MultilineField(label: "Message", placeholder: "Message", text: textBinding, lines: 1...5, doneBar: true, identifier: "conversation.composer", focusRequest: focusRequest,
                 requestedSelection: requestedSelection, onTextEdit: editHandler,
                 onSelection: selectionHandler, placeholderColor: UIColor(EP.readable))
                     .padding(.horizontal, 12).padding(.vertical, 8)

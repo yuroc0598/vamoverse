@@ -81,4 +81,28 @@ describe('coach calendar payTag + photoUrl', () => {
       payTag: { kind: 'paid', text: 'Paid' }, photoUrl: 'https://example.com/maya.jpg',
     })
   })
+
+  it('hides Paid on settled group clinics but keeps the notPaid cue when someone owes', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const maya = await makeUser('Maya Chen')
+    const sam = await makeUser('Sam Park')
+    const group = { kind: 'group', capacity: 4, methods: ['cash'], priceCents: 5000 } as const
+    const { sessionIds: [settledId] } = await makeSeries(coach, { ...group, title: 'Settled clinic' })
+    const { sessionIds: [owingId] } = await makeSeries(coach, { ...group, title: 'Owing clinic' })
+    for (const user of [maya, sam]) {
+      const booking = await as(user)('bookings.create', { sessionId: settledId, method: 'cash' })
+      await as(coach)('bookings.markPaid', { bookingId: (booking.booking as { id: string }).id, method: 'cash' })
+    }
+    await as(maya)('bookings.create', { sessionId: owingId, method: 'cash' })
+    // Cash owed surfaces once the session has started (same as the Due private row above).
+    await db.query(`UPDATE sessions SET starts_at = now() - interval '30 minutes', ends_at = now() + interval '30 minutes' WHERE id = $1`, [owingId])
+    const dayOf = async (sessionId: string) => (await db.query<{ d: string }>(
+      `SELECT to_char(s.starts_at AT TIME ZONE 'America/Los_Angeles', 'YYYY-MM-DD') AS d FROM sessions s WHERE s.id = $1`, [sessionId]))[0].d
+    const settledRow = (await dayItems(coach, await dayOf(settledId))).find((i) => i.title === 'Settled clinic')!
+    expect(settledRow.payTag).toBeNull()
+    expect(settledRow.notPaid).toBeNull()
+    const owingRow = (await dayItems(coach, await dayOf(owingId))).find((i) => i.title === 'Owing clinic')!
+    expect(owingRow.payTag).toBeNull()
+    expect(owingRow.notPaid).toContain('paid')
+  })
 })

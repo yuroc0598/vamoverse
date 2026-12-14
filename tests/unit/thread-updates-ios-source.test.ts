@@ -6,14 +6,16 @@ const rows = readFileSync('ios-native/VamoKit/Sources/VamoKit/ChatRows.swift', '
 const screen = readFileSync('ios-native/Vamoverse/InboxScreens.swift', 'utf8')
 
 describe('thread update strip + recap actions (build #9)', () => {
-  it('renders the collapsed strip with today count and labels', () => {
-    expect(screen).toContain('UpdateRuns.label(count: recapCount, day: recapDay')
-    expect(screen).toContain('.accessibilityIdentifier("conversation.updatesToggle")')
+  it('renders the in-thread run row with today count and labels', () => {
+    expect(screen).toContain('UpdateRuns.label(count: run.messages.count')
+    expect(screen).toContain('.accessibilityIdentifier("conversation.updates")')
+    expect(screen).not.toContain('conversation.updatesToggle')
   })
 
-  it('collapses the strip only at two or more updates', () => {
-    expect(screen).toContain('let events = threadEvents, events.todayCount >= 2')
+  it('shows no bottom-bar gate; the run row lives inside the scroll', () => {
+    expect(screen).not.toContain('let events = threadEvents, events.todayCount >= 2')
     expect(screen).not.toContain('todayCount > 0')
+    expect(screen).not.toContain('ThreadEventsSummary')
   })
 
   it('decodes a tolerant action payload on each recap row', () => {
@@ -21,16 +23,16 @@ describe('thread update strip + recap actions (build #9)', () => {
     expect(commands).toContain('action = try? c.decodeIfPresent(UpdateAction.self, forKey: .action)')
   })
 
-  it('renders the recap action button only when it resolves to a destination', () => {
-    expect(screen).toContain('.accessibilityIdentifier("conversation.recap.\\(row.id)")')
-    expect(screen).toContain('.accessibilityIdentifier("conversation.recap.action.\\(row.id)")')
+  it('renders the in-thread action button only when it resolves to a destination', () => {
+    expect(screen).toContain('.accessibilityIdentifier("conversation.update.action")')
+    expect(screen).toContain('ChatRowCopy.actionLink(message, coachSide: coachSide)')
     expect(rows).toContain('public static func recapLink(_ action: UpdateAction, coachSide: Bool = true, focus: String? = nil) -> AppLink?')
     expect(rows).toContain('return coachSide ? .manageSession(id: id) : .session(id: id)')
     expect(rows).toContain('return .session(id: id)')
     expect(rows).toContain('if coachSide { return .eventAttendance(eventId: parts[1], dayId: parts[3]) }')
     expect(rows).toContain('return .event(id: parts[1], option: nil, partner: nil)')
     expect(rows).toContain('return .event(id: parts[1], option: option, partner: nil)')
-    expect(screen).toContain('.accessibilityIdentifier("conversation.recap.secondAction.\\(row.id)")')
+    expect(screen).toContain('.accessibilityIdentifier("conversation.update.secondAction")')
   })
 
   it('notes payment-sent lines as visible only to the viewer', () => {
@@ -51,11 +53,11 @@ describe('thread update strip + recap actions (build #9)', () => {
     expect(screen).toContain('if canAct { slot(second, second: true, id: secondId) }')
     expect(screen).toContain('canAct: !message.mine')
     expect(screen).toContain('let link = !message.mine && !stale ? ChatRowCopy.actionLink(message, coachSide: coachSide) : nil')
-    expect(screen).toContain('!ChatRowCopy.hidesStaleAction(kind: message.updateKind)')
+    expect(screen).toContain('ChatRowCopy.hidesStaleAction(kind: message.updateKind)')
   })
 
   it('renders the v6 system line: centered footnote grey, 56pt margins, whole-row 44pt tap', () => {
-    expect(screen).toContain('Text(viewerLine(message, viewerId: session.account?.userId)).font(.footnote).multilineTextAlignment(.center).foregroundStyle(ChatMutedStyle())')
+    expect(screen).toContain('Text(viewerLine(message, viewerId: viewerId)).font(.footnote).multilineTextAlignment(.center).foregroundStyle(ChatMutedStyle())')
     expect(screen).toContain('.padding(.horizontal, 56)')
     expect(screen).toContain('.frame(maxWidth: .infinity, minHeight: 44)')
     expect(screen).toContain('+ Text(cueWords(action.label)).font(.footnote.weight(.semibold)).foregroundStyle(EP.green)')

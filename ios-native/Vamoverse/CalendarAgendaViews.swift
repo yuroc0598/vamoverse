@@ -153,6 +153,30 @@ struct AgendaRow: View {
         if epActive { epContent } else { legacyContent }
     }
 
+    private var shortTagSet: Set<String> { ["Paid", "Prepaid", "Invited", "Not paid", "Cancelled"] }
+
+    private var rightPay: CalendarTag? {
+        guard let pay = item.pay, shortTagSet.contains(pay.label) else { return nil }
+        return pay
+    }
+
+    private var rightStatus: CalendarTag? {
+        guard let status = item.status, shortTagSet.contains(status.label) else { return nil }
+        return status
+    }
+
+    private var longPay: CalendarTag? {
+        guard let pay = item.pay, !shortTagSet.contains(pay.label) else { return nil }
+        return pay
+    }
+
+    private var longStatus: CalendarTag? {
+        guard let status = item.status, !shortTagSet.contains(status.label) else { return nil }
+        return status
+    }
+
+    private var hasRightContent: Bool { rightPay != nil || rightStatus != nil }
+
     private var epContent: some View {
         HStack(alignment: .top, spacing: AgendaLook.epColumnGap) {
             VStack(alignment: .leading, spacing: 0) {
@@ -170,18 +194,22 @@ struct AgendaRow: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(item.title).font(.footnote.weight(.bold)).strikethrough(item.isCancelled).lineLimit(1).truncationMode(.tail)
                 if !sub.isEmpty { Text(sub).font(.footnote).foregroundStyle(EP.readable).lineLimit(1).truncationMode(.tail) }
-                if let waiting = item.waitingTag { Text(waiting).font(.footnote).foregroundStyle(EP.readable).accessibilityIdentifier("calendar.agenda.waiting.\(item.id)") }
-                if let zoneNote = item.zoneNote { Text(zoneNote).font(.footnote).foregroundStyle(EP.readable) }
-                if let clash = item.clash { Text(clash).font(.footnote.weight(.bold)).foregroundStyle(EP.ink) }
+                if let pay = longPay { Text(pay.label).font(.footnote).foregroundStyle(EP.readable).lineLimit(2).truncationMode(.tail).accessibilityIdentifier("calendar.agenda.paylong.\(item.id)") }
+                if let status = longStatus { Text(status.label).font(.footnote).foregroundStyle(item.isCancelled ? EP.red : EP.readable).lineLimit(2).truncationMode(.tail) }
+                if let waiting = item.waitingTag { Text(waiting).font(.footnote).foregroundStyle(EP.readable).lineLimit(1).truncationMode(.tail).accessibilityIdentifier("calendar.agenda.waiting.\(item.id)") }
+                if let zoneNote = item.zoneNote { Text(zoneNote).font(.footnote).foregroundStyle(EP.readable).lineLimit(1).truncationMode(.tail) }
+                if let clash = item.clash { Text(clash).font(.footnote.weight(.bold)).foregroundStyle(EP.ink).lineLimit(1).truncationMode(.tail) }
                 ForEach(notes, id: \.self) { note in Text(note).font(.footnote.weight(.medium)) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: .trailing, spacing: 0) {
-                if let pay = item.pay { Text(pay.label).font(.footnote.weight(.bold)).foregroundStyle(EP.readable) }
-                if let status = item.status { Text(status.label).font(.footnote.weight(.bold)).foregroundStyle(item.isCancelled ? EP.red : EP.readable)}
+            if hasRightContent {
+                VStack(alignment: .trailing, spacing: 0) {
+                    if let pay = rightPay { Text(pay.label).font(.footnote.weight(.bold)).foregroundStyle(EP.readable).fixedSize(horizontal: true, vertical: false) }
+                    if let status = rightStatus { Text(status.label).font(.footnote.weight(.bold)).foregroundStyle(item.isCancelled ? EP.red : EP.readable).fixedSize(horizontal: true, vertical: false) }
+                }
+                .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: true, vertical: false)
             }
-            .multilineTextAlignment(.trailing)
-            .frame(minWidth: AgendaLook.epStatusColumn, alignment: .trailing)
         }
         .agendaRowSurface(slot: CalendarAgenda.slot(item.whose.color), dashed: CalendarAgenda.isDashed(item), cancelled: item.isCancelled, bar: KindStyle.typeColor(item.kind))
         .accessibilityElement(children: .combine)

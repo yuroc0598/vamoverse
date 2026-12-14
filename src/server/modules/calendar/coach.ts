@@ -133,7 +133,11 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
      FROM bookings b JOIN sessions s ON s.id = b.session_id
      WHERE b.provider_id = $1 AND s.starts_at >= $2 AND s.starts_at < $3 AND b.status IN ('confirmed', 'attended', 'no_show')
      GROUP BY b.session_id`, [providerId, start, end])) settled.set(r.sessionId, { credit: r.credit, paid: r.paid })
-  const payTag = (id: string): { kind: 'paid' | 'prepaid'; text: string } | null => {
+  // Paid/Prepaid tags are 1-on-1 only: group clinics never show them when
+  // settled (an amount anyone owes still surfaces via the notPaid cue).
+  const payTag = (s: { id: string; kind: OfferingKind; capacity: number }): { kind: 'paid' | 'prepaid'; text: string } | null => {
+    if (s.kind === 'group' || s.capacity !== 1) return null
+    const id = s.id
     if (unpaid.sessions.has(id)) return null
     const st = settled.get(id)
     if (!st) return null
@@ -193,7 +197,7 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
         who: named ? (s.names ?? (s.lateNames ? COACH_CALENDAR_COPY.cancelledLateBy.replace('{name}', s.lateNames) : s.cancelledNames ? COACH_CALENDAR_COPY.cancelledBy.replace('{name}', s.cancelledNames) : COACH_CALENDAR_COPY.noOneBooked)) : `${s.seats} of ${Math.max(s.seats, s.capacity)}`,
         dayText: null, notPaid: cancelled ? null : notPaidText(unpaid.sessions.get(s.id)),
         invitees: inviteMap.get(s.id) ?? [], isInvite: (inviteMap.get(s.id) ?? []).length > 0,
-        payTag: cancelled ? null : payTag(s.id), photoUrl: cancelled ? null : photoUrl(s.id), alerts, open, cancelled,
+        payTag: cancelled ? null : payTag(s), photoUrl: cancelled ? null : photoUrl(s.id), alerts, open, cancelled,
         statusLabel: cancelled ? COACH_CALENDAR_COPY.cancelled : !s.seats && s.lateNames ? COACH_CALENDAR_COPY.cancelledLate : s.offered > 0 && s.confirmed === 0 ? COACH_CALENDAR_COPY.offeredWho : null, link: { sessionId: s.id, eventId: null, dayId: null, bookingId: null, registrationId: null },
       },
     }

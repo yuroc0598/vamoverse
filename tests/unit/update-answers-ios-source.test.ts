@@ -22,20 +22,20 @@ describe('Inline update answer buttons (Got it / Remind, OK / Can\'t make it)', 
     expect(inbox).toContain('case (ChatRowCopy.paymentSentKind, false):')
     expect(inbox).toContain('case (ChatRowCopy.bookingMovedKind, true):')
     expect(inbox).toContain('bookingId: message.updateBookingId')
-    expect(inbox).toContain('bookingId: row.bookingId')
+    expect(inbox).toContain('inviteState: message.updateInviteState')
   })
 
   it('drops the stale View payment button once the line is answered, leaving status only', () => {
     expect(rows).toContain('public static func hidesStaleAction(kind: String?) -> Bool { kind == paymentReceivedKind }')
-    expect(inbox).toContain('let link = ChatRowCopy.recapLink(action, coachSide: coachSide, focus: ChatRowCopy.focusRef(row)), !ChatRowCopy.hidesStaleAction(kind: row.kind)')
-    expect(inbox).toContain('let secondLink = ChatRowCopy.recapLink(second, coachSide: coachSide, focus: ChatRowCopy.focusRef(row)), !ChatRowCopy.hidesStaleAction(kind: row.kind)')
-    expect(inbox).toContain('let link = ChatRowCopy.actionLink(message, coachSide: coachSide), !ChatRowCopy.hidesStaleAction(kind: message.updateKind)')
-    expect(inbox).toContain('let secondLink = ChatRowCopy.recapLink(second, coachSide: coachSide, focus: ChatRowCopy.focusRef(message)), !ChatRowCopy.hidesStaleAction(kind: message.updateKind)')
+    expect(inbox).toContain('ChatRowCopy.hidesStaleAction(kind: message.updateKind)')
+    expect(inbox).toContain('ChatRowCopy.focusRef(message)')
+    expect(inbox).not.toContain('focusRef(row)')
   })
 
   it('keeps the existing button slots and navigation identifiers', () => {
     expect(inbox).toContain('firstId: "conversation.update.answer", secondId: "conversation.update.secondAnswer"')
-    expect(inbox).toContain('firstId: "conversation.recap.answer.\\(row.id)"')
+    expect(inbox).toContain('secondId: "conversation.update.secondAnswer"')
+    expect(inbox).not.toContain('conversation.recap.answer')
     expect(inbox).not.toContain('Venmo')
     expect(inbox).not.toContain('Zelle')
   })
