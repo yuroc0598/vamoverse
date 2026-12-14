@@ -2710,7 +2710,7 @@
             }
           },
           "text": {
-            "description": "Pasted lines like \"Maya Chen, maya@example.com\" or \"Sam Lee, (415) 555-0100\"",
+            "description": "Pasted lines like \"Maya Chen, maya@example.com\" or \"Sam Lee, (555) 010-0123\"",
             "type": "string",
             "maxLength": 100000
           }

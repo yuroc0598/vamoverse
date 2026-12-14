@@ -334,7 +334,7 @@ private struct InviteContent: View {
             }
 
             Section {
-                MultilineField(label: "People", placeholder: "Maya Chen, maya@example.com\nSam Lee, (415) 555-0100", text: $pasted, lines: 3...10,
+                MultilineField(label: "People", placeholder: "Maya Chen, maya@example.com\nSam Lee, (555) 010-0123", text: $pasted, lines: 3...10,
                                identifier: "crew.import.text", capitalization: .none, autocorrect: false)
                 if let preview, !pasted.isEmpty {
                     Text("\(preview.rows.count) ready to add\(preview.skipped.isEmpty ? "" : " · \(preview.skipped.count) line(s) need an email or phone")")

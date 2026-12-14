@@ -57,7 +57,7 @@ describe('the signed-out Sign in page', () => {
     expect(phone).toContain('type="tel"')
     expect(phone).toContain('autoComplete="tel-national"')
     expect(phone).toContain('inputMode="tel"')
-    expect(phone).toContain('placeholder="(415) 555-0101"')
+    expect(phone).toContain('placeholder="(555) 010-0123"')
     const password = tag(html, /<input[^>]*name="password"[^>]*>/)
     expect(password).toContain('type="password"')
     expect(password).toContain('autoComplete="current-password"')

@@ -22,7 +22,7 @@ export function ImportContacts() {
       setText('')
       router.refresh()
     }}>
-      <TextAreaField label="Students" placeholder={'Maya Chen, maya@example.com\nSam Lee, (415) 555-0100'} value={text} onChange={(e) => setText(e.target.value)} />
+      <TextAreaField label="Students" placeholder={'Maya Chen, maya@example.com\nSam Lee, (555) 010-0123'} value={text} onChange={(e) => setText(e.target.value)} />
       {text && <p className="text-xs text-muted-foreground">{rows.length} ready to add{skipped.length ? ` · ${skipped.length} line(s) need an email or phone` : ''}</p>}
       <Button disabled={!rows.length || importInvites.pending}>{importInvites.pending ? 'Saving…' : `Save ${rows.length || ''} invite${rows.length === 1 ? '' : 's'}`}</Button>
     </form>

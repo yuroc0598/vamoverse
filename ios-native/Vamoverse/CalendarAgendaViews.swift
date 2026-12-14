@@ -70,7 +70,7 @@ struct AgendaRow: View {
     // The route carries the day id (camp days have no ses_ row; the loader
     // resolves roster/thread/price from the event id, ses_ only via view echo).
     private var effectiveRoute: AppLink? {
-        if capabilities.enabled(.eventDetails), item.link.eventId != nil,
+        if session.account?.isProvider == true, capabilities.enabled(.eventDetails), item.link.eventId != nil,
            let id = item.link.dayId ?? item.link.sessionId {
             return .manageSession(id: id)
         }
@@ -94,11 +94,11 @@ struct AgendaRow: View {
     private var epContent: some View {
         HStack(alignment: .top, spacing: AgendaLook.epColumnGap) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(CalendarAgenda.clock(item.startsAt, zone: zone)).font(.footnote.weight(.bold))
-                Text(CalendarAgenda.clock(item.endsAt, zone: zone)).font(.footnote).foregroundStyle(EP.readable)
+                Text(CalendarAgenda.clock(item.startsAt, zone: zone)).font(.footnote.weight(.bold)).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                Text(CalendarAgenda.clock(item.endsAt, zone: zone)).font(.footnote).foregroundStyle(EP.readable).lineLimit(1).fixedSize(horizontal: true, vertical: false)
             }
             .monospacedDigit()
-            .frame(width: AgendaLook.epTimeColumn, alignment: .leading)
+            .frame(minWidth: AgendaLook.epTimeColumn, alignment: .leading)
             Image(systemName: KindStyle(item.kind).icon)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(EP.green)
@@ -106,8 +106,8 @@ struct AgendaRow: View {
                 .background(EP.tintMint, in: Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
-                Text(item.title).font(.footnote.weight(.bold)).strikethrough(item.isCancelled)
-                if !sub.isEmpty { Text(sub).font(.footnote).foregroundStyle(EP.readable) }
+                Text(item.title).font(.footnote.weight(.bold)).strikethrough(item.isCancelled).lineLimit(1).truncationMode(.tail)
+                if !sub.isEmpty { Text(sub).font(.footnote).foregroundStyle(EP.readable).lineLimit(1).truncationMode(.tail) }
                 if let waiting = item.waitingTag { Text(waiting).font(.footnote).foregroundStyle(EP.readable).accessibilityIdentifier("calendar.agenda.waiting.\(item.id)") }
                 if let zoneNote = item.zoneNote { Text(zoneNote).font(.footnote).foregroundStyle(EP.readable) }
                 if let clash = item.clash { Text(clash).font(.footnote.weight(.bold)).foregroundStyle(EP.ink) }
@@ -116,10 +116,10 @@ struct AgendaRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .trailing, spacing: 0) {
                 if let pay = item.pay { Text(pay.label).font(.footnote.weight(.bold)).foregroundStyle(EP.readable) }
-                if let status = item.status { Text(status.label).font(.footnote.weight(.bold)).foregroundStyle(item.isCancelled ? EP.red : EP.readable) }
+                if let status = item.status { Text(status.label).font(.footnote.weight(.bold)).foregroundStyle(item.isCancelled ? EP.red : EP.readable)}
             }
             .multilineTextAlignment(.trailing)
-            .frame(width: AgendaLook.epStatusColumn, alignment: .trailing)
+            .frame(minWidth: AgendaLook.epStatusColumn, alignment: .trailing)
         }
         .agendaRowSurface(slot: CalendarAgenda.slot(item.whose.color), dashed: CalendarAgenda.isDashed(item), cancelled: item.isCancelled)
         .accessibilityElement(children: .combine)
@@ -128,17 +128,17 @@ struct AgendaRow: View {
     private var legacyContent: some View {
         HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(CalendarAgenda.clock(item.startsAt, zone: zone)).font(.footnote.weight(.bold))
-                Text(CalendarAgenda.clock(item.endsAt, zone: zone)).font(.caption)
+                Text(CalendarAgenda.clock(item.startsAt, zone: zone)).font(.footnote.weight(.bold)).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                Text(CalendarAgenda.clock(item.endsAt, zone: zone)).font(.caption).lineLimit(1).fixedSize(horizontal: true, vertical: false)
             }
             .monospacedDigit()
-            .frame(width: AgendaLook.timeColumn, alignment: .leading)
+            .frame(minWidth: AgendaLook.timeColumn, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .top, spacing: 6) {
-                    Text(item.title).font(.subheadline.weight(epActive ? .bold : .semibold)).strikethrough(item.isCancelled).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(item.title).font(.subheadline.weight(epActive ? .bold : .semibold)).strikethrough(item.isCancelled).lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
                     if let pay = item.pay { AgendaPayTag(pay: pay) }
                 }
-                if !sub.isEmpty { Text(sub).font(.caption).foregroundStyle(subColor) }
+                if !sub.isEmpty { Text(sub).font(.caption).foregroundStyle(subColor).lineLimit(1).truncationMode(.tail) }
                 if let zoneNote = item.zoneNote { Text(zoneNote).font(.caption).foregroundStyle(subColor) }
                 if let status = item.status, epActive || !item.isCancelled { Text(status.label).font(.caption.weight(.medium)) }
                 if let clash = item.clash { Text(clash).font(.caption.weight(epActive ? .bold : .semibold)).foregroundStyle(clashColor) }

@@ -6,10 +6,10 @@ const store = readFileSync('ios-native/Vamoverse/SessionStore.swift', 'utf8')
 const flow = readFileSync('ios-native/VamoKit/Sources/VamoKit/SignInFlow.swift', 'utf8')
 
 describe('sign-in phone prefill (known number as value)', () => {
-  it('sign-out retains the account phone instead of wiping it', () => {
+  it('sign-out clears the retained phone (bank-P)', () => {
     const out = store.slice(store.indexOf('func signOut()'), store.indexOf('func signOut()') + 600)
-    expect(out).toContain('account?.phone')
-    expect(out).toContain('retainedPhone = (signedOutPhone?.isEmpty == false)')
+    expect(out).toContain('retainedPhone = nil')
+    expect(out).not.toContain('signedOutPhone')
   })
 
   it('the phone step opens with the retained number and syncs later arrivals', () => {

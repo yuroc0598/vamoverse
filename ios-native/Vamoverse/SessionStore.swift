@@ -285,8 +285,7 @@ final class SessionStore {
     func signOut() {
         signInGeneration += 1
         let generation = signInGeneration
-        let signedOutPhone = account?.phone
-        retainedPhone = (signedOutPhone?.isEmpty == false) ? signedOutPhone : nil
+        retainedPhone = nil
         PhotoCache.shared.clear()
         clearLetIn()
         let device = account != nil ? UserDefaults.standard.string(forKey: Self.deviceTokenKey) : nil
