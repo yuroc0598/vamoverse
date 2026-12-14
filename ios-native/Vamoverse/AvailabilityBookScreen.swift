@@ -368,7 +368,8 @@ struct AvailabilityBookScreen: View {
                     notice = error.message
                 } else {
                     session.handle(error)
-                    toasts.error(error)
+                    let coach = invite?.coachName ?? open?.provider.name ?? ""
+                    toasts.warn(PackPay.bookingRefusal(error, coach: coach), seconds: 6)
                 }
                 return
             }

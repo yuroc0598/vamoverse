@@ -43,6 +43,22 @@ struct CoachingCourtsScreen: View {
     }
 }
 
+private struct HomeCourtRow: View {
+    let court: Court
+    @Binding var openId: String?
+    let onRemoveConfirmed: () -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
+
+    var body: some View {
+        CourtSwipeRow(openId: $openId, courtId: court.id, onTap: { navigator.open(.renameCourt(id: court.id), isProvider: session.account?.isProvider ?? true) }, onRemoveTap: onRemoveConfirmed, content: {
+            Text(court.name).fontWeight(.semibold)
+        }, confirmTitle: "Remove \(court.name)?")
+        .accessibilityLabel("\(court.name), edit")
+        .accessibilityIdentifier("coaching.courts.row.\(court.id)")
+    }
+}
+
 private struct CoachingCourtsSection: View {
     let courts: [Court]
     let reload: @MainActor () async -> Void
@@ -50,6 +66,7 @@ private struct CoachingCourtsSection: View {
     @Environment(Toasts.self) private var toasts
     @State private var moving = false
     @State private var finding = false
+    @State private var openCourtRow: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -60,13 +77,14 @@ private struct CoachingCourtsSection: View {
             } else {
             ForEach(Array(courts.enumerated()), id: \.element.id) { index, court in
                 if index > 0 { Divider().padding(.leading, 16) }
+                    HomeCourtRow(court: court, openId: $openCourtRow,
+                        onRemoveConfirmed: { Task { await remove(court) } })
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 8) {
                             Image(systemName: "line.3.horizontal")
                                 .font(.footnote)
                                 .foregroundStyle(EP.hairline)
                                 .accessibilityHidden(true)
-                            Text(court.name).fontWeight(.semibold)
                             Spacer()
                         }
                         HStack(spacing: 6) {
@@ -90,14 +108,6 @@ private struct CoachingCourtsSection: View {
                                 .overlay(Capsule().strokeBorder(index == courts.count - 1 ? Color.clear : EP.green, lineWidth: 1))
                                 .disabled(moving || index == courts.count - 1)
                                 .accessibilityIdentifier("coaching.courts.down.\(court.id)")
-                            NavigationLink(value: AppLink.renameCourt(id: court.id)) { Text("Rename") }
-                                .buttonStyle(.plain)
-                                .foregroundStyle(EP.ink)
-                                .accessibilityIdentifier("coaching.courts.rename.\(court.id)")
-                            Button("Remove") { Task { await remove(court) } }
-                                .buttonStyle(.plain)
-                                .foregroundStyle(EP.ink)
-                                .accessibilityIdentifier("coaching.courts.remove.\(court.id)")
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

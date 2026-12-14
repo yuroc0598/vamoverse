@@ -23,17 +23,18 @@ import { runWhileLive } from '@/lib/surface-life'
 import { isSessionChanged, startThreadPolling, type ThreadPollHandle } from '@/lib/thread-poll'
 import { cn } from '@/lib/utils'
 import { moneyFocusHref } from '@/lib/money-focus'
+import { InviteCard, type InviteCardData, type InviteState } from '@/components/chat/invite-card'
 
-export interface Item { id: string; kind: 'text' | 'system'; senderName: string; senderPhotoUrl: string | null; body: string; createdAt: string; mine: boolean; fromCoach: boolean; senderShownAs: unknown; senderProfile: unknown; updateAction?: { label: string; path: string | null } | null; update?: { kind: string; title: string; bookingId: string | null; registrationId: string | null } | null; mentionSpans?: unknown; isAnnouncement?: true }
+export interface Item { id: string; kind: 'text' | 'system'; senderName: string; senderPhotoUrl: string | null; body: string; createdAt: string; mine: boolean; fromCoach: boolean; senderShownAs: unknown; senderProfile: unknown; updateAction?: { label: string; path: string | null } | null; update?: { kind: string; title: string; bookingId: string | null; registrationId: string | null; inviteState?: InviteState | null; card?: InviteCardData | null } | null; mentionSpans?: unknown; isAnnouncement?: true }
 
 const POLL_MS = 5000
-const toItem = (m: Omit<Item, 'createdAt' | 'updateAction'> & { createdAt: Date | string; update?: { kind: string; title: string; bookingId: string | null; registrationId: string | null; action: { label: string; path: string | null } | null } | null }): Item => ({
+const toItem = (m: Omit<Item, 'createdAt' | 'updateAction'> & { createdAt: Date | string; update?: { kind: string; title: string; bookingId: string | null; registrationId: string | null; inviteState?: InviteState | null; card?: InviteCardData | null; action: { label: string; path: string | null } | null } | null }): Item => ({
   id: m.id, kind: m.kind, senderName: m.senderName, senderPhotoUrl: m.senderPhotoUrl, body: m.body, createdAt: new Date(m.createdAt).toISOString(), mine: m.mine, fromCoach: m.fromCoach,
-  senderShownAs: m.senderShownAs, senderProfile: m.senderProfile, updateAction: m.update?.action ?? null, update: m.update ? { kind: m.update.kind, title: m.update.title, bookingId: m.update.bookingId, registrationId: m.update.registrationId } : null, mentionSpans: m.mentionSpans, ...(m.isAnnouncement ? { isAnnouncement: true as const } : {}),
+  senderShownAs: m.senderShownAs, senderProfile: m.senderProfile, updateAction: m.update?.action ?? null, update: m.update ? { kind: m.update.kind, title: m.update.title, bookingId: m.update.bookingId, registrationId: m.update.registrationId, inviteState: m.update.inviteState ?? null, card: m.update.card ?? null } : null, mentionSpans: m.mentionSpans, ...(m.isAnnouncement ? { isAnnouncement: true as const } : {}),
 })
 
-export function Conversation({ threadId, chatBoundary, initial, initialDraft = '', group, cantSend, replyPrivately, jump = null, zone = 'UTC' }: {
-  zone?: string; jump?: { anchorId: string } | null; threadId: string; chatBoundary: string | null; initial: Item[]; initialDraft?: string; group: boolean; cantSend: string | null; replyPrivately: { providerId: string; coach: string } | null
+export function Conversation({ threadId, chatBoundary, initial, initialDraft = '', group, cantSend, replyPrivately, jump = null, zone = 'UTC', coachView = false }: {
+  zone?: string; jump?: { anchorId: string } | null; threadId: string; chatBoundary: string | null; initial: Item[]; initialDraft?: string; group: boolean; cantSend: string | null; replyPrivately: { providerId: string; coach: string } | null; coachView?: boolean
 }) {
   const router = useRouter()
   const [messages, setMessages] = useState(initial)
@@ -255,8 +256,18 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
   }
 
   const entries = group ? messages.map((item): Entry<Item> => ({ type: 'row', item })) : groupUpdates(messages, zone, { older: jump !== null || messages.length >= 200, newer: jump !== null })
+  const inviteCardOf = (m: Item) => {
+    const u = m.update
+    if (m.kind !== 'system' || !u || u.kind !== 'invite' || u.inviteState == null || !u.bookingId) return null
+    return (
+      <li key={m.id} className="text-center text-emerald-pearl-text-on-white">
+        <InviteCard body={m.body} inviteState={u.inviteState} coachView={coachView} card={u.card ?? null} bookingId={u.bookingId} viewPath={m.updateAction?.path ?? null} />
+        <time dateTime={m.createdAt} className="mt-1 block text-[11px] text-emerald-pearl-readable" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
+      </li>
+    )
+  }
   const rowOf = (m: Item) => (
-  m.kind === 'system' && !group ? (
+  inviteCardOf(m) ?? (m.kind === 'system' && !group ? (
             <li key={m.id} className={cn('text-center text-emerald-pearl-text-on-white', m.updateAction ? 'text-[13px]' : 'text-xs')}>
               {m.body}
               <time dateTime={m.createdAt} className="block text-[11px] text-emerald-pearl-readable" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
@@ -290,7 +301,7 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
               {m.mine && <span aria-hidden="true" data-own-portrait><Avatar name={m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} /></span>}
             </li>
           )
-  )
+  ))
 
   if (denied) return null
   return (

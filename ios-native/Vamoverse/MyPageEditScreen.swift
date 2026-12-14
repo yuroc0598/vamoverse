@@ -203,6 +203,7 @@ private struct CoachMyPageEdit: View {
     @State private var role = ""
     @State private var rating = ""
     @State private var renameCourt: Court?
+    @State private var openCourtRow: String?
     @State private var findingCourt = false
 
     static func flagsDefault(_ settings: ProviderSettings) -> String {
@@ -285,6 +286,8 @@ private struct CoachMyPageEdit: View {
                     MyPageCard {
                         courtRows(courts: data.2, reload: reload)
                     }
+                    .scrollDismissesKeyboard(.interactively)
+                    .dismissKeyboardOnTapOutside()
                     .sheet(item: $renameCourt) { court in
                         RenameCourtSheet(court: court) { await reload() }
                     }
@@ -414,12 +417,9 @@ private struct CoachMyPageEdit: View {
     private func courtRows(courts: [Court], reload: @escaping @MainActor () async -> Void) -> some View {
         ForEach(Array(courts.enumerated()), id: \.element.id) { index, court in
             if index > 0 { Divider() }
-            MyPageEditRow(title: court.name, sub: nil,
-                onEdit: { renameCourt = court },
-                onRemove: { Task { await removeCourt(court, reload: reload) } },
-                removeLabel: MyPageEditCopy.remove,
-                editId: "mypageEdit.courtEdit.\(court.id)", removeId: "mypageEdit.courtRemove.\(court.id)",
-                rowMinHeight: 28, rowVPadding: 8, rowHPadding: 12, fillHeight: true)
+            CourtNameRow(court: court, openId: $openCourtRow,
+                onRename: { renameCourt = court },
+                onRemoveConfirmed: { Task { await removeCourt(court, reload: reload) } })
         }
         Button { findingCourt = true } label: {
             Text(MyPageEditCopy.addCourt).font(.subheadline.weight(.semibold)).foregroundStyle(EP.green)
@@ -436,9 +436,24 @@ private struct CoachMyPageEdit: View {
     @MainActor
     private func removeCourt(_ court: Court, reload: @MainActor () async -> Void) async {
         guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.courtsDelete, CourtIdInput(courtId: court.id)) }) != nil else { return }
-        toasts.success(MyPageEditCopy.removed)
+        toasts.success("Court removed.")
         await reload()
     }
+
+private struct CourtNameRow: View {
+    let court: Court
+    @Binding var openId: String?
+    let onRename: () -> Void
+    let onRemoveConfirmed: () -> Void
+
+    var body: some View {
+        CourtSwipeRow(openId: $openId, courtId: court.id, onTap: onRename, onRemoveTap: onRemoveConfirmed, content: {
+            Text(court.name).font(.system(size: 15)).lineLimit(1).truncationMode(.tail)
+        }, confirmTitle: "Remove \(court.name)?")
+        .accessibilityLabel("\(court.name), edit")
+        .accessibilityIdentifier("mypageEdit.courtRow.\(court.id)")
+    }
+}
 
 private struct RenameCourtSheet: View {
     let court: Court
@@ -448,6 +463,7 @@ private struct RenameCourtSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
     @State private var saving = false
+    @State private var focusName = false
 
     init(court: Court, reload: @escaping @MainActor () async -> Void) {
         self.court = court
@@ -458,7 +474,8 @@ private struct RenameCourtSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                FormField("Court", text: $name, prompt: "Court or park", identifier: "mypageEdit.courtName")
+                FormField("Court", text: $name, prompt: "Court or park", identifier: "mypageEdit.courtName", tapFocus: $focusName)
+                .onAppear { focusName = true }
                 Section {
                     Button(saving ? "Saving…" : "Save", action: save)
                         .frame(maxWidth: .infinity, minHeight: 44)

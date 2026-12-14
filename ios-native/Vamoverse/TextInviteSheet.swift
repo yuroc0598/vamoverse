@@ -30,6 +30,8 @@ struct TextInviteSheet: View {
             }
             .navigationTitle("Text invite")
             .navigationBarTitleDisplayMode(.inline)
+            .scrollDismissesKeyboard(.interactively)
+            .dismissKeyboardOnTapOutside()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") { dismiss() }

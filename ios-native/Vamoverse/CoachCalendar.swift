@@ -69,6 +69,17 @@ struct KindStyle {
     let color: Color
     let icon: String
 
+    static func typeColor(_ kind: String) -> Color? {
+        switch kind {
+        case "lesson": Color(hex: 0x1F5FA8)
+        case "group", "group_lesson": Color(hex: 0x6B3FA0)
+        case "hitting": Color(hex: 0x8A5A00)
+        case "camp": Color(hex: 0x0B6E73)
+        case "tournament": Color(hex: 0x93348F)
+        default: nil
+        }
+    }
+
     init(_ kind: String) {
         switch kind {
         case "lesson": color = Color.epRole(EP.green, dark: .blue); icon = "person.fill"
@@ -110,8 +121,11 @@ struct KindTag: View {
 }
 
 extension CalendarItem {
-    var appLink: AppLink? {
+    /// Build-72 item 3 hole: camp day blocks (eventId, no ses_) must reach the camp day page,
+    /// mirroring the E3 list rule — never the live attendance list.
+    func appLink(eventDetails: Bool) -> AppLink? {
         if let id = link.sessionId { return .manageSession(id: id) }
+        if eventDetails, link.eventId != nil, let dayId = link.dayId { return .manageSession(id: dayId) }
         if let eventId = link.eventId, let dayId = link.dayId { return .eventAttendance(eventId: eventId, dayId: dayId) }
         if let id = link.bookingId { return .booking(id: id, token: nil) }
         if let id = link.registrationId { return .registration(id: id, token: nil) }
@@ -156,6 +170,7 @@ struct CalendarItemCard: View {
 struct CalendarItemRow: View {
     let item: CalendarItem
     @State private var showOpen = false
+    @Environment(CapabilitiesStore.self) private var capabilities
 
     var body: some View {
         if item.open, item.link.sessionId != nil {
@@ -165,7 +180,7 @@ struct CalendarItemRow: View {
                 .sheet(isPresented: $showOpen) {
                     AvailableSessionSheet(item: item, done: { showOpen = false })
                 }
-        } else if let link = item.appLink {
+        } else if let link = item.appLink(eventDetails: capabilities.enabled(.eventDetails)) {
             NavigationLink(value: link) { CalendarItemCard(item: item) }
         } else {
             CalendarItemCard(item: item)
@@ -400,6 +415,7 @@ struct CoachCalendarScreen: View {
     let tabRoot: Bool
     @AppStorage(CoachPrefs.calendarView) private var stored = "list"
     @State private var choice = CalendarChipChoice()
+    @State private var typeFilter = CalendarTypeFilter.all
     @State private var dayDate: String?
     @State private var anchor: String?
     @State private var monthAnchor: String?
@@ -481,7 +497,7 @@ struct CoachCalendarScreen: View {
             }
             switch tab {
             case .list:
-                CoachAgendaHost(mode: .list, choice: $choice, monthDate: $monthAnchor, onDate: { _ in }, scrollToken: todayStamp)
+                CoachAgendaHost(mode: .list, choice: $choice, monthDate: $monthAnchor, onDate: { _ in }, scrollToken: todayStamp, typeFilter: $typeFilter)
             case .month:
                 CoachAgendaHost(mode: .month, choice: $choice, monthDate: $monthAnchor, onDate: { date in
                     anchor = date

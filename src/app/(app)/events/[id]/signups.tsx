@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
 import { StartThreadButton } from '@/components/start-thread-button'
+import { Avatar } from '@/components/avatar'
 import { call, useCommand } from '@/lib/client/api'
 import { EVENT_COPY, PAY_COPY, PAYMENT_REMINDER_COPY, PAY_METHOD_LABELS, TIER_LABELS, formatMoney, ratingLabel } from '@/lib/format'
 import { SentClaimLine } from '@/components/sent-claim'
@@ -15,7 +16,12 @@ import type { MoveTarget } from '@/server/modules/events/registrations'
 import { ask } from '@/lib/client/ask'
 
 
-export function Signups({ eventId, rows, canExport, canMessage, timeZone, optionNoun }: { eventId: string; rows: RegistrationRowView[]; canExport: boolean; canMessage: boolean; timeZone: string; optionNoun: string }) {
+export function Signups({ eventId, rows, canExport, canMessage, timeZone, optionNoun }: {
+  eventId: string; rows: RegistrationRowView[]; canExport: boolean; canMessage: boolean; timeZone: string; optionNoun: string }) {
+  // Locked §12: roster faces 24pt, pairing faces 20pt, initials on #E8EFEB / #4F7463.
+  const TONE = 'bg-[#E8EFEB] text-[#4F7463]'
+  const photoOf = (r: RegistrationRowView): string | null => (r as { photoUrl?: string | null }).photoUrl ?? null
+  const partnerPhotoOf = (r: RegistrationRowView): string | null => (r as { partnerPhotoUrl?: string | null }).partnerPhotoUrl ?? null
   const router = useRouter()
   const admit = useCommand('events.admit')
   const waive = useCommand('events.waive', { success: 'No charge' })
@@ -39,7 +45,8 @@ export function Signups({ eventId, rows, canExport, canMessage, timeZone, option
   const row = (r: RegistrationRowView) => (
             <li key={r.registrationId} className="space-y-2 p-3 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
+                <div className="flex min-w-0 items-center gap-2">
+                  <Avatar name={r.playerName} photoUrl={photoOf(r)} size={24} className={TONE} />
                   <span className="font-medium">{r.whoText}</span>
                   {r.ageText && <span className="text-muted-foreground"> · {r.ageText}</span>}
                   <span className="text-muted-foreground"> · {r.ratings.length ? r.ratings.map(ratingLabel).join(', ') : r.tier ? TIER_LABELS[r.tier] : 'no level'}</span>
@@ -50,7 +57,7 @@ export function Signups({ eventId, rows, canExport, canMessage, timeZone, option
                   {r.noPhotos && <Badge variant="error">{r.junior ? EVENT_COPY.noPhotosJunior : EVENT_COPY.noPhotos}</Badge>}
                 </div>
               </div>
-              <div className="text-xs text-muted-foreground">{r.optionLabel}{r.seed ? ` · seed ${r.seed}` : ''}{r.partnerName ? ` · partner ${r.partnerName}` : r.lookingForPartner ? ' · looking for a partner' : ''}{r.waiver ? ` · ${EVENT_COPY.waiverSigned}` : ''}</div>
+              <div className="text-xs text-muted-foreground">{r.optionLabel}{r.seed ? ` · seed ${r.seed}` : ''}{r.partnerName ? <span> · partner <span className="inline-flex items-center gap-1 align-middle"><Avatar name={r.partnerName} photoUrl={partnerPhotoOf(r)} size={24} className={TONE} />{r.partnerName}</span></span> : r.lookingForPartner ? ' · looking for a partner' : ''}{r.waiver ? ` · ${EVENT_COPY.waiverSigned}` : ''}</div>
               <SentClaimLine claim={r.sentClaim} timeZone={timeZone} />
               {r.refundSent && <span className="text-xs text-muted-foreground">{r.refundSent.text}</span>}
               {r.refundDirect && <span className="flex items-center gap-2 text-xs font-medium text-amber-700">{PAY_COPY.claimRefundDirect.replace('{amount}', formatMoney(r.refundDirect.amountCents))} ({PAY_METHOD_LABELS[r.refundDirect.method]}){r.actions.refundSent && <RefundSentButton confirm={r.refundDirect.confirm} target={{ registrationId: r.registrationId }} />}</span>}
@@ -93,7 +100,7 @@ export function Signups({ eventId, rows, canExport, canMessage, timeZone, option
                   {rows.filter((x) => x.registrationId !== r.registrationId && x.optionId === r.optionId && x.actions.pair).map((x) => (
                     <Button key={x.registrationId} size="sm" variant="outline"
                       onClick={async () => { if (await pair.run({ registrationId: r.registrationId, partnerRegistrationId: x.registrationId })) { setPairing(null); router.refresh() } }}>
-                      With {x.playerName}{x.lookingForPartner ? ' (looking)' : ''}
+                      <Avatar name={x.playerName} photoUrl={photoOf(x)} size={20} className={TONE} /> With {x.playerName}{x.lookingForPartner ? ' (looking)' : ''}
                     </Button>
                   ))}
                   <Button size="sm" variant="ghost" onClick={() => setPairing(null)}>Close</Button>

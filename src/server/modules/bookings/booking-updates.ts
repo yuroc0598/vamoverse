@@ -67,14 +67,32 @@ export async function postBookingConfirmedUpdate(
 export async function postInviteUpdate(
   t: Db, booking: BookingLite, session: Pick<SessionView, 'providerId' | 'providerName' | 'kind' | 'title' | 'startsAt' | 'timezone'>,
 ): Promise<boolean> {
-  const { familyUserId, familyName } = await parties(t, booking)
+  const { familyUserId, familyName, kid, isJunior } = await parties(t, booking)
   // Mock 4828/6029: "Alex invited me to a private lesson Thu at 7 PM." — generic
   // lowercase type plus day/time folded into the item; named offerings keep their title.
-  const item = `${lessonItem(session.kind, session.title, '', false)} ${shortDay(session.startsAt, session.timezone)} at ${clock(new Date(session.startsAt), session.timezone)}`
+  // Build 72 (2f frames): a junior invited to a NAMED offering names the kid and
+  // the title ("Alex invited Noah to Cardio Tennis."); private/hitting and adult
+  // self-invites keep the legacy parent/day-time form.
+  const named = isJunior && session.kind !== 'private' && session.kind !== 'hitting'
+  const item = named ? session.title : `${lessonItem(session.kind, session.title, '', false)} ${shortDay(session.startsAt, session.timezone)} at ${clock(new Date(session.startsAt), session.timezone)}`
   const r = await postUpdate(t, {
     kind: 'invite', eventKey: `invite:${booking.id}:invited`, actor: 'coach',
     target: { direct: { providerId: session.providerId, familyUserId } },
-    params: { family: familyName, item, coach: first(session.providerName) },
+    params: { family: named ? kid : familyName, item, coach: first(session.providerName), who: named ? kid : 'you' },
+    subject: { type: 'booking', id: booking.id },
+  })
+  return r.posted.length > 0
+}
+
+export async function postInviteCancelledUpdate(
+  t: Db, booking: BookingLite, session: Pick<SessionView, 'providerId' | 'providerName' | 'kind' | 'title' | 'startsAt' | 'timezone'>,
+): Promise<boolean> {
+  const { familyUserId, familyName } = await parties(t, booking)
+  const item = `${lessonItem(session.kind, session.title, '', false)} ${shortDay(session.startsAt, session.timezone)} at ${clock(new Date(session.startsAt), session.timezone)}`
+  const r = await postUpdate(t, {
+    kind: 'invite', eventKey: `invite:${booking.id}:cancelled`, actor: 'coach',
+    target: { direct: { providerId: session.providerId, familyUserId } },
+    params: { family: familyName, item, coach: first(session.providerName), state: 'cancelled', who: 'you' },
     subject: { type: 'booking', id: booking.id },
   })
   return r.posted.length > 0

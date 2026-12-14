@@ -104,6 +104,7 @@ public struct LessonPast: Decodable, Sendable, Equatable {
         public let playerId: String
         public let name: String
         public let guardianName: String?
+        public let photoUrl: String?
         public let attendance: String
         public let payment: Payment
     }
@@ -148,6 +149,7 @@ public struct LessonPast: Decodable, Sendable, Equatable {
         public let playerId: String
         public let name: String
         public let guardianName: String?
+        public let photoUrl: String?
         public let attendance: String
         public let payment: Payment
         public var id: String { playerId }

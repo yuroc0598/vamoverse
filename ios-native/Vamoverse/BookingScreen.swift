@@ -144,7 +144,12 @@ private struct BookingContent: View {
                     }
                 }
                 Card {
-                    NavigationLink(value: AppLink.provider(slug: detail.session.providerSlug)) { Text(detail.session.providerName).font(.subheadline).tapTarget() }
+                    NavigationLink(value: AppLink.provider(slug: detail.session.providerSlug)) {
+                        HStack(spacing: 8) {
+                            Avatar(name: detail.session.providerName, photoUrl: detail.coachPhoto, size: 24)
+                            Text(detail.session.providerName).font(.subheadline).tapTarget()
+                        }
+                    }
                     Text(detail.session.title).font(.title3.bold())
                     SessionDetails(session: detail.session, showSeats: false)
                     if let price = detail.priceText, booking.paymentStatus != "credit" { Text(price).font(.subheadline.weight(.medium)).accessibilityIdentifier("booking.price") }
@@ -456,10 +461,10 @@ private struct BookingContent: View {
         status == "waitlisted" ? "Leave the waitlist" : status == "requested" ? "Withdraw request" : "Cancel booking"
     }
 
-    private func run<T>(_ action: @MainActor () async throws(APIError) -> T) async -> T? {
+    private func run<T>(_ action: @MainActor () async throws(APIError) -> T, resolveError: ((APIError) -> String)? = nil) async -> T? {
         busy = true
         defer { busy = false }
-        return await perform(session, toasts, action)
+        return await perform(session, toasts, resolveError: resolveError, action)
     }
 
     private func usePrepaid() async {
@@ -533,9 +538,10 @@ private struct BookingContent: View {
 
     private func accept(allInSeries: Bool) async {
         let captured = checkoutScope(session)
+        let coach = detail.session.providerName
         guard let result = await run({ () async throws(APIError) in
             try await session.api.run(.bookingsAcceptInvite, AcceptInviteInput(bookingId: booking.id, token: token, allInSeries: allInSeries, method: chosen?.method))
-        }) else { await reload(); return }
+        }, resolveError: { PackPay.bookingRefusal($0, coach: coach) }) else { await reload(); return }
         if let url = result.checkoutUrl { checkout = HostedPage.booking(url: url, bookingId: booking.id, capturedViewer: captured, session: session) } else { await reload() }
     }
 

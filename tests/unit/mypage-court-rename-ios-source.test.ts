@@ -6,14 +6,14 @@ const helper = readFileSync('ios-native/VamoKit/Sources/VamoKit/CourtRename.swif
 
 describe("Edit page court Edit opens the Rename court sheet (release 6.5 #277)", () => {
   it('routes per-court Edit to the rename sheet instead of the courts manager', () => {
-    expect(edit).toContain('onEdit: { renameCourt = court },')
+    expect(edit).toContain('onRename: { renameCourt = court }') // item 7: tap row
     expect(edit).toContain('.sheet(item: $renameCourt) { court in')
     expect(edit).toContain('RenameCourtSheet(court: court)')
     expect(edit).not.toContain('onEdit: { navigator.open(.calendarCourts, isProvider: true) },')
   })
 
   it('matches the mock sheet: Rename court title, Court field with Court or park placeholder, Save', () => {
-    expect(edit).toContain('FormField("Court", text: $name, prompt: "Court or park", identifier: "mypageEdit.courtName")')
+    expect(edit).toContain('FormField("Court", text: $name, prompt: "Court or park", identifier: "mypageEdit.courtName"')
     expect(edit).toContain('.navigationTitle(CoachingChrome.renameTitle)')
     expect(edit).toContain('CourtRename.renameInput(court: court, name: name)')
     expect(edit).toContain('.accessibilityIdentifier("mypageEdit.courtRename.save")')

@@ -50,7 +50,7 @@ describe('Calendar Week: coach grid (WeekGridCanvas)', () => {
   })
 
   it('keeps the shared gutter outside any sideways scroll, one column per model column, the shared entry view and the same accessibility identifiers', () => {
-    expect(week).not.toContain('ScrollView(.horizontal')
+    expect(week).toContain('ScrollView(.horizontal, showsIndicators: false)') // item 6 v3: 3-day paging
     expect(week).toContain('ForEach(week.columns) { column in columnView(column, width: columnWidth) }')
     expect(week).toContain('GridEntryView(entry: weekEntry.entry')
     for (const id of ['calendar.weekGrid', 'calendar.weekHeader']) expect(week).toContain(`"${id}"`)
@@ -167,7 +167,7 @@ describe('6.5 Calendar List row pitch (build #9)', () => {
     const views = read('CalendarAgendaViews.swift')
     expect(views).toContain('var rowBottomPad: CGFloat = 0')
     expect(views).toContain('bottom: epActive ? rowBottomPad : 4')
-    expect(views).toContain('notes: [:], rowBottomPad: 15)')
+    expect(views).toContain('notes: [:], rowBottomPad: 15')
   })
   it('leaves the shared row surface and header cuts untouched', () => {
     const views = read('CalendarAgendaViews.swift')

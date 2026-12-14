@@ -58,6 +58,11 @@ struct ReadOnlyEntryCard: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(EP.tintMint, in: shape)
         .overlay {
+            if entry.kind != .available {
+                RoundedRectangle(cornerRadius: 2).fill(item.flatMap { KindStyle.typeColor($0.kind) } ?? EP.sage).frame(width: 3).frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .overlay {
             if dashed {
                 shape.strokeBorder(entry.cancelled ? EP.readable : EP.ink, style: StrokeStyle(lineWidth: 1.5, dash: AgendaLook.dash))
             }
@@ -82,8 +87,11 @@ struct ReadOnlyEntryCard: View {
         .overlay {
             if dashed {
                 RoundedRectangle(cornerRadius: 6).strokeBorder(ink, style: StrokeStyle(lineWidth: 1.5, dash: AgendaLook.dash))
-            } else {
-                RoundedRectangle(cornerRadius: 2).fill(ink).frame(width: 3).frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .overlay {
+            if entry.kind != .available {
+                RoundedRectangle(cornerRadius: 2).fill(item.flatMap { KindStyle.typeColor($0.kind) } ?? ink).frame(width: 3).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .opacity(entry.cancelled ? 0.5 : 1)
@@ -282,13 +290,49 @@ struct ReadOnlyWeekView: View {
                 if epActive { Rectangle().fill(EP.hairline).frame(width: 1) }
             }
             .accessibilityHidden(true)
-            HStack(alignment: .top, spacing: epActive ? 0 : 1) {
-                ForEach(model.days) { day in column(day, model: model, lookup: lookup, height: height) }
+            GeometryReader { outer in
+                let columnWidth = max(0, outer.size.width / 3)
+                ScrollViewReader { hproxy in
+                    weekPages(model: model, lookup: lookup, height: height, columnWidth: columnWidth)
+                        .onAppear { hproxy.scrollTo(weekWindowStartID(model), anchor: .leading) }
+                        .onChange(of: model.days.map(\.date), initial: true) { _, _ in hproxy.scrollTo(weekWindowStartID(model), anchor: .leading) }
+                }
             }
+            .frame(height: height + ReadOnlyGrid.weekHeader)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(AgendaWeek.title(of: date))
         .accessibilityIdentifier("calendar.readonly.weekGrid")
+    }
+
+    private func weekWindowStartID(_ model: AgendaWeekModel) -> String {
+        let dates = model.days.map(\.date)
+        guard !dates.isEmpty else { return "" }
+        let idx = model.days.firstIndex(where: \.isToday) ?? 0
+        return dates[max(0, min(idx, dates.count - 3))]
+    }
+
+    @ViewBuilder private func weekPages(model: AgendaWeekModel, lookup: [String: CalendarListItem], height: CGFloat, columnWidth: CGFloat) -> some View {
+        if #available(iOS 17, *) {
+            weekPageContent(model: model, lookup: lookup, height: height, columnWidth: columnWidth)
+                .scrollTargetBehavior(DaySnapPaging(columnWidth: columnWidth, maxStart: max(0, model.days.count - 3)))
+        } else {
+            weekPageContent(model: model, lookup: lookup, height: height, columnWidth: columnWidth)
+        }
+    }
+
+    private func weekPageContent(model: AgendaWeekModel, lookup: [String: CalendarListItem], height: CGFloat, columnWidth: CGFloat) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(model.days) { day in
+                    column(day, model: model, lookup: lookup, height: height)
+                        .frame(width: columnWidth)
+                        .id(day.date)
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .contentMargins(0, for: .scrollContent)
     }
 
     private func column(_ day: AgendaWeekDay, model: AgendaWeekModel, lookup: [String: CalendarListItem], height: CGFloat) -> some View {

@@ -35,7 +35,7 @@ private struct LessonDetailBody: View {
 
     var body: some View {
         EPPageScreen(title: nil, header: {
-            EPPageHeader(title: LessonDetail.title(past), back: { navigator.pop() }, avatar: AnyView(Avatar(name: past.participant.name, photoUrl: nil, size: 26)), subtitle: LessonDetail.subtitle(past))
+            EPPageHeader(title: LessonDetail.title(past), back: { navigator.pop() }, avatar: AnyView(Avatar(name: past.participant.name, photoUrl: past.participant.photoUrl, size: 24)), subtitle: LessonDetail.subtitle(past))
         }) {
             List {
             Section {
@@ -67,7 +67,7 @@ private struct LessonDetailBody: View {
                     ForEach(past.roster ?? []) { row in
                         Button { selectedPlayer = row.playerId } label: {
                             HStack(spacing: 12) {
-                                Avatar(name: row.name, photoUrl: nil, size: 32).accessibilityHidden(true)
+                                Avatar(name: row.name, photoUrl: row.photoUrl, size: 32).accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 0) {
                                     Text(row.name).font(.subheadline.weight(.bold))
                                     if let parent = LessonDetail.parentLine(row.guardianName) {

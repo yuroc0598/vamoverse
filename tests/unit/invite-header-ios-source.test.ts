@@ -6,12 +6,15 @@ const peer = readFileSync('ios-native/VamoKit/Sources/VamoKit/ChatPeer.swift', '
 const models = readFileSync('ios-native/VamoKit/Sources/VamoKit/ProviderModels.swift', 'utf8')
 const flow = readFileSync('ios-native/VamoKit/Sources/VamoKit/InviteFlow.swift', 'utf8')
 const sheet = readFileSync('ios-native/Vamoverse/InviteSheet.swift', 'utf8')
+const chooser = readFileSync('ios-native/Vamoverse/InviteKidsChooser.swift', 'utf8')
 
 describe('invite header button (player / parent / coach threads)', () => {
-  it('header Invite shows when Book does not and candidates exist', () => {
-    expect(inbox).toContain('if thread.pairBlocked != true, bookSlug(thread) == nil, !inviteCandidates(thread).isEmpty')
-    expect(inbox).toContain('.accessibilityIdentifier("conversation.invite")')
-    expect(inbox).toContain('Button { beginInvite(thread) }')
+  it('nav Invite capsule removed; composer plus present; Book unchanged', () => {
+    expect(inbox).not.toContain('.accessibilityIdentifier("conversation.invite")')
+    expect(inbox).not.toContain('if thread.pairBlocked != true, bookSlug(thread) == nil, !inviteCandidates(thread).isEmpty')
+    expect(inbox).toContain('.accessibilityIdentifier("conversation.invitePlus")')
+    expect(inbox).toContain('if canInvite {')
+    expect(inbox).toContain('if thread.pairBlocked != true, let slug = bookSlug(thread)')
   })
 
   it('player peer yields its own single target, parent yields invitable kids', () => {
@@ -26,8 +29,8 @@ describe('invite header button (player / parent / coach threads)', () => {
   })
 
   it('kid chooser lists one row per kid, addressed invite lands on the sent screen', () => {
-    expect(inbox).toContain('.accessibilityIdentifier("invite.kid.\\(kid.id)")')
-    expect(inbox).toContain('InviteSentScreen(sent: sent, done: { sentInvite = nil })')
+    expect(chooser).toContain('.accessibilityIdentifier("invite.kid.\\(kid.id)")')
+    expect(inbox).toContain('InviteSentScreen(sent: sent, done: { if sentQueue.isEmpty { sentInvite = nil }')
     expect(inbox).toContain('addressee: inviteAddressee')
   })
 })

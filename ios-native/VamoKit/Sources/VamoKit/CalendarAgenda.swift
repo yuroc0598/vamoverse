@@ -64,13 +64,15 @@ public struct CalendarListItem: Decodable, Sendable, Equatable, Identifiable {
     public let who: String?
     public let whose: CalendarWhose
     public let pay: CalendarTag?
+    public let kindDetail: String?
+    public let priceCents: Int?
     public let status: CalendarTag?
     public let clash: String?
     public let link: CalendarListLink
     public let invitees: [SessionInvitee]?
 
     private enum Keys: String, CodingKey {
-        case id, kind, startsAt, endsAt, timezone, zoneNote, date, title, place, who, whose, pay, payTag, status, clash, link, invitees
+        case id, kind, startsAt, endsAt, timezone, zoneNote, date, title, place, who, whose, pay, payTag, kindDetail, priceCents, status, clash, link, invitees
     }
 
     public init(from decoder: Decoder) throws {
@@ -88,6 +90,8 @@ public struct CalendarListItem: Decodable, Sendable, Equatable, Identifiable {
         whose = try c.decode(CalendarWhose.self, forKey: .whose)
         pay = try c.decodeIfPresent(CalendarTag.self, forKey: .pay)
             ?? (try c.decodeIfPresent(PayTag.self, forKey: .payTag)).map { CalendarTag(key: $0.kind, label: $0.text) }
+        kindDetail = try c.decodeIfPresent(String.self, forKey: .kindDetail)
+        priceCents = try c.decodeIfPresent(Int.self, forKey: .priceCents)
         status = try c.decodeIfPresent(CalendarTag.self, forKey: .status)
         clash = try c.decodeIfPresent(String.self, forKey: .clash)
         link = try c.decode(CalendarListLink.self, forKey: .link)
@@ -95,7 +99,7 @@ public struct CalendarListItem: Decodable, Sendable, Equatable, Identifiable {
     }
 
     public init(id: String, kind: String, startsAt: Date, endsAt: Date, timezone: String, zoneNote: String? = nil, date: String, title: String, place: String? = nil,
-                who: String? = nil, whose: CalendarWhose, pay: CalendarTag? = nil, status: CalendarTag? = nil, clash: String? = nil, link: CalendarListLink, invitees: [SessionInvitee]? = nil) {
+                who: String? = nil, whose: CalendarWhose, pay: CalendarTag? = nil, kindDetail: String? = nil, priceCents: Int? = nil, status: CalendarTag? = nil, clash: String? = nil, link: CalendarListLink, invitees: [SessionInvitee]? = nil) {
         self.id = id
         self.kind = kind
         self.startsAt = startsAt
@@ -108,6 +112,8 @@ public struct CalendarListItem: Decodable, Sendable, Equatable, Identifiable {
         self.who = who
         self.whose = whose
         self.pay = pay
+        self.kindDetail = kindDetail
+        self.priceCents = priceCents
         self.status = status
         self.clash = clash
         self.link = link
@@ -193,7 +199,7 @@ public struct CalendarAgendaScope: Sendable, Equatable {
         for item in list.items {
             let whose = CalendarWhose(key: keys.local(item.whose.key), label: item.whose.label, color: item.whose.color)
             shown.append(CalendarListItem(id: item.id, kind: item.kind, startsAt: item.startsAt, endsAt: item.endsAt, timezone: item.timezone, zoneNote: item.zoneNote, date: item.date,
-                                          title: item.title, place: item.place, who: item.who, whose: whose, pay: item.pay, status: item.status, clash: item.clash, link: item.link))
+                                          title: item.title, place: item.place, who: item.who, whose: whose, pay: item.pay, kindDetail: item.kindDetail, priceCents: item.priceCents, status: item.status, clash: item.clash, link: item.link))
         }
         today = list.today
         chips = mapped.count > 1 ? mapped : []
@@ -207,8 +213,48 @@ public struct CalendarAgendaScope: Sendable, Equatable {
         return picked
     }
 
-    public func visibleItems(_ selected: String) -> [CalendarListItem] {
-        selected == Self.all ? items : items.filter { $0.whose.key == selected }
+    public func visibleItems(_ selected: String, matching type: CalendarTypeFilter = .all) -> [CalendarListItem] {
+        let scoped = selected == Self.all ? items : items.filter { $0.whose.key == selected }
+        return scoped.filter { type.matches($0) }
+    }
+}
+
+/// Build-72 item 5: List type filter (server kinds lesson|group|hitting|camp|tournament|booking;
+/// kindDetail private|semi_private|group|hitting on booking rows).
+public enum CalendarTypeFilter: String, Sendable, Equatable, CaseIterable {
+    case all, `private`, group, hitting, camp, tournament
+
+    public var label: String {
+        switch self {
+        case .all: "All types"
+        case .private: "Private lessons"
+        case .group: "Group lessons"
+        case .hitting: "Paid hitting"
+        case .camp: "Camps"
+        case .tournament: "Tournaments"
+        }
+    }
+
+    public var short: String {
+        switch self {
+        case .all: "All types"
+        case .private: "Private"
+        case .group: "Group"
+        case .hitting: "Hitting"
+        case .camp: "Camps"
+        case .tournament: "Tournaments"
+        }
+    }
+
+    public func matches(_ item: CalendarListItem) -> Bool {
+        switch self {
+        case .all: true
+        case .private: item.kindDetail == "private"
+        case .group: item.kind == "group"
+        case .hitting: item.kind == "hitting" && (item.priceCents ?? 0) > 0
+        case .camp: item.kind == "camp"
+        case .tournament: item.kind == "tournament"
+        }
     }
 }
 
@@ -246,6 +292,7 @@ public struct CalendarMonthCell: Equatable, Sendable {
     public let day: Int
     public let isToday: Bool
     public let marks: [Int]
+    public let markKinds: [String]
     public let itemCount: Int
 }
 
@@ -379,7 +426,7 @@ public enum CalendarAgenda {
         var cursor = first
         while cursor <= last {
             let day = (byDate[cursor] ?? []).sorted { $0.startsAt < $1.startsAt || ($0.startsAt == $1.startsAt && $0.id < $1.id) }
-            cells.append(CalendarMonthCell(date: cursor, day: Int(cursor.suffix(2)) ?? 0, isToday: cursor == today, marks: day.prefix(maxMarks).map { slot($0.whose.color) }, itemCount: day.count))
+            cells.append(CalendarMonthCell(date: cursor, day: Int(cursor.suffix(2)) ?? 0, isToday: cursor == today, marks: day.prefix(maxMarks).map { slot($0.whose.color) }, markKinds: day.prefix(maxMarks).map { $0.kind }, itemCount: day.count))
             guard let next = CivilDate.add(cursor, days: 1) else { break }
             cursor = next
         }

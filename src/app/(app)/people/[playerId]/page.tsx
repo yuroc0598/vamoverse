@@ -38,7 +38,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
         <div className="flex flex-wrap gap-2">
           <MessageButton playerId={p.threadTarget.playerId} />
           {p.bookFor && <Link href={withFrom(`/offerings/new?for=${p.bookFor.playerId}`, here)} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'flex')} data-log="person.book">{STUDENT_LABELS.bookFor}</Link>}
-          <InviteToButton playerIds={[p.playerId]} targets={targets} />
+          <InviteToButton playerIds={[p.playerId]} targets={targets} label="Invite to a lesson" />
         </div>
       )}
       <p className="px-1 text-sm"><span className="text-muted-foreground">{C.paid}: </span><span className={p.paid.notPaidCents > 0 ? 'font-medium text-red-700' : ''}>{p.paid.text}</span></p>

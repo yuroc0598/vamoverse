@@ -1,0 +1,8 @@
+{
+  "provenance": "open-claim case is BE1's verbatim served item (Dave's $90 Venmo claim as coach); other cases vary ONLY kind/label/action of that schema",
+  "openClaim": {"kind":"system","body":"Dave says they sent $90 by Venmo for a private lesson.","update":{"kind":"payment_sent","title":"Payment","bookingId":"bkg_d78c","registrationId":null,"paymentId":null,"inviteState":null,"action":{"label":"Got it","path":null},"secondAction":{"label":"Remind","path":null}}, "expectDot": true},
+  "reminderOnly": {"kind":"system","body":"Reminder: $25 due.","update":{"kind":"payment_remind","title":"Payment","bookingId":"bkg_x","registrationId":null,"paymentId":null,"inviteState":null,"action":{"label":"View payment","path":"/pay/bkg_x"},"secondAction":null}, "expectDot": false},
+  "joinOnly": {"kind":"system","body":"Pat joined.","update":{"kind":"invite","title":"Invite","bookingId":null,"registrationId":null,"paymentId":null,"inviteState":"joined","action":{"label":"Cancel","path":null},"secondAction":null}, "expectDot": false},
+  "plainMessage": {"kind":"text","body":"See you then.", "expectDot": false},
+  "answeredClaim": {"kind":"system","body":"Dave says they sent $90 by Venmo for a private lesson.","update":{"kind":"payment_received","title":"Payment","bookingId":"bkg_d78c","registrationId":null,"paymentId":null,"inviteState":null,"action":{"label":"Got it","path":null},"secondAction":null}, "note": "received kind is hidesStaleAction-filtered; server also clears needsAction", "expectDot": false}
+}

@@ -48,11 +48,17 @@ export function renderUpdate(kind: ChatUpdateKind, actor: ChatUpdateActor, param
     if (Object.values(params).some((value) => value.includes('$'))) throw new Error(`group update ${kind} cannot carry money`)
   }
   const filled = { ...(def.optional ?? {}), ...params }
+  // Build 72: the invite kind carries a cancelled variant for coach-withdrawn
+  // invites ('{coach} cancelled the invite.'), same kind/title/audiences.
+  const inviteCancel = kind === 'invite' && filled.state === 'cancelled'
+    ? { text: '{coach} cancelled the invite.', self: 'You cancelled the invite.' }
+    : null
   const line = (audience: UpdateAudience) => {
     const copy = def[audience]
     if (!copy) return null
+    const base = inviteCancel ?? copy
     const mine = (audience === 'coach' && actor === 'coach') || (audience === 'others' && actor === 'family')
-    return fill(mine && copy.self ? copy.self : copy.text, filled)
+    return fill(mine && base.self ? base.self : base.text, filled)
   }
   const out = { title: params.headline?.trim() ? params.headline.trim() : def.title, coach: line('coach'), others: line('others') }
   if ([out.coach, out.others].some((text) => text !== null && (text.length < 1 || text.length > UPDATE_BODY_MAX))) throw new Error(`update ${kind} renders outside the allowed length`)

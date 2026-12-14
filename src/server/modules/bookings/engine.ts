@@ -17,7 +17,7 @@ import { repeatCardBookings } from './repeat-card'
 import { choosePayMethod, type PayChoice } from '../payments/payhow'
 import { cancelOpenCheckouts, createCheckoutPayment, createOffSessionPayment, defaultPaymentMethod, requestRefund, type Payment } from '../payments/core'
 import { reshareOrder } from '../payments/orders'
-import { postBookingCancelledUpdate, postConfirmUpdateOrSystem, postConfirmUpdateOrSystemForIds, postInviteUpdate, postPaymentReceivedUpdate, postWaitlistUpdate } from './booking-updates'
+import { postBookingCancelledUpdate, postConfirmUpdateOrSystem, postConfirmUpdateOrSystemForIds, postInviteCancelledUpdate, postInviteUpdate, postPaymentReceivedUpdate, postWaitlistUpdate } from './booking-updates'
 import { cancelOpenPayments, claimKey, recordReceipt, SNAPSHOT_COLUMNS, undoCheck, type MarkPaidUndo, changeReceiptMethod, fixCheck, reverseAllReceipts } from '../payments/receipts'
 import { askBackText, sendsBackText, payLine, claimCoachText, claimFor, claimLeft, claimPreviewText, CLEAR_CLAIM, PAID_WITH_CLAIMED_METHOD, sentClaimOf, type SentClaim } from '../payments/direct'
 import { CHARGE_AFTER_END_HOURS, payDeadline, reconcileBookingClaim } from './owed'
@@ -638,7 +638,13 @@ export async function cancelBooking(t: Db, bookingId: string, opts: { byProvider
   const terms = cancellationTerms(booking, session, { ...opts, claim, ...(await bookingCard(t, booking.id)) })
   const { effects, paymentStatus } = await settleEnd(t, booking, session, terms, 'late_cancel_fee', opts.byProvider)
   await closeBooking(t, booking.id, terms.newStatus, paymentStatus)
-  if (opts.byProvider && !opts.quiet) await postBookingCancelledUpdate(t, booking, session)
+  // Build 72: withdrawing a pending invite posts the invite-cancel line, not
+  // the generic booking-cancelled line.
+  const wasInvite = booking.status === 'invited'
+  if (opts.byProvider && !opts.quiet) {
+    if (wasInvite) await postInviteCancelledUpdate(t, booking, session)
+    else await postBookingCancelledUpdate(t, booking, session)
+  }
   if (booking.orderId) await reshareOrder(t, booking.orderId)
   if (opts.byProvider) await t.query(`UPDATE bookings SET removed_by_provider = true, invite_withdrawn = $2 WHERE id = $1`, [booking.id, booking.status === 'invited'])
   const claimBack = terms.claimBackCents

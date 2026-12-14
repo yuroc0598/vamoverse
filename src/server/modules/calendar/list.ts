@@ -31,12 +31,20 @@ export interface ListItem {
   pay: { key: 'paid' | 'not_paid' | 'pay_at_court' | 'sent'; label: string } | null
   payTag: { kind: 'paid' | 'prepaid'; text: string } | null
   photoUrl: string | null
+  // Build 72 (12): group session faces (viewer's own, up to 3) + total.
+  whoPhotos?: string[]
+  whoTotal?: number
   notPaid: string | null
   status: { key: string; label: string } | null
   alerts: string[]
   clash: string | null
   path: string
   link: { sessionId: string | null; eventId: string | null; dayId: string | null; bookingId: string | null; registrationId: string | null }
+  // Build 72 (5): raw offering kind for the List type filter (Private needs
+  // private vs semi_private, which `kind: 'lesson'` lumps together).
+  kindDetail?: string | null
+  // Build 72 (5): row price for the Paid-hitting filter (payTag is nulled).
+  priceCents?: number | null
   invitees?: SessionInvitee[]
   isInvite?: boolean
 }
@@ -72,7 +80,8 @@ async function whoseLookup(db: Db, actor: Actor): Promise<{ teach: Whose | null;
   const me = { key: 'me', label: C.me, color: 1 }
   const kidMap = new Map(kids.map((k, i) => [k.id, { key: k.id, label: firstName(k.name), color: 2 + i }]))
   const photos = new Map(kids.map((k) => [k.id, k.photo]))
-  const kinds: Chip[] = [...(teach ? [teach] : []), ...(plays ? [{ ...me, label: C.play }] : []), ...[...kidMap.values()].map((k) => ({ ...k, photoUrl: photos.get(k.key) ?? null }))]
+  const [self] = await db.query<{ photo: string | null }>(`SELECT avatar_url AS photo FROM users WHERE id = $1`, [actor.userId])
+  const kinds: Chip[] = [...(teach ? [teach] : []), ...(plays ? [{ ...me, label: C.play, photoUrl: self?.photo ?? null }] : []), ...[...kidMap.values()].map((k) => ({ ...k, photoUrl: photos.get(k.key) ?? null }))]
   return { teach, me, kids: kidMap, chips: kinds.length > 1 ? [{ key: 'all' as const, label: C.all, color: null }, ...kinds] : [] }
 }
 
@@ -127,22 +136,27 @@ export async function calendarList(db: Db, actor: Actor, input: { from: string; 
     }
   }
 
-  const bookings = await db.query<{ id: string; status: string; paymentStatus: string; payMethod: string | null; cardTiming: string | null; price: number; playerId: string | null; playerName: string; self: boolean; holdUntil: Date | null; offerUntil: Date | null; kind: string; title: string; timezone: string; startsAt: Date; endsAt: Date; cancelled: boolean; place: string | null; coach: string; sessionId: string }>(
+  const bookings = await db.query<{ id: string; status: string; paymentStatus: string; payMethod: string | null; cardTiming: string | null; price: number; playerId: string | null; playerName: string; self: boolean; coachPhoto: string | null; holdUntil: Date | null; offerUntil: Date | null; kind: string; title: string; timezone: string; startsAt: Date; endsAt: Date; cancelled: boolean; place: string | null; coach: string; sessionId: string ; minePhoto: string | null}>(
     `SELECT b.id, b.status, b.payment_status AS "paymentStatus", ${shownMethodSql('b')} AS "payMethod", b.card_timing AS "cardTiming", b.price_cents AS price, b.player_id AS "playerId", b.player_name AS "playerName",
        (p.user_id = $1 OR (b.player_id IS NULL AND b.booked_by_user_id = $1)) AS self, b.hold_expires_at AS "holdUntil", b.offer_expires_at AS "offerUntil",
-       o.kind, o.title, o.timezone, s.starts_at AS "startsAt", s.ends_at AS "endsAt", s.status = 'cancelled' AS cancelled, COALESCE(c.name, o.location_name) AS place, u.display_name AS coach, s.id AS "sessionId"
+       o.kind, o.title, o.timezone, s.starts_at AS "startsAt", s.ends_at AS "endsAt", s.status = 'cancelled' AS cancelled, COALESCE(c.name, o.location_name) AS place, u.display_name AS coach, u.avatar_url AS "coachPhoto",
+       CASE WHEN p.user_id = $1 OR p.guardian_user_id = $1 OR (p.id IS NULL AND b.booked_by_user_id = $1)
+         THEN COALESCE(p.avatar_url, (SELECT u2.avatar_url FROM users u2 WHERE u2.id = COALESCE(p.user_id, b.booked_by_user_id))) END AS "minePhoto", s.id AS "sessionId"
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN providers pr ON pr.id = b.provider_id JOIN users u ON u.id = pr.user_id
      LEFT JOIN players p ON p.id = b.player_id LEFT JOIN courts c ON c.id = o.court_id
      WHERE (b.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1) AND pr.user_id <> $1
        AND b.status IN ('confirmed','attended','no_show','invited','requested','waitlisted','offered','held') AND s.starts_at >= $2 AND s.starts_at < $3
      ORDER BY s.starts_at, b.created_at, b.id`, [actor.userId, start, end])
-  const signups = await db.query<{ id: string; dayId: string; eventId: string; kind: string; title: string; timezone: string; startsAt: Date; endsAt: Date; place: string | null; status: string; paymentStatus: string; payMethod: string | null; price: number; playerId: string | null; playerName: string; self: boolean; holdUntil: Date | null; offerUntil: Date | null; dayNumber: number; dayCount: number; coach: string | null }>(
+  const signups = await db.query<{ id: string; dayId: string; eventId: string; kind: string; title: string; timezone: string; startsAt: Date; endsAt: Date; place: string | null; status: string; paymentStatus: string; payMethod: string | null; price: number; playerId: string | null; playerName: string; self: boolean; coachPhoto: string | null; holdUntil: Date | null; offerUntil: Date | null; dayNumber: number; dayCount: number; coach: string | null ; minePhoto: string | null}>(
     `SELECT r.id, d.id AS "dayId", e.id AS "eventId", e.kind, e.title, e.timezone, d.starts_at AS "startsAt", d.ends_at AS "endsAt", COALESCE(c.name, e.location_name) AS place,
        r.status, r.payment_status AS "paymentStatus", ${shownMethodSql('r')} AS "payMethod", r.price_cents AS price, r.player_id AS "playerId", r.player_name AS "playerName",
        (p.user_id = $1 OR (r.player_id IS NULL AND r.booked_by_user_id = $1)) AS self, r.hold_expires_at AS "holdUntil", r.offer_expires_at AS "offerUntil",
        (SELECT count(*) FROM event_days d2 WHERE d2.event_id = e.id AND d2.status = 'scheduled' AND d2.starts_at <= d.starts_at)::int AS "dayNumber",
        (SELECT count(*) FROM event_days d2 WHERE d2.event_id = e.id AND d2.status = 'scheduled')::int AS "dayCount",
-       (SELECT hu.display_name FROM event_hosts h JOIN users hu ON hu.id = h.user_id WHERE h.event_id = e.id AND h.role = 'creator' LIMIT 1) AS coach
+       (SELECT hu.display_name FROM event_hosts h JOIN users hu ON hu.id = h.user_id WHERE h.event_id = e.id AND h.role = 'creator' LIMIT 1) AS coach,
+       (SELECT hu.avatar_url FROM event_hosts h JOIN users hu ON hu.id = h.user_id WHERE h.event_id = e.id AND h.role = 'creator' LIMIT 1) AS "coachPhoto",
+       CASE WHEN p.user_id = $1 OR p.guardian_user_id = $1 OR (p.id IS NULL AND r.booked_by_user_id = $1)
+         THEN COALESCE(p.avatar_url, (SELECT u2.avatar_url FROM users u2 WHERE u2.id = COALESCE(p.user_id, r.booked_by_user_id))) END AS "minePhoto"
      FROM event_registrations r JOIN event_options o ON o.id = r.option_id JOIN event_days d ON d.id = ANY(${regDaysSql('r', 'o')}) JOIN events e ON e.id = r.event_id
      LEFT JOIN players p ON p.id = r.player_id LEFT JOIN courts c ON c.id = e.court_id
      WHERE (r.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1) AND r.status IN ('held','confirmed','waitlisted','offered')
@@ -154,14 +168,29 @@ export async function calendarList(db: Db, actor: Actor, input: { from: string; 
     const status = groupStatusOf(claims, { kind, id }, 'pay')
     return status?.state === 'sent' ? { key: 'sent', label: status.label } : fallback
   }
+  const groupSessionIds = [...new Set(bookings.filter((b) => b.kind === 'group').map((b) => b.sessionId))]
+  const mateRows = groupSessionIds.length ? await db.query<{ sessionId: string; photo: string | null }>(
+    `SELECT b.session_id AS "sessionId",
+       COALESCE(p.avatar_url, (SELECT u2.avatar_url FROM users u2 WHERE u2.id = p.user_id)) AS photo
+     FROM bookings b LEFT JOIN players p ON p.id = b.player_id
+     WHERE b.session_id = ANY($2::text[]) AND b.status NOT IN ('cancelled','expired','declined')
+       AND (p.user_id = $1 OR p.guardian_user_id = $1) AND COALESCE(p.avatar_url, (SELECT u2.avatar_url FROM users u2 WHERE u2.id = p.user_id)) IS NOT NULL
+     ORDER BY b.created_at`, [actor.userId, groupSessionIds]) : []
+  const mates = new Map<string, string[]>()
+  for (const m of mateRows) {
+    const list = mates.get(m.sessionId) ?? []
+    if (m.photo && !list.includes(m.photo)) list.push(m.photo)
+    mates.set(m.sessionId, list)
+  }
   for (const b of bookings) {
     const whose = b.self ? who.me : who.kids.get(b.playerId ?? '') ?? who.me
     items.push({
-      id: `booking:${b.id}`, kind: offeringKind(b.kind), startsAt: b.startsAt, endsAt: b.endsAt, ...place(b.timezone, b.startsAt, b.endsAt), title: b.title, place: b.place,
+      id: `booking:${b.id}`, kind: offeringKind(b.kind), kindDetail: b.kind, priceCents: b.price, startsAt: b.startsAt, endsAt: b.endsAt, ...place(b.timezone, b.startsAt, b.endsAt), title: b.title, place: b.place,
       who: whose.key === 'me' ? b.coach : C.kidWho.replace('{kid}', firstName(b.playerName)).replace('{coach}', b.coach), whose,
-      pay: payOf('booking', b.id, payTag(b)), payTag: null, photoUrl: null, notPaid: null, status: b.cancelled ? { key: 'cancelled', label: C.cancelled } : statusOf(b.status, b.coach, b.status === 'held' ? b.holdUntil : b.offerUntil, viewTz ?? b.timezone),
+      pay: payOf('booking', b.id, payTag(b)), payTag: null, photoUrl: b.minePhoto ?? null, notPaid: null, status: b.cancelled ? { key: 'cancelled', label: C.cancelled } : statusOf(b.status, b.coach, b.status === 'held' ? b.holdUntil : b.offerUntil, viewTz ?? b.timezone),
       alerts: [], clash: null, path: `/b/${b.id}`, link: { sessionId: b.sessionId, eventId: null, dayId: null, bookingId: b.id, registrationId: null },
       invitees: [], isInvite: false,
+      whoPhotos: (mates.get(b.sessionId) ?? []).slice(0, 3), whoTotal: (mates.get(b.sessionId) ?? []).length,
     })
   }
 
@@ -169,12 +198,13 @@ export async function calendarList(db: Db, actor: Actor, input: { from: string; 
     const whose = r.self ? who.me : who.kids.get(r.playerId ?? '') ?? who.me
     const coach = r.coach ?? ''
     items.push({
-      id: `signup:${r.id}:${r.dayId}`, kind: r.kind === 'match' ? 'tournament' : 'camp', startsAt: r.startsAt, endsAt: r.endsAt, ...place(r.timezone, r.startsAt, r.endsAt),
+      id: `signup:${r.id}:${r.dayId}`, kind: r.kind === 'match' ? 'tournament' : 'camp', priceCents: r.price, startsAt: r.startsAt, endsAt: r.endsAt, ...place(r.timezone, r.startsAt, r.endsAt),
       title: r.dayCount > 1 ? C.campDay.replace('{title}', r.title).replace('{n}', String(r.dayNumber)) : r.title, place: r.place,
       who: whose.key === 'me' ? coach : C.kidWho.replace('{kid}', firstName(r.playerName)).replace('{coach}', coach), whose,
-      pay: payOf('registration', r.id, payTag({ ...r, cardTiming: 'at_booking' })), payTag: null, photoUrl: null, notPaid: null, status: statusOf(r.status, coach, r.status === 'held' ? r.holdUntil : r.offerUntil, viewTz ?? r.timezone),
+      pay: payOf('registration', r.id, payTag({ ...r, cardTiming: 'at_booking' })), payTag: null, photoUrl: r.minePhoto ?? null, notPaid: null, status: statusOf(r.status, coach, r.status === 'held' ? r.holdUntil : r.offerUntil, viewTz ?? r.timezone),
       alerts: [], clash: null, path: `/r/${r.id}`, link: { sessionId: null, eventId: r.eventId, dayId: r.dayId, bookingId: null, registrationId: r.id },
       invitees: [], isInvite: false,
+      whoPhotos: [], whoTotal: 0,
     })
   }
 

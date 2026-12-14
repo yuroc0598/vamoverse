@@ -4,7 +4,7 @@ import { businessNow } from '../../business-clock'
 import { type Db } from '../../db'
 import { fail } from '../../errors'
 import type { Actor } from '../users/accounts'
-import { requireMember, resolvePaymentId, resolveUpdateButtons } from './messages'
+import { requireMember, resolvePaymentId, resolveUpdateButtons, inviteStateFor } from './messages'
 import { personSpans } from './person-spans'
 import { UPDATE_VISIBLE_SQL } from './visibility'
 
@@ -23,6 +23,10 @@ export interface ThreadEventRecap {
   secondAction: ThreadEventAction | null
   bookingId: string | null
   registrationId: string | null
+  // Build 72: inviteState is non-null ONLY on booking-subject invite updates
+  // (waiting/accepted/declined/cancelled from the booking status); action
+  // buttons (Accept/Decline) are present iff waiting.
+  inviteState?: 'waiting' | 'accepted' | 'declined' | 'cancelled' | null
   // 6.8 syslines: personSpans indexes `detail`, except booking_confirmed
   // where it indexes `title`; paymentId is the Money focus row (nullable).
   personSpans?: import('./person-spans').PersonSpan[]
@@ -107,6 +111,7 @@ export async function threadEvents(db: Db, actor: Actor, threadId: string, at?: 
         secondAction: null,
         bookingId: b.bookingId,
         registrationId: null,
+        inviteState: null,
         personSpans: personSpans(title, people, viewerPerson),
       })
       continue
@@ -125,6 +130,7 @@ export async function threadEvents(db: Db, actor: Actor, threadId: string, at?: 
       secondAction: buttons.secondAction,
       bookingId: row.subjectType === 'booking' ? row.subjectId : null,
       registrationId: row.subjectType === 'registration' ? row.subjectId : null,
+      inviteState: await inviteStateFor(db, row.subjectType, row.subjectId, row.updateKind as string),
       personSpans: personSpans(row.body, people, viewerPerson, theyLink),
       paymentId: await resolvePaymentId(db, row.updateKind as ChatUpdateKind, row.subjectType, row.subjectId),
     })

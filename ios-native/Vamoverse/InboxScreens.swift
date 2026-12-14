@@ -100,6 +100,8 @@ struct MessagesScreen: View {
             }
             .listStyle(.plain)
             .listRowSeparatorTint(EP.line)
+            .scrollDismissesKeyboard(.interactively)
+            .dismissKeyboardOnTapOutside()
             .onAppear { openHandoff() }
             .onChange(of: data.requests?.incoming.count ?? 0, initial: true) { _, count in pendingInvitations = count }
             .task(id: trimmed) { await runSearch() }
@@ -203,6 +205,10 @@ struct MessagesScreen: View {
                 Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: 4) {
                     if showsEventDates, let dates = thread.eventDateText { ChatRowEventDates(text: dates, spoken: thread.eventDateSpoken) } else if let at = thread.lastMessageAt { ChatRowTime(at: at) }
+                    if thread.needsAction {
+                        Circle().fill(Color(red: 0.85, green: 0.45, blue: 0.05)).frame(width: 9, height: 9)
+                            .accessibilityLabel("Needs your answer")
+                    }
                     if thread.muted { Image(systemName: "bell.slash.fill").font(.caption).foregroundStyle(ChatMutedStyle()).accessibilityLabel("Muted") }
                 }
             }
@@ -845,13 +851,18 @@ private struct UpdateAnswerButtons: View {
     let tall: Bool
     let canAct: Bool
     let card: Bool
+    let inviteState: String?
+    let isOwnInvite: Bool
+    let cancelFirstName: String?
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @State private var answering = false
     @State private var checkoutPage: HostedPage?
     @State private var declining = false
+    @State private var confirmingCancel = false
+    @State private var cancelName: String? = nil
 
-    init(kind: String?, bookingId: String?, first: UpdateAction?, second: UpdateAction?, firstId: String, secondId: String, tall: Bool, canAct: Bool = true, card: Bool = false) {
+    init(kind: String?, bookingId: String?, first: UpdateAction?, second: UpdateAction?, firstId: String, secondId: String, tall: Bool, canAct: Bool = true, card: Bool = false, inviteState: String? = nil, isOwnInvite: Bool = false, cancelFirstName: String? = nil) {
         self.kind = kind
         self.bookingId = bookingId
         self.first = first
@@ -861,7 +872,13 @@ private struct UpdateAnswerButtons: View {
         self.tall = tall
         self.canAct = canAct
         self.card = card
+        self.inviteState = inviteState
+        self.isOwnInvite = isOwnInvite
+        self.cancelFirstName = cancelFirstName
     }
+
+    private var inviteWaiting: Bool { kind == ChatRowCopy.inviteKind && (inviteState == nil || inviteState == "waiting") }
+    private var inviteCancelled: Bool { kind == ChatRowCopy.inviteKind && inviteState == "cancelled" }
 
     static func slotShown(kind: String?, bookingId: String?, action: UpdateAction?, second: Bool) -> Bool {
         guard let kind, bookingId != nil, let action, action.path == nil else { return false }
@@ -888,7 +905,15 @@ private struct UpdateAnswerButtons: View {
     }
 
     private var showsAccept: Bool {
-        Self.acceptShown(kind: kind, bookingId: bookingId, second: second)
+        Self.acceptShown(kind: kind, bookingId: bookingId, second: second) && (kind != ChatRowCopy.inviteKind || inviteWaiting)
+    }
+
+    private var answerFirst: Bool {
+        canAnswer(second: false) && (kind != ChatRowCopy.inviteKind || (inviteWaiting && !isOwnInvite))
+    }
+
+    private var answerSecond: Bool {
+        canAnswer(second: true) && (kind != ChatRowCopy.inviteKind || (inviteWaiting && !isOwnInvite))
     }
 
     private func runAnswer(second: Bool) async {
@@ -920,7 +945,7 @@ private struct UpdateAnswerButtons: View {
     private func runAccept(bookingId: String) async {
         answering = true
         defer { answering = false }
-        let accepted = await perform(session, toasts, refresh: true) { () async throws(APIError) in
+        let accepted = await perform(session, toasts, refresh: true, resolveError: { PackPay.bookingRefusal($0) }) { () async throws(APIError) in
             try await session.api.run(.bookingsAcceptInvite, AcceptInviteInput(bookingId: bookingId, token: nil, allInSeries: false)) }
         if let url = accepted?.checkoutUrl {
             checkoutPage = HostedPage(url: url)
@@ -938,9 +963,14 @@ private struct UpdateAnswerButtons: View {
         if result != nil { toasts.success("You declined.") }
     }
 
+    private func slotInviteOpen(second: Bool) -> Bool {
+        guard kind == ChatRowCopy.inviteKind else { return true }
+        return inviteWaiting && !isOwnInvite
+    }
+
     @ViewBuilder
     private func slot(_ action: UpdateAction?, second: Bool, id: String) -> some View {
-        if let action, action.path == nil, canAnswer(second: second) {
+        if let action, action.path == nil, canAnswer(second: second), slotInviteOpen(second: second) {
             Button(action.label) { Task { await runAnswer(second: second) } }
                 .font(.footnote.weight(.semibold))
                 .frame(minHeight: tall ? 44 : nil)
@@ -971,17 +1001,28 @@ private struct UpdateAnswerButtons: View {
     var body: some View {
         Group {
             if card {
-                HStack(spacing: 12) {
-                    if canAct, showsAccept, let bookingId {
-                        pill("Accept", primary: true, id: firstId + ".accept") { await runAccept(bookingId: bookingId) }
-                            .checkoutSession($checkoutPage) { _ in }
+                if isOwnInvite, inviteWaiting, let bookingId {
+                    VStack(spacing: 8) {
+                        Text("Waiting for a response").font(.footnote).foregroundStyle(SagePaint.secondaryText)
+                        cancelPill(bookingId: bookingId)
                     }
-                    if canAct, let first, first.path == nil, canAnswer(second: false) {
-                        pill(first.label, primary: !showsAccept, id: firstId) { await runAnswer(second: false) }
+                } else {
+                    HStack(spacing: 12) {
+                        if canAct, showsAccept, let bookingId {
+                            pill("Accept", primary: true, id: firstId + ".accept") { await runAccept(bookingId: bookingId) }
+                                .checkoutSession($checkoutPage) { _ in }
+                        }
+                        if canAct, let first, first.path == nil, answerFirst {
+                            pill(first.label, primary: !showsAccept, id: firstId) { await runAnswer(second: false) }
+                        }
+                        if canAct, let second, second.path == nil, answerSecond {
+                            pill(second.label, primary: !showsAccept && !(first?.path == nil && answerFirst), id: secondId) { await runAnswer(second: true) }
+                        }
                     }
-                    if canAct, let second, second.path == nil, canAnswer(second: true) {
-                        pill(second.label, primary: !showsAccept && !(first?.path == nil && canAnswer(second: false)), id: secondId) { await runAnswer(second: true) }
-                    }
+                }
+                if inviteCancelled {
+                    Text("Invite cancelled").font(.footnote).foregroundStyle(SagePaint.secondaryText)
+                        .accessibilityIdentifier(firstId + ".cancelled")
                 }
             } else {
                 if canAct { slot(first, second: false, id: firstId) }
@@ -1000,11 +1041,115 @@ private struct UpdateAnswerButtons: View {
             Button("Decline") { if let bookingId { Task { await runDecline(bookingId: bookingId) } } }
             Button("Back", role: .cancel) { declining = false }
         }
+        .confirmationDialog(cancelTitle, isPresented: $confirmingCancel, titleVisibility: .visible) {
+            Button("Cancel invite", role: .destructive) { if let bookingId { Task { await runCancel(bookingId: bookingId) } } }
+            Button("Keep", role: .cancel) { confirmingCancel = false }
+        } message: {
+            Text(cancelMessage)
+        }
     }
+
+    private var cancelResolvedName: String? {
+        if let name = cancelName, !name.isEmpty { return name }
+        return cancelFirstName
+    }
+
+    private var cancelTitle: String {
+        if let first = cancelResolvedName, !first.isEmpty { return "Cancel the invite to \(first)?" }
+        return "Cancel this invite?"
+    }
+
+    private var cancelMessage: String {
+        if let first = cancelResolvedName, !first.isEmpty { return "\(first) hasn't accepted, so nothing was paid. \(first) is told." }
+        return "They haven't accepted, so nothing was paid. They are told."
+    }
+
+    private func prepareCancel(bookingId: String) async {
+        let detail = try? await session.api.run(.bookingsGet, BookingInput(bookingId: bookingId))
+        let full = detail?.booking.playerName ?? ""
+        let first = full.split(separator: " ").first.map(String.init) ?? ""
+        cancelName = first.isEmpty ? nil : first
+        confirmingCancel = true
+    }
+
+    @ViewBuilder
+    private func cancelPill(bookingId: String) -> some View {
+        Button { Task { await prepareCancel(bookingId: bookingId) } } label: {
+            Text("Cancel invite")
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity, minHeight: 36)
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .background(EP.white, in: RoundedRectangle(cornerRadius: 18))
+        .overlay { RoundedRectangle(cornerRadius: 18).stroke(EP.red, lineWidth: 1) }
+        .contentShape(RoundedRectangle(cornerRadius: 18))
+        .foregroundStyle(EP.red)
+        .disabled(answering)
+        .accessibilityIdentifier(firstId + ".cancel")
+    }
+
+    private func runCancel(bookingId: String) async {
+        confirmingCancel = false
+        answering = true
+        defer { answering = false }
+        let result: BookingCancelled? = await perform(session, toasts, refresh: true) { () async throws(APIError) in
+            try await session.api.run(.bookingsCancel, CancelBookingInput(bookingId: bookingId)) }
+        if result != nil { toasts.success("Invite cancelled.") }
+    }
+}
+
+private struct InviteLessonBlock: View {
+    let bookingId: String
+    let cancelled: Bool
+    @Environment(SessionStore.self) private var session
+    @State private var detail: BookingDetail?
+
+    private var whenLine: String? {
+        guard let detail else { return nil }
+        let day = VamoFormat.date(detail.session.startsAt, timeZone: detail.session.timezone)
+        let start = CalendarAgenda.clock(detail.session.startsAt, zone: detail.session.timezone)
+        let end = CalendarAgenda.clock(detail.session.endsAt, zone: detail.session.timezone)
+        return "\(day) \u{00B7} \(start)\u{2013}\(end)"
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let detail {
+                VStack(alignment: .leading, spacing: 2) {
+                Text(detail.session.title)
+                    .font(.system(size: 15).weight(.semibold))
+                    .foregroundStyle(cancelled ? SagePaint.secondaryText : EP.ink)
+                    .strikethrough(cancelled)
+                if let when = whenLine { Text(when).font(.system(size: 13)).foregroundStyle(SagePaint.secondaryText) }
+                if let place = detail.session.locationName, !place.isEmpty { Text(place).font(.system(size: 13)).foregroundStyle(SagePaint.secondaryText) }
+                Text(VamoFormat.money(detail.booking.priceCents)).font(.system(size: 13)).foregroundStyle(SagePaint.secondaryText)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 12).padding(.vertical, 10)
+            .background(EP.white, in: RoundedRectangle(cornerRadius: 10))
+            .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(EP.syslineBorder, lineWidth: 1) }
+                .accessibilityIdentifier("conversation.invite.block.\(bookingId)")
+            }
+        }
+        .task { await load() }
+    }
+
+    private func load() async {
+        guard detail == nil else { return }
+        detail = try? await session.api.run(.bookingsGet, BookingInput(bookingId: bookingId))
+    }
+}
+
+private func isAnswerable(_ m: ChatMessage) -> Bool {
+    let labels = ["Got it", "Remind", "Accept", "Decline", "OK", "Can't make it"]
+    func answer(_ a: UpdateAction?) -> Bool { a.map { $0.path == nil && labels.contains($0.label) } ?? false }
+    return !ChatRowCopy.hidesStaleAction(kind: m.updateKind) && (answer(m.updateAction) || answer(m.secondAction))
 }
 
 private struct ThreadEventsSummary: View {
     let events: ThreadEvents
+    let needsAction: Bool
     let lines: [ChatMessage]
     let coachSide: Bool
     let openLine: (ChatMessage, AppLink) -> Void
@@ -1021,11 +1166,19 @@ private struct ThreadEventsSummary: View {
         return ChatMessageTime.civilDay(Date(), calendar: calendar)
     }
 
+    private var hasOpenAction: Bool {
+        needsAction && lines.contains { isAnswerable($0) }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Button { collapsed.toggle() } label: {
                 HStack(spacing: 10) {
                     Rectangle().fill(EP.syslineBorder).frame(minWidth: 0, maxWidth: .infinity).frame(height: 1)
+                    if hasOpenAction {
+                        Circle().fill(Color(red: 0.85, green: 0.45, blue: 0.05)).frame(width: 9, height: 9)
+                            .accessibilityLabel("Needs your answer")
+                    }
                     Text(collapsed ? UpdateRuns.label(count: recapCount, day: recapDay, now: Date(), calendar: ChatMessageTime.calendar()) + " ›" : "Hide \(recapCount) updates ⌃")
                         .font(.footnote.weight(.semibold)).foregroundStyle(ChatMutedStyle()).lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false).layoutPriority(1)
@@ -1047,18 +1200,7 @@ private struct ThreadEventsSummary: View {
                 let viewer = session.account?.userId
                 let showDate = UpdateRuns.displayYmd(row.date, now: Date(), calendar: ChatMessageTime.calendar()) != recapDay
                 if answers {
-                    VStack(spacing: 6) {
-                        Text(ViewerName.text(row.detail, spans: row.personSpans, viewerId: viewer)).font(.footnote).multilineTextAlignment(.center).foregroundStyle(EP.ink)
-                        if showDate { Text(UpdateRuns.displayDate(row.date, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(ChatMutedStyle()) }
-                        UpdateAnswerButtons(kind: row.kind, bookingId: row.bookingId, first: row.action, second: row.secondAction,
-                                            firstId: "conversation.recap.answer.\(row.id)", secondId: "conversation.recap.secondAnswer.\(row.id)", tall: true, card: true)
-                    }
-                    .padding(.top, 12)
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 8)
-                    .background(EP.syslineCard, in: RoundedRectangle(cornerRadius: 14))
-                    .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(EP.syslineBorder, lineWidth: 1) }
-                    .accessibilityIdentifier("conversation.recap.\(row.id)")
+                    recapAnswerCard(row: row, viewer: viewer, showDate: showDate)
                 } else if let action = row.action, let link = ChatRowCopy.recapLink(action, coachSide: coachSide, focus: ChatRowCopy.focusRef(row)), !ChatRowCopy.hidesStaleAction(kind: row.kind) {
                     Button { navigator.open(link, isProvider: session.account?.isProvider ?? false) } label: {
                         VStack(spacing: 2) {
@@ -1102,6 +1244,25 @@ private struct ThreadEventsSummary: View {
         .epRow()
     }
 
+    @ViewBuilder
+    private func recapAnswerCard(row: ThreadEventRecap, viewer: String?, showDate: Bool) -> some View {
+        VStack(spacing: 6) {
+            Text(ViewerName.text(row.detail, spans: row.personSpans, viewerId: viewer)).font(.footnote).multilineTextAlignment(.center).foregroundStyle(EP.ink)
+            if showDate { Text(UpdateRuns.displayDate(row.date, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(ChatMutedStyle()) }
+            if row.kind == ChatRowCopy.inviteKind, let bookingId = row.bookingId {
+                InviteLessonBlock(bookingId: bookingId, cancelled: row.inviteState == "cancelled")
+            }
+            UpdateAnswerButtons(kind: row.kind, bookingId: row.bookingId, first: row.action, second: row.secondAction,
+                                firstId: "conversation.recap.answer.\(row.id)", secondId: "conversation.recap.secondAnswer.\(row.id)", tall: true, card: true, inviteState: row.inviteState, isOwnInvite: coachSide)
+        }
+        .padding(.top, 12)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 8)
+        .background(EP.syslineCard, in: RoundedRectangle(cornerRadius: 14))
+        .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(EP.syslineBorder, lineWidth: 1) }
+        .accessibilityIdentifier("conversation.recap.\(row.id)")
+    }
+
     private func fallbackLine(_ message: ChatMessage) -> some View {
         VStack(spacing: 2) {
             Text(viewerLine(message, viewerId: session.account?.userId)).font(.footnote).multilineTextAlignment(.center).foregroundStyle(ChatMutedStyle()).lineSpacing(12.5 * 0.35)
@@ -1118,7 +1279,7 @@ private struct ThreadEventsSummary: View {
                     .accessibilityIdentifier("conversation.recap.line.secondAction.\(message.id)")
             }
             UpdateAnswerButtons(kind: message.updateKind, bookingId: message.updateBookingId, first: message.updateAction, second: message.secondAction,
-                                firstId: "conversation.recap.line.answer.\(message.id)", secondId: "conversation.recap.line.secondAnswer.\(message.id)", tall: true)
+                                firstId: "conversation.recap.line.answer.\(message.id)", secondId: "conversation.recap.line.secondAnswer.\(message.id)", tall: true, inviteState: message.updateInviteState)
             updateTimeNote(message)
         }
         .frame(maxWidth: .infinity)
@@ -1139,6 +1300,12 @@ struct SyslinePressStyle: ButtonStyle {
 
 private func viewerLine(_ message: ChatMessage, viewerId: String?) -> String {
     ViewerName.text(message.body, spans: message.personSpans, viewerId: viewerId)
+}
+
+private func inviteFirstName(_ message: ChatMessage, viewerId: String?) -> String? {
+    let name = message.personSpans.first(where: { $0.userId != viewerId })?.name ?? ""
+    let first = name.split(separator: " ").first.map(String.init) ?? ""
+    return first.isEmpty ? nil : first
 }
 
 private func cueWords(_ label: String) -> String {
@@ -1182,6 +1349,9 @@ struct ConversationScreen: View {
     @State private var inviteBook: InviteTargets.Player?
     @State private var invitePlayerId: String?
     @State private var inviteKids: [PeerChild]?
+    @State private var inviteGroupIds: [String]?
+    @State private var invitePickedNames: [String]?
+    @State private var sentQueue: [InviteSent] = []
     @State private var inviteAddressee: String?
     @State private var sentInvite: InviteSent?
     @State private var inviteSettings: ProviderSettings?
@@ -1225,15 +1395,17 @@ struct ConversationScreen: View {
                             .padding()
                         }
                         .chatThreadBackground()
+                        .scrollDismissesKeyboard(.interactively)
+                        .dismissKeyboardOnTapOutside()
                         .onAppear { settle(proxy) }
                         .onChange(of: conversation.messages.count) { _, _ in settle(proxy) }
                     }
                     if DirectChat.isOneToOne(conversation.thread), let events = threadEvents, events.todayCount >= 2 {
-                        ThreadEventsSummary(events: events, lines: todayUpdates(conversation), coachSide: coachSide, openLine: { message, link in activateUpdate(message.id, expecting: link, rendered: loadedContext) }).id(conversation.thread.id)
+                        ThreadEventsSummary(events: events, needsAction: conversation.thread.needsAction ?? false, lines: todayUpdates(conversation), coachSide: coachSide, openLine: { message, link in activateUpdate(message.id, expecting: link, rendered: loadedContext) }).id(conversation.thread.id)
                     }
                     switch DirectChat.footer(conversation.thread) {
                     case .composer:
-                        MessageComposer(threadId: threadId, group: GroupChat.isGroup(conversation.thread), liveContext: { currentContext() }) { await refresh() }.equatable()
+                        MessageComposer(threadId: threadId, group: GroupChat.isGroup(conversation.thread), liveContext: { currentContext() }, sent: { await refresh() }, canInvite: (session.account?.isProvider ?? false) && !inviteCandidates(conversation.thread).isEmpty, onInvite: { beginInvite(conversation.thread) }).equatable()
                     case .restricted(let text):
                         if DirectChat.isOneToOne(conversation.thread) && conversation.thread.iBlocked != true && conversation.thread.pairBlocked != true {
                             VStack(spacing: 6) {
@@ -1360,13 +1532,24 @@ struct ConversationScreen: View {
             }
         }
         .navigationDestination(item: $sentInvite) { sent in
-            InviteSentScreen(sent: sent, done: { sentInvite = nil })
+            InviteSentScreen(sent: sent, done: { if sentQueue.isEmpty { sentInvite = nil } else { sentInvite = sentQueue.removeFirst() } })
         }
         .sheet(isPresented: Binding(get: { inviteKids != nil }, set: { if !$0 { inviteKids = nil } })) {
-            InviteKidsChooser(kids: inviteKids ?? []) { id in
+            InviteKidsChooser(kids: inviteKids ?? []) { ids in
+                let names = (inviteKids ?? []).filter { ids.contains($0.id) }.map { InviteOptions.firstName($0.name) }
                 inviteKids = nil
-                DispatchQueue.main.async { requestInvite(playerId: id) }
+                if ids.count == 1, let id = ids.first {
+                    DispatchQueue.main.async { requestInvite(playerId: id) }
+                } else if ids.count > 1 {
+                    invitePickedNames = names
+                    inviteGroupIds = ids
+                }
             }
+        }
+        .sheet(isPresented: Binding(get: { inviteGroupIds != nil }, set: { if !$0 { inviteGroupIds = nil } }), onDismiss: {
+            if !sentQueue.isEmpty { sentInvite = sentQueue.removeFirst() }
+        }) {
+            groupInviteSheet()
         }
         .navigationDestination(item: $inviteBook) { book in
             if let settings = inviteSettings {
@@ -1489,6 +1672,10 @@ struct ConversationScreen: View {
                 Button { toggleRun(run.key) } label: {
                     HStack(spacing: 10) {
                         Rectangle().fill(EP.syslineBorder).frame(minWidth: 0, maxWidth: .infinity).frame(height: 1)
+                        if (conversation?.thread.needsAction ?? false) && run.messages.contains(where: { isAnswerable($0) }) {
+                            Circle().fill(Color(red: 0.85, green: 0.45, blue: 0.05)).frame(width: 9, height: 9)
+                                .accessibilityLabel("Needs your answer")
+                        }
                         Text(open ? "Hide \(run.messages.count) updates ⌃" : UpdateRuns.label(count: run.messages.count, day: run.day, now: Date(), calendar: ChatMessageTime.calendar()) + " ›")
                             .font(.footnote.weight(.semibold)).foregroundStyle(ChatMutedStyle()).lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false).layoutPriority(1)
@@ -1604,6 +1791,10 @@ struct ConversationScreen: View {
                 Button { toggleRun(run.key) } label: {
                     HStack(spacing: 10) {
                         Rectangle().fill(EP.syslineBorder).frame(minWidth: 0, maxWidth: .infinity).frame(height: 1)
+                        if (conversation?.thread.needsAction ?? false) && run.messages.contains(where: { isAnswerable($0) }) {
+                            Circle().fill(Color(red: 0.85, green: 0.45, blue: 0.05)).frame(width: 9, height: 9)
+                                .accessibilityLabel("Needs your answer")
+                        }
                         Text(open ? "Hide \(run.messages.count) updates ⌃" : UpdateRuns.label(count: run.messages.count, day: run.day, now: Date(), calendar: ChatMessageTime.calendar()) + " ›")
                             .font(.footnote.weight(.semibold)).foregroundStyle(ChatMutedStyle()).lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false).layoutPriority(1)
@@ -1625,6 +1816,11 @@ struct ConversationScreen: View {
     private var coachSide: Bool { (session.account?.isProvider ?? false) && conversation?.thread.coach == true }
 
     private var viewerId: String? { session.account?.userId }
+
+    private var peerFirstName: String? {
+        guard let label = conversation?.thread.peer?.label else { return nil }
+        return label.split(separator: " ").first.map(String.init)
+    }
 
     private func activateUpdate(_ id: String, expecting: AppLink, rendered: GroupContext?) {
         let tapContext = currentContext()
@@ -1650,8 +1846,12 @@ struct ConversationScreen: View {
                 VStack(spacing: 6) {
                     Text(viewerLine(message, viewerId: viewerId)).font(.footnote).multilineTextAlignment(.center).foregroundStyle(EP.ink)
                     updateTimeNote(message)
+                    if message.updateKind == ChatRowCopy.inviteKind, let bookingId = message.updateBookingId {
+                        InviteLessonBlock(bookingId: bookingId, cancelled: message.updateInviteState == "cancelled")
+                    }
                     UpdateAnswerButtons(kind: message.updateKind, bookingId: message.updateBookingId, first: message.updateAction, second: message.secondAction,
-                                        firstId: "conversation.update.answer", secondId: "conversation.update.secondAnswer", tall: true, canAct: !message.mine, card: true)
+                                        firstId: "conversation.update.answer", secondId: "conversation.update.secondAnswer", tall: true, canAct: !message.mine, card: true,
+                                        inviteState: message.updateInviteState, isOwnInvite: coachSide, cancelFirstName: inviteFirstName(message, viewerId: viewerId) ?? peerFirstName)
                 }
                 .padding(.top, 12)
                 .padding(.horizontal, 12)
@@ -1867,18 +2067,6 @@ struct ConversationScreen: View {
 
     private func clusterRow(thread: Conversation.Thread) -> some View {
         HStack(spacing: 8) {
-            if thread.pairBlocked != true, bookSlug(thread) == nil, !inviteCandidates(thread).isEmpty {
-                Button { beginInvite(thread) } label: {
-                    Text(GroupChatCopy.invite)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(EP.green)
-                        .padding(.horizontal, 7)
-                        .fixedSize(horizontal: true, vertical: true)
-                        .frame(minWidth: 59, minHeight: 42)
-                        .background(EP.white, in: Capsule())
-                }
-                .accessibilityIdentifier("conversation.invite")
-            }
             if thread.pairBlocked != true, let slug = bookSlug(thread) {
                 Button { navigator.open(.provider(slug: slug), isProvider: session.account?.isProvider ?? false) } label: {
                     Text(ProviderBookEntry.label)
@@ -1917,15 +2105,17 @@ struct ConversationScreen: View {
                         .padding()
                     }
                     .chatThreadBackground()
+                    .scrollDismissesKeyboard(.interactively)
+                    .dismissKeyboardOnTapOutside()
                     .onAppear { settle(proxy) }
                     .onChange(of: conversation.messages.count) { _, _ in settle(proxy) }
                 }
                 if DirectChat.isOneToOne(conversation.thread), let events = threadEvents, events.todayCount >= 2 {
-                    ThreadEventsSummary(events: events, lines: todayUpdates(conversation), coachSide: coachSide, openLine: { message, link in activateUpdate(message.id, expecting: link, rendered: loadedContext) }).id(conversation.thread.id)
+                    ThreadEventsSummary(events: events, needsAction: conversation.thread.needsAction ?? false, lines: todayUpdates(conversation), coachSide: coachSide, openLine: { message, link in activateUpdate(message.id, expecting: link, rendered: loadedContext) }).id(conversation.thread.id)
                 }
                 switch DirectChat.footer(conversation.thread) {
                 case .composer:
-                    MessageComposer(threadId: threadId, group: GroupChat.isGroup(conversation.thread), liveContext: { currentContext() }) { await refresh() }.equatable()
+                    MessageComposer(threadId: threadId, group: GroupChat.isGroup(conversation.thread), liveContext: { currentContext() }, sent: { await refresh() }, canInvite: (session.account?.isProvider ?? false) && !inviteCandidates(conversation.thread).isEmpty, onInvite: { beginInvite(conversation.thread) }).equatable()
                 case .restricted(let text):
                     if DirectChat.isOneToOne(conversation.thread) && conversation.thread.iBlocked != true && conversation.thread.pairBlocked != true {
                         VStack(spacing: 6) {
@@ -1994,6 +2184,16 @@ struct ConversationScreen: View {
             }
             .padding(.trailing, 20)
         }
+    }
+
+    private func groupInviteSheet() -> some View {
+        let first = inviteGroupIds?.first ?? ""
+        let ids = inviteGroupIds
+        let names = invitePickedNames
+        let peer = inviteAddressee
+        let goPrivate: @MainActor (InviteTargets.Player) -> Void = { inviteBook = $0 }
+        let goSent: @MainActor (InviteSent) -> Void = { sentQueue.append($0) }
+        return InviteSheet(playerId: first, playerIds: ids, pickedNames: names, finished: {}, onPrivate: goPrivate, onSent: goSent, addressee: peer)
     }
 
     private func requestInvite(playerId: String) {
@@ -2674,30 +2874,6 @@ private struct ChatMenuRowLabel: View {
     }
 }
 
-private struct InviteKidsChooser: View {
-    let kids: [PeerChild]
-    let onPick: (String) -> Void
-    var body: some View {
-        VStack(spacing: 0) {
-            EPModalTitleBand(title: "Invite")
-            ForEach(kids) { kid in
-                Button { onPick(kid.id) } label: {
-                    HStack(spacing: 10) {
-                        Text(kid.name).font(.subheadline.weight(.bold))
-                        Spacer(minLength: 8)
-                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .padding(.horizontal, 16)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("invite.kid.\(kid.id)")
-            }
-        }
-        .epSheetPresentation(height: 370)
-    }
-}
 
 private struct DirectMenuButton: View {
     let openSearch: () -> Void
@@ -3148,6 +3324,8 @@ private struct MessageComposer: View, Equatable {
     let group: Bool
     let liveContext: @MainActor () -> GroupContext
     let sent: @MainActor () async -> Void
+    var canInvite = false
+    var onInvite: (() -> Void)? = nil
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @State private var draft = MentionDraft()
@@ -3158,8 +3336,9 @@ private struct MessageComposer: View, Equatable {
     @State private var roster: [MentionMember]?
     @State private var rosterContext: GroupContext?
     @State private var mentionInvalid = false
+    @State private var inviteConfirm = false
 
-    nonisolated static func == (lhs: MessageComposer, rhs: MessageComposer) -> Bool { lhs.threadId == rhs.threadId && lhs.group == rhs.group }
+    nonisolated static func == (lhs: MessageComposer, rhs: MessageComposer) -> Bool { lhs.threadId == rhs.threadId && lhs.group == rhs.group && lhs.canInvite == rhs.canInvite }
 
     private var context: GroupContext { liveContext() }
 
@@ -3186,6 +3365,16 @@ private struct MessageComposer: View, Equatable {
                     .accessibilityIdentifier("conversation.mentionInvalid")
             }
             HStack(alignment: .bottom, spacing: 8) {
+                if canInvite {
+                    Button { inviteConfirm = true } label: {
+                        Text("+")
+                            .font(.system(size: 22, weight: .semibold))
+                            .foregroundStyle(Color(hex: 0x4F7463))
+                            .frame(width: 44, height: 44)
+                            .background(Circle().fill(Color(hex: 0xE8EFEB)))
+                    }
+                    .accessibilityIdentifier("conversation.invitePlus")
+                }
                 MultilineField(label: "Message", placeholder: "Message", text: textBinding, lines: 1...5, doneBar: false, identifier: "conversation.composer", focusRequest: focusRequest,
                 requestedSelection: requestedSelection, onTextEdit: editHandler,
                 onSelection: selectionHandler, placeholderColor: UIColor(EP.readable))
@@ -3209,6 +3398,10 @@ private struct MessageComposer: View, Equatable {
             }
             .padding(.horizontal).padding(.vertical, 8)
             .chatComposerBarLook()
+            .confirmationDialog("Invite", isPresented: $inviteConfirm) {
+                Button("Invite to a lesson") { onInvite?() }
+                Button("Cancel", role: .cancel) {}
+            }
         }
         .task(id: rosterRequest) { await loadRoster(rosterRequest) }
     }

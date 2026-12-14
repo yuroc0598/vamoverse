@@ -134,6 +134,8 @@ private struct PasswordVerifyPage: View {
             .background(EP.white.ignoresSafeArea())
         }
         .background(EP.white.ignoresSafeArea())
+        .scrollDismissesKeyboard(.interactively)
+        .dismissKeyboardOnTapOutside()
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(isPresented: shown) { PasswordNextPage(model: model, finish: finish) }
         .onChange(of: engine.failureLine) { _, line in announceFailure(line) }

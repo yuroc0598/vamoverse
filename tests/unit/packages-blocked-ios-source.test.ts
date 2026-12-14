@@ -16,7 +16,10 @@ describe('packages viewer blocked decode', () => {
 
 describe('packages Buy gating', () => {
   it('disables Buy on the row viewer-blocked state as well as the page pair', () => {
-    expect(app('ProviderScreen.swift')).toContain('packRow(pack, pairBlocked: pairBlocked || (capabilities.enabled(.reportV3) && PairBlocked(pack.blocked).isBlocked))')
+    expect(app('ProviderScreen.swift')).toContain('packRow(pack, pairBlocked: pairBlocked || (capabilities.enabled(.reportV3) && PairBlocked(pack.blocked).isBlocked), coach: provider.displayName)')
     expect(app('ProviderScreen.swift')).toContain('.disabled(busy || pairBlocked)')
+    expect(app('ProviderScreen.swift')).toContain('PackPay.bookingRefusal(')
+    expect(kit('PackPay.swift')).toContain('if !server.isEmpty { return server }')
+    expect(kit('PackPay.swift')).toContain('return "You can\'t book \\(coach)."')
   });
 });

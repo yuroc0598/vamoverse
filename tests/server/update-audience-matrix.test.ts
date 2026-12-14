@@ -60,7 +60,9 @@ describe('per-audience update payload matrix (#13)', () => {
       if (side === 'others') {
         expect(byKind.booking_moved.action).toEqual({ label: 'OK', path: null })
         expect(byKind.booking_moved.secondAction).toEqual({ label: 'Can\u2019t make it', path: null })
-        expect(byKind.invite.secondAction).toEqual({ label: 'Decline', path: null })
+        // be1-2: the subject booking is confirmed (not invited) → no invite
+        // buttons. The invited-subject case is pinned in the test below.
+        expect(byKind.invite.secondAction).toBeNull()
       } else {
         expect(byKind.booking_moved.action).toMatchObject({ label: 'View booking', path: expect.stringMatching(/^\/sessions\//) })
         expect(byKind.invite.secondAction).toBeNull()
@@ -92,7 +94,7 @@ describe('per-audience update payload matrix (#13)', () => {
       const rByKind = Object.fromEntries(recap.recap.map((u) => [u.kind, u]))
       if (side === 'others') {
         expect(rByKind.booking_moved.action).toEqual({ label: 'OK', path: null })
-        expect(rByKind.invite.secondAction).toEqual({ label: 'Decline', path: null })
+        expect(rByKind.invite.secondAction).toBeNull()
       }
       expect(rByKind.invite.action).toMatchObject({ label: 'View booking', path: expect.stringMatching(/^\/sessions\//) })
     }
@@ -121,6 +123,33 @@ describe('per-audience update payload matrix (#13)', () => {
     }
     const bad = paths.filter((p) => PROVIDER_ONLY.test(p))
     expect(bad).toEqual([])
+  })
+
+  it('an invited subject keeps View booking + Decline for family, no buttons for coach', async () => {
+    // be1-2 companion: invite buttons exist only while the subject booking is `invited`.
+    const coach = await makeProvider('Alex Rivera')
+    await verifySafety(coach)
+    const dave = await makeUser('Dave Kim')
+    const kidId = (await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-03-01', guardianConsent: true, level: { tier: 'green_ball' } }) as unknown as { id: string }).id
+    const { sessionIds: [juniorSession] } = await makeSeries(coach, { kind: 'private', capacity: 1, title: 'Private lesson', audience: 'juniors' })
+    const { requestId } = await as(dave)('connections.request', { userId: coach.userId, note: 'Hi' })
+    await as(coach)('connections.accept', { requestId })
+    const thread = (await as(dave)('messages.start', { providerId: coach.providerId })).threadId
+    const booked = await as(dave)('bookings.create', { sessionId: juniorSession, playerIds: [kidId], method: 'venmo' }) as unknown as { booking: { id: string } }
+    const [juniorSess] = await db.query<{ startsAt: Date; timezone: string }>(
+      `SELECT s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = $1`, [juniorSession])
+    const lite = { id: booked.booking.id, providerId: coach.providerId, playerId: kidId, playerName: 'Noah Kim', bookedByUserId: dave.userId }
+    const sess = { providerId: coach.providerId, providerName: 'Alex Rivera', kind: 'private' as const, title: 'Private lesson', startsAt: juniorSess.startsAt, timezone: juniorSess.timezone }
+    await db.query(`UPDATE bookings SET status = 'invited' WHERE id = $1`, [booked.booking.id])
+    await postInviteUpdate(db, lite, sess)
+    const fam = Object.fromEntries((await inlineOf(dave, thread)).map((u) => [u.kind, u]))
+    // be1-2: the card action stays View booking (Accept is client-rendered
+    // from inviteState); the server keeps Decline while invited.
+    expect(fam.invite.action).toMatchObject({ label: 'View booking', path: expect.stringMatching(/^\/sessions\//) })
+    expect(fam.invite.secondAction).toMatchObject({ label: 'Decline', path: null })
+    const coa = Object.fromEntries((await inlineOf(coach as Actor, thread)).map((u) => [u.kind, u]))
+    expect(coa.invite.action).toMatchObject({ label: 'View booking', path: expect.stringMatching(/^\/sessions\//) })
+    expect(coa.invite.secondAction).toBeNull()
   })
 
   it('self and hitting viewers get the same viewer-correct buttons', async () => {

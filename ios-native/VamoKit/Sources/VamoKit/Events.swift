@@ -244,6 +244,8 @@ public struct RegistrationView: Codable, Sendable, Equatable, Identifiable, Hash
     public let optionLabel: String
     public let playerId: String?
     public let playerName: String
+    public let photoUrl: String?
+    public let partnerPhotoUrl: String?
     public let status: String
     public let statusLabel: String?
     public let payMethod: PayMethod?
@@ -701,6 +703,8 @@ public struct RegistrationDetail: Decodable, Sendable, Equatable {
     public let notice: String?
     public let partnerLink: String?
     public let partnerName: String?
+    public let playerPhotoUrl: String?
+    public let partnerPhotoUrl: String?
     public let lookingForPartner: Bool?
     public let movedTo: MovedTo?
 
@@ -819,6 +823,7 @@ public struct AttendanceRow: Decodable, Sendable, Equatable, Identifiable {
     public let playerName: String
     public let junior: Bool
     public let noPhotos: Bool
+    public let photoUrl: String?
     public let status: String?
     public var id: String { registrationId }
 }

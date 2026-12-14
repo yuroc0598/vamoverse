@@ -99,6 +99,8 @@ struct EPSheet<Content: View>: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipShape(EP.sheetShape)
             .background { EP.sheetShape.fill(EP.white).ignoresSafeArea(.container, edges: .bottom) }
+            .scrollDismissesKeyboard(.interactively)
+            .dismissKeyboardOnTapOutside()
     }
 }
 

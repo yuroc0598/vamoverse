@@ -203,7 +203,8 @@ describe('unified player picker call sites (payload contract kept)', () => {
   })
 
   it('band, rows and dividers take one unconditional code path in both keyboard states', () => {
-    expect(picker.toLowerCase()).not.toContain('keyboard')
+    expect(picker).not.toContain('keyboardUp')
+    expect(picker).not.toContain('simultaneousGesture')
     expect(picker).not.toContain('presentationDetents')
     expect(picker).not.toContain('ViewThatFits')
     expect(picker).not.toContain('searchFocused ?')

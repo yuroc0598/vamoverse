@@ -55,7 +55,9 @@ describe('Native overflow frames: calendar add menu and invite sent', () => {
     const day = readFileSync('ios-native/Vamoverse/CalendarDayGrid.swift', 'utf8')
     expect(day).toContain('}, bottomPadding: view == .day ? 4 : 11)')
     const views = readFileSync('ios-native/Vamoverse/CalendarAgendaViews.swift', 'utf8')
-    expect(views).toContain('EPGreenRegion(content: { AgendaChipBar(scope: scope, choice: $choice) }, bottomPadding: 12)')
+    expect(views).toContain('EPGreenRegion(content: { AgendaChipBar(scope: scope, choice: $choice, typeFilter: typeFilter) }, bottomPadding: 12)')
+    const roHost = readFileSync('ios-native/Vamoverse/CalendarReadOnlyHost.swift', 'utf8')
+    expect(roHost).toContain('AgendaChipBar(scope: scope, choice: $choice)')
     expect(views).toContain('}, bottomPadding: 10)')
   })
 

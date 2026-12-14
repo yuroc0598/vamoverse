@@ -150,6 +150,14 @@ private struct MeList: View {
                 out.append(contentsOf: rows.map { Entry.row($0) })
             }
         }
+        // Build-72 Me order via MeLayout.orderedRowKeys; row slots keep family interleaving.
+        let slots = out.indices.filter { if case .row = out[$0] { true } else { false } }
+        var byKey: [String: Entry] = [:]
+        for slot in slots { if case .row(let row) = out[slot] { byKey[row.key] = out[slot] } }
+        let ordered = MeLayout.orderedRowKeys(slots.compactMap { slot -> String? in
+            if case .row(let row) = out[slot] { row.key } else { nil }
+        })
+        for (slot, key) in zip(slots, ordered) { if let entry = byKey[key] { out[slot] = entry } }
         if !account.isProvider {
             out.append(.progress)
         }

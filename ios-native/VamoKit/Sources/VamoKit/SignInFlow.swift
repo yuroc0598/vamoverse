@@ -38,6 +38,7 @@ public enum SignInCopy {
     public static let haveAccount = "Have an account?"
     public static let signUp = "Sign up"
     public static let backToSignIn = "Back to sign in"
+    public static let timedOut = "The request timed out. Try again."
     public static let codeSent = "Code sent."
     public static let mismatch = "That number and password don’t match."
     public static let fallback = "Couldn’t continue. Try again."
@@ -124,6 +125,7 @@ public struct SignInFlow: Equatable, Sendable {
     public private(set) var focus: Focus?
     public private(set) var focusToken = 0
     public private(set) var busy: Ticket?
+    public private(set) var busySince: Date?
     public private(set) var codeUsable = true
     public private(set) var holdUntil: Date?
     public private(set) var unansweredToken: String?
@@ -173,6 +175,7 @@ public struct SignInFlow: Equatable, Sendable {
         message = nil
         notice = nil
         busy = nil
+        busySince = nil
         holdUntil = nil
         codeUsable = true
         unansweredToken = nil
@@ -198,6 +201,7 @@ public struct SignInFlow: Equatable, Sendable {
         issued += 1
         let ticket = Ticket(id: issued, kind: kind, intent: intent, phone: phone, code: code, token: token)
         busy = ticket
+        busySince = Date()
         message = nil
         notice = nil
         focus = nil
@@ -243,6 +247,7 @@ public struct SignInFlow: Equatable, Sendable {
     public mutating func finishLogin(_ ticket: Ticket, _ result: Result<AuthSignedIn, APIError>) -> AuthSignedIn? {
         guard busy == ticket, ticket.kind == .login else { return nil }
         busy = nil
+        busySince = nil
         switch result {
         case .success(let signedIn):
             message = nil
@@ -258,6 +263,7 @@ public struct SignInFlow: Equatable, Sendable {
     public mutating func finishSend(_ ticket: Ticket, _ result: Result<PhoneCodeSent, APIError>) -> Bool {
         guard busy == ticket, ticket.kind == .send || ticket.kind == .resend else { return false }
         busy = nil
+        busySince = nil
         switch result {
         case .success(let sent):
             step = .code(sent)
@@ -284,6 +290,7 @@ public struct SignInFlow: Equatable, Sendable {
     public mutating func finishVerify(_ ticket: Ticket, _ result: Result<Verified, APIError>, now: Date) -> Verified? {
         guard busy == ticket, ticket.kind == .verify else { return nil }
         busy = nil
+        busySince = nil
         switch result {
         case .success(let verified):
             code = ""
@@ -317,6 +324,7 @@ public struct SignInFlow: Equatable, Sendable {
     public mutating func finishComplete(_ ticket: Ticket, _ result: Result<AuthSignedIn, APIError>) -> AuthSignedIn? {
         guard busy == ticket, ticket.kind == .complete else { return nil }
         busy = nil
+        busySince = nil
         switch result {
         case .success(let signedIn):
             message = nil
@@ -355,10 +363,19 @@ public struct SignInFlow: Equatable, Sendable {
         message = nil
         notice = nil
         busy = nil
+        busySince = nil
         holdUntil = nil
         codeUsable = true
         unansweredToken = nil
         raise(.phone)
+    }
+
+    public mutating func expireBusy(now: Date = Date(), timeout: TimeInterval = 30) -> String? {
+        guard busy != nil, let since = busySince, now.timeIntervalSince(since) >= timeout else { return nil }
+        busy = nil
+        busySince = nil
+        message = SignInCopy.timedOut
+        return message
     }
 
     private mutating func raise(_ target: Focus) {

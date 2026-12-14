@@ -34,7 +34,7 @@ describe('calendar.list', () => {
     const from = todayIn(NY)
     const list = await as(r.dave)('calendar.list', { from, to: addDays(from, 13), timezone: NY })
     expect(list.chips).toEqual([
-      { key: 'all', label: 'All', color: null }, { key: 'teach', label: 'I teach', color: 0 }, { key: 'me', label: 'I play', color: 1 }, { key: r.mia, label: 'Mia', color: 2, photoUrl: null },
+      { key: 'all', label: 'All', color: null }, { key: 'teach', label: 'I teach', color: 0 }, { key: 'me', label: 'I play', color: 1, photoUrl: null }, { key: r.mia, label: 'Mia', color: 2, photoUrl: null },
     ])
     const byPath = new Map(list.items.map((i) => [i.path, i]))
     const mine = byPath.get(`/b/${r.ownBooking.id}`)!
@@ -60,10 +60,15 @@ describe('calendar.list', () => {
     expect(chip(r.mia)).toEqual({ key: r.mia, label: 'Mia', color: 2, photoUrl: photo })
     expect(chip(second)).toEqual({ key: second, label: 'Zed', color: 3, photoUrl: null })
     expect(chip(gone)).toBeUndefined()
-    for (const key of ['all', 'teach', 'me']) expect(chip(key) && 'photoUrl' in chip(key)!).toBeFalsy()
+    // B2/CTO-A(4): the viewer's own me-chip may carry their avatar (null here —
+    // Dave has none); role chips never do.
+    for (const key of ['all', 'teach']) expect(chip(key) && 'photoUrl' in chip(key)!).toBeFalsy()
+    expect(chip('me')).toEqual({ key: 'me', label: 'I play', color: 1, photoUrl: null })
     expect(mine.items.every((i) => !('photoUrl' in i.whose))).toBe(true)
     expect(JSON.stringify(mine)).not.toContain('pho_dddd')
-    expect(JSON.stringify(mine.items)).not.toContain(photo)
+    // B2/CTO-A(1): the guardian's own kid photo IS served on her row; the
+    // removed child's photo never appears anywhere.
+    expect(mine.items.find((i) => (i as { whose: { key: string } }).whose.key === r.mia && (i as { who: string }).who.startsWith('Mia'))).toMatchObject({ photoUrl: photo })
     await db.query(`INSERT INTO clients (id, provider_id, player_id, status) VALUES ('cli_chip', $1, $2, 'active') ON CONFLICT DO NOTHING`, [r.alex.providerId, r.mia]).catch(() => undefined)
     const coach = await as(r.alex)('calendar.list', range)
     expect(coach.chips.some((c) => 'photoUrl' in c)).toBe(false)
@@ -91,12 +96,12 @@ describe('calendar.list', () => {
     await as(sam)('bookings.create', { sessionId: alexSession.sessionIds[0], method: 'cash' })
     const from = todayIn(NY)
     const samList = await as(sam)('calendar.list', { from, to: addDays(from, 13), timezone: NY })
-    expect(samList.chips).toEqual([{ key: 'all', label: 'All', color: null }, { key: 'teach', label: 'Paid hitting', color: 0 }, { key: 'me', label: 'I play', color: 1 }])
+    expect(samList.chips).toEqual([{ key: 'all', label: 'All', color: null }, { key: 'teach', label: 'Paid hitting', color: 0 }, { key: 'me', label: 'I play', color: 1, photoUrl: null }])
     expect(samList.items.find((i) => i.path === `/sessions/${samSession.sessionIds[0]}`)).toMatchObject({ whose: { key: 'teach', label: 'Paid hitting', color: 0 } })
     await db.query(`UPDATE players SET tier = 'intermediate' WHERE id = $1`, [alex.playerId])
     await as(alex)('bookings.create', { sessionId: samSession.sessionIds[0], method: 'cash' })
     const alexList = await as(alex)('calendar.list', { from, to: addDays(from, 13), timezone: NY })
-    expect(alexList.chips).toEqual([{ key: 'all', label: 'All', color: null }, { key: 'teach', label: 'I teach', color: 0 }, { key: 'me', label: 'I play', color: 1 }])
+    expect(alexList.chips).toEqual([{ key: 'all', label: 'All', color: null }, { key: 'teach', label: 'I teach', color: 0 }, { key: 'me', label: 'I play', color: 1, photoUrl: null }])
   })
 
   it('includes invites and requests, with a status line', async () => {

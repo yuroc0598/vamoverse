@@ -21,6 +21,8 @@ struct DrawScreen: View {
         }
         .navigationTitle("Draw")
         .navigationBarTitleDisplayMode(.inline)
+        .scrollDismissesKeyboard(.interactively)
+        .dismissKeyboardOnTapOutside()
     }
 
     enum State: Sendable {

@@ -6,20 +6,82 @@ struct AgendaChipBar: View {
     @Binding var choice: CalendarChipChoice
     var minHeight: CGFloat = 31
 
+    var typeFilter: Binding<CalendarTypeFilter>? = nil
+
     var body: some View {
-        if scope.chips.count > 1 {
+        if scope.chips.count > 1 || typeFilter != nil {
             let selected = choice.selected(in: scope)
-            AgendaFlow {
-                ForEach(scope.chips, id: \.key) { chip in
-                    Button { choice.pick(chip.key, in: scope) } label: { chipLabel(chip).agendaChipLook(selected: selected == chip.key, minHeight: minHeight) }
-                        .accessibilityLabel(chip.label)
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(selected == chip.key ? .isSelected : [])
-                        .accessibilityIdentifier("calendar.chip.\(chip.key)")
+            if typeFilter != nil {
+                // Build-72 item 5: one scrollable row — the type chip trails the person chips, never a second row.
+                ScrollView(.horizontal, showsIndicators: false) {
+                    AgendaFlow {
+                        chipButtons(selected: selected)
+                        if let typeFilter {
+                            CalendarTypeChip(filter: typeFilter, minHeight: minHeight)
+                        }
+                    }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("calendar.chips")
+            } else {
+                AgendaFlow {
+                    chipButtons(selected: selected)
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("calendar.chips")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func chipButtons(selected: String) -> some View {
+        ForEach(scope.chips, id: \.key) { chip in
+            Button { choice.pick(chip.key, in: scope) } label: { chipLabel(chip).agendaChipLook(selected: selected == chip.key, minHeight: minHeight) }
+                .accessibilityLabel(chip.label)
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected == chip.key ? .isSelected : [])
+                .accessibilityIdentifier("calendar.chip.\(chip.key)")
+        }
+    }
+}
+
+/// Build-72 item 5: trailing type-filter chip (confirmationDialog menu per the AFTER frame).
+struct CalendarTypeChip: View {
+    @Binding var filter: CalendarTypeFilter
+    var minHeight: CGFloat = 31
+    @State private var open = false
+
+    var body: some View {
+        Button { open = true } label: {
+            HStack(spacing: 4) {
+                if filter == .all {
+                    Text(filter.short)
+                    Text("▾").font(.caption2)
+                } else {
+                    Text(filter.short)
                 }
             }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("calendar.chips")
+            .agendaChipLook(selected: filter != .all, minHeight: minHeight)
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+            .layoutPriority(1)
+        }
+        .buttonStyle(.plain)
+        // 44pt hit with the 31pt visual AND rail: the clear background extends touch + AX
+        // past the painted chip from BEHIND, so nothing sits above the pill.
+        .background {
+            Color.clear
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+                .accessibilityHidden(true)
+        }
+        .accessibilityLabel("Show: \(filter.label)")
+        .accessibilityIdentifier("calendar.typeFilter")
+        .confirmationDialog("Filter by type", isPresented: $open, titleVisibility: .visible) {
+            ForEach(CalendarTypeFilter.allCases, id: \.self) { option in
+                Button(option.label) { filter = option }
+            }
+            Button("Cancel", role: .cancel) {}
         }
     }
 }
@@ -121,7 +183,7 @@ struct AgendaRow: View {
             .multilineTextAlignment(.trailing)
             .frame(minWidth: AgendaLook.epStatusColumn, alignment: .trailing)
         }
-        .agendaRowSurface(slot: CalendarAgenda.slot(item.whose.color), dashed: CalendarAgenda.isDashed(item), cancelled: item.isCancelled)
+        .agendaRowSurface(slot: CalendarAgenda.slot(item.whose.color), dashed: CalendarAgenda.isDashed(item), cancelled: item.isCancelled, bar: KindStyle.typeColor(item.kind))
         .accessibilityElement(children: .combine)
     }
 
@@ -145,7 +207,7 @@ struct AgendaRow: View {
                 ForEach(notes, id: \.self) { note in Text(note).font(.caption.weight(.medium)) }
             }
         }
-        .agendaRowSurface(slot: CalendarAgenda.slot(item.whose.color), dashed: CalendarAgenda.isDashed(item), cancelled: item.isCancelled)
+        .agendaRowSurface(slot: CalendarAgenda.slot(item.whose.color), dashed: CalendarAgenda.isDashed(item), cancelled: item.isCancelled, bar: KindStyle.typeColor(item.kind))
         .accessibilityElement(children: .combine)
     }
 }
@@ -184,6 +246,7 @@ struct AgendaSections: View {
     let zone: String
     let notes: [String: [String]]
     var rowBottomPad: CGFloat = 0
+    var typeFilter: CalendarTypeFilter = .all
     @Environment(\.colorScheme) private var scheme
     @Environment(\.epActive) private var epActive
 
@@ -191,7 +254,7 @@ struct AgendaSections: View {
         if let empty = scope.empty {
             AgendaEmpty(empty: empty).listRowSeparator(.hidden)
         } else {
-            let days = CalendarAgenda.agenda(scope.visibleItems(selected), today: scope.today)
+            let days = CalendarAgenda.agenda(scope.visibleItems(selected, matching: typeFilter), today: scope.today)
             ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
                 Section {
                     if day.emptyToday {
@@ -240,6 +303,15 @@ struct AgendaMonthView: View {
         return EP.sage
     }
 
+    private func markDot(_ kind: String, slot: Int) -> Color {
+        guard epActive else { return AgendaLook.dotColor(slot, light: light) }
+        return KindStyle.typeColor(kind) ?? EP.sage
+    }
+
+    private func markKind(at index: Int, in cell: CalendarMonthCell) -> String {
+        guard index < cell.markKinds.count else { return "" }
+        return cell.markKinds[index]
+    }
     private var cellHeight: CGFloat { epActive ? 52 : AgendaLook.target }
 
     var body: some View {
@@ -299,9 +371,8 @@ struct AgendaMonthView: View {
             VStack(spacing: epActive ? 4 : 2) {
                 Text("\(cell.day)").font(epActive ? Font.footnote.weight(cell.isToday ? .semibold : .regular) : Font.subheadline.weight(cell.isToday ? .bold : .regular))
                 HStack(spacing: 2) {
-                    ForEach(Array(cell.marks.enumerated()), id: \.offset) { _, slot in
-                        Circle().fill(dot(slot)).frame(width: AgendaLook.dot, height: AgendaLook.dot)
-                    }
+                    ForEach(Array(cell.marks.enumerated()), id: \.offset) { index, slot in
+                        Circle().fill(markDot(markKind(at: index, in: cell), slot: slot)).frame(width: AgendaLook.dot, height: AgendaLook.dot)                    }
                 }
                 .frame(height: AgendaLook.dot)
                 .accessibilityHidden(true)
@@ -357,6 +428,7 @@ struct CoachAgendaHost: View {
     let onDate: (String) -> Void
     var scrollToken: Int = 0
     var onToday: (() -> Void)? = nil
+    var typeFilter: Binding<CalendarTypeFilter> = .constant(.all)
 
     @Environment(SessionStore.self) private var session
     @Environment(\.scenePhase) private var scenePhase
@@ -416,7 +488,7 @@ struct CoachAgendaHost: View {
         case .list:
             VStack(spacing: 0) {
                 if scope.chips.count > 1 {
-                    EPGreenRegion(content: { AgendaChipBar(scope: scope, choice: $choice) }, bottomPadding: 12)
+                    EPGreenRegion(content: { AgendaChipBar(scope: scope, choice: $choice, typeFilter: typeFilter) }, bottomPadding: 12)
                         .padding(.top, EmeraldPearl.Geometry.controlsGap)
                         .overlay(alignment: .bottom) {
                             Rectangle()
@@ -428,7 +500,7 @@ struct CoachAgendaHost: View {
                 EPSheet {
                     ScrollViewReader { proxy in
                         List {
-                            AgendaSections(scope: scope, selected: selected, zone: snapshot.zone, notes: [:], rowBottomPad: 15)
+                            AgendaSections(scope: scope, selected: selected, zone: snapshot.zone, notes: [:], rowBottomPad: 15, typeFilter: typeFilter.wrappedValue)
                         }
                         .listStyle(.plain)
                         .padding(.top, -16)

@@ -56,6 +56,8 @@ struct AssistantSheet: View {
             }
             .sagePush()
             .navigationTitle("Assistant")
+            .scrollDismissesKeyboard(.interactively)
+            .dismissKeyboardOnTapOutside()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

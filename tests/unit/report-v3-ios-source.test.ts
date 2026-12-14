@@ -72,9 +72,9 @@ describe('report v3 settled states', () => {
     expect(inbox).toContain('TextField("Message", text: .constant(""))')
     expect(inbox).toContain('.disabled(true)')
   });
-  it('hides the 1:1 thread header Book and Invite actions when pair-blocked', () => {
-    expect(inbox).toContain('if thread.pairBlocked != true, bookSlug(thread) == nil')
+  it('hides the 1:1 thread header Book when pair-blocked (Invite lives in composer)', () => {
     expect(inbox).toContain('if thread.pairBlocked != true, let slug = bookSlug(thread)')
+    expect(inbox).not.toContain('if thread.pairBlocked != true, bookSlug(thread) == nil')
   });
 });
 

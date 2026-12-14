@@ -296,6 +296,8 @@ private struct EventForm: View {
             .padding(.horizontal, 17)
             .background(EP.white)
         }
+        .scrollDismissesKeyboard(.interactively)
+        .dismissKeyboardOnTapOutside()
         .environment(\.timeZone, TimeZone(identifier: tz) ?? .current)
         .environment(\.calendar, Zoned.calendar(tz))
         .toolbar {

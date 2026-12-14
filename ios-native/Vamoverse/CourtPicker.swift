@@ -372,6 +372,8 @@ struct FindCourtSheet: View {
                 }
             }
             .navigationTitle("Find a court")
+            .scrollDismissesKeyboard(.interactively)
+            .dismissKeyboardOnTapOutside()
             .navigationBarTitleDisplayMode(.inline)
             .onAppear { finder.begin() }
         }

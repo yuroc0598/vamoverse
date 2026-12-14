@@ -27,6 +27,7 @@ public struct InviteTargets: Decodable, Sendable, Equatable {
         public let nextSessionId: String?
         public let nextStartsAt: Date?
         public let eligible: Bool
+        public var kind: String? = nil
         public var id: String { offeringId }
     }
 

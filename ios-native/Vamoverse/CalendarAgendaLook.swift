@@ -42,6 +42,7 @@ struct AgendaRowSurface: ViewModifier {
     let slot: Int
     let dashed: Bool
     let cancelled: Bool
+    var bar: Color? = nil
     @Environment(\.colorScheme) private var scheme
     @Environment(\.epActive) private var epActive
 
@@ -57,6 +58,11 @@ struct AgendaRowSurface: ViewModifier {
                 .frame(maxWidth: .infinity, minHeight: AgendaLook.epRowMinHeight, alignment: .leading)
                 .overlay {
                     if dashed { shape.strokeBorder(EP.green, style: StrokeStyle(lineWidth: 1.5, dash: AgendaLook.dash)) }
+                }
+                .overlay(alignment: .leading) {
+                    if let bar, !dashed {
+                        RoundedRectangle(cornerRadius: 2).fill(bar).frame(width: 4).padding(.vertical, 8).offset(x: -10)
+                    }
                 }
                 .overlay(alignment: .bottom) {
                     if !dashed { Rectangle().fill(EP.line).frame(height: EmeraldPearl.Geometry.hairline).accessibilityHidden(true) }
@@ -245,7 +251,7 @@ struct AgendaFlow: Layout {
 }
 
 extension View {
-    func agendaRowSurface(slot: Int, dashed: Bool, cancelled: Bool) -> some View { modifier(AgendaRowSurface(slot: slot, dashed: dashed, cancelled: cancelled)) }
+    func agendaRowSurface(slot: Int, dashed: Bool, cancelled: Bool, bar: Color? = nil) -> some View { modifier(AgendaRowSurface(slot: slot, dashed: dashed, cancelled: cancelled, bar: bar)) }
     func agendaChipLook(selected: Bool, minHeight: CGFloat = 31) -> some View { modifier(AgendaChipLook(selected: selected, minHeight: minHeight)) }
     func agendaTabLook(selected: Bool) -> some View { modifier(AgendaTabLook(selected: selected)) }
     func agendaPayTagLook(notPaid: Bool) -> some View { modifier(AgendaPayTagLook(notPaid: notPaid)) }

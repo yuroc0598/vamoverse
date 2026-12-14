@@ -6,6 +6,8 @@ import { agendaTitle, buildAgenda, isDashed, whoseColor } from '@/lib/calendar-a
 import { monthEnd, monthModel, monthStart, nextMonth, prevMonth } from '@/lib/calendar-month'
 import { inScope, scopeOf as scopeOfList, selectedKey, type CalendarScope, type ScopeItem } from '@/lib/calendar-scope'
 import { calendarScopeMarker } from '@/server/auth/calendar-scope'
+import { coachSeatsLabel, seatsLabel } from '@/lib/format'
+import { COACH_CALENDAR_COPY } from '@/lib/calendar-format'
 import type { calendarList, ListItem } from '@/server/modules/calendar/list'
 
 type CalendarListRead = Awaited<ReturnType<typeof calendarList>>
@@ -75,12 +77,39 @@ describe('agenda model', () => {
 })
 
 describe('the viewer-scoped filter keeps children out of the URL and out of the props', () => {
-  it('never forwards a child chip’s portrait path to the browser', () => {
+  // CTO ruling (A): child faces render only under strict viewer gating. The
+  // server sends a photoUrl only for the viewer-gated subject (own kid for a
+  // guardian, consented student for a coach) and null otherwise; web renders
+  // exactly what it receives and falls back to initials on null.
+  it('a guardian sees their own kid’s face on the row', () => {
     const PHOTO = '/api/photos/pho_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'
-    const scope = scopeOf(read([listItem('2026-12-06', { whose: who.mia })], [ALL, { ...who.me, label: 'I play' }, { ...who.mia, photoUrl: PHOTO }]))
-    expect(scope.chips.map((c) => Object.keys(c).sort())).toEqual(Array(3).fill(['color', 'key', 'label']))
-    expect(JSON.stringify(scope)).not.toContain(PHOTO)
-    expect(JSON.stringify(scope)).not.toContain('photoUrl')
+    const scope = scopeOf(read([listItem('2026-12-06', { whose: who.mia, who: 'Mia', photoUrl: PHOTO, photoUrlMia: undefined } as never)]))
+    expect(scope.items[0].photoUrl).toBe(PHOTO)
+    const m = renderToStaticMarkup(createElement(CalendarContent, { frame: { tabs: null }, scope, mode: 'list', zone: NY, date: TODAY }))
+    expect(m).toContain(PHOTO)
+  })
+
+  it('a coach sees a consented student’s face on the row', () => {
+    const PHOTO = '/api/photos/pho_ffffffffffffffffffffffffffffffff'
+    const scope = scopeOf(read([listItem('2026-12-06', { whose: who.mia, who: 'Mia', photoUrl: PHOTO } as never)]))
+    expect(scope.items[0].photoUrl).toBe(PHOTO)
+    const m = renderToStaticMarkup(createElement(CalendarContent, { frame: { tabs: null }, scope, mode: 'list', zone: NY, date: TODAY }))
+    expect(m).toContain(PHOTO)
+  })
+
+  it('an unconsented or cross-family minor renders initials, never a photo', () => {
+    const scope = scopeOf(read([listItem('2026-12-06', { whose: who.mia, who: 'Mia', photoUrl: null })]))
+    expect(scope.items[0].photoUrl).toBeNull()
+    const m = renderToStaticMarkup(createElement(CalendarContent, { frame: { tabs: null }, scope, mode: 'list', zone: NY, date: TODAY }))
+    expect(m).not.toContain('/api/photos/')
+    expect(m).toContain('>M<')
+  })
+
+  it('kid chips never carry a portrait path; only the viewer’s own chip does', () => {
+    const PHOTO = '/api/photos/pho_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'
+    const scope = scopeOf(read([listItem('2026-12-06', { whose: who.mia })], [ALL, { ...who.me, label: 'I play', photoUrl: PHOTO }, { ...who.mia, photoUrl: PHOTO }]))
+    expect(scope.chips.find((c) => c.key === 'me')).toMatchObject({ photoUrl: PHOTO })
+    expect(scope.chips.filter((c) => c.key !== 'me').map((c) => Object.keys(c).sort())).toEqual(Array(2).fill(['color', 'key', 'label']))
   })
 
   it('replaces every managed-child key with an opaque local one, in the chips and on the items, and carries no identifier', () => {
@@ -167,17 +196,17 @@ describe('month model', () => {
     expect(model.weeks.flat().find((c) => c?.date === TODAY)?.isToday).toBe(true)
   })
 
-  it('marks a day only from authorized dated items, one mark per colour, at most three, and never from cancelled ones', () => {
+  it('marks a day by type colour, one mark per kind, at most three, and never from cancelled ones', () => {
     const items = [
-      scopeItem('2026-12-09', { whose: { key: 'teach', label: 'I teach', color: 0 } }), scopeItem('2026-12-09', { whose: { key: 'me', label: 'I play', color: 1 } }),
-      scopeItem('2026-12-09', { whose: { key: 'kid0', label: 'Mia', color: 2 } }), scopeItem('2026-12-09', { whose: { key: 'kid1', label: 'Leo', color: 3 } }),
-      scopeItem('2026-12-10', { status: { key: 'cancelled', label: 'Cancelled' } }), scopeItem('2026-12-11'), scopeItem('2026-12-11'),
+      scopeItem('2026-12-09', { kind: 'lesson' }), scopeItem('2026-12-09', { kind: 'lesson' }),
+      scopeItem('2026-12-09', { kind: 'camp' }), scopeItem('2026-12-09', { kind: 'group' }),
+      scopeItem('2026-12-10', { status: { key: 'cancelled', label: 'Cancelled' } }), scopeItem('2026-12-11', { kind: 'tournament' }), scopeItem('2026-12-11', { kind: 'tournament' }),
     ]
     const cells = monthModel('2026-12-01', TODAY, items).weeks.flat().filter(Boolean)
     const at = (d: string) => cells.find((c) => c?.date === d)!
-    expect(at('2026-12-09')).toMatchObject({ marks: [0, 1, 2], items: 4 })
+    expect(at('2026-12-09')).toMatchObject({ marks: ['lesson', 'camp', 'group'], items: 4 })
     expect(at('2026-12-10')).toMatchObject({ marks: [], items: 0 })
-    expect(at('2026-12-11')).toMatchObject({ marks: [1], items: 2 })
+    expect(at('2026-12-11')).toMatchObject({ marks: ['tournament'], items: 2 })
     expect(at('2026-12-12')).toMatchObject({ marks: [], items: 0 })
   })
 })
@@ -191,7 +220,7 @@ describe('rendering', () => {
       listItem('2026-12-06', { title: 'Junior Clinic', whose: who.mia, who: 'Mia · Alex Rivera', zoneNote: 'Pacific Time' }),
     ])
     const html = renderToStaticMarkup(createElement(CalendarContent, { frame: { tabs: null }, scope: scopeOfRead(rows), mode: 'list', zone: NY, date: TODAY }))
-    for (const text of ['Today · Fri, Dec 4', 'Nothing today.', 'Sun, Dec 6', 'Adult Clinic', 'Not paid', 'Fremont Tennis Center · Alex Rivera', 'Waitlist', 'Clashes with your group lesson at 8 PM', 'Mia · Alex Rivera', 'Pacific Time', 'border-dashed', '5 PM', '6 PM', 'href="/b/']) expect(html).toContain(text)
+    for (const text of ['Today · Fri, Dec 4', 'Nothing today.', 'Sun, Dec 6', 'Adult Clinic', 'Not paid', 'Fremont Tennis Center', 'Alex Rivera', 'Waitlist', 'Clashes with your group lesson at 8 PM', 'Mia', 'Alex Rivera', 'Pacific Time', 'border-dashed', '5 PM', '6 PM', 'href="/b/']) expect(html).toContain(text)
     expect(html).not.toContain(MIA_ID)
   })
 
@@ -223,7 +252,86 @@ describe('rendering', () => {
     const away = renderToStaticMarkup(createElement(CalendarContent, { frame: { tabs: null }, scope: scopeOfRead(twoKids()), mode: 'month', zone: NY, date: '2026-11-01' }))
     expect(away).toContain('href="/calendar?view=day&amp;date=2026-12-04&amp;now=1"')
     expect(away).not.toContain('aria-current')
+    expect(html).toContain('bg-[#1F5FA8]')
+    const list = renderToStaticMarkup(createElement(CalendarContent, { frame: { tabs: null }, scope: scopeOfRead(twoKids()), mode: 'list', zone: NY, date: '2026-12-06' }))
+    expect(list).toContain('bg-[#1F5FA8]')
+    expect(list).toContain('rounded-[2px]')
     expect(html).not.toContain('who=')
     expect(html).not.toContain(MIA_ID)
   })
+  it('a list row shows the coach photo when present and no thumb otherwise', () => {
+    const withPhoto = renderToStaticMarkup(createElement(CalendarContent, { frame: { tabs: null }, scope: scopeOf(read([listItem('2026-12-06', { photoUrl: '/api/photos/pho_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee' })])), mode: 'list', zone: NY, date: TODAY }))
+    expect(withPhoto).toContain('/api/photos/pho_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee')
+    const without = renderToStaticMarkup(createElement(CalendarContent, { frame: { tabs: null }, scope: scopeOf(read([listItem('2026-12-06')])), mode: 'list', zone: NY, date: TODAY }))
+    expect(without).not.toContain('/api/photos/')
+  })
+
+  it('the who avatar is 20pt inline with a 6pt gap, initials on the locked tones', () => {
+    const m = renderToStaticMarkup(createElement(CalendarContent, { frame: { tabs: null }, scope: scopeOf(read([listItem('2026-12-06', { who: 'Mia', photoUrl: null })])), mode: 'list', zone: NY, date: TODAY }))
+    expect(m).toContain('width:20px;height:20px')
+    expect(m).toContain('gap-1.5')
+    expect(m).toContain('bg-[#E8EFEB]')
+    expect(m).toContain('text-[#4F7463]')
+    expect(m).not.toContain('width:44px')
+  })
+
+  // Every occupancy-builder branch produces coach-scope rows with no avatar
+  // markup; family-scope named rows keep the 20pt slot (face or initials).
+  it('no occupancy shape renders an avatar or initials', () => {
+    const occupancy = [
+      coachSeatsLabel(1, 12), coachSeatsLabel(0, 12), coachSeatsLabel(1, 12, 0, 1),
+      coachSeatsLabel(3, 4, 2), seatsLabel(0, 1), seatsLabel(1, 1), seatsLabel(0, 12),
+      seatsLabel(12, 12), seatsLabel(12, 12, 2), COACH_CALENDAR_COPY.noOneBooked,
+      '0 signed up', '3 signed up', '8 of 12',
+    ]
+    expect(occupancy.length).toBeGreaterThan(10)
+    for (const whoText of occupancy) {
+      const m = renderToStaticMarkup(createElement(CalendarContent, {
+        frame: { tabs: null },
+        scope: scopeOf(read([listItem('2026-12-06', { who: whoText, whose: who.teach, photoUrl: null })])),
+        mode: 'list', zone: NY, date: TODAY,
+      }))
+      expect(m).toContain(whoText)
+      expect(m).not.toContain('width:20px')
+      expect(m).not.toContain('bg-[#E8EFEB]')
+    }
+  })
+
+  it('a family-scope named row keeps the 20pt slot with initials when faceless', () => {
+    const named = renderToStaticMarkup(createElement(CalendarContent, { frame: { tabs: null }, scope: scopeOf(read([listItem('2026-12-06', { who: 'Mia · Alex Rivera', photoUrl: null })])), mode: 'list', zone: NY, date: TODAY }))
+    expect(named).toContain('width:20px;height:20px')
+  })
+
+  it('a group row stacks mate faces with an overflow count, deduping the own photo', () => {
+    const photos = ['/api/photos/pho_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', '/api/photos/pho_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', '/api/photos/pho_cccccccccccccccccccccccccccccccc', '/api/photos/pho_dddddddddddddddddddddddddddddddd']
+    const m = renderToStaticMarkup(createElement(CalendarContent, {
+      frame: { tabs: null },
+      scope: scopeOf(read([listItem('2026-12-06', { kind: 'group', photoUrl: photos[0], whoPhotos: photos, whoTotal: 4 } as never)])),
+      mode: 'list', zone: NY, date: TODAY,
+    }))
+    for (const ph of photos.slice(0, 3)) expect(m).toContain(ph)
+    expect(m).not.toContain(photos[3])
+    expect(m).toContain('+1')
+  })
+
+  it('the me chip shows the viewer photo; kid chips show none', () => {
+    const PHOTO = '/api/photos/pho_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'
+    const m = renderToStaticMarkup(createElement(CalendarContent, {
+      frame: { tabs: null },
+      scope: scopeOf(read([listItem('2026-12-06', { whose: who.me })], [ALL, { ...who.me, label: 'I play', photoUrl: PHOTO }, { ...who.mia, label: 'Mia', photoUrl: PHOTO }])),
+      mode: 'list', zone: NY, date: TODAY,
+    }))
+    expect(m).toContain(PHOTO)
+    expect(m.split(PHOTO)).toHaveLength(2)
+  })
+
+  it('renders the All types chip in list mode only', () => {
+    const rows = read([listItem('2026-12-06', { title: 'Adult Clinic' })])
+    const list = renderToStaticMarkup(createElement(CalendarContent, { frame: { tabs: null }, scope: scopeOfRead(rows), mode: 'list', zone: NY, date: TODAY }))
+    expect(list).toContain('All types')
+    expect(list).toContain('aria-label="Show: All types"')
+    const month = renderToStaticMarkup(createElement(CalendarContent, { frame: { tabs: null }, scope: scopeOfRead(rows), mode: 'month', zone: NY, date: '2026-12-01' }))
+    expect(month).not.toContain('All types')
+  })
+
 })

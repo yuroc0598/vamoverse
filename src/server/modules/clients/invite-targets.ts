@@ -23,7 +23,7 @@ export type PrivateInviteReason = 'not_offered' | 'setup_incomplete' | 'unavaila
 export interface InviteTargets {
   player: { id: string; displayName: string; isChild: boolean; guardianName: string | null }
   private: { available: boolean; reason: PrivateInviteReason | null; lengthMinutes: number | null; priceText: string | null }
-  groups: { offeringId: string; title: string; subtitle: string; nextSessionId: string; nextStartsAt: string; eligible: true }[]
+  groups: { offeringId: string; title: string; subtitle: string; kind: 'group' | 'semi_private'; nextSessionId: string; nextStartsAt: string; eligible: true }[]
   events: { eventId: string; title: string; dateText: string; eligible: true }[]
 }
 
@@ -60,8 +60,8 @@ async function privateTarget(db: Db, provider: { providerId: string; userId: str
 }
 
 async function groupTargets(db: Db, providerId: string, player: NonNullable<Awaited<ReturnType<typeof getPlayer>>>): Promise<InviteTargets['groups']> {
-  const rows = await db.query<{ offeringId: string; title: string; weekdays: number[] | null; startTime: string; sessionId: string }>(
-    `SELECT o.id AS "offeringId", o.title, o.repeat_weekdays AS weekdays, o.start_time::text AS "startTime", ns.id AS "sessionId"
+  const rows = await db.query<{ offeringId: string; kind: 'group' | 'semi_private'; title: string; weekdays: number[] | null; startTime: string; sessionId: string }>(
+    `SELECT o.id AS "offeringId", o.kind, o.title, o.repeat_weekdays AS weekdays, o.start_time::text AS "startTime", ns.id AS "sessionId"
      FROM offerings o
      JOIN LATERAL (SELECT s.id, s.starts_at FROM sessions s WHERE s.offering_id = o.id AND s.status = 'scheduled' AND s.starts_at > $3::timestamptz ORDER BY s.starts_at LIMIT 1) ns ON true
      WHERE o.provider_id = $1 AND o.status = 'active' AND o.kind IN ('group', 'semi_private')
@@ -77,7 +77,7 @@ async function groupTargets(db: Db, providerId: string, player: NonNullable<Awai
       : 0
     if (!checkEligibility(session, player, sameGender).ok) continue
     out.push({
-      offeringId: r.offeringId, title: r.title,
+      offeringId: r.offeringId, title: r.title, kind: r.kind,
       subtitle: r.weekdays?.length ? weeklyText(r.weekdays, r.startTime) : formatSessionRange(session.startsAt, session.endsAt, session.timezone),
       nextSessionId: session.id, nextStartsAt: new Date(session.startsAt).toISOString(), eligible: true,
     })

@@ -6,6 +6,24 @@ private struct GridViewport: Equatable {
     var height: CGFloat = 0
 }
 
+/// Build-72 item 6: snap by whole day columns; last window shows 3 full columns.
+@available(iOS 17, *)
+struct DaySnapPaging: ScrollTargetBehavior {
+    var columnWidth: CGFloat
+    var maxStart: Int
+    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
+        guard columnWidth > 0 else { return }
+        let proposed = target.rect.minX / columnWidth
+        let snapped = min(max(Int(proposed.rounded()), 0), max(0, maxStart))
+        target.rect.origin.x = CGFloat(snapped) * columnWidth
+    }
+}
+
+private struct WeekHOffsetKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
 private struct GridOffsetKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
@@ -13,7 +31,7 @@ private struct GridOffsetKey: PreferenceKey {
 
 private enum GridConstants {
     static let dayGutter: CGFloat = 44
-    static let weekGutter: CGFloat = 45
+    static let weekGutter: CGFloat = 30
     static let menuWidth: CGFloat = 220
     static let menuRow: CGFloat = 48
     static let weekHeader: CGFloat = 38
@@ -107,7 +125,7 @@ struct GridEntryCard: View {
         .background(isAvailable ? EP.white : EP.tintMint, in: shape)
         .overlay {
             if !isAvailable {
-                RoundedRectangle(cornerRadius: 2).fill(EP.sage).frame(width: 4).frame(maxWidth: .infinity, alignment: .leading)
+                RoundedRectangle(cornerRadius: 2).fill(item.flatMap { KindStyle.typeColor($0.kind) } ?? EP.sage).frame(width: 3).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .overlay {
@@ -133,7 +151,7 @@ struct GridEntryCard: View {
             if entry.kind == .available {
                 RoundedRectangle(cornerRadius: 6).strokeBorder(availableLine, style: StrokeStyle(lineWidth: CalendarAvailableLook.lineWidth, dash: CalendarAvailableLook.dash.map { CGFloat($0) }))
             } else {
-                RoundedRectangle(cornerRadius: 2).fill(isTeaching ? teachInk : tint).frame(width: 3).frame(maxWidth: .infinity, alignment: .leading)
+                RoundedRectangle(cornerRadius: 2).fill(item.flatMap { KindStyle.typeColor($0.kind) } ?? (isTeaching ? teachInk : tint)).frame(width: 3).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .overlay {
@@ -152,6 +170,7 @@ struct GridEntryView: View {
     let focusedTarget: AccessibilityFocusState<GridTarget?>.Binding
     let onAvailableTap: (GridTarget) -> Void
     var onOpenSession: ((CalendarItem) -> Void)? = nil
+    @Environment(CapabilitiesStore.self) private var capabilities
 
     private var availableTarget: GridTarget? {
         guard entry.kind == .available, let fragment = entry.fragment else { return nil }
@@ -179,7 +198,7 @@ struct GridEntryView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(spoken)
                     .accessibilityIdentifier("calendar.gridOpenAvailable")
-            } else if let link = item?.appLink {
+            } else if let link = item?.appLink(eventDetails: capabilities.enabled(.eventDetails)) {
                 NavigationLink(value: link) { card }
                     .buttonStyle(.plain)
                     .accessibilityLabel(spoken)
@@ -402,10 +421,20 @@ struct WeekGridCanvas: View {
     let onDismissMenu: () -> Void
 
     @State private var viewport = GridViewport()
+    @State private var hOffset: CGFloat = 0
     @Environment(\.coachScope) private var coachScope
     @Environment(\.epActive) private var epActive
 
     private var gridMinutes: Int { week.windowEndMinute - week.windowStartMinute }
+
+    /// First visible 3-day window: today first, clamped to the last 3 days.
+    private func windowStartID() -> String {
+        let dates = week.columns.map(\.id)
+        guard !dates.isEmpty else { return "" }
+        let today = CalendarAgenda.today(zone: week.timezone) ?? ""
+        let idx = dates.firstIndex(of: today) ?? 0
+        return dates[max(0, min(idx, dates.count - 3))]
+    }
     private var gridHeight: CGFloat { CGFloat(gridMinutes) / 60 * GridConstants.weekHourHeight }
     private var totalHeight: CGFloat { GridConstants.weekHeader + gridHeight }
 
@@ -434,18 +463,20 @@ struct WeekGridCanvas: View {
 
     var body: some View {
         GeometryReader { outer in
-            let columnWidth = max(0, (outer.size.width - GridConstants.weekGutter - 6) / CGFloat(max(1, week.columns.count)))
+            let columnWidth = max(0, (outer.size.width - GridConstants.weekGutter - 6) / 3)
             ScrollView(.vertical) {
                 ZStack(alignment: .topLeading) {
                     HStack(alignment: .top, spacing: 0) {
                         gutterColumn
-                        HStack(alignment: .top, spacing: 0) {
-                            ForEach(week.columns) { column in columnView(column, width: columnWidth) }
+                        ScrollViewReader { hproxy in
+                            weekPages(columnWidth: columnWidth)
+                                .onAppear { hproxy.scrollTo(windowStartID(), anchor: .leading) }
+                                .onChange(of: week.dates, initial: true) { _, _ in hproxy.scrollTo(windowStartID(), anchor: .leading) }
                         }
                     }
                     if menuTarget != nil, !menuActions.isEmpty {
                         dismissLayer
-                        menu(width: columnWidth)
+                        menu(width: columnWidth, visibleLeft: -hOffset, visibleRight: -hOffset + columnWidth * 3)
                     }
                 }
                 .frame(height: totalHeight)
@@ -533,8 +564,31 @@ struct WeekGridCanvas: View {
             .accessibilityHidden(true)
     }
 
+    @ViewBuilder private func weekPages(columnWidth: CGFloat) -> some View {
+        if #available(iOS 17, *) {
+            weekPageContent(columnWidth: columnWidth)
+                .scrollTargetBehavior(DaySnapPaging(columnWidth: columnWidth, maxStart: max(0, week.columns.count - 3)))
+        } else {
+            weekPageContent(columnWidth: columnWidth)
+        }
+    }
+
+    private func weekPageContent(columnWidth: CGFloat) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(week.columns) { column in columnView(column, width: columnWidth) }
+            }
+            .scrollTargetLayout()
+            .background(GeometryReader { proxy in
+                Color.clear.preference(key: WeekHOffsetKey.self, value: proxy.frame(in: .named("weekgrid.h")).minX)
+            })
+        }
+        .coordinateSpace(name: "weekgrid.h")
+        .onPreferenceChange(WeekHOffsetKey.self) { hOffset = $0 }
+    }
+
     @ViewBuilder
-    private func menu(width: CGFloat) -> some View {
+    private func menu(width: CGFloat, visibleLeft: Double? = nil, visibleRight: Double? = nil) -> some View {
         if let target = menuTarget, let columnIndex = week.columns.firstIndex(where: { $0.day.day.frame.start <= target.start && target.start < $0.day.day.frame.end }),
            let slotIndex = week.columns[columnIndex].slots.firstIndex(where: { $0.instants.contains(target.start) }) {
             let slotTop = Double(y(slotIndex * 60))
@@ -542,7 +596,7 @@ struct WeekGridCanvas: View {
             let placement = AnchoredMenu.place(slotTop: slotTop, slotBottom: slotTop + Double(GridConstants.weekHourHeight), menuHeight: height,
                                                visibleTop: viewport.offset, visibleBottom: viewport.offset + viewport.height)
             let across = AnchoredMenu.placeHorizontally(slotLeft: Double(width) * Double(columnIndex), menuWidth: Double(GridConstants.menuWidth),
-                                                        visibleLeft: 0, visibleRight: Double(width) * Double(max(1, week.columns.count)))
+                                                        visibleLeft: visibleLeft ?? 0, visibleRight: visibleRight ?? Double(width) * Double(max(1, week.columns.count)))
             GridMenuView(actions: menuActions, menuFocused: menuFocused, width: CGFloat(across.width))
                 .offset(x: CGFloat(across.x), y: placement.y)
         }

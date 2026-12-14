@@ -234,6 +234,8 @@ struct BlockFormView: View {
                     .accessibilityIdentifier("calendar.form.save")
             }
         }
+        .scrollDismissesKeyboard(.interactively)
+        .dismissKeyboardOnTapOutside()
     }
 }
 

@@ -363,7 +363,7 @@ private struct ConnectorAllowView: View {
         }) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Signing in as \(accountName) · \(role.title)")
+                    Text("Connecting as \(accountName) · \(role.title)")
                         .font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)

@@ -15,7 +15,7 @@ import { runEffects } from '../payments/settlement'
 import { coachBusyAt, requireOwnSession, requireSession, type SessionView } from '../schedule/sessions'
 import { getOffering } from '../schedule/offerings'
 import { holdForPhone, inviteToLessons, playerWithPhone, textInvite } from '../schedule/phone-invites'
-import { isBlocked, eitherBlocked, requirePairNotBlocked, providerUserId } from '../clients/blocks'
+import { isBlocked, eitherBlocked, providerUserId, requirePairBookable, providerDisplayName } from '../clients/blocks'
 import { phoneInviteAllowed } from '../discovery/players'
 import { reportV3Enabled } from '../app/commands'
 import { isConnected, requireConnectedPlayer } from '../connections/connections'
@@ -157,8 +157,10 @@ export const bookingCommands = {
       ;[...players, ...waitlist, ...request].forEach(requireLevel)
       const target = await requireSession(db, input.sessionId)
       const providerId = target.providerId
+      // Build 72 (9): pair refusal names the coach (cantBook), before the
+      // generic provider-block refusal, so all block kinds match byte-for-byte.
+      if (reportV3Enabled()) await requirePairBookable(db, actor.userId, await providerUserId(db, providerId), await providerDisplayName(db, providerId))
       await requireNotBlocked(db, providerId, actor.userId)
-      if (reportV3Enabled()) await requirePairNotBlocked(db, actor.userId, await providerUserId(db, providerId))
       await requireCanTakeBookings(db, providerId, target.priceCents)
       const useCredit = input.useCredit && target.priceCents > 0
         && (!input.method || await prepaidBalance(db, actor.userId, target) > 0)
@@ -315,10 +317,11 @@ export const bookingCommands = {
     run: async ({ actor, db }, { bookingId, token, allInSeries, method }) => {
       const booking = await requirePlayerSide(db, actor, bookingId, token, 'accept')
       if (booking.playerId) requireLevel((await getPlayer(db, booking.playerId))!)
-      await requireNotBlocked(db, booking.providerId, booking.bookedByUserId)
+      // Build 72 (9): pair refusal first so all block kinds match byte-for-byte.
       if (reportV3Enabled()) {
-        await requirePairNotBlocked(db, booking.bookedByUserId, await providerUserId(db, booking.providerId))
+        await requirePairBookable(db, booking.bookedByUserId, await providerUserId(db, booking.providerId), await providerDisplayName(db, booking.providerId))
       }
+      await requireNotBlocked(db, booking.providerId, booking.bookedByUserId)
       const seriesPrice = allInSeries
         ? (await db.query<{ top: number }>(`SELECT COALESCE(max(b.price_cents), 0)::int AS top FROM bookings b JOIN sessions s ON s.id = b.session_id
             WHERE b.offering_id = $1 AND b.player_id IS NOT DISTINCT FROM $2 AND b.status = 'invited' AND s.status = 'scheduled' AND s.starts_at > $3::timestamptz`, [booking.offeringId, booking.playerId, businessNow()]))[0].top
@@ -373,6 +376,10 @@ export const bookingCommands = {
       const payer = (await maybeOne<{ name: string }>(db, `SELECT display_name AS name FROM users WHERE id = $1`, [target.bookedByUserId]))?.name ?? target.playerName
       return withEffects(db, async (t) => {
         const { booking, terms, effects } = await cancelBooking(t, bookingId, { byProvider: access === 'provider', waiveFee: access === 'provider' && waive })
+        // Build 72: withdrawing a pending invite toasts 'Invite cancelled.'.
+        if (access === 'provider' && target.status === 'invited') {
+          return { result: { booking, summary: terms.summary, message: 'Invite cancelled.' }, effects }
+        }
         const back = terms.outsideBackCents + terms.claimBackCents
         const how = target.payMethod === 'cash' ? 'in cash' : target.payMethod === 'zelle' ? 'by Zelle' : 'by Venmo'
         const message = access !== 'provider' ? (terms.summary.endsWith(CANCEL_RULE_COPY.nothingDue) ? CANCEL_RULE_COPY.nothingCharged : terms.summary)
@@ -484,7 +491,7 @@ export const bookingCommands = {
       if (account?.userId && !(await phoneInviteAllowed(db, actor.userId, actor.providerId, account.userId))) {
         throw fail.forbidden('They can’t be reached by phone invites.', { reason: 'not_visible' })
       }
-      if (account?.userId && reportV3Enabled()) await requirePairNotBlocked(db, actor.userId, account.userId)
+      if (account?.userId && reportV3Enabled()) await requirePairBookable(db, actor.userId, account.userId, account.displayName)
       const connected = account && !blocked ? await isConnected(db, actor.userId, account.userId!) : false
       const inviteId = await tx(async (t) => {
         const { inviteId, fresh } = await holdForPhone(t, actor.providerId, offering.id, phone, label, connected)

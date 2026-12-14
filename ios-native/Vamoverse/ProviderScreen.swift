@@ -94,7 +94,7 @@ struct ProviderScreen: View {
                                 if !data.packages.isEmpty && provider.acceptsPayments {
                                     ForEach(Array(data.packages.enumerated()), id: \.element.id) { pindex, pack in
                                         if !lessons.isEmpty || pindex > 0 { Divider() }
-                                        packRow(pack, pairBlocked: pairBlocked || (capabilities.enabled(.reportV3) && PairBlocked(pack.blocked).isBlocked))
+                                        packRow(pack, pairBlocked: pairBlocked || (capabilities.enabled(.reportV3) && PairBlocked(pack.blocked).isBlocked), coach: provider.displayName)
                                     }
                                 }
                             }
@@ -331,7 +331,7 @@ struct ProviderScreen: View {
         .accessibilityIdentifier("provider.lesson.\(group.id)")
     }
 
-    private func packRow(_ pack: CreditPackage, pairBlocked: Bool = false) -> some View {
+    private func packRow(_ pack: CreditPackage, pairBlocked: Bool = false, coach: String = "") -> some View {
         HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(pack.name).fontWeight(.medium)
@@ -340,6 +340,7 @@ struct ProviderScreen: View {
             }
             Spacer(minLength: 8)
             Button("Buy") {
+                if pairBlocked { toasts.warn(PackPay.bookingRefusal(APIError(code: "forbidden", message: "", status: 403), coach: coach), seconds: 6); return }
                 if account == nil, let visitorSignUp { visitorSignUp.start(Resume(link: .provider(slug: slug, invite: invite))); return }
                 payPack = pack
             }
@@ -351,7 +352,7 @@ struct ProviderScreen: View {
             .background(Capsule().fill(Color.white))
             .overlay(Capsule().stroke(EP.green, lineWidth: 1))
             .buttonStyle(.plain)
-            .disabled(busy || pairBlocked)
+            .disabled(busy)
             .opacity(pairBlocked ? 0.4 : 1)
             .accessibilityIdentifier("packs.buy.\(pack.id)")
         }
@@ -364,7 +365,7 @@ struct ProviderScreen: View {
         let first = String(name.split(separator: " ").first ?? Substring(name))
         busy = true
         defer { busy = false }
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.clientsJoin, JoinInput(code: invite ?? "")) }) != nil {
+        if await perform(session, toasts, resolveError: { PackPay.bookingRefusal($0) }, { () async throws(APIError) in try await session.api.run(.clientsJoin, JoinInput(code: invite ?? "")) }) != nil {
             toasts.success(Labels.shared.myCoaches("joined", ["coach": first], fallback: "Joined"))
             await reload()
         }

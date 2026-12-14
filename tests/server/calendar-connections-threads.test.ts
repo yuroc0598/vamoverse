@@ -109,6 +109,8 @@ describe('connection request + Maya–Alex direct thread', () => {
       bookingId: null,
       // Build 70: registration focus id for Money (matches ledger ref).
       registrationId: remind.registrationId,
+      // Build 72: invite card state (null except booking-subject invites).
+      inviteState: null,
       // Leg-D(3): registration reminders resolve to their payment_reminders row.
       paymentId: await reminderIdFor(events.recap[0].id),
       personSpans: [

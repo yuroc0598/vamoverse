@@ -12,7 +12,7 @@ import { fail } from '../../errors'
 import { newId } from '../../ids'
 import { enqueue } from '../notifications/outbox'
 import type { Actor } from '../users/accounts'
-import { ageOn, effectiveBirthDate, playerRatings, type Rating } from '../users/players'
+import { ageOn, effectiveBirthDate, playerRatings, COACH_PHOTO_SQL, type Rating } from '../users/players'
 import type { Tier } from '@/lib/format'
 import { eventSpan, REG_OWED_SQL, requireEventRow, type EventRow } from './events'
 import { registrationPath, verifyRegistrationToken } from './links'
@@ -47,6 +47,7 @@ export interface RegistrationRowView {
   waitlistedAt: Date | null; createdAt: Date
   actions: RegistrationActions
   partnerRegistrationId: string | null; partnerName: string | null; lookingForPartner: boolean; seed: number | null
+  photoUrl: string | null; partnerPhotoUrl: string | null
 }
 
 interface RawRow extends ClaimColumns, RefundSums {
@@ -56,6 +57,7 @@ interface RawRow extends ClaimColumns, RefundSums {
   priceCents: number; balanceDueCents: number | null; paidCents: number; paidExternalCents: number; feeLeftCents: number;  lastRemindedAt: Date | null; waiverVersion: number | null; waiverAgreedAt: Date | null
   waiverName: string | null; waitlistedAt: Date | null; createdAt: Date
   partnerRegistrationId: string | null; partnerName: string | null; lookingForPartner: boolean; seed: number | null
+  photoUrl: string | null; partnerPhotoUrl: string | null
   format: 'singles' | 'doubles' | null; drawMade: boolean; cardBackCents: number; cardFeeBackCents: number; movedToLabel: string | null
 }
 
@@ -95,6 +97,8 @@ export async function listRegistrations(db: Db, event: EventRow, opts: { optionI
        w.version AS "waiverVersion", r.waiver_agreed_at AS "waiverAgreedAt", r.waiver_signature_name AS "waiverName",
        r.waitlisted_at AS "waitlistedAt", r.created_at AS "createdAt",
        r.partner_registration_id AS "partnerRegistrationId", pr.player_name AS "partnerName", r.looking_for_partner AS "lookingForPartner", r.seed,
+       CASE WHEN r.photo_consent THEN ${COACH_PHOTO_SQL('$3', 'p')} END AS "photoUrl",
+       CASE WHEN pr.photo_consent THEN ${COACH_PHOTO_SQL('$3', 'pp')} END AS "partnerPhotoUrl",
        o.format, EXISTS (SELECT 1 FROM event_draws dr WHERE dr.option_id = r.option_id) AS "drawMade",
        (SELECT COALESCE(sum(p.refund_requested_cents + p.fee_refund_requested_cents), 0) FROM payments p WHERE p.registration_id = r.id)::int AS "cardBackCents",
        (SELECT COALESCE(sum(p.fee_refund_requested_cents), 0) FROM payments p WHERE p.registration_id = r.id)::int AS "cardFeeBackCents",
@@ -102,10 +106,11 @@ export async function listRegistrations(db: Db, event: EventRow, opts: { optionI
           WHERE c.registration_id = r.id AND c.kind = 'move' ORDER BY c.at DESC, c.id DESC LIMIT 1) AS "movedToLabel"
      FROM event_registrations r JOIN event_options o ON o.id = r.option_id LEFT JOIN players p ON p.id = r.player_id
      LEFT JOIN event_registrations pr ON pr.id = r.partner_registration_id
+     LEFT JOIN players pp ON pp.id = pr.player_id
      JOIN users u ON u.id = r.booked_by_user_id LEFT JOIN event_waivers w ON w.id = r.waiver_id
      WHERE r.event_id = $1 AND ($2::text IS NULL OR r.option_id = $2) AND r.status NOT IN ('expired')
      ORDER BY CASE r.status WHEN 'confirmed' THEN 0 WHEN 'held' THEN 1 WHEN 'offered' THEN 1 WHEN 'waitlisted' THEN 2 ELSE 3 END,
-       r.waitlisted_at NULLS FIRST, r.created_at, r.id`, [event.id, opts.optionId ?? null])
+       r.waitlisted_at NULLS FIRST, r.created_at, r.id`, [event.id, opts.optionId ?? null, event.creatorProviderId])
   const marks = await db.query<{ registrationId: string; dayId: string; status: 'present' | 'absent' }>(
     `SELECT a.registration_id AS "registrationId", a.event_day_id AS "dayId", a.status FROM event_attendance a
      JOIN event_registrations r ON r.id = a.registration_id WHERE r.event_id = $1`, [event.id])
@@ -171,7 +176,7 @@ export async function listRegistrations(db: Db, event: EventRow, opts: { optionI
         refundSent: opts.canManageMoney && r.refundOpenCents > 0,
         admit: admittable(r),
       },
-      partnerRegistrationId: r.partnerRegistrationId, partnerName: r.partnerName, lookingForPartner: r.lookingForPartner, seed: r.seed,
+      partnerRegistrationId: r.partnerRegistrationId, partnerName: r.partnerName, lookingForPartner: r.lookingForPartner, seed: r.seed, photoUrl: r.photoUrl, partnerPhotoUrl: r.partnerPhotoUrl,
     }
   })
 }
@@ -207,16 +212,17 @@ export async function registrationsCsv(db: Db, event: EventRow): Promise<{ filen
   return { filename: `${slug}-signups.csv`, csv: `${lines.join('\r\n')}\r\n` }
 }
 
-export interface AttendanceRow { registrationId: string; playerName: string; junior: boolean; noPhotos: boolean; status: 'present' | 'absent' | null }
+export interface AttendanceRow { registrationId: string; playerName: string; junior: boolean; noPhotos: boolean; photoUrl: string | null; status: 'present' | 'absent' | null }
 
 export async function attendanceFor(db: Db, event: EventRow, dayId: string): Promise<{ day: EventDayView; rows: AttendanceRow[]; timezone: string }> {
   const day = (await listDays(db, event.id)).find((d) => d.id === dayId)
   if (!day) throw fail.notFound('Day')
   const rows = await db.query<AttendanceRow>(
-    `SELECT r.id AS "registrationId", r.player_name AS "playerName", p.guardian_user_id IS NOT NULL AS junior, NOT r.photo_consent AS "noPhotos", a.status
+    `SELECT r.id AS "registrationId", r.player_name AS "playerName", p.guardian_user_id IS NOT NULL AS junior, NOT r.photo_consent AS "noPhotos",
+       CASE WHEN r.photo_consent THEN ${COACH_PHOTO_SQL('$3', 'p')} END AS "photoUrl", a.status
      FROM event_registrations r JOIN event_options o ON o.id = r.option_id LEFT JOIN players p ON p.id = r.player_id
      LEFT JOIN event_attendance a ON a.registration_id = r.id AND a.event_day_id = $2
-     WHERE r.event_id = $1 AND $2 = ANY(${regDaysSql('r', 'o')}) AND r.status = 'confirmed' ORDER BY r.player_name, r.id`, [event.id, dayId])
+     WHERE r.event_id = $1 AND $2 = ANY(${regDaysSql('r', 'o')}) AND r.status = 'confirmed' ORDER BY r.player_name, r.id`, [event.id, dayId, event.creatorProviderId])
   return { day, rows, timezone: event.timezone }
 }
 
@@ -256,6 +262,7 @@ export interface RegistrationDetail {
   order: OrderSummary | null
   cancelTerms: CancelTerms | null; movedTo: { registrationId: string; optionLabel: string } | null; headline: { title: string; tone: 'success' | 'warning' | 'muted' | 'danger'; body?: string | null }; groupLine: string; calendarUrl: string | null; notice: string | null; claimState: ClaimState | null
   partnerLink: string | null; partnerName: string | null; lookingForPartner: boolean
+  playerPhotoUrl: string | null; partnerPhotoUrl: string | null
 }
 
 function headlineFor(r: RegistrationView, organizer: string, paidCents = 0, body: string | null = null): RegistrationDetail['headline'] {
@@ -278,6 +285,42 @@ function payWhenText(method: string | null, failed: boolean, owedCents: number, 
   const due = new Date(new Date(firstStartsAt).getTime() - event.refundFullDaysBefore * 86_400_000)
   const day = formatDateTime(due, event.timezone, { hour: undefined, minute: undefined })
   return (due.getTime() > businessNow().getTime() ? TO_PAY_COPY.payBy : TO_PAY_COPY.wasDue).replace('{when}', day)
+}
+
+async function registrationPlayerPhoto(db: Db, viewerUserId: string, creatorProviderId: string, id: string, access: RegistrationAccess): Promise<string | null> {
+  // Owner sees their own player's photo; hosts see it only with photo consent; others see nothing.
+  const r = await maybeOne<{ mine: boolean; consent: boolean; photo: string | null }>(db,
+    `SELECT ((p.user_id = $2 OR p.guardian_user_id = $2 OR (p.id IS NULL AND r.booked_by_user_id = $2))) AS mine, r.photo_consent AS consent,
+       COALESCE(p.avatar_url, (SELECT u2.avatar_url FROM users u2 WHERE u2.id = p.user_id)) AS photo
+     FROM event_registrations r LEFT JOIN players p ON p.id = r.player_id WHERE r.id = $1`, [id, viewerUserId])
+  if (!r?.photo) return null
+  if (access === 'owner' && r.mine) return r.photo
+  if (access === 'host' && r.consent) {
+    const gated = await maybeOne<{ photo: string | null }>(db, `SELECT ${COACH_PHOTO_SQL('$2', 'p')} AS photo
+      FROM event_registrations r LEFT JOIN players p ON p.id = r.player_id WHERE r.id = $1`, [id, creatorProviderId])
+    return gated?.photo ?? null
+  }
+  return null
+}
+
+async function registrationPartnerPhoto(db: Db, viewerUserId: string, creatorProviderId: string, id: string, access: RegistrationAccess): Promise<string | null> {
+  // Owner sees their own pairing's partner photo; hosts see it only with the PARTNER's consent; others nothing.
+  const r = await maybeOne<{ mine: boolean; photo: string | null }>(db,
+    `SELECT ((p.user_id = $2 OR p.guardian_user_id = $2)) AS mine,
+       COALESCE(pp.avatar_url, (SELECT u2.avatar_url FROM users u2 WHERE u2.id = pp.user_id)) AS photo
+     FROM event_registrations r LEFT JOIN players p ON p.id = r.player_id
+     LEFT JOIN event_registrations pr ON pr.id = r.partner_registration_id LEFT JOIN players pp ON pp.id = pr.player_id
+     WHERE r.id = $1`, [id, viewerUserId])
+  if (!r?.photo) return null
+  if (access === 'owner' && r.mine) return r.photo
+  if (access === 'host') {
+    const gated = await maybeOne<{ photo: string | null; consent: boolean }>(db,
+      `SELECT pr.photo_consent AS consent, CASE WHEN pr.photo_consent THEN ${COACH_PHOTO_SQL('$2', 'pp')} END AS photo
+       FROM event_registrations r LEFT JOIN event_registrations pr ON pr.id = r.partner_registration_id
+       LEFT JOIN players pp ON pp.id = pr.player_id WHERE r.id = $1`, [id, creatorProviderId])
+    return gated?.consent ? gated?.photo ?? null : null
+  }
+  return null
 }
 
 export async function registrationDetail(db: Db, actor: Actor, id: string, token: string | null | undefined, event: EventRow): Promise<RegistrationDetail> {
@@ -316,6 +359,8 @@ export async function registrationDetail(db: Db, actor: Actor, id: string, token
     claimState: access === 'owner' ? await claimStateFor(db, { registrationId: id }) : null,
     calendarUrl: CLOSED_STATUSES.includes(reg.status) || !days.some((d) => d.status === 'scheduled' && new Date(d.endsAt).getTime() > businessNow().getTime()) ? null : `/api/registrations/${id}/calendar`, notice: null,
     partnerLink: access === 'owner' && pair ? partnerLinkFor(pair) : null, partnerName: pair?.partnerName ?? null, lookingForPartner: pair?.lookingForPartner ?? false,
+    playerPhotoUrl: await registrationPlayerPhoto(db, actor.userId, event.creatorProviderId, id, access),
+    partnerPhotoUrl: await registrationPartnerPhoto(db, actor.userId, event.creatorProviderId, id, access),
   }
 }
 

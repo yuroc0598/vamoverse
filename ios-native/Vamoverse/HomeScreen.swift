@@ -17,6 +17,7 @@ struct HomeScreen: View {
     }
 
     @State private var choice = CalendarChipChoice()
+    @State private var typeFilter = CalendarTypeFilter.all
     @State private var tab = CalendarViewTab.list
     @State private var anchor: String?
 
@@ -33,10 +34,10 @@ struct HomeScreen: View {
                     PlayerRangeHost(tab: tab, anchor: anchor ?? CalendarAgenda.today(zone: data.zone) ?? "", choice: $choice,
                                     onAnchor: { anchor = $0 }, onDay: { anchor = $0; tab = .day }, onToday: { anchor = CalendarAgenda.today(zone: data.zone) ?? anchor; tab = .day })
                 } else {
-                    if scope.chips.count > 1 { EPGreenRegion { AgendaChipBar(scope: scope, choice: $choice) } }
+                    EPGreenRegion { AgendaChipBar(scope: scope, choice: $choice, typeFilter: $typeFilter) }
                     EPSheet {
                         List {
-                            AgendaSections(scope: scope, selected: selected, zone: data.zone, notes: notes(data))
+                            AgendaSections(scope: scope, selected: selected, zone: data.zone, notes: notes(data), typeFilter: typeFilter)
                 let shown = CalendarAgenda.shownLinks(items: scope.items, today: scope.today)
                 let outsideInvites = data.bookings.filter { $0.inviteGroup != nil && !shown.bookings.contains($0.booking.id) }
                 if !outsideInvites.isEmpty {

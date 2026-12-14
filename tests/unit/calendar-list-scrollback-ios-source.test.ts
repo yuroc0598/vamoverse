@@ -16,6 +16,6 @@ describe('List Today scrollback', () => {
     expect(views).toContain('.id("agenda.section.\\(index)")')
   })
   it('List call site passes the stamp', () => {
-    expect(app('CoachCalendar.swift')).toContain('onDate: { _ in }, scrollToken: todayStamp)')
+    expect(app('CoachCalendar.swift')).toContain('onDate: { _ in }, scrollToken: todayStamp')
   })
 })

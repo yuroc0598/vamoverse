@@ -233,7 +233,7 @@ export async function inviteToOption(t: Db, actor: Actor, input: InviteToOptionI
     kind: 'invite', eventKey: `invite:${id}:invited`, actor: 'coach',
     target: { direct: { providerId: event.creatorProviderId, familyUserId } },
     params: { family: firstName(family?.name ?? player.displayName), item: isJunior ? `${event.title} for ${kid}` : event.title,
-      coach: firstName(coach?.name ?? ''), headline: 'Camp invite' },
+      coach: firstName(coach?.name ?? ''), headline: 'Camp invite', who: 'you' },
     subject: { type: 'registration', id },
   })
   if (opts?.joinInvite) await markEventInviteDelivered(t, option.id, opts.joinInvite.inviteId)

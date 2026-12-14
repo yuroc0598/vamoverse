@@ -68,7 +68,7 @@ describe('lessons.past: the teaching coach', () => {
     const w = await world()
     const view = await read(w.coach, w.group, w.maya.playerId)
     expect(view.roster!.map((r) => r.name).sort()).toEqual(['Leo Kim', 'Maya Chen', 'Sam Okafor'])
-    for (const r of view.roster!) expect(Object.keys(r).sort()).toEqual(['attendance', 'guardianName', 'name', 'payment', 'playerId'])
+    for (const r of view.roster!) expect(Object.keys(r).sort()).toEqual(['attendance', 'guardianName', 'name', 'payment', 'photoUrl', 'playerId'])
     for (const [who, playerId] of [[w.maya, w.maya.playerId], [w.sam, w.sam.playerId], [w.dave, w.leo]] as const) {
       const seen = await read(who, w.group, playerId)
       expect(Object.keys(seen).sort()).toEqual(LEARNER_KEYS)
@@ -364,5 +364,41 @@ describe('the recap is removed with what it belongs to', () => {
     await as(w.coach)('account.delete', { confirm: 'DELETE' }).catch(() => undefined)
     const stillThere = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM lesson_notes WHERE provider_id = $1`, [w.coach.providerId])
     expect(stillThere[0].n === 0 || stillThere[0].n === 1).toBe(true)
+  })
+})
+
+describe('lessons.past participant + roster photos (build 72 item 12/D)', () => {
+  it('coach sees active-client avatars; a learner sees only their own', async () => {
+    const w = await world()
+    await db.query(`UPDATE users SET avatar_url = '/api/photos/pho_maya' WHERE id = $1`, [w.maya.userId])
+    await db.query(`UPDATE users SET avatar_url = '/api/photos/pho_sam' WHERE id = $1`, [w.sam.userId])
+    await db.query(`UPDATE players SET avatar_url = '/api/photos/pho_leo' WHERE id = $1`, [w.leo])
+    const coachView = await read(w.coach, w.group, w.maya.playerId) as unknown as {
+      participant: { photoUrl: string | null }
+      roster: { playerId: string; photoUrl: string | null }[]
+    }
+    expect(coachView.participant.photoUrl).toBe('/api/photos/pho_maya')
+    const coachById = Object.fromEntries(coachView.roster.map((r) => [r.playerId, r.photoUrl]))
+    expect(coachById[w.maya.playerId]).toBe('/api/photos/pho_maya')
+    expect(coachById[w.sam.playerId]).toBe('/api/photos/pho_sam')
+    expect(coachById[w.leo]).toBe('/api/photos/pho_leo')
+    // Learners get no roster at all (pre-existing); the header participant
+    // carries their own avatar.
+    const daveView = await read(w.dave, w.group, w.leo) as unknown as {
+      participant: { photoUrl: string | null }; roster?: unknown
+    }
+    expect(daveView.participant.photoUrl).toBe('/api/photos/pho_leo')
+    expect(daveView.roster).toBeUndefined()
+  })
+
+  it('a person-blocked participant is excluded from the coach group roster (D2: block gating intact)', async () => {
+    const w = await world()
+    await db.query(`UPDATE users SET avatar_url = '/api/photos/pho_sam' WHERE id = $1`, [w.sam.userId])
+    await db.query(`INSERT INTO user_blocks (blocker_user_id, blocked_user_id) VALUES ($1, $2)`, [w.coach.userId, w.sam.userId])
+    const coachView = await read(w.coach, w.group, w.maya.playerId) as unknown as {
+      roster: { playerId: string; name: string; photoUrl: string | null }[]
+    }
+    expect(coachView.roster.map((r) => r.playerId)).not.toContain(w.sam.playerId)
+    expect(JSON.stringify(coachView.roster)).not.toContain('pho_sam')
   })
 })

@@ -115,6 +115,8 @@ private struct AdultGroupRenameSheet: View {
             }
             .scrollContentBackground(.hidden)
             .navigationTitle(AdultGroupAdminCopy.renameTitle)
+            .scrollDismissesKeyboard(.interactively)
+            .dismissKeyboardOnTapOutside()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

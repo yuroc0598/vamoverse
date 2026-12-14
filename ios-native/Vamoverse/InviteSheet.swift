@@ -3,6 +3,8 @@ import VamoKit
 
 struct InviteSheet: View {
     let playerId: String
+    var playerIds: [String]? = nil
+    var pickedNames: [String]? = nil
     let finished: @MainActor () -> Void
     var onPrivate: (@MainActor (InviteTargets.Player) -> Void)? = nil
     var onSent: (@MainActor (InviteSent) -> Void)? = nil
@@ -13,13 +15,20 @@ struct InviteSheet: View {
     @State private var targets: InviteTargets?
     @State private var failure: APIError?
     @State private var busy = false
+    @State private var multiTargets: [InviteTargets]?
+    @State private var multiRows: [InviteOptions.Row]?
+
+    private var isMulti: Bool { (playerIds?.count ?? 0) > 1 }
+    private var multiPlayers: [InviteTargets.Player]? { multiTargets?.map { $0.player } }
 
     var body: some View {
         VStack(spacing: 0) {
             VStack(spacing: 0) {
-                EPModalTitleBand(title: targets.map { InviteOptions.heading($0.player) } ?? "Invite")
+                EPModalTitleBand(title: isMulti ? (pickedNames.map(InviteKidPickerCopy.groupTitle) ?? "Invite") : "Invite to a lesson")
                     Group {
-                        if let targets {
+                        if isMulti {
+                            multiContent
+                        } else if let targets {
                             list(targets)
                         } else if let failure {
                             ContentUnavailableView {
@@ -36,7 +45,7 @@ struct InviteSheet: View {
                 }
         }
         .epSheetPresentation(height: 370)
-        .task { await load() }
+        .task { if isMulti { await loadMulti() } else { await load() } }
     }
 
     private func list(_ targets: InviteTargets) -> some View {
@@ -103,6 +112,96 @@ struct InviteSheet: View {
         } catch {
             if targets == nil { failure = error }
         }
+    }
+
+    private var multiContent: some View {
+        Group {
+            if let rows = multiRows, let players = multiPlayers {
+                multiList(rows, players: players)
+            } else if let failure {
+                ContentUnavailableView {
+                    Label("Something went wrong", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(failure.message)
+                } actions: {
+                    Button("Try again") { Task { await loadMulti() } }.buttonStyle(.borderedProminent)
+                }
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+    }
+
+    private func multiList(_ rows: [InviteOptions.Row], players: [InviteTargets.Player]) -> some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                if rows.isEmpty {
+                    Text(InviteGroupFit.multiEmpty).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("invite.empty")
+                        .frame(maxWidth: .infinity).padding()
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                            if index > 0 { Divider().padding(.horizontal, 16) }
+                            Button { Task { await sendGroupInvites(row: row, players: players) } } label: { rowLabel(row, symbol: "person.2") }
+                                .buttonStyle(.plain)
+                                .disabled(busy)
+                                .accessibilityIdentifier("invite.group")
+                        }
+                    }
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+                }
+            }
+            .padding(.horizontal, 17)
+            .padding(.vertical, 8)
+        }
+    }
+
+    private func loadMulti() async {
+        guard let ids = playerIds, ids.count > 1 else { return }
+        do throws(APIError) {
+            var lists: [InviteTargets] = []
+            for id in ids {
+                lists.append(try await session.api.run(.invitesTargets, InviteTargetsInput(playerId: id)))
+            }
+            lists.sort { (ids.firstIndex(of: $0.player.id) ?? Int.max) < (ids.firstIndex(of: $1.player.id) ?? Int.max) }
+            multiTargets = lists
+            var fitting: [InviteTargets.Group] = []
+            for group in InviteGroupFit.commonGroups(lists) {
+                guard let sessionId = group.nextSessionId else { continue }
+                if let view = try? await session.api.run(.sessionsGet, SessionIdInput(sessionId: sessionId)),
+                   InviteGroupFit.hasSpace(seatsTaken: view.seatsTaken, capacity: view.capacity, pickedCount: ids.count) {
+                    fitting.append(group)
+                }
+            }
+            let regular = fitting.filter { !InviteGroupFit.isSemiPrivate($0) }
+            var rows = InviteGroupFit.groupRows(groups: regular)
+            if let semi = InviteGroupFit.semiEntry(groups: fitting), let sessionId = semi.nextSessionId {
+                rows.append(InviteGroupFit.semiPrivateRow(sessionId: sessionId, subtitle: semi.subtitle))
+            }
+            multiRows = rows
+        } catch {
+            if multiTargets == nil { failure = error }
+        }
+    }
+
+    private func sendGroupInvites(row: InviteOptions.Row, players: [InviteTargets.Player]) async {
+        guard case .group(let sessionId) = row.kind else { return }
+        busy = true
+        defer { busy = false }
+        var sentAny = false
+        for player in players {
+            do throws(APIError) {
+                _ = try await session.api.run(.bookingsInvite, SessionInviteInput(sessionId: sessionId, playerId: player.id))
+            } catch {
+                session.handle(error)
+                toasts.error(InviteGroupFit.inviteFailure(firstName: InviteOptions.firstName(player.displayName), lessonTitle: row.title))
+                continue
+            }
+            sentAny = true
+            onSent?(InviteSent.makeGroup(addressee: player.displayName, sessionTitle: row.title, startsAtISO: nil, priceCents: nil, fallbackWhen: row.subtitle))
+        }
+        if sentAny { dismiss() }
     }
 
     private func add(_ row: InviteOptions.Row, _ player: InviteTargets.Player) async {

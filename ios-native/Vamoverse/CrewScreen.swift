@@ -30,6 +30,7 @@ struct StudentsScreen: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
+                .onSubmit { KeyboardDismiss.hide() }
                 .accessibilityLabel(isHitterOnly ? "Search players" : "Search students")
                 .accessibilityIdentifier("students.search")
             if !search.isEmpty {

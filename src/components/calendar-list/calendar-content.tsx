@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { Avatar } from '@/components/avatar'
 import { useState, type ReactNode } from 'react'
 import { EmeraldPage } from '@/components/emerald/page'
 import { EP, epChip } from '@/components/emerald/styles'
@@ -10,13 +11,15 @@ import { ScrollToNow } from '@/components/calendar-day/scroll-to-now'
 import { visibleRange } from '@/lib/calendar-grid/model'
 import { LOOK } from '@/components/calendar-grid/look'
 import { DayStrip, Nav } from '@/components/calendar-day/date-nav'
+import { Sheet } from '@/components/sheet'
 import { agendaTitle, buildAgenda, isDashed } from '@/lib/calendar-agenda'
 import { dayModelOf, weekDatesOf, weekRangeOf } from '@/lib/calendar-days'
 import { gutterFor, lineTop } from '@/lib/calendar-grid/geometry'
 import { hourLines } from '@/lib/calendar-grid/frame'
 import { CALENDAR_LIST_COPY } from '@/lib/calendar-format'
 import { monthModel, nextMonth, prevMonth } from '@/lib/calendar-month'
-import { heldChip, holdChip, inScope, selectedKey, type CalendarScope, type ScopeItem } from '@/lib/calendar-scope'
+import { heldChip, holdChip, inScope, selectedKey, TYPE_OPTIONS, typeMatch, type CalendarScope, type CalendarTypeKey, type ScopeItem } from '@/lib/calendar-scope'
+import { TYPE_BAR, TYPE_DOT, TYPE_EDGE } from '@/lib/calendar-type-color'
 import { todayOffScreen } from '@/lib/calendar-today'
 import { calendarHref, inCalendarRange } from '@/lib/calendar-view'
 import { addDays, formatTime } from '@/lib/time'
@@ -40,14 +43,40 @@ export const tonedBlock = (item: ScopeItem) => (isDashed(item) ? EP.pendingBlock
 export function CalendarContent({ scope, mode, zone, date, hideToday = false, frame, after, nowMin = null }: { scope: CalendarScope; mode: CalendarMode; zone: string; date: string; hideToday?: boolean; frame: CalendarFrame; after?: ReactNode; nowMin?: number | null }) {
   const [picked, setPicked] = useState<{ signature: string; key: string } | null>(() => { const key = heldChip(scope.signature); return key ? { signature: scope.signature, key } : null })
   const selected = selectedKey(scope.chips, picked && picked.signature === scope.signature ? picked.key : null)
+  const [type, setType] = useState<CalendarTypeKey>('all')
+  const [typeOpen, setTypeOpen] = useState(false)
   const items = inScope(scope.items, selected)
-  const chips = scope.chips.length > 1 && (
+  const shown = mode === 'list' ? items.filter((i) => typeMatch(i, type)) : items
+  const typeLabel = TYPE_OPTIONS.find((o) => o.key === type) ?? TYPE_OPTIONS[0]
+  const typeButton = mode === 'list' && (
+    <>
+      <button type="button" aria-haspopup="dialog" aria-expanded={typeOpen === true} aria-label={`Show: ${typeLabel.label}`} onClick={() => setTypeOpen(true)} className={cn(epChip({ surface: 'green', selected: type !== 'all' }), 'min-h-11')}>
+        {type === 'all' ? 'All types \u25BE' : typeLabel.short}
+      </button>
+      <Sheet title="Show" open={typeOpen === true} onClose={() => setTypeOpen(false)}>
+        <ul className="divide-y overflow-hidden rounded-2xl border" role="radiogroup" aria-label="Show">
+          {TYPE_OPTIONS.map((o) => (
+            <li key={o.key}>
+              <button type="button" role="radio" aria-checked={type === o.key} onClick={() => { setType(o.key); setTypeOpen(false) }}
+                className={cn('flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm', type === o.key ? 'bg-emerald-pearl-pearl-white font-semibold' : 'hover:bg-emerald-pearl-pearl-white')}>
+                <span className="min-w-0 flex-1 truncate">{o.label}</span>
+                {type === o.key && <span aria-hidden>\u2713</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button type="button" onClick={() => setTypeOpen(false)} className={cn(epChip({ surface: 'sheet', selected: false }), 'mt-3 w-full min-h-11')}>Cancel</button>
+      </Sheet>
+    </>
+  )
+  const chips = (scope.chips.length > 1 || mode === 'list') && (
     <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
-      {scope.chips.map((c) => (
+      {scope.chips.length > 1 && scope.chips.map((c) => (
         <button key={c.key} type="button" aria-pressed={selected === c.key} onClick={() => { holdChip(scope.signature, c.key); setPicked({ signature: scope.signature, key: c.key }) }} className={epChip({ surface: 'green', selected: selected === c.key })}>
-          {c.label}
+          {c.key !== 'all' && c.photoUrl != null ? <span className="flex items-center gap-1.5"><Avatar name={c.label} photoUrl={c.photoUrl} size={20} />{c.label}</span> : c.label}
         </button>
       ))}
+      {typeButton}
     </div>
   )
   const nav = mode === 'day' ? <DayNav scope={scope} items={items} date={date} hideToday={hideToday} />
@@ -57,7 +86,7 @@ export function CalendarContent({ scope, mode, zone, date, hideToday = false, fr
     <EmeraldPage title="Calendar" size="calendar" actions={frame.actions} controls={<>{frame.tabs}{chips}{nav}</>}>
       <div className="space-y-4">
         {frame.above}
-        {mode === 'list' && <Agenda scope={scope} items={items} zone={zone} />}
+        {mode === 'list' && <Agenda scope={scope} items={shown} zone={zone} />}
         {mode === 'day' && <Day scope={scope} items={items} zone={zone} date={date} nowMin={nowMin} />}
         {mode === 'week' && <Week scope={scope} items={items} zone={zone} date={date} />}
         {mode === 'month' && <Month scope={scope} items={items} date={date} />}
@@ -83,12 +112,36 @@ function Agenda({ scope, items, zone }: { scope: CalendarScope; items: ScopeItem
   )
 }
 
+// Locked §12: the who avatar is 20pt inline (6pt gap to the name), up to 3
+// overlapping 20pt faces + '+N'; initials fall back on #E8EFEB / #4F7463.
+const WHO_TONE = 'bg-[#E8EFEB] text-[#4F7463]'
+// Structural person rule: the who slot renders only for a positively named
+// person — a gated face (photoUrl/whoPhotos) or a family-scope row (me/kid).
+// Coach-scope (teach) rows are session slots/occupancy and never name a
+// person, so unknown text defaults to NO avatar and no initials.
+function WhoFaces({ name, photoUrl, whoPhotos, whoTotal }: { name: string; photoUrl?: string | null; whoPhotos?: string[] | null; whoTotal?: number | null }) {
+  const mates = (whoPhotos ?? []).filter((p) => p != null && p !== photoUrl)
+  const faces = [photoUrl, ...mates].filter((p): p is string => p != null).slice(0, 3)
+  const extra = (whoTotal ?? mates.length) - mates.slice(0, 3).length
+  if (faces.length === 0) return <Avatar name={name} photoUrl={null} size={20} className={WHO_TONE} />
+  return (
+    <span aria-hidden className="inline-flex shrink-0 items-center">
+      {faces.map((p, i) => (
+        <span key={i} className={i > 0 ? '-ml-1.5 rounded-full ring-2 ring-white' : ''}>
+          <Avatar name={name} photoUrl={p} size={20} className={WHO_TONE} />
+        </span>
+      ))}
+      {extra > 0 && <span className="-ml-1.5 grid h-5 w-5 place-items-center rounded-full bg-emerald-pearl-pearl-white text-[10px] font-semibold text-emerald-pearl-readable ring-2 ring-white">+{extra}</span>}
+    </span>
+  )
+}
+
 function AgendaRow({ item, zone }: { item: ScopeItem; zone: string }) {
   const dashed = isDashed(item)
   const cancelled = item.status?.key === 'cancelled'
-  const sub = [item.place, item.who].filter(Boolean).join(' · ')
   return (
     <Link href={item.path} className={cn('flex w-full items-start gap-2.5 py-2.5 tabular-nums', dashed ? cn('my-1 px-3', EP.pendingBlock) : cn(EP.row, 'last:border-b'), cancelled && 'line-through')}>
+      <span aria-hidden className={cn('my-2 w-1 shrink-0 self-stretch rounded-[2px]', TYPE_BAR[item.kind])} />
       <div className={cn('w-[62px] flex-none text-xs tabular-nums', EP.text.secondary)}>
         <b className={cn('block text-[0.82rem]', EP.text.title)}>{clock(item.startsAt, zone)}</b>
         {clock(item.endsAt, zone)}
@@ -98,7 +151,19 @@ function AgendaRow({ item, zone }: { item: ScopeItem; zone: string }) {
           <b className={cn('flex-1 text-sm font-semibold', EP.text.title)}>{item.title}</b>
           {item.pay && <span className={cn('self-start whitespace-nowrap', PILL)}>{item.pay.label}</span>}
         </div>
-        {sub && <small className={cn('text-xs', EP.text.secondary)}>{sub}</small>}
+        {(item.place || item.who) && (
+          <small className={cn('text-xs', EP.text.secondary)}>
+            {item.place}{item.place && item.who ? ' · ' : null}
+            {item.who && (() => {
+              const person = item.photoUrl != null || (item.whoPhotos?.length ?? 0) > 0 || item.whose.key !== 'teach'
+              return (
+                <span className="inline-flex items-center gap-1.5 align-middle">
+                  {person && <WhoFaces name={item.who!} photoUrl={item.photoUrl} whoPhotos={item.whoPhotos} whoTotal={item.whoTotal} />}{item.who}
+                </span>
+              )
+            })()}
+          </small>
+        )}
         {item.zoneNote && <small className={cn('text-xs', EP.text.secondary)}>{item.zoneNote}</small>}
         {item.status && <div className={cn('text-xs font-medium', EP.text.title)}>{item.status.label}</div>}
         {item.clash && <div className={cn('text-xs font-semibold', EP.text.title)}>{item.clash}</div>}
@@ -130,7 +195,7 @@ function Month({ scope, items, date }: { scope: CalendarScope; items: ScopeItem[
             className={cn('flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-lg text-[13px]', EP.text.title, cell.isToday ? EP.cellSelected : LOOK.hover)}>
             {cell.day}
             <span className="flex h-1.5 gap-0.5" aria-hidden>
-              {cell.marks.map((m) => <i key={m} className={cn('block h-1.5 w-1.5 rounded-full', EP.dot)} />)}
+              {cell.marks.map((m) => <i key={m} className={cn(TYPE_DOT[m])} />)}
             </span>
           </Link>
         ))}
@@ -164,7 +229,7 @@ function Day({ scope, items, zone, date, nowMin = null }: { scope: CalendarScope
 
 function toneOf(items: ScopeItem[]): (item: { id: string }) => string | null {
   const byId = new Map(items.map((i) => [i.id, i]))
-  return (item) => { const source = byId.get(item.id); return source ? tonedBlock(source) : null }
+  return (item) => { const source = byId.get(item.id); return source ? cn(tonedBlock(source), TYPE_EDGE[source.kind]) : null }
 }
 
 function WeekNav({ scope, date, hideToday }: { scope: CalendarScope; date: string; hideToday: boolean }) {

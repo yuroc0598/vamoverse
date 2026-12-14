@@ -18,10 +18,11 @@ describe('edit page find-a-court (277a)', () => {
     expect(picker).not.toContain('private struct FindCourtSheet')
     expect(picker).toContain('.courtsSave')
   })
-  it('per-court Edit/Remove untouched (iOS1)', () => {
+  it('per-court row is name-only tap-to-rename with swipe remove (item 7)', () => {
     const screen = app('MyPageEditScreen.swift')
-    expect(screen).toContain('mypageEdit.courtEdit.')
-    expect(screen).toContain('mypageEdit.courtRemove.')
+    expect(screen).toContain('mypageEdit.courtRow.')
+    expect(screen).not.toContain('mypageEdit.courtEdit.')
+    expect(screen).not.toContain('mypageEdit.courtRemove.')
   })
 })
 

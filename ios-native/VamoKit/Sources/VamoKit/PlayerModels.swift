@@ -180,6 +180,7 @@ public struct BookingDetail: Decodable, Sendable, Equatable {
         public let saveCard: SaveCard?
     }
     public let priceText: String?
+    public let coachPhoto: String?
     public let cancelLabel: String?
     public let cancelConfirm: String?
     public let calendarUrl: String?
@@ -391,19 +392,20 @@ public struct MessageThread: Decodable, Sendable, Equatable, Identifiable {
     public let unread: Int
     public let swipeLeft: String?
     public let eventDates: ThreadEventDates?
+    public let needsAction: Bool
 
     public init(id: String, kind: String, title: String, username: String? = nil, photoUrl: String? = nil, subtitle: String? = nil,
                 providerId: String? = nil, mode: String? = nil, muted: Bool = false, past: Bool = false, lastMessageAt: Date? = nil,
                 lastMessage: String? = nil, unread: Int = 0, swipeLeft: String? = nil, lastMessageMine: Bool = false, photoTiles: [ThreadPhotoTile] = [],
-                eventDates: ThreadEventDates? = nil) {
+                eventDates: ThreadEventDates? = nil, needsAction: Bool = false) {
         self.id = id; self.kind = kind; self.title = title; self.username = username; self.photoUrl = photoUrl; self.subtitle = subtitle
         self.providerId = providerId; self.mode = mode; self.muted = muted; self.past = past; self.lastMessageAt = lastMessageAt
         self.lastMessage = lastMessage; self.unread = unread; self.swipeLeft = swipeLeft
-        self.lastMessageMine = lastMessageMine; self.photoTiles = photoTiles; self.eventDates = eventDates
+        self.lastMessageMine = lastMessageMine; self.photoTiles = photoTiles; self.eventDates = eventDates; self.needsAction = needsAction
     }
 
     private enum Keys: String, CodingKey {
-        case id, kind, title, username, photoUrl, subtitle, providerId, mode, muted, past, lastMessageAt, lastMessage, lastMessageMine, photoTiles, unread, swipeLeft, eventDates
+        case id, kind, title, username, photoUrl, subtitle, providerId, mode, muted, past, lastMessageAt, lastMessage, lastMessageMine, photoTiles, unread, swipeLeft, eventDates, needsAction
     }
 
     public init(from decoder: Decoder) throws {
@@ -417,7 +419,8 @@ public struct MessageThread: Decodable, Sendable, Equatable, Identifiable {
                   swipeLeft: try? c.decodeIfPresent(String.self, forKey: .swipeLeft),
                   lastMessageMine: try c.decodeIfPresent(Bool.self, forKey: .lastMessageMine) ?? false,
                   photoTiles: try c.decodeIfPresent([ThreadPhotoTile].self, forKey: .photoTiles) ?? [],
-                  eventDates: try? c.decodeIfPresent(ThreadEventDates.self, forKey: .eventDates))
+                  eventDates: try? c.decodeIfPresent(ThreadEventDates.self, forKey: .eventDates),
+                  needsAction: try c.decodeIfPresent(Bool.self, forKey: .needsAction) ?? false)
     }
 }
 
@@ -439,22 +442,24 @@ public struct Conversation: Decodable, Sendable, Equatable {
         public let admin: Bool?
         public let nextOccurrenceSessionId: String?
         public let pairBlocked: Bool?
+        public let needsAction: Bool?
         public var displayTitle: String { kind == "offering" ? "👥 \(title)" : title }
 
-        public init(id: String, title: String, kind: String, subtitle: String? = nil, muted: Bool? = nil, coach: Bool? = nil, cantSend: String? = nil, peer: ChatPeer? = nil, notify: NotifySetting? = nil, canBlock: Bool? = nil, iBlocked: Bool? = nil, mode: String? = nil, username: String? = nil, admin: Bool? = nil, nextOccurrenceSessionId: String? = nil, pairBlocked: Bool? = nil) {
+        public init(id: String, title: String, kind: String, subtitle: String? = nil, muted: Bool? = nil, coach: Bool? = nil, cantSend: String? = nil, peer: ChatPeer? = nil, notify: NotifySetting? = nil, canBlock: Bool? = nil, iBlocked: Bool? = nil, mode: String? = nil, username: String? = nil, admin: Bool? = nil, nextOccurrenceSessionId: String? = nil, pairBlocked: Bool? = nil, needsAction: Bool? = nil) {
             self.mode = mode
             self.admin = admin
             self.id = id; self.title = title; self.kind = kind; self.subtitle = subtitle; self.muted = muted; self.coach = coach; self.cantSend = cantSend; self.peer = peer; self.notify = notify; self.canBlock = canBlock; self.iBlocked = iBlocked; self.username = username
             self.nextOccurrenceSessionId = nextOccurrenceSessionId
+            self.needsAction = needsAction
             self.pairBlocked = pairBlocked
         }
 
         public func keepingCapabilities(of known: Thread?) -> Thread {
             guard let known, known.id == id else { return self }
-            return Thread(id: id, title: title, kind: kind, subtitle: subtitle, muted: muted, coach: coach ?? known.coach, cantSend: cantSend, peer: peer ?? known.peer, notify: notify, canBlock: canBlock ?? known.canBlock, iBlocked: iBlocked ?? known.iBlocked, mode: mode, username: username, admin: admin, nextOccurrenceSessionId: nextOccurrenceSessionId ?? known.nextOccurrenceSessionId, pairBlocked: pairBlocked ?? known.pairBlocked)
+            return Thread(id: id, title: title, kind: kind, subtitle: subtitle, muted: muted, coach: coach ?? known.coach, cantSend: cantSend, peer: peer ?? known.peer, notify: notify, canBlock: canBlock ?? known.canBlock, iBlocked: iBlocked ?? known.iBlocked, mode: mode, username: username, admin: admin, nextOccurrenceSessionId: nextOccurrenceSessionId ?? known.nextOccurrenceSessionId, pairBlocked: pairBlocked ?? known.pairBlocked, needsAction: needsAction ?? known.needsAction)
         }
 
-        private enum Keys: String, CodingKey { case id, title, kind, subtitle, muted, coach, cantSend, peer, canBlock, iBlocked, mode, username, admin, nextOccurrenceSessionId, pairBlocked }
+        private enum Keys: String, CodingKey { case id, title, kind, subtitle, muted, coach, cantSend, peer, canBlock, iBlocked, mode, username, admin, nextOccurrenceSessionId, pairBlocked, needsAction }
 
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: Keys.self)
@@ -472,6 +477,7 @@ public struct Conversation: Decodable, Sendable, Equatable {
             admin = (try? c.decodeIfPresent(Bool.self, forKey: .admin)) ?? nil
             nextOccurrenceSessionId = (try? c.decodeIfPresent(String.self, forKey: .nextOccurrenceSessionId)) ?? nil
             pairBlocked = (try? c.decodeIfPresent(Bool.self, forKey: .pairBlocked)) ?? nil
+            needsAction = (try? c.decodeIfPresent(Bool.self, forKey: .needsAction)) ?? nil
             notify = try? NotifySetting(from: decoder)
             let rawMode = (try? c.decodeIfPresent(String.self, forKey: .mode)) ?? nil
             mode = rawMode == "chat" || rawMode == "announcement" ? rawMode : nil
@@ -514,6 +520,7 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
     public let updateAction: UpdateAction?
     public let secondAction: UpdateAction?
     public let updateBookingId: String?
+    public let updateInviteState: String?
     public let updateRegistrationId: String?
     public let sentViaAgent: String?
     public let personSpans: [PersonSpan]
@@ -525,13 +532,14 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
     public init(id: String, senderName: String, body: String, createdAt: Date, mine: Bool, kind: String? = nil, senderPhotoUrl: String? = nil,
                 senderShownAs: ChatShownAs? = nil, senderProfile: ChatProfileTarget? = nil, mentionSpans: [MentionSpan]? = nil, isAnnouncement: Bool = false,
                 updateKind: String? = nil, updateTitle: String? = nil, updateAction: UpdateAction? = nil, secondAction: UpdateAction? = nil,
-                updateBookingId: String? = nil, updateRegistrationId: String? = nil, sentViaAgent: String? = nil, personSpans: [PersonSpan] = [], paymentId: String? = nil) {
+                updateBookingId: String? = nil, updateInviteState: String? = nil, updateRegistrationId: String? = nil, sentViaAgent: String? = nil, personSpans: [PersonSpan] = [], paymentId: String? = nil) {
         self.id = id; self.senderName = senderName; self.body = body; self.createdAt = createdAt; self.mine = mine; self.kind = kind
         self.senderPhotoUrl = senderPhotoUrl; self.senderShownAs = senderShownAs; self.senderProfile = senderProfile
         self.mentionSpans = MentionText.isTextKind(kind) ? MentionText.validated(mentionSpans, in: body) : nil
         self.isAnnouncement = isAnnouncement && MentionText.isTextKind(kind)
         self.updateKind = updateKind; self.updateTitle = updateTitle; self.updateAction = updateAction; self.secondAction = secondAction
         self.updateBookingId = updateBookingId
+        self.updateInviteState = updateInviteState
         self.updateRegistrationId = updateRegistrationId
         self.sentViaAgent = sentViaAgent
         self.personSpans = personSpans
@@ -546,11 +554,12 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
         let action: ActionMeta?
         let secondAction: ActionMeta?
         let bookingId: String?
+        let inviteState: String?
         let registrationId: String?
         let paymentId: String?
         let personSpans: [PersonSpan]?
 
-        private enum Keys: String, CodingKey { case kind, title, action, secondAction, bookingId, registrationId, paymentId, personSpans }
+        private enum Keys: String, CodingKey { case kind, title, action, secondAction, bookingId, inviteState, registrationId, paymentId, personSpans }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: Keys.self)
@@ -559,6 +568,7 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
             action = (try? c.decodeIfPresent(ActionMeta.self, forKey: .action)) ?? nil
             secondAction = (try? c.decodeIfPresent(ActionMeta.self, forKey: .secondAction)) ?? nil
             bookingId = (try? c.decodeIfPresent(String.self, forKey: .bookingId)) ?? nil
+            inviteState = (try? c.decodeIfPresent(String.self, forKey: .inviteState)) ?? nil
             registrationId = (try? c.decodeIfPresent(String.self, forKey: .registrationId)) ?? nil
             paymentId = (try? c.decodeIfPresent(String.self, forKey: .paymentId)) ?? nil
             personSpans = (try? c.decodeIfPresent([PersonSpan].self, forKey: .personSpans)) ?? nil
@@ -609,6 +619,7 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
         updateAction = kind == "system" ? UpdateAction.make(kind: meta?.kind, title: meta?.title, label: meta?.action?.label, path: meta?.action?.path) : nil
         secondAction = kind == "system" ? UpdateAction.make(kind: meta?.kind, title: meta?.title, label: meta?.secondAction?.label, path: meta?.secondAction?.path) : nil
         updateBookingId = kind == "system" ? meta?.bookingId : nil
+        updateInviteState = kind == "system" ? meta?.inviteState : nil
         updateRegistrationId = kind == "system" ? meta?.registrationId : nil
         sentViaAgent = (try? c.decodeIfPresent(String.self, forKey: .sentVia)) ?? nil
         paymentId = kind == "system" ? meta?.paymentId : nil

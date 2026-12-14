@@ -115,10 +115,19 @@ describe('invites.targets: groups', () => {
     // Invited holds no seat: the Full clinic (Zoe invited, capacity 1) still has a free seat.
     expect(result.groups.map((g) => g.title)).toEqual(['Open clinic', 'Full clinic'])
     const group = result.groups[0]
-    expect(group).toMatchObject({ offeringId: open.offering.id, nextSessionId: open.sessionIds[0], eligible: true })
-    expect(Object.keys(group).sort()).toEqual(['eligible', 'nextSessionId', 'nextStartsAt', 'offeringId', 'subtitle', 'title'])
+    expect(group).toMatchObject({ offeringId: open.offering.id, kind: 'group', nextSessionId: open.sessionIds[0], eligible: true })
+    expect(Object.keys(group).sort()).toEqual(['eligible', 'kind', 'nextSessionId', 'nextStartsAt', 'offeringId', 'subtitle', 'title'])
     expect(new Date(group.nextStartsAt).toISOString()).toBe(group.nextStartsAt)
     expect(group.subtitle.length).toBeGreaterThan(0)
+  })
+
+  it('marks semi_private rows with kind so the client can slot the Semi-private row', async () => {
+    const coach = await coachWorld()
+    const maya = await client(coach)
+    const semi = await makeSeries(coach, { kind: 'semi_private', title: 'Semi-private drills', capacity: 4, audience: 'adults' })
+    const groups = (await targets(coach, mine(maya))).groups
+    const row = groups.find((g) => g.offeringId === semi.offering.id)
+    expect(row).toMatchObject({ kind: 'semi_private', nextSessionId: semi.sessionIds[0], eligible: true })
   })
 
   it('shows a weekly group as its weekly text and a one-time group as its date range', async () => {
