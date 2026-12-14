@@ -117,6 +117,8 @@ struct OnboardingScreen: View {
                 withAnimation { proxy.scrollTo(field, anchor: .top) }
             }
             }
+            .scrollDismissesKeyboard(.interactively)
+            .dismissKeyboardOnTapOutside()
             .sagePush()
             .navigationTitle(copy("title", "Set up your account"))
         }

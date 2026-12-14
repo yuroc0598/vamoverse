@@ -6,7 +6,7 @@ import { returnUrl } from '../../return-url'
 import { profileSlug } from '../../schemas'
 import { maybeOne, tx } from '../../db'
 import { fail } from '../../errors'
-import { requirePairNotBlocked, providerUserId, pairBlockState } from '../clients/blocks'
+import { providerUserId, pairBlockState, requirePairBookable, providerDisplayName } from '../clients/blocks'
 import { reportV3Enabled } from '../app/commands'
 import { suggestedMethod } from '../bookings/invite-texts'
 import { createCheckoutPayment, openCheckout } from '../payments/core'
@@ -87,7 +87,7 @@ export const packageCommands = {
       const sold = await tx(async (t) => {
         const pkg = await lockPackageForSale(t, packageId)
         if (!pkg || !pkg.active || pkg.deletedAt) throw fail.notFound('Package')
-        if (reportV3Enabled()) await requirePairNotBlocked(t, actor.userId, await providerUserId(t, pkg.providerId))
+        if (reportV3Enabled()) await requirePairBookable(t, actor.userId, await providerUserId(t, pkg.providerId), await providerDisplayName(t, pkg.providerId))
         if (payMethod !== 'card') {
           const how = await getPayHow(t, pkg.providerId)
           if (!how.methodChoices.some((c) => c.value === payMethod && c.allowed)) {

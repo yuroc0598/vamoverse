@@ -142,7 +142,7 @@ describe('typed update runs in a 1:1', () => {
     expect(source).toContain("m.kind === 'system' ? (\n            <li key={m.id} className=\"text-center text-xs text-emerald-pearl-readable\">")
     expect(source).toContain('rounded-[10px] bg-emerald-pearl-pearl-white px-3 py-2 text-left text-[13px] text-emerald-pearl-text-on-white')
     expect(source).toContain('entry.items.map((m) => rowOf(m))')
-    expect(source.match(/data-log="chat\.time"/g)).toHaveLength(4)
+    expect(source.match(/data-log="chat\.time"/g)).toHaveLength(5)
     expect(source.match(/className="block text-\[11px\] text-emerald-pearl-readable" data-log="chat\.time"/g)).toHaveLength(2)
     expect(source.match(/className="mt-0\.5 text-xs text-emerald-pearl-readable" data-log="chat\.time"/g)).toHaveLength(2)
   })

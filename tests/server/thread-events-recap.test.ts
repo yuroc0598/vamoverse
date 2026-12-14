@@ -62,7 +62,7 @@ describe('threadEvents recap covers every kind row-for-row', () => {
 
   it('invite+remind only: the band expands to two cards, no confirm needed', async () => {
     const w = await world()
-    await post(w, 'invite', 't1', 'coach', { family: 'Thread Fan', item: 'Junior Camp', coach: 'Thread Coach' })
+    await post(w, 'invite', 't1', 'coach', { family: 'Thread Fan', item: 'Junior Camp', coach: 'Thread Coach', who: 'you' })
     await post(w, 'payment_remind', 't1', 'coach',
       { family: 'Thread Fan', item: 'Junior Camp', coach: 'Thread Coach', amount: '$240' })
     const seen = await as(w.family)('messages.threadEvents', { threadId: w.threadId }) as unknown as {

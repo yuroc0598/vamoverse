@@ -98,6 +98,8 @@ struct PlayerPicker: View {
                 TextField(PlayerPickerModel.searchPlaceholder, text: $query)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .submitLabel(.search)
+                    .onSubmit { searchFocused = false }
             }
             .padding(.horizontal, inSheet ? 1 : 12)
             .frame(height: inSheet ? 44 : 50)
@@ -133,6 +135,7 @@ struct PlayerPicker: View {
         }
         .onChange(of: query) { _, _ in kickSearch(); reportHeight() }
         .onChange(of: serverRows) { _, _ in reportHeight() }
+        .dismissKeyboardOnTapOutside()
         .onChange(of: selected) { _, _ in reportHeight() }
     }
 

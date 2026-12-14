@@ -14,6 +14,14 @@ public enum PackPay {
         if method == "card" { return "Paid. \(coachFirst) is told." }
         return "Thanks. \(coachFirst) is told you sent \(amount)."
     }
+
+    /// Item 9: booking-refusal message. Server 403 text wins; fallback mirrors its shape.
+    public static func bookingRefusal(_ error: APIError, coach: String? = nil) -> String {
+        let server = error.plainMessage.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !server.isEmpty { return server }
+        if let coach, !coach.isEmpty { return "You can't book \(coach)." }
+        return APIError.fallbackMessage
+    }
 }
 
 public struct PaySheetQuote: Sendable, Equatable {

@@ -13,14 +13,14 @@ const GROUP_KINDS = ['group', 'semi_private']
 
 interface Viewer { userId: string; providerId?: string | null }
 
-interface RosterLine { playerId: string; name: string; guardianName: string | null; attendance: string; payment: { status: string; text: string } }
+interface RosterLine { playerId: string; name: string; guardianName: string | null; attendance: string; payment: { status: string; text: string }; photoUrl: string | null }
 
 export interface LessonView {
   role: 'coach' | 'learner'
   mayEdit: boolean
   progressAvailable: boolean
   session: { id: string; offeringId: string; kind: string; title: string; startsAt: Date; endsAt: Date; timeZone: string; dateText: string; timeText: string; court: { name: string | null; status: string } }
-  participant: { playerId: string; name: string; guardianName: string | null; attendance: 'attended' | 'confirmed' | 'no_show'; payment: { status: string; text: string } }
+  participant: { playerId: string; name: string; guardianName: string | null; attendance: 'attended' | 'confirmed' | 'no_show'; payment: { status: string; text: string }; photoUrl: string | null }
   workedOn?: FocusView
   radar?: { skill: Skill; label: string; tier: number | null; tierLabel: string }[]
   note?: string | null
@@ -105,14 +105,35 @@ export function normalizeNote(raw: string | null): string | null {
   return text
 }
 
-async function rosterOf(db: Db, row: LessonRow): Promise<RosterLine[]> {
-  const rows = await db.query<{ playerId: string; name: string; guardianName: string | null; attendance: string; paymentStatus: string; payMethod: string | null }>(
-    `SELECT b.player_id AS "playerId", b.player_name AS name, g.display_name AS "guardianName", b.status AS attendance, b.payment_status AS "paymentStatus", b.pay_method AS "payMethod"
+async function lessonParticipantPhoto(db: Db, row: LessonRow, viewer: Viewer, role: 'coach' | 'learner'): Promise<string | null> {
+  // Build 72 (12/D): the header participant's avatar — own side sees their
+  // own; the coach sees an active client's (lessons carry no photo-consent
+  // column, so the existing active-client gating applies).
+  if (role === 'coach') {
+    return (await maybeOne<{ photo: string | null }>(db, `SELECT ${COACH_PHOTO_SQL('$2', 'p')} AS photo FROM players p WHERE p.id = $1`, [row.playerId, row.providerId]))?.photo ?? null
+  }
+  return (await maybeOne<{ photo: string | null }>(db,
+    `SELECT COALESCE(p.avatar_url, (SELECT u2.avatar_url FROM users u2 WHERE u2.id = p.user_id)) AS photo FROM players p WHERE p.id = $1`, [row.playerId]))?.photo ?? null
+}
+
+async function rosterOf(db: Db, row: LessonRow, viewer: Viewer, role: 'coach' | 'learner'): Promise<RosterLine[]> {
+  // Build 72 (12/D): coach sees active-client avatars; a learner sees only
+  // their own; cross-family viewers get null (CTO ruling A).
+  // $2 stays the coach USER id: PERSON_BLOCK_SQL below matches user_blocks
+  // (user ids, not provider ids). The coach avatar lookup takes the provider
+  // id on $3; the learner own-check takes the viewer on $4.
+  const photoSql = role === 'coach'
+    ? `${COACH_PHOTO_SQL('$3', 'p')} AS "photoUrl"`
+    : `CASE WHEN p.user_id = $4 OR p.guardian_user_id = $4
+       THEN COALESCE(p.avatar_url, (SELECT u2.avatar_url FROM users u2 WHERE u2.id = p.user_id)) END AS "photoUrl"`
+  const rows = await db.query<{ playerId: string; name: string; guardianName: string | null; attendance: string; paymentStatus: string; payMethod: string | null; photoUrl: string | null }>(
+    `SELECT b.player_id AS "playerId", b.player_name AS name, g.display_name AS "guardianName", b.status AS attendance, b.payment_status AS "paymentStatus", b.pay_method AS "payMethod",
+     ${photoSql}
      FROM bookings b JOIN players p ON p.id = b.player_id LEFT JOIN users g ON g.id = p.guardian_user_id
      WHERE b.session_id = $1 AND b.status IN ${PARTICIPANT_SQL} AND p.removed_at IS NULL
        AND NOT ${PERSON_BLOCK_SQL('$2', 'COALESCE(p.guardian_user_id, p.user_id)')}
-     ORDER BY CASE b.status WHEN 'attended' THEN 0 WHEN 'confirmed' THEN 1 ELSE 2 END, b.created_at, b.id`, [row.sessionId, row.providerUserId])
-  return rows.map((r) => ({ playerId: r.playerId, name: r.name, guardianName: r.guardianName, attendance: r.attendance, payment: { status: r.paymentStatus, text: paymentLabel(r.paymentStatus, r.payMethod) } }))
+     ORDER BY CASE b.status WHEN 'attended' THEN 0 WHEN 'confirmed' THEN 1 ELSE 2 END, b.created_at, b.id`, role === 'coach' ? [row.sessionId, row.providerUserId, row.providerId] : [row.sessionId, row.providerUserId, row.providerId, viewer.userId])
+  return rows.map((r) => ({ playerId: r.playerId, name: r.name, guardianName: r.guardianName, attendance: r.attendance, payment: { status: r.paymentStatus, text: paymentLabel(r.paymentStatus, r.payMethod) }, photoUrl: r.photoUrl }))
 }
 
 export async function lessonPast(db: Db, viewer: Viewer, sessionId: string, playerId: string, now: Date = lessonNow()): Promise<LessonView> {
@@ -134,7 +155,7 @@ export async function lessonPast(db: Db, viewer: Viewer, sessionId: string, play
       ...whenTexts(row.startsAt, row.endsAt, row.timezone),
       court: { name: row.courtName, status: row.courtStatus },
     },
-    participant: { playerId: row.playerId, name: row.playerName, guardianName: row.guardianName, attendance: row.bookingStatus, payment: { status: row.paymentStatus, text: paymentLabel(row.paymentStatus, row.payMethod) } },
+    participant: { playerId: row.playerId, name: row.playerName, guardianName: row.guardianName, attendance: row.bookingStatus, payment: { status: row.paymentStatus, text: paymentLabel(row.paymentStatus, row.payMethod) }, photoUrl: await lessonParticipantPhoto(db, row, viewer, role) },
   }
   if (hitting) return base
   const skills: Skill[] = (await sessionFocus(db, [sessionId])).get(sessionId) ?? []
@@ -148,7 +169,7 @@ export async function lessonPast(db: Db, viewer: Viewer, sessionId: string, play
     ...(done ? { note: saved?.note ?? null, noteMax: NOTE_MAX } : {}),
     levels: await progressFor(db, playerId, mayEdit),
     playerTags: await bookingTags(db, row.bookingId),
-    ...(GROUP_KINDS.includes(row.kind) ? { roster: await rosterOf(db, row) } : {}),
+    ...(GROUP_KINDS.includes(row.kind) ? { roster: await rosterOf(db, row, viewer, role) } : {}),
   }
 }
 

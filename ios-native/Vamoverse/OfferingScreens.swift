@@ -298,6 +298,8 @@ struct OfferingForm<Header: View>: View {
                     .frame(maxWidth: .infinity).disabled(saving).transaction { $0.animation = nil }
             }
         }
+        .scrollDismissesKeyboard(.interactively)
+        .dismissKeyboardOnTapOutside()
         .environment(\.timeZone, coachCalendar.timeZone)
         .environment(\.calendar, coachCalendar)
         .toolbar {

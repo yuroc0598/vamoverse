@@ -25,7 +25,7 @@ describe('recap digest panel (collapsed by default, v6 toggle + info lines)', ()
 
   it('recap answer rows use the grey v6 action-card chrome with pills', () => {
     expect(inbox).toContain('.background(EP.syslineCard, in: RoundedRectangle(cornerRadius: 14))');
-    expect(inbox).toContain('tall: true, card: true)');
+    expect(inbox).toContain('tall: true, card: true, inviteState:');
   });
 
   it('server display dates parse to weekday form with nearest-past year', () => {

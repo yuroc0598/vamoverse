@@ -1,5 +1,6 @@
 import { openClaimLabel } from '@/lib/order-status-label'
 import Link from 'next/link'
+import { Avatar } from '@/components/avatar'
 import { StartThreadButton } from '@/components/start-thread-button'
 import { CheckCircle2, Clock, XCircle } from 'lucide-react'
 import { SessionDetails } from '@/components/session-details'
@@ -81,7 +82,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
       </section>
       )}
       <section className="rounded-2xl border bg-white p-6">
-        <Link href={`/p/${session.providerSlug}`} className="flex min-h-11 w-fit items-center pr-3 text-sm text-court-500 hover:underline">{session.providerName}</Link>
+        <Link href={`/p/${session.providerSlug}`} className="flex min-h-11 w-fit items-center gap-2 pr-3 text-sm text-court-500 hover:underline"><Avatar name={session.providerName} photoUrl={(detail as { coachPhoto?: string | null }).coachPhoto ?? null} size={28} />{session.providerName}</Link>
         <h2 className="mb-4 text-lg font-semibold">{session.title}</h2>
         <SessionDetails session={session} showSeats={false} priceText={detail.priceText} />
         {detail.shareText && <p className="mt-2 text-sm text-muted-foreground">{detail.shareText}</p>}

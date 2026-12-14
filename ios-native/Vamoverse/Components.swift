@@ -2,6 +2,7 @@ import EventKit
 import EventKitUI
 import AuthenticationServices
 import SwiftUI
+import UIKit
 import VamoKit
 
 struct Loaded<T: Sendable, Content: View>: View {
@@ -60,7 +61,7 @@ struct Loaded<T: Sendable, Content: View>: View {
 
 extension View {
     @MainActor
-    func perform<T>(_ session: SessionStore, _ toasts: Toasts, onError: ((APIError) -> Void)? = nil, refresh: Bool = true,
+    func perform<T>(_ session: SessionStore, _ toasts: Toasts, onError: ((APIError) -> Void)? = nil, refresh: Bool = true, resolveError: ((APIError) -> String)? = nil,
                     _ action: @MainActor () async throws(APIError) -> T) async -> T? {
         do {
             let result = try await action()
@@ -68,10 +69,82 @@ extension View {
             return result
         } catch {
             session.handle(error)
-            toasts.error(error)
+            if let resolveError { toasts.warn(resolveError(error), seconds: 6) } else { toasts.error(error) }
             onError?(error)
             return nil
         }
+    }
+}
+
+enum KeyboardDismiss {
+    static func hide() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+}
+
+extension UIResponder {
+    private static weak var vamoFirst: UIResponder?
+    static var vamoFirstResponder: UIResponder? {
+        vamoFirst = nil
+        UIApplication.shared.sendAction(#selector(vamoCapture), to: nil, from: nil, for: nil)
+        return vamoFirst
+    }
+    @objc private func vamoCapture() { UIResponder.vamoFirst = self }
+}
+
+private final class DismissTapDelegate: NSObject, UIGestureRecognizerDelegate {
+    static let shared = DismissTapDelegate()
+    private weak var touchFirstResponder: UIResponder?
+    func gestureRecognizer(_: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        var view: UIView? = touch.view
+        while let current = view {
+            if current is UITextField || current is UITextView || current is UIControl { return false }
+            view = current.superview
+        }
+        if let field = UIResponder.vamoFirstResponder as? UIView, let window = touch.window {
+            let point = touch.location(in: window)
+            if field.convert(field.bounds, to: window).contains(point) { return false }
+        }
+        guard UIResponder.vamoFirstResponder != nil else { return false }
+        touchFirstResponder = UIResponder.vamoFirstResponder
+        return true
+    }
+    @objc func fire(_: UITapGestureRecognizer) {
+        let before = touchFirstResponder
+        touchFirstResponder = nil
+        DispatchQueue.main.async {
+            guard let before, UIResponder.vamoFirstResponder === before else { return }
+            KeyboardDismiss.hide()
+        }
+    }
+}
+
+private final class DismissTapHost: UIView {
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard let window, window.gestureRecognizers?.contains(where: { $0.name == "vamo.dismiss" }) != true else { return }
+        let tap = UITapGestureRecognizer(target: DismissTapDelegate.shared, action: #selector(DismissTapDelegate.fire))
+        tap.name = "vamo.dismiss"
+        tap.cancelsTouchesInView = false
+        tap.delegate = DismissTapDelegate.shared
+        window.addGestureRecognizer(tap)
+    }
+}
+
+private struct DismissTapHostView: UIViewRepresentable {
+    func makeUIView(context: Context) -> DismissTapHost { DismissTapHost() }
+    func updateUIView(_ uiView: DismissTapHost, context: Context) {}
+}
+
+struct DismissKeyboardOnTapOutside: ViewModifier {
+    func body(content: Content) -> some View {
+        content.background(DismissTapHostView())
+    }
+}
+
+extension View {
+    func dismissKeyboardOnTapOutside() -> some View {
+        modifier(DismissKeyboardOnTapOutside())
     }
 }
 
@@ -123,6 +196,8 @@ struct ReasonSheet: View {
                     .background(.bar)
             }
             .sagePush()
+            .scrollDismissesKeyboard(.interactively)
+            .dismissKeyboardOnTapOutside()
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(keepLabel) { dismiss() } } }
             .navigationBarTitleDisplayMode(.inline)
         }

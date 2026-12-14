@@ -91,7 +91,7 @@ describe('Me: r4 light profile band and flat groups', () => {
     // r6 p.14: hairlines divide only the rows inside a group; each single-row group has none after it, and groups are 9px apart
     const lists = [...m.matchAll(/<ul class="mt-\[9px\]">(.*?)<\/ul>/g)].map((x) => x[1])
     expect(lists.length).toBe(3)
-    expect(lists.map((l) => (l.match(/<li /g) ?? []).length)).toEqual([1, 2, 1])
+    expect(lists.map((l) => (l.match(/<li /g) ?? []).length)).toEqual([2, 1, 1])
     expect(m).not.toContain('<ul aria-label=')
     expect(m).toContain('min-h-[53px]')
     expect(m).toContain('text-[15px] font-semibold')
@@ -111,9 +111,9 @@ describe('Me: r4 light profile band and flat groups', () => {
   it('each role gets its own Me root and nothing extrapolated: coach, paid hitter, player, parent', async () => {
     const rows = (m: string) => [...m.matchAll(/<a [^>]*min-h-\[53px\][^>]*href="([^"]*)"[^>]*>(?:<svg[^>]*>.*?<\/svg>)?<span[^>]*>([^<]*)<\/span>/g)].map((x) => [x[1], x[2]])
     const coach = rows(await html((await makeProvider('Alex Rivera')).userId))
-    expect(coach).toEqual([['/money', 'Money'], ['/lessons', 'Lessons'], ['/students', 'Students · 0'], ['/settings', 'Settings']])
+    expect(coach).toEqual([['/students', 'Students · 0'], ['/lessons', 'Lessons'], ['/money', 'Money'], ['/settings', 'Settings']])
     const hitter = rows(await html((await makeProvider('Sam Okafor', { coaching: false, hitting: true })).userId))
-    expect(hitter).toEqual([['/money', 'Money'], ['/hitting', 'Paid hitting'], ['/students', 'Players · 0'], ['/settings', 'Settings']])
+    expect(hitter).toEqual([['/students', 'Players · 0'], ['/hitting', 'Paid hitting'], ['/money', 'Money'], ['/settings', 'Settings']])
     const player = rows(await html((await makeUser('Maya Chen')).userId))
     expect(player).toEqual([['/money', 'Money'], ['/settings', 'Settings']])
     const dave = await makeUser('Dave Kim')

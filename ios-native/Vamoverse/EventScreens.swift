@@ -138,7 +138,10 @@ struct EventScreen: View {
                     if !page.myRegistrations.isEmpty {
                         ForEach(page.myRegistrations) { r in
                             NavigationLink(value: AppLink.registration(id: r.id, token: nil)) {
-                                Text("\(r.playerName) · \(r.optionLabel) · \(r.statusLabel ?? Labels.shared.bookingStatus(r.status))").font(.subheadline)
+                                HStack(spacing: 8) {
+                                    Avatar(name: r.playerName, photoUrl: r.photoUrl, size: 28).accessibilityHidden(true)
+                                    Text("\(r.playerName) · \(r.optionLabel) · \(r.statusLabel ?? Labels.shared.bookingStatus(r.status))").font(.subheadline)
+                                }
                             }
                         }
                     }

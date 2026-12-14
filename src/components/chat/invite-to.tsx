@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils'
 
 export interface InviteTarget { key: string; title: string; detail: string; target: { offeringId: string } | { eventId: string } }
 
-export function InviteToButton({ playerIds, targets, className, tone = 'default' }: { playerIds: string[]; targets: InviteTarget[]; className?: string; tone?: 'default' | 'emerald' }) {
+export function InviteToButton({ playerIds, targets, className, tone = 'default', label = C.title }: { playerIds: string[]; targets: InviteTarget[]; className?: string; tone?: 'default' | 'emerald'; label?: string }) {
   const [open, setOpen] = useState(false)
   const [picked, setPicked] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
@@ -37,12 +37,12 @@ export function InviteToButton({ playerIds, targets, className, tone = 'default'
   return (
     <>
       {tone === 'emerald'
-        ? <button type="button" className={cn(epButton({ surface: 'green', variant: 'secondary' }), 'min-h-9 px-3 text-sm', className)} onClick={() => { setPicked(null); setOpen(true) }} data-log="chat.inviteTo">{C.title}</button>
-        : <Button variant="outline" size="sm" className={className} onClick={() => { setPicked(null); setOpen(true) }} data-log="chat.inviteTo">{C.title}</Button>}
-      <Sheet title={C.title} open={open} onClose={close}>
+        ? <button type="button" className={cn(epButton({ surface: 'green', variant: 'secondary' }), 'min-h-9 px-3 text-sm', className)} onClick={() => { setPicked(null); setOpen(true) }} data-log="chat.inviteTo">{label}</button>
+        : <Button variant="outline" size="sm" className={className} onClick={() => { setPicked(null); setOpen(true) }} data-log="chat.inviteTo">{label}</Button>}
+      <Sheet title={label} open={open} onClose={close}>
         {targets.length ? (
           <div className="space-y-4">
-            <ul className="divide-y overflow-hidden rounded-2xl border" role="radiogroup" aria-label={C.title}>
+            <ul className="divide-y overflow-hidden rounded-2xl border" role="radiogroup" aria-label={label}>
               {targets.map((t) => (
                 <li key={t.key}>
                   <button type="button" role="radio" aria-checked={picked === t.key} onClick={() => setPicked(t.key)}

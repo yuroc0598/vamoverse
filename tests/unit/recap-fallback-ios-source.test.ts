@@ -7,7 +7,7 @@ describe('Recap band falls back to inline lines when recap is empty (231/233)', 
   it('renders the inline update lines instead of nothing when recap is empty', () => {
     expect(inbox).toContain('if events.recap.isEmpty {')
     expect(inbox).toContain('ForEach(lines) { message in fallbackLine(message) }')
-    expect(inbox).toContain('ThreadEventsSummary(events: events, lines: todayUpdates(conversation)')
+    expect(inbox).toContain('ThreadEventsSummary(events: events, needsAction: conversation.thread.needsAction ?? false, lines: todayUpdates(conversation)')
     expect(inbox).toContain('ChatMessageTime.civilDay(Date(), calendar: calendar)')
   })
 

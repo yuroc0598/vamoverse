@@ -246,6 +246,8 @@ struct PackEditorScreen: View {
         .padding(.leading, 17)
         .padding(.trailing, 17)
         .padding(.top, 8)
+        .scrollDismissesKeyboard(.interactively)
+        .dismissKeyboardOnTapOutside()
         }
         .epNavigationBar()
         .tint(EP.ink)

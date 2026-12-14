@@ -97,6 +97,7 @@ private struct EventDetailsContent: View {
             VStack(alignment: .leading, spacing: 16) {
                 header
                 detailsSection
+                attendanceRow
                 planSection
                 announcementsSection
                 playersSection
@@ -533,6 +534,31 @@ private struct EventDetailsContent: View {
     }
 
     private var cancelEventName: String { data.view.eventTitle ?? data.view.title }
+    private var dayStarted: Bool { Business.now() >= data.view.startsAt }
+
+    @ViewBuilder private var attendanceRow: some View {
+        if data.view.eventId != nil, data.view.status != "cancelled" {
+            if dayStarted, let eventId = data.view.eventId {
+                NavigationLink(value: AppLink.eventAttendance(eventId: eventId, dayId: data.view.id)) {
+                    Text("Attendance").frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(EPButtonStyle(role: .secondary))
+                .accessibilityIdentifier("eventDetails.attendance")
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    Button {} label: { Text("Attendance").frame(maxWidth: .infinity, minHeight: 44) }
+                        .buttonStyle(EPButtonStyle(role: .secondary))
+                        .disabled(true)
+                        .accessibilityIdentifier("eventDetails.attendanceLocked")
+                    Text("Attendance opens \(cancelDayLabel)")
+                        .font(.subheadline)
+                        .foregroundStyle(EP.readable)
+                        .accessibilityIdentifier("eventDetails.attendanceOpens")
+                }
+            }
+        }
+    }
+
     private var cancelDayLabel: String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")

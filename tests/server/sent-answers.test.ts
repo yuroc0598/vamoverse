@@ -20,10 +20,10 @@ describe('the provider sent line carries its answers inline', () => {
     const updateOf = async (who: typeof dave) =>
       (await as(who)('messages.read', { threadId })).messages.filter((m) => m.update).map((m) => m.update)
     expect(await updateOf(coach)).toEqual([
-      { kind: 'payment_sent', title: 'Payment', bookingId: 'bkg_answers1', registrationId: null, paymentId: null, action: { label: 'Got it', path: null }, secondAction: { label: 'Remind', path: null } },
+      { kind: 'payment_sent', title: 'Payment', bookingId: 'bkg_answers1', registrationId: null, paymentId: null, inviteState: null, action: { label: 'Got it', path: null }, secondAction: { label: 'Remind', path: null } },
     ])
     expect(await updateOf(dave)).toEqual([
-      { kind: 'payment_sent', title: 'Payment', bookingId: 'bkg_answers1', registrationId: null, paymentId: null, action: { label: 'View payment', path: '/money' }, secondAction: null },
+      { kind: 'payment_sent', title: 'Payment', bookingId: 'bkg_answers1', registrationId: null, paymentId: null, inviteState: null, action: { label: 'View payment', path: '/money' }, secondAction: null },
     ])
   })
 })

@@ -45,7 +45,7 @@ describe('Settings → Coaching (coach only)', () => {
     expect(coaching).toContain('.courtsReorder, CourtsReorderInput(courtIds: ids)')
     expect(coaching).toContain('.courtsDelete, CourtIdInput(courtId: court.id)')
     expect(coaching).toContain('Court removed.')
-    expect(coaching).toContain('NavigationLink(value: AppLink.renameCourt(id: court.id))')
+    expect(coaching).toContain('navigator.open(.renameCourt(id: court.id)')
     expect(navigator).toContain('RenameCourtScreen(courtId: id)')
     expect(coaching).toContain('Court renamed.')
     expect(coaching).toContain('static let renameTitle = "Rename court"')

@@ -48,6 +48,10 @@ export interface Thread {
   lastMessageMine: boolean
   photoTiles: ThreadPhotoTile[]
   unread: number
+  // Build 72 (4): open action in this thread for the viewer (orange dot).
+  // Read-independent: stays true while the action is open even after reading,
+  // clears when answered (status flips make the EXISTS go empty).
+  needsAction: boolean
   swipeLeft: 'delete' | 'mute' | 'unmute'
   canBlock: boolean
   iBlocked: boolean
@@ -83,6 +87,9 @@ export interface ThreadView {
   blocked: boolean
   coach: boolean
   past: boolean
+  // Build 72 (4): same open-action signal as the threads-list row, so the
+  // collapsed-run dot reads it from the read response too.
+  needsAction: boolean
   cantSend: string | null
   replyPrivately: { providerId: string; connected: boolean; coach: string } | null
   admin?: boolean
@@ -389,7 +396,10 @@ export async function listThreads(db: Db, actor: Actor, at?: Date | null): Promi
        pu.avatar_url AS "coachPhoto", du.avatar_url AS "directPhoto", ou.avatar_url AS "otherPhoto",
        ${MUTED_SQL('cm')} AS muted, ${NOTIFY_TIER_SQL('cm')} AS "notifyTier", ${MUTE_UNTIL_SQL('cm')} AS "muteUntil", ${MUTE_CHOICE_SQL('cm')} AS "muteChoice", ${at === undefined ? PAST_SQL() : PAST_SQL(`COALESCE($2::timestamptz, now())`)} AS past,
        GREATEST((SELECT count(*) FROM messages m WHERE m.conversation_id = c.id AND ((m.kind = 'text' AND m.sender_user_id <> $1) OR (m.kind = 'update' AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')}))
-          AND ${ARRIVAL_ELIGIBLE_SQL('m', 'cm')} AND m.created_at > COALESCE(cm.last_read_at, 'epoch'))::int, CASE WHEN cm.marked_unread THEN 1 ELSE 0 END) AS unread
+          AND ${ARRIVAL_ELIGIBLE_SQL('m', 'cm')} AND m.created_at > COALESCE(cm.last_read_at, 'epoch'))::int, CASE WHEN cm.marked_unread THEN 1 ELSE 0 END) AS unread,
+       EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.kind = 'update' AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')} AND (
+         ${NEEDS_ACTION_LEGS_SQL}
+       )) AS "needsAction"
      FROM conversation_members cm JOIN conversations c ON c.id = cm.conversation_id
      LEFT JOIN providers pr ON pr.id = c.provider_id LEFT JOIN users pu ON pu.id = pr.user_id LEFT JOIN users du ON du.id = c.direct_user_id
      LEFT JOIN users ou ON c.kind = 'pair' AND ou.id = CASE WHEN c.pair_user_a = $1 THEN c.pair_user_b ELSE c.pair_user_a END
@@ -572,6 +582,20 @@ export const MESSAGE_JOINS_SQL = `FROM messages m JOIN conversations c ON c.id =
 type UpdateButton = { label: string; path: string | null }
 type UpdateButtons = { action: UpdateButton | null; secondAction: UpdateButton | null }
 
+export type InviteState = 'waiting' | 'accepted' | 'declined' | 'cancelled' | null
+
+// Build 72: invite card state from the subject booking status (non-null ONLY
+// on booking-subject invite updates; null everywhere else).
+export async function inviteStateFor(db: Db, subjectType: string | null, subjectId: string | null, updateKind: string): Promise<InviteState> {
+  if (updateKind !== 'invite' || subjectType !== 'booking' || !subjectId) return null
+  const [b] = await db.query<{ status: string }>(`SELECT status FROM bookings WHERE id = $1`, [subjectId])
+  if (!b) return null
+  if (b.status === 'invited' || b.status === 'requested') return 'waiting'
+  if (b.status === 'confirmed' || b.status === 'attended') return 'accepted'
+  if (b.status === 'declined') return 'declined'
+  return 'cancelled'
+}
+
 // 6.8 syslines: optional Money focus for payment cues. Latest backing row per
 // kind (subject booking or registration); null when none — the client opens
 // Money unfocused. Refunds link payments only by booking; registration
@@ -610,10 +634,12 @@ export async function resolveUpdateButtons(db: Db, kind: ChatUpdateKind, subject
   }
   if (!subjectId) return done(fallback)
   if (subjectType === 'booking' && kind === 'invite' && subjectId) {
-    const [s] = await db.query<{ id: string }>(`SELECT session_id AS id FROM bookings WHERE id = $1`, [subjectId])
+    const [s] = await db.query<{ id: string; status: string }>(`SELECT session_id AS id, status FROM bookings WHERE id = $1`, [subjectId])
     const view = s ? { label: 'View booking', path: `/sessions/${s.id}` } : fallback
     const [row] = await db.query<{ audience: string }>(`SELECT audience FROM messages WHERE id = $1`, [messageId])
-    if (row?.audience && row.audience !== 'coach') return { action: view, secondAction: { label: 'Decline', path: null } }
+    // Build 72: Accept/Decline only while the invite is still waiting; after
+    // accept/decline/cancel the card keeps state (inviteState) with no buttons.
+    if (row?.audience && row.audience !== 'coach' && s?.status === 'invited') return { action: view, secondAction: { label: 'Decline', path: null } }
     return done(view, null)
   }
   if (subjectType === 'booking' && kind === 'booking_moved' && subjectId) {
@@ -669,6 +695,10 @@ export async function presentMessages(db: Db, actor: Actor, convo: Convo, rows: 
   await Promise.all(rows
     .filter((r) => r.kind === 'update' && r.updateKind)
     .map(async (r) => { payIds.set(r.id, await resolvePaymentId(db, r.updateKind!, r.subjectType, r.subjectId)) }))
+  const inviteStates = new Map<string, InviteState>()
+  await Promise.all(rows
+    .filter((r) => r.kind === 'update' && r.updateKind)
+    .map(async (r) => { inviteStates.set(r.id, await inviteStateFor(db, r.subjectType, r.subjectId, r.updateKind!)) }))
   // 6.8 syslines: person spans for system + update rows (direct: coach +
   // family candidates; groups: coach only). Fail-closed: ambiguous names are
   // omitted and the client renders the canonical body.
@@ -700,7 +730,7 @@ export async function presentMessages(db: Db, actor: Actor, convo: Convo, rows: 
       senderPhotoUrl: r.kind !== 'text' ? null : direct ? (faceOk(r) ? r.photoUrl : null) : memberPhoto(viewerHost, shown),
       system: r.systemKind ? { kind: r.systemKind } : null,
       update: r.kind === 'update' && r.updateKind && r.updateTitle
-        ? { kind: r.updateKind, title: r.updateTitle, bookingId: r.subjectType === 'booking' ? r.subjectId : null, registrationId: r.subjectType === 'registration' ? r.subjectId : null, paymentId: payIds.get(r.id) ?? null, ...(buttons.get(r.id) ?? { action: CHAT_UPDATE_ACTIONS[r.updateKind] ?? null, secondAction: CHAT_UPDATE_SECOND_ACTIONS[r.updateKind] ?? null }) }
+        ? { kind: r.updateKind, title: r.updateTitle, bookingId: r.subjectType === 'booking' ? r.subjectId : null, registrationId: r.subjectType === 'registration' ? r.subjectId : null, paymentId: payIds.get(r.id) ?? null, inviteState: inviteStates.get(r.id) ?? null, ...(buttons.get(r.id) ?? { action: CHAT_UPDATE_ACTIONS[r.updateKind] ?? null, secondAction: CHAT_UPDATE_SECOND_ACTIONS[r.updateKind] ?? null }) }
         : null,
       senderShownAs: r.kind === 'text' ? shownAsFor(r) : null,
       senderProfile: r.kind === 'text' && r.senderUserId && shownAsFor(r) === 'real' && faceOk(r) ? targets.get(r.senderUserId) ?? null : null,
@@ -740,6 +770,23 @@ async function nextEventDay(db: Db, eventId: string, now: Date): Promise<string 
     `SELECT id FROM event_days WHERE event_id = $1 AND status = 'scheduled' AND ends_at > $2::timestamptz ORDER BY starts_at LIMIT 1`, [eventId, now]))?.id ?? null
 }
 
+// Build 72 (4): the open-action legs, shared by the threads-list query and
+// the single-thread read (one definition; item-4 edits land here once).
+const NEEDS_ACTION_LEGS_SQL = `
+         (m.update_kind = 'invite' AND m.subject_type = 'booking' AND $1 <> pr.user_id AND EXISTS (SELECT 1 FROM bookings b WHERE b.id = m.subject_id AND b.status = 'invited' AND b.booked_by_user_id = $1))
+         OR (m.update_kind = 'booking_moved' AND m.subject_type = 'booking' AND EXISTS (SELECT 1 FROM bookings b WHERE b.id = m.subject_id AND b.moved_at IS NOT NULL AND b.move_answered_at IS NULL AND b.booked_by_user_id = $1))
+         OR (m.update_kind = 'payment_remind' AND m.subject_type = 'booking' AND EXISTS (SELECT 1 FROM bookings b WHERE b.id = m.subject_id AND b.status IN ('held','confirmed','invited') AND b.payment_status NOT IN ('paid','paid_external','credit','waived','refunded') AND b.booked_by_user_id = $1))
+         OR (m.update_kind = 'payment_remind' AND m.subject_type = 'registration' AND EXISTS (SELECT 1 FROM event_registrations r WHERE r.id = m.subject_id AND r.status IN ('held','confirmed') AND r.payment_status NOT IN ('paid','paid_external','credit','waived','refunded') AND r.booked_by_user_id = $1))
+         OR (m.update_kind = 'payment_sent' AND $1 = pr.user_id AND EXISTS (SELECT 1 FROM claim_checks cc WHERE (cc.booking_id = m.subject_id OR cc.registration_id = m.subject_id) AND cc.answered_at IS NULL))
+         OR (m.update_kind = 'payment_sent' AND m.subject_type = 'booking' AND $1 = pr.user_id AND EXISTS (SELECT 1 FROM bookings b WHERE b.id = m.subject_id AND b.payment_status NOT IN ('paid', 'paid_external', 'credit', 'waived', 'refunded')))`
+
+export async function threadNeedsAction(db: Db, userId: string, conversationId: string): Promise<boolean> {
+  const [r] = await db.query<{ action: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM messages m JOIN conversations c ON c.id = m.conversation_id LEFT JOIN providers pr ON pr.id = c.provider_id
+       WHERE m.conversation_id = $2 AND m.kind = 'update' AND ${UPDATE_VISIBLE_SQL('m', '$1', 'c', 'pr')} AND (${NEEDS_ACTION_LEGS_SQL})) AS action`, [userId, conversationId])
+  return r?.action ?? false
+}
+
 export async function threadViewOf(db: Db, actor: Actor, convo: Awaited<ReturnType<typeof requireMember>>, at?: Date | null): Promise<ThreadView> {
   const conversationId = convo.id
   const direct = oneToOne(convo.kind)
@@ -757,7 +804,7 @@ export async function threadViewOf(db: Db, actor: Actor, convo: Awaited<ReturnTy
   const kids = other && other.id !== actor.userId ? await peerChildren(db, convo, actor.userId, other.id) : []
   return {
 
-    id: convo.id, kind: convo.kind, mode: convo.mode, muted: convo.muted, notifyTier: convo.notifyTier, muteUntil: convo.muteUntil, muteChoice: convo.muteChoice, blocked, coach, past: extra.past,
+    id: convo.id, kind: convo.kind, mode: convo.mode, muted: convo.muted, notifyTier: convo.notifyTier, muteUntil: convo.muteUntil, muteChoice: convo.muteChoice, blocked, coach, past: extra.past, needsAction: await threadNeedsAction(db, actor.userId, convo.id),
     title: convo.kind === 'pair' ? other?.name ?? '' : !direct ? convo.title : coach ? extra.directName ?? convo.title : convo.coachName ?? '',
     username: peerShown ? other!.username : null,
     subtitle: (await groupSubtitles(db, [convo.id])).get(convo.id) ?? null,

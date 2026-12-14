@@ -67,6 +67,23 @@ export async function requirePairNotBlocked(db: Db, a: string, b: string): Promi
   }
 }
 
+// Build 72 (9): booking-path refusal naming the OTHER party (the coach for
+// family callers, the family for provider callers) — byte-identical to the
+// client PairBlock toast. Same blocked_pair status/shape; neutral (one kind
+// for block/report, no who-blocked-whom signal: the named party is already
+// visible to the caller in that flow).
+export async function requirePairBookable(db: Db, a: string, b: string, otherName: string): Promise<void> {
+  if (a !== b && (await eitherBlocked(db, a, b))) {
+    throw fail.forbidden(MESSAGE_COPY.cantBook.replace('{name}', otherName), { reason: 'blocked_pair' })
+  }
+}
+
+export async function providerDisplayName(db: Db, providerId: string): Promise<string> {
+  const [r] = await db.query<{ name: string }>(
+    `SELECT u.display_name AS name FROM users u JOIN providers p ON p.user_id = u.id WHERE p.id = $1`, [providerId])
+  return r?.name ?? 'your coach'
+}
+
 // CTO rule 3 (16f-7): the coach-side invite paths (bookings.invite,
 // events.inviteToOption) refuse REPORT pairs with the neutral blocked_pair,
 // while plain blocks keep requireCanReach's existing named copy. Gates on the

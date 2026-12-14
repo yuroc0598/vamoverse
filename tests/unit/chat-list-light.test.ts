@@ -204,6 +204,17 @@ describe('Avatar shapes', () => {
     expect(render({ photoUrl: PHOTO, shape: 'square', size: 56 })).toContain('border-radius:9px')
   })
 
+  it('a needs-answer thread shows the 9pt orange dot under the time, read or unread; others show none', () => {
+    const dot = html([thread({ needsAction: true })])
+    expect(dot).toContain('aria-label="Needs your answer"')
+    expect(dot).toContain('bg-[#D9730D]')
+    expect(dot.indexOf('bg-[#D9730D]')).toBeGreaterThan(dot.indexOf('2026'))
+    const read = html([thread({ needsAction: true, unread: 0 })])
+    expect(read).toContain('bg-[#D9730D]')
+    expect(read).not.toContain('bg-emerald-pearl-alert-red')
+    expect(html([thread()])).not.toContain('bg-[#D9730D]')
+  })
+
   it('only the Chat list (and its thumbnail), the Me profile band, My page and the Family kid rows opt in; every other screen keeps round avatars', async () => {
     const { readFileSync, readdirSync, statSync } = await import('fs')
     const { join } = await import('path')

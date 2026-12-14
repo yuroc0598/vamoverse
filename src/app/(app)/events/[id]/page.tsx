@@ -78,7 +78,9 @@ export default async function ManageEventPage({ params, searchParams }: { params
               <span className={day.status === 'cancelled' ? 'line-through' : ''}>{formatSessionRange(day.startsAt, day.endsAt, e.timezone)}</span>
               <span className="text-muted-foreground">
                 {day.status === 'cancelled' ? 'Cancelled' : `${day.seatsTaken} signed up`}
-                {can.canAttendance && day.status === 'scheduled' && <Link className="ml-2 underline" href={`/events/${e.id}/days/${day.id}`}>Attendance</Link>}
+                {can.canAttendance && day.status === 'scheduled' && (new Date(day.startsAt) <= now
+                  ? <Link className="ml-2 underline" href={`/events/${e.id}/days/${day.id}`}>Attendance</Link>
+                  : <span className="ml-2 text-muted-foreground">Attendance opens {new Date(day.startsAt).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: e.timezone })}</span>)}
               </span>
             </li>
           ))}

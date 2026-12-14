@@ -15,12 +15,10 @@ struct SignInView: View {
                         legal.id("signin.bottom")
                     }
                 }
-                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
-                    withAnimation { reader.scrollTo("signin.bottom", anchor: .bottom) }
-                }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
                     withAnimation { reader.scrollTo("signin.top", anchor: .top) }
                 }
+                .dismissKeyboardOnTapOutside()
             }
         }
         .background(EP.white.ignoresSafeArea())
@@ -189,6 +187,7 @@ private struct PasswordField: View {
     @Binding var text: String
     var focus: Bool = false
     var onSubmit: (@MainActor () -> Void)? = nil
+    var focusOut: (@MainActor (Bool) -> Void)? = nil
     @State private var reveal = false
     @State private var toggles = 0
     @State private var focused = false
@@ -197,7 +196,7 @@ private struct PasswordField: View {
         AuthFieldBox(label: label, focused: focused) {
             KeypadField(label: label, placeholder: "", text: $text, alignment: .natural, keyboard: .default, contentType: contentType,
                         focusOnAppear: focus || toggles > 0, capitalization: .none, autocorrect: false, identifier: identifier, secure: !reveal, onSubmit: onSubmit,
-                        isFocused: $focused)
+                        isFocused: Binding(get: { focused }, set: { focused = $0; focusOut?($0) }))
                 .id(toggles)
             Button { reveal.toggle(); toggles += 1; focused = false } label: {
                 Image(systemName: reveal ? "eye.slash" : "eye").foregroundStyle(EP.ink).frame(width: 44, height: 44)
@@ -210,6 +209,7 @@ private struct PasswordField: View {
 
 private struct CodeBoxes: View {
     @Binding var text: String
+    @State private var wantFocus = false
 
     var body: some View {
         ZStack {
@@ -224,12 +224,15 @@ private struct CodeBoxes: View {
                 }
             }
             .accessibilityHidden(true)
+            .contentShape(Rectangle())
+            .onTapGesture { wantFocus = true }
             KeypadField(label: SignInCopy.codeLabel, placeholder: "", text: $text, alignment: .natural, keyboard: .numberPad, contentType: .oneTimeCode,
-                        focusOnAppear: true, identifier: "signin.code", format: SignInFlow.normalizeCode)
-                .frame(maxWidth: .infinity, maxHeight: 53)
+                        focusOnAppear: true, identifier: "signin.code", format: SignInFlow.normalizeCode, isFocused: $wantFocus)
+                .frame(maxWidth: .infinity, minHeight: 53, maxHeight: 53)
                 .opacity(0.011)
         }
         .contentShape(Rectangle())
+        .onTapGesture { wantFocus = true }
     }
 }
 
@@ -245,6 +248,7 @@ private struct SignInPage: View {
     @State private var newPassword = ""
     @State private var phoneFocused = false
     @State private var nameFocused = false
+    @State private var focusedField: String?
     @AccessibilityFocusState private var anchored: Anchor?
 
     init(phone: String = "", topInset: CGFloat = 0, minHeight: CGFloat = 0) {
@@ -308,8 +312,14 @@ private struct SignInPage: View {
             withAnimation { stepReader.scrollTo("signin.top", anchor: .top) }
         }
         .disabled(flow.isBusy)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            if let id = focusedField { withAnimation { stepReader.scrollTo(id == "signin.passwordField" ? "signin.submit" : id, anchor: .bottom) } }
+        }
         .onChange(of: session.retainedPhone.map(formatPhone) ?? "", initial: true) { _, phone in
             if flow.phone.isEmpty, !phone.isEmpty { flow.setPhone(phone) }
+        }
+        .onChange(of: phoneFocused) { _, focused in
+            if focused { focusedField = "signin.phoneField" }
         }
         .onChange(of: flow.focusToken) { _, _ in
             phoneFocused = false
@@ -346,6 +356,7 @@ private struct SignInPage: View {
                         identifier: "signin.phone", format: formatPhone, isFocused: $phoneFocused)
                 .id(flow.focusToken)
         }
+        .id("signin.phoneField")
     }
 
     private var phoneStep: some View {
@@ -354,7 +365,8 @@ private struct SignInPage: View {
             if flow.intent == .login {
                 VStack(alignment: .leading, spacing: 0) {
                 PasswordField(label: SignInCopy.passwordLabel, identifier: "signin.password", contentType: .password, text: $password,
-                              onSubmit: { Task { await login() } })
+                              onSubmit: { Task { await login() } }, focusOut: { if $0 { focusedField = "signin.passwordField" } })
+                    .id("signin.passwordField")
                 HStack {
                     Spacer()
                     Button(SignInCopy.forgot) { switchTo(.reset) }.font(.footnote.weight(.semibold)).epText(.accent)
@@ -453,6 +465,7 @@ private struct SignInPage: View {
 
     private func login() async {
         guard let ticket = flow.beginLogin(passwordFilled: !password.isEmpty) else { return }
+        watch(ticket)
         let generation = session.signInGeneration
         let result: Result<AuthSignedIn, APIError>
         do throws(APIError) { result = .success(try await session.api.run(.authSignIn, AuthSignInInput(phone: ticket.phone, password: password))) } catch { result = .failure(error) }
@@ -472,6 +485,7 @@ private struct SignInPage: View {
     }
 
     private func deliver(_ ticket: SignInFlow.Ticket) async {
+        watch(ticket)
         let result: Result<PhoneCodeSent, APIError>
         do throws(APIError) { result = .success(try await CodeFlowGateway.send(session.api, phone: ticket.phone, intent: ticket.intent)) } catch { result = .failure(error) }
         flow.finishSend(ticket, result)
@@ -479,6 +493,7 @@ private struct SignInPage: View {
 
     private func verify() async {
         guard let ticket = flow.beginVerify(), let code = ticket.code else { return }
+        watch(ticket)
         let generation = session.signInGeneration
         let result: Result<SignInFlow.Verified, APIError>
         do throws(APIError) { result = .success(try await CodeFlowGateway.verify(session.api, phone: ticket.phone, code: code, intent: ticket.intent)) } catch { result = .failure(error) }
@@ -488,6 +503,7 @@ private struct SignInPage: View {
 
     private func complete() async {
         guard let ticket = flow.beginComplete(nameFilled: !name.trimmingCharacters(in: .whitespaces).isEmpty, passwordFilled: !newPassword.isEmpty, now: Date()), let token = ticket.token else { return }
+        watch(ticket)
         let generation = session.signInGeneration
         let result: Result<AuthSignedIn, APIError>
         do throws(APIError) { result = .success(try await CodeFlowGateway.complete(session.api, token: token, name: name.trimmingCharacters(in: .whitespaces), password: newPassword)) } catch { result = .failure(error) }
@@ -497,6 +513,13 @@ private struct SignInPage: View {
     }
 
     private func applies(_ generation: Int) -> Bool { generation == session.signInGeneration && session.phase == .signedOut }
+
+    private func watch(_ ticket: SignInFlow.Ticket) {
+        Task {
+            try? await Task.sleep(for: .seconds(30))
+            _ = flow.expireBusy()
+        }
+    }
 }
 
 struct SetPasswordScreen: View {

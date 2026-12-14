@@ -15,7 +15,7 @@ import { qrSvg } from '@/server/qr-svg'
 import { MeProfile } from './me-profile'
 
 const COACHING_ICONS: Record<string, React.ComponentType<{ className?: string }>> = { lessons: RacketIcon, hitting: GraduationCap, students: Users }
-const MAIN_ROWS = ['lessons', 'hitting', 'students']
+const MAIN_ROWS = ['students', 'lessons', 'hitting']
 
 export default async function MePage() {
   const actor = await requireOnboarded()
@@ -36,8 +36,8 @@ export default async function MePage() {
   return (
     <EmeraldPage title={ME_TABS_COPY.me}>
       <MeProfile name={account.displayName || profile?.title || actor.displayName} username={account.username} photoUrl={account.photoUrl} publicPath={publicPage?.path ?? null} qr={qr} providerShare={providerShare} />
-      {money?.path && <MeBlock><MeRow href={money.path} icon={Wallet} title={money.title} dataLog="me.money" /></MeBlock>}
       {main.length > 0 && <MeBlock>{main.map((r) => r.path && <MeRow key={r.key} href={r.path} icon={COACHING_ICONS[r.key]} title={r.title} />)}</MeBlock>}
+      {money?.path && <MeBlock><MeRow href={money.path} icon={Wallet} title={money.title} dataLog="me.money" /></MeBlock>}
       {familyRow && <MeBlock><MeRow href={familyRow.path} icon={UsersRound} title={familyRow.title} dataLog="me.family" /></MeBlock>}
       <MeBlock><MeRow href="/settings" icon={Settings} title={ME_COPY.settings} dataLog="me.settings" /></MeBlock>
     </EmeraldPage>

@@ -20,8 +20,8 @@ describe('15/113 updates-today summary + booking-recap rows', () => {
   it('renders the band between the message list and the composer for 1:1 threads with updates today', () => {
     expect(screen).toContain('@State private var threadEvents: ThreadEvents?')
     expect(screen).toContain('if DirectChat.isOneToOne(conversation.thread), let events = threadEvents, events.todayCount >= 2 {')
-    expect(screen).toContain('ThreadEventsSummary(events: events, lines:')
-    const list = screen.indexOf('ThreadEventsSummary(events: events, lines:')
+    expect(screen).toContain('ThreadEventsSummary(events: events, needsAction:')
+    const list = screen.indexOf('ThreadEventsSummary(events: events, needsAction:')
     expect(screen.indexOf('.chatThreadBackground()')).toBeLessThan(list)
     expect(list).toBeLessThan(screen.indexOf('switch DirectChat.footer(conversation.thread)'))
   })

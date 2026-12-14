@@ -30,6 +30,8 @@ struct EventInviteSearch: View {
                     .foregroundStyle(SagePaint.secondaryText)
                     .accessibilityHidden(true)
                 TextField("Invite by name or phone number", text: $query)
+                    .submitLabel(.search)
+                    .onSubmit { fieldFocused = false }
                     .accessibilityLabel("Invite players")
                     .accessibilityIdentifier("event.invite.search")
                     .autocorrectionDisabled()
@@ -132,6 +134,7 @@ struct EventInviteSearch: View {
             }
         }
         .accessibilityIdentifier("event.invite.searchBlock")
+        .dismissKeyboardOnTapOutside()
     }
 }
 

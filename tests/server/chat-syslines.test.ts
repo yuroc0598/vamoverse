@@ -208,7 +208,7 @@ describe('sysline read surfaces', () => {
     for (const m of read.messages) {
       for (const k of Object.keys(m)) expect(oldMessageKeys.has(k) || k === 'personSpans').toBe(true)
       const u = m.update as unknown as Record<string, unknown> | null
-      if (u) for (const k of Object.keys(u)) expect(oldUpdateKeys.has(k) || k === 'paymentId' || k === 'registrationId').toBe(true)
+      if (u) for (const k of Object.keys(u)) expect(oldUpdateKeys.has(k) || k === 'paymentId' || k === 'registrationId' || k === 'inviteState').toBe(true)
     }
   })
 })

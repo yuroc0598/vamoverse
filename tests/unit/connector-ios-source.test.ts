@@ -33,7 +33,7 @@ describe('Connector v4 client C1–C18', () => {
   it('shows the native Allow screen with level choice and server allow call', () => {
     expect(screens).toContain('ConnectorAllowView')
     expect(screens).toContain('agent.map(ConnectorCopy.allowTitle)')
-    expect(screens).toContain('Signing in as \\(accountName) · \\(role.title)')
+    expect(screens).toContain('Connecting as \\(accountName) · \\(role.title)')
     expect(screens).toContain('.connectAllow, ConnectAllowInput(clientKey: key, scopes: scopes)')
     expect(screens).toContain('.navigationDestination(isPresented: $showingAllow)')
     expect(screens).toContain('if next == .readWrite, error.reason == "needs_consent" { widening = true }')

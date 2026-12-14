@@ -103,6 +103,29 @@ public struct MeLayout: Sendable, Equatable {
         settings = SettingsLayout(page, placed: seen)
     }
 
+    /// Build-72 Me order: Students · Lessons · Hitting · Money · (rest) — family/progress/settings keep their slots.
+    public static func meRowRank(_ key: String) -> Int {
+        switch key {
+        case "share": -1
+        case "players", "students": 0
+        case "lessons": 1
+        case "hitting": 2
+        case "money": 3
+        default: 4
+        }
+    }
+
+    public static let coachingKeys: Set<String> = ["students", "players", "lessons", "hitting"]
+
+    /// Stable row-key order for a Me page: reshuffles ONLY when a coaching row is present,
+    /// otherwise returns the server order untouched (family/player/non-provider pages).
+    public static func orderedRowKeys(_ keys: [String]) -> [String] {
+        guard keys.contains(where: { coachingKeys.contains($0) }) else { return keys }
+        return keys.enumerated()
+            .sorted { (meRowRank($0.element), $0.offset) < (meRowRank($1.element), $1.offset) }
+            .map(\.element)
+    }
+
     public var rootBlocks: [Block] {
         func rank(_ block: Block) -> Int {
             switch block.key {

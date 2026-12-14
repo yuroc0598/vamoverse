@@ -140,6 +140,8 @@ struct EventSignUpSheet: View {
                 }
             }
             .sagePush()
+            .scrollDismissesKeyboard(.interactively)
+            .dismissKeyboardOnTapOutside()
             .navigationTitle(page.event.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
@@ -185,8 +187,9 @@ struct EventSignUpSheet: View {
         return Button {
             if on { playerIds.removeAll { $0 == m.playerId } } else { playerIds.append(m.playerId) }
         } label: {
-            HStack {
+            HStack(spacing: 8) {
                 Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? Color.accentColor : Color.secondary)
+                Avatar(name: m.displayName, photoUrl: m.player.photoUrl, size: 28).accessibilityHidden(true)
                 Text(taken ? "\(name) · \(m.attendText ?? "Already signed up")" : name).foregroundStyle(taken ? .secondary : .primary)
                 Spacer()
             }
@@ -263,6 +266,7 @@ struct EventSignUpSheet: View {
     private func submit() {
         guard let photoConsent else { return }
         let waiver = page.waiver.map { RegisterInput.Waiver(waiverId: $0.id, signatureName: signature.trimmingCharacters(in: .whitespaces)) }
+        let hostFirst = page.hosts.first?.name.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let input = RegisterInput(eventId: page.event.id, requestId: requestId, method: free ? nil : payWith?.method, photoConsent: photoConsent, waiver: waiver, entries: entries)
         if usesPaySheet {
             let names = ListFormatter.localizedString(byJoining: members.map(\.displayName))
@@ -280,7 +284,7 @@ struct EventSignUpSheet: View {
                 done(result)
             } catch {
                 session.handle(error)
-                toasts.error(error)
+                toasts.warn(PackPay.bookingRefusal(error, coach: hostFirst), seconds: 6)
                 if error.reason == "waiver_outdated" { await refresh() }
                 if error.reason == "rating_or_tier_missing", let player = members.first(where: { $0.playerId == error.detail("playerId") })?.player ?? members.first(where: \.needsRatingOrTier)?.player {
                     addingLevel = player
@@ -331,7 +335,17 @@ struct RegistrationScreen: View {
                         }
                         .accessibilityIdentifier("registration.movedTo")
                     }
-                    Text("\(d.registration.playerName) · \(d.groupLine ?? d.registration.optionLabel)").font(.subheadline)
+                    HStack(spacing: 8) {
+                        Avatar(name: d.registration.playerName, photoUrl: d.playerPhotoUrl, size: 24).accessibilityHidden(true)
+                        Text("\(d.registration.playerName) · \(d.groupLine ?? d.registration.optionLabel)").font(.subheadline)
+                    }
+if let partner = d.partnerName {
+                        HStack(spacing: 8) {
+                            Avatar(name: partner, photoUrl: d.partnerPhotoUrl, size: 24).accessibilityHidden(true)
+                            Text(partner).font(.subheadline)
+                        }
+                        .accessibilityIdentifier("registration.partner")
+                    }
                     if d.registration.paymentStatus == "paid_external" {
                         Text(Labels.shared.paymentLabel(d.registration.paymentStatus, method: d.registration.payMethod)).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                             .accessibilityIdentifier("registration.payment")
@@ -823,6 +837,7 @@ struct EventAttendanceScreen: View {
                     if data.rows.isEmpty { Text("No one is signed up for this day.").font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
                     ForEach(data.rows) { row in
                         HStack {
+                            Avatar(name: row.playerName, photoUrl: row.photoUrl, size: 28)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(row.playerName)
                                 if row.noPhotos { StatusBadge(text: Labels.shared.photoNo, variant: "warning") }

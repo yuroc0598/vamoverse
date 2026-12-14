@@ -1625,7 +1625,7 @@ export async function seedJuniorCampInvite(): Promise<{ eventId: string; registr
   const posted = await tx(async (t) => postUpdate(t, {
     kind: 'invite', eventKey: `invite:${registrationId}:invited`, actor: 'coach',
     target: { direct: { providerId: a.id, familyUserId: dave.userId } },
-    params: { family: 'Dave', item: 'Junior Camp for Leo', coach: 'Alex' },
+    params: { family: 'Dave', item: 'Junior Camp for Leo', coach: 'Alex', who: 'you' },
     subject: { type: 'registration', id: registrationId },
   }))
   if (posted.posted.length === 0 && posted.skipped === 'no_thread') {

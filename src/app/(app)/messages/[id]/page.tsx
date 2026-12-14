@@ -17,6 +17,8 @@ import { ThreadSurface } from '@/components/chat/thread-surface'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
 import type { PinPage } from '@/lib/group-pins'
 import { projectedSpans } from '@/lib/mentions'
+import { formatMoney } from '@/lib/format'
+import type { InviteCardData, InviteState } from '@/components/chat/invite-card'
 import { EP_THREAD_FRAME, EP_THREAD_SHEET } from '@/lib/thread-frame'
 import { chatBoundaryOf } from '@/server/auth/chat-boundary'
 import { resolveAuth } from '@/server/auth/session'
@@ -38,6 +40,27 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
   const details = group && !hit ? await run('messages.groupDetails', { threadId: id }).catch(() => null) : null
   const pinPage: PinPage | null = details ? { items: details.pins.items.map((p) => ({ ...p, sentAt: new Date(p.sentAt).toISOString() })) as PinPage['items'], next: details.pins.next } : null
   const zone = await viewerTimeZone()
+  const inviteCards = new Map<string, InviteCardData>()
+  await Promise.all(messages.map(async (m) => {
+    const u = (m as { update?: { kind?: string; bookingId?: string | null } | null }).update
+    if (!u || u.kind !== 'invite' || !u.bookingId) return
+    const detail = await run('bookings.get', { bookingId: u.bookingId, token: null }).catch(() => null) as unknown as {
+      booking: { priceCents: number; playerName: string }; session: { title: string; startsAt: Date; endsAt: Date; timezone: string; id: string; locationName: string | null }
+    } | null
+    if (!detail) return
+    const start = new Date(detail.session.startsAt)
+    const end = new Date(detail.session.endsAt)
+    const day = start.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: detail.session.timezone })
+    const time = (d: Date) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: detail.session.timezone }).replace(':00 ', ' ')
+    inviteCards.set(m.id, {
+      title: detail.session.title,
+      when: `${day} · ${time(start)}–${time(end)}`,
+      place: detail.session.locationName,
+      price: detail.booking.priceCents > 0 ? formatMoney(detail.booking.priceCents) : 'Free',
+      inviteeFirst: detail.booking.playerName.trim().split(/\s+/)[0] ?? detail.booking.playerName,
+      sessionId: detail.session.id,
+    })
+  }))
   const coachTools = thread.bookThemIn && actor.providerId
   const targets = coachTools ? await inviteTargets(actor as ProviderActor) : []
   const directTap = resolveTap({ shownAs: thread.peer?.shownAs, profile: thread.blocked ? null : thread.peer?.profile, name: thread.peer?.label ?? thread.title, from: `/messages/${thread.id}` })
@@ -71,8 +94,8 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
         <div data-ep-sheet className={EP_THREAD_SHEET}>
         {group && <PinBar timeZone={zone} />}
         <Conversation threadId={thread.id} chatBoundary={chatBoundary} group={group} zone={zone} jump={jumped ? { anchorId: jumped.anchorId } : null} initialDraft={draft?.slice(0, 2000) ?? ''}
-          cantSend={thread.cantSend} replyPrivately={thread.replyPrivately ? { providerId: thread.replyPrivately.providerId, coach: thread.replyPrivately.coach.split(' ')[0] } : null}
-          initial={messages.map((m) => ({ id: m.id, kind: m.kind, senderName: m.senderName, senderPhotoUrl: m.senderPhotoUrl, body: m.body, createdAt: new Date(m.createdAt).toISOString(), mine: m.mine, fromCoach: m.fromCoach, senderShownAs: m.senderShownAs, senderProfile: m.senderProfile, updateAction: m.update?.action ?? null, update: m.update ? { kind: m.update.kind, title: m.update.title, bookingId: m.update.bookingId, registrationId: m.update.registrationId } : null, mentionSpans: projectedSpans(m), ...(m.isAnnouncement ? { isAnnouncement: true as const } : {}) }))} />
+          cantSend={thread.cantSend} coachView={thread.coach} replyPrivately={thread.replyPrivately ? { providerId: thread.replyPrivately.providerId, coach: thread.replyPrivately.coach.split(' ')[0] } : null}
+          initial={messages.map((m) => ({ id: m.id, kind: m.kind, senderName: m.senderName, senderPhotoUrl: m.senderPhotoUrl, body: m.body, createdAt: new Date(m.createdAt).toISOString(), mine: m.mine, fromCoach: m.fromCoach, senderShownAs: m.senderShownAs, senderProfile: m.senderProfile, updateAction: m.update?.action ?? null, update: m.update ? { kind: m.update.kind, title: m.update.title, bookingId: m.update.bookingId, registrationId: m.update.registrationId, inviteState: ((m.update as { inviteState?: InviteState | null }).inviteState ?? null) as InviteState | null, card: inviteCards.get(m.id) ?? null } : null, mentionSpans: projectedSpans(m), ...(m.isAnnouncement ? { isAnnouncement: true as const } : {}) }))} />
         </div>
       </ThreadSurface>
       </PinsProvider>

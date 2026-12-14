@@ -68,6 +68,8 @@ export function ChatList({ threads, requests, timeZone, view, title, actions, pi
         : { key: 'unmute', label: CHAT_LABELS.unmute, run: () => run(t.id, () => call('messages.mute', { threadId: t.id, muted: false }), C.unmuted) },
   })
 
+  // Item 4: BE1 needsAction bank populates Thread.needsAction; absent = false.
+  const needsAnswer = (t: Thread): boolean => (t as { needsAction?: boolean }).needsAction === true
   const threadRow = (t: Thread) => {
     const line = t.lastMessage ? `${t.lastMessageMine ? C.mePrefix : ''}${t.lastMessage}` : null
     const eventDates = !found && t.kind === 'event' && t.eventDates ? chatEventDates(t.eventDates) : null
@@ -85,6 +87,7 @@ export function ChatList({ threads, requests, timeZone, view, title, actions, pi
           </span>
           <span className={cn('flex shrink-0 flex-col items-end gap-1 self-stretch text-[11px] tabular-nums', EP.text.secondary)}>
             {eventDates ? <span className="max-w-[8.5rem] whitespace-normal text-right">{eventDates}</span> : t.lastMessageAt && <span>{chatTime(t.lastMessageAt, timeZone)}</span>}
+            {needsAnswer(t) && <span role="img" aria-label="Needs your answer" className="mt-1 block h-[9px] w-[9px] rounded-full bg-[#D9730D]" />}
             {t.muted && <BellOff className="h-[13px] w-[13px]" aria-label={C.mutedLabel} role="img" />}
           </span>
         </Link>

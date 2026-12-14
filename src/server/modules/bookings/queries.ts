@@ -74,6 +74,7 @@ export interface BookingDetail {
   summaryText: string | null
   seriesWaiting: SeriesWaiting | null
   priceText: string | null
+  coachPhoto: string | null
   shareText: string | null
   suggestedMethod: PayMethod | null
   cancelConfirm: string | null
@@ -193,9 +194,11 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
   const orderStatus = await orderStatusFor(db, actor, { kind: 'booking', id: booking.id }, access === 'provider' ? 'receive' : 'pay')
   const headline = closedTogether ? { ...bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText, requestText, cardDueCents, orCard, failedAt, owedCents: leftCents || null }), title: closedTogether } : bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText, requestText, cardDueCents, orCard, failedAt, owedCents: leftCents || null })
   const confirmationTitle = await confirmationTitleFor(db, actor, { booking, session: session!, access, headline, grouped: Boolean(closedTogether || booked.summaryText || order), claimOpen: openClaimLabel(orderStatus) !== null })
+  const [coachAvatar] = await db.query<{ photo: string | null }>(`SELECT avatar_url AS photo FROM users WHERE id = $1`, [session!.providerUserId])
   return {
     order,
     orderStatus,
+    coachPhoto: coachAvatar?.photo ?? null,
     focus: hitting ? null : focusView((await sessionFocus(db, [booking.sessionId])).get(booking.sessionId) ?? []),
     tags: hitting ? null : { ...focusView(await bookingTags(db, booking.id)), canEdit: access === 'owner' && LIVE_BOOKING_SQL.includes(`'${booking.status}'`) },
     prepaidLessonsLeft: access === 'owner' && actor.userId === booking.bookedByUserId && canUsePrepaidForBooking(booking, session!)

@@ -253,7 +253,7 @@ private struct RosterList: View {
     }
 
     private func admit(_ e: RosterEntry) async {
-        if let result = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.bookingsAdmit, BookingInput(bookingId: e.bookingId)) }) {
+        if let result = await perform(store, toasts, resolveError: { PackPay.bookingRefusal($0) }, { () async throws(APIError) in try await store.api.run(.bookingsAdmit, BookingInput(bookingId: e.bookingId)) }) {
             toasts.success(result.message)
         }
         await reload()
@@ -424,6 +424,8 @@ private struct CompactSessionContent: View {
             }
             }
         }
+        .scrollDismissesKeyboard(.interactively)
+        .dismissKeyboardOnTapOutside()
         .epNavigationBar()
         .alert(alert ?? "", isPresented: Binding { alert != nil } set: { if !$0 { alert = nil } }) { Button("OK") {} }
     }

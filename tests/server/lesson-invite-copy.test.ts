@@ -23,3 +23,21 @@ describe('lesson invite copy (257c)', () => {
     expect(coach).toContain('You invited Emma to a private lesson Thu at 7 PM.')
   })
 })
+
+describe('junior named-offering invite copy (build 72 frames 2f)', () => {
+  it('names the kid and the lesson title on both sides', async () => {
+    const { postInviteUpdate } = await import('@/server/modules/bookings/booking-updates')
+    const { db } = await import('@/server/db')
+    const alex = await makeProvider('Alex Rivera')
+    const dave = await makeUser('Dave Kim')
+    const kidId = (await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-03-01', guardianConsent: true, level: { tier: 'green_ball' } }) as unknown as { id: string }).id
+    await as(dave)('clients.join', { code: await inviteCode(alex) })
+    const { threadId } = await as(dave)('messages.start', { providerId: alex.providerId })
+    const lite = { id: 'bkg_copy1', providerId: alex.providerId, playerId: kidId, playerName: 'Noah Kim', bookedByUserId: dave.userId }
+    const sess = { providerId: alex.providerId, providerName: 'Alex Rivera', kind: 'group' as const, title: 'Cardio Tennis', startsAt: new Date('2026-12-09T14:00:00Z'), timezone: 'America/Los_Angeles' }
+    await postInviteUpdate(db, lite, sess)
+    const bodies = (who: typeof dave) => (as(who)('messages.read', { threadId }) as Promise<{ messages: { kind: string; body: string }[] }>).then((r) => r.messages.filter((m) => m.kind === 'system').map((m) => m.body))
+    expect(await bodies(dave)).toContain('Alex invited Noah to Cardio Tennis.')
+    expect(await bodies(alex)).toContain('You invited Noah to Cardio Tennis.')
+  })
+})
