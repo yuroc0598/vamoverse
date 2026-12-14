@@ -459,7 +459,7 @@ private struct EventManageContent: View {
                 }
             }
             if can.canManageHosts {
-                FormField("Invite a co-host by email or mobile", text: $inviteContact, prompt: "name@example.com or (415) 555-0100", keyboard: .emailAddress, capitalization: .none, autocorrect: false)
+                FormField("Invite a co-host by email or mobile", text: $inviteContact, prompt: "name@example.com or (555) 010-0123", keyboard: .emailAddress, capitalization: .none, autocorrect: false)
                 Button("Invite co-host") { Task { await invite() } }.disabled(inviteContact.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         } header: { SageCopy {

@@ -41,7 +41,7 @@ describe('capability fail-closed (off/fail/unset render 6.5)', () => {
     const agenda = app('CalendarAgendaViews.swift');
     expect(agenda).toContain('let id = item.link.dayId ?? item.link.sessionId')
     expect(agenda).toContain('return .manageSession(id: id)')
-    expect(agenda).toContain('if capabilities.enabled(.eventDetails), item.link.eventId != nil,')
+    expect(agenda).toContain('if session.account?.isProvider == true, capabilities.enabled(.eventDetails), item.link.eventId != nil,')
   });
   it('management routes stay on the old screens in both states (6.5 parity)', () => {
     expect(nav).toContain('case .eventDay(let eventId, let dayId): EventDayScreen(eventId: eventId, dayId: dayId)')

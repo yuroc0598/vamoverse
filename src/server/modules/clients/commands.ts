@@ -140,7 +140,7 @@ export const clientCommands = {
     mutates: true,
     input: z.object({
       contacts: z.array(contactRow).min(1).max(500).optional(),
-      text: z.string().max(100_000).optional().describe('Pasted lines like "Maya Chen, maya@example.com" or "Sam Lee, (415) 555-0100"'),
+      text: z.string().max(100_000).optional().describe('Pasted lines like "Maya Chen, maya@example.com" or "Sam Lee, (555) 010-0123"'),
     }).refine((v) => (v.contacts === undefined) !== (v.text === undefined), 'Send either contacts or text.'),
     run: ({ actor, db }, { contacts, text }) => (text !== undefined ? importInviteText(db, actor.providerId, text) : importInvites(db, actor.providerId, contacts!)),
   }),

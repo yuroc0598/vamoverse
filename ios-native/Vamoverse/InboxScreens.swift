@@ -72,9 +72,7 @@ struct MessagesScreen: View {
             if !showRequests && !showInvitations { handoff.cancel() }
         }
         .navigationDestination(isPresented: $showNewMessage) { NewMessageScreen(onBack: { showNewMessage = false }) { threadId in open(threadId, closing: $showNewMessage) }.sagePush() }
-#if VAMO_FIXTURE_CLOCK
         .navigationDestination(isPresented: $showConnectors) { ConnectorPage().sagePush() }
-#endif
         .navigationDestination(isPresented: $showNewGroup) {
             NewGroupScreen(scope: NewGroupScope.live(userId: session.account?.userId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration),
                            opened: { threadId in open(threadId, closing: $showNewGroup) },
