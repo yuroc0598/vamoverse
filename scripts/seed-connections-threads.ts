@@ -111,12 +111,27 @@ export async function seedDirectUpdateStrip(): Promise<{ threadId: string; poste
     return s.id as string
   }
   const first = await mk('2026-12-05', '10:00')
-  await runAs(maya)('bookings.create', { sessionId: first, method: 'cash' })
+  const b1 = await runAs(maya)('bookings.create', { sessionId: first, method: 'cash' }) as { booking: { id: string } }
   await runAs(alex)('sessions.move', { sessionId: first, startTime: '12:00' })
   const second = await mk('2026-12-06', '10:00')
-  await runAs(maya)('bookings.create', { sessionId: second, method: 'cash' })
+  const b2 = await runAs(maya)('bookings.create', { sessionId: second, method: 'cash' }) as { booking: { id: string } }
   await runAs(alex)('sessions.cancel', { sessionId: second })
-  await db.query(`UPDATE messages SET created_at = $2 WHERE conversation_id = $1 AND kind = 'update'`, [threadId, businessNow()])
+  // Historical strip: the actions read as an old thread (fixture today is Dec 1),
+  // so stagger the strip's OWN updates across Nov 29-30 in action (id) order
+  // instead of piling them onto fixture-now. Scoped to the two strip bookings so
+  // the thread's payment_remind (todayCount/recap pin) is never re-stamped.
+  // Fixed stamps: reruns converge on the same values.
+  const STRIP_STAMPS = ['2026-11-29T18:05:00.000Z', '2026-11-29T20:05:00.000Z', '2026-11-30T18:05:00.000Z', '2026-11-30T18:20:00.000Z']
+  // One stamp per update EVENT (both audience rows share the event_key), in
+  // action order: coach + others rows of the same update stay identical.
+  const strip = await db.query<{ key: string }>(
+    `SELECT event_key AS key FROM messages WHERE conversation_id = $1 AND kind = 'update' AND subject_id = ANY($2)
+     GROUP BY event_key ORDER BY min(id)`,
+    [threadId, [b1.booking.id, b2.booking.id]])
+  for (const [i, m] of strip.entries()) {
+    const at = STRIP_STAMPS[i] ?? new Date(Date.parse(STRIP_STAMPS[STRIP_STAMPS.length - 1]) + (i - STRIP_STAMPS.length + 1) * 900_000).toISOString()
+    await db.query(`UPDATE messages SET created_at = $2 WHERE event_key = $1`, [m.key, at])
+  }
   const kinds = (await db.query<{ kind: string }>(
     `SELECT DISTINCT update_kind AS kind FROM messages WHERE conversation_id = $1 AND kind = 'update'`, [threadId])).map((r) => r.kind)
   return { threadId, posted: 1, kinds }

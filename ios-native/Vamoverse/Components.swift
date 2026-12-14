@@ -109,6 +109,9 @@ private final class DismissTapDelegate: NSObject, UIGestureRecognizerDelegate {
         touchFirstResponder = UIResponder.vamoFirstResponder
         return true
     }
+    func gestureRecognizer(_: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith _: UIGestureRecognizer) -> Bool {
+        true
+    }
     @objc func fire(_: UITapGestureRecognizer) {
         let before = touchFirstResponder
         touchFirstResponder = nil

@@ -117,6 +117,25 @@ describe('connect.*', () => {
       .rejects.toMatchObject({ details: { reason: 'invalid_client' } })
   })
 
+  it('allows, lists, narrows and disconnects with oauthClient completely empty', async () => {
+    on()
+    const maya = await makeUser('Maya Chen')
+    expect(await db.query(`SELECT count(*)::int AS n FROM "oauthClient"`)).toEqual([{ n: 0 }])
+    const done = await as(maya)('connect.allow', { clientKey: 'claude', scopes: ['read', 'write'] })
+    expect(done).toMatchObject({ preApproved: true, clientId: 'claude', clientName: 'Claude', scopes: ['read', 'write'] })
+    expect(done.expiresAt).toBeInstanceOf(Date)
+    const mine = await as(maya)('connect.list', {})
+    expect(mine.grants).toHaveLength(1)
+    expect(mine.grants[0]).toMatchObject({ clientId: 'claude', clientName: 'Claude', state: 'preapproved', lastUsedAt: null })
+    await seedGrant(maya.userId, 'claude', 'Claude', ['read', 'write'])
+    const narrowed = await as(maya)('connect.updateScopes', { clientId: 'claude', scopes: ['read'] })
+    expect(narrowed.grant.scopes).toEqual(['read'])
+    expect(await as(maya)('connect.revoke', { clientId: 'claude' })).toEqual({ revoked: true })
+    expect(await as(maya)('connect.list', {})).toEqual({ grants: [] })
+    await expect(allowConnectGrant(db, maya.userId, 'ghost', ['read']))
+      .rejects.toMatchObject({ details: { reason: 'invalid_client' } })
+  })
+
   it('expires unused pre-approvals back under Add', async () => {
     on()
     const maya = await makeUser('Maya Chen')

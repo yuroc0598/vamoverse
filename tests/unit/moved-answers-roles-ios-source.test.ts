@@ -11,7 +11,7 @@ describe('Moved answers render for every viewer role (P1)', () => {
     expect(inbox).toContain('case (ChatRowCopy.bookingMovedKind, true):')
     expect(inbox).toContain('bookingsCancel, UpdateAnswerInput(bookingId: bookingId)')
     expect(inbox).toContain('UpdateAnswerButtons(kind: message.updateKind, bookingId: message.updateBookingId')
-    expect(inbox).toContain('UpdateAnswerButtons(kind: row.kind, bookingId: row.bookingId')
+    expect(inbox).toContain('isOwnInvite: coachSide')
   })
 
   it('keys answers off kind and null-path only, with no viewer or role gate', () => {

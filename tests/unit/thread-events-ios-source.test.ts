@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest'
 const inbox = readFileSync('ios-native/Vamoverse/InboxScreens.swift', 'utf8')
 const commands = readFileSync('ios-native/VamoKit/Sources/VamoKit/PlayerCommands.swift', 'utf8')
 const screen = inbox.slice(inbox.indexOf('struct ConversationScreen'), inbox.indexOf('private enum GroupSettingsPush'))
-const summary = inbox.slice(inbox.indexOf('private struct ThreadEventsSummary'), inbox.indexOf('struct ConversationScreen'))
 
 describe('15/113 updates-today summary + booking-recap rows', () => {
   it('declares the threadEvents read exactly on the agreed contract', () => {
@@ -17,21 +16,21 @@ describe('15/113 updates-today summary + booking-recap rows', () => {
     expect(commands).toContain('public static var messagesThreadEvents: Self { .init("messages.threadEvents") }')
   })
 
-  it('renders the band between the message list and the composer for 1:1 threads with updates today', () => {
+  it('renders no band between the message list and the composer; the single in-thread run carries today updates', () => {
     expect(screen).toContain('@State private var threadEvents: ThreadEvents?')
-    expect(screen).toContain('if DirectChat.isOneToOne(conversation.thread), let events = threadEvents, events.todayCount >= 2 {')
-    expect(screen).toContain('ThreadEventsSummary(events: events, needsAction:')
-    const list = screen.indexOf('ThreadEventsSummary(events: events, needsAction:')
-    expect(screen.indexOf('.chatThreadBackground()')).toBeLessThan(list)
-    expect(list).toBeLessThan(screen.indexOf('switch DirectChat.footer(conversation.thread)'))
+    expect(screen).not.toContain('ThreadEventsSummary')
+    expect(screen).not.toContain('conversation.updatesToggle')
+    expect(screen).toContain('directRow($0, threadKind: conversation.thread.kind).id($0.id)')
+    expect(screen).toContain('UpdateRuns.label(count: run.messages.count')
+    expect(screen).toContain('.accessibilityIdentifier("conversation.updates")')
+    expect(screen).toContain('switch DirectChat.footer(conversation.thread)')
   })
 
-  it('keeps the band display-only with the agreed copy and identifiers', () => {
-    expect(summary).toContain('Text(collapsed ? UpdateRuns.label(count: recapCount, day: recapDay')
-    expect(summary).toContain('.accessibilityIdentifier("conversation.updatesToggle")')
-    expect(summary).toContain('.accessibilityIdentifier("conversation.recap.\\(row.id)")')
-    expect(summary).toContain('UpdateRuns.label(count: recapCount, day: recapDay')
-    expect(summary).not.toMatch(/NavigationLink|onTapGesture/)
+  it('keeps update identity on the in-thread run with the agreed copy and identifiers', () => {
+    expect(screen).toContain('UpdateRuns.label(count: run.messages.count')
+    expect(screen).toContain('.accessibilityIdentifier("conversation.updates")')
+    expect(screen).not.toContain('conversation.updatesToggle')
+    expect(screen).not.toContain('conversation.recap.\\(row.id)')
     expect(screen).toContain('try? await session.api.run(.messagesThreadEvents, ThreadEventsInput(threadId: threadId))')
   })
 })

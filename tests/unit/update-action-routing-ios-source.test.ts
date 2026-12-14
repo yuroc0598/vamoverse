@@ -12,8 +12,9 @@ describe('update-action routing by viewer side (P1)', () => {
   })
   it('every tap site passes the thread viewer side', () => {
     expect(inbox).toContain('private var coachSide: Bool { (session.account?.isProvider ?? false) && conversation?.thread.coach == true }')
-    expect(inbox).toContain('ChatRowCopy.recapLink(action, coachSide: coachSide, focus: ChatRowCopy.focusRef(row))')
+    expect(inbox).toContain('ChatRowCopy.recapLink($0, coachSide: coachSide, focus: ChatRowCopy.focusRef(message))')
     expect(inbox).toContain('ChatRowCopy.actionLink(message, coachSide: coachSide)')
-    expect(inbox).toContain('coachSide: coachSide, openLine:')
+    expect(inbox).toContain('activateUpdate(message.id, expecting:')
+    expect(inbox).not.toContain('openLine')
   })
 })

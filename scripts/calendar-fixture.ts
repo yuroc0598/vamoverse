@@ -1628,6 +1628,11 @@ export async function seedJuniorCampInvite(): Promise<{ eventId: string; registr
     params: { family: 'Dave', item: 'Junior Camp for Leo', coach: 'Alex', who: 'you' },
     subject: { type: 'registration', id: registrationId },
   }))
+  // Historical invite: stamp the post back to Nov 29 so the thread reads as an
+  // old invite instead of piling onto the seed-run day. Keyed by event_key (the
+  // post's own dedup key): fixed value, so reruns converge and nothing else moves.
+  await db.query(`UPDATE messages SET created_at = '2026-11-29T17:05:00.000Z' WHERE event_key = $1`,
+    [`invite:${registrationId}:invited`])
   if (posted.posted.length === 0 && posted.skipped === 'no_thread') {
     throw new Error('Camp-invite fixture stopped: the Dave↔Alex direct thread is missing.')
   }
@@ -1780,6 +1785,11 @@ export async function seedCoachMovedLesson(): Promise<{ sessionId: string; booki
         startsAt: new Date(times.starts), timezone: 'America/Los_Angeles' } as Parameters<typeof postBookingMovedUpdate>[2],
       new Date(times.movedFrom ?? (check.from as string)))
   })
+  // Historical move: the Dec-1 lesson's move was announced the day before, so stamp
+  // the update to Nov 30 instead of the seed-run day. Scoped to this booking's moved
+  // update: fixed value, reruns converge, other threads untouched.
+  await db.query(`UPDATE messages SET created_at = '2026-11-30T23:00:00.000Z'
+    WHERE subject_id = $1 AND update_kind = 'booking_moved'`, [booking.id])
   return { sessionId: session.id, bookingId: booking.id }
 }
 

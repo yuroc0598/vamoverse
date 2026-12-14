@@ -12,7 +12,7 @@ describe('Strip collapsed row uses short labels, not titles', () => {
     expect(rows).toContain('case "booking_confirmed": return "lesson booked"')
     expect(rows).toContain('case "payment_sent": return "payment sent"')
     expect(rows).toContain('case "payment_received": return "payment received"')
-    expect(inbox).toContain('UpdateRuns.label(count: recapCount, day: recapDay')
+    expect(inbox).toContain('UpdateRuns.label(count: run.messages.count')
     expect(inbox).not.toContain('UpdateRuns.summary(run.messages.compactMap(\\.updateTitle))')
   })
 })

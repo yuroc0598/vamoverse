@@ -156,10 +156,17 @@ export async function deletePreapprovals(db: Db, userId: string, family?: Preapp
   )
 }
 
-/** Map a grant clientId to its pre-approval family via registered redirect host. */
+/** Map a grant clientId to its pre-approval family via registered redirect host.
+ *  With no oauthClient row (fresh lanes ship an empty table), a family-named
+ *  grant id maps to its own family so Disconnect stays scoped instead of
+ *  burning every pre-approval. */
 export async function familyForClient(db: Db, clientId: string): Promise<PreapprovalFamily | null> {
   const client = await getOAuthClient(db, clientId)
-  if (!client) return null
+  if (!client) {
+    return (PREAPPROVAL_FAMILIES as readonly string[]).includes(clientId)
+      ? (clientId as PreapprovalFamily)
+      : null
+  }
   for (const uri of client.redirectUris) {
     const family = familyForRedirectUri(uri)
     if (family) return family

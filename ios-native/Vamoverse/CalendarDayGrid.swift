@@ -62,6 +62,7 @@ struct GridEntryCard: View {
     let item: CalendarItem?
     let timeZoneId: String
     let highlighted: Bool
+    var compact = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.epActive) private var epActive
 
@@ -97,8 +98,8 @@ struct GridEntryCard: View {
     private var epCard: some View {
         let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
         return HStack(alignment: .top, spacing: GridConstants.avatarGap) {
-            if !isAvailable, let item {
-                if (item.kind == "lesson" || item.kind == "booking"), let who = item.who, !who.isEmpty, !GridEntryCard.isCount(who) {
+            if !isAvailable, !compact, let item {
+                if (item.kind == "lesson" || item.kind == "booking"), let who = item.who, !who.isEmpty, !who.hasPrefix("No one"), !item.open, !GridEntryCard.isCount(who) {
                     Avatar(name: who, photoUrl: item.photoUrl, size: GridConstants.avatarSize)
                         .accessibilityHidden(true)
                         .accessibilityIdentifier("calendar.gridWho")
@@ -112,11 +113,11 @@ struct GridEntryCard: View {
                 }
             }
             VStack(alignment: .leading, spacing: 1) {
-                Text(entry.visibleLabel).font(.caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(1).foregroundStyle(epTitleInk)
+                Text(entry.visibleLabel).font(.caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(compact && entry.heightMinutes >= 45 ? 2 : 1).foregroundStyle(epTitleInk)
                 Text(GridTimeText.shortRange(of: entry, timeZoneId: timeZoneId)).font(.caption2).foregroundStyle(entry.cancelled ? EP.readable : (isAvailable || isTeaching ? EP.green : EP.readable)).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if !isAvailable {
+            if !isAvailable, !compact {
                 if let tag = item?.payTag { PayTagView(tag: tag) }
             }
         }
@@ -167,6 +168,7 @@ struct GridEntryView: View {
     let timeZoneId: String
     let tappableAvailable: Bool
     let highlighted: GridTarget?
+    var compact = false
     let focusedTarget: AccessibilityFocusState<GridTarget?>.Binding
     let onAvailableTap: (GridTarget) -> Void
     var onOpenSession: ((CalendarItem) -> Void)? = nil
@@ -179,7 +181,7 @@ struct GridEntryView: View {
 
     var body: some View {
         let spoken = GridTimeText.spoken(of: entry, timeZoneId: timeZoneId)
-        let card = GridEntryCard(entry: entry, item: item, timeZoneId: timeZoneId, highlighted: availableTarget != nil && highlighted == availableTarget)
+        let card = GridEntryCard(entry: entry, item: item, timeZoneId: timeZoneId, highlighted: availableTarget != nil && highlighted == availableTarget, compact: compact)
         switch entry.kind {
         case .available:
             if tappableAvailable, let target = availableTarget {
@@ -378,7 +380,7 @@ struct DayGridCanvas: View {
         return ForEach(layout.entries.filter { coachScope.keeps(kind: $0.kind, item: item($0.sourceId)) && GridLiveness.isLive(kind: $0.kind, start: $0.start, timeZoneId: model.timezone, now: Business.now()) }) { entry in
             let frame = metrics.frame(for: entry)
             let columnWidth = contentWidth / CGFloat(max(1, entry.columnCount))
-            GridEntryView(entry: entry, item: item(entry.sourceId), timeZoneId: model.timezone, tappableAvailable: tappableAvailable, highlighted: highlighted,
+            GridEntryView(entry: entry, item: item(entry.sourceId), timeZoneId: model.timezone, tappableAvailable: tappableAvailable, highlighted: highlighted, compact: false,
                           focusedTarget: focusedTarget, onAvailableTap: onAvailableTap, onOpenSession: onOpenSession)
                 .frame(width: max(0, columnWidth - 3), height: max(0, frame.height - 2), alignment: .topLeading)
                 .offset(x: GridConstants.dayGutter + 4 + columnWidth * CGFloat(entry.column), y: frame.top + 1)
@@ -546,7 +548,7 @@ struct WeekGridCanvas: View {
             ForEach(column.entries.filter { coachScope.keeps(kind: $0.entry.kind, item: item($0.entry.sourceId)) && GridLiveness.isLive(kind: $0.entry.kind, start: $0.entry.start, timeZoneId: week.timezone, now: Business.now()) }) { weekEntry in
                 let columnWidth = (width - 6) / CGFloat(max(1, weekEntry.columnCount))
                 let height = max(CGFloat(DayGridMetrics.minimumEntryHeight), CGFloat(weekEntry.heightMinutes) / 60 * GridConstants.weekHourHeight)
-                GridEntryView(entry: weekEntry.entry, item: item(weekEntry.entry.sourceId), timeZoneId: week.timezone, tappableAvailable: canChange, highlighted: highlighted,
+                GridEntryView(entry: weekEntry.entry, item: item(weekEntry.entry.sourceId), timeZoneId: week.timezone, tappableAvailable: canChange, highlighted: highlighted, compact: true,
                               focusedTarget: focusedTarget, onAvailableTap: onAvailableTap, onOpenSession: onOpenSession)
                     .frame(width: max(0, columnWidth - 3), height: max(0, height - 2), alignment: .topLeading)
                     .offset(x: 3 + columnWidth * CGFloat(weekEntry.column), y: y(weekEntry.topMinutes) + 1)

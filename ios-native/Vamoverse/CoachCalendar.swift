@@ -98,6 +98,8 @@ struct PayTagView: View {
     var body: some View {
         Text(tag.text)
             .font(.caption2.weight(.semibold))
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
             .foregroundStyle(EP.ink)
             .padding(.horizontal, 7).padding(.vertical, 2)
             .background(EP.white, in: Capsule())

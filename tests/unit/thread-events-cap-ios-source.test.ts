@@ -12,7 +12,8 @@ describe('Collapsed updates row exact string (34 updates)', () => {
     expect(commands).toContain('Array(labels.prefix(3)).joined(separator: ", ")')
     expect(commands).toContain('" +\\(labels.count - 3)"')
     expect(commands).toContain('"\\(todayCount) updates today"')
-    expect(inbox).toContain('UpdateRuns.label(count: recapCount, day: recapDay')
+    expect(inbox).toContain('UpdateRuns.label(count: run.messages.count')
+    expect(inbox).not.toContain('recapCount')
     expect(inbox).not.toContain('events.labels.prefix(3)')
   })
 
