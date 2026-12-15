@@ -362,7 +362,7 @@ if let partner = d.partnerName {
                     if d.registration.paymentStatus == "charging" {
                         Text("Charging your card…").font(.subheadline).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("registration.charging")
                     } else if d.access == "owner" && ["held", "offered"].contains(d.registration.status) {
-                        Button(d.registration.status == "offered" ? "Take the spot and pay" : "Pay to confirm") { Task { await pay(.eventsCheckout, title: d.event.title, subtitle: balancePaySubtitle(d)) } }
+                        Button { Task { await pay(.eventsCheckout, title: d.event.title, subtitle: balancePaySubtitle(d)) } } label: { Text(d.registration.status == "offered" ? "Take the spot and pay" : "Pay to confirm").frame(maxWidth: .infinity) }
                             .buttonStyle(.borderedProminent).accessibilityIdentifier("registration.pay")
                     }
                     if d.registration.paymentStatus == "charging" {
