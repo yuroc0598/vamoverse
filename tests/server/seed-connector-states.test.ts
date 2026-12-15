@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
 import { loadActor } from '@/server/modules/users/accounts'
-import { CALENDAR_FIXTURE_NOW, seedRichStates } from '../../scripts/calendar-fixture'
+import { CALENDAR_FIXTURE_NOW, campWindowDays, seedRichStates } from '../../scripts/calendar-fixture'
 import { seedConnectorClients, seedConnectorStates } from '../../scripts/seed-connector'
 import { seed } from '../../scripts/seed-data'
 import { resetDb } from '../helpers/db'
@@ -33,7 +33,7 @@ const userIdOf = async (email: string) =>
 describe('seeded connector states', () => {
   it('Alex holds the mock Claude + ChatGPT grants, everyone else is empty, and a rerun writes nothing', async () => {
     fixtureEnv()
-    await seedRichStates()
+    await seedRichStates({ avoidDays: campWindowDays() })
     const out = await seedConnectorStates()
     expect(out.alex.sort()).toEqual(['chatgpt', 'claude'])
 

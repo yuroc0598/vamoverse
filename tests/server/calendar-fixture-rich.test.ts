@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
-import { CALENDAR_FIXTURE_NOW, seedClinicThreadBackAndForth, seedRichStates } from '../../scripts/calendar-fixture'
+import { CALENDAR_FIXTURE_NOW, campWindowDays, seedClinicThreadBackAndForth, seedRichStates } from '../../scripts/calendar-fixture'
 import { seed } from '../../scripts/seed-data'
 import { resetDb } from '../helpers/db'
 
@@ -24,9 +24,9 @@ afterEach(() => { vi.unstubAllEnvs() })
 describe('seedRichStates composes the world and the clinic thread', () => {
   it('builds the world once, posts 3 thread messages, and is idempotent', async () => {
     fixtureEnv()
-    const first = await seedRichStates()
+    const first = await seedRichStates({ avoidDays: campWindowDays() })
     expect(first.posted).toBe(3)
-    const second = await seedRichStates()
+    const second = await seedRichStates({ avoidDays: campWindowDays() })
     expect(second.threadId).toBe(first.threadId)
     expect(second.posted).toBe(0)
     const bodies = (await db.query<{ body: string }>(`SELECT body FROM messages WHERE conversation_id = $1 ORDER BY created_at`, [first.threadId])).map((m) => m.body)

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
 import { loadActor, type Actor } from '@/server/modules/users/accounts'
-import { CALENDAR_FIXTURE_COACH, CALENDAR_FIXTURE_NOW, seedRichStates } from '../../scripts/calendar-fixture'
+import { CALENDAR_FIXTURE_COACH, CALENDAR_FIXTURE_NOW, campWindowDays, seedRichStates } from '../../scripts/calendar-fixture'
 import { seed } from '../../scripts/seed-data'
 import { resetDb } from '../helpers/db'
 import { as } from '../helpers/run'
@@ -26,7 +26,7 @@ afterEach(() => { vi.unstubAllEnvs() })
 describe('learning states (recap, About me, packs, Dec 7 availability)', () => {
   it('annotates six pre-fixture Maya lessons plus Dave juniors, sets About me and packs, and opens Dec 7 windows', async () => {
     fixtureEnv()
-    const composed = await seedRichStates()
+    const composed = await seedRichStates({ avoidDays: campWindowDays() })
     expect(composed.learning.noted).toBeGreaterThanOrEqual(5)
     expect(composed.junior.noted).toBe(9)
     const [alexU] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = $1`, [CALENDAR_FIXTURE_COACH])
