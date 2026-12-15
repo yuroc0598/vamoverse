@@ -95,4 +95,35 @@ struct ChatRowSpecTests {
         #expect(inbox.components(separatedBy: "GroupContext.live(").count - 1 == 6)
         #expect(inbox.contains("struct ConversationScreen: View {\n    let threadId: String\n    @Environment(SessionStore.self) private var session\n    @Environment(Toasts.self) private var toasts\n    @Environment(Navigator.self) private var navigator\n    @Environment(\\.colorScheme) private var scheme"))
     }
+
+    @Test(.enabled(if: !ChatRowSpecTests.source("InboxScreens.swift").isEmpty)) func anExpiredInviteReadsExpiredNeverCancelledWithNoButtonsAndADimmedBlock() {
+        let inbox = Self.source("InboxScreens.swift")
+        #expect(inbox.contains("private var inviteExpired: Bool { kind == ChatRowCopy.inviteKind && inviteState == \"expired\" }"))
+        #expect(inbox.contains("Text(\"Invite expired\")") && inbox.contains(".accessibilityIdentifier(firstId + \".expired\")"))
+        #expect(!inbox.contains("Text(\"Invite expired\", comment:") && inbox.components(separatedBy: "Text(\"Invite expired\")").count - 1 == 1, "exactly one expired label, never beside Cancelled")
+        #expect(inbox.contains("cancelled: message.updateInviteState == \"cancelled\" || message.updateInviteState == \"expired\""), "expired dims the lesson block like cancelled")
+    }
+
+    @Test(.enabled(if: !ChatRowSpecTests.source("InboxScreens.swift").isEmpty)) func everyConfirmDialogTapsAcrossTheFullButtonBox() {
+        let inbox = Self.source("InboxScreens.swift")
+        let card = Self.section(of: inbox, from: "struct EPConfirmCard: View {", to: "\n}\n")
+        #expect(card.contains(".frame(maxWidth: .infinity, minHeight: 48)") && card.contains(".background(Color.white)") && card.contains(".contentShape(Rectangle())") && card.contains(".buttonStyle(.plain)"))
+        #expect(!card.contains("Button(actionLabel)") && !card.contains("Button(\"Back\")"), "frame and hit shape live inside both labels, never on the string-init button")
+    }
+
+    @Test(.enabled(if: !ChatRowSpecTests.source("InboxScreens.swift").isEmpty)) func everyFullWidthButtonTapsAcrossTheWholeBox() {
+        func box(_ name: String, _ needle: String) {
+            let text = Self.source(name)
+            let head = text.range(of: needle).map { String(text[..<$0.lowerBound].suffix(1200)) } ?? ""
+            #expect(head.contains(".contentShape(Rectangle())"), "\(name) \(needle)")
+        }
+        box("ConnectorScreens.swift", "\"connect.disconnect\"")
+        box("EventPlayerMenuSheet.swift", "\"event.menu.remove\"")
+        box("InboxScreens.swift", "\"direct.reportV3.send\"")
+        box("InvitationsScreen.swift", ".accessibilityIdentifier(deleteId)")
+        box("CoachingSettings.swift", "\"coaching.courts.rename.cancel\"")
+        box("EmeraldPearl.swift", "\"epSheetClose\"")
+        box("MeScreen.swift", "\"photo.source.takePhoto\"")
+        box("ProviderScreen.swift", "\"provider.photo.cancel\"")
+    }
 }

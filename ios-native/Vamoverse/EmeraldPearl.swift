@@ -951,10 +951,15 @@ struct EPModalTitleBand: View {
                 .foregroundStyle(EP.text(.primary, on: .green))
                 .accessibilityIdentifier("epSheetTitle")
             Spacer(minLength: 12)
-            Button("Close") { if let close { close() } else { dismiss() } }
-                .font(.headline.weight(.bold))
-                .foregroundStyle(EP.green)
-                .accessibilityIdentifier("epSheetClose")
+            Button { if let close { close() } else { dismiss() } } label: {
+                Text("Close")
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(EP.green)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("epSheetClose")
         }
         .padding(.horizontal, 16)
         .frame(maxWidth: .infinity, minHeight: 51, maxHeight: 51, alignment: .leading)

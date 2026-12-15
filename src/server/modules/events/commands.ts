@@ -375,8 +375,10 @@ export const eventCommands = {
       const entries = input.entries ?? (input.optionId && input.playerId ? [{ playerId: input.playerId, optionId: input.optionId, partnerCode: null, lookingForPartner: null }] : [])
       if (!entries.length) throw fail.badRequest('Pick who’s playing.', { reason: 'players_required', field: 'entries' })
       const creatorProviderId = (await requireEventRow(db, input.eventId)).creatorProviderId
-      // Build 72 (9): pair refusal first so all block kinds match byte-for-byte.
-      if (reportV3Enabled()) await requirePairBookable(db, actor.userId, await providerUserId(db, creatorProviderId), await providerDisplayName(db, creatorProviderId))
+      // Build 74 (2): pair refusal runs ungated so blocked families get the
+      // identical 403 + "You can't book {coach}." on both flag states (the
+      // kill switch must fail closed, never open registration to blocked pairs).
+      await requirePairBookable(db, actor.userId, await providerUserId(db, creatorProviderId), await providerDisplayName(db, creatorProviderId))
       await requireNotBlocked(db, creatorProviderId, actor.userId)
       await requireCanTakeBookings(db, creatorProviderId)
       if (new Set(entries.map((e) => e.playerId)).size !== entries.length) throw fail.badRequest('Each player can only be picked once.', { reason: 'players_repeated', field: 'entries' })

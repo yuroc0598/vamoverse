@@ -46,6 +46,16 @@ describe('Invite card (b72 item b)', () => {
     expect(m).not.toContain('</button>')
   })
 
+  it('an expired card shows Invite expired, dims the block, and hides every button', () => {
+    for (const coachView of [false, true]) {
+      const m = html({ inviteState: 'expired', coachView, body: 'The invite expired.' })
+      expect(m).toContain('Invite expired')
+      expect(m).toContain('opacity-70')
+      expect(m).not.toContain('Invite cancelled')
+      expect(m).not.toContain('</button>')
+    }
+  })
+
   it('accepted and declined cards show the block with no action buttons', () => {
     for (const inviteState of ['accepted', 'declined'] as const) {
       const m = html({ inviteState })

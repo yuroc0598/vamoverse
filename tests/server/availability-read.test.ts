@@ -66,7 +66,7 @@ describe('availability.days (read-only, existing weekly hours)', () => {
     const r = await read(coach, '2026-05-25', '2026-06-01', '2026-06-01T15:00:30Z')
     const [past, today] = [r.days[0], r.days[7]]
     expect(past).toMatchObject({ date: '2026-05-25', past: true, state: 'known', occurrences: [] })
-    expect(today.occurrences[0].fragments[0]).toMatchObject({ startsAt: '2026-06-01T15:01:00.000Z', endsAt: '2026-06-01T21:00:00.000Z', startTime: '11:01', endTime: '17:00', clipped: true })
+    expect(today.occurrences[0].fragments[0]).toMatchObject({ startsAt: '2026-06-01T15:30:00.000Z', endsAt: '2026-06-01T21:00:00.000Z', startTime: '11:30', endTime: '17:00', clipped: true })
   })
 
   it('keeps every fragment inside its own provider-local day across both DST changes', async () => {

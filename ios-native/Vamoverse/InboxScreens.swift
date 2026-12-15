@@ -856,6 +856,7 @@ private struct UpdateAnswerButtons: View {
     let cancelFirstName: String?
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
+    @Environment(Navigator.self) private var navigator
     @State private var answering = false
     @State private var checkoutPage: HostedPage?
     @State private var declining = false
@@ -879,6 +880,7 @@ private struct UpdateAnswerButtons: View {
 
     private var inviteWaiting: Bool { kind == ChatRowCopy.inviteKind && (inviteState == nil || inviteState == "waiting") }
     private var inviteCancelled: Bool { kind == ChatRowCopy.inviteKind && inviteState == "cancelled" }
+    private var inviteExpired: Bool { kind == ChatRowCopy.inviteKind && inviteState == "expired" }
 
     static func slotShown(kind: String?, bookingId: String?, action: UpdateAction?, second: Bool) -> Bool {
         guard let kind, bookingId != nil, let action, action.path == nil else { return false }
@@ -945,12 +947,21 @@ private struct UpdateAnswerButtons: View {
     private func runAccept(bookingId: String) async {
         answering = true
         defer { answering = false }
-        let accepted = await perform(session, toasts, refresh: true, resolveError: { PackPay.bookingRefusal($0) }) { () async throws(APIError) in
-            try await session.api.run(.bookingsAcceptInvite, AcceptInviteInput(bookingId: bookingId, token: nil, allInSeries: false)) }
-        if let url = accepted?.checkoutUrl {
-            checkoutPage = HostedPage(url: url)
-        } else if accepted != nil {
-            toasts.success("Done.")
+        do throws(APIError) {
+            let accepted = try await session.api.run(.bookingsAcceptInvite, AcceptInviteInput(bookingId: bookingId, token: nil, allInSeries: false))
+            session.dataChanged()
+            if let url = accepted.checkoutUrl {
+                checkoutPage = HostedPage(url: url)
+            } else {
+                toasts.success("Done.")
+            }
+        } catch {
+            session.handle(error)
+            if error.reason == "method_required" {
+                navigator.open(.booking(id: bookingId, token: nil), isProvider: session.account?.isProvider ?? false)
+            } else {
+                toasts.warn(PackPay.bookingRefusal(error), seconds: 6)
+            }
         }
     }
 
@@ -1023,6 +1034,10 @@ private struct UpdateAnswerButtons: View {
                 if inviteCancelled {
                     Text("Invite cancelled").font(.footnote).foregroundStyle(SagePaint.secondaryText)
                         .accessibilityIdentifier(firstId + ".cancelled")
+                }
+                if inviteExpired {
+                    Text("Invite expired").font(.footnote).foregroundStyle(SagePaint.secondaryText)
+                        .accessibilityIdentifier(firstId + ".expired")
                 }
             } else {
                 if canAct { slot(first, second: false, id: firstId) }
@@ -1543,6 +1558,7 @@ struct ConversationScreen: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .transaction { $0.animation = nil }
                 .accessibilityValue(open ? "Expanded" : "Collapsed")
                 .accessibilityIdentifier("conversation.updates")
                 if open { ForEach(run.messages) { groupRow($0, threadKind: threadKind) } }
@@ -1662,6 +1678,7 @@ struct ConversationScreen: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .transaction { $0.animation = nil }
                 .accessibilityValue(open ? "Expanded" : "Collapsed")
                 .accessibilityIdentifier("conversation.updates")
                 if open { ForEach(run.messages) { directSystemLine($0) } }
@@ -1703,7 +1720,7 @@ struct ConversationScreen: View {
                     Text(viewerLine(message, viewerId: viewerId)).font(.footnote).multilineTextAlignment(.center).foregroundStyle(EP.ink)
                     updateTimeNote(message)
                     if message.updateKind == ChatRowCopy.inviteKind, let bookingId = message.updateBookingId {
-                        InviteLessonBlock(bookingId: bookingId, cancelled: message.updateInviteState == "cancelled")
+                        InviteLessonBlock(bookingId: bookingId, cancelled: message.updateInviteState == "cancelled" || message.updateInviteState == "expired")
                     }
                     UpdateAnswerButtons(kind: message.updateKind, bookingId: message.updateBookingId, first: message.updateAction, second: message.secondAction,
                                         firstId: "conversation.update.answer", secondId: "conversation.update.secondAnswer", tall: true, canAct: !message.mine, card: true,
@@ -2460,12 +2477,8 @@ private struct GroupSettingsScreen: View {
         let tapped = context()
         guard tapped.userId != nil, !working, GroupChat.canDispatchShowName(wanted, membership: loaded) else { return }
         switch GroupChat.showNameChange(loaded) {
-        case .confirmThenShow(let warning):
-            if wanted {
-                confirm = .showName(ShowIntent(context: tapped, warning: warning))
-            } else {
-                postShowName(false, intended: tapped)
-            }
+        case .confirmThenShow:
+            postShowName(wanted, intended: tapped)
         case .hideNow:
             postShowName(wanted, intended: tapped)
         case .unavailable:
@@ -2798,24 +2811,32 @@ struct EPConfirmCard: View {
                             .multilineTextAlignment(.center)
                             .padding(.top, 8)
                     }
-                    Button(actionLabel) { onAction() }
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(EP.red)
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .background(Color.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(EP.red, lineWidth: 1))
-                        .padding(.top, 16)
-                        .accessibilityIdentifier(goId)
-                    Button("Back") { onBack() }
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(EP.green)
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .background(Color.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(EP.green, lineWidth: 1))
-                        .padding(.top, 20)
-                        .accessibilityIdentifier(backId)
+                    Button { onAction() } label: {
+                        Text(actionLabel)
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(EP.red)
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                            .background(Color.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(EP.red, lineWidth: 1))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 16)
+                    .accessibilityIdentifier(goId)
+                    Button { onBack() } label: {
+                        Text("Back")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(EP.green)
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                            .background(Color.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(EP.green, lineWidth: 1))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 20)
+                    .accessibilityIdentifier(backId)
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 20)
@@ -3108,12 +3129,16 @@ private struct ReportSelectMessagesScreen: View {
                 }
             }
             .listStyle(.plain)
-            Button("Send report") { confirming = true }
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(Color.white)
-                .frame(maxWidth: .infinity, minHeight: 50)
-                .background(ready ? EP.green : Color(.systemGray4), in: RoundedRectangle(cornerRadius: 12))
-                .padding(16)
+            Button { confirming = true } label: {
+                Text("Send report")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Color.white)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .background(ready ? EP.green : Color(.systemGray4), in: RoundedRectangle(cornerRadius: 12))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(16)
                 .disabled(!ready)
                 .accessibilityIdentifier("direct.reportV3.send")
         }

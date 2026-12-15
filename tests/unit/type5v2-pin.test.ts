@@ -17,19 +17,24 @@ describe('type filter', () => {
     expect(ka).toContain('case .tournament: item.kind == "tournament"')
     expect(ka).toContain('matching type: CalendarTypeFilter = .all')
   })
-  it('caret only when unfiltered; AX reads Show: <label>; 44pt hit, 31pt visual', () => {
+  it('caret only when unfiltered; AX reads Show: <label>; 44pt hit, 31pt visual; native Menu with checkmark', () => {
     const views = app('CalendarAgendaViews.swift')
     expect(views).toContain('if filter == .all')
     expect(views).toContain('.accessibilityLabel("Show: \\(filter.label)")')
     expect(views).toContain('.frame(minWidth: 44, minHeight: 44)')
-    expect(views).toContain('.confirmationDialog("Filter by type"')
-    expect(views).toContain('Button("Cancel", role: .cancel)')
+    expect(views).toContain('Menu {')
+    expect(views).toContain('Label(option.label, systemImage: "checkmark")')
+    expect(views).not.toContain('.confirmationDialog("Filter by type"')
+    expect(views).not.toContain('Button("Cancel", role: .cancel)')
     expect(views).toContain('.accessibilityIdentifier("calendar.typeFilter")')
   })
-  it('type chip trails person chips in one scrollable row, both rails, list only', () => {
+  it('type chip pins trailing outside the person-chip scroll, list only', () => {
     const views = app('CalendarAgendaViews.swift')
     expect(views).toContain('ScrollView(.horizontal, showsIndicators: false)')
     expect(views).toContain('CalendarTypeChip(filter: typeFilter, minHeight: minHeight)')
+    const bar = views.slice(views.indexOf('struct AgendaChipBar'), views.indexOf('struct CalendarTypeChip'))
+    expect(bar.indexOf('CalendarTypeChip(filter: typeFilter')).toBeGreaterThan(bar.indexOf('.accessibilityIdentifier("calendar.chips")'))
+    expect(bar).not.toContain('confirmationDialog')
     const cc = app('CoachCalendar.swift')
     expect(cc).toContain('@State private var typeFilter = CalendarTypeFilter.all')
     expect(cc).toContain('scrollToken: todayStamp, typeFilter: $typeFilter)')

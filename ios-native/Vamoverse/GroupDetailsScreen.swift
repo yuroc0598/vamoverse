@@ -175,6 +175,7 @@ struct GroupDetailsScreen: View {
             .accessibilityIdentifier("group.member.\(index)")
         } else {
             FaceAvatar(face: member.face, size: 30)
+                .frame(minWidth: 44, minHeight: 44)
         }
     }
 

@@ -106,4 +106,11 @@ struct MeVisualWiringTests {
         #expect(header.contains("PhotoButton(playerId: nil, name: data.details.displayName, photoUrl: data.details.photoUrl, size: EmeraldPearl.Geometry.avatarColumn, saved: reload)") && !header.contains("Avatar(") && !header.contains("MePortrait"))
         #expect(me.contains("Text(data.details.displayName).meNameFont().epText(.primary)") && me.contains("Text(\"@\\(data.details.username)\").font(.subheadline).epText(.secondary)"))
     }
+
+    @Test(.enabled(if: MeVisualWiringTests.appSources != nil)) func theOwnPhotoSheetOmitsTheHeadingWhileTheKidSheetKeepsItsTitleAndNote() {
+        let me = Self.source("MeScreen.swift")
+        #expect(!me.contains("Text(mine ? \"Your photo\""))
+        #expect(me.contains("if !mine {") && me.contains("Text(\"\\(first)’s photo\")"))
+        #expect(me.contains("Text(\"Only \\(first)’s coaches see it.\")"))
+    }
 }

@@ -24,9 +24,9 @@ export interface ThreadEventRecap {
   bookingId: string | null
   registrationId: string | null
   // Build 72: inviteState is non-null ONLY on booking-subject invite updates
-  // (waiting/accepted/declined/cancelled from the booking status); action
+  // (waiting/accepted/declined/cancelled/expired from the booking status); action
   // buttons (Accept/Decline) are present iff waiting.
-  inviteState?: 'waiting' | 'accepted' | 'declined' | 'cancelled' | null
+  inviteState?: 'waiting' | 'accepted' | 'declined' | 'cancelled' | 'expired' | null
   // 6.8 syslines: personSpans indexes `detail`, except booking_confirmed
   // where it indexes `title`; paymentId is the Money focus row (nullable).
   personSpans?: import('./person-spans').PersonSpan[]

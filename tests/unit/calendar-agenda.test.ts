@@ -297,6 +297,19 @@ describe('rendering', () => {
     }
   })
 
+  it('a coach row naming a student gets an initials disc, never a photo', () => {
+    for (const over of [{ who: 'Mia Kim' }, { who: 'Mia Kim cancelled late' }, { who: 'Mia Kim', photoUrl: '/api/photos/pho_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee' }]) {
+      const m = renderToStaticMarkup(createElement(CalendarContent, {
+        frame: { tabs: null },
+        scope: scopeOf(read([listItem('2026-12-06', { whose: who.teach, ...(over as { who: string; photoUrl?: string }) })])),
+        mode: 'list', zone: NY, date: TODAY,
+      }))
+      expect(m).toContain('width:20px;height:20px')
+      expect(m).toContain('bg-[#E8EFEB]')
+      expect(m).not.toContain('/api/photos/')
+    }
+  })
+
   it('a family-scope named row keeps the 20pt slot with initials when faceless', () => {
     const named = renderToStaticMarkup(createElement(CalendarContent, { frame: { tabs: null }, scope: scopeOf(read([listItem('2026-12-06', { who: 'Mia · Alex Rivera', photoUrl: null })])), mode: 'list', zone: NY, date: TODAY }))
     expect(named).toContain('width:20px;height:20px')

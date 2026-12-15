@@ -61,14 +61,18 @@ struct EventPlayerMenuSheet: View {
                         .frame(maxWidth: .infinity)
                         .accessibilityIdentifier("event.menu.cancelinvite")
                 } else {
-                    Button("Remove") { confirming = .remove }
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(EP.red)
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .background(Color.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(EP.red, lineWidth: 1))
-                        .accessibilityIdentifier("event.menu.remove")
+                    Button { confirming = .remove } label: {
+                        Text("Remove")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(EP.red)
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                            .background(Color.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(EP.red, lineWidth: 1))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("event.menu.remove")
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

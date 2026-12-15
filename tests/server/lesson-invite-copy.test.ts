@@ -41,3 +41,25 @@ describe('junior named-offering invite copy (build 72 frames 2f)', () => {
     expect(await bodies(alex)).toContain('You invited Noah to Cardio Tennis.')
   })
 })
+
+describe('junior private/hitting invite copy (build 74)', () => {
+  it('names the kid with the legacy day-time item on both sides', async () => {
+    const { postInviteUpdate } = await import('@/server/modules/bookings/booking-updates')
+    const { db } = await import('@/server/db')
+    const alex = await makeProvider('Alex Rivera')
+    const dave = await makeUser('Dave Kim')
+    const kidId = (await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-03-01', guardianConsent: true, level: { tier: 'green_ball' } }) as unknown as { id: string }).id
+    await as(dave)('clients.join', { code: await inviteCode(alex) })
+    const { threadId } = await as(dave)('messages.start', { providerId: alex.providerId })
+    const lite = { id: 'bkg_copy2', providerId: alex.providerId, playerId: kidId, playerName: 'Noah Kim', bookedByUserId: dave.userId }
+    const bodies = (who: typeof dave) => (as(who)('messages.read', { threadId }) as Promise<{ messages: { kind: string; body: string }[] }>).then((r) => r.messages.filter((m) => m.kind === 'system').map((m) => m.body))
+    await postInviteUpdate(db, { ...lite, id: 'bkg_copy_private' },
+      { providerId: alex.providerId, providerName: 'Alex Rivera', kind: 'private' as const, title: 'Private lesson', startsAt: new Date('2027-01-07T19:00:00-08:00'), timezone: 'America/Los_Angeles' })
+    expect(await bodies(dave)).toContain('Alex invited Noah to a private lesson Thu at 7 PM.')
+    expect(await bodies(alex)).toContain('You invited Noah to a private lesson Thu at 7 PM.')
+    await postInviteUpdate(db, { ...lite, id: 'bkg_copy_hitting' },
+      { providerId: alex.providerId, providerName: 'Alex Rivera', kind: 'hitting' as const, title: 'Paid hitting', startsAt: new Date('2027-01-07T19:00:00-08:00'), timezone: 'America/Los_Angeles' })
+    expect(await bodies(dave)).toContain('Alex invited Noah to paid hitting Thu at 7 PM.')
+    expect(await bodies(alex)).toContain('You invited Noah to paid hitting Thu at 7 PM.')
+  })
+})

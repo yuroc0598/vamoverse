@@ -16,7 +16,8 @@ import { agendaTitle, buildAgenda, isDashed } from '@/lib/calendar-agenda'
 import { dayModelOf, weekDatesOf, weekRangeOf } from '@/lib/calendar-days'
 import { gutterFor, lineTop } from '@/lib/calendar-grid/geometry'
 import { hourLines } from '@/lib/calendar-grid/frame'
-import { CALENDAR_LIST_COPY } from '@/lib/calendar-format'
+import { CALENDAR_LIST_COPY, COACH_CALENDAR_COPY } from '@/lib/calendar-format'
+import { coachSeatsLabel, seatsLabel } from '@/lib/format'
 import { monthModel, nextMonth, prevMonth } from '@/lib/calendar-month'
 import { heldChip, holdChip, inScope, selectedKey, TYPE_OPTIONS, typeMatch, type CalendarScope, type CalendarTypeKey, type ScopeItem } from '@/lib/calendar-scope'
 import { TYPE_BAR, TYPE_DOT, TYPE_EDGE } from '@/lib/calendar-type-color'
@@ -115,6 +116,26 @@ function Agenda({ scope, items, zone }: { scope: CalendarScope; items: ScopeItem
 // Locked §12: the who avatar is 20pt inline (6pt gap to the name), up to 3
 // overlapping 20pt faces + '+N'; initials fall back on #E8EFEB / #4F7463.
 const WHO_TONE = 'bg-[#E8EFEB] text-[#4F7463]'
+// 74-6: coach-scope rows naming a student get an initials disc (never a
+// photo: photo URLs stay privacy-gated); occupancy/count rows stay slot-free.
+// The count shapes are GENERATED from the same builders that produce them —
+// never hand-copied display copy — so copy tweaks can't desync the set.
+const COUNT_WHO: Set<string> = (() => {
+  const out = new Set<string>()
+  out.add(COACH_CALENDAR_COPY.noOneBooked)
+  for (let c = 0; c <= 40; c++) {
+    out.add(`${c} signed up`)
+    for (let t = 0; t <= 40; t++) out.add(`${t} of ${c}`)
+    for (let t = 0; t <= c; t++) {
+      out.add(seatsLabel(t, c))
+      for (let w = 0; w <= 3; w++) {
+        out.add(seatsLabel(t, c, w))
+        for (let i = 0; i <= t; i++) out.add(coachSeatsLabel(t, c, w, i))
+      }
+    }
+  }
+  return out
+})()
 // Structural person rule: the who slot renders only for a positively named
 // person — a gated face (photoUrl/whoPhotos) or a family-scope row (me/kid).
 // Coach-scope (teach) rows are session slots/occupancy and never name a
@@ -155,10 +176,17 @@ function AgendaRow({ item, zone }: { item: ScopeItem; zone: string }) {
           <small className={cn('text-xs', EP.text.secondary)}>
             {item.place}{item.place && item.who ? ' · ' : null}
             {item.who && (() => {
-              const person = item.photoUrl != null || (item.whoPhotos?.length ?? 0) > 0 || item.whose.key !== 'teach'
+              const family = item.whose.key !== 'teach'
+              const faces = item.photoUrl != null || (item.whoPhotos?.length ?? 0) > 0
+              // Family rows: gated faces or initials. Coach rows: initials disc
+              // only when the who names a student (never a photo); count shapes
+              // stay slot-free.
+              const teachNamed = !family && !COUNT_WHO.has(item.who!)
               return (
                 <span className="inline-flex items-center gap-1.5 align-middle">
-                  {person && <WhoFaces name={item.who!} photoUrl={item.photoUrl} whoPhotos={item.whoPhotos} whoTotal={item.whoTotal} />}{item.who}
+                  {(family || teachNamed) && (family && faces
+                    ? <WhoFaces name={item.who!} photoUrl={item.photoUrl} whoPhotos={item.whoPhotos} whoTotal={item.whoTotal} />
+                    : <Avatar name={item.who!} photoUrl={null} size={20} className={WHO_TONE} />)}{item.who}
                 </span>
               )
             })()}
