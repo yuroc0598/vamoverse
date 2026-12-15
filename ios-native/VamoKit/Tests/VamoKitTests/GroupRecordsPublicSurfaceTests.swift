@@ -28,7 +28,7 @@ struct GroupRecordsPublicSurfaceTests {
         #expect(GroupRecords.jumpTarget(nil) == nil && GroupRecords.pinBar(empty) == nil)
         #expect(!GroupRecords.outcomeUnknown(APIError(code: "validation", message: "no", status: 400)))
         #expect(GroupAnnounceCopy.helper == "Posts and pins the announcement in Chat." && GroupAnnounceCopy.success == "Announced and pinned.")
-        let copy = [GroupDetailsCopy.details, GroupDetailsCopy.time, GroupDetailsCopy.place, GroupDetailsCopy.plan, GroupDetailsCopy.description, GroupDetailsCopy.noDescription,
+        let copy = [GroupDetailsCopy.details, GroupDetailsCopy.eventDetails, GroupDetailsCopy.lessonDetails, GroupDetailsCopy.time, GroupDetailsCopy.place, GroupDetailsCopy.plan, GroupDetailsCopy.description, GroupDetailsCopy.noDescription,
                     GroupDetailsCopy.announcements, GroupDetailsCopy.noAnnouncements, GroupDetailsCopy.announce, GroupDetailsCopy.announcementPlaceholder, GroupDetailsCopy.messageLabel,
                     GroupDetailsCopy.writeFirst, GroupDetailsCopy.pinnedMessage, GroupDetailsCopy.backToChat, GroupDetailsCopy.pin, GroupDetailsCopy.unpin, GroupDetailsCopy.pinned,
                     GroupDetailsCopy.unpinned, GroupDetailsCopy.pinIcon, GroupDetailsCopy.announcementLabel, GroupDetailsCopy.nextPin(index: 0, count: 2), GroupDetailsCopy.announcementLine(when: "now", pinned: true)]

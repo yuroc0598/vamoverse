@@ -174,7 +174,12 @@ struct ReadOnlyDateNav: View {
                 .accessibilityLabel(label)
                 .accessibilityIdentifier("\(idPrefix).\(label.lowercased())")
         } else {
-            Image(systemName: symbol).frame(width: AgendaLook.target, height: AgendaLook.target).opacity(0.3).accessibilityHidden(true)
+            Button {} label: { Image(systemName: symbol).frame(width: AgendaLook.target, height: AgendaLook.target).contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .disabled(true)
+                .opacity(0.3)
+                .accessibilityLabel("\(label), not available")
+                .accessibilityIdentifier("\(idPrefix).\(label.lowercased())")
         }
     }
 }

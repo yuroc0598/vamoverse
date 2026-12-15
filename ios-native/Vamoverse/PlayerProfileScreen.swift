@@ -8,14 +8,16 @@ struct PlayerProfileScreen: View {
     @Environment(\.dismiss) private var dismiss
     @State private var load = FindLoad<PlayerProfile>()
     @State private var coach = CoachContextStore()
+    @State private var tick = 0
 
     private struct LoadKey: Equatable {
         let userId: String
         let scope: ReadScope
+        let tick: Int
     }
 
     var body: some View {
-        let key = LoadKey(userId: userId, scope: checkoutReadScope(session))
+        let key = LoadKey(userId: userId, scope: checkoutReadScope(session), tick: tick)
         Group {
             switch load.phase(for: key.scope) {
             case .loading:
@@ -57,7 +59,7 @@ struct PlayerProfileScreen: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("player.profile")
             CoachProfileActions(store: coach, userId: userId)
-            ProfileConnectButton(profile: profile)
+            ProfileConnectButton(profile: profile, clientKnown: coach.current(for: userId)?.client != nil, reloaded: { tick += 1 })
             if let about = AboutMe.shown(profile.aboutMe) {
                 Text(about).font(.subheadline)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -79,7 +81,7 @@ struct PlayerProfileScreen: View {
         VStack(spacing: 12) {
             Text(message).font(.subheadline).multilineTextAlignment(.center)
             if message != PlayerProfileText.unavailable {
-                Button("Try again") { Task { await fetch(LoadKey(userId: userId, scope: checkoutReadScope(session))) } }.buttonStyle(.bordered).frame(minHeight: 44)
+                Button("Try again") { Task { await fetch(LoadKey(userId: userId, scope: checkoutReadScope(session), tick: tick)) } }.buttonStyle(.bordered).frame(minHeight: 44)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -104,11 +106,24 @@ struct PlayerProfileScreen: View {
 
 private struct ProfileConnectButton: View {
     let profile: PlayerProfile
+    let clientKnown: Bool
+    let reloaded: () -> Void
     @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
     @Environment(Toasts.self) private var toasts
     @State private var sent = false
     @State private var sheet = false
     @State private var note = ""
+    @State private var requests: ConnectionRequests?
+    @State private var requestsLoaded = false
+    @State private var requestsFailed = false
+    @State private var retry = 0
+
+    private struct RequestsKey: Equatable {
+        let userId: String
+        let connection: String?
+        let retry: Int
+    }
 
     private var first: String { profile.name.split(separator: " ").first.map(String.init) ?? profile.name }
 
@@ -122,9 +137,52 @@ private struct ProfileConnectButton: View {
                 Button { toasts.success("Waiting for \(first) to accept.") } label: { Text("Requested").frame(maxWidth: .infinity, minHeight: 44) }
                     .buttonStyle(EPButtonStyle(role: .secondary))
                     .accessibilityIdentifier("player.requested")
+            } else if profile.connection == "connected" && !clientKnown {
+                Button { Task { await message() } } label: { Text("Message").frame(maxWidth: .infinity, minHeight: 44) }
+                    .buttonStyle(EPButtonStyle(role: .secondary))
+                    .accessibilityIdentifier("player.message")
+            } else if profile.connection == "received" {
+                if let requestId = requests?.incoming.first(where: { $0.person.userId == profile.userId })?.requestId {
+                    HStack(spacing: 8) {
+                        Button { Task { await answer(requestId, accept: true) } } label: { Text(RequestsCopy.accept).frame(maxWidth: .infinity, minHeight: 44) }
+                            .buttonStyle(EPButtonStyle(role: .primary))
+                            .accessibilityIdentifier("player.accept")
+                        Button { Task { await answer(requestId, accept: false) } } label: { Text(RequestsCopy.decline).frame(maxWidth: .infinity, minHeight: 44) }
+                            .buttonStyle(EPButtonStyle(role: .secondary))
+                            .accessibilityIdentifier("player.decline")
+                    }
+                } else if requestsFailed {
+                    VStack(spacing: 8) {
+                        Text("Couldn’t load the request.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                        Button { retry += 1 } label: { Text("Try again").frame(maxWidth: .infinity, minHeight: 44) }
+                            .buttonStyle(EPButtonStyle(role: .secondary))
+                            .accessibilityIdentifier("player.retryRequest")
+                    }
+                } else if requestsLoaded {
+                    Text(RequestsCopy.gone).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("player.requestGone")
+                } else {
+                    ProgressView()
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .accessibilityIdentifier("player.requestLoading")
+                }
             }
         }
         .padding(.horizontal, 16)
+        .task(id: RequestsKey(userId: profile.userId, connection: profile.connection, retry: retry)) {
+            if profile.connection == "received" {
+                do throws(APIError) {
+                    requests = try await session.api.run(.connectionsRequests, NoInput())
+                } catch {
+                    if Task.isCancelled { return }
+                    session.handle(error)
+                    toasts.error(error)
+                    requestsFailed = true
+                }
+                requestsLoaded = true
+            }
+        }
         .sheet(isPresented: $sheet) {
             VStack(spacing: 0) {
                 EPModalTitleBand(title: "Add \(first)")
@@ -149,5 +207,23 @@ private struct ProfileConnectButton: View {
         sheet = false
         sent = true
         toasts.success("Request sent. You’ll be connected when \(first) accepts.")
+    }
+
+    private func message() async {
+        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesStart, StartThreadInput(userId: profile.userId)) }) {
+            navigator.open(.conversation(id: started.threadId), isProvider: session.account?.isProvider ?? false)
+        }
+    }
+
+    private func answer(_ requestId: String, accept: Bool) async {
+        if accept {
+            if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.connectionsAccept, ConnectionRequestInput(requestId: requestId)) }) {
+                toasts.success(RequestsCopy.connected(profile.name))
+                navigator.open(.conversation(id: started.threadId), isProvider: session.account?.isProvider ?? false)
+            } else { return }
+        } else {
+            guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.connectionsDecline, ConnectionRequestInput(requestId: requestId)) }) != nil else { return }
+        }
+        reloaded()
     }
 }

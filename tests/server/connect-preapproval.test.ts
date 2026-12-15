@@ -46,11 +46,25 @@ describe('pre-approval match and consume', () => {
     const user = await makeUser('Pat')
     const clientId = await registeredClient({ ip: uniqueIp(), redirectUri: 'https://claude.ai/api/mcp/auth_callback', name: 'Claude' })
     await upsertPreapproval(db, user.userId, 'claude', 'read write')
-    const match = await matchPreapproval(db, user.userId, clientId, 'read')
+    const match = await matchPreapproval(db, user.userId, clientId, 'read', 'https://claude.ai/api/mcp/auth_callback')
     expect(match).toMatchObject({ family: 'claude' })
     expect(await consumePreapproval(db, user.userId, 'claude')).toBe(true)
     expect(await consumePreapproval(db, user.userId, 'claude')).toBe(false)
-    expect(await matchPreapproval(db, user.userId, clientId, 'read')).toBeNull()
+    expect(await matchPreapproval(db, user.userId, clientId, 'read', 'https://claude.ai/api/mcp/auth_callback')).toBeNull()
+  })
+
+  it('binds to the request redirect_uri, never any-registered', async () => {
+    const user = await makeUser('Pat')
+    const claudeCb = 'https://claude.ai/api/mcp/auth_callback'
+    const evil = 'https://evil.example.com/cb'
+    const clientId = await registeredClient({ ip: uniqueIp(), redirectUris: [claudeCb, evil], name: 'Claude' })
+    await upsertPreapproval(db, user.userId, 'claude', 'read write')
+    // The evil request is registered, but its host maps to no family: manual consent.
+    expect(await matchPreapproval(db, user.userId, clientId, 'read', evil)).toBeNull()
+    // Unregistered outright: manual consent.
+    expect(await matchPreapproval(db, user.userId, clientId, 'read', 'https://unregistered.example.com/cb')).toBeNull()
+    // The approved callback still matches (match consumes nothing).
+    expect(await matchPreapproval(db, user.userId, clientId, 'read', claudeCb)).toMatchObject({ family: 'claude' })
   })
 
   it('lets exactly one concurrent consume win', async () => {
@@ -67,7 +81,7 @@ describe('pre-approval match and consume', () => {
     const user = await makeUser('Pat')
     const clientId = await registeredClient({ ip: uniqueIp(), redirectUri: 'https://claude.ai/api/mcp/auth_callback' })
     await upsertPreapproval(db, user.userId, 'claude', 'read-write')
-    expect(await matchPreapproval(db, user.userId, clientId, 'read write')).toMatchObject({ family: 'claude' })
+    expect(await matchPreapproval(db, user.userId, clientId, 'read write', 'https://claude.ai/api/mcp/auth_callback')).toMatchObject({ family: 'claude' })
   })
 
   it.each([
@@ -79,7 +93,7 @@ describe('pre-approval match and consume', () => {
     const user = await makeUser('Pat')
     const clientId = await registeredClient({ ip: uniqueIp(), redirectUri, name: 'Claude Official' })
     await upsertPreapproval(db, user.userId, family, scope)
-    expect(await matchPreapproval(db, user.userId, clientId, request)).toBeNull()
+    expect(await matchPreapproval(db, user.userId, clientId, request, redirectUri)).toBeNull()
   })
 
   it('no match when expired, used, or another user', async () => {
@@ -88,8 +102,8 @@ describe('pre-approval match and consume', () => {
     const clientId = await registeredClient({ ip: uniqueIp(), redirectUri: 'https://claude.ai/api/mcp/auth_callback' })
     await upsertPreapproval(db, user.userId, 'claude', 'read')
     await db.query(`UPDATE assistant_preapprovals SET expires_at = now() - interval '1 hour' WHERE user_id = $1`, [user.userId])
-    expect(await matchPreapproval(db, user.userId, clientId, 'read')).toBeNull()
-    expect(await matchPreapproval(db, stranger.userId, clientId, 'read')).toBeNull()
+    expect(await matchPreapproval(db, user.userId, clientId, 'read', 'https://claude.ai/api/mcp/auth_callback')).toBeNull()
+    expect(await matchPreapproval(db, stranger.userId, clientId, 'read', 'https://claude.ai/api/mcp/auth_callback')).toBeNull()
   })
 
   it('audits create and consume', async () => {
@@ -125,6 +139,6 @@ describe('minors and disconnect', () => {
     await upsertPreapproval(db, user.userId, 'claude', 'read')
     await revokeConnectGrant(db, user.userId, clientId)
     expect(await db.query(`SELECT 1 FROM assistant_preapprovals WHERE user_id = $1`, [user.userId])).toEqual([])
-    expect(await matchPreapproval(db, user.userId, clientId, 'read')).toBeNull()
+    expect(await matchPreapproval(db, user.userId, clientId, 'read', 'https://claude.ai/api/mcp/auth_callback')).toBeNull()
   })
 })

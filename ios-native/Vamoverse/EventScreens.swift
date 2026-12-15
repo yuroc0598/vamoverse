@@ -86,7 +86,7 @@ struct EventScreen: View {
                         if e.status == "cancelled" { StatusBadge(text: "Cancelled" + (e.cancelReason.map { ": \($0)" } ?? ""), variant: "error") }
                     }
                     let limits = [EventText.ages(e.ageMin, e.ageMax), e.level?.label].compactMap { $0 }
-                    if !limits.isEmpty { Label(limits.joined(separator: " · "), systemImage: "chart.bar").font(.subheadline) }
+                    if !limits.isEmpty { Label(limits.joined(separator: " · "), systemImage: "person.2").font(.subheadline) }
                     if let dates = EventText.dateRange(e.startDate, e.endDate) { Label(dates, systemImage: "calendar").font(.subheadline) }
                     Label(EventText.methods(e.methods), systemImage: "creditcard").font(.subheadline)
                     if MapsLink.visible(e.locationName) != nil || MapsLink.visible(e.locationAddress) != nil {
@@ -368,7 +368,7 @@ private struct EventManageContent: View {
                 if can.canEditEvent {
                     NavigationLink(value: AppLink.editEvent(id: e.id)) { Text("Edit camp or tournament") }
                 }
-                if can.canMessage {
+                if can.canMessage, !navigator.cameFromChat {
                     Button { Task { await messageEveryone() } } label: { Label("Message everyone", systemImage: "message") }
                 }
 

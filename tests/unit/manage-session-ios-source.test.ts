@@ -21,3 +21,10 @@ describe("interim 'Add a student' section (build #9)", () => {
     expect(manage).toContain('revealRowsOnFocus: true')
   })
 })
+
+describe('send-reminder feedback (D8)', () => {
+  it('the remind action returns success so the toast fires and the roster reloads', () => {
+    expect(manage).toContain('case .remind(let id): _ = try await api.run(.moneyRemind, RemindInput(bookingId: id)); return success')
+    expect(manage).toContain('await act(.remind(e.bookingId), success: "Reminder sent")')
+  })
+})

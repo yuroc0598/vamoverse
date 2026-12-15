@@ -80,7 +80,7 @@ export async function maybeAutoApprove(db: Db, userId: string, clientId: string,
     const rawScope = params.get('scope')
     const requested = normalizeScopes(rawScope?.replace(/read-write/g, 'read write'))
     if (!requested.length) return null
-    const match = await matchPreapproval(db, userId, clientId, requested.join(' '))
+    const match = await matchPreapproval(db, userId, clientId, requested.join(' '), params.get('redirect_uri'))
     if (!match) return null
     if (!(await consumePreapproval(db, userId, match.family))) return null
     try {

@@ -59,11 +59,11 @@ export function pkce(): { verifier: string; challenge: string } {
   return { verifier, challenge }
 }
 
-export async function registeredClient(opts: { redirectUri?: string; name?: string; ip?: string } = {}) {
+export async function registeredClient(opts: { redirectUri?: string; redirectUris?: string[]; name?: string; ip?: string } = {}) {
   const res = await oauthCall('/oauth2/register', {
     ip: opts.ip,
     body: {
-      redirect_uris: [opts.redirectUri ?? 'https://client.example.com/callback'],
+      redirect_uris: opts.redirectUris ?? [opts.redirectUri ?? 'https://client.example.com/callback'],
       client_name: opts.name ?? 'Test Assistant',
       application_type: 'web',
       token_endpoint_auth_method: 'none',

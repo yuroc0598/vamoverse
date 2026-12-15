@@ -21,7 +21,7 @@ describe('Web Group thread header and surface match the accepted 1:1 treatment, 
   it('uses the plain accent menu button and a thin header divider, with the menu items and gates unchanged', () => {
     expect(group).toContain('data-ep-header')
     expect(group).toContain('<EpBack href="/messages" label={ME_TABS_COPY.chat} data-log="thread.back" />')
-    expect(group).toContain('<ThreadMenu tone="emerald" searchHref={`/messages/${thread.id}/search`} detailsHref={`/messages/${thread.id}/info`} settingsHref={`/messages/${thread.id}/settings`} plain />')
+    expect(group).toContain('<ThreadMenu tone="emerald" searchHref={`/messages/${thread.id}/search`} detailsHref={`/messages/${thread.id}/info`} detailsLabel={threadDetailsLabel(thread.eventId)} settingsHref={`/messages/${thread.id}/settings`} plain />')
     expect(group).toContain('{coachTools && <InviteToButton')
     expect(direct).toContain('plain />')
     expect(menu).toContain("plain ? cn('rounded-lg text-clay-500 hover:bg-gray-50 active:bg-clay-50', open && 'bg-clay-50')")

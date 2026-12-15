@@ -21,8 +21,8 @@ struct MoreMenuIconTests {
     }
 
     private static let searchLabel = "Label(ChatSearchCopy.menu, systemImage: \"magnifyingglass\").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)"
-    private static let settingsLabel = "Label(GroupChatCopy.settings, systemImage: \"gearshape\").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)"
-    private static let detailsLabel = "Text(GroupDetailsCopy.details).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)"
+    private static let settingsLabel = "ChatMenuRowLabel(title: GroupChatCopy.settings"
+    private static let detailsLabel = "ChatMenuRowLabel(title: GroupDetailsCopy.detailsTitle(kind:"
 
     private static var direct: String { section(of: source("InboxScreens.swift"), from: "private struct DirectMenuButton: View {", to: "private struct DirectSettingsScreen") }
     private static func rows(of menu: String) -> String { section(of: menu, from: "VStack(spacing: 0) {", to: ".padding(.horizontal, 16).frame(minWidth: 220)") }
@@ -52,7 +52,7 @@ struct MoreMenuIconTests {
         #expect(search.lowerBound < details.lowerBound && details.lowerBound < settings.lowerBound)
         #expect(group.components(separatedBy: "ChatMenuRowLabel(title:").count - 1 == 3)
         #expect(!group.contains("Text(ChatSearchCopy.menu)") && !group.contains("Text(GroupChatCopy.settings)"))
-        for token in ["Button { menuOpen = false; showSearch = true } label: {", "Button { menuOpen = false; showDetails = true } label: {", "Button { menuOpen = false; showSettings = true } label: {",
+        for token in ["Button { menuOpen = false; showSearch = true } label: {", "Button { menuOpen = false; openDetails(conversation.thread) } label: {", "Button { menuOpen = false; showSettings = true } label: {",
                       ".accessibilityIdentifier(\"group.menu.search\")", ".accessibilityIdentifier(\"group.menu.details\")", ".accessibilityIdentifier(\"group.menu.settings\")"] {
             #expect(group.contains(token), "\(token)")
         }
@@ -84,7 +84,7 @@ struct MoreMenuIconTests {
 
     @Test func theTitlesComeFromTheExistingCopyConstants() {
         #expect(ChatSearchCopy.menu == "Search" || !ChatSearchCopy.menu.isEmpty)
-        #expect(GroupChatCopy.settings == "Settings")
+        #expect(GroupChatCopy.settings == "Chat settings")
         #expect(GroupDetailsCopy.details == "Details")
     }
 }

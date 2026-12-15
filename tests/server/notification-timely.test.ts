@@ -61,12 +61,38 @@ describe('a lesson reminder push', () => {
     const { maya, bookingId, sessionId } = await lesson('2026-12-08T09:00:00Z')
     await db.query(`UPDATE sessions SET starts_at = now() + interval '90 minutes', ends_at = now() + interval '150 minutes' WHERE id = $1`, [sessionId])
     expect(await enqueueReminders(db)).toBeGreaterThan(0)
-    expect((await db.query<{ k: string }>(`SELECT dedupe_key AS k FROM notifications WHERE user_id = $1`, [maya.userId])).map((r) => r.k)).toEqual([`reminder2h:${bookingId}`])
+    const [srow] = await db.query<{ s: Date }>(`SELECT starts_at AS s FROM sessions WHERE id = $1`, [sessionId])
+    expect((await db.query<{ k: string }>(`SELECT dedupe_key AS k FROM notifications WHERE user_id = $1`, [maya.userId])).map((r) => r.k)).toEqual([`reminder2h:${bookingId}:${srow.s.toISOString()}`])
     const { push, email } = await spies()
     await deliverPending(db)
     expect((await state(maya.userId))[0]).toMatchObject({ kind: 'reminder.2h', push: 'sent', email: 'sent' })
     expect(push).toHaveBeenCalledTimes(1)
     expect(email).toHaveBeenCalledTimes(1)
+  })
+
+  it('a moved lesson gets a fresh 24h reminder on rerun (76-6)', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await connectPayouts(coach)
+    await verifySafety(coach)
+    await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
+    await db.query(`UPDATE providers SET cancel_window_hours = 1 WHERE id = $1`, [coach.providerId])
+    const mk = (date: string) => makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 6000, methods: ['venmo'], repeatWeekdays: null, startDate: date })
+    const aid = (await mk(daysFromToday(4))).sessionIds[0] as string
+    const bid = (await mk(daysFromToday(6))).sessionIds[0] as string
+    await db.query(`UPDATE sessions SET starts_at = now() + interval '20 hours', ends_at = now() + interval '21 hours' WHERE id = $1`, [aid])
+    await db.query(`UPDATE sessions SET starts_at = now() + interval '23 hours', ends_at = now() + interval '24 hours' WHERE id = $1`, [bid])
+    const maya = await makeUser('Maya Chen')
+    const { booking } = await as(maya)('bookings.create', { sessionId: aid, method: 'venmo' }) as unknown as { booking: { id: string } }
+    await db.query(`UPDATE bookings SET status = 'confirmed' WHERE id = $1`, [booking.id])
+    expect(await enqueueReminders(db)).toBe(1)
+    const k1 = (await db.query<{ k: string }>(`SELECT dedupe_key AS k FROM notifications WHERE user_id = $1`, [maya.userId]))[0].k
+    expect(k1.startsWith(`reminder24h:${booking.id}:`)).toBe(true)
+    await as(maya)('bookings.move', { bookingId: booking.id, sessionId: bid })
+    expect(await enqueueReminders(db)).toBe(1)
+    const keys = (await db.query<{ k: string }>(`SELECT dedupe_key AS k FROM notifications WHERE user_id = $1 AND kind = 'reminder.24h' ORDER BY created_at`, [maya.userId])).map((r) => r.k)
+    expect(keys).toHaveLength(2)
+    expect(keys[1].startsWith(`reminder24h:${booking.id}:`)).toBe(true)
+    expect(keys[1]).not.toBe(keys[0])
   })
 
   it('is sent while it is still before the start, and skipped from the start on, with nothing else changed', async () => {

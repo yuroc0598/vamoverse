@@ -22,6 +22,7 @@ struct EventDetailsScreen: View {
     var body: some View {
         Loaded(load: load) { data, reload in
             EventDetailsContent(data: data, reload: reload)
+                .navigationTitle(data.view.eventId != nil ? GroupDetailsCopy.eventDetails : GroupDetailsCopy.lessonDetails)
         }
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -446,9 +447,11 @@ private struct EventDetailsContent: View {
         VStack(spacing: 12) {
             if data.view.eventId != nil {
                 HStack(spacing: 12) {
-                    Button { Task { await messageGroup() } } label: { Text("Message group").frame(maxWidth: .infinity, minHeight: 44) }
-                        .buttonStyle(EPButtonStyle(role: .secondary))
-                        .accessibilityIdentifier("eventDetails.message")
+                    if !navigator.cameFromChat {
+                        Button { Task { await messageGroup() } } label: { Text("Message group").frame(maxWidth: .infinity, minHeight: 44) }
+                            .buttonStyle(EPButtonStyle(role: .secondary))
+                            .accessibilityIdentifier("eventDetails.message")
+                    }
                     Button { if let id = data.view.eventId { navigator.open(.event(id: id), isProvider: true) } } label: { Text("Camp details").frame(maxWidth: .infinity, minHeight: 44) }
                         .buttonStyle(EPButtonStyle(role: .secondary))
                         .disabled(data.view.eventId == nil)
@@ -463,9 +466,11 @@ private struct EventDetailsContent: View {
                         .accessibilityIdentifier("eventDetails.cancelDay")
                 }
             } else {
-                Button { Task { await messageGroup() } } label: { Text("Message group").frame(maxWidth: .infinity, minHeight: 44) }
-                    .buttonStyle(EPButtonStyle(role: .secondary))
-                    .accessibilityIdentifier("eventDetails.message")
+                if !navigator.cameFromChat {
+                    Button { Task { await messageGroup() } } label: { Text("Message group").frame(maxWidth: .infinity, minHeight: 44) }
+                        .buttonStyle(EPButtonStyle(role: .secondary))
+                        .accessibilityIdentifier("eventDetails.message")
+                }
                 Button { confirmingCancel = true } label: { Text("Cancel").frame(maxWidth: .infinity, minHeight: 44) }
                     .buttonStyle(EPButtonStyle(role: .destructive))
                     .accessibilityIdentifier("eventDetails.cancel")

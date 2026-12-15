@@ -59,7 +59,7 @@ extension Command where Input == ThreadIdInput, Output == LeaveResult { public s
 extension Command where Input == ThreadModeInput, Output == ThreadModeResult { public static var messagesSetMode: Self { .init("messages.setMode") } }
 
 public enum GroupChatCopy {
-    public static let settings = "Settings"
+    public static let settings = "Chat settings"
     public static let profile = "Profile"
     public static let invite = "Invite"
     public static let leave = "Leave"

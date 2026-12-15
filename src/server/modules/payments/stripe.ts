@@ -80,12 +80,12 @@ export class StripeProcessor implements Processor {
     }
     const session = req.mode === 'setup'
       ? await this.stripe.checkout.sessions.create({
-        ...common, mode: 'setup', currency: 'usd',
+        ...common, mode: 'setup', currency: 'usd', payment_method_types: ['card'],
         setup_intent_data: { description: req.description, metadata: { payment_id: req.paymentId } },
         custom_text: { submit: { message: req.description.slice(0, 1200) } },
       }, { idempotencyKey: `checkout:${req.paymentId}` })
       : await this.stripe.checkout.sessions.create({
-        ...common, mode: 'payment',
+        ...common, mode: 'payment', payment_method_types: ['card'],
         line_items: [
           ...(req.items?.length ? req.items : [{ name: req.description, amountCents: req.amountCents }])
             .map((item) => ({ quantity: 1, price_data: { currency: 'usd', unit_amount: item.amountCents, product_data: { name: item.name } } })),
@@ -151,7 +151,7 @@ export class StripeProcessor implements Processor {
 
   async subscriptionCheckout(req: { providerId: string; customerId: string }) {
     const session = await this.stripe.checkout.sessions.create({
-      mode: 'subscription', customer: req.customerId,
+      mode: 'subscription', customer: req.customerId, payment_method_types: ['card'],
       line_items: [{ price: required('STRIPE_PRO_PRICE_ID'), quantity: 1 }],
       subscription_data: { metadata: { provider_id: req.providerId } },
       success_url: returnUrl('/settings/payouts?subscribed=1', 'paid'), cancel_url: returnUrl('/settings/payouts', 'cancelled'),

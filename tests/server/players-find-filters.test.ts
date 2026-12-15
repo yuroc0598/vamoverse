@@ -102,13 +102,17 @@ describe('players.search: server-side filters before the limit', () => {
     expect(await names(w.viewer, { area: 'Fremont' })).toEqual(['Alex Coach'])
   })
 
-  it('adultOnly drops the child metadata and the query, while the legacy call keeps showing a coach the parent’s kids; children are never results', async () => {
+  it('adultOnly drops the child metadata and the query, while the legacy call shows a coach only their active students’ kids; children are never results', async () => {
     const w = await world()
     const dave = await makeUser('Dave Kim')
     await as(dave)('account.update', { findVisibility: 'everyone' })
-    await as(dave)('family.addJunior', { displayName: 'Mia Kim', birthDate: '2014-03-03', guardianConsent: true, level: { tier: 'green_ball' } })
+    const mia = await as(dave)('family.addJunior', { displayName: 'Mia Kim', birthDate: '2014-03-03', guardianConsent: true, level: { tier: 'green_ball' } })
     const legacy = (await as(w.alex)('players.search', { query: 'Kim' })).results.find((r) => r.name === 'Dave Kim')!
-    expect(legacy.kids).toHaveLength(1)
+    // No client row: non-student kid excluded under the 76-1 rule.
+    expect(legacy.kids).toEqual([])
+    await db.query(`INSERT INTO clients (provider_id, player_id, status, source) VALUES ($1, $2, 'active', 'booking') ON CONFLICT DO NOTHING`, [w.alex.providerId, mia.id])
+    const withStudent = (await as(w.alex)('players.search', { query: 'Kim' })).results.find((r) => r.name === 'Dave Kim')!
+    expect(withStudent.kids).toHaveLength(1)
     const adult = (await as(w.alex)('players.search', { query: 'Kim', adultOnly: true })).results.find((r) => r.name === 'Dave Kim')!
     expect(adult.kids).toEqual([])
     expect(JSON.stringify(await as(w.alex)('players.search', { query: '', adultOnly: true }))).not.toMatch(/Mia/)

@@ -16,7 +16,7 @@ interface Timed { userId: string; kind: string; dedupeKey: string | null; create
 export async function currentStart(db: Db, n: Timed): Promise<Date | null> {
   const spec = REFERENCES[n.kind]
   if (!spec || !n.dedupeKey || !n.dedupeKey.startsWith(spec.prefix)) return null
-  const id = n.dedupeKey.slice(spec.prefix.length)
+  const id = n.dedupeKey.slice(spec.prefix.length).split(':')[0]
   if (!id) return null
   const row = n.kind === 'event.starting'
     ? await maybeOne<{ startsAt: Date }>(db,

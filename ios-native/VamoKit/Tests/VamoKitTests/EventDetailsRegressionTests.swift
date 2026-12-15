@@ -37,7 +37,7 @@ struct EventDetailsRegressionTests {
         #expect(inbox.contains("#if VAMO_EVENT_DETAILS"))
         #expect(inbox.contains("if let sessionId = EventDetailsLink.sessionId(for: conversation.thread, coachSide: coachSide) {"))
         #expect(inbox.contains("EventDetailsScreen(sessionId: sessionId)"))
-        #expect(inbox.contains("GroupDetailsScreen(threadId: threadId, subtitle: GroupChat.header(conversation.thread)?.subtitle, context: { currentContext() })"))
+        #expect(inbox.contains("GroupDetailsScreen(threadId: threadId, subtitle: GroupChat.header(conversation.thread)?.subtitle, kind: conversation.thread.kind, context: { currentContext() })"))
         #expect(inbox.contains("AdultGroupMemberListScreen(threadId: threadId, thread: conversation.thread, context: { currentContext() })"))
     }
 

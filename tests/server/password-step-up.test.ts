@@ -5,6 +5,8 @@ import { db, type Db } from '@/server/db'
 import { changePassword } from '@/server/modules/users/password-step-up'
 import { runCommand, getCommand } from '@/server/commands/run'
 import { createSession, sessionForToken } from '@/server/auth/sessions'
+import { ensureOAuthUser } from '@/server/mcp/oauth/users'
+import { hashOAuthToken, resolveOAuthToken } from '@/server/mcp/oauth/tokens'
 import { loadActor, type Actor } from '@/server/modules/users/accounts'
 import { DEV_PHONE_CODE, signInWithPassword } from '@/server/modules/users/auth'
 import { logger } from '@/lib/logger'
@@ -79,6 +81,22 @@ describe('Change password: the current password path', () => {
     expect(await alive(mine.token)).toBe(true)
     expect(await alive(other.token)).toBe(false)
     expect((await db.query<{ id: string }>(`SELECT id FROM devices ORDER BY id`)).map((r) => r.id)).toEqual(['dev1'])
+  })
+
+  it('changePassword disconnects assistants: token rejected, grants revoked, session kept', async () => {
+    const pat = await withPassword()
+    const mine = await sessionFor(pat.userId)
+    await ensureOAuthUser(db, { id: pat.userId, email: `${pat.userId}@example.com`, name: 'Pat' })
+    await db.query(`INSERT INTO "oauthClient" ("id", "clientId", "redirectUris", "name", "scopes") VALUES ('oc_pw', 'claude', '[]', 'Claude', '["read","write"]')`)
+    await db.query(`INSERT INTO assistant_grants (user_id, client_id, client_name, scopes, roles) VALUES ($1, 'claude', 'Claude', '{read,write}', '{}')`, [pat.userId])
+    const raw = 'vamo_at_pwchangeprobetoken000001'
+    await db.query(`INSERT INTO "oauthAccessToken" ("id", "token", "clientId", "userId", "expiresAt", "createdAt", "scopes") VALUES ('oat_pw', $2, 'claude', $1, now() + interval '1 hour', now(), '["read"]')`, [pat.userId, hashOAuthToken(raw)])
+    expect(await resolveOAuthToken(db, raw)).toMatchObject({ userId: pat.userId })
+    const got = await call(pat, mine, 'account.passwordProof', { currentPassword: PASS })
+    await call(pat, mine, 'account.changePassword', { proof: got.proof, password: NEXT })
+    expect(await resolveOAuthToken(db, raw)).toBeNull()
+    expect(await db.query(`SELECT count(*)::int AS n FROM assistant_grants WHERE user_id = $1 AND revoked_at IS NULL`, [pat.userId])).toEqual([{ n: 0 }])
+    expect(await alive(mine.token)).toBe(true)
   })
 
   it('stores only keyed hashes: no proof, code or password text reaches the table or the logs', async () => {

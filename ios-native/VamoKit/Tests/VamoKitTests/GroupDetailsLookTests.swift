@@ -81,7 +81,7 @@ struct GroupDetailsLookTests {
 
     @Test(.enabled(if: GroupDetailsLookTests.appSources != nil)) func backAnnouncementsMembersAndTheLoadingErrorRefreshPathsAreUntouchedAndNothingIsAddedToMatchTheMock() {
         let details = Self.source("GroupDetailsScreen.swift")
-        for token in [".navigationTitle(details?.title ?? GroupDetailsCopy.details)", ".navigationBarTitleDisplayMode(.inline)", ".refreshable { await load() }",
+        for token in [".navigationTitle(details?.title ?? GroupDetailsCopy.detailsTitle(kind: kind))", ".navigationBarTitleDisplayMode(.inline)", ".refreshable { await load() }",
                       "ContentUnavailableView(\"Something went wrong\"", "ProgressView()", "if let target = GroupRecords.jumpTarget(record.jump) {",
                       "ForEach(Array(details.members.enumerated()), id: \\.offset) { _, member in", "FaceAvatar(face: member.face, size: 30)", ".frame(maxWidth: .infinity, minHeight: 61, alignment: .leading)", "Text(member.label.trimmingCharacters(in: .whitespacesAndNewlines)).fontWeight(.semibold)", "Text(member.me ? GroupDetailsCopy.you : GroupDetailsCopy.coach).font(.caption).foregroundStyle(SagePaint.secondaryText)",
                       "Text(GroupMembers.heading(details)).accessibilityIdentifier(\"details.members.heading\")", "if let footer = GroupMembers.footer(details) {",

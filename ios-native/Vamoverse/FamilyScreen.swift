@@ -85,7 +85,8 @@ private struct FamilyHub: View {
                     }
                 }
                 Section {
-                    Button { pane = .add } label: { HubLabel(title: "Add your child", symbol: "person.badge.plus") }
+                    Button { pane = .add } label: { HubLabel(title: "Add your child", symbol: "person.badge.plus").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
+                        .buttonStyle(.plain)
                         .accessibilityIdentifier("family.add")
                 }
             }
@@ -282,6 +283,8 @@ private struct AddJuniorSection: View {
                     .onChange(of: year) { _, now in year = String(now.filter(\.isNumber).prefix(4)) }
                 Toggle(Labels.shared.onboardingCopy("kidConsent", ["name": childName.isEmpty ? Labels.shared.onboardingCopy("thisChild", fallback: "this child") : childName],
                                                     fallback: "I'm \(childName.isEmpty ? "this child" : childName)’s parent or legal guardian"), isOn: $consent)
+                    .tint(EP.green)
+                    .toggleStyle(EPToggleStyle())
                     .accessibilityIdentifier("family.consent")
             }
             EPPrimaryButton(title: adding ? "Adding…" : "Continue", identifier: "family.addJunior", enabled: !adding && valid, action: add)

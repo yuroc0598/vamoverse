@@ -721,11 +721,13 @@ struct CalendarDayGridScreen: View {
         HStack {
             Button { move(-1) } label: { EPHeaderCircleFace(systemName: "chevron.left").frame(width: 44, height: 44) }
                 .accessibilityLabel(view == .day ? "Previous day" : "Previous week")
+                .accessibilityIdentifier("calendar.grid.previous")
             Spacer()
             Text(title).font(.headline).foregroundStyle(EP.text(.primary, on: .green)).accessibilityAddTraits(.isHeader).accessibilityIdentifier("calendar.gridTitle")
             Spacer()
             Button { move(1) } label: { EPHeaderCircleFace(systemName: "chevron.right").frame(width: 44, height: 44) }
                 .accessibilityLabel(view == .day ? "Next day" : "Next week")
+                .accessibilityIdentifier("calendar.grid.next")
         }
         .padding(.horizontal, -8)
     }

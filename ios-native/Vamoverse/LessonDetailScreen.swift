@@ -96,7 +96,7 @@ private struct LessonDetailBody: View {
             if LessonDetail.showsRoster(past) {
                 Section {
                     HStack(spacing: 12) {
-                        if past.session.offeringId != nil {
+                        if past.session.offeringId != nil, !navigator.cameFromChat {
                             Button { Task { await messageGroup() } } label: { outlineButtonLabel("Message group") }
                                 .buttonStyle(.plain)
                                 .accessibilityIdentifier("lesson.messageGroup")

@@ -327,7 +327,7 @@ export async function completeReset(db: Db, actor: Actor, token: string | null, 
   return tx(async (t) => {
     if (!(await takePasswordReset(t, token))) throw resetRequired()
     await t.query(`UPDATE users SET password_hash = $2, password_set_at = now(), updated_at = now() WHERE id = $1`, [actor.userId, hash])
-    await revokeUserSessions(t, actor.userId, null)
+    await revokeUserSessions(t, actor.userId, null, true)
     const fresh = (await loadActor(t, actor.userId))!
     const session = await createSession(t, actor.userId, device.client ?? 'app', { userAgent: device.userAgent })
     return { session, next: fresh.next, actor: fresh }
@@ -346,7 +346,7 @@ async function finish(db: Db, userId: string, phone: string, purpose: CodePurpos
   const next: NextStep = purpose === 'resetPassword' || purpose === 'signUp' ? 'setPassword' : fresh.next
   const passwordResetUntil = purpose === 'resetPassword' ? new Date(Date.now() + RESET_WINDOW_MS) : undefined
   const session = await createSession(db, fresh.userId, device.client ?? 'app', { userAgent: device.userAgent, passwordResetUntil, ...(purpose === 'resetPassword' ? {} : { primaryProof: true as const }) })
-  if (purpose === 'resetPassword') await revokeUserSessions(db, fresh.userId, session.token)
+  if (purpose === 'resetPassword') await revokeUserSessions(db, fresh.userId, session.token, true)
   return { session, next, actor: fresh }
 }
 
@@ -429,7 +429,7 @@ export async function setPassword(db: Db, actor: Actor, password: string, keepTo
     if (resetting && !(await takePasswordReset(t, keepToken))) throw fail.badRequest(AUTH_COPY.currentPasswordNeeded, { reason: 'current_password_required', field: 'currentPassword' })
     await t.query(`UPDATE users SET password_hash = $2, password_set_at = now(), updated_at = now() WHERE id = $1`, [actor.userId, hash])
   })
-  await revokeUserSessions(db, actor.userId, keepToken)
+  await revokeUserSessions(db, actor.userId, keepToken, resetting)
   const fresh = (await loadActor(db, actor.userId))!
   return { next: fresh.next, actor: fresh }
 }

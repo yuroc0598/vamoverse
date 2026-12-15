@@ -59,6 +59,14 @@ final class Navigator {
         return paths[selected]?.last
     }
 
+    /// True when a chat thread sits below the top of the current navigation stack —
+    /// this screen was reached from a conversation (details flows). Detail screens
+    /// hide their "message the group" button then; it would loop back to the chat.
+    var cameFromChat: Bool {
+        let stack = sheet != nil ? sheetPath : (paths[selected] ?? [])
+        return stack.dropLast().contains { if case .conversation = $0 { true } else { false } }
+    }
+
     func takeResume(where match: (AppLink) -> Bool) -> Resume? {
         guard let resume, match(resume.link) else { return nil }
         self.resume = nil

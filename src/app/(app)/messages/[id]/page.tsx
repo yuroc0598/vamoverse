@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 import { AvatarTap } from '@/components/chat/avatar-tap'
 import { InviteToButton } from '@/components/chat/invite-to'
 import { ThreadMenu } from '@/components/chat/thread-menu'
-import { ME_TABS_COPY } from '@/lib/format'
+import { ME_TABS_COPY, threadDetailsLabel } from '@/lib/format'
 import { resolveTap, tapPhoto } from '@/lib/photo-tap'
 import { orNotFound, requireOnboarded } from '@/server/auth/guards'
 import { inviteTargets } from '@/server/chat-targets'
@@ -72,7 +72,7 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
         {thread.subtitle && <p className={cn('truncate text-xs', EP.text.onGreenSub)}>{thread.subtitle}</p>}
       </div>
       {coachTools && <InviteToButton tone="emerald" playerIds={thread.people.map((p) => p.playerId)} targets={targets} />}
-      <ThreadMenu tone="emerald" searchHref={`/messages/${thread.id}/search`} detailsHref={`/messages/${thread.id}/info`} settingsHref={`/messages/${thread.id}/settings`} plain />
+      <ThreadMenu tone="emerald" searchHref={`/messages/${thread.id}/search`} detailsHref={`/messages/${thread.id}/info`} detailsLabel={threadDetailsLabel(thread.eventId)} settingsHref={`/messages/${thread.id}/settings`} plain />
     </div>
   ) : (
     <div data-ep-header className={cn(EP.hero, 'flex items-center gap-2 px-4 pb-[13px] pt-[calc(8px+env(safe-area-inset-top))]')}>

@@ -251,6 +251,15 @@ public enum GroupAnnounceCopy {
 
 public enum GroupDetailsCopy {
     public static let details = "Details"
+    public static let eventDetails = "Event details"
+    public static let lessonDetails = "Lesson details"
+    public static func detailsTitle(kind: String) -> String {
+        switch kind {
+        case "event": eventDetails
+        case "offering": lessonDetails
+        default: details
+        }
+    }
     public static let time = "Time"
     public static let place = "Place"
     public static let plan = "Plan"

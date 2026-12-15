@@ -32,4 +32,11 @@ struct SettingsEmeraldWiringTests {
         for id in ["me.privacy", "me.password", "me.help", "me.legal"] { #expect(content.contains(".accessibilityIdentifier(\"\(id)\")"), "\(id)") }
         #expect(content.contains("MeRow(row: signOut, centered: true)") && content.contains("MeRow(row: delete, centered: true)") && content.contains(".refreshable { await reload() }"))
     }
+
+    @Test(.enabled(if: SettingsEmeraldWiringTests.appSources != nil)) func theDeliveryTogglesNeverSwallowATap() {
+        let settings = Self.source("SettingsScreens.swift")
+        let change = Self.section(of: settings, from: "private func change(_ channel: Channel, to value: Bool) {", to: "private func write(_ channel: Channel, _ value: Bool, _ token: Int, _ viewer: String?) async {")
+        #expect(change.contains("lines[channel] = .failed(AccountFields.notSaved)") && change.contains("toasts.warn(AccountFields.notSaved)"), "guard rejects surface a failed line + toast, never silence")
+        #expect(settings.contains(".toggleStyle(EPToggleStyle(showLabel: false))"), "delivery rows use the Button-based toggle that actuates on every lane")
+    }
 }

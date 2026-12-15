@@ -7,7 +7,7 @@ import { EP } from '@/components/emerald/styles'
 import { THREAD_COPY as C } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-export function ThreadMenu({ searchHref, detailsHref, settingsHref, plain = false, tone = 'default' }: { searchHref: string; detailsHref?: string; settingsHref: string; plain?: boolean; tone?: 'default' | 'emerald' }) {
+export function ThreadMenu({ searchHref, detailsHref, detailsLabel = C.details, settingsHref, plain = false, tone = 'default' }: { searchHref: string; detailsHref?: string; detailsLabel?: string; settingsHref: string; plain?: boolean; tone?: 'default' | 'emerald' }) {
   const emerald = tone === 'emerald'
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
@@ -15,7 +15,7 @@ export function ThreadMenu({ searchHref, detailsHref, settingsHref, plain = fals
   const panel = useId()
   const items = [
     { href: searchHref, label: S.menu, log: 'thread.search', Icon: Search },
-    ...(detailsHref ? [{ href: detailsHref, label: C.details, log: 'thread.details', Icon: Info }] : []),
+    ...(detailsHref ? [{ href: detailsHref, label: detailsLabel, log: 'thread.details', Icon: Info }] : []),
     { href: settingsHref, label: C.settings, log: 'thread.settings', Icon: Settings },
   ]
 

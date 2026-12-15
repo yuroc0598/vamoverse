@@ -330,7 +330,9 @@ export const GROUP_DETAILS_COPY = {
 export const THREAD_COPY = {
   more: 'More',
   details: 'Details',
-  settings: 'Settings',
+  eventDetails: 'Event details',
+  lessonDetails: 'Lesson details',
+  settings: 'Chat settings',
   message: 'Message',
   send: 'Send',
   noMessages: 'No messages yet.',
@@ -338,6 +340,9 @@ export const THREAD_COPY = {
   info: 'Info',
   me: 'Me',
 } as const
+
+export const threadDetailsLabel = (eventId: string | null): string =>
+  eventId ? THREAD_COPY.eventDetails : THREAD_COPY.lessonDetails
 
 export const INVITE_TO_SHEET_COPY = {
   title: 'Invite to',

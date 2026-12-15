@@ -12,6 +12,7 @@ import { bump, clearLimit, consume, isLimited, tryConsume } from '../../ratelimi
 import { sendSms } from '../notifications/channels'
 import { safeProviderError } from '../notifications/phone-change-notices'
 import { CODE_TTL_MS, DAY, DEV_PHONE_CODE, HOUR, MAX_ATTEMPTS, RESEND_MS, checkPassword, countsIp, hashPassword, limit, passwordMatches, retryAt, same, tooMany, tryPassword, wrongPassword } from './auth'
+import { revokeAssistantAccess } from '../../auth/sessions'
 
 const PROOF_MS = 10 * 60_000
 const REPLAY_MS = 2 * 60_000
@@ -266,6 +267,9 @@ export async function changePassword(ctx: Ctx, input: { proof: string; password:
     return { changed: true, signedOutOtherDevices: revoked.length }
   })
   if ('error' in outcome) throw outcome.error
+  // Signed-in password change pivots the credential: assistants disconnect
+  // even though this session stays live (never on plain sign-out).
+  await revokeAssistantAccess(db, actor.userId)
   logger.info('account.password_changed', { userId: actor.userId, sessionId })
   return outcome
 }

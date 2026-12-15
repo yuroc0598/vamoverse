@@ -45,7 +45,7 @@ struct GroupDetailsSubtitleTests {
 
     @Test(.enabled(if: GroupDetailsSubtitleTests.appSources != nil)) func theOnlyPushSiteHandsOverTheThreadHeaderSubtitleAndNoLiteralOrDetailsFieldIsUsed() {
         let inbox = Self.source("InboxScreens.swift")
-        let call = "GroupDetailsScreen(threadId: threadId, subtitle: GroupChat.header(conversation.thread)?.subtitle, context: { currentContext() }) { page in"
+        let call = "GroupDetailsScreen(threadId: threadId, subtitle: GroupChat.header(conversation.thread)?.subtitle, kind: conversation.thread.kind, context: { currentContext() }) { page in"
         #expect(inbox.contains(call) && inbox.components(separatedBy: "GroupDetailsScreen(").count - 1 == 1)
         var uses = 0
         if let root = Self.appSources, let names = try? FileManager.default.contentsOfDirectory(atPath: root.path) {
@@ -59,9 +59,9 @@ struct GroupDetailsSubtitleTests {
     @Test(.enabled(if: GroupDetailsSubtitleTests.appSources != nil)) func theNavigationBarShowsTheTwoLineTitleOnlyForARealSubtitleAndKeepsTheNativeTitleBackAndAnnounce() throws {
         let screen = Self.source("GroupDetailsScreen.swift")
         let head = Self.section(of: screen, from: "struct GroupDetailsScreen: View {", to: "    private func content(")
-        for token in ["let subtitle: String?", ".navigationTitle(details?.title ?? GroupDetailsCopy.details)", ".navigationBarTitleDisplayMode(.inline)",
+        for token in ["let subtitle: String?", ".navigationTitle(details?.title ?? GroupDetailsCopy.detailsTitle(kind: kind))", ".navigationBarTitleDisplayMode(.inline)",
                       "if let subtitle = GroupDetailsLook.subtitle(subtitle) {",
-                      "ToolbarItem(placement: .principal) { GroupDetailsTitleView(title: details?.title ?? GroupDetailsCopy.details, subtitle: subtitle).frame(maxWidth: GroupDetailsLook.titleMaxWidth) }"] {
+                      "ToolbarItem(placement: .principal) { GroupDetailsTitleView(title: details?.title ?? GroupDetailsCopy.detailsTitle(kind: kind), subtitle: subtitle).frame(maxWidth: GroupDetailsLook.titleMaxWidth) }"] {
             #expect(head.contains(token), "\(token)")
         }
         let toolbar = Self.section(of: head, from: ".toolbar {", to: ".task(id: context())")

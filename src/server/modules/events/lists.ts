@@ -98,7 +98,8 @@ export async function findEvents(db: Db, input: {
        AND first_day.starts_at > COALESCE($9::timestamptz, now())
        AND ($1::text IS NULL OR e.kind = $1)
        AND ($2::text IS NULL OR pr.home_area ILIKE '%' || $2 || '%' OR c.name ILIKE '%' || $2 || '%' OR c.address ILIKE '%' || $2 || '%' OR e.location_name ILIKE '%' || $2 || '%')
-       AND ($3::text IS NULL OR e.title ILIKE '%' || $3 || '%' OR u.display_name ILIKE '%' || $3 || '%' OR e.description ILIKE '%' || $3 || '%')
+       AND ($3::text IS NULL OR e.title ILIKE '%' || $3 || '%' OR u.display_name ILIKE '%' || $3 || '%' OR e.description ILIKE '%' || $3 || '%'
+         OR c.name ILIKE '%' || $3 || '%' OR c.address ILIKE '%' || $3 || '%' OR e.location_name ILIKE '%' || $3 || '%')
        AND ($4::date IS NULL OR EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled' AND d.date BETWEEN $4::date AND $5::date))
        AND ($6::int IS NULL OR (extract(hour FROM first_day.starts_at AT TIME ZONE e.timezone) * 60
          + extract(minute FROM first_day.starts_at AT TIME ZONE e.timezone))::int BETWEEN $6::int AND $7::int)

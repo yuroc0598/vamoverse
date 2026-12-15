@@ -1,8 +1,12 @@
 import { BACK_COPY, ME_COPY, ME_LISTS_COPY, ME_TABS_COPY } from '@/lib/format'
+import { safeNext } from '@/lib/navigation'
 
 export function safeFrom(from: string | undefined | null): string | null {
-  if (!from || !from.startsWith('/') || from.startsWith('//')) return null
-  return from.slice(0, 300)
+  // Same rules as safeNext (backslash/control-char rejection, same-origin
+  // check): '/\\evil.com' and '//evil.com' both fail closed here.
+  const path = safeNext(from, '')
+  if (!path) return null
+  return path.slice(0, 300)
 }
 
 const LABELS: [RegExp, string][] = [

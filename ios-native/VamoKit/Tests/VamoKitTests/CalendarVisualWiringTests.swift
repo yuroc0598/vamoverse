@@ -139,4 +139,14 @@ struct CalendarVisualWiringTests {
         #expect(pending.contains("Text(item.title)") && pending.contains("Text(\"Pending\")"), "pending rows show title + Pending marker")
         #expect(pending.contains("dashed: true"), "pending rows keep the dashed invited style")
     }
+
+    @Test(.enabled(if: CalendarVisualWiringTests.appSources != nil)) func rangeEdgeChevronsStayRealDisabledControlsWithLabels() {
+        let views = Self.source("CalendarAgendaViews.swift")
+        #expect(views.contains(".accessibilityLabel(\"Earlier, not available\")") && views.contains(".accessibilityLabel(\"Later, not available\")"))
+        #expect(views.contains(".disabled(true)"))
+        let readonly = Self.source("CalendarReadOnlyViews.swift")
+        #expect(readonly.contains(".accessibilityLabel(\"\\(label), not available\")") && readonly.contains(".disabled(true)"))
+        let grid = Self.source("CalendarDayGrid.swift")
+        #expect(grid.contains(".accessibilityIdentifier(\"calendar.grid.previous\")") && grid.contains(".accessibilityIdentifier(\"calendar.grid.next\")"))
+    }
 }

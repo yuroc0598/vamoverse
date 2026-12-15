@@ -47,6 +47,7 @@ export interface Client {
   source: string
   notes: string | null
   groups: { offeringId: string; title: string }[]
+  kinds: ('private' | 'group' | 'camp' | 'hitting')[]
   upcoming: number
   upcomingText: string
   whoText: string
@@ -62,7 +63,7 @@ export const BOOKED_SQL = (provider: string, player: string) => `(
 
 export async function listClients(db: Db, providerId: string, opts: { search?: string; includeArchived?: boolean; playerId?: string; booked?: boolean } = {}): Promise<Client[]> {
   const now = businessNow()
-  const rows = await db.query<Omit<Client, 'upcoming' | 'upcomingText' | 'whoText' | 'ratingText' | 'ntrp' | 'utr' | 'familyKids'> & Level & { upcomingLessons: number; upcomingCamps: number; upcomingTournaments: number }>(
+  const rows = await db.query<Omit<Client, 'upcoming' | 'upcomingText' | 'whoText' | 'ratingText' | 'ntrp' | 'utr' | 'familyKids' | 'kinds'> & Level & { upcomingLessons: number; upcomingCamps: number; upcomingTournaments: number }>(
     `SELECT p.id AS "playerId", p.display_name AS "playerName", p.guardian_user_id IS NOT NULL AS junior,
        p.utr_singles AS "utrSingles", p.utr_doubles AS "utrDoubles", p.ntrp, p.wtn, p.utr_profile_id AS "utrProfileId", p.tier,
        ${COACH_PHOTO_SQL('c.provider_id', 'p')} AS "photoUrl",
@@ -112,10 +113,28 @@ export async function listClients(db: Db, providerId: string, opts: { search?: s
     [rows.map((r) => r.contactUserId)]) : []
   const kidsOf = new Map<string, string[]>()
   for (const k of kids) kidsOf.set(k.guardian, [...(kidsOf.get(k.guardian) ?? []), k.name])
+  // Lesson kinds per student, from live bookings + camp registrations; gone rows
+  // (cancelled/declined/expired) never count. One batched query, no N+1.
+  const KIND_ORDER = ['private', 'group', 'camp', 'hitting'] as const
+  const kindRows = rows.length ? await db.query<{ playerId: string; kind: string }>(
+    `SELECT b.player_id AS "playerId", o.kind FROM bookings b JOIN offerings o ON o.id = b.offering_id
+     WHERE b.provider_id = $1 AND b.player_id = ANY($2) AND b.status NOT IN ('cancelled','declined','expired')
+     UNION
+     SELECT r.player_id AS "playerId", 'camp' FROM event_registrations r JOIN events e ON e.id = r.event_id
+     WHERE r.provider_id = $1 AND r.player_id = ANY($2) AND e.kind = 'camp' AND r.status NOT IN ('cancelled','declined','expired')`,
+    [providerId, rows.map((r) => r.playerId)]) : []
+  const kindsOf = new Map<string, (typeof KIND_ORDER)[number][]>()
+  for (const k of kindRows) {
+    const presented = k.kind === 'camp' ? 'camp' as const : presentedKind(k.kind as OfferingKind)
+    const list = kindsOf.get(k.playerId) ?? []
+    if (!list.includes(presented)) list.push(presented)
+    kindsOf.set(k.playerId, list)
+  }
   return rows.map(({ upcomingLessons, upcomingCamps, upcomingTournaments, utrSingles, utrDoubles, ntrp, wtn, utrProfileId, tier, ...c }) => {
     const rated = ratingText({ utrSingles, utrDoubles, ntrp, wtn, utrProfileId, tier })
     return {
     ...c, groups: groupsOf.get(c.playerId) ?? [], familyKids: kidsOf.get(c.contactUserId) ?? [],
+    kinds: [...(kindsOf.get(c.playerId) ?? [])].sort((a, b) => KIND_ORDER.indexOf(a) - KIND_ORDER.indexOf(b)),
     ratingText: rated, ...pickerRatingNumbers({ ntrp, utrSingles }), whoText: whoText(c.playerName, c.junior ? c.contactName : null),
     upcoming: upcomingLessons + upcomingCamps + upcomingTournaments,
     upcomingText: upcomingText({ lessons: upcomingLessons, camps: upcomingCamps, tournaments: upcomingTournaments }),

@@ -19,7 +19,9 @@ struct FamilyPaneWiringTests {
         let family = Self.source("FamilyScreen.swift")
         for token in ["private enum Pane: Equatable {", "case child(String)", "Button { pane = .child(junior.id) } label: { kidRow(junior) }", ".accessibilityIdentifier(\"family.kid\")", ".accessibilityIdentifier(\"family.add\")",
                       ".navigationBarBackButtonHidden(shown != .index)", "Button { goBack() } label: { Label(\"Family\", systemImage: \"chevron.left\") }", ".accessibilityIdentifier(\"family.back\")",
-                      "AddJuniorSection(reload: reload, added: { addOpener = false; pane = .index })", "JuniorSection(junior: junior, tick: sectionTick, reload: reload, removed: { pane = .index })"] {
+                      "AddJuniorSection(reload: reload, added: { addOpener = false; pane = .index })", "JuniorSection(junior: junior, tick: sectionTick, reload: reload, removed: { pane = .index })",
+                      "Button { pane = .add } label: { HubLabel(title: \"Add your child\", symbol: \"person.badge.plus\").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }",
+                      ".toggleStyle(EPToggleStyle())"] {
             #expect(family.contains(token), "\(token)")
         }
         #expect(!family.contains("NavigationLink"), "no pushed child route, so no child identifier travels in a link")

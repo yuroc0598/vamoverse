@@ -8,7 +8,7 @@ import { EmeraldPage } from '@/components/emerald/page'
 import { EP, epButton } from '@/components/emerald/styles'
 import { InviteToButton } from '@/components/chat/invite-to'
 import { buttonVariants } from '@/components/ui/button'
-import { CHAT_LABELS, GROUP_DETAILS_COPY as G, THREAD_INFO_COPY as C } from '@/lib/format'
+import { CHAT_LABELS, GROUP_DETAILS_COPY as G, THREAD_INFO_COPY as C, threadDetailsLabel } from '@/lib/format'
 import { formatDateTime } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { inviteTargets } from '@/server/chat-targets'
@@ -79,7 +79,7 @@ export default async function ThreadInfoPage({ params }: { params: Promise<{ id:
     )
     return (
       <EmeraldPage
-        title={<span className="block truncate">{thread.title}</span>}
+        title={<><span className="block">{threadDetailsLabel(thread.eventId)}</span><span className={cn('block truncate text-[13px] font-normal leading-tight tracking-normal', EP.text.onGreenSub)}>{thread.title}</span></>}
         size="default"
         titleSize="default"
         back={<EpBack href={`/messages/${thread.id}`} label={`Back to ${thread.title}`} />}

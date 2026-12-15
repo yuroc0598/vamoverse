@@ -4,6 +4,20 @@ import VamoKit
 struct ProgressRadarView: View {
     let axes: [PlayerProgress.Axis]
     private let size: CGFloat = 220
+    /// Axis labels sit outside the web at this fraction of the radius; their
+    /// centers clear the canvas edge by (fraction − 1) × size / 2.
+    private let labelFraction = 1.32
+    /// Half the two-line axis label height (caption2 bold + 10pt), so the frame
+    /// contains the whole label, not just its center.
+    private let labelHalfHeight: CGFloat = 13
+    /// Clear space kept between the lowest label and the Set-levels button.
+    private let belowLabels: CGFloat = 16
+
+    /// The frame contains every axis label (top/bottom/left/right) plus the
+    /// gap below, so labels never draw into the button underneath.
+    private var frameHeight: CGFloat {
+        size + 2 * (CGFloat((labelFraction - 1) * Double(size) / 2) + labelHalfHeight + belowLabels)
+    }
 
     var body: some View {
         ZStack {
@@ -44,7 +58,7 @@ struct ProgressRadarView: View {
             }
             .frame(width: size, height: size)
             ForEach(Array(axes.enumerated()), id: \.element.id) { index, axis in
-                let p = ProgressRadar.point(index: index, count: axes.count, fraction: 1.32, radius: Double(size) / 2, centerX: 0, centerY: 0)
+                let p = ProgressRadar.point(index: index, count: axes.count, fraction: labelFraction, radius: Double(size) / 2, centerX: 0, centerY: 0)
                 VStack(spacing: 0) {
                     Text(ProgressRadar.heading(axis)).font(.caption2.weight(.bold)).foregroundStyle(EP.ink)
                     Text(axis.lessonsText).font(.system(size: 10)).foregroundStyle(SagePaint.secondaryText)
@@ -53,7 +67,7 @@ struct ProgressRadarView: View {
                 .offset(x: p.x, y: p.y)
             }
         }
-        .frame(maxWidth: .infinity, minHeight: size + 70)
+        .frame(maxWidth: .infinity, minHeight: frameHeight)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(ProgressRadar.accessibilitySummary(axes))
         .accessibilityIdentifier("student.radar")

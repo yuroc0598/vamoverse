@@ -9,6 +9,7 @@ private enum GroupDetailsPush: Hashable {
 struct GroupDetailsScreen: View {
     let threadId: String
     let subtitle: String?
+    let kind: String
     let context: @MainActor () -> GroupContext
     let changed: @MainActor (GroupRecordPage<PinRecord>) -> Void
     @Environment(SessionStore.self) private var session
@@ -35,11 +36,11 @@ struct GroupDetailsScreen: View {
                 ProgressView()
             }
         }
-        .navigationTitle(details?.title ?? GroupDetailsCopy.details)
+        .navigationTitle(details?.title ?? GroupDetailsCopy.detailsTitle(kind: kind))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let subtitle = GroupDetailsLook.subtitle(subtitle) {
-                ToolbarItem(placement: .principal) { GroupDetailsTitleView(title: details?.title ?? GroupDetailsCopy.details, subtitle: subtitle).frame(maxWidth: GroupDetailsLook.titleMaxWidth) }
+                ToolbarItem(placement: .principal) { GroupDetailsTitleView(title: details?.title ?? GroupDetailsCopy.detailsTitle(kind: kind), subtitle: subtitle).frame(maxWidth: GroupDetailsLook.titleMaxWidth) }
             }
             if let details, let opened = loadedFor, GroupDetailsEdit.offered(details, loaded: opened, current: context()) {
                 #if compiler(>=6.2)
