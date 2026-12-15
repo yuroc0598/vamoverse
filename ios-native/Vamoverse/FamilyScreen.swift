@@ -144,17 +144,17 @@ private struct FamilyHub: View {
         .frame(minHeight: 44)
         .contentShape(Rectangle())
     }
+}
 
-    private func levelLine(_ junior: Player) -> String? {
-        var parts: [String] = []
-        if let utr = junior.utrSingles { parts.append("UTR \(utr.formatted(.number.precision(.fractionLength(0...2))))") }
-        if let ntrp = junior.ntrp { parts.append("NTRP \(ntrp.formatted(.number.precision(.fractionLength(0...1))))") }
-        if let wtn = junior.wtn { parts.append("WTN \(wtn.formatted(.number.precision(.fractionLength(0...1))))") }
-        if !parts.isEmpty { return parts.joined(separator: " · ") }
-        guard let tier = junior.tier else { return nil }
-        let words = tier.replacingOccurrences(of: "_", with: " ")
-        return words.prefix(1).uppercased() + words.dropFirst()
-    }
+func levelLine(_ junior: Player) -> String? {
+    var parts: [String] = []
+    if let utr = junior.utrSingles { parts.append("UTR \(utr.formatted(.number.precision(.fractionLength(0...2))))") }
+    if let ntrp = junior.ntrp { parts.append("NTRP \(ntrp.formatted(.number.precision(.fractionLength(0...1))))") }
+    if let wtn = junior.wtn { parts.append("WTN \(wtn.formatted(.number.precision(.fractionLength(0...1))))") }
+    if !parts.isEmpty { return parts.joined(separator: " · ") }
+    guard let tier = junior.tier else { return nil }
+    let words = tier.replacingOccurrences(of: "_", with: " ")
+    return words.prefix(1).uppercased() + words.dropFirst()
 }
 
 private struct JuniorSection: View {

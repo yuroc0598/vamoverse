@@ -160,6 +160,10 @@ private struct MeList: View {
         for (slot, key) in zip(slots, ordered) { if let entry = byKey[key] { out[slot] = entry } }
         if !account.isProvider {
             out.append(.progress)
+            if let family = out.firstIndex(where: { $0.id == "family" }),
+               let progress = out.firstIndex(where: { $0.id == "progress" }), progress > family + 1 {
+                out.insert(out.remove(at: progress), at: family + 1)
+            }
         }
         out.append(.settings)
         return out

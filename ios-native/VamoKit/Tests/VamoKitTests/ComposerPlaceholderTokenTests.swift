@@ -36,4 +36,12 @@ struct ComposerPlaceholderTokenTests {
         #expect(components.contains("struct FormBoxedPicker<") && components.contains("struct FormBoxedDate"), "boxed field chrome lives beside FormField")
         #expect(components.contains("var boxed = false"), "boxed chrome is opt-in; unflagged forms keep current chrome")
     }
+
+    @Test(.enabled(if: !ComposerPlaceholderTokenTests.source("Components.swift").isEmpty)) func theComposerClearsSentTextOnAFocusedField() {
+        let components = Self.source("Components.swift")
+        #expect(components.contains("if (!view.isFirstResponder || onTextEdit != nil || text.isEmpty), view.markedTextRange == nil, view.text != text {"))
+        #expect(components.contains("coordinator.applying = true"))
+        #expect(components.contains("view.text = text"))
+        #expect(components.contains("coordinator.hint?.isHidden = !text.isEmpty"))
+    }
 }

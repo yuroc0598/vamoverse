@@ -182,13 +182,30 @@ struct MyPageScreen: View {
         let roleName = verdict.flatMap { $0.key == current ? $0 : nil }?.role?.rawValue
         let level = family.first { $0.userId == session.account?.userId }.flatMap { VamoFormat.levelShortSummary(ratings: $0.ratings, tier: $0.tier) }
         let detail = ([roleName, account.city, level].compactMap { $0 }.filter { !$0.isEmpty }).joined(separator: " · ")
+        let showHandle = roleName == MyPageRole.player.rawValue || roleName == MyPageRole.parent.rawValue
+        let missingCity = (account.city ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let missingIntro = (account.aboutMe ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         return VStack(spacing: 0) {
             band(shareUrl: memberShare())
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     MyPageIdentity(name: account.displayName, photoUrl: account.photoUrl,
-                                   handle: roleName == "Player" ? account.username : nil, detail: detail)
+                                   handle: showHandle ? account.username : nil, detail: detail)
                     MyPageAbout(about: account.aboutMe)
+                    if missingCity {
+                        NavigationLink(value: AppLink.myPageEdit) {
+                            MyPageRow(title: "Add your city", sub: nil, right: nil, chevron: true)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("mypage.addCity")
+                    }
+                    if missingIntro {
+                        NavigationLink(value: AppLink.myPageEdit) {
+                            MyPageRow(title: "Add a short intro", sub: nil, right: nil, chevron: true)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("mypage.addIntro")
+                    }
                 }
                 .padding(16)
             }

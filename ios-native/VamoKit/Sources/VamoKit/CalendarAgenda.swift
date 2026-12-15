@@ -43,6 +43,19 @@ public struct CalendarTag: Decodable, Sendable, Equatable {
     public let label: String
 }
 
+public struct CalendarListSeries: Decodable, Sendable, Equatable {
+    public let count: Int
+    public let startDate: String
+    public let endDate: String
+    public let label: String
+    public let totalPriceCents: Int
+    public let priceText: String
+    public let firstBookingId: String
+    public let offeringId: String
+
+    public var priced: Bool { totalPriceCents > 0 }
+}
+
 public struct CalendarListLink: Decodable, Sendable, Equatable {
     public let sessionId: String?
     public let eventId: String?
@@ -70,9 +83,10 @@ public struct CalendarListItem: Decodable, Sendable, Equatable, Identifiable {
     public let clash: String?
     public let link: CalendarListLink
     public let invitees: [SessionInvitee]?
+    public let series: CalendarListSeries?
 
     private enum Keys: String, CodingKey {
-        case id, kind, startsAt, endsAt, timezone, zoneNote, date, title, place, who, whose, pay, payTag, kindDetail, priceCents, status, clash, link, invitees
+        case id, kind, startsAt, endsAt, timezone, zoneNote, date, title, place, who, whose, pay, payTag, kindDetail, priceCents, status, clash, link, invitees, series
     }
 
     public init(from decoder: Decoder) throws {
@@ -96,10 +110,11 @@ public struct CalendarListItem: Decodable, Sendable, Equatable, Identifiable {
         clash = try c.decodeIfPresent(String.self, forKey: .clash)
         link = try c.decode(CalendarListLink.self, forKey: .link)
         invitees = try c.decodeIfPresent([SessionInvitee].self, forKey: .invitees)
+        series = try c.decodeIfPresent(CalendarListSeries.self, forKey: .series)
     }
 
     public init(id: String, kind: String, startsAt: Date, endsAt: Date, timezone: String, zoneNote: String? = nil, date: String, title: String, place: String? = nil,
-                who: String? = nil, whose: CalendarWhose, pay: CalendarTag? = nil, kindDetail: String? = nil, priceCents: Int? = nil, status: CalendarTag? = nil, clash: String? = nil, link: CalendarListLink, invitees: [SessionInvitee]? = nil) {
+                who: String? = nil, whose: CalendarWhose, pay: CalendarTag? = nil, kindDetail: String? = nil, priceCents: Int? = nil, status: CalendarTag? = nil, clash: String? = nil, link: CalendarListLink, invitees: [SessionInvitee]? = nil, series: CalendarListSeries? = nil) {
         self.id = id
         self.kind = kind
         self.startsAt = startsAt
@@ -118,6 +133,7 @@ public struct CalendarListItem: Decodable, Sendable, Equatable, Identifiable {
         self.clash = clash
         self.link = link
         self.invitees = invitees
+        self.series = series
     }
 
     public var isCancelled: Bool { status?.key == "cancelled" }
@@ -199,7 +215,7 @@ public struct CalendarAgendaScope: Sendable, Equatable {
         for item in list.items {
             let whose = CalendarWhose(key: keys.local(item.whose.key), label: item.whose.label, color: item.whose.color)
             shown.append(CalendarListItem(id: item.id, kind: item.kind, startsAt: item.startsAt, endsAt: item.endsAt, timezone: item.timezone, zoneNote: item.zoneNote, date: item.date,
-                                          title: item.title, place: item.place, who: item.who, whose: whose, pay: item.pay, kindDetail: item.kindDetail, priceCents: item.priceCents, status: item.status, clash: item.clash, link: item.link))
+                                          title: item.title, place: item.place, who: item.who, whose: whose, pay: item.pay, kindDetail: item.kindDetail, priceCents: item.priceCents, status: item.status, clash: item.clash, link: item.link, series: item.series))
         }
         today = list.today
         chips = mapped.count > 1 ? mapped : []
@@ -277,6 +293,26 @@ public struct CalendarChipChoice: Sendable, Equatable {
     public func selected(in scope: CalendarAgendaScope) -> String {
         scope.selected(signature == scope.signature ? key : nil)
     }
+}
+
+public struct SeriesGroup: Sendable, Equatable, Identifiable {
+    public let series: CalendarListSeries
+    public let items: [CalendarListItem]
+
+    public var id: String { series.offeringId.isEmpty ? series.label : series.offeringId }
+    public var rep: CalendarListItem { items[0] }
+}
+
+public func seriesGroups(_ items: [CalendarListItem]) -> [SeriesGroup] {
+    var order: [String] = []
+    var byKey: [String: [CalendarListItem]] = [:]
+    for item in items {
+        guard let s = item.series else { continue }
+        let key = s.offeringId.isEmpty ? "label:" + s.label : s.offeringId
+        if byKey[key] == nil { order.append(key) }
+        byKey[key, default: []].append(item)
+    }
+    return order.compactMap { key in byKey[key].flatMap { items in items.first?.series.map { SeriesGroup(series: $0, items: items) } } }
 }
 
 public struct CalendarAgendaDay: Equatable, Sendable, Identifiable {

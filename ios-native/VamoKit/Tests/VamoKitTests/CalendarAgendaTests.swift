@@ -32,14 +32,16 @@ struct CalendarAgendaTests {
 
     private struct Raw: Encodable {
         let id: String, kind: String, startsAt: Date, endsAt: Date, timezone: String, zoneNote: String?, date: String, title: String, place: String?, who: String?
-        let whose: W, pay: T?, status: T?, clash: String?, link: L
+        let whose: W, pay: T?, status: T?, clash: String?, link: L, series: S?
         struct W: Encodable { let key: String, label: String, color: Int }
         struct T: Encodable { let key: String, label: String }
         struct L: Encodable { let sessionId: String?, eventId: String?, dayId: String?, bookingId: String?, registrationId: String? }
+        struct S: Encodable { let count: Int, startDate: String, endDate: String, label: String, totalPriceCents: Int, priceText: String, firstBookingId: String, offeringId: String }
         init(_ i: CalendarListItem) {
             id = i.id; kind = i.kind; startsAt = i.startsAt; endsAt = i.endsAt; timezone = i.timezone; zoneNote = i.zoneNote; date = i.date; title = i.title; place = i.place; who = i.who
             whose = W(key: i.whose.key, label: i.whose.label, color: i.whose.color); pay = i.pay.map { T(key: $0.key, label: $0.label) }; status = i.status.map { T(key: $0.key, label: $0.label) }
             clash = i.clash; link = L(sessionId: i.link.sessionId, eventId: i.link.eventId, dayId: i.link.dayId, bookingId: i.link.bookingId, registrationId: i.link.registrationId)
+            series = i.series.map { S(count: $0.count, startDate: $0.startDate, endDate: $0.endDate, label: $0.label, totalPriceCents: $0.totalPriceCents, priceText: $0.priceText, firstBookingId: $0.firstBookingId, offeringId: $0.offeringId) }
         }
     }
 
@@ -296,5 +298,41 @@ struct CalendarAgendaTests {
         #expect(CalendarViewTab.allCases.map(\.label) == ["List", "Day", "Week", "Month"] && CalendarViewTab.allCases.map(\.rawValue) == ["list", "day", "week", "month"])
         #expect(CalendarViewTab(stored: "week") == .week && CalendarViewTab(stored: "month") == .month && CalendarViewTab(stored: "") == .day && CalendarViewTab(stored: "nonsense") == .day)
         #expect(CalendarViewTab.allCases.map(\.honorsChips) == [true, false, false, true])
+    }
+
+    private static func seriesItem(_ id: String, date: String, offering: String, booking: String) -> CalendarListItem {
+        Self.parse(CalendarListItem.self, """
+        {"id":"\(id)","kind":"lesson","startsAt":"\(date)T17:00:00.000Z","endsAt":"\(date)T18:00:00.000Z","timezone":"\(Self.la)","date":"\(date)","title":"Private lesson","whose":{"key":"me","label":"me","color":1},"link":{"sessionId":null,"eventId":null,"dayId":null,"bookingId":"\(booking)","registrationId":null},"series":{"count":5,"startDate":"2026-12-20","endDate":"2027-01-17","label":"Sundays 5–6 PM · 5 lessons · Dec 20 – Jan 17","totalPriceCents":45000,"priceText":"$450 total","firstBookingId":"bk_1","offeringId":"\(offering)"}}
+        """)
+    }
+
+    @Test func aSeriesRidesTheItemThroughDecodeAndScope() {
+        let item = Self.seriesItem("bk_1", date: "2026-12-20", offering: "off_9", booking: "bk_1")
+        #expect(item.series?.offeringId == "off_9" && item.series?.firstBookingId == "bk_1" && item.series?.priced == true)
+        #expect(item.series?.priceText == "$450 total" && item.series?.count == 5)
+        let plain = Self.item("solo", date: "2026-12-20")
+        #expect(plain.series == nil)
+        let scope = CalendarAgendaScope(Self.list(chips: Self.daveChips, items: [item, plain]), viewer: "v")
+        #expect(scope.items.first(where: { $0.id == "bk_1" })?.series?.offeringId == "off_9")
+    }
+
+    @Test func anInvitedSeriesRowDecodesWithTitlePlaceStatusAndSeries() {
+        let item = Self.parse(CalendarListItem.self, """
+        {"id":"booking:bkg_dab9b4b48fd84677a89137cd45706c0d","kind":"lesson","kindDetail":"private","priceCents":9000,"startsAt":"2026-12-23T04:16:00.000Z","endsAt":"2026-12-23T05:16:00.000Z","timezone":"America/Los_Angeles","zoneNote":null,"date":"2026-12-22","timeText":"8:16 – 9:16 PM","title":"Private lesson","place":null,"who":"Leo · Alex Rivera","whose":{"key":"ply_9403ef5b7b0042bda140711a211905a5","label":"Leo","color":2},"pay":{"key":"not_paid","label":"Not paid"},"payTag":null,"photoUrl":null,"notPaid":null,"status":{"key":"invited","label":"Invited"},"alerts":[],"clash":null,"path":"/b/bkg_dab9b4b48fd84677a89137cd45706c0d","link":{"sessionId":"ses_b18f97966c3c48bd8d9c4e91a17338ec","eventId":null,"dayId":null,"bookingId":"bkg_dab9b4b48fd84677a89137cd45706c0d","registrationId":null},"invitees":[],"isInvite":true,"series":{"count":4,"startDate":"2026-12-22","endDate":"2027-01-12","label":"Tuesdays 8:16–9:16 PM · 4 lessons · Dec 22 – Jan 12","totalPriceCents":36000,"priceText":"$360","firstBookingId":"bkg_dab9b4b48fd84677a89137cd45706c0d","offeringId":"off_527ff4c3472e474791d2f00714ac4a7f"},"whoPhotos":[],"whoTotal":0}
+        """)
+        #expect(item.title == "Private lesson" && item.status?.key == "invited")
+        #expect(item.series?.count == 4 && item.series?.priceText == "$360" && item.series?.priced == true)
+        #expect(item.series?.offeringId == "off_527ff4c3472e474791d2f00714ac4a7f")
+    }
+
+    @Test func seriesMembersGroupOncePerOfferingInFirstSeenOrder() {
+        let a = Self.seriesItem("bk_1", date: "2026-12-20", offering: "off_9", booking: "bk_1")
+        let b = Self.seriesItem("bk_2", date: "2026-12-27", offering: "off_9", booking: "bk_2")
+        let c = Self.seriesItem("bk_3", date: "2026-12-21", offering: "off_7", booking: "bk_3")
+        let solo = Self.item("solo", date: "2026-12-20")
+        let groups = seriesGroups([solo, a, b, c])
+        #expect(groups.map(\.id) == ["off_9", "off_7"])
+        #expect(groups[0].items.map(\.id) == ["bk_1", "bk_2"] && groups[0].rep.id == "bk_1")
+        #expect(seriesGroups([solo]).isEmpty && seriesGroups([]).isEmpty)
     }
 }
