@@ -84,7 +84,18 @@ struct GridEntryCard: View {
         }
     }
 
+    private var isPending: Bool {
+        guard !isAvailable else { return false }
+        return item?.state == "pending"
+    }
+
     private var epTitleInk: Color { entry.cancelled ? EP.readable : ((isAvailable || isTeaching) ? EP.green : EP.ink) }
+
+    private var compactHidesTime: Bool {
+        guard compact else { return false }
+        let points = CGFloat(entry.heightMinutes) / 60 * GridConstants.weekHourHeight
+        return entry.heightMinutes < 90 || points < 52
+    }
 
     @ViewBuilder
     var body: some View {
@@ -113,8 +124,10 @@ struct GridEntryCard: View {
                 }
             }
             VStack(alignment: .leading, spacing: 1) {
-                Text(entry.visibleLabel).font(.caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(compact && entry.heightMinutes >= 45 ? 2 : 1).foregroundStyle(epTitleInk)
-                Text(GridTimeText.shortRange(of: entry, timeZoneId: timeZoneId)).font(.caption2).foregroundStyle(entry.cancelled ? EP.readable : (isAvailable || isTeaching ? EP.green : EP.readable)).lineLimit(1)
+                Text(entry.visibleLabel).font(.caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(compact ? 2 : 1).foregroundStyle(epTitleInk)
+                if !compactHidesTime {
+                    Text(GridTimeText.shortRange(of: entry, timeZoneId: timeZoneId)).font(.caption2).foregroundStyle(entry.cancelled ? EP.readable : (isAvailable || isTeaching ? EP.green : EP.readable)).lineLimit(1)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if !isAvailable, !compact {
@@ -132,6 +145,11 @@ struct GridEntryCard: View {
         .overlay {
             if isAvailable {
                 shape.strokeBorder(EP.green, style: StrokeStyle(lineWidth: CalendarAvailableLook.lineWidth, dash: CalendarAvailableLook.dash.map { CGFloat($0) }))
+            }
+        }
+        .overlay {
+            if isPending {
+                shape.strokeBorder(entry.cancelled ? EP.readable : EP.ink, style: StrokeStyle(lineWidth: 1.5, dash: AgendaLook.dash))
             }
         }
         .overlay {

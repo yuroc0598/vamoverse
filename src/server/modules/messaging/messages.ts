@@ -582,7 +582,7 @@ export const MESSAGE_JOINS_SQL = `FROM messages m JOIN conversations c ON c.id =
 type UpdateButton = { label: string; path: string | null }
 type UpdateButtons = { action: UpdateButton | null; secondAction: UpdateButton | null }
 
-export type InviteState = 'waiting' | 'accepted' | 'declined' | 'cancelled' | null
+export type InviteState = 'waiting' | 'accepted' | 'declined' | 'cancelled' | 'expired' | null
 
 // Build 72: invite card state from the subject booking status (non-null ONLY
 // on booking-subject invite updates; null everywhere else).
@@ -593,6 +593,7 @@ export async function inviteStateFor(db: Db, subjectType: string | null, subject
   if (b.status === 'invited' || b.status === 'requested') return 'waiting'
   if (b.status === 'confirmed' || b.status === 'attended') return 'accepted'
   if (b.status === 'declined') return 'declined'
+  if (b.status === 'expired') return 'expired'
   return 'cancelled'
 }
 

@@ -20,6 +20,18 @@ struct MoneyRowActionBar: View {
     private struct SentConfirmation {
         let action: MoneyLedgerAction
         let method: String?
+        var methods: [String] = []
+    }
+
+    private var personFirst: String { row.person.split(separator: " ").first.map(String.init) ?? row.person }
+
+    private func sentDialogTitle() -> String {
+        guard let pending = confirmingSent else { return SentConfirmCopy.title }
+        if pending.methods.count > 1 { return SentConfirmCopy.title }
+        if let method = pending.method {
+            return SentConfirmCopy.methodConfirmTitle(amount: VamoFormat.money(abs(row.amountCents)), coachFirst: personFirst, method: moneyMethodLabel(method))
+        }
+        return SentConfirmCopy.title
     }
 
     var body: some View {
@@ -38,11 +50,27 @@ struct MoneyRowActionBar: View {
                 }
             }
         }
-        .confirmationDialog(SentConfirmCopy.title, isPresented: Binding { confirmingSent != nil } set: { if !$0 { confirmingSent = nil } }, titleVisibility: .visible) {
-            Button(SentConfirmCopy.confirm) { if let pending = confirmingSent { confirmingSent = nil; Task { await run(pending.action, method: pending.method) } } }
-            Button(SentConfirmCopy.back, role: .cancel) {}
+        .confirmationDialog(sentDialogTitle(), isPresented: Binding { confirmingSent != nil } set: { if !$0 { confirmingSent = nil } }, titleVisibility: .visible) {
+            if let pending = confirmingSent {
+                if pending.methods.count > 1 {
+                    ForEach(pending.methods, id: \.self) { method in
+                        Button(SentConfirmCopy.paidBy(moneyMethodLabel(method))) { confirmingSent = nil; Task { await run(pending.action, method: method) } }
+                    }
+                    Button(SentConfirmCopy.methodCancel, role: .cancel) {}
+                } else if pending.method != nil {
+                    Button(SentConfirmCopy.methodConfirmYes) { confirmingSent = nil; Task { await run(pending.action, method: pending.method) } }
+                    Button(SentConfirmCopy.methodCancel, role: .cancel) {}
+                } else {
+                    Button(SentConfirmCopy.confirm) { if let pending = confirmingSent { confirmingSent = nil; Task { await run(pending.action, method: pending.method) } } }
+                    Button(SentConfirmCopy.back, role: .cancel) {}
+                }
+            }
         } message: {
-            Text(SentConfirmCopy.message(amount: VamoFormat.money(abs(row.amountCents)), coachName: row.person))
+            if let pending = confirmingSent, pending.methods.count > 1 {
+                Text(SentConfirmCopy.paidCaution(amount: VamoFormat.money(abs(row.amountCents)), coachFirst: personFirst))
+            } else {
+                Text(SentConfirmCopy.message(amount: VamoFormat.money(abs(row.amountCents)), coachName: row.person))
+            }
         }
     }
 
@@ -66,6 +94,21 @@ struct MoneyRowActionBar: View {
         let role: ButtonRole? = action.key == "markNotPaid" ? .destructive : nil
         let emphasis: RowAction.Emphasis = ["gotIt", "pay", "checkout", "iRefunded"].contains(action.key) ? .primary : .secondary
         let confirm = action.confirm.map { RowAction.Confirm(title: $0, yes: label, role: role) }
+        if action.key == "iPaid" {
+            if let methods = action.methods {
+                var seen = Set<String>()
+                let unique = methods.filter { seen.insert($0).inserted }
+                if unique.count == 1, let sole = unique.first {
+                    return RowAction(id: action.key, label: label, role: role, emphasis: emphasis) {
+                        await sendOrConfirm(action, method: sole)
+                    }
+                }
+                return RowAction(id: action.key, label: label, role: role, emphasis: emphasis) {
+                    confirmingSent = SentConfirmation(action: action, method: nil, methods: unique)
+                }
+            }
+            return RowAction(id: action.key, label: label, role: role, emphasis: emphasis) { await sendOrConfirm(action) }
+        }
         if let methods = action.methods {
             var seen = Set<String>()
             return RowAction(id: action.key, label: label, role: role, emphasis: emphasis, confirm: confirm ?? .init(title: label, yes: label),

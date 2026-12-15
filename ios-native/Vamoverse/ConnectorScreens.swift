@@ -520,12 +520,16 @@ private struct ConnectorManageView: View {
                     .padding(.horizontal, 17).padding(.top, 8)
                     Text(ConnectorCopy.manageHint(agent: displayName)).font(.footnote).foregroundStyle(SagePaint.secondaryText)
                         .padding(.horizontal, 17).padding(.top, 10)
-                    Button(ConnectorCopy.disconnect) { Task { await revoke() } }
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color(red: 0.655, green: 0.125, blue: 0.176))
-                        .frame(maxWidth: .infinity, minHeight: 46)
-                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color(red: 0.655, green: 0.125, blue: 0.176), lineWidth: 1))
-                        .padding(.horizontal, 17).padding(.top, 18)
+                    Button { Task { await revoke() } } label: {
+                        Text(ConnectorCopy.disconnect)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color(red: 0.655, green: 0.125, blue: 0.176))
+                            .frame(maxWidth: .infinity, minHeight: 46)
+                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color(red: 0.655, green: 0.125, blue: 0.176), lineWidth: 1))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 17).padding(.top, 18)
                         .disabled(busy)
                         .accessibilityIdentifier("connect.disconnect")
                     Text("\(displayName) \(ConnectorCopy.disconnectNote)").font(.footnote).foregroundStyle(SagePaint.secondaryText)

@@ -109,7 +109,7 @@ describe('per-audience update payload matrix (#13)', () => {
     const bodies = await bodiesOf(juniorThread)
     const fam = (kind: string) => bodies.find((b) => b.kind === kind && b.audience === 'others')!.body
     expect(fam('booking_confirmed')).toMatch(/You booked Noah’s private lesson with Alex for .+ at .+\./)
-    expect(fam('invite')).toMatch(/^Alex invited you to a private lesson \w{3} at /)
+    expect(fam('invite')).toMatch(/^Alex invited Noah to a private lesson \w{3} at /)
     expect(fam('waitlist')).toMatch(/waitlist/i)
 
     const paths: string[] = []

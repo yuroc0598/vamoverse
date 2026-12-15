@@ -959,7 +959,7 @@ export async function seedFreshAccounts(): Promise<{ playerId: string; coachProv
   return { playerId: player.id, coachProviderId: coach.providerId }
 }
 
-export async function seedRichStates(): Promise<{
+export async function seedRichStates(opts: { avoidDays?: string[] } = {}): Promise<{
   threadId: string; posted: number
   fresh: { playerId: string; coachProviderId: string }
   invites: { lenaRequestId: string; leeRequestId: string }
@@ -995,11 +995,11 @@ export async function seedRichStates(): Promise<{
   const samBooksAlex = await seedSamBooksAlexPrivate()
   const money = await seedMoneyStates()
   const child = await seedManagedChild()
-  const learning = await seedLearningStates()
+  const learning = await seedLearningStates(opts)
   const camp = await seedCampEvent()
   const notify = await seedNotificationStates()
   const todo = await seedTodoMix()
-  const junior = await seedJuniorStates()
+  const junior = await seedJuniorStates(opts)
   const social = await seedConnectionAndDirectThread()
   await seedDaveBio()
   await seedSamBioCourts()
@@ -1106,7 +1106,7 @@ const JUNIOR_NOTES = [
   { skills: ['backhand', 'footwork'], note: 'Worked on two-handed backhand balance.\nNext: backhand returns down the line.', level: { skill: 'backhand', tier: 3 } },
 ] as const
 
-export async function seedJuniorStates(): Promise<{ noted: number }> {
+export async function seedJuniorStates(opts: { avoidDays?: string[] } = {}): Promise<{ noted: number }> {
   assertCalendarFixtureEnv()
   const [a] = await db.query<{ id: string; userId: string }>(
     `SELECT pr.id AS id, u.id AS "userId" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE lower(u.email) = 'alex@demo.vamoverse.app'`)
@@ -1126,8 +1126,9 @@ export async function seedJuniorStates(): Promise<{ noted: number }> {
     `SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id
      WHERE s.provider_id = $1 AND o.title = $2 AND s.status = 'scheduled' AND s.ends_at < $3::timestamptz ORDER BY s.starts_at`, [a.id, JUNIOR_TITLE, CALENDAR_FIXTURE_NOW])
   if (!past.length) {
+    const [juniorStart, juniorEnd] = shiftSpanPast('2026-12-21', '2026-12-23', opts.avoidDays ?? [])
     const created = await coach('offerings.create', { holidays: 'keep', kind: 'group', title: JUNIOR_TITLE, capacity: 4, priceCents: 3500,
-      methods: ['card', 'venmo', 'zelle'], audience: 'juniors', courtId: court.id, startDate: '2026-12-21', repeatWeekdays: [1, 2, 3], endDate: '2026-12-23',
+      methods: ['card', 'venmo', 'zelle'], audience: 'juniors', courtId: court.id, startDate: juniorStart, repeatWeekdays: [1, 2, 3], endDate: juniorEnd,
       startTime: '09:00', durationMinutes: 60, allowOverlap: true })
     const fresh = await db.query<{ id: string }>(
       `SELECT s.id FROM sessions s WHERE s.offering_id = $1 AND s.status = 'scheduled' ORDER BY s.starts_at LIMIT 3`, [created.offering.id])
@@ -1174,7 +1175,7 @@ const LESSON_NOTES: { skills: ('serve' | 'return' | 'forehand' | 'footwork' | 'v
   { skills: ['backhand', 'footwork'], note: 'Worked on two-handed backhand extension.\nNext: slice approach shots.', level: { skill: 'backhand', tier: 2 } },
 ]
 
-export async function seedLearningStates(): Promise<{ noted: number }> {
+export async function seedLearningStates(opts: { avoidDays?: string[] } = {}): Promise<{ noted: number }> {
   assertCalendarFixtureEnv()
   const [a] = await db.query<{ id: string; userId: string }>(
     `SELECT pr.id AS id, u.id AS "userId" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE lower(u.email) = 'alex@demo.vamoverse.app'`)
@@ -1207,8 +1208,9 @@ export async function seedLearningStates(): Promise<{ noted: number }> {
     `SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id
      WHERE s.provider_id = $1 AND o.title = $2 AND s.status = 'scheduled' AND s.ends_at < $3::timestamptz ORDER BY s.starts_at`, [a.id, NOVEMBER_TITLE, CALENDAR_FIXTURE_NOW])
   if (!past.length) {
+    const [novStart, novEnd] = shiftSpanPast('2026-12-14', '2026-12-23', opts.avoidDays ?? [])
     const created = await coach('offerings.create', { holidays: 'keep', kind: 'private', title: NOVEMBER_TITLE, capacity: 1, priceCents: 9000,
-      methods: ['card', 'venmo', 'zelle'], audience: 'all', courtId: court.id, startDate: '2026-12-14', repeatWeekdays: [1, 2, 3], endDate: '2026-12-23',
+      methods: ['card', 'venmo', 'zelle'], audience: 'all', courtId: court.id, startDate: novStart, repeatWeekdays: [1, 2, 3], endDate: novEnd,
       startTime: '09:00', durationMinutes: 60, allowOverlap: true })
     const fresh = await db.query<{ id: string }>(
       `SELECT s.id FROM sessions s WHERE s.offering_id = $1 AND s.status = 'scheduled' ORDER BY s.starts_at LIMIT 6`, [created.offering.id])
@@ -1376,6 +1378,53 @@ export async function seedManagedChild(): Promise<{ guardianId: string; quinnId:
 }
 
 const CAMP_TITLE = 'Winter Break Camp'
+
+// YYYY-MM-DD weekdays of the seeded Winter Break Camp window, mirroring
+// seedCampEvent exactly (first camp day = seed-run tomorrow, 7-day span,
+// Mon–Fri only). Fixture scaffolds pass these as avoidDays so their fixed
+// December windows never collide with the rolling camp.
+export function campWindowDays(from: Date = new Date()): string[] {
+  const first = new Date(from)
+  first.setUTCDate(first.getUTCDate() + 1)
+  const out: string[] = []
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(first)
+    d.setUTCDate(d.getUTCDate() + i)
+    const wd = d.getUTCDay()
+    if (wd >= 1 && wd <= 5) out.push(d.toISOString().slice(0, 10))
+  }
+  return out
+}
+
+// Shift a [startDate, endDate] scaffold span forward by whole weeks until none
+// of its Mon–Wed occurrences can fall on an avoid day. Whole-week shifts keep
+// the occurrence count identical; empty avoidDays returns the span untouched.
+function shiftSpanPast(startDate: string, endDate: string, avoidDays: readonly string[]): [string, string] {
+  const avoid = new Set(avoidDays)
+  let start = startDate
+  let end = endDate
+  for (let k = 0; k < 4 && spanHitsAvoid(start, end, avoid); k++) {
+    start = plusDays(start, 7)
+    end = plusDays(end, 7)
+  }
+  return [start, end]
+}
+
+function spanHitsAvoid(startDate: string, endDate: string, avoid: Set<string>): boolean {
+  const start = new Date(`${startDate}T00:00:00Z`).getTime()
+  const end = new Date(`${endDate}T00:00:00Z`).getTime()
+  for (let t = start; t <= end; t += 86_400_000) {
+    const d = new Date(t)
+    if (d.getUTCDay() >= 1 && d.getUTCDay() <= 3 && avoid.has(d.toISOString().slice(0, 10))) return true
+  }
+  return false
+}
+
+function plusDays(isoDay: string, n: number): string {
+  const d = new Date(`${isoDay}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + n)
+  return d.toISOString().slice(0, 10)
+}
 
 export async function seedCampEvent(): Promise<{ eventId: string }> {
   assertCalendarFixtureEnv()

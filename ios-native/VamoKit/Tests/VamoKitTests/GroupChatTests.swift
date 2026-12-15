@@ -100,6 +100,15 @@ struct GroupChatTests {
         #expect(!GroupChat.isDenial(APIError(code: "network", message: "no", status: 0)) && !GroupChat.isDenial(APIError(code: "server", message: "no", status: 500)))
     }
 
+    @Test func showingYourNameDispatchesDirectlyWithNoConfirmStep() {
+        func membership(showName: Bool? = false, warning: Bool? = false) -> GroupMembership {
+            GroupMembership(muted: nil, showName: showName, canLeave: nil, leaveReason: nil, showNameParentWarning: warning)
+        }
+        #expect(GroupChat.canDispatchShowName(true, membership: membership()))
+        #expect(GroupChat.canDispatchShowName(true, membership: membership(warning: true)))
+        #expect(GroupChat.canDispatchShowName(false, membership: membership(showName: true)))
+    }
+
     @Test func aConfirmationOpenedForOneViewerOrThreadIsRefusedForAnyOtherOrAfterSignInChanges() {
         let opened = GroupContext(userId: "usr_a", threadId: "cnv_1", signInGeneration: 1)
         #expect(opened.accepts(GroupContext(userId: "usr_a", threadId: "cnv_1", signInGeneration: 1)))

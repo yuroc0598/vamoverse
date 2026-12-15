@@ -17,7 +17,7 @@ export interface InviteCardData {
   sessionId: string
 }
 
-export type InviteState = 'waiting' | 'accepted' | 'declined' | 'cancelled' | null
+export type InviteState = 'waiting' | 'accepted' | 'declined' | 'cancelled' | 'expired' | null
 
 // Locked sheet §2 copy (web-local; the server catalog carries no card strings).
 const C = {
@@ -27,6 +27,7 @@ const C = {
   cancelBody: (first: string) => `${first} hasn't accepted, so nothing was paid. ${first} is told.`,
   keep: 'Keep',
   cancelledStatus: 'Invite cancelled',
+  expiredStatus: 'Invite expired',
   accept: 'Accept',
   decline: 'Decline',
   cancelledToast: 'Invite cancelled.',
@@ -73,24 +74,27 @@ export function InviteCard({ body, inviteState, coachView, card, bookingId, view
   )
 
   const cancelled = inviteState === 'cancelled'
+  const expired = inviteState === 'expired'
+  const dead = cancelled || expired
   const first = card?.inviteeFirst ?? ''
   return (
     <div className="mx-auto w-full max-w-sm text-left">
       <p className="text-[12.5px] text-emerald-pearl-text-on-white">{body}</p>
       {card && (
-        <div className={cn('mt-1.5 rounded-[10px] border border-[#E4E8E6] px-3 py-2.5', cancelled && 'opacity-70')}>
-          <div className={cn('text-[15px] font-semibold leading-5 text-[#1D2124]', cancelled && 'line-through')}>{card.title}</div>
+        <div className={cn('mt-1.5 rounded-[10px] border border-[#E4E8E6] px-3 py-2.5', dead && 'opacity-70')}>
+          <div className={cn('text-[15px] font-semibold leading-5 text-[#1D2124]', dead && 'line-through')}>{card.title}</div>
           <div className="mt-0.5 text-[13px] leading-[18px] text-[#61686B]">{card.when}{card.place ? ` · ${card.place}` : ''} · {card.price}</div>
         </div>
       )}
       {cancelled && <p className="mt-1 text-[12px] leading-4 text-[#61686B]">{C.cancelledStatus}</p>}
-      {!cancelled && inviteState === 'waiting' && !coachView && (
+      {expired && <p className="mt-1 text-[12px] leading-4 text-[#61686B]">{C.expiredStatus}</p>}
+      {!dead && inviteState === 'waiting' && !coachView && (
         <div className="mt-2 flex gap-2">
           <button type="button" disabled={busy} onClick={accept} data-log="chat.inviteAccept" className={cn(epButton({ surface: 'sheet', variant: 'primary' }), 'min-h-11 flex-1')}>{C.accept}</button>
           <button type="button" disabled={busy} onClick={decline} data-log="chat.inviteDecline" className={cn(epButton({ surface: 'sheet', variant: 'secondary' }), 'min-h-11 flex-1')}>{C.decline}</button>
         </div>
       )}
-      {!cancelled && inviteState === 'waiting' && coachView && (
+      {!dead && inviteState === 'waiting' && coachView && (
         <div className="mt-1.5">
           <p className="text-[12px] leading-4 text-[#61686B]">{C.waiting}</p>
           <button type="button" disabled={busy} onClick={() => setConfirming(true)} data-log="chat.inviteCancel" className={cn(epButton({ surface: 'sheet', variant: 'secondary' }), 'mt-1.5 min-h-11 w-full text-[#A7202D]')}>{C.cancelInvite}</button>
@@ -103,7 +107,7 @@ export function InviteCard({ body, inviteState, coachView, card, bookingId, view
           </Sheet>
         </div>
       )}
-      {!cancelled && viewPath && inviteState !== 'waiting' && (
+      {!dead && viewPath && inviteState !== 'waiting' && (
         <Link href={viewPath} className="mt-1 inline-flex min-h-11 items-center text-[13px] font-semibold text-emerald-pearl-emerald-green underline">View booking</Link>
       )}
     </div>

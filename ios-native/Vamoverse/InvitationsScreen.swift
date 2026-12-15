@@ -160,12 +160,16 @@ private struct InvitationSwipeRow<Content: View>: View {
 
     var body: some View {
         ZStack(alignment: .trailing) {
-            Button("Delete") { onDelete() }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(EP.ink)
-                .frame(width: InvitationDeleteMetrics.width, height: InvitationDeleteMetrics.height)
-                .background(SagePaint.destructive)
-                .padding(.trailing, InvitationDeleteMetrics.margin)
+            Button { onDelete() } label: {
+                Text("Delete")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(EP.ink)
+                    .frame(width: InvitationDeleteMetrics.width, height: InvitationDeleteMetrics.height)
+                    .background(SagePaint.destructive)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.trailing, InvitationDeleteMetrics.margin)
                 .opacity(offset == 0 ? 0 : 1)
                 .accessibilityIdentifier(deleteId)
             content

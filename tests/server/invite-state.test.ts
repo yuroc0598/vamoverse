@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { db } from '@/server/db'
 import { resetDb } from '../helpers/db'
 import { inviteCode, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
@@ -53,6 +54,17 @@ describe('inviteState on invite updates', () => {
     const bodies = ((await as(w.maya)('messages.read', { threadId: (await as(w.maya)('messages.start', { providerId: w.coach.providerId }) as unknown as { threadId: string }).threadId })) as unknown as { messages: { body: string; update: { kind: string } | null }[] }).messages.filter((m) => m.update?.kind === 'invite').map((m) => m.body)
     expect(bodies.some((b) => b.includes('cancelled the invite'))).toBe(true)
     expect(bodies.some((b) => b.includes('cancelled ') && b.includes(' on '))).toBe(false)
+  })
+
+  it('expired after the hold lapses; distinct from cancelled', async () => {
+    const w = await world()
+    const e = await as(w.coach)('bookings.invite', { sessionId: w.a, playerId: w.maya.playerId }) as unknown as { bookingId: string }
+    await db.query(`UPDATE bookings SET status = 'expired' WHERE id = $1`, [e.bookingId])
+    const c = await as(w.coach)('bookings.invite', { sessionId: w.b, playerId: w.maya.playerId }) as unknown as { bookingId: string }
+    await as(w.coach)('bookings.cancel', { bookingId: c.bookingId })
+    const states = (await w.updates()).map((u) => u!.inviteState)
+    expect(states).toContain('expired')
+    expect(states).toContain('cancelled')
   })
 
   it('cancelled invite leaves the invitee calendar', async () => {

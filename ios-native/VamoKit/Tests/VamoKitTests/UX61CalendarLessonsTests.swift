@@ -116,9 +116,9 @@ struct UX61CalendarLessonsTests {
         // BANK 73-5: epTimeColumn 55->64 keeps "9:00 AM"/"11:30 AM" left edges at 0pt diff (widest label + gap).
         for token in ["static let epTimeColumn: CGFloat = 64", "static let epIconColumn: CGFloat = 32", "static let epStatusColumn: CGFloat = 76", "static let epColumnGap: CGFloat = 8", "static let epRowMinHeight: CGFloat = 58", "static let epRowInset: CGFloat = 10"] { #expect(look.contains(token), "\(token)") }
         let views = Self.source("CalendarAgendaViews.swift")
-        // BANK 73-5: right status column renders ONLY for short tags, sized to text; no unconditional minWidth:76 dead zone (middle VStack gets full width for long labels).
-        #expect(views.contains("if epActive { epContent } else { legacyContent }") && views.contains(".frame(minWidth: AgendaLook.epTimeColumn, alignment: .leading)") && views.contains("hasRightContent") && views.contains(".fixedSize(horizontal: true, vertical: false)") && views.contains("foregroundStyle(item.isCancelled ? EP.red : EP.readable)"))
-        #expect(!views.contains(".frame(minWidth: AgendaLook.epStatusColumn"), "no unconditional status dead zone")
+        // BANK 74-10: short tags ride the title HStack (top line only); subtitle spans full width; still no minWidth:76 dead zone.
+        #expect(views.contains("if epActive { epContent } else { legacyContent }") && views.contains(".frame(minWidth: AgendaLook.epTimeColumn, alignment: .leading)") && views.contains("HStack(spacing: 6) {") && views.contains(".fixedSize(horizontal: true, vertical: false)") && views.contains("foregroundStyle(item.isCancelled ? EP.red : EP.readable)"))
+        #expect(!views.contains(".frame(minWidth: AgendaLook.epStatusColumn") && !views.contains("hasRightContent"), "no status dead zone, no separate right column")
         #expect(Self.source("CalendarReadOnlyViews.swift").components(separatedBy: ".strikethrough(entry.cancelled).lineLimit(1)").count - 1 >= 2, "Week and read-only titles are one truncated line, never mid-word breaks")
     }
 }

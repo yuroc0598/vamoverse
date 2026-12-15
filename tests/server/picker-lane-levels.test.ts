@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Client } from 'pg'
 import { db, type Db } from '@/server/db'
 import { seed } from '../../scripts/seed-data'
-import { seedRichStates, CALENDAR_FIXTURE_NOW } from '../../scripts/calendar-fixture'
+import { seedRichStates, campWindowDays, CALENDAR_FIXTURE_NOW } from '../../scripts/calendar-fixture'
 import { resetDb } from '../helpers/db'
 import { as } from '../helpers/run'
 import { loadActor } from '@/server/modules/users/accounts'
@@ -31,7 +31,7 @@ async function lane() {
   await resetDb()
   expect(await seed()).toBe(true)
   vi.mocked(db.query).mockClear()
-  await seedRichStates()
+  await seedRichStates({ avoidDays: campWindowDays() })
 }
 
 describe('lane seed carries the 161/162/173 picker levels', () => {

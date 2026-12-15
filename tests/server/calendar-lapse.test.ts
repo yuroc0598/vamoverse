@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
-import { CALENDAR_FIXTURE_NOW, seedRichStates } from '../../scripts/calendar-fixture'
+import { CALENDAR_FIXTURE_NOW, campWindowDays, seedRichStates } from '../../scripts/calendar-fixture'
 import { seed } from '../../scripts/seed-data'
 import { loadActor, type Actor } from '@/server/modules/users/accounts'
 import { resetDb } from '../helpers/db'
@@ -38,7 +38,7 @@ afterEach(() => { vi.unstubAllEnvs() })
 describe('the lapse chip fixture', () => {
   it('pins Olivia Martinez to one Oct-14 attended lesson; the never-booked juniors stay absent', async () => {
     fixtureEnv()
-    await seedRichStates()
+    await seedRichStates({ avoidDays: campWindowDays() })
     const alex = await byPhone('+14155550101')
     const booked = await as(alex)('clients.list', { booked: true, includeArchived: true })
     const olivia = booked.find((c) => c.playerName === 'Olivia Martinez')!

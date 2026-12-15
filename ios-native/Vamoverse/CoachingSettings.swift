@@ -195,11 +195,14 @@ private struct RenameCourtForm: View {
                     .disabled(saving || (name ?? court.name).trimmingCharacters(in: .whitespaces).isEmpty)
                     .transaction { $0.animation = nil }
                     .accessibilityIdentifier("coaching.courts.rename.save")
-                Button("Cancel") { navigator.pop() }
-                    .buttonStyle(.plain)
-                    .epText(.accent)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .accessibilityIdentifier("coaching.courts.rename.cancel")
+                Button { navigator.pop() } label: {
+                    Text("Cancel")
+                        .epText(.accent)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("coaching.courts.rename.cancel")
             }
         }
         .scrollContentBackground(.hidden)

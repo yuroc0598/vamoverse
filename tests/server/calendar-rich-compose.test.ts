@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
 import { loadActor, type Actor } from '@/server/modules/users/accounts'
-import { CALENDAR_FIXTURE_COACH, CALENDAR_FIXTURE_NOW, CALENDAR_FIXTURE_SHAPE, currentShape, RICH_FIXTURE_SHAPE, seedCalendarFixture, seedRichStates } from '../../scripts/calendar-fixture'
+import { CALENDAR_FIXTURE_COACH, CALENDAR_FIXTURE_NOW, CALENDAR_FIXTURE_SHAPE, campWindowDays, currentShape, RICH_FIXTURE_SHAPE, seedCalendarFixture, seedRichStates } from '../../scripts/calendar-fixture'
 import { seed } from '../../scripts/seed-data'
 import { resetDb } from '../helpers/db'
 import { as } from '../helpers/run'
@@ -43,7 +43,7 @@ afterEach(() => { vi.unstubAllEnvs() })
 describe('seedRichStates composes world, clinic thread, Money and managed child', () => {
   it('carries all four states, matches the merged shape, and a second run writes nothing', async () => {
     fixtureEnv()
-    const first = await seedRichStates()
+    const first = await seedRichStates({ avoidDays: campWindowDays() })
     expect(first.posted).toBe(3)
     const a = await alex() as Actor & { providerId: string }
     const [alexProvider] = await db.query<{ id: string }>(`SELECT id FROM providers WHERE user_id = $1`, [a.userId])
@@ -72,7 +72,7 @@ describe('seedRichStates composes world, clinic thread, Money and managed child'
       `SELECT display_name AS name FROM players WHERE guardian_user_id = $1 AND removed_at IS NULL ORDER BY display_name`, [first.child.guardianId])
     expect(kids.map((k) => k.name)).toEqual(['Quinn Young', 'Robin Young'])
     const before = await footprint()
-    const second = await seedRichStates()
+    const second = await seedRichStates({ avoidDays: campWindowDays() })
     expect(second.threadId).toBe(first.threadId)
     expect(second.posted).toBe(0)
     expect(second.money).toEqual(first.money)
@@ -86,14 +86,14 @@ describe('seedRichStates composes world, clinic thread, Money and managed child'
     expect(await seedCalendarFixture()).toBe(true)
     const a = await alex() as Actor & { providerId: string }
     expect(await currentShape(a.providerId)).toEqual(CALENDAR_FIXTURE_SHAPE)
-    const composed = await seedRichStates()
+    const composed = await seedRichStates({ avoidDays: campWindowDays() })
     expect(composed.posted).toBe(3)
     expect(await currentShape(a.providerId)).toEqual(RICH_FIXTURE_SHAPE)
   }, 120_000)
 
   it('refuses a partially composed database and names the fresh-database reset (no upgrade in place)', async () => {
     fixtureEnv()
-    await seedRichStates()
+    await seedRichStates({ avoidDays: campWindowDays() })
     await db.query(`DELETE FROM offerings WHERE title = 'Card paid lesson'`)
     await expect(seedRichStates()).rejects.toThrow(/fresh disposable database/)
   }, 120_000)

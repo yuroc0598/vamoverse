@@ -11,18 +11,17 @@ struct AgendaChipBar: View {
     var body: some View {
         if scope.chips.count > 1 || typeFilter != nil {
             let selected = choice.selected(in: scope)
-            if typeFilter != nil {
-                // Build-72 item 5: one scrollable row — the type chip trails the person chips, never a second row.
-                ScrollView(.horizontal, showsIndicators: false) {
-                    AgendaFlow {
-                        chipButtons(selected: selected)
-                        if let typeFilter {
-                            CalendarTypeChip(filter: typeFilter, minHeight: minHeight)
+            if let typeFilter {
+                HStack(spacing: 8) {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        AgendaFlow {
+                            chipButtons(selected: selected)
                         }
                     }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("calendar.chips")
+                    CalendarTypeChip(filter: typeFilter, minHeight: minHeight)
                 }
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("calendar.chips")
             } else {
                 AgendaFlow {
                     chipButtons(selected: selected)
@@ -45,20 +44,27 @@ struct AgendaChipBar: View {
     }
 }
 
-/// Build-72 item 5: trailing type-filter chip (confirmationDialog menu per the AFTER frame).
 struct CalendarTypeChip: View {
     @Binding var filter: CalendarTypeFilter
     var minHeight: CGFloat = 31
-    @State private var open = false
 
     var body: some View {
-        Button { open = true } label: {
+        Menu {
+            ForEach(CalendarTypeFilter.allCases, id: \.self) { option in
+                Button { filter = option } label: {
+                    if option == filter {
+                        Label(option.label, systemImage: "checkmark")
+                    } else {
+                        Text(option.label)
+                    }
+                }
+                .accessibilityIdentifier("calendar.typeFilter.option.\(option.rawValue)")
+            }
+        } label: {
             HStack(spacing: 4) {
+                Text(filter.short)
                 if filter == .all {
-                    Text(filter.short)
                     Text("▾").font(.caption2)
-                } else {
-                    Text(filter.short)
                 }
             }
             .agendaChipLook(selected: filter != .all, minHeight: minHeight)
@@ -66,7 +72,6 @@ struct CalendarTypeChip: View {
             .fixedSize(horizontal: true, vertical: false)
             .layoutPriority(1)
         }
-        .buttonStyle(.plain)
         // 44pt hit with the 31pt visual AND rail: the clear background extends touch + AX
         // past the painted chip from BEHIND, so nothing sits above the pill.
         .background {
@@ -77,12 +82,6 @@ struct CalendarTypeChip: View {
         }
         .accessibilityLabel("Show: \(filter.label)")
         .accessibilityIdentifier("calendar.typeFilter")
-        .confirmationDialog("Filter by type", isPresented: $open, titleVisibility: .visible) {
-            ForEach(CalendarTypeFilter.allCases, id: \.self) { option in
-                Button(option.label) { filter = option }
-            }
-            Button("Cancel", role: .cancel) {}
-        }
     }
 }
 
@@ -175,8 +174,6 @@ struct AgendaRow: View {
         return status
     }
 
-    private var hasRightContent: Bool { rightPay != nil || rightStatus != nil }
-
     private var epContent: some View {
         HStack(alignment: .top, spacing: AgendaLook.epColumnGap) {
             VStack(alignment: .leading, spacing: 0) {
@@ -192,7 +189,11 @@ struct AgendaRow: View {
                 .background(EP.tintMint, in: Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
-                Text(item.title).font(.footnote.weight(.bold)).strikethrough(item.isCancelled).lineLimit(1).truncationMode(.tail)
+                HStack(spacing: 6) {
+                    Text(item.title).font(.footnote.weight(.bold)).strikethrough(item.isCancelled).lineLimit(1).truncationMode(.tail)
+                    if let pay = rightPay { Text(pay.label).font(.footnote.weight(.bold)).foregroundStyle(EP.readable).fixedSize(horizontal: true, vertical: false) }
+                    if let status = rightStatus { Text(status.label).font(.footnote.weight(.bold)).foregroundStyle(item.isCancelled ? EP.red : EP.readable).fixedSize(horizontal: true, vertical: false) }
+                }
                 if !sub.isEmpty { Text(sub).font(.footnote).foregroundStyle(EP.readable).lineLimit(1).truncationMode(.tail) }
                 if let pay = longPay { Text(pay.label).font(.footnote).foregroundStyle(EP.readable).lineLimit(2).truncationMode(.tail).accessibilityIdentifier("calendar.agenda.paylong.\(item.id)") }
                 if let status = longStatus { Text(status.label).font(.footnote).foregroundStyle(item.isCancelled ? EP.red : EP.readable).lineLimit(2).truncationMode(.tail) }
@@ -202,14 +203,6 @@ struct AgendaRow: View {
                 ForEach(notes, id: \.self) { note in Text(note).font(.footnote.weight(.medium)) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if hasRightContent {
-                VStack(alignment: .trailing, spacing: 0) {
-                    if let pay = rightPay { Text(pay.label).font(.footnote.weight(.bold)).foregroundStyle(EP.readable).fixedSize(horizontal: true, vertical: false) }
-                    if let status = rightStatus { Text(status.label).font(.footnote.weight(.bold)).foregroundStyle(item.isCancelled ? EP.red : EP.readable).fixedSize(horizontal: true, vertical: false) }
-                }
-                .multilineTextAlignment(.trailing)
-                .fixedSize(horizontal: true, vertical: false)
-            }
         }
         .agendaRowSurface(slot: CalendarAgenda.slot(item.whose.color), dashed: CalendarAgenda.isDashed(item), cancelled: item.isCancelled, bar: KindStyle.typeColor(item.kind))
         .accessibilityElement(children: .combine)

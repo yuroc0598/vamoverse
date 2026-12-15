@@ -876,10 +876,12 @@ struct PhotoButton: View {
         .accessibilityIdentifier(mine ? "photo.mine" : "photo.kid")
         .sheet(isPresented: $choosing) {
             VStack(spacing: 0) {
-                Text(mine ? "Your photo" : "\(first)’s photo")
-                    .font(.headline)
-                    .padding(.top, 20)
-                    .accessibilityAddTraits(.isHeader)
+                if !mine {
+                    Text("\(first)’s photo")
+                        .font(.headline)
+                        .padding(.top, 20)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 photoSheetNote
                 let rows = PhotoSourceRows.rows(hasPhoto: photoUrl != nil, cameraAvailable: Self.cameraAvailable)
                 ForEach(Array(rows.enumerated()), id: \.element) { index, row in

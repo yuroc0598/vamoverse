@@ -71,14 +71,16 @@ export async function postInviteUpdate(
   // Mock 4828/6029: "Alex invited me to a private lesson Thu at 7 PM." — generic
   // lowercase type plus day/time folded into the item; named offerings keep their title.
   // Build 72 (2f frames): a junior invited to a NAMED offering names the kid and
-  // the title ("Alex invited Noah to Cardio Tennis."); private/hitting and adult
-  // self-invites keep the legacy parent/day-time form.
+  // the title ("Alex invited Noah to Cardio Tennis."). Build 74: junior private
+  // and hitting invites name the kid too ("Alex invited Noah to a private lesson
+  // Thu at 7 PM."), keeping the legacy day-time item; only adult self-invites
+  // keep the parent form.
   const named = isJunior && session.kind !== 'private' && session.kind !== 'hitting'
   const item = named ? session.title : `${lessonItem(session.kind, session.title, '', false)} ${shortDay(session.startsAt, session.timezone)} at ${clock(new Date(session.startsAt), session.timezone)}`
   const r = await postUpdate(t, {
     kind: 'invite', eventKey: `invite:${booking.id}:invited`, actor: 'coach',
     target: { direct: { providerId: session.providerId, familyUserId } },
-    params: { family: named ? kid : familyName, item, coach: first(session.providerName), who: named ? kid : 'you' },
+    params: { family: isJunior ? kid : familyName, item, coach: first(session.providerName), who: isJunior ? kid : 'you' },
     subject: { type: 'booking', id: booking.id },
   })
   return r.posted.length > 0

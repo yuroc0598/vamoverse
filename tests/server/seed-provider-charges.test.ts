@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Client } from 'pg'
 import { db, type Db } from '@/server/db'
 import { seed } from '../../scripts/seed-data'
-import { seedRichStates, CALENDAR_FIXTURE_NOW } from '../../scripts/calendar-fixture'
+import { seedRichStates, campWindowDays, CALENDAR_FIXTURE_NOW } from '../../scripts/calendar-fixture'
 import { resetDb } from '../helpers/db'
 import { as } from '../helpers/run'
 
@@ -31,7 +31,7 @@ describe('lane seed takes charges and offers a pack', () => {
     await resetDb()
     expect(await seed()).toBe(true)
     vi.mocked(db.query).mockClear()
-    await seedRichStates()
+    await seedRichStates({ avoidDays: campWindowDays() })
     const flags = await db.query<{ email: string; charges: boolean }>(
       `SELECT u.email, pr.charges_enabled AS charges FROM providers pr JOIN users u ON u.id = pr.user_id WHERE u.email IN ('alex@demo.vamoverse.app', 'sam@demo.vamoverse.app')`)
     expect(new Map(flags.map((f) => [f.email, f.charges]))).toEqual(new Map([

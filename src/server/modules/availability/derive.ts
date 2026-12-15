@@ -204,15 +204,22 @@ export async function readAvailability(db: Db, providerId: string, input: z.outp
       continue
     }
     const cuts: Interval[] = [...booked, ...timeOff.filter((b) => b.faithful)].map((b) => ({ start: b.start - gap, end: b.end + gap }))
-    if (date === today) cuts.push({ start: Number.NEGATIVE_INFINITY, end: earliest })
     const occurrences: Occurrence[] = []
     if (!past) {
       for (const rule of rowsToday) {
         const start = wallToInstant(date, rule.startTime, zone).getTime()
         const end = wallToInstant(date, rule.endTime, zone).getTime()
+        // Build 74 (11): on today, snap the past cut to the next 30-min
+        // increment from the rule start, so a mid-block "now" reads as the
+        // next bookable half hour ("3:09–8 PM" becomes "3:30–8 PM"). The
+        // existing shortest-lesson filter hides the block once less time
+        // remains than one lesson.
+        const ruleCuts = date === today
+          ? [...cuts, { start: Number.NEGATIVE_INFINITY, end: start + Math.ceil((earliest - start) / (30 * MINUTE)) * (30 * MINUTE) }]
+          : cuts
         const key = `${rule.ruleRef}@${date}`
         const court = courtFor(rule, courts)
-        const spans = end > start ? cuts.reduce((acc, cut) => subtract(acc, cut), [{ start, end }] as Interval[]).filter((s) => s.end - s.start >= minutes! * MINUTE) : []
+        const spans = end > start ? ruleCuts.reduce((acc, cut) => subtract(acc, cut), [{ start, end }] as Interval[]).filter((s) => s.end - s.start >= minutes! * MINUTE) : []
         const startTime = (ms: number) => new Intl.DateTimeFormat('en-GB', { timeZone: zone, hourCycle: 'h23', hour: '2-digit', minute: '2-digit' }).format(new Date(ms))
         occurrences.push({
           key, ruleRef: rule.ruleRef, recurrence: rule.recurrence, collapsed: end <= start,

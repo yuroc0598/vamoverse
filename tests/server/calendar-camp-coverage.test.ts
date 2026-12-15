@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
 import { seed } from '../../scripts/seed-data'
-import { seedCalendarFixture, seedCampDayPlan, seedClinicAnnouncements, seedCoachMovedLesson, seedConnectionInvites, seedFreshAccounts, seedSamHitting90, seedJuniorCampInvite, seedMayaCardioDue, seedMayaPrivateOffer, seedSamPackAndPhoto, seedSamPastHitting, seedMayaSecondCardioDue, seedSamBooksAlexPrivate, seedLeoPrivateRescheduleSlots, seedRichStates, seedSummerCampThread, seedWinterJuniorCamp } from '../../scripts/calendar-fixture'
+import { campWindowDays, seedCalendarFixture, seedCampDayPlan, seedClinicAnnouncements, seedCoachMovedLesson, seedConnectionInvites, seedFreshAccounts, seedSamHitting90, seedJuniorCampInvite, seedMayaCardioDue, seedMayaPrivateOffer, seedSamPackAndPhoto, seedSamPastHitting, seedMayaSecondCardioDue, seedSamBooksAlexPrivate, seedLeoPrivateRescheduleSlots, seedRichStates, seedSummerCampThread, seedWinterJuniorCamp } from '../../scripts/calendar-fixture'
 import { resetDb } from '../helpers/db'
 
 function env() {
@@ -344,10 +344,10 @@ describe('camp coverage fixtures (build #10, frames 180/196/197/203-206)', () =>
   it('reseeds a booking-less photo student with no client row', async () => {
     env()
     expect(await seedCalendarFixture()).toBe(true)
-    await seedRichStates()
+    await seedRichStates({ avoidDays: campWindowDays() })
     await db.query(`DELETE FROM clients WHERE player_id IN
       (SELECT id FROM players WHERE display_name = 'Mia Kim' AND removed_at IS NULL)`)
-    await seedRichStates()
+    await seedRichStates({ avoidDays: campWindowDays() })
     const [row] = await db.query<{ source: string; status: string }>(
       `SELECT source, status FROM clients WHERE player_id IN
        (SELECT id FROM players WHERE display_name = 'Mia Kim' AND removed_at IS NULL)`)
