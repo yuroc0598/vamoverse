@@ -24,7 +24,9 @@ describe('item 9 booking refusal (server message first)', () => {
   it('booking + invite-accept (both) + join + register + admit resolve the refusal', () => {
     expect(book).toContain('PackPay.bookingRefusal(error, coach:')
     expect(detail).toContain('resolveError: { PackPay.bookingRefusal($0, coach: coach) }')
-    expect(inbox).toContain('resolveError: { PackPay.bookingRefusal($0) }')
+    expect(inbox).toContain('if error.reason == "method_required"')
+    expect(inbox).toContain('navigator.open(.booking(id: bookingId, token: nil)')
+    expect(inbox).toContain('toasts.warn(PackPay.bookingRefusal(error), seconds: 6)')
     expect(provider).toContain('resolveError: { PackPay.bookingRefusal($0) }')
     expect(provider).not.toContain('bookingRefusal($0, coach: first)')
     expect(signup).toContain('PackPay.bookingRefusal(error, coach: hostFirst)')

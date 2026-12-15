@@ -39,7 +39,7 @@ describe("1:1 Settings clean room (release 6.5 #246/246b)", () => {
   it('confirms Block/Unblock/Report with a centred stacked card carrying action + Back', () => {
     expect(inbox).toContain('struct EPConfirmCard: View')
     expect(inbox).toContain('.clipShape(RoundedRectangle(cornerRadius: 14))')
-    expect(inbox).toContain('Button("Back") { onBack() }')
+    expect(inbox).toContain('Button { onBack() } label: {')
     const start = inbox.indexOf('private struct DirectSettingsScreen: View')
     const screen = inbox.slice(start, inbox.indexOf('private struct ', start + 1))
     expect(screen).toContain('EPConfirmCard(')
