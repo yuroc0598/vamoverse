@@ -89,7 +89,7 @@ describe('Native Edit your page source contract', () => {
   })
 
   it('reads the viewer About you on My page without new navigation', () => {
-    expect(screen.match(/NavigationLink/g)).toHaveLength(4)
+    expect(screen.match(/NavigationLink/g)).toHaveLength(6)
     expect(edit).toContain('struct MyPageAboutSection: View')
     expect(edit).toContain('.accessibilityIdentifier("mypage.about")')
   })

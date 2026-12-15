@@ -15,7 +15,8 @@ public struct CancelBookingInput: Encodable, Sendable {
 public struct BookingInput: Encodable, Sendable {
     public let bookingId: String
     public let token: String?
-    public init(bookingId: String, token: String? = nil) { self.bookingId = bookingId; self.token = token }
+    public let allInSeries: Bool?
+    public init(bookingId: String, token: String? = nil, allInSeries: Bool? = nil) { self.bookingId = bookingId; self.token = token; self.allInSeries = allInSeries }
 }
 
 public struct CreateBookingInput: Encodable, Sendable {

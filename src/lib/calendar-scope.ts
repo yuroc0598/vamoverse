@@ -1,4 +1,5 @@
 import type { calendarList } from '@/server/modules/calendar/list'
+import type { SeriesInfo } from '@/server/modules/calendar/list'
 
 type CalendarListRead = Awaited<ReturnType<typeof calendarList>>
 
@@ -19,6 +20,7 @@ export interface ScopeItem {
   photoUrl?: string | null
   whoPhotos?: string[] | null
   whoTotal?: number | null
+  series?: SeriesInfo | null
   status: { key: string; label: string } | null
   clash: string | null
   path: string
@@ -46,16 +48,17 @@ export function scopeOf(list: CalendarListRead, marker: string): CalendarScope {
   const chips = list.chips.map((c) => ({ key: c.key === SCOPE_ALL ? SCOPE_ALL : keys.get(c.key)!, label: c.label, color: c.color, ...(c.key === 'me' ? { photoUrl: (c as { photoUrl?: string | null }).photoUrl ?? null } : {}) }))
   const items = list.items.map((i) => ({
     id: i.id, kind: i.kind, date: i.date, startsAt: new Date(i.startsAt).toISOString(), endsAt: new Date(i.endsAt).toISOString(), title: i.title, place: i.place, who: i.who, zoneNote: i.zoneNote,
-    pay: i.pay, kindDetail: kindDetailOf(i), priceCents: priceOf(i), photoUrl: (i as { photoUrl?: string | null }).photoUrl ?? null, whoPhotos: (i as { whoPhotos?: string[] | null }).whoPhotos ?? null, whoTotal: (i as { whoTotal?: number | null }).whoTotal ?? null, status: i.status, clash: i.clash, path: i.path, whose: { key: keys.get(i.whose.key)!, label: i.whose.label, color: i.whose.color },
+    pay: i.pay, kindDetail: kindDetailOf(i), priceCents: priceOf(i), series: seriesOf(i), photoUrl: (i as { photoUrl?: string | null }).photoUrl ?? null, whoPhotos: (i as { whoPhotos?: string[] | null }).whoPhotos ?? null, whoTotal: (i as { whoTotal?: number | null }).whoTotal ?? null, status: i.status, clash: i.clash, path: i.path, whose: { key: keys.get(i.whose.key)!, label: i.whose.label, color: i.whose.color },
   }))
   const signature = `${marker}|${chips.map((c) => `${c.key}:${c.label}`).join('|')}`
   return { today: list.today, signature, chips: chips.length > 1 ? chips : [], items, empty: list.empty }
 }
 
 // Item-5 server extras (BE1 bank): read defensively so web compiles with or without them.
-type ServerExtras = { kindDetail?: string | null; priceCents?: number | null }
+type ServerExtras = { kindDetail?: string | null; priceCents?: number | null; series?: SeriesInfo | null }
 const kindDetailOf = (i: object): string | null => (i as ServerExtras).kindDetail ?? null
 const priceOf = (i: object): number | null => (i as ServerExtras).priceCents ?? null
+const seriesOf = (i: object): SeriesInfo | null => (i as ServerExtras).series ?? null
 
 export type CalendarTypeKey = 'all' | 'private' | 'group' | 'hitting' | 'camp' | 'tournament'
 

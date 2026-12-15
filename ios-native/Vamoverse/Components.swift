@@ -986,7 +986,7 @@ struct MultilineField: UIViewRepresentable {
                 view.isEditable = editable
             }
         }
-        if (!view.isFirstResponder || onTextEdit != nil), view.markedTextRange == nil, view.text != text {
+        if (!view.isFirstResponder || onTextEdit != nil || text.isEmpty), view.markedTextRange == nil, view.text != text {
             coordinator.applying = true
             view.text = text
             if let requestedSelection, coordinator.focusRequest != focusRequest { view.selectedRange = requestedSelection }

@@ -1,4 +1,6 @@
 import { CALENDAR_LIST_COPY as C, CALENDAR_NOUNS, type CalendarKind } from '@/lib/calendar-format'
+import { formatMoney } from '@/lib/format'
+import { spanText } from '../bookings/series-span'
 import { addDays, formatTime, todayIn, zonedParts, zonedToUtc } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
 import { businessNow, fixtureBusinessNow } from '../../business-clock'
@@ -47,6 +49,20 @@ export interface ListItem {
   priceCents?: number | null
   invitees?: SessionInvitee[]
   isInvite?: boolean
+  // Build 75 (1): pending series summary for grouped invited/pending
+  // bookings (same offering + player, 2+ open rows); null otherwise.
+  series?: SeriesInfo | null
+}
+
+export interface SeriesInfo {
+  count: number
+  startDate: string
+  endDate: string
+  label: string
+  totalPriceCents: number
+  priceText: string
+  firstBookingId: string
+  offeringId: string
 }
 
 const MAX_SPAN = 92
@@ -136,12 +152,12 @@ export async function calendarList(db: Db, actor: Actor, input: { from: string; 
     }
   }
 
-  const bookings = await db.query<{ id: string; status: string; paymentStatus: string; payMethod: string | null; cardTiming: string | null; price: number; playerId: string | null; playerName: string; self: boolean; coachPhoto: string | null; holdUntil: Date | null; offerUntil: Date | null; kind: string; title: string; timezone: string; startsAt: Date; endsAt: Date; cancelled: boolean; place: string | null; coach: string; sessionId: string ; minePhoto: string | null}>(
+  const bookings = await db.query<{ id: string; status: string; paymentStatus: string; payMethod: string | null; cardTiming: string | null; price: number; playerId: string | null; playerName: string; self: boolean; coachPhoto: string | null; holdUntil: Date | null; offerUntil: Date | null; kind: string; title: string; timezone: string; startsAt: Date; endsAt: Date; cancelled: boolean; place: string | null; coach: string; sessionId: string ; minePhoto: string | null; offeringId: string }>(
     `SELECT b.id, b.status, b.payment_status AS "paymentStatus", ${shownMethodSql('b')} AS "payMethod", b.card_timing AS "cardTiming", b.price_cents AS price, b.player_id AS "playerId", b.player_name AS "playerName",
        (p.user_id = $1 OR (b.player_id IS NULL AND b.booked_by_user_id = $1)) AS self, b.hold_expires_at AS "holdUntil", b.offer_expires_at AS "offerUntil",
        o.kind, o.title, o.timezone, s.starts_at AS "startsAt", s.ends_at AS "endsAt", s.status = 'cancelled' AS cancelled, COALESCE(c.name, o.location_name) AS place, u.display_name AS coach, u.avatar_url AS "coachPhoto",
        CASE WHEN p.user_id = $1 OR p.guardian_user_id = $1 OR (p.id IS NULL AND b.booked_by_user_id = $1)
-         THEN COALESCE(p.avatar_url, (SELECT u2.avatar_url FROM users u2 WHERE u2.id = COALESCE(p.user_id, b.booked_by_user_id))) END AS "minePhoto", s.id AS "sessionId"
+         THEN COALESCE(p.avatar_url, (SELECT u2.avatar_url FROM users u2 WHERE u2.id = COALESCE(p.user_id, b.booked_by_user_id))) END AS "minePhoto", s.id AS "sessionId", o.id AS "offeringId"
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN providers pr ON pr.id = b.provider_id JOIN users u ON u.id = pr.user_id
      LEFT JOIN players p ON p.id = b.player_id LEFT JOIN courts c ON c.id = o.court_id
      WHERE (b.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1) AND pr.user_id <> $1
@@ -182,6 +198,53 @@ export async function calendarList(db: Db, actor: Actor, input: { from: string; 
     if (m.photo && !list.includes(m.photo)) list.push(m.photo)
     mates.set(m.sessionId, list)
   }
+  // Build 75 (1): group invited/pending bookings by offering + player. Only
+  // groups of 2+ open rows get a series summary (rows arrive ordered by
+  // session start, so the first member is the earliest session).
+  const OPEN_SERIES = new Set(['invited', 'requested', 'waitlisted', 'offered', 'held'])
+  const shortRange = (startsAt: Date, endsAt: Date, tz: string): string => {
+    const part = (t: string) => { const [h, m] = t.split(':').map(Number); return { h: h % 12 || 12, min: m ? `:${String(m).padStart(2, '0')}` : '', ap: h < 12 ? 'AM' : 'PM' } }
+    const a = part(zonedParts(startsAt, tz).time)
+    const b = part(zonedParts(endsAt, tz).time)
+    return a.ap === b.ap ? `${a.h}${a.min}–${b.h}${b.min} ${b.ap}` : `${a.h}${a.min} ${a.ap}–${b.h}${b.min} ${b.ap}`
+  }
+  // Same-year ranges never repeat the year (eventDateRange via spanText); a
+  // Dec→Jan straddle within one season reads dateless too ("Dec 20 – Jan 17",
+  // never "Dec 20, 2026 – Jan 17, 2027").
+  const seriesRange = (startDate: string, endDate: string, range: string): string => {
+    const [sy, sm, sd] = startDate.split('-').map(Number)
+    const [ey, em, ed] = endDate.split('-').map(Number)
+    if (!(ey === sy + 1 && sm === 12 && em === 1)) return range
+    const fmt = (m: number, d: number) => new Date(Date.UTC(2024, m - 1, d)).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' })
+    return `${fmt(sm, sd)} – ${fmt(em, ed)}`
+  }
+  const seriesByKey = new Map<string, SeriesInfo>()
+  {
+    const groups = new Map<string, typeof bookings>()
+    for (const b of bookings) {
+      if (!OPEN_SERIES.has(b.status)) continue
+      const key = `${b.offeringId}|${b.playerId ?? ''}`
+      groups.set(key, [...(groups.get(key) ?? []), b])
+    }
+    for (const [key, members] of groups) {
+      if (members.length < 2) continue
+      const tz = members[0].timezone
+      const { days, range } = spanText(members.map((m) => ({ startsAt: m.startsAt })), tz)
+      const startDate = zonedParts(new Date(members[0].startsAt), tz).date
+      const endDate = zonedParts(new Date(members[members.length - 1].startsAt), tz).date
+      const total = members.reduce((n, m) => n + m.price, 0)
+      seriesByKey.set(key, {
+        count: members.length,
+        startDate,
+        endDate,
+        label: `${days} ${shortRange(new Date(members[0].startsAt), new Date(members[0].endsAt), tz)} · ${members.length} lessons · ${seriesRange(startDate, endDate, range)}`,
+        totalPriceCents: total,
+        priceText: total > 0 ? formatMoney(total) : 'Free',
+        firstBookingId: members[0].id,
+        offeringId: members[0].offeringId,
+      })
+    }
+  }
   for (const b of bookings) {
     const whose = b.self ? who.me : who.kids.get(b.playerId ?? '') ?? who.me
     items.push({
@@ -189,7 +252,8 @@ export async function calendarList(db: Db, actor: Actor, input: { from: string; 
       who: whose.key === 'me' ? b.coach : C.kidWho.replace('{kid}', firstName(b.playerName)).replace('{coach}', b.coach), whose,
       pay: payOf('booking', b.id, payTag(b)), payTag: null, photoUrl: b.minePhoto ?? null, notPaid: null, status: b.cancelled ? { key: 'cancelled', label: C.cancelled } : statusOf(b.status, b.coach, b.status === 'held' ? b.holdUntil : b.offerUntil, viewTz ?? b.timezone),
       alerts: [], clash: null, path: `/b/${b.id}`, link: { sessionId: b.sessionId, eventId: null, dayId: null, bookingId: b.id, registrationId: null },
-      invitees: [], isInvite: false,
+      invitees: [], isInvite: b.status === 'invited',
+      series: OPEN_SERIES.has(b.status) ? (seriesByKey.get(`${b.offeringId}|${b.playerId ?? ''}`) ?? null) : null,
       whoPhotos: (mates.get(b.sessionId) ?? []).slice(0, 3), whoTotal: (mates.get(b.sessionId) ?? []).length,
     })
   }

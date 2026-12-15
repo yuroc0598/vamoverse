@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
 import { loadActor, type Actor } from '@/server/modules/users/accounts'
 import { getPhoto } from '@/server/modules/photos/photos'
-import { CALENDAR_FIXTURE_COACH, CALENDAR_FIXTURE_NOW, seedRichStates } from '../../scripts/calendar-fixture'
+import { CALENDAR_FIXTURE_COACH, CALENDAR_FIXTURE_NOW, campWindowDays, seedRichStates } from '../../scripts/calendar-fixture'
 import { seed } from '../../scripts/seed-data'
 import { resetDb } from '../helpers/db'
 import { as } from '../helpers/run'
@@ -27,7 +27,7 @@ beforeEach(async () => {
 describe('seeded student photos', () => {
   it('coach day items, learner history and guardian family rows carry photoUrl, and a second compose writes nothing', async () => {
     fixtureEnv()
-    await seedRichStates()
+    await seedRichStates({ avoidDays: campWindowDays() })
     const [u] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = $1`, [CALENDAR_FIXTURE_COACH])
     const alex = (await loadActor(db, u.id)) as Actor & { providerId: string }
     const days = await as(alex)('calendar.days', { from: '2026-11-30', to: '2026-11-30' }) as unknown as {
@@ -78,7 +78,7 @@ describe('seeded student photos', () => {
       clients: (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM clients`))[0].n,
     })
     const before = await counts()
-    await seedRichStates()
+    await seedRichStates({ avoidDays: campWindowDays() })
     expect(await counts()).toEqual(before)
     vi.unstubAllEnvs()
   }, 180_000)

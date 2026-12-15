@@ -121,4 +121,22 @@ struct CalendarVisualWiringTests {
         #expect(coach.components(separatedBy: ".frame(width: 44, height: 44)").count - 1 == 3 && coach.contains(".frame(minHeight: 44)"))
         for banned in [".foregroundStyle(.red)", ".foregroundStyle(.green)", ".foregroundStyle(.orange)"] { #expect(!Self.source("CalendarPalette.swift").contains(banned)) }
     }
+
+    @Test(.enabled(if: CalendarVisualWiringTests.appSources != nil)) func theSeriesReplyCardShowsOneCardPerSeriesWithPendingRowsAndNoPayTag() {
+        let views = Self.source("CalendarAgendaViews.swift")
+        #expect(views.contains("Text(\"Needs your reply\")") && views.contains("struct SeriesCard: View {") && views.contains("struct SeriesPendingRow: View {"))
+        #expect(views.contains("Text(\"Invitation\")") && views.contains("Text(\"Pending\")"))
+        #expect(views.contains("AcceptInviteInput(bookingId: series.firstBookingId, token: nil, allInSeries: true)"))
+        #expect(views.contains("BookingInput(bookingId: series.firstBookingId, allInSeries: true)"))
+        #expect(views.contains("struct SeriesPaySheet: View {") && views.contains("PayOptionPicker(options: options, selection:"))
+        #expect(views.contains("method: chosen?.method") && views.contains(".accessibilityIdentifier(\"calendar.series.confirm.\\(series.offeringId)\")"))
+        #expect(views.contains(".disabled(answering || chosen == nil)") && views.contains("Couldn't load payment options"))
+        #expect(views.contains(".accessibilityIdentifier(\"calendar.series.accept.\\(series.offeringId)\")") && views.contains(".accessibilityIdentifier(\"calendar.series.decline.\\(series.offeringId)\")"))
+        #expect(views.contains(".accessibilityIdentifier(\"calendar.agenda.pending.\\(item.id)\")"))
+        let card = views.components(separatedBy: "struct SeriesCard: View {").last?.components(separatedBy: "struct SeriesPendingRow").first ?? ""
+        #expect(!card.contains("item.pay") && !card.contains("AgendaPayTag") && !card.contains("Not paid"), "the series card never renders the pay tag pre-accept")
+        let pending = views.components(separatedBy: "struct SeriesPendingRow: View {").last ?? ""
+        #expect(pending.contains("Text(item.title)") && pending.contains("Text(\"Pending\")"), "pending rows show title + Pending marker")
+        #expect(pending.contains("dashed: true"), "pending rows keep the dashed invited style")
+    }
 }

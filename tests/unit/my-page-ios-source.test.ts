@@ -118,9 +118,14 @@ describe('Native player My page source contract', () => {
     expect(kit).toContain(`public static let addRatingPrompt = "${ME_COPY.addRating}"`)
   })
 
-  it('draws the identity block with the portrait, name, player-only handle and role line, then captioned sections', () => {
+  it('draws the identity block with the portrait, name, player+parent handle and role line, then captioned sections', () => {
     expect(screen).toContain('MePortrait(name: name, photoUrl: photoUrl, circular: true, size: 59)')
-    expect(screen).toContain('handle: roleName == "Player" ? account.username : nil')
+    expect(screen).toContain('roleName == MyPageRole.player.rawValue || roleName == MyPageRole.parent.rawValue')
+    expect(screen).toContain('handle: showHandle ? account.username : nil')
+    expect(screen).toContain('"Add your city"')
+    expect(screen).toContain('"Add a short intro"')
+    expect(screen).toContain('mypage.addCity')
+    expect(screen).toContain('mypage.addIntro')
     expect(screen).toContain('if let role = fresh?.role { Text(role.rawValue)')
     expect(screen).not.toContain('MyPage.role(page)')
     expect(screen).not.toContain('== .player')
