@@ -10,7 +10,7 @@ describe('E2 chat Details opens the same event-details page for the next upcomin
     expect(inbox).toContain('if capabilities.enabled(.eventDetails), let sessionId = EventDetailsLink.sessionId')
     expect(inbox).toContain('if capabilities.enabled(.eventDetails), let sessionId = EventDetailsLink.sessionId(for: conversation.thread, coachSide: coachSide) {')
     expect(inbox).toContain('EventDetailsScreen(sessionId: sessionId)')
-    expect(inbox).toContain('GroupDetailsScreen(threadId: threadId, subtitle: GroupChat.header(conversation.thread)?.subtitle, context: { currentContext() })')
+    expect(inbox).toContain('GroupDetailsScreen(threadId: threadId, subtitle: GroupChat.header(conversation.thread)?.subtitle, kind: conversation.thread.kind, context: { currentContext() })')
     expect(inbox).toContain('AdultGroupMemberListScreen(threadId: threadId, thread: conversation.thread, context: { currentContext() })')
   })
 

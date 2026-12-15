@@ -115,9 +115,9 @@ enum HubSymbol {
         case "hitting": "figure.tennis"
         case "students": "person.2"
         case "publicPage": "globe"
-        case "packages": "shippingbox"
+        case "packages": "ticket"
         case "prices": "tag"
-        case "cancelRules": "nosign"
+        case "cancelRules": "calendar.badge.minus"
         case "start": "paperplane"
         default: nil
         }
@@ -126,9 +126,9 @@ enum HubSymbol {
     static func symbol(forSettings id: String) -> String {
         switch id {
         case "settings.profile": "person"
-        case "settings.homeCourts": "figure.tennis"
-        case "settings.coachGap": "slider.horizontal.3"
-        case "settings.cancelRules": "doc.text"
+        case "settings.homeCourts": "mappin.and.ellipse"
+        case "settings.coachGap": "timer"
+        case "settings.cancelRules": "calendar.badge.minus"
         case "me.addChild": "person.badge.plus"
         case "me.notifications": "bell"
         case "me.calendarSync": "calendar"

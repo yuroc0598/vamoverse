@@ -1332,8 +1332,8 @@ struct ConversationScreen: View {
                                                 ChatMenuRowLabel(title: ChatSearchCopy.menu, systemImage: "magnifyingglass")
                                             }
                                             .accessibilityIdentifier("group.menu.search")
-                                            Button { menuOpen = false; showDetails = true } label: {
-                                                ChatMenuRowLabel(title: GroupDetailsCopy.details, systemImage: "info.circle")
+                                            Button { menuOpen = false; openDetails(conversation.thread) } label: {
+                                                ChatMenuRowLabel(title: GroupDetailsCopy.detailsTitle(kind: conversation.thread.kind), systemImage: "info.circle")
                                             }
                                             .accessibilityIdentifier("group.menu.details")
                                             Button { menuOpen = false; showSettings = true } label: {
@@ -1376,7 +1376,7 @@ struct ConversationScreen: View {
                 if capabilities.enabled(.eventDetails), let sessionId = EventDetailsLink.sessionId(for: conversation.thread, coachSide: coachSide) {
                     EventDetailsScreen(sessionId: sessionId)
                 } else {
-                    GroupDetailsScreen(threadId: threadId, subtitle: GroupChat.header(conversation.thread)?.subtitle, context: { currentContext() }) { page in
+                    GroupDetailsScreen(threadId: threadId, subtitle: GroupChat.header(conversation.thread)?.subtitle, kind: conversation.thread.kind, context: { currentContext() }) { page in
                         pins = page
                         pinsFor = currentContext()
                     }
@@ -1880,7 +1880,7 @@ struct ConversationScreen: View {
                 picture.frame(minWidth: 44, minHeight: 44).accessibilityHidden(true)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Details")
+            .accessibilityLabel(GroupDetailsCopy.detailsTitle(kind: thread.kind))
             .accessibilityIdentifier("conversation.details")
         }
     }
@@ -2040,8 +2040,8 @@ struct ConversationScreen: View {
                         ChatMenuRowLabel(title: ChatSearchCopy.menu, systemImage: "magnifyingglass")
                     }
                     .accessibilityIdentifier("group.menu.search")
-                    Button { menuOpen = false; showDetails = true } label: {
-                        ChatMenuRowLabel(title: GroupDetailsCopy.details, systemImage: "info.circle")
+                    Button { menuOpen = false; openDetails(conversation.thread) } label: {
+                        ChatMenuRowLabel(title: GroupDetailsCopy.detailsTitle(kind: conversation.thread.kind), systemImage: "info.circle")
                     }
                     .accessibilityIdentifier("group.menu.details")
                     Button { menuOpen = false; showSettings = true } label: {
@@ -2115,6 +2115,16 @@ struct ConversationScreen: View {
         canPin = false
         pinIndex = 0
         notifyState.reset()
+    }
+
+    private func openDetails(_ thread: Conversation.Thread) {
+        Task {
+            if let link = await fullDetailsLink(thread, session: session) {
+                navigator.open(link, isProvider: session.account?.isProvider ?? false)
+            } else {
+                showDetails = true
+            }
+        }
     }
 
     private func dismissStaleAlias() {
@@ -3390,4 +3400,19 @@ private struct MessageComposer: View, Equatable {
             }
         }
     }
+}
+
+/// Full details page for an event/offering thread (76-13): the chat Details row
+/// opens the event/lesson page directly. Nil for other kinds or when the id
+/// cannot be resolved — the caller falls back to the legacy details screens.
+private func fullDetailsLink(_ thread: Conversation.Thread, session: SessionStore) async -> AppLink? {
+    guard thread.kind == "event" || thread.kind == "offering",
+          let sid = thread.nextOccurrenceSessionId?.trimmingCharacters(in: .whitespacesAndNewlines), !sid.isEmpty,
+          let view = try? await session.api.run(.sessionsGet, SessionIdInput(sessionId: sid)) else { return nil }
+    if thread.kind == "event" {
+        if let eventId = view.eventId { return .event(id: eventId) }
+        return nil
+    }
+    guard !view.offeringId.isEmpty else { return nil }
+    return .offering(id: view.offeringId)
 }

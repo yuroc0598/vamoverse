@@ -163,7 +163,7 @@ struct RenameCourtScreen: View {
                 if let court = courts.first(where: { $0.id == courtId }) {
                     RenameCourtForm(court: court, reload: reload)
                 } else {
-                    ContentUnavailableView("That court is gone.", systemImage: "tennis.racket")
+                    ContentUnavailableView("That court is gone.", systemImage: "mappin.slash")
                         .navigationTitle(CoachingChrome.renameTitle)
                         .navigationBarTitleDisplayMode(.inline)
                 }

@@ -697,6 +697,7 @@ private struct NotificationSwitches: View {
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
     @Environment(PushCenter.self) private var pushCenter
+    @Environment(Toasts.self) private var toasts
     @State private var gate: ReadGate<Channel>
     @State private var choices: [Channel: OptimisticChoice<Bool>]
     @State private var lines: [Channel: SaveLine] = [:]
@@ -729,6 +730,8 @@ private struct NotificationSwitches: View {
                                 Toggle("Email", isOn: binding(.email))
                                     .labelsHidden()
                                     .tint(EP.green)
+                                    .toggleStyle(EPToggleStyle(showLabel: false))
+                                    .frame(width: 51)
                                     .disabled(saving(.email))
                                     .accessibilityIdentifier("account.notifyEmail")
                             }
@@ -740,6 +743,8 @@ private struct NotificationSwitches: View {
                                 Toggle("Text message", isOn: binding(.sms))
                                     .labelsHidden()
                                     .tint(EP.green)
+                                    .toggleStyle(EPToggleStyle(showLabel: false))
+                                    .frame(width: 51)
                                     .disabled(details.phone == nil || saving(.sms))
                                     .accessibilityIdentifier("account.notifySms")
                             }
@@ -751,6 +756,8 @@ private struct NotificationSwitches: View {
                                 Toggle("Push", isOn: binding(.push))
                                     .labelsHidden()
                                     .tint(EP.green)
+                                    .toggleStyle(EPToggleStyle(showLabel: false))
+                                    .frame(width: 51)
                                     .disabled(saving(.push))
                                     .accessibilityIdentifier("account.notifyPush")
                             }
@@ -806,6 +813,11 @@ private struct NotificationSwitches: View {
             return
         }
         let viewer = meScope(session)
+        guard SaveEffects.maySend(startedFor: viewer, current: meScope(session)) else {
+            lines[channel] = .failed(AccountFields.notSaved)
+            toasts.warn(AccountFields.notSaved)
+            return
+        }
         guard SaveEffects.maySend(startedFor: viewer, current: meScope(session)), let token = choice.begin(value) else { return }
         choices[channel] = choice
         lines[channel] = .saving

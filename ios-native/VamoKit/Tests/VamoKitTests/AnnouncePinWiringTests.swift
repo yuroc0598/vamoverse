@@ -119,9 +119,9 @@ struct AnnouncePinWiringTests {
     @Test(.enabled(if: AnnouncePinWiringTests.appSources != nil)) func theGroupMenuKeepsSettingsAndAddsDetailsAndNoNotificationTierSurfaceOrMentionCodeIsPresent() {
         let inbox = Self.source("InboxScreens.swift")
         let menu = Self.section(of: inbox, from: ".popover(isPresented: $menuOpen) {", to: ".presentationCompactAdaptation(.popover)")
-        #expect(menu.contains("Text(GroupDetailsCopy.details)") && menu.contains(".accessibilityIdentifier(\"group.menu.details\")"))
-        #expect(menu.contains("Button { menuOpen = false; showSettings = true } label: {") && menu.contains("Label(GroupChatCopy.settings, systemImage: \"gearshape\")") && menu.contains(".accessibilityIdentifier(\"group.menu.settings\")"))
-        #expect(inbox.contains("GroupDetailsScreen(threadId: threadId, subtitle: GroupChat.header(conversation.thread)?.subtitle, context: { currentContext() }) { page in\n                    pins = page\n                    pinsFor = currentContext()"))
+        #expect(menu.contains("ChatMenuRowLabel(title: GroupDetailsCopy.detailsTitle(kind:)") && menu.contains(".accessibilityIdentifier(\"group.menu.details\")"))
+        #expect(menu.contains("Button { menuOpen = false; showSettings = true } label: {") && menu.contains("ChatMenuRowLabel(title: GroupChatCopy.settings") && menu.contains(".accessibilityIdentifier(\"group.menu.settings\")"))
+        #expect(inbox.contains("GroupDetailsScreen(threadId: threadId, subtitle: GroupChat.header(conversation.thread)?.subtitle, kind: conversation.thread.kind, context: { currentContext() }) { page in\n                    pins = page\n                    pinsFor = currentContext()"))
         #expect(!Self.source("GroupDetailsScreen.swift").contains("GroupContext.live(") && !Self.source("GroupDetailsScreen.swift").contains("GroupContext("))
         let ownScreen = Self.source("GroupDetailsScreen.swift")
         #expect(!ownScreen.contains("messagesNotify") && !ownScreen.contains("NotifyState") && !ownScreen.contains("NotifyOptions"))

@@ -252,7 +252,7 @@ struct GroupChatTests {
 
     @Test func theLeaveCopyIsTheApprovedTourWording() {
         #expect(GroupChatCopy.leaveConfirmTitle == "Leave group?" && GroupChatCopy.leaveConfirmMessage == "This removes the group from your Chat list.")
-        #expect(GroupChatCopy.leaveConfirmButton == "Leave" && GroupChatCopy.left == "You left the group." && GroupChatCopy.leave == "Leave" && GroupChatCopy.settings == "Settings")
+        #expect(GroupChatCopy.leaveConfirmButton == "Leave" && GroupChatCopy.left == "You left the group." && GroupChatCopy.leave == "Leave" && GroupChatCopy.settings == "Chat settings")
     }
 
     @Test func actionAnswersAndErrorsDecodeAndInputsEncode() throws {

@@ -226,6 +226,11 @@ export async function seed(): Promise<boolean> {
     waiverBody: 'I understand tennis involves physical activity and some risk of injury. I allow my child to take part and agree to follow the coaches’ instructions.',
   })
   await coach('events.publish', { eventId: camp.event.id })
+  // Build 76 (F2): one base-seed day plan so the camp Day-plan view renders
+  // rows on a default seed (no plan = title + date only).
+  const [planDay] = await db.query<{ id: string }>(
+    `SELECT id FROM event_days WHERE event_id = $1 AND status = 'scheduled' ORDER BY date LIMIT 1`, [camp.event.id])
+  await coach('events.postDayPlan', { eventId: camp.event.id, dayId: planDay.id, skills: ['volley', 'strategy'], note: 'Serves and point play. Bring water.' })
   await coach('clients.import', { contacts: [{ name: 'Priya Shah', email: 'priya@demo.vamoverse.app' }, { name: 'Tom Lee', phone: '(415) 555-0142' }] })
   const { threadId } = await runAs(maya)('messages.start', { providerId: alex.providerId })
   await runAs(maya)('messages.send', { threadId, body: 'Hi Alex! Could we work on my second serve at the clinic this week?' })

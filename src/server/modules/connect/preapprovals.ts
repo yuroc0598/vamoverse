@@ -93,31 +93,32 @@ export interface PreapprovalMatch {
 
 /**
  * Match a live pre-approval for an arriving OAuth client: same signed-in user,
- * a registered redirect URI whose host maps to the approved family, a live row
- * (unused, unexpired), and every requested scope within the approved level.
- * ANY miss returns null (caller shows the normal consent page).
+ * the request's OWN redirect_uri (exact-registered, exact-host family), a live
+ * row (unused, unexpired), and every requested scope within the approved level.
+ * ANY miss returns null (caller shows the normal consent page). Binding to the
+ * request URI — never to any-registered — stops a dual-registered client
+ * ([claude.ai, evil.com]) laundering an approved family onto evil.com.
  */
 export async function matchPreapproval(
   db: Db,
   userId: string,
   clientId: string,
   requestedScope: string | null,
+  requestRedirectUri: string | null,
 ): Promise<PreapprovalMatch | null> {
+  if (!requestRedirectUri) return null
   const client = await getOAuthClient(db, clientId)
   if (!client) return null
-  const families = new Set<PreapprovalFamily>()
-  for (const uri of client.redirectUris) {
-    const family = familyForRedirectUri(uri)
-    if (family) families.add(family)
-  }
-  if (!families.size) return null
+  if (!client.redirectUris.includes(requestRedirectUri)) return null
+  const family = familyForRedirectUri(requestRedirectUri)
+  if (!family) return null
   // Lazy prune: drop this user's dead rows on every read — no sweeper job.
   await db.query(`DELETE FROM assistant_preapprovals WHERE user_id = $1 AND (used_at IS NOT NULL OR expires_at <= $2::timestamptz)`,
     [userId, businessNow()])
   const [row] = await db.query<{ family: string; scope: string }>(
     `SELECT family, scope FROM assistant_preapprovals
-     WHERE user_id = $1 AND family = ANY($2) AND used_at IS NULL AND expires_at > $3::timestamptz`,
-    [userId, [...families], businessNow()],
+     WHERE user_id = $1 AND family = $2 AND used_at IS NULL AND expires_at > $3::timestamptz`,
+    [userId, family, businessNow()],
   )
   if (!row) return null
   const approved = scopeSet(row.scope)

@@ -33,13 +33,16 @@ export async function enqueueReminders(db: Db): Promise<number> {
      WHERE b.status = 'confirmed' AND s.status = 'scheduled' AND s.starts_at > $1::timestamptz AND s.starts_at <= $1::timestamptz + interval '24 hours'`, [businessNow()])
   for (const r of rows) {
     const twoHour = r.hoursAway <= 2
+    // 76-6: the session start rides in the dedupe key, so a moved lesson
+    // enqueues a fresh reminder instead of colliding with the old one.
+    const startIso = (r.startsAt instanceof Date ? r.startsAt : new Date(r.startsAt)).toISOString()
     await enqueue(db, {
       userId: r.userId,
       kind: twoHour ? 'reminder.2h' : 'reminder.24h',
       title: `${twoHour ? 'Soon' : startsDayWord(r.startsAt, r.timezone)}: ${r.title}`,
       body: `${r.playerName} · ${formatDateTime(r.startsAt, r.timezone)}${r.location ? ` at ${r.location}` : ''}.`,
       link: bookingPath(r.bookingId),
-      dedupeKey: `${twoHour ? 'reminder2h' : 'reminder24h'}:${r.bookingId}`,
+      dedupeKey: `${twoHour ? 'reminder2h' : 'reminder24h'}:${r.bookingId}:${startIso}`,
     })
   }
   return rows.length

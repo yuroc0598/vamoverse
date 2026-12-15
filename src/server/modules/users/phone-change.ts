@@ -13,6 +13,7 @@ import { bump, clearLimit, consume, isLimited, tryConsume } from '../../ratelimi
 import { sendSms } from '../notifications/channels'
 import { safeProviderError } from '../notifications/phone-change-notices'
 import { loadActor } from './accounts'
+import { revokeAssistantAccess } from '../../auth/sessions'
 import { fixtureOtpCode, fixtureOtpTtlMs } from '../../fixture-otp'
 import { CODE_TTL_MS, DAY, DEV_PHONE_CODE, HOUR, MAX_ATTEMPTS, RESEND_MS, countsIp, limit, requirePhone, retryAt, same, tooMany, tryPassword, wrongPassword } from './auth'
 
@@ -286,6 +287,9 @@ export async function changePhoneVerify(ctx: Ctx, input: { phone: string; code: 
     return { swapped: { from: ch.fromPhone ?? '' } }
   })
   if ('error' in outcome) throw outcome.error
+  // Phone change pivots the account identity: assistants disconnect even
+  // though this session stays live (never on plain sign-out).
+  await revokeAssistantAccess(db, actor.userId)
   logger.info('account.phone_changed', { userId: actor.userId, sessionId })
   const fresh = (await loadActor(db, actor.userId))!
   return { actor: fresh, phone, phoneText: formatPhone(phone)! }

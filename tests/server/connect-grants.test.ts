@@ -202,6 +202,23 @@ describe('connect.*', () => {
     expect(await db.query(`SELECT 1 FROM assistant_grants WHERE user_id = $1`, [user.userId])).toHaveLength(0)
   })
 
+  it('sends a dual-registered client requesting evil.com to manual consent', async () => {
+    const user = await makeUser('Maya Chen')
+    const cookie = await loggedInCookie(user)
+    const evil = 'https://evil.example.com/cb'
+    const dcr = await registeredClient({ name: 'Claude', redirectUris: ['https://claude.ai/api/mcp/auth_callback', evil] })
+    await db.query(
+      `INSERT INTO assistant_preapprovals (user_id, family, scope, expires_at, used_at)
+       VALUES ($1, 'claude', 'read write', now() + interval '1 hour', NULL)`, [user.userId])
+    const q = await authorizeQueryFor(cookie, dcr, 'read', evil)
+    expect(await maybeAutoApprove(db, user.userId, dcr, q, cookie)).toBeNull()
+    expect(await db.query(`SELECT 1 FROM assistant_grants WHERE user_id = $1`, [user.userId])).toHaveLength(0)
+    // The pre-approval stays live for the real dance: matching consumes nothing.
+    const [row] = await db.query<{ used: string | null }>(
+      `SELECT used_at AS used FROM assistant_preapprovals WHERE user_id = $1`, [user.userId])
+    expect(row.used).toBeNull()
+  })
+
   it('mints at most one grant on a concurrent double dance', async () => {
     const user = await makeUser('Maya Chen')
     const cookie = await loggedInCookie(user)

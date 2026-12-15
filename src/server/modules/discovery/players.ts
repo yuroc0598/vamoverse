@@ -170,9 +170,14 @@ export async function searchPlayers(db: Db, actor: Actor, query: string, options
        AND ($12::float8 IS NULL OR (near.miles IS NOT NULL AND near.miles <= $12))
      ORDER BY COALESCE(${CITY_KEY_SQL('place.home')} = $5::text, false) DESC, near.miles NULLS LAST, u.display_name COLLATE "C", u.id LIMIT $13::int`,
     [actor.userId, phone, like, coach, here, near.keys, near.miles, handle !== null, options.role ?? null, options.level ?? null, area, nearApplied ? options.nearMiles : null, options.limit ?? 20, options.adultOnly === true, phoneDigits, actor.providerId ?? null, email])
+  // Build 76 (1): a coach sees ONLY kids who are their active students —
+  // never every matched parent's kids (same clients.status='active' rule as
+  // studentIds below).
   const kids = coach && !options.adultOnly && rows.length ? await db.query<{ guardian: string; playerId: string; name: string; age: number | null }>(
     `SELECT guardian_user_id AS guardian, id AS "playerId", display_name AS name, date_part('year', age(birth_date))::int AS age
-     FROM players WHERE guardian_user_id = ANY($1) AND removed_at IS NULL ORDER BY display_name, id`, [rows.map((r) => r.userId)]) : []
+     FROM players WHERE guardian_user_id = ANY($1) AND removed_at IS NULL
+     AND EXISTS (SELECT 1 FROM clients c WHERE c.player_id = players.id AND c.provider_id = $2 AND c.status = 'active')
+     ORDER BY display_name, id`, [rows.map((r) => r.userId), actor.providerId]) : []
   const studentIds = actor.providerId && rows.length ? new Set((await db.query<{ id: string }>(
     `SELECT DISTINCT u.id AS id FROM users u
      JOIN players p ON p.user_id = u.id OR p.guardian_user_id = u.id

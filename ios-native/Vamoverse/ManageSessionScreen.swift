@@ -274,7 +274,7 @@ private struct RosterList: View {
             case .markPaid(let id, let method): _ = try await api.run(.bookingsMarkPaid, MarkPaidInput(bookingId: id, method: method))
             case .refundSent(let id): _ = try await api.run(.bookingsRefundSent, BookingInput(bookingId: id))
             case .waive(let id): _ = try await api.run(.bookingsWaiveFee, BookingInput(bookingId: id))
-            case .remind(let id): _ = try await api.run(.moneyRemind, RemindInput(bookingId: id))
+            case .remind(let id): _ = try await api.run(.moneyRemind, RemindInput(bookingId: id)); return success
             case .bookingsCancelByCoach(let id):
                 let result = try await api.run(.bookingsCancel, CancelBookingInput(bookingId: id))
                 return result.message ?? result.summary

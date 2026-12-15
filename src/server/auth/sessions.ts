@@ -122,12 +122,31 @@ export async function revokeSession(db: Db, token: string, deviceToken: string |
   })
 }
 
-export async function revokeUserSessions(db: Db, userId: string, keepToken: string | null = null): Promise<void> {
+export async function revokeUserSessions(db: Db, userId: string, keepToken: string | null = null, disconnectAssistants = false): Promise<void> {
   await db.query(`UPDATE auth_sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL AND access_hash IS DISTINCT FROM $2`,
     [userId, keepToken ? tokenHash(keepToken) : null])
   const { clearOAuthLoginSessions } = await import('../mcp/oauth/users')
   await clearOAuthLoginSessions(db, userId)
   await db.query(`DELETE FROM devices WHERE user_id = $1`, [userId])
+  if (disconnectAssistants) await revokeAssistantAccess(db, userId)
+}
+
+/** Credential-change disconnect (password reset, phone change): drops the
+ *  user's assistant OAuth tokens and marks their connect grants revoked.
+ *  Runs on the caller's handle with no nested transaction, so it is safe
+ *  inside completeReset's tx. Never called on plain sign-out. */
+export async function revokeAssistantAccess(db: Db, userId: string): Promise<void> {
+  const revoked = await db.query(
+    `UPDATE assistant_grants SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL RETURNING client_id`, [userId])
+  await db.query(`DELETE FROM "oauthAccessToken" WHERE "userId" = $1`, [userId])
+  await db.query(`DELETE FROM "oauthRefreshToken" WHERE "userId" = $1`, [userId])
+  await db.query(`DELETE FROM "oauthConsent" WHERE "userId" = $1`, [userId])
+  const { deletePreapprovals } = await import('../modules/connect/preapprovals')
+  await deletePreapprovals(db, userId)
+  if (revoked.length) {
+    const { logMcpAudit } = await import('../mcp/auth')
+    await logMcpAudit(db, { grantId: null, userId, tool: 'oauth', command: 'grant.revokeAll', input: { reason: 'credential_change' }, status: 'ok' })
+  }
 }
 
 export async function resettingPassword(db: Db, token: string | null): Promise<boolean> {

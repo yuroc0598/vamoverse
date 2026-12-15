@@ -73,3 +73,52 @@ describe('the change line in a move preview', () => {
     expect(changeText(new Date('2026-12-05T18:30:00Z'), new Date('2026-12-12T18:30:00Z'), tz)).toBe('Sat, Dec 5 10:30 AM → Sat, Dec 12 10:30 AM')
   })
 })
+
+describe('“Pick another time” only when free (76-7)', () => {
+  async function overlapWorld() {
+    const coach = await makeProvider('Alex Rivera')
+    await connectPayouts(coach)
+    await verifySafety(coach)
+    await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
+    await db.query(`UPDATE providers SET cancel_window_hours = 1 WHERE id = $1`, [coach.providerId])
+    const mk = (date: string) => makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 6000, methods: ['venmo'], repeatWeekdays: null, startDate: date })
+    const aid = (await mk(daysFromToday(4))).sessionIds[0] as string
+    const bid = (await mk(daysFromToday(5))).sessionIds[0] as string
+    const cid = (await mk(daysFromToday(6))).sessionIds[0] as string
+    await db.query(`UPDATE sessions SET starts_at = now() + interval '20 hours', ends_at = now() + interval '21 hours' WHERE id = $1`, [aid])
+    await db.query(`UPDATE sessions SET starts_at = now() + interval '23 hours', ends_at = now() + interval '24 hours' WHERE id = $1`, [bid])
+    await db.query(`UPDATE sessions SET starts_at = now() + interval '30 hours', ends_at = now() + interval '31 hours' WHERE id = $1`, [cid])
+    const maya = await makeUser('Maya Chen')
+    const sam = await makeUser('Sam Park')
+    const { booking } = await as(maya)('bookings.create', { sessionId: aid, method: 'venmo' }) as unknown as { booking: { id: string } }
+    await db.query(`UPDATE bookings SET status = 'confirmed' WHERE id = $1`, [booking.id])
+    const sb = await as(sam)('bookings.create', { sessionId: bid, method: 'venmo' }) as unknown as { booking: { id: string } }
+    await db.query(`UPDATE bookings SET status = 'confirmed' WHERE id = $1`, [sb.booking.id])
+    return { coach, maya, bookingId: booking.id, aid, bid, cid }
+  }
+
+  it('moveTargets drops the coach-busy time but keeps the free one', async () => {
+    const { maya, bookingId, bid, cid } = await overlapWorld()
+    const t = await as(maya)('bookings.moveTargets', { bookingId }) as unknown as { allowed: boolean; times: { sessionId: string }[] }
+    expect(t.allowed).toBe(true)
+    expect(t.times.map((x) => x.sessionId)).not.toContain(bid)
+    expect(t.times.map((x) => x.sessionId)).toContain(cid)
+  })
+
+  it('moveToTime at the coach-busy time fails, at the free time lands', async () => {
+    const { maya, bookingId, bid, cid } = await overlapWorld()
+    await expect(as(maya)('bookings.move', { bookingId, sessionId: bid })).rejects.toMatchObject({ details: { reason: 'time_unavailable' } })
+    const done = await as(maya)('bookings.move', { bookingId, sessionId: cid }) as unknown as { message: string }
+    expect(done.message).toBeTruthy()
+    const [row] = await db.query<{ id: string }>(`SELECT session_id AS id FROM bookings WHERE id = $1`, [bookingId])
+    expect(row.id).toBe(cid)
+  })
+
+  it('coach time off drops the overlapping time', async () => {
+    const { coach, maya, bookingId, cid } = await overlapWorld()
+    await db.query(`INSERT INTO provider_time_off (id, provider_id, starts_at, ends_at, weekly, note) VALUES ('blk_767', $1, now() + interval '29 hours', now() + interval '32 hours', false, NULL)`, [coach.providerId])
+    const t = await as(maya)('bookings.moveTargets', { bookingId }) as unknown as { allowed: boolean; times: { sessionId: string }[] }
+    expect(t.allowed).toBe(true)
+    expect(t.times.map((x) => x.sessionId)).not.toContain(cid)
+  })
+})

@@ -607,7 +607,12 @@ struct AgendaMonthView: View {
                     .accessibilityLabel("Earlier")
                     .accessibilityIdentifier("calendar.month.previous")
             } else {
-                Image(systemName: "chevron.left").frame(width: AgendaLook.target, height: AgendaLook.target).opacity(0.3).accessibilityHidden(true)
+                Button {} label: { Image(systemName: "chevron.left").frame(width: AgendaLook.target, height: AgendaLook.target).contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
+                    .disabled(true)
+                    .opacity(0.3)
+                    .accessibilityLabel("Earlier, not available")
+                    .accessibilityIdentifier("calendar.month.previous")
             }
             Spacer(minLength: 0)
             Text(model.title).font(.headline).accessibilityAddTraits(.isHeader).accessibilityIdentifier("calendar.month.title")
@@ -619,7 +624,12 @@ struct AgendaMonthView: View {
                     .accessibilityLabel("Later")
                     .accessibilityIdentifier("calendar.month.next")
             } else {
-                Image(systemName: "chevron.right").frame(width: AgendaLook.target, height: AgendaLook.target).opacity(0.3).accessibilityHidden(true)
+                Button {} label: { Image(systemName: "chevron.right").frame(width: AgendaLook.target, height: AgendaLook.target).contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
+                    .disabled(true)
+                    .opacity(0.3)
+                    .accessibilityLabel("Later, not available")
+                    .accessibilityIdentifier("calendar.month.next")
             }
         }
         .tint(epActive ? nil : (light ? CalendarPalette.accent : nil))

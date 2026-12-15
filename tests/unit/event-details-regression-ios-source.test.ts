@@ -10,7 +10,7 @@ describe('6.6 regression guard: non-coach Details routing is byte-identical in b
     expect(inbox).toContain('if capabilities.enabled(.eventDetails), let sessionId = EventDetailsLink.sessionId')
     expect(inbox).toContain('if capabilities.enabled(.eventDetails), let sessionId = EventDetailsLink.sessionId(for: conversation.thread, coachSide: coachSide) {')
     expect(inbox).toContain('EventDetailsScreen(sessionId: sessionId)')
-    expect(inbox.match(/GroupDetailsScreen\(threadId: threadId, subtitle: GroupChat\.header\(conversation\.thread\)\?\.subtitle, context: \{ currentContext\(\) \}\)/g)).toHaveLength(1)
+    expect(inbox.match(/GroupDetailsScreen\(threadId: threadId, subtitle: GroupChat\.header\(conversation\.thread\)\?\.subtitle, kind: conversation\.thread\.kind, context: \{ currentContext\(\) \}\)/g)).toHaveLength(1)
     expect(inbox).toContain('AdultGroupMemberListScreen(threadId: threadId, thread: conversation.thread, context: { currentContext() })')
     expect(inbox).not.toContain('EventDetailsScreen(sessionId: threadId)')
   })

@@ -115,6 +115,13 @@ describe('publishing and the public page', () => {
     expect((await as(creator)('events.hosting', {})).events.map((e) => [e.id, e.role])).toEqual([[eventId, 'creator']])
   })
 
+  it('matches a venue-name query against court and location names', async () => {
+    const { creator, eventId } = await camp(undefined, { locationName: 'Fremont Tennis Center' })
+    await as(creator)('events.publish', { eventId })
+    expect((await as(null)('find.events', { kind: 'camp', query: 'Fremont' })).map((e) => e.id)).toEqual([eventId])
+    expect(await as(null)('find.events', { kind: 'camp', query: 'Oakland' })).toEqual([])
+  })
+
   it('drops events past their deadline from Find', async () => {
     const { creator, eventId } = await camp(undefined, { signupDeadline: new Date(Date.now() + 3_600_000).toISOString() })
     await as(creator)('events.publish', { eventId })

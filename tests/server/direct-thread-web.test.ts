@@ -99,7 +99,7 @@ describe('1:1 Settings page', () => {
     const w = await world()
     for (const [who, peer] of [[w.maya, 'Alex Rivera'], [w.coach, 'Maya Chen']] as const) {
       const html = await settings(who.userId, w.direct)
-      expect(html).toContain('>Settings<')
+      expect(html).toContain('>Chat settings<')
       expect(html).toContain(peer)
       expect(html).toContain(`href="/messages/${w.direct}"`)
       expect(html).toContain('role="switch"')

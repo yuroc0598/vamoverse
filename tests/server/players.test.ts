@@ -36,15 +36,19 @@ describe('players search', () => {
     expect(await names(dana, 'Dana')).toEqual([])
   })
 
-  it('never returns kids; a coach sees a parent’s kids by name and age only, other players don’t', async () => {
+  it('never returns kids; a coach sees only their active students’ kids, other players don’t', async () => {
     const coach = await makeProvider('Alex Rivera')
     const dave = await makeUser('Dave Kim')
     await everyone(dave)
-    await addKid(dave, 'Mia Kim')
+    const mia = await addKid(dave, 'Mia Kim')
     const maya = await makeUser('Maya')
     expect(await names(maya, 'Mia')).toEqual([])
     expect(await names(coach, 'Mia')).toEqual([])
     expect((await as(maya)('players.search', { query: 'Kim' })).results).toMatchObject([{ name: 'Dave Kim', kids: [] }])
+    // Non-student kid excluded…
+    expect((await as(coach)('players.search', { query: 'Kim' })).results).toMatchObject([{ name: 'Dave Kim', kids: [] }])
+    // …active student’s kid included, same shape (name and age only).
+    await db.query(`INSERT INTO clients (provider_id, player_id, status, source) VALUES ($1, $2, 'active', 'booking') ON CONFLICT DO NOTHING`, [coach.providerId, mia.id])
     const [found] = (await as(coach)('players.search', { query: 'Kim' })).results
     expect(found.kids).toEqual([{ playerId: expect.any(String), name: 'Mia Kim', age: expect.any(Number) }])
     expect(Object.keys(found.kids[0]).sort()).toEqual(['age', 'name', 'playerId'])

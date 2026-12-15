@@ -128,10 +128,19 @@ struct StudentScreen: View {
                         ForEach(coming.rows) { row in
                             VStack(alignment: .leading, spacing: 6) {
                                 NavigationLink(value: AppLink.manageSession(id: row.sessionId)) {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text("\(row.title) · \(row.whenText)").font(.subheadline).accessibilityIdentifier("student.comingUp")
-                                        let detail = [row.statusLabel, row.paymentText, row.methodText].compactMap { $0 }.joined(separator: " · ")
-                                        if !detail.isEmpty { Text(detail).font(.caption).foregroundStyle(SagePaint.secondaryText) }
+                                    let when = StudentScreen.splitWhen(row.whenText)
+                                    HStack(alignment: .top, spacing: 8) {
+                                        Text(when.date).font(.subheadline).foregroundStyle(CalendarInkStyle())
+                                            .frame(width: StudentScreen.comingUpDateWidth, alignment: .leading)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(row.title).font(.subheadline).lineLimit(1).truncationMode(.tail)
+                                                .accessibilityIdentifier("student.comingUp")
+                                            if let time = when.time {
+                                                Text(time).font(.subheadline).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                                            }
+                                            let detail = [row.statusLabel, row.paymentText, row.methodText].compactMap { $0 }.joined(separator: " · ")
+                                            if !detail.isEmpty { Text(detail).font(.caption).foregroundStyle(SagePaint.secondaryText) }
+                                        }
                                     }
                                 }
                                 if let confirm = row.markPaidConfirm, let bookingId = row.bookingId {
@@ -259,6 +268,21 @@ struct StudentScreen: View {
         if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesStart, StartThreadInput(playerId: playerId)) }) {
             navigator.open(.conversation(id: started.threadId), isProvider: true)
         }
+    }
+}
+
+extension StudentScreen {
+    /// Fixed date-column width: every Coming-up row aligns at 0pt variance.
+    /// Fits "Wed, Sep 30" at subheadline with room; longer ranges truncate.
+    static let comingUpDateWidth: CGFloat = 92
+
+    /// Splits "Mon, Dec 28 · 11:30 AM – 12:30 PM" into date + time range.
+    /// Camp ranges ("Dec 21–23") carry no time part and render date-only.
+    static func splitWhen(_ whenText: String) -> (date: String, time: String?) {
+        if let range = whenText.range(of: " · ") {
+            return (String(whenText[..<range.lowerBound]), String(whenText[range.upperBound...]))
+        }
+        return (whenText, nil)
     }
 }
 
