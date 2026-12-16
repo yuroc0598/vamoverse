@@ -238,6 +238,7 @@ public struct ClientDetail: Decodable, Sendable, Equatable {
         public struct Row: Decodable, Sendable, Equatable, Identifiable {
             public let sessionId: String
             public let bookingId: String?
+            public let kind: String?
             public let title: String
             public let whenText: String
             public let statusLabel: String?
@@ -695,10 +696,12 @@ public struct OfferingMoveInput: Encodable, Sendable {
     public let startTime: String?
     public var allowOverlap: Bool?
     public var removeEmpty: Bool?
-    public init(offeringId: String, startDate: String? = nil, startTime: String? = nil) {
+    public var fromSessionId: String?
+    public init(offeringId: String, startDate: String? = nil, startTime: String? = nil, fromSessionId: String? = nil) {
         self.offeringId = offeringId
         self.startDate = startDate
         self.startTime = startTime
+        self.fromSessionId = fromSessionId
     }
 }
 

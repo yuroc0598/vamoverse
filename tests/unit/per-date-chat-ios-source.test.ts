@@ -1,0 +1,75 @@
+import { readFileSync } from 'fs'
+import { describe, expect, it } from 'vitest'
+
+const models = readFileSync('ios-native/VamoKit/Sources/VamoKit/PlayerModels.swift', 'utf8')
+const list = readFileSync('ios-native/VamoKit/Sources/VamoKit/ChatList.swift', 'utf8')
+const inbox = readFileSync('ios-native/Vamoverse/InboxScreens.swift', 'utf8')
+const commands = readFileSync('ios-native/VamoKit/Sources/VamoKit/PlayerCommands.swift', 'utf8')
+const providerCommands = readFileSync('ios-native/VamoKit/Sources/VamoKit/ProviderCommands.swift', 'utf8')
+const details = readFileSync('ios-native/Vamoverse/EventDetailsScreen.swift', 'utf8')
+const move = readFileSync('ios-native/Vamoverse/CoachMoveSheet.swift', 'utf8')
+const routes = readFileSync('src/lib/app-routes.ts', 'utf8')
+const links = readFileSync('ios-native/VamoKit/Sources/VamoKit/AppLink.swift', 'utf8')
+const navigator = readFileSync('ios-native/Vamoverse/Navigator.swift', 'utf8')
+const seriesScreen = readFileSync('ios-native/Vamoverse/SeriesScreen.swift', 'utf8')
+
+describe('per-date chat list rows (78-2 F1)', () => {
+  it('threads carry the server session linkage, nil on old payloads', () => {
+    expect(models).toContain('public let sessionId: String?')
+    expect(models).toContain('sessionId: try c.decodeIfPresent(String.self, forKey: .sessionId)')
+    expect(list).toContain('eventDates: eventDates, sessionId: sessionId)')
+  })
+
+  it('per-date rows render the unified title on one baseline, other rows unchanged', () => {
+    expect(inbox).toContain('.lineLimit(thread.sessionId == nil ? 2 : 1)')
+  })
+
+  it('chat Details opens that date page, not the next occurrence', () => {
+    expect(inbox).toContain('if let perDate = listed?.sessionId?.trimmingCharacters(in: .whitespacesAndNewlines), !perDate.isEmpty { sid = perDate }')
+  })
+
+  it('lesson date pages resolve the chat by session', () => {
+    expect(commands).toContain('public let sessionId: String?')
+    expect(details).toContain('StartThreadInput(sessionId: rosterSessionId)')
+    expect(details).toContain('StartThreadInput(sessionId: data.rosterSessionId)')
+  })
+
+  it('series date pages show Group chat + Series details on the player route', () => {
+    expect(details).toContain('private var seriesSession: Bool { data.view.eventId == nil && data.view.oneTime != true }')
+    expect(details).toContain('Text(seriesSession ? "Group chat" : "Message group")')
+    expect(details).toContain('Text("Series details ›")')
+    expect(details).toContain('.accessibilityIdentifier("eventDetails.seriesDetails")')
+    expect(details).toContain('navigator.open(.series(id: data.view.offeringId), isProvider: true)')
+  })
+
+  it('player series route is registered on web and native', () => {
+    expect(routes).toContain("native('/series/:id', 'series', { public: true })")
+    expect(links).toContain('case series(id: String)')
+    expect(links).toContain('case "series": return params["id"].map { .series(id: $0) }')
+    expect(links).toContain('case .series(let id): "/series/\\(id)"')
+    expect(navigator).toContain('case .series(let id): SeriesScreen(offeringId: id)')
+  })
+
+  it('series screen renders header, upcoming dates with mine, and the signed-out note', () => {
+    expect(seriesScreen).toContain('try await session.api.run(.seriesView, SeriesViewInput(offeringId: offeringId))')
+    expect(seriesScreen).toContain('.accessibilityIdentifier("series.coach")')
+    expect(seriesScreen).toContain('.accessibilityIdentifier("series.session.\\(item.id)")')
+    expect(seriesScreen).toContain('.accessibilityIdentifier("series.signedOutNote")')
+    expect(seriesScreen).toContain('navigator.open(.session(id: item.id), isProvider: false)')
+  })
+
+  it('move scope is an EmeraldPearl sheet, this-and-future carries fromSessionId', () => {
+    expect(providerCommands).toContain('public var fromSessionId: String?')
+    expect(move).toContain('fromSessionId: session.id')
+    expect(move).toContain('CoachMoveScopeSheet(')
+    expect(move).toContain('Button("This date only")')
+    expect(move).toContain('Button("This and future dates")')
+    expect(move).toContain('.buttonStyle(EPButtonStyle(role: .primary, minHeight: 48))')
+    expect(move).toContain('.buttonStyle(EPButtonStyle(role: .outlined))')
+    expect(move).toContain('.foregroundStyle(Color(hex: 0x61686B))')
+    expect(move).toContain('.presentationDragIndicator(.visible)')
+    expect(move).toContain('.accessibilityIdentifier("move.scope.sheet")')
+    expect(move).not.toContain('EPSegmented(selection: $scope')
+    expect(move).not.toContain('.borderedProminent')
+  })
+})

@@ -36,7 +36,7 @@ struct EventDetailsScreen: View {
         var plan: String? = nil
         var announcements: [AnnouncementRecord] = []
         var threadId: String? = nil
-        let threadInput = view.eventId.map { StartThreadInput(eventId: $0) } ?? StartThreadInput(offeringId: view.offeringId)
+        let threadInput = view.eventId.map { StartThreadInput(eventId: $0) } ?? StartThreadInput(sessionId: rosterSessionId)
         if let started = try? await session.api.run(.messagesStart, threadInput),
            let details = try? await session.api.run(.messagesGroupDetails, ThreadIdInput(threadId: started.threadId)) {
             plan = details.plan
@@ -467,9 +467,14 @@ private struct EventDetailsContent: View {
                 }
             } else {
                 if !navigator.cameFromChat {
-                    Button { Task { await messageGroup() } } label: { Text("Message group").frame(maxWidth: .infinity, minHeight: 44) }
+                    Button { Task { await messageGroup() } } label: { Text(seriesSession ? "Group chat" : "Message group").frame(maxWidth: .infinity, minHeight: 44) }
                         .buttonStyle(EPButtonStyle(role: .secondary))
                         .accessibilityIdentifier("eventDetails.message")
+                }
+                if seriesSession {
+                    Button { navigator.open(.series(id: data.view.offeringId), isProvider: true) } label: { Text("Series details ›").frame(maxWidth: .infinity, minHeight: 44) }
+                        .buttonStyle(EPButtonStyle(role: .secondary))
+                        .accessibilityIdentifier("eventDetails.seriesDetails")
                 }
                 Button { confirmingCancel = true } label: { Text("Cancel").frame(maxWidth: .infinity, minHeight: 44) }
                     .buttonStyle(EPButtonStyle(role: .destructive))
@@ -532,13 +537,14 @@ private struct EventDetailsContent: View {
     }
 
     private func messageGroup() async {
-        let input = data.view.eventId.map { StartThreadInput(eventId: $0) } ?? StartThreadInput(offeringId: data.view.offeringId)
+        let input = data.view.eventId.map { StartThreadInput(eventId: $0) } ?? StartThreadInput(sessionId: data.rosterSessionId)
         if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesStart, input) }) {
             navigator.open(.conversation(id: started.threadId), isProvider: true)
         }
     }
 
     private var cancelEventName: String { data.view.eventTitle ?? data.view.title }
+    private var seriesSession: Bool { data.view.eventId == nil && data.view.oneTime != true }
     private var dayStarted: Bool { Business.now() >= data.view.startsAt }
 
     @ViewBuilder private var attendanceRow: some View {

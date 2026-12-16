@@ -49,7 +49,6 @@ struct ProviderScreen: View {
         let joined = data.joined
         let canBook = ProviderBookEntry.shows(isSelf: false, offersCoaching: provider.offersCoaching, offersHitting: provider.offersHitting)
         let canMessage = account != nil && joined
-        let lessons = lessonGroups(data.schedule.sessions)
         let first = providerFirstName(provider.displayName)
         let pairBlocked = capabilities.enabled(.reportV3) && PairBlocked(data.schedule.blocked ?? provider.blocked).isBlocked
         return VStack(spacing: 0) {
@@ -84,20 +83,22 @@ struct ProviderScreen: View {
 #endif
                         }
                         header(provider, joined: joined, isSelf: false, reload: reload)
-                        if !lessons.isEmpty || (!data.packages.isEmpty && provider.acceptsPayments) {
-                            VStack(alignment: .leading, spacing: 0) {
-                                visitorLabel("Lessons and prices")
-                                ForEach(Array(lessons.enumerated()), id: \.element.id) { index, lesson in
-                                    if index > 0 { Divider() }
-                                    lessonRow(lesson)
-                                }
-                                if !data.packages.isEmpty && provider.acceptsPayments {
-                                    ForEach(Array(data.packages.enumerated()), id: \.element.id) { pindex, pack in
-                                        if !lessons.isEmpty || pindex > 0 { Divider() }
-                                        packRow(pack, pairBlocked: pairBlocked || (capabilities.enabled(.reportV3) && PairBlocked(pack.blocked).isBlocked), coach: provider.displayName)
-                                    }
+                        let buckets = offerBuckets(sessions: data.schedule.sessions, events: data.schedule.events)
+                        if !buckets.isEmpty {
+                            VStack(alignment: .leading, spacing: 8) {
+                                visitorLabel("What I offer")
+                                ForEach(buckets) { bucket in
+                                    offerCard(bucket, pairBlocked: pairBlocked)
                                 }
                             }
+                        }
+                        if !data.packages.isEmpty && provider.acceptsPayments {
+                            VStack(alignment: .leading, spacing: 8) {
+                                ForEach(data.packages) { pack in
+                                    packRow(pack, pairBlocked: pairBlocked || (capabilities.enabled(.reportV3) && PairBlocked(pack.blocked).isBlocked), coach: provider.displayName)
+                                }
+                            }
+                            .padding(.top, 6)
                         }
                         if let courts = data.schedule.courts, !courts.isEmpty {
                             VStack(alignment: .leading, spacing: 0) {
@@ -119,13 +120,46 @@ struct ProviderScreen: View {
                             }
                         }
                         if let certifications = provider.certifications, !certifications.isEmpty {
-                            VStack(alignment: .leading, spacing: 0) {
+                            VStack(alignment: .leading, spacing: 8) {
                                 visitorLabel("Credentials")
-                                ForEach(Array(certifications.enumerated()), id: \.offset) { index, cert in
-                                    if index > 0 { Divider() }
-                                    Text([cert.name, cert.level].compactMap { $0 }.joined(separator: " ")).font(.subheadline)
-                                        .frame(minHeight: 50, alignment: .leading)
-                                        .accessibilityIdentifier("provider.certification")
+                                ForEach(Array(certifications.enumerated()), id: \.offset) { _, cert in
+                                    HStack(spacing: 12) {
+                                        ZStack {
+                                            Circle().fill(EP.green).frame(width: 36, height: 36)
+                                            Image(systemName: "checkmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Color.white)
+                                                .accessibilityHidden(true)
+                                        }
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text(cert.name).font(.subheadline.weight(.semibold))
+                                            Text(cert.level ?? "Certified").font(.caption).foregroundStyle(SagePaint.secondaryText)
+                                        }
+                                        Spacer(minLength: 8)
+                                    }
+                                    .padding(12)
+                                    .background(EP.tintMint, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                    .accessibilityIdentifier("provider.certification")
+                                }
+                            }
+                        }
+                        let slots = nextSlots(data.schedule.sessions)
+                        if !slots.isEmpty {
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack(alignment: .lastTextBaseline) {
+                                    visitorLabel("Next open times")
+                                    Spacer(minLength: 8)
+                                    Button { booking = true } label: {
+                                        Text("Full calendar ›").font(.subheadline.weight(.semibold)).foregroundStyle(EP.green)
+                                            .frame(minHeight: 44, alignment: .trailing).contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .disabled(pairBlocked)
+                                    .opacity(pairBlocked ? 0.4 : 1)
+                                    .accessibilityIdentifier("provider.fullCalendar")
+                                }
+                                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                                    ForEach(slots) { slot in
+                                        slotCard(slot)
+                                    }
                                 }
                             }
                         }
@@ -255,7 +289,7 @@ struct ProviderScreen: View {
                     .presentationDetents([.medium])
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(provider.displayName).font(.system(size: 18, weight: .bold))
+                    Text(provider.displayName).font(.system(size: 22, weight: .bold))
                     Text(([provider.offersCoaching ? "Coach" : nil, provider.offersHitting ? "Hitting partner" : nil].compactMap { $0 }
                         + [VamoFormat.levelSummary(ratings: provider.ratings, tier: provider.tier)].compactMap { $0 }
                         + [provider.homeArea].compactMap { $0 }).joined(separator: " · "))
@@ -289,50 +323,103 @@ struct ProviderScreen: View {
         return Labels.shared.myCoaches("join", ["coach": first], fallback: "Join \(first)")
     }
 
-    private struct LessonGroup: Identifiable {
-        let id: String
+    private struct OfferBucket: Identifiable {
         let kind: String
-        let minutes: Int
-        let capacity: Int
-        let priceCents: Int
+        let title: String
+        let subtitle: String
+        let campId: String?
+        var id: String { kind }
     }
 
-    private func lessonGroups(_ sessions: [SessionView]) -> [LessonGroup] {
-        var seen: [String: SessionView] = [:]
-        var order: [String] = []
-        for s in sessions {
-            if seen[s.offeringId] == nil { order.append(s.offeringId) }
-            if (seen[s.offeringId]?.startsAt ?? s.startsAt) >= s.startsAt { seen[s.offeringId] = s }
+    private func offerBuckets(sessions: [SessionView], events: [EventCard]?) -> [OfferBucket] {
+        var out: [OfferBucket] = []
+        let live = sessions.filter { !$0.isCancelled }
+        for kind in ["private", "group", "hitting"] {
+            let rows = live.filter { Labels.shared.presentedOfferingKind($0.kind) == kind }
+            guard !rows.isEmpty else { continue }
+            let minutes = Array(Set(rows.map { max(0, Int($0.endsAt.timeIntervalSince($0.startsAt) / 60)) })).sorted()
+            let span = minutes.count > 1 ? "\(minutes.first ?? 0)–\(minutes.last ?? 0) min" : "\(minutes.first ?? 0) min"
+            let price = rows.map(\.priceCents).min() ?? 0
+            let title = kind == "private" ? "Private" : kind == "group" ? "Group" : "Hitting partners"
+            let subtitle = kind == "group" ? "\(span) · from \(VamoFormat.money(price))" : "\(span) · \(VamoFormat.money(price))"
+            out.append(OfferBucket(kind: kind, title: title, subtitle: subtitle, campId: nil))
         }
-        return order.compactMap { id in
-            guard let s = seen[id] else { return nil }
-            let minutes = max(0, Int(s.endsAt.timeIntervalSince(s.startsAt) / 60))
-            return LessonGroup(id: id, kind: s.kind, minutes: minutes, capacity: s.capacity, priceCents: s.priceCents)
+        if let camp = events?.first(where: { $0.kind == "camp" }) {
+            let range = VamoFormat.eventDateRange(camp.startDate ?? "", camp.endDate ?? "")
+            out.append(OfferBucket(kind: "camp", title: "Camp", subtitle: range.isEmpty ? "See dates" : "\(range) · See dates", campId: camp.id))
         }
+        return out
     }
 
-    private func lessonRow(_ group: LessonGroup) -> some View {
-        let single = group.kind == "private" || group.kind == "hitting"
-        let kindWord: String
-        switch Labels.shared.presentedOfferingKind(group.kind) {
-        case "private": kindWord = "Private"
-        case "hitting": kindWord = "Paid hitting"
-        default: kindWord = "Group"
+    private func offerStripe(_ kind: String) -> Color {
+        KindStyle.typeColor(kind == "private" ? "lesson" : kind) ?? EP.green
+    }
+
+    private func offerCard(_ bucket: OfferBucket, pairBlocked: Bool) -> some View {
+        let stripe = offerStripe(bucket.kind)
+        return Button {
+            if let campId = bucket.campId {
+                navigator.open(.event(id: campId, option: nil, partner: nil), isProvider: false)
+            } else {
+                booking = true
+            }
+        } label: {
+            HStack(spacing: 12) {
+                Capsule().fill(stripe).frame(width: 5)
+                ZStack {
+                    Circle().fill(stripe).frame(width: 36, height: 36)
+                    Text(String(bucket.title.prefix(1))).font(.system(size: 15, weight: .bold)).foregroundStyle(Color.white)
+                        .accessibilityHidden(true)
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(bucket.title).font(.subheadline.weight(.semibold))
+                    Text(bucket.subtitle).font(.caption).foregroundStyle(SagePaint.secondaryText)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(SagePaint.secondaryText)
+                    .accessibilityHidden(true)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+            .background(stripe.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
-        let title = single ? "\(kindWord) \(group.minutes) min" : "\(kindWord) · \(group.capacity) players"
-        let price = single ? VamoFormat.money(group.priceCents) : "\(VamoFormat.money(group.priceCents)) per player"
-        return HStack {
-            Text(title).fontWeight(.medium)
-            Spacer(minLength: 8)
-            Text(price)
+        .buttonStyle(.plain)
+        .disabled(pairBlocked)
+        .opacity(pairBlocked ? 0.4 : 1)
+        .accessibilityIdentifier("provider.offer.\(bucket.kind)")
+    }
+
+    private func nextSlots(_ sessions: [SessionView]) -> [SessionView] {
+        Array(sessions.filter { !$0.isCancelled && $0.startsAt >= Business.now() }.sorted { $0.startsAt < $1.startsAt }.prefix(4))
+    }
+
+    private func slotDay(_ date: Date, timeZone: String) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "EEE · MMM d"
+        f.timeZone = TimeZone(identifier: timeZone)
+        return f.string(from: date).uppercased()
+    }
+
+    private func slotCard(_ slot: SessionView) -> some View {
+        let minutes = max(0, Int(slot.endsAt.timeIntervalSince(slot.startsAt) / 60))
+        return VStack(spacing: 4) {
+            Text(slotDay(slot.startsAt, timeZone: slot.timezone))
+                .font(.caption.weight(.semibold)).foregroundStyle(SagePaint.secondaryText)
+                .frame(maxWidth: .infinity).padding(.vertical, 6)
+                .background(EP.tintMint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            Text(VamoFormat.time(slot.startsAt, timeZone: slot.timezone)).font(.system(size: 20, weight: .semibold))
+            Text("\(minutes) min").font(.caption).foregroundStyle(SagePaint.secondaryText)
         }
-        .font(.subheadline)
-        .frame(minHeight: 50, alignment: .leading)
-        .accessibilityIdentifier("provider.lesson.\(group.id)")
+        .padding(10)
+        .frame(maxWidth: .infinity)
+        .background(EP.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+        .accessibilityIdentifier("provider.slot.\(slot.id)")
     }
 
     private func packRow(_ pack: CreditPackage, pairBlocked: Bool = false, coach: String = "") -> some View {
-        HStack(alignment: .top, spacing: 8) {
+        HStack(alignment: .center, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(pack.name).fontWeight(.medium)
                 Text("\(PackText.publicSummary(pack)) · \(PackText.publicTerms(pack))")
@@ -346,18 +433,19 @@ struct ProviderScreen: View {
             }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(EP.green)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .frame(minWidth: 51, minHeight: 44)
-            .background(Capsule().fill(Color.white))
-            .overlay(Capsule().stroke(EP.green, lineWidth: 1))
+            .frame(width: 64, height: 64)
+            .background(Circle().fill(Color.white))
+            .overlay(Circle().stroke(EP.green, lineWidth: 1))
             .buttonStyle(.plain)
             .disabled(busy)
             .opacity(pairBlocked ? 0.4 : 1)
             .accessibilityIdentifier("packs.buy.\(pack.id)")
         }
         .font(.subheadline)
-        .frame(minHeight: 50, alignment: .top)
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(EP.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
         .accessibilityIdentifier("packs.public.\(pack.id)")
     }
 

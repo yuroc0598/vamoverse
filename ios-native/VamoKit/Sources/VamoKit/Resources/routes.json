@@ -114,6 +114,12 @@
       ]
     },
     {
+      "pattern": "/series/:id",
+      "screen": "series",
+      "target": "native",
+      "public": true
+    },
+    {
       "pattern": "/b/:id",
       "screen": "booking",
       "target": "native",

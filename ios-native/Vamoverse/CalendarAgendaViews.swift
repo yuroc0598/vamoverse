@@ -681,6 +681,7 @@ struct AgendaSections: View {
     var loadingMore = false
     var onShowLater: (() -> Void)? = nil
     var extraDays = 0
+    var through: String? = nil
     @Environment(\.colorScheme) private var scheme
     @Environment(\.epActive) private var epActive
 
@@ -691,7 +692,7 @@ struct AgendaSections: View {
             let visible = scope.visibleItems(selected, matching: typeFilter)
             let groups = seriesGroups(visible)
             let singles = visible.filter { CalendarAgenda.isSingleInvite($0) }
-            let days = CalendarAgenda.agenda(visible, today: scope.today, extraDays: extraDays)
+            let days = CalendarAgenda.agenda(visible, today: scope.today, extraDays: extraDays, through: through)
             if !groups.isEmpty || !singles.isEmpty {
                 Section {
                     ForEach(groups) { group in
@@ -1006,6 +1007,7 @@ struct CoachAgendaHost: View {
         let mode: Mode
         let month: String
         let zone: String
+        let through: String
         let result: CalendarListResult
     }
 
@@ -1068,7 +1070,7 @@ struct CoachAgendaHost: View {
                 EPSheet {
                     ScrollViewReader { proxy in
                         List {
-                            AgendaSections(scope: scope, selected: selected, zone: snapshot.zone, notes: [:], rowBottomPad: 15, typeFilter: typeFilter.wrappedValue, showLater: CalendarAgenda.canShowLater(extraDays: extraDays), loadingMore: loadingMore, onShowLater: { extraDays += CalendarAgenda.laterSpan; loadingMore = true }, extraDays: extraDays)
+                            AgendaSections(scope: scope, selected: selected, zone: snapshot.zone, notes: [:], rowBottomPad: 15, typeFilter: typeFilter.wrappedValue, showLater: CalendarAgenda.canShowLater(extraDays: extraDays), loadingMore: loadingMore, onShowLater: { extraDays += CalendarAgenda.laterSpan; loadingMore = true }, extraDays: extraDays, through: snapshot.through)
                         }
                         .listStyle(.plain)
                         .padding(.top, -16)
@@ -1123,7 +1125,7 @@ struct CoachAgendaHost: View {
             }
             guard let input else { throw APIError(code: "client", message: "Can’t read this calendar’s dates.", status: 0) }
             let result = try await session.api.run(.calendarList, input)
-            read.finish(ticket, with: Snapshot(mode: key.mode, month: CalendarAgenda.monthStart(anchor), zone: proof.timezone, result: result), startedFor: key.viewer, current: checkoutScope(session))
+            read.finish(ticket, with: Snapshot(mode: key.mode, month: CalendarAgenda.monthStart(anchor), zone: proof.timezone, through: input.to, result: result), startedFor: key.viewer, current: checkoutScope(session))
         } catch {
             if Task.isCancelled { return }
             session.handle(error)

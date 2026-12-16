@@ -199,7 +199,7 @@ struct MessagesScreen: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).epText(.primary).lineLimit(2)
+                    Text(thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).epText(.primary).lineLimit(thread.sessionId == nil ? 2 : 1)
                     Text(ChatList.preview(thread)).chatRowPreviewFont().foregroundStyle(ChatMutedStyle()).lineLimit(2)
                 }
                 Spacer(minLength: 0)
@@ -3290,8 +3290,14 @@ private struct MessageComposer: View, Equatable {
     private var context: GroupContext { liveContext() }
 
     private var query: MentionDraft.Query? {
-        guard group, !sending, let selection, selection.length == 0 else { return nil }
-        return draft.query(at: selection.location)
+        guard group, !sending, let caret else { return nil }
+        return draft.query(at: caret)
+    }
+
+    private var caret: Int? {
+        if let selection, selection.length == 0 { return selection.location }
+        if selection == nil, !draft.text.isEmpty { return draft.text.utf16.count }
+        return nil
     }
 
     var body: some View {
@@ -3394,11 +3400,10 @@ private struct MessageComposer: View, Equatable {
     }
 
     private func choose(_ member: MentionMember, active: MentionDraft.Query) {
-        guard rosterContext?.accepts(context) == true, let ref = member.mention, let selection,
-              selection.length == 0, query == active else { return }
+        guard rosterContext?.accepts(context) == true, let ref = member.mention, let caret, query == active else { return }
         let refs = draft.refs
         guard refs.count < MentionDraft.maxRecipients || refs.contains(ref) else { mentionInvalid = true; return }
-        guard let selected = draft.select(ref: ref, label: member.label, query: active, caret: selection.location) else { return }
+        guard let selected = draft.select(ref: ref, label: member.label, query: active, caret: caret) else { return }
         selectionChanged(selected)
         requestedSelection = selected
         focusRequest += 1
@@ -3463,8 +3468,11 @@ private struct MessageComposer: View, Equatable {
 /// opens the event/lesson page directly. Nil for other kinds or when the id
 /// cannot be resolved — the caller falls back to the legacy details screens.
 private func fullDetailsLink(_ thread: Conversation.Thread, session: SessionStore, coachSide: Bool, eventDetails: Bool) async -> AppLink? {
-    guard thread.kind == "event" || thread.kind == "offering",
-          let sid = thread.nextOccurrenceSessionId?.trimmingCharacters(in: .whitespacesAndNewlines), !sid.isEmpty,
+    guard thread.kind == "event" || thread.kind == "offering" else { return nil }
+    let listed = (try? await session.api.run(.messagesThreads))?.first(where: { $0.id == thread.id })
+    var sid = thread.nextOccurrenceSessionId?.trimmingCharacters(in: .whitespacesAndNewlines)
+    if let perDate = listed?.sessionId?.trimmingCharacters(in: .whitespacesAndNewlines), !perDate.isEmpty { sid = perDate }
+    guard let sid, !sid.isEmpty,
           let view = try? await session.api.run(.sessionsGet, SessionIdInput(sessionId: sid)) else { return nil }
     if coachSide {
         if let eventId = view.eventId {

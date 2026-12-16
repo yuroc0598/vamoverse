@@ -171,6 +171,17 @@ struct CalendarAgendaTests {
         #expect(days.map(\.date) == ["2026-12-04", "2026-12-24"] && days[1].items.map(\.id) == ["in"])
     }
 
+    @Test func throughRendersEverythingServedEvenWithZeroExtraDays() {
+        let items = [Self.item("a", date: "2026-11-30"), Self.item("b", date: "2026-12-23"), Self.item("c", date: "2026-12-27"), Self.item("d", date: "2026-12-30")]
+        let days = CalendarAgenda.agenda(items, today: "2026-11-30", through: "2027-01-10")
+        #expect(days.map(\.date) == ["2026-11-30", "2026-12-23", "2026-12-27", "2026-12-30"])
+    }
+
+    @Test func nilThroughKeepsTheTwentyOneDayWindow() {
+        let days = CalendarAgenda.agenda([Self.item("f", date: "2026-12-30")], today: "2026-11-30")
+        #expect(days.map(\.date) == ["2026-11-30", "2026-12-30"])
+    }
+
     @Test func aSingleChipIsNeverShownBecauseOneChoiceIsNotAFilter() {
         let one = CalendarAgendaScope(Self.list(chips: #"[{"key":"all","label":"All","color":null}]"#, items: []), viewer: "u")
         #expect(one.chips.isEmpty)

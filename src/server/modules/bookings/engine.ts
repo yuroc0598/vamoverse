@@ -1,5 +1,6 @@
 import { openClaimCheck } from '../payments/claim-checks'
 import { postGroupLessonCancelled } from '../messaging/group-events'
+import { isRepeatingOffering, sessionThread } from '../messaging/messages'
 import { postSystemMessage } from '../messaging/system'
 import { processingFeeCents, processingFeeSql } from '@/lib/fees'
 import { collectionOf, type CardTiming, type PayMethod } from '@/lib/pay-methods'
@@ -298,6 +299,9 @@ export async function placeBooking(t: Db, input: {
      VALUES ($1, $2, $3, $4, $5, $6, $7, 'requested', $8, $9, $10, $11)`,
     [id, session.id, session.offeringId, session.providerId, player.id, player.displayName, bookedByUserId, session.priceCents, input.order?.id ?? null, input.order?.feeShareCents ?? null, input.order?.position ?? null])
   if (!input.byProvider) await addClient(t, session.providerId, player.id, 'booking')
+  if ((session.kind === 'group' || session.kind === 'semi_private') && (await isRepeatingOffering(t, session.offeringId))) {
+    await sessionThread(t, { id: session.id, offeringId: session.offeringId, providerId: session.providerId, title: session.title, audience: session.audience, startsAt: session.startsAt, timezone: session.timezone })
+  }
 
   let paymentId: string | null = null
   const prepaid = !input.byProvider && input.useCredit
@@ -731,6 +735,9 @@ export async function cancelSession(t: Db, providerId: string, sessionId: string
     }
   }
   await t.query(`UPDATE sessions SET status = 'cancelled', cancel_reason = $2, series_cancel = $3, updated_at = now() WHERE id = $1`, [sessionId, reason, Boolean(opts.bySeries)])
+  if (opts.announce && open.length && (session.kind === 'group' || session.kind === 'semi_private') && (await isRepeatingOffering(t, session.offeringId))) {
+    await sessionThread(t, { id: sessionId, offeringId: session.offeringId, providerId: session.providerId, title: session.title, audience: session.audience, startsAt: session.startsAt, timezone: session.timezone })
+  }
   if (opts.announce) await postGroupLessonCancelled(t, session, open.map((b) => b.bookedByUserId))
   return { notified: open.length, effects }
 }

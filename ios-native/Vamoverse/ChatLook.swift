@@ -377,16 +377,24 @@ struct ChatBubbleLook: ViewModifier {
     @Environment(\.epActive) private var ep
 
     private var fill: Color {
-        if ep { return EP.tintMint }
+        if ep {
+            if mine { return EP.green }
+            return scheme == .light ? Color(hex: 0xF2F4F3) : Color(.secondarySystemBackground)
+        }
         if mine { return scheme == .light ? CalendarPalette.accent : Color.accentColor }
         return scheme == .light ? CalendarPalette.surface : Color(.secondarySystemBackground)
     }
 
+    @ViewBuilder
+    private func tinted(_ content: Content) -> some View {
+        if mine && ep { content.tint(EP.white) } else { content }
+    }
+
     func body(content: Content) -> some View {
-        content
-            .foregroundStyle(mine ? (ep ? EP.ink : Color.white) : (ep ? EP.ink : (scheme == .light ? CalendarPalette.ink : Color.primary)))
+        tinted(content)
+            .foregroundStyle(mine ? (ep ? EP.white : Color.white) : (ep ? EP.ink : (scheme == .light ? CalendarPalette.ink : Color.primary)))
             .background(fill, in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(scheme == .light && !mine && !ep ? CalendarPalette.line : Color.clear, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(!mine && ep ? EP.hairline : (scheme == .light && !mine && !ep ? CalendarPalette.line : Color.clear), lineWidth: 1))
     }
 }
 

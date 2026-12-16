@@ -149,7 +149,7 @@ struct AvailabilityBookTests {
         }
 
         let provider = Self.source("ProviderScreen.swift")
-        #expect(provider.contains("lessonGroups(data.schedule.sessions)") && provider.contains(".accessibilityIdentifier(\"provider.book\")") && provider.contains("AvailabilityBookScreen(slug: provider.slug, role: ProviderBookEntry.role("))
+        #expect(provider.contains("offerBuckets(sessions: data.schedule.sessions, events: data.schedule.events)") && provider.contains("nextSlots(data.schedule.sessions)") && provider.contains(".accessibilityIdentifier(\"provider.book\")") && provider.contains("AvailabilityBookScreen(slug: provider.slug, role: ProviderBookEntry.role("))
         #expect(!provider.contains("VamoFormat.groupByDay(data.schedule.sessions)"), "private and hitting times are no longer listed inline")
     }
 

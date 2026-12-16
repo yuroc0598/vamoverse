@@ -43,7 +43,7 @@ async function world() {
   })
   await as(maya)('bookings.create', { sessionId: series.sessionIds[0] })
   await as(dave)('bookings.create', { sessionId: series.sessionIds[0], playerIds: [leo.id] })
-  const { threadId } = await as(coach)('messages.start', { offeringId: series.offering.id })
+  const { threadId } = await as(coach)('messages.start', { sessionId: series.sessionIds[0] })
   await as(coach)('messages.announce', { threadId, body: 'Rain plan: indoor courts.' })
   return { coach, maya, dave, threadId }
 }
@@ -71,7 +71,7 @@ describe('web Group Details (r6 p. 9): Emerald page for the coach, a parent and 
       expect(html).toContain('bg-ep-hero')
       expect(html).toContain('3.5 Doubles Clinic')
       const back = anchor(html, `/messages/${w.threadId}`)
-      expect(back).toContain('aria-label="Back to 3.5 Doubles Clinic"')
+      expect(back).toMatch(/aria-label="Back to 3\.5 Doubles Clinic · /)
       expect(count(html, `href="/messages/${w.threadId}"`)).toBe(1)
       for (const section of ['Time', 'Description', 'Announcements', 'Members · 3', 'Rain plan: indoor courts.']) expect(html, section).toContain(section)
       for (const old of ['text-clay-', 'bg-clay-', 'rounded-2xl', 'border bg-white', 'hover:bg-gray-50', '#111827']) expect(html, old).not.toContain(old)
@@ -127,7 +127,7 @@ describe('web Announce screen (r6 p. 9, Announce opener)', () => {
     expect(count(html, 'data-ep-page')).toBe(1)
     expect(count(html, '<h1')).toBe(1)
     expect(html).toContain('>Announce</h1>')
-    expect(anchor(html, `/messages/${w.threadId}/info`)).toContain('aria-label="Back to 3.5 Doubles Clinic details"')
+    expect(anchor(html, `/messages/${w.threadId}/info`)).toMatch(/aria-label="Back to 3\.5 Doubles Clinic · [^"]* details"/)
     expect(html).toContain('<label for="announcement"')
     expect(html).toContain('id="announcement"')
     expect(html).toContain('min-h-[52px]')

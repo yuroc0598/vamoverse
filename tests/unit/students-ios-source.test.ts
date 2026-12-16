@@ -190,9 +190,11 @@ describe('Native student detail overflow frames', () => {
     expect(detail).not.toContain('return List {')
   })
 
-  it('renders Set levels as a full-width outline button (frames 135/137/138)', () => {
-    expect(detail).toContain('Text(ProgressRadar.setLevelsTitle).fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 48)')
-    expect(detail).toContain('.buttonStyle(EPButtonStyle(role: .outlined))')
+  it('renders Edit as a 44pt pill beside PROGRESS, replacing giant Set levels (sheet 2 P2)', () => {
+    expect(detail).toContain('Text("Edit").fontWeight(.semibold).frame(minWidth: 88, minHeight: 44)')
+    expect(detail).toContain('.buttonStyle(EPButtonStyle(role: .outlined, fillsWidth: false))')
+    expect(detail).toContain('.accessibilityIdentifier("student.setLevels")')
+    expect(detail).not.toContain('Text(ProgressRadar.setLevelsTitle)')
   })
 
   it('pushes Invite sent on the main stack, not inside the sheet (frame 129)', () => {
@@ -232,9 +234,11 @@ describe('Native student detail overflow frames', () => {
     expect(inbox16).not.toContain('DirectSettingsSpec.iconColumn + DirectSettingsSpec.iconGap')
   })
 
-  it('draws a hairline between the credentials rows (frame 144)', () => {
+  it('draws tinted credential cards with check seals (Sheet 2 P1, no hairlines)', () => {
     const provider = readFileSync('ios-native/Vamoverse/ProviderScreen.swift', 'utf8')
-    expect(provider).toContain('ForEach(Array(certifications.enumerated()), id: \\.offset) { index, cert in')
-    expect(provider).toContain('if index > 0 { Divider() }')
+    expect(provider).toContain('ForEach(Array(certifications.enumerated()), id: \\.offset) { _, cert in')
+    expect(provider).toContain('Text(cert.level ?? "Certified")')
+    expect(provider).toContain('.accessibilityIdentifier("provider.certification")')
+    expect(provider).not.toContain('if index > 0 { Divider() }\n                                        Text([cert.name, cert.level]')
   })
 })

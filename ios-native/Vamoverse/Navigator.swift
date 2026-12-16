@@ -267,6 +267,7 @@ struct LinkDestination: View {
         case .newOffering(let kind, let date, let time): NewOfferingScreen(kind: kind, date: date, time: time)
         case .newLesson(let date, let time): SingleLessonScreen(initialDate: date, initialTime: time)
         case .offering(let id): OfferingScreen(offeringId: id)
+        case .series(let id): SeriesScreen(offeringId: id)
         case .crew: StudentsScreen(account: account)
         case .student(let id): StudentScreen(playerId: id)
         case .packEditor(let id, let hittingOnly): PackEditorRoute(packId: id, hittingOnly: hittingOnly)

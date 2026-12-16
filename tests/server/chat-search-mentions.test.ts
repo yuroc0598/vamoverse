@@ -21,7 +21,7 @@ async function world() {
     endDate: addDays(todayIn('America/Los_Angeles'), 30), startTime: '18:00',
   })
   for (const who of [maya, sam, olive, dana]) await as(who)('bookings.create', { sessionId: series.sessionIds[0] })
-  const { threadId } = await as(coach)('messages.start', { offeringId: series.offering.id })
+  const { threadId } = await as(coach)('messages.start', { sessionId: series.sessionIds[0] })
   const direct = (await as(maya)('messages.start', { providerId: coach.providerId })).threadId
   const ref = (from: Actor, to: Actor) => mentionRef(threadId, from.userId, to.userId)
   const send = (who: Actor, body: string, mentions?: string[], mentionSpans?: unknown, to = threadId) =>

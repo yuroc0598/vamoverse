@@ -140,10 +140,11 @@ public struct StartThreadInput: Encodable, Sendable {
     public let eventId: String?
     public let registrationId: String?
     public let userId: String?
+    public let sessionId: String?
     public init(providerId: String? = nil, playerId: String? = nil, offeringId: String? = nil, eventId: String? = nil, registrationId: String? = nil,
-                userId: String? = nil) {
+                userId: String? = nil, sessionId: String? = nil) {
         self.providerId = providerId; self.playerId = playerId; self.offeringId = offeringId
-        self.eventId = eventId; self.registrationId = registrationId; self.userId = userId
+        self.eventId = eventId; self.registrationId = registrationId; self.userId = userId; self.sessionId = sessionId
     }
 }
 
@@ -199,6 +200,40 @@ public struct UpdatePlayerInput: Encodable, Sendable {
 }
 
 extension Command where Input == SessionIdInput, Output == SessionPage { public static var sessionsView: Self { .init("sessions.view") } }
+
+public struct SeriesViewInput: Encodable, Sendable {
+    public let offeringId: String
+    public init(offeringId: String) { self.offeringId = offeringId }
+}
+
+public struct SeriesHeader: Codable, Sendable, Equatable {
+    public let id: String
+    public let title: String
+    public let kind: String?
+    public let description: String?
+    public let timezone: String?
+    public let providerName: String?
+    public let providerSlug: String?
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        id = (try? c.decode(String.self, forKey: .id)) ?? ""
+        title = (try? c.decode(String.self, forKey: .title)) ?? ""
+        kind = try? c.decodeIfPresent(String.self, forKey: .kind)
+        description = try? c.decodeIfPresent(String.self, forKey: .description)
+        timezone = try? c.decodeIfPresent(String.self, forKey: .timezone)
+        providerName = try? c.decodeIfPresent(String.self, forKey: .providerName)
+        providerSlug = try? c.decodeIfPresent(String.self, forKey: .providerSlug)
+    }
+    private enum Keys: String, CodingKey { case id, title, kind, description, timezone, providerName, providerSlug }
+}
+
+public struct SeriesView: Codable, Sendable, Equatable {
+    public let series: SeriesHeader
+    public let sessions: [SessionView]
+    public let signedOutNote: String?
+}
+
+extension Command where Input == SeriesViewInput, Output == SeriesView { public static var seriesView: Self { .init("series.view") } }
 extension Command where Input == CreateBookingInput, Output == BookingCreated { public static var bookingsCreate: Self { .init("bookings.create") } }
 extension Command where Input == BookingsMineInput, Output == [MyBooking] { public static var bookingsMine: Self { .init("bookings.mine") } }
 extension Command where Input == BookingInput, Output == BookingDetail { public static var bookingsGet: Self { .init("bookings.get") } }

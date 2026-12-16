@@ -308,16 +308,25 @@ struct EventManageScreen: View {
     @Environment(SessionStore.self) private var session
 
     var body: some View {
-        Loaded(load: { () async throws(APIError) in try await session.api.run(.eventsGet, EventIdInput(eventId: eventId)) }) { detail, reload in
-            EventManageContent(detail: detail, reload: reload)
-                .navigationTitle(detail.event.title)
+        Loaded(load: { () async throws(APIError) in
+            EventManageData(detail: try await session.api.run(.eventsGet, EventIdInput(eventId: eventId)),
+                            rows: (try? await session.api.run(.eventsRegistrations, RegistrationsInput(eventId: eventId))) ?? [])
+        }) { data, reload in
+            EventManageContent(detail: data.detail, rows: data.rows, reload: reload)
+                .navigationTitle(data.detail.event.title)
         }
         .navigationBarTitleDisplayMode(.inline)
     }
 }
 
+private struct EventManageData: Sendable {
+    let detail: EventDetail
+    let rows: [RegistrationRow]
+}
+
 private struct EventManageContent: View {
     let detail: EventDetail
+    let rows: [RegistrationRow]
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
     @Environment(CapabilitiesStore.self) private var capabilities
@@ -334,6 +343,8 @@ private struct EventManageContent: View {
     @State private var confirmDelete = false
     @State private var reason = ""
     @State private var busy = false
+    @State private var selectedDayId: String? = nil
+    @State private var reminding = false
 
     private var e: EventView { detail.event }
     private var can: EventPermissions { detail.permissions }
@@ -352,6 +363,172 @@ private struct EventManageContent: View {
     private var attendanceReason: String {
         guard let day = attendanceDay else { return "No upcoming days." }
         return "Check-in opens \(VamoFormat.dayHeading(day.startsAt, timeZone: e.timezone))."
+    }
+
+    private var livePlayers: [RegistrationRow] {
+        rows.filter { !$0.closed && $0.status != "cancelled" }
+    }
+
+    private func selectedDay() -> EventDayView? {
+        if let id = selectedDayId, let day = detail.days.first(where: { $0.id == id }) { return day }
+        let live = detail.days.filter { $0.status != "cancelled" && Business.now() >= $0.startsAt }
+        if let current = live.max(by: { $0.startsAt < $1.startsAt }) { return current }
+        return detail.days.filter { $0.status != "cancelled" }.min(by: { $0.startsAt < $1.startsAt }) ?? detail.days.first
+    }
+
+    private func dayChipLabel(_ day: EventDayView) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "EEE d"
+        f.timeZone = TimeZone(identifier: e.timezone)
+        return f.string(from: day.startsAt)
+    }
+
+    @ViewBuilder private var dayChipsSection: some View {
+        if detail.days.count > 1, let selected = selectedDay() {
+            Section {
+                HStack(spacing: 8) {
+                    ForEach(detail.days) { day in
+                        let on = day.id == selected.id
+                        Button { selectedDayId = day.id } label: {
+                            Text(dayChipLabel(day)).font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(on ? Color.white : EP.green)
+                        .background(on ? EP.green : EP.white, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(on ? EP.green : EP.green, lineWidth: 1))
+                        .accessibilityIdentifier("event.daychip.\(day.id)")
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var statTilesSection: some View {
+        Section {
+            HStack(spacing: 8) {
+                NavigationLink(value: AppLink.manageEvent(id: e.id, tab: "signups")) {
+                    VStack(spacing: 2) {
+                        Text(e.capacity.map { "\(detail.counts.confirmed)/\($0)" } ?? "\(detail.counts.confirmed)").font(.system(size: 20, weight: .semibold))
+                        Text("signed up").font(.caption).foregroundStyle(SagePaint.secondaryText)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 76)
+                    .background(EP.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("event.tile.signedup")
+                VStack(spacing: 2) {
+                    Text("\(VamoFormat.money(detail.counts.owedCents)) unpaid").font(.system(size: 20, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                    if detail.counts.owedCents > 0 {
+                        Button { Task { await remindOwing() } } label: {
+                            Text("Remind").font(.subheadline.weight(.semibold)).foregroundStyle(EP.green)
+                                .frame(minHeight: 44).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(reminding)
+                        .accessibilityIdentifier("event.tile.remind")
+                    } else {
+                        Text("settled").font(.caption).foregroundStyle(SagePaint.secondaryText)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 76)
+                .background(EP.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+                .accessibilityIdentifier("event.tile.unpaid")
+                VStack(spacing: 2) {
+                    Text("\(detail.counts.waitlisted)").font(.system(size: 20, weight: .semibold))
+                    Text("waitlist").font(.caption).foregroundStyle(SagePaint.secondaryText)
+                }
+                .frame(maxWidth: .infinity, minHeight: 76)
+                .background(EP.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+                .accessibilityIdentifier("event.tile.waitlist")
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func remindOwing() async {
+        var sent = 0
+        reminding = true
+        defer { reminding = false }
+        for row in livePlayers where row.owedCents > 0 && row.actions.remind {
+            if await perform(session, toasts, { () async throws(APIError) in
+                try await session.api.run(.moneyRemind, RemindInput(registrationId: row.registrationId))
+            }) != nil { sent += 1 }
+        }
+        if sent > 0 {
+            toasts.success(sent == 1 ? "Reminder sent." : "Reminders sent.")
+            await reload()
+        }
+    }
+
+    private func planRows(_ plan: String) -> [(time: String, text: String)] {
+        plan.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.map { line in
+            let parts = line.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: true).map(String.init)
+            if parts.count == 3, parts[1] == "AM" || parts[1] == "PM" { return (parts[0] + " " + parts[1], parts[2]) }
+            if parts.count == 2, parts[0].hasSuffix("AM") || parts[0].hasSuffix("PM") { return (parts[0], parts[1]) }
+            return ("", line)
+        }
+    }
+
+    @ViewBuilder private var dayPlanSection: some View {
+        if let day = selectedDay(), let plan = day.plan, !plan.isEmpty {
+            Section(header: SageHeader("Day plan")) {
+                ForEach(Array(planRows(plan).enumerated()), id: \.offset) { _, row in
+                    HStack(spacing: 12) {
+                        Circle().strokeBorder(EP.green, lineWidth: 1.5).frame(width: 18, height: 18)
+                        if !row.time.isEmpty {
+                            Text(row.time).font(.subheadline.weight(.semibold)).frame(minWidth: 64, alignment: .leading).monospacedDigit()
+                        }
+                        Text(row.text).font(.subheadline)
+                        Spacer(minLength: 0)
+                    }
+                    .frame(minHeight: 44, alignment: .leading)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var playersSection: some View {
+        if !livePlayers.isEmpty {
+            Section {
+                HStack {
+                    SageHeader("Players")
+                    Spacer(minLength: 8)
+                    HStack(spacing: 4) {
+                        Circle().fill(EP.green).frame(width: 8, height: 8)
+                        Text("Paid").font(.caption).foregroundStyle(SagePaint.secondaryText)
+                        Circle().fill(Color(hex: 0xB7791F)).frame(width: 8, height: 8)
+                            .padding(.leading, 6)
+                        Text("Owes").font(.caption).foregroundStyle(SagePaint.secondaryText)
+                    }
+                }
+                AgendaFlow(spacing: 12) {
+                    ForEach(livePlayers) { row in
+                        VStack(spacing: 2) {
+                            ZStack(alignment: .bottomTrailing) {
+                                ZStack {
+                                    Circle().fill(EP.tintMint).frame(width: 44, height: 44)
+                                    Text(ChatList.initials(row.playerName)).font(.system(size: 16, weight: .semibold)).foregroundStyle(EP.ink)
+                                }
+                                Circle()
+                                    .fill(row.owedCents == 0 && row.status != "waitlisted" ? EP.green : Color(hex: 0xB7791F))
+                                    .frame(width: 12, height: 12)
+                                    .overlay(Circle().strokeBorder(Color.white, lineWidth: 2))
+                            }
+                            Text(row.playerName.components(separatedBy: " ").first ?? row.playerName)
+                                .font(.caption).lineLimit(1).frame(maxWidth: 56)
+                        }
+                        .accessibilityIdentifier("event.players.\(row.registrationId)")
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+        }
     }
 
     var body: some View {
@@ -386,11 +563,12 @@ private struct EventManageContent: View {
                 if can.canEditEvent {
                     NavigationLink(value: AppLink.editEvent(id: e.id)) { Text("Edit camp or tournament") }
                 }
-                if can.canMessage, !navigator.cameFromChat {
-                    Button { Task { await messageEveryone() } } label: { Label("Message everyone", systemImage: "message") }
-                }
 
             }
+            dayChipsSection
+            statTilesSection
+            dayPlanSection
+            playersSection
             Section(header: SageHeader("Attendance")) {
                 if let day = attendanceDay, attendanceStarted {
                     NavigationLink(value: AppLink.eventAttendance(eventId: e.id, dayId: day.id)) {
@@ -446,6 +624,13 @@ private struct EventManageContent: View {
             }
             if Features.coHosts { hostsSection }
             waiverSection
+            if can.canMessage, !navigator.cameFromChat {
+                Section {
+                    Button { Task { await messageEveryone() } } label: { Text("Message group").frame(maxWidth: .infinity, minHeight: 44) }
+                        .buttonStyle(EPButtonStyle(role: .primary))
+                        .accessibilityIdentifier("event.messageGroup")
+                }
+            }
             if can.canCancel && e.status == "published" {
                 Section {
                     Button(role: .destructive) { Task { await previewEvent() } } label: { Text("Cancel the \(Labels.shared.eventNoun(e.kind))").foregroundStyle(SagePaint.destructive) }

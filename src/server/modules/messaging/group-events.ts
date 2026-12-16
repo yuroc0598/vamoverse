@@ -56,6 +56,10 @@ async function guarded(t: Db, input: PostUpdateInput, recipients: string[]): Pro
 
 const offeringThreadId = async (t: Db, offeringId: string) =>
   (await maybeOne<{ id: string }>(t, `SELECT id FROM conversations WHERE kind = 'offering' AND offering_id = $1`, [offeringId]))?.id ?? null
+// Build 78 (2): session updates land in the per-date chat when one exists.
+const threadForSession = async (t: Db, offeringId: string, sessionId: string) =>
+  (await maybeOne<{ id: string }>(t, `SELECT id FROM conversations WHERE kind = 'offering' AND session_id = $1`, [sessionId]))?.id
+  ?? offeringThreadId(t, offeringId)
 const eventThreadId = async (t: Db, eventId: string) =>
   (await maybeOne<{ id: string }>(t, `SELECT id FROM conversations WHERE kind = 'event' AND event_id = $1`, [eventId]))?.id ?? null
 
@@ -63,7 +67,7 @@ export interface GroupSession { id: string; offeringId: string; title: string; p
 
 export async function postGroupLessonMoved(t: Db, session: GroupSession, from: Date): Promise<GroupLine> {
   if (new Date(from).getTime() === new Date(session.startsAt).getTime()) return { status: 'skipped', reason: 'unchanged' }
-  const threadId = await offeringThreadId(t, session.offeringId)
+  const threadId = await threadForSession(t, session.offeringId, session.id)
   if (!threadId) return { status: 'skipped', reason: 'no_thread' }
   const recipients = (await t.query<{ id: string }>(
     `SELECT DISTINCT booked_by_user_id AS id FROM bookings WHERE session_id = $1 AND status = ANY($2)`, [session.id, OPEN_STATUSES])).map((r) => r.id)
@@ -82,7 +86,7 @@ export async function postGroupLessonMoved(t: Db, session: GroupSession, from: D
 
 export async function postGroupLessonCancelled(t: Db, session: GroupSession, recipients: string[]): Promise<GroupLine> {
   requireRecipients(recipients)
-  const threadId = await offeringThreadId(t, session.offeringId)
+  const threadId = await threadForSession(t, session.offeringId, session.id)
   if (!threadId) return { status: 'skipped', reason: 'no_thread' }
   const params = { coach: usable(first(session.providerName)), title: usable(session.title), day: usable(dayLabel(new Date(session.startsAt), session.timezone, 'long')) }
   if (Object.values(params).some((value) => !value)) return { status: 'skipped', reason: 'unusable_facts' }
@@ -94,7 +98,7 @@ export async function postGroupLessonCancelled(t: Db, session: GroupSession, rec
 }
 
 export async function postGroupCourtChanged(t: Db, session: GroupSession, court: string, place: string): Promise<GroupLine> {
-  const threadId = await offeringThreadId(t, session.offeringId)
+  const threadId = await threadForSession(t, session.offeringId, session.id)
   if (!threadId) return { status: 'skipped', reason: 'no_thread' }
   await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`court_changed:${session.id}`])
   const recipients = (await t.query<{ id: string }>(

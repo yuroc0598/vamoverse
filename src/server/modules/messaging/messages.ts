@@ -124,6 +124,7 @@ export interface Convo {
   offeringId: string | null
   eventId: string | null
   groupId: string | null
+  sessionId: string | null
   ownerUserId: string | null
   archivedAt: Date | null
   mode: ChatMode | null
@@ -137,7 +138,9 @@ const UPCOMING_REG = (now: string) => `r.status IN ('held','confirmed','waitlist
 export const NOT_BLOCKED = `NOT EXISTS (SELECT 1 FROM provider_blocks bl JOIN conversations cb ON cb.provider_id = bl.provider_id WHERE cb.id = $1 AND bl.user_id = q.u)`
 const GROUP_OFFERING = (o: string) => `${o}.kind IN ('group', 'semi_private')`
 export const PAST_SQL = (now: string = 'now()') => `CASE c.kind
-    WHEN 'offering' THEN NOT EXISTS (SELECT 1 FROM sessions s WHERE s.offering_id = c.offering_id AND s.status = 'scheduled' AND s.ends_at > ${now})
+    WHEN 'offering' THEN CASE WHEN c.session_id IS NOT NULL
+      THEN COALESCE((SELECT s.status <> 'scheduled' OR s.ends_at < ${now} FROM sessions s WHERE s.id = c.session_id), true)
+      ELSE NOT EXISTS (SELECT 1 FROM sessions s WHERE s.offering_id = c.offering_id AND s.status = 'scheduled' AND s.ends_at > ${now}) END
     WHEN 'event' THEN (SELECT e.status IN ('cancelled', 'completed') OR COALESCE((SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id) < ${now}, false) FROM events e WHERE e.id = c.event_id)
     ELSE false END`
 const SHOWN_SQL = (now: string = 'now()') => `(cm.hidden_at IS NULL OR (c.kind NOT IN ('direct', 'pair') AND NOT ${PAST_SQL(now)})
@@ -147,7 +150,7 @@ export const HOST_SQL = (user: string) => `COALESCE(${user} = pr.user_id OR (c.k
 export function qualifyingSql(kind: ThreadKind, childSourcesOnly = false, now: string = 'now()'): string | null {
   if (kind === 'offering') {
     return `SELECT b.booked_by_user_id AS u, max(b.created_at) AS since FROM conversations c
-      JOIN bookings b ON b.offering_id = c.offering_id JOIN sessions s ON s.id = b.session_id${childSourcesOnly ? ' JOIN players cp ON cp.id = b.player_id' : ''}
+      JOIN bookings b ON b.offering_id = c.offering_id AND (c.session_id IS NULL OR b.session_id = c.session_id) JOIN sessions s ON s.id = b.session_id${childSourcesOnly ? ' JOIN players cp ON cp.id = b.player_id' : ''}
       WHERE c.id = $1 AND ${IN_GROUP} AND (${ACTIVE('b.player_id', 'c.provider_id')} OR ${UPCOMING_BOOKING(now)})${childSourcesOnly ? ' AND cp.guardian_user_id = b.booked_by_user_id' : ''} GROUP BY 1`
   }
   if (kind === 'event') {
@@ -198,7 +201,7 @@ export async function syncMembers(db: Db, conversationId: string, kind: ThreadKi
 }
 
 const CONVO_SQL = `SELECT c.id, c.kind, c.provider_id AS "providerId", pr.user_id AS "providerUserId", pu.display_name AS "coachName", c.title,
-    c.direct_user_id AS "directUserId", c.offering_id AS "offeringId", c.event_id AS "eventId", c.group_id AS "groupId", c.owner_user_id AS "ownerUserId", c.archived_at AS "archivedAt", c.mode,
+    c.direct_user_id AS "directUserId", c.offering_id AS "offeringId", c.event_id AS "eventId", c.group_id AS "groupId", c.session_id AS "sessionId", c.owner_user_id AS "ownerUserId", c.archived_at AS "archivedAt", c.mode,
     c.pair_user_a AS "pairA", c.pair_user_b AS "pairB"
   FROM conversations c LEFT JOIN providers pr ON pr.id = c.provider_id LEFT JOIN users pu ON pu.id = pr.user_id`
 
@@ -223,7 +226,7 @@ export const requireMemberRows = (db: Db, actor: Actor, conversationId: string):
 
 async function memberAfterSync(sync: typeof syncMembers, db: Db, actor: Actor, conversationId: string): Promise<MemberView> {
   const convo = await loadConvo(db, conversationId)
-  if (!convo || convo.archivedAt) throw fail.notFound('Conversation')
+  if (!convo || (convo.archivedAt && !(convo.kind === 'offering' && convo.sessionId))) throw fail.notFound('Conversation')
   await sync(db, convo.id, convo.kind)
   const member = await maybeOne<{ muted: boolean; notifyTier: NotifyTier | 'mute'; muteUntil: Date | null; muteChoice: MuteChoice }>(db,
     `SELECT ${MUTED_SQL('cm')} AS muted, ${NOTIFY_TIER_SQL('cm')} AS "notifyTier", ${MUTE_UNTIL_SQL('cm')} AS "muteUntil", ${MUTE_CHOICE_SQL('cm')} AS "muteChoice"
@@ -305,6 +308,7 @@ async function groupSendBlock(db: Db, actor: Actor, convo: Convo): Promise<Group
 }
 
 async function sendBlocker(db: Db, actor: Actor, convo: Convo): Promise<string | null> {
+  if (convo.archivedAt) return MESSAGE_COPY.archivedChat
   if (convo.kind === 'pair') {
     const b = await blockState(db, convo, actor.userId)
     const name = await nameOf(db, b.other)
@@ -1050,9 +1054,40 @@ export async function settleAliases(conversationId: string): Promise<void> {
 
 export async function offeringThread(db: Db, providerId: string, offeringId: string): Promise<string> {
   const offering = await maybeOne<{ title: string; audience: string }>(db,
-    `SELECT o.title, o.audience FROM offerings o WHERE o.id = $1 AND o.provider_id = $2 AND ${GROUP_OFFERING('o')}`, [offeringId, providerId])
+    `SELECT o.title, o.audience FROM offerings o WHERE o.id = $1 AND o.provider_id = $2 AND COALESCE(cardinality(o.repeat_weekdays), 0) = 0 AND ${GROUP_OFFERING('o')}`, [offeringId, providerId])
   if (!offering) throw fail.notFound('Group')
   return groupConvo(db, { kind: 'offering', providerId, title: offering.title, mode: offering.audience === 'juniors' ? 'announcement' : 'chat', column: 'offering_id', value: offeringId })
+}
+
+// Build 78 (2): one normal group chat per booked date of a repeating series
+// ("{title} · {Wed Dec 16}"): coach + that date's booked players only. No
+// whole-series chat for repeating offerings (offeringThread refuses them).
+export const perDateTitle = (title: string, startsAt: Date, timeZone: string): string => {
+  const at = new Date(startsAt)
+  const weekday = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short' }).format(at)
+  const monthDay = new Intl.DateTimeFormat('en-US', { timeZone, month: 'short', day: 'numeric' }).format(at)
+  return `${title} · ${weekday} ${monthDay}`
+}
+
+export async function sessionThread(t: Db, session: { id: string; offeringId: string; providerId: string; title: string; audience: string; startsAt: Date; timezone: string }): Promise<string> {
+  await t.query(
+    `INSERT INTO conversations (id, provider_id, kind, offering_id, session_id, title, mode) VALUES ($1, $2, 'offering', $3, $4, $5, $6) ON CONFLICT DO NOTHING`,
+    [newId('cnv'), session.providerId, session.offeringId, session.id, perDateTitle(session.title, session.startsAt, session.timezone), session.audience === 'juniors' ? 'announcement' : 'chat'])
+  const id = (await maybeOne<{ id: string }>(t, `SELECT id FROM conversations WHERE session_id = $1 AND kind = 'offering'`, [session.id]))!.id
+  await syncMemberRows(t, id, 'offering')
+  return id
+}
+
+export async function isRepeatingOffering(db: Db, offeringId: string): Promise<boolean> {
+  return Boolean(await maybeOne(db, `SELECT 1 FROM offerings WHERE id = $1 AND COALESCE(cardinality(repeat_weekdays), 0) > 0`, [offeringId]))
+}
+
+// Build 78 (2): per-date chats leave the active list silently 24h after the
+// session ends. They stay readable (Search, Calendar) but read-only.
+export async function archivePastSessionChats(db: Db): Promise<number> {
+  return (await db.query<{ id: string }>(
+    `UPDATE conversations SET archived_at = now() WHERE kind = 'offering' AND session_id IS NOT NULL AND archived_at IS NULL
+     AND EXISTS (SELECT 1 FROM sessions s WHERE s.id = conversations.session_id AND s.ends_at < now() - make_interval(hours => 24)) RETURNING id`)).length
 }
 
 export async function startOfferingThread(db: Db, actor: Actor, offeringId: string): Promise<string> {
@@ -1062,7 +1097,9 @@ export async function startOfferingThread(db: Db, actor: Actor, offeringId: stri
     } catch (e) {
       // A private (non-group) offering has no group thread: resolve the
       // booked participant's 1:1 instead. Nothing booked → keep not_found.
+      // Repeating series have per-date chats only: never fall back.
       if (!(e instanceof AppError) || e.code !== 'not_found') throw e
+      if (await isRepeatingOffering(db, offeringId)) throw e
       const [bk] = await db.query<{ playerId: string }>(
         `SELECT b.player_id AS "playerId" FROM bookings b JOIN sessions s ON s.id = b.session_id
          WHERE s.offering_id = $1 AND s.provider_id = $2 AND b.player_id IS NOT NULL
@@ -1076,13 +1113,30 @@ export async function startOfferingThread(db: Db, actor: Actor, offeringId: stri
   }
   const [row] = await db.query<{ providerId: string; coachUserId: string }>(
     `SELECT o.provider_id AS "providerId", pr.user_id AS "coachUserId" FROM offerings o JOIN providers pr ON pr.id = o.provider_id
-     WHERE o.id = $1 AND ${GROUP_OFFERING('o')} AND EXISTS (
+     WHERE o.id = $1 AND COALESCE(cardinality(o.repeat_weekdays), 0) = 0 AND ${GROUP_OFFERING('o')} AND EXISTS (
        SELECT 1 FROM bookings b JOIN sessions s ON s.id = b.session_id
        WHERE b.offering_id = o.id AND b.booked_by_user_id = $2 AND (${IN_GROUP} OR (${UPCOMING_BOOKING('$3::timestamptz')})))`,
     [offeringId, actor.userId, businessNow()])
   if (!row) throw fail.notFound('Group')
   if (await eitherBlocked(db, row.coachUserId, actor.userId)) throw fail.notFound('Group')
   return offeringThread(db, row.providerId, offeringId)
+}
+
+// Build 78 (2): open a repeating series' per-date chat for one session.
+export async function startSessionThread(db: Db, actor: Actor, sessionId: string): Promise<string> {
+  const [s] = await db.query<{ offeringId: string; providerId: string; title: string; audience: string; startsAt: Date; timezone: string; kind: string; repeating: boolean }>(
+    `SELECT s.offering_id AS "offeringId", s.provider_id AS "providerId", o.title, o.audience, s.starts_at AS "startsAt", o.timezone, o.kind, o.repeat_weekdays IS NOT NULL AS repeating
+     FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = $1`, [sessionId])
+  if (!s) throw fail.notFound('Session')
+  if (!['group', 'semi_private'].includes(s.kind) || !s.repeating) {
+    return startOfferingThread(db, actor, s.offeringId)
+  }
+  const member = actor.providerId === s.providerId || Boolean(await maybeOne(db,
+    `SELECT 1 FROM bookings b LEFT JOIN players p ON p.id = b.player_id
+     WHERE b.session_id = $1 AND b.status = ANY($3) AND (b.booked_by_user_id = $2 OR p.user_id = $2 OR p.guardian_user_id = $2) LIMIT 1`,
+    [sessionId, actor.userId, OPEN_STATUSES]))
+  if (!member) throw fail.notFound('Session')
+  return tx((t) => sessionThread(t, { id: sessionId, offeringId: s.offeringId, providerId: s.providerId, title: s.title, audience: s.audience, startsAt: s.startsAt, timezone: s.timezone }))
 }
 
 export async function eventThread(db: Db, eventId: string): Promise<string> {
@@ -1106,8 +1160,9 @@ export interface Member { ref?: string; admin?: boolean; mention: string | null;
 async function leaveBlocker(db: Db, convo: Convo, userId: string): Promise<string | null> {
   if (convo.kind === 'offering') {
     const booked = await maybeOne(db,
-      `SELECT 1 FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.offering_id = $1 AND b.booked_by_user_id = $2
-         AND b.status IN ('confirmed','invited','requested') AND s.status = 'scheduled' AND s.ends_at > $3::timestamptz`, [convo.offeringId, userId, businessNow()])
+      `SELECT 1 FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN conversations c ON c.id = $1
+       WHERE b.offering_id = c.offering_id AND (c.session_id IS NULL OR b.session_id = c.session_id) AND b.booked_by_user_id = $2
+         AND b.status IN ('confirmed','invited','requested') AND s.status = 'scheduled' AND s.ends_at > $3::timestamptz`, [convo.id, userId, businessNow()])
     return booked ? MESSAGE_COPY.leaveBooked : null
   }
   if (convo.kind === 'event') {

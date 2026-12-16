@@ -61,7 +61,7 @@ describe('POST /api/commands/messages.updateGroupDetails never runs the opportun
       repeatWeekdays: [weekdayOf(addDays(todayIn('America/Los_Angeles'), 2))], endDate: addDays(todayIn('America/Los_Angeles'), 30), startTime: '18:00',
     })
     await as(maya)('bookings.create', { sessionId: series.sessionIds[0] })
-    const { threadId } = await as(coach)('messages.start', { offeringId: series.offering.id })
+    const { threadId } = await as(coach)('messages.start', { sessionId: series.sessionIds[0] })
     while ((await db.query(`SELECT 1 FROM notifications WHERE email_status = 'pending' OR sms_status = 'pending' OR push_status = 'pending'`)).length) {
       await db.query(`UPDATE notifications SET email_status = 'skipped', sms_status = 'skipped', push_status = 'skipped'`)
     }

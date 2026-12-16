@@ -105,7 +105,7 @@ describe('account.get / account.update: show my name and photo in new groups', (
     const [maya, sam] = await Promise.all([makeUser('Maya Chen'), makeUser('Sam Okafor')])
     const series = await makeSeries(coach, { title: 'Clinic', audience: 'all', capacity: 10, repeatWeekdays: [weekdayOf(addDays(todayIn('America/Los_Angeles'), 2))], endDate: addDays(todayIn('America/Los_Angeles'), 30), startTime: '18:00' })
     for (const who of [maya, sam]) await as(who)('bookings.create', { sessionId: series.sessionIds[0] })
-    const { threadId } = await as(coach)('messages.start', { offeringId: series.offering.id })
+    const { threadId } = await as(coach)('messages.start', { sessionId: series.sessionIds[0] })
     await as(sam)('messages.setShowName', { threadId, show: true })
     await as(maya)('messages.members', { threadId })
     const rows = () => db.query(`SELECT user_id, show_name, alias, alias_noun, left_at, joined_at FROM conversation_members WHERE conversation_id = $1 ORDER BY user_id`, [threadId])

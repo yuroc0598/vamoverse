@@ -280,9 +280,9 @@ describe('groups', () => {
     const { offering, sessionIds: [sessionId] } = await juniorGroup(coach, 14)
     const dave = await makeUser('Dave')
     await as(dave)('bookings.create', { sessionId, playerIds: [(await addKid(dave, 'Leo')).id] })
-    const { threadId } = await as(coach)('messages.start', { offeringId: offering.id })
+    const { threadId } = await as(coach)('messages.start', { sessionId: sessionId })
     expect((await as(dave)('messages.read', { threadId })).thread).toMatchObject({
-      subtitle: expect.stringMatching(/^[A-Z][a-z]{2} 6 PM · 1 kid$/), mode: 'announcement', cantSend: 'Only Alex Rivera can post here. Your reply goes to them privately.', replyPrivately: { providerId: coach.providerId },
+      subtitle: expect.stringMatching(/^6 PM · 1 kid$/), mode: 'announcement', cantSend: 'Only Alex Rivera can post here. Your reply goes to them privately.', replyPrivately: { providerId: coach.providerId },
     })
     for (let i = 0; i < 10; i++) {
       const parent = await makeUser(`Parent ${i}`)
@@ -301,7 +301,7 @@ describe('groups', () => {
     const [dave, ana] = [await makeUser('Dave Chen'), await makeUser('Ana Ruiz')]
     await as(dave)('bookings.create', { sessionId, playerIds: [(await addKid(dave, 'Mia Chen')).id] })
     await as(ana)('bookings.create', { sessionId, playerIds: [(await addKid(ana, 'Zoe Ruiz')).id] })
-    const { threadId } = await as(coach)('messages.start', { offeringId: offering.id })
+    const { threadId } = await as(coach)('messages.start', { sessionId: sessionId })
     await as(coach)('messages.setMode', { threadId, mode: 'chat' })
     await as(dave)('messages.send', { threadId, body: 'Hi everyone' })
     await as(coach)('messages.send', { threadId, body: 'Welcome' })
@@ -320,7 +320,7 @@ describe('groups', () => {
     const coachMembers = await as(coach)('messages.members', { threadId })
     expect(coachMembers.members.find((m) => m.label === 'Dave Chen')).toMatchObject({ players: [{ name: 'Mia Chen' }] })
     const [note] = await db.query<{ title: string }>(`SELECT title FROM notifications WHERE user_id = $1 AND kind = 'message.new' ORDER BY created_at LIMIT 1`, [ana.userId])
-    expect(note.title).toBe(`${daveAlias} in Junior Group`)
+    expect(note.title.startsWith(`${daveAlias} in Junior Group · `)).toBe(true)
     await as(dave)('messages.setShowName', { threadId, show: true })
     expect((await as(ana)('messages.read', { threadId })).messages[0].senderName).toBe('Dave Chen')
     expect((await as(dave)('messages.members', { threadId })).showName).toBe(true)
@@ -391,7 +391,7 @@ describe('search in Chat', () => {
     const zoe = await addKid(ana, 'Zoe')
     await as(ana)('bookings.create', { sessionId, playerIds: [zoe.id] })
     expect((await as(coach)('messages.search', { q: 'zoe' })).people).toEqual([{ name: 'Ana Ruiz · Zoe', username: ana.username, playerId: zoe.id, target: { playerId: zoe.id }, area: null, ntrp: null, utr: null, roleLabel: 'Student' }])
-    expect((await as(coach)('messages.search', { q: 'junior' })).threads.map((t) => t.title)).toEqual(['Junior Group'])
+    expect((await as(coach)('messages.search', { q: 'junior' })).threads.map((t) => t.title)).toEqual([expect.stringMatching(/^Junior Group · /)])
     expect((await as(dave)('messages.search', { q: 'ana' })).people).toEqual([])
     expect((await as(dave)('messages.search', { q: 'alex' })).people).toEqual([{ name: 'Alex Rivera', username: coach.username, playerId: null, target: { providerId: coach.providerId }, area: null, ntrp: null, utr: null, roleLabel: 'Coach' }])
   })
@@ -445,14 +445,14 @@ describe('review fixes, round 2', () => {
     const [maya, sam] = [await makeUser('Maya'), await makeUser('Sam')]
     await as(maya)('bookings.create', { sessionId: first })
     const { booking } = await as(sam)('bookings.create', { sessionId: first })
-    const { threadId } = await as(coach)('messages.start', { offeringId: offering.id })
+    const { threadId } = await as(coach)('messages.start', { sessionId: first })
     await as(sam)('messages.send', { threadId, body: 'Hi' })
     const before = (await as(maya)('messages.read', { threadId })).messages[0].senderName
     await as(coach)('clients.update', { playerId: sam.playerId, status: 'archived' })
     await as(sam)('bookings.cancel', { bookingId: booking.id })
     await expect(as(sam)('messages.read', { threadId })).rejects.toMatchObject({ code: 'not_found' })
     expect((await as(maya)('messages.read', { threadId })).messages[0].senderName).toBe(before)
-    await as(sam)('bookings.create', { sessionId: second })
+    await as(sam)('bookings.create', { sessionId: first })
     await as(sam)('messages.read', { threadId })
     expect((await as(maya)('messages.read', { threadId })).messages[0].senderName).toBe(before)
   })

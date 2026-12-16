@@ -1,6 +1,7 @@
 import { logger } from '@/lib/logger'
 import { db, tx } from './db'
 import { expireRegistrationHolds } from './modules/events/registrations'
+import { archivePastSessionChats } from './modules/messaging/messages'
 import { enqueueEventStartingReminders, enqueueRegistrationReminders } from './modules/events/signups'
 import { chargeDayBefore, completeSessions, expireHolds, remindMoved, remindUnconfirmedInvites } from './modules/bookings/engine'
 import { deliverPending } from './modules/notifications/dispatcher'
@@ -46,6 +47,7 @@ export const JOBS: Record<'frequent' | 'hourly', Job> = {
     moveReminders: await isolatedStep('hourly', 'moveReminders', () => remindMoved(db)),
     eventPaymentReminders: await isolatedStep('hourly', 'eventPaymentReminders', () => enqueueRegistrationReminders(db)),
     eventStarting: await isolatedStep('hourly', 'eventStarting', () => enqueueEventStartingReminders(db)),
+    sessionChatsArchived: await isolatedStep('hourly', 'archivePastSessionChats', () => archivePastSessionChats(db)),
   }),
 }
 

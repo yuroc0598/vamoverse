@@ -22,7 +22,7 @@ describe('r4 persona fixtures: group chats with identifiable adult members', () 
   const group = async (who: Actor, title: string) => {
     const threads = await as(who)('messages.threads', {}) as unknown as { id: string; title: string; kind: string }[] | { threads: { id: string; title: string; kind: string }[] }
     const list = Array.isArray(threads) ? threads : threads.threads
-    return list.find((t) => t.title === title)!
+    return list.find((t) => t.title === title || t.title.startsWith(`${title} · `))!
   }
 
   it.each(['Cardio Tennis', 'Saturday Match Play'])('%s: Maya and Sarah see each other by name and can pick each other for a mention; Alex is the coach and can pick both', async (title) => {

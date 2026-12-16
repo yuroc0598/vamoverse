@@ -715,6 +715,7 @@ export const MESSAGE_COPY = {
   requestNotPending: 'That request has already been answered.',
   requestNotHitting: 'Only a paid hitting request can be messaged from here.',
   noReachableAdult: 'There is no adult to message for this request.',
+  archivedChat: 'This chat is from a past date, so it’s read-only.',
   requestBlocked: 'You can’t message this person.',
   mentionInvalid: 'That person can’t be mentioned.',
   onlyGroups: 'Only group chats can be switched.',

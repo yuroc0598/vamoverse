@@ -377,15 +377,17 @@ public enum CalendarAgenda {
         return label(date)
     }
 
-    public static func agenda(_ items: [CalendarListItem], today: String, extraDays: Int = 0) -> [CalendarAgendaDay] {
+    public static func agenda(_ items: [CalendarListItem], today: String, extraDays: Int = 0, through: String? = nil) -> [CalendarAgendaDay] {
         var result: [CalendarAgendaDay] = []
-        for offset in 0..<(days + extraDays) {
+        let end = through ?? CivilDate.add(today, days: days - 1 + extraDays)
+        guard let end, let start = CivilDate.parse(today), let stop = CivilDate.parse(end) else { return result }
+        let horizon = min(max(StrictInstant.daysFromCivil(year: stop.year, month: stop.month, day: stop.day) - StrictInstant.daysFromCivil(year: start.year, month: start.month, day: start.day), 0), rangeDays)
+        for offset in 0...horizon {
             guard let date = CivilDate.add(today, days: offset) else { continue }
             let day = items.filter { $0.date == date }
             if day.isEmpty && offset > 0 { continue }
             result.append(CalendarAgendaDay(date: date, title: title(date, today: today), items: day, emptyToday: day.isEmpty))
         }
-        guard let end = CivilDate.add(today, days: days - 1 + extraDays) else { return result }
         for item in items.filter({ $0.date > end && !$0.isCancelled }).prefix(later) {
             if let last = result.last, last.date == item.date {
                 result[result.count - 1] = CalendarAgendaDay(date: last.date, title: last.title, items: last.items + [item], emptyToday: false)
@@ -431,7 +433,7 @@ public enum CalendarAgenda {
     public static let laterSpan = 21
 
     public static func canShowLater(extraDays: Int) -> Bool {
-        false
+        extraDays + laterSpan <= 366 - span
     }
 
     public static func monthStart(_ date: String) -> String { "\(date.prefix(7))-01" }
