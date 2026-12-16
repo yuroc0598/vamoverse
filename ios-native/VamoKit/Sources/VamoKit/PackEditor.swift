@@ -179,11 +179,7 @@ public struct PackDraft: Equatable, Sendable {
 }
 
 public enum PackPrice {
-    public static func cents(_ text: String) -> Int? {
-        let cleaned = text.replacingOccurrences(of: "$", with: "").replacingOccurrences(of: ",", with: "").trimmingCharacters(in: .whitespaces)
-        guard !cleaned.isEmpty, cleaned.allSatisfy({ $0.isNumber || $0 == "." }), cleaned.filter({ $0 == "." }).count <= 1, let value = Double(cleaned), value.isFinite, value < 10_000_000 else { return nil }
-        return Int((value * 100).rounded())
-    }
+    public static func cents(_ text: String) -> Int? { MoneyParse.cents(text) }
 
     public static func text(cents: Int) -> String {
         let whole = cents / 100, rest = cents % 100

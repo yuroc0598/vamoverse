@@ -202,6 +202,9 @@ struct PackEditorScreen: View {
                     }
                     .accessibilityIdentifier("packs.price")
                     Text(draft.perLessonHint).font(.footnote).epText(.secondary).accessibilityIdentifier("packs.perLesson")
+                    if let preview = MoneyParse.cents(draft.priceText) {
+                        Text(MoneyParse.savedLine(preview)).font(.footnote).epText(.secondary).accessibilityIdentifier("packs.savedAs")
+                    }
                     FieldErrorText(error: fieldError, field: "priceCents")
                 }
                 EPHairline()

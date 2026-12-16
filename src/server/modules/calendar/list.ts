@@ -143,6 +143,12 @@ export async function calendarList(db: Db, actor: Actor, input: { from: string; 
     const tz = (await maybeOne<{ tz: string }>(db, `SELECT timezone AS tz FROM providers WHERE id = $1`, [actor.providerId]))!.tz
     for (const e of await loadEntries(db, actor.providerId, actor.userId, from, to, rangeTz)) {
       if (e.item.kind === 'booking') continue
+      // Build 79 (79-1): unbooked 1-on-1 time (private/hitting, no seats, no
+      // invites) is Availability, not agenda — it shows only as green
+      // Available blocks on Day/Week. Group clinics/camps keep "0 of 8".
+      // Sessions carrying invites still list (pending phone invites are not
+      // bookings, but the family must see them).
+      if (e.item.open && (e.offeringKind === 'private' || e.offeringKind === 'hitting') && !e.item.isInvite) continue
       const it = e.item
       items.push({
         id: it.id, kind: KIND_OF[it.kind as Exclude<CalendarKind, 'booking'>], startsAt: it.startsAt, endsAt: it.endsAt, ...place(tz, it.startsAt, it.endsAt),

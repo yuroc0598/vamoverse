@@ -163,6 +163,7 @@ struct CourtPicker: View {
     let courts: [CourtOption]
     var scope = "court"
     var labelCaps = true
+    var icon: String? = nil
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @State private var finding = false
@@ -190,14 +191,24 @@ struct CourtPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if labelCaps {
-                Text("Court")
-                    .font(.caption)
-                    .foregroundStyle(SagePaint.secondaryText)
-                    .textCase(.uppercase)
+                HStack(spacing: 4) {
+                    if let icon {
+                        Image(systemName: icon).font(.caption).foregroundStyle(EP.green).accessibilityHidden(true)
+                    }
+                    Text("Court")
+                        .font(.caption)
+                        .foregroundStyle(SagePaint.secondaryText)
+                        .textCase(.uppercase)
+                }
             } else {
-                Text("Court")
-                    .font(.subheadline)
-                    .foregroundStyle(EP.text(.primary, on: .white))
+                HStack(spacing: 4) {
+                    if let icon {
+                        Image(systemName: icon).font(.subheadline).foregroundStyle(EP.green).accessibilityHidden(true)
+                    }
+                    Text("Court")
+                        .font(.subheadline)
+                        .foregroundStyle(EP.text(.primary, on: .white))
+                }
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {

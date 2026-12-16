@@ -27,7 +27,7 @@ const lastUsedLabel = (at: string | Date | null) => {
 
 export interface RevokeNotice { title: string; body: string }
 
-function GrantRow({ grant, onNotice }: { grant: ConnectGrant; onNotice: (notice: RevokeNotice) => void }) {
+function GrantRow({ grant, shown, onNotice }: { grant: ConnectGrant; shown: { name: string; verified: boolean } | undefined; onNotice: (notice: RevokeNotice) => void }) {
   const router = useRouter()
   const [error, setError] = useState<string | null>(null)
   const changeLevel = async (level: 'read' | 'write') => {
@@ -51,11 +51,12 @@ function GrantRow({ grant, onNotice }: { grant: ConnectGrant; onNotice: (notice:
   }
   return (
     <li data-grant={grant.clientId}>
-      <div className="text-sm font-medium">{grant.clientName}</div>
+      <div className="text-sm font-medium">{shown?.name ?? grant.clientName}</div>
+      {shown && !shown.verified && <div className="text-sm font-medium text-amber-700">{CONNECTOR_COPY.unverifiedApp}</div>}
       {grant.state === 'preapproved'
         ? <div className="text-sm text-muted-foreground">{CONNECTOR_COPY.waitingToConnect}</div>
         : <label className="text-sm text-muted-foreground">{CONNECTOR_COPY.levelLabel}{' '}
-          <select aria-label={`${grant.clientName} ${CONNECTOR_COPY.levelLabel}`} value={levelOf(grant.scopes)}
+          <select aria-label={`${shown?.name ?? grant.clientName} ${CONNECTOR_COPY.levelLabel}`} value={levelOf(grant.scopes)}
             onChange={(e) => void changeLevel(e.currentTarget.value as 'read' | 'write')}>
             <option value="read">{CONNECTOR_COPY.readOnly}</option>
             <option value="write">{CONNECTOR_COPY.readAndChange}</option>
@@ -90,7 +91,7 @@ function AddRow({ client }: { client: ConnectClient }) {
   )
 }
 
-export function ConnectionsList({ grants, clients, initialNotice = null }: { grants: ConnectGrant[]; clients: ConnectClient[]; initialNotice?: RevokeNotice | null }) {
+export function ConnectionsList({ grants, clients, display = {}, initialNotice = null }: { grants: ConnectGrant[]; clients: ConnectClient[]; display?: Record<string, { name: string; verified: boolean }>; initialNotice?: RevokeNotice | null }) {
   const [notice, setNotice] = useState<RevokeNotice | null>(initialNotice)
   return (
     <>
@@ -100,7 +101,7 @@ export function ConnectionsList({ grants, clients, initialNotice = null }: { gra
         </p>
       )}
       <ul>
-        {grants.map((g) => <GrantRow key={g.clientId} grant={g} onNotice={setNotice} />)}
+        {grants.map((g) => <GrantRow key={g.clientId} grant={g} shown={display[g.clientId]} onNotice={setNotice} />)}
       </ul>
       <h2 className="mt-6 text-sm font-medium">{CONNECTOR_COPY.addTitle}</h2>
       <ul>

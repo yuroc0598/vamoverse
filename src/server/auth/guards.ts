@@ -56,7 +56,7 @@ export async function orNotFound<T>(promise: Promise<T>): Promise<T> {
   try {
     return await promise
   } catch (error) {
-    if (error instanceof AppError && error.code === 'not_found') notFound()
+    if (error instanceof AppError && (error.code === 'not_found' || error.code === 'bad_request')) notFound()
     throw error
   }
 }

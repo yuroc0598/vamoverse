@@ -33,6 +33,7 @@ struct VamoverseApp: App {
                     #endif
                     appDelegate.session = session
                     appDelegate.navigator = navigator
+                    if let late = appDelegate.pendingLink { navigator.pending = late; appDelegate.pendingLink = nil }
                     navigator.checkoutScopeProvider = { [session] in checkoutReadScope(session) }
                     if let link = AppConfig.openLinkOnLaunch { navigator.pending = AppLink.parse(link) }
                 }

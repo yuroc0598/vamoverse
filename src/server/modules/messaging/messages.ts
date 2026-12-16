@@ -69,7 +69,9 @@ export interface ThreadPhotoTile { photoUrl: string | null }
 
 export const THREAD_TILE_CAP = 4
 
-export interface Message { id: string; sentVia: string | null; mentionsMe: boolean; mentionSpans?: MentionSpan[]; personSpans?: PersonSpan[]; isAnnouncement?: true; kind: 'text' | 'system'; body: string; createdAt: Date; mine: boolean; fromCoach: boolean; senderName: string; senderUsername: string | null; senderPhotoUrl: string | null; system: { kind: 'booked' | 'joined' } | null; update: { kind: ChatUpdateKind; title: string; action: { label: string; path: string | null } | null; secondAction: { label: string; path: string | null } | null; bookingId: string | null; registrationId: string | null; paymentId: string | null } | null; senderShownAs: ShownAs | null; senderProfile: ProfileTarget | null }
+export interface MessageLocation { lat: number; lng: number; label: string | null }
+export interface MessageContact { playerId: string | null; providerId: string | null; name: string; slug: string | null; username: string | null; viewHref: string | null }
+export interface Message { id: string; sentVia: string | null; mentionsMe: boolean; mentionSpans?: MentionSpan[]; personSpans?: PersonSpan[]; isAnnouncement?: true; kind: 'text' | 'system' | 'location' | 'contact'; body: string; createdAt: Date; mine: boolean; fromCoach: boolean; senderName: string; senderUsername: string | null; senderPhotoUrl: string | null; system: { kind: 'booked' | 'joined' } | null; update: { kind: ChatUpdateKind; title: string; action: { label: string; path: string | null } | null; secondAction: { label: string; path: string | null } | null; bookingId: string | null; registrationId: string | null; paymentId: string | null } | null; location: MessageLocation | null; contact: MessageContact | null; senderShownAs: ShownAs | null; senderProfile: ProfileTarget | null }
 
 interface Person { playerId: string; name: string }
 
@@ -386,7 +388,7 @@ async function hiddenPeers(db: Db, viewerUserId: string, peerIds: string[]): Pro
   return new Set(rows.map((r) => r.id))
 }
 
-export async function listThreads(db: Db, actor: Actor, at?: Date | null): Promise<Thread[]> {
+export async function listThreads(db: Db, actor: Actor, at?: Date | null, opts?: { includeArchived?: boolean }): Promise<Thread[]> {
   await ensureGroupThreads(db, actor.userId)
   const synced = await db.query<{ id: string; kind: ThreadKind }>(
     `SELECT DISTINCT c.id, c.kind FROM conversations c JOIN providers pr ON pr.id = c.provider_id WHERE
@@ -415,7 +417,7 @@ export async function listThreads(db: Db, actor: Actor, at?: Date | null): Promi
      LEFT JOIN users ou ON c.kind = 'pair' AND ou.id = CASE WHEN c.pair_user_a = $1 THEN c.pair_user_b ELSE c.pair_user_a END
      LEFT JOIN LATERAL (SELECT CASE WHEN m.kind = 'update' THEN m.title ELSE m.body END AS text, m.created_at AS at, (m.kind = 'text' AND m.sender_user_id = $1) AS mine
        FROM messages m WHERE m.conversation_id = c.id AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')} ORDER BY m.created_at DESC, m.id DESC LIMIT 1) lm ON true
-     WHERE cm.user_id = $1 AND cm.left_at IS NULL AND c.archived_at IS NULL AND (c.kind NOT IN ('direct', 'pair') OR EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')}))
+     WHERE cm.user_id = $1 AND cm.left_at IS NULL AND ${opts?.includeArchived ? `(c.archived_at IS NULL OR (c.kind = 'offering' AND c.session_id IS NOT NULL))` : `c.archived_at IS NULL`} AND (c.kind NOT IN ('direct', 'pair') OR EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')}))
        AND ${at === undefined ? SHOWN_SQL() : SHOWN_SQL(`COALESCE($2::timestamptz, now())`)}
      ORDER BY lm.at DESC NULLS LAST, c.created_at DESC, c.id`, [actor.userId, ...(at === undefined ? [] : [at])])
   const { subtitles, eventDates } = await groupThreadPresentation(db, rows.map((r) => r.id))
@@ -583,11 +585,12 @@ export function memberLabel(viewerHost: boolean, s: Shown): string {
 export const memberPhoto = (viewerHost: boolean, s: Shown) => (visible(viewerHost, s) ? s.photoUrl : null)
 const memberUsername = (viewerHost: boolean, s: Shown) => (visible(viewerHost, s) ? s.username ?? null : null)
 
-export type MessageRow = { mentionsMe: boolean; id: string; kind: 'text' | 'system' | 'update'; body: string; audience: string | null; senderUserId: string | null; sentVia: string | null; createdAt: Date; mine: boolean; host: boolean; showName: boolean; alias: string | null; name: string | null; username: string | null; photoUrl: string | null; systemKind: 'booked' | 'joined' | null; updateKind: ChatUpdateKind | null; updateTitle: string | null; subjectType: string | null; subjectId: string | null }
+export type MessageRow = { mentionsMe: boolean; id: string; kind: 'text' | 'system' | 'update' | 'location' | 'contact'; body: string; audience: string | null; senderUserId: string | null; sentVia: string | null; createdAt: Date; mine: boolean; host: boolean; showName: boolean; alias: string | null; name: string | null; username: string | null; photoUrl: string | null; systemKind: 'booked' | 'joined' | null; updateKind: ChatUpdateKind | null; updateTitle: string | null; subjectType: string | null; subjectId: string | null; locLat: number | null; locLng: number | null; locLabel: string | null; contactPlayerId: string | null; contactProviderId: string | null }
 
 export const MESSAGE_COLUMNS_SQL = `EXISTS (SELECT 1 FROM chat_message_mentions mmm WHERE mmm.message_id = m.id AND mmm.mentioned_user_id = $2) AS "mentionsMe", m.id, m.kind, m.body, m.audience, m.sender_user_id AS "senderUserId", m.created_at AS "createdAt", COALESCE(m.sender_user_id = $2, false) AS mine,
        COALESCE(${HOST_SQL('m.sender_user_id')}, false) AS host, COALESCE(sm.show_name, false) AS "showName", sm.alias, u.display_name AS name, u.username,
-       u.avatar_url AS "photoUrl", m.system_kind AS "systemKind", m.update_kind AS "updateKind", m.title AS "updateTitle", m.sent_via AS "sentVia", m.subject_type AS "subjectType", m.subject_id AS "subjectId"`
+       u.avatar_url AS "photoUrl", m.system_kind AS "systemKind", m.update_kind AS "updateKind", m.title AS "updateTitle", m.sent_via AS "sentVia", m.subject_type AS "subjectType", m.subject_id AS "subjectId",
+       m.loc_lat AS "locLat", m.loc_lng AS "locLng", m.loc_label AS "locLabel", m.contact_player_id AS "contactPlayerId", m.contact_provider_id AS "contactProviderId"`
 
 export const MESSAGE_JOINS_SQL = `FROM messages m JOIN conversations c ON c.id = m.conversation_id LEFT JOIN providers pr ON pr.id = c.provider_id
        LEFT JOIN users u ON u.id = m.sender_user_id LEFT JOIN conversation_members sm ON sm.conversation_id = m.conversation_id AND sm.user_id = m.sender_user_id`
@@ -688,6 +691,44 @@ export async function resolveUpdateButtons(db: Db, kind: ChatUpdateKind, subject
   return done(fallback)
 }
 
+// Build 79-7: shared-contact cards. Names are server-resolved at read time;
+// viewHref is viewer-safe: coaches get /p/<slug>, players get /people/<id>
+// only when the viewer coaches them, otherwise null. A contact whose player
+// or provider was deleted after sending resolves to the sent body as its
+// name with no link.
+export async function resolveContacts(db: Db, actor: Actor, rows: MessageRow[]): Promise<Map<string, MessageContact>> {
+  const out = new Map<string, MessageContact>()
+  const cRows = rows.filter((r) => r.kind === 'contact' && (r.contactPlayerId || r.contactProviderId))
+  if (!cRows.length) return out
+  const playerIds = [...new Set(cRows.map((r) => r.contactPlayerId).filter((x): x is string => !!x))]
+  const providerIds = [...new Set(cRows.map((r) => r.contactProviderId).filter((x): x is string => !!x))]
+  const players = playerIds.length ? await db.query<{ id: string; name: string; username: string | null; userId: string | null; guardian: string | null }>(
+    `SELECT p.id, p.display_name AS name, u.username, p.user_id AS "userId", p.guardian_user_id AS guardian
+     FROM players p LEFT JOIN users u ON u.id = COALESCE(p.guardian_user_id, p.user_id) WHERE p.id = ANY($1::text[])`, [playerIds]) : []
+  const byPlayer = new Map(players.map((p) => [p.id, p]))
+  const coached = playerIds.length && actor.providerId
+    ? new Set((await db.query<{ id: string }>(`SELECT player_id AS id FROM clients WHERE provider_id = $1 AND player_id = ANY($2::text[])`, [actor.providerId, playerIds])).map((r) => r.id))
+    : new Set<string>()
+  const providers = providerIds.length ? await db.query<{ id: string; name: string; slug: string; username: string | null }>(
+    `SELECT pr.id, u.display_name AS name, pr.slug, u.username FROM providers pr JOIN users u ON u.id = pr.user_id WHERE pr.id = ANY($1::text[])`, [providerIds]) : []
+  const byProvider = new Map(providers.map((p) => [p.id, p]))
+  for (const r of cRows) {
+    if (r.contactProviderId) {
+      const p = byProvider.get(r.contactProviderId)
+      out.set(r.id, p
+        ? { playerId: null, providerId: p.id, name: p.name, slug: p.slug, username: p.username, viewHref: `/p/${p.slug}` }
+        : { playerId: null, providerId: null, name: r.body, slug: null, username: null, viewHref: null })
+    } else if (r.contactPlayerId) {
+      const p = byPlayer.get(r.contactPlayerId)
+      const visible = !!p && (coached.has(p.id) || (p.userId !== null && p.userId === actor.userId) || (p.guardian !== null && p.guardian === actor.userId))
+      out.set(r.id, p
+        ? { playerId: p.id, providerId: null, name: p.name, slug: null, username: p.username, viewHref: visible ? `/people/${p.id}` : null }
+        : { playerId: null, providerId: null, name: r.body, slug: null, username: null, viewHref: null })
+    }
+  }
+  return out
+}
+
 export async function presentMessages(db: Db, actor: Actor, convo: Convo, rows: MessageRow[]): Promise<Message[]> {  const direct = oneToOne(convo.kind)
   const viewerHost = await isHost(db, convo, actor.userId)
   const shownAsFor = (r: (typeof rows)[number]): ShownAs => (direct ? 'real' : shownAsOf(viewerHost, { ...r, name: r.name ?? '' }))
@@ -696,7 +737,7 @@ export async function presentMessages(db: Db, actor: Actor, convo: Convo, rows: 
     ? (await db.query<{ id: string }>(`SELECT u.id FROM users u WHERE u.id = ANY($2::text[]) AND ${PHOTO_USER_OK('$1')}`, [actor.userId, peerIds])).map((r) => r.id)
     : [])
   const faceOk = (r: (typeof rows)[number]) => !direct || r.mine || (r.senderUserId !== null && authorizedPeers.has(r.senderUserId))
-  const targets = await profileTargets(db, actor.userId, rows.filter((r) => r.kind === 'text' && r.senderUserId && faceOk(r)).map((r) => ({ userId: r.senderUserId!, shownAs: shownAsFor(r) })))
+  const targets = await profileTargets(db, actor.userId, rows.filter((r) => (r.kind === 'text' || r.kind === 'location' || r.kind === 'contact') && r.senderUserId && faceOk(r)).map((r) => ({ userId: r.senderUserId!, shownAs: shownAsFor(r) })))
   const spans = direct ? new Map<string, MentionSpan[]>() : await mentionSpansFor(db, convo.id, actor.userId, viewerHost, rows.filter((r) => r.kind === 'text').map((r) => ({ key: r.id, messageId: r.id, body: r.body })))
   const textIds = rows.filter((r) => r.kind === 'text').map((r) => r.id)
   const announced = direct || !textIds.length ? new Set<string>()
@@ -713,6 +754,7 @@ export async function presentMessages(db: Db, actor: Actor, convo: Convo, rows: 
   await Promise.all(rows
     .filter((r) => r.kind === 'update' && r.updateKind)
     .map(async (r) => { inviteStates.set(r.id, await inviteStateFor(db, r.subjectType, r.subjectId, r.updateKind!)) }))
+  const contacts = await resolveContacts(db, actor, rows)
   // 6.8 syslines: person spans for system + update rows (direct: coach +
   // family candidates; groups: coach only). Fail-closed: ambiguous names are
   // omitted and the client renders the canonical body.
@@ -737,17 +779,20 @@ export async function presentMessages(db: Db, actor: Actor, convo: Convo, rows: 
   }
   return rows.map((r) => {
     const shown = { ...r, name: r.name ?? '' }
+    const rich = r.kind === 'location' || r.kind === 'contact'
     return {
-      id: r.id, sentVia: r.mine ? (r.sentVia ?? null) : null, mentionsMe: r.mentionsMe, ...(spans.has(r.id) ? { mentionSpans: spans.get(r.id) } : {}), ...(spanMap.has(r.id) ? { personSpans: spanMap.get(r.id)! } : {}), ...(announced.has(r.id) ? { isAnnouncement: true as const } : {}), kind: r.kind === 'text' ? 'text' : 'system', body: r.body, createdAt: r.createdAt, mine: r.mine, fromCoach: r.host,
-      senderName: r.kind !== 'text' ? '' : direct ? shown.name : memberLabel(viewerHost, shown),
-      senderUsername: r.kind !== 'text' ? null : direct ? (faceOk(r) ? r.username : null) : memberUsername(viewerHost, shown),
-      senderPhotoUrl: r.kind !== 'text' ? null : direct ? (faceOk(r) ? r.photoUrl : null) : memberPhoto(viewerHost, shown),
+      id: r.id, sentVia: r.mine ? (r.sentVia ?? null) : null, mentionsMe: r.mentionsMe, ...(spans.has(r.id) ? { mentionSpans: spans.get(r.id) } : {}), ...(spanMap.has(r.id) ? { personSpans: spanMap.get(r.id)! } : {}), ...(announced.has(r.id) ? { isAnnouncement: true as const } : {}), kind: (rich ? r.kind : r.kind === 'text' ? 'text' : 'system') as Message['kind'], body: r.body, createdAt: r.createdAt, mine: r.mine, fromCoach: r.host,
+      senderName: r.kind !== 'text' && !rich ? '' : direct ? shown.name : memberLabel(viewerHost, shown),
+      senderUsername: r.kind !== 'text' && !rich ? null : direct ? (faceOk(r) ? r.username : null) : memberUsername(viewerHost, shown),
+      senderPhotoUrl: r.kind !== 'text' && !rich ? null : direct ? (faceOk(r) ? r.photoUrl : null) : memberPhoto(viewerHost, shown),
       system: r.systemKind ? { kind: r.systemKind } : null,
       update: r.kind === 'update' && r.updateKind && r.updateTitle
         ? { kind: r.updateKind, title: r.updateTitle, bookingId: r.subjectType === 'booking' ? r.subjectId : null, registrationId: r.subjectType === 'registration' ? r.subjectId : null, paymentId: payIds.get(r.id) ?? null, inviteState: inviteStates.get(r.id) ?? null, ...(buttons.get(r.id) ?? { action: CHAT_UPDATE_ACTIONS[r.updateKind] ?? null, secondAction: CHAT_UPDATE_SECOND_ACTIONS[r.updateKind] ?? null }) }
         : null,
-      senderShownAs: r.kind === 'text' ? shownAsFor(r) : null,
-      senderProfile: r.kind === 'text' && r.senderUserId && shownAsFor(r) === 'real' && faceOk(r) ? targets.get(r.senderUserId) ?? null : null,
+      location: r.kind === 'location' && r.locLat !== null && r.locLng !== null ? { lat: r.locLat, lng: r.locLng, label: r.locLabel } : null,
+      contact: r.kind === 'contact' ? contacts.get(r.id) ?? { playerId: null, providerId: null, name: r.body, slug: null, username: null, viewHref: null } : null,
+      senderShownAs: r.kind === 'text' || rich ? shownAsFor(r) : null,
+      senderProfile: (r.kind === 'text' || rich) && r.senderUserId && shownAsFor(r) === 'real' && faceOk(r) ? targets.get(r.senderUserId) ?? null : null,
     }
   })
 }
@@ -896,18 +941,48 @@ function preview(body: string): string {
   return body.length > 160 ? `${body.slice(0, 157)}…` : body
 }
 
-export async function sendMessage(db: Db, actor: Actor, conversationId: string, body: string, mentions?: string[], mentionSpans?: unknown): Promise<Message> {
+export interface RichSend { location?: { lat: number; lng: number; label?: string }; contact?: { playerId?: string; providerId?: string } }
+
+export async function sendMessage(db: Db, actor: Actor, conversationId: string, body: string, mentions?: string[], mentionSpans?: unknown, rich?: RichSend): Promise<Message> {
   const convo = await requireMember(db, actor, conversationId)
   const blocker = await sendBlocker(db, actor, convo)
   if (blocker) throw fail.forbidden(blocker)
+  const kind = rich?.contact ? 'contact' as const : rich?.location ? 'location' as const : 'text' as const
+  if (kind !== 'text' && (mentions?.length || mentionSpans !== undefined)) throw invalidMention()
   const id = newId('msg')
   return tx(async (t) => {
     if (oneToOne(convo.kind) && mentions?.length) throw invalidMention()
     if (oneToOne(convo.kind) && mentionSpans !== undefined && !(Array.isArray(mentionSpans) && mentionSpans.length === 0)) throw invalidMention()
+    let loc: { lat: number; lng: number; label: string | null } | null = null
+    let contact: { playerId: string | null; providerId: string | null; name: string } | null = null
+    if (rich?.location) {
+      const { lat, lng, label } = rich.location
+      if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) throw fail.badRequest('That location isn’t valid.', { reason: 'location_invalid' })
+      loc = { lat, lng, label: label?.trim() ? label.trim().slice(0, 120) : null }
+      if (!body.trim()) body = loc.label ?? 'Shared location'
+    }
+    if (rich?.contact) {
+      const { playerId, providerId } = rich.contact
+      if ((playerId ? 1 : 0) + (providerId ? 1 : 0) !== 1) throw fail.badRequest('Share one contact: a player or a coach.', { reason: 'contact_invalid' })
+      if (playerId) {
+        const p = await maybeOne<{ name: string; junior: boolean }>(t, `SELECT display_name AS name, guardian_user_id IS NOT NULL AS junior FROM players WHERE id = $1`, [playerId])
+        if (!p) throw fail.notFound('Player')
+        if (p.junior) throw fail.badRequest('Contacts can’t include juniors.', { reason: 'contact_junior' })
+        contact = { playerId, providerId: null, name: p.name }
+      } else {
+        const p = await maybeOne<{ name: string }>(t, `SELECT u.display_name AS name FROM providers pr JOIN users u ON u.id = pr.user_id WHERE pr.id = $1`, [providerId!])
+        if (!p) throw fail.notFound('Coach')
+        contact = { playerId: null, providerId: providerId!, name: p.name }
+      }
+      if (!body.trim()) body = contact.name
+    }
     const targets = await resolveMentionRefs(t, conversationId, convo.providerId, actor.userId, mentions)
     const mentioned = [...new Set(targets.values())]
     const spans = checkMentionSpans(body, mentions, mentionSpans)
-    await t.query(`INSERT INTO messages (id, conversation_id, sender_user_id, body) VALUES ($1, $2, $3, $4)`, [id, conversationId, actor.userId, body])
+    await t.query(
+      `INSERT INTO messages (id, conversation_id, sender_user_id, body, kind, loc_lat, loc_lng, loc_label, contact_player_id, contact_provider_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [id, conversationId, actor.userId, body, kind, loc?.lat ?? null, loc?.lng ?? null, loc?.label ?? null, contact?.playerId ?? null, contact?.providerId ?? null])
     for (const userId of mentioned) await t.query(`INSERT INTO chat_message_mentions (message_id, conversation_id, mentioned_user_id) VALUES ($1, $2, $3)`, [id, conversationId, userId])
     for (const [ordinal, span] of spans.entries()) {
       await t.query(`INSERT INTO chat_message_mention_spans (message_id, ordinal, conversation_id, mentioned_user_id, start_offset, end_offset) VALUES ($1, $2, $3, $4, $5, $6)`,
@@ -937,7 +1012,10 @@ export async function sendMessage(db: Db, actor: Actor, conversationId: string, 
       })
     }
     const sent = (await mentionSpansFor(t, conversationId, actor.userId, host, [{ key: id, messageId: id, body }])).get(id)
-    return { id, mentionsMe: false, ...(sent ? { mentionSpans: sent } : {}), kind: 'text' as const, body, createdAt: new Date(), mine: true, sentVia: null, fromCoach: host, senderName: actor.displayName, senderUsername: actor.username, senderPhotoUrl: me.photoUrl, system: null, update: null, senderShownAs: 'real' as const, senderProfile: null }
+    const contactCard = contact
+      ? await resolveContacts(t, actor, [{ id, kind: 'contact', body: contact.name, contactPlayerId: contact.playerId, contactProviderId: contact.providerId } as MessageRow]).then((m) => m.get(id) ?? null)
+      : null
+    return { id, mentionsMe: false, ...(sent ? { mentionSpans: sent } : {}), kind, body, createdAt: new Date(), mine: true, sentVia: null, fromCoach: host, senderName: actor.displayName, senderUsername: actor.username, senderPhotoUrl: me.photoUrl, system: null, update: null, location: loc, contact: contactCard, senderShownAs: 'real' as const, senderProfile: null }
   })
 }
 

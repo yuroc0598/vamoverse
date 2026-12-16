@@ -116,9 +116,9 @@ describe('6.3 iOS-style date/time rows (compact pill + inline picker)', () => {
 
   it('converts the offering date rows, keeping the repeat-mode labels', () => {
     const offering = read('OfferingScreens.swift')
-    expect(offering).toContain('FormDateTimeRow(label: form.repeatMode == "once" ? "Date" : "Starting", selection: $form.startDate)')
-    expect(offering).toContain('FormDateTimeRow(label: form.repeatMode == "slots" ? "First slot starts" : "Start time", selection: $form.startTime, components: [.hourAndMinute])')
-    expect(offering).toContain('FormDateTimeRow(label: "Ends on", selection: $form.endDate)')
+    expect(offering).toContain('FormDateTimeRow(label: form.repeatMode == "once" ? "Date" : "Starting", selection: $form.startDate, icon: "clock")')
+    expect(offering).toContain('FormDateTimeRow(label: form.repeatMode == "slots" ? "First slot starts" : "Start time", selection: $form.startTime, components: [.hourAndMinute], icon: "clock")')
+    expect(offering).toContain('FormDateTimeRow(label: "Ends on", selection: $form.endDate, icon: "clock")')
     expect(offering).not.toContain('DatePicker(')
   })
 

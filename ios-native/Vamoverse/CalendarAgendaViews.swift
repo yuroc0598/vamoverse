@@ -1070,7 +1070,7 @@ struct CoachAgendaHost: View {
                 EPSheet {
                     ScrollViewReader { proxy in
                         List {
-                            AgendaSections(scope: scope, selected: selected, zone: snapshot.zone, notes: [:], rowBottomPad: 15, typeFilter: typeFilter.wrappedValue, showLater: CalendarAgenda.canShowLater(extraDays: extraDays), loadingMore: loadingMore, onShowLater: { extraDays += CalendarAgenda.laterSpan; loadingMore = true }, extraDays: extraDays, through: snapshot.through)
+                            AgendaSections(scope: scope, selected: selected, zone: snapshot.zone, notes: [:], rowBottomPad: 15, typeFilter: typeFilter.wrappedValue, showLater: CalendarAgenda.canShowLater(through: snapshot.through, today: scope.today), loadingMore: loadingMore, onShowLater: { extraDays += CalendarAgenda.laterSpan; loadingMore = true }, extraDays: extraDays, through: snapshot.through)
                         }
                         .listStyle(.plain)
                         .padding(.top, -16)

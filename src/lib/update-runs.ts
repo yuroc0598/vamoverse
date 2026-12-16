@@ -4,7 +4,7 @@ export interface UpdateMeta { kind: string; title: string }
 
 export interface RunSource {
   id: string
-  kind: 'text' | 'system'
+  kind: 'text' | 'system' | 'location' | 'contact'
   createdAt: string
   update?: (UpdateMeta & { action?: unknown }) | null
 }

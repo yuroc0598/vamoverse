@@ -328,11 +328,11 @@ describe('camps', () => {
     const c = await camp()
     const [day] = await db.query<{ id: string }>(
       `SELECT id FROM event_days WHERE event_id = $1 ORDER BY starts_at LIMIT 1`, [c.eventId])
-    const dayPath = `/sessions/${day.id}`
+    const dayPath = `/events/${c.eventId}/days/${day.id}`
     const signed = await as(dave)('events.register', { eventId: c.eventId, photoConsent: true, method: 'venmo', requestId: 'req-ledger-camp-1', entries: [{ playerId: noah, optionId: c.optionId }] })
     const registrationId = signed.registrations[0].id
     const [mine] = await pending(dave)
-    expect(mine).toMatchObject({ kind: 'registration', ref: registrationId, destination: { kind: 'event', path: dayPath } })
+    expect(mine).toMatchObject({ kind: 'registration', ref: registrationId, destination: { kind: 'event', path: `/r/${registrationId}` } })
     expect(mine.actions).toEqual([{ key: 'iPaid', command: 'events.markSent', input: { registrationId }, methods: ['venmo'] }])
     const [theirs] = await pending(coach)
     expect(theirs).toMatchObject({ kind: 'registration', ref: registrationId, destination: { kind: 'event', path: dayPath } })
@@ -369,14 +369,13 @@ describe('camps', () => {
     const c = await camp()
     const [day] = await db.query<{ id: string }>(
       `SELECT id FROM event_days WHERE event_id = $1 ORDER BY starts_at LIMIT 1`, [c.eventId])
-    const dayPath = `/sessions/${day.id}`
     const signed = await as(dave)('events.register', { eventId: c.eventId, photoConsent: true, method: 'venmo', requestId: 'req-ledger-camp-2', entries: [{ playerId: noah, optionId: c.optionId }, { playerId: leo, optionId: c.optionId }] })
     const orderId = signed.order!.id
     const [mine] = await pending(dave)
     expect(mine).toMatchObject({ kind: 'order', ref: orderId, destination: null })
     expect(mine.actions).toEqual([expect.objectContaining({ key: 'iPaid', command: 'orders.markSent', input: { orderId } })])
     const [theirs] = await pending(coach)
-    expect(theirs).toMatchObject({ kind: 'order', ref: orderId, destination: { kind: 'event', path: dayPath } })
+    expect(theirs).toMatchObject({ kind: 'order', ref: orderId, destination: { kind: 'event', path: `/events/${c.eventId}/days/${day.id}` } })
     expect(theirs.actions).toEqual([
       expect.objectContaining({ key: 'gotIt', command: 'orders.markPaid', input: { orderId, ledgerSnapshot: expect.stringMatching(/^[a-f0-9]{64}$/) } }),
       { key: 'remind', command: 'money.remind', input: { orderId } },

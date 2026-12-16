@@ -17,7 +17,7 @@ export type PricingMode = 'options' | 'full' | 'per_day'
 export type EventStatus = 'draft' | 'published' | 'cancelled' | 'completed'
 export type HostRole = 'creator' | 'cohost'
 
-export const REG_SEAT_SQL = `('held','confirmed','offered')`
+export const REG_SEAT_SQL = `('held','confirmed','offered','invited')`
 export const REG_OPEN_SQL = `('held','confirmed','waitlisted','offered','invited')`
 export const REG_OWED_SQL = `r.status = 'confirmed' AND r.payment_status IN ('due','failed')`
 
@@ -58,9 +58,9 @@ export async function requireEventRow(db: Db, eventId: string, opts: { forUpdate
   return row
 }
 
-// Camp 'View camp' deep link: the sessionManage path with the next upcoming
-// scheduled day id (evd_*); fallback the event's first day. Non-camp events
-// and day-less camps return null (callers keep /events/<id>).
+// Camp 'View camp' deep link: the camp day page (/events/<id>/days/<day>)
+// with the next upcoming scheduled day id; fallback the event's first day.
+// Non-camp events and day-less camps return null (callers keep /events/<id>).
 export async function campDayViewPath(db: Db, eventId: string, now: Date): Promise<string | null> {
   const [ev] = await db.query<{ kind: string }>(`SELECT kind FROM events WHERE id = $1`, [eventId])
   if (!ev || ev.kind !== 'camp') return null
@@ -69,7 +69,7 @@ export async function campDayViewPath(db: Db, eventId: string, now: Date): Promi
     [eventId, now])
   const days = upcoming.length ? upcoming : await db.query<{ id: string }>(
     `SELECT id FROM event_days WHERE event_id = $1 ORDER BY starts_at LIMIT 1`, [eventId])
-  return days.length ? `/sessions/${days[0].id}` : null
+  return days.length ? `/events/${eventId}/days/${days[0].id}` : null
 }
 
 const levelFields = z.object({

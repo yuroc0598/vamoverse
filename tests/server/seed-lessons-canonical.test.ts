@@ -4,6 +4,7 @@ import { db } from '@/server/db'
 import { loadActor, type Actor } from '@/server/modules/users/accounts'
 import { PAYMENT_FIXTURE_TITLE, seed, seedPaidLessonFixture } from '../../scripts/seed-data'
 import { resetDb } from '../helpers/db'
+import { inDays } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 const byPhone = async (phone: string): Promise<Actor> => {
@@ -115,11 +116,15 @@ describe('the default dev seed has one canonical Private lesson for Alex', () =>
   it('keeps Maya’s prepaid coverage and the adults-only eligibility case without a duplicate private', async () => {
     const [pack] = await db.query<{ total: number; used: number }>(`SELECT credits_total AS total, credits_used AS used FROM package_purchases WHERE status = 'active' ORDER BY created_at LIMIT 1`)
     expect(pack).toEqual({ total: 10, used: 0 })
-    const [open] = await db.query<{ id: string }>(
-      `SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE o.title = 'Private lesson' AND o.accepts_credits AND s.status = 'scheduled' AND s.starts_at > now() + interval '6 days 12 hours'
-         AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status IN ('confirmed','requested','held','invited','waitlisted','offered','attended')) ORDER BY s.starts_at LIMIT 1`)
-    const view = await as(maya)('sessions.view', { sessionId: open.id })
+    // Build 79 (79-1): no pre-created spray — the open session is authored on demand.
+    const solo = await as(alex)('offerings.create', { holidays: 'keep',
+      kind: 'private', title: 'One-off private check', capacity: 1, priceCents: 9000, methods: ['card', 'venmo', 'zelle'], cardTiming: 'after_session', acceptsCredits: true, audience: 'all',
+      startDate: inDays(8), startTime: '16:00', durationMinutes: 60, allowOverlap: true })
+    const view = await as(maya)('sessions.view', { sessionId: solo.sessionId! })
     expect(view.credits).toBe(10)
+    // On-demand check only: remove it so later definition counts are untouched.
+    await db.query(`DELETE FROM sessions WHERE offering_id = $1`, [solo.offering.id])
+    await db.query(`DELETE FROM offerings WHERE id = $1`, [solo.offering.id])
     expect(view.session).toMatchObject({ acceptsCredits: true, audience: 'all', priceCents: 9000 })
     const adultsOnly = await db.query(`SELECT 1 FROM offerings WHERE provider_id IS NOT NULL AND audience = 'adults' AND status = 'active' AND kind IN ('group','semi_private')`)
     expect(adultsOnly.length).toBeGreaterThan(0)

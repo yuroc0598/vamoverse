@@ -14,7 +14,7 @@ import { enqueue } from '../notifications/outbox'
 import type { Actor } from '../users/accounts'
 import { ageOn, effectiveBirthDate, playerRatings, COACH_PHOTO_SQL, type Rating } from '../users/players'
 import type { Tier } from '@/lib/format'
-import { eventSpan, REG_OWED_SQL, requireEventRow, type EventRow } from './events'
+import { eventSpan, REG_OWED_SQL, REG_SEAT_SQL, requireEventRow, type EventRow } from './events'
 import { registrationPath, verifyRegistrationToken } from './links'
 import { partnerLinkFor } from './pairing'
 import { paidFixes, type OutsideMethod, type PaidFix, markPaidWaysFor } from '../payments/paid-fix'
@@ -70,7 +70,7 @@ export interface RosterSpots { taken: number; invited: number; waitlist: number;
 export async function rosterSpots(db: Db, eventId: string, optionId?: string): Promise<RosterSpots> {
   const event = await requireEventRow(db, eventId)
   const [counts] = await db.query<{ taken: number; invited: number; waitlist: number }>(
-    `SELECT count(*) FILTER (WHERE r.status IN ('held','confirmed','offered'))::int AS taken,
+    `SELECT count(*) FILTER (WHERE r.status IN ${REG_SEAT_SQL})::int AS taken,
        count(*) FILTER (WHERE r.status = 'invited')::int AS invited,
        count(*) FILTER (WHERE r.status = 'waitlisted')::int AS waitlist
      FROM event_registrations r WHERE r.event_id = $1 AND ($2::text IS NULL OR r.option_id = $2) AND r.status <> 'expired'`,

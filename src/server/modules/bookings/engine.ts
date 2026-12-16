@@ -16,7 +16,7 @@ import { isPerLesson } from './payment-scope'
 import { canUsePrepaidForBooking, prepaidPaymentBlock, requirePrepaidChoice, takePrepaidLesson } from './prepaid'
 import { repeatCardBookings } from './repeat-card'
 import { choosePayMethod, type PayChoice } from '../payments/payhow'
-import { cancelOpenCheckouts, createCheckoutPayment, createOffSessionPayment, defaultPaymentMethod, requestRefund, type Payment } from '../payments/core'
+import { cancelOpenCheckouts, createCheckoutPayment, createOffSessionPayment, defaultPaymentMethod, expireCheckouts, requestRefund, type Payment } from '../payments/core'
 import { reshareOrder } from '../payments/orders'
 import { postBookingCancelledUpdate, postConfirmUpdateOrSystem, postConfirmUpdateOrSystemForIds, postInviteCancelledUpdate, postInviteUpdate, postPaymentReceivedUpdate, postWaitlistUpdate } from './booking-updates'
 import { cancelOpenPayments, claimKey, recordReceipt, SNAPSHOT_COLUMNS, undoCheck, type MarkPaidUndo, changeReceiptMethod, fixCheck, reverseAllReceipts } from '../payments/receipts'
@@ -956,29 +956,30 @@ export async function acceptInvite(t: Db, bookingId: string, method?: PayMethod 
   return { booking: (await getBooking(t, booking.id))!, needsPayment: allocation.status !== 'confirmed', session, effects: noEffects(), filledUp: null }
 }
 
-export async function declineInvite(t: Db, bookingId: string, quiet = false): Promise<Booking> {
+export async function declineInvite(t: Db, bookingId: string, quiet = false): Promise<{ booking: Booking; pages: string[] }> {
   const { session, booking } = await lockBooking(t, bookingId)
   if (booking.status !== 'invited') throw fail.conflict('This invite was already answered.')
-  await cancelPendingCheckouts(t, booking.id)
+  const pages = await cancelPendingCheckouts(t, booking.id)
   await t.query(`UPDATE bookings SET status = 'declined', offer_expires_at = NULL, updated_at = now() WHERE id = $1`, [booking.id])
   if (!quiet) await notifyProvider(t, session, 'booking.declined', `${booking.playerName} can’t make it`, `${session.title}, ${when(session)}.`)
   await promoteWaitlist(t, session)
-  return (await getBooking(t, booking.id))!
+  return { booking: (await getBooking(t, booking.id))!, pages }
 }
 
-export async function declineInviteSeries(t: Db, bookingId: string): Promise<Booking> {
+export async function declineInviteSeries(t: Db, bookingId: string): Promise<{ booking: Booking; pages: string[] }> {
   const booking = (await getBooking(t, bookingId))!
   await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [booking.providerId])
   const ids = (await t.query<{ id: string }>(`SELECT b.id FROM bookings b JOIN sessions s ON s.id = b.session_id
     WHERE b.offering_id = $1 AND b.player_id = $2 AND b.status = 'invited' AND s.status = 'scheduled' AND s.starts_at > $3::timestamptz ORDER BY s.starts_at, s.created_at, s.id`, [booking.offeringId, booking.playerId, businessNow()])).map((r) => r.id)
   if (!ids.includes(bookingId)) throw fail.conflict('This invite was already answered.')
   if (ids.length === 1) return declineInvite(t, bookingId)
-  for (const id of ids) await declineInvite(t, id, true)
+  const pages: string[] = []
+  for (const id of ids) pages.push(...(await declineInvite(t, id, true)).pages)
   const first = (await getBooking(t, ids[0]))!
   const session = await requireSession(t, first.sessionId)
   await notifyProvider(t, session, 'booking.declined', INVITE_COPY.declinedAll.replace('{name}', booking.playerName).replace('{n}', String(ids.length)),
     `${session.title}, from ${when(session)}.`)
-  return (await getBooking(t, bookingId))!
+  return { booking: (await getBooking(t, bookingId))!, pages }
 }
 
 export async function markAttendance(t: Db, providerId: string, bookingId: string, outcome: 'attended' | 'no_show', waiveFee = false): Promise<{ booking: Booking; effects: Effects }> {
@@ -1150,6 +1151,7 @@ export async function expireHolds(db: Db): Promise<number> {
     `SELECT id, session_id AS "sessionId", status FROM bookings
      WHERE (status = 'held' AND hold_expires_at < now()) OR (status IN ('offered','invited') AND offer_expires_at < now()) LIMIT 500`)
   const statusBefore = new Map(expired.map((r) => [r.id, r.status]))
+  const pages: string[] = []
   await forEachIsolated(expired, 'bookings.expire_failed', (row) => row.id, (row) =>
     tx(async (t) => {
       const session = await lockSession(t, row.sessionId)
@@ -1158,10 +1160,10 @@ export async function expireHolds(db: Db): Promise<number> {
          WHERE b.id = $1 AND ((b.status = 'held' AND b.hold_expires_at < now()) OR (b.status IN ('offered','invited') AND b.offer_expires_at < now()))
          RETURNING ${BOOKING_COLUMNS}`, [row.id])
       if (!updated[0]) return
-      await cancelPendingCheckouts(t, row.id)
+      pages.push(...await cancelPendingCheckouts(t, row.id))
       const siblings = updated[0].orderId ? await t.query<{ id: string }>(
         `UPDATE bookings SET status = 'expired', hold_expires_at = NULL, updated_at = now() WHERE order_id = $1 AND status = 'held' RETURNING id`, [updated[0].orderId]) : []
-      for (const sibling of siblings) await cancelPendingCheckouts(t, sibling.id)
+      for (const sibling of siblings) pages.push(...await cancelPendingCheckouts(t, sibling.id))
       await notifyBooker(t, updated[0], 'booking.expired', `Spot released: ${session.title}`, 'The time to confirm ran out, so the spot went to the next player. Book again any time.',
         updated[0].orderId ? `order.expired:${updated[0].orderId}` : undefined)
       if (statusBefore.get(row.id) === 'invited') {
@@ -1171,6 +1173,7 @@ export async function expireHolds(db: Db): Promise<number> {
       }
       await promoteWaitlist(t, session)
     }))
+  await expireCheckouts(pages)
   return expired.length
 }
 

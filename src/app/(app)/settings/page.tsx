@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarMinus, CircleHelp, Eye, Lock, MapPin, Settings, ShieldCheck, Sparkles, Timer, UserRound, type LucideIcon } from 'lucide-react'
+import { Bell, CalendarDays, CalendarMinus, CircleHelp, Eye, FileText, KeyRound, MapPin, Sparkles, Timer, Trash2, UserRound, type LucideIcon } from 'lucide-react'
 import { EmeraldPage } from '@/components/emerald/page'
 import { EpBackLink, EpList, EpRow, EpSection } from '@/components/me-settings/ep-parts'
 import { CONNECTOR_COPY, ME_COPY, ME_TABS_COPY, SETTINGS_PAGE_COPY as C } from '@/lib/format'
@@ -9,8 +9,8 @@ import { connectorEnabled } from '@/server/modules/connect/flag'
 import { SignOutButton } from '../me/sign-out-button'
 
 const ICONS: Record<string, LucideIcon> = {
-  profile: UserRound, notifications: Settings, privacy: Eye, password: ShieldCheck,
-  calendarSync: CalendarDays, help: CircleHelp, legal: Lock, delete: ShieldCheck,
+  profile: UserRound, notifications: Bell, privacy: Eye, password: KeyRound,
+  calendarSync: CalendarDays, help: CircleHelp, legal: FileText, delete: Trash2,
   homeCourts: MapPin, coachGap: Timer, cancelRules: CalendarMinus, connectAgent: Sparkles,
 }
 

@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { PageHeader, Section } from '@/components/page'
 import { SessionDetails } from '@/components/session-details'
 import { ShareButton } from '@/components/share-button'
@@ -22,7 +23,8 @@ export default async function ManageSessionPage({ params, searchParams }: { para
   const { id } = await params
   const run = runAs(actor)
   const session = await orNotFound(run('sessions.get', { sessionId: id }))
-  const [roster, clients] = await Promise.all([run('sessions.roster', { sessionId: id }), run('clients.list', {})])
+  if (id.startsWith('evd_')) redirect(`/events/${session.offeringId}/days/${id}`)
+  const [roster, clients] = await Promise.all([orNotFound(run('sessions.roster', { sessionId: id })), run('clients.list', {})])
   // Scope sheet needs to know the last date (there "this and future" == "this date only").
   const upcoming = !session.oneTime && session.actions.change
     ? (await run('offerings.get', { offeringId: session.offeringId }).catch(() => null))?.upcoming ?? []

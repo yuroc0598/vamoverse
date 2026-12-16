@@ -5,8 +5,9 @@ import { resetDb } from '../helpers/db'
 import { connectPayouts, makeProvider, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
 
-// Camp 'View camp' deep link: event-kind Money destinations resolve to the
-// sessionManage path with the next upcoming camp day id (evd_*).
+// Camp 'View camp' deep link: the organizer's Money destinations resolve to
+// the camp day page (/events/<id>/days/<day>); the payer always goes to
+// their own sign-up (/r/<id>).
 
 beforeEach(resetDb)
 
@@ -52,15 +53,16 @@ const eventDests = async (actor: Actor) => {
 }
 
 describe('camp viewPath', () => {
-  it('coach and family event destinations point at the upcoming camp day', async () => {
+  it('the organizer lands on the camp day page, the family on their sign-up', async () => {
     const f = await camp()
     const [day] = await db.query<{ id: string }>(
       `SELECT id FROM event_days WHERE event_id = $1 ORDER BY starts_at LIMIT 1`, [f.eventId])
-    for (const actor of [f.coach, f.dave]) {
-      const dests = await eventDests(actor)
-      expect(dests.length).toBeGreaterThan(0)
-      for (const d of dests) expect(d!.path).toBe(`/sessions/${day.id}`)
-    }
+    const coachDests = await eventDests(f.coach)
+    expect(coachDests.length).toBeGreaterThan(0)
+    for (const d of coachDests) expect(d!.path).toBe(`/events/${f.eventId}/days/${day.id}`)
+    const daveDests = await eventDests(f.dave)
+    expect(daveDests.length).toBeGreaterThan(0)
+    for (const d of daveDests) expect(d!.path).toMatch(/^\/r\//)
   })
 
   it('to-pay keeps the signed pay link (pay flow intact)', async () => {

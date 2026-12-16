@@ -54,12 +54,16 @@ export const messagingCommands = {
   }),
 
   'messages.send': command({
-    summary: 'Send a message in a conversation. The reply’s senderShownAs is always real and senderProfile is always null; read the conversation again (messages.read) to get a profile target. To mention people in a group, pass mentions: the opaque mention values from messages.members for the members you picked; a value that is stale, belongs to another chat, or is not for a member you can mention is refused with mention_invalid and nothing is sent. Typed @text never mentions anyone. Optional mentionSpans says where each picked member sits in the body: a list of {ref, start, end} (ref as in mentions) with 0-based UTF-16 half-open positions in the trimmed body you send, each covering the exact text @member, in order, not overlapping, naming exactly the members in mentions; anything else is refused with mention_invalid and nothing is sent. Without it a mention still notifies but the text shows a neutral @member. The reply and later reads carry optional mentionSpans [{start, end, label}] (label has no @, is how that reader may see that member, or Me for the reader’s own mention); a span with no label this reader may see is left out.',
+    summary: 'Send a message in a conversation. The reply’s senderShownAs is always real and senderProfile is always null; read the conversation again (messages.read) to get a profile target. To mention people in a group, pass mentions: the opaque mention values from messages.members for the members you picked; a value that is stale, belongs to another chat, or is not for a member you can mention is refused with mention_invalid and nothing is sent. Typed @text never mentions anyone. Optional mentionSpans says where each picked member sits in the body: a list of {ref, start, end} (ref as in mentions) with 0-based UTF-16 half-open positions in the trimmed body you send, each covering the exact text @member, in order, not overlapping, naming exactly the members in mentions; anything else is refused with mention_invalid and nothing is sent. Without it a mention still notifies but the text shows a neutral @member. The reply and later reads carry optional mentionSpans [{start, end, label}] (label has no @, is how that reader may see that member, or Me for the reader’s own mention); a span with no label this reader may see is left out. To share a place, pass location {lat (-90 to 90), lng (-180 to 180), label? (up to 120 chars)} instead of text: the chat shows a map card. To share a person, pass contact with exactly one of playerId (an adult player — juniors are refused with contact_junior) or providerId (a coach): the chat shows their name with a link to their page. location and contact take no body (one is made for you), no mentions and no mentionSpans.',
     access: 'user',
     mutates: true,
     chatBoundary: 'web-session',
-    input: z.object({ threadId: z.string(), body: z.string().trim().min(1).max(4000), mentions: z.array(z.string()).max(MENTIONS_MAX).optional(), mentionSpans: z.unknown().optional(), chatBoundary: boundary }),
-    run: ({ actor, db }, { threadId, body, mentions, mentionSpans }) => sendMessage(db, actor, threadId, body, mentions, mentionSpans),
+    input: z.object({ threadId: z.string(), body: z.string().trim().max(4000).optional(), mentions: z.array(z.string()).max(MENTIONS_MAX).optional(), mentionSpans: z.unknown().optional(), chatBoundary: boundary, location: z.strictObject({ lat: z.number(), lng: z.number(), label: z.string().trim().min(1).max(120).optional() }).optional(), contact: z.strictObject({ playerId: z.string().optional(), providerId: z.string().optional() }).optional() })
+      .refine((v) => (v.location ? 1 : 0) + (v.contact ? 1 : 0) <= 1, 'Send text, a location, or a contact — not more than one.')
+      .superRefine((v, ctx) => {
+        if (!v.location && !v.contact && !v.body) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['body'], message: 'Write a message, or share a location or a contact.' })
+      }),
+    run: ({ actor, db }, { threadId, body, mentions, mentionSpans, location, contact }) => sendMessage(db, actor, threadId, body ?? '', mentions, mentionSpans, location || contact ? { location, contact } : undefined),
   }),
 
   'messages.start': command({
@@ -377,7 +381,7 @@ export const messagingCommands = {
   }),
 
   'messages.contacts': command({
-    summary: 'People you can start a chat with from the pencil: your coaches, for coaches each family on your client list (also used to pick someone for a lesson or a new group), and your other connections (others).',
+    summary: 'People you can start a chat with from the pencil: your coaches, for coaches each family on your client list (also used to pick someone for a lesson or a new group), and your other connections (others). Student entries carry junior: true when the whole family is juniors — those can still start a chat, but they must be left out of contact-share pickers (sharing a junior is refused).',
     access: 'user',
     mutates: false,
     input: z.object({}),

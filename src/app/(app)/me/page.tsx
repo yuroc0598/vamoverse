@@ -1,4 +1,4 @@
-import { GraduationCap, Settings, Users, UsersRound, Wallet } from 'lucide-react'
+import { CreditCard, Settings, Users, UsersRound, CircleDot } from 'lucide-react'
 import { RacketIcon } from '@/components/racket-icon'
 import { ME_COPY, ME_TABS_COPY } from '@/lib/format'
 import { meGroupRows } from '@/lib/settings-layout'
@@ -14,7 +14,7 @@ import { appUrl } from '@/server/config'
 import { qrSvg } from '@/server/qr-svg'
 import { MeProfile } from './me-profile'
 
-const COACHING_ICONS: Record<string, React.ComponentType<{ className?: string }>> = { lessons: RacketIcon, hitting: GraduationCap, students: Users }
+const COACHING_ICONS: Record<string, React.ComponentType<{ className?: string }>> = { lessons: RacketIcon, hitting: CircleDot, students: Users }
 const MAIN_ROWS = ['students', 'lessons', 'hitting']
 
 export default async function MePage() {
@@ -37,7 +37,7 @@ export default async function MePage() {
     <EmeraldPage title={ME_TABS_COPY.me}>
       <MeProfile name={account.displayName || profile?.title || actor.displayName} username={account.username} photoUrl={account.photoUrl} publicPath={publicPage?.path ?? null} qr={qr} providerShare={providerShare} />
       {main.length > 0 && <MeBlock>{main.map((r) => r.path && <MeRow key={r.key} href={r.path} icon={COACHING_ICONS[r.key]} title={r.title} />)}</MeBlock>}
-      {money?.path && <MeBlock><MeRow href={money.path} icon={Wallet} title={money.title} dataLog="me.money" /></MeBlock>}
+      {money?.path && <MeBlock><MeRow href={money.path} icon={CreditCard} title={money.title} dataLog="me.money" /></MeBlock>}
       {familyRow && <MeBlock><MeRow href={familyRow.path} icon={UsersRound} title={familyRow.title} dataLog="me.family" /></MeBlock>}
       <MeBlock><MeRow href="/settings" icon={Settings} title={ME_COPY.settings} dataLog="me.settings" /></MeBlock>
     </EmeraldPage>

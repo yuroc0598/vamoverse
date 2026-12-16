@@ -12,7 +12,7 @@ import { suggestedMethod } from '../bookings/invite-texts'
 import { createCheckoutPayment, openCheckout } from '../payments/core'
 import { getPayHow, payOptionsFor } from '../payments/payhow'
 import { requirePublicProvider } from '../providers/profile'
-import { activatePurchase, cancelPurchase, createPurchase, deletePackage, getPackage, getPurchase, listPackages, listPurchases, lockPackageForSale, packageInput, savePackage } from './packages'
+import { activatePurchase, cancelPurchase, createPurchase, deletePackage, getPackage, getPurchase, listPackages, listPurchases, lockPackageForSale, packageInput, pendingPurchases, savePackage } from './packages'
 import { enqueue } from '../notifications/outbox'
 
 export const packageCommands = {
@@ -77,13 +77,21 @@ export const packageCommands = {
     },
   }),
 
+  'packages.mine': command({
+    summary: 'Your own pack purchases still waiting for the coach to confirm (Home pending-pack row). Pending only.',
+    access: 'user',
+    mutates: false,
+    input: z.object({}),
+    run: ({ actor, db }) => pendingPurchases(db, actor.userId),
+  }),
+
   'packages.buy': command({
     summary: 'Buy a package with a pay method: card returns hosted checkout, anything else records the order with that method and waits for the coach to confirm (credits stay locked until then).',
     access: 'user',
     mutates: true,
     assistant: false,
-    input: z.object({ packageId: z.string(), method: z.enum(PAY_METHODS).nullish() }),
-    run: async ({ actor, db }, { packageId, method }) => {
+    input: z.object({ packageId: z.string(), method: z.enum(PAY_METHODS).nullish(), requestId: z.string().min(8).max(64).optional() }),
+    run: async ({ actor, db }, { packageId, method, requestId }) => {
       const payMethod = (method ?? 'card') as PayMethod
       const sold = await tx(async (t) => {
         const pkg = await lockPackageForSale(t, packageId)
@@ -95,21 +103,41 @@ export const packageCommands = {
             throw fail.badRequest('That way to pay isn’t offered here.', { reason: 'method_not_accepted' })
           }
         }
-        const purchaseId = await createPurchase(t, pkg, actor.userId)
-        await t.query(`UPDATE package_purchases SET pay_method = $2 WHERE id = $1`, [purchaseId, payMethod])
-        if (payMethod !== 'card') {
-          return { pkg, paymentId: null as string | null, purchaseId }
+        let duplicate = false
+        let purchaseId: string
+        if (requestId) {
+          const dup = await maybeOne<{ id: string }>(t,
+            `SELECT id FROM package_purchases WHERE owner_user_id = $1 AND request_id = $2`, [actor.userId, requestId])
+          if (dup) { duplicate = true; purchaseId = dup.id }
+          else purchaseId = await createPurchase(t, pkg, actor.userId, requestId)
+        } else {
+          purchaseId = await createPurchase(t, pkg, actor.userId)
         }
-        const paymentId = await createCheckoutPayment(t, { providerId: pkg.providerId, payerUserId: actor.userId, purpose: 'package', amountCents: pkg.priceCents, packagePurchaseId: purchaseId })
-        return { pkg, paymentId, purchaseId }
+        await t.query(`UPDATE package_purchases SET pay_method = $2 WHERE id = $1`, [purchaseId!, payMethod])
+        if (payMethod !== 'card') {
+          if (!duplicate) {
+            const coachUserId = await providerUserId(t, pkg.providerId)
+            await enqueue(t, {
+              userId: coachUserId, kind: 'package.sold', title: `Pack sold: ${pkg.name}`,
+              body: `${actor.displayName} chose ${pkg.name} (${formatMoney(pkg.priceCents)} by ${payMethod}). Confirm it in Money.`,
+              link: '/money', dedupeKey: `pack.sold:${purchaseId}`,
+            })
+          }
+          return { pkg, paymentId: null as string | null, purchaseId: purchaseId!, duplicate }
+        }
+        const [pay] = await t.query<{ id: string }>(`SELECT id FROM payments WHERE package_purchase_id = $1 AND status = 'pending' AND mode = 'checkout'`, [purchaseId!])
+        const paymentId = pay?.id ?? await createCheckoutPayment(t, { providerId: pkg.providerId, payerUserId: actor.userId, purpose: 'package', amountCents: pkg.priceCents, packagePurchaseId: purchaseId! })
+        return { pkg, paymentId, purchaseId: purchaseId!, duplicate }
       })
       if (sold.paymentId === null) {
         const [coach] = await db.query<{ name: string }>(
           `SELECT u.display_name AS name FROM users u JOIN providers p ON p.user_id = u.id WHERE p.id = $1`, [sold.pkg.providerId])
         const first = (coach?.name ?? 'Your coach').trim().split(/\s+/)[0] || 'Your coach'
-        const message = payMethod === 'cash'
-          ? `Pay ${first} at your next session.`
-          : `Thanks. ${first} is told you sent ${formatMoney(sold.pkg.priceCents)}.`
+        const message = sold.duplicate
+          ? `Already recorded — ${first} has your ${sold.pkg.name} request.`
+          : payMethod === 'cash'
+            ? `Pay ${first} at your next session.`
+            : `Thanks. ${first} is told you sent ${formatMoney(sold.pkg.priceCents)}.`
         return { purchase: { id: sold.purchaseId }, checkoutUrl: null, message }
       }
       const url = await openCheckout(db, sold.paymentId, {

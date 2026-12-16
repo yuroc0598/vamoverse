@@ -142,6 +142,7 @@ struct TodoAttendanceScreen: View {
                         .accessibilityIdentifier("todo.attendance.note.helper")
                 } header: { SageCopy { Text(TodoAttendanceCopy.notes).epText(.secondary) } }
                 .task(id: draft) { await autosaveNotes(data) }
+                .onDisappear { let text = LessonDetail.clamp(draft); if LessonDetail.noteIsSavable(text, original: lastSaved) { Task { await saveNotesNow(data, text: text) } } }
                 if !data.roster.isEmpty {
                     Section {
                         ForEach(data.roster) { entry in
@@ -302,6 +303,23 @@ struct TodoAttendanceScreen: View {
             if await perform(session, toasts, refresh: false, { () async throws(APIError) in
                 try await session.api.run(.lessonsSaveNote, LessonSaveNoteInput(sessionId: sessionId, playerId: playerId, note: text))
             }) != nil { notes[playerId] = text; wrote = true }
+        }
+        if wrote { lastSaved = text }
+    }
+
+    private func saveNotesNow(_ data: Data, text: String) async {
+        var wrote = false
+        for entry in data.roster {
+            guard let playerId = entry.playerId, present.contains(entry.bookingId) else { continue }
+            guard let current = notes[playerId], current.isEmpty || current == lastSaved, current != text else { continue }
+            do {
+                _ = try await session.api.run(.lessonsSaveNote, LessonSaveNoteInput(sessionId: sessionId, playerId: playerId, note: text))
+                notes[playerId] = text; wrote = true
+            } catch {
+                guard !Task.isCancelled else { return }
+                session.handle(error)
+                toasts.error(error)
+            }
         }
         if wrote { lastSaved = text }
     }

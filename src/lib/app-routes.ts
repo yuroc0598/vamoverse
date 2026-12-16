@@ -86,7 +86,15 @@ export function matchAppRoute(link: string): RouteMatch | null {
     const pattern = route.pattern.split('/').filter(Boolean)
     if (pattern.length !== segments.length) continue
     const params: Record<string, string> = {}
-    if (!pattern.every((p, i) => (p.startsWith(':') ? ((params[p.slice(1)] = decodeURIComponent(segments[i])), true) : p === segments[i]))) continue
+    if (!pattern.every((p, i) => {
+      if (!p.startsWith(':')) return p === segments[i]
+      try {
+        params[p.slice(1)] = decodeURIComponent(segments[i])
+        return true
+      } catch {
+        return false
+      }
+    })) continue
     const query: Record<string, string> = {}
     for (const key of route.query ?? []) {
       const value = url.searchParams.get(key)

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { AGE_RANGE_MAX, AGE_RANGE_MIN, audienceForAgeRange } from '@/lib/age-range'
-import { BOOKING_COPY, ERROR_REASONS, MOVE_COPY, nameList, OFFERING_KINDS, PAY_METHOD_LABELS, SERIES_GAP_COPY, SERIES_MOVE_COPY, TIERS, type LevelSystem, type OfferingKind, type Tier } from '@/lib/format'
+import { BOOKING_COPY, ERROR_REASONS, MOVE_COPY, nameList, OFFERING_KINDS, PAY_METHOD_LABELS, SERIES_GAP_COPY, SERIES_MOVE_COPY, SERIES_STATUS_COPY, TIERS, type LevelSystem, type OfferingKind, type Tier } from '@/lib/format'
 import { CARD_TIMINGS, PAY_METHODS, type OfferingCardTiming, type PayMethod } from '@/lib/pay-methods'
 import { checkMethods } from '../payments/payhow'
 import { addDays, datesList, formatDateTime, formatTime, todayIn, zonedParts, zonedToUtc } from '@/lib/time'
@@ -357,6 +357,16 @@ export async function applyOfferingUpdate(t: Db, providerId: string, input: z.ou
   const next = { ...merged, ...(await checkMethods(t, providerId, merged.priceCents, merged.methods, changes.cardTiming ?? merged.cardTiming)) }
   next.audience = audienceForAgeRange(next.ageMin ?? null, next.ageMax ?? null, next.audience)
   await validate(t, provider, next)
+  if (next.capacity < current.capacity) {
+    const [worst] = await t.query<{ n: number; startsAt: Date }>(
+      `SELECT count(*)::int AS n, s.starts_at AS "startsAt" FROM bookings b JOIN sessions s ON s.id = b.session_id
+       WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.starts_at > $2::timestamptz AND b.status IN ${OPEN_SQL}
+       GROUP BY s.id ORDER BY n DESC, s.starts_at LIMIT 1`, [offeringId, businessNow()])
+    if (worst && worst.n > next.capacity) {
+      const date = formatDateTime(worst.startsAt, current.timezone, { hour: undefined, minute: undefined }).replace(',', '')
+      throw fail.conflict(SERIES_STATUS_COPY.capacityFloor.replace('{n}', String(worst.n)).replace('{date}', date).replace('{n}', String(worst.n)), { reason: 'capacity_below_booked' })
+    }
+  }
   const scheduleChanged = SCHEDULE_KEYS.some((k) => JSON.stringify(next[k]) !== JSON.stringify(current[k]))
 
   const timeOnly = scheduleChanged && SCHEDULE_KEYS.every((k) => k === 'startTime' || k === 'durationMinutes' || JSON.stringify(next[k]) === JSON.stringify(current[k]))

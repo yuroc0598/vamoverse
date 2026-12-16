@@ -38,7 +38,7 @@ async function connect(parent: { userId: string }, c: ProviderActor) {
 }
 
 describe('event details roster actions (6.6 E5–E15)', () => {
-  it('rosterSummary counts taken excluding invited and waitlisted', async () => {
+  it('rosterSummary counts taken including invited, excluding waitlisted', async () => {
     const { c, eventId, optionId } = await camp(4)
     const { parent, kid } = await junior('Leo Kim')
     await connect(parent, c)
@@ -52,7 +52,7 @@ describe('event details roster actions (6.6 E5–E15)', () => {
     await as(p3)('events.register', { eventId, optionId, playerId: k3!.id, photoConsent: true, method: 'venmo' } as never)
     const summary = await as(c)('events.rosterSummary', { eventId }) as unknown as {
       taken: number; invited: number; waitlist: number; capacity: number | null }
-    expect(summary.taken).toBe(2)
+    expect(summary.taken).toBe(3)
     expect(summary.invited).toBe(1)
     expect(summary.waitlist).toBe(0)
     expect(summary.capacity).toBe(4)
@@ -64,14 +64,14 @@ describe('event details roster actions (6.6 E5–E15)', () => {
       await connect(px, c)
       await as(px)('events.register', { eventId, optionId, playerId: kx!.id, photoConsent: true, method: 'venmo' } as never)
     }
-    // Invited holds no seat: all four sign-ups fit; the overflow lands on the waitlist.
+    // The invite holds a seat: Ava fits, Eli lands on the waitlist.
     const full = await as(c)('events.rosterSummary', { eventId }) as unknown as typeof summary
-    expect(full).toMatchObject({ taken: 4, invited: 1, waitlist: 0 })
+    expect(full).toMatchObject({ taken: 4, invited: 1, waitlist: 1 })
     const { parent: pz, kid: kz } = await junior('Zoe Kim')
     await connect(pz, c)
     await as(pz)('events.register', { eventId, optionId, playerId: kz!.id, photoConsent: true, method: 'venmo' } as never)
     const over = await as(c)('events.rosterSummary', { eventId }) as unknown as typeof summary
-    expect(over).toMatchObject({ taken: 4, invited: 1, waitlist: 1 })
+    expect(over).toMatchObject({ taken: 4, invited: 1, waitlist: 2 })
     // Cancelling the invite drops the invited count.
     const rows = await as(c)('events.registrations', { eventId }) as unknown as { registrationId: string; status: string }[]
     await as(c)('events.cancelInvite', { registrationId: rows.find((r) => r.status === 'invited')!.registrationId })
@@ -97,7 +97,7 @@ describe('event details roster actions (6.6 E5–E15)', () => {
     const { parent, kid } = await junior('Leo Kim')
     await connect(parent, c)
     const invite = await as(c)('events.inviteToOption', { eventId, optionId, playerId: kid.id })
-    expect((await as(c)('events.get', { eventId })).options[0].seatsLeft).toBe(1)
+    expect((await as(c)('events.get', { eventId })).options[0].seatsLeft).toBe(0)
     const reminded = await as(c)('events.remindInvite', { registrationId: invite.registrationId })
     expect(reminded.message).toMatch(/Reminder sent/)
     await expect(as(c)('events.remindInvite', { registrationId: invite.registrationId })).rejects.toMatchObject({ details: expect.objectContaining({ reason: 'reminded_today' }) })

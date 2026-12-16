@@ -2,6 +2,7 @@ import { readFileSync } from 'fs'
 import { describe, expect, it } from 'vitest'
 
 const inbox = readFileSync('ios-native/Vamoverse/InboxScreens.swift', 'utf8')
+const tray = readFileSync('ios-native/Vamoverse/ChatPlusTray.swift', 'utf8')
 const peer = readFileSync('ios-native/VamoKit/Sources/VamoKit/ChatPeer.swift', 'utf8')
 const models = readFileSync('ios-native/VamoKit/Sources/VamoKit/ProviderModels.swift', 'utf8')
 const flow = readFileSync('ios-native/VamoKit/Sources/VamoKit/InviteFlow.swift', 'utf8')
@@ -9,18 +10,21 @@ const sheet = readFileSync('ios-native/Vamoverse/InviteSheet.swift', 'utf8')
 const chooser = readFileSync('ios-native/Vamoverse/InviteKidsChooser.swift', 'utf8')
 
 describe('invite header button (player / parent / coach threads)', () => {
-  it('nav Invite capsule removed; composer plus present; Book unchanged', () => {
+  it('nav Invite capsule removed; composer plus always opens the tray; Book unchanged', () => {
     expect(inbox).not.toContain('.accessibilityIdentifier("conversation.invite")')
     expect(inbox).not.toContain('if thread.pairBlocked != true, bookSlug(thread) == nil, !inviteCandidates(thread).isEmpty')
     expect(inbox).toContain('.accessibilityIdentifier("conversation.invitePlus")')
-    expect(inbox).toContain('if canInvite {')
+    expect(inbox).toContain('Button { tray = .tiles } label: {')
+    expect(tray).toContain('if canInvite {')
     expect(inbox).toContain('if thread.pairBlocked != true, let slug = bookSlug(thread)')
   })
 
-  it('player peer yields its own single target, parent yields invitable kids', () => {
+  it('player peer yields its own single target, tray routes single to sheet and multi to group', () => {
     expect(inbox).toContain("if case .person(let playerId)? = peer.profile { return [(id: playerId, name: peer.label)] }")
     expect(inbox).toContain('peer.children.filter { $0.invitable }')
-    expect(inbox).toContain('if candidates.count == 1')
+    expect(inbox).toContain('if ids.count == 1, let id = ids.first {')
+    expect(inbox).toContain('inviteGroupIds = ids')
+    expect(inbox).not.toContain('beginInvite')
   })
 
   it('Invite left the direct menu', () => {

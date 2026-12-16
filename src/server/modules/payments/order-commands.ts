@@ -2,7 +2,7 @@ import { quoteAsk, repeatSessions } from '../bookings/family'
 import { isPerLesson } from '../bookings/payment-scope'
 import { isoDate } from '../../schemas'
 import { z } from 'zod'
-import { closeCheckouts } from './core'
+import { cancelOpenCheckouts, closeCheckouts, expireCheckouts } from './core'
 import { processingFeeCents } from '@/lib/fees'
 import { CLAIMS_COPY, FEE_COPY, formatMoney, nameList, PAY_METHOD_LABELS  } from '@/lib/format'
 import { PAY_METHODS, SENT_METHODS } from '@/lib/pay-methods'
@@ -157,7 +157,8 @@ export const orderCommands = {
     input: z.strictObject({ orderId: z.string(), method: z.enum(['cash', 'venmo', 'zelle']).nullish(), ledgerSnapshot: z.string().regex(/^[a-f0-9]{64}$/).optional() }),
     run: async ({ actor, db }, { orderId, method, ledgerSnapshot }) => {
       const order = await requireOrderManager(db, actor, orderId)
-      await tx(async (t) => {
+      const pages = await tx(async (t) => {
+        const pages: string[] = []
         const claimed: { name: string; cents: number; method: string | null }[] = []
         if (order.kind === 'booking') {
           const { bookings } = await lockBookingOrder(t, orderId, { allSessions: ledgerSnapshot !== undefined })
@@ -166,6 +167,7 @@ export const orderCommands = {
           if (!owing.length) throw fail.conflict('This is already paid.', { reason: 'nothing_owed' })
           for (const b of owing) {
             const claim = await maybeOne<{ cents: number; method: string | null }>(t, `SELECT sent_cents AS cents, sent_method AS method FROM bookings WHERE id = $1 AND sent_at IS NOT NULL`, [b.id])
+            pages.push(...await cancelOpenCheckouts(t, { bookingId: b.id }))
             await markPaidExternally(t, order.providerId, b.id, method ?? null, true)
             if (claim) claimed.push({ name: b.playerName, cents: claim.cents, method: method ?? claim.method })
           }
@@ -178,6 +180,7 @@ export const orderCommands = {
           if (!items.length) throw fail.conflict('This is already paid.', { reason: 'nothing_owed' })
           for (const i of items) {
             const claim = await maybeOne<{ cents: number; method: string | null }>(t, `SELECT sent_cents AS cents, sent_method AS method FROM event_registrations WHERE id = $1 AND sent_at IS NOT NULL`, [i.id])
+            pages.push(...await cancelOpenCheckouts(t, { registrationId: i.id }))
             await settleOutside(t, i.id, 'paid', method ?? null, true)
             if (claim) claimed.push({ name: i.playerName, cents: claim.cents, method: method ?? claim.method })
           }
@@ -185,7 +188,9 @@ export const orderCommands = {
           const event = (await getEventRow(t, reg.eventId))!
           await tellGotIt(t, order, claimed, event.title, event.creatorName, registrationPath(reg.id))
         }
+        return pages
       })
+      await expireCheckouts(pages)
       await closeCheckouts(db, { orderId })
       return orderPage(db, order)
     },

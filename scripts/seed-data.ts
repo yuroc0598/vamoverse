@@ -413,6 +413,12 @@ export async function seed(): Promise<boolean> {
     for (const player of [maya, sarah]) await runAs(player)('messages.setShowName', { threadId: groupThread.threadId, show: true })
   }
 
+  // Build 79 (79-1): legacy pre-created empty Private-lesson slots are gone —
+  // open 1-on-1 time comes from Availability hours (set above). Sessions that
+  // fixtures booked (Mia's, the failed-payment past one) stay.
+  await db.query(`DELETE FROM sessions s USING offerings o WHERE s.offering_id = o.id AND o.title = 'Private lesson' AND o.kind = 'private'
+    AND s.status = 'scheduled' AND s.starts_at > now() AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id)`)
+
   return true
 }
 

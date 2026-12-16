@@ -12,6 +12,7 @@ struct FormDateTimeRow: View {
     var lowerBound: Date? = nil
     var upperBound: Date? = nil
     var identifier: String? = nil
+    var icon: String? = nil
     var labelWeight: Font.Weight = .semibold
     var compact = false
     var inCard = false
@@ -28,6 +29,12 @@ struct FormDateTimeRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
+                if let icon {
+                    Image(systemName: icon)
+                        .font(.system(size: 14, weight: labelWeight))
+                        .foregroundStyle(EP.green)
+                        .accessibilityHidden(true)
+                }
                 Text(label)
                     .font(.system(size: 14, weight: labelWeight))
                     .foregroundStyle(EP.text(.primary, on: .white))

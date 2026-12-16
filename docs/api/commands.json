@@ -5397,7 +5397,7 @@
       "name": "events.rosterSummary",
       "access": "user",
       "mutates": false,
-      "summary": "Spots summary for the roster header (hosts): taken excludes invites, waitlist is separate.",
+      "summary": "Spots summary for the roster header (hosts): taken includes invites, waitlist is separate.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -7803,7 +7803,7 @@
       "name": "messages.contacts",
       "access": "user",
       "mutates": false,
-      "summary": "People you can start a chat with from the pencil: your coaches, for coaches each family on your client list (also used to pick someone for a lesson or a new group), and your other connections (others).",
+      "summary": "People you can start a chat with from the pencil: your coaches, for coaches each family on your client list (also used to pick someone for a lesson or a new group), and your other connections (others). Student entries carry junior: true when the whole family is juniors — those can still start a chat, but they must be left out of contact-share pickers (sharing a junior is refused).",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -8339,7 +8339,7 @@
       "name": "messages.send",
       "access": "user",
       "mutates": true,
-      "summary": "Send a message in a conversation. The reply’s senderShownAs is always real and senderProfile is always null; read the conversation again (messages.read) to get a profile target. To mention people in a group, pass mentions: the opaque mention values from messages.members for the members you picked; a value that is stale, belongs to another chat, or is not for a member you can mention is refused with mention_invalid and nothing is sent. Typed @text never mentions anyone. Optional mentionSpans says where each picked member sits in the body: a list of {ref, start, end} (ref as in mentions) with 0-based UTF-16 half-open positions in the trimmed body you send, each covering the exact text @member, in order, not overlapping, naming exactly the members in mentions; anything else is refused with mention_invalid and nothing is sent. Without it a mention still notifies but the text shows a neutral @member. The reply and later reads carry optional mentionSpans [{start, end, label}] (label has no @, is how that reader may see that member, or Me for the reader’s own mention); a span with no label this reader may see is left out.",
+      "summary": "Send a message in a conversation. The reply’s senderShownAs is always real and senderProfile is always null; read the conversation again (messages.read) to get a profile target. To mention people in a group, pass mentions: the opaque mention values from messages.members for the members you picked; a value that is stale, belongs to another chat, or is not for a member you can mention is refused with mention_invalid and nothing is sent. Typed @text never mentions anyone. Optional mentionSpans says where each picked member sits in the body: a list of {ref, start, end} (ref as in mentions) with 0-based UTF-16 half-open positions in the trimmed body you send, each covering the exact text @member, in order, not overlapping, naming exactly the members in mentions; anything else is refused with mention_invalid and nothing is sent. Without it a mention still notifies but the text shows a neutral @member. The reply and later reads carry optional mentionSpans [{start, end, label}] (label has no @, is how that reader may see that member, or Me for the reader’s own mention); a span with no label this reader may see is left out. To share a place, pass location {lat (-90 to 90), lng (-180 to 180), label? (up to 120 chars)} instead of text: the chat shows a map card. To share a person, pass contact with exactly one of playerId (an adult player — juniors are refused with contact_junior) or providerId (a coach): the chat shows their name with a link to their page. location and contact take no body (one is made for you), no mentions and no mentionSpans.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -8349,7 +8349,6 @@
           },
           "body": {
             "type": "string",
-            "minLength": 1,
             "maxLength": 4000
           },
           "mentions": {
@@ -8360,11 +8359,43 @@
             }
           },
           "mentionSpans": {},
-          "chatBoundary": {}
+          "chatBoundary": {},
+          "location": {
+            "type": "object",
+            "properties": {
+              "lat": {
+                "type": "number"
+              },
+              "lng": {
+                "type": "number"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              }
+            },
+            "required": [
+              "lat",
+              "lng"
+            ],
+            "additionalProperties": false
+          },
+          "contact": {
+            "type": "object",
+            "properties": {
+              "playerId": {
+                "type": "string"
+              },
+              "providerId": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
         },
         "required": [
-          "threadId",
-          "body"
+          "threadId"
         ]
       }
     },
@@ -10828,6 +10859,11 @@
                 "type": "null"
               }
             ]
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64
           }
         },
         "required": [
@@ -10898,6 +10934,17 @@
         "required": [
           "purchaseId"
         ]
+      }
+    },
+    {
+      "name": "packages.mine",
+      "access": "user",
+      "mutates": false,
+      "summary": "Your own pack purchases still waiting for the coach to confirm (Home pending-pack row). Pending only.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
       }
     },
     {

@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 const shown = vi.hoisted(() => ({ tree: null as unknown, unmounted: 0 }))
 vi.mock('react-dom/client', () => ({ createRoot: () => ({ render: (tree: unknown) => { shown.tree = tree }, unmount: () => { shown.unmounted += 1 } }) }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }) }))
+const toastError = vi.hoisted(() => vi.fn())
+vi.mock('sonner', () => ({ toast: { error: toastError, success: vi.fn() } }))
 
 const { SIGN_OUT_CONFIRM, SignOutButton, confirmAndSignOut } = await import('@/app/(app)/me/sign-out-button')
 const { choose } = await import('@/lib/client/choose')
@@ -31,12 +33,12 @@ vi.stubGlobal('document', { createElement: () => ({ remove: () => undefined }), 
 afterEach(() => { shown.tree = null; shown.unmounted = 0 })
 
 const flush = async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve() }
-function setup(over: Partial<{ pick: typeof choose; post: () => Promise<unknown> }> = {}) {
+function setup(over: Partial<{ pick: typeof choose; post: () => Promise<boolean> }> = {}) {
   const calls: string[] = []
   const guard = { current: false }
   const deps = {
     pick: over.pick ?? choose,
-    post: over.post ?? (async () => { calls.push('post') }),
+    post: over.post ?? (async () => { calls.push('post'); return true }),
     leave: () => { calls.push('leave') },
   }
   return { calls, guard, deps, run: () => confirmAndSignOut(guard, deps) }
@@ -123,7 +125,7 @@ describe('Sign out confirms once and runs the existing sign-out work', () => {
 
   it('a second tap while the dialog is open, or while the request is in flight, or after it succeeded, never asks or posts again', async () => {
     let release: () => void = () => undefined
-    const post = vi.fn(() => new Promise<void>((resolve) => { release = resolve }))
+    const post = vi.fn(() => new Promise<boolean>((resolve) => { release = () => resolve(true) }))
     const pick = vi.fn(async () => 'yes') as unknown as typeof choose
     const t = setup({ pick, post })
     const first = t.run()
@@ -146,7 +148,7 @@ describe('Sign out confirms once and runs the existing sign-out work', () => {
     const guard = { current: false }
     const deps = {
       pick: (async () => 'yes') as unknown as typeof choose,
-      post: async () => { calls.push('post'); if (fail) throw new Error('network') },
+      post: async () => { calls.push('post'); if (fail) throw new Error('network'); return true },
       leave: () => { calls.push('leave') },
     }
     await expect(confirmAndSignOut(guard, deps)).rejects.toThrow('network')
@@ -158,10 +160,26 @@ describe('Sign out confirms once and runs the existing sign-out work', () => {
   })
 
   it('the request is the existing sign-out call and the navigation is the existing one', () => {
-    expect(source).toContain("fetch(apiUrl('/api/auth/signout'), { method: 'POST' })")
+    expect(source).toContain('post: signOutRequest')
     expect(source).toContain("router.replace('/login'); router.refresh()")
     expect(source.indexOf('await deps.pick(')).toBeLessThan(source.indexOf('await deps.post()'))
-    expect(source.match(/\/api\/auth\/signout/g)).toHaveLength(1)
+    const helper = readFileSync('src/lib/client/sign-out.ts', 'utf8')
+    expect(helper).toContain("fetch(apiUrl('/api/auth/signout'), { method: 'POST' })")
+  })
+
+  it('a false post toasts, does not leave, and the next tap can retry', async () => {
+    const calls: string[] = []
+    const guard = { current: false }
+    const deps = {
+      pick: (async () => 'yes') as unknown as typeof choose,
+      post: async () => { calls.push('post'); return false },
+      leave: () => { calls.push('leave') },
+    }
+    toastError.mockClear()
+    expect(await confirmAndSignOut(guard, deps)).toBe(false)
+    expect(calls).toEqual(['post'])
+    expect(guard.current).toBe(false)
+    expect(toastError).toHaveBeenCalledTimes(1)
   })
 })
 

@@ -32,7 +32,7 @@ struct HomeScreen: View {
                 }
                 if tab != .list {
                     PlayerRangeHost(tab: tab, anchor: anchor ?? CalendarAgenda.today(zone: data.zone) ?? "", choice: $choice,
-                                    onAnchor: { anchor = $0 }, onDay: { anchor = $0; tab = .day }, onToday: { anchor = CalendarAgenda.today(zone: data.zone) ?? anchor; tab = .day })
+                                    onAnchor: { anchor = $0 }, onDay: { anchor = $0; tab = .day }, onToday: { let t = CalendarAgenda.today(zone: data.zone) ?? anchor; if tab == .month { anchor = t } else { anchor = t; tab = .day } })
                 } else {
                     EPGreenRegion { AgendaChipBar(scope: scope, choice: $choice, typeFilter: $typeFilter) }
                     EPSheet {

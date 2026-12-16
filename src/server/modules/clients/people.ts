@@ -55,6 +55,25 @@ export async function personPage(db: Db, actor: Actor, playerId: string): Promis
      FROM clients c JOIN players p ON p.id = c.player_id JOIN users u ON u.id = COALESCE(p.guardian_user_id, p.user_id)
      WHERE c.provider_id = $1 AND c.player_id = $2`, [providerId, playerId])
   if (!person) throw fail.notFound('Student')
+  const blockedBy = await maybeOne<{ id: string }>(db,
+    `SELECT u.id FROM users u WHERE u.id = $1 AND EXISTS (SELECT 1 FROM provider_blocks b WHERE b.provider_id = $2 AND b.user_id = u.id)`,
+    [person.contactUserId, providerId])
+  if (blockedBy) {
+    const past = await db.query<{ sessionId: string; title: string; startsAt: Date; endsAt: Date; timezone: string; came: boolean }>(
+      `SELECT s.id AS "sessionId", o.title, s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone, b.status = 'attended' AS came
+       FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id
+       WHERE b.player_id = $1 AND b.provider_id = $2 AND b.status IN ('attended', 'no_show') ORDER BY s.starts_at DESC, s.id DESC LIMIT 30`, [playerId, providerId])
+    return {
+      playerId, playerName: person.playerName.trim().split(/\s+/)[0] || person.playerName, junior: person.junior, age: null, contactName: '', contactUsername: person.contactUsername, removed: person.removed, notes: null, family: [], photoUrl: null,
+      paid: { notPaidCents: 0, text: STUDENT_COPY.allPaid },
+      rating: null,
+      comingUp: { title: STUDENT_COPY.comingUpTitle, rows: [] },
+      history: { title: STUDENT_COPY.historyTitle, rows: past.map((r) => ({ sessionId: r.sessionId, title: r.title, whenText: formatSessionRange(r.startsAt, r.endsAt, r.timezone), came: r.came, text: r.came ? STUDENT_COPY.came : STUDENT_COPY.missed })) },
+      threadTarget: { playerId }, blocked: await pairBlockState(db, actor.userId, person.contactUserId), bookFor: null,
+      removeConfirm: STUDENT_COPY.removeConfirm.replaceAll('{name}', person.playerName),
+      progress: null,
+    }
+  }
   const lessons = await db.query<{ sessionId: string; title: string; startsAt: Date; endsAt: Date; timezone: string; status: string }>(
     `SELECT s.id AS "sessionId", o.title, s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone, b.status
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id

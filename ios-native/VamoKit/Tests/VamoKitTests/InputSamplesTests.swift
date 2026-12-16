@@ -269,6 +269,18 @@ struct InputSamplesTests {
         }
     }
 
+    @Test func messageSendsOmitAbsentInputs() throws {
+        func json(_ input: SendMessageInput) throws -> [String: Any] {
+            try JSONSerialization.jsonObject(with: VamoJSON.encoder().encode(input)) as! [String: Any]
+        }
+        let plain = try json(SendMessageInput(threadId: "cnv_1", body: "hi"))
+        #expect(plain["mentions"] == nil && plain["mentionSpans"] == nil && plain["location"] == nil && plain["contact"] == nil)
+        #expect(!plain.values.contains { $0 is NSNull }, "absent inputs are omitted, never explicit nulls")
+        let card = try json(SendMessageInput(threadId: "cnv_1", body: "Rally Park", location: SharedLocation(lat: 37.7, lng: -122.4, label: "Rally Park")))
+        #expect((card["location"] as? [String: Any])?["lat"] as? Double == 37.7)
+        #expect(card["contact"] == nil && card["mentions"] == nil)
+    }
+
     @Test func eventEditSendsClearedFieldsAsNull() throws {
         let edit = EventInput(eventId: "evt_1", title: "Summer camp", description: nil, audience: "all", courtId: nil, locationName: nil, locationNote: nil,
                               schedule: nil, methods: ["cash"], capacity: 30, ageMin: nil, ageMax: nil, level: nil, signupDeadline: nil,

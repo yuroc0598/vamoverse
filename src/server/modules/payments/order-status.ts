@@ -300,7 +300,7 @@ async function destinationOf(db: Db, group: PendingMember[], whole: boolean, ord
     return lead.eventId && group.every((m) => m.eventId === lead.eventId) ? { kind: 'event', path: await eventPath(lead.eventId, `/events/${lead.eventId}`) } : null
   }
   if (!confinedTo(group, whole, orderLive)) return null
-  if (lead.role === 'pay') return lead.kind === 'booking' ? { kind: 'lesson', path: `/b/${lead.id}` } : { kind: 'event', path: lead.eventId ? await eventPath(lead.eventId, `/r/${lead.id}`) : `/r/${lead.id}` }
+  if (lead.role === 'pay') return lead.kind === 'booking' ? { kind: 'lesson', path: `/b/${lead.id}` } : { kind: 'event', path: `/r/${lead.id}` }
   if (lead.kind === 'booking') return lead.sessionId ? { kind: 'lesson', path: `/sessions/${lead.sessionId}` } : null
   return lead.eventId ? { kind: 'event', path: await eventPath(lead.eventId, `/events/${lead.eventId}`) } : null
 }

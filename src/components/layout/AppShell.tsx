@@ -4,7 +4,8 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { CalendarDays, CircleUser, LogOut, MessageCircle, Search, Users } from 'lucide-react'
 import { Logo } from '@/components/brand'
-import { apiUrl } from '@/lib/client/api'
+import { SIGN_OUT_FAILED, signOutRequest } from '@/lib/client/sign-out'
+import { toast } from 'sonner'
 import { observeTabBarHeight } from '@/lib/tab-bar-height'
 import { cn } from '@/lib/utils'
 import { EP } from '@/components/emerald/styles'
@@ -46,9 +47,16 @@ export function AppShell({ user, children }: { user: ShellUser; children: React.
   }, [pathname])
 
   async function signOut() {
-    await fetch(apiUrl('/api/auth/signout'), { method: 'POST' })
-    router.replace('/login')
-    router.refresh()
+    try {
+      if (await signOutRequest()) {
+        router.replace('/login')
+        router.refresh()
+        return
+      }
+    } catch {
+      // fall through to the failure notice
+    }
+    toast.error(SIGN_OUT_FAILED)
   }
 
   return (

@@ -1,0 +1,320 @@
+"use client"
+import { useRef, useState } from 'react'
+import { Avatar } from '@/components/avatar'
+import { Calendar, Check, ChevronLeft, Circle, MapPin, Plus, SquareUser } from 'lucide-react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { EpButton } from '@/components/emerald/controls'
+import { call } from '@/lib/client/api'
+import { CHAT_TRAY_COPY as T, INVITE_TO_SHEET_COPY as IC } from '@/lib/format'
+import { runWhileLive } from '@/lib/surface-life'
+import { useThreadSurface } from '@/components/chat/thread-surface'
+import type { InviteTarget } from '@/components/chat/invite-to'
+import { cn } from '@/lib/utils'
+
+export interface TrayPerson { playerId: string; name: string; junior?: boolean | null }
+export interface TrayCourt { id: string; name: string; address: string | null; latitude: number | null; longitude: number | null }
+export interface TrayContact { label: string; username: string; target: { playerId?: string | null; providerId?: string | null; userId?: string | null }; area: string | null; roleLabel: string | null; junior?: boolean }
+
+export interface SentMessage { id: string; body: string; createdAt: string | Date; mine: boolean; fromCoach: boolean; senderName: string; senderPhotoUrl: string | null }
+
+type Panel = 'tiles' | 'invite' | 'inviteTargets' | 'location' | 'contact'
+
+const TILE = 'flex min-h-11 min-w-11 flex-col items-center gap-1 rounded-2xl border border-emerald-pearl-jade-mint/30 bg-emerald-pearl-pure-white px-4 py-3 text-emerald-pearl-emerald-green'
+
+function PanelHeader({ title, onBack }: { title: string; onBack: () => void }) {
+  return (
+    <div className="flex items-center gap-1 px-1 pb-2">
+      <button type="button" onClick={onBack} aria-label="Back" className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-emerald-pearl-emerald-green">
+        <ChevronLeft className="h-5 w-5" aria-hidden />
+      </button>
+      <h2 className="flex-1 text-center text-[15px] font-semibold text-emerald-pearl-text-on-white">{title}</h2>
+      <span className="min-w-11" aria-hidden />
+    </div>
+  )
+}
+
+function PickCircle({ on }: { on: boolean }) {
+  return on
+    ? <Check className="h-[22px] w-[22px] rounded-full bg-emerald-pearl-emerald-green p-1 text-white" aria-hidden />
+    : <Circle className="h-[22px] w-[22px] text-emerald-pearl-readable" aria-hidden />
+}
+
+export function LocationCard({ lat, lng, label, address }: { lat: number; lng: number; label: string | null; address: string | null }) {
+  const mapsHref = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`
+  return (
+    <div className="rounded-xl bg-white p-2.5" data-log="chat.location.card">
+      <div className="relative h-[84px] overflow-hidden rounded-[10px] bg-emerald-pearl-pearl-white" aria-hidden>
+        <svg viewBox="0 0 300 84" className="absolute inset-0 h-full w-full" preserveAspectRatio="xMidYMid slice">
+          <rect width="300" height="84" fill="#e9f1ec" />
+          <path d="M0 30 H300 M0 58 H300 M40 0 V84 M110 0 V84 M190 0 V84 M250 0 V84" stroke="#ffffff" strokeWidth="5" />
+          <path d="M0 30 H300 M0 58 H300 M40 0 V84 M110 0 V84 M190 0 V84 M250 0 V84" stroke="#cfe0d6" strokeWidth="1.5" />
+          <path d="M0 70 C60 62 90 78 150 70 S260 60 300 66" stroke="#ffffff" strokeWidth="7" fill="none" />
+        </svg>
+        <MapPin className="absolute left-1/2 top-1/2 h-7 w-7 -translate-x-1/2 -translate-y-1/2 text-emerald-pearl-emerald-green" fill="currentColor" stroke="#ffffff" strokeWidth={1} />
+      </div>
+      <div className="mt-1.5 flex items-center gap-2 px-1">
+        <MapPin className="h-4 w-4 shrink-0 text-emerald-pearl-emerald-green" aria-hidden />
+        <div className="min-w-0">
+          <div className="truncate text-sm font-semibold text-emerald-pearl-text-on-white">{label ?? T.shareLocation}</div>
+          {address ? <div className="truncate text-xs text-emerald-pearl-readable">{address}</div> : null}
+        </div>
+      </div>
+      <a href={mapsHref} target="_blank" rel="noreferrer" className="flex min-h-11 items-center px-1 text-sm font-semibold text-emerald-pearl-emerald-green" data-log="chat.location.openMaps">{T.openInMaps}</a>
+    </div>
+  )
+}
+
+export function ContactCard({ name, roleLine, viewHref }: { name: string; roleLine: string | null; viewHref: string | null }) {
+  return (
+    <div className="rounded-xl bg-white p-2.5" data-log="chat.contact.card">
+      <div className="flex items-center gap-3 px-1">
+        <Avatar name={name} photoUrl={null} size={40} />
+        <div className="min-w-0">
+          <div className="truncate text-sm font-semibold text-emerald-pearl-text-on-white">{name}</div>
+          {roleLine ? <div className="truncate text-xs text-emerald-pearl-readable">{roleLine}</div> : null}
+        </div>
+      </div>
+      {viewHref && <a href={viewHref} className="flex min-h-11 items-center px-1 text-sm font-semibold text-emerald-pearl-emerald-green" data-log="chat.contact.viewPage">{T.viewPage}</a>}
+    </div>
+  )
+}
+
+const contactRoleLine = (c: TrayContact): string | null => {
+  const parts = [c.roleLabel?.trim(), c.area?.trim()].filter((p): p is string => Boolean(p && p.length))
+  return parts.length ? parts.join(' · ') : null
+}
+
+export function TrayPlusButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} aria-label="More" data-log="chat.tray.open"
+      className="flex min-h-11 min-w-11 shrink-0 items-center justify-center self-end rounded-full bg-emerald-pearl-pearl-white text-emerald-pearl-emerald-green">
+      <Plus className="h-[22px] w-[22px]" aria-hidden />
+    </button>
+  )
+}
+
+export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, onSent, openSignal, initialPanel = 'tiles' }: {
+  threadId: string; chatBoundary: string | null; canInvite: boolean; people: TrayPerson[]; targets: InviteTarget[]; onSent: (sent: SentMessage, card: { location?: { lat: number; lng: number; label?: string | null; address?: string | null }; contact?: { name?: string | null; roleLine?: string | null } } | null) => void; openSignal: number; initialPanel?: Panel
+}) {
+  const surface = useThreadSurface()
+  const [open, setOpen] = useState(openSignal > 0)
+  const [panel, setPanel] = useState<Panel>(openSignal > 0 ? initialPanel : 'tiles')
+  const [pickedPeople, setPickedPeople] = useState<Set<string>>(new Set())
+  const [pickedTarget, setPickedTarget] = useState<string | null>(null)
+  const [courts, setCourts] = useState<TrayCourt[] | null>(null)
+  const [pickedCourt, setPickedCourt] = useState<TrayCourt | null>(null)
+  const [contacts, setContacts] = useState<TrayContact[] | null>(null)
+  const [pickedContact, setPickedContact] = useState<TrayContact | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const show = (next: Panel) => { setPanel(next); setOpen(true) }
+  const close = () => { setOpen(false); setPanel('tiles') }
+  const lastSignal = useRef(0)
+  if (openSignal !== lastSignal.current) {
+    lastSignal.current = openSignal
+    if (openSignal > 0 && !open) {
+      setPanel('tiles')
+      setOpen(true)
+    }
+  }
+
+  const loadCourts = () => {
+    if (courts) return
+    void call('courts.list', { activeOnly: true }).then(
+      (out) => setCourts((out as unknown as { courts: TrayCourt[] }).courts ?? (out as unknown as TrayCourt[])),
+      () => setCourts([]),
+    )
+  }
+  const loadContacts = () => {
+    if (contacts) return
+    void call('messages.contacts', {}).then(
+      (out) => {
+        const o = out as unknown as { coaches: TrayContact[]; students: TrayContact[] }
+        setContacts([...(o.coaches ?? []), ...(o.students ?? [])])
+      },
+      () => setContacts([]),
+    )
+  }
+
+  const sendLocation = async (court: TrayCourt) => {
+    if (court.latitude == null || court.longitude == null || busy) return
+    setBusy(true)
+    const body = court.name.trim() || T.shareLocation
+    try {
+      const sent = await call('messages.send', { threadId, body, location: { lat: court.latitude, lng: court.longitude, label: court.name.trim() || undefined }, chatBoundary })
+      onSent(sent, { location: { lat: court.latitude, lng: court.longitude, label: court.name.trim() || null, address: court.address } })
+      close()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Something went wrong.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const sendContact = async (contact: TrayContact) => {
+    const target = contact.target.playerId ? { playerId: contact.target.playerId } : contact.target.providerId ? { providerId: contact.target.providerId } : null
+    if (!target || busy) return
+    setBusy(true)
+    const body = contact.label.trim() || T.shareContact
+    try {
+      const sent = await call('messages.send', { threadId, body, contact: target, chatBoundary })
+      onSent(sent, { contact: { name: contact.label, roleLine: contactRoleLine(contact) } })
+      close()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Something went wrong.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const sendInvites = async () => {
+    const t = targets.find((x) => x.key === pickedTarget)
+    if (!t || busy) return
+    setBusy(true)
+    const playerIds = people.map((p) => p.playerId).filter((id) => pickedPeople.has(id))
+    await runWhileLive(surface.live, () => call('invites.send', { playerIds, ...t.target }), {
+      onSuccess: (r) => {
+        const res = r as unknown as { sent?: number; skipped?: { name: string; reason: string }[] }
+        if (res.sent) toast.success(res.sent === 1 ? IC.sentOne : IC.sentMany.replace('{n}', String(res.sent)))
+        for (const s of res.skipped ?? []) toast(IC.skipped.replace('{name}', s.name).replace('{reason}', s.reason))
+        close()
+      },
+      onError: (error) => toast.error(error instanceof Error ? error.message : 'Something went wrong.'),
+      onSettled: () => setBusy(false),
+    })
+  }
+
+  const sendableCourts = (courts ?? []).filter((c) => c.latitude != null && c.longitude != null)
+  const adults = (contacts ?? []).filter((c) => (c.target.playerId || c.target.providerId) && !c.junior)
+
+  if (!open) return null
+  return (
+        <div className="mt-2 rounded-2xl border border-emerald-pearl-jade-mint/30 bg-emerald-pearl-pure-white p-3" data-log="chat.tray">
+          {panel === 'tiles' && (
+            <div className="flex gap-2">
+              {canInvite && people.length > 0 && (
+                <button type="button" onClick={() => show('invite')} className={cn(TILE, 'flex-1')} data-log="chat.tray.invite">
+                  <Calendar className="h-6 w-6" aria-hidden /><span className="text-xs font-medium">{T.invite}</span>
+                </button>
+              )}
+              <button type="button" onClick={() => { loadCourts(); show('location') }} className={cn(TILE, 'flex-1')} data-log="chat.tray.location">
+                <MapPin className="h-6 w-6" aria-hidden /><span className="text-xs font-medium">{T.location}</span>
+              </button>
+              <button type="button" onClick={() => { loadContacts(); show('contact') }} className={cn(TILE, 'flex-1')} data-log="chat.tray.contact">
+                <SquareUser className="h-6 w-6" aria-hidden /><span className="text-xs font-medium">{T.contact}</span>
+              </button>
+            </div>
+          )}
+          {panel === 'invite' && (
+            <div>
+              <PanelHeader title={T.invite} onBack={() => show('tiles')} />
+              <ul className="max-h-[154px] overflow-y-auto">
+                {people.map((p, i) => {
+                  const on = pickedPeople.has(p.playerId)
+                  return (
+                    <li key={p.playerId}>
+                      <button type="button" onClick={() => setPickedPeople((now) => { const next = new Set(now); if (next.has(p.playerId)) next.delete(p.playerId); else next.add(p.playerId); return next })}
+                        className="flex min-h-11 w-full items-center gap-3 px-1 text-left" data-log="chat.tray.invite.person">
+                        <Avatar name={p.name} photoUrl={null} size={32} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium text-emerald-pearl-text-on-white">{p.name}</span>
+                          {(p.junior ?? (i === 0 ? false : null)) !== null && (
+                            <span className="block truncate text-xs text-emerald-pearl-readable">{(p.junior ?? false) ? T.junior : T.parent}</span>
+                          )}
+                        </span>
+                        <PickCircle on={on} />
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+              <EpButton surface="sheet" variant="primary" className="mt-2 w-full" disabled={pickedPeople.size === 0} onClick={() => { setPickedTarget(null); show('inviteTargets') }} data-log="chat.tray.invite.continue">{T.continuing}</EpButton>
+            </div>
+          )}
+          {panel === 'inviteTargets' && (
+            <div>
+              <PanelHeader title={T.invite} onBack={() => show('invite')} />
+              {targets.length ? (
+                <>
+                  <ul className="max-h-[154px] divide-y overflow-y-auto rounded-2xl border" role="radiogroup" aria-label={T.invite}>
+                    {targets.map((t) => (
+                      <li key={t.key}>
+                        <button type="button" role="radio" aria-checked={pickedTarget === t.key} onClick={() => setPickedTarget(t.key)}
+                          className={cn('flex min-h-14 w-full flex-col justify-center px-4 py-2 text-left hover:bg-gray-50', pickedTarget === t.key && 'bg-clay-50')}>
+                          <span className="text-sm font-medium">{t.title}</span>
+                          <span className="text-xs text-muted-foreground">{t.detail}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <Button className="mt-2 w-full" disabled={!pickedTarget || busy} onClick={sendInvites} data-log="chat.inviteToSend">{busy ? IC.sending : IC.send}</Button>
+                </>
+              ) : <p className="text-sm text-muted-foreground">{IC.nothing}</p>}
+            </div>
+          )}
+          {panel === 'location' && (
+            <div>
+              <PanelHeader title={T.location} onBack={() => show('tiles')} />
+              {pickedCourt && pickedCourt.latitude != null && pickedCourt.longitude != null ? (
+                <>
+                  <div className="max-h-[158px] overflow-y-auto px-4">
+                    <LocationCard lat={pickedCourt.latitude} lng={pickedCourt.longitude} label={pickedCourt.name} address={pickedCourt.address} />
+                  </div>
+                  <EpButton surface="sheet" variant="primary" className="mt-2 w-full" disabled={busy} onClick={() => void sendLocation(pickedCourt)} data-log="chat.tray.location.send">{T.send}</EpButton>
+                </>
+              ) : courts === null ? (
+                <div className="h-11" aria-busy="true" />
+              ) : sendableCourts.length === 0 ? (
+                <p className="px-1 py-2 text-sm text-emerald-pearl-readable">{T.noCourts}</p>
+              ) : (
+                <ul className="max-h-[154px] overflow-y-auto">
+                  {sendableCourts.map((c) => (
+                    <li key={c.id}>
+                      <button type="button" onClick={() => setPickedCourt(c)} className="flex min-h-11 w-full items-center gap-2 px-1 text-left" data-log="chat.tray.location.court">
+                        <MapPin className="h-4 w-4 shrink-0 text-emerald-pearl-emerald-green" aria-hidden />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium text-emerald-pearl-text-on-white">{c.name}</span>
+                          {c.address && <span className="block truncate text-xs text-emerald-pearl-readable">{c.address}</span>}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+          {panel === 'contact' && (
+            <div>
+              <PanelHeader title={T.contact} onBack={() => show('tiles')} />
+              {pickedContact ? (
+                <>
+                  <div className="max-h-[158px] overflow-y-auto px-4">
+                    <ContactCard name={pickedContact.label} roleLine={contactRoleLine(pickedContact)} viewHref={null} />
+                  </div>
+                  <EpButton surface="sheet" variant="primary" className="mt-2 w-full" disabled={busy} onClick={() => void sendContact(pickedContact)} data-log="chat.tray.contact.send">{T.send}</EpButton>
+                </>
+              ) : contacts === null ? (
+                <div className="h-11" aria-busy="true" />
+              ) : adults.length === 0 ? (
+                <p className="px-1 py-2 text-sm text-emerald-pearl-readable">{T.noContacts}</p>
+              ) : (
+                <ul className="max-h-[154px] overflow-y-auto">
+                  {adults.map((c, i) => (
+                    <li key={`${c.target.playerId ?? c.target.providerId ?? i}`}>
+                      <button type="button" onClick={() => setPickedContact(c)} className="flex min-h-11 w-full items-center gap-3 px-1 text-left" data-log="chat.tray.contact.person">
+                        <Avatar name={c.label} photoUrl={null} size={32} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium text-emerald-pearl-text-on-white">{c.label}</span>
+                          {contactRoleLine(c) && <span className="block truncate text-xs text-emerald-pearl-readable">{contactRoleLine(c)}</span>}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+  )
+}

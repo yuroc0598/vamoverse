@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { CircleUser, Info, Tent, Trophy, User, Users, Zap } from 'lucide-react'
+import { CircleUser, Info, Tent, Trophy, User, Users, CircleDot } from 'lucide-react'
 import type { CalendarKind } from '@/lib/calendar-format'
 import type { CalendarItem } from '@/server/modules/calendar/coach'
 import { cn } from '@/lib/utils'
@@ -7,7 +7,7 @@ import { EP, epButton, epChip } from '@/components/emerald/styles'
 import { bookingPath } from '@/server/modules/bookings/links'
 import { originPath, withCalendarOrigin } from '@/lib/calendar-origin'
 
-const KIND_ICON: Record<CalendarKind, typeof User> = { lesson: User, group_lesson: Users, hitting: Zap, camp: Tent, tournament: Trophy, booking: CircleUser }
+const KIND_ICON: Record<CalendarKind, typeof User> = { lesson: User, group_lesson: Users, hitting: CircleDot, camp: Tent, tournament: Trophy, booking: CircleUser }
 
 const PILL = cn(epChip({ surface: 'sheet', selected: false }), 'min-h-0 gap-1 rounded-full px-2 py-0.5 text-xs font-medium')
 

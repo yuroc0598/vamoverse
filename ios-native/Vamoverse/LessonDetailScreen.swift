@@ -191,6 +191,7 @@ private struct LessonDetailBody: View {
         }
         .navigationDestination(item: $selectedPlayer) { playerId in StudentScreen(playerId: playerId).sagePush() }
         .task(id: draft) { await autosave() }
+        .onDisappear { if LessonDetail.noteIsSavable(draft, original: past.note) { Task { await saveNow(LessonDetail.clamp(draft)) } } }
     }
 
     @ViewBuilder private func outlineButtonLabel(_ title: String, minHeight: CGFloat = 44) -> some View {
@@ -271,6 +272,20 @@ private struct LessonDetailBody: View {
             let current = draft
             past = next
             if current == text { draft = next.note ?? "" }
+        }
+    }
+
+    private func saveNow(_ text: String) async {
+        guard past.mayEdit else { return }
+        do {
+            let next = try await session.api.run(.lessonsSaveNote, LessonSaveNoteInput(sessionId: past.session.id, playerId: past.participant.playerId, note: text))
+            let current = draft
+            past = next
+            if current == text { draft = next.note ?? "" }
+        } catch {
+            guard !Task.isCancelled else { return }
+            session.handle(error)
+            toasts.error(error)
         }
     }
 
