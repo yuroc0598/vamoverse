@@ -128,8 +128,11 @@ public struct SendMessageInput: Encodable, Sendable {
     public let body: String
     public let mentions: [String]?
     public let mentionSpans: [MentionSpanInput]?
-    public init(threadId: String, body: String, mentions: [String]? = nil, mentionSpans: [MentionSpanInput]? = nil) {
+    public let location: SharedLocation?
+    public let contact: SharedContact?
+    public init(threadId: String, body: String, mentions: [String]? = nil, mentionSpans: [MentionSpanInput]? = nil, location: SharedLocation? = nil, contact: SharedContact? = nil) {
         self.threadId = threadId; self.body = body; self.mentions = mentions; self.mentionSpans = mentionSpans
+        self.location = location; self.contact = contact
     }
 }
 

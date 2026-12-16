@@ -27,11 +27,11 @@ const future = (actor: Parameters<typeof as>[0], cmd: string, input: unknown) =>
 
 const y = new Date().getUTCFullYear()
 
-async function world(opts: { waitlist?: boolean } = {}) {
+async function world(opts: { waitlist?: boolean; capacity?: number } = {}) {
   const coach = await makeProvider('Alex Rivera', { coaching: true })
   await verifySafety(coach)
   const detail = await as(coach)('events.create', {
-    title: 'Junior Development', audience: 'all', methods: ['cash'], capacity: 2,
+    title: 'Junior Development', audience: 'all', methods: ['cash'], capacity: opts.capacity ?? 2,
     schedule: { startDate: daysFromToday(14), endDate: daysFromToday(16), startTime: '09:00', endTime: '12:00' },
     refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 },
     options: [{ label: 'Whole camp', priceCents: 40000 }],
@@ -57,21 +57,23 @@ async function world(opts: { waitlist?: boolean } = {}) {
 type Row = { playerName: string; status: string; paymentStatus: string; junior: boolean; bookerName?: string | null; playerId?: string }
 const rows = (coach: Parameters<typeof as>[0], eventId: string) =>
   as(coach)('events.registrations', { eventId }) as unknown as Promise<Row[]>
-const taken = (rs: Row[]) => rs.filter((r) => !['invited', 'waitlisted', 'cancelled', 'withdrawn'].includes(r.status)).length
+const taken = (rs: Row[]) => rs.filter((r) => !['waitlisted', 'cancelled', 'withdrawn'].includes(r.status)).length
 
 describe('event details acceptance (E-frames)', () => {
-  it('E5: roster rows carry status, payment, junior and booker; taken excludes invited+waitlist', async () => {
-    const { coach, eventId, optionId } = await world()
+  it('E5: roster rows carry status, payment, junior and booker; taken includes invited, not waitlist', async () => {
+    const { coach, eventId, optionId, omar } = await world({ waitlist: false, capacity: 3 })
     const guest = await makeUser('Guest Star')
     await as(guest)('clients.join', { code: await inviteCode(coach) })
     await as(coach)('events.inviteToOption', { eventId, optionId, playerId: guest.playerId! })
+    // The invite holds the last spot: the next signup waitlists.
+    await as(omar)('events.register', { eventId, optionId, playerId: omar.playerId!, photoConsent: true, waiver: null })
     const rs = await rows(coach, eventId)
     expect(rs.find((r) => r.playerName.includes('Noah'))).toMatchObject({ junior: true, bookerName: expect.stringMatching(/Dave/) })
     expect(rs.filter((r) => r.status === 'waitlisted')).toHaveLength(1)
     expect(rs.find((r) => r.playerName.includes('Guest'))).toMatchObject({ status: 'invited' })
     const m = (((await as(coach)('events.get', { eventId })) as unknown as { options: { capacity: number }[] }).options[0].capacity)
-    expect(m).toBe(2)
-    expect(taken(rs)).toBe(2)
+    expect(m).toBe(3)
+    expect(taken(rs)).toBe(3)
   })
 
   it('E11: remove drops taken by one and the row is gone', async () => {
@@ -94,14 +96,14 @@ describe('event details acceptance (E-frames)', () => {
     expect((await rows(coach, eventId)).find((r) => r.playerName.includes('Pat'))).toMatchObject({ paymentStatus: 'paid_external' })
   })
 
-  it('E13/E14/E15: invite adds an uncounted Invited row; remind + cancel-invite withdraw it with a notice', async () => {
-    const { coach, eventId, optionId } = await world()
+  it('E13/E14/E15: invite adds a counted Invited row; remind + cancel-invite withdraw it with a notice', async () => {
+    const { coach, eventId, optionId } = await world({ waitlist: false, capacity: 3 })
     const guest = await makeUser('Guest Two')
     await as(guest)('clients.join', { code: await inviteCode(coach) })
     const invite = await as(coach)('events.inviteToOption', { eventId, optionId, playerId: guest.playerId! }) as unknown as { registrationId: string }
     const during = await rows(coach, eventId)
     expect(during.find((r) => r.playerName.includes('Guest Two'))).toMatchObject({ status: 'invited' })
-    expect(taken(during)).toBe(2)
+    expect(taken(during)).toBe(3)
     const msg = await future(coach, 'events.remindInvite', { registrationId: invite.registrationId }) as unknown as { message: string }
     expect(msg.message.length).toBeGreaterThan(0)
     const done = await future(coach, 'events.cancelInvite', { registrationId: invite.registrationId }) as unknown as { message: string }

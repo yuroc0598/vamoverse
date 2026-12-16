@@ -86,7 +86,7 @@ struct PayOptionPicker: View {
                 let on = option.method == selection
                 Button { selection = option.method } label: {
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Image(systemName: on ? "largecircle.fill.circle" : "circle")
+                        Image(systemName: on ? "checkmark.circle.fill" : "circle")
                             .foregroundStyle(on ? Color.accentColor : Color.secondary)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
@@ -495,7 +495,7 @@ struct PrepaidOptionRow: View {
     var body: some View {
         Button(action: choose) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Image(systemName: selected ? "largecircle.fill.circle" : "circle")
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(selected ? Color.accentColor : Color.secondary)
                     .accessibilityHidden(true)
                 Text(PrepaidLesson.optionLabel(left: left)).foregroundStyle(.primary)

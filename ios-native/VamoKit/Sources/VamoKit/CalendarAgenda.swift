@@ -432,8 +432,9 @@ public enum CalendarAgenda {
 
     public static let laterSpan = 21
 
-    public static func canShowLater(extraDays: Int) -> Bool {
-        extraDays + laterSpan <= 366 - span
+    public static func canShowLater(through: String, today: String) -> Bool {
+        guard let cap = CivilDate.add(today, days: rangeDays - 1) else { return true }
+        return through < cap
     }
 
     public static func monthStart(_ date: String) -> String { "\(date.prefix(7))-01" }

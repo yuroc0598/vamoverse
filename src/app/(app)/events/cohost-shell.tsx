@@ -1,6 +1,7 @@
 "use client"
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
 import { call } from '@/lib/client/api'
@@ -103,7 +104,8 @@ function PendingActions({ eventId, hostId }: { eventId: string; hostId: string }
     try {
       await call(command as 'events.removeHost', { eventId, hostId } as never)
       router.refresh()
-    } catch {
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Something went wrong. Try again.')
       setBusy(false)
     }
   }
@@ -123,6 +125,8 @@ export function CoHostList({ eventId, hosts, canManage }: { eventId: string; hos
     try {
       await call('events.removeHost', { eventId, hostId })
       router.refresh()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Something went wrong. Try again.')
     } finally {
       setRemoving(false)
     }

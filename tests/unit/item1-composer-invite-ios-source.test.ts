@@ -10,13 +10,11 @@ describe('item 1 composer invite (coach-only +)', () => {
     expect(inbox).toContain('ProviderBookEntry.label')
   })
 
-  it('composer gains a coach-only + with Invite-to-a-lesson dialog', () => {
-    expect(inbox).toContain('var canInvite = false')
-    expect(inbox).toContain('accessibilityIdentifier("conversation.invitePlus")')
-    expect(inbox).toContain('Button("Invite to a lesson") { onInvite?() }')
-    expect(inbox).toContain('canInvite: (session.account?.isProvider ?? false) && !inviteCandidates(conversation.thread).isEmpty')
-    expect(inbox).toContain('onInvite: { beginInvite(conversation.thread) }')
-    expect(inbox).toContain('Button("Cancel", role: .cancel) {}')
+  it('composer + opens the tray, Invite tile drives the player chooser', () => {
+    expect(inbox).toContain('Button { tray = .tiles } label: {')
+    expect(inbox).not.toContain('confirmationDialog("Invite"')
+    expect(inbox).toContain('ChatPlusTray(panel:')
+    expect(inbox).toContain('onInvitePlayers: { inviteTrayPlayers($0) }')
   })
 
   it('InviteSheet keeps the lesson title on single, groupTitle on multi', () => {

@@ -1,4 +1,5 @@
 import { CONNECTOR_COPY } from '@/lib/format'
+import { clientDisplayFor } from '@/server/modules/connect/display'
 import { requireOnboarded } from '@/server/auth/guards'
 import { db } from '@/server/db'
 import { computedRoles, type McpRole } from '@/server/mcp/auth'
@@ -55,10 +56,22 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
       </>
     )
   }
+  const display = clientDisplayFor(client.clientName, client.redirectUris)
+  const destHost = (() => {
+    try {
+      const uri = oauthQuery ? new URLSearchParams(oauthQuery).get('redirect_uri') : null
+      if (uri) return new URL(uri).hostname.toLowerCase()
+    } catch {
+      // fall through to the registered host
+    }
+    return display.hosts[0] ?? null
+  })()
   return (
     <>
       <h1 className="text-base font-medium">{CONNECTOR_COPY.allowTitle}</h1>
-      <p className="text-sm text-muted-foreground">{client.clientName}</p>
+      <p className="text-sm">{CONNECTOR_COPY.allowSubtitle.replace('{name}', display.name)}</p>
+      {!display.verified && <p className="text-sm font-medium text-amber-700" role="note">{CONNECTOR_COPY.unverifiedApp}</p>}
+      {destHost && <p className="text-sm text-muted-foreground">{CONNECTOR_COPY.allowSentTo.replace('{host}', destHost)}</p>}
       <ConsentForm clientId={client.clientId} offered={offered} oauthQuery={oauthQuery} role={role} />
     </>
   )

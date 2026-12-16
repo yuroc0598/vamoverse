@@ -12,17 +12,25 @@ import { OPEN_STATUSES, type BookingStatus } from '@/server/modules/bookings/sta
 import { isPerLesson } from '@/server/modules/bookings/payment-scope'
 import { orNotFound, currentVisitor } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
+import { AppError } from '@/server/errors'
 import { BookPanel } from './book-panel'
 import { cameFromFind, FIND_ORIGIN } from '@/lib/find-r4'
 import { OFFERING_NOUNS, ERROR_REASONS, ME_TABS_COPY } from '@/lib/format'
 
 async function load(id: string) {
   const actor = await currentVisitor()
-  return { actor, view: await orNotFound(runAs(actor)('sessions.view', { sessionId: id })) }
+  try {
+    return { actor, view: await orNotFound(runAs(actor)('sessions.view', { sessionId: id })), blocked: null as string | null }
+  } catch (error) {
+    if (error instanceof AppError && error.code === 'forbidden') return { actor, view: null, blocked: error.message }
+    throw error
+  }
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  const { view: { session } } = await load((await params).id)
+  const { view } = await load((await params).id).catch(() => ({ view: null }))
+  if (!view) return { title: 'Tennis lesson' }
+  const { session } = view
   const title = `${session.title} · ${session.providerName}`
   const description = `${formatDateTime(session.startsAt, session.timezone)}${session.locationName ? ` at ${session.locationName}` : ''}. Book in seconds; no app needed.`
   return { title, description, openGraph: { title, description } }
@@ -31,7 +39,19 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 export default async function SessionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ cancelled?: string; players?: string; from?: string | string[] }> }) {
   const { id } = await params
   const query = await searchParams
-  const { actor, view } = await load(id)
+  const { actor, view, blocked } = await load(id)
+  if (!view) {
+    return (
+      <section className="rounded-2xl border bg-white p-6">
+        <h1 className="text-lg font-semibold">{blocked ?? 'This lesson isn’t available.'}</h1>
+        {!actor ? (
+          <Link href={`/login?next=${encodeURIComponent(`/s/${id}`)}`} className="mt-4 block rounded-xl border bg-white p-4 text-center font-medium hover:border-clay-500">Sign in to see it</Link>
+        ) : (
+          <Link href={FIND_ORIGIN} className="mt-4 block rounded-xl border bg-white p-4 text-center font-medium hover:border-clay-500">Find a coach</Link>
+        )}
+      </section>
+    )
+  }
   const { session } = view
   const openBookings = view.bookings.filter((b) => OPEN_STATUSES.includes(b.status as BookingStatus))
   const hitting = session.kind === 'hitting'
@@ -72,7 +92,7 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
           })}
           {showPanel ? (
             <BookPanel key={hitting ? family.map((p) => p.id).join(',') : session.id} sessionId={session.id} signedIn={Boolean(actor)} family={family.map((p) => ({ id: p.id, name: p.displayName, junior: Boolean(p.guardianUserId), needsRatingOrTier: p.needsRatingOrTier, needsApproval: p.eligibility.needsApproval, blocked: eligible(p) ? null : p.eligibility.message, note: p.eligibility.eligible ? p.eligibility.message : null }))}
-              picked={query.players?.split(',').filter(Boolean) ?? []} noun={OFFERING_NOUNS[session.kind]} credits={view.credits} full={full} payOptions={session.payOptions} suggestedMethod={view.suggestedMethod} perLesson={isPerLesson(session)} />
+              picked={(typeof query.players === 'string' ? query.players : '').split(',').filter(Boolean)} noun={OFFERING_NOUNS[session.kind]} credits={view.credits} full={full} payOptions={session.payOptions} suggestedMethod={view.suggestedMethod} perLesson={isPerLesson(session)} />
           ) : !displayedBookings.length && (
             <p className="text-center text-sm text-muted-foreground">{view.busyText ?? `This ${OFFERING_NOUNS[session.kind]} is no longer open for booking.`}</p>
           )}

@@ -18,4 +18,19 @@ public enum SentConfirmCopy {
     public static func paidCaution(amount: String, coachFirst: String) -> String {
         "Only tap this after you've already sent \(amount) to \(coachFirst)."
     }
+
+    public static func signupSentTitle(amount: String, coachFirst: String) -> String {
+        "Did you send \(amount) to \(coachFirst)?"
+    }
+
+    public static let signupYes = "Yes"
+    public static let signupNotYet = "Not yet"
+
+    public static func signupSignedTold(player: String, coachFirst: String, amount: String) -> String {
+        "\(player) is signed up. We told \(coachFirst) you sent \(amount)."
+    }
+
+    public static func signupSigned(player: String) -> String {
+        "\(player) is signed up."
+    }
 }

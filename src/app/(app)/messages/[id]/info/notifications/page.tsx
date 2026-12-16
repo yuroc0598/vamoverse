@@ -11,7 +11,7 @@ export default async function NotificationsPage({ params }: { params: Promise<{ 
   const actor = await requireOnboarded()
   const run = runAs(actor)
   const { id } = await params
-  const [{ thread }, info] = await Promise.all([orNotFound(run('messages.read', { threadId: id })), run('messages.members', { threadId: id })])
+  const [{ thread }, info] = await Promise.all([orNotFound(run('messages.read', { threadId: id })), orNotFound(run('messages.members', { threadId: id }))])
   if (thread.kind === 'direct' || thread.kind === 'pair') notFound()
   return (
     <EmeraldPage title={N.title} size="default" titleSize="default" back={<EpBack href={`/messages/${thread.id}/settings`} label={THREAD_COPY.settings} />}>

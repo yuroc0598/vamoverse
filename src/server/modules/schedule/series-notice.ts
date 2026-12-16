@@ -36,7 +36,9 @@ export async function notifySeries(t: Db, sessionIds: string[], kind: string, ti
      FROM bookings b JOIN sessions s ON s.id = b.session_id LEFT JOIN players p ON p.id = b.player_id
      WHERE b.session_id = ANY($1) AND b.status IN ${OPEN_SQL} ORDER BY b.booked_by_user_id, s.starts_at, b.id`, [sessionIds])
   for (const b of bookers) {
-    await enqueue(t, { userId: b.userId, kind, title: title({ you: Boolean(b.you), name: b.name.trim().split(/\s+/)[0] || b.name, pending: b.pending, count: b.count }), body: [extra ? await extra(b.userId) : '', body].filter(Boolean).join(' '), link: bookingPath(b.bookingId), dedupeKey: `series:${tag}:${b.userId}` })
+    // A coach who changes something back and forth must re-notify: the new
+    // notice replaces the stale one instead of being dropped by the dedupe.
+    await reNotice(t, { userId: b.userId, kind, title: title({ you: Boolean(b.you), name: b.name.trim().split(/\s+/)[0] || b.name, pending: b.pending, count: b.count }), body: [extra ? await extra(b.userId) : '', body].filter(Boolean).join(' '), link: bookingPath(b.bookingId), tag })
   }
   return bookers.map((b) => b.userId)
 }
@@ -78,6 +80,12 @@ export async function namesOf(t: Db, userIds: Iterable<string>): Promise<string[
 
 export async function notifyFamilies(t: Db, families: Family[], kind: string, title: (f: Family) => string, body: (f: Family) => Promise<string>, tag: string): Promise<void> {
   for (const f of families) {
-    await enqueue(t, { userId: f.userId, kind, title: title(f), body: await body(f), link: bookingPath(f.bookingIds[0]), dedupeKey: `series:${tag}:${f.userId}` })
+    await reNotice(t, { userId: f.userId, kind, title: title(f), body: await body(f), link: bookingPath(f.bookingIds[0]), tag })
   }
+}
+
+async function reNotice(t: Db, n: { userId: string; kind: string; title: string; body: string; link: string; tag: string }): Promise<void> {
+  const dedupeKey = `series:${n.tag}:${n.userId}`
+  await t.query(`DELETE FROM notifications WHERE dedupe_key = $1`, [dedupeKey])
+  await enqueue(t, { userId: n.userId, kind: n.kind, title: n.title, body: n.body, link: n.link, dedupeKey })
 }

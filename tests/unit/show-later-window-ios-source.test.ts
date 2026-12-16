@@ -26,4 +26,11 @@ describe('Show-later renders through the fetched range (78-4)', () => {
   it('keeps the default window identical when through is absent', () => {
     expect(kit).toContain('days: days - 1 + extraDays')
   })
+
+  it('gates the row on the snapshot end, not tap count', () => {
+    expect(views).toContain('showLater: CalendarAgenda.canShowLater(through: snapshot.through, today: scope.today)')
+    expect(kit).toContain('public static func canShowLater(through: String, today: String) -> Bool')
+    expect(kit).toContain('CivilDate.add(today, days: rangeDays - 1)')
+    expect(kit).not.toContain('canShowLater(extraDays')
+  })
 })

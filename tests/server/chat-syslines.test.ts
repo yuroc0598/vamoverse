@@ -206,7 +206,7 @@ describe('sysline read surfaces', () => {
     const oldMessageKeys = new Set(['id', 'sentVia', 'mentionsMe', 'mentionSpans', 'isAnnouncement', 'kind', 'body', 'createdAt', 'mine', 'fromCoach', 'senderName', 'senderUsername', 'senderPhotoUrl', 'system', 'update', 'senderShownAs', 'senderProfile'])
     const oldUpdateKeys = new Set(['kind', 'title', 'bookingId', 'action', 'secondAction'])
     for (const m of read.messages) {
-      for (const k of Object.keys(m)) expect(oldMessageKeys.has(k) || k === 'personSpans').toBe(true)
+      for (const k of Object.keys(m)) expect(oldMessageKeys.has(k) || k === 'personSpans' || k === 'location' || k === 'contact').toBe(true)
       const u = m.update as unknown as Record<string, unknown> | null
       if (u) for (const k of Object.keys(u)) expect(oldUpdateKeys.has(k) || k === 'paymentId' || k === 'registrationId' || k === 'inviteState').toBe(true)
     }

@@ -24,7 +24,7 @@ async function camp(capacity: number, audience: 'juniors' | 'adults' = 'juniors'
 }
 
 describe('event phone invites (6.6 E13)', () => {
-  it('texts a new number, holds no seat, and converts on join', async () => {
+  it('texts a new number, holds no seat until join, and converts on join', async () => {
     const { c, eventId, optionId } = await camp(2)
     const jo = await makeUser('Jo Park')
     await as(jo)('family.addJunior', {
@@ -48,7 +48,7 @@ describe('event phone invites (6.6 E13)', () => {
     expect(joined).toMatchObject({ invitedEvents: 1 })
     const rows = await as(c)('events.registrations', { eventId }) as unknown as { status: string; playerName: string }[]
     expect(rows).toMatchObject([{ status: 'invited', playerName: 'Jay Park' }])
-    expect((await as(c)('events.get', { eventId })).options[0].seatsLeft).toBe(2)
+    expect((await as(c)('events.get', { eventId })).options[0].seatsLeft).toBe(1)
     const rej = await as(jo)('clients.join', { code: await inviteCode(c) })
     expect(rej).toMatchObject({ invitedEvents: 0 })
   })

@@ -3,6 +3,7 @@ import { db } from '@/server/db'
 import { loadActor, type Actor } from '@/server/modules/users/accounts'
 import { seed } from '../../scripts/seed-data'
 import { resetDb } from '../helpers/db'
+import { inDays } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 const byPhone = async (phone: string): Promise<Actor> => {
@@ -10,12 +11,12 @@ const byPhone = async (phone: string): Promise<Actor> => {
   return (await loadActor(db, u.id))!
 }
 
-let maya: Actor
+let alex: Actor, maya: Actor
 
 beforeAll(async () => {
   await resetDb()
   expect(await seed()).toBe(true)
-  ;[maya] = await Promise.all(['+14155550103'].map(byPhone))
+  ;[alex, maya] = await Promise.all(['+14155550101', '+14155550103'].map(byPhone))
 }, 120_000)
 
 describe('r4 persona fixtures: Maya’s prepaid lesson and clinic', () => {
@@ -26,11 +27,11 @@ describe('r4 persona fixtures: Maya’s prepaid lesson and clinic', () => {
   })
 
   it('an unbooked 60-minute credit-accepting private on the canonical series is open to Maya about a week out, and Maya has 10 prepaid lessons for it', async () => {
-    const slots = await db.query<{ id: string }>(
-      `SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id
-       WHERE o.title = 'Private lesson' AND o.kind = 'private' AND o.audience = 'all' AND o.accepts_credits AND s.status = 'scheduled'
-         AND s.ends_at - s.starts_at = interval '60 minutes' AND s.starts_at > now() + interval '6 days 12 hours' AND s.starts_at < now() + interval '13 days'
-         AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status IN ('confirmed','requested','held','invited','waitlisted','offered','attended'))`)
+    // Build 79 (79-1): no pre-created spray — the open session is authored on demand.
+    const solo = await as(alex)('offerings.create', { holidays: 'keep',
+      kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo', 'zelle'], cardTiming: 'after_session', acceptsCredits: true, audience: 'all',
+      startDate: inDays(8), startTime: '16:00', durationMinutes: 60, allowOverlap: true })
+    const slots = [{ id: solo.sessionId! }]
     expect(slots.length).toBeGreaterThan(0)
     const view = await as(maya)('sessions.view', { sessionId: slots[0].id })
     expect(view.family.map((p) => p.eligibility)).toEqual([{ eligible: true, needsApproval: false, reason: null, message: null }])

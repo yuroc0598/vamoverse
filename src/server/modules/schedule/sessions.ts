@@ -242,7 +242,7 @@ export async function managedEventDay(db: Db, providerId: string, dayId: string)
        e.pay_methods AS methods, e.capacity, d.status AS "dayStatus", d.cancel_reason AS "cancelReason",
        d.starts_at AS "startsAt", d.ends_at AS "endsAt",
        pr.user_id AS "providerUserId", pr.slug AS "providerSlug", u.display_name AS "providerName",
-       (SELECT count(*) FROM event_registrations r WHERE r.event_id = e.id AND r.status IN ('held','confirmed','offered'))::int AS taken
+       (SELECT count(*) FROM event_registrations r WHERE r.event_id = e.id AND r.status IN ('held','confirmed','offered','invited'))::int AS taken
      FROM event_days d JOIN events e ON e.id = d.event_id
      JOIN providers pr ON pr.id = e.creator_provider_id JOIN users u ON u.id = pr.user_id
      LEFT JOIN courts c ON c.id = e.court_id

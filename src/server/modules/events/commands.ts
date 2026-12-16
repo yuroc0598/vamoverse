@@ -3,7 +3,7 @@ import { requireCanTakeBookings } from '../providers/setup'
 import { requireNotBlocked, providerUserId, requirePairBookable, providerDisplayName } from '../clients/blocks'
 import { phoneInviteAllowed } from '../discovery/players'
 import { reportV3Enabled } from '../app/commands'
-import { closeCheckouts } from '../payments/core'
+import { cancelOpenCheckouts, closeCheckouts, expireCheckouts } from '../payments/core'
 import { z } from 'zod'
 import { PAY_METHODS, SENT_METHODS } from '@/lib/pay-methods'
 import { getPayHow } from '../payments/payhow'
@@ -550,7 +550,7 @@ export const eventCommands = {
   }),
 
   'events.rosterSummary': command({
-    summary: 'Spots summary for the roster header (hosts): taken excludes invites, waitlist is separate.',
+    summary: 'Spots summary for the roster header (hosts): taken includes invites, waitlist is separate.',
     access: 'user',
     mutates: false,
     input: z.object({ eventId: z.string(), optionId: z.string().optional() }),
@@ -627,7 +627,12 @@ export const eventCommands = {
     run: async ({ actor, db }, { registrationId, reason }) => {
       const reg = await requireRegistration(db, registrationId)
       const { event, perms } = await requirePerms(db, actor, reg.eventId, 'canWithdraw')
-      await tx((t) => withdrawRegistration(t, registrationId, actor.userId, reason))
+      const pages = await tx(async (t) => {
+        const pages = await cancelOpenCheckouts(t, { registrationId })
+        await withdrawRegistration(t, registrationId, actor.userId, reason)
+        return pages
+      })
+      await expireCheckouts(pages)
       return (await listRegistrations(db, event, { canManageMoney: perms.canManageMoney, canMove: perms.canMove, canWithdraw: perms.canWithdraw, canAttendance: perms.canAttendance, canRunDraw: perms.canRunDraw })).find((r) => r.registrationId === registrationId)!
     },
   }),
@@ -669,7 +674,12 @@ export const eventCommands = {
     run: async ({ actor, db }, { registrationId, method }) => {
       const reg = await requireRegistration(db, registrationId)
       await requirePerms(db, actor, reg.eventId, 'canManageMoney')
-      await tx((t) => settleOutside(t, registrationId, 'paid', method ?? null))
+      const pages = await tx(async (t) => {
+        const pages = await cancelOpenCheckouts(t, { registrationId })
+        await settleOutside(t, registrationId, 'paid', method ?? null)
+        return pages
+      })
+      await expireCheckouts(pages)
       await closeCheckouts(db, { registrationId })
       return { ...(await registrationView(db, registrationId)), message: MARK_PAID_COPY.done, undoLabel: MARK_PAID_COPY.undo, undoUntil: new Date(Date.now() + UNDO_MINUTES * 60_000) }
     },

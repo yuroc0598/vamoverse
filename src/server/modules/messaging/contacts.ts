@@ -11,7 +11,7 @@ type Target = { providerId: string } | { playerId: string } | { userId: string }
 
 export interface ContactDisplay { area: string | null; ntrp: number | null; utr: number | null; roleLabel: PickerRoleLabel | null }
 
-interface Contact extends ContactDisplay { label: string; username: string; target: Target }
+interface Contact extends ContactDisplay { label: string; username: string; target: Target; junior: boolean }
 
 interface Found extends ContactDisplay { name: string; username: string; playerId: string | null; target: Target }
 
@@ -22,7 +22,7 @@ async function coachesOf(db: Db, actor: Actor): Promise<Contact[]> {
      WHERE c.status = 'active' AND p.removed_at IS NULL AND (p.user_id = $1 OR p.guardian_user_id = $1) AND pr.user_id <> $1
        AND NOT EXISTS (SELECT 1 FROM provider_blocks bl WHERE bl.provider_id = pr.id AND bl.user_id = $1)
      ORDER BY name, pr.id`, [actor.userId])
-  return rows.map((r) => ({ label: r.name, username: r.username, target: { providerId: r.providerId }, area: r.area, ntrp: null, utr: null, roleLabel: 'Coach' as PickerRoleLabel }))
+  return rows.map((r) => ({ label: r.name, username: r.username, target: { providerId: r.providerId }, area: r.area, ntrp: null, utr: null, roleLabel: 'Coach' as PickerRoleLabel, junior: false }))
 }
 
 async function familiesOf(db: Db, providerId: string): Promise<(Contact & { names: string[]; firstPlayerId: string })[]> {
@@ -44,6 +44,11 @@ async function familiesOf(db: Db, providerId: string): Promise<(Contact & { name
     username: r.username, target: { playerId: r.ids[0] }, names: [r.contactName, r.username, ...r.names], firstPlayerId: r.ids[0],
     area: r.area, ...(first ? pickerRatingNumbers({ ntrp: first.ntrp, utrSingles: first.utrSingles }) : { ntrp: null, utr: null }),
     roleLabel: (r.hasJunior ? 'Student' : 'Player') as PickerRoleLabel,
+    // Adults sort first, so ids[0] is a junior only for junior-only families.
+    // A junior target can still start a chat (the family), but it can never
+    // be shared as a contact card: contact sends refuse it. Clients filter
+    // junior entries out of share pickers.
+    junior: first?.junior ?? true,
     }
   })
 }
@@ -61,7 +66,7 @@ async function othersOf(db: Db, actor: Actor): Promise<Contact[]> {
      ORDER BY u.display_name, u.id`, [actor.userId])
   return rows.map((r) => ({
     label: r.name, username: r.username, target: { userId: r.userId },
-    area: r.area, ...pickerRatingNumbers({ ntrp: r.selfNtrp, utrSingles: r.selfUtrSingles }), roleLabel: r.roleLabel,
+    area: r.area, ...pickerRatingNumbers({ ntrp: r.selfNtrp, utrSingles: r.selfUtrSingles }), roleLabel: r.roleLabel, junior: false,
   }))
 }
 
@@ -69,13 +74,13 @@ export async function listContacts(db: Db, actor: Actor): Promise<{ coaches: Con
   const coaches = await coachesOf(db, actor)
   const others = await othersOf(db, actor)
   if (!actor.providerId) return { coaches, students: [], others }
-  return { coaches, students: (await familiesOf(db, actor.providerId)).map(({ label, username, target, area, ntrp, utr, roleLabel }) => ({ label, username, target, area, ntrp, utr, roleLabel })), others }
+  return { coaches, students: (await familiesOf(db, actor.providerId)).map(({ label, username, target, area, ntrp, utr, roleLabel, junior }) => ({ label, username, target, area, ntrp, utr, roleLabel, junior })), others }
 }
 
 export async function searchChat(db: Db, actor: Actor, q: string): Promise<{ threads: Thread[]; people: Found[] }> {
   const needle = q.trim().replace(/^@/, '').toLowerCase()
   const has = (text: string) => text.toLowerCase().includes(needle)
-  const threads = (await listThreads(db, actor)).filter((t) => has(t.title) || (t.username !== null && has(t.username)))
+  const threads = (await listThreads(db, actor, undefined, { includeArchived: true })).filter((t) => has(t.title) || (t.username !== null && has(t.username)))
   const people: Found[] = (await coachesOf(db, actor)).filter((c) => has(c.label) || has(c.username)).map((c) => ({ name: c.label, username: c.username, playerId: null, target: c.target, area: c.area, ntrp: c.ntrp, utr: c.utr, roleLabel: c.roleLabel }))
   if (actor.providerId) {
     for (const f of await familiesOf(db, actor.providerId)) {

@@ -182,6 +182,11 @@ struct CalendarAgendaTests {
         #expect(days.map(\.date) == ["2026-11-30", "2026-12-30"])
     }
 
+    @Test func showLaterGatesOnThroughNotTapCount() {
+        #expect(CalendarAgenda.canShowLater(through: "2026-12-20", today: "2026-11-30"))
+        #expect(!CalendarAgenda.canShowLater(through: "2027-11-30", today: "2026-11-30"))
+    }
+
     @Test func aSingleChipIsNeverShownBecauseOneChoiceIsNotAFilter() {
         let one = CalendarAgendaScope(Self.list(chips: #"[{"key":"all","label":"All","color":null}]"#, items: []), viewer: "u")
         #expect(one.chips.isEmpty)

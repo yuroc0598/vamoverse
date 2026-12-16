@@ -48,6 +48,7 @@ struct PackPaySheet: View {
     @State private var busy = false
     @State private var failed = false
     @State private var confirmingSent = false
+    @State private var pendingSignup: Registered?
     @State private var showingVenmoQr = false
 
     init(source: PaySheetSource, paid: @MainActor @escaping () async -> Void, checkout: @MainActor @escaping (URL) -> Void, onSignup: ((Registered) -> Void)? = nil) {
@@ -84,11 +85,20 @@ struct PackPaySheet: View {
                             .disabled(busy || method == nil)
                             .frame(maxWidth: .infinity)
                             .accessibilityIdentifier("packs.pay.confirm")
-                            .confirmationDialog(SentConfirmCopy.title, isPresented: $confirmingSent, titleVisibility: .visible) {
-                                Button(SentConfirmCopy.confirm) { Task { guard let method else { return }; await payConfirmed(method: method) } }
-                                Button(SentConfirmCopy.back, role: .cancel) {}
+                            .confirmationDialog(pendingSignup == nil ? SentConfirmCopy.title : SentConfirmCopy.signupSentTitle(amount: VamoFormat.money(chosen?.priceCents ?? quote.amountCents), coachFirst: quote.payeeFirst), isPresented: $confirmingSent, titleVisibility: .visible) {
+                                if pendingSignup != nil {
+                                    Button(SentConfirmCopy.signupYes) { Task { await signupSentYes() } }
+                                    Button(SentConfirmCopy.signupNotYet, role: .cancel) { Task { await signupSentNotYet() } }
+                                } else {
+                                    Button(SentConfirmCopy.confirm) { Task { guard let method else { return }; await payConfirmed(method: method) } }
+                                    Button(SentConfirmCopy.back, role: .cancel) {}
+                                }
                             } message: {
-                                Text(SentConfirmCopy.message(amount: VamoFormat.money(abs(quote.amountCents)), coachName: quote.payeeFirst))
+                                if pendingSignup == nil {
+                                    Text(SentConfirmCopy.message(amount: VamoFormat.money(abs(quote.amountCents)), coachName: quote.payeeFirst))
+                                } else {
+                                    Text(SentConfirmCopy.message(amount: VamoFormat.money(chosen?.priceCents ?? quote.amountCents), coachName: quote.payeeFirst))
+                                }
                             }
                     } else if failed {
                         Text("Something went wrong").font(.headline)
@@ -267,6 +277,37 @@ struct PackPaySheet: View {
         return false
     }
 
+    private var signupNeedsSentConfirm: Bool {
+        if case .signup = source, let method, method != "card", method != "cash" { return true }
+        return false
+    }
+
+    private func signupSentYes() async {
+        guard let pending = pendingSignup, let method else { return }
+        pendingSignup = nil
+        busy = true
+        defer { busy = false }
+        do throws(APIError) {
+            if let order = pending.order {
+                _ = try await session.api.run(.ordersMarkSent, OrderMarkSentInput(orderId: order.id, method: method))
+            } else {
+                for registration in pending.registrations {
+                    _ = try await session.api.run(.eventsMarkSent, EventMarkSentInput(registrationId: registration.id, token: nil, method: method))
+                }
+            }
+            await success(SentConfirmCopy.signupSignedTold(player: pending.registrations.first?.playerName ?? "", coachFirst: quote?.payeeFirst ?? "", amount: VamoFormat.money(chosen?.priceCents ?? quote?.amountCents ?? 0)))
+        } catch {
+            session.handle(error)
+            toasts.error(error)
+        }
+    }
+
+    private func signupSentNotYet() async {
+        guard let pending = pendingSignup else { return }
+        pendingSignup = nil
+        await success(pending.message ?? SentConfirmCopy.signupSigned(player: pending.registrations.first?.playerName ?? ""))
+    }
+
     private func payConfirmed(method: PayMethod) async {
         busy = true
         defer { busy = false }
@@ -305,12 +346,17 @@ struct PackPaySheet: View {
             case .signup(let pay):
                 let base = pay.input
                 let result = try await session.api.run(.eventsRegister, RegisterInput(eventId: base.eventId, requestId: base.requestId, method: method, photoConsent: base.photoConsent, waiver: base.waiver, entries: base.entries))
-                dismiss()
                 if let signup = onSignup {
+                    dismiss()
                     signup(result)
                 } else if let url = result.checkoutUrl {
+                    dismiss()
                     checkout(url)
+                } else if signupNeedsSentConfirm {
+                    pendingSignup = result
+                    confirmingSent = true
                 } else {
+                    dismiss()
                     await success(PackPay.doneMessage(method: method, coachFirst: quote?.payeeFirst ?? "", amountCents: chosen?.priceCents ?? quote?.amountCents ?? 0, serverMessage: result.message))
                 }
             }

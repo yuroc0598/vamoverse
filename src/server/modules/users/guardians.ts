@@ -6,6 +6,7 @@ import { newId } from '../../ids'
 import { gender, isoDate, personName } from '../../schemas'
 import type { Actor } from './accounts'
 import { declineInvite } from '../bookings/engine'
+import { expireCheckouts } from '../payments/core'
 import { ERROR_REASONS, KID_COPY } from '@/lib/format'
 import { tombstonePlayerGroups } from './first-join'
 import { ageOn, getPlayer, levelInput, requireManagedPlayer, resolveLevel, SETTLING_SQL, UPCOMING_COUNT_SQL, type Player } from './players'
@@ -69,7 +70,7 @@ export async function addJunior(db: Db, actor: Actor, input: NewJunior, ip: stri
 export async function removeJunior(db: Db, actor: Actor, playerId: string): Promise<void> {
   const player = await requireManagedPlayer(db, actor, playerId)
   if (!player.guardianUserId) throw fail.badRequest('You can only remove juniors you manage.')
-  await tx(async (t) => {
+  const pages = await tx(async (t) => {
     await t.query(`SELECT 1 FROM players WHERE id = $1 FOR UPDATE`, [playerId])
     const { n, settling } = (await maybeOne<{ n: number; settling: boolean }>(t, `SELECT ${UPCOMING_COUNT_SQL('$1')} AS n, ${SETTLING_SQL('$1')} AS settling`, [playerId]))!
     const name = player.displayName.trim().split(/\s+/)[0]
@@ -80,12 +81,15 @@ export async function removeJunior(db: Db, actor: Actor, playerId: string): Prom
     }
     if (settling) throw fail.conflict(KID_COPY.settling, { reason: 'kid_payments_settling', title })
     const invites = await t.query<{ id: string }>(`SELECT id FROM bookings WHERE player_id = $1 AND status = 'invited' ORDER BY created_at`, [playerId])
-    for (const { id } of invites) await declineInvite(t, id, true)
+    const collected: string[] = []
+    for (const { id } of invites) collected.push(...(await declineInvite(t, id, true)).pages)
     await t.query(`UPDATE players SET removed_at = now(), avatar_url = NULL, updated_at = now() WHERE id = $1`, [playerId])
     await t.query(`DELETE FROM photos WHERE player_id = $1`, [playerId])
     await tombstonePlayerGroups(t, playerId)
     await t.query(`DELETE FROM student_group_members WHERE player_id = $1`, [playerId])
+    return collected
   })
+  await expireCheckouts(pages)
 }
 
 export async function getConsent(db: Db, playerId: string): Promise<Consent | null> {

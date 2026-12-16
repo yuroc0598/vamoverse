@@ -38,7 +38,7 @@ import { getOrder, MAX_ORDER_PLAYERS } from '../payments/orders'
 import { newId } from '../../ids'
 import { confirmedManyText, payingText, spanText } from './series-span'
 import { seriesBookingIds, suggestedMethod } from './invite-texts'
-import { closeCheckouts, expireCheckouts } from '../payments/core'
+import { cancelOpenCheckouts, closeCheckouts, expireCheckouts } from '../payments/core'
 import { checkEligibility } from './eligibility'
 import { bookingAccess, getBookingDetail, listMyBookings, listRoster } from './queries'
 import { bookFamily } from './family'
@@ -404,7 +404,9 @@ export const bookingCommands = {
     input: z.object({ bookingId: z.string(), token: tokenField, allInSeries: z.boolean().default(false) }),
     run: async ({ actor, db }, { bookingId, token, allInSeries }) => {
       await requirePlayerSide(db, actor, bookingId, token, 'decline')
-      return tx((t) => (allInSeries ? declineInviteSeries(t, bookingId) : declineInvite(t, bookingId)))
+      const { booking, pages } = await tx((t) => (allInSeries ? declineInviteSeries(t, bookingId) : declineInvite(t, bookingId)))
+      await expireCheckouts(pages)
+      return booking
     },
   }),
 
@@ -554,7 +556,11 @@ export const bookingCommands = {
     access: 'provider', mutates: true,
     input: z.object({ bookingId: z.string(), method: z.enum(['cash', 'venmo', 'zelle']).nullish() }),
     run: async ({ actor, db }, { bookingId, method }) => {
-      const booking = await tx((t) => markPaidExternally(t, actor.providerId, bookingId, method ?? null))
+      const { booking, pages } = await tx(async (t) => {
+        const pages = await cancelOpenCheckouts(t, { bookingId })
+        return { booking: await markPaidExternally(t, actor.providerId, bookingId, method ?? null), pages }
+      })
+      await expireCheckouts(pages)
       await closeCheckouts(db, { bookingId })
       return { ...booking, message: MARK_PAID_COPY.done, undoLabel: MARK_PAID_COPY.undo, undoUntil: new Date(Date.now() + UNDO_MINUTES * 60_000) }
     },

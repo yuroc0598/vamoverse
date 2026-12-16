@@ -52,7 +52,7 @@ export default async function ThreadInfoPage({ params }: { params: Promise<{ id:
   const actor = await requireOnboarded()
   const run = runAs(actor)
   const { id } = await params
-  const [{ thread }, info] = await Promise.all([orNotFound(run('messages.read', { threadId: id })), run('messages.members', { threadId: id })])
+  const [{ thread }, info] = await Promise.all([orNotFound(run('messages.read', { threadId: id })), orNotFound(run('messages.members', { threadId: id }))])
   const group = thread.kind !== 'direct' && thread.kind !== 'pair'
   const adultThread = isAdultGroup(thread.kind)
   const details = group && !adultThread ? await run('messages.groupDetails', { threadId: id }).catch(() => null) : null

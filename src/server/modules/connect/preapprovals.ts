@@ -157,6 +157,19 @@ export async function deletePreapprovals(db: Db, userId: string, family?: Preapp
   )
 }
 
+/** Reserved assistant names: only a client whose every redirect host is a
+ *  family host (claude.ai / chatgpt.com) may use them. Anything else calling
+ *  itself Claude/ChatGPT (or close variants) is refused at registration. */
+export const RESERVED_CLIENT_NAME_RE = /claude|anthropic|chatgpt|openai/i
+
+const FAMILY_HOST_SET = new Set(['claude.ai', 'chatgpt.com'])
+
+export function clientNameAllowed(name: string | null | undefined, redirectUris: unknown): boolean {
+  if (!name || !RESERVED_CLIENT_NAME_RE.test(name.trim())) return true
+  if (!Array.isArray(redirectUris) || !redirectUris.length) return false
+  return redirectUris.every((u) => typeof u === 'string' && FAMILY_HOST_SET.has(hostOf(u) ?? ''))
+}
+
 /** Map a grant clientId to its pre-approval family via registered redirect host.
  *  With no oauthClient row (fresh lanes ship an empty table), a family-named
  *  grant id maps to its own family so Disconnect stays scoped instead of

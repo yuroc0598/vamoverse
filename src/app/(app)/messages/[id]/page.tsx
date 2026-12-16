@@ -63,6 +63,8 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
   }))
   const coachTools = thread.bookThemIn && actor.providerId
   const targets = coachTools ? await inviteTargets(actor as ProviderActor) : []
+  const juniors = coachTools ? new Map((await run('clients.list', {}).catch(() => []) as { playerId: string; junior: boolean }[]).map((c) => [c.playerId, c.junior])) : new Map<string, boolean>()
+  const people = thread.people.map((p) => ({ ...p, junior: juniors.get(p.playerId) ?? null }))
   const directTap = resolveTap({ shownAs: thread.peer?.shownAs, profile: thread.blocked ? null : thread.peer?.profile, name: thread.peer?.label ?? thread.title, from: `/messages/${thread.id}` })
   const header = group ? (
     <div data-ep-header className={cn(EP.hero, 'flex items-center gap-2 px-4 pb-[13px] pt-[calc(8px+env(safe-area-inset-top))]')}>
@@ -95,7 +97,8 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
         {group && <PinBar timeZone={zone} />}
         <Conversation threadId={thread.id} chatBoundary={chatBoundary} group={group} zone={zone} jump={jumped ? { anchorId: jumped.anchorId } : null} initialDraft={draft?.slice(0, 2000) ?? ''}
           cantSend={thread.cantSend} coachView={thread.coach} replyPrivately={thread.replyPrivately ? { providerId: thread.replyPrivately.providerId, coach: thread.replyPrivately.coach.split(' ')[0] } : null}
-          initial={messages.map((m) => ({ id: m.id, kind: m.kind, senderName: m.senderName, senderPhotoUrl: m.senderPhotoUrl, body: m.body, createdAt: new Date(m.createdAt).toISOString(), mine: m.mine, fromCoach: m.fromCoach, senderShownAs: m.senderShownAs, senderProfile: m.senderProfile, updateAction: m.update?.action ?? null, update: m.update ? { kind: m.update.kind, title: m.update.title, bookingId: m.update.bookingId, registrationId: m.update.registrationId, inviteState: ((m.update as { inviteState?: InviteState | null }).inviteState ?? null) as InviteState | null, card: inviteCards.get(m.id) ?? null } : null, mentionSpans: projectedSpans(m), ...(m.isAnnouncement ? { isAnnouncement: true as const } : {}) }))} />
+          canInvite={Boolean(coachTools)} people={people} targets={targets}
+          initial={messages.map((m) => ({ id: m.id, kind: m.kind, senderName: m.senderName, senderPhotoUrl: m.senderPhotoUrl, body: m.body, createdAt: new Date(m.createdAt).toISOString(), mine: m.mine, fromCoach: m.fromCoach, senderShownAs: m.senderShownAs, senderProfile: m.senderProfile, updateAction: m.update?.action ?? null, update: m.update ? { kind: m.update.kind, title: m.update.title, bookingId: m.update.bookingId, registrationId: m.update.registrationId, inviteState: ((m.update as { inviteState?: InviteState | null }).inviteState ?? null) as InviteState | null, card: inviteCards.get(m.id) ?? null } : null, location: (m as { location?: { lat: number; lng: number; label?: string | null } | null }).location ?? null, contact: (m as { contact?: { name?: string | null; viewHref?: string | null } | null }).contact ?? null, mentionSpans: projectedSpans(m), ...(m.isAnnouncement ? { isAnnouncement: true as const } : {}) }))} />
         </div>
       </ThreadSurface>
       </PinsProvider>

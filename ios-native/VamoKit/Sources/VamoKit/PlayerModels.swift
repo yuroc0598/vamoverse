@@ -448,9 +448,10 @@ public struct Conversation: Decodable, Sendable, Equatable {
         public let viewerRegistrationId: String?
         public let pairBlocked: Bool?
         public let needsAction: Bool?
+        public let people: [ThreadPerson]
         public var displayTitle: String { kind == "offering" ? "👥 \(title)" : title }
 
-        public init(id: String, title: String, kind: String, subtitle: String? = nil, muted: Bool? = nil, coach: Bool? = nil, cantSend: String? = nil, peer: ChatPeer? = nil, notify: NotifySetting? = nil, canBlock: Bool? = nil, iBlocked: Bool? = nil, mode: String? = nil, username: String? = nil, admin: Bool? = nil, nextOccurrenceSessionId: String? = nil, viewerBookingId: String? = nil, viewerRegistrationId: String? = nil, pairBlocked: Bool? = nil, needsAction: Bool? = nil) {
+        public init(id: String, title: String, kind: String, subtitle: String? = nil, muted: Bool? = nil, coach: Bool? = nil, cantSend: String? = nil, peer: ChatPeer? = nil, notify: NotifySetting? = nil, canBlock: Bool? = nil, iBlocked: Bool? = nil, mode: String? = nil, username: String? = nil, admin: Bool? = nil, nextOccurrenceSessionId: String? = nil, viewerBookingId: String? = nil, viewerRegistrationId: String? = nil, pairBlocked: Bool? = nil, needsAction: Bool? = nil, people: [ThreadPerson] = []) {
             self.mode = mode
             self.admin = admin
             self.id = id; self.title = title; self.kind = kind; self.subtitle = subtitle; self.muted = muted; self.coach = coach; self.cantSend = cantSend; self.peer = peer; self.notify = notify; self.canBlock = canBlock; self.iBlocked = iBlocked; self.username = username
@@ -459,14 +460,15 @@ public struct Conversation: Decodable, Sendable, Equatable {
             self.viewerRegistrationId = viewerRegistrationId
             self.needsAction = needsAction
             self.pairBlocked = pairBlocked
+            self.people = people
         }
 
         public func keepingCapabilities(of known: Thread?) -> Thread {
             guard let known, known.id == id else { return self }
-            return Thread(id: id, title: title, kind: kind, subtitle: subtitle, muted: muted, coach: coach ?? known.coach, cantSend: cantSend, peer: peer ?? known.peer, notify: notify, canBlock: canBlock ?? known.canBlock, iBlocked: iBlocked ?? known.iBlocked, mode: mode, username: username, admin: admin, nextOccurrenceSessionId: nextOccurrenceSessionId ?? known.nextOccurrenceSessionId, viewerBookingId: viewerBookingId ?? known.viewerBookingId, viewerRegistrationId: viewerRegistrationId ?? known.viewerRegistrationId, pairBlocked: pairBlocked ?? known.pairBlocked, needsAction: needsAction ?? known.needsAction)
+            return Thread(id: id, title: title, kind: kind, subtitle: subtitle, muted: muted, coach: coach ?? known.coach, cantSend: cantSend, peer: peer ?? known.peer, notify: notify, canBlock: canBlock ?? known.canBlock, iBlocked: iBlocked ?? known.iBlocked, mode: mode, username: username, admin: admin, nextOccurrenceSessionId: nextOccurrenceSessionId ?? known.nextOccurrenceSessionId, viewerBookingId: viewerBookingId ?? known.viewerBookingId, viewerRegistrationId: viewerRegistrationId ?? known.viewerRegistrationId, pairBlocked: pairBlocked ?? known.pairBlocked, needsAction: needsAction ?? known.needsAction, people: people.isEmpty ? known.people : people)
         }
 
-        private enum Keys: String, CodingKey { case id, title, kind, subtitle, muted, coach, cantSend, peer, canBlock, iBlocked, mode, username, admin, nextOccurrenceSessionId, viewerBookingId, viewerRegistrationId, pairBlocked, needsAction }
+        private enum Keys: String, CodingKey { case id, title, kind, subtitle, muted, coach, cantSend, peer, canBlock, iBlocked, mode, username, admin, nextOccurrenceSessionId, viewerBookingId, viewerRegistrationId, pairBlocked, needsAction, people }
 
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: Keys.self)
@@ -487,6 +489,7 @@ public struct Conversation: Decodable, Sendable, Equatable {
             viewerRegistrationId = (try? c.decodeIfPresent(String.self, forKey: .viewerRegistrationId)) ?? nil
             pairBlocked = (try? c.decodeIfPresent(Bool.self, forKey: .pairBlocked)) ?? nil
             needsAction = (try? c.decodeIfPresent(Bool.self, forKey: .needsAction)) ?? nil
+            people = (try? c.decodeIfPresent([ThreadPerson].self, forKey: .people)) ?? []
             notify = try? NotifySetting(from: decoder)
             let rawMode = (try? c.decodeIfPresent(String.self, forKey: .mode)) ?? nil
             mode = rawMode == "chat" || rawMode == "announcement" ? rawMode : nil
@@ -512,6 +515,19 @@ public enum ChatProfileTarget: Sendable, Equatable {
     case person(playerId: String)
 }
 
+public struct ThreadPerson: Codable, Sendable, Equatable, Identifiable {
+    public let playerId: String
+    public let name: String
+    public var id: String { playerId }
+    public init(playerId: String, name: String) { self.playerId = playerId; self.name = name }
+    private enum Keys: String, CodingKey { case playerId, name }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        playerId = (try? c.decode(String.self, forKey: .playerId)) ?? ""
+        name = (try? c.decode(String.self, forKey: .name)) ?? ""
+    }
+}
+
 public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
     public let id: String
     public let senderName: String
@@ -534,6 +550,8 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
     public let sentViaAgent: String?
     public let personSpans: [PersonSpan]
     public let paymentId: String?
+    public let location: SharedLocation?
+    public let contact: SharedContact?
 
     public var displayText: AttributedString { MentionText.attributed(body: body, spans: mentionSpans) }
     public var displayString: String { MentionText.plain(body: body, spans: mentionSpans) }
@@ -541,7 +559,7 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
     public init(id: String, senderName: String, body: String, createdAt: Date, mine: Bool, kind: String? = nil, senderPhotoUrl: String? = nil,
                 senderShownAs: ChatShownAs? = nil, senderProfile: ChatProfileTarget? = nil, mentionSpans: [MentionSpan]? = nil, isAnnouncement: Bool = false,
                 updateKind: String? = nil, updateTitle: String? = nil, updateAction: UpdateAction? = nil, secondAction: UpdateAction? = nil,
-                updateBookingId: String? = nil, updateInviteState: String? = nil, updateRegistrationId: String? = nil, sentViaAgent: String? = nil, personSpans: [PersonSpan] = [], paymentId: String? = nil) {
+                updateBookingId: String? = nil, updateInviteState: String? = nil, updateRegistrationId: String? = nil, sentViaAgent: String? = nil, personSpans: [PersonSpan] = [], paymentId: String? = nil, location: SharedLocation? = nil, contact: SharedContact? = nil) {
         self.id = id; self.senderName = senderName; self.body = body; self.createdAt = createdAt; self.mine = mine; self.kind = kind
         self.senderPhotoUrl = senderPhotoUrl; self.senderShownAs = senderShownAs; self.senderProfile = senderProfile
         self.mentionSpans = MentionText.isTextKind(kind) ? MentionText.validated(mentionSpans, in: body) : nil
@@ -553,9 +571,11 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
         self.sentViaAgent = sentViaAgent
         self.personSpans = personSpans
         self.paymentId = paymentId
+        self.location = location
+        self.contact = contact
     }
 
-    private enum Keys: String, CodingKey { case id, senderName, body, createdAt, mine, kind, senderPhotoUrl, senderShownAs, senderProfile, mentionSpans, isAnnouncement, update, sentVia, personSpans }
+    private enum Keys: String, CodingKey { case id, senderName, body, createdAt, mine, kind, senderPhotoUrl, senderShownAs, senderProfile, mentionSpans, isAnnouncement, update, sentVia, personSpans, location, contact }
 
     private struct UpdateMeta: Decodable {
         let kind: String?
@@ -634,7 +654,51 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
         paymentId = kind == "system" ? meta?.paymentId : nil
         let topSpans = (try? c.decodeIfPresent([PersonSpan].self, forKey: .personSpans)) ?? nil
         personSpans = topSpans ?? meta?.personSpans ?? []
+        location = (try? c.decodeIfPresent(SharedLocation.self, forKey: .location)) ?? nil
+        contact = (try? c.decodeIfPresent(SharedContact.self, forKey: .contact)) ?? nil
     }
+}
+
+public struct SharedLocation: Codable, Sendable, Equatable {
+    public let lat: Double
+    public let lng: Double
+    public let label: String?
+    public init(lat: Double, lng: Double, label: String? = nil) { self.lat = lat; self.lng = lng; self.label = label }
+    private enum Keys: String, CodingKey { case lat, lng, label }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        guard let lat = try? c.decode(Double.self, forKey: .lat), let lng = try? c.decode(Double.self, forKey: .lng) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "location needs lat/lng"))
+        }
+        self.lat = lat; self.lng = lng
+        label = try? c.decodeIfPresent(String.self, forKey: .label)
+    }
+}
+
+public struct SharedContact: Codable, Sendable, Equatable {
+    public let playerId: String?
+    public let providerId: String?
+    public let name: String?
+    public let slug: String?
+    public let username: String?
+    public let viewHref: String?
+    public init(playerId: String? = nil, providerId: String? = nil, name: String? = nil) { self.playerId = playerId; self.providerId = providerId; self.name = name; self.slug = nil; self.username = nil; self.viewHref = nil }
+    private enum Keys: String, CodingKey { case playerId, providerId, name, slug, username, viewHref }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        playerId = try c.decodeIfPresent(String.self, forKey: .playerId)
+        providerId = try c.decodeIfPresent(String.self, forKey: .providerId)
+        name = try c.decodeIfPresent(String.self, forKey: .name)
+        slug = try c.decodeIfPresent(String.self, forKey: .slug)
+        username = try c.decodeIfPresent(String.self, forKey: .username)
+        viewHref = try c.decodeIfPresent(String.self, forKey: .viewHref)
+    }
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: SendKeys.self)
+        try c.encodeIfPresent(playerId, forKey: .playerId)
+        try c.encodeIfPresent(providerId, forKey: .providerId)
+    }
+    private enum SendKeys: String, CodingKey { case playerId, providerId }
 }
 
 public struct Ignored: Decodable, Sendable, Equatable {

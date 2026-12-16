@@ -299,10 +299,11 @@ public struct ChatContact: Decodable, Sendable, Equatable, Identifiable {
     public let utr: Double?
     public let roleLabel: String?
     public let target: ChatTarget
+    public let junior: Bool?
     public var id: String { username }
     public var start: StartThreadInput? { target.start }
 
-    private enum Keys: String, CodingKey { case label, username, area, ntrp, utr, roleLabel, target }
+    private enum Keys: String, CodingKey { case label, username, area, ntrp, utr, roleLabel, target, junior }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
@@ -313,6 +314,13 @@ public struct ChatContact: Decodable, Sendable, Equatable, Identifiable {
         utr = PlayerPickerModel.decodeNtrp(c, forKey: .utr)
         roleLabel = try c.decodeIfPresent(String.self, forKey: .roleLabel)
         target = try c.decode(ChatTarget.self, forKey: .target)
+        junior = try c.decodeIfPresent(Bool.self, forKey: .junior)
+    }
+}
+
+public enum ShareContacts {
+    public static func shareable(_ contacts: ChatContacts) -> [ChatContact] {
+        (contacts.coaches + contacts.students).filter { $0.junior != true }
     }
 }
 
@@ -348,7 +356,7 @@ public enum ChatPlusItem: Sendable, Equatable {
 
     public var systemImage: String {
         switch self {
-        case .newMessage: "bubble.left"
+        case .newMessage: "message"
         case .newGroup: "person.2"
         case .invitations: "envelope"
         case .connectAgent: "sparkles"

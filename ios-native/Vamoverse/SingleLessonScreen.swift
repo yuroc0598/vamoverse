@@ -65,10 +65,7 @@ private struct SingleLessonForm: View {
         }
     }
 
-    private func cents(_ text: String) -> Int? {
-        let cleaned = text.replacingOccurrences(of: "$", with: "").replacingOccurrences(of: ",", with: "").trimmingCharacters(in: .whitespaces)
-        return Double(cleaned).map { Int(($0 * 100).rounded()) }
-    }
+    private func cents(_ text: String) -> Int? { MoneyParse.cents(text) }
 
     private func clearErrors() {
         publishError = nil
@@ -219,6 +216,10 @@ private struct SingleLessonForm: View {
                     .toggleStyle(EPToggleStyle())
                     .accessibilityIdentifier("lessonForm.repeat")
                 FormField(isGroup ? "Price per player" : "Price", text: $price, keyboard: .decimalPad, identifier: "lessonForm.price", boxed: true, labelWeight: .regular)
+                if let preview = MoneyParse.cents(price) {
+                    Text(MoneyParse.savedLine(preview)).font(.footnote).foregroundStyle(SagePaint.secondaryText)
+                        .accessibilityIdentifier("lessonForm.price.savedAs")
+                }
                 LessonPickerRow(label: "Level", selection: $levelSystem, identifier: "lessonForm.level", labelWeight: .regular, display: { $0.isEmpty ? "Any level" : $0.uppercased() }) {
                     Text("Any level").tag("")
                     Text("UTR").tag("utr")

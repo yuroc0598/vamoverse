@@ -1281,7 +1281,6 @@ struct ConversationScreen: View {
     @State private var showInvite = false
     @State private var inviteBook: InviteTargets.Player?
     @State private var invitePlayerId: String?
-    @State private var inviteKids: [PeerChild]?
     @State private var inviteGroupIds: [String]?
     @State private var invitePickedNames: [String]?
     @State private var sentQueue: [InviteSent] = []
@@ -1335,7 +1334,7 @@ struct ConversationScreen: View {
                     }
                     switch DirectChat.footer(conversation.thread) {
                     case .composer:
-                        MessageComposer(threadId: threadId, group: GroupChat.isGroup(conversation.thread), liveContext: { currentContext() }, sent: { await refresh() }, canInvite: (session.account?.isProvider ?? false) && !inviteCandidates(conversation.thread).isEmpty, onInvite: { beginInvite(conversation.thread) }).equatable()
+                        MessageComposer(threadId: threadId, group: GroupChat.isGroup(conversation.thread), liveContext: { currentContext() }, sent: { await refresh() }, canInvite: (session.account?.isProvider ?? false) && !inviteCandidates(conversation.thread).isEmpty, people: conversation.thread.people, onInvitePlayers: { inviteTrayPlayers($0) }).equatable()
                     case .restricted(let text):
                         if DirectChat.isOneToOne(conversation.thread) && conversation.thread.iBlocked != true && conversation.thread.pairBlocked != true {
                             VStack(spacing: 6) {
@@ -1463,18 +1462,6 @@ struct ConversationScreen: View {
         }
         .navigationDestination(item: $sentInvite) { sent in
             InviteSentScreen(sent: sent, done: { if sentQueue.isEmpty { sentInvite = nil } else { sentInvite = sentQueue.removeFirst() } })
-        }
-        .sheet(isPresented: Binding(get: { inviteKids != nil }, set: { if !$0 { inviteKids = nil } })) {
-            InviteKidsChooser(kids: inviteKids ?? []) { ids in
-                let names = (inviteKids ?? []).filter { ids.contains($0.id) }.map { InviteOptions.firstName($0.name) }
-                inviteKids = nil
-                if ids.count == 1, let id = ids.first {
-                    DispatchQueue.main.async { requestInvite(playerId: id) }
-                } else if ids.count > 1 {
-                    invitePickedNames = names
-                    inviteGroupIds = ids
-                }
-            }
         }
         .sheet(isPresented: Binding(get: { inviteGroupIds != nil }, set: { if !$0 { inviteGroupIds = nil } }), onDismiss: {
             if !sentQueue.isEmpty { sentInvite = sentQueue.removeFirst() }
@@ -1706,7 +1693,8 @@ struct ConversationScreen: View {
     private func directRow(_ row: ChatRow, threadKind: String) -> some View {
         switch row {
         case .message(let message):
-            if message.kind == "text" && !UpdateRuns.isTypedUpdate(message) { directBubble(message, threadKind: threadKind) }
+            if message.location != nil || message.contact != nil { directBubble(message, threadKind: threadKind) }
+            else if message.kind == "text" && !UpdateRuns.isTypedUpdate(message) { directBubble(message, threadKind: threadKind) }
             else if UpdateRuns.isTypedUpdate(message)
                 && ChatMessageTime.civilDay(message.createdAt, calendar: ChatMessageTime.calendar())
                     != ChatMessageTime.civilDay(Date(), calendar: ChatMessageTime.calendar()) {
@@ -1862,7 +1850,11 @@ struct ConversationScreen: View {
 
     @ViewBuilder
     private func bubbleContent(_ message: ChatMessage) -> some View {
-        if message.isAnnouncement {
+        if let location = message.location {
+            LocationCardView(location: location, address: nil)
+        } else if let contact = message.contact {
+            ContactCardView(contact: contact, roleLine: nil, onViewPage: contact.slug.map { slug in { navigator.open(.provider(slug: slug), isProvider: false) } })
+        } else if message.isAnnouncement {
             VStack(alignment: .leading, spacing: GroupLookSpec.announcementLabelGap) {
                 AnnouncementLabel()
                 Text(message.displayText)
@@ -1952,14 +1944,14 @@ struct ConversationScreen: View {
         return []
     }
 
-    private func beginInvite(_ thread: Conversation.Thread) {
-        let candidates = inviteCandidates(thread)
-        guard !candidates.isEmpty else { return }
-        inviteAddressee = thread.peer?.label
-        if candidates.count == 1 {
-            requestInvite(playerId: candidates[0].id)
-        } else {
-            inviteKids = (thread.peer?.children ?? []).filter { $0.invitable }
+    private func inviteTrayPlayers(_ ids: [String]) {
+        inviteAddressee = conversation?.thread.peer?.label
+        if ids.count == 1, let id = ids.first {
+            DispatchQueue.main.async { requestInvite(playerId: id) }
+        } else if ids.count > 1 {
+            let known = conversation?.thread.people ?? []
+            invitePickedNames = ids.compactMap { id in known.first { $0.playerId == id }?.name }.map { InviteOptions.firstName($0) }
+            inviteGroupIds = ids
         }
     }
 
@@ -2044,7 +2036,7 @@ struct ConversationScreen: View {
                 }
                 switch DirectChat.footer(conversation.thread) {
                 case .composer:
-                    MessageComposer(threadId: threadId, group: GroupChat.isGroup(conversation.thread), liveContext: { currentContext() }, sent: { await refresh() }, canInvite: (session.account?.isProvider ?? false) && !inviteCandidates(conversation.thread).isEmpty, onInvite: { beginInvite(conversation.thread) }).equatable()
+                    MessageComposer(threadId: threadId, group: GroupChat.isGroup(conversation.thread), liveContext: { currentContext() }, sent: { await refresh() }, canInvite: (session.account?.isProvider ?? false) && !inviteCandidates(conversation.thread).isEmpty, people: conversation.thread.people, onInvitePlayers: { inviteTrayPlayers($0) }).equatable()
                 case .restricted(let text):
                     if DirectChat.isOneToOne(conversation.thread) && conversation.thread.iBlocked != true && conversation.thread.pairBlocked != true {
                         VStack(spacing: 6) {
@@ -2953,7 +2945,7 @@ private struct DirectSettingsScreen: View {
             ForEach(DirectChat.settingsRows(thread, muted: mute.value), id: \.self) { row in
                 if case .mute(let muted) = row {
                     HStack(spacing: 14) {
-                        Image(systemName: "bell.slash").font(.system(size: 20)).foregroundStyle(EP.ink).frame(width: 22)
+                        Image(systemName: muted ? "bell.slash.fill" : "bell").font(.system(size: 20)).foregroundStyle(EP.ink).frame(width: 22)
                         Text("Mute").font(.system(size: 15, weight: .semibold))
                         Spacer(minLength: 0)
                         SwitchButton(on: muteFlip.shown, action: { setMute(!muteFlip.shown) }, label: "Mute")
@@ -2969,7 +2961,7 @@ private struct DirectSettingsScreen: View {
             ForEach(available, id: \.self) { action in
                 Button(role: action == .unblock ? nil : .destructive) { startAction(action) } label: {
                     HStack(spacing: 14) {
-                        Image(systemName: action == .report ? "flag" : "checkmark.shield").font(.system(size: 20)).foregroundStyle(EP.red).frame(width: 22)
+                        Image(systemName: action == .report ? "flag" : "slash.circle").font(.system(size: 20)).foregroundStyle(EP.red).frame(width: 22)
                         Text(DirectActionCopy.label(action))
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(EP.red)
@@ -3272,7 +3264,8 @@ private struct MessageComposer: View, Equatable {
     let liveContext: @MainActor () -> GroupContext
     let sent: @MainActor () async -> Void
     var canInvite = false
-    var onInvite: (() -> Void)? = nil
+    var people: [ThreadPerson] = []
+    var onInvitePlayers: (([String]) -> Void)? = nil
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @State private var draft = MentionDraft()
@@ -3283,7 +3276,7 @@ private struct MessageComposer: View, Equatable {
     @State private var roster: [MentionMember]?
     @State private var rosterContext: GroupContext?
     @State private var mentionInvalid = false
-    @State private var inviteConfirm = false
+    @State private var tray: TrayPanel?
 
     nonisolated static func == (lhs: MessageComposer, rhs: MessageComposer) -> Bool { lhs.threadId == rhs.threadId && lhs.group == rhs.group && lhs.canInvite == rhs.canInvite }
 
@@ -3318,16 +3311,14 @@ private struct MessageComposer: View, Equatable {
                     .accessibilityIdentifier("conversation.mentionInvalid")
             }
             HStack(alignment: .bottom, spacing: 8) {
-                if canInvite {
-                    Button { inviteConfirm = true } label: {
-                        Text("+")
-                            .font(.system(size: 22, weight: .semibold))
-                            .foregroundStyle(Color(hex: 0x4F7463))
-                            .frame(width: 44, height: 44)
-                            .background(Circle().fill(Color(hex: 0xE8EFEB)))
-                    }
-                    .accessibilityIdentifier("conversation.invitePlus")
+                Button { tray = .tiles } label: {
+                    Text("+")
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundStyle(Color(hex: 0x4F7463))
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(Color(hex: 0xE8EFEB)))
                 }
+                .accessibilityIdentifier("conversation.invitePlus")
                 MultilineField(label: "Message", placeholder: "Message", text: textBinding, lines: 1...5, doneBar: true, identifier: "conversation.composer", focusRequest: focusRequest,
                 requestedSelection: requestedSelection, onTextEdit: editHandler,
                 onSelection: selectionHandler, placeholderColor: UIColor(EP.readable))
@@ -3349,12 +3340,39 @@ private struct MessageComposer: View, Equatable {
             }
             .padding(.horizontal).padding(.vertical, 8)
             .chatComposerBarLook()
-            .confirmationDialog("Invite", isPresented: $inviteConfirm) {
-                Button("Invite to a lesson") { onInvite?() }
-                Button("Cancel", role: .cancel) {}
+            if let trayPanel = tray {
+                ChatPlusTray(panel: Binding(get: { trayPanel }, set: { tray = $0 }), people: people, canInvite: canInvite,
+                             onInvitePlayers: { onInvitePlayers?($0); tray = nil },
+                             onSendLocation: { sendLocation($0) }, onSendContact: { sendContact($0) })
             }
         }
         .task(id: rosterRequest) { await loadRoster(rosterRequest) }
+    }
+
+    private func sendLocation(_ court: Court) {
+        guard let lat = court.latitude, let lng = court.longitude else { return }
+        let body = court.name.isEmpty ? "Shared location" : court.name
+        let input = SendMessageInput(threadId: threadId, body: body, location: SharedLocation(lat: lat, lng: lng, label: court.name.isEmpty ? nil : court.name))
+        tray = nil
+        Task {
+            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesSend, input) }) != nil {
+                await sent()
+            }
+        }
+    }
+
+    private func sendContact(_ contact: ChatContact) {
+        let payload: SharedContact
+        if let playerId = contact.target.playerId { payload = SharedContact(playerId: playerId, name: contact.label) }
+        else if let providerId = contact.target.providerId { payload = SharedContact(providerId: providerId, name: contact.label) }
+        else { return }
+        let input = SendMessageInput(threadId: threadId, body: contact.label.isEmpty ? "Shared contact" : contact.label, contact: payload)
+        tray = nil
+        Task {
+            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesSend, input) }) != nil {
+                await sent()
+            }
+        }
     }
 
     @ViewBuilder

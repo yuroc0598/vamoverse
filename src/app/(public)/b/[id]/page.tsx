@@ -9,7 +9,7 @@ import { SeriesLinks } from '@/components/series-links'
 import { BackLink } from '@/components/back-to-me'
 import { originBack } from '@/lib/return-origin'
 import { collectionOf } from '@/lib/pay-methods'
-import { orNotFound, requireSignedIn } from '@/server/auth/guards'
+import { orNotFound, requireOnboarded } from '@/server/auth/guards'
 import { payScopeOf } from '@/server/auth/pay-scope'
 import { resolveAuth } from '@/server/auth/session'
 import { AppError } from '@/server/errors'
@@ -32,7 +32,7 @@ const TONE = { good: 'bg-green-50 text-green-900', wait: 'bg-amber-50 text-amber
 export default async function BookingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ t?: string; paid?: string; saved?: string; checkout?: string; from?: string }> }) {
   const [{ id }, { t: token, paid, saved, checkout, from }] = await Promise.all([params, searchParams])
   const back = originBack(from, { href: '/money', label: ME_COPY.money })
-  const actor = await requireSignedIn()
+  const actor = await requireOnboarded()
   let detail
   try {
     detail = await orNotFound(runAs(actor)('bookings.get', { bookingId: id, token }))

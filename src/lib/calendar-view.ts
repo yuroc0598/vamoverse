@@ -1,3 +1,4 @@
+import { isCivilDate } from '@/lib/calendar-origin'
 import { addDays } from '@/lib/time'
 
 const CALENDAR_VIEWS = ['list', 'day', 'week', 'month'] as const
@@ -10,7 +11,7 @@ export const WEEK_START = 0
 export interface CalendarState { view: CalendarView; date: string; who: string | null }
 
 const isView = (v: string | null | undefined): v is CalendarView => CALENDAR_VIEWS.includes(v as CalendarView)
-const isDate = (d: string | null | undefined): d is string => Boolean(d) && /^\d{4}-\d{2}-\d{2}$/.test(d!) && !Number.isNaN(Date.parse(d!))
+const isDate = (d: string | null | undefined): d is string => typeof d === 'string' && isCivilDate(d)
 
 export function calendarState(
   params: { view?: string; date?: string; who?: string },

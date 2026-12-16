@@ -15,7 +15,7 @@ import { AppError, fail } from '../../errors'
 import { newId } from '../../ids'
 import { enqueue } from '../notifications/outbox'
 import { addClient, removeInvite } from '../clients/clients'
-import { cancelOpenCheckouts, createCheckoutPayment, requestRefund } from '../payments/core'
+import { cancelOpenCheckouts, createCheckoutPayment, expireCheckouts, requestRefund } from '../payments/core'
 import type { Effects } from '../bookings/engine'
 import type { Actor } from '../users/accounts'
 import { assertJuniorBookable } from '../users/guardians'
@@ -127,6 +127,21 @@ export async function register(t: Db, actor: Actor, input: RegisterInput, ip: st
   const ageDate = event.kind === 'match' && span ? `${span.startDate.slice(0, 4)}-12-31` : span?.startDate ?? null
   const eligibility = eligibilityFor(limitsFor(event, option), player, { ageOnDate: ageDate, seatsLeft: option.seatsLeft + (claimId ? 1 : 0), open: true, alreadyRegistered: false, what: event.kind === 'match' ? 'division' : 'camp' })
   if (!eligibility.eligible) throw fail.forbidden(eligibility.message ?? 'Not eligible.', { reason: eligibility.reason ?? 'not_eligible', playerId: player.id })
+  // Build 79 (H2): the invite holds a spot, but the spot can still be gone on
+  // accept (others filled the group or the shared day after the invite went
+  // out). The invite then becomes a waitlist entry instead of overfilling.
+  let filledUp = false
+  if (claimId) {
+    const takenExSelf = (await maybeOne<{ n: number }>(t,
+      `SELECT count(*)::int AS n FROM event_registrations WHERE option_id = $1 AND status IN ${REG_SEAT_SQL} AND id <> $2`, [option.id, claimId]))!.n
+    const optionRoom = option.capacity !== null ? option.capacity - takenExSelf : Number.MAX_SAFE_INTEGER
+    const days = await listDays(t, event.id)
+    const eventCap = event.capacity ?? Number.MAX_SAFE_INTEGER
+    const covered = days.filter((d) => option.dayIds.includes(d.id) && d.status === 'scheduled')
+    const dayRoom = covered.length ? Math.min(...covered.map((d) => eventCap - d.seatsTaken + 1)) : 0
+    filledUp = Math.min(optionRoom, dayRoom) <= 0
+  }
+  const waitlist = eligibility.waitlist || filledUp
   const doubles = option.division?.format === 'doubles'
   if (input.partner && !doubles) throw fail.badRequest('Partners are only for doubles divisions.', { reason: 'partner_invalid' })
   const partnerOf = input.partner && 'inviteCode' in input.partner ? await entryForCode(t, option.id, input.partner.inviteCode) : null
@@ -137,7 +152,6 @@ export async function register(t: Db, actor: Actor, input: RegisterInput, ip: st
   }
   const price = option.currentPriceCents
   const choice = choosePayMethod({ priceCents: price, methods: event.methods, takesCards: event.takesCards }, input.method)
-  const waitlist = eligibility.waitlist
   const status = waitlist ? 'waitlisted' : choice.payMethod === 'card' ? 'held' : 'confirmed'
   const paymentStatus = choice.payMethod ? 'due' : 'none'
   const id = claimId ?? newId('reg')
@@ -176,7 +190,8 @@ export async function register(t: Db, actor: Actor, input: RegisterInput, ip: st
   } else if (waitlist) {
     await notifyHosts(t, event, 'event.waitlisted', ADMIT_COPY.waitingNotice.replace('{name}', player.displayName).replace('{what}', `${option.label} in ${event.title}`), '', { dedupe: `event.waitlisted:${id}` })
   }
-  const message = waitlist ? `Full right now, so you’re on the waitlist. Nothing is charged unless a spot opens, and we’ll let you know the moment one does.${partnerOf ? ' You’ll be paired with your partner when you get a spot, if they’re still free.' : ''}`
+  const message = filledUp ? 'This group just filled up, so you’re on the waitlist. Nothing is charged unless a spot opens, and we’ll let you know the moment one does.'
+    : waitlist ? `Full right now, so you’re on the waitlist. Nothing is charged unless a spot opens, and we’ll let you know the moment one does.${partnerOf ? ' You’ll be paired with your partner when you get a spot, if they’re still free.' : ''}`
     : status === 'held' ? 'Complete payment to confirm the spot.' : `${player.displayName} is signed up.${paired ? ' Partner confirmed.' : ''}`
   return { registrationId: id, paymentId, message, status }
 }
@@ -209,6 +224,8 @@ export async function inviteToOption(t: Db, actor: Actor, input: InviteToOptionI
   const span0 = await eventSpan(t, event.id)
   const eligibility = eligibilityFor(limitsFor(event, option), player, { ageOnDate: span0?.startDate ?? null, seatsLeft: option.seatsLeft, open: true, alreadyRegistered: false, what: 'camp' })
   if (!eligibility.eligible) throw fail.forbidden(eligibility.message ?? 'Not eligible.', { reason: eligibility.reason ?? 'not_eligible', playerId: player.id })
+  // Build 79 (H2): an invite holds its spot — no inviting into a full group.
+  if (eligibility.waitlist) throw fail.forbidden('Full: invite to the waitlist instead.', { reason: 'group_full', playerId: player.id })
   const dupe = await maybeOne<{ status: string }>(t,
     `SELECT status FROM event_registrations WHERE option_id = $1 AND player_id = $2 AND status IN ${REG_OPEN_SQL}`, [option.id, player.id])
   if (dupe?.status === 'invited') throw fail.conflict('Already invited.', { reason: 'already_invited' })
@@ -486,7 +503,7 @@ async function settleToPrice(t: Db, reg: RegistrationRow, newPrice: number, effe
   const outsideBackCents = Math.max(0, Math.min(reg.paidExternalCents, excess - refund.cents))
   const { paymentStatus, balance } = moneyState({ ...reg, paidExternalCents: reg.paidExternalCents - outsideBackCents }, newPrice, refund.cents)
   const owed = reg.status === 'confirmed' ? balance : 0
-  await cancelPendingCheckouts(t, reg.id)
+  effects.checkouts = [...(effects.checkouts ?? []), ...await cancelPendingCheckouts(t, reg.id)]
   await t.query(`UPDATE event_registrations SET price_cents = $2, payment_status = $3, balance_due_cents = $4, paid_external_cents = paid_external_cents - $5, updated_at = now() WHERE id = $1`,
     [reg.id, newPrice, paymentStatus, owed > 0 ? owed : null, outsideBackCents])
   await reconcileRegistrationClaim(t, reg.id)
@@ -618,7 +635,7 @@ async function closeWithRefund(t: Db, event: EventRow, reg: RegistrationRow, ref
   const claim = sentClaimOf(reg)
   const refunded = await refundUpTo(t, reg.id, amount, effects, refund === 'full')
   const paymentStatus = statusAfterClosing(reg, refunded.cents)
-  await cancelPendingCheckouts(t, reg.id)
+  effects.checkouts = [...(effects.checkouts ?? []), ...await cancelPendingCheckouts(t, reg.id)]
   const claimBack = refund === 'full' ? claimBackAt(claim, 100) : refund === 'policy' ? { claim, backCents: policyTerms?.claimBackCents ?? 0, rule: 'policy' as const } : claimBackAt(claim, 0, 'none')
   await owesBack(t, reg, outside, claim, claimBack.backCents, reason)
   await t.query(`UPDATE event_registrations SET status = 'cancelled', payment_status = $2, cancelled_at = now(), cancelled_by_user_id = $3,
@@ -712,6 +729,7 @@ export async function letGoHeldRegistration(t: Db, userId: string, id: string): 
 export async function expireRegistrationHolds(db: Db, tx: <T>(fn: (t: Db) => Promise<T>) => Promise<T>): Promise<number> {
   const due = await db.query<{ id: string }>(
     `SELECT id FROM event_registrations WHERE (status = 'held' AND hold_expires_at < $1::timestamptz) OR (status = 'offered' AND offer_expires_at < $1::timestamptz) OR (status = 'invited' AND offer_expires_at < $1::timestamptz) LIMIT 500`, [businessNow()])
+  const pages: string[] = []
   await forEachIsolated(due, 'events.expire_hold_failed', (r) => r.id, async ({ id }) => {
     await tx(async (t) => {
       const { event, reg } = await lockRegistration(t, id)
@@ -719,19 +737,20 @@ export async function expireRegistrationHolds(db: Db, tx: <T>(fn: (t: Db) => Pro
         `UPDATE event_registrations SET status = 'expired', hold_expires_at = NULL, offer_expires_at = NULL, updated_at = now()
          WHERE id = $1 AND ((status = 'held' AND hold_expires_at < $2::timestamptz) OR (status = 'offered' AND offer_expires_at < $2::timestamptz) OR (status = 'invited' AND offer_expires_at < $2::timestamptz)) RETURNING id`, [id, businessNow()])
       if (!rows.length) return
-      await cancelPendingCheckouts(t, id)
+      pages.push(...await cancelPendingCheckouts(t, id))
       await onEntryClosing(t, id)
       const orderId = (await maybeOne<{ orderId: string | null }>(t, `SELECT order_id AS "orderId" FROM event_registrations WHERE id = $1`, [id]))?.orderId
       const siblings = orderId ? await t.query<{ id: string }>(
         `UPDATE event_registrations SET status = 'expired', hold_expires_at = NULL, updated_at = now() WHERE order_id = $1 AND status = 'held' RETURNING id`, [orderId]) : []
       for (const sibling of siblings) {
-        await cancelPendingCheckouts(t, sibling.id)
+        pages.push(...await cancelPendingCheckouts(t, sibling.id))
         await onEntryClosing(t, sibling.id)
       }
       await notifyBooker(t, reg, 'event.expired', `Spot released: ${event.title}`, 'The time to pay ran out, so the spot went to the next person. Sign up again any time.', orderId ? `event.expired:${orderId}` : `event.expired:${id}`)
       await promoteEventWaitlist(t, event)
     })
   })
+  await expireCheckouts(pages)
   return due.length
 }
 
@@ -874,7 +893,7 @@ export async function cancelWholeEvent(t: Db, event: EventRow, reason: string | 
     const claim = sentClaimOf(reg)
     const back = await refundUpTo(t, reg.id, reg.paidCents, effects, true)
     refundedCents += back.backCents
-    await cancelPendingCheckouts(t, reg.id)
+    effects.checkouts = [...(effects.checkouts ?? []), ...await cancelPendingCheckouts(t, reg.id)]
     const claimBack = claimBackAt(claim, 100)
     const direct = reg.paidExternalCents + claimBack.backCents
     if (direct) directRefunds.push({ registrationId: reg.id, playerName: reg.playerName, amountCents: direct, method: directMethodOf(reg, claim) })

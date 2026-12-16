@@ -39,11 +39,12 @@ export interface PackagePurchase {
 const PACKAGE_COLUMNS = `k.id, k.provider_id AS "providerId", k.name, k.credits, k.price_cents AS "priceCents",
   k.valid_days AS "validDays", k.duration_minutes AS "durationMinutes", k.kinds, k.active, k.deleted_at AS "deletedAt"`
 
-const PURCHASE_SELECT = `SELECT pp.id, pp.package_id AS "packageId", pp.provider_id AS "providerId", u.display_name AS "providerName",
+const PURCHASE_COLS = `pp.id, pp.package_id AS "packageId", pp.provider_id AS "providerId", u.display_name AS "providerName",
   pp.owner_user_id AS "ownerUserId", k.name, pp.kinds, pp.credits_total AS "creditsTotal", pp.credits_used AS "creditsUsed",
-  pp.status, pp.duration_minutes AS "durationMinutes", pp.expires_at AS "expiresAt"
-  FROM package_purchases pp JOIN packages k ON k.id = pp.package_id
-  JOIN providers pr ON pr.id = pp.provider_id JOIN users u ON u.id = pr.user_id`
+  pp.status, pp.duration_minutes AS "durationMinutes", pp.expires_at AS "expiresAt"`;
+const PURCHASE_FROM = `FROM package_purchases pp JOIN packages k ON k.id = pp.package_id
+  JOIN providers pr ON pr.id = pp.provider_id JOIN users u ON u.id = pr.user_id`;
+const PURCHASE_SELECT = `SELECT ${PURCHASE_COLS} ${PURCHASE_FROM}`
 
 const CLIENT_PACKAGE_ID = /^pkg_[0-9a-f]{32}$/
 
@@ -120,14 +121,21 @@ export async function deletePackage(db: Db, providerId: string, packageId: strin
   return { deleted: true }
 }
 
-export async function createPurchase(db: Db, pkg: Package, ownerUserId: string): Promise<string> {
+export async function createPurchase(db: Db, pkg: Package, ownerUserId: string, requestId?: string): Promise<string> {
   if (!packUsable(pkg)) throw fail.conflict('This prepaid pack is no longer offered.')
+  if (requestId) {
+    const existing = await maybeOne<{ id: string }>(db,
+      `SELECT id FROM package_purchases WHERE owner_user_id = $1 AND request_id = $2`, [ownerUserId, requestId])
+    if (existing) return existing.id
+  }
   const id = newId('pkp')
-  await db.query(
-    `INSERT INTO package_purchases (id, package_id, provider_id, owner_user_id, kinds, credits_total, duration_minutes)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-    [id, pkg.id, pkg.providerId, ownerUserId, pkg.kinds, pkg.credits, pkg.durationMinutes])
-  return id
+  const inserted = await db.query<{ id: string }>(
+    `INSERT INTO package_purchases (id, package_id, provider_id, owner_user_id, kinds, credits_total, duration_minutes, request_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (owner_user_id, request_id) WHERE request_id IS NOT NULL DO NOTHING RETURNING id`,
+    [id, pkg.id, pkg.providerId, ownerUserId, pkg.kinds, pkg.credits, pkg.durationMinutes, requestId ?? null])
+  if (inserted[0]) return inserted[0].id
+  return (await maybeOne<{ id: string }>(db,
+    `SELECT id FROM package_purchases WHERE owner_user_id = $1 AND request_id = $2`, [ownerUserId, requestId!]))!.id
 }
 
 export async function activatePurchase(db: Db, purchaseId: string): Promise<void> {
@@ -192,4 +200,18 @@ export async function listPurchases(db: Db, where: { ownerUserId?: string; provi
   return db.query<PackagePurchase>(
     `${PURCHASE_SELECT} WHERE pp.status IN ('active','refunded') AND ($1::text IS NULL OR pp.owner_user_id = $1) AND ($2::text IS NULL OR pp.provider_id = $2)
      ORDER BY pp.created_at DESC, pp.id DESC LIMIT 200`, [where.ownerUserId ?? null, where.providerId ?? null])
+}
+
+export interface PendingPurchase extends PackagePurchase {
+  priceCents: number
+  payMethod: string | null
+}
+
+/** The player's own pack purchases still waiting for the coach to confirm
+ *  (Home pending-pack row). Pending only; active credits live in clients. */
+export async function pendingPurchases(db: Db, ownerUserId: string): Promise<PendingPurchase[]> {
+  return db.query<PendingPurchase>(
+    `SELECT ${PURCHASE_COLS}, k.price_cents AS "priceCents", pp.pay_method AS "payMethod" ${PURCHASE_FROM}
+     WHERE pp.status = 'pending' AND pp.owner_user_id = $1
+     ORDER BY pp.created_at DESC, pp.id DESC LIMIT 50`, [ownerUserId])
 }

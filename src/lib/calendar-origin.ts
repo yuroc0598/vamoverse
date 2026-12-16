@@ -12,7 +12,7 @@ export const calendarOrigin = (state: Pick<CalendarState, 'view' | 'date' | 'who
 
 export const withCalendarOrigin = (href: string, origin: string): string => withFrom(href, origin)
 
-const isCivilDate = (value: string): boolean => {
+export const isCivilDate = (value: string): boolean => {
   if (!DAY.test(value)) return false
   const [y, m, d] = value.split('-').map(Number)
   const at = new Date(Date.UTC(y, m - 1, d))

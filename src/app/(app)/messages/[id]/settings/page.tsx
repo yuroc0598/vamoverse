@@ -16,7 +16,7 @@ export default async function ThreadSettingsPage({ params }: { params: Promise<{
   const actor = await requireOnboarded()
   const run = runAs(actor)
   const { id } = await params
-  const [{ thread }, info] = await Promise.all([orNotFound(run('messages.read', { threadId: id })), run('messages.members', { threadId: id })])
+  const [{ thread }, info] = await Promise.all([orNotFound(run('messages.read', { threadId: id })), orNotFound(run('messages.members', { threadId: id }))])
   const group = thread.kind !== 'direct' && thread.kind !== 'pair'
   const adultThread = isAdultGroup(thread.kind)
   const coach = !adultThread && Boolean(actor.providerId) && thread.coach

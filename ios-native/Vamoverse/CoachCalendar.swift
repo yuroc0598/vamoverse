@@ -82,7 +82,7 @@ struct KindStyle {
 
     init(_ kind: String) {
         switch kind {
-        case "lesson": color = Color.epRole(EP.green, dark: .blue); icon = "person.fill"
+        case "lesson": color = Color.epRole(EP.green, dark: .blue); icon = "tennis.racket"
         case "group_lesson": color = Color.epRole(EP.green, dark: .teal); icon = "person.3.fill"
         case "hitting": color = Color.epRole(EP.green, dark: .green); icon = "tennisball.fill"
         case "camp": color = Color.epRole(EP.green, dark: .orange); icon = "tent.fill"
@@ -470,6 +470,7 @@ struct CoachCalendarScreen: View {
             todayStamp += 1
         case .month:
             monthAnchor = nil
+            monthDay = today
         }
     }
 

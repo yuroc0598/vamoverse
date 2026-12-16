@@ -292,7 +292,7 @@ struct OfferingForm<Header: View>: View {
             priceSection
             whoSection
             whereSection
-            Section(header: SageHeader("Description (optional)")) { MultilineField(label: "Description (optional)", text: $form.description) }
+            Section(header: HStack(spacing: 4) { Image(systemName: "text.alignleft").foregroundStyle(EP.green).accessibilityHidden(true); SageHeader("Description (optional)") }) { MultilineField(label: "Description (optional)", text: $form.description) }
             Section {
                 Button(offering == nil ? (saving ? "Publishing…" : "Publish") : (saving ? "Saving…" : "Save changes")) { guard !saving else { return }; endEditingThen { submit() } }
                     .frame(maxWidth: .infinity).disabled(saving).transaction { $0.animation = nil }
@@ -383,8 +383,8 @@ struct OfferingForm<Header: View>: View {
                 .accessibilityIdentifier("offering.slots")
             }
             if form.repeatMode == "slots" { Text("Players pick a time inside your window").font(.caption).foregroundStyle(SagePaint.secondaryText) }
-            FormDateTimeRow(label: form.repeatMode == "once" ? "Date" : "Starting", selection: $form.startDate)
-            FormDateTimeRow(label: form.repeatMode == "slots" ? "First slot starts" : "Start time", selection: $form.startTime, components: [.hourAndMinute])
+            FormDateTimeRow(label: form.repeatMode == "once" ? "Date" : "Starting", selection: $form.startDate, icon: "clock")
+            FormDateTimeRow(label: form.repeatMode == "slots" ? "First slot starts" : "Start time", selection: $form.startTime, components: [.hourAndMinute], icon: "clock")
             if pastStart && form.repeatMode == "once" {
                 Text("Pick a time that hasn’t passed yet.").font(.caption).foregroundStyle(SagePaint.error).accessibilityIdentifier("offering.pastStart")
             }
@@ -410,7 +410,7 @@ struct OfferingForm<Header: View>: View {
                     }
                 }
                 Toggle("Ends (optional)", isOn: $form.hasEnd)
-                if form.hasEnd { FormDateTimeRow(label: "Ends on", selection: $form.endDate) }
+                if form.hasEnd { FormDateTimeRow(label: "Ends on", selection: $form.endDate, icon: "clock") }
             }
         }
     }
@@ -419,10 +419,19 @@ struct OfferingForm<Header: View>: View {
         Section {
             Toggle("Free", isOn: $form.free)
             if !form.free {
-                LabeledContent(oneOnOne ? "Price" : "Price per player") {
+                LabeledContent {
                     KeypadField(label: oneOnOne ? "Price" : "Price per player", placeholder: "$0", text: $form.price)
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "creditcard").foregroundStyle(EP.green).accessibilityHidden(true)
+                        Text(oneOnOne ? "Price" : "Price per player")
+                    }
                 }
                 FieldErrorText(error: fieldError, field: "priceCents")
+                if let preview = MoneyParse.cents(form.price) {
+                    Text(MoneyParse.savedLine(preview)).font(.footnote).foregroundStyle(SagePaint.secondaryText)
+                        .accessibilityIdentifier("offering.price.savedAs")
+                }
                 Toggle("Packages can be used", isOn: $form.acceptsCredits)
                 PayMethodsFields(choices: settings.payHow.methodChoices, methods: $form.methods, cardTiming: $form.cardTiming,
                                  atBookingLabel: form.repeatMode == "weekly" && forStudent ? settings.weeklyCardText : nil)
@@ -468,7 +477,12 @@ struct OfferingForm<Header: View>: View {
                 Text(Labels.shared.offeringCopy("onlyForStudent", ["name": name])).font(.subheadline).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("offering.onlyFor")
             }
             if !oneOnOne && form.repeatMode != "slots" {
-                Stepper("Players per \(Labels.shared.offeringNoun(form.kind)): \(form.capacity)", value: $form.capacity, in: (form.kind == "semi_private" ? 2 : 1)...(form.kind == "semi_private" ? 4 : 40))
+                Stepper(value: $form.capacity, in: (form.kind == "semi_private" ? 2 : 1)...(form.kind == "semi_private" ? 4 : 40)) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "person.2").foregroundStyle(EP.green).accessibilityHidden(true)
+                        Text("Players per \(Labels.shared.offeringNoun(form.kind)): \(form.capacity)")
+                    }
+                }
             }
             if !oneOnOne {
                 Picker("Format", selection: $form.discipline) {
@@ -527,7 +541,7 @@ struct OfferingForm<Header: View>: View {
 
     private var whereSection: some View {
         Section(header: SageHeader("Where")) {
-            CourtPicker(courtId: $form.courtId, place: $form.locationName, courts: courts.map(CourtOption.init), scope: "offeringForm.court")
+            CourtPicker(courtId: $form.courtId, place: $form.locationName, courts: courts.map(CourtOption.init), scope: "offeringForm.court", icon: "mappin.and.ellipse")
             FormField("Note for players (optional)", text: $form.locationNote, prompt: "Bring water; balls provided")
         }
     }
@@ -590,10 +604,7 @@ struct OfferingForm<Header: View>: View {
 
     private func dollars(_ cents: Int) -> String { cents % 100 == 0 ? String(cents / 100) : String(format: "%.2f", Double(cents) / 100) }
     private func number(_ value: Double) -> String { value == value.rounded() ? String(Int(value)) : String(value) }
-    private func cents(_ text: String) -> Int? {
-        let cleaned = text.replacingOccurrences(of: "$", with: "").replacingOccurrences(of: ",", with: "").trimmingCharacters(in: .whitespaces)
-        return Double(cleaned).map { Int(($0 * 100).rounded()) }
-    }
+    private func cents(_ text: String) -> Int? { MoneyParse.cents(text) }
 
     private func submit() {
         if !form.free && (cents(form.price) ?? 0) <= 0 {

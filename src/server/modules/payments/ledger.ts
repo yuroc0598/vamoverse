@@ -263,7 +263,7 @@ async function directRefundRows(db: Db, events: DirectRefundEvent[], actor: Acto
         : state === 'due' ? LEDGER_COPY.refundTo.replace('{person}', person) : LEDGER_COPY.refunded
       const amountCents = payer ? e.price : -e.price
       const path = payer
-        ? (kind === 'booking' ? `/b/${ref}` : (campPath ?? `/r/${ref}`))
+        ? (kind === 'booking' ? `/b/${ref}` : `/r/${ref}`)
         : (e.sessionId ? `/sessions/${e.sessionId}` : e.eventId ? (campPath ?? `/events/${e.eventId}`) : null)
       const built: LedgerRow = {
         id: `directRefund:${e.rowId}:${side}`, kind, ref, side, amountCents, amountText: signed(amountCents),

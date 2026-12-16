@@ -238,7 +238,7 @@ struct PlayerPicker: View {
                     Circle()
                         .fill(EP.tintMint)
                         .frame(width: 36, height: 36)
-                    Image(systemName: "envelope")
+                    Image(systemName: "message")
                         .font(.system(size: 18))
                         .foregroundStyle(EP.green)
                 }

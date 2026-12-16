@@ -74,6 +74,8 @@ export async function getPhoto(db: Db, id: string, viewer: Actor | null): Promis
   if (!row) return null
   if (!row.playerId) return { bytes: row.bytes, contentType: row.contentType, protectedKid: false }
   if (!viewer || viewer.resettingPassword || row.removed || !row.current) return null
+  if (viewer.providerId && await maybeOne(db, `SELECT 1 FROM provider_blocks WHERE provider_id = $1 AND user_id = ANY($2::text[])`,
+    [viewer.providerId, [row.owner, row.guardian].filter((x): x is string => !!x)])) return null
   const allowed = row.owner === viewer.userId || row.guardian === viewer.userId || row.coached
   return allowed ? { bytes: row.bytes, contentType: row.contentType, protectedKid: true } : null
 }

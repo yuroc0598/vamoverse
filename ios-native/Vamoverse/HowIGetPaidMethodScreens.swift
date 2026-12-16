@@ -161,7 +161,7 @@ private struct PayMethodEditForm: View {
                     QRCodeView(text: qr, label: "\(kind.rawValue.capitalized) QR code").frame(width: 110, height: 110).accessibilityIdentifier("payHow.\(kind.rawValue).qr")
                 }
                 PhotosPicker(selection: $picked, matching: .images) {
-                    Label(uploading ? "…" : PayHowMethodEdit.uploadQR, systemImage: "qrcode.viewfinder")
+                    Label(uploading ? "…" : PayHowMethodEdit.uploadQR, systemImage: "qrcode")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(EPButtonStyle(role: .outlined))

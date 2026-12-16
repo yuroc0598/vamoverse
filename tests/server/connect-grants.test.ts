@@ -60,7 +60,7 @@ describe('connect.*', () => {
   it('narrows a level at once but refuses widening without the Allow screen', async () => {
     on()
     const maya = await makeUser('Maya Chen')
-    await seedClient('claude', 'Claude')
+    await seedClient('claude', 'Claude', ['read', 'write'], ['https://claude.ai/api/mcp/auth_callback'])
     await seedGrant(maya.userId, 'claude', 'Claude', ['read', 'write'])
     const done = await as(maya)('connect.updateScopes', { clientId: 'claude', scopes: ['read'] })
     expect(done.grant.scopes).toEqual(['read'])
@@ -124,7 +124,7 @@ describe('connect.*', () => {
   it('allows now: pre-approval row, Connected Not used yet, no grant yet', async () => {
     on()
     const maya = await makeUser('Maya Chen')
-    await seedClient('claude', 'Claude')
+    await seedClient('claude', 'Claude', ['read', 'write'], ['https://claude.ai/api/mcp/auth_callback'])
     const done = await as(maya)('connect.allow', { clientKey: 'claude', scopes: ['read', 'write'] })
     expect(done).toMatchObject({ preApproved: true, clientId: 'claude', clientName: 'Claude', scopes: ['read', 'write'] })
     expect(done.expiresAt).toBeInstanceOf(Date)
@@ -159,7 +159,7 @@ describe('connect.*', () => {
   it('expires unused pre-approvals back under Add', async () => {
     on()
     const maya = await makeUser('Maya Chen')
-    await seedClient('claude', 'Claude')
+    await seedClient('claude', 'Claude', ['read', 'write'], ['https://claude.ai/api/mcp/auth_callback'])
     await as(maya)('connect.allow', { clientKey: 'claude', scopes: ['read'] })
     await db.query(`UPDATE assistant_preapprovals SET expires_at = now() - interval '1 minute' WHERE user_id = $1`, [maya.userId])
     expect(await as(maya)('connect.list', {})).toEqual({ grants: [] })
@@ -168,7 +168,7 @@ describe('connect.*', () => {
   it('revoke burns a pre-approval with nothing granted', async () => {
     on()
     const maya = await makeUser('Maya Chen')
-    await seedClient('claude', 'Claude')
+    await seedClient('claude', 'Claude', ['read', 'write'], ['https://claude.ai/api/mcp/auth_callback'])
     await as(maya)('connect.allow', { clientKey: 'claude', scopes: ['read'] })
     expect(await as(maya)('connect.revoke', { clientId: 'claude' })).toEqual({ revoked: false, notice: null })
     expect(await as(maya)('connect.list', {})).toEqual({ grants: [] })

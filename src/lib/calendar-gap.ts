@@ -1,4 +1,5 @@
 import { COACH_CALENDAR_COPY } from '@/lib/calendar-format'
+import { isCivilDate } from '@/lib/calendar-origin'
 import { calendarHref, calendarState, type CalendarView } from '@/lib/calendar-view'
 
 export const GAP_OPTIONS = [0, 15, 30] as const
@@ -41,7 +42,6 @@ export type GapSend = (name: 'availability.setGap' | 'availability.days', body: 
 
 const VIEWS: readonly CalendarView[] = ['list', 'day', 'week', 'month']
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/
 
 export const isGapMinutes = (value: unknown): value is GapMinutes => GAP_OPTIONS.includes(value as GapMinutes)
 
@@ -51,7 +51,7 @@ export function calendarGapHref({ view, date }: { view: CalendarView; date: stri
 
 export function calendarReturnHref(params: { view?: unknown; date?: unknown }, today: string): string {
   const view = typeof params.view === 'string' && VIEWS.includes(params.view as CalendarView) ? params.view : undefined
-  const date = typeof params.date === 'string' && DAY.test(params.date) && !Number.isNaN(Date.parse(params.date)) ? params.date : undefined
+  const date = typeof params.date === 'string' && isCivilDate(params.date) ? params.date : undefined
   const state = calendarState({ view, date }, { today, saved: null, fallback: 'week', available: VIEWS })
   return calendarHref({ ...(view ? { view: state.view } : {}), ...(date ? { date: state.date } : {}) })
 }

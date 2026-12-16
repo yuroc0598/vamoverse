@@ -213,6 +213,10 @@ private struct LessonPriceForm: View {
                     KeypadField(label: "Price", text: $price, identifier: "price.amount")
                 }
                 FieldErrorText(error: error, field: "priceCents")
+                if let preview = MoneyParse.cents(price) {
+                    Text(MoneyParse.savedLine(preview)).font(.footnote).foregroundStyle(SagePaint.secondaryText)
+                        .accessibilityIdentifier("price.savedAs")
+                }
                 LabeledContent("Length", value: "\(data.offering.durationMinutes) min")
                     .accessibilityIdentifier("price.length")
             } footer: { SageCopy {
@@ -242,9 +246,7 @@ private struct LessonPriceForm: View {
     }
 
     private func save() async {
-        let cleaned = price.replacingOccurrences(of: "$", with: "").replacingOccurrences(of: ",", with: "").trimmingCharacters(in: .whitespaces)
-        guard let dollars = Double(cleaned) else { error = FieldError(field: "priceCents", message: "Add a price."); return }
-        let cents = Int((dollars * 100).rounded())
+        guard let cents = MoneyParse.cents(price) else { error = FieldError(field: "priceCents", message: "Add a price."); return }
         busy = true
         defer { busy = false }
         do throws(APIError) {

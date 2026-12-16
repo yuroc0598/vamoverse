@@ -22,7 +22,7 @@ struct AdultGroupPresentationTests {
         #expect(ChatPlusItem.items(connector: false) == [.newMessage, .newGroup, .invitations], "New message stays the first peer, New group the second, Invitations last")
         #expect(ChatPlusItem.items(newGroup: false, connector: false) == [.newMessage, .invitations], "the flag still gates only the new entry")
         #expect(ChatPlusItem.newGroup.label == "New group" && ChatPlusItem.newMessage.label == "New message", "labels")
-        #expect(ChatPlusItem.newMessage.systemImage == "bubble.left", "the existing icon is unchanged")
+        #expect(ChatPlusItem.newMessage.systemImage == "message", "unified with the chat tab per I5")
         #expect(ChatPlusItem.newGroup.systemImage == "person.2", "the New group icon")
     }
 

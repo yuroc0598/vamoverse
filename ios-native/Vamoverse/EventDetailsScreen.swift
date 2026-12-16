@@ -80,6 +80,7 @@ private struct EventDetailsContent: View {
     @State private var announcing = false
     @State private var confirmingCancel = false
     @State private var confirmingDay = false
+    @State private var checkingIn = false
     @State private var focusTold = false
 
     private var taken: Int { data.roster.filter { $0.status != "invited" && $0.status != "waitlisted" && $0.status != "withdrawn" && $0.status != "cancelled" && $0.status != "late_cancelled" }.count }
@@ -529,11 +530,25 @@ private struct EventDetailsContent: View {
 
     private func factRow(_ label: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
+            factIcon(label)
             Text(label).font(.subheadline)
             Spacer(minLength: 12)
             Text(value).font(.subheadline).multilineTextAlignment(.trailing)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private func factIcon(_ label: String) -> some View {
+        let symbol: String
+        switch label {
+        case "Time": symbol = "clock"
+        case "Place": symbol = "mappin.and.ellipse"
+        case "Price": symbol = "creditcard"
+        case "Spots": symbol = "person.2"
+        case "Description": symbol = "text.alignleft"
+        default: symbol = "circle"
+        }
+        return Image(systemName: symbol).font(.subheadline).foregroundStyle(EP.green).accessibilityHidden(true)
     }
 
     private func messageGroup() async {
@@ -548,26 +563,35 @@ private struct EventDetailsContent: View {
     private var dayStarted: Bool { Business.now() >= data.view.startsAt }
 
     @ViewBuilder private var attendanceRow: some View {
-        if data.view.eventId != nil, data.view.status != "cancelled" {
-            if dayStarted, let eventId = data.view.eventId {
-                NavigationLink(value: AppLink.eventAttendance(eventId: eventId, dayId: data.view.id)) {
-                    Text("Attendance").frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .buttonStyle(EPButtonStyle(role: .secondary))
-                .accessibilityIdentifier("eventDetails.attendance")
-            } else {
-                VStack(alignment: .leading, spacing: 4) {
-                    Button {} label: { Text("Attendance").frame(maxWidth: .infinity, minHeight: 44) }
+        Group {
+            if data.view.status != "cancelled" {
+                if dayStarted {
+                    if let eventId = data.view.eventId {
+                        NavigationLink(value: AppLink.eventAttendance(eventId: eventId, dayId: data.view.id)) {
+                            Text("Attendance").frame(maxWidth: .infinity, minHeight: 44)
+                        }
                         .buttonStyle(EPButtonStyle(role: .secondary))
-                        .disabled(true)
-                        .accessibilityIdentifier("eventDetails.attendanceLocked")
-                    Text("Attendance opens \(cancelDayLabel)")
-                        .font(.subheadline)
-                        .foregroundStyle(EP.readable)
-                        .accessibilityIdentifier("eventDetails.attendanceOpens")
+                        .accessibilityIdentifier("eventDetails.attendance")
+                    } else {
+                        Button { checkingIn = true } label: { Text("Attendance").frame(maxWidth: .infinity, minHeight: 44) }
+                            .buttonStyle(EPButtonStyle(role: .secondary))
+                            .accessibilityIdentifier("eventDetails.attendance")
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Button {} label: { Text("Attendance").frame(maxWidth: .infinity, minHeight: 44) }
+                            .buttonStyle(EPButtonStyle(role: .secondary))
+                            .disabled(true)
+                            .accessibilityIdentifier("eventDetails.attendanceLocked")
+                        Text("Attendance opens \(cancelDayLabel)")
+                            .font(.subheadline)
+                            .foregroundStyle(EP.readable)
+                            .accessibilityIdentifier("eventDetails.attendanceOpens")
+                    }
                 }
             }
         }
+        .sheet(isPresented: $checkingIn) { SessionAttendanceScreen(sessionId: data.view.id) }
     }
 
     private var cancelDayLabel: String {

@@ -55,10 +55,12 @@ async function guarded(t: Db, input: PostUpdateInput, recipients: string[]): Pro
 }
 
 const offeringThreadId = async (t: Db, offeringId: string) =>
-  (await maybeOne<{ id: string }>(t, `SELECT id FROM conversations WHERE kind = 'offering' AND offering_id = $1`, [offeringId]))?.id ?? null
+  (await maybeOne<{ id: string }>(t, `SELECT id FROM conversations WHERE kind = 'offering' AND offering_id = $1 AND archived_at IS NULL`, [offeringId]))?.id ?? null
 // Build 78 (2): session updates land in the per-date chat when one exists.
+// Build 79 (8): never an archived chat — a late update for an ended date
+// resolves to no thread instead of posting where nobody reads.
 const threadForSession = async (t: Db, offeringId: string, sessionId: string) =>
-  (await maybeOne<{ id: string }>(t, `SELECT id FROM conversations WHERE kind = 'offering' AND session_id = $1`, [sessionId]))?.id
+  (await maybeOne<{ id: string }>(t, `SELECT id FROM conversations WHERE kind = 'offering' AND session_id = $1 AND archived_at IS NULL`, [sessionId]))?.id
   ?? offeringThreadId(t, offeringId)
 const eventThreadId = async (t: Db, eventId: string) =>
   (await maybeOne<{ id: string }>(t, `SELECT id FROM conversations WHERE kind = 'event' AND event_id = $1`, [eventId]))?.id ?? null

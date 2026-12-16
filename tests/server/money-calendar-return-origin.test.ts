@@ -94,12 +94,12 @@ describe('Money rows carry the Money view into each detail they open', () => {
     const paths = new Set(coachRows.flatMap((r) => (r.destination ? [r.destination.path] : [])))
     const [day] = await db.query<{ id: string }>(
       `SELECT id FROM event_days WHERE event_id = $1 ORDER BY starts_at LIMIT 1`, [w.eventId])
-    expect([...paths].some((p) => p === `/sessions/${day.id}`)).toBe(true)
+    expect([...paths].some((p) => p === `/events/${w.eventId}/days/${day.id}`)).toBe(true)
     expect([...paths].some((p) => p === `/sessions/${w.sessionId}`)).toBe(true)
     const mayaRows = (await as(w.maya)('money.ledger', { timezone: 'America/Los_Angeles', before: null })).pending
     const mayaPaths = mayaRows.flatMap((r) => (r.destination ? [r.destination.path] : []))
     expect(mayaPaths).toContain(`/b/${w.bookingId}`)
-    expect(mayaPaths).toContain(`/sessions/${day.id}`)
+    expect(mayaPaths).toContain(`/r/${w.registrationId}`)
     const view = (row: (typeof coachRows)[number], origin?: string) => renderToStaticMarkup(createElement(MoneyLedgerRowView, { row: { ...row, at: new Date(row.at).toISOString() }, isPending: true, reload: vi.fn(), ...(origin ? { origin } : {}) }))
     for (const row of [...coachRows, ...mayaRows].filter((r) => r.destination)) {
       const path = row.destination!.path

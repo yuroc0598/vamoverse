@@ -24,17 +24,21 @@ import { isSessionChanged, startThreadPolling, type ThreadPollHandle } from '@/l
 import { cn } from '@/lib/utils'
 import { moneyFocusHref } from '@/lib/money-focus'
 import { InviteCard, type InviteCardData, type InviteState } from '@/components/chat/invite-card'
+import { ChatTray, ContactCard, LocationCard, TrayPlusButton, type SentMessage, type TrayPerson } from '@/components/chat/composer-tray'
+import type { InviteTarget } from '@/components/chat/invite-to'
 
-export interface Item { id: string; kind: 'text' | 'system'; senderName: string; senderPhotoUrl: string | null; body: string; createdAt: string; mine: boolean; fromCoach: boolean; senderShownAs: unknown; senderProfile: unknown; updateAction?: { label: string; path: string | null } | null; update?: { kind: string; title: string; bookingId: string | null; registrationId: string | null; inviteState?: InviteState | null; card?: InviteCardData | null } | null; mentionSpans?: unknown; isAnnouncement?: true }
+export interface CardLocation { lat: number; lng: number; label?: string | null; address?: string | null }
+export interface CardContact { playerId?: string | null; providerId?: string | null; name?: string | null; roleLine?: string | null; viewHref?: string | null }
+export interface Item { id: string; kind: 'text' | 'system' | 'location' | 'contact'; senderName: string; senderPhotoUrl: string | null; body: string; createdAt: string; mine: boolean; fromCoach: boolean; senderShownAs: unknown; senderProfile: unknown; updateAction?: { label: string; path: string | null } | null; update?: { kind: string; title: string; bookingId: string | null; registrationId: string | null; inviteState?: InviteState | null; card?: InviteCardData | null } | null; location?: CardLocation | null; contact?: CardContact | null; mentionSpans?: unknown; isAnnouncement?: true }
 
 const POLL_MS = 5000
 const toItem = (m: Omit<Item, 'createdAt' | 'updateAction'> & { createdAt: Date | string; update?: { kind: string; title: string; bookingId: string | null; registrationId: string | null; inviteState?: InviteState | null; card?: InviteCardData | null; action: { label: string; path: string | null } | null } | null }): Item => ({
   id: m.id, kind: m.kind, senderName: m.senderName, senderPhotoUrl: m.senderPhotoUrl, body: m.body, createdAt: new Date(m.createdAt).toISOString(), mine: m.mine, fromCoach: m.fromCoach,
-  senderShownAs: m.senderShownAs, senderProfile: m.senderProfile, updateAction: m.update?.action ?? null, update: m.update ? { kind: m.update.kind, title: m.update.title, bookingId: m.update.bookingId, registrationId: m.update.registrationId, inviteState: m.update.inviteState ?? null, card: m.update.card ?? null } : null, mentionSpans: m.mentionSpans, ...(m.isAnnouncement ? { isAnnouncement: true as const } : {}),
+  senderShownAs: m.senderShownAs, senderProfile: m.senderProfile, updateAction: m.update?.action ?? null, update: m.update ? { kind: m.update.kind, title: m.update.title, bookingId: m.update.bookingId, registrationId: m.update.registrationId, inviteState: m.update.inviteState ?? null, card: m.update.card ?? null } : null, location: m.location ?? null, contact: m.contact ?? null, mentionSpans: m.mentionSpans, ...(m.isAnnouncement ? { isAnnouncement: true as const } : {}),
 })
 
-export function Conversation({ threadId, chatBoundary, initial, initialDraft = '', group, cantSend, replyPrivately, jump = null, zone = 'UTC', coachView = false }: {
-  zone?: string; jump?: { anchorId: string } | null; threadId: string; chatBoundary: string | null; initial: Item[]; initialDraft?: string; group: boolean; cantSend: string | null; replyPrivately: { providerId: string; coach: string } | null; coachView?: boolean
+export function Conversation({ threadId, chatBoundary, initial, initialDraft = '', group, cantSend, replyPrivately, jump = null, zone = 'UTC', coachView = false, canInvite = false, people = [], targets = [] }: {
+  zone?: string; jump?: { anchorId: string } | null; threadId: string; chatBoundary: string | null; initial: Item[]; initialDraft?: string; group: boolean; cantSend: string | null; replyPrivately: { providerId: string; coach: string } | null; coachView?: boolean; canInvite?: boolean; people?: TrayPerson[]; targets?: InviteTarget[]
 }) {
   const router = useRouter()
   const [messages, setMessages] = useState(initial)
@@ -55,6 +59,7 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
   const surface = useThreadSurface()
   const pins = usePins()
   const [menuFor, setMenuFor] = useState<string | null>(null)
+  const [traySignal, setTraySignal] = useState(0)
   const [pinning, setPinning] = useState(false)
   const hold = useRef<{ x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null)
   const poll = useRef<ThreadPollHandle | null>(null)
@@ -266,8 +271,22 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
       </li>
     )
   }
+  const cardOf = (m: Item) => {
+    const loc = m.location
+    const con = m.contact
+    if (!loc && !con) return null
+    return (
+      <li key={m.id} data-msg={m.id} className={cn('flex', m.mine ? 'justify-end' : 'justify-start')}>
+        <div className="w-[85%] max-w-80">
+          {loc ? <LocationCard lat={loc.lat} lng={loc.lng} label={loc.label ?? null} address={loc.address ?? null} />
+            : <ContactCard name={con?.name ?? 'Contact'} roleLine={con?.roleLine ?? null} viewHref={con?.viewHref ?? null} />}
+          <time dateTime={m.createdAt} className={cn('mt-0.5 block text-xs text-emerald-pearl-readable', m.mine && 'text-right')} data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
+        </div>
+      </li>
+    )
+  }
   const rowOf = (m: Item) => (
-  inviteCardOf(m) ?? (m.kind === 'system' && !group ? (
+  inviteCardOf(m) ?? cardOf(m) ?? (m.kind === 'system' && !group ? (
             <li key={m.id} className={cn('text-center text-emerald-pearl-text-on-white', m.updateAction ? 'text-[13px]' : 'text-xs')}>
               {m.body}
               <time dateTime={m.createdAt} className="block text-[11px] text-emerald-pearl-readable" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
@@ -337,10 +356,12 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
       ) : cantSend ? (
         <p className="mt-3 pb-3 text-center text-sm text-emerald-pearl-readable">{cantSend}</p>
       ) : (
+      <>
         <form className="-mx-4 flex gap-2 border-t border-emerald-pearl-jade-mint/30 px-3 pb-2 pt-2 md:pb-3" onSubmit={(e) => {
           e.preventDefault()
           void submit()
         }}>
+          <TrayPlusButton onClick={() => setTraySignal((n) => n + 1)} />
           <label htmlFor="composer" className="sr-only">{C.message}</label>
           {group && (pickerOpen || mentionInvalid || unverified) && (
             <div className="relative -mr-2 w-0">
@@ -408,6 +429,9 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
             className="min-h-11 min-w-0 flex-1 resize-none rounded-[9px] border border-emerald-pearl-jade-mint bg-emerald-pearl-pure-white px-[14px] py-[9px] text-base text-emerald-pearl-text-on-white placeholder:text-emerald-pearl-readable focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-emerald-pearl-emerald-green" />
           <EpButton type="submit" surface="sheet" variant="primary" className="min-h-11 rounded-[8px] px-3 py-[7px] text-[13px]" disabled={sending || composing || unverified || !draft.trim()} data-log="chat.send">{C.send}</EpButton>
         </form>
+        <ChatTray threadId={threadId} chatBoundary={chatBoundary} canInvite={canInvite} people={people} targets={targets} openSignal={traySignal}
+          onSent={(sent: SentMessage, card) => setMessages((list) => [...list, toItem({ ...sent, kind: 'text', senderShownAs: null, senderProfile: null, mentionSpans: undefined, location: card?.location ?? null, contact: card?.contact ?? null })])} />
+      </>
       )}
     </>
   )

@@ -22,6 +22,7 @@ final class PushCenter {
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     @MainActor var session: SessionStore?
     @MainActor var navigator: Navigator?
+    @MainActor var pendingLink: AppLink?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
@@ -48,7 +49,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let link = response.notification.request.content.userInfo["link"] as? String
         await MainActor.run {
-            navigator?.pending = PushPayload.link(from: link.map { ["link": $0] } ?? [:])
+            let pending = PushPayload.link(from: link.map { ["link": $0] } ?? [:])
+            if let navigator { navigator.pending = pending } else { pendingLink = pending }
         }
     }
 }

@@ -392,7 +392,7 @@ if let partner = d.partnerName {
                     RefundNotes(direct: d.refundDirect, sent: d.refundSent, id: "registration")
                     if let link = d.partnerLink.flatMap(URL.init(string:)) {
                         Text("Partner link").font(.subheadline.weight(.semibold))
-                        ShareLink(item: link) { Label("Send your partner the link", systemImage: "person.2") }
+                        ShareLink(item: link) { Label("Send your partner the link", systemImage: "square.and.arrow.up") }
                         Text(Labels.shared.draw("partnerLinkHint")).font(.caption).foregroundStyle(SagePaint.secondaryText)
                     }
                     if d.access == "owner" {

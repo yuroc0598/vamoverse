@@ -327,6 +327,23 @@ export const GROUP_DETAILS_COPY = {
   unpinnedDone: 'Unpinned.',
 } as const
 
+export const CHAT_TRAY_COPY = {
+  invite: 'Invite',
+  location: 'Location',
+  contact: 'Contact',
+  invitePlayers: 'Invite players',
+  parent: 'Parent',
+  junior: 'Junior',
+  continuing: 'Continue',
+  send: 'Send',
+  shareLocation: 'Shared location',
+  shareContact: 'Shared contact',
+  openInMaps: 'Open in Maps ›',
+  viewPage: 'View page ›',
+  noCourts: 'No courts with a map pin yet. Add one in Home courts.',
+  noContacts: 'No coaches or adults to share yet.',
+} as const
+
 export const THREAD_COPY = {
   more: 'More',
   details: 'Details',
@@ -931,6 +948,9 @@ export const CONNECTOR_COPY = {
   allowApprove: 'Allow',
   allowDeny: 'Don’t allow',
   allowUnknownLevel: 'Unknown access level. Start again from your agent app.',
+  allowSubtitle: '{name} wants access to your Vamoverse account.',
+  allowSentTo: 'After you allow, you’ll be sent to {host}.',
+  unverifiedApp: 'Unverified app: not made by Vamoverse, Anthropic or OpenAI.',
   roleSee: {
     coach: 'See your calendar, students and messages',
     parent: 'See your children’s lessons, payments and messages',
@@ -1186,6 +1206,7 @@ export const SERIES_STATUS_COPY = {
   booked: '{name} · booked',
   invited: 'Invitation sent to {who} · not confirmed yet',
   upcoming: '{total} {lessons}',
+  capacityFloor: '{n} players are booked on {date}; the limit can’t go below {n}.',
 } as const
 
 export const TOLD_COPY = {

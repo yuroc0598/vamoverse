@@ -74,7 +74,10 @@ struct GroupDetailsEditScreen: View {
 
     private func fieldBox<Field: View>(_ label: String, minHeight: CGFloat? = nil, @ViewBuilder _ field: () -> Field) -> some View {
         VStack(alignment: .leading, spacing: 7) {
-            Text(label).font(.footnote).epText(.primary)
+            HStack(spacing: 4) {
+                editIcon(label)
+                Text(label).font(.footnote).epText(.primary)
+            }
             EPFieldBox {
                 if let minHeight {
                     field().frame(minHeight: minHeight, alignment: .topLeading)
@@ -83,6 +86,18 @@ struct GroupDetailsEditScreen: View {
                 }
             }
         }
+    }
+
+    private func editIcon(_ label: String) -> some View {
+        let symbol: String
+        switch label {
+        case GroupDetailsEditCopy.time: symbol = "clock"
+        case GroupDetailsEditCopy.place: symbol = "mappin.and.ellipse"
+        case GroupDetailsEditCopy.description: symbol = "text.alignleft"
+        case GroupDetailsEditCopy.plan: symbol = "list.bullet"
+        default: symbol = "circle"
+        }
+        return Image(systemName: symbol).font(.footnote).foregroundStyle(EP.green).accessibilityHidden(true)
     }
 
     private var live: Bool { opened.accepts(context()) }
