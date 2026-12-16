@@ -210,7 +210,7 @@ describe('a camp’s day plan', () => {
     const coach = await makeProvider('Alex Rivera')
     const { eventId, view } = await camp(coach)
     const sam = await makeProvider('Sam Okafor')
-    await as(coach)('events.inviteHost', { eventId, email: sam.email })
+    await as(coach)('events.inviteHost', { eventId, userId: sam.userId })
     await as(sam)('events.respondHost', { eventId, accept: true })
     await expect(as(sam)('events.setDayPlan', { eventId, dayId: view.days[0].id, skills: ['serve'] })).rejects.toMatchObject({ details: { reason: 'creator_only' } })
     const stranger = await makeUser('Stranger')

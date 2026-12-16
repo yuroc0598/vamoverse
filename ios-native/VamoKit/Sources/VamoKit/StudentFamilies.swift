@@ -47,6 +47,33 @@ public enum StudentFamilies {
         client.groups?.contains { $0.id == groupId } == true
     }
 
+    public static let kindOrder = ["private", "group", "camp", "hitting"]
+
+    public static func kindLabel(_ kind: String) -> String {
+        switch kind {
+        case "private": "Private"
+        case "group": "Groups"
+        case "camp": "Camps"
+        case "hitting": "Hitting"
+        default: kind
+        }
+    }
+
+    public static func offeredKinds(_ clients: [Client]) -> [String] {
+        var seen = Set<String>()
+        var out: [String] = []
+        for client in clients {
+            for kind in client.kinds ?? [] where kindOrder.contains(kind) && seen.insert(kind).inserted {
+                out.append(kind)
+            }
+        }
+        return out.sorted { kindOrder.firstIndex(of: $0)! < kindOrder.firstIndex(of: $1)! }
+    }
+
+    public static func ofKind(_ clients: [Client], kind: String) -> [Client] {
+        clients.filter { $0.kinds?.contains(kind) == true }
+    }
+
     public static func key(_ client: Client) -> String {
         guard client.junior, let id = client.contactUserId, !id.isEmpty else { return "solo:\(client.playerId)" }
         return "family:\(id)"
@@ -76,8 +103,9 @@ public enum StudentFamilies {
         return order.map { Group(id: $0, header: header(members[$0] ?? []), clients: members[$0] ?? []) }
     }
 
-    public static func shown(_ clients: [Client], filter: Filter, groupId: String? = nil, query: String, now: Date = Business.now()) -> [Group] {
+    public static func shown(_ clients: [Client], filter: Filter, groupId: String? = nil, query: String, kind: String? = nil, now: Date = Business.now()) -> [Group] {
         var list = clients.filter { filter.includes($0, now: now) }
+        if let kind { list = ofKind(list, kind: kind) }
         if let groupId { list = list.filter { inGroup($0, groupId: groupId) } }
         return groups(StudentSearch.filter(list, query: query), now: now)
     }

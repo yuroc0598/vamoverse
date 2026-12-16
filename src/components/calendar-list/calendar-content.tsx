@@ -1,10 +1,13 @@
 'use client'
 
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { toast } from 'sonner'
+import { call } from '@/lib/client/api'
 import { Avatar } from '@/components/avatar'
 import { useState, type ReactNode } from 'react'
 import { EmeraldPage } from '@/components/emerald/page'
-import { EP, epChip } from '@/components/emerald/styles'
+import { EP, epButton, epChip } from '@/components/emerald/styles'
 import { EmptyState } from '@/components/page'
 import { DayGrid } from '@/components/calendar-grid/day-grid'
 import { ScrollToNow } from '@/components/calendar-day/scroll-to-now'
@@ -17,7 +20,7 @@ import { dayModelOf, weekDatesOf, weekRangeOf } from '@/lib/calendar-days'
 import { gutterFor, lineTop } from '@/lib/calendar-grid/geometry'
 import { hourLines } from '@/lib/calendar-grid/frame'
 import { CALENDAR_LIST_COPY, COACH_CALENDAR_COPY } from '@/lib/calendar-format'
-import { coachSeatsLabel, seatsLabel } from '@/lib/format'
+import { coachSeatsLabel, seatsLabel, formatMoney } from '@/lib/format'
 import { monthModel, nextMonth, prevMonth } from '@/lib/calendar-month'
 import { heldChip, holdChip, inScope, selectedKey, TYPE_OPTIONS, typeMatch, type CalendarScope, type CalendarTypeKey, type ScopeItem } from '@/lib/calendar-scope'
 import { TYPE_BAR, TYPE_DOT, TYPE_EDGE } from '@/lib/calendar-type-color'
@@ -41,7 +44,7 @@ const PILL = cn(epChip({ surface: 'sheet', selected: false }), 'min-h-0 rounded-
 
 export const tonedBlock = (item: ScopeItem) => (isDashed(item) ? EP.pendingBlock : EP.block)
 
-export function CalendarContent({ scope, mode, zone, date, hideToday = false, frame, after, nowMin = null }: { scope: CalendarScope; mode: CalendarMode; zone: string; date: string; hideToday?: boolean; frame: CalendarFrame; after?: ReactNode; nowMin?: number | null }) {
+export function CalendarContent({ scope, mode, zone, date, hideToday = false, frame, after, nowMin = null, laterHref = null }: { scope: CalendarScope; mode: CalendarMode; zone: string; date: string; hideToday?: boolean; frame: CalendarFrame; after?: ReactNode; nowMin?: number | null; laterHref?: string | null }) {
   const [picked, setPicked] = useState<{ signature: string; key: string } | null>(() => { const key = heldChip(scope.signature); return key ? { signature: scope.signature, key } : null })
   const selected = selectedKey(scope.chips, picked && picked.signature === scope.signature ? picked.key : null)
   const [type, setType] = useState<CalendarTypeKey>('all')
@@ -88,9 +91,14 @@ export function CalendarContent({ scope, mode, zone, date, hideToday = false, fr
       <div className="space-y-4">
         {frame.above}
         {mode === 'list' && <Agenda scope={scope} items={shown} zone={zone} />}
+        {mode === 'list' && laterHref && (
+          <Link href={laterHref} data-log="calendar.showLater" className={cn(EP.row, 'flex min-h-11 w-full items-center justify-center py-2.5 text-sm font-semibold', EP.text.title)}>
+            {CALENDAR_LIST_COPY.showLater}
+          </Link>
+        )}
         {mode === 'day' && <Day scope={scope} items={items} zone={zone} date={date} nowMin={nowMin} />}
         {mode === 'week' && <Week scope={scope} items={items} zone={zone} date={date} />}
-        {mode === 'month' && <Month scope={scope} items={items} date={date} />}
+        {mode === 'month' && <Month scope={scope} items={items} date={date} zone={zone} />}
         {after}
       </div>
     </EmeraldPage>
@@ -103,7 +111,7 @@ function Agenda({ scope, items, zone }: { scope: CalendarScope; items: ScopeItem
   return (
     <div className="space-y-4">
       {days.map((d) => (
-        <section key={d.date} aria-label={d.title}>
+        <section key={d.date} aria-label={d.title} id={d.date === scope.today ? 'today' : undefined}>
           <h2 className={cn('pb-1 text-[0.79rem] font-[670] tracking-[0.008em]', EP.text.title)}>{d.title}</h2>
           {d.emptyToday ? <p className={cn('text-sm', EP.text.secondary)}>{CALENDAR_LIST_COPY.nothingToday}</p>
             : <div>{d.items.map((i) => <AgendaRow key={i.id} item={i} zone={zone} />)}</div>}
@@ -157,48 +165,99 @@ function WhoFaces({ name, photoUrl, whoPhotos, whoTotal }: { name: string; photo
   )
 }
 
+function InviteRowActions({ bookingId }: { bookingId: string }) {
+  const router = useRouter()
+  const [busy, setBusy] = useState(false)
+  const act = async (fn: () => Promise<unknown>, after: (r: unknown) => void) => {
+    setBusy(true)
+    try {
+      after(await fn())
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Something went wrong.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const accept = () => act(
+    () => call('bookings.acceptInvite', { bookingId, token: null, allInSeries: false }),
+    (r) => {
+      const url = (r as { checkoutUrl?: string | null })?.checkoutUrl
+      if (url) window.location.assign(url)
+      else router.refresh()
+    },
+  )
+  const decline = () => act(
+    () => call('bookings.declineInvite', { bookingId, token: null, allInSeries: false }),
+    () => router.refresh(),
+  )
+  return (
+    <div className="flex gap-2 pb-2.5">
+      <button type="button" disabled={busy} onClick={accept} data-log="calendar.inviteAccept" className={cn(epButton({ surface: 'sheet', variant: 'primary' }), 'min-h-11 flex-1')}>{CALENDAR_LIST_COPY.accept}</button>
+      <button type="button" disabled={busy} onClick={decline} data-log="calendar.inviteDecline" className={cn(epButton({ surface: 'sheet', variant: 'secondary' }), 'min-h-11 flex-1')}>{CALENDAR_LIST_COPY.decline}</button>
+    </div>
+  )
+}
+
 function AgendaRow({ item, zone }: { item: ScopeItem; zone: string }) {
   const dashed = isDashed(item)
   const cancelled = item.status?.key === 'cancelled'
-  return (
+  // Pinned one-lesson invite card: an unaccepted invite shows its own
+  // Accept/Decline (Accept leads to Pay when priced) and no pre-Accept
+  // pay pill; needs a booking to act on.
+  const invite = item.status?.key === 'invited' && item.bookingId != null && !cancelled
+  const priced = (item.priceCents ?? 0) > 0
+  const inner = (<>
+    <span aria-hidden className={cn('my-2 w-1 shrink-0 self-stretch rounded-[2px]', TYPE_BAR[item.kind])} />
+          <div className={cn('w-[62px] flex-none text-xs tabular-nums', EP.text.secondary)}>
+            <b className={cn('block text-[0.82rem]', EP.text.title)}>{clock(item.startsAt, zone)}</b>
+            {clock(item.endsAt, zone)}
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <div className="flex items-start gap-1.5">
+              <b className={cn('flex-1 text-sm font-semibold', EP.text.title)}>{item.title}</b>
+              {item.pay && !invite && <span className={cn('self-start whitespace-nowrap', PILL)}>{item.pay.label}</span>}
+              {invite && priced && <span className={cn('self-start whitespace-nowrap text-[13px] font-semibold', EP.text.title)}>{formatMoney(item.priceCents!)}</span>}
+            </div>
+            {(item.place || item.who) && (
+              <small className={cn('text-xs', EP.text.secondary)}>
+                {item.place}{item.place && item.who ? ' · ' : null}
+                {item.who && (() => {
+                  const family = item.whose.key !== 'teach'
+                  const faces = item.photoUrl != null || (item.whoPhotos?.length ?? 0) > 0
+                  // Family rows: gated faces or initials. Coach rows: initials disc
+                  // only when the who names a student (never a photo); count shapes
+                  // stay slot-free.
+                  const teachNamed = !family && !COUNT_WHO.has(item.who!)
+                  return (
+                    <span className="inline-flex items-center gap-1.5 align-middle">
+                      {(family || teachNamed) && (family && faces
+                        ? <WhoFaces name={item.who!} photoUrl={item.photoUrl} whoPhotos={item.whoPhotos} whoTotal={item.whoTotal} />
+                        : <Avatar name={item.who!} photoUrl={null} size={20} className={WHO_TONE} />)}{item.who}
+                    </span>
+                  )
+                })()}
+              </small>
+            )}
+            {item.zoneNote && <small className={cn('text-xs', EP.text.secondary)}>{item.zoneNote}</small>}
+            {item.status && <div className={cn('text-xs font-medium', EP.text.title)}>{item.status.label}</div>}
+            {item.clash && <div className={cn('text-xs font-semibold', EP.text.title)}>{item.clash}</div>}
+          </div>
+  </>)
+  if (!invite) return (
     <Link href={item.path} className={cn('flex w-full items-start gap-2.5 py-2.5 tabular-nums', dashed ? cn('my-1 px-3', EP.pendingBlock) : cn(EP.row, 'last:border-b'), cancelled && 'line-through')}>
-      <span aria-hidden className={cn('my-2 w-1 shrink-0 self-stretch rounded-[2px]', TYPE_BAR[item.kind])} />
-      <div className={cn('w-[62px] flex-none text-xs tabular-nums', EP.text.secondary)}>
-        <b className={cn('block text-[0.82rem]', EP.text.title)}>{clock(item.startsAt, zone)}</b>
-        {clock(item.endsAt, zone)}
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <div className="flex items-start gap-1.5">
-          <b className={cn('flex-1 text-sm font-semibold', EP.text.title)}>{item.title}</b>
-          {item.pay && <span className={cn('self-start whitespace-nowrap', PILL)}>{item.pay.label}</span>}
-        </div>
-        {(item.place || item.who) && (
-          <small className={cn('text-xs', EP.text.secondary)}>
-            {item.place}{item.place && item.who ? ' · ' : null}
-            {item.who && (() => {
-              const family = item.whose.key !== 'teach'
-              const faces = item.photoUrl != null || (item.whoPhotos?.length ?? 0) > 0
-              // Family rows: gated faces or initials. Coach rows: initials disc
-              // only when the who names a student (never a photo); count shapes
-              // stay slot-free.
-              const teachNamed = !family && !COUNT_WHO.has(item.who!)
-              return (
-                <span className="inline-flex items-center gap-1.5 align-middle">
-                  {(family || teachNamed) && (family && faces
-                    ? <WhoFaces name={item.who!} photoUrl={item.photoUrl} whoPhotos={item.whoPhotos} whoTotal={item.whoTotal} />
-                    : <Avatar name={item.who!} photoUrl={null} size={20} className={WHO_TONE} />)}{item.who}
-                </span>
-              )
-            })()}
-          </small>
-        )}
-        {item.zoneNote && <small className={cn('text-xs', EP.text.secondary)}>{item.zoneNote}</small>}
-        {item.status && <div className={cn('text-xs font-medium', EP.text.title)}>{item.status.label}</div>}
-        {item.clash && <div className={cn('text-xs font-semibold', EP.text.title)}>{item.clash}</div>}
-      </div>
+      {inner}
     </Link>
   )
+  return (
+    <div className={cn('my-1 px-3', EP.pendingBlock)}>
+      <Link href={item.path} className="flex w-full items-start gap-2.5 py-2.5 tabular-nums" aria-label={item.title}>
+        {inner}
+      </Link>
+      <InviteRowActions bookingId={item.bookingId!} />
+    </div>
+  )
 }
+
 
 function MonthNav({ scope, date, hideToday }: { scope: CalendarScope; date: string; hideToday: boolean }) {
   const model = monthModel(date, scope.today, [])
@@ -206,28 +265,46 @@ function MonthNav({ scope, date, hideToday }: { scope: CalendarScope; date: stri
   const next = nextMonth(date)
   return (
     <Nav title={model.title} prev={inCalendarRange(prev, scope.today) ? calendarHref({ view: 'month', date: prev }) : null} next={inCalendarRange(next, scope.today) ? calendarHref({ view: 'month', date: next }) : null}
-      today={!hideToday && todayOffScreen('month', date, scope.today) ? calendarHref({ view: 'day', date: scope.today, now: '1' }) : null} />
+      today={!hideToday && todayOffScreen('month', date, scope.today) ? calendarHref({ view: 'month', date: scope.today }) : null} />
   )
 }
 
-function Month({ scope, items, date }: { scope: CalendarScope; items: ScopeItem[]; date: string }) {
-  const model = monthModel(date, scope.today, items)
+function MonthDetails({ scope, items, date, zone, onBack }: { scope: CalendarScope; items: ScopeItem[]; date: string; zone: string; onBack: () => void }) {
+  const rows = items.filter((i) => i.date === date && i.status?.key !== 'cancelled')
   return (
-    <div className="grid grid-cols-7 gap-0.5 text-center" role="grid" aria-label={model.title}>
-      {WEEKDAYS.map((w) => <div key={w} role="columnheader" className={cn('py-1 text-[11px] font-semibold', EP.text.secondary)}>{w}</div>)}
-      {model.weeks.flat().map((cell, i) => cell === null
-        ? <div key={`blank-${i}`} role="gridcell" aria-hidden />
-        : (
-          <Link key={cell.date} role="gridcell" href={calendarHref({ view: 'day', date: cell.date })} data-date={cell.date}
-            aria-label={`${cell.date}${cell.items ? `, ${cell.items} ${cell.items === 1 ? 'item' : 'items'}` : ''}`} aria-current={cell.isToday ? 'date' : undefined}
-            className={cn('flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-lg text-[13px]', EP.text.title, cell.isToday ? EP.cellSelected : LOOK.hover)}>
-            {cell.day}
-            <span className="flex h-1.5 gap-0.5" aria-hidden>
-              {cell.marks.map((m) => <i key={m} className={cn(TYPE_DOT[m])} />)}
-            </span>
-          </Link>
-        ))}
+    <div className={cn('mt-3 rounded-2xl p-3', EP.block)}>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <h2 className={cn('text-sm font-bold', EP.text.title)}>{agendaTitle(date, scope.today)}</h2>
+        <button type="button" onClick={onBack} className={cn(epChip({ surface: 'green', selected: false }), 'min-h-11 px-3 text-sm')}>{CALENDAR_LIST_COPY.backToMonth}</button>
+      </div>
+      {rows.length ? <div>{rows.map((i) => <AgendaRow key={i.id} item={i} zone={zone} />)}</div>
+        : <p className={cn('text-sm', EP.text.secondary)}>{CALENDAR_LIST_COPY.nothingOnDay}</p>}
     </div>
+  )
+}
+
+function Month({ scope, items, date, zone }: { scope: CalendarScope; items: ScopeItem[]; date: string; zone: string }) {
+  const model = monthModel(date, scope.today, items)
+  const [open, setOpen] = useState<string | null>(null)
+  return (
+    <>
+      <div className="grid grid-cols-7 gap-0.5 text-center" role="grid" aria-label={model.title}>
+        {WEEKDAYS.map((w) => <div key={w} role="columnheader" className={cn('py-1 text-[11px] font-semibold', EP.text.secondary)}>{w}</div>)}
+        {model.weeks.flat().map((cell, i) => cell === null
+          ? <div key={`blank-${i}`} role="gridcell" aria-hidden />
+          : (
+            <button key={cell.date} type="button" role="gridcell" data-date={cell.date} onClick={() => setOpen(cell.date)}
+              aria-label={`${cell.date}${cell.items ? `, ${cell.items} ${cell.items === 1 ? 'item' : 'items'}` : ''}`} aria-current={cell.isToday ? 'date' : undefined} aria-pressed={open === cell.date}
+              className={cn('flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-1 rounded-lg text-[13px]', EP.text.title, cell.isToday ? EP.cellSelected : LOOK.hover)}>
+              {cell.day}
+              <span className="flex h-1.5 gap-0.5" aria-hidden>
+                {cell.marks.map((m) => <i key={m} className={cn(TYPE_DOT[m])} />)}
+              </span>
+            </button>
+          ))}
+      </div>
+      {open && <MonthDetails scope={scope} items={items} date={open} zone={zone} onBack={() => setOpen(null)} />}
+    </>
   )
 }
 
@@ -265,7 +342,7 @@ function WeekNav({ scope, date, hideToday }: { scope: CalendarScope; date: strin
   const hop = (to: string) => (inCalendarRange(to, scope.today) ? calendarHref({ view: 'week', date: to }) : null)
   return (
     <Nav title={`${shortDay(dates[0])} – ${shortDay(dates[6])}`} prev={hop(addDays(date, -7))} next={hop(addDays(date, 7))} tabular
-      today={!hideToday && todayOffScreen('week', date, scope.today) ? calendarHref({ view: 'day', date: scope.today, now: '1' }) : null} />
+      today={!hideToday && todayOffScreen('week', date, scope.today) ? calendarHref({ view: 'week', date: scope.today }) : null} />
   )
 }
 

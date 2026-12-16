@@ -18,6 +18,11 @@ public struct DayGridMetrics: Sendable, Equatable {
 
     public var contentHeight: Double { Double(windowMinutes) / 60 * hourHeight }
 
+    public static func hidesTime(heightMinutes: Int, hourHeight: Double) -> Bool {
+        let points = Double(heightMinutes) / 60 * hourHeight
+        return heightMinutes < 90 || points < 52
+    }
+
     public func y(minutes: Int) -> Double { Double(minutes) / 60 * hourHeight }
 
     public func frame(for entry: GridEntry) -> (top: Double, height: Double) {

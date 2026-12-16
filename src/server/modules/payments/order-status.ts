@@ -1,4 +1,4 @@
-import { formatMoney, LEDGER_COPY, markPaidConfirm, lessonWhat, PAY_METHOD_LABELS } from '@/lib/format'
+import { formatMoney, LEDGER_COPY, markPaidConfirm, lessonWhat, PAY_COPY, PAY_METHOD_LABELS } from '@/lib/format'
 import { processingFeeCents, cardFeeNow } from '@/lib/fees'
 import { eventDateRange } from '@/lib/events-format'
 import { formatDateTime } from '@/lib/time'
@@ -17,7 +17,7 @@ const method = (m: string | null | undefined): PayMethod | null => (m === 'card'
 const methodLabel = (m: string) => PAY_METHOD_LABELS[m as PayMethod] ?? m
 
 export interface PendingMember {
-  kind: 'booking' | 'registration'
+  kind: 'booking' | 'registration' | 'purchase'
   id: string
   orderId: string | null
   role: 'pay' | 'receive'
@@ -56,6 +56,7 @@ export interface PendingMember {
   playerOwes: boolean
   lastRemindedAt: Date | null
   isGroup: boolean | null
+  packCredits: number | null
 }
 
 interface PendingRaw {
@@ -126,13 +127,33 @@ async function pendingMembers(db: Db, actor: StatusViewer, scope?: StatusScope, 
     const state: PendingMember['state'] = held ? 'held' : raw.sentAt ? 'sent' : raw.paymentStatus === 'failed' ? 'failed' : 'due'
     const at = raw.startsAt ?? new Date(`${raw.firstDay ?? '1970-01-01'}T00:00:00Z`)
     const whenText = raw.startsAt ? formatDateTime(raw.startsAt, raw.timezone, { hour: undefined, minute: undefined }) : raw.firstDay && raw.lastDay ? eventDateRange(raw.firstDay, raw.lastDay) : ''
-    const common = { kind, id: raw.id, orderId: raw.orderId, state, method: raw.payMethod, cardTiming: raw.cardTiming, baseCents: raw.base, priceCents: raw.price, feeShareCents: raw.feeShare, sentCents: raw.sentCents, sentMethod: raw.sentMethod, heldCents: raw.heldCents, player: raw.player, title: raw.title, whenText, firstDay: raw.firstDay, at, paymentStatus: raw.paymentStatus, bookingStatus: raw.status, startsAt: raw.startsAt, endsAt: raw.endsAt, cancelWindowHours: raw.cancelWindowHours, providerZone: raw.providerZone, eventTitle: raw.eventTitle, timezone: raw.timezone, sessionId: raw.sessionId, eventId: raw.eventId, orderPayer: raw.orderPayer, bookedByViewer: raw.bookedByViewer, early: false, cardOk: raw.cardOk, sentWays: raw.sentWays, accepted: raw.accepted, playerOwes: raw.playerOwes, lastRemindedAt: raw.lastRemindedAt, isGroup: raw.isGroup }
+    const common = { kind, id: raw.id, orderId: raw.orderId, state, method: raw.payMethod, cardTiming: raw.cardTiming, baseCents: raw.base, priceCents: raw.price, feeShareCents: raw.feeShare, sentCents: raw.sentCents, sentMethod: raw.sentMethod, heldCents: raw.heldCents, player: raw.player, title: raw.title, whenText, firstDay: raw.firstDay, at, paymentStatus: raw.paymentStatus, bookingStatus: raw.status, startsAt: raw.startsAt, endsAt: raw.endsAt, cancelWindowHours: raw.cancelWindowHours, providerZone: raw.providerZone, eventTitle: raw.eventTitle, timezone: raw.timezone, sessionId: raw.sessionId, eventId: raw.eventId, orderPayer: raw.orderPayer, bookedByViewer: raw.bookedByViewer, early: false, cardOk: raw.cardOk, sentWays: raw.sentWays, accepted: raw.accepted, playerOwes: raw.playerOwes, lastRemindedAt: raw.lastRemindedAt, isGroup: raw.isGroup, packCredits: null }
     if (raw.asPayer) members.push({ ...common, role: 'pay', person: first(raw.providerName), counterpartUserId: raw.providerUserId })
     if (raw.asProvider && !held) members.push({ ...common, role: 'receive', person: first(raw.payerName), counterpartUserId: raw.payerUserId })
     else if (raw.asEarly && !held) members.push({ ...common, early: true, role: 'receive', person: first(raw.payerName), counterpartUserId: raw.payerUserId })
   }
   bookings.forEach((r) => add('booking', r))
   registrations.forEach((r) => add('registration', r))
+  const purchases = await db.query<{
+    id: string; providerId: string; asPayer: boolean; asProvider: boolean; payMethod: string; price: number; pack: string
+    providerName: string; ownerName: string; providerUserId: string; payerUserId: string; createdAt: Date; credits: number; providerZone: string
+  }>(
+    `SELECT pp.id, pp.provider_id AS "providerId", (pp.owner_user_id = $1) AS "asPayer", (pp.provider_id = $2) AS "asProvider",
+       pp.pay_method AS "payMethod", k.price_cents AS price, k.name AS pack,
+       pu.display_name AS "providerName", ub.display_name AS "ownerName", pu.id AS "providerUserId", ub.id AS "payerUserId",
+       pp.created_at AS "createdAt", pp.credits_total AS credits, pr.timezone AS "providerZone"
+     FROM package_purchases pp JOIN packages k ON k.id = pp.package_id
+       JOIN providers pr ON pr.id = pp.provider_id JOIN users pu ON pu.id = pr.user_id JOIN users ub ON ub.id = pp.owner_user_id
+     WHERE pp.status = 'pending' AND pp.pay_method IS NOT NULL AND pp.pay_method <> 'card'
+       AND (pp.owner_user_id = $1 OR pp.provider_id = $2)
+     ORDER BY pp.created_at, pp.id`, [actor.userId, actor.providerId ?? null])
+  for (const p of purchases) {
+    const at = new Date(p.createdAt)
+    const whenText = formatDateTime(at, p.providerZone, { hour: undefined, minute: undefined })
+    const base = { kind: 'purchase' as const, id: p.id, orderId: null, state: 'due' as const, method: p.payMethod, cardTiming: null, baseCents: p.price, priceCents: p.price, feeShareCents: null, sentCents: null, sentMethod: null, heldCents: 0, player: p.ownerName, title: p.pack, whenText, firstDay: null, at, paymentStatus: 'pending', bookingStatus: 'pending', startsAt: at, endsAt: null, cancelWindowHours: null, providerZone: p.providerZone, eventTitle: null, timezone: p.providerZone, sessionId: null, eventId: null, orderPayer: false, bookedByViewer: false, early: false, cardOk: false, sentWays: [], accepted: [], playerOwes: true, lastRemindedAt: null, isGroup: null, packCredits: p.credits }
+    if (p.asPayer) members.push({ ...base, role: 'pay', person: first(p.providerName), counterpartUserId: p.providerUserId })
+    if (p.asProvider) members.push({ ...base, role: 'receive', person: first(p.ownerName), counterpartUserId: p.payerUserId })
+  }
   return members
 }
 
@@ -159,7 +180,7 @@ function memberCents(m: PendingMember): number {
 
 export interface OrderStatus {
   ref: string
-  scope: 'order' | 'booking' | 'registration'
+  scope: 'order' | 'booking' | 'registration' | 'purchase'
   side: 'pay' | 'receive'
   state: 'due' | 'sent' | 'failed'
   held: boolean
@@ -170,7 +191,7 @@ export interface OrderStatus {
 }
 
 export interface StatusAction {
-  key: 'pay' | 'iPaid' | 'gotIt' | 'iRefunded' | 'remind' | 'checkout' | 'letGo' | 'changeMethod' | 'changePaid' | 'markNotPaid'
+  key: 'pay' | 'iPaid' | 'gotIt' | 'notReceived' | 'iRefunded' | 'remind' | 'checkout' | 'letGo' | 'changeMethod' | 'changePaid' | 'markNotPaid'
   command: string
   input: Record<string, string>
   methods?: string[]
@@ -224,6 +245,14 @@ function heldActionsOf(group: PendingMember[], whole: boolean): StatusAction[] {
 
 function actionsOf(group: PendingMember[], whole: boolean, orderLive: number, money: boolean, shared: boolean, amountCents: number): StatusAction[] {
   const lead = group[0]
+  if (lead.kind === 'purchase') {
+    if (lead.role !== 'receive') return []
+    const target = { purchaseId: lead.id }
+    return [
+      { key: 'gotIt', command: 'packages.markPaid', input: target, confirm: markPaidConfirm(lead.player, memberCents(lead), lead.title) },
+      { key: 'notReceived', command: 'packages.markNotReceived', input: target, confirm: PAY_COPY.notReceivedConfirm.replace('{player}', lead.player) },
+    ]
+  }
   if (money && !whole && shared) return []
   if (lead.state === 'held') return heldActionsOf(group, whole)
   if (!confinedTo(group, whole, orderLive)) return []
@@ -294,7 +323,9 @@ async function groupStatus(db: Db, group: PendingMember[], orderId: string | nul
   const shown = method(state === 'sent' ? lead.sentMethod ?? lead.method : lead.method)
   const status: OrderStatus = {
     ref: whole ? orderId! : lead.id, scope: whole ? 'order' : lead.kind, side: pay ? 'pay' : 'receive', state, held: lead.state === 'held', method: shown, amountCents, person: lead.person,
-    label: orderStatusLabel({ side: pay ? 'pay' : 'receive', state, amountCents, person: lead.person, method: lead.state === 'sent' ? lead.sentMethod ?? lead.method : lead.method }),
+    label: lead.kind === 'purchase' && pay
+      ? LEDGER_COPY.packWaiting.replace('{coach}', lead.person).replace('{lessons}', `${lead.packCredits ?? 0} lesson${lead.packCredits === 1 ? '' : 's'}`)
+      : orderStatusLabel({ side: pay ? 'pay' : 'receive', state, amountCents, person: lead.person, method: lead.state === 'sent' ? lead.sentMethod ?? lead.method : lead.method }),
   }
   return { status, members: group, orderId: whole ? orderId : null, actions: actionsOf(group, whole, orderLive, money, shared, amountCents), destination: money && !whole && shared ? null : await destinationOf(db, group, whole, orderLive) }
 }

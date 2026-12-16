@@ -16,6 +16,7 @@ struct MoneyRowActionBar: View {
     @State private var checkoutPage: HostedPage?
     @State private var paySheet: PaySheetSource?
     @State private var confirmingSent: SentConfirmation?
+    @State private var confirmingLetGo: MoneyLedgerAction?
 
     private struct SentConfirmation {
         let action: MoneyLedgerAction
@@ -72,6 +73,29 @@ struct MoneyRowActionBar: View {
                 Text(SentConfirmCopy.message(amount: VamoFormat.money(abs(row.amountCents)), coachName: row.person))
             }
         }
+        .confirmationDialog(LetGoCopy.title, isPresented: Binding { confirmingLetGo != nil } set: { if !$0 { confirmingLetGo = nil } }, titleVisibility: .visible) {
+            Button(LetGoCopy.confirm, role: .destructive) { if let action = confirmingLetGo { confirmingLetGo = nil; Task { await run(action) } } }
+            Button(LetGoCopy.keep, role: .cancel) {}
+        } message: {
+            Text(letGoMessage())
+        }
+    }
+
+    private var letGoPlayer: String {
+        let parts = row.title.components(separatedBy: " · ")
+        guard parts.count > 1, let last = parts.last, !last.isEmpty else { return row.title }
+        return last
+    }
+
+    private var letGoCamp: String {
+        if let what = row.what, !what.isEmpty { return what }
+        let parts = row.title.components(separatedBy: " · ")
+        return parts.count > 1 ? parts.dropLast().joined(separator: " · ") : row.title
+    }
+
+    private func letGoMessage() -> String {
+        let amount = abs(row.amountCents)
+        return LetGoCopy.message(player: letGoPlayer, camp: letGoCamp, amount: amount > 0 ? VamoFormat.money(amount) : nil)
     }
 
     private var messageAction: RowAction? {
@@ -94,6 +118,9 @@ struct MoneyRowActionBar: View {
         let role: ButtonRole? = action.key == "markNotPaid" ? .destructive : nil
         let emphasis: RowAction.Emphasis = ["gotIt", "pay", "checkout", "iRefunded"].contains(action.key) ? .primary : .secondary
         let confirm = action.confirm.map { RowAction.Confirm(title: $0, yes: label, role: role) }
+        if action.key == "letGo" {
+            return RowAction(id: action.key, label: label, role: role, emphasis: emphasis) { confirmingLetGo = action }
+        }
         if action.key == "iPaid" {
             if let methods = action.methods {
                 var seen = Set<String>()
@@ -174,13 +201,14 @@ struct MoneyRowActionBar: View {
              ("checkout", "bookings.checkout"), ("checkout", "events.checkout"): "Pay by card"
         case ("iPaid", "orders.markSent"), ("iPaid", "bookings.markSent"), ("iPaid", "events.markSent"): "I paid"
         case ("gotIt", "orders.markPaid"), ("gotIt", "bookings.markPaid"), ("gotIt", "events.markPaid"),
-             ("gotIt", "money.refundGotIt"): "Got it"
+             ("gotIt", "money.refundGotIt"), ("gotIt", "packages.markPaid"): "Got it"
         case ("iRefunded", "bookings.refundSent"), ("iRefunded", "events.refundSent"): "I refunded"
         case ("remind", "money.remind"): "Remind"
         case ("letGo", "checkout.letGo"): "Let go"
         case ("changeMethod", "bookings.changeMethod"), ("changePaid", "bookings.changePaid"),
              ("changePaid", "events.changePaid"): "Change method"
         case ("markNotPaid", "bookings.markNotPaid"), ("markNotPaid", "events.markNotPaid"): "Mark not paid"
+        case ("notReceived", "packages.markNotReceived"): "Not received"
         default: nil
         }
     }

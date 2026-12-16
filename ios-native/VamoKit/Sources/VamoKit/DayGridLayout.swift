@@ -51,15 +51,33 @@ public struct GridEntry: Sendable, Equatable, Identifiable {
 }
 
 public enum GridLiveness {
-    public static func isLive(kind: GridEntryKind, start: Date, timeZoneId: String, now: Date) -> Bool {
+    /// Shortest bookable unit: the 30-minute quantum today-slots round to.
+    /// Cells shorter than this can never host a lesson.
+    public static let minimumLiveMinutes = 30
+
+    /// First bookable wall time at/after now, rounded up to the next 30-minute
+    /// boundary in the given timezone (tomorrow midnight past 23:30).
+    public static func cutoff(after now: Date, timeZoneId: String) -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: timeZoneId) ?? .current
+        let dayStart = calendar.startOfDay(for: now)
+        let hm = calendar.dateComponents([.hour, .minute], from: now)
+        let rounded = (((hm.hour ?? 0) * 60 + (hm.minute ?? 0) + 29) / 30) * 30
+        if rounded >= 1440 { return calendar.date(byAdding: .day, value: 1, to: dayStart) ?? dayStart }
+        return calendar.date(bySettingHour: rounded / 60, minute: rounded % 60, second: 0, of: now) ?? dayStart
+    }
+
+    public static func isLive(kind: GridEntryKind, start: Date, end: Date, timeZoneId: String, now: Date) -> Bool {
         guard kind == .available else { return true }
+        guard end.timeIntervalSince(start) >= TimeInterval(minimumLiveMinutes * 60) else { return false }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: timeZoneId) ?? .current
         let from = calendar.dateComponents([.year, .month, .day], from: start)
         let today = calendar.dateComponents([.year, .month, .day], from: now)
         if from.year != today.year { return (from.year ?? 0) > (today.year ?? 0) }
         if from.month != today.month { return (from.month ?? 0) > (today.month ?? 0) }
-        return (from.day ?? 0) >= (today.day ?? 0)
+        if (from.day ?? 0) != (today.day ?? 0) { return (from.day ?? 0) > (today.day ?? 0) }
+        return start >= cutoff(after: now, timeZoneId: timeZoneId)
     }
 }
 

@@ -125,10 +125,10 @@ struct AvailabilityBookScreen: View {
                     Text(AvailabilityBook.heading(selected, today: open.today)).font(.footnote.weight(.bold))
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("book.dayHeading")
-                    let slots = AvailabilityBook.slots(open, on: selected)
+                    let slots = AvailabilityBook.liveSlots(open, on: selected, now: Business.now())
                     if slots.isEmpty {
                         Text(AvailabilityBook.emptyDay).font(.subheadline).accessibilityIdentifier("book.empty")
-                        if let next = AvailabilityBook.next(open, selected: selected) {
+                        if let next = AvailabilityBook.next(open, selected: selected, now: Business.now()) {
                             Button { selected = next.date } label: { Text(next.label).frame(maxWidth: .infinity, minHeight: 44) }
                                 .buttonStyle(EPButtonStyle(role: .secondary))
                                 .accessibilityIdentifier("book.nextAvailable")

@@ -396,8 +396,8 @@ describe('confirm all', () => {
     const [note] = await db.query<{ body: string }>(`SELECT body FROM notifications WHERE user_id = $1 AND kind = 'booking.invited'`, [dave.userId])
     expect(note.body).toBe(`$90 each. Confirm all ${created.sessionsCreated} lessons.`)
     const first = await as(dave)('bookings.acceptInvite', { bookingId: created.booking!.id, allInSeries: true, method: 'cash' })
-    expect(first).toEqual({ confirmed: created.sessionsCreated, checkoutUrl: null })
-    expect(await as(dave)('bookings.acceptInvite', { bookingId: created.booking!.id, allInSeries: true, method: 'cash' })).toEqual({ confirmed: 0, checkoutUrl: null })
+    expect(first).toEqual({ confirmed: created.sessionsCreated, checkoutUrl: null, filledUp: 0 })
+    expect(await as(dave)('bookings.acceptInvite', { bookingId: created.booking!.id, allInSeries: true, method: 'cash' })).toEqual({ confirmed: 0, checkoutUrl: null, filledUp: 0 })
     const left = await db.query(`SELECT 1 FROM bookings WHERE offering_id = $1 AND status = 'invited'`, [created.offering.id])
     expect(left).toHaveLength(0)
   })
@@ -423,7 +423,7 @@ describe('confirm all', () => {
     expect(detail.invite!.payOptions.map((o) => [o.method, o.cardTiming])).toEqual([['card', 'day_before'], ['venmo', null], ['cash', null]])
     await expect(as(dave)('bookings.acceptInvite', { bookingId: created.booking!.id, allInSeries: true })).rejects.toMatchObject({ message: 'Choose how you’ll pay.' })
     const n = created.sessionsCreated
-    expect(await as(dave)('bookings.acceptInvite', { bookingId: created.booking!.id, allInSeries: true, method: 'venmo' })).toEqual({ confirmed: n, checkoutUrl: null })
+    expect(await as(dave)('bookings.acceptInvite', { bookingId: created.booking!.id, allInSeries: true, method: 'venmo' })).toEqual({ confirmed: n, checkoutUrl: null, filledUp: 0 })
     const told = await db.query<{ title: string; body: string }>(`SELECT title, body FROM notifications WHERE user_id = $1 AND kind = 'booking.new'`, [coach.userId])
     const day = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'][weekdayOf(daysFromToday(2))]
     expect(told).toHaveLength(1)

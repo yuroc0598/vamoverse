@@ -241,7 +241,7 @@ async function deleteAccountTx(actor: Actor): Promise<void> {
     await t.query(`UPDATE players SET avatar_url = NULL WHERE user_id = $1`, [actor.userId])
     await settleDeletedMember(t, actor.userId, await lockedAdultGroups(t, actor.userId))
     await t.query(`DELETE FROM conversation_members WHERE user_id = $1`, [actor.userId])
-    await t.query(`UPDATE event_hosts SET status = 'removed' WHERE user_id = $1 AND role = 'cohost' AND status IN ('invited','accepted')`, [actor.userId])
+    await t.query(`UPDATE event_hosts SET status = 'removed' WHERE user_id = $1 AND role = 'cohost' AND status IN ('invited','accepted','pending_host_approval')`, [actor.userId])
     await t.query(`DELETE FROM event_hosts h USING users u WHERE u.id = $1 AND h.user_id IS NULL AND h.status = 'invited'
                    AND (lower(h.invite_email) = lower(u.email) OR h.invite_phone = u.phone)`, [actor.userId])
     for (const table of ['assistant_messages', 'assistant_pending_actions', 'notifications', 'payment_methods', 'devices', 'calendar_feeds', 'todo_done', 'support_messages']) {

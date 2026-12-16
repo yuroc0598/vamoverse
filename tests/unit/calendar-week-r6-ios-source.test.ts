@@ -113,9 +113,9 @@ describe('Calendar Week: read-only roles (ReadOnlyWeekView)', () => {
     const grid = read('CalendarDayGrid.swift')
     const kit = readFileSync('ios-native/VamoKit/Sources/VamoKit/DayGridLayout.swift', 'utf8')
     expect(kit).toContain('public enum GridLiveness')
-    expect(kit).toContain('public static func isLive(kind: GridEntryKind, start: Date, timeZoneId: String, now: Date) -> Bool')
-    expect(grid).toContain('GridLiveness.isLive(kind: $0.kind, start: $0.start, timeZoneId: model.timezone, now: Business.now())')
-    expect(grid).toContain('GridLiveness.isLive(kind: $0.entry.kind, start: $0.entry.start, timeZoneId: week.timezone, now: Business.now())')
+    expect(kit).toContain('public static func isLive(kind: GridEntryKind, start: Date, end: Date, timeZoneId: String, now: Date) -> Bool')
+    expect(grid).toContain('GridLiveness.isLive(kind: $0.kind, start: $0.start, end: $0.end, timeZoneId: model.timezone, now: Business.now())')
+    expect(grid).toContain('GridLiveness.isLive(kind: $0.entry.kind, start: $0.entry.start, end: $0.entry.end, timeZoneId: week.timezone, now: Business.now())')
   })
 
   it('builds Day empty-slot targets on the app clock like Week (fix-#2 Day dead-slot regression)', () => {

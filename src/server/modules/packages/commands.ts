@@ -12,7 +12,8 @@ import { suggestedMethod } from '../bookings/invite-texts'
 import { createCheckoutPayment, openCheckout } from '../payments/core'
 import { getPayHow, payOptionsFor } from '../payments/payhow'
 import { requirePublicProvider } from '../providers/profile'
-import { activatePurchase, createPurchase, deletePackage, getPackage, listPackages, listPurchases, lockPackageForSale, packageInput, savePackage } from './packages'
+import { activatePurchase, cancelPurchase, createPurchase, deletePackage, getPackage, getPurchase, listPackages, listPurchases, lockPackageForSale, packageInput, savePackage } from './packages'
+import { enqueue } from '../notifications/outbox'
 
 export const packageCommands = {
   'packages.list': command({
@@ -77,7 +78,7 @@ export const packageCommands = {
   }),
 
   'packages.buy': command({
-    summary: 'Buy a package with a pay method: card returns hosted checkout, anything else records the order with that method and activates the pack.',
+    summary: 'Buy a package with a pay method: card returns hosted checkout, anything else records the order with that method and waits for the coach to confirm (credits stay locked until then).',
     access: 'user',
     mutates: true,
     assistant: false,
@@ -97,7 +98,6 @@ export const packageCommands = {
         const purchaseId = await createPurchase(t, pkg, actor.userId)
         await t.query(`UPDATE package_purchases SET pay_method = $2 WHERE id = $1`, [purchaseId, payMethod])
         if (payMethod !== 'card') {
-          await activatePurchase(t, purchaseId)
           return { pkg, paymentId: null as string | null, purchaseId }
         }
         const paymentId = await createCheckoutPayment(t, { providerId: pkg.providerId, payerUserId: actor.userId, purpose: 'package', amountCents: pkg.priceCents, packagePurchaseId: purchaseId })
@@ -117,6 +117,54 @@ export const packageCommands = {
         expiresAt: new Date(Date.now() + 60 * 60_000),
       })
       return { purchase: { id: sold.purchaseId }, checkoutUrl: url }
+    },
+  }),
+
+  'packages.markPaid': command({
+    summary: 'Got it: confirm a pack paid outside the app and unlock its credits.',
+    access: 'provider',
+    mutates: true,
+    input: z.object({ purchaseId: z.string() }),
+    run: async ({ actor, db }, { purchaseId }) => {
+      const purchase = await tx(async (t) => {
+        const row = await getPurchase(t, purchaseId)
+        if (!row || row.providerId !== actor.providerId) throw fail.notFound('Purchase')
+        if (row.status !== 'pending') throw fail.conflict('This purchase is already settled.', { reason: 'nothing_owed' })
+        if (!row.payMethod || row.payMethod === 'card') throw fail.conflict('Card packs unlock through checkout.', { reason: 'card_purchase' })
+        await activatePurchase(t, purchaseId)
+        const first = (row.providerName ?? '').trim().split(/\s+/)[0] || row.providerName
+        await enqueue(t, {
+          userId: row.ownerUserId, kind: 'payment.received', title: `Pack confirmed: ${row.name}`, link: '/money',
+          dedupeKey: `pack.got:${purchaseId}`,
+          body: `${first} confirmed your ${row.name} — ${row.creditsTotal} lesson${row.creditsTotal === 1 ? '' : 's'} unlocked.`,
+        })
+        return (await getPurchase(t, purchaseId))!
+      })
+      return { purchase }
+    },
+  }),
+
+  'packages.markNotReceived': command({
+    summary: 'Not received: cancel a pack paid outside the app and tell the player.',
+    access: 'provider',
+    mutates: true,
+    input: z.object({ purchaseId: z.string() }),
+    run: async ({ actor, db }, { purchaseId }) => {
+      const purchase = await tx(async (t) => {
+        const row = await getPurchase(t, purchaseId)
+        if (!row || row.providerId !== actor.providerId) throw fail.notFound('Purchase')
+        if (row.status !== 'pending') throw fail.conflict('This purchase is already settled.', { reason: 'nothing_owed' })
+        if (!row.payMethod || row.payMethod === 'card') throw fail.conflict('Card packs unlock through checkout.', { reason: 'card_purchase' })
+        await cancelPurchase(t, purchaseId)
+        const first = (row.providerName ?? '').trim().split(/\s+/)[0] || row.providerName
+        await enqueue(t, {
+          userId: row.ownerUserId, kind: 'payment.canceled', title: `Pack purchase canceled: ${row.name}`, link: '/money',
+          dedupeKey: `pack.not:${purchaseId}`,
+          body: `${first} says your ${formatMoney(row.priceCents)} never arrived, so the purchase was canceled. If you did send it, message ${first}.`,
+        })
+        return (await getPurchase(t, purchaseId))!
+      })
+      return { purchase }
     },
   }),
 

@@ -32,6 +32,7 @@ describe('packages.delete (278 Delete pack)', () => {
     const [m] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = 'maya@demo.vamoverse.app'`)
     const maya = (await loadActor(db, m.id))!
     const bought = await runAs(maya)('packages.buy', { packageId: pack.id, method: 'venmo' }) as unknown as { purchase: { id: string } }
+    await runAs(sam)('packages.markPaid', { purchaseId: bought.purchase.id })
     const del = await runAs(sam)('packages.delete', { packageId: pack.id }) as unknown as { deleted: boolean }
     expect(del).toEqual({ deleted: true })
     const listed = await runAs(sam)('packages.list', {}) as unknown as { id: string }[]

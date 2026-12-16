@@ -209,7 +209,9 @@ export async function listOfferingSessions(db: Db, offeringId: string): Promise<
 function sessionStatusLabel(s: Pick<SessionView, 'seatsTaken' | 'invitedCount' | 'offeringStatus' | 'status'>): string | null {
   if (s.status === 'cancelled') return SESSION_STATUS_COPY.cancelled
   if (s.offeringStatus !== 'active') return SERIES_GAP_COPY.stoppedSeats
-  const confirmed = s.seatsTaken
+  // Invited holds count toward seatsTaken (77-2) but are not confirmed:
+  // only confirmed holds read as Booked.
+  const confirmed = s.seatsTaken - s.invitedCount
   if (s.invitedCount && !confirmed) return ROSTER_STATUS_LABELS.invited.label
   return confirmed ? ROSTER_STATUS_LABELS.confirmed.label : null
 }

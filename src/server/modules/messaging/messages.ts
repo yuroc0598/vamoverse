@@ -17,6 +17,8 @@ import { groupSubtitles, groupThreadPresentation, type EventDateSpan } from './s
 import { mentionSpansFor, type MentionSpan } from './mention-labels'
 import { checkMentionSpans, mentionableUsers, mentionRef, invalidMention, resolveMentionRefs } from './mentions'
 import { UPDATE_VISIBLE_SQL } from './visibility'
+import { OPEN_STATUSES } from '../bookings/status'
+import { regDaysSql } from '../events/coverage'
 import { inviteTargets } from '../clients/invite-targets'
 import { PHOTO_USER_OK } from '../users/photo-policy'
 import { ARRIVAL_ELIGIBLE_SQL, MUTED_SQL, MUTE_CHOICE_SQL, MUTE_INTERVALS, MUTE_UNTIL_SQL, NOTIFY_TIER_SQL, plainSendPushes, type MuteChoice, type MuteFor, type NotifyTier } from './notify-tier'
@@ -59,6 +61,8 @@ export interface Thread {
   eventId: string | null
   optionId: string | null
   nextOccurrenceSessionId: string | null
+  viewerBookingId: string | null
+  viewerRegistrationId: string | null
 }
 
 export interface ThreadPhotoTile { photoUrl: string | null }
@@ -104,6 +108,8 @@ export interface ThreadView {
   eventId: string | null
   optionId: string | null
   nextOccurrenceSessionId: string | null
+  viewerBookingId: string | null
+  viewerRegistrationId: string | null
 }
 
 export interface Convo {
@@ -423,6 +429,7 @@ export async function listThreads(db: Db, actor: Actor, at?: Date | null): Promi
      WHERE d.event_id = ANY($1::text[]) AND d.status = 'scheduled' AND d.ends_at > $2::timestamptz ORDER BY d.event_id, d.starts_at`,
     [eventIds, now]) : []).map((r) => [r.eventId, r.id]))
   const oneToOneKind = (k: ThreadKind) => k === 'direct' || k === 'pair'
+  const viewerIds = await viewerThreadIds(db, actor.userId, [...nextByOffering.values()], nextDayByEvent)
   const blockByThread = new Map<string, { canBlock: boolean; iBlocked: boolean }>()
   await Promise.all(rows.filter((r) => oneToOneKind(r.kind)).map(async (r) => {
     const convo = {
@@ -442,6 +449,8 @@ export async function listThreads(db: Db, actor: Actor, at?: Date | null): Promi
     subtitle: subtitles.get(r.id) ?? null, swipeLeft: oneToOne(r.kind) || r.past ? 'delete' : r.muted ? 'unmute' : 'mute',
     optionId: null,
     nextOccurrenceSessionId: r.kind === 'offering' && r.offeringId ? nextByOffering.get(r.offeringId) ?? null : r.kind === 'event' && r.eventId ? nextDayByEvent.get(r.eventId) ?? null : null,
+    viewerBookingId: r.kind === 'offering' && r.offeringId && nextByOffering.get(r.offeringId) ? viewerIds.bookingBySession.get(nextByOffering.get(r.offeringId)!) ?? null : null,
+    viewerRegistrationId: r.kind === 'event' && r.eventId ? viewerIds.regByEvent.get(r.eventId) ?? null : null,
     canBlock: blockByThread.get(r.id)?.canBlock ?? false,
     iBlocked: blockByThread.get(r.id)?.iBlocked ?? false,
   }))
@@ -771,6 +780,37 @@ async function nextEventDay(db: Db, eventId: string, now: Date): Promise<string 
     `SELECT id FROM event_days WHERE event_id = $1 AND status = 'scheduled' AND ends_at > $2::timestamptz ORDER BY starts_at LIMIT 1`, [eventId, now]))?.id ?? null
 }
 
+// Build 77 (18): the viewer's own booking / registration for a thread's next
+// occurrence. Viewer-scoped only: booked_by the viewer or for the viewer's
+// players, live statuses, first by creation. Never anyone else's.
+export interface ViewerThreadIds { bookingBySession: Map<string, string>; regByEvent: Map<string, string> }
+
+export async function viewerThreadIds(db: Db, viewerId: string, sessionIds: string[], nextDayByEvent: Map<string, string>): Promise<ViewerThreadIds> {
+  const bookingBySession = new Map<string, string>()
+  if (sessionIds.length) {
+    for (const r of await db.query<{ sid: string; id: string }>(
+      `SELECT DISTINCT ON (b.session_id) b.session_id AS sid, b.id FROM bookings b LEFT JOIN players p ON p.id = b.player_id
+       WHERE b.session_id = ANY($1::text[]) AND b.status = ANY($3)
+         AND (b.booked_by_user_id = $2 OR p.user_id = $2 OR p.guardian_user_id = $2)
+       ORDER BY b.session_id, b.created_at, b.id`,
+      [sessionIds, viewerId, OPEN_STATUSES])) bookingBySession.set(r.sid, r.id)
+  }
+  const regByEvent = new Map<string, string>()
+  const eventIds = [...nextDayByEvent.keys()]
+  if (eventIds.length) {
+    for (const r of await db.query<{ eid: string; id: string; days: string[] }>(
+      `SELECT r.event_id AS eid, r.id, ${regDaysSql('r', 'o')} AS days FROM event_registrations r
+       JOIN event_options o ON o.id = r.option_id LEFT JOIN players p ON p.id = r.player_id
+       WHERE r.event_id = ANY($1::text[]) AND r.status IN ('held','confirmed','waitlisted','offered')
+         AND (r.booked_by_user_id = $2 OR p.user_id = $2 OR p.guardian_user_id = $2)
+       ORDER BY r.event_id, r.created_at, r.id`,
+      [eventIds, viewerId])) {
+      if (!regByEvent.has(r.eid) && r.days?.includes(nextDayByEvent.get(r.eid)!)) regByEvent.set(r.eid, r.id)
+    }
+  }
+  return { bookingBySession, regByEvent }
+}
+
 // Build 72 (4): the open-action legs, shared by the threads-list query and
 // the single-thread read (one definition; item-4 edits land here once).
 const NEEDS_ACTION_LEGS_SQL = `
@@ -803,6 +843,10 @@ export async function threadViewOf(db: Db, actor: Actor, convo: Awaited<ReturnTy
   const blocks = direct ? await blockState(db, convo, actor.userId) : null
   const blocked = Boolean(blocks && (blocks.mine || blocks.theirs))
   const kids = other && other.id !== actor.userId ? await peerChildren(db, convo, actor.userId, other.id) : []
+  const now = at ?? businessNow()
+  const nextSession = convo.kind === 'offering' && convo.offeringId ? await nextOccurrenceSession(db, convo.offeringId, now) : null
+  const nextDay = convo.kind === 'event' && convo.eventId ? await nextEventDay(db, convo.eventId, now) : null
+  const viewerIds = await viewerThreadIds(db, actor.userId, nextSession ? [nextSession] : [], nextDay && convo.eventId ? new Map([[convo.eventId, nextDay]]) : new Map())
   return {
 
     id: convo.id, kind: convo.kind, mode: convo.mode, muted: convo.muted, notifyTier: convo.notifyTier, muteUntil: convo.muteUntil, muteChoice: convo.muteChoice, blocked, coach, past: extra.past, needsAction: await threadNeedsAction(db, actor.userId, convo.id),
@@ -825,11 +869,9 @@ export async function threadViewOf(db: Db, actor: Actor, convo: Awaited<ReturnTy
     offeringId: convo.offeringId,
     eventId: convo.eventId,
     optionId: null,
-    nextOccurrenceSessionId: convo.kind === 'offering' && convo.offeringId
-      ? await nextOccurrenceSession(db, convo.offeringId, at ?? businessNow())
-      : convo.kind === 'event' && convo.eventId
-        ? await nextEventDay(db, convo.eventId, at ?? businessNow())
-        : null,
+    nextOccurrenceSessionId: nextSession ?? nextDay,
+    viewerBookingId: nextSession ? viewerIds.bookingBySession.get(nextSession) ?? null : null,
+    viewerRegistrationId: nextDay && convo.eventId ? viewerIds.regByEvent.get(convo.eventId) ?? null : null,
     canReportGroup: !direct && (await groupReportAccess(db, actor, convo)) === 'ok',
     peer: other && other.id !== actor.userId ? { label: other.name, photoUrl: peerShown ? other.photoUrl : null, shownAs: 'real', profile: peerProfile, ...(kids.length ? { children: kids } : {}) } : null,
   }

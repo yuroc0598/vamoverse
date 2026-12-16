@@ -23,3 +23,10 @@ describe('item 1 composer invite (coach-only +)', () => {
     expect(sheet).toContain('isMulti ? (pickedNames.map(InviteKidPickerCopy.groupTitle) ?? "Invite") : "Invite to a lesson"')
   })
 })
+
+describe('composer Send keeps the keyboard up (77-17)', () => {
+  it('Send never resigns first responder: send + refocus, no endEditingThen bounce', () => {
+    expect(inbox).toContain('requestedSelection = nil\n                    send()\n                    focusRequest += 1')
+    expect(inbox).not.toContain('endEditingThen {\n                        send()')
+  })
+})

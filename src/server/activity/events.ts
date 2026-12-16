@@ -90,6 +90,8 @@ export const COMMAND_EVENTS: Partial<Record<CommandName, EventSpec>> = {
   'clients.remove': { event: 'client.removed' },
   'events.inviteHost': { event: 'host.invited' },
   'events.respondHost': { event: 'host.answered', keep: ['accept'] },
+  'events.allowHost': { event: 'host.allowed' },
+  'events.denyHost': { event: 'host.denied' },
   'connections.request': { event: 'connection.requested', extra: (i) => ({ withNote: typeof i.note === 'string' && i.note.length > 0 }) },
   'connections.accept': { event: 'connection.accepted' },
   'connections.decline': { event: 'connection.declined' },

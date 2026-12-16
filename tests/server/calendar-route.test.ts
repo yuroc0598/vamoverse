@@ -139,7 +139,7 @@ describe('the real Calendar route', () => {
     const coachHeader = findDeep(await page(c.userId, { view: 'list' }), CalendarActions)[0].props as unknown as { today: string | null; moreItems: unknown[]; addItems: unknown[] }
     expect(coachHeader.moreItems).toEqual([])
     expect((coachHeader as unknown as { moreLook?: string }).moreLook).toBeUndefined()
-    expect(coachHeader.today).toBeNull()
+    expect(coachHeader.today).toBe('/calendar?view=list&now=1#today')
     expect(findDeep(await page(player.userId, {}), CalendarActions)).toHaveLength(0)
   })
 

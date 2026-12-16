@@ -199,8 +199,7 @@ describe('a real camp-day cancel posts one generated line to the registered adul
     const tz = (await db.query<{ timezone: string }>(`SELECT timezone FROM events WHERE id = $1`, [made.event.id]))[0].timezone
     const dayStart = (await db.query<{ startsAt: Date }>(`SELECT starts_at AS "startsAt" FROM event_days WHERE id = $1`, [dayIds[1]]))[0].startsAt
     const host = await makeProvider('Hana Host')
-    const hostEmail = (await db.query<{ email: string }>(`SELECT email FROM users WHERE id = $1`, [host.userId]))[0].email
-    await as(coach)('events.inviteHost', { eventId: made.event.id, email: hostEmail })
+    await as(coach)('events.inviteHost', { eventId: made.event.id, userId: host.userId })
     await as(host)('events.respondHost', { eventId: made.event.id, accept: true })
     await as(coach)('events.cancelDay', { eventId: made.event.id, dayId: dayIds[1], reason: RAW_REASON })
     const stored = await lines(thread)

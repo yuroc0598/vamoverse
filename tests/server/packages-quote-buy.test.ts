@@ -55,7 +55,7 @@ describe('packages quote + buy with method (210 shared Pay sheet)', () => {
     expect(zelle.message).toBe('Thanks. Alex is told you sent $275.')
     const [row] = await db.query<{ status: string; method: string | null }>(
       `SELECT status, pay_method AS method FROM package_purchases WHERE id = $1`, [bought.purchase.id])
-    expect(row).toMatchObject({ status: 'active', method: 'venmo' })
+    expect(row).toMatchObject({ status: 'pending', method: 'venmo' })
     const cash = await runAs(maya)('packages.buy', { packageId: pack.id, method: 'cash' }) as unknown as { message: string }
     expect(cash.message).toBe('Pay Alex at your next session.')
     const card = await runAs(maya)('packages.buy', { packageId: pack.id, method: 'card' }) as unknown as { checkoutUrl: string | null }

@@ -22,11 +22,11 @@ export interface EventPermissions {
   canMessage: boolean; canExport: boolean; canRunDraw: boolean; canScore: boolean
 }
 
-export type HostAccess = { role: HostRole; status: 'invited' | 'accepted' }
+export type HostAccess = { role: HostRole; status: 'invited' | 'accepted' | 'pending_host_approval' }
 
 export async function hostAccess(db: Db, eventId: string, userId: string): Promise<HostAccess | null> {
   return maybeOne<HostAccess>(db,
-    `SELECT role, status FROM event_hosts WHERE event_id = $1 AND user_id = $2 AND status IN ('invited','accepted')
+    `SELECT role, status FROM event_hosts WHERE event_id = $1 AND user_id = $2 AND status IN ('invited','accepted','pending_host_approval')
      ORDER BY status = 'accepted' DESC, id LIMIT 1`, [eventId, userId])
 }
 
@@ -46,7 +46,7 @@ export function permissionsFor(access: HostAccess | null, event: Pick<EventRow, 
   }
 }
 
-export interface EventHostView { hostId: string; userId: string | null; name: string; slug: string | null; role: HostRole; status: 'invited' | 'accepted' | 'declined' | 'removed' }
+export interface EventHostView { hostId: string; userId: string | null; name: string; slug: string | null; role: HostRole; status: 'invited' | 'accepted' | 'declined' | 'removed' | 'pending_host_approval' }
 
 function maskContact(email: string | null, phone: string | null): string {
   if (email) { const [name, domain] = email.split('@'); return `${name.slice(0, 1)}•••@${domain}` }
@@ -57,9 +57,9 @@ export async function listHosts(db: Db, eventId: string, opts: { acceptedOnly?: 
   const rows = await db.query<{ hostId: string; userId: string | null; userName: string | null; slug: string | null; role: HostRole; status: EventHostView['status']; email: string | null; phone: string | null }>(
     `SELECT h.id AS "hostId", h.user_id AS "userId", u.display_name AS "userName", pr.slug, h.role, h.status, h.invite_email AS email, h.invite_phone AS phone
      FROM event_hosts h LEFT JOIN users u ON u.id = h.user_id LEFT JOIN providers pr ON pr.user_id = h.user_id AND pr.listed
-     WHERE h.event_id = $1 AND h.status IN ${opts.acceptedOnly ? `('accepted')` : `('invited','accepted')`}
+     WHERE h.event_id = $1 AND h.status IN ${opts.acceptedOnly ? `('accepted')` : `('invited','accepted','pending_host_approval')`}
      ORDER BY h.role = 'creator' DESC, h.invited_at, h.id`, [eventId])
-  return rows.map((r) => r.status === 'accepted'
+  return rows.map((r) => (r.status === 'accepted' || r.status === 'pending_host_approval')
     ? { hostId: r.hostId, userId: r.userId, name: r.userName ?? maskContact(r.email, r.phone), slug: r.slug, role: r.role, status: r.status }
     : { hostId: r.hostId, userId: null, name: maskContact(r.email, r.phone), slug: null, role: r.role, status: r.status })
 }
@@ -286,7 +286,7 @@ export async function signupCount(db: Db, eventId: string): Promise<{ confirmed:
 export interface EventDetail {
   event: EventView; days: EventDayView[]; options: EventOptionView[]; hosts: EventHostView[]
   waiver: { id: string; version: number; body: string; createdAt: Date } | null
-  myRole: HostRole | 'invited'; permissions: EventPermissions
+  myRole: HostRole | 'invited' | 'pending_host_approval'; permissions: EventPermissions
   counts: { confirmed: number; held: number; waitlisted: number; owedCents: number; text: string }
   shareUrl: string; priceFromCents: number
 }
@@ -300,7 +300,7 @@ export async function eventDetail(db: Db, eventId: string, access: HostAccess, a
   const options = (await listOptions(db, e, days)).map((o) => (o.division ? { ...o, division: { ...o.division, drawLinkLabel: drawLinkLabel(o.division.drawStatus, permissions.canRunDraw) } } : o))
   return {
     event: await toEventView(db, e), days, options, hosts: await listHosts(db, eventId),
-    waiver: invited ? null : await currentWaiver(db, eventId), myRole: invited ? 'invited' : access.role,
+    waiver: invited ? null : await currentWaiver(db, eventId), myRole: access.status === 'pending_host_approval' ? 'pending_host_approval' : invited ? 'invited' : access.role,
     permissions,
     counts: { confirmed: counts.confirmed, held: counts.held, waitlisted: counts.waitlisted, owedCents: counts.owedCents,
       text: [EVENT_COUNTS_COPY.signedUp.replace('{n}', String(counts.confirmed)), counts.held ? EVENT_COUNTS_COPY.paying.replace('{n}', String(counts.held)) : null,

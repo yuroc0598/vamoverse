@@ -100,13 +100,22 @@ struct AvailabilityBookTests {
 
     @Test func anEmptyDayOffersTheNextAvailableDateAndASlottedDayDoesNot() throws {
         let open = try Self.open()
+        let morning = AvailabilityPayloads.at("2026-11-30", 6)
         #expect(AvailabilityBook.slots(open, on: "2026-12-01").isEmpty)
         let shifted = try VamoJSON.decoder().decode(OpenAvailability.self, from: Data(Self.json.replacingOccurrences(of: #""nextAvailableDate":"2026-11-30""#, with: #""nextAvailableDate":"2026-12-02""#).utf8))
-        let next = try #require(AvailabilityBook.next(shifted, selected: "2026-12-01"))
+        let next = try #require(AvailabilityBook.next(shifted, selected: "2026-12-01", now: morning))
         #expect(next.date == "2026-12-02" && next.label == "Next available · Wed, Dec 2")
-        #expect(AvailabilityBook.next(shifted, selected: "2026-12-02") == nil && AvailabilityBook.next(shifted, selected: "2026-11-30") == nil)
-        #expect(AvailabilityBook.next(open, selected: "2026-12-01")?.date == "2026-11-30")
+        #expect(AvailabilityBook.next(shifted, selected: "2026-12-02", now: morning) == nil && AvailabilityBook.next(shifted, selected: "2026-11-30", now: morning) == nil)
+        #expect(AvailabilityBook.next(open, selected: "2026-12-01", now: morning)?.date == "2026-11-30")
         #expect(AvailabilityBook.emptyDay == "No open times this day.")
+    }
+
+    @Test func todayDropsCachedPastSlotsButKeepsLaterOnes() throws {
+        let open = try Self.open()
+        let evening = AvailabilityPayloads.at("2026-11-30", 19)
+        #expect(AvailabilityBook.liveSlots(open, on: "2026-11-30", now: evening).isEmpty, "6 PM tok-1 is before the 7:30 PM cutoff")
+        #expect(AvailabilityBook.liveSlots(open, on: "2026-11-30", now: AvailabilityPayloads.at("2026-11-30", 6)).map(\.slotToken) == ["tok-1"])
+        #expect(AvailabilityBook.liveSlots(open, on: "2026-12-02", now: evening).map(\.slotToken) == ["tok-2"], "other days pass through unfiltered")
     }
 
     @Test func aTimeUnavailableAnswerCarriesTheNextDateForTheReReadAndOtherErrorsDoNot() async throws {
@@ -134,7 +143,7 @@ struct AvailabilityBookTests {
 
     @Test(.enabled(if: !AvailabilityBookTests.source("AvailabilityBookScreen.swift").isEmpty)) func theScreenAndTheProfileUseTheSharedStripConfirmationAndNoInlineTimes() {
         let screen = Self.source("AvailabilityBookScreen.swift")
-        for token in ["AvailabilityBook.strip(open)", "AvailabilityBook.heading(selected, today: open.today)", "AvailabilityBook.next(open, selected: selected)", "selected = result.today", "BookTimeInput(slotToken: slot.slotToken, playerId: playerId", "AvailabilityBook.conflictNextDate(error)",
+        for token in ["AvailabilityBook.strip(open)", "AvailabilityBook.heading(selected, today: open.today)", "AvailabilityBook.next(open, selected: selected, now: Business.now())", "selected = result.today", "BookTimeInput(slotToken: slot.slotToken, playerId: playerId", "AvailabilityBook.conflictNextDate(error)",
                       ".accessibilityIdentifier(\"book.nextAvailable\")", ".accessibilityIdentifier(\"book.slot\")", "HostedPage.booking(url: url, bookingId: bookingId", "visitorSignUp?.start(Resume(link: .provider(slug: slug, invite: nil)))", "family.count > 1"] {
             #expect(screen.contains(token), "\(token)")
         }

@@ -3,11 +3,12 @@ import Testing
 @testable import VamoKit
 
 struct StudentFamiliesTests {
-    private static func client(_ id: String, _ name: String, junior: Bool, age: Int?, contact: String, handle: String?, rating: String?, next: String?, last: String?, owed: Int = 0, contactId: String? = nil, groups: String? = nil, lastEnded: String? = nil) -> Client {
+    private static func client(_ id: String, _ name: String, junior: Bool, age: Int?, contact: String, handle: String?, rating: String?, next: String?, last: String?, owed: Int = 0, contactId: String? = nil, groups: String? = nil, lastEnded: String? = nil, kinds: [String]? = nil) -> Client {
         let nextField = next.map { #","nextSessionAt":"\#($0)""# } ?? #","nextSessionAt":null"#
         let lastField = last.map { #""\#($0)""# } ?? "null"
         let lastEndedField = lastEnded.map { #","lastEndedAt":"\#($0)""# } ?? ""
-        let json = #"{"playerId":"\#(id)","playerName":"\#(name)","photoUrl":null,"junior":\#(junior),"age":\#(age.map(String.init) ?? "null"),"upcomingText":null,"contactName":"\#(contact)","contactUsername":\#(handle.map { "\"\($0)\"" } ?? "null"),"contactUserId":\#(contactId.map { "\"\($0)\"" } ?? "null"),"ratingText":\#(rating.map { "\"\($0)\"" } ?? "null"),"whoText":null,"groups":\#(groups ?? "null"),"status":"active","notes":null,"upcoming":1,"lastSessionAt":\#(lastField)\#(lastEndedField)\#(nextField),"owedCents":\#(owed)}"#
+        let kindsField = kinds.map { #","kinds":[\#( $0.map { "\"\($0)\"" }.joined(separator: ","))]"# } ?? ""
+        let json = #"{"playerId":"\#(id)","playerName":"\#(name)","photoUrl":null,"junior":\#(junior),"age":\#(age.map(String.init) ?? "null"),"upcomingText":null,"contactName":"\#(contact)","contactUsername":\#(handle.map { "\"\($0)\"" } ?? "null"),"contactUserId":\#(contactId.map { "\"\($0)\"" } ?? "null"),"ratingText":\#(rating.map { "\"\($0)\"" } ?? "null"),"whoText":null,"groups":\#(groups ?? "null")\#(kindsField),"status":"active","notes":null,"upcoming":1,"lastSessionAt":\#(lastField)\#(lastEndedField)\#(nextField),"owedCents":\#(owed)}"#
         return try! VamoJSON.decoder().decode(Client.self, from: Data(json.utf8))
     }
 
@@ -56,6 +57,21 @@ struct StudentFamiliesTests {
         #expect(StudentFamilies.shown(Self.roster, filter: .all, groupId: "jd", query: "", now: Self.businessNow).flatMap(\.clients).map(\.playerId).sorted() == ["leo", "noah"])
         #expect(StudentFamilies.shown(Self.roster, filter: .all, groupId: "nope", query: "", now: Self.businessNow).isEmpty)
         #expect(Self.roster.first { $0.playerId == "maya" }?.groups == nil, "rows without the key decode to no groups")
+    }
+
+    @Test func theKindChipsListOnlyOfferedTypesInOrderAndFilterToMembers() {
+        let roster = [
+            Self.client("p1", "Pam Ann", junior: false, age: nil, contact: "Pam Ann", handle: nil, rating: nil, next: nil, last: nil, kinds: ["private"]),
+            Self.client("g1", "Gus Ann", junior: false, age: nil, contact: "Gus Ann", handle: nil, rating: nil, next: nil, last: nil, kinds: ["group", "camp"]),
+            Self.client("n1", "Ned Ann", junior: false, age: nil, contact: "Ned Ann", handle: nil, rating: nil, next: nil, last: nil)
+        ]
+        #expect(StudentFamilies.offeredKinds(roster) == ["private", "group", "camp"], "union in kind order, unoffered hitting hidden")
+        #expect(StudentFamilies.kindLabel("private") == "Private" && StudentFamilies.kindLabel("group") == "Groups" && StudentFamilies.kindLabel("camp") == "Camps" && StudentFamilies.kindLabel("hitting") == "Hitting")
+        #expect(StudentFamilies.shown(roster, filter: .all, query: "", kind: "private", now: Self.businessNow).flatMap(\.clients).map(\.playerId) == ["p1"])
+        #expect(StudentFamilies.shown(roster, filter: .all, query: "", kind: "camp", now: Self.businessNow).flatMap(\.clients).map(\.playerId) == ["g1"])
+        #expect(StudentFamilies.shown(roster, filter: .all, query: "", kind: "hitting", now: Self.businessNow).isEmpty)
+        #expect(StudentFamilies.shown(roster, filter: .all, query: "", kind: nil, now: Self.businessNow).flatMap(\.clients).count == 3)
+        #expect(roster.first { $0.playerId == "n1" }?.kinds == nil, "rows without the key decode to no kinds")
     }
 
     @Test func aFamilyOfOneKeepsNoHeaderEvenWhenTheQueryLeavesOneSibling() {
@@ -122,7 +138,7 @@ struct StudentFamiliesTests {
 
     @Test(.enabled(if: !((try? String(contentsOf: StudentFamiliesTests.directory.appendingPathComponent("CrewScreen.swift"), encoding: .utf8)) ?? "").isEmpty)) func theStudentsScreenUsesTheGroupsFiltersAndTwoLines() {
         let screen = (try? String(contentsOf: Self.directory.appendingPathComponent("CrewScreen.swift"), encoding: .utf8)) ?? ""
-        for token in ["let groups = StudentFamilies.shown(data.clients, filter: filter, groupId: groupId, query: search)", "chip(\"All\", id: \"students.filter.all\"", "chip(first.title, id: \"students.filter.group\"", ".accessibilityIdentifier(\"students.more\")", "} header: { SageCopy {\n                        if let header = group.header {", ".accessibilityIdentifier(\"students.family\")", "if let line = StudentFamilies.profileLine(client) {", "StudentFamilies.scheduleLine(client, timeZone: timeZone) ?? StudentFact.text(client, timeZone: timeZone)"] {
+        for token in ["let groups = StudentFamilies.shown(data.clients, filter: filter, groupId: groupId, query: search, kind: kindFilter)", "chip(\"All\", id: \"students.filter.all\"", "chip(StudentFamilies.kindLabel(kind), id: \"students.filter.\\(kind)\"", "let kinds = StudentFamilies.offeredKinds(data.clients)", ".accessibilityIdentifier(\"students.more\")", "} header: { SageCopy {\n                        if let header = group.header {", ".accessibilityIdentifier(\"students.family\")", "if let line = StudentFamilies.profileLine(client) {", "StudentFamilies.scheduleLine(client, timeZone: timeZone) ?? StudentFact.text(client, timeZone: timeZone)"] {
             #expect(screen.contains(token), "\(token)")
         }
         #expect(screen.contains("Text(header).font(.subheadline.weight(.bold))"), "frame 34 family headers read bold, not section-caption gray")

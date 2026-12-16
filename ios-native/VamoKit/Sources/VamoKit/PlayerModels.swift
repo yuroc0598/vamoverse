@@ -441,25 +441,29 @@ public struct Conversation: Decodable, Sendable, Equatable {
         public let username: String?
         public let admin: Bool?
         public let nextOccurrenceSessionId: String?
+        public let viewerBookingId: String?
+        public let viewerRegistrationId: String?
         public let pairBlocked: Bool?
         public let needsAction: Bool?
         public var displayTitle: String { kind == "offering" ? "👥 \(title)" : title }
 
-        public init(id: String, title: String, kind: String, subtitle: String? = nil, muted: Bool? = nil, coach: Bool? = nil, cantSend: String? = nil, peer: ChatPeer? = nil, notify: NotifySetting? = nil, canBlock: Bool? = nil, iBlocked: Bool? = nil, mode: String? = nil, username: String? = nil, admin: Bool? = nil, nextOccurrenceSessionId: String? = nil, pairBlocked: Bool? = nil, needsAction: Bool? = nil) {
+        public init(id: String, title: String, kind: String, subtitle: String? = nil, muted: Bool? = nil, coach: Bool? = nil, cantSend: String? = nil, peer: ChatPeer? = nil, notify: NotifySetting? = nil, canBlock: Bool? = nil, iBlocked: Bool? = nil, mode: String? = nil, username: String? = nil, admin: Bool? = nil, nextOccurrenceSessionId: String? = nil, viewerBookingId: String? = nil, viewerRegistrationId: String? = nil, pairBlocked: Bool? = nil, needsAction: Bool? = nil) {
             self.mode = mode
             self.admin = admin
             self.id = id; self.title = title; self.kind = kind; self.subtitle = subtitle; self.muted = muted; self.coach = coach; self.cantSend = cantSend; self.peer = peer; self.notify = notify; self.canBlock = canBlock; self.iBlocked = iBlocked; self.username = username
             self.nextOccurrenceSessionId = nextOccurrenceSessionId
+            self.viewerBookingId = viewerBookingId
+            self.viewerRegistrationId = viewerRegistrationId
             self.needsAction = needsAction
             self.pairBlocked = pairBlocked
         }
 
         public func keepingCapabilities(of known: Thread?) -> Thread {
             guard let known, known.id == id else { return self }
-            return Thread(id: id, title: title, kind: kind, subtitle: subtitle, muted: muted, coach: coach ?? known.coach, cantSend: cantSend, peer: peer ?? known.peer, notify: notify, canBlock: canBlock ?? known.canBlock, iBlocked: iBlocked ?? known.iBlocked, mode: mode, username: username, admin: admin, nextOccurrenceSessionId: nextOccurrenceSessionId ?? known.nextOccurrenceSessionId, pairBlocked: pairBlocked ?? known.pairBlocked, needsAction: needsAction ?? known.needsAction)
+            return Thread(id: id, title: title, kind: kind, subtitle: subtitle, muted: muted, coach: coach ?? known.coach, cantSend: cantSend, peer: peer ?? known.peer, notify: notify, canBlock: canBlock ?? known.canBlock, iBlocked: iBlocked ?? known.iBlocked, mode: mode, username: username, admin: admin, nextOccurrenceSessionId: nextOccurrenceSessionId ?? known.nextOccurrenceSessionId, viewerBookingId: viewerBookingId ?? known.viewerBookingId, viewerRegistrationId: viewerRegistrationId ?? known.viewerRegistrationId, pairBlocked: pairBlocked ?? known.pairBlocked, needsAction: needsAction ?? known.needsAction)
         }
 
-        private enum Keys: String, CodingKey { case id, title, kind, subtitle, muted, coach, cantSend, peer, canBlock, iBlocked, mode, username, admin, nextOccurrenceSessionId, pairBlocked, needsAction }
+        private enum Keys: String, CodingKey { case id, title, kind, subtitle, muted, coach, cantSend, peer, canBlock, iBlocked, mode, username, admin, nextOccurrenceSessionId, viewerBookingId, viewerRegistrationId, pairBlocked, needsAction }
 
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: Keys.self)
@@ -476,6 +480,8 @@ public struct Conversation: Decodable, Sendable, Equatable {
             username = (try? c.decodeIfPresent(String.self, forKey: .username)) ?? nil
             admin = (try? c.decodeIfPresent(Bool.self, forKey: .admin)) ?? nil
             nextOccurrenceSessionId = (try? c.decodeIfPresent(String.self, forKey: .nextOccurrenceSessionId)) ?? nil
+            viewerBookingId = (try? c.decodeIfPresent(String.self, forKey: .viewerBookingId)) ?? nil
+            viewerRegistrationId = (try? c.decodeIfPresent(String.self, forKey: .viewerRegistrationId)) ?? nil
             pairBlocked = (try? c.decodeIfPresent(Bool.self, forKey: .pairBlocked)) ?? nil
             needsAction = (try? c.decodeIfPresent(Bool.self, forKey: .needsAction)) ?? nil
             notify = try? NotifySetting(from: decoder)
@@ -648,6 +654,7 @@ public struct BookingCreated: Decodable, Sendable, Equatable {
 public struct InviteAccepted: Decodable, Sendable, Equatable {
     public let confirmed: Int
     public let checkoutUrl: URL?
+    public let filledUp: Int?
 }
 
 public struct BookingCancelled: Decodable, Sendable, Equatable {

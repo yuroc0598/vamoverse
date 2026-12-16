@@ -40,7 +40,16 @@ import { RememberView } from './remember-view'
 const PLAYER_VIEWS: readonly CalendarView[] = ['list', 'day', 'week', 'month']
 const COACH_VIEWS: readonly CalendarView[] = ['list', 'day', 'week', 'month']
 
-type Params = { view?: string; date?: string; who?: string; now?: string }
+type Params = { view?: string; date?: string; who?: string; now?: string; later?: string }
+
+const LATER_WEEKS = 3
+const MAX_LATER = 3
+const laterOf = (params: Params): number => {
+  const n = Number(params.later ?? 0)
+  return Number.isInteger(n) && n > 0 ? Math.min(n, MAX_LATER) : 0
+}
+const laterRange = (today: string, later: number) =>
+  later > 0 ? { from: addDays(today, AGENDA_SPAN), to: addDays(today, AGENDA_SPAN + later * LATER_WEEKS * 7 - 1) } : null
 
 async function scopeFor(userId: string, list: Awaited<ReturnType<typeof calendarList>>) {
   const auth = await resolveAuth()
@@ -60,14 +69,19 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const week = weekDatesOf(state.date)
   const range = state.view === 'list' ? { from: today, to: addDays(today, AGENDA_SPAN - 1) }
     : state.view === 'month' ? { from: monthStart(state.date), to: monthEnd(state.date) } : { from: week[0], to: week[6] }
+  const later = state.view === 'list' ? laterOf(params) : 0
   const list = await run('calendar.list', { ...range, timezone: zone })
+  const extra = state.view === 'list' ? laterRange(today, later) : null
+  const full = extra
+    ? { ...list, items: [...list.items, ...(await run('calendar.list', { ...extra, timezone: zone })).items] }
+    : list
   const origin = calendarOrigin({ view: state.view, date: state.date, who: null })
-  const scope = (state.view === 'list' ? listOriginScope : originScope)(await scopeFor(actor.userId, list), origin)
+  const scope = (state.view === 'list' ? listOriginScope : originScope)(await scopeFor(actor.userId, full), origin)
   const tabs = <Segments light full options={PLAYER_VIEWS.map((v) => ({ href: calendarHref({ view: v, date: v === 'list' ? undefined : state.date }), label: CALENDAR_VIEW_LABELS[v], active: v === state.view }))} />
   return (
     <>
       <RememberView view={state.view} />
-      <CalendarContent key={scope.signature} scope={scope} mode={state.view} zone={zone} date={state.date} frame={{ tabs }} after={<PlayerBookings actor={actor} extrasOnly />} nowMin={nowMin} />
+      <CalendarContent key={scope.signature} scope={scope} mode={state.view} zone={zone} date={state.date} frame={{ tabs }} after={<PlayerBookings actor={actor} extrasOnly />} nowMin={nowMin} laterHref={state.view === 'list' && later < MAX_LATER ? calendarHref({ view: 'list', later: later + 1 }) : null} />
     </>
   )
 }
@@ -79,18 +93,30 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
   const fallback = userAgent({ headers: requestHeaders }).device.type === 'mobile' ? 'day' : 'week'
   const state = calendarState(params, { today: nav.today, saved, fallback, available: COACH_VIEWS })
   const nowMin = params.now === '1' ? nowMinutesIn(await viewerTimeZone()) : null
-  const header = <CalendarActions today={todayOffScreen(state.view, state.date, nav.today) ? calendarHref({ ...state, view: 'day', date: nav.today, now: '1' }) : null} addItems={nav.add} addOrigin={calendarOrigin(state)} moreItems={[]} />
+  // Today never switches views: List scrolls to today, Day jumps, Week stays in the current week, Month in the current month.
+  const todayHref = state.view === 'list' ? `${calendarHref({ view: 'list', now: '1' })}#today`
+    : !todayOffScreen(state.view, state.date, nav.today) ? null
+    : state.view === 'week' ? calendarHref({ view: 'week', date: nav.today })
+    : state.view === 'month' ? calendarHref({ view: 'month', date: nav.today })
+    : calendarHref({ ...state, view: 'day', date: nav.today, now: '1' })
+  const header = <CalendarActions today={todayHref} addItems={nav.add} addOrigin={calendarOrigin(state)} moreItems={[]} />
   const tabs = (dayInView: string) => (
     <Segments light full options={COACH_VIEWS.map((v) => ({ href: calendarHref({ view: v, date: v === 'day' ? dayInView : state.date }), label: CALENDAR_VIEW_LABELS[v], active: v === state.view }))} />
   )
   if (state.view === 'list') {
     const zone = await viewerTimeZone()
     const today = todayIn(zone)
-    const scope = listOriginScope(await scopeFor(actor.userId, await run('calendar.list', { from: today, to: addDays(today, AGENDA_SPAN - 1), timezone: zone })), calendarOrigin(state))
+    const later = laterOf(params)
+    const base = await run('calendar.list', { from: today, to: addDays(today, AGENDA_SPAN - 1), timezone: zone })
+    const extra = laterRange(today, later)
+    const full = extra
+      ? { ...base, items: [...base.items, ...(await run('calendar.list', { ...extra, timezone: zone })).items] }
+      : base
+    const scope = listOriginScope(await scopeFor(actor.userId, full), calendarOrigin(state))
     return (
       <>
         <RememberView view={state.view} />
-        <CalendarContent key={scope.signature} scope={scope} mode="list" zone={zone} date={today} frame={{ actions: header, tabs: tabs(state.date), above: setup && <CoachSetupCard setup={setup} /> }} />
+        <CalendarContent key={scope.signature} scope={scope} mode="list" zone={zone} date={today} frame={{ actions: header, tabs: tabs(state.date), above: setup && <CoachSetupCard setup={setup} /> }} laterHref={later < MAX_LATER ? calendarHref({ view: 'list', later: later + 1 }) : null} />
       </>
     )
   }

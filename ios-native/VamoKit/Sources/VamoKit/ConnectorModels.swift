@@ -115,15 +115,43 @@ public struct ConnectAllowResult: Decodable, Sendable {
     }
 }
 
+public struct ConnectorNotice: Decodable, Sendable, Equatable {
+    public let title: String
+    public let body: String
+    public init(title: String, body: String) { self.title = title; self.body = body }
+}
+
 public struct ConnectorRevoked: Decodable, Sendable {
     public let revoked: Bool
-    public init(revoked: Bool = false) { self.revoked = revoked }
+    public let notice: ConnectorNotice?
+    public init(revoked: Bool = false, notice: ConnectorNotice? = nil) { self.revoked = revoked; self.notice = notice }
 
-    private enum Keys: String, CodingKey { case revoked }
+    private enum Keys: String, CodingKey { case revoked, notice }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
         revoked = (try? c.decodeIfPresent(Bool.self, forKey: .revoked)) ?? false
+        notice = try? c.decodeIfPresent(ConnectorNotice.self, forKey: .notice)
+    }
+}
+
+/// Last-known live grants, so a grant cut outside this screen (password or
+/// phone change revokes server-side) still names itself in the notice.
+public enum ConnectorKnownGrants {
+    private static let key = "connect.knownGrants"
+
+    public static func load() -> [String: String] {
+        (UserDefaults.standard.dictionary(forKey: key) as? [String: String]) ?? [:]
+    }
+
+    public static func save(_ grants: [ConnectorGrant]) {
+        UserDefaults.standard.set(Dictionary(uniqueKeysWithValues: grants.map { ($0.clientId, $0.clientName) }), forKey: key)
+    }
+
+    public static func forget(_ clientId: String) {
+        var known = load()
+        known.removeValue(forKey: clientId)
+        UserDefaults.standard.set(known, forKey: key)
     }
 }
 

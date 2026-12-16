@@ -6,9 +6,9 @@ import { StudentList } from '@/app/(app)/students/student-list'
 vi.mock('next/image', () => ({ default: (props: Record<string, unknown>) => createElement('img', props) }))
 
 const people = [
-  { playerId: 'p1', name: 'Amy Park', contactName: 'Amy Park', searchUsername: 'amy', fact: 'Next: Mon 4:00 PM', photoUrl: null },
-  { playerId: 'p2', name: 'Cal Ito', contactName: 'Cal Ito', searchUsername: 'cal', fact: 'Last lesson: Nov 12', photoUrl: null },
-  { playerId: 'p3', name: 'Dan Roe', contactName: 'Dan Roe', searchUsername: 'dan', fact: null, photoUrl: null },
+  { playerId: 'p1', name: 'Amy Park', contactName: 'Amy Park', searchUsername: 'amy', fact: 'Next: Mon 4:00 PM', photoUrl: null, kinds: ['private'] },
+  { playerId: 'p2', name: 'Cal Ito', contactName: 'Cal Ito', searchUsername: 'cal', fact: 'Last lesson: Nov 12', photoUrl: null, kinds: ['group', 'camp'] },
+  { playerId: 'p3', name: 'Dan Roe', contactName: 'Dan Roe', searchUsername: 'dan', fact: null, photoUrl: null, kinds: [] },
 ]
 const render = (props: Partial<Parameters<typeof StudentList>[0]> = {}) => renderToStaticMarkup(createElement(StudentList, { title: 'Students', hitter: false, people, ...props }))
 
@@ -100,5 +100,23 @@ describe('Players (paid hitter) row presentation', () => {
     const flat = (html: string) => html.replace(/ class="([^"]*)"/g, (_m, c: string) => ` class="${c.split(/\s+/).sort().join(' ')}"`)
     expect(flat(normalized)).toBe(flat(students))
     expect(rows(hitters).map((r) => r.match(/href="([^"]+)"/)![1])).toEqual(rows(students).map((r) => r.match(/href="([^"]+)"/)![1]))
+  })
+})
+
+describe('Students kind chips (77-5)', () => {
+  it('shows All plus only the offered kinds, within a 402pt scrollable row', () => {
+    const html = render()
+    expect(html).toContain('>All<')
+    expect(html).toContain('>Private<')
+    expect(html).toContain('>Groups<')
+    expect(html).toContain('>Camps<')
+    expect(html).not.toContain('>Hitting<')
+    expect(html).toContain('max-w-[402px]')
+    expect(html).toContain('aria-label="Filter by type"')
+  })
+
+  it('shows no chip row when nobody has kinds', () => {
+    const html = render({ people: people.map((p) => ({ ...p, kinds: [] })) })
+    expect(html).not.toContain('Filter by type')
   })
 })

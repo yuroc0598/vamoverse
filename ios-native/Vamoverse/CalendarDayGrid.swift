@@ -93,8 +93,11 @@ struct GridEntryCard: View {
 
     private var compactHidesTime: Bool {
         guard compact else { return false }
-        let points = CGFloat(entry.heightMinutes) / 60 * GridConstants.weekHourHeight
-        return entry.heightMinutes < 90 || points < 52
+        return Self.hidesTime(heightMinutes: entry.heightMinutes)
+    }
+
+    static func hidesTime(heightMinutes: Int) -> Bool {
+        DayGridMetrics.hidesTime(heightMinutes: heightMinutes, hourHeight: Double(GridConstants.weekHourHeight))
     }
 
     @ViewBuilder
@@ -124,8 +127,8 @@ struct GridEntryCard: View {
                 }
             }
             VStack(alignment: .leading, spacing: 1) {
-                Text(entry.visibleLabel).font(.caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(compact ? 2 : 1).foregroundStyle(epTitleInk)
-                if !compactHidesTime {
+                Text(isAvailable ? GridTimeText.shortRange(of: entry, timeZoneId: timeZoneId) : entry.visibleLabel).font(.caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(compact ? 2 : 1).minimumScaleFactor(compact ? 0.85 : 1).foregroundStyle(epTitleInk)
+                if !compactHidesTime && !isAvailable {
                     Text(GridTimeText.shortRange(of: entry, timeZoneId: timeZoneId)).font(.caption2).foregroundStyle(entry.cancelled ? EP.readable : (isAvailable || isTeaching ? EP.green : EP.readable)).lineLimit(1)
                 }
             }
@@ -395,7 +398,7 @@ struct DayGridCanvas: View {
 
     private func entryBlocks(width: CGFloat) -> some View {
         let contentWidth = max(0, width - GridConstants.dayGutter - 8)
-        return ForEach(layout.entries.filter { coachScope.keeps(kind: $0.kind, item: item($0.sourceId)) && GridLiveness.isLive(kind: $0.kind, start: $0.start, timeZoneId: model.timezone, now: Business.now()) }) { entry in
+        return ForEach(layout.entries.filter { coachScope.keeps(kind: $0.kind, item: item($0.sourceId)) && GridLiveness.isLive(kind: $0.kind, start: $0.start, end: $0.end, timeZoneId: model.timezone, now: Business.now()) }) { entry in
             let frame = metrics.frame(for: entry)
             let columnWidth = contentWidth / CGFloat(max(1, entry.columnCount))
             GridEntryView(entry: entry, item: item(entry.sourceId), timeZoneId: model.timezone, tappableAvailable: tappableAvailable, highlighted: highlighted, compact: false,
@@ -563,7 +566,7 @@ struct WeekGridCanvas: View {
                     }
                 }
             }
-            ForEach(column.entries.filter { coachScope.keeps(kind: $0.entry.kind, item: item($0.entry.sourceId)) && GridLiveness.isLive(kind: $0.entry.kind, start: $0.entry.start, timeZoneId: week.timezone, now: Business.now()) }) { weekEntry in
+            ForEach(column.entries.filter { coachScope.keeps(kind: $0.entry.kind, item: item($0.entry.sourceId)) && GridLiveness.isLive(kind: $0.entry.kind, start: $0.entry.start, end: $0.entry.end, timeZoneId: week.timezone, now: Business.now()) }) { weekEntry in
                 let columnWidth = (width - 6) / CGFloat(max(1, weekEntry.columnCount))
                 let height = max(CGFloat(DayGridMetrics.minimumEntryHeight), CGFloat(weekEntry.heightMinutes) / 60 * GridConstants.weekHourHeight)
                 GridEntryView(entry: weekEntry.entry, item: item(weekEntry.entry.sourceId), timeZoneId: week.timezone, tappableAvailable: canChange, highlighted: highlighted, compact: true,

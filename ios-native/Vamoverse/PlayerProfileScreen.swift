@@ -66,6 +66,12 @@ struct PlayerProfileScreen: View {
                     .padding(.horizontal, 16)
                     .padding(.top, 10)
                     .accessibilityIdentifier("player.aboutMe")
+            } else {
+                Text("No intro yet").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 10)
+                    .accessibilityIdentifier("player.noIntro")
             }
             CoachProfilePrepaid(store: coach, userId: userId)
         }

@@ -224,6 +224,12 @@ describe('rendering', () => {
     expect(html).not.toContain(MIA_ID)
   })
 
+  it('month date cells open in-month details, never the Day view (77-15)', () => {
+    const html = renderToStaticMarkup(createElement(CalendarContent, { frame: { tabs: null }, scope: scopeOfRead(read([listItem('2026-12-06', { title: 'Adult Clinic' })])), mode: 'month', zone: NY, date: '2026-12-01' }))
+    expect(html).toContain('<button type="button" role="gridcell" data-date="2026-12-06"')
+    expect(html).not.toContain('Back to month')
+  })
+
   it('says what to do when there is nothing at all, with the server’s link', () => {
     const html = renderToStaticMarkup(createElement(CalendarContent, { frame: { tabs: null }, scope: scopeOfRead(read([], [], { empty: { text: 'Nothing booked yet.', action: { label: 'Find a coach', path: '/find' } } })), mode: 'list', zone: NY, date: TODAY }))
     expect(html).toContain('Nothing booked yet.')
@@ -243,14 +249,32 @@ describe('rendering', () => {
     expect(html).not.toMatch(/<a[^>]*>(All|Mia|Leo|I play)</)
   })
 
+  it('Today never switches views: Day stays Day, Week stays Week, Month stays Month (77-14)', () => {
+    const rows = read([listItem('2026-12-06')])
+    const day = renderToStaticMarkup(createElement(CalendarContent, { frame: { tabs: null }, scope: scopeOfRead(rows), mode: 'day', zone: NY, date: '2026-12-20' }))
+    expect(day).toContain('href="/calendar?view=day&amp;date=2026-12-04&amp;now=1"')
+    const week = renderToStaticMarkup(createElement(CalendarContent, { frame: { tabs: null }, scope: scopeOfRead(rows), mode: 'week', zone: NY, date: '2026-12-20' }))
+    expect(week).toContain('href="/calendar?view=week&amp;date=2026-12-04"')
+    expect(week).not.toContain('view=day&amp;date=2026-12-04')
+    const month = renderToStaticMarkup(createElement(CalendarContent, { frame: { tabs: null }, scope: scopeOfRead(rows), mode: 'month', zone: NY, date: '2026-11-01' }))
+    expect(month).toContain('href="/calendar?view=month&amp;date=2026-12-04"')
+    expect(month).not.toContain('view=day&amp;date=2026-12-04')
+  })
+
+  it('marks the agenda today section so List Today scrolls to it (77-14)', () => {
+    const html = renderToStaticMarkup(createElement(CalendarContent, { frame: { tabs: null }, scope: scopeOfRead(read([listItem('2026-12-06')])), mode: 'list', zone: NY, date: TODAY }))
+    expect(html).toContain('id="today"')
+  })
+
   it('renders the month grid with day links to the Day view, today marked, dots, and month links that carry only a view and a date', () => {
     const html = renderToStaticMarkup(createElement(CalendarContent, { frame: { tabs: null }, scope: scopeOfRead(twoKids()), mode: 'month', zone: NY, date: '2026-12-01' }))
-    for (const text of ['December 2026', 'href="/calendar?view=day&amp;date=2026-12-06"', 'data-date="2026-12-04"', 'bg-emerald-pearl-pearl-white font-bold text-emerald-pearl-emerald-green', 'bg-emerald-pearl-emerald-green', 'href="/calendar?view=month&amp;date=2027-01-01"', 'href="/calendar?view=month&amp;date=2026-11-01"']) expect(html).toContain(text)
+    for (const text of ['December 2026', 'data-date="2026-12-06"', 'data-date="2026-12-04"', 'bg-emerald-pearl-pearl-white font-bold text-emerald-pearl-emerald-green', 'bg-emerald-pearl-emerald-green', 'href="/calendar?view=month&amp;date=2027-01-01"', 'href="/calendar?view=month&amp;date=2026-11-01"']) expect(html).toContain(text)
     expect(html).not.toContain('href="/calendar?view=month&amp;date=2026-12-04"')
+    expect(html).not.toContain('view=day&amp;date=2026-12-06')
     expect(html.match(/aria-current="date"/g)).toHaveLength(1)
     expect(html).toMatch(/data-date="2026-12-04"[^>]*aria-current="date"|aria-current="date"[^>]*data-date="2026-12-04"/)
     const away = renderToStaticMarkup(createElement(CalendarContent, { frame: { tabs: null }, scope: scopeOfRead(twoKids()), mode: 'month', zone: NY, date: '2026-11-01' }))
-    expect(away).toContain('href="/calendar?view=day&amp;date=2026-12-04&amp;now=1"')
+    expect(away).toContain('href="/calendar?view=month&amp;date=2026-12-04"')
     expect(away).not.toContain('aria-current')
     expect(html).toContain('bg-[#1F5FA8]')
     const list = renderToStaticMarkup(createElement(CalendarContent, { frame: { tabs: null }, scope: scopeOfRead(twoKids()), mode: 'list', zone: NY, date: '2026-12-06' }))
@@ -336,6 +360,25 @@ describe('rendering', () => {
     }))
     expect(m).toContain(PHOTO)
     expect(m.split(PHOTO)).toHaveLength(2)
+  })
+
+  it('renders the Show later row in list mode only while extended ranges remain', () => {
+    const list = renderToStaticMarkup(createElement(CalendarContent, {
+      frame: { tabs: null }, scope: scopeOfRead(read([listItem('2026-12-06')])),
+      mode: 'list', zone: NY, date: TODAY, laterHref: '/calendar?view=list&later=1',
+    }))
+    expect(list).toContain('>Show later<')
+    expect(list).toContain('href="/calendar?view=list&amp;later=1"')
+    const bare = renderToStaticMarkup(createElement(CalendarContent, {
+      frame: { tabs: null }, scope: scopeOfRead(read([listItem('2026-12-06')])),
+      mode: 'list', zone: NY, date: TODAY,
+    }))
+    expect(bare).not.toContain('Show later')
+    const month = renderToStaticMarkup(createElement(CalendarContent, {
+      frame: { tabs: null }, scope: scopeOfRead(read([listItem('2026-12-06')])),
+      mode: 'month', zone: NY, date: '2026-12-01', laterHref: '/calendar?view=list&later=1',
+    }))
+    expect(month).not.toContain('Show later')
   })
 
   it('renders the All types chip in list mode only', () => {

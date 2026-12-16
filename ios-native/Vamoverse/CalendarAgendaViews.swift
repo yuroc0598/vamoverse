@@ -268,6 +268,8 @@ struct SeriesCard: View {
     @State private var answering = false
     @State private var checkoutPage: HostedPage?
     @State private var paySheet = false
+    @State private var filledInfo: FilledUpInfo? = nil
+    @State private var filledShown = false
 
     private var series: CalendarListSeries { group.series }
     private var rep: CalendarListItem { group.rep }
@@ -307,6 +309,11 @@ struct SeriesCard: View {
                 .sheet(isPresented: $paySheet) {
                     SeriesPaySheet(series: series, title: rep.title)
                 }
+                .sheet(isPresented: $filledShown) {
+                    if let info = filledInfo {
+                        FilledUpSheet(info: info)
+                    }
+                }
                 Button { Task { await declineSeries() } } label: {
                     Text("Decline")
                         .font(.subheadline.weight(.semibold))
@@ -337,13 +344,33 @@ struct SeriesCard: View {
     private func acceptSeries() async {
         answering = true
         defer { answering = false }
-        let accepted = await perform(session, toasts, refresh: true, resolveError: { PackPay.bookingRefusal($0) }) { () async throws(APIError) in
-            try await session.api.run(.bookingsAcceptInvite, AcceptInviteInput(bookingId: series.firstBookingId, token: nil, allInSeries: true)) }
-        if let url = accepted?.checkoutUrl {
-            checkoutPage = HostedPage(url: url)
-        } else if accepted != nil {
-            toasts.success("Done.")
+        do throws(APIError) {
+            let accepted = try await session.api.run(.bookingsAcceptInvite, AcceptInviteInput(bookingId: series.firstBookingId, token: nil, allInSeries: true))
+            session.dataChanged()
+            if let url = accepted.checkoutUrl {
+                checkoutPage = HostedPage(url: url)
+            } else if let filled = accepted.filledUp, filled > 0 {
+                filledInfo = FilledUpInfo(position: nil, count: filled, refunded: false)
+                filledShown = true
+            } else {
+                toasts.success("Done.")
+            }
+        } catch {
+            if error.reason == "session_full" {
+                await showFilled(bookingId: series.firstBookingId, position: error.detailNumber("waitlistPosition"))
+                return
+            }
+            session.handle(error)
+            toasts.warn(PackPay.bookingRefusal(error), seconds: 6)
         }
+    }
+
+    private func showFilled(bookingId: String, position: Int?) async {
+        let detail = try? await session.api.run(.bookingsGet, BookingInput(bookingId: bookingId))
+        let refunded = detail?.booking.paymentStatus == "refunded"
+        session.dataChanged()
+        filledInfo = FilledUpInfo(position: position, count: 0, refunded: refunded)
+        filledShown = true
     }
 
     private func declineSeries() async {
@@ -357,9 +384,152 @@ struct SeriesCard: View {
     }
 }
 
+struct SingleInviteCard: View {
+    let item: CalendarListItem
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @State private var answering = false
+    @State private var checkoutPage: HostedPage?
+    @State private var paySheet = false
+    @State private var filledInfo: FilledUpInfo? = nil
+    @State private var filledShown = false
+
+    private var bookingId: String { item.link.bookingId ?? item.id }
+    private var priced: Bool { (item.priceCents ?? 0) > 0 }
+    private var timeRange: String {
+        CalendarAgenda.clock(item.startsAt, zone: item.timezone) + " – " + CalendarAgenda.clock(item.endsAt, zone: item.timezone)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Invitation")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(EP.green)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(EP.white, in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(EP.sage, lineWidth: 1))
+                .accessibilityIdentifier("calendar.single.pill.\(item.id)")
+            Text(item.title).font(.footnote.weight(.bold)).lineLimit(1).truncationMode(.tail)
+            Text(timeRange).font(.footnote).foregroundStyle(EP.readable).lineLimit(1).truncationMode(.tail)
+            if let place = item.place, !place.isEmpty {
+                Text(place).font(.footnote).foregroundStyle(EP.readable).lineLimit(2).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Text(priced ? VamoFormat.money(item.priceCents ?? 0) : "Free").font(.footnote.weight(.semibold)).foregroundStyle(EP.ink)
+                .accessibilityIdentifier("calendar.single.price.\(item.id)")
+            HStack(spacing: 12) {
+                Button { Task { await acceptTapped() } } label: {
+                    Text("Accept")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.white)
+                .background(EP.green, in: RoundedRectangle(cornerRadius: 10))
+                .disabled(answering)
+                .accessibilityIdentifier("calendar.single.accept.\(item.id)")
+                .checkoutSession($checkoutPage) { _ in }
+                .sheet(isPresented: $paySheet) {
+                    SeriesPaySheet(bookingId: bookingId, offerTag: item.id, subtitle: timeRange, fallbackPrice: VamoFormat.money(item.priceCents ?? 0), title: item.title)
+                }
+                .sheet(isPresented: $filledShown) {
+                    if let info = filledInfo {
+                        FilledUpSheet(info: info)
+                    }
+                }
+                Button { Task { await declineSingle() } } label: {
+                    Text("Decline")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(EP.green)
+                .disabled(answering)
+                .accessibilityIdentifier("calendar.single.decline.\(item.id)")
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(EP.tintMint, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(EP.sage, lineWidth: 1))
+        .accessibilityIdentifier("calendar.single.card.\(item.id)")
+    }
+
+    private func acceptTapped() async {
+        if priced {
+            paySheet = true
+        } else {
+            await acceptSingle()
+        }
+    }
+
+    private func acceptSingle() async {
+        answering = true
+        defer { answering = false }
+        do throws(APIError) {
+            let accepted = try await session.api.run(.bookingsAcceptInvite, AcceptInviteInput(bookingId: bookingId, token: nil, allInSeries: false))
+            session.dataChanged()
+            if let url = accepted.checkoutUrl {
+                checkoutPage = HostedPage(url: url)
+            } else if let filled = accepted.filledUp, filled > 0 {
+                filledInfo = FilledUpInfo(position: nil, count: filled, refunded: false)
+                filledShown = true
+            } else {
+                toasts.success("Done.")
+            }
+        } catch {
+            if error.reason == "session_full" {
+                await showFilled(bookingId: bookingId, position: error.detailNumber("waitlistPosition"))
+                return
+            }
+            session.handle(error)
+            toasts.warn(PackPay.bookingRefusal(error), seconds: 6)
+        }
+    }
+
+    private func showFilled(bookingId: String, position: Int?) async {
+        let detail = try? await session.api.run(.bookingsGet, BookingInput(bookingId: bookingId))
+        let refunded = detail?.booking.paymentStatus == "refunded"
+        session.dataChanged()
+        filledInfo = FilledUpInfo(position: position, count: 0, refunded: refunded)
+        filledShown = true
+    }
+
+    private func declineSingle() async {
+        answering = true
+        defer { answering = false }
+        let declined: Ignored? = await perform(session, toasts, refresh: true) { () async throws(APIError) in
+            try await session.api.run(.bookingsDeclineInvite, BookingInput(bookingId: bookingId)) }
+        if declined != nil {
+            toasts.success("Done.")
+        }
+    }
+}
+
 struct SeriesPaySheet: View {
-    let series: CalendarListSeries
+    let bookingId: String
+    let offerTag: String
+    let subtitle: String
+    let fallbackPrice: String
     let title: String
+
+    init(series: CalendarListSeries, title: String) {
+        bookingId = series.firstBookingId
+        offerTag = series.offeringId
+        subtitle = series.label
+        fallbackPrice = series.priceText
+        self.title = title
+    }
+
+    init(bookingId: String, offerTag: String, subtitle: String, fallbackPrice: String, title: String) {
+        self.bookingId = bookingId
+        self.offerTag = offerTag
+        self.subtitle = subtitle
+        self.fallbackPrice = fallbackPrice
+        self.title = title
+    }
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(\.dismiss) private var dismiss
@@ -368,6 +538,8 @@ struct SeriesPaySheet: View {
     @State private var answering = false
     @State private var checkoutPage: HostedPage?
     @State private var loaded = false
+    @State private var filledInfo: FilledUpInfo? = nil
+    @State private var filledShown = false
 
     private var options: [PayOption] { detail?.invite?.payOptions ?? [] }
     private var chosen: PayOption? { options.count == 1 ? options[0] : options.first { $0.method == method } }
@@ -375,19 +547,19 @@ struct SeriesPaySheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title).font(.headline).lineLimit(1).truncationMode(.tail)
-            Text(series.label).font(.footnote).foregroundStyle(EP.readable).lineLimit(2).truncationMode(.tail)
+            Text(subtitle).font(.footnote).foregroundStyle(EP.readable).lineLimit(2).truncationMode(.tail)
             if options.count > 1 {
                 PayOptionPicker(options: options, selection: Binding { method ?? "" } set: { method = $0 })
-                    .accessibilityIdentifier("calendar.series.payoptions.\(series.offeringId)")
+                    .accessibilityIdentifier("calendar.series.payoptions.\(offerTag)")
             }
             if let chosen {
                 if chosen.method == "card", chosen.processingFeeCents > 0 {
                     Text("Card fee \(VamoFormat.money(chosen.processingFeeCents))").font(.caption).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 Text("Total \(VamoFormat.money(chosen.totalCents))").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier("calendar.series.total.\(series.offeringId)")
+                    .accessibilityIdentifier("calendar.series.total.\(offerTag)")
             } else {
-                Text(series.priceText).font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
+                Text(fallbackPrice).font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
             }
             if loaded, options.isEmpty {
                 Text("Couldn't load payment options. Try again later.").font(.footnote).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity, alignment: .leading)
@@ -399,7 +571,7 @@ struct SeriesPaySheet: View {
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(EP.green)
-                .accessibilityIdentifier("calendar.series.retry.\(series.offeringId)")
+                .accessibilityIdentifier("calendar.series.retry.\(offerTag)")
             }
             Button { Task { await confirm() } } label: {
                 Text("Accept")
@@ -411,8 +583,13 @@ struct SeriesPaySheet: View {
             .foregroundStyle(Color.white)
             .background(EP.green, in: RoundedRectangle(cornerRadius: 10))
             .disabled(answering || chosen == nil)
-            .accessibilityIdentifier("calendar.series.confirm.\(series.offeringId)")
+            .accessibilityIdentifier("calendar.series.confirm.\(offerTag)")
             .checkoutSession($checkoutPage) { _ in }
+            .sheet(isPresented: $filledShown) {
+                if let info = filledInfo {
+                    FilledUpSheet(info: info)
+                }
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 20)
@@ -422,7 +599,7 @@ struct SeriesPaySheet: View {
 
     private func load() async {
         guard detail == nil else { return }
-        detail = try? await session.api.run(.bookingsGet, BookingInput(bookingId: series.firstBookingId))
+        detail = try? await session.api.run(.bookingsGet, BookingInput(bookingId: bookingId))
         if method == nil {
             method = detail?.invite?.preferredMethod.flatMap { m in options.contains { $0.method == m } ? m : nil }
         }
@@ -433,14 +610,34 @@ struct SeriesPaySheet: View {
         answering = true
         defer { answering = false }
         let captured = checkoutScope(session)
-        let accepted = await perform(session, toasts, refresh: true, resolveError: { PackPay.bookingRefusal($0) }) { () async throws(APIError) in
-            try await session.api.run(.bookingsAcceptInvite, AcceptInviteInput(bookingId: series.firstBookingId, token: nil, allInSeries: true, method: chosen?.method)) }
-        if let url = accepted?.checkoutUrl {
-            checkoutPage = HostedPage.booking(url: url, bookingId: series.firstBookingId, capturedViewer: captured, session: session)
-        } else if accepted != nil {
-            dismiss()
-            toasts.success("Done.")
+        do throws(APIError) {
+            let accepted = try await session.api.run(.bookingsAcceptInvite, AcceptInviteInput(bookingId: bookingId, token: nil, allInSeries: true, method: chosen?.method))
+            session.dataChanged()
+            if let url = accepted.checkoutUrl {
+                checkoutPage = HostedPage.booking(url: url, bookingId: bookingId, capturedViewer: captured, session: session)
+            } else if let filled = accepted.filledUp, filled > 0 {
+                filledInfo = FilledUpInfo(position: nil, count: filled, refunded: false)
+                filledShown = true
+            } else {
+                dismiss()
+                toasts.success("Done.")
+            }
+        } catch {
+            if error.reason == "session_full" {
+                await showFilled(bookingId: bookingId, position: error.detailNumber("waitlistPosition"))
+                return
+            }
+            session.handle(error)
+            toasts.warn(PackPay.bookingRefusal(error), seconds: 6)
         }
+    }
+
+    private func showFilled(bookingId: String, position: Int?) async {
+        let detail = try? await session.api.run(.bookingsGet, BookingInput(bookingId: bookingId))
+        let refunded = detail?.booking.paymentStatus == "refunded"
+        session.dataChanged()
+        filledInfo = FilledUpInfo(position: position, count: 0, refunded: refunded)
+        filledShown = true
     }
 }
 
@@ -480,6 +677,10 @@ struct AgendaSections: View {
     let notes: [String: [String]]
     var rowBottomPad: CGFloat = 0
     var typeFilter: CalendarTypeFilter = .all
+    var showLater = false
+    var loadingMore = false
+    var onShowLater: (() -> Void)? = nil
+    var extraDays = 0
     @Environment(\.colorScheme) private var scheme
     @Environment(\.epActive) private var epActive
 
@@ -489,11 +690,18 @@ struct AgendaSections: View {
         } else {
             let visible = scope.visibleItems(selected, matching: typeFilter)
             let groups = seriesGroups(visible)
-            let days = CalendarAgenda.agenda(visible, today: scope.today)
-            if !groups.isEmpty {
+            let singles = visible.filter { CalendarAgenda.isSingleInvite($0) }
+            let days = CalendarAgenda.agenda(visible, today: scope.today, extraDays: extraDays)
+            if !groups.isEmpty || !singles.isEmpty {
                 Section {
                     ForEach(groups) { group in
                         SeriesCard(group: group)
+                            .listRowInsets(EdgeInsets(top: epActive ? 0 : 4, leading: 16, bottom: epActive ? rowBottomPad : 4, trailing: 16))
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
+                    }
+                    ForEach(singles) { item in
+                        SingleInviteCard(item: item)
                             .listRowInsets(EdgeInsets(top: epActive ? 0 : 4, leading: 16, bottom: epActive ? rowBottomPad : 4, trailing: 16))
                             .listRowSeparator(.hidden)
                             .listRowBackground(Color.clear)
@@ -515,7 +723,7 @@ struct AgendaSections: View {
                     } else {
                         ForEach(day.items) { item in
                             Group {
-                                if item.series != nil {
+                                if item.series != nil || CalendarAgenda.isSingleInvite(item) {
                                     SeriesPendingRow(item: item, zone: zone)
                                 } else {
                                     AgendaRow(item: item, zone: zone, notes: notes[item.id] ?? [])
@@ -536,7 +744,50 @@ struct AgendaSections: View {
                 } }
                 .id("agenda.section.\(index)")
             }
+            if showLater, let more = onShowLater {
+                Button { more() } label: { showLaterContent }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(loadingMore ? "Loading more" : "Show later")
+                    .accessibilityIdentifier("agenda.showLater")
+                    .disabled(loadingMore)
+                    .listRowInsets(EdgeInsets(top: epActive ? 0 : 4, leading: 16, bottom: epActive ? rowBottomPad : 4, trailing: 16))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            }
         }
+    }
+
+    @ViewBuilder
+    private var showLaterContent: some View {
+        if epActive { epLater } else { legacyLater }
+    }
+
+    private var epLater: some View {
+        HStack(alignment: .top, spacing: AgendaLook.epColumnGap) {
+            Color.clear.frame(minWidth: AgendaLook.epTimeColumn)
+            Text("Show later").font(.footnote.weight(.bold)).lineLimit(1)
+            Spacer(minLength: 8)
+            if loadingMore {
+                ProgressView().accessibilityHidden(true)
+            } else {
+                Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(EP.readable).accessibilityHidden(true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .agendaRowSurface(slot: 0, dashed: false, cancelled: false)
+    }
+
+    private var legacyLater: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Color.clear.frame(minWidth: AgendaLook.timeColumn)
+            Text("Show later").font(.subheadline.weight(.semibold)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+            if loadingMore {
+                ProgressView().accessibilityHidden(true)
+            } else {
+                Image(systemName: "chevron.down").font(.subheadline.weight(.semibold)).foregroundStyle(AgendaLook.sub(scheme == .light)).accessibilityHidden(true)
+            }
+        }
+        .agendaRowSurface(slot: 0, dashed: false, cancelled: false)
     }
 }
 
@@ -547,6 +798,8 @@ struct AgendaMonthView: View {
     let onMove: (String) -> Void
     let onDate: (String) -> Void
     var onToday: (() -> Void)? = nil
+    var selectedDay: String? = nil
+    var onClearDay: (() -> Void)? = nil
     var part = Part.all
     @Environment(\.colorScheme) private var scheme
     @Environment(\.epActive) private var epActive
@@ -615,7 +868,18 @@ struct AgendaMonthView: View {
                     .accessibilityIdentifier("calendar.month.previous")
             }
             Spacer(minLength: 0)
-            Text(model.title).font(.headline).accessibilityAddTraits(.isHeader).accessibilityIdentifier("calendar.month.title")
+            if selectedDay != nil, let clear = onClearDay {
+                Button { clear() } label: {
+                    HStack(spacing: 2) {
+                        Text(model.title).font(.headline)
+                        Image(systemName: "chevron.down").font(.caption.weight(.semibold)).accessibilityHidden(true)
+                    }
+                }
+                .accessibilityLabel("Back to \(model.title)")
+                .accessibilityIdentifier("calendar.month.clearDay")
+            } else {
+                Text(model.title).font(.headline).accessibilityAddTraits(.isHeader).accessibilityIdentifier("calendar.month.title")
+            }
             Spacer(minLength: 0)
             Button { if let onToday { onToday() } else { onMove(today) } } label: { Text("Today").font(.subheadline.weight(.semibold)).frame(minHeight: AgendaLook.target).padding(.horizontal, 8).contentShape(Rectangle()) }
                 .accessibilityIdentifier("calendar.month.today")
@@ -650,6 +914,7 @@ struct AgendaMonthView: View {
             .padding(.vertical, epActive ? 4 : 0)
             .frame(maxWidth: .infinity, minHeight: cellHeight)
             .background(epActive ? (cell.isToday ? EP.tintMint : Color.clear) : (cell.isToday ? (light ? CalendarPalette.tint : Color.accentColor.opacity(0.15)) : Color.clear), in: RoundedRectangle(cornerRadius: 8))
+            .overlay { if cell.date == selectedDay { RoundedRectangle(cornerRadius: 8).strokeBorder(epActive ? EP.green : (light ? CalendarPalette.accent : Color.accentColor), lineWidth: 2).accessibilityHidden(true) } }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -662,6 +927,36 @@ struct AgendaMonthView: View {
         if cell.isToday { parts.append("today") }
         if cell.itemCount > 0 { parts.append(cell.itemCount == 1 ? "1 item" : "\(cell.itemCount) items") }
         return parts.joined(separator: ", ")
+    }
+}
+
+struct MonthDayDetails: View {
+    let date: String
+    let items: [CalendarListItem]
+    let zone: String
+    let today: String
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.epActive) private var epActive
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(CalendarAgenda.title(date, today: today)).font(.subheadline.weight(.semibold)).textCase(nil).accessibilityAddTraits(.isHeader)
+                .foregroundStyle(epActive ? EP.ink : (scheme == .light ? CalendarPalette.ink : Color.primary))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+            ForEach(items) { item in
+                Group {
+                    if item.series != nil {
+                        SeriesPendingRow(item: item, zone: zone)
+                    } else {
+                        AgendaRow(item: item, zone: zone, notes: [])
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+        }
+        .padding(.vertical, 8)
+        .accessibilityIdentifier("calendar.month.day.\(date)")
     }
 }
 
@@ -694,6 +989,7 @@ struct CoachAgendaHost: View {
     let mode: Mode
     @Binding var choice: CalendarChipChoice
     @Binding var monthDate: String?
+    var monthDay: Binding<String?> = .constant(nil)
     let onDate: (String) -> Void
     var scrollToken: Int = 0
     var onToday: (() -> Void)? = nil
@@ -703,6 +999,8 @@ struct CoachAgendaHost: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var read = ScopedRead<Snapshot>()
     @State private var loadError: APIError?
+    @State private var extraDays = 0
+    @State private var loadingMore = false
 
     struct Snapshot: Sendable {
         let mode: Mode
@@ -716,10 +1014,11 @@ struct CoachAgendaHost: View {
         let mode: Mode
         let month: String?
         let version: Int
+        let extraDays: Int
     }
 
     private var loadKey: LoadKey {
-        LoadKey(viewer: checkoutScope(session), mode: mode, month: mode == .month ? monthDate : nil, version: session.dataVersion)
+        LoadKey(viewer: checkoutScope(session), mode: mode, month: mode == .month ? monthDate : nil, version: session.dataVersion, extraDays: extraDays)
     }
 
     private func matches(_ snapshot: Snapshot) -> Bool {
@@ -769,7 +1068,7 @@ struct CoachAgendaHost: View {
                 EPSheet {
                     ScrollViewReader { proxy in
                         List {
-                            AgendaSections(scope: scope, selected: selected, zone: snapshot.zone, notes: [:], rowBottomPad: 15, typeFilter: typeFilter.wrappedValue)
+                            AgendaSections(scope: scope, selected: selected, zone: snapshot.zone, notes: [:], rowBottomPad: 15, typeFilter: typeFilter.wrappedValue, showLater: CalendarAgenda.canShowLater(extraDays: extraDays), loadingMore: loadingMore, onShowLater: { extraDays += CalendarAgenda.laterSpan; loadingMore = true }, extraDays: extraDays)
                         }
                         .listStyle(.plain)
                         .padding(.top, -16)
@@ -799,7 +1098,10 @@ struct CoachAgendaHost: View {
                 }
                 EPSheet {
                     ScrollView {
-                        AgendaMonthView(model: month, today: scope.today, anchor: snapshot.month, onMove: { monthDate = $0 }, onDate: onDate, onToday: onToday, part: .grid)
+                        AgendaMonthView(model: month, today: scope.today, anchor: snapshot.month, onMove: { monthDay.wrappedValue = nil; monthDate = $0 }, onDate: { tapped in monthDay.wrappedValue = (monthDay.wrappedValue == tapped ? nil : tapped) }, onToday: onToday, selectedDay: monthDay.wrappedValue, onClearDay: { monthDay.wrappedValue = nil }, part: .grid)
+                        if let day = monthDay.wrappedValue {
+                            MonthDayDetails(date: day, items: scope.visibleItems(selected).filter { $0.date == day }, zone: snapshot.zone, today: scope.today)
+                        }
                     }
                     .refreshable { await load(loadKey) }
                 }
@@ -816,7 +1118,7 @@ struct CoachAgendaHost: View {
             let anchor = key.month ?? proof.today
             let input: CalendarListInput?
             switch key.mode {
-            case .list: input = CalendarAgenda.agendaInput(today: proof.today, zone: proof.timezone)
+            case .list: input = CalendarAgenda.agendaInput(today: proof.today, zone: proof.timezone, extraDays: key.extraDays)
             case .month: input = CalendarAgenda.monthInput(date: anchor, zone: proof.timezone)
             }
             guard let input else { throw APIError(code: "client", message: "Can’t read this calendar’s dates.", status: 0) }
@@ -827,5 +1129,6 @@ struct CoachAgendaHost: View {
             session.handle(error)
             if read.owns(ticket, startedFor: key.viewer, current: checkoutScope(session)) { loadError = error }
         }
+        if key.extraDays == extraDays { loadingMore = false }
     }
 }

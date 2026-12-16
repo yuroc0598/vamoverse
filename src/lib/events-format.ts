@@ -7,6 +7,44 @@ export const EVENT_OPTION_NOUNS: Record<EventKind, string> = { camp: 'group', ma
 export const EVENT_STATUS_LABELS = { draft: 'Draft', published: 'Open', cancelled: 'Cancelled', completed: 'Finished' } as const
 export const HOST_ROLE_LABELS = { creator: 'Organizer', cohost: 'Co-host', invited: 'Invited to co-host' } as const
 
+// 77-3: unknown host statuses render as invited — a pending row must never
+// look like a working co-host, and the manage shell shows zero perms for
+// anything that is not an accepted co-host.
+export type HostStatus = 'creator' | 'accepted' | 'invited' | 'pending_host_approval' | 'declined' | 'removed'
+export function hostStatusOf(status: string | null | undefined): HostStatus {
+  switch (status) {
+    case 'creator':
+    case 'accepted':
+    case 'pending_host_approval':
+    case 'declined':
+    case 'removed':
+      return status
+    default:
+      return 'invited'
+  }
+}
+export const HOST_STATUS_LABELS: Record<HostStatus, string> = {
+  creator: 'Organizer', accepted: 'Co-host', invited: 'Invited to co-host',
+  pending_host_approval: 'Invited to co-host', declined: 'Declined', removed: 'Removed',
+}
+export const hostHasPerms = (status: string | null | undefined): boolean => hostStatusOf(status) === 'accepted' || hostStatusOf(status) === 'creator'
+
+export const HOSTS_COPY = {
+  title: 'Co-hosts',
+  searchLabel: 'Invite a co-host',
+  searchPlaceholder: 'Name, @username, or phone',
+  search: 'Search',
+  invite: 'Invite',
+  inviteSent: 'Invite sent',
+  inviteByPhone: 'Invite {phone} by phone',
+  emailRejected: 'Invite by name, @username, or phone — email invites are no longer supported.',
+  allow: 'Allow',
+  deny: 'Deny',
+  remove: 'Remove',
+  noHosts: 'No co-hosts yet.',
+  noResults: 'Nobody matches that search.',
+} as const
+
 export const DIVISION_GENDER_LABELS = { boys: 'Boys', girls: 'Girls', men: 'Men', women: 'Women', mixed: 'Mixed', open: 'Open' } as const
 export const DIVISION_FORMAT_LABELS = { singles: 'Singles', doubles: 'Doubles' } as const
 export const DRAW_FORMAT_LABELS = { single_elimination: 'Knockout', round_robin: 'Round robin' } as const

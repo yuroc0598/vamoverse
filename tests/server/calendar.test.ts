@@ -298,7 +298,7 @@ describe('review fixes', () => {
 })
 
 describe('website coach follow-ups', () => {
-  it('counts only confirmed lessons; invites show as not confirmed on the week and in the seat line', async () => {
+  it('invites hold a seat and show as not confirmed on the week and in the seat line', async () => {
     const { coachSeatsLabel } = await import('@/lib/format')
     expect(coachSeatsLabel(1, 1, 0, 1)).toBe('1 of 1 · not confirmed')
     expect(coachSeatsLabel(3, 8, 0, 1)).toBe('2 of 8 booked · 1 not confirmed')
@@ -311,7 +311,7 @@ describe('website coach follow-ups', () => {
     const today = daysFromToday(0)
     const { weeks } = await as(coach)('calendar.weeks', { from: today, count: 1, weekStart: weekdayOf(today) })
     expect(weeks[0]).toMatchObject({ hours: null, counts: null, notBooked: 'Not booked yet: 1 not confirmed', emptyText: null })
-    expect(await as(coach)('sessions.get', { sessionId: created.sessionId! })).toMatchObject({ seatsTaken: 0, invitedCount: 1 })
+    expect(await as(coach)('sessions.get', { sessionId: created.sessionId! })).toMatchObject({ seatsTaken: 1, invitedCount: 1 })
   })
 
   it('suggests the first free whole hour from the day’s first session, and an earlier hour when the evening is full', async () => {

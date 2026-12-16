@@ -9,7 +9,7 @@ const inviteFlow = readFileSync('ios-native/VamoKit/Sources/VamoKit/InviteFlow.s
 
 describe('Native Students and Players source contract', () => {
   it('shows family-grouped sections through the existing order and the live filter, with the new empty texts', () => {
-    expect(crew).toContain('let groups = StudentFamilies.shown(data.clients, filter: filter, groupId: groupId, query: search)')
+    expect(crew).toContain('let groups = StudentFamilies.shown(data.clients, filter: filter, groupId: groupId, query: search, kind: kindFilter)')
     expect(crew).toContain('StudentFamilies.groupChips(data.clients)')
     expect(crew).toContain('students.more')
     expect(crew).toContain('let shown = groups.flatMap(\\.clients)')
@@ -44,7 +44,7 @@ describe('Native Students and Players source contract', () => {
     expect(crew).toContain('Color.clear.frame(height: 0)')
     expect(crew).toContain('MoreCardTopKey')
     expect(crew).toContain('coordinateSpace(name: "roster")')
-    expect(crew).toContain('if moreOpen, chips.count > 1')
+    expect(crew).toContain('if moreOpen {')
     expect(crew).toContain('Spacer().frame(height: moreCardTop)')
     expect(crew).not.toContain('ScrollView {')
     expect(crew).not.toContain('maxHeight')
@@ -115,8 +115,8 @@ describe('Native student detail overflow frames', () => {
   it('opens the More overflow as an opaque bordered card under the chip row (frame 122)', () => {
     expect(crew).toContain('@State private var moreOpen = false')
     expect(crew).toContain('@State private var moreCardTop: CGFloat = 400')
-    expect(crew).toContain('private func chipBar(_ chips: [ClientGroup]) -> some View')
-    expect(crew).toContain('                chipBar(chips)')
+    expect(crew).toContain('private func chipBar(_ chips: [ClientGroup], kinds: [String]) -> some View')
+    expect(crew).toContain('                chipBar(chips, kinds: kinds)')
     expect(crew).toContain('Button { moreOpen.toggle() }')
     expect(crew).toContain('.frame(width: 169)')
     expect(crew).toContain('Spacer().frame(width: 160)')

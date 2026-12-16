@@ -65,7 +65,9 @@ export interface SeriesInfo {
   offeringId: string
 }
 
-const MAX_SPAN = 92
+// Show-later grows the window 21 days per tap inside the ±366 clamp
+// (canShowLater caps growth there), so the span cap covers the horizon.
+const MAX_SPAN = 366
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || name
 
 export function validTimeZone(tz: string | null | undefined): string | null {

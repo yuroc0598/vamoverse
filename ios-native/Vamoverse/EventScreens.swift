@@ -323,7 +323,9 @@ private struct EventManageContent: View {
     @Environment(CapabilitiesStore.self) private var capabilities
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
-    @State private var inviteContact = ""
+    @State private var inviteQuery = ""
+    @State private var inviteResults: [FindPlayerResult] = []
+    @State private var inviteTicket = 0
     @State private var waiver = ""
     @State private var editingWaiver = false
     @State private var cancellingDay: EventDayView?
@@ -335,6 +337,22 @@ private struct EventManageContent: View {
 
     private var e: EventView { detail.event }
     private var can: EventPermissions { detail.permissions }
+
+    private var attendanceDay: EventDayView? {
+        let live = detail.days.filter { $0.status != "cancelled" && Business.now() >= $0.startsAt }
+        if let current = live.max(by: { $0.startsAt < $1.startsAt }) { return current }
+        return detail.days.filter { $0.status != "cancelled" }.min(by: { $0.startsAt < $1.startsAt })
+    }
+
+    private var attendanceStarted: Bool {
+        guard let day = attendanceDay else { return false }
+        return Business.now() >= day.startsAt
+    }
+
+    private var attendanceReason: String {
+        guard let day = attendanceDay else { return "No upcoming days." }
+        return "Check-in opens \(VamoFormat.dayHeading(day.startsAt, timeZone: e.timezone))."
+    }
 
     var body: some View {
         Form {
@@ -372,6 +390,22 @@ private struct EventManageContent: View {
                     Button { Task { await messageEveryone() } } label: { Label("Message everyone", systemImage: "message") }
                 }
 
+            }
+            Section(header: SageHeader("Attendance")) {
+                if let day = attendanceDay, attendanceStarted {
+                    NavigationLink(value: AppLink.eventAttendance(eventId: e.id, dayId: day.id)) {
+                        Text("Check in · \(VamoFormat.sessionRange(start: day.startsAt, end: day.endsAt, timeZone: e.timezone))").frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .accessibilityIdentifier("event.checkin")
+                } else {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Button {} label: { Text("Check in").frame(maxWidth: .infinity, minHeight: 44) }
+                            .buttonStyle(EPButtonStyle(role: .secondary))
+                            .disabled(true)
+                            .accessibilityIdentifier("event.checkinLocked")
+                        Text(attendanceReason).font(.subheadline).foregroundStyle(EP.readable)
+                    }
+                }
             }
             Section(header: SageHeader(VamoFormat.upperFirst(Labels.shared.eventOptionNoun(e.kind)) + "s")) {
                 ForEach(detail.options) { option in
@@ -453,17 +487,41 @@ private struct EventManageContent: View {
                 HStack {
                     VStack(alignment: .leading) {
                         Text(host.name)
-                        Text(Labels.shared.hostRole(host.status == "invited" ? "invited" : host.role)).font(.caption).foregroundStyle(SagePaint.secondaryText)
+                        Text(Labels.shared.hostRole(host.status == "accepted" ? host.role : host.status == "pending_host_approval" ? "pending" : "invited")).font(.caption).foregroundStyle(SagePaint.secondaryText)
                     }
                     Spacer()
                     if can.canManageHosts && host.role != "creator" {
-                        Button("Remove") { Task { await removeHost(host) } }.buttonStyle(.borderless).font(.subheadline)
+                        if host.status == "pending_host_approval" {
+                            Button("Allow") { Task { await allow(host) } }.buttonStyle(.borderedProminent).controlSize(.small)
+                                .accessibilityIdentifier("host.allow.\(host.hostId)")
+                            Button("Deny") { Task { await deny(host) } }.buttonStyle(.bordered).controlSize(.small)
+                                .accessibilityIdentifier("host.deny.\(host.hostId)")
+                        } else {
+                            Button("Remove") { Task { await removeHost(host) } }.buttonStyle(.borderless).font(.subheadline)
+                        }
                     }
                 }
             }
             if can.canManageHosts {
-                FormField("Invite a co-host by email or mobile", text: $inviteContact, prompt: "name@example.com or (555) 010-0123", keyboard: .emailAddress, capitalization: .none, autocorrect: false)
-                Button("Invite co-host") { Task { await invite() } }.disabled(inviteContact.trimmingCharacters(in: .whitespaces).isEmpty)
+                EPSearchField(title: "Name, @username, or phone", text: $inviteQuery, identifier: "host.inviteSearch", onSubmit: { searchHosts() })
+                    .onChange(of: inviteQuery) { _, _ in searchHosts() }
+                ForEach(inviteResults) { candidate in
+                    HStack {
+                        Avatar(name: candidate.name, photoUrl: candidate.photoUrl, size: 32).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(candidate.name).font(.subheadline.weight(.medium))
+                            Text(PlayersText.subtitle(candidate)).font(.caption).foregroundStyle(SagePaint.secondaryText)
+                        }
+                        Spacer()
+                        Button("Invite") { Task { await inviteHost(userId: candidate.userId) } }.buttonStyle(.borderless).font(.subheadline)
+                            .accessibilityIdentifier("host.invite.\(candidate.userId)")
+                    }
+                }
+                if inviteResults.isEmpty && inviteQuery.filter({ $0.isNumber }).count >= 7 {
+                    Button { Task { await invitePhone(inviteQuery) } } label: { Text("Invite \(inviteQuery.trimmingCharacters(in: .whitespaces)) by phone").frame(maxWidth: .infinity, minHeight: 44) }
+                        .buttonStyle(EPButtonStyle(role: .secondary))
+                        .accessibilityIdentifier("host.invitePhone")
+                }
             }
         } header: { SageCopy {
             Text("Hosts")
@@ -509,11 +567,42 @@ private struct EventManageContent: View {
         }
     }
 
-    private func invite() async {
-        let contact = inviteContact.trimmingCharacters(in: .whitespaces)
-        let input = contact.contains("@") ? InviteHostInput(eventId: e.id, email: contact) : InviteHostInput(eventId: e.id, phone: contact)
-        await run("Invite sent") { () async throws(APIError) in _ = try await session.api.run(.eventsInviteHost, input) }
-        inviteContact = ""
+    private func searchHosts() {
+        let q = inviteQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { inviteResults = []; return }
+        inviteTicket += 1
+        let ticket = inviteTicket
+        Task {
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            guard ticket == inviteTicket else { return }
+            do throws(APIError) {
+                let result: PlayersSearchResult = try await session.api.run(.playersSearch, PlayersSearchInput(query: String(q.prefix(80)), role: "coach"))
+                guard ticket == inviteTicket else { return }
+                inviteResults = result.results
+            } catch {
+                if ticket == inviteTicket { inviteResults = [] }
+            }
+        }
+    }
+
+    private func inviteHost(userId: String) async {
+        await run("Invite sent") { () async throws(APIError) in _ = try await session.api.run(.eventsInviteHost, InviteHostInput(eventId: e.id, userId: userId)) }
+        inviteQuery = ""
+        inviteResults = []
+    }
+
+    private func invitePhone(_ phone: String) async {
+        await run("Invite sent") { () async throws(APIError) in _ = try await session.api.run(.eventsInviteHost, InviteHostInput(eventId: e.id, phone: phone)) }
+        inviteQuery = ""
+        inviteResults = []
+    }
+
+    private func allow(_ host: EventHostView) async {
+        await run("Approved") { () async throws(APIError) in _ = try await session.api.run(.eventsAllowHost, AllowHostInput(eventId: e.id, hostId: host.hostId)) }
+    }
+
+    private func deny(_ host: EventHostView) async {
+        await run(nil) { () async throws(APIError) in _ = try await session.api.run(.eventsDenyHost, DenyHostInput(eventId: e.id, hostId: host.hostId)) }
     }
 
     private func removeHost(_ host: EventHostView) async {

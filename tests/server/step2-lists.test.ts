@@ -116,10 +116,10 @@ describe('calendar.list', () => {
     expect(items.find((i) => i.title === 'Private lesson')).toMatchObject({ status: { key: 'invited', label: 'Invited' } })
   })
 
-  it('refuses more than 92 days, says what to do when there is nothing at all, and points to the next date', async () => {
+  it('refuses more than 366 days, says what to do when there is nothing at all, and points to the next date', async () => {
     const r = await busyParentCoach()
     const from = todayIn(NY)
-    await expect(as(r.dave)('calendar.list', { from, to: addDays(from, 100), timezone: NY })).rejects.toMatchObject({ details: { reason: 'range_invalid' } })
+    await expect(as(r.dave)('calendar.list', { from, to: addDays(from, 400), timezone: NY })).rejects.toMatchObject({ details: { reason: 'range_invalid' } })
     const soon = await as(r.dave)('calendar.list', { from, to: addDays(from, 1), timezone: NY })
     expect(soon).toMatchObject({ items: [], empty: null, nextDate: daysFromToday(5) })
     const nobody = await makeUser('New Player')

@@ -86,4 +86,11 @@ struct ConnectorTests {
         let nothingGranted = try VamoJSON.decoder().decode(ConnectorRevoked.self, from: Data(#"{"revoked":false}"#.utf8))
         #expect(!nothingGranted.revoked)
     }
+
+    @Test func revokeNoticeDecodesWhenPresentAndAbsentsOnOldServers() throws {
+        let withNotice = try VamoJSON.decoder().decode(ConnectorRevoked.self, from: Data(#"{"revoked":true,"notice":{"title":"Claude disconnected","body":"Access revoked — Claude can no longer reach your account."}}"#.utf8))
+        #expect(withNotice.revoked && withNotice.notice?.title == "Claude disconnected" && withNotice.notice?.body == "Access revoked — Claude can no longer reach your account.")
+        let legacy = try VamoJSON.decoder().decode(ConnectorRevoked.self, from: Data(#"{"revoked":true}"#.utf8))
+        #expect(legacy.revoked && legacy.notice == nil)
+    }
 }

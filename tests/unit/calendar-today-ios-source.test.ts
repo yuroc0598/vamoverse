@@ -20,7 +20,9 @@ describe('Today button always visible (build #9)', () => {
   it('no gating helper remains in VamoKit', () => {
     expect(kit('CoachCalendarChrome.swift')).not.toContain('showsToday')
   })
-  it('List Today scrolls back to the first section (scrollToken)', () => {
-    expect(app('CoachCalendar.swift')).toContain('if tab != .day { selection.wrappedValue = .day }')
+  it('List Today scrolls back to the first section (scrollToken), staying in List', () => {
+    const coach = app('CoachCalendar.swift')
+    expect(coach).toContain('scrollToken: todayStamp')
+    expect(coach.slice(coach.indexOf('private func goToday()'), coach.indexOf('private var selection'))).not.toContain('selection.wrappedValue')
   })
 })

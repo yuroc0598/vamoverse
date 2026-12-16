@@ -901,7 +901,7 @@ async function queueDayBefore(t: Db, bookingId: string): Promise<Effects> {
   return effects
 }
 
-export async function acceptInvite(t: Db, bookingId: string, method?: PayMethod | null, quiet = false): Promise<{ booking: Booking; needsPayment: boolean; session: SessionView }> {
+export async function acceptInvite(t: Db, bookingId: string, method?: PayMethod | null, quiet = false): Promise<{ booking: Booking; needsPayment: boolean; session: SessionView; effects: Effects; filledUp: { position: number } | null }> {
   const { session, booking } = await lockBooking(t, bookingId)
   if (booking.status !== 'invited') throw fail.conflict('This invite was already answered.')
   if (session.offeringStatus !== 'active') throw fail.conflict(INVITE_COPY.seriesStopped, { reason: 'series_stopped' })
@@ -910,6 +910,31 @@ export async function acceptInvite(t: Db, bookingId: string, method?: PayMethod 
   const choice = picked.payMethod === 'card' && picked.cardTiming !== 'after_session' && await isWeekly(t, booking.offeringId) ? { ...picked, cardTiming: 'day_before' as const } : picked
   await setChoice(t, booking.id, choice)
   if (booking.playerId) await addClient(t, session.providerId, booking.playerId, 'booking')
+  // Capacity is re-checked under the session lock (lockBooking holds it): invites
+  // hold seats, so a raced accept must waitlist + refund, never overbook. The
+  // invitee's own row is excluded — it is the seat being claimed.
+  const [{ n }] = await t.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM bookings b WHERE b.session_id = $1 AND b.id <> $2 AND b.status IN ${SEAT_SQL}`,
+    [session.id, booking.id])
+  if (n >= session.capacity) {
+    const effects = noEffects()
+    if (booking.paymentStatus === 'charging') await cancelPendingCharges(t, booking.id)
+    effects.checkouts = await cancelPendingCheckouts(t, booking.id)
+    const card = await bookingCardCents(t, booking.id)
+    if (card > 0) await refundBookingUpTo(t, booking.id, card, effects, true)
+    await t.query(
+      `UPDATE bookings SET status = 'waitlisted', waitlisted_at = clock_timestamp(), offer_expires_at = NULL,
+         payment_status = CASE WHEN $2 THEN 'refunded' WHEN payment_status IN ('due','charging') THEN 'none' ELSE payment_status END,
+         updated_at = now() WHERE id = $1`,
+      [booking.id, booking.paymentStatus === 'paid' && card > 0])
+    const [{ pos }] = await t.query<{ pos: number }>(
+      `SELECT 1 + count(*)::int AS pos FROM bookings b WHERE b.session_id = $1 AND b.status = 'waitlisted' AND b.id <> $2
+         AND (b.waitlisted_at, b.created_at, b.id) < (SELECT waitlisted_at, created_at, id FROM bookings WHERE id = $2)`,
+      [session.id, booking.id])
+    await postWaitlistUpdate(t, booking, session, pos)
+    await notifyProvider(t, session, 'booking.waitlisted', ADMIT_COPY.waitingNotice.replace('{name}', booking.playerName).replace('{what}', `${session.title} · ${when(session)}`), '', `booking.waitlisted:${booking.id}`)
+    return { booking: (await getBooking(t, booking.id))!, needsPayment: false, session, effects, filledUp: { position: pos } }
+  }
   const allocation = await decideAllocation(t, session, choice, booking.bookedByUserId, 'invited')
   await applyAllocation(t, booking.id, session, booking.bookedByUserId,
     allocation.status === 'invited' ? { ...allocation, expiresAt: booking.offerExpiresAt ?? inviteExpiry(session) } : allocation)
@@ -921,7 +946,7 @@ export async function acceptInvite(t: Db, bookingId: string, method?: PayMethod 
     await markInviteNoticesDone(t, booking)
     await postConfirmUpdateOrSystem(t, [booking], session, 'family')
   }
-  return { booking: (await getBooking(t, booking.id))!, needsPayment: allocation.status !== 'confirmed', session }
+  return { booking: (await getBooking(t, booking.id))!, needsPayment: allocation.status !== 'confirmed', session, effects: noEffects(), filledUp: null }
 }
 
 export async function declineInvite(t: Db, bookingId: string, quiet = false): Promise<Booking> {
@@ -1217,6 +1242,7 @@ export async function onBookingPaid(t: Db, payment: Payment, kind: 'paid' | 'car
         await t.query('SAVEPOINT accept_sibling')
         try {
           const accepted = await acceptInvite(t, o.id, booking.payMethod, true)
+          addEffects(effects, accepted.effects)
           if (accepted.booking.status === 'confirmed') alsoConfirmed.push(accepted.session)
           await t.query('RELEASE SAVEPOINT accept_sibling')
         } catch {

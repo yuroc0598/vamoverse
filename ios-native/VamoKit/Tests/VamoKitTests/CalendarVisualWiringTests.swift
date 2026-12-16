@@ -138,6 +138,12 @@ struct CalendarVisualWiringTests {
         let pending = views.components(separatedBy: "struct SeriesPendingRow: View {").last ?? ""
         #expect(pending.contains("Text(item.title)") && pending.contains("Text(\"Pending\")"), "pending rows show title + Pending marker")
         #expect(pending.contains("dashed: true"), "pending rows keep the dashed invited style")
+        #expect(views.contains("struct FilledUpSheet: View {") && views.contains("Text(\"This lesson just filled up\")") && views.contains("Text(\"Join the waitlist\")"))
+        #expect(views.contains("error.reason == \"session_full\"") && views.contains("accepted.filledUp") && views.contains("error.detailNumber(\"waitlistPosition\")"))
+        #expect(views.contains("detail?.booking.paymentStatus == \"refunded\""), "the refund line shows only on a server-confirmed refund")
+        #expect(views.contains("struct SingleInviteCard: View {") && views.contains("CalendarAgenda.isSingleInvite($0)"))
+        #expect(views.contains("SeriesPaySheet(bookingId: bookingId, offerTag: item.id") && views.contains(".accessibilityIdentifier(\"calendar.single.accept.\\(item.id)\")"))
+        #expect(views.contains(".accessibilityIdentifier(\"calendar.single.decline.\\(item.id)\")") && views.contains(".accessibilityIdentifier(\"calendar.single.price.\\(item.id)\")"))
     }
 
     @Test(.enabled(if: CalendarVisualWiringTests.appSources != nil)) func rangeEdgeChevronsStayRealDisabledControlsWithLabels() {

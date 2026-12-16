@@ -148,6 +148,15 @@ public enum AvailabilityBook {
         (open.days.first { $0.date == date }?.slots ?? []).sorted { $0.startsAt < $1.startsAt }
     }
 
+    /// Render-time today rule: cached payloads keep past slots, so today drops
+    /// everything before the first bookable wall time. Other days pass through.
+    public static func liveSlots(_ open: OpenAvailability, on date: String, now: Date) -> [OpenAvailability.Slot] {
+        let daySlots = slots(open, on: date)
+        guard date == open.today else { return daySlots }
+        let cutoff = GridLiveness.cutoff(after: now, timeZoneId: open.timezone)
+        return daySlots.filter { $0.startsAt >= cutoff }
+    }
+
     public static func heading(_ date: String, today: String) -> String {
         guard let parts = CivilDate.parse(date), let weekday = weekday(of: date) else { return date }
         let text = "\(weekday), \(months[parts.month - 1]) \(parts.day)"
@@ -159,8 +168,8 @@ public enum AvailabilityBook {
         return "\(VamoFormat.time(slot.startsAt, timeZone: zone)) · \(minutes) min · \(slot.priceText)"
     }
 
-    public static func next(_ open: OpenAvailability, selected: String) -> NextAvailable? {
-        guard slots(open, on: selected).isEmpty, let date = open.nextAvailableDate, date != selected, let parts = CivilDate.parse(date), let weekday = weekday(of: date) else { return nil }
+    public static func next(_ open: OpenAvailability, selected: String, now: Date) -> NextAvailable? {
+        guard liveSlots(open, on: selected, now: now).isEmpty, let date = open.nextAvailableDate, date != selected, let parts = CivilDate.parse(date), let weekday = weekday(of: date) else { return nil }
         return NextAvailable(date: date, label: "Next available · \(weekday), \(months[parts.month - 1]) \(parts.day)")
     }
 
