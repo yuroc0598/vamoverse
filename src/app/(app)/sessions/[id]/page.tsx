@@ -4,6 +4,7 @@ import { SessionDetails } from '@/components/session-details'
 import { ShareButton } from '@/components/share-button'
 import { StartThreadButton } from '@/components/start-thread-button'
 import { COACH_LESSON_COPY, ME_TABS_COPY, OFFERING_NOUNS, SERIES_GAP_COPY, SESSION_PLAYERS_TITLE } from '@/lib/format'
+import { SESSION_SCOPE_COPY, scopeDateLabel } from '@/lib/session-scope'
 import { BackLink } from '@/components/back-to-me'
 import { originBack } from '@/lib/return-origin'
 import { zonedParts } from '@/lib/time'
@@ -22,6 +23,11 @@ export default async function ManageSessionPage({ params, searchParams }: { para
   const run = runAs(actor)
   const session = await orNotFound(run('sessions.get', { sessionId: id }))
   const [roster, clients] = await Promise.all([run('sessions.roster', { sessionId: id }), run('clients.list', {})])
+  // Scope sheet needs to know the last date (there "this and future" == "this date only").
+  const upcoming = !session.oneTime && session.actions.change
+    ? (await run('offerings.get', { offeringId: session.offeringId }).catch(() => null))?.upcoming ?? []
+    : []
+  const lastDate = session.oneTime || !upcoming.some((u) => new Date(u.startsAt).getTime() > new Date(session.startsAt).getTime() && u.status === 'scheduled')
   const local = zonedParts(new Date(session.startsAt), session.timezone)
   const duration = Math.round((new Date(session.endsAt).getTime() - new Date(session.startsAt).getTime()) / 60_000)
   const bookedIds = new Set(roster.filter((r) => !['cancelled', 'late_cancelled', 'declined'].includes(r.status)).map((r) => r.playerId))
@@ -43,7 +49,7 @@ export default async function ManageSessionPage({ params, searchParams }: { para
       </Section>
       {session.actions.change && (
         <Section title={COACH_LESSON_COPY.moveTitle}>
-          <MoveSession sessionId={session.id} date={local.date} time={local.time} duration={duration} />
+          <MoveSession sessionId={session.id} date={local.date} time={local.time} duration={duration} offeringId={session.oneTime ? null : session.offeringId} lastDate={lastDate} scopeTitle={SESSION_SCOPE_COPY.changeTimeOn(scopeDateLabel(session.startsAt, session.timezone))} />
         </Section>
       )}
       {session.actions.change && (

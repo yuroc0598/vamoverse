@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button'
 import { useCommand } from '@/lib/client/api'
 
 export function StartThreadButton({ target, label = 'Message', variant = 'outline' }: {
-  target: { playerId: string } | { offeringId: string } | { providerId: string } | { eventId: string } | { registrationId: string }
+  // sessionId opens a repeating series' per-date chat (server gated); cast at the call until the registry carries it.
+  target: { playerId: string } | { offeringId: string } | { providerId: string } | { eventId: string } | { registrationId: string } | { sessionId: string }
   label?: string
   variant?: 'outline' | 'ghost' | 'default'
 }) {
@@ -13,7 +14,7 @@ export function StartThreadButton({ target, label = 'Message', variant = 'outlin
   const start = useCommand('messages.start')
   return (
     <Button size="sm" className="h-11" variant={variant} disabled={start.pending} onClick={async () => {
-      const result = await start.run(target)
+      const result = await start.run(target as { playerId: string })
       if (result) router.push(`/messages/${result.threadId}`)
     }}>
       <MessageCircle className="mr-1.5 h-4 w-4" aria-hidden />{label}

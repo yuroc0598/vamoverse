@@ -14,7 +14,7 @@ async function world() {
   const today = todayIn('America/Los_Angeles')
   const series = await makeSeries(coach, { title: 'Clinic', audience: 'all', capacity: 10, repeatWeekdays: [weekdayOf(addDays(today, 2))], endDate: addDays(today, 30), startTime: '18:00' })
   for (const who of [maya, sam]) await as(who)('bookings.create', { sessionId: series.sessionIds[0] })
-  const threadId = (await as(coach)('messages.start', { offeringId: series.offering.id })).threadId as string
+  const threadId = (await as(coach)('messages.start', { sessionId: series.sessionIds[0] })).threadId as string
   for (const who of [maya, sam]) await as(who)('messages.members', { threadId })
   return { maya, sam, threadId }
 }

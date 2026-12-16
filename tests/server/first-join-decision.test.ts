@@ -110,7 +110,7 @@ describe('first-join decision: offerings (bookings)', () => {
     await as(cancelled)('bookings.create', { sessionId: series.sessionIds[1] })
     expect(await decisions(cancelled.userId)).toEqual([])
 
-    const { threadId } = await as(coach)('messages.start', { offeringId: series.offering.id })
+    const { threadId } = await as(coach)('messages.start', { sessionId: series.sessionIds[0] })
     await db.query(`INSERT INTO conversation_members (conversation_id, user_id, left_at) VALUES ($1, $2, now())`, [threadId, member.userId])
     await pref(member, true)
     await as(member)('bookings.create', { sessionId: series.sessionIds[0] })

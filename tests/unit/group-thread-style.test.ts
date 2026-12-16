@@ -63,3 +63,14 @@ describe('iOS group thread strip and announcement bubble keep the Sage & Mint an
     expect(label).toMatch(/\.overlay\(alignment: \.bottom\) \{ Rectangle\(\)\.fill\((?:EP\.hairline|Color\(hex: GroupLookSpec\.announcementDivider\))\)\.frame\(height: 1\) \}/)
   })
 })
+
+describe('chat bubbles split mine/theirs (78-1)', () => {
+  it('mine is green with white text, theirs neutral grey with ink and hairline', () => {
+    const bubble = look.slice(look.indexOf('struct ChatBubbleLook: ViewModifier'))
+    expect(bubble).toContain('if mine { return EP.green }')
+    expect(bubble).toContain('Color(hex: 0xF2F4F3)')
+    expect(bubble).toContain('.foregroundStyle(mine ? (ep ? EP.white : Color.white)')
+    expect(bubble).toContain('!mine && ep ? EP.hairline')
+    expect(bubble).toContain('content.tint(EP.white)')
+  })
+})

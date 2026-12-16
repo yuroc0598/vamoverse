@@ -77,7 +77,7 @@ async function world() {
   })
   await as(maya)('bookings.create', { sessionId: series.sessionIds[0] })
   await as(noah)('bookings.create', { sessionId: series.sessionIds[0] })
-  const { threadId } = await as(coach)('messages.start', { offeringId: series.offering.id })
+  const { threadId } = await as(coach)('messages.start', { sessionId: series.sessionIds[0] })
   return { coach, maya, noah, threadId }
 }
 

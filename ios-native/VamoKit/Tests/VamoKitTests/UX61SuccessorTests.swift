@@ -92,6 +92,13 @@ struct UX61SuccessorTests {
     @Test(.enabled(if: !UX61SuccessorTests.source("ProviderScreen.swift").isEmpty)) func thePublicPackRowsCarryNoCardFeeLine() {
         let provider = Self.source("ProviderScreen.swift")
         #expect(!provider.contains("feeLine"), "frame 52 shows no card-fee line under Buy")
-        #expect(provider.contains(".frame(minWidth: 51, minHeight: 44)") && provider.contains("Capsule().stroke(EP.green"), "frame 144 Buy is a white outline pill")
+        #expect(provider.contains(".frame(width: 64, height: 64)") && provider.contains("Circle().stroke(EP.green"), "Sheet 2 mock: Buy is a white outline circle, same outline invariant as the 144 pill")
+    }
+
+    @Test(.enabled(if: !UX61SuccessorTests.source("ProviderScreen.swift").isEmpty)) func theProviderPageShowsOfferCardsCredentialsAndSlots() {
+        let provider = Self.source("ProviderScreen.swift")
+        for token in ["visitorLabel(\"What I offer\")", "KindStyle.typeColor(kind == \"private\" ? \"lesson\" : kind)", ".accessibilityIdentifier(\"provider.offer.\\(bucket.kind)\")", "Text(cert.level ?? \"Certified\")", ".accessibilityIdentifier(\"provider.fullCalendar\")", ".accessibilityIdentifier(\"provider.slot.\\(slot.id)\")", "VamoFormat.eventDateRange(camp.startDate ?? \"\", camp.endDate ?? \"\")"] {
+            #expect(provider.contains(token), "\(token)")
+        }
     }
 }

@@ -235,7 +235,7 @@ export async function seed(): Promise<boolean> {
   const { threadId } = await runAs(maya)('messages.start', { providerId: alex.providerId })
   await runAs(maya)('messages.send', { threadId, body: 'Hi Alex! Could we work on my second serve at the clinic this week?' })
   await coach('messages.send', { threadId, body: 'Absolutely. Bring a basket of balls and we’ll start with the toss.' })
-  const clinicThread = await coach('messages.start', { offeringId: clinic.offering.id })
+  const clinicThread = await coach('messages.start', { sessionId: clinicSession.id })
   const clinicRef = mentionRef(clinicThread.threadId, maya.userId, sarah.userId)
   const clinicBody = 'Sarah, are you coming to clinic? @member'
   const clinicAt = clinicBody.indexOf('@member')
@@ -408,8 +408,8 @@ export async function seed(): Promise<boolean> {
   await coach('bookings.markPaid', { bookingId: outsideBooked.booking.id, method: 'venmo' })
   await coach('sessions.cancel', { sessionId: outside.sessionId! })
 
-  for (const offeringId of [cardio.offering.id, matchPlay.offering.id]) {
-    const groupThread = await coach('messages.start', { offeringId })
+  for (const [offeringId, sessionId] of [[cardio.offering.id, cardioSession.id], [matchPlay.offering.id, matchSession.id]] as const) {
+    const groupThread = await coach('messages.start', { sessionId })
     for (const player of [maya, sarah]) await runAs(player)('messages.setShowName', { threadId: groupThread.threadId, show: true })
   }
 

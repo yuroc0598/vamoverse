@@ -150,7 +150,7 @@ export interface StudentPage extends Client {
   camps: { eventId: string; registrationId: string; title: string; dateText: string; statusLabel: string }[]
   campsTitle: string
   notPaid: { amountCents: number; text: string; rows: ({ bookingId: string | null; registrationId: string | null; title: string; whenText: string; amountCents: number; markPaidConfirm: string } & MarkPaidWays)[] } | null
-  comingUp: { title: string; amountCents: number; rows: ({ sessionId: string; bookingId: string; title: string; whenText: string; statusLabel: string; paymentText: string | null; amountCents: number; markPaidConfirm: string | null } & MarkPaidWays)[] } | null
+  comingUp: { title: string; amountCents: number; rows: ({ sessionId: string; bookingId: string; kind: OfferingKind; title: string; whenText: string; statusLabel: string; paymentText: string | null; amountCents: number; markPaidConfirm: string | null } & MarkPaidWays)[] } | null
   paid: { title: string; rows: { bookingId: string | null; registrationId: string | null; title: string; whenText: string; amountCents: number; text: string; fix: PaidFix | null }[] } | null
   threadTarget: { playerId: string }
   history: HistoryRow[]
@@ -191,8 +191,8 @@ function paidFateText(r: { status: string; cardBackCents: number; openBackCents:
 export async function getStudent(db: Db, providerId: string, playerId: string): Promise<StudentPage> {
   const [client] = await listClients(db, providerId, { playerId, includeArchived: true })
   if (!client) throw fail.notFound('Student')
-  const lessons = await db.query<{ sessionId: string; bookingId: string; offeringId: string; title: string; startsAt: Date; endsAt: Date; timezone: string; status: string; weekdays: number[] | null; paymentStatus: string; payMethod: string | null; priceCents: number; unpaidCents: number; cardTiming: string | null; windowHours: number }>(
-    `SELECT s.id AS "sessionId", b.id AS "bookingId", o.id AS "offeringId", o.title, s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone, b.status, o.repeat_weekdays AS weekdays,
+  const lessons = await db.query<{ sessionId: string; bookingId: string; offeringId: string; kind: OfferingKind; title: string; startsAt: Date; endsAt: Date; timezone: string; status: string; weekdays: number[] | null; paymentStatus: string; payMethod: string | null; priceCents: number; unpaidCents: number; cardTiming: string | null; windowHours: number }>(
+    `SELECT s.id AS "sessionId", b.id AS "bookingId", o.id AS "offeringId", o.kind, o.title, s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone, b.status, o.repeat_weekdays AS weekdays,
        b.payment_status AS "paymentStatus", b.pay_method AS "payMethod", b.price_cents AS "priceCents", b.card_timing AS "cardTiming", pr.cancel_window_hours AS "windowHours",
        CASE WHEN ${UPCOMING_UNPAID_SQL} THEN ${unclaimedSql('b', OWED_AMOUNT_SQL, PLAYER_OWES_SQL)} ELSE 0 END AS "unpaidCents"
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN providers pr ON pr.id = b.provider_id
@@ -210,7 +210,7 @@ export async function getStudent(db: Db, providerId: string, playerId: string): 
       const days = l.weekdays!.map((d) => WEEKDAY_PLURAL[d]).join(', ')
       const whenText = `${days} ${timeSpan(l.startsAt, l.endsAt, l.timezone)} · ${series.length} weeks`
       lessonRows.push({ sessionId: l.sessionId, title: l.title, whenText, statusLabel: STUDENT_COPY.notConfirmed })
-      comingRows.push({ sessionId: l.sessionId, bookingId: l.bookingId, title: l.title, whenText, statusLabel: STUDENT_COPY.notConfirmed, paymentText: null, amountCents: 0, markPaidConfirm: null })
+      comingRows.push({ sessionId: l.sessionId, bookingId: l.bookingId, kind: l.kind, title: l.title, whenText, statusLabel: STUDENT_COPY.notConfirmed, paymentText: null, amountCents: 0, markPaidConfirm: null })
       continue
     }
     const whenText = formatSessionRange(l.startsAt, l.endsAt, l.timezone)
@@ -219,17 +219,17 @@ export async function getStudent(db: Db, providerId: string, playerId: string): 
     const autoCard = l.payMethod === 'card' && l.cardTiming === 'day_before' && (l.paymentStatus === 'due' || l.paymentStatus === 'charging')
     if (autoCard) {
       const charged = l.paymentStatus === 'charging' ? INVITE_COPY.charging : INVITE_COPY.chargedOn.replace('{date}', formatDateTime(new Date(new Date(l.startsAt).getTime() - l.windowHours * 3_600_000), l.timezone, { hour: undefined, minute: undefined }))
-      comingRows.push({ sessionId: l.sessionId, bookingId: l.bookingId, title: l.title, whenText, statusLabel, amountCents: 0, paymentText: charged, markPaidConfirm: null })
+      comingRows.push({ sessionId: l.sessionId, bookingId: l.bookingId, kind: l.kind, title: l.title, whenText, statusLabel, amountCents: 0, paymentText: charged, markPaidConfirm: null })
       continue
     }
     comingRows.push({
-      sessionId: l.sessionId, bookingId: l.bookingId, title: l.title, whenText, statusLabel, amountCents: l.unpaidCents,
+      sessionId: l.sessionId, bookingId: l.bookingId, kind: l.kind, title: l.title, whenText, statusLabel, amountCents: l.unpaidCents,
       paymentText: l.unpaidCents > 0 ? STUDENT_COPY.notPaidYet.replace('{amount}', formatMoney(l.unpaidCents)) : l.status === 'invited' ? null : paymentLabel(l.paymentStatus, l.payMethod) ? `${paymentLabel(l.paymentStatus, l.payMethod)}${l.priceCents > 0 && ['paid', 'paid_external'].includes(l.paymentStatus) ? ` · ${formatMoney(l.priceCents)}` : ''}` : null,
       markPaidConfirm: l.unpaidCents > 0 ? markPaidConfirm(client.playerName, l.unpaidCents, lessonWhat(l.title, l.startsAt, l.timezone)) : null,
     })
   }
-  const gone = await db.query<{ sessionId: string; bookingId: string; title: string; startsAt: Date; endsAt: Date; timezone: string; byCoach: boolean; booker: string }>(
-    `SELECT s.id AS "sessionId", b.id AS "bookingId", o.title, s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone,
+  const gone = await db.query<{ sessionId: string; bookingId: string; kind: OfferingKind; title: string; startsAt: Date; endsAt: Date; timezone: string; byCoach: boolean; booker: string }>(
+    `SELECT s.id AS "sessionId", b.id AS "bookingId", o.kind, o.title, s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone,
        (b.removed_by_provider OR s.status = 'cancelled') AS "byCoach", u.display_name AS booker
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN users u ON u.id = b.booked_by_user_id
      WHERE b.player_id = $1 AND b.provider_id = $2 AND s.starts_at > $3::timestamptz AND b.status IN ('cancelled','late_cancelled') AND NOT b.invite_withdrawn
@@ -238,7 +238,7 @@ export async function getStudent(db: Db, providerId: string, playerId: string): 
      ORDER BY s.starts_at, s.id LIMIT 20`, [playerId, providerId, businessNow()])
   const whenOf = new Map([...lessons.map((l) => [l.bookingId, new Date(l.startsAt).getTime()] as const), ...gone.map((g) => [g.bookingId, new Date(g.startsAt).getTime()] as const)])
   for (const g of gone) {
-    comingRows.push({ sessionId: g.sessionId, bookingId: g.bookingId, title: g.title, whenText: formatSessionRange(g.startsAt, g.endsAt, g.timezone), amountCents: 0, paymentText: null, markPaidConfirm: null,
+    comingRows.push({ sessionId: g.sessionId, bookingId: g.bookingId, kind: g.kind, title: g.title, whenText: formatSessionRange(g.startsAt, g.endsAt, g.timezone), amountCents: 0, paymentText: null, markPaidConfirm: null,
       statusLabel: g.byCoach ? STUDENT_COPY.cancelledByYou : STUDENT_COPY.cancelledBy.replace('{name}', g.booker.trim().split(/\s+/)[0] || g.booker) })
   }
   comingRows.sort((a, b) => (whenOf.get(a.bookingId) ?? 0) - (whenOf.get(b.bookingId) ?? 0))

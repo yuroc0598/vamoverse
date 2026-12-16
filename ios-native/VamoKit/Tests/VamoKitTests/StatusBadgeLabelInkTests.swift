@@ -84,4 +84,11 @@ struct StatusBadgeLabelInkTests {
         #expect(manage.contains("of \\(s.capacity) spots taken") && !manage.contains("(\\(s.seatsTaken)/\\(s.capacity))"), "count reads N of C spots taken")
         #expect(!manage.contains(".padding(.top, 12)"), "header hairline to Date row is ~1pt per r7-141 (gap about 44 hairline to first row line), not 12")
     }
+
+    @Test(.enabled(if: !StatusBadgeLabelInkTests.source("EventScreens.swift").isEmpty)) func theCampPageShowsDayChipsStatTilesDayPlanAndPaidDots() {
+        let events = StatusBadgeLabelInkTests.source("EventScreens.swift")
+        for token in ["AppLink.manageEvent(id: e.id, tab: \"signups\")", ".accessibilityIdentifier(\"event.daychip.\\(day.id)\")", ".accessibilityIdentifier(\"event.tile.remind\")", ".accessibilityIdentifier(\"event.players.\\(row.registrationId)\")", ".accessibilityIdentifier(\"event.messageGroup\")", "try await session.api.run(.moneyRemind, RemindInput(registrationId: row.registrationId))"] {
+            #expect(events.contains(token), "\(token)")
+        }
+    }
 }

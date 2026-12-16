@@ -34,25 +34,27 @@ describe('clinic thread back-and-forth', () => {
     const before = await currentShape(alexId.id)
     const first = await seedClinicThreadBackAndForth()
     expect(first.posted).toBe(3)
-    const [thread] = await db.query<{ id: string }>(`SELECT c.id FROM conversations c JOIN offerings o ON o.id = c.offering_id WHERE o.title = '3.5 Doubles Clinic'`)
-    expect(first.threadId).toBe(thread.id)
+    const [thread] = await db.query<{ id: string }>(
+      `SELECT c.id FROM conversations c JOIN sessions s ON s.id = c.session_id JOIN offerings o ON o.id = c.offering_id WHERE o.title = '3.5 Doubles Clinic' AND s.status = 'cancelled' ORDER BY c.created_at LIMIT 1`)
+    expect(first.threadId).not.toBe(thread.id)
+    const [cancelled] = await db.query<{ body: string }>(`SELECT m.body FROM messages m WHERE m.conversation_id = $1 AND m.kind = 'update' AND m.update_kind = 'lesson_cancelled'`, [thread.id])
+    expect(cancelled.body).toEqual(expect.stringContaining('cancelled'))
     const coach = await loadActor(db, await userIdOf('alex@demo.vamoverse.app'))
-    const read = await as(coach)('messages.read', { threadId: thread.id }) as { messages: { body: string; kind: string }[] }
+    const read = await as(coach)('messages.read', { threadId: first.threadId }) as { messages: { body: string; kind: string }[] }
     expect(read.messages.map((m) => [m.kind, m.body])).toEqual([
-      ['system', expect.stringContaining('cancelled')],
       ['text', expect.stringContaining('serves')],
       ['text', expect.stringContaining('Wednesday')],
       ['text', expect.stringContaining('serves')],
     ])
     const rows = await db.query<{ body: string; sender: string }>(
-      `SELECT m.body, u.email AS sender FROM messages m JOIN users u ON u.id = m.sender_user_id WHERE m.conversation_id = $1 AND m.kind = 'text' ORDER BY m.created_at`, [thread.id])
+      `SELECT m.body, u.email AS sender FROM messages m JOIN users u ON u.id = m.sender_user_id WHERE m.conversation_id = $1 AND m.kind = 'text' ORDER BY m.created_at`, [first.threadId])
     expect(rows.map((r) => r.sender)).toEqual(['maya@demo.vamoverse.app', 'alex@demo.vamoverse.app', 'sarah.calendar@demo.vamoverse.app'])
     expect(await currentShape(alexId.id)).toEqual(before)
     expect(before).toEqual(CALENDAR_FIXTURE_SHAPE)
     const second = await seedClinicThreadBackAndForth()
     expect(second.posted).toBe(0)
-    expect(second.threadId).toBe(thread.id)
-    expect(await count(`SELECT count(*)::int AS n FROM messages WHERE conversation_id = $1 AND kind = 'text'`, [thread.id])).toBe(3)
+    expect(second.threadId).toBe(first.threadId)
+    expect(await count(`SELECT count(*)::int AS n FROM messages WHERE conversation_id = $1 AND kind = 'text'`, [first.threadId])).toBe(3)
   })
 
   it('refuses without the guard and writes no message', async () => {

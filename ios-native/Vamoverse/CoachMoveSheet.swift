@@ -9,11 +9,11 @@ struct CoachMoveSheet: View {
     @Environment(SessionStore.self) private var store
     @Environment(Toasts.self) private var toasts
     @Environment(\.dismiss) private var dismiss
-    @State private var scope = "one"
     @State private var day: Date
     @State private var time: Date
     @State private var place: String
     @State private var saving = false
+    @State private var scopeOpen = false
     @State private var clashMessage: String?
     @State private var movePrompt: String?
     @State private var retried = false
@@ -30,7 +30,6 @@ struct CoachMoveSheet: View {
     }
 
     private var series: Bool { session.oneTime != true }
-    private var dateShort: String { VamoFormat.date(session.startsAt, timeZone: session.timezone) }
 
     private var toldTitle: String {
         let count = toldNames.count
@@ -41,11 +40,6 @@ struct CoachMoveSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                if series {
-                    Section {
-                        EPSegmented(selection: $scope, options: [(value: "one", label: "Just \(dateShort)"), (value: "all", label: "All from then on")], identifier: "move.scope")
-                    }
-                }
                 Section {
                     FormDateTimeRow(label: "New day", selection: $day, identifier: "move.day")
                     FormDateTimeRow(label: "New time", selection: $time, components: [.hourAndMinute], identifier: "move.time")
@@ -63,8 +57,7 @@ struct CoachMoveSheet: View {
             .environment(\.calendar, Zoned.calendar(session.timezone))
             .safeAreaInset(edge: .bottom) {
                 Button { save() } label: { Text(saving ? "Moving…" : "Move").frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(EPButtonStyle(role: .primary))
                     .disabled(saving)
                     .accessibilityIdentifier("move.confirm")
                     .padding()
@@ -105,6 +98,23 @@ struct CoachMoveSheet: View {
             }
         }
         .presentationDetents([.large])
+        .sheet(isPresented: $scopeOpen) {
+            CoachMoveScopeSheet(
+                onThisDate: { pickScope(future: false) },
+                onFuture: { pickScope(future: true) }
+            )
+        }
+    }
+
+    private func pickScope(future: Bool) {
+        saving = true
+        Task {
+            if future {
+                await previewSeries()
+            } else {
+                await commit(overlap: false)
+            }
+        }
     }
 
     private func save() {
@@ -113,12 +123,13 @@ struct CoachMoveSheet: View {
         movePrompt = nil
         retried = false
         clashSeries = false
+        if series {
+            saving = false
+            scopeOpen = true
+            return
+        }
         Task {
-            if scope == "all" && series {
-                await previewSeries()
-            } else {
-                await commit(overlap: false)
-            }
+            await commit(overlap: false)
         }
     }
 
@@ -134,7 +145,7 @@ struct CoachMoveSheet: View {
     private var seriesInput: OfferingMoveInput {
         let local = Zoned.strings(day, timeZone: session.timezone)
         let clock = Zoned.strings(time, timeZone: session.timezone)
-        return OfferingMoveInput(offeringId: session.offeringId, startDate: local.date, startTime: clock.time)
+        return OfferingMoveInput(offeringId: session.offeringId, startDate: local.date, startTime: clock.time, fromSessionId: session.id)
     }
 
     private func movedText(_ notified: Int?, _ message: String?) -> String {
@@ -205,5 +216,34 @@ struct CoachMoveSheet: View {
             }
         }
         saving = false
+    }
+}
+
+struct CoachMoveScopeSheet: View {
+    let onThisDate: () -> Void
+    let onFuture: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Button("This date only") { dismiss(); onThisDate() }
+                .buttonStyle(EPButtonStyle(role: .primary, minHeight: 48))
+                .accessibilityIdentifier("move.scope.thisDate")
+            Button("This and future dates") { dismiss(); onFuture() }
+                .buttonStyle(EPButtonStyle(role: .outlined))
+                .accessibilityIdentifier("move.scope.future")
+            Button { dismiss() } label: {
+                Text("Cancel")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color(hex: 0x61686B))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+                .accessibilityIdentifier("move.scope.cancel")
+        }
+        .padding()
+        .background(Color.white)
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
+        .accessibilityIdentifier("move.scope.sheet")
     }
 }

@@ -48,7 +48,7 @@ async function world() {
     title: 'Clinic', audience: 'all', capacity: 10, repeatWeekdays: [weekdayOf(addDays(today, 2))], endDate: addDays(today, 30), startTime: '18:00',
   })
   for (const who of [maya, sam]) await as(who)('bookings.create', { sessionId: series.sessionIds[0] })
-  const offering = (await as(coach)('messages.start', { offeringId: series.offering.id })).threadId as string
+  const offering = (await as(coach)('messages.start', { sessionId: series.sessionIds[0] })).threadId as string
   const start = addDays(today, 14)
   const created = await as(coach)('events.create', {
     title: 'Camp', audience: 'adults', methods: [], capacity: 10,

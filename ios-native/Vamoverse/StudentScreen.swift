@@ -13,6 +13,7 @@ struct StudentScreen: View {
     @State private var sentInvite: InviteSent?
     @State private var historyRow: LessonHistoryRow?
     @State private var historyAll = false
+    @State private var comingAll = false
     @State private var levelsShown = false
 
     struct Data: Sendable {
@@ -88,15 +89,18 @@ struct StudentScreen: View {
                 }
                 if let progress = data.progress, ProgressRadar.showsProgress(axes: progress.axes, hasHistory: !(student.history?.isEmpty ?? true), hasComingUp: student.comingUp != nil) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(ProgressRadar.sectionTitle.uppercased()).font(.system(size: 12.5)).foregroundStyle(SagePaint.secondaryText)
-                        ProgressRadarView(axes: progress.axes)
-                        if progress.canSetLevel {
-                            Button { levelsShown = true } label: {
-                                Text(ProgressRadar.setLevelsTitle).fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 48)
+                        HStack {
+                            Text(ProgressRadar.sectionTitle.uppercased()).font(.system(size: 12.5)).foregroundStyle(SagePaint.secondaryText)
+                            Spacer(minLength: 8)
+                            if progress.canSetLevel {
+                                Button { levelsShown = true } label: {
+                                    Text("Edit").fontWeight(.semibold).frame(minWidth: 88, minHeight: 44)
+                                }
+                                .buttonStyle(EPButtonStyle(role: .outlined, fillsWidth: false))
+                                .accessibilityIdentifier("student.setLevels")
                             }
-                            .buttonStyle(EPButtonStyle(role: .outlined))
-                            .accessibilityIdentifier("student.setLevels")
                         }
+                        ProgressRadarView(axes: progress.axes)
                     }
                     .padding(.horizontal, 17)
                     .padding(.top, 20)
@@ -106,54 +110,61 @@ struct StudentScreen: View {
                         .padding(.horizontal, 17)
                         .padding(.top, 20)
                 }
-                if let rows = student.notPaid?.rows, !rows.isEmpty {
+                if let coming = student.comingUp {
                     VStack(alignment: .leading, spacing: 8) {
-                        SageHeader(student.notPaid?.text ?? "")
-                        ForEach(rows) { row in
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text("\(row.title) · \(row.whenText)").font(.subheadline)
+                        SageHeader("UPCOMING")
+                        ForEach(Array(coming.rows.prefix(3))) { row in
+                            StudentUpcomingRow(row: row)
+                            if let confirm = row.markPaidConfirm, let bookingId = row.bookingId {
                                 HStack {
                                     Text(VamoFormat.money(row.amountCents)).fontWeight(.medium)
-                                    RowActionBar(actions: [.markPaid(row.markPaidConfirm ?? "Mark \(student.playerName) paid?", label: row.markPaidLabel, methods: row.markPaidMethods, preferred: row.markPaidMethod) { method in await markPaid(row, method, reload) }])
+                                    RowActionBar(actions: [.markPaid(confirm, label: row.markPaidLabel, methods: row.markPaidMethods, preferred: row.markPaidMethod) { method in await markPaid(bookingId: bookingId, method, reload) }])
                                 }
                             }
+                        }
+                        if coming.rows.count > 3 {
+                            Button { comingAll = true } label: {
+                                HStack(spacing: 2) {
+                                    Text("See all").font(.subheadline.weight(.semibold))
+                                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).accessibilityHidden(true)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(EP.green)
+                            .accessibilityIdentifier("student.comingAll")
+                        }
+                        if !coming.rows.isEmpty {
+                            HStack(spacing: 12) {
+                                HStack(spacing: 4) {
+                                    Circle().fill(StudentScreen.dotColor(kind: "group")).frame(width: 8, height: 8).accessibilityHidden(true)
+                                    Text("Group").font(.caption).foregroundStyle(SagePaint.secondaryText)
+                                }
+                                HStack(spacing: 4) {
+                                    Circle().fill(StudentScreen.dotColor(kind: "private")).frame(width: 8, height: 8).accessibilityHidden(true)
+                                    Text("Clinic / Private").font(.caption).foregroundStyle(SagePaint.secondaryText)
+                                }
+                            }
+                            .accessibilityIdentifier("student.comingLegend")
                         }
                     }
                     .padding(.horizontal, 17)
                     .padding(.top, 20)
                 }
-                if let coming = student.comingUp {
-                    VStack(alignment: .leading, spacing: 8) {
-                        SageHeader(coming.title)
-                        ForEach(coming.rows) { row in
-                            VStack(alignment: .leading, spacing: 6) {
-                                NavigationLink(value: AppLink.manageSession(id: row.sessionId)) {
-                                    let when = StudentScreen.splitWhen(row.whenText)
-                                    HStack(alignment: .top, spacing: 8) {
-                                        Text(when.date).font(.subheadline).foregroundStyle(CalendarInkStyle())
-                                            .frame(width: StudentScreen.comingUpDateWidth, alignment: .leading)
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(row.title).font(.subheadline).lineLimit(1).truncationMode(.tail)
-                                                .accessibilityIdentifier("student.comingUp")
-                                            if let time = when.time {
-                                                Text(time).font(.subheadline).lineLimit(1).fixedSize(horizontal: true, vertical: false)
-                                            }
-                                            let detail = [row.statusLabel, row.paymentText, row.methodText].compactMap { $0 }.joined(separator: " · ")
-                                            if !detail.isEmpty { Text(detail).font(.caption).foregroundStyle(SagePaint.secondaryText) }
-                                        }
-                                    }
-                                }
-                                if let confirm = row.markPaidConfirm, let bookingId = row.bookingId {
-                                    HStack {
-                                        Text(VamoFormat.money(row.amountCents)).fontWeight(.medium)
-                                        RowActionBar(actions: [.markPaid(confirm, label: row.markPaidLabel, methods: row.markPaidMethods, preferred: row.markPaidMethod) { method in await markPaid(bookingId: bookingId, method, reload) }])
-                                    }
-                                }
-                            }
+                if let notPaid = student.notPaid, notPaid.amountCents > 0 {
+                    HStack {
+                        Text("Owes \(VamoFormat.money(notPaid.amountCents))").font(.subheadline.weight(.semibold))
+                        Spacer(minLength: 8)
+                        if let action = oweMarkPaid(notPaid, reload, playerName: student.playerName) {
+                            RowActionBar(actions: [action], inlineLimit: 1)
                         }
                     }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .frame(minHeight: 64)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: 0xE8EFEB)))
                     .padding(.horizontal, 17)
                     .padding(.top, 20)
+                    .accessibilityIdentifier("student.owes")
                 }
                 if student.comingUp == nil {
                 VStack(alignment: .leading, spacing: 8) {
@@ -226,6 +237,7 @@ struct StudentScreen: View {
             .refreshable { await reload() }
             .navigationDestination(item: $historyRow) { row in LessonDetailScreen(sessionId: row.sessionId, playerId: row.playerId).sagePush() }
             .navigationDestination(isPresented: $historyAll) { LessonHistoryListScreen(rows: student.history ?? [], person: student.playerName, subtitle: student.playerName).sagePush() }
+            .navigationDestination(isPresented: $comingAll) { StudentUpcomingListScreen(rows: student.comingUp?.rows ?? []).sagePush() }
             .navigationDestination(isPresented: $levelsShown) {
                 if let progress = data.progress { SetLevelsScreen(playerId: student.playerId, name: student.playerName, progress: progress, changed: { _ in Task { await reload() } }).sagePush() }
             }
@@ -250,8 +262,15 @@ struct StudentScreen: View {
         await reload()
     }
 
-    private func markPaid(_ row: ClientDetail.NotPaid.Row, _ method: PayMethod, _ reload: @MainActor () async -> Void) async {
-        let api = session.api
+    /// Owes card action: the first actionable unpaid row pays down the total.
+    private func oweMarkPaid(_ notPaid: ClientDetail.NotPaid, _ reload: @escaping @MainActor () async -> Void, playerName: String) -> RowAction? {
+        guard let row = notPaid.rows?.first(where: { ($0.bookingId ?? $0.registrationId) != nil }) else { return nil }
+        var action = RowAction.markPaid(row.markPaidConfirm ?? "Mark \(playerName) paid?", label: "Mark paid", methods: row.markPaidMethods, preferred: row.markPaidMethod) { method in await markPaid(row, method, reload) }
+        action.emphasis = RowAction.Emphasis.primary
+        return action
+    }
+
+    private func markPaid(_ row: ClientDetail.NotPaid.Row, _ method: PayMethod, _ reload: @MainActor () async -> Void) async {        let api = session.api
         if let id = row.bookingId {
             if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.bookingsMarkPaid, MarkPaidInput(bookingId: id, method: method)) }) {
                 toasts.markedPaid(result, session: session) { () async throws(APIError) in try await api.run(.bookingsUnmarkPaid, BookingInput(bookingId: id)) }
@@ -273,8 +292,7 @@ struct StudentScreen: View {
 
 extension StudentScreen {
     /// Fixed date-column width: every Coming-up row aligns at 0pt variance.
-    /// Fits "Wed, Sep 30" at subheadline with room; longer ranges truncate.
-    static let comingUpDateWidth: CGFloat = 92
+    static let upcomingDateWidth: CGFloat = 140
 
     /// Splits "Mon, Dec 28 · 11:30 AM – 12:30 PM" into date + time range.
     /// Camp ranges ("Dec 21–23") carry no time part and render date-only.
@@ -284,10 +302,60 @@ extension StudentScreen {
         }
         return (whenText, nil)
     }
+
+    /// Compact single-line "Wed Dec 16 · 6 PM": comma dropped, start time only,
+    /// whole hours shortened ("6:00 PM" to "6 PM", matching compactClock).
+    static func upcomingWhen(_ whenText: String) -> String {
+        let (date, time) = splitWhen(whenText)
+        let flat = date.replacingOccurrences(of: ",", with: "")
+        guard let time, !time.isEmpty else { return flat }
+        let start = time.components(separatedBy: "–").first?.trimmingCharacters(in: .whitespaces) ?? time
+        return "\(flat) · \(start.replacingOccurrences(of: ":00", with: ""))"
+    }
+
+    /// Type dot: group purple, everything else lesson blue (sheet legend).
+    static func dotColor(kind: String?) -> Color {
+        (kind == "group" || kind == "semi_private") ? Color(hex: 0x6B3FA0) : Color(hex: 0x1F5FA8)
+    }
 }
 
-private struct LessonLine: View {
-    let lesson: ClientDetail.Lesson
+struct StudentUpcomingRow: View {
+    let row: ClientDetail.ComingUp.Row
+
+    var body: some View {
+        NavigationLink(value: AppLink.manageSession(id: row.sessionId)) {
+            HStack(spacing: 8) {
+                Text(StudentScreen.upcomingWhen(row.whenText)).font(.subheadline).foregroundStyle(CalendarInkStyle())
+                    .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                    .frame(width: StudentScreen.upcomingDateWidth, alignment: .leading)
+                Circle().fill(StudentScreen.dotColor(kind: row.kind)).frame(width: 10, height: 10).accessibilityHidden(true)
+                Text(row.title).font(.subheadline).lineLimit(1).truncationMode(.tail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("student.comingUp")
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct StudentUpcomingListScreen: View {
+    let rows: [ClientDetail.ComingUp.Row]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(rows) { row in StudentUpcomingRow(row: row) }
+            }
+            .padding(.horizontal, 17)
+            .padding(.top, 20)
+        }
+        .navigationTitle("Upcoming")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct LessonLine: View {    let lesson: ClientDetail.Lesson
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {

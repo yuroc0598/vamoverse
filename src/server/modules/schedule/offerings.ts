@@ -345,11 +345,11 @@ const SCHEDULE_KEYS = ['startDate', 'startTime', 'durationMinutes', 'slotsPerDay
 
 export type OfferingUpdate = { offering: Offering; keptWithBookings: number; notice: string | null; eventOverlaps: EventOverlap[]; effects: Effects; told: string[]; timeChanged: boolean }
 
-export async function updateOffering(db: Db, providerId: string, input: z.output<typeof offeringUpdateInput>, choice: OverlapChoice = {}, opts: { allowMove?: boolean } = {}): Promise<OfferingUpdate> {
+export async function updateOffering(db: Db, providerId: string, input: z.output<typeof offeringUpdateInput>, choice: OverlapChoice = {}, opts: { allowMove?: boolean; fromStart?: Date } = {}): Promise<OfferingUpdate> {
   return tx((t) => applyOfferingUpdate(t, providerId, input, choice, opts))
 }
 
-export async function applyOfferingUpdate(t: Db, providerId: string, input: z.output<typeof offeringUpdateInput>, choice: OverlapChoice = {}, opts: { allowMove?: boolean } = {}): Promise<OfferingUpdate> {
+export async function applyOfferingUpdate(t: Db, providerId: string, input: z.output<typeof offeringUpdateInput>, choice: OverlapChoice = {}, opts: { allowMove?: boolean; fromStart?: Date } = {}): Promise<OfferingUpdate> {
   const current = await requireOwnOffering(t, providerId, input.offeringId)
   const provider = await requireProvider(t, providerId)
   const { offeringId, ...changes } = input
@@ -367,7 +367,7 @@ export async function applyOfferingUpdate(t: Db, providerId: string, input: z.ou
   const collect = (e: Effects) => { effects.refunds.push(...e.refunds); effects.charges.push(...e.charges) }
 
   if (scheduleChanged && !endOnly && !opts.allowMove && await maybeOne(t,
-    `SELECT 1 FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.starts_at > $2::timestamptz AND b.status IN ${OPEN_SQL}`, [offeringId, businessNow()])) {
+    `SELECT 1 FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.starts_at > $2::timestamptz AND b.status IN ${OPEN_SQL}${opts.fromStart ? ` AND s.starts_at >= $3::timestamptz` : ''}`, opts.fromStart ? [offeringId, businessNow(), opts.fromStart] : [offeringId, businessNow()])) {
     throw fail.conflict(MOVE_COPY.needPreview, { reason: 'move_needed', preview: 'offering', id: offeringId })
   }
   await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [providerId])
@@ -382,17 +382,17 @@ export async function applyOfferingUpdate(t: Db, providerId: string, input: z.ou
     start_time: next.startTime, duration_minutes: next.durationMinutes, slots_per_day: next.slotsPerDay,
     repeat_weekdays: next.repeatWeekdays, repeat_every_weeks: next.repeatEveryWeeks, end_date: next.endDate,
   })
-  await t.query(`SELECT id FROM sessions WHERE offering_id = $1 AND starts_at > $2::timestamptz AND status = 'scheduled' FOR UPDATE`, [offeringId, businessNow()])
+  await t.query(`SELECT id FROM sessions WHERE offering_id = $1 AND starts_at > $2::timestamptz${opts.fromStart ? ` AND starts_at >= $3::timestamptz` : ''} AND status = 'scheduled' FOR UPDATE`, opts.fromStart ? [offeringId, businessNow(), opts.fromStart] : [offeringId, businessNow()])
   await t.query(
     `UPDATE sessions SET capacity = $2, price_cents = $3, updated_at = now()
-     WHERE offering_id = $1 AND starts_at > $4::timestamptz AND status = 'scheduled' AND NOT detached`,
-    [offeringId, next.capacity, next.priceCents, businessNow()])
+     WHERE offering_id = $1 AND starts_at > $4::timestamptz${opts.fromStart ? ` AND starts_at >= $5::timestamptz` : ''} AND status = 'scheduled' AND NOT detached`,
+    opts.fromStart ? [offeringId, next.capacity, next.priceCents, businessNow(), opts.fromStart] : [offeringId, next.capacity, next.priceCents, businessNow()])
   let keptWithBookings = 0
   const notices: string[] = []
   const told = new Set<string>()
   const tell = (ids: string[]) => { for (const id of ids) told.add(id) }
   if (moveBooked) {
-    const future = await t.query<{ id: string; startsAt: Date }>(`SELECT id, starts_at AS "startsAt" FROM sessions WHERE offering_id = $1 AND starts_at > $2::timestamptz AND status = 'scheduled' ORDER BY starts_at`, [offeringId, businessNow()])
+    const future = await t.query<{ id: string; startsAt: Date }>(`SELECT id, starts_at AS "startsAt" FROM sessions WHERE offering_id = $1 AND starts_at > $2::timestamptz${opts.fromStart ? ` AND starts_at >= $3::timestamptz` : ''} AND status = 'scheduled' ORDER BY starts_at`, opts.fromStart ? [offeringId, businessNow(), opts.fromStart] : [offeringId, businessNow()])
     const moved: string[] = []
     const movedFrom = new Map<string, Date>()
     for (const f of future) {

@@ -210,9 +210,9 @@ const ALLOW: Record<string, { patterns: string[]; total: number; why: string }> 
     why: 'paid-history listing (reporting windows).',
   },
   'src/server/modules/messaging/messages.ts': {
-    patterns: ['now: string = .now..', 'email_status|created_at > now'],
-    total: 5,
-    why: 'PAST/SHOWN/qualifying fragment now-literal params (bound at use sites) + notification email-dedupe window.',
+    patterns: ['now: string = .now..', 'email_status|created_at > now', 'ends_at < now'],
+    total: 6,
+    why: 'PAST/SHOWN/qualifying fragment now-literal params (bound at use sites) + notification email-dedupe window + per-date archive sweep (wall-clock housekeeping 24h after the session ends).',
   },
   'src/server/modules/messaging/notify-tier.ts': {
     patterns: ['mute_until > now'],

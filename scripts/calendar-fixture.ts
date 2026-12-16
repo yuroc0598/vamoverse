@@ -358,7 +358,10 @@ export async function seedClinicThreadBackAndForth(): Promise<{ threadId: string
   const alex = (await loadActor(db, stock.userId)) as ProviderActor
   const [offering] = await db.query<{ id: string }>(`SELECT id FROM offerings WHERE provider_id = $1 AND title = $2 ORDER BY created_at LIMIT 1`, [stock.providerId, CLINIC_THREAD_OFFERING])
   if (!offering) throw new Error('Clinic thread fixture stopped: the 3.5 Doubles Clinic offering is missing.')
-  const { threadId } = await runAs(alex)('messages.start', { offeringId: offering.id })
+  const [session] = await db.query<{ id: string }>(
+    `SELECT s.id FROM sessions s WHERE s.offering_id = $1 AND s.status = 'scheduled' ORDER BY s.starts_at LIMIT 1`, [offering.id])
+  if (!session) throw new Error('Clinic thread fixture stopped: the 3.5 Doubles Clinic has no scheduled date.')
+  const { threadId } = await runAs(alex)('messages.start', { sessionId: session.id })
   const have = new Set((await db.query<{ body: string }>(`SELECT body FROM messages WHERE conversation_id = $1`, [threadId])).map((m) => m.body))
   let posted = 0
   for (const line of CLINIC_THREAD_SCRIPT) {
@@ -380,7 +383,6 @@ export async function seedJDThreadUpdates(guardianEmail = 'dave@demo.vamoverse.a
   if (!offering) return { threadId: '', posted: 0 }
   const [coachUser] = await db.query<{ userId: string }>(`SELECT user_id AS "userId" FROM providers WHERE id = $1`, [offering.providerId])
   const coachActor = (await loadActor(db, coachUser.userId)) as ProviderActor
-  const { threadId } = await runAs(coachActor)('messages.start', { offeringId: offering.id })
   // Lane clock, not wall clock: fixtures live Dec 1–10 under business now
   // 2026-12-01T00:25Z, so SQL now() (real date) would early-return on lanes
   // booted after ~Dec 11 and post nothing.
@@ -389,7 +391,8 @@ export async function seedJDThreadUpdates(guardianEmail = 'dave@demo.vamoverse.a
     `SELECT s.id, s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id
      WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.starts_at > $2::timestamptz + interval '1 day'
      ORDER BY (SELECT count(*) FROM bookings b WHERE b.session_id = s.id AND b.status <> 'cancelled') DESC, s.starts_at LIMIT 1`, [offering.id, nowIso])
-  if (!ses) return { threadId, posted: 0 }
+  if (!ses) return { threadId: '', posted: 0 }
+  const { threadId } = await runAs(coachActor)('messages.start', { sessionId: ses.id })
   // Group updates need booked recipients. Prefer a session that already has
   // bookings (no new rows on full lanes); otherwise seat one junior.
   const [seated] = await db.query<{ n: number }>(
@@ -1901,7 +1904,10 @@ export async function seedClinicAnnouncements(): Promise<{ threadId: string; pos
     }
     if (!added) throw new Error('Clinic-announcement fixture stopped: no upcoming Wednesday fits the clinic.')
   }
-  const { threadId } = await runAs(alex)('messages.start', { offeringId: offering.id })
+  const [target] = await db.query<{ id: string }>(
+    `SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > now() ORDER BY starts_at LIMIT 1`, [offering.id])
+  if (!target) throw new Error('Clinic-announcement fixture stopped: no upcoming Wednesday fits the clinic.')
+  const { threadId } = await runAs(alex)('messages.start', { sessionId: target.id })
   const have = new Set((await db.query<{ body: string }>(`SELECT body FROM messages WHERE conversation_id = $1`, [threadId])).map((m) => m.body))
   let posted = 0
   for (const body of CLINIC_ANNOUNCEMENTS) {

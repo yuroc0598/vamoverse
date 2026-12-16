@@ -25,7 +25,7 @@ async function world() {
   })
   for (const who of [maya, sam, olive]) await as(who)('bookings.create', { sessionId: series.sessionIds[0] })
   await as(dana)('bookings.create', { sessionId: series.sessionIds[0], playerIds: [kid.id] })
-  const { threadId } = await as(coach)('messages.start', { offeringId: series.offering.id })
+  const { threadId } = await as(coach)('messages.start', { sessionId: series.sessionIds[0] })
   await as(sam)('messages.setShowName', { threadId, show: true })
   const send = async (who: Actor, body: string) => {
     await as(who)('messages.send', { threadId, body })
@@ -42,7 +42,7 @@ describe('messages.groupDetails: facts from authorized sources', () => {
     const w = await world()
     for (const viewer of [w.coach, w.maya, w.dana]) {
       const d = await details(viewer, w.threadId)
-      expect(d).toMatchObject({ threadId: w.threadId, kind: 'offering', title: 'Clinic', ended: false, description: 'Drills and points', plan: null, unavailable: ['photos'] })
+      expect(d).toMatchObject({ threadId: w.threadId, kind: 'offering', title: expect.stringMatching(/^Clinic · /), ended: false, description: 'Drills and points', plan: null, unavailable: ['photos'] })
       expect(d.time).toMatch(/\d{1,2}(:\d{2})? (AM|PM)$/)
       expect(d.place).toEqual({ name: 'Fremont Courts', note: 'Park by gate B' })
     }
@@ -69,7 +69,7 @@ describe('messages.groupDetails: facts from authorized sources', () => {
     const maya = await makeUser('Maya Chen')
     const biweekly = await makeSeries(coach, { title: 'Biweekly', audience: 'all', capacity: 4, startTime: '09:00', repeatWeekdays: [weekdayOf(addDays(todayIn('America/Los_Angeles'), 2))], repeatEveryWeeks: 2, endDate: addDays(todayIn('America/Los_Angeles'), 40) })
     await as(maya)('bookings.create', { sessionId: biweekly.sessionIds[0] })
-    const { threadId } = await as(coach)('messages.start', { offeringId: biweekly.offering.id })
+    const { threadId } = await as(coach)('messages.start', { sessionId: biweekly.sessionIds[0] })
     const d = await details(maya, threadId)
     expect(d.time).toMatch(/9:00 AM/)
     expect(d.time).not.toMatch(/\//)
@@ -161,7 +161,7 @@ describe('messages.groupDetails: authorization', () => {
   it('an ended group stays readable with edit, announce and pin switched off, and mute does not change the read', async () => {
     const w = await world()
     await as(w.maya)('messages.mute', { threadId: w.threadId, muted: true })
-    expect((await details(w.maya, w.threadId)).title).toBe('Clinic')
+    expect((await details(w.maya, w.threadId)).title).toMatch(/^Clinic · /)
     await db.query(`UPDATE sessions SET status = 'cancelled' WHERE offering_id = $1`, [w.series.offering.id])
     await db.query(`UPDATE clients SET status = 'active'`)
     const d = await details(w.coach, w.threadId)
@@ -299,7 +299,7 @@ describe('group records: announcements and pins', () => {
     const w = await world()
     await announce(w, w.coach, 'Before anyone joined', `now() - interval '30 days'`)
     const late = await makeUser('Late Joiner')
-    await as(late)('bookings.create', { sessionId: w.series.sessionIds[1] })
+    await as(late)('bookings.create', { sessionId: w.series.sessionIds[0] })
     const lateRead = await records(late, w.threadId, 'announcements')
     expect(lateRead.items.map((i) => i.text)).toEqual(['Before anyone joined'])
 
@@ -307,7 +307,7 @@ describe('group records: announcements and pins', () => {
     await db.query(`UPDATE clients SET status = 'archived' WHERE player_id = $1`, [late.playerId])
     await expect(records(late, w.threadId, 'announcements')).rejects.toMatchObject({ code: 'not_found' })
     await announce(w, w.coach, 'While away', `now() - interval '1 minute'`)
-    await as(late)('bookings.create', { sessionId: w.series.sessionIds[1] })
+    await as(late)('bookings.create', { sessionId: w.series.sessionIds[0] })
     expect((await records(late, w.threadId, 'announcements')).items.map((i) => i.text)).toEqual(['While away', 'Before anyone joined'])
   })
 
@@ -505,14 +505,14 @@ describe('group details: access revoked while the response is being built', () =
     const probe = interleave(db, { after: [[ACCESS_CHECKED, async () => { seen.push('access') }]], before: [[FINAL_CHECK, async () => { seen.push('final') }]] })
     const d = await groupDetails(probe, w.maya, w.threadId)
     expect(seen).toEqual(['access', 'final'])
-    expect(d.title).toBe('Clinic')
+    expect(d.title).toMatch(/^Clinic · /)
     expect(d.announcements.items).toHaveLength(1)
   })
 
   it('keeps the owner readable when only a block row exists for someone else, and never reads for a viewer outside the thread', async () => {
     const w = await world()
     await db.query(`INSERT INTO provider_blocks (provider_id, user_id) VALUES ($1, $2)`, [w.coach.providerId, w.sam.userId])
-    await expect(groupDetails(db, w.coach, w.threadId)).resolves.toMatchObject({ title: 'Clinic' })
+    await expect(groupDetails(db, w.coach, w.threadId)).resolves.toMatchObject({ title: expect.stringMatching(/^Clinic · /) })
     await expect(groupDetails(db, w.stranger, w.threadId)).rejects.toMatchObject({ code: 'not_found' })
   })
 })

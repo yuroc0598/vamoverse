@@ -30,3 +30,16 @@ describe('composer Send keeps the keyboard up (77-17)', () => {
     expect(inbox).not.toContain('endEditingThen {\n                        send()')
   })
 })
+
+describe('composer mention query survives stalled selection (78-2)', () => {
+  it('falls back to end-of-text caret when selection delivery stalls', () => {
+    expect(inbox).toContain('private var caret: Int? {')
+    expect(inbox).toContain('if selection == nil, !draft.text.isEmpty { return draft.text.utf16.count }')
+    expect(inbox).toContain('guard group, !sending, let caret else { return nil }')
+  })
+
+  it('mention pick uses the same caret the query was built with', () => {
+    expect(inbox).toContain('guard rosterContext?.accepts(context) == true, let ref = member.mention, let caret, query == active else { return }')
+    expect(inbox).toContain('draft.select(ref: ref, label: member.label, query: active, caret: caret)')
+  })
+})

@@ -106,7 +106,7 @@ struct InviteFlowTests {
         let student = Self.source("StudentScreen.swift")
         #expect(student.contains("StudentFamilies.profileLine(age: student.age, rating: student.ratingText)") && student.contains(".buttonStyle(EPButtonStyle(role: .secondary))") && student.contains(".accessibilityIdentifier(\"student.invite\")") && student.contains("InviteSheet(playerId: student.playerId, settings: data.settings") && student.contains(".buttonStyle(EPButtonStyle(role: .primary))"))
         #expect(student.contains("HStack(spacing: 8) {"), "Message and Invite sit side by side (frames 35/126)")
-        #expect(student.contains("Text(ProgressRadar.setLevelsTitle).fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 48)"), "Set levels is a full-width bordered button (frames 35/126)")
+        #expect(student.contains("Text(\"Edit\").fontWeight(.semibold).frame(minWidth: 88, minHeight: 44)"), "Edit is a 44pt pill beside PROGRESS (sheet 2 P2)")
         let sheet = Self.source("InviteSheet.swift")
         for token in ["try await session.api.run(.invitesTargets, InviteTargetsInput(playerId: playerId))", "InviteOptions.rows(targets)", "AvailabilityBookScreen(slug: settings.slug", "invite: InviteContext(player: targets.player", "try await session.api.run(.bookingsAddPlayer, AddPlayerInput(sessionId: sessionId, playerId: player.id, allFuture: false))", ".accessibilityIdentifier(\"invite.private\")", ".accessibilityIdentifier(\"invite.group\")"] {
             #expect(sheet.contains(token), "\(token)")

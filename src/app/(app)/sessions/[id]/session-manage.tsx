@@ -7,7 +7,11 @@ import { ExternalLink } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CheckboxField, SelectField, TextField } from '@/components/ui/field'
-import { callConfirmingOverlap, useCommand } from '@/lib/client/api'
+import { call, callConfirmingOverlap, useCommand } from '@/lib/client/api'
+import { Sheet } from '@/components/sheet'
+import { epButton } from '@/components/emerald/styles'
+import { cn } from '@/lib/utils'
+import { SESSION_SCOPE_COPY, offeringMoveInputOf } from '@/lib/session-scope'
 import { toast } from 'sonner'
 import { COACH_LESSON_COPY, CONFIRM_COPY, NO_SHOW_FALLBACK, PAYMENT_REMINDER_COPY, ROSTER_STATUS_LABELS, SESSION_COPY } from '@/lib/format'
 import { CancelDay } from '@/components/cancel-day'
@@ -116,30 +120,65 @@ export function AddStudent({ sessionId, clients, everyWeek, hitting = false }: {
   )
 }
 
-export function MoveSession(props: { sessionId: string; date: string; time: string; duration: number }) {
+export function MoveSession(props: { sessionId: string; date: string; time: string; duration: number; offeringId?: string | null; lastDate?: boolean; scopeTitle?: string }) {
   const router = useRouter()
   const preview = useCommand('sessions.movePreview')
   const [form, setForm] = useState({ date: props.date, time: props.time, duration: props.duration })
   const [text, setText] = useState<string | null>(null)
+  const [future, setFuture] = useState<{ text: string; input: Record<string, unknown> } | null>(null)
+  const [scopeOpen, setScopeOpen] = useState(false)
   const [pending, setPending] = useState(false)
   const input = { sessionId: props.sessionId, date: form.date, startTime: form.time, durationMinutes: form.duration }
   const unchanged = form.date === props.date && form.time === props.time && form.duration === props.duration
+  // Repeating series (not on the last date): the coach picks whether the move
+  // covers this date only (sessions.move) or this and future dates
+  // (offerings.move + fromSessionId). One-time and last-date moves skip this.
+  const needsScope = props.offeringId != null && !props.lastDate
+  const previewDate = async () => {
+    const shown = await preview.run(input)
+    if (shown) setText(shown.text)
+  }
+  const previewFuture = async () => {
+    setPending(true)
+    try {
+      const offering = await call('offerings.get', { offeringId: props.offeringId! }) as unknown as Parameters<typeof offeringMoveInputOf>[0]
+      const moveInput = offeringMoveInputOf(offering, { startDate: form.date, startTime: form.time, durationMinutes: form.duration, fromSessionId: props.sessionId })
+      const shown = await call('offerings.movePreview' as 'sessions.movePreview', moveInput as never) as unknown as { text: string } | undefined
+      if (shown) setFuture({ text: shown.text, input: moveInput })
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Something went wrong.')
+    } finally {
+      setPending(false)
+    }
+  }
+  const saveFuture = async () => {
+    if (!future) return
+    setPending(true)
+    const result = await callConfirmingOverlap('offerings.move' as 'sessions.move', future.input as never)
+    setPending(false)
+    if (!result) return
+    toast.success(COACH_LESSON_COPY.saved)
+    setFuture(null)
+    router.refresh()
+  }
+  const shown = future ?? (text !== null ? { text, input } : null)
   return (
     <form className="space-y-4" onSubmit={async (e) => {
       e.preventDefault()
-      const shown = await preview.run(input)
-      if (shown) setText(shown.text)
+      if (needsScope) setScopeOpen(true)
+      else await previewDate()
     }}>
       <div className="grid gap-4 sm:grid-cols-3">
-        <TextField label="Date" type="date" value={form.date} onChange={(e) => { setText(null); setForm({ ...form, date: e.target.value }) }} />
-        <TextField label="Time" type="time" value={form.time} onChange={(e) => { setText(null); setForm({ ...form, time: e.target.value }) }} />
-        <TextField label="Minutes" type="number" min={15} max={480} value={form.duration} onChange={(e) => { setText(null); setForm({ ...form, duration: Number(e.target.value) }) }} />
+        <TextField label="Date" type="date" value={form.date} onChange={(e) => { setText(null); setFuture(null); setForm({ ...form, date: e.target.value }) }} />
+        <TextField label="Time" type="time" value={form.time} onChange={(e) => { setText(null); setFuture(null); setForm({ ...form, time: e.target.value }) }} />
+        <TextField label="Minutes" type="number" min={15} max={480} value={form.duration} onChange={(e) => { setText(null); setFuture(null); setForm({ ...form, duration: Number(e.target.value) }) }} />
       </div>
-      {text === null ? <Button disabled={preview.pending || unchanged}>{COACH_LESSON_COPY.move}</Button> : (
+      {shown === null ? <Button disabled={preview.pending || pending || unchanged}>{COACH_LESSON_COPY.move}</Button> : (
         <div className="space-y-3 rounded-xl bg-gray-50 p-4">
-          <p className="text-sm">{text}</p>
+          <p className="text-sm">{shown.text}</p>
           <div className="grid gap-2 sm:grid-cols-2">
             <Button type="button" disabled={pending} onClick={async () => {
+              if (future) { await saveFuture(); return }
               setPending(true)
               const result = await callConfirmingOverlap('sessions.move', input)
               setPending(false)
@@ -148,10 +187,17 @@ export function MoveSession(props: { sessionId: string; date: string; time: stri
               setText(null)
               router.refresh()
             }}>{COACH_LESSON_COPY.save}</Button>
-            <Button type="button" variant="outline" onClick={() => setText(null)}>{COACH_LESSON_COPY.back}</Button>
+            <Button type="button" variant="outline" onClick={() => { setText(null); setFuture(null) }}>{COACH_LESSON_COPY.back}</Button>
           </div>
         </div>
       )}
+      <Sheet title={props.scopeTitle ?? ''} open={scopeOpen} onClose={() => setScopeOpen(false)}>
+        <div className="flex flex-col gap-2">
+          <button type="button" disabled={pending} onClick={async () => { setScopeOpen(false); await previewDate() }} className={cn(epButton({ surface: 'sheet', variant: 'primary' }), 'min-h-12 w-full')}>{SESSION_SCOPE_COPY.thisDateOnly}</button>
+          <button type="button" disabled={pending} onClick={async () => { setScopeOpen(false); await previewFuture() }} className={cn(epButton({ surface: 'sheet', variant: 'outline' }), 'min-h-12 w-full')}>{SESSION_SCOPE_COPY.thisAndFutureDates}</button>
+          <button type="button" onClick={() => setScopeOpen(false)} className={cn(epButton({ surface: 'sheet', variant: 'cancel' }), 'min-h-11 w-full')}>{COACH_LESSON_COPY.cancelTitle}</button>
+        </div>
+      </Sheet>
     </form>
   )
 }

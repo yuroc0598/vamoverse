@@ -40,7 +40,7 @@ async function world() {
     endDate: addDays(todayIn('America/Los_Angeles'), 30), startTime: '18:00',
   })
   await as(maya)('bookings.create', { sessionId: series.sessionIds[0] })
-  const { threadId } = await as(coach)('messages.start', { offeringId: series.offering.id })
+  const { threadId } = await as(coach)('messages.start', { sessionId: series.sessionIds[0] })
   const direct = (await as(maya)('messages.start', { providerId: coach.providerId })).threadId
   return { coach, maya, threadId, direct }
 }

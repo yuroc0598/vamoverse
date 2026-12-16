@@ -5,6 +5,7 @@ import { StartThreadButton } from '@/components/start-thread-button'
 import { CheckCircle2, Clock, XCircle } from 'lucide-react'
 import { SessionDetails } from '@/components/session-details'
 import { BOOKING_COPY, HOLD_COPY, INVITE_COPY, ME_COPY, PAY_COPY, formatMoney, paymentLabel } from '@/lib/format'
+import { SeriesLinks } from '@/components/series-links'
 import { BackLink } from '@/components/back-to-me'
 import { originBack } from '@/lib/return-origin'
 import { collectionOf } from '@/lib/pay-methods'
@@ -106,6 +107,8 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
           <p className="text-center text-sm text-muted-foreground">{formatMoney(detail.balanceDueCents)} left to pay {session.providerName}. Please pay them by cash, Venmo or Zelle.</p>
         )}
       </BookingPaymentChoices>
+      <SeriesLinks sessionId={session.id} offeringId={session.offeringId}
+        groupChat={(session.kind === 'group' || session.kind === 'semi_private') && !session.oneTime && session.offeringId != null} />
     </div>
   )
 }

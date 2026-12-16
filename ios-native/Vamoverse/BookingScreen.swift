@@ -561,7 +561,8 @@ private struct BookingContent: View {
     }
 
     private func messageGroup() async {
-        if let started = await run({ () async throws(APIError) in try await session.api.run(.messagesStart, StartThreadInput(offeringId: detail.session.offeringId)) }) {
+        let input = detail.session.eventId.map { StartThreadInput(eventId: $0) } ?? StartThreadInput(sessionId: detail.session.id)
+        if let started = await run({ () async throws(APIError) in try await session.api.run(.messagesStart, input) }) {
             navigator.open(.conversation(id: started.threadId), isProvider: session.account?.isProvider ?? false)
         }
     }

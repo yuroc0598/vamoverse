@@ -34,10 +34,12 @@ describe('coach session cancel + move (build #11, mock details order)', () => {
     expect(dialog.toLowerCase()).not.toContain('reason')
   })
 
-  it('the compact Move sheet has the mock segments, clash dialog, and told toast', () => {
+  it('the Move sheet defers scope to the EmeraldPearl sheet, with clash dialog and told toast', () => {
     for (const s of [
-      'Just \\(dateShort)',
-      'All from then on',
+      'CoachMoveScopeSheet(',
+      'Button("This date only")',
+      'Button("This and future dates")',
+      'fromSessionId: session.id',
       'addingTimeInterval(86400)',
       'SessionMoveClash.isClash(reason: error.reason)',
       'Button(SessionMoveClash.moveAnyway)',

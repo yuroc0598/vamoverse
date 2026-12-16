@@ -43,7 +43,7 @@ async function world() {
     endDate: addDays(todayIn('America/Los_Angeles'), 30), startTime: '18:00',
   })
   await as(maya)('bookings.create', { sessionId: series.sessionIds[0] })
-  const { threadId } = await as(coach)('messages.start', { offeringId: series.offering.id })
+  const { threadId } = await as(coach)('messages.start', { sessionId: series.sessionIds[0] })
   const send = async (who: Actor, body: string) => {
     await as(who)('messages.send', { threadId, body })
     return (await db.query<{ id: string }>(`SELECT id FROM messages WHERE conversation_id = $1 AND body = $2 ORDER BY created_at DESC LIMIT 1`, [threadId, body]))[0].id

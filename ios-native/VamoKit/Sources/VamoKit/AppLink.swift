@@ -62,6 +62,7 @@ public enum AppLink: Hashable, Sendable {
     case newOffering(kind: String? = nil, date: String? = nil, time: String? = nil)
     case newLesson(date: String? = nil, time: String? = nil)
     case offering(id: String)
+    case series(id: String)
     case crew
     case students
     case invite
@@ -177,6 +178,7 @@ public enum AppLink: Hashable, Sendable {
         case "lessonNew": return .newLesson(date: query["date"].flatMap { $0.isEmpty ? nil : $0 },
                                             time: query["time"].flatMap { $0.isEmpty ? nil : $0 })
         case "offering": return params["id"].map { .offering(id: $0) }
+        case "series": return params["id"].map { .series(id: $0) }
         case "crew": return .crew
         case "publicPage": return .myPublicPage
         case "publicPageEdit": return .publicEdit
@@ -254,6 +256,7 @@ public enum AppLink: Hashable, Sendable {
         case .newOffering(let kind, let date, let time): "/offerings/new" + Self.query(["kind": kind, "date": date, "time": time])
         case .newLesson(let date, let time): "/lessons/new" + Self.query(["date": date, "time": time])
         case .offering(let id): "/offerings/\(id)"
+        case .series(let id): "/series/\(id)"
         case .crew: "/crew"
         case .students: "/students"
         case .invite: "/crew"

@@ -23,7 +23,7 @@ async function world() {
     endDate: addDays(todayIn('America/Los_Angeles'), 30), startTime: '18:00',
   })
   for (const who of [maya, sam, olive]) await as(who)('bookings.create', { sessionId: series.sessionIds[0] })
-  const { threadId } = await as(coach)('messages.start', { offeringId: series.offering.id })
+  const { threadId } = await as(coach)('messages.start', { sessionId: series.sessionIds[0] })
   await db.query(`UPDATE conversation_members SET alias = NULL, alias_noun = NULL WHERE conversation_id = $1`, [threadId])
   return { coach, maya, sam, olive, threadId }
 }

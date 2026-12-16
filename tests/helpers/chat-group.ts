@@ -9,5 +9,5 @@ export async function groupOf(coach: Awaited<ReturnType<typeof makeProvider>>, t
     endDate: addDays(todayIn('America/Los_Angeles'), 30), startTime,
   })
   for (const who of people) await as(who)('bookings.create', { sessionId: series.sessionIds[0] })
-  return (await as(coach)('messages.start', { offeringId: series.offering.id })).threadId
+  return (await as(coach)('messages.start', { sessionId: series.sessionIds[0] })).threadId
 }

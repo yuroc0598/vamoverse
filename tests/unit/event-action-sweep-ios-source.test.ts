@@ -47,7 +47,8 @@ describe('E action request sweep (toast only on success)', () => {
     expect(screen).toContain('.sessionsSetFocus, SetFocusInput(sessionId: data.view.id, skills: skills)')
   })
   it('message group navigates only on success', () => {
-    expect(screen).toContain('StartThreadInput(eventId: $0) } ?? StartThreadInput(offeringId: data.view.offeringId)')
+    expect(screen).toContain('StartThreadInput(eventId: $0) } ?? StartThreadInput(sessionId: rosterSessionId)')
+    expect(screen).toContain('StartThreadInput(eventId: $0) } ?? StartThreadInput(sessionId: data.rosterSessionId)')
     expect(screen).toContain('try await session.api.run(.messagesStart, input)')
   })
   it('menu sheet gates every toast on the action result', () => {

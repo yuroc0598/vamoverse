@@ -29,7 +29,7 @@ describe.skipIf(!real)('first-join membership on real PostgreSQL: cold materiali
       expected.set(u.userId, on)
       users.push(u)
     }
-    const { threadId } = await as(coach)('messages.start', { offeringId: series.offering.id })
+    const { threadId } = await as(coach)('messages.start', { sessionId: series.sessionIds[0] })
     const before = await deadlocks()
     let alias = 0
     for (let round = 0; round < 6; round++) {
@@ -67,7 +67,7 @@ describe.skipIf(!real)('first-join membership on real PostgreSQL: cold materiali
       expected.set(u.userId, on)
       users.push(u)
     }
-    const { threadId } = await as(coach)('messages.start', { offeringId: series.offering.id })
+    const { threadId } = await as(coach)('messages.start', { sessionId: series.sessionIds[0] })
     const before = await deadlocks()
     for (let round = 0; round < 6; round++) {
       await db.query(`DELETE FROM conversation_members WHERE conversation_id = $1 AND user_id <> $2`, [threadId, coach.userId])
