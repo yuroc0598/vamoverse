@@ -463,6 +463,11 @@ export const ME_LISTS_COPY = {
   parent: 'parent {name}',
   students: 'Students',
   players: 'Players',
+  allTypes: 'All',
+  kindPrivate: 'Private',
+  kindGroup: 'Groups',
+  kindCamp: 'Camps',
+  kindHitting: 'Hitting',
 } as const
 
 export const INVITE_PAGE_COPY = {
@@ -918,6 +923,8 @@ export const CONNECTOR_COPY = {
   lastUsedNever: 'Not used yet',
   waitingToConnect: 'Waiting to connect — finish sign-in in the agent app',
   disconnect: 'Disconnect',
+  disconnectedTitle: '{name} disconnected',
+  disconnectedBody: 'Access revoked — {name} can no longer reach your account.',
   levelLabel: 'Level',
   allowTitle: 'Allow access?',
   allowApprove: 'Allow',
@@ -2215,6 +2222,7 @@ export const LEDGER_COPY = {
   toPay: 'To pay',
   waitingForPayment: 'Waiting for payment',
   iSent: 'You paid {amount} · waiting for {person}',
+  packWaiting: 'Waiting for {coach} to confirm payment · {lessons} locked',
   sentWaiting: 'Sent by {method} · waiting for you',
   received: 'Received',
   paidByCard: 'Paid by card',

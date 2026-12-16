@@ -14,6 +14,7 @@ struct StudentsScreen: View {
     @State private var messaging = false
     @State private var filter: StudentFamilies.Filter = .all
     @State private var groupId: String? = nil
+    @State private var kindFilter: String? = nil
     @State private var moreOpen = false
     @State private var moreCardTop: CGFloat = 400
 
@@ -61,27 +62,25 @@ struct StudentsScreen: View {
         .accessibilityIdentifier(id)
     }
 
-    private func chipBar(_ chips: [ClientGroup]) -> some View {
+    private func chipBar(_ chips: [ClientGroup], kinds: [String]) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                chip("All", id: "students.filter.all", selected: groupId == nil && filter == .all) { filter = .all; groupId = nil }
-                if let first = chips.first {
-                    chip(first.title, id: "students.filter.group", selected: groupId == first.id) { filter = .all; groupId = first.id }
+                chip("All", id: "students.filter.all", selected: kindFilter == nil && groupId == nil && filter == .all) { filter = .all; groupId = nil; kindFilter = nil }
+                ForEach(kinds, id: \.self) { kind in
+                    chip(StudentFamilies.kindLabel(kind), id: "students.filter.\(kind)", selected: kindFilter == kind && groupId == nil) { filter = .all; groupId = nil; kindFilter = kind }
                 }
-                if chips.count > 1 {
-                    Button { moreOpen.toggle() } label: {
-                        HStack(spacing: 4) {
-                            Text("More").font(.subheadline.weight(.semibold))
-                            Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
-                        }
-                        .foregroundStyle((chips.dropFirst().contains { groupId == $0.id } || filter == .lapsed) ? EP.white : EP.ink)
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: 44)
-                        .background((chips.dropFirst().contains { groupId == $0.id } || filter == .lapsed) ? EP.green : EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                Button { moreOpen.toggle() } label: {
+                    HStack(spacing: 4) {
+                        Text("More").font(.subheadline.weight(.semibold))
+                        Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("students.more")
+                    .foregroundStyle((chips.contains { groupId == $0.id } || filter == .lapsed) ? EP.white : EP.ink)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 44)
+                    .background((chips.contains { groupId == $0.id } || filter == .lapsed) ? EP.green : EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("students.more")
             }
             .padding(.horizontal, 17)
             .padding(.vertical, 4)
@@ -90,6 +89,7 @@ struct StudentsScreen: View {
         .frame(height: 52)
         .onChange(of: groupId) { _, _ in moreOpen = false }
         .onChange(of: filter) { _, _ in moreOpen = false }
+        .onChange(of: kindFilter) { _, _ in moreOpen = false }
     }
 
     var body: some View {
@@ -100,7 +100,8 @@ struct StudentsScreen: View {
             return Data(clients: try await clients.get(), timeZone: try await settings.get().timezone)
         }) { (data: Data, reload) in
             let chips = StudentFamilies.groupChips(data.clients)
-            let groups = StudentFamilies.shown(data.clients, filter: filter, groupId: groupId, query: search)
+            let kinds = StudentFamilies.offeredKinds(data.clients)
+            let groups = StudentFamilies.shown(data.clients, filter: filter, groupId: groupId, query: search, kind: kindFilter)
             let shown = groups.flatMap(\.clients)
             let byId = Dictionary(uniqueKeysWithValues: data.clients.map { ($0.playerId, $0) })
             let eligible: Set<String> = Set(selected.compactMap { id -> String? in
@@ -135,7 +136,7 @@ struct StudentsScreen: View {
                 .padding(.horizontal, 17)
                 .padding(.top, 12)
                 searchField
-                chipBar(chips)
+                chipBar(chips, kinds: kinds)
                 Color.clear.frame(height: 0)
                     .background(GeometryReader { anchor in
                         Color.clear.preference(key: MoreCardTopKey.self, value: anchor.frame(in: .named("roster")).maxY)
@@ -182,14 +183,14 @@ struct StudentsScreen: View {
                 .coordinateSpace(name: "roster")
                 .onPreferenceChange(MoreCardTopKey.self) { moreCardTop = $0 }
                 .overlay {
-                    if moreOpen, chips.count > 1 {
+                    if moreOpen {
                         VStack(spacing: 0) {
                             Spacer().frame(height: moreCardTop)
                             HStack(spacing: 0) {
                                 Spacer().frame(width: 160)
                                 VStack(spacing: 0) {
-                                    ForEach(Array(chips.dropFirst()), id: \.id) { extra in
-                                        Button { filter = .all; groupId = extra.id; moreOpen = false } label: {
+                                    ForEach(Array(chips), id: \.id) { extra in
+                                        Button { filter = .all; groupId = extra.id; kindFilter = nil; moreOpen = false } label: {
                                             HStack(spacing: 8) {
                                                 Text(extra.title).font(.subheadline).foregroundStyle(EP.ink)
                                                 Spacer(minLength: 8)
@@ -202,7 +203,7 @@ struct StudentsScreen: View {
                                         .buttonStyle(.plain)
                                         .accessibilityIdentifier("students.more.\(extra.id)")
                                     }
-                                    Button { filter = .lapsed; groupId = nil; moreOpen = false } label: {
+                                    Button { filter = .lapsed; groupId = nil; kindFilter = nil; moreOpen = false } label: {
                                         HStack(spacing: 8) {
                                             Text(StudentFamilies.Filter.lapsed.label).font(.subheadline).foregroundStyle(EP.ink)
                                             Spacer(minLength: 8)

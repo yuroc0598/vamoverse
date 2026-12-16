@@ -103,5 +103,5 @@ enum Features {
     static let assistant = false
     static let draws = false
     static let proPlan = false
-    static let coHosts = false
+    static let coHosts = true
 }

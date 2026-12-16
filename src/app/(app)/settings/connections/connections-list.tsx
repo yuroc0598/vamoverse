@@ -25,7 +25,9 @@ const lastUsedLabel = (at: string | Date | null) => {
   return `Last used ${rel}, ${timeLabel(d)}`
 }
 
-function GrantRow({ grant }: { grant: ConnectGrant }) {
+export interface RevokeNotice { title: string; body: string }
+
+function GrantRow({ grant, onNotice }: { grant: ConnectGrant; onNotice: (notice: RevokeNotice) => void }) {
   const router = useRouter()
   const [error, setError] = useState<string | null>(null)
   const changeLevel = async (level: 'read' | 'write') => {
@@ -40,7 +42,8 @@ function GrantRow({ grant }: { grant: ConnectGrant }) {
   const disconnect = async () => {
     setError(null)
     try {
-      await call('connect.revoke', { clientId: grant.clientId })
+      const result = await call('connect.revoke', { clientId: grant.clientId }) as unknown as { notice?: RevokeNotice | null }
+      if (result?.notice) onNotice(result.notice)
       router.refresh()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Couldn’t disconnect.')
@@ -87,11 +90,17 @@ function AddRow({ client }: { client: ConnectClient }) {
   )
 }
 
-export function ConnectionsList({ grants, clients }: { grants: ConnectGrant[]; clients: ConnectClient[] }) {
+export function ConnectionsList({ grants, clients, initialNotice = null }: { grants: ConnectGrant[]; clients: ConnectClient[]; initialNotice?: RevokeNotice | null }) {
+  const [notice, setNotice] = useState<RevokeNotice | null>(initialNotice)
   return (
     <>
+      {notice && (
+        <p role="status" className="rounded-xl border bg-white p-4 text-sm">
+          <span className="font-medium">{notice.title}</span>{' '}{notice.body}
+        </p>
+      )}
       <ul>
-        {grants.map((g) => <GrantRow key={g.clientId} grant={g} />)}
+        {grants.map((g) => <GrantRow key={g.clientId} grant={g} onNotice={setNotice} />)}
       </ul>
       <h2 className="mt-6 text-sm font-medium">{CONNECTOR_COPY.addTitle}</h2>
       <ul>

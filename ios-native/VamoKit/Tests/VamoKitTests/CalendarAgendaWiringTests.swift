@@ -34,6 +34,20 @@ struct CalendarAgendaWiringTests {
         }
     }
 
+    @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func compactWeekTitlesKeepTwoLinesWithAScaleDownAndDelegateTheTimeRule() {
+        let grid = Self.source("CalendarDayGrid.swift")
+        for token in ["lineLimit(compact ? 2 : 1).minimumScaleFactor(compact ? 0.85 : 1)", "DayGridMetrics.hidesTime(heightMinutes: heightMinutes, hourHeight: Double(GridConstants.weekHourHeight))"] {
+            #expect(grid.contains(token), "\(token)")
+        }
+    }
+
+    @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func shortAvailableBlocksAlwaysShowTheRangeInsteadOfTheWord() {
+        let grid = Self.source("CalendarDayGrid.swift")
+        for token in ["Text(isAvailable ? GridTimeText.shortRange(of: entry, timeZoneId: timeZoneId) : entry.visibleLabel)", "if !compactHidesTime && !isAvailable {"] {
+            #expect(grid.contains(token), "\(token)")
+        }
+    }
+
     @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func theDayGridAndListRowsShowTheServerPayTag() {
         let grid = Self.source("CalendarDayGrid.swift")
         #expect(grid.contains("if let tag = item?.payTag { PayTagView(tag: tag) }"))
@@ -107,7 +121,7 @@ struct CalendarAgendaWiringTests {
 
     @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func theProviderMonthAndListReadInTheProviderZoneProvedByTheServerWithNoPhoneZoneFallback() {
         let views = Self.source("CalendarAgendaViews.swift")
-        for token in ["session.api.run(.calendarDays, DateRangeInput(from: day, to: day))", "CalendarAgenda.agendaInput(today: proof.today, zone: proof.timezone)", "CalendarAgenda.monthInput(date: anchor, zone: proof.timezone)",
+        for token in ["session.api.run(.calendarDays, DateRangeInput(from: day, to: day))", "CalendarAgenda.agendaInput(today: proof.today, zone: proof.timezone, extraDays: key.extraDays)", "CalendarAgenda.monthInput(date: anchor, zone: proof.timezone)",
                       "zone: snapshot.zone", "guard let input else { throw APIError(code: \"client\""] { #expect(views.contains(token), "\(token)") }
         #expect(!views.contains("TimeZone.current") && !views.contains("TimeZone(identifier: \"America") && !views.contains("defaultTimeZone"))
         let home = Self.source("HomeScreen.swift")

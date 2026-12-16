@@ -377,15 +377,15 @@ public enum CalendarAgenda {
         return label(date)
     }
 
-    public static func agenda(_ items: [CalendarListItem], today: String) -> [CalendarAgendaDay] {
+    public static func agenda(_ items: [CalendarListItem], today: String, extraDays: Int = 0) -> [CalendarAgendaDay] {
         var result: [CalendarAgendaDay] = []
-        for offset in 0..<days {
+        for offset in 0..<(days + extraDays) {
             guard let date = CivilDate.add(today, days: offset) else { continue }
             let day = items.filter { $0.date == date }
             if day.isEmpty && offset > 0 { continue }
             result.append(CalendarAgendaDay(date: date, title: title(date, today: today), items: day, emptyToday: day.isEmpty))
         }
-        guard let end = CivilDate.add(today, days: days - 1) else { return result }
+        guard let end = CivilDate.add(today, days: days - 1 + extraDays) else { return result }
         for item in items.filter({ $0.date > end && !$0.isCancelled }).prefix(later) {
             if let last = result.last, last.date == item.date {
                 result[result.count - 1] = CalendarAgendaDay(date: last.date, title: last.title, items: last.items + [item], emptyToday: false)
@@ -398,6 +398,10 @@ public enum CalendarAgenda {
 
     public static func isDashed(_ item: CalendarListItem) -> Bool {
         ["invited", "requested", "waitlisted", "offered", "held"].contains(item.status?.key ?? "")
+    }
+
+    public static func isSingleInvite(_ item: CalendarListItem) -> Bool {
+        item.series == nil && item.status?.key == "invited"
     }
 
     public static func slot(_ color: Int) -> Int {
@@ -419,9 +423,15 @@ public enum CalendarAgenda {
 
     public static func today(zone: String, now: Date = Business.now()) -> String? { civilDate(now, zone: zone) }
 
-    public static func agendaInput(today: String, zone: String) -> CalendarListInput? {
-        guard let end = CivilDate.add(today, days: span - 1) else { return nil }
+    public static func agendaInput(today: String, zone: String, extraDays: Int = 0) -> CalendarListInput? {
+        guard let end = CivilDate.add(today, days: span - 1 + extraDays) else { return nil }
         return CalendarListInput(from: today, to: end, timezone: zone)
+    }
+
+    public static let laterSpan = 21
+
+    public static func canShowLater(extraDays: Int) -> Bool {
+        false
     }
 
     public static func monthStart(_ date: String) -> String { "\(date.prefix(7))-01" }

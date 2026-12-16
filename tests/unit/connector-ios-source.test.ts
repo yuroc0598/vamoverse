@@ -58,6 +58,16 @@ describe('Connector v4 client C1–C18', () => {
     expect(screens).toContain('disconnectedToast')
   })
 
+  it('shows the revoke notice and names externally cut grants (77-4)', () => {
+    expect(screens).toContain('changed(result.notice)')
+    expect(screens).toContain('.accessibilityIdentifier("connect.disconnectNotice")')
+    expect(screens).toContain('.accessibilityIdentifier("connect.reconnect.\\(notice.clientId)")')
+    expect(screens).toContain('ConnectorKnownGrants.save(grants)')
+    expect(screens).toContain('ConnectorKnownGrants.forget(grant.clientId)')
+    expect(kit('ConnectorModels.swift')).toContain('public let notice: ConnectorNotice?')
+    expect(kit('ConnectorCopy.swift')).toContain('public static let reconnect = "Reconnect"')
+  })
+
   it('labels sender-only agent messages after the time', () => {
     expect(inbox).toContain('sentViaLabel(message)')
     expect(inbox).toContain('via.hasPrefix("mcp:")')

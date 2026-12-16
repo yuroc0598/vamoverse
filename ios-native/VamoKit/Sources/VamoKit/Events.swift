@@ -479,7 +479,8 @@ public struct InviteHostInput: Encodable, Sendable {
     public let eventId: String
     public let email: String?
     public let phone: String?
-    public init(eventId: String, email: String? = nil, phone: String? = nil) { self.eventId = eventId; self.email = email; self.phone = phone }
+    public let userId: String?
+    public init(eventId: String, email: String? = nil, phone: String? = nil, userId: String? = nil) { self.eventId = eventId; self.email = email; self.phone = phone; self.userId = userId }
 }
 
 public struct RespondHostInput: Encodable, Sendable {
@@ -489,6 +490,18 @@ public struct RespondHostInput: Encodable, Sendable {
 }
 
 public struct RemoveHostInput: Encodable, Sendable {
+    public let eventId: String
+    public let hostId: String
+    public init(eventId: String, hostId: String) { self.eventId = eventId; self.hostId = hostId }
+}
+
+public struct AllowHostInput: Encodable, Sendable {
+    public let eventId: String
+    public let hostId: String
+    public init(eventId: String, hostId: String) { self.eventId = eventId; self.hostId = hostId }
+}
+
+public struct DenyHostInput: Encodable, Sendable {
     public let eventId: String
     public let hostId: String
     public init(eventId: String, hostId: String) { self.eventId = eventId; self.hostId = hostId }
@@ -558,6 +571,8 @@ extension Command where Input == FindEventsInput, Output == [EventCard] { public
 extension Command where Input == InviteHostInput, Output == EventHostView { public static var eventsInviteHost: Self { .init("events.inviteHost") } }
 extension Command where Input == RespondHostInput, Output == Ignored { public static var eventsRespondHost: Self { .init("events.respondHost") } }
 extension Command where Input == RemoveHostInput, Output == Ignored { public static var eventsRemoveHost: Self { .init("events.removeHost") } }
+extension Command where Input == AllowHostInput, Output == Ignored { public static var eventsAllowHost: Self { .init("events.allowHost") } }
+extension Command where Input == DenyHostInput, Output == Ignored { public static var eventsDenyHost: Self { .init("events.denyHost") } }
 extension Command where Input == SetWaiverInput, Output == Ignored { public static var eventsSetWaiver: Self { .init("events.setWaiver") } }
 extension Command where Input == EventDayInput, Output == EventCancelled { public static var eventsCancelDay: Self { .init("events.cancelDay") } }
 extension Command where Input == CancelEventInput, Output == EventCancelled { public static var eventsCancel: Self { .init("events.cancel") } }

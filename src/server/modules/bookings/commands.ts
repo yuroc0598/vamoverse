@@ -30,7 +30,7 @@ import { addClient, isClientOf, isClientUser } from '../clients/clients'
 import { balanceCheckoutUrl, bookingCheckoutUrl } from './checkout'
 import {
   acceptInvite, admitBooking, answerMove, changeBookingMethod, chargeDayBefore, notifyProvider, changePaidMethod, markNotPaid, approveRequest, cancelBooking, cancelSession, declineInvite, declineInviteSeries, declineRequest, lockSession, markAttendance,
-  markPaidExternally, placeBooking, unmarkPaidExternally, requireBooking, usePrepaidOnBooking, waiveFee, cancelFamilySeries, type Effects,
+  markPaidExternally, placeBooking, unmarkPaidExternally, requireBooking, usePrepaidOnBooking, waiveFee, cancelFamilySeries, noEffects, addEffects, type Effects,
 } from './engine'
 import { bookingPath } from './links'
 import { bookingOrderBalanceUrl, bookingOrderCheckoutUrl } from './orders'
@@ -328,7 +328,7 @@ export const bookingCommands = {
         : 0
       await requireCanTakeBookings(db, booking.providerId, Math.max(booking.priceCents, seriesPrice))
       const series = allInSeries
-      const { confirmed, firstCheckout, doneIds } = await tx(async (t) => {
+      const { confirmed, firstCheckout, doneIds, filled, refundFx } = await tx(async (t) => {
         await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [booking.providerId])
         const ids = series
           ? (await t.query<{ id: string }>(`SELECT b.id FROM bookings b JOIN sessions s ON s.id = b.session_id
@@ -337,10 +337,14 @@ export const bookingCommands = {
         let checkout: string | null = null
         const done: SessionView[] = []
         const doneIds: string[] = []
+        const filled: { id: string; position: number }[] = []
+        const fx = noEffects()
         for (const id of ids) {
           const result = await acceptInvite(t, id, method, series)
+          addEffects(fx, result.effects)
           if (result.booking.status === 'confirmed') { done.push(result.session); doneIds.push(id) }
           else if (!checkout && result.needsPayment) checkout = id
+          else if (result.filledUp) filled.push({ id, position: result.filledUp.position })
         }
         if (series && done.length) {
           const tz = done[0].timezone
@@ -348,12 +352,14 @@ export const bookingCommands = {
           await notifyProvider(t, done[0], 'booking.new', done.length === 1 ? `${booking.playerName} confirmed` : confirmedManyText(booking.playerName, done[0].kind, done, tz, paying),
             done.length === 1 ? `${done[0].title}, ${formatDateTime(done[0].startsAt, tz)}${paying ? ` · ${paying}` : ''}.` : done[0].title)
         }
-        return { confirmed: done.length, firstCheckout: checkout, doneIds }
+        return { confirmed: done.length, firstCheckout: checkout, doneIds, filled, refundFx: fx }
       })
+      await runEffects(db, refundFx)
       const checkoutUrl = firstCheckout ? await bookingCheckoutUrl(db, firstCheckout) : null
       if (series && firstCheckout) await db.query(`UPDATE payments SET accept_series = true WHERE booking_id = $1 AND status = 'pending' AND purpose = 'card_setup'`, [firstCheckout])
       if (confirmed) await runEffects(db, await chargeDayBefore(db, doneIds))
-      return { confirmed, checkoutUrl }
+      if (filled.length && !confirmed) throw fail.conflict('This lesson just filled up', { reason: 'session_full', bookingId: filled[0].id, waitlistPosition: filled[0].position })
+      return { confirmed, checkoutUrl, filledUp: filled.length }
     },
   }),
 

@@ -45,6 +45,15 @@ struct ConnectorPage: View {
     @State private var managing: ConnectorGrant?
     @State private var knownIds: Set<String> = []
     @State private var loaded = false
+    @State private var notices: [DisconnectBanner] = []
+
+    private struct DisconnectBanner: Identifiable, Equatable {
+        let clientId: String
+        let name: String
+        let title: String
+        let body: String
+        var id: String { clientId }
+    }
 
     private var knownAgents: Set<ConnectorAgent> {
         Set(displayGrants.compactMap { match($0).agent })
@@ -126,6 +135,23 @@ struct ConnectorPage: View {
             toasts.success(hit.agent.map(ConnectorCopy.connectedToast) ?? "Assistant connected")
         }
         knownIds = after
+        if capabilities.enabled(.connector) {
+            let remembered = ConnectorKnownGrants.load()
+            for (clientId, name) in remembered where !after.contains(clientId) && !notices.contains(where: { $0.clientId == clientId }) {
+                notices.append(DisconnectBanner(clientId: clientId, name: name, title: ConnectorCopy.disconnectTitle(name), body: ConnectorCopy.disconnectBody(name)))
+            }
+            ConnectorKnownGrants.save(grants)
+        }
+    }
+
+    private func agentForNotice(_ notice: DisconnectBanner) -> (agent: ConnectorAgent, entry: ConnectorClientEntry?)? {
+        if let entry = clients.first(where: { $0.clientId == notice.clientId }), let agent = entry.agent {
+            return (agent, entry)
+        }
+        if let agent = ConnectorAgent.allCases.first(where: { $0.name == notice.name }) {
+            return (agent, entry(for: agent))
+        }
+        return nil
     }
 
     var body: some View {
@@ -137,6 +163,20 @@ struct ConnectorPage: View {
                     Text(ConnectorCopy.intro)
                         .font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                         .padding(.horizontal, 17).padding(.top, 12)
+                    ForEach(notices) { notice in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(notice.title).font(.subheadline.weight(.semibold)).foregroundStyle(CalendarInkStyle())
+                            Text(notice.body).font(.footnote).foregroundStyle(SagePaint.secondaryText)
+                            if let found = agentForNotice(notice) {
+                                Button { stepsFor = found.agent; stepsEntry = found.entry } label: { Text(ConnectorCopy.reconnect) }
+                                    .buttonStyle(.borderless).font(.subheadline.weight(.semibold))
+                                    .accessibilityIdentifier("connect.reconnect.\(notice.clientId)")
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 17).padding(.top, 12)
+                        .accessibilityIdentifier("connect.disconnectNotice")
+                    }
                     Text(ConnectorCopy.connectedSection.uppercased())
                         .font(.system(size: 12.5)).foregroundStyle(SagePaint.secondaryText)
                         .padding(.horizontal, 17).padding(.top, 20)
@@ -196,7 +236,11 @@ struct ConnectorPage: View {
             ConnectorManageView(grant: grant, agent: hit.agent, displayName: hit.name, role: role,
                                 entry: clients.first(where: { $0.clientId == grant.clientId }),
                                 accountName: session.account?.displayName ?? "",
-                                preApproved: grant.isPreApproved) {
+                                preApproved: grant.isPreApproved) { notice in
+                if let notice {
+                    notices.removeAll { $0.clientId == grant.clientId }
+                    notices.append(DisconnectBanner(clientId: grant.clientId, name: match(grant).name, title: notice.title, body: notice.body))
+                }
                 Task { await refresh() }
             }.sagePush()
         }
@@ -417,7 +461,7 @@ private struct ConnectorManageView: View {
     let entry: ConnectorClientEntry?
     let accountName: String
     let preApproved: Bool
-    let changed: () -> Void
+    let changed: (ConnectorNotice?) -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(CapabilitiesStore.self) private var capabilities
@@ -429,7 +473,7 @@ private struct ConnectorManageView: View {
 
     private var connectUrl: String? { entry?.connectUrl }
 
-    init(grant: ConnectorGrant, agent: ConnectorAgent?, displayName: String, role: ConnectorRole, entry: ConnectorClientEntry?, accountName: String, preApproved: Bool, changed: @escaping () -> Void) {
+    init(grant: ConnectorGrant, agent: ConnectorAgent?, displayName: String, role: ConnectorRole, entry: ConnectorClientEntry?, accountName: String, preApproved: Bool, changed: @escaping (ConnectorNotice?) -> Void) {
         self.grant = grant; self.agent = agent; self.displayName = displayName; self.role = role
         self.entry = entry; self.accountName = accountName; self.changed = changed
         self.preApproved = preApproved
@@ -455,7 +499,7 @@ private struct ConnectorManageView: View {
             }
             toasts.success(agent.map(ConnectorCopy.connectedToast) ?? "Assistant connected")
             level = next
-            changed()
+            changed(nil)
             return
         }
         if next == .readWrite, let urlString = connectUrl, let url = URL(string: urlString) {
@@ -470,7 +514,7 @@ private struct ConnectorManageView: View {
             try await session.api.run(.connectUpdateScopes, ConnectorScopesInput(clientId: grant.clientId, scopes: scopes))
         }) != nil else { return }
         level = next
-        changed()
+        changed(nil)
     }
 
     private func revoke() async {
@@ -481,11 +525,14 @@ private struct ConnectorManageView: View {
         }
         busy = true
         defer { busy = false }
-        guard let _: ConnectorRevoked = await perform(session, toasts, { () async throws(APIError) in
+        guard let result: ConnectorRevoked = await perform(session, toasts, { () async throws(APIError) in
             try await session.api.run(.connectRevoke, ConnectorRevokeInput(clientId: grant.clientId))
         }) else { return }
-        toasts.success(agent.map(ConnectorCopy.disconnectedToast) ?? "\(displayName) disconnected")
-        changed()
+        ConnectorKnownGrants.forget(grant.clientId)
+        if result.notice == nil {
+            toasts.success(agent.map(ConnectorCopy.disconnectedToast) ?? "\(displayName) disconnected")
+        }
+        changed(result.notice)
         dismiss()
     }
 
@@ -542,7 +589,7 @@ private struct ConnectorManageView: View {
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(isPresented: $widening) {
             ConnectorAllowView(agent: agent, name: displayName, entry: entry, role: role,
-                               accountName: accountName, allowed: { _ in level = .readWrite; changed() }).sagePush()
+                               accountName: accountName, allowed: { _ in level = .readWrite; changed(nil) }).sagePush()
         }
     }
 }

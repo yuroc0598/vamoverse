@@ -518,7 +518,8 @@
     "hostRole": {
       "creator": "Organizer",
       "cohost": "Co-host",
-      "invited": "Invited to co-host"
+      "invited": "Invited to co-host",
+      "pending": "Pending approval"
     },
     "ineligible": {
       "sign_in_required": "Sign in to sign up. It takes a minute with your mobile number.",

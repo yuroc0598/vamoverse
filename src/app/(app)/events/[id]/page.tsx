@@ -3,7 +3,8 @@ import { notFound } from 'next/navigation'
 import { PageHeader, Section } from '@/components/page'
 import { buttonVariants } from '@/components/ui/button'
 import { ShareButton } from '@/components/share-button'
-import { DIVISION_FORMAT_LABELS, DIVISION_GENDER_LABELS, EVENT_KIND_LABELS, EVENT_NOUNS, EVENT_OPTION_NOUNS, EVENT_STATUS_LABELS, ageRangeLabel, eventDateRange, shortDate } from '@/lib/events-format'
+import { DIVISION_FORMAT_LABELS, DIVISION_GENDER_LABELS, EVENT_KIND_LABELS, EVENT_NOUNS, EVENT_OPTION_NOUNS, EVENT_STATUS_LABELS, HOSTS_COPY, ageRangeLabel, eventDateRange, shortDate } from '@/lib/events-format'
+import { CoHostList, CoHostSearch, type CoHostRow } from '../cohost-shell'
 import { EVENT_COPY, PAY_METHOD_LABELS, formatMoney, levelLimitLabel } from '@/lib/format'
 import { BackLink } from '@/components/back-to-me'
 import { lessonsBack, validLessonsOrigin } from '@/lib/lesson-filters'
@@ -25,7 +26,7 @@ export default async function ManageEventPage({ params, searchParams }: { params
   const upcomingDays = d.days.filter((day) => day.status === 'scheduled' && new Date(day.startsAt) > now)
   const { event: e, permissions: can } = d
   const level = e.level ? levelLimitLabel(e.level.system, e.level.min, e.level.max, e.level.tiers) : null
-  if (d.myRole === 'invited') notFound()
+  if (d.myRole === 'invited' || (d.myRole as string) === 'pending_host_approval') notFound()
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <BackLink href={back.href} label={back.label} />
@@ -45,6 +46,12 @@ export default async function ManageEventPage({ params, searchParams }: { params
           <div key={label} className="rounded-2xl border bg-white p-4"><div className="text-xs text-muted-foreground">{label}</div><div className="text-xl font-bold">{value}</div></div>
         ))}
       </div>
+      <Section title={HOSTS_COPY.title}>
+        <div className="space-y-4">
+          {can.canManageHosts && <CoHostSearch eventId={e.id} />}
+          <CoHostList eventId={e.id} hosts={(d.hosts ?? []) as CoHostRow[]} canManage={can.canManageHosts} />
+        </div>
+      </Section>
       {d.permissions.canViewSignups && (
         <Section title="Sign-ups" description="Message families in the app; phone numbers and emails aren’t shown.">
           <Signups eventId={e.id} optionNoun={EVENT_OPTION_NOUNS[e.kind]} rows={signups} canExport={can.canExport} canMessage={can.canMessage} timeZone={e.timezone} />

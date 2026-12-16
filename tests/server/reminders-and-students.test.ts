@@ -35,7 +35,7 @@ describe('camp sign-ups in Students', () => {
     const coach = await makeProvider()
     const cohost = await makeProvider('Coach Sam')
     const c = await cashCamp(coach)
-    await as(coach)('events.inviteHost', { eventId: c.eventId, email: cohost.email })
+    await as(coach)('events.inviteHost', { eventId: c.eventId, userId: cohost.userId })
     await as(cohost)('events.respondHost', { eventId: c.eventId, accept: true })
     const leo = await makeUser('Leo Kim')
     const signed = await signUp(leo, c)

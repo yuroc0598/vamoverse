@@ -128,8 +128,8 @@ function pendingRow(group: StatusGroup): LedgerRow {
   const whole = status.scope === 'order'
   const amountCents = pay ? -status.amountCents : status.amountCents
   const names = pay || whole ? playersText([...new Set(members.map((m) => first(m.player)))]) : first(lead.player)
-  const title = whole ? `${lead.title.split(' · ')[0]} · ${names}` : `${lead.title} · ${first(lead.player)}`
-  const what = lead.kind === 'registration' ? lead.eventTitle ?? '' : lead.title
+  const title = lead.kind === 'purchase' ? lead.title : whole ? `${lead.title.split(' · ')[0]} · ${names}` : `${lead.title} · ${first(lead.player)}`
+  const what = lead.kind === 'purchase' ? lead.title : lead.kind === 'registration' ? lead.eventTitle ?? '' : lead.title
   const reportedCents = members.reduce((sum, member) => sum + (member.sentCents ?? member.baseCents), 0)
   const label = !pay && status.state === 'sent'
     ? LEDGER_COPY.reportedPaid.replace('{person}', status.person).replace('{amount}', formatMoney(reportedCents))

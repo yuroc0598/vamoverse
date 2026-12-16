@@ -133,11 +133,11 @@ describe('publishing and the public page', () => {
 })
 
 describe('co-hosts (D2, D3)', () => {
-  it('invites by email, the invitee accepts, and gets helper permissions only', async () => {
+  it('invites by user, the invitee accepts, and gets helper permissions only', async () => {
     const { creator, eventId } = await camp()
     const sam = await makeProvider('Sam')
-    const invited = await as(creator)('events.inviteHost', { eventId, email: sam.email })
-    expect(invited).toEqual({ hostId: expect.any(String), userId: null, role: 'cohost', status: 'invited', name: expect.stringMatching(/^s•••@example\.com$/), slug: null })
+    const invited = await as(creator)('events.inviteHost', { eventId, userId: sam.userId })
+    expect(invited).toMatchObject({ hostId: expect.any(String), userId: null, role: 'cohost', status: 'invited', name: `${sam.email![0]}•••@example.com` })
     const asInvitee = await as(sam)('events.get', { eventId })
     expect(asInvitee.myRole).toBe('invited')
     expect(Object.values(asInvitee.permissions).every((v) => v === false)).toBe(true)
@@ -150,7 +150,7 @@ describe('co-hosts (D2, D3)', () => {
     await expect(as(sam)('events.update', { eventId, title: 'Mine' })).rejects.toMatchObject({ details: { reason: 'creator_only' } })
     await expect(as(sam)('events.setWaiver', { eventId, body: 'x' })).rejects.toMatchObject({ details: { reason: 'creator_only' } })
     await expect(as(sam)('events.publish', { eventId })).rejects.toMatchObject({ details: { reason: 'creator_only' } })
-    await expect(as(sam)('events.inviteHost', { eventId, email: 'x@example.com' })).rejects.toMatchObject({ details: { reason: 'creator_only' } })
+    await expect(as(sam)('events.inviteHost', { eventId, phone: '+14155550000' })).rejects.toMatchObject({ details: { reason: 'creator_only' } })
     await expect(as(sam)('events.delete', { eventId })).rejects.toMatchObject({ details: { reason: 'creator_only' } })
     expect(await db.query(`SELECT kind FROM notifications WHERE user_id = $1 AND kind = 'event.host_accepted'`, [creator.userId])).toHaveLength(1)
   })
@@ -173,12 +173,12 @@ describe('co-hosts (D2, D3)', () => {
   it('lets the creator remove a co-host and a co-host leave', async () => {
     const { creator, eventId } = await camp()
     const sam = await makeProvider('Sam')
-    const inv = await as(creator)('events.inviteHost', { eventId, email: sam.email })
+    const inv = await as(creator)('events.inviteHost', { eventId, userId: sam.userId })
     await as(sam)('events.respondHost', { eventId, accept: true })
     await as(creator)('events.removeHost', { eventId, hostId: inv.hostId })
     await expect(as(sam)('events.get', { eventId })).rejects.toMatchObject({ code: 'not_found' })
     const lee = await makeProvider('Lee')
-    await as(creator)('events.inviteHost', { eventId, email: lee.email })
+    await as(creator)('events.inviteHost', { eventId, userId: lee.userId })
     await as(lee)('events.respondHost', { eventId, accept: true })
     await as(lee)('events.leave', { eventId })
     expect((await as(creator)('events.get', { eventId })).hosts.map((h) => h.role)).toEqual(['creator'])
@@ -188,7 +188,7 @@ describe('co-hosts (D2, D3)', () => {
   it('shows the event on a co-hosting coach’s public page and schedule too', async () => {
     const { creator, eventId } = await camp()
     const bo = await makeProvider('Coach Bo')
-    await as(creator)('events.inviteHost', { eventId, email: bo.email })
+    await as(creator)('events.inviteHost', { eventId, userId: bo.userId })
     await as(bo)('events.respondHost', { eventId, accept: true })
     await as(creator)('events.publish', { eventId })
     const slug = (await db.query<{ slug: string }>(`SELECT slug FROM providers WHERE id = $1`, [bo.providerId]))[0].slug
@@ -249,33 +249,28 @@ describe('co-hosts are coaches', () => {
       refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'Whole camp', priceCents: 20000 }],
     } as never)
     const eventId = made.event.id
-    const shape = (email: string) => ({ hostId: expect.any(String), userId: null, role: 'cohost', status: 'invited', name: `${email[0]}•••@example.com`, slug: null })
     const player = await makeUser('Maya Chen')
-    expect(await as(creator)('events.inviteHost', { eventId, email: player.email })).toEqual(shape(player.email!))
+    expect(await as(creator)('events.inviteHost', { eventId, userId: player.userId })).toMatchObject({ userId: null, status: 'invited', name: `${player.email![0]}•••@example.com` })
     await expect(as(player)('events.respondHost', { eventId, accept: true })).rejects.toMatchObject({ details: { reason: 'not_a_coach' } })
     const hidden = await makeProvider('Hidden Coach')
     await as(hidden)('account.update', { findVisibility: 'none' })
-    expect(await as(creator)('events.inviteHost', { eventId, email: hidden.email })).toEqual(shape(hidden.email!))
+    expect(await as(creator)('events.inviteHost', { eventId, userId: hidden.userId })).toMatchObject({ userId: null, status: 'invited', name: `${hidden.email![0]}•••@example.com` })
     expect(await db.query(`SELECT 1 FROM notifications WHERE user_id = $1 AND kind = 'event.host_invited'`, [hidden.userId])).toHaveLength(1)
     const blocker = await makeProvider('Blocking Coach')
     await db.query(`INSERT INTO user_blocks (blocker_user_id, blocked_user_id) VALUES ($1, $2)`, [blocker.userId, creator.userId])
-    expect(await as(creator)('events.inviteHost', { eventId, email: blocker.email })).toEqual(shape(blocker.email!))
-    expect(await as(creator)('events.inviteHost', { eventId, email: 'nobody@example.com' })).toEqual(shape('nobody@example.com'))
+    expect(await as(creator)('events.inviteHost', { eventId, userId: blocker.userId })).toMatchObject({ userId: null, status: 'invited', name: `${blocker.email![0]}•••@example.com` })
+    expect(await as(creator)('events.inviteHost', { eventId, phone: '+14155550199' })).toMatchObject({ userId: null, status: 'invited', name: '+1 •••• 0199' })
     expect(await db.query(`SELECT 1 FROM event_hosts WHERE user_id = $1`, [blocker.userId])).toEqual([])
     expect(await db.query(`SELECT 1 FROM notifications WHERE user_id = $1`, [blocker.userId])).toHaveLength(0)
     const listed = (await as(creator)('events.get', { eventId })).hosts.filter((h) => h.role === 'cohost')
-    const row = (email: string) => listed.find((h) => h.name === `${email[0]}•••@example.com`)
-    expect([row(blocker.email!), row('nobody@example.com')]).toEqual([
-      { ...shape(blocker.email!), hostId: expect.any(String) }, { ...shape('nobody@example.com'), hostId: expect.any(String) },
-    ])
-    for (const email of [blocker.email!, 'nobody@example.com']) {
-      await expect(as(creator)('events.inviteHost', { eventId, email })).rejects.toMatchObject({ code: 'conflict', details: { reason: 'already_host' } })
+    expect(listed.map((h) => h.name).sort()).toEqual([`${blocker.email![0]}•••@example.com`, '+1 •••• 0199', `${hidden.email![0]}•••@example.com`, `${player.email![0]}•••@example.com`].sort())
+    for (const contact of [{ userId: blocker.userId }, { phone: '+14155550199' }] as const) {
+      await expect(as(creator)('events.inviteHost', { eventId, ...contact })).rejects.toMatchObject({ code: 'conflict', details: { reason: 'already_host' } })
     }
     const { attachPendingInvites } = await import('@/server/modules/events/hosts')
     expect(await attachPendingInvites(db, blocker.userId)).toBe(0)
     expect(await db.query(`SELECT 1 FROM event_hosts WHERE user_id = $1`, [blocker.userId])).toEqual([])
     const hiddenPhone = (await db.query<{ phone: string }>(`SELECT phone FROM users WHERE id = $1`, [hidden.userId]))[0].phone
-    expect((await as(creator)('events.inviteHost', { eventId, phone: hiddenPhone })).userId).toBeNull()
     await expect(as(creator)('events.inviteHost', { eventId, phone: hiddenPhone })).rejects.toMatchObject({ details: { reason: 'already_host' } })
     expect(await db.query(`SELECT 1 FROM notifications WHERE user_id = $1 AND kind = 'event.host_invited'`, [hidden.userId])).toHaveLength(1)
   })

@@ -161,17 +161,17 @@ describe('the coach route', () => {
     expect(headerProps(await page(c.userId, { view: 'day', date: other })).today).toBe(`/calendar?view=day&date=${TODAY}&now=1`)
   })
 
-  it('Week: no Today while the shown week contains today; otherwise Today opens Day on today', async () => {
+  it('Week: no Today while the shown week contains today; otherwise Today stays in the current week', async () => {
     const c = await coach()
     expect(headerProps(await page(c.userId, { view: 'week', date: TODAY })).today).toBeNull()
-    expect(headerProps(await page(c.userId, { view: 'week', date: addDays(TODAY, 8) })).today).toBe(`/calendar?view=day&date=${TODAY}&now=1`)
+    expect(headerProps(await page(c.userId, { view: 'week', date: addDays(TODAY, 8) })).today).toBe(`/calendar?view=week&date=${TODAY}`)
   })
 
-  it('Month: no Today in the current month; elsewhere it opens Day on today; List never has it', async () => {
+  it('Month: no Today in the current month; elsewhere it stays in the current month; List scrolls to today', async () => {
     const c = await coach()
     expect(headerProps(await page(c.userId, { view: 'month', date: TODAY })).today).toBeNull()
-    expect(headerProps(await page(c.userId, { view: 'month', date: addDays(TODAY, 35) })).today).toBe(`/calendar?view=day&date=${TODAY}&now=1`)
-    expect(headerProps(await page(c.userId, { view: 'list' })).today).toBeNull()
+    expect(headerProps(await page(c.userId, { view: 'month', date: addDays(TODAY, 35) })).today).toBe(`/calendar?view=month&date=${TODAY}`)
+    expect(headerProps(await page(c.userId, { view: 'list' })).today).toBe('/calendar?view=list&now=1#today')
   })
 
   it('Today keeps the chosen scope; ⋯ is retired (Courts and Time between lessons live in Settings → Coaching), Add items still come from coach.nav', async () => {
@@ -205,7 +205,7 @@ describe('the coach route', () => {
     expect(pc.props.hideToday).toBeUndefined()
     const phtml = renderToStaticMarkup({ ...pc, props: { ...pc.props, after: undefined } } as ReactElement)
     expect(phtml.match(/>Today</g)).toHaveLength(1)
-    expect(phtml).toMatch(/href="\/calendar\?view=day&amp;date=\d{4}-\d{2}-\d{2}&amp;now=1">Today</)
+    expect(phtml).toMatch(/href="\/calendar\?view=month&amp;date=\d{4}-\d{2}-\d{2}">Today</)
     expect(findDeep(playerTree, (el) => el.type === CalendarActions)).toHaveLength(0)
   })
 })

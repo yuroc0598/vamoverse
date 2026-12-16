@@ -23,12 +23,13 @@ export function calendarState(
   return { view, date, who: params.who?.trim() || null }
 }
 
-export function calendarHref({ view, date, who, now }: Partial<CalendarState> & { now?: string }): string {
+export function calendarHref({ view, date, who, now, later }: Partial<CalendarState> & { now?: string; later?: number }): string {
   const query = new URLSearchParams()
   if (view) query.set('view', view)
   if (date) query.set('date', date)
   if (who) query.set('who', who)
   if (now) query.set('now', now)
+  if (later) query.set('later', String(later))
   const text = query.toString()
   return text ? `/calendar?${text}` : '/calendar'
 }

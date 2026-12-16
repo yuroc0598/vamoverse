@@ -74,8 +74,7 @@ describe('cancel this day (rain)', () => {
   it('only cancels camp days of camps you created', async () => {
     const r = await rainyDay()
     const cohost = await makeProvider('Jo Lee')
-    const jo = (await db.query<{ email: string }>(`SELECT email FROM users WHERE id = $1`, [cohost.userId]))[0]
-    await as(r.coach)('events.inviteHost', { eventId: r.eventId, email: jo.email })
+    await as(r.coach)('events.inviteHost', { eventId: r.eventId, userId: cohost.userId })
     await as(cohost)('events.respondHost', { eventId: r.eventId, accept: true })
     await expect(as(cohost)('day.cancelPreview', { date: day })).rejects.toMatchObject({ details: { reason: 'nothing_to_cancel' } })
   })

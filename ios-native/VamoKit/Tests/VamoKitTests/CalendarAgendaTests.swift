@@ -306,8 +306,18 @@ struct CalendarAgendaTests {
         """)
     }
 
-    @Test func aSeriesRidesTheItemThroughDecodeAndScope() {
-        let item = Self.seriesItem("bk_1", date: "2026-12-20", offering: "off_9", booking: "bk_1")
+    @Test func aSingleInviteWithoutASeriesCountsAsASingleInvite() {
+        let single = Self.parse(CalendarListItem.self, """
+        {"id":"bk_9","kind":"lesson","startsAt":"2026-12-25T16:00:00.000Z","endsAt":"2026-12-25T17:00:00.000Z","timezone":"\(Self.la)","date":"2026-12-25","title":"Maya's private lesson","place":"Fremont Tennis Center","whose":{"key":"me","label":"me","color":1},"priceCents":9000,"status":{"key":"invited","label":"Invited"},"link":{"sessionId":null,"eventId":null,"dayId":null,"bookingId":"bk_9","registrationId":null},"series":null}
+        """)
+        #expect(single.series == nil && single.status?.key == "invited")
+        #expect(CalendarAgenda.isSingleInvite(single))
+        #expect(!CalendarAgenda.isSingleInvite(Self.item("solo", date: "2026-12-20")))
+        let series = Self.seriesItem("bk_1", date: "2026-12-20", offering: "off_9", booking: "bk_1")
+        #expect(!CalendarAgenda.isSingleInvite(series))
+    }
+
+    @Test func aSeriesRidesTheItemThroughDecodeAndScope() {        let item = Self.seriesItem("bk_1", date: "2026-12-20", offering: "off_9", booking: "bk_1")
         #expect(item.series?.offeringId == "off_9" && item.series?.firstBookingId == "bk_1" && item.series?.priced == true)
         #expect(item.series?.priceText == "$450 total" && item.series?.count == 5)
         let plain = Self.item("solo", date: "2026-12-20")
@@ -316,8 +326,14 @@ struct CalendarAgendaTests {
         #expect(scope.items.first(where: { $0.id == "bk_1" })?.series?.offeringId == "off_9")
     }
 
-    @Test func anInvitedSeriesRowDecodesWithTitlePlaceStatusAndSeries() {
-        let item = Self.parse(CalendarListItem.self, """
+    @Test func theAcceptResultCarriesAnOptionalFilledUpCount() {
+        let partial = Self.parse(InviteAccepted.self, #"{"confirmed":3,"checkoutUrl":null,"filledUp":2}"#)
+        #expect(partial.confirmed == 3 && partial.filledUp == 2)
+        let clean = Self.parse(InviteAccepted.self, #"{"confirmed":1,"checkoutUrl":null}"#)
+        #expect(clean.confirmed == 1 && clean.filledUp == nil, "old payloads without the additive field still decode")
+    }
+
+    @Test func anInvitedSeriesRowDecodesWithTitlePlaceStatusAndSeries() {        let item = Self.parse(CalendarListItem.self, """
         {"id":"booking:bkg_dab9b4b48fd84677a89137cd45706c0d","kind":"lesson","kindDetail":"private","priceCents":9000,"startsAt":"2026-12-23T04:16:00.000Z","endsAt":"2026-12-23T05:16:00.000Z","timezone":"America/Los_Angeles","zoneNote":null,"date":"2026-12-22","timeText":"8:16 – 9:16 PM","title":"Private lesson","place":null,"who":"Leo · Alex Rivera","whose":{"key":"ply_9403ef5b7b0042bda140711a211905a5","label":"Leo","color":2},"pay":{"key":"not_paid","label":"Not paid"},"payTag":null,"photoUrl":null,"notPaid":null,"status":{"key":"invited","label":"Invited"},"alerts":[],"clash":null,"path":"/b/bkg_dab9b4b48fd84677a89137cd45706c0d","link":{"sessionId":"ses_b18f97966c3c48bd8d9c4e91a17338ec","eventId":null,"dayId":null,"bookingId":"bkg_dab9b4b48fd84677a89137cd45706c0d","registrationId":null},"invitees":[],"isInvite":true,"series":{"count":4,"startDate":"2026-12-22","endDate":"2027-01-12","label":"Tuesdays 8:16–9:16 PM · 4 lessons · Dec 22 – Jan 12","totalPriceCents":36000,"priceText":"$360","firstBookingId":"bkg_dab9b4b48fd84677a89137cd45706c0d","offeringId":"off_527ff4c3472e474791d2f00714ac4a7f"},"whoPhotos":[],"whoTotal":0}
         """)
         #expect(item.title == "Private lesson" && item.status?.key == "invited")

@@ -133,4 +133,11 @@ struct ChatEventDatesWiringTests {
         #expect(inbox.contains("if !result.threads.isEmpty { Section { ForEach(result.threads) { threadRow($0, showsEventDates: false) } } }"), "search results keep the message time")
         #expect(inbox.contains("Section { ForEach(sections.threads) { threadRow($0) } }"), "one ordinary list: ended chats stay in it until Delete or Leave")
     }
+
+    @Test(.enabled(if: ChatEventDatesWiringTests.appSources != nil)) func chatDetailsOpensTheSameCalendarScreenForTheNextOccurrence() {
+        let inbox = Self.source("InboxScreens.swift")
+        for token in ["fullDetailsLink(thread, session: session, coachSide: coachSide, eventDetails: capabilities.enabled(.eventDetails))", "return eventDetails ? .manageSession(id: dayId) : .eventAttendance(eventId: eventId, dayId: dayId)", "return .manageSession(id: sid)", ".registration(id: reg, token: nil)", ".booking(id: booking, token: nil)"] {
+            #expect(inbox.contains(token), "\(token)")
+        }
+    }
 }

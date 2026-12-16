@@ -3590,6 +3590,28 @@
       }
     },
     {
+      "name": "events.allowHost",
+      "access": "user",
+      "mutates": true,
+      "summary": "Allow a waiting co-host: grants access after they accepted your invite (creator only).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "hostId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "eventId",
+          "hostId"
+        ]
+      }
+    },
+    {
       "name": "events.attendance",
       "access": "user",
       "mutates": false,
@@ -4471,6 +4493,28 @@
       }
     },
     {
+      "name": "events.denyHost",
+      "access": "user",
+      "mutates": true,
+      "summary": "Deny a waiting co-host: revokes their invite without granting anything (creator only).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "hostId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "eventId",
+          "hostId"
+        ]
+      }
+    },
+    {
       "name": "events.get",
       "access": "user",
       "mutates": false,
@@ -4566,7 +4610,7 @@
       "name": "events.inviteHost",
       "access": "user",
       "mutates": true,
-      "summary": "Invite a co-host by email or mobile number (creator only). If they have no account yet, the invite waits for them.",
+      "summary": "Invite a co-host by name, @username, or mobile number (creator only). If they have no account yet, the invite waits for them.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4595,6 +4639,12 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "userId": {
+            "type": [
+              "string",
+              "null"
             ]
           }
         },
@@ -10746,7 +10796,7 @@
       "name": "packages.buy",
       "access": "user",
       "mutates": true,
-      "summary": "Buy a package with a pay method: card returns hosted checkout, anything else records the order with that method and activates the pack.",
+      "summary": "Buy a package with a pay method: card returns hosted checkout, anything else records the order with that method and waits for the coach to confirm (credits stay locked until then).",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -10803,6 +10853,42 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {}
+      }
+    },
+    {
+      "name": "packages.markNotReceived",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Not received: cancel a pack paid outside the app and tell the player.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "purchaseId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "purchaseId"
+        ]
+      }
+    },
+    {
+      "name": "packages.markPaid",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Got it: confirm a pack paid outside the app and unlock its credits.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "purchaseId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "purchaseId"
+        ]
       }
     },
     {

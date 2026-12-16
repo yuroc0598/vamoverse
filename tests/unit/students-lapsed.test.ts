@@ -18,10 +18,10 @@ describe('lapsed-student parity (fix #11)', () => {
   })
 
   it('adds the lapsed row last in the More menu with its own filter id', () => {
-    const menuStart = screen.indexOf('if moreOpen, chips.count > 1')
+    const menuStart = screen.indexOf('if moreOpen {')
     const menu = screen.slice(menuStart, menuStart + 4000)
     expect(menu).toContain('.accessibilityIdentifier("students.filter.lapsed")')
-    expect(menu).toContain('filter = .lapsed; groupId = nil; moreOpen = false')
+    expect(menu).toContain('filter = .lapsed; groupId = nil; kindFilter = nil; moreOpen = false')
     expect(menu).toContain('StudentFamilies.Filter.lapsed.label')
     expect(menu.indexOf('students.filter.lapsed')).toBeGreaterThan(menu.indexOf('students.more.'))
     expect(screen).toContain('filter == .lapsed')

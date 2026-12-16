@@ -1,10 +1,12 @@
 import { z } from 'zod'
+import { CONNECTOR_COPY } from '@/lib/format'
 import type { Db } from '../../db'
 import { fail } from '../../errors'
 import { logMcpAudit } from '../../mcp/auth'
 import { approveAssistantConsent } from '../../mcp/oauth/consent'
 import { getOAuthClient, listAssistantGrants } from '../../mcp/oauth/grants'
 import { revokeAssistantGrant } from '../../mcp/oauth/revoke'
+import { familyForClient } from './preapprovals'
 import { checkPreapprovalAllowed, consumePreapproval, matchPreapproval, upsertPreapproval, PREAPPROVAL_TTL_MS, type PreapprovalFamily } from './preapprovals'
 import { ASSISTANT_SCOPES, mcpResourceUrl, normalizeScopes, type AssistantScope } from '../../mcp/oauth/config'
 
@@ -120,8 +122,25 @@ export async function updateConnectScopes(db: Db, userId: string, clientId: stri
   return { grant: { clientId, clientName: row.clientName, scopes, connectedAt: row.connectedAt, lastUsedAt: row.lastUsedAt, state: 'connected' as const } }
 }
 
-export async function revokeConnectGrant(db: Db, userId: string, clientId: string): Promise<{ revoked: boolean }> {
-  return revokeAssistantGrant(db, userId, clientId)
+export interface DisconnectNotice { title: string; body: string }
+
+export async function revokeConnectGrant(db: Db, userId: string, clientId: string): Promise<{ revoked: boolean; notice: DisconnectNotice | null }> {
+  const { revoked } = await revokeAssistantGrant(db, userId, clientId)
+  if (!revoked) return { revoked, notice: null }
+  const name = await connectDisplayName(db, clientId)
+  return { revoked, notice: {
+    title: CONNECTOR_COPY.disconnectedTitle.replace('{name}', name),
+    body: CONNECTOR_COPY.disconnectedBody.replace('{name}', name) } }
+}
+
+/** Display name for the disconnect notice: the registered client name when
+ *  known, else the family name (Claude/ChatGPT/Other), else the raw id. */
+async function connectDisplayName(db: Db, clientId: string): Promise<string> {
+  const client = await getOAuthClient(db, clientId)
+  if (client?.clientName) return client.clientName
+  const family = await familyForClient(db, clientId)
+  const known = family ? listConnectClients().clients.find((c) => c.key === family) : undefined
+  return known?.name ?? clientId
 }
 
 export interface ConnectClient { key: 'claude' | 'chatgpt' | 'other'; name: string; mcpUrl: string; clientId: string | null; connectUrl: string | null }

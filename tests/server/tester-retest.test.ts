@@ -123,7 +123,7 @@ describe('tournament sign-up actions', () => {
     const coach = await makeProvider()
     const cohost = await makeProvider('Coach Sam')
     const t = await camp(coach, 16, 'match')
-    await as(coach)('events.inviteHost', { eventId: t.eventId, email: cohost.email })
+    await as(coach)('events.inviteHost', { eventId: t.eventId, userId: cohost.userId })
     await as(cohost)('events.respondHost', { eventId: t.eventId, accept: true })
     const leo = await makeUser('Leo Kim')
     await signUp(leo, t, null)

@@ -39,7 +39,7 @@ export async function hostingEvents(db: Db, actor: Actor, scope: 'upcoming' | 'p
     `SELECT e.id, h.role FROM events e JOIN event_hosts h ON h.event_id = e.id AND h.user_id = $1 AND h.status = 'accepted'
      WHERE ${where} AND ($2::text IS NULL OR e.kind = $2) ORDER BY (SELECT min(starts_at) FROM event_days d WHERE d.event_id = e.id) ${scope === 'past' ? 'DESC' : 'ASC'} LIMIT 100`, endsParams)
   const invites = await db.query<{ id: string }>(
-    `SELECT e.id FROM events e JOIN event_hosts h ON h.event_id = e.id AND h.user_id = $1 AND h.status = 'invited'
+    `SELECT e.id FROM events e JOIN event_hosts h ON h.event_id = e.id AND h.user_id = $1 AND h.status IN ('invited','pending_host_approval')
      WHERE e.status IN ('draft','published') AND ($2::text IS NULL OR e.kind = $2) ORDER BY h.invited_at DESC, e.id DESC`, [actor.userId, kind])
   const list = await cards(db, rows.map((r) => r.id))
   const events = []

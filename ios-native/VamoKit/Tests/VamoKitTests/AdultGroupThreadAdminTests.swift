@@ -11,6 +11,15 @@ struct AdultGroupThreadAdminTests {
         #expect(admin.admin == true && member.admin == nil, "admin appears only for the admin")
     }
 
+    @Test func theThreadViewDecodesViewerBookingAndRegistrationIds() throws {
+        let full = try decode(#"{"id":"t","title":"G","kind":"offering","viewerBookingId":"bk_7","viewerRegistrationId":null}"#)
+        #expect(full.viewerBookingId == "bk_7" && full.viewerRegistrationId == nil)
+        let camp = try decode(#"{"id":"t","title":"C","kind":"event","viewerBookingId":null,"viewerRegistrationId":"rg_3"}"#)
+        #expect(camp.viewerBookingId == nil && camp.viewerRegistrationId == "rg_3")
+        let legacy = try decode(#"{"id":"t","title":"G","kind":"offering"}"#)
+        #expect(legacy.viewerBookingId == nil && legacy.viewerRegistrationId == nil, "older payloads without the keys still decode")
+    }
+
     @Test func onlyTheAdultAdminOrAServerCoachMaySetThePostingMode() {
         let adultAdmin = Conversation.Thread(id: "t", title: "G", kind: "adult_group", coach: false, mode: "chat", admin: true)
         let adultMember = Conversation.Thread(id: "t", title: "G", kind: "adult_group", coach: false, mode: "chat")

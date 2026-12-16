@@ -17,8 +17,11 @@ describe('Connector C2 row and first-connect toast', () => {
     expect(screens).not.toContain('!before.isEmpty')
   })
 
-  it('posts the disconnect toast through the shared store before popping back', () => {
-    expect(screens).toContain('toasts.success(agent.map(ConnectorCopy.disconnectedToast) ?? "\\(displayName) disconnected")\n        changed()\n        dismiss()')
+  it('shows the server disconnect notice when present, toast only as fallback', () => {
+    expect(screens).toContain('if result.notice == nil {')
+    expect(screens).toContain('toasts.success(agent.map(ConnectorCopy.disconnectedToast) ?? "\\(displayName) disconnected")')
+    expect(screens).toContain('changed(result.notice)')
+    expect(screens).toContain('dismiss()')
     expect(screens).not.toContain('revoked.revoked else { return }')
   })
 })

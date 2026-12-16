@@ -84,9 +84,18 @@ describe('connect.*', () => {
     on()
     const maya = await makeUser('Maya Chen')
     await seedGrant(maya.userId, 'claude', 'Claude')
-    expect(await as(maya)('connect.revoke', { clientId: 'claude' })).toEqual({ revoked: true })
+    expect(await as(maya)('connect.revoke', { clientId: 'claude' })).toEqual({ revoked: true,
+      notice: { title: 'Claude disconnected', body: 'Access revoked — Claude can no longer reach your account.' } })
     expect(await as(maya)('connect.list', {})).toEqual({ grants: [] })
-    expect(await as(maya)('connect.revoke', { clientId: 'claude' })).toEqual({ revoked: false })
+    expect(await as(maya)('connect.revoke', { clientId: 'claude' })).toEqual({ revoked: false, notice: null })
+  })
+
+  it('revoke names an unregistered client by its raw id', async () => {
+    on()
+    const maya = await makeUser('Maya Chen')
+    await seedGrant(maya.userId, 'ghost-9', 'Ghost')
+    expect(await as(maya)('connect.revoke', { clientId: 'ghost-9' })).toEqual({ revoked: true,
+      notice: { title: 'ghost-9 disconnected', body: 'Access revoked — ghost-9 can no longer reach your account.' } })
   })
 
   it('lists the addable agents without hardcoding', async () => {
@@ -140,7 +149,8 @@ describe('connect.*', () => {
     await seedGrant(maya.userId, 'claude', 'Claude', ['read', 'write'])
     const narrowed = await as(maya)('connect.updateScopes', { clientId: 'claude', scopes: ['read'] })
     expect(narrowed.grant.scopes).toEqual(['read'])
-    expect(await as(maya)('connect.revoke', { clientId: 'claude' })).toEqual({ revoked: true })
+    expect(await as(maya)('connect.revoke', { clientId: 'claude' })).toEqual({ revoked: true,
+      notice: { title: 'Claude disconnected', body: 'Access revoked — Claude can no longer reach your account.' } })
     expect(await as(maya)('connect.list', {})).toEqual({ grants: [] })
     await expect(allowConnectGrant(db, maya.userId, 'ghost', ['read']))
       .rejects.toMatchObject({ details: { reason: 'invalid_client' } })
@@ -160,7 +170,7 @@ describe('connect.*', () => {
     const maya = await makeUser('Maya Chen')
     await seedClient('claude', 'Claude')
     await as(maya)('connect.allow', { clientKey: 'claude', scopes: ['read'] })
-    expect(await as(maya)('connect.revoke', { clientId: 'claude' })).toEqual({ revoked: false })
+    expect(await as(maya)('connect.revoke', { clientId: 'claude' })).toEqual({ revoked: false, notice: null })
     expect(await as(maya)('connect.list', {})).toEqual({ grants: [] })
   })
 

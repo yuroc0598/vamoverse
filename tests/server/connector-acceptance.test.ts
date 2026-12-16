@@ -14,7 +14,7 @@ import { mintOAuthToken } from './mcp-oauth-mint'
 // - connect.list {} → { grants: [{ clientId, clientName, scopes, connectedAt, lastUsedAt }] }
 // - connect.updateScopes { clientId, scopes } → { grant }; narrowing immediate,
 //   widening refused with needs_consent (Allow flow again to widen).
-// - connect.revoke { clientId } → { revoked } (grant + tokens + consents at once).
+// - connect.revoke { clientId } → { revoked, notice } (grant + tokens + consents at once; notice carries the disconnect copy when revoked).
 // - Consent is the browser authorize URL (scope hint) + POST /api/assistant/consent.
 // - C9 role copy is client-side (not covered here); per-role enforcement is.
 // - sentVia rides message rows as 'mcp:<clientName>' | null (no new key).
@@ -69,11 +69,12 @@ describe('connector acceptance (C-frames)', () => {
     const b = await mintOAuthToken(maya, 'read write', { name: 'ChatGPT' })
     const src = oauthTokenSource(db)
     const done = (await as(maya)('connect.revoke', { clientId: b.clientId })) as unknown as { revoked: boolean }
-    expect(done).toEqual({ revoked: true })
+    expect(done).toEqual({ revoked: true,
+      notice: { title: 'Test Assistant disconnected', body: 'Access revoked — Test Assistant can no longer reach your account.' } })
     expect(await verifyToken(db, b.token, src)).toBeNull()
     expect(await verifyToken(db, a.token, src)).toMatchObject({ clientId: a.clientId, scopes: ['read'] })
     const again = (await as(maya)('connect.revoke', { clientId: b.clientId })) as unknown as { revoked: boolean }
-    expect(again).toEqual({ revoked: false })
+    expect(again).toEqual({ revoked: false, notice: null })
   })
 
   it('C9/C10: the Allow scope hint never widens the grant', async () => {

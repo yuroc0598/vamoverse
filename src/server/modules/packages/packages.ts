@@ -137,6 +137,26 @@ export async function activatePurchase(db: Db, purchaseId: string): Promise<void
      FROM packages k WHERE pp.id = $1 AND k.id = pp.package_id AND pp.status = 'pending'`, [purchaseId])
 }
 
+export async function cancelPurchase(db: Db, purchaseId: string): Promise<void> {
+  await db.query(`UPDATE package_purchases SET status = 'canceled' WHERE id = $1 AND status = 'pending'`, [purchaseId])
+}
+
+export interface PurchaseDetail extends PackagePurchase {
+  payMethod: 'card' | 'venmo' | 'zelle' | 'cash' | null
+  priceCents: number
+}
+
+export async function getPurchase(db: Db, purchaseId: string): Promise<PurchaseDetail | null> {
+  return maybeOne<PurchaseDetail>(db,
+    `SELECT pp.id, pp.package_id AS "packageId", pp.provider_id AS "providerId", u.display_name AS "providerName",
+       pp.owner_user_id AS "ownerUserId", k.name, pp.kinds, pp.credits_total AS "creditsTotal", pp.credits_used AS "creditsUsed",
+       pp.status, pp.duration_minutes AS "durationMinutes", pp.expires_at AS "expiresAt",
+       pp.pay_method AS "payMethod", k.price_cents AS "priceCents"
+     FROM package_purchases pp JOIN packages k ON k.id = pp.package_id
+       JOIN providers pr ON pr.id = pp.provider_id JOIN users u ON u.id = pr.user_id
+     WHERE pp.id = $1`, [purchaseId])
+}
+
 export interface CreditTarget {
   kind: OfferingKind
   durationMinutes: number | null

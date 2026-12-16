@@ -2,8 +2,10 @@ export type BookingStatus =
   | 'held' | 'invited' | 'requested' | 'confirmed' | 'waitlisted' | 'offered'
   | 'cancelled' | 'late_cancelled' | 'no_show' | 'attended' | 'expired' | 'declined'
 
-export const SEAT_STATUSES: BookingStatus[] = ['held', 'confirmed', 'offered', 'attended', 'no_show']
-// Invited rows hold no seat: an invite counts toward taken only AFTER accept (UX ruling c14c3).
+export const SEAT_STATUSES: BookingStatus[] = ['held', 'invited', 'confirmed', 'offered', 'attended', 'no_show']
+// Invited rows hold a seat: an invite counts toward taken from the moment it is
+// issued (build 77 reverses c14c3), so a late accept re-checks capacity and a
+// full session waitlists instead of overbooking.
 export const OPEN_STATUSES: BookingStatus[] = ['held', 'invited', 'requested', 'confirmed', 'waitlisted', 'offered']
 
 const sqlList = (statuses: readonly string[]) => `(${statuses.map((s) => `'${s}'`).join(',')})`

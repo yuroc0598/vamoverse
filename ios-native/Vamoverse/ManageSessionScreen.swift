@@ -32,6 +32,7 @@ private struct ManageSessionContent: View {
     @State private var alert: String?
     @State private var moving = false
     @State private var confirmingInvite = false
+    @State private var checkingIn = false
 
     private var s: SessionView { data.session }
     private var scheduled: Bool { s.status == "scheduled" }
@@ -66,6 +67,18 @@ private struct ManageSessionContent: View {
                 .buttonStyle(.borderless)
             }
             Section(header: SageHeader("Details")) { SessionDetails(session: s, coach: true) }
+            Section(header: SageHeader("Attendance")) {
+                if s.isCancelled {
+                    checkInLocked(reason: "This session was cancelled.")
+                } else if Business.now() < s.startsAt {
+                    checkInLocked(reason: "Check-in opens \(checkInDayLabel).")
+                } else {
+                    Button { checkingIn = true } label: { Text("Check in").frame(maxWidth: .infinity, minHeight: 44) }
+                        .buttonStyle(EPButtonStyle(role: .secondary))
+                        .accessibilityIdentifier("manage.checkin")
+                }
+            }
+            .sheet(isPresented: $checkingIn) { SessionAttendanceScreen(sessionId: s.id) }
             Section {
                 RosterList(entries: data.roster, timeZone: s.timezone, hidePayActions: s.invitePending, reload: reload)
             } header: { SageCopy {
@@ -111,6 +124,24 @@ private struct ManageSessionContent: View {
         .alert(alert ?? "", isPresented: Binding { alert != nil } set: { if !$0 { alert = nil } }) { Button("OK") {} }
             }
         }
+    }
+
+    @ViewBuilder private func checkInLocked(reason: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Button {} label: { Text("Check in").frame(maxWidth: .infinity, minHeight: 44) }
+                .buttonStyle(EPButtonStyle(role: .secondary))
+                .disabled(true)
+                .accessibilityIdentifier("manage.checkinLocked")
+            Text(reason).font(.subheadline).foregroundStyle(EP.readable)
+        }
+    }
+
+    private var checkInDayLabel: String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "EEE, MMM d"
+        f.timeZone = TimeZone(identifier: s.timezone)
+        return f.string(from: s.startsAt)
     }
 
     private func messagePlayers() async {

@@ -18,12 +18,12 @@ struct CalendarWeekStrip: View {
                 Button { onDate(day) } label: {
                     VStack(spacing: 1) {
                         VStack(spacing: 1) {
-                            Text(letters[index]).font(.caption2)
+                            Text(letters[index]).font(.caption2).lineLimit(1).fixedSize(horizontal: true, vertical: false)
                             Text("\(CivilDate.parse(day)?.day ?? 0)").font(.subheadline.weight(.bold))
                         }
                         .foregroundStyle(chosen ? EP.white : EP.ink)
                         .padding(.horizontal, 6)
-                        .frame(width: 35, height: 34)
+                        .frame(width: 44, height: 34)
                         .background(chosen ? EP.green : Color.clear, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.chipRadius, style: .continuous))
                         Text(hasMarks(day) ? "•" : " ").font(.system(size: 8)).accessibilityHidden(true)
                             .foregroundStyle(EP.ink)

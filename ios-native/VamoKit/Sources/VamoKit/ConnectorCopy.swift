@@ -159,6 +159,10 @@ public enum ConnectorCopy {
 
     public static func disconnectedToast(_ agent: ConnectorAgent) -> String { "\(agent.name) disconnected" }
 
+    public static func disconnectTitle(_ name: String) -> String { "\(name) disconnected" }
+    public static func disconnectBody(_ name: String) -> String { "Access revoked — \(name) can no longer reach your account." }
+    public static let reconnect = "Reconnect"
+
     public static func handoffUrl(_ raw: String, level: ConnectorAccess) -> URL? {
         guard var parts = URLComponents(string: raw) else { return nil }
         var items = parts.queryItems ?? []

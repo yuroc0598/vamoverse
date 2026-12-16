@@ -264,11 +264,14 @@ struct DayGridLayoutTests {
     @Test func pastAvailableOccurrencesAreNotLiveButEverythingElseDraws() {
         let zone = D.zoneId
         let now = D.at("2026-12-07", 12)
-        #expect(!GridLiveness.isLive(kind: .available, start: D.at("2026-12-06", 10), timeZoneId: zone, now: now))
-        #expect(GridLiveness.isLive(kind: .available, start: D.at("2026-12-07", 10), timeZoneId: zone, now: now))
-        #expect(GridLiveness.isLive(kind: .available, start: D.at("2026-12-08", 10), timeZoneId: zone, now: now))
-        #expect(GridLiveness.isLive(kind: .booked, start: D.at("2026-12-06", 10), timeZoneId: zone, now: now))
-        #expect(GridLiveness.isLive(kind: .busy, start: D.at("2026-12-06", 10), timeZoneId: zone, now: now))
-        #expect(GridLiveness.isLive(kind: .occupied, start: D.at("2026-12-06", 10), timeZoneId: zone, now: now))
+        #expect(!GridLiveness.isLive(kind: .available, start: D.at("2026-12-06", 10), end: D.at("2026-12-06", 11), timeZoneId: zone, now: now))
+        #expect(!GridLiveness.isLive(kind: .available, start: D.at("2026-12-07", 10), end: D.at("2026-12-07", 11), timeZoneId: zone, now: now), "10 AM is before the 12:30 cutoff")
+        #expect(GridLiveness.isLive(kind: .available, start: D.at("2026-12-07", 12, 30), end: D.at("2026-12-07", 13, 30), timeZoneId: zone, now: now), "12:30 sits on the rounded-up cutoff")
+        #expect(GridLiveness.isLive(kind: .available, start: D.at("2026-12-07", 15), end: D.at("2026-12-07", 16), timeZoneId: zone, now: now))
+        #expect(GridLiveness.isLive(kind: .available, start: D.at("2026-12-08", 10), end: D.at("2026-12-08", 11), timeZoneId: zone, now: now))
+        #expect(!GridLiveness.isLive(kind: .available, start: D.at("2026-12-08", 10), end: D.at("2026-12-08", 10, 15), timeZoneId: zone, now: now), "a 15-minute cell never hosts a lesson")
+        #expect(GridLiveness.isLive(kind: .booked, start: D.at("2026-12-06", 10), end: D.at("2026-12-06", 11), timeZoneId: zone, now: now))
+        #expect(GridLiveness.isLive(kind: .busy, start: D.at("2026-12-06", 10), end: D.at("2026-12-06", 11), timeZoneId: zone, now: now))
+        #expect(GridLiveness.isLive(kind: .occupied, start: D.at("2026-12-06", 10), end: D.at("2026-12-06", 11), timeZoneId: zone, now: now))
     }
 }

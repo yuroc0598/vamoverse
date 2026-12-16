@@ -122,4 +122,14 @@ struct DayGridMetricsTests {
         #expect(longFrame.height == 2 * DayGridMetrics.defaultHourHeight)
         #expect(longFrame.top == DayGridMetrics(layout: longDay).y(minutes: longDay.entries[0].topMinutes))
     }
+
+    @Test func compactWeekBlocksUnder90MinutesDropTheTimeLine() {
+        let week = 34.0
+        #expect(DayGridMetrics.hidesTime(heightMinutes: 30, hourHeight: week))
+        #expect(DayGridMetrics.hidesTime(heightMinutes: 45, hourHeight: week))
+        #expect(DayGridMetrics.hidesTime(heightMinutes: 60, hourHeight: week))
+        #expect(DayGridMetrics.hidesTime(heightMinutes: 89, hourHeight: week))
+        #expect(!DayGridMetrics.hidesTime(heightMinutes: 120, hourHeight: week))
+        #expect(!DayGridMetrics.hidesTime(heightMinutes: 120, hourHeight: DayGridMetrics.defaultHourHeight))
+    }
 }

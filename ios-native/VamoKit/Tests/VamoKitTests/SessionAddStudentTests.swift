@@ -29,4 +29,19 @@ struct SessionAddStudentTests {
         #expect(!manage.contains("manage.addPlayer.add"))
         #expect(manage.contains("manage.addPlayer.weekly"))
     }
+
+    @Test(.enabled(if: !SessionAddStudentTests.source("ManageSessionScreen.swift").isEmpty)) func groupSessionsAndCampPagesAlwaysShowACheckInAction() {
+        let manage = Self.source("ManageSessionScreen.swift")
+        for token in ["Section(header: SageHeader(\"Attendance\"))", ".accessibilityIdentifier(\"manage.checkin\")", ".accessibilityIdentifier(\"manage.checkinLocked\")", ".sheet(isPresented: $checkingIn) { SessionAttendanceScreen(sessionId: s.id) }"] {
+            #expect(manage.contains(token), "\(token)")
+        }
+        let sheet = Self.source("SessionAttendanceScreen.swift")
+        for token in ["struct SessionAttendanceScreen: View {", ".bookingsAttendance, AttendanceInput(bookingId: write.bookingId, outcome: write.outcome)", ".accessibilityIdentifier(\"session.attendance.save\")"] {
+            #expect(sheet.contains(token), "\(token)")
+        }
+        let events = Self.source("EventScreens.swift")
+        for token in ["AppLink.eventAttendance(eventId: e.id, dayId: day.id)", ".accessibilityIdentifier(\"event.checkin\")", ".accessibilityIdentifier(\"event.checkinLocked\")"] {
+            #expect(events.contains(token), "\(token)")
+        }
+    }
 }

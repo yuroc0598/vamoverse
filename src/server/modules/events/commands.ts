@@ -42,7 +42,7 @@ import {
 } from './registrations'
 import { attendanceFor, listRegistrations, markAttendance, myRegistrations, registrationAccess, registrationDetail, registrationsCsv, remindRegistration, rosterSpots } from './signups'
 import { markRegistrationSent, registrationRefundSent } from './sent'
-import { inviteHost, leaveEvent, removeHost, respondHost } from './hosts'
+import { allowHost, denyHost, inviteHost, leaveEvent, removeHost, respondHost } from './hosts'
 import { eventSchedule, findEvents, hostingEvents, range } from './lists'
 import { businessNow, fixtureBusinessNow } from '../../business-clock'
 import { nextMatchFor, publicName, requireDivision } from './draws'
@@ -234,12 +234,12 @@ export const eventCommands = {
   }),
 
   'events.inviteHost': command({
-    summary: 'Invite a co-host by email or mobile number (creator only). If they have no account yet, the invite waits for them.',
+    summary: 'Invite a co-host by name, @username, or mobile number (creator only). If they have no account yet, the invite waits for them.',
     access: 'user',
     mutates: true,
     assistant: false,
-    input: z.object({ eventId: z.string(), email: z.email().nullish(), phone: z.string().trim().max(32).nullish() })
-      .refine((v) => Boolean(v.email) !== Boolean(v.phone), 'Enter an email or a mobile number'),
+    input: z.object({ eventId: z.string(), email: z.email().nullish(), phone: z.string().trim().max(32).nullish(), userId: z.string().nullish() })
+      .refine((v) => [v.email, v.phone, v.userId].filter(Boolean).length === 1, 'Choose a co-host by name, @username, or phone'),
     run: async ({ actor, db }, input) => {
       const { event } = await requireRole(db, actor, input.eventId, 'creator', 'canManageHosts')
       return tx((t) => inviteHost(t, event, actor.userId, input))
@@ -254,8 +254,9 @@ export const eventCommands = {
     input: z.object({ eventId: z.string(), accept: z.boolean() }),
     run: async ({ actor, db }, { eventId: id, accept }) => {
       const { event } = await requireRole(db, actor, id, 'invitee')
-      await respondHost(db, event, actor.userId, accept)
-      return accept ? detail(db, id, { role: 'cohost', status: 'accepted' }) : { declined: true as const }
+      const status = await respondHost(db, event, actor.userId, accept)
+      if (status === 'declined') return { declined: true as const }
+      return detail(db, id, { role: 'cohost', status })
     },
   }),
 
@@ -269,6 +270,32 @@ export const eventCommands = {
       const { event } = await requireRole(db, actor, id, 'creator', 'canManageHosts')
       await removeHost(db, event, hostId)
       return { removed: true as const }
+    },
+  }),
+
+  'events.allowHost': command({
+    summary: 'Allow a waiting co-host: grants access after they accepted your invite (creator only).',
+    access: 'user',
+    mutates: true,
+    assistant: false,
+    input: z.object({ eventId: z.string(), hostId: z.string() }),
+    run: async ({ actor, db }, { eventId: id, hostId }) => {
+      const { event } = await requireRole(db, actor, id, 'creator', 'canManageHosts')
+      await allowHost(db, event, hostId)
+      return detail(db, id, { role: 'cohost', status: 'accepted' })
+    },
+  }),
+
+  'events.denyHost': command({
+    summary: 'Deny a waiting co-host: revokes their invite without granting anything (creator only).',
+    access: 'user',
+    mutates: true,
+    assistant: false,
+    input: z.object({ eventId: z.string(), hostId: z.string() }),
+    run: async ({ actor, db }, { eventId: id, hostId }) => {
+      const { event } = await requireRole(db, actor, id, 'creator', 'canManageHosts')
+      await denyHost(db, event, hostId)
+      return { declined: true as const }
     },
   }),
 

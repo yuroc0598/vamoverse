@@ -841,6 +841,46 @@ struct AliasCardSheet: View {
     }
 }
 
+struct FilledUpInfo: Sendable, Equatable {
+    let position: Int?
+    let count: Int
+    let refunded: Bool
+}
+
+struct FilledUpSheet: View {
+    let info: FilledUpInfo
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("This lesson just filled up").font(.headline).lineLimit(2)
+            if info.count > 1 {
+                Text("\(info.count) lessons filled before your accept landed. You’re on the waitlist for each.").font(.footnote).foregroundStyle(EP.readable)
+            } else if let position = info.position, position > 0 {
+                Text("You’re #\(position) in line.").font(.footnote).foregroundStyle(EP.readable)
+            } else {
+                Text("You’re on the waitlist.").font(.footnote).foregroundStyle(EP.readable)
+            }
+            if info.refunded {
+                Text("Your payment was refunded in full automatically — no need to contact support.").font(.footnote).foregroundStyle(EP.readable)
+            }
+            Button { dismiss() } label: {
+                Text("Join the waitlist")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Color.white)
+            .background(EP.green, in: RoundedRectangle(cornerRadius: 10))
+            .accessibilityIdentifier("filled.join")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 20)
+        .presentationDetents([.medium])
+    }
+}
+
 private struct UpdateAnswerButtons: View {
     let kind: String?
     let bookingId: String?
@@ -862,6 +902,8 @@ private struct UpdateAnswerButtons: View {
     @State private var declining = false
     @State private var confirmingCancel = false
     @State private var cancelName: String? = nil
+    @State private var filledInfo: FilledUpInfo? = nil
+    @State private var filledShown = false
 
     init(kind: String?, bookingId: String?, first: UpdateAction?, second: UpdateAction?, firstId: String, secondId: String, tall: Bool, canAct: Bool = true, card: Bool = false, inviteState: String? = nil, isOwnInvite: Bool = false, cancelFirstName: String? = nil) {
         self.kind = kind
@@ -956,6 +998,10 @@ private struct UpdateAnswerButtons: View {
                 toasts.success("Done.")
             }
         } catch {
+            if error.reason == "session_full" {
+                await showFilled(bookingId: bookingId, position: error.detailNumber("waitlistPosition"))
+                return
+            }
             session.handle(error)
             if error.reason == "method_required" {
                 navigator.open(.booking(id: bookingId, token: nil), isProvider: session.account?.isProvider ?? false)
@@ -963,6 +1009,14 @@ private struct UpdateAnswerButtons: View {
                 toasts.warn(PackPay.bookingRefusal(error), seconds: 6)
             }
         }
+    }
+
+    private func showFilled(bookingId: String, position: Int?) async {
+        let detail = try? await session.api.run(.bookingsGet, BookingInput(bookingId: bookingId))
+        let refunded = detail?.booking.paymentStatus == "refunded"
+        session.dataChanged()
+        filledInfo = FilledUpInfo(position: position, count: 0, refunded: refunded)
+        filledShown = true
     }
 
     private func runDecline(bookingId: String) async {
@@ -1050,6 +1104,11 @@ private struct UpdateAnswerButtons: View {
                         .checkoutSession($checkoutPage) { _ in }
                 }
                 if canAct { slot(second, second: true, id: secondId) }
+            }
+        }
+        .sheet(isPresented: $filledShown) {
+            if let info = filledInfo {
+                FilledUpSheet(info: info)
             }
         }
         .confirmationDialog("Decline this invite?", isPresented: $declining, titleVisibility: .visible) {
@@ -2119,7 +2178,7 @@ struct ConversationScreen: View {
 
     private func openDetails(_ thread: Conversation.Thread) {
         Task {
-            if let link = await fullDetailsLink(thread, session: session) {
+            if let link = await fullDetailsLink(thread, session: session, coachSide: coachSide, eventDetails: capabilities.enabled(.eventDetails)) {
                 navigator.open(link, isProvider: session.account?.isProvider ?? false)
             } else {
                 showDetails = true
@@ -3270,10 +3329,8 @@ private struct MessageComposer: View, Equatable {
                     .chatFieldLook()
                 Button {
                     requestedSelection = nil
-                    endEditingThen {
-                        send()
-                        focusRequest += 1
-                    }
+                    send()
+                    focusRequest += 1
                 } label: {
                     Text("Send")
                         .font(.subheadline.weight(.semibold))
@@ -3405,13 +3462,26 @@ private struct MessageComposer: View, Equatable {
 /// Full details page for an event/offering thread (76-13): the chat Details row
 /// opens the event/lesson page directly. Nil for other kinds or when the id
 /// cannot be resolved — the caller falls back to the legacy details screens.
-private func fullDetailsLink(_ thread: Conversation.Thread, session: SessionStore) async -> AppLink? {
+private func fullDetailsLink(_ thread: Conversation.Thread, session: SessionStore, coachSide: Bool, eventDetails: Bool) async -> AppLink? {
     guard thread.kind == "event" || thread.kind == "offering",
           let sid = thread.nextOccurrenceSessionId?.trimmingCharacters(in: .whitespacesAndNewlines), !sid.isEmpty,
           let view = try? await session.api.run(.sessionsGet, SessionIdInput(sessionId: sid)) else { return nil }
+    if coachSide {
+        if let eventId = view.eventId {
+            let dayId = view.id.isEmpty ? sid : view.id
+            return eventDetails ? .manageSession(id: dayId) : .eventAttendance(eventId: eventId, dayId: dayId)
+        }
+        return .manageSession(id: sid)
+    }
     if thread.kind == "event" {
+        if let reg = thread.viewerRegistrationId?.trimmingCharacters(in: .whitespacesAndNewlines), !reg.isEmpty {
+            return .registration(id: reg, token: nil)
+        }
         if let eventId = view.eventId { return .event(id: eventId) }
         return nil
+    }
+    if let booking = thread.viewerBookingId?.trimmingCharacters(in: .whitespacesAndNewlines), !booking.isEmpty {
+        return .booking(id: booking, token: nil)
     }
     guard !view.offeringId.isEmpty else { return nil }
     return .offering(id: view.offeringId)

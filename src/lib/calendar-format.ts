@@ -58,6 +58,7 @@ export const CALENDAR_LIST_COPY = {
   paidHitting: 'Paid hitting',
   nothingToday: 'Nothing today.',
   nothingOnDay: 'Nothing on this day.',
+  backToMonth: 'Back to month',
   nothingThisWeek: 'Nothing this week.',
   play: 'I play',
   me: 'Me',
@@ -79,7 +80,10 @@ export const CALENDAR_LIST_COPY = {
   findCoach: 'Find a coach',
   newCoach: 'Add your first lesson time.',
   addFirst: 'Add your first lesson time',
-  rangeTooBig: 'Ask for at most 92 days at a time.',
+  rangeTooBig: 'Ask for at most 366 days at a time.',
+  showLater: 'Show later',
+  accept: 'Accept',
+  decline: 'Decline',
   zone: '{zone}',
 } as const
 

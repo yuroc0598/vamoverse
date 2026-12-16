@@ -51,3 +51,12 @@ describe('profile Add / Requested (280)', () => {
     expect(profile).toContain('.accessibilityIdentifier("player.requestLoading")')
   })
 })
+
+describe('person profile empty intro (77-8)', () => {
+  it('shows a static No-intro line when there is no intro, never child-derived data', () => {
+    expect(profile).toContain('} else {\n                Text("No intro yet")')
+    expect(profile).toContain('.accessibilityIdentifier("player.noIntro")')
+    expect(profile).not.toMatch(/No intro yet.*\\\(/)
+    for (const leak of ['junior', 'family', 'kid', 'guardian']) expect(profile.toLowerCase()).not.toContain(leak)
+  })
+})

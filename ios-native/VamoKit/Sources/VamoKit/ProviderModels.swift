@@ -221,11 +221,12 @@ public struct Client: Decodable, Sendable, Equatable, Identifiable {
     public let nextSession: NextSession
     public let owedCents: Int
     public let groups: [ClientGroup]?
+    public let kinds: [String]?
     public var id: String { playerId }
 
     private enum CodingKeys: String, CodingKey {
         case playerId, playerName, photoUrl, junior, age, upcomingText, contactName, contactUsername, contactUserId, ratingText, area, ntrp, utr, roleLabel, whoText
-        case status, notes, upcoming, lastSessionAt, lastEndedAt, nextSessionAt, owedCents, groups
+        case status, notes, upcoming, lastSessionAt, lastEndedAt, nextSessionAt, owedCents, groups, kinds
     }
 
     public init(from decoder: any Decoder) throws {
@@ -257,6 +258,7 @@ public struct Client: Decodable, Sendable, Equatable, Identifiable {
         }
         owedCents = try c.decode(Int.self, forKey: .owedCents)
         groups = try c.decodeIfPresent([ClientGroup].self, forKey: .groups)
+        kinds = try c.decodeIfPresent([String].self, forKey: .kinds)
     }
 }
 

@@ -24,6 +24,7 @@ export interface ScopeItem {
   status: { key: string; label: string } | null
   clash: string | null
   path: string
+  bookingId?: string | null
   whose: { key: string; label: string; color: number }
 }
 export interface CalendarScope {
@@ -48,7 +49,7 @@ export function scopeOf(list: CalendarListRead, marker: string): CalendarScope {
   const chips = list.chips.map((c) => ({ key: c.key === SCOPE_ALL ? SCOPE_ALL : keys.get(c.key)!, label: c.label, color: c.color, ...(c.key === 'me' ? { photoUrl: (c as { photoUrl?: string | null }).photoUrl ?? null } : {}) }))
   const items = list.items.map((i) => ({
     id: i.id, kind: i.kind, date: i.date, startsAt: new Date(i.startsAt).toISOString(), endsAt: new Date(i.endsAt).toISOString(), title: i.title, place: i.place, who: i.who, zoneNote: i.zoneNote,
-    pay: i.pay, kindDetail: kindDetailOf(i), priceCents: priceOf(i), series: seriesOf(i), photoUrl: (i as { photoUrl?: string | null }).photoUrl ?? null, whoPhotos: (i as { whoPhotos?: string[] | null }).whoPhotos ?? null, whoTotal: (i as { whoTotal?: number | null }).whoTotal ?? null, status: i.status, clash: i.clash, path: i.path, whose: { key: keys.get(i.whose.key)!, label: i.whose.label, color: i.whose.color },
+    pay: i.pay, kindDetail: kindDetailOf(i), priceCents: priceOf(i), bookingId: (i as { link?: { bookingId?: string | null } }).link?.bookingId ?? null, series: seriesOf(i), photoUrl: (i as { photoUrl?: string | null }).photoUrl ?? null, whoPhotos: (i as { whoPhotos?: string[] | null }).whoPhotos ?? null, whoTotal: (i as { whoTotal?: number | null }).whoTotal ?? null, status: i.status, clash: i.clash, path: i.path, whose: { key: keys.get(i.whose.key)!, label: i.whose.label, color: i.whose.color },
   }))
   const signature = `${marker}|${chips.map((c) => `${c.key}:${c.label}`).join('|')}`
   return { today: list.today, signature, chips: chips.length > 1 ? chips : [], items, empty: list.empty }

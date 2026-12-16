@@ -421,6 +421,7 @@ struct CoachCalendarScreen: View {
     @State private var dayDate: String?
     @State private var anchor: String?
     @State private var monthAnchor: String?
+    @State private var monthDay: String?
     @State private var todayStamp = 0
     @State private var menuRequest: CoachMenuRequest?
     @State private var sides = CoachSidesRead.loading
@@ -459,13 +460,17 @@ struct CoachCalendarScreen: View {
     private var gridIdentity: String { "\(tab == .week ? "week" : "day:\(dayDate ?? today)"):\(todayStamp)" }
 
     private func goToday() {
-        // BUILD 70: Today jumps to Day from any view; counts as a user choice (memory keeps Day).
-        let wasMonth = (tab == .month)
-        if tab != .day { selection.wrappedValue = .day }
-        dayDate = today
-        anchor = today
-        todayStamp += 1
-        if wasMonth { monthAnchor = nil }
+        // BUILD 77-14: Today stays in the current view; it never switches views.
+        switch tab {
+        case .list:
+            todayStamp += 1
+        case .day, .week:
+            dayDate = today
+            anchor = today
+            todayStamp += 1
+        case .month:
+            monthAnchor = nil
+        }
     }
 
     private var selection: Binding<CalendarViewTab> {
@@ -474,6 +479,7 @@ struct CoachCalendarScreen: View {
             dayDate = target
             anchor = target
             stored = chosen.rawValue
+            if chosen != .month { monthDay = nil }
             if !chosen.honorsChips { choice.reset() }
         })
     }
@@ -501,12 +507,7 @@ struct CoachCalendarScreen: View {
             case .list:
                 CoachAgendaHost(mode: .list, choice: $choice, monthDate: $monthAnchor, onDate: { _ in }, scrollToken: todayStamp, typeFilter: $typeFilter)
             case .month:
-                CoachAgendaHost(mode: .month, choice: $choice, monthDate: $monthAnchor, onDate: { date in
-                    anchor = date
-                    dayDate = date
-                    choice.reset()
-                    stored = CalendarViewTab.day.rawValue
-                }, onToday: goToday)
+                CoachAgendaHost(mode: .month, choice: $choice, monthDate: $monthAnchor, monthDay: $monthDay, onDate: { _ in }, onToday: goToday)
             case .day, .week:
                 CoachScopeHost(sides: sides, choice: $gridChoice) { projection in
                     CalendarDayGridScreen(date: tab == .week ? CalendarDates.startOfWeek(current) : (dayDate ?? today), view: tab == .week ? .week : .day,
