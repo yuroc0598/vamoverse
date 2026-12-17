@@ -7874,7 +7874,7 @@
       "name": "messages.hide",
       "access": "user",
       "mutates": true,
-      "summary": "Swipe left Delete: hide a 1:1, question or past group from your Chat list, for you only. It comes back when a new message arrives. Groups you’re booked in can’t be hidden (Mute them instead); each row’s swipeLeft says which action it gets.",
+      "summary": "Swipe left Delete: hide any conversation from your Chat list, for you only — 1:1s, questions and groups, active or past. It comes back when a new message arrives in that thread. Hiding never changes your mute or notification setting for it; each row’s swipeLeft says which action it gets.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

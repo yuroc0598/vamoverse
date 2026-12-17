@@ -1142,7 +1142,8 @@
       "allConfirmed": "{name} · {total} booked",
       "booked": "{name} · booked",
       "invited": "Invitation sent to {who} · not confirmed yet",
-      "upcoming": "{total} {lessons}"
+      "upcoming": "{total} {lessons}",
+      "capacityFloor": "{n} players are booked on {date}; the limit can’t go below {n}."
     },
     "moneyFateCopy": {
       "notPaidYet": "Not paid yet",

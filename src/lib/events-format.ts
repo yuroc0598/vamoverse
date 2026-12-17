@@ -5,7 +5,7 @@ export const EVENT_KIND_LABELS: Record<EventKind, string> = { camp: 'Camp', matc
 export const EVENT_NOUNS: Record<EventKind, string> = { camp: 'camp', match: 'tournament' }
 export const EVENT_OPTION_NOUNS: Record<EventKind, string> = { camp: 'group', match: 'division' }
 export const EVENT_STATUS_LABELS = { draft: 'Draft', published: 'Open', cancelled: 'Cancelled', completed: 'Finished' } as const
-export const HOST_ROLE_LABELS = { creator: 'Organizer', cohost: 'Co-host', invited: 'Invited to co-host' } as const
+export const HOST_ROLE_LABELS = { creator: 'Organizer', cohost: 'Co-host', invited: 'Invited to co-host', pending: 'Pending approval' } as const
 
 // 77-3: unknown host statuses render as invited — a pending row must never
 // look like a working co-host, and the manage shell shows zero perms for
