@@ -6,7 +6,7 @@ import { EmeraldPage } from '@/components/emerald/page'
 import { EP, epChip } from '@/components/emerald/styles'
 import { cn } from '@/lib/utils'
 import { ME_TABS_COPY, SESSIONS_COPY as C, formatMoney } from '@/lib/format'
-import { sessionRow, type HubRow } from '@/lib/sessions-hub'
+import { sessionRow, playHubRow, type HubRow } from '@/lib/sessions-hub'
 import { businessNow } from '@/server/business-clock'
 import { requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
@@ -15,7 +15,7 @@ import type { OfferingKind } from '@/lib/format'
 
 type Params = { filter?: string }
 type OfferedRow = { id: string; offeringId: string; title: string; kind: OfferingKind; startsAt: Date; endsAt: Date; timezone: string; totalCents: number; counterpart: string | null; bookingAmountCents: number | null }
-type MineItem = { id: string; sessionId: string; offeringId: string; priceCents: number; session: SessionView }
+type MineItem = { id: string; sessionId: string; offeringId: string; priceCents: number; status: string; session: SessionView }
 
 const FILTERS = ['all', 'offer', 'play'] as const
 type Filter = (typeof FILTERS)[number]
@@ -73,9 +73,7 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
   }
 
   const [mineUp, minePast] = await Promise.all([run('bookings.mine', { scope: 'upcoming' }), run('bookings.mine', { scope: 'past' })])
-  const play = [...(mineUp as MineItem[]), ...(minePast as MineItem[])].map((b) =>
-    sessionRow('play', `play:${b.id}`, b.session.providerName, b.session.kind,
-      { id: b.sessionId, startsAt: b.session.startsAt, endsAt: b.session.endsAt, seatsTaken: 1, timezone: b.session.timezone }, null, b.id, now))
+  const play = [...(mineUp as MineItem[]), ...(minePast as MineItem[])].map((b) => playHubRow(b, now))
 
   const showOffer = filter !== 'play'
   const showPlay = filter !== 'offer'

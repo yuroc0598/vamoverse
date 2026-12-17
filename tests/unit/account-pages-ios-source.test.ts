@@ -8,6 +8,7 @@ const me = read('MeScreen.swift')
 const navigator = read('Navigator.swift')
 const components = read('Components.swift')
 const camera = read('CameraPicker.swift')
+const mypage = read('MyPageScreen.swift')
 const appLink = kit('AppLink.swift')
 const commands = kit('ProviderCommands.swift')
 const fields = kit('AccountFields.swift')
@@ -347,5 +348,17 @@ describe('Native account pages source contract', () => {
     expect(read).toContain('NotificationSwitches(read: read, reads: reads, reload: reload)')
     expect(settings).toContain('ProfileForm(account: account, data: data, reads: reads, reload: reload)')
     expect(settings).not.toMatch(/Loaded\(load:[^}]*reads\.next\(\)\s*\)\s*\}/)
+  })
+
+  it('Loaded is latest-wins and re-issues when nil-stranded', () => {
+    expect(components).toContain('let ticket = issued')
+    expect(components).toContain('guard ticket == issued else { return }')
+    expect(components).toContain('if value == nil, !reissued, !Task.isCancelled')
+    expect(components).not.toContain('guard hidden, value != nil else { return }')
+  })
+
+  it('MyPage header renders outside the load gate', () => {
+    expect(mypage).toContain('band(shareUrl: headerShareUrl)')
+    expect(mypage).toContain('providerSlug = settings.slug')
   })
 })

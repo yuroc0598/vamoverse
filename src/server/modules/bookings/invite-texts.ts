@@ -18,10 +18,10 @@ const first = (name: string) => name.trim().split(/\s+/)[0] || name
 
 const dayLabel = (session: SessionView) => formatDateTime(session.startsAt, session.timezone, { weekday: undefined, hour: undefined, minute: undefined })
 
-async function seriesSessions(db: Db, booking: Booking, status: 'invited' | 'confirmed'): Promise<{ id: string; startsAt: Date }[]> {
+async function seriesSessions(db: Db, booking: Booking, status: 'invited' | 'confirmed'): Promise<{ id: string; startsAt: Date; priceCents: number }[]> {
   if (!booking.offeringId || !booking.playerId) return []
-  return db.query<{ id: string; startsAt: Date }>(
-    `SELECT b.id, s.starts_at AS "startsAt" FROM bookings b JOIN sessions s ON s.id = b.session_id
+  return db.query<{ id: string; startsAt: Date; priceCents: number }>(
+    `SELECT b.id, s.starts_at AS "startsAt", COALESCE(b.price_cents, s.price_cents, 0)::int AS "priceCents" FROM bookings b JOIN sessions s ON s.id = b.session_id
      WHERE b.offering_id = $1 AND b.player_id = $2 AND b.status = $3 AND s.status = 'scheduled' AND s.starts_at > $4::timestamptz ORDER BY s.starts_at, s.created_at, s.id`,
     [booking.offeringId, booking.playerId, status, businessNow()])
 }
@@ -54,7 +54,46 @@ export interface InvitePicker {
   saveCard: { allLabel: string; oneLabel: string } | null
 }
 
-export async function inviteTexts(db: Db, booking: Booking, session: SessionView, labels: { all: string; one: string }): Promise<{ invite: InvitePicker; confirmAll: { count: number; allLabel: string; oneLabel: string } | null }> {
+export interface ConfirmAll {
+  count: number
+  allLabel: string
+  oneLabel: string
+  // Build 82 (#13): exact money for the "Total for N lessons" block.
+  // Series confirm-all charges each session separately, so the card fee is
+  // treated per session (processingFeeCents of each session price) under the
+  // preferred method; non-card methods carry no fee.
+  subtotalCents: number
+  feeCents: number
+  totalCents: number
+  method: PayMethod | null
+  // Even pricing carries the per-lesson total (price + its fee); uneven
+  // series leave unitCents null so the client never guesses an average.
+  even: boolean
+  unitCents: number | null
+  // Per-method series totals (same order as invite.payOptions): switching
+  // methods swaps to that entry's total/fee — never the preferred snapshot
+  // above. even is shared (prices don't vary by method).
+  series: ConfirmAllSeries[]
+}
+
+export interface ConfirmAllSeries {
+  method: PayMethod
+  totalCents: number
+  feeCents: number
+  unitCents: number | null
+  // Mirrored per entry (same value for every method): uneven series carry
+  // no unified each anywhere, so the client never substitutes an average.
+  even: boolean
+}
+
+export function confirmAllTotals(prices: number[], method: PayMethod | null): Pick<ConfirmAll, 'subtotalCents' | 'feeCents' | 'totalCents' | 'even' | 'unitCents'> {
+  const subtotalCents = prices.reduce((a, b) => a + b, 0)
+  const feeCents = method === 'card' ? prices.reduce((a, p) => a + processingFeeCents(p), 0) : 0
+  const even = prices.length > 0 && prices.every((p) => p === prices[0])
+  return { subtotalCents, feeCents, totalCents: subtotalCents + feeCents, even, unitCents: even ? prices[0] + (method === 'card' ? processingFeeCents(prices[0]) : 0) : null }
+}
+
+export async function inviteTexts(db: Db, booking: Booking, session: SessionView, labels: { all: string; one: string }): Promise<{ invite: InvitePicker; confirmAll: ConfirmAll | null }> {
   const weekly = await isWeekly(db, booking.offeringId)
   const invited = await seriesSessions(db, booking, 'invited')
   const n = invited.length
@@ -70,13 +109,20 @@ export async function inviteTexts(db: Db, booking: Booking, session: SessionView
   const payOptions = payOptionsFor(payable(session)).map((o) => (weekly && o.method === 'card' && o.cardTiming === 'at_booking' ? { ...o, cardTiming: 'day_before' as const, timingText: timingFor(o) } : o))
   const hasCard = Boolean(await defaultPaymentMethod(db, booking.bookedByUserId))
   const cardOption = payOptions.some((o) => o.method === 'card' && o.cardTiming !== 'at_booking')
+  const preferred = await lastMethod(db, booking, payOptions)
+  const prices = invited.map((i) => i.priceCents)
+  const totals = confirmAllTotals(prices, preferred)
+  const series: ConfirmAllSeries[] = payOptions.map((o) => {
+    const t = confirmAllTotals(prices, o.method)
+    return { method: o.method, totalCents: t.totalCents, feeCents: t.feeCents, unitCents: t.unitCents, even: t.even }
+  })
   return {
     invite: {
-      payOptions, preferredMethod: await lastMethod(db, booking, payOptions), payTitle: INVITE_COPY.howPay,
+      payOptions, preferredMethod: preferred, payTitle: INVITE_COPY.howPay,
       seriesText: n > 1 ? seriesLine(invited, session.timezone, booking.priceCents) : null,
       saveCard: cardOption && !hasCard ? { allLabel: INVITE_COPY.saveConfirmAll.replace('{n}', String(Math.max(n, 1))), oneLabel: INVITE_COPY.saveConfirmOne.replace('{date}', date) } : null,
     },
-    confirmAll: n > 1 ? { count: n, allLabel: labels.all.replace('{n}', String(n)), oneLabel: labels.one.replace('{date}', date) } : null,
+    confirmAll: n > 1 ? { count: n, allLabel: labels.all.replace('{n}', String(n)), oneLabel: labels.one.replace('{date}', date), ...totals, method: preferred, series } : null,
   }
 }
 

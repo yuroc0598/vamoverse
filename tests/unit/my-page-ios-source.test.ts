@@ -87,7 +87,7 @@ describe('Native player My page source contract', () => {
     expect(screen).toContain('if let key = current, fresh?.key == key, fresh?.startCoaching == true {')
     expect(screen).toContain('let fresh = verdict.flatMap { $0.key == current ? $0 : nil }')
     expect(screen).toContain('.onAppear {\n            verdict = nil\n            visits += 1\n        }')
-    expect(screen).toContain('let key = currentKey\n        return Group {')
+    expect(screen).toContain('let key = currentKey\n        return VStack(spacing: 0) {\n            band(shareUrl: headerShareUrl)')
     expect(screen).toContain('.task(id: key) { await confirm(key) }')
     expect(screen).toContain('if let data = store.visible(for: meScope(session)) {')
   })

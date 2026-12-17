@@ -95,18 +95,22 @@ struct MyPageScreen: View {
     @State private var visits = 0
     @State private var openingSetup: StartCoachingKey?
     @State private var hasLearner = false
+    @State private var providerSlug: String?
 
     private var currentKey: StartCoachingKey? { startCoachingKey(session, visit: visits) }
 
     var body: some View {
         let key = currentKey
-        return Group {
+        return VStack(spacing: 0) {
+            band(shareUrl: headerShareUrl)
+            Group {
             if session.account?.isProvider == true {
                 providerView
             } else if let data = store.visible(for: meScope(session)) {
                 memberView(data.page)
             } else {
                 Color.clear
+            }
             }
         }
         .toolbar(.hidden)
@@ -123,6 +127,13 @@ struct MyPageScreen: View {
                 Color.clear.onAppear { if openingSetup == intended { openingSetup = nil } }
             }
         }
+    }
+
+    private var headerShareUrl: URL? {
+        if session.account?.isProvider == true {
+            return providerSlug.map { session.api.baseURL.appending(path: "p/\($0)") }
+        }
+        return memberShare()
     }
 
     private func band(shareUrl: URL?) -> some View {
@@ -186,7 +197,6 @@ struct MyPageScreen: View {
         let missingCity = (account.city ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let missingIntro = (account.aboutMe ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         return VStack(spacing: 0) {
-            band(shareUrl: memberShare())
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     MyPageIdentity(name: account.displayName, photoUrl: account.photoUrl,
@@ -226,7 +236,6 @@ struct MyPageScreen: View {
         let roleName = publicProvider.roleLabel ?? (settings.offersCoaching ? "Coach" : "Paid hitter")
         let detail = ([roleName] + [level].compactMap { $0 } + [settings.homeArea].compactMap { $0 }).joined(separator: " · ")
         VStack(spacing: 0) {
-            band(shareUrl: session.api.baseURL.appending(path: "p/\(settings.slug)"))
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     MyPageIdentity(name: settings.displayName, photoUrl: account.photoUrl, handle: nil, detail: detail)
@@ -281,6 +290,7 @@ struct MyPageScreen: View {
             }
             .background(scheme == .light ? CalendarPalette.quiet : Color.clear)
         }
+        .onAppear { providerSlug = settings.slug }
     }
 
     @ViewBuilder

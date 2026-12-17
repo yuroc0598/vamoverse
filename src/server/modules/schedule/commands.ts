@@ -330,7 +330,7 @@ export const scheduleCommands = {
   }),
 
   'sessions.offered': command({
-    summary: 'Me → Sessions, I offer: one row per session you provide (title + date), upcoming or past. Each group row carries its session total from the ledger (card takings, outside receipts, sent-back refunds and open receivables; never roster or sticker sums); 1:1 rows (private, paid hitting) carry the counterpart and that booking’s amount instead.',
+    summary: 'Me → Sessions, I offer: one row per session you provide (title + date), upcoming or past. Each group row carries its session total from the ledger (card takings, outside receipts, sent-back refunds and open receivables; never roster or sticker sums); 1:1 rows (private, paid hitting) carry the counterpart and that booking’s amount instead. Rows carry status (scheduled/cancelled/completed) for Cancelled badging; cancelled sessions stay in their time scope.',
     access: 'provider',
     mutates: false,
     input: z.object({ scope: z.enum(['upcoming', 'past']).default('upcoming') }),

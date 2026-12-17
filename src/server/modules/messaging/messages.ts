@@ -48,6 +48,10 @@ export interface Thread {
   eventDates?: EventDateSpan
   lastMessage: string | null
   lastMessageMine: boolean
+  // Build 82 (C#7): @member spans for the preview message, viewer-aware
+  // (same labels/visibility as read). Absent when the preview has no
+  // mentions — old clients ignore the key.
+  mentionSpans?: MentionSpan[]
   photoTiles: ThreadPhotoTile[]
   unread: number
   // Build 72 (4): open action in this thread for the viewer (orange dot).
@@ -403,10 +407,10 @@ export async function listThreads(db: Db, actor: Actor, at?: Date | null, opts?:
        OR (c.kind = 'group' AND (pr.user_id = $1 OR EXISTS (SELECT 1 FROM student_group_members gm JOIN players p ON p.id = gm.player_id
          WHERE gm.group_id = c.group_id AND (p.user_id = $1 OR p.guardian_user_id = $1))))`, [actor.userId])
   for (const t of synced) await syncMembers(db, t.id, t.kind)
-  const rows = await db.query<Omit<Thread, 'title' | 'username' | 'photoUrl' | 'subtitle' | 'swipeLeft' | 'photoTiles'> & { viewerHost: boolean; peerId: string | null; title: string; providerUserId: string | null; coachName: string | null; directName: string | null; otherName: string | null;
+  const rows = await db.query<Omit<Thread, 'title' | 'username' | 'photoUrl' | 'subtitle' | 'swipeLeft' | 'photoTiles' | 'mentionSpans'> & { viewerHost: boolean; lastMessageId: string | null; lastMessageKind: string | null; peerId: string | null; title: string; providerUserId: string | null; coachName: string | null; directName: string | null; otherName: string | null;
     coachUsername: string | null; directUsername: string | null; otherUsername: string | null; coachPhoto: string | null; directPhoto: string | null; otherPhoto: string | null; directUserId: string | null; pairUserA: string | null; pairUserB: string | null }>(
     `SELECT c.id, c.kind, c.provider_id AS "providerId", c.title, c.mode, c.offering_id AS "offeringId", c.event_id AS "eventId", c.session_id AS "sessionId", c.direct_user_id AS "directUserId", c.pair_user_a AS "pairUserA", c.pair_user_b AS "pairUserB",
-       lm.at AS "lastMessageAt", lm.text AS "lastMessage", COALESCE(lm.mine, false) AS "lastMessageMine", ${HOST_SQL('cm.user_id')} AS "viewerHost",
+       lm.at AS "lastMessageAt", lm.text AS "lastMessage", COALESCE(lm.mine, false) AS "lastMessageMine", lm."lastMessageId" AS "lastMessageId", lm."lastMessageKind" AS "lastMessageKind", ${HOST_SQL('cm.user_id')} AS "viewerHost",
        CASE c.kind WHEN 'pair' THEN ou.id WHEN 'direct' THEN CASE WHEN $1 = pr.user_id THEN du.id ELSE pu.id END END AS "peerId",
        pu.display_name AS "coachName", du.display_name AS "directName", pr.user_id AS "providerUserId", ou.display_name AS "otherName",
        pu.username AS "coachUsername", du.username AS "directUsername", ou.username AS "otherUsername",
@@ -420,7 +424,7 @@ export async function listThreads(db: Db, actor: Actor, at?: Date | null, opts?:
      FROM conversation_members cm JOIN conversations c ON c.id = cm.conversation_id
      LEFT JOIN providers pr ON pr.id = c.provider_id LEFT JOIN users pu ON pu.id = pr.user_id LEFT JOIN users du ON du.id = c.direct_user_id
      LEFT JOIN users ou ON c.kind = 'pair' AND ou.id = CASE WHEN c.pair_user_a = $1 THEN c.pair_user_b ELSE c.pair_user_a END
-     LEFT JOIN LATERAL (SELECT CASE WHEN m.kind = 'update' THEN m.title ELSE m.body END AS text, m.created_at AS at, (m.kind = 'text' AND m.sender_user_id = $1) AS mine
+     LEFT JOIN LATERAL (SELECT m.id AS "lastMessageId", m.kind AS "lastMessageKind", CASE WHEN m.kind = 'update' THEN m.title ELSE m.body END AS text, m.created_at AS at, (m.kind = 'text' AND m.sender_user_id = $1) AS mine
        FROM messages m WHERE m.conversation_id = c.id AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')} ORDER BY m.created_at DESC, m.id DESC LIMIT 1) lm ON true
      WHERE cm.user_id = $1 AND cm.left_at IS NULL AND ${opts?.includeArchived ? `(c.archived_at IS NULL OR (c.kind = 'offering' AND c.session_id IS NOT NULL))` : `c.archived_at IS NULL`} AND (c.kind NOT IN ('direct', 'pair') OR EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')}))
        AND ${SHOWN_SQL()}
@@ -451,11 +455,27 @@ export async function listThreads(db: Db, actor: Actor, at?: Date | null, opts?:
     const coach = actor.userId === r.providerUserId
     blockByThread.set(r.id, { canBlock: Boolean(blocks && (coach || !blocks.theirs)), iBlocked: Boolean(blocks?.mine) })
   }))
-  return rows.map(({ viewerHost: _viewerHost, peerId, providerUserId, coachName, directName, otherName, coachUsername, directUsername, otherUsername, coachPhoto, directPhoto, otherPhoto, directUserId: _directUserId, pairUserA: _pairUserA, pairUserB: _pairUserB, ...r }): Thread => ({
+  // Build 82 (C#7): @member spans for text previews, viewer-aware. One
+  // pre-check query gates the per-thread mentionSpansFor calls so threads
+  // without mentions cost nothing beyond it.
+  const previews = rows.filter((r) => !oneToOneKind(r.kind) && r.lastMessageKind === 'text' && r.lastMessageId && r.lastMessage)
+  const previewSpanThreads = previews.length ? new Set((await db.query<{ id: string }>(
+    `SELECT DISTINCT s.conversation_id AS id FROM chat_message_mention_spans s
+     WHERE s.conversation_id = ANY($1::text[]) AND s.message_id = ANY($2::text[])`,
+    [previews.map((r) => r.id), previews.map((r) => r.lastMessageId!)])) .map((r) => r.id)) : new Set<string>()
+  const previewSpans = new Map<string, MentionSpan[]>()
+  await Promise.all(previews.filter((r) => previewSpanThreads.has(r.id)).map(async (r) => {
+    const spans = await mentionSpansFor(db, r.id, actor.userId, r.viewerHost,
+      [{ key: r.id, messageId: r.lastMessageId!, body: r.lastMessage! }])
+    const list = spans.get(r.id)
+    if (list?.length) previewSpans.set(r.id, list)
+  }))
+  return rows.map(({ viewerHost: _viewerHost, lastMessageId: _lastMessageId, lastMessageKind: _lastMessageKind, peerId, providerUserId, coachName, directName, otherName, coachUsername, directUsername, otherUsername, coachPhoto, directPhoto, otherPhoto, directUserId: _directUserId, pairUserA: _pairUserA, pairUserB: _pairUserB, ...r }): Thread => ({
     ...r, title: r.kind === 'pair' ? otherName ?? '' : r.kind !== 'direct' ? r.title : actor.userId === providerUserId ? directName ?? r.title : coachName ?? '',
     username: r.kind === 'pair' ? otherUsername : r.kind !== 'direct' ? null : actor.userId === providerUserId ? directUsername : coachUsername,
     photoUrl: peerId && hidden.has(peerId) ? null : r.kind === 'pair' ? otherPhoto : r.kind !== 'direct' ? null : actor.userId === providerUserId ? directPhoto : coachPhoto,
     photoTiles: tiles.get(r.id) ?? [],
+    ...(previewSpans.has(r.id) ? { mentionSpans: previewSpans.get(r.id)! } : {}),
     ...(eventDates.has(r.id) ? { eventDates: eventDates.get(r.id)! } : {}),
     subtitle: subtitles.get(r.id) ?? null, swipeLeft: 'delete' as const,
     optionId: null,

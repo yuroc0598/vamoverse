@@ -121,51 +121,9 @@ private struct BookingContent: View {
                         .accessibilityIdentifier("booking.movedFrom")
                 }
                 if let ask = detail.moveAsk {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(ask.text)
-                            .font(.subheadline)
-                            .accessibilityIdentifier("booking.moveAsk")
-                        HStack(spacing: 12) {
-                            Button { Task { await answerMove() } } label: { Text(ask.okLabel).frame(maxWidth: .infinity) }
-                                .buttonStyle(EPButtonStyle(role: .primary))
-                                .accessibilityIdentifier("booking.moveOk")
-                            Button { confirmMoveCant = true } label: { Text(ask.cantLabel).frame(maxWidth: .infinity) }
-                                .buttonStyle(EPButtonStyle(role: .secondary))
-                                .accessibilityIdentifier("booking.moveCant")
-                        }
-                    }
-                    .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(SagePaint.infoFill, in: RoundedRectangle(cornerRadius: 12))
-                    .confirmationDialog(SessionCancelCopy.playerTitle(kind: detail.session.kind), isPresented: $confirmMoveCant, titleVisibility: .visible) {
-                        Button(SessionCancelCopy.playerConfirm(kind: detail.session.kind), role: .destructive) { Task { await cancel() } }
-                        Button("Back", role: .cancel) {}
-                    } message: {
-                        Text(cancelSentence)
-                    }
+                    MoveAskCard(ask: ask, kind: detail.session.kind, sentence: cancelSentence, confirmMoveCant: $confirmMoveCant, onAnswer: { await answerMove() }, onCancel: { await cancel() })
                 }
-                Card {
-                    NavigationLink(value: AppLink.provider(slug: detail.session.providerSlug)) {
-                        HStack(spacing: 8) {
-                            Avatar(name: detail.session.providerName, photoUrl: detail.coachPhoto, size: 24)
-                            Text(detail.session.providerName).font(.subheadline).tapTarget()
-                        }
-                    }
-                    Text(detail.session.title).font(.title3.bold())
-                    SessionDetails(session: detail.session, showSeats: false)
-                    if let price = detail.priceText, booking.paymentStatus != "credit" { Text(price).font(.subheadline.weight(.medium)).accessibilityIdentifier("booking.price") }
-                    let lines = BookingPaymentLines.make(detail)
-                    if let paid = lines.paid {
-                        Text(paid).font(.subheadline).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("booking.payment")
-                    }
-                    if let external = lines.external {
-                        Text(external).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
-                            .accessibilityIdentifier("booking.payment")
-                    }
-                    if let credit = lines.credit {
-                        Text(credit).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
-                    }
-                    RefundNotes(direct: detail.refundDirect, sent: detail.refundSent, id: "booking")
-                }
+                ProviderSummaryCard(detail: detail, paymentStatus: booking.paymentStatus)
                 planSection
                 actions
             }
@@ -322,17 +280,43 @@ private struct BookingContent: View {
                     Text(detail.invite?.payTitle ?? Labels.shared.inviteCopy("howPay", fallback: "How will you pay?")).font(.subheadline.weight(.medium))
                     PayOptionPicker(options: invitePay, selection: Binding { method ?? "" } set: { method = $0 })
                     if let chosen {
-                        if chosen.method == "card", chosen.processingFeeCents > 0 {
-                            Text("Card fee \(VamoFormat.money(chosen.processingFeeCents))").font(.caption).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity, alignment: .leading)
+                        if let all = detail.confirmAll, let entry = all.series?.first(where: { $0.method == chosen.method }) {
+                            if entry.feeCents > 0 {
+                                Text("Card fee \(VamoFormat.money(entry.feeCents))").font(.caption).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            if entry.even, let unit = entry.unitCents {
+                                Text("Total for \(all.count) lessons: \(VamoFormat.money(entry.totalCents)), \(VamoFormat.money(unit)) each").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
+                                    .accessibilityIdentifier("booking.offer.total")
+                            } else {
+                                Text("Total for \(all.count) lessons: \(VamoFormat.money(entry.totalCents))").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
+                                    .accessibilityIdentifier("booking.offer.total")
+                            }
+                        } else if detail.confirmAll == nil {
+                            if chosen.method == "card", chosen.processingFeeCents > 0 {
+                                Text("Card fee \(VamoFormat.money(chosen.processingFeeCents))").font(.caption).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            Text("Total \(VamoFormat.money(chosen.totalCents))").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
+                                .accessibilityIdentifier("booking.offer.total")
                         }
-                        Text("Total \(VamoFormat.money(chosen.totalCents))").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
-                            .accessibilityIdentifier("booking.offer.total")
                     }
                 }
             } else if status == "invited", let only = invitePay.first {
-                Text(PayText.fee(only.processingFeeCents)).font(.caption).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity, alignment: .leading)
-                Text("Total \(VamoFormat.money(only.totalCents))").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier("booking.offer.total")
+                if let all = detail.confirmAll, let entry = all.series?.first(where: { $0.method == only.method }) {
+                    if entry.feeCents > 0 {
+                        Text("Card fee \(VamoFormat.money(entry.feeCents))").font(.caption).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    if entry.even, let unit = entry.unitCents {
+                        Text("Total for \(all.count) lessons: \(VamoFormat.money(entry.totalCents)), \(VamoFormat.money(unit)) each").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityIdentifier("booking.offer.total")
+                    } else {
+                        Text("Total for \(all.count) lessons: \(VamoFormat.money(entry.totalCents))").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityIdentifier("booking.offer.total")
+                    }
+                } else if detail.confirmAll == nil {
+                    Text(PayText.fee(only.processingFeeCents)).font(.caption).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity, alignment: .leading)
+                    Text("Total \(VamoFormat.money(only.totalCents))").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("booking.offer.total")
+                }
             }
             if status == "invited", let card = cardOneAtATime {
                 Button { Task { await accept(allInSeries: false) } } label: { Text(card.label).frame(maxWidth: .infinity) }
@@ -631,6 +615,81 @@ private struct BookingContent: View {
             try? await Task.sleep(for: .seconds(2))
         }
         await reload()
+    }
+}
+
+private struct ProviderSummaryCard: View {
+    let detail: BookingDetail
+    let paymentStatus: String
+
+    var body: some View {
+        Card {
+            NavigationLink(value: AppLink.provider(slug: detail.session.providerSlug)) {
+                HStack(spacing: 8) {
+                    Avatar(name: detail.session.providerName, photoUrl: detail.coachPhoto, size: 24)
+                    Text(detail.session.providerName).font(.subheadline).tapTarget()
+                }
+            }
+            Text(detail.session.title).font(.title3.bold())
+            SessionDetails(session: detail.session, showSeats: false, showPrice: false)
+            if let price = detail.priceText, paymentStatus != "credit" { Text(price).font(.subheadline.weight(.medium)).accessibilityIdentifier("booking.price") }
+            let lines = BookingPaymentLines.make(detail)
+            if let paid = lines.paid {
+                Text(paid).font(.subheadline).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("booking.payment")
+            }
+            if let external = lines.external {
+                Text(external).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                    .accessibilityIdentifier("booking.payment")
+            }
+            if let credit = lines.credit {
+                Text(credit).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+            }
+            RefundNotes(direct: detail.refundDirect, sent: detail.refundSent, id: "booking")
+        }
+    }
+}
+
+private struct MoveAskCard: View {
+    let ask: BookingDetail.MoveAsk
+    let kind: String
+    let sentence: String
+    @Binding var confirmMoveCant: Bool
+    let onAnswer: @MainActor () async -> Void
+    let onCancel: @MainActor () async -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(ask.text)
+                .font(.subheadline)
+                .accessibilityIdentifier("booking.moveAsk")
+            HStack(spacing: 12) {
+                Button { Task { await onAnswer() } } label: { Text(ask.okLabel).frame(maxWidth: .infinity) }
+                    .buttonStyle(EPButtonStyle(role: .primary))
+                    .accessibilityIdentifier("booking.moveOk")
+                Button { confirmMoveCant = true } label: { Text(ask.cantLabel).frame(maxWidth: .infinity) }
+                    .buttonStyle(EPButtonStyle(role: .secondary))
+                    .accessibilityIdentifier("booking.moveCant")
+            }
+        }
+        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+        .background(SagePaint.infoFill, in: RoundedRectangle(cornerRadius: 12))
+        .modifier(MoveCancelDialog(presented: $confirmMoveCant, kind: kind, sentence: sentence, onConfirm: onCancel))
+    }
+}
+
+private struct MoveCancelDialog: ViewModifier {
+    @Binding var presented: Bool
+    let kind: String
+    let sentence: String
+    let onConfirm: @MainActor () async -> Void
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog(SessionCancelCopy.playerTitle(kind: kind), isPresented: $presented, titleVisibility: .visible) {
+            Button(SessionCancelCopy.playerConfirm(kind: kind), role: .destructive) { Task { await onConfirm() } }
+            Button("Back", role: .cancel) {}
+        } message: {
+            Text(sentence)
+        }
     }
 }
 

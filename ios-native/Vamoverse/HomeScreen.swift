@@ -20,6 +20,8 @@ struct HomeScreen: View {
     @State private var typeFilter = CalendarTypeFilter.all
     @State private var tab = CalendarViewTab.list
     @State private var anchor: String?
+    @State private var extraDays = 0
+    @State private var loadingMore = false
 
     var body: some View {
         Loaded(load: load) { data, reload in
@@ -37,7 +39,10 @@ struct HomeScreen: View {
                     EPGreenRegion { AgendaChipBar(scope: scope, choice: $choice, typeFilter: $typeFilter) }
                     EPSheet {
                         List {
-                            AgendaSections(scope: scope, selected: selected, zone: data.zone, notes: notes(data), typeFilter: typeFilter)
+                            AgendaSections(scope: scope, selected: selected, zone: data.zone, notes: notes(data), typeFilter: typeFilter,
+                                           showLater: showLater(scope: scope, today: data.agenda.today, extraDays: extraDays), loadingMore: loadingMore,
+                                           onShowLater: { extraDays += CalendarAgenda.laterSpan; loadingMore = true; Task { @MainActor in await reload(); loadingMore = false } },
+                                           extraDays: extraDays, through: windowEnd(today: data.agenda.today, extraDays: extraDays))
                 let shown = CalendarAgenda.shownLinks(items: scope.items, today: scope.today)
                 let outsideInvites = data.bookings.filter { $0.inviteGroup != nil && !shown.bookings.contains($0.booking.id) }
                 if !outsideInvites.isEmpty {
@@ -134,9 +139,19 @@ struct HomeScreen: View {
         return CalendarAgenda.notes(items: data.agenda.items, nextMatches: matches, invites: invites)
     }
 
+    private func windowEnd(today: String, extraDays: Int) -> String? {
+        CivilDate.add(today, days: CalendarAgenda.days - 1 + extraDays)
+    }
+
+    private func showLater(scope: CalendarAgendaScope, today: String, extraDays: Int) -> Bool {
+        guard let end = windowEnd(today: today, extraDays: extraDays) else { return false }
+        return CalendarAgenda.canShowLater(through: end, today: today)
+            && scope.items.contains(where: { $0.date > end && !$0.isCancelled })
+    }
+
     private func load() async throws(APIError) -> Data {
         let zone = TimeZone.current.identifier
-        guard let today = CalendarAgenda.today(zone: zone), let input = CalendarAgenda.agendaInput(today: today, zone: zone) else {
+        guard let today = CalendarAgenda.today(zone: zone), let input = CalendarAgenda.agendaInput(today: today, zone: zone, extraDays: extraDays) else {
             throw APIError(code: "client", message: "Can’t read this device’s time zone.", status: 0)
         }
         async let agenda = session.api.run(.calendarList, input)

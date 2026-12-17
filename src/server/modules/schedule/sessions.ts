@@ -449,6 +449,10 @@ export interface OfferedSession {
   startsAt: Date
   endsAt: Date
   timezone: string
+  // Build 82 (#12-offer): exact session status for offer-row Cancelled
+  // badging (scheduled/cancelled/completed). Cancelled sessions stay in
+  // their time scope with totals from the ledger — never hidden.
+  status: 'scheduled' | 'cancelled' | 'completed'
   // Build 81 (CTO): the session's takings from authoritative accounting
   // (sessionTotals). Group rows carry the session total; 1:1 rows (private,
   // hitting) carry the counterpart and that booking's amount instead.
@@ -465,10 +469,10 @@ export async function offeredSessions(db: Db, providerId: string, scope: 'upcomi
   // Business clock, not DB wall time: matches bookings.mine so provider and
   // player scopes agree under the fixture clock too.
   const now = businessNow()
-  const rows = await db.query<{ id: string; offeringId: string; title: string; kind: OfferingKind; startsAt: Date; endsAt: Date; timezone: string }>(
-    `SELECT s.id, s.offering_id AS "offeringId", o.title, o.kind, s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone
+  const rows = await db.query<{ id: string; offeringId: string; title: string; kind: OfferingKind; startsAt: Date; endsAt: Date; timezone: string; status: 'scheduled' | 'cancelled' | 'completed' }>(
+    `SELECT s.id, s.offering_id AS "offeringId", o.title, o.kind, s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone, s.status
      FROM sessions s JOIN offerings o ON o.id = s.offering_id
-     WHERE s.provider_id = $1 AND s.status <> 'cancelled'
+     WHERE s.provider_id = $1
        AND ${scope === 'upcoming' ? `s.ends_at > $2::timestamptz` : `s.ends_at <= $2::timestamptz`}
      ORDER BY s.starts_at ${scope === 'upcoming' ? 'ASC' : 'DESC'}, s.id ${scope === 'upcoming' ? 'ASC' : 'DESC'} LIMIT 100`, [providerId, now])
   const totals = await sessionTotals(db, providerId, rows.map((r) => r.id))
@@ -483,7 +487,7 @@ export async function offeredSessions(db: Db, providerId: string, scope: 'upcomi
     const one = r.kind === 'private' || r.kind === 'hitting' ? bySession.get(r.id) ?? null : null
     return {
       id: r.id, offeringId: r.offeringId, title: r.title, kind: r.kind,
-      startsAt: r.startsAt, endsAt: r.endsAt, timezone: r.timezone,
+      startsAt: r.startsAt, endsAt: r.endsAt, timezone: r.timezone, status: r.status,
       totalCents: totals.get(r.id) ?? 0,
       counterpart: one?.name ?? null,
       bookingAmountCents: one ? (amounts.get(one.bookingId) ?? 0) : null,

@@ -13,10 +13,8 @@ struct AgendaChipBar: View {
             let selected = choice.selected(in: scope)
             if let typeFilter {
                 HStack(spacing: 8) {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        AgendaFlow {
-                            chipButtons(selected: selected)
-                        }
+                    AgendaFlow {
+                        chipButtons(selected: selected)
                     }
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("calendar.chips")
@@ -644,12 +642,24 @@ struct SeriesPaySheet: View {
 struct SeriesPendingRow: View {
     let item: CalendarListItem
     let zone: String
+    @Environment(Navigator.self) private var navigator
+    @Environment(SessionStore.self) private var session
 
     private var sub: String {
         [item.place, item.who].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     var body: some View {
+        if let route = item.route {
+            Button { navigator.open(route, isProvider: session.account?.isProvider ?? false) } label: { content }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("calendar.agenda.pending.\(item.id)")
+        } else {
+            content.accessibilityIdentifier("calendar.agenda.pending.\(item.id)")
+        }
+    }
+
+    private var content: some View {
         HStack(alignment: .top, spacing: AgendaLook.epColumnGap) {
             Text(CalendarAgenda.clock(item.startsAt, zone: zone)).font(.footnote.weight(.bold)).lineLimit(1).fixedSize(horizontal: true, vertical: false)
                 .frame(minWidth: AgendaLook.epTimeColumn, alignment: .leading)
@@ -657,6 +667,7 @@ struct SeriesPendingRow: View {
                 HStack(spacing: 6) {
                     Text(item.title).font(.footnote.weight(.bold)).lineLimit(1).truncationMode(.tail)
                     Text("Pending").font(.footnote.weight(.bold)).foregroundStyle(EP.readable).fixedSize(horizontal: true, vertical: false)
+                    Text("Reply in To do").font(.caption).foregroundStyle(EP.readable).fixedSize(horizontal: true, vertical: false)
                 }
                 if !sub.isEmpty { Text(sub).font(.footnote).foregroundStyle(EP.readable).lineLimit(1).truncationMode(.tail) }
             }
@@ -666,7 +677,6 @@ struct SeriesPendingRow: View {
         .opacity(0.6)
         .agendaRowSurface(slot: CalendarAgenda.slot(item.whose.color), dashed: true, cancelled: false, bar: KindStyle.typeColor(item.kind))
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("calendar.agenda.pending.\(item.id)")
     }
 }
 

@@ -160,6 +160,20 @@ public struct BookingDetail: Decodable, Sendable, Equatable {
         public let count: Int
         public let allLabel: String
         public let oneLabel: String
+        public let subtotalCents: Int?
+        public let feeCents: Int?
+        public let totalCents: Int?
+        public let method: PayMethod?
+        public let even: Bool?
+        public let unitCents: Int?
+        public struct Series: Decodable, Sendable, Equatable {
+            public let method: PayMethod
+            public let totalCents: Int
+            public let feeCents: Int
+            public let unitCents: Int?
+            public let even: Bool
+        }
+        public let series: [Series]?
     }
 
     public let confirmAll: ConfirmAll?

@@ -71,7 +71,7 @@ struct DayGridMetricsTests {
         let metrics = DayGridMetrics(layout: day)
         let formatter = ISO8601DateFormatter()
         let morning = formatter.date(from: "2026-06-10T00:00:00Z") ?? Date(timeIntervalSince1970: 0)
-        let empty = metrics.emptySlots(entries: day.entries, now: morning)
+        let empty = metrics.emptySlots(entries: day.entries, now: morning, timeZoneId: "America/Los_Angeles")
         let starts = Set(empty.map { $0.start })
         let covered = [formatter.date(from: "2026-06-10T17:00:00Z"), formatter.date(from: "2026-06-10T18:00:00Z")].compactMap { $0 }
         let free = [formatter.date(from: "2026-06-10T16:00:00Z"), formatter.date(from: "2026-06-10T19:00:00Z")].compactMap { $0 }
@@ -83,19 +83,20 @@ struct DayGridMetricsTests {
         #expect(wellFormed == [Bool](repeating: true, count: empty.count))
     }
 
-    @Test func aSlotThatHasAlreadyEndedIsNeverOfferedAndTheCurrentSlotIsStillOffered() throws {
+    @Test func aSlotThatHasAlreadyEndedIsNeverOfferedAndBookingFollowsTheStartCutoff() throws {
         let day = try layout("2026-06-10", zone: "America/Los_Angeles")
         let metrics = DayGridMetrics(layout: day)
         let formatter = ISO8601DateFormatter()
         let midSlot = formatter.date(from: "2026-06-10T18:30:00Z") ?? Date(timeIntervalSince1970: 0)
-        let empty = metrics.emptySlots(entries: day.entries, now: midSlot)
-        let endsAfterNow = empty.map { $0.end > midSlot }
-        let startsAfterEndOfNow = !endsAfterNow.contains(false)
+        let cutoff = GridLiveness.cutoff(after: midSlot, timeZoneId: "America/Los_Angeles")
+        let empty = metrics.emptySlots(entries: day.entries, now: midSlot, timeZoneId: "America/Los_Angeles")
+        let startsAtOrAfterCutoff = !empty.map { $0.start >= cutoff }.contains(false)
         let hasCurrent = empty.contains { $0.start <= midSlot && midSlot < $0.end }
-        let afterTheDay = metrics.emptySlots(entries: day.entries, now: day.dayEnd)
-        #expect(startsAfterEndOfNow && hasCurrent)
+        let afterTheDay = metrics.emptySlots(entries: day.entries, now: day.dayEnd, timeZoneId: "America/Los_Angeles")
+        #expect(startsAtOrAfterCutoff && !hasCurrent)
         #expect(afterTheDay.isEmpty)
     }
+
 
     @Test func aBusyBlockThatOnlyTouchesASlotEdgeDoesNotCoverIt() throws {
         let touching = [block("edge", "2026-06-10T16:00:00Z", "2026-06-10T17:00:00Z")]
@@ -103,7 +104,7 @@ struct DayGridMetricsTests {
         let metrics = DayGridMetrics(layout: day)
         let formatter = ISO8601DateFormatter()
         let before = formatter.date(from: "2026-06-09T00:00:00Z") ?? Date(timeIntervalSince1970: 0)
-        let empty = metrics.emptySlots(entries: day.entries, now: before)
+        let empty = metrics.emptySlots(entries: day.entries, now: before, timeZoneId: "America/Los_Angeles")
         let nextHour = formatter.date(from: "2026-06-10T17:00:00Z") ?? Date(timeIntervalSince1970: 0)
         let thatHour = formatter.date(from: "2026-06-10T16:00:00Z") ?? Date(timeIntervalSince1970: 0)
         let starts = Set(empty.map { $0.start })

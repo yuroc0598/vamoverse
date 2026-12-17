@@ -13,6 +13,8 @@ struct Loaded<T: Sendable, Content: View>: View {
     @State private var value: T?
     @State private var error: APIError?
     @State private var hidden = false
+    @State private var issued = 0
+    @State private var reissued = false
     @Environment(SessionStore.self) private var session
     @Environment(\.scenePhase) private var scenePhase
 
@@ -38,7 +40,7 @@ struct Loaded<T: Sendable, Content: View>: View {
         .task { await reload() }
         .onDisappear { hidden = true }
         .onAppear {
-            guard hidden, value != nil else { return }
+            guard hidden else { return }
             hidden = false
             Task { await reload() }
         }
@@ -48,11 +50,22 @@ struct Loaded<T: Sendable, Content: View>: View {
 
     @MainActor
     private func reload() async {
+        issued += 1
+        let ticket = issued
         do {
-            value = try await load()
+            let fresh = try await load()
+            guard ticket == issued else { return }
+            value = fresh
             error = nil
+            reissued = false
         } catch {
-            if error.isSuperseded { return }
+            if error.isSuperseded {
+                if value == nil, !reissued, !Task.isCancelled {
+                    reissued = true
+                    Task { await reload() }
+                }
+                return
+            }
             session.handle(error)
             if value == nil { self.error = error }
         }
@@ -327,6 +340,7 @@ struct SessionDetails: View {
     let session: SessionView
     var showSeats = true
     var coach = false
+    var showPrice = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -345,10 +359,12 @@ struct SessionDetails: View {
                     }
                 }
             }
-            row("dollarsign.circle") {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(VamoFormat.priceLabel(cents: session.priceCents, methods: session.methods))
-                    if !priceNotes.isEmpty { Text(priceNotes).foregroundStyle(SagePaint.secondaryText) }
+            if showPrice {
+                row("dollarsign.circle") {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(VamoFormat.priceLabel(cents: session.priceCents, methods: session.methods))
+                        if !priceNotes.isEmpty { Text(priceNotes).foregroundStyle(SagePaint.secondaryText) }
+                    }
                 }
             }
             row("person.2") {
