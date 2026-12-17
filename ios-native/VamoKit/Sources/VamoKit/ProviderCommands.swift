@@ -556,6 +556,7 @@ public struct LessonItem: Decodable, Sendable, Equatable, Identifiable {
     public let cancelLine: String?
     public let lessonType: String?
     public let startYear: Int?
+    public let hasIncome: Bool?
     public var shownTitle: String { displayTitle ?? title }
     public var shownCancel: String { cancelLine ?? cancelText }
     public var isEvent: Bool { type == "event" }
@@ -564,6 +565,7 @@ public struct LessonItem: Decodable, Sendable, Equatable, Identifiable {
 public struct AllOfferings: Decodable, Sendable, Equatable {
     public let current: [LessonItem]
     public let past: [LessonItem]
+    public init(current: [LessonItem], past: [LessonItem]) { self.current = current; self.past = past }
 }
 
 public struct DeleteAccountInput: Encodable, Sendable {

@@ -440,3 +440,53 @@ export async function removeSeries(db: Db, providerId: string, sessionId: string
   await db.query(`UPDATE offerings SET repeat_weekdays = NULL, updated_at = now() WHERE id = $1`, [current.offeringId])
   return { offeringId: current.offeringId, cancelledIds: future.map((f) => f.id) }
 }
+
+export interface OfferedSession {
+  id: string
+  offeringId: string
+  title: string
+  kind: OfferingKind
+  startsAt: Date
+  endsAt: Date
+  timezone: string
+  // Build 81 (CTO): the session's takings from authoritative accounting
+  // (sessionTotals). Group rows carry the session total; 1:1 rows (private,
+  // hitting) carry the counterpart and that booking's amount instead.
+  totalCents: number
+  counterpart: string | null
+  bookingAmountCents: number | null
+}
+
+// Build 81 (CTO): Me → Sessions, I offer — one row per session the provider
+// provides (title + date), upcoming or past. Totals come from the ledger,
+// never roster or sticker sums.
+export async function offeredSessions(db: Db, providerId: string, scope: 'upcoming' | 'past'): Promise<OfferedSession[]> {
+  const { sessionTotals, bookingTotals } = await import('../payments/session-totals')
+  // Business clock, not DB wall time: matches bookings.mine so provider and
+  // player scopes agree under the fixture clock too.
+  const now = businessNow()
+  const rows = await db.query<{ id: string; offeringId: string; title: string; kind: OfferingKind; startsAt: Date; endsAt: Date; timezone: string }>(
+    `SELECT s.id, s.offering_id AS "offeringId", o.title, o.kind, s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone
+     FROM sessions s JOIN offerings o ON o.id = s.offering_id
+     WHERE s.provider_id = $1 AND s.status <> 'cancelled'
+       AND ${scope === 'upcoming' ? `s.ends_at > $2::timestamptz` : `s.ends_at <= $2::timestamptz`}
+     ORDER BY s.starts_at ${scope === 'upcoming' ? 'ASC' : 'DESC'}, s.id ${scope === 'upcoming' ? 'ASC' : 'DESC'} LIMIT 100`, [providerId, now])
+  const totals = await sessionTotals(db, providerId, rows.map((r) => r.id))
+  const solo = rows.filter((r) => r.kind === 'private' || r.kind === 'hitting')
+  const parts = solo.length ? await db.query<{ sessionId: string; bookingId: string; name: string }>(
+    `SELECT DISTINCT ON (b.session_id) b.session_id AS "sessionId", b.id AS "bookingId", b.player_name AS name
+     FROM bookings b WHERE b.session_id = ANY($1::text[]) AND b.status NOT IN ('cancelled', 'expired', 'declined')
+     ORDER BY b.session_id, b.created_at DESC, b.id DESC`, [solo.map((r) => r.id)]) : []
+  const amounts = await bookingTotals(db, providerId, parts.map((p) => p.bookingId))
+  const bySession = new Map(parts.map((p) => [p.sessionId, p]))
+  return rows.map((r) => {
+    const one = r.kind === 'private' || r.kind === 'hitting' ? bySession.get(r.id) ?? null : null
+    return {
+      id: r.id, offeringId: r.offeringId, title: r.title, kind: r.kind,
+      startsAt: r.startsAt, endsAt: r.endsAt, timezone: r.timezone,
+      totalCents: totals.get(r.id) ?? 0,
+      counterpart: one?.name ?? null,
+      bookingAmountCents: one ? (amounts.get(one.bookingId) ?? 0) : null,
+    }
+  })
+}

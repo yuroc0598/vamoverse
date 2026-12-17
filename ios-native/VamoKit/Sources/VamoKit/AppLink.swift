@@ -58,6 +58,7 @@ public enum AppLink: Hashable, Sendable {
     case todoItem(id: String)
     case lessons(schedule: String? = nil)
     case hitting(schedule: String? = nil)
+    case sessions
     case manageSession(id: String)
     case newOffering(kind: String? = nil, date: String? = nil, time: String? = nil)
     case newLesson(date: String? = nil, time: String? = nil)
@@ -172,7 +173,12 @@ public enum AppLink: Hashable, Sendable {
         case "calendarWeek": return params["start"].map { .calendarWeek(start: $0) }
         case "lessons": return .lessons(schedule: query["schedule"].flatMap { $0.isEmpty ? nil : $0 })
         case "hitting": return .hitting(schedule: query["schedule"].flatMap { $0.isEmpty ? nil : $0 })
+        case "sessions": return .sessions
         case "sessionManage": return params["id"].map { .manageSession(id: $0) }
+        case "sessionDetail":
+            if let bid = query["booking"], !bid.isEmpty { return .booking(id: bid, token: nil) }
+            if let sid = query["session"], !sid.isEmpty { return .manageSession(id: sid) }
+            return nil
         case "offeringNew": return .newOffering(kind: query["kind"].flatMap { $0.isEmpty ? nil : $0 }, date: query["date"].flatMap { $0.isEmpty ? nil : $0 },
                                                 time: query["time"].flatMap { $0.isEmpty ? nil : $0 })
         case "lessonNew": return .newLesson(date: query["date"].flatMap { $0.isEmpty ? nil : $0 },
@@ -252,6 +258,7 @@ public enum AppLink: Hashable, Sendable {
         case .todo, .todoItem: "/messages"
         case .lessons(let schedule): "/lessons" + (schedule.map { "?schedule=\($0)" } ?? "")
         case .hitting(let schedule): "/hitting" + (schedule.map { "?schedule=\($0)" } ?? "")
+        case .sessions: "/sessions"
         case .manageSession(let id): "/sessions/\(id)"
         case .newOffering(let kind, let date, let time): "/offerings/new" + Self.query(["kind": kind, "date": date, "time": time])
         case .newLesson(let date, let time): "/lessons/new" + Self.query(["date": date, "time": time])

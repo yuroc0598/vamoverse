@@ -1,5 +1,4 @@
-import { CreditCard, Settings, Users, UsersRound, CircleDot } from 'lucide-react'
-import { RacketIcon } from '@/components/racket-icon'
+import { CreditCard, Settings, Users, UsersRound, CalendarDays } from 'lucide-react'
 import { ME_COPY, ME_TABS_COPY } from '@/lib/format'
 import { meGroupRows } from '@/lib/settings-layout'
 import { EmeraldPage } from '@/components/emerald/page'
@@ -14,8 +13,8 @@ import { appUrl } from '@/server/config'
 import { qrSvg } from '@/server/qr-svg'
 import { MeProfile } from './me-profile'
 
-const COACHING_ICONS: Record<string, React.ComponentType<{ className?: string }>> = { lessons: RacketIcon, hitting: CircleDot, students: Users }
-const MAIN_ROWS = ['students', 'lessons', 'hitting']
+const COACHING_ICONS: Record<string, React.ComponentType<{ className?: string }>> = { sessions: CalendarDays, students: Users }
+const MAIN_ROWS = ['students', 'sessions']
 
 export default async function MePage() {
   const actor = await requireOnboarded()

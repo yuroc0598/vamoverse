@@ -436,6 +436,29 @@ export const PLAYERS_COPY = {
   nearYou: 'Near you',
 } as const
 
+// Build 81: Me → Sessions hub (All / I offer / I play; income $ on offer
+// rows only; amounts live one tap deeper on the detail screen).
+export const SESSIONS_COPY = {
+  title: 'Sessions',
+  all: 'All',
+  offer: 'I offer',
+  play: 'I play',
+  iOffer: 'I OFFER',
+  iPlay: 'I PLAY',
+  current: 'CURRENT',
+  past: 'PAST',
+  next: 'Next: {when}',
+  youEarn: 'You earn',
+  youEarned: 'You earned',
+  youPay: 'You pay',
+  youPaid: 'You paid',
+  details: 'Session details',
+  date: 'Date',
+  time: 'Time',
+  location: 'Location',
+  nothingYet: 'Nothing yet.',
+} as const
+
 export const ME_EDIT_COPY = {
   edit: 'Edit',
   name: 'Name',
@@ -852,6 +875,7 @@ export const ME_COPY = {
   nothingToPay: 'Nothing to pay',
   lessons: 'Lessons',
   hitting: 'Paid hitting',
+  sessions: 'Sessions',
   students: 'Students · {n}',
   players: 'Players · {n}',
   packages: 'Packages',

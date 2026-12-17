@@ -18,7 +18,9 @@ describe('iOS chat list swipe opens a More sheet with the thread actions', () =>
     expect(inbox).toContain('Text(thread.title).font(.headline)')
     expect(inbox).toContain('.accessibilityIdentifier("chat.menu.title")')
     expect(inbox).toContain('ForEach(ChatList.menuRows(thread), id: \\.self) { swipe in')
-    expect(inbox).toContain('Button(swipe.label, role: swipe == .delete ? .destructive : nil) {')
+    expect(inbox).toContain('Button(role: swipe == .delete ? .destructive : nil) {')
+    expect(inbox).toContain('Text(swipe.label)')
+    expect(inbox).toContain('.buttonStyle(.plain)')
     expect(inbox).toContain('.accessibilityIdentifier("chat.menu.\\(swipe.label.lowercased())")')
   })
 

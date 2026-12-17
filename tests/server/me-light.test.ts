@@ -66,10 +66,10 @@ describe('Me: r4 light profile band and flat groups', () => {
     expect(player).not.toContain('lucide-camera')
   })
 
-  it('photo editing is reachable at Settings → Profile → Photo, and Lessons carries the racket, not the calendar icon', async () => {
+  it('photo editing is reachable at Settings → Profile → Photo, and Sessions carries the calendar icon', async () => {
     const coach = await makeProvider('Alex Rivera')
-    expect(await html(coach.userId)).toContain('lucide-racket')
-    expect(await html(coach.userId)).not.toContain('lucide-calendar-days')
+    expect(await html(coach.userId)).toContain('lucide-calendar-days')
+    expect(await html(coach.userId)).not.toContain('lucide-racket')
     const s = await createSession(db, coach.userId, 'web')
     request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
     const { default: ProfilePage } = await import('@/app/(app)/settings/profile/page')
@@ -98,7 +98,7 @@ describe('Me: r4 light profile band and flat groups', () => {
     expect(m).not.toContain('lucide-chevron-right')
     expect(m).not.toContain('To pay')
     expect(m).not.toContain('Add your rating')
-    for (const href of ['/settings', '/money', '/lessons', '/students', '/me/public']) expect(m).toContain(`href="${href}"`)
+    for (const href of ['/settings', '/money', '/sessions', '/students', '/me/public']) expect(m).toContain(`href="${href}"`)
     for (const gone of ['/settings/payouts', '/me/prices', '/me/cancel-rules']) expect(m).not.toContain(`href="${gone}"`)
     expect(m).not.toContain('>Public page<')
     expect(m).not.toContain('>Packages<')
@@ -111,14 +111,14 @@ describe('Me: r4 light profile band and flat groups', () => {
   it('each role gets its own Me root and nothing extrapolated: coach, paid hitter, player, parent', async () => {
     const rows = (m: string) => [...m.matchAll(/<a [^>]*min-h-\[53px\][^>]*href="([^"]*)"[^>]*>(?:<svg[^>]*>.*?<\/svg>)?<span[^>]*>([^<]*)<\/span>/g)].map((x) => [x[1], x[2]])
     const coach = rows(await html((await makeProvider('Alex Rivera')).userId))
-    expect(coach).toEqual([['/students', 'Students · 0'], ['/lessons', 'Lessons'], ['/money', 'Money'], ['/settings', 'Settings']])
+    expect(coach).toEqual([['/students', 'Students · 0'], ['/sessions', 'Sessions'], ['/money', 'Money'], ['/settings', 'Settings']])
     const hitter = rows(await html((await makeProvider('Sam Okafor', { coaching: false, hitting: true })).userId))
-    expect(hitter).toEqual([['/students', 'Players · 0'], ['/hitting', 'Paid hitting'], ['/money', 'Money'], ['/settings', 'Settings']])
+    expect(hitter).toEqual([['/students', 'Players · 0'], ['/sessions', 'Sessions'], ['/money', 'Money'], ['/settings', 'Settings']])
     const player = rows(await html((await makeUser('Maya Chen')).userId))
-    expect(player).toEqual([['/money', 'Money'], ['/settings', 'Settings']])
+    expect(player).toEqual([['/sessions', 'Sessions'], ['/money', 'Money'], ['/settings', 'Settings']])
     const dave = await makeUser('Dave Kim')
     await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } as never)
-    expect(rows(await html(dave.userId))).toEqual([['/money', 'Money'], ['/settings/family', 'Family'], ['/settings', 'Settings']])
+    expect(rows(await html(dave.userId))).toEqual([['/sessions', 'Sessions'], ['/money', 'Money'], ['/settings/family', 'Family'], ['/settings', 'Settings']])
   })
 
   it('Lessons and Paid hitting open with When and where → Calendar before Current, and keep Packages, Prices and Cancellation rules', async () => {

@@ -243,8 +243,9 @@ struct LinkDestination: View {
         case .coachingCourts: if account.isProvider { CoachingCourtsScreen() } else { ContentUnavailableView(CoachingChrome.courtsUnavailable, systemImage: "lock") }
         case .renameCourt(let id): if account.isProvider { RenameCourtScreen(courtId: id) } else { ContentUnavailableView(CoachingChrome.courtsUnavailable, systemImage: "lock") }
         case .coachingGap: if account.isProvider { CoachingGapScreen() } else { ContentUnavailableView(CoachingChrome.gapUnavailable, systemImage: "lock") }
-        case .lessons: LessonsScreen(kind: "lessons")
-        case .hitting: LessonsScreen(kind: "hitting")
+        case .lessons: SessionsScreen()
+        case .hitting: SessionsScreen()
+        case .sessions: SessionsScreen()
         case .students: StudentsScreen(account: account)
         case .invite: InviteScreen()
         case .aiConnect:

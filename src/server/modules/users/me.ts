@@ -58,20 +58,23 @@ export async function mePage(db: Db, actor: Actor): Promise<{ groups: Group[] }>
   const family: Row[] = [...kids.map((k) => ({ ...row(`kid:${k.id}`, k.name, `/settings/family#${k.id}`, levelText(k) ?? M.addKidRating.replace('{name}', k.name.trim().split(/\s+/)[0])), photoUrl: k.photoUrl })), row('addChild', M.addChild, '/settings/family#add')]
 
   const canGetPaid = actor.providerId ? (await getPayHow(db, actor.providerId)).methodChoices.some((m) => m.allowed && m.value !== 'cash') : true
+  // Build 81 (ruling): Me → Sessions shows once for every onboarded adult,
+  // regardless of bookings. The predicate reads only the loaded actor — no
+  // booker gate, no provider-table reads.
+  const showSessions = actor.adultConfirmed || Boolean(provider)
   const earnedLine = earned ? (canGetPaid ? M.earned.replace('{amount}', formatMoney(earned.collectedCents)) : M.setUpPay) : null
   const moneyLine = [toPay && toPay.totalCents > 0 ? M.toPay.replace('{amount}', formatMoney(toPay.totalCents)) : null, earnedLine].filter(Boolean).join(' · ')
   const money: Row[] = [row('money', M.money, '/money', moneyLine || M.nothingToPay)]
 
   const coaching: Row[] = provider
     ? [
-      ...(provider.coaching ? [row('lessons', M.lessons, '/lessons')] : []),
-      ...(provider.hitting ? [row('hitting', M.hitting, '/hitting')] : []),
+      ...(showSessions ? [row('sessions', M.sessions, '/sessions')] : []),
       row('students', (provider.coaching ? M.students : M.players).replace('{n}', String(provider.students)), '/students'),
       row('packages', M.packages, '/settings/payouts'),
       row('prices', M.prices, '/me/prices'),
       row('cancelRules', M.cancelRules, '/me/cancel-rules'),
     ]
-    : [row('start', M.startCoaching, '/settings/business?welcome=1')]
+    : [...(showSessions ? [row('sessions', M.sessions, '/sessions')] : []), row('start', M.startCoaching, '/settings/business?welcome=1')]
 
   const courtNames = actor.providerId
     ? await db.query<{ name: string }>(`SELECT name FROM courts WHERE provider_id = $1 ORDER BY sort_order, name, id`, [actor.providerId])

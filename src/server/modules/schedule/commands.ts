@@ -31,7 +31,7 @@ import { bookedIn, changeText, movePreview } from './move-preview'
 import { cancelDay, dayCancelDoneText } from './day-cancel'
 import { addDateBack, applyOfferingUpdate, createOffering, listOfferings, type Offering, offeringInput, offeringUpdateInput, requireOwnOffering, seriesGaps, updateOffering } from './offerings'
 import { inviteText, seriesStatuses, emptyInviteDates, sessionWho } from './series-status'
-import { listOfferingSessions, listProviderSessions, listPublicSessions, managedSession, mineChildNames, mySessionStates, removeSeries, sessionUpdateInput, updateSession } from './sessions'
+import { listOfferingSessions, listProviderSessions, listPublicSessions, managedSession, mineChildNames, mySessionStates, offeredSessions, removeSeries, sessionUpdateInput, updateSession } from './sessions'
 import { focusView, offeringFocus } from '../progress/progress'
 import { holdForPhone, inviteToLessons, playerWithPhone, textInvite } from './phone-invites'
 import { normalizePhone } from '../users/accounts'
@@ -327,6 +327,14 @@ export const scheduleCommands = {
     mutates: false,
     input: range,
     run: ({ actor, db }, { from, to }) => listProviderSessions(db, actor.providerId, from, to),
+  }),
+
+  'sessions.offered': command({
+    summary: 'Me → Sessions, I offer: one row per session you provide (title + date), upcoming or past. Each group row carries its session total from the ledger (card takings, outside receipts, sent-back refunds and open receivables; never roster or sticker sums); 1:1 rows (private, paid hitting) carry the counterpart and that booking’s amount instead.',
+    access: 'provider',
+    mutates: false,
+    input: z.object({ scope: z.enum(['upcoming', 'past']).default('upcoming') }),
+    run: ({ actor, db }, { scope }) => offeredSessions(db, actor.providerId, scope),
   }),
 
   'sessions.get': command({

@@ -111,6 +111,7 @@ enum HubSymbol {
     static func symbol(forRow key: String) -> String? {
         switch key {
         case "money": "creditcard"
+        case "sessions": "calendar"
         case "lessons": "tennis.racket"
         case "hitting": "figure.tennis"
         case "students": "person.2"

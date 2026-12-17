@@ -384,7 +384,11 @@ function seriesText(o: { repeatWeekdays: number[] | null; startTime: string; eve
 
 interface OfferingFacts { capacity: number; durationMinutes: number; priceCents: number | null; perPlayer: boolean; audience: 'adults' | 'juniors' | 'all'; recurring: boolean }
 
-interface OfferingCard { id: string; title: string; displayTitle: string; kind: OfferingKind; kindLabel: string; summary: string; priceText: string; cancelText: string; seriesText: string | null; statusLabel: string | null; facts: OfferingFacts; factLines: string[]; cancelLine: string }
+interface OfferingCard { id: string; title: string; displayTitle: string; kind: OfferingKind; kindLabel: string; summary: string; priceText: string; cancelText: string; seriesText: string | null; statusLabel: string | null; facts: OfferingFacts; factLines: string[]; cancelLine: string;
+// Build 81: amount-free schedule text for Me → Sessions (the schedule
+// without the price). Per-row booker names stay out: session rows carry
+// ledger totals, 1:1 rows their counterpart (see sessions.offered).
+whenText: string }
 
 type OfferingRow = { id: string; title: string; kind: OfferingKind; capacity: number; slotsPerDay: number; audience: 'adults' | 'juniors' | 'all'; startDate: string; startTime: string; durationMinutes: number; repeatWeekdays: number[] | null; priceCents: number; methods: string[]; everyWeeks: number; weeksLeft: number; endDate: string | null; students: string | null }
 
@@ -405,6 +409,7 @@ async function offeringCards(db: Db, rows: OfferingRow[], timeZone: string, prov
     const startsAt = zonedToUtc(o.startDate, o.startTime.slice(0, 5), timeZone)
     const endsAt = new Date(startsAt.getTime() + o.durationMinutes * 60_000)
     const when = o.repeatWeekdays ? weekdaysText(o.repeatWeekdays) : dayLabel(o.startDate, timeZone)
+    const whenText = `${when} · ${timeRangeText(startsAt, endsAt, timeZone)}`
     const price = o.priceCents > 0 && o.methods.length ? formatMoney(o.priceCents) : 'Free'
     const kind = kindOf(o.kind)
     const cancelText = price === 'Free' ? CANCEL_RULE_COPY.free : freeUntilHours(windowHours)
@@ -424,13 +429,18 @@ async function offeringCards(db: Db, rows: OfferingRow[], timeZone: string, prov
       : [OFFERING_FACT_COPY.groupLesson, o.audience === 'juniors' ? OFFERING_FACT_COPY.juniors : null, recurring ? cadence : null, groupSize, recurring ? `${days} ${compactRange(o.startTime, o.durationMinutes)}` : null, priceLine],
     ].map((parts) => parts.filter(Boolean).join(' · '))
     const displayTitle = o.kind === 'private' && o.title.trim() === KIND_LABELS.private ? OFFERING_FACT_COPY.private : o.title
-    return { id: o.id, title: o.title, displayTitle, kind: o.kind, kindLabel: CALENDAR_KIND_LABELS[kind], summary: `${when} · ${timeRangeText(startsAt, endsAt, timeZone)} · ${price}`, priceText: price, cancelText, seriesText: series, statusLabel: statuses.get(o.id) ?? null, facts, factLines, cancelLine: cancelText.replace(/\.$/, '') }
+    return { id: o.id, title: o.title, displayTitle, kind: o.kind, kindLabel: CALENDAR_KIND_LABELS[kind], summary: `${whenText} · ${price}`, priceText: price, cancelText, seriesText: series, statusLabel: statuses.get(o.id) ?? null, facts, factLines, cancelLine: cancelText.replace(/\.$/, ''), whenText }
   })
 }
 
 interface LessonFacets { lessonType: 'private' | 'group' | 'camps' | null; startYear: number | null }
-type LessonItem = ((OfferingCard & { type: 'offering' }) | (EventItem & { type: 'event' })) & LessonFacets
-interface EventItem { id: string; kind: 'camp' | 'match'; kindLabel: string; title: string; summary: string; priceText: string; cancelText: string; cancelLine: string; statusLabel: string | null }
+type LessonItem = ((OfferingCard & { type: 'offering' }) | (EventItem & { type: 'event' })) & LessonFacets & {
+  // Build 81: income marker for Me → Sessions (I offer). True when the
+  // provider has taken or is owed money here; absent/false = no $ badge.
+  // Never an amount — amounts live only in detail endpoints.
+  hasIncome: boolean
+}
+interface EventItem { id: string; kind: 'camp' | 'match'; kindLabel: string; title: string; summary: string; priceText: string; cancelText: string; cancelLine: string; statusLabel: string | null; whenText: string | null }
 
 async function hostedEvents(db: Db, userId: string): Promise<{ item: EventItem; past: boolean; at: string }[]> {
   const fixtureTime = fixtureBusinessNow()
@@ -458,6 +468,7 @@ async function hostedEvents(db: Db, userId: string): Promise<{ item: EventItem; 
         id: e.id, kind: e.kind, kindLabel: CALENDAR_KIND_LABELS[e.kind === 'camp' ? 'camp' : 'tournament'], title: e.title,
         summary: [when, priceText].filter(Boolean).join(' · '), priceText, cancelText, cancelLine: cancelText.replace(/\.$/, ''),
         statusLabel: e.status === 'published' ? null : EVENT_STATUS_LABELS[e.status],
+        whenText: when,
       },
     })
   }
@@ -473,12 +484,47 @@ export async function allOfferings(db: Db, providerId: string, userId: string, t
     `SELECT ${OFFERING_CARD_SQL('$3', '$4')}, o.visibility, (o.status = 'archived' OR NOT EXISTS (SELECT 1 FROM sessions s WHERE s.offering_id = o.id AND s.status = 'scheduled' AND s.ends_at > COALESCE($4::timestamptz, now()))) AS past
      FROM offerings o WHERE o.provider_id = $1 AND o.kind = ANY($2)`, [providerId, TAB_KINDS[tab], todayIn(timeZone, businessNow()), fixtureBusinessNow()])
   const cards = await offeringCards(db, rows, timeZone, providerId)
+  const hosted = tab === 'lessons' ? await hostedEvents(db, userId) : []
+  const income = await incomeFlags(db, rows.map((r) => r.id), hosted.map((e) => e.item.id))
   const all = [
-    ...rows.map((r, i) => ({ past: r.past, at: `${r.startDate} ${r.startTime}`, lead: r.kind === 'private' && r.title.trim() === KIND_LABELS.private && r.visibility !== 'invite' && r.audience !== 'juniors', item: { ...cards[i], type: 'offering' as const, lessonType: lessonTypeOf(r.kind), startYear: startYearOf(r.startDate) } })),
-    ...(tab === 'lessons' ? (await hostedEvents(db, userId)).map((e) => ({ ...e, lead: false, item: { ...e.item, type: 'event' as const, lessonType: 'camps' as const, startYear: startYearOf(e.at) } })) : []),
+    ...rows.map((r, i) => ({ past: r.past, at: `${r.startDate} ${r.startTime}`, lead: r.kind === 'private' && r.title.trim() === KIND_LABELS.private && r.visibility !== 'invite' && r.audience !== 'juniors', item: { ...cards[i], type: 'offering' as const, lessonType: lessonTypeOf(r.kind), startYear: startYearOf(r.startDate), hasIncome: income.offerings.has(r.id) } })),
+    ...hosted.map((e) => ({ ...e, lead: false, item: { ...e.item, type: 'event' as const, lessonType: 'camps' as const, startYear: startYearOf(e.at), hasIncome: income.events.has(e.item.id) } })),
   ].sort((a, b) => a.at.localeCompare(b.at) || a.item.id.localeCompare(b.item.id))
   const open = all.filter((x) => !x.past)
   return { current: [...open.filter((x) => x.lead), ...open.filter((x) => !x.lead)].map((x) => x.item), past: all.filter((x) => x.past).reverse().map((x) => x.item) }
+}
+
+// Build 81: income marker for Me → Sessions (I offer), past + upcoming.
+// True when the provider has taken or is owed money on the offering/event:
+// a priced, live booking (kept late-cancel/no-show fees count) or any card
+// payment, outside receipt or live claim behind it. Scoped to this provider's
+// own rows only — the caller already filters by provider/host.
+async function incomeFlags(db: Db, offeringIds: string[], eventIds: string[]): Promise<{ offerings: Set<string>; events: Set<string> }> {
+  const offerings = new Set((await db.query<{ id: string }>(`
+    SELECT DISTINCT b.offering_id AS id FROM bookings b WHERE b.offering_id = ANY($1::text[])
+      AND b.price_cents > 0
+      AND b.status NOT IN ('cancelled', 'expired', 'declined')
+      AND b.payment_status NOT IN ('refunded', 'waived')
+    UNION
+    SELECT DISTINCT b.offering_id AS id FROM payments p JOIN bookings b ON b.id = p.booking_id
+      WHERE b.offering_id = ANY($1::text[]) AND p.purpose <> 'card_setup'
+      AND p.status IN ('succeeded', 'partially_refunded', 'disputed') AND p.amount_cents - p.refunded_cents > 0
+    UNION
+    SELECT DISTINCT b.offering_id AS id FROM outside_receipts r JOIN bookings b ON b.id = r.booking_id WHERE b.offering_id = ANY($1::text[])
+    UNION
+    SELECT DISTINCT b.offering_id AS id FROM claim_checks c JOIN bookings b ON b.id = c.booking_id
+      WHERE b.offering_id = ANY($1::text[]) AND c.claim_cents > c.back_cents`, [offeringIds])).map((r) => r.id))
+  const events = new Set((await db.query<{ id: string }>(`
+    SELECT DISTINCT r.event_id AS id FROM event_registrations r WHERE r.event_id = ANY($1::text[])
+      AND r.price_cents > 0
+      AND r.status NOT IN ('cancelled', 'expired', 'declined', 'withdrawn')
+      AND r.payment_status NOT IN ('refunded', 'waived')
+    UNION
+    SELECT DISTINCT r.event_id AS id FROM outside_receipts o JOIN event_registrations r ON r.id = o.registration_id WHERE r.event_id = ANY($1::text[])
+    UNION
+    SELECT DISTINCT r.event_id AS id FROM claim_checks c JOIN event_registrations r ON r.id = c.registration_id
+      WHERE r.event_id = ANY($1::text[]) AND c.claim_cents > c.back_cents`, [eventIds])).map((r) => r.id))
+  return { offerings, events }
 }
 
 export async function offeringsTab(db: Db, providerId: string, userId: string, tab: 'lessons' | 'hitting', schedule: 'weekly' | 'once') {

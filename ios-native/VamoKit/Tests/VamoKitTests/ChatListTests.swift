@@ -247,6 +247,18 @@ struct ChatListTests {
         #expect(ChatList.chatThreadRows([]).isEmpty)
     }
 
+    @Test func childrenSortBySessionDateNotNewestMessage() {
+        func date(_ id: String, _ day: String) -> MessageThread {
+            MessageThread(id: id, kind: "offering", title: "3.5 Doubles Clinic · \(day)", sessionId: "ses_\(id)", offeringId: "off_1")
+        }
+        let rows = ChatList.chatThreadRows([date("c", "Thu Dec 24"), date("a", "Thu Dec 17"), date("b", "Sat Dec 19")])
+        guard case .series(let group) = rows.first else { Issue.record("dates group into a series"); return }
+        #expect(group.dates.map(\.id) == ["a", "b", "c"])
+        #expect(ChatList.sessionDateKey("3.5 Doubles Clinic · Thu Dec 24")! > ChatList.sessionDateKey("3.5 Doubles Clinic · Thu Dec 17")!)
+        #expect(ChatList.sessionDateKey("3.5 Doubles Clinic · Sat Jan 9")! > ChatList.sessionDateKey("3.5 Doubles Clinic · Thu Dec 24")!)
+        #expect(ChatList.sessionDateKey("No date here") == nil)
+    }
+
     @Test func returnedDateJoinsItsSeriesWithUnread() {
         func date(_ id: String, _ day: String, unread: Int = 0, muted: Bool = false, message: String = "See you") -> MessageThread {
             MessageThread(id: id, kind: "offering", title: "Junior Development (10–14) · \(day)", muted: muted, lastMessage: message, unread: unread, sessionId: "ses_\(id)", offeringId: "off_jd")
