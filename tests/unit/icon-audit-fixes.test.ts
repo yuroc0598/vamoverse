@@ -16,11 +16,11 @@ describe('icon audit fixes (79-6)', () => {
 
   it('paid hitting rows use the training mark and money uses the card mark (W4, W5, I2)', () => {
     const me = read('src/app/(app)/me/page.tsx')
-    expect(me).toContain('hitting: Volleyball')
+    expect(me).toContain('hitting: CircleDot')
     expect(me).not.toContain('GraduationCap')
     expect(me).toContain('icon={CreditCard}')
     const card = read('src/components/calendar-card.tsx')
-    expect(card).toContain('hitting: Volleyball')
+    expect(card).toContain('hitting: CircleDot')
     expect(card).not.toContain('Zap')
   })
 

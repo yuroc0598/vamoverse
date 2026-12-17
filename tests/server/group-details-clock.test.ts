@@ -40,7 +40,7 @@ describe('group details clock (#4)', () => {
     expect(fixed.time).toContain('Dec 5')
   })
 
-  it('thread list past flag and hidden-group visibility follow the guarded clock', async () => {
+  it('thread list past flag follows the guarded clock; a hidden group stays hidden across past/active transitions until a new message', async () => {
     const { coach, threadId } = await world()
     const wallRows = await as(coach)('messages.threads', {}) as unknown as { id: string; past: boolean }[]
     expect(wallRows.find((r) => r.id === threadId)?.past).toBe(true)
@@ -49,8 +49,15 @@ describe('group details clock (#4)', () => {
     await as(coach)('messages.hide', { threadId })
     const hiddenWall = await as(coach)('messages.threads', {}) as unknown as { id: string }[]
     expect(hiddenWall.some((r) => r.id === threadId)).toBe(false)
+    // Build 80 Delete-for-me: becoming active again at the fixture instant
+    // does NOT unhide — only a new visible message restores the row.
     const hiddenFixed = await listThreads(db, coach, AT)
-    expect(hiddenFixed.some((r) => r.id === threadId)).toBe(true)
+    expect(hiddenFixed.some((r) => r.id === threadId)).toBe(false)
+    await as(coach)('messages.send', { threadId, body: 'See you Dec 5' })
+    const restoredWall = await as(coach)('messages.threads', {}) as unknown as { id: string }[]
+    expect(restoredWall.some((r) => r.id === threadId)).toBe(true)
+    const restoredFixed = await listThreads(db, coach, AT)
+    expect(restoredFixed.some((r) => r.id === threadId)).toBe(true)
   })
 
   it('thread view past follows the guarded clock', async () => {

@@ -97,9 +97,13 @@ describe('calendar.list', () => {
     const from = todayIn(NY)
     const samList = await as(sam)('calendar.list', { from, to: addDays(from, 13), timezone: NY })
     expect(samList.chips).toEqual([{ key: 'all', label: 'All', color: null }, { key: 'teach', label: 'Paid hitting', color: 0 }, { key: 'me', label: 'I play', color: 1, photoUrl: null }])
-    expect(samList.items.find((i) => i.path === `/sessions/${samSession.sessionIds[0]}`)).toMatchObject({ whose: { key: 'teach', label: 'Paid hitting', color: 0 } })
+    // 79-1: unbooked 1:1 time is Availability, not agenda — the open hitting
+    // slot stays out of the list until somebody books it.
+    expect(samList.items.find((i) => i.path === `/sessions/${samSession.sessionIds[0]}`)).toBeUndefined()
     await db.query(`UPDATE players SET tier = 'intermediate' WHERE id = $1`, [alex.playerId])
     await as(alex)('bookings.create', { sessionId: samSession.sessionIds[0], method: 'cash' })
+    const samList2 = await as(sam)('calendar.list', { from, to: addDays(from, 13), timezone: NY })
+    expect(samList2.items.find((i) => i.path === `/sessions/${samSession.sessionIds[0]}`)).toMatchObject({ whose: { key: 'teach', label: 'Paid hitting', color: 0 } })
     const alexList = await as(alex)('calendar.list', { from, to: addDays(from, 13), timezone: NY })
     expect(alexList.chips).toEqual([{ key: 'all', label: 'All', color: null }, { key: 'teach', label: 'I teach', color: 0 }, { key: 'me', label: 'I play', color: 1, photoUrl: null }])
   })

@@ -690,33 +690,7 @@ struct AgendaSections: View {
             AgendaEmpty(empty: empty).listRowSeparator(.hidden)
         } else {
             let visible = scope.visibleItems(selected, matching: typeFilter)
-            let groups = seriesGroups(visible)
-            let singles = visible.filter { CalendarAgenda.isSingleInvite($0) }
             let days = CalendarAgenda.agenda(visible, today: scope.today, extraDays: extraDays, through: through)
-            if !groups.isEmpty || !singles.isEmpty {
-                Section {
-                    ForEach(groups) { group in
-                        SeriesCard(group: group)
-                            .listRowInsets(EdgeInsets(top: epActive ? 0 : 4, leading: 16, bottom: epActive ? rowBottomPad : 4, trailing: 16))
-                            .listRowSeparator(.hidden)
-                            .listRowBackground(Color.clear)
-                    }
-                    ForEach(singles) { item in
-                        SingleInviteCard(item: item)
-                            .listRowInsets(EdgeInsets(top: epActive ? 0 : 4, leading: 16, bottom: epActive ? rowBottomPad : 4, trailing: 16))
-                            .listRowSeparator(.hidden)
-                            .listRowBackground(Color.clear)
-                    }
-                } header: { SageCopy {
-                    if epActive {
-                        Text("Needs your reply").font(.footnote.weight(.bold)).foregroundStyle(EP.ink).textCase(nil).accessibilityAddTraits(.isHeader)
-                            .frame(maxWidth: .infinity, alignment: .leading).background(EP.white)
-                    } else {
-                        Text("Needs your reply").font(.subheadline.weight(.semibold)).textCase(nil).accessibilityAddTraits(.isHeader)
-                    }
-                } }
-                .id("agenda.section.series")
-            }
             ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
                 Section {
                     if day.emptyToday {

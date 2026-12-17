@@ -230,4 +230,41 @@ struct ChatListTests {
     @Test func thePlusMenuOffersNewMessage() {
         #expect(ChatPlusItem.items(connector: false) == [.newMessage, .newGroup, .invitations] && ChatPlusItem.newMessage.label == "New message")
     }
+
+    @Test func perDateChatsGroupBySeriesWithCountsAndDateDeleteTitles() {
+        func date(_ id: String, _ day: String, unread: Int = 0) -> MessageThread {
+            MessageThread(id: id, kind: "offering", title: "3.5 Doubles Clinic · \(day)", lastMessage: "See you", unread: unread, sessionId: "ses_\(id)", offeringId: "off_1")
+        }
+        let solo = MessageThread(id: "d1", kind: "direct", title: "Dave Kim", lastMessage: "Hi")
+        let rows = ChatList.chatThreadRows([date("a", "Wed Dec 16", unread: 2), solo, date("b", "Thu Dec 17", unread: 1), date("c", "Fri Dec 18")])
+        #expect(rows.count == 2)
+        guard case .series(let group) = rows[0] else { Issue.record("first row groups the series"); return }
+        #expect(rows[1] == .thread(solo))
+        #expect(group.title == "3.5 Doubles Clinic" && group.dates.count == 3 && group.unread == 3)
+        #expect(group.dates.map(\.id) == ["a", "b", "c"] || Set(group.dates.map(\.id)) == ["a", "b", "c"])
+        #expect(ChatList.deleteTitle(group.dates[0]) == "Delete Wed Dec 16?")
+        #expect(ChatList.chatThreadRows([date("a", "Wed Dec 16")])[0] == .thread(date("a", "Wed Dec 16")))
+        #expect(ChatList.chatThreadRows([]).isEmpty)
+    }
+
+    @Test func returnedDateJoinsItsSeriesWithUnread() {
+        func date(_ id: String, _ day: String, unread: Int = 0, muted: Bool = false, message: String = "See you") -> MessageThread {
+            MessageThread(id: id, kind: "offering", title: "Junior Development (10–14) · \(day)", muted: muted, lastMessage: message, unread: unread, sessionId: "ses_\(id)", offeringId: "off_jd")
+        }
+        let returned = date("cnv_5a6a", "Sat Dec 19", unread: 1, message: "See you Saturday!")
+        let rows = ChatList.chatThreadRows([date("d12", "Sat Dec 12", muted: true), returned, date("d26", "Sat Dec 26")])
+        #expect(rows.count == 1)
+        guard case .series(let group) = rows.first else { Issue.record("returned date joins its series"); return }
+        #expect(group.dates.count == 3 && group.unread == 1)
+        #expect(group.dates.map(\.id).contains("cnv_5a6a"))
+        #expect(group.dates.first(where: { $0.id == "d12" })?.muted == true)
+    }
+
+    @Test func mutingKeepsAServerDeleteSwipe() {
+        let before = ChatSearchResult(threads: [MessageThread(id: "t", kind: "offering", title: "3.5 Doubles Clinic · Wed Dec 16", muted: false, swipeLeft: "delete", sessionId: "s1", offeringId: "o1")], people: [])
+        let after = ChatSearchGate.apply(before, after: .muted("t", true))
+        #expect(after.threads[0].muted && after.threads[0].swipeLeft == "delete")
+        let muteRow = ChatSearchResult(threads: [MessageThread(id: "m", kind: "offering", title: "Camp", muted: false, swipeLeft: "mute")], people: [])
+        #expect(ChatSearchGate.apply(muteRow, after: .muted("m", true)).threads[0].swipeLeft == "unmute")
+    }
 }

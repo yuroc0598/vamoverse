@@ -5,6 +5,26 @@ public struct ChatSections: Sendable, Equatable {
     public var isEmpty: Bool { threads.isEmpty }
 }
 
+public struct ChatSeriesGroup: Sendable, Equatable, Identifiable {
+    public let offeringId: String
+    public let title: String
+    public let dates: [MessageThread]
+    public var id: String { offeringId }
+    public var unread: Int { dates.reduce(0) { $0 + $1.unread } }
+    public var latest: MessageThread? { dates.max(by: { ($0.lastMessageAt ?? .distantPast) < ($1.lastMessageAt ?? .distantPast) }) }
+}
+
+public enum ChatThreadRow: Sendable, Equatable, Identifiable {
+    case thread(MessageThread)
+    case series(ChatSeriesGroup)
+    public var id: String {
+        switch self {
+        case .thread(let thread): return thread.id
+        case .series(let group): return "series:" + group.offeringId
+        }
+    }
+}
+
 public enum ChatSwipe: Sendable, Equatable, Hashable {
     case read
     case unread
@@ -87,7 +107,48 @@ public enum ChatList {
     public static func firstName(_ title: String) -> String { title.split(separator: " ").first.map(String.init) ?? title }
 
     public static func deleteTitle(_ thread: MessageThread) -> String {
-        isGroup(thread.kind) ? "Delete \(thread.title)?" : "Delete your chat with \(firstName(thread.title))?"
+        if isPerDate(thread) { return "Delete \(dateLabel(thread.title))?" }
+        return isGroup(thread.kind) ? "Delete \(thread.title)?" : "Delete your chat with \(firstName(thread.title))?"
+    }
+
+    public static func isPerDate(_ thread: MessageThread) -> Bool {
+        thread.kind == "offering" && thread.sessionId != nil && thread.offeringId != nil
+    }
+
+    public static func dateLabel(_ title: String) -> String {
+        title.split(separator: "·").last.map { $0.trimmingCharacters(in: .whitespaces) } ?? title
+    }
+
+    public static func seriesBaseTitle(_ title: String) -> String {
+        let parts = title.split(separator: "·")
+        guard parts.count > 1 else { return title }
+        return parts.dropLast().joined(separator: "·").trimmingCharacters(in: .whitespaces)
+    }
+
+    public static func chatThreadRows(_ threads: [MessageThread]) -> [ChatThreadRow] {
+        var order: [String] = []
+        var buckets: [String: [MessageThread]] = [:]
+        var singles: [ChatThreadRow] = []
+        var positions: [String: Int] = [:]
+        for thread in threads {
+            guard isPerDate(thread), let offeringId = thread.offeringId else {
+                singles.append(.thread(thread))
+                continue
+            }
+            if buckets[offeringId] == nil { order.append(offeringId); positions[offeringId] = singles.count; singles.append(.thread(thread)) }
+            buckets[offeringId, default: []].append(thread)
+        }
+        var rows = singles
+        for offeringId in order {
+            let dates = (buckets[offeringId] ?? []).sorted(by: { ($0.lastMessageAt ?? .distantPast) > ($1.lastMessageAt ?? .distantPast) })
+            guard !dates.isEmpty else { continue }
+            let row: ChatThreadRow = dates.count == 1 ? .thread(dates[0]) : .series(ChatSeriesGroup(offeringId: offeringId, title: seriesBaseTitle(dates[0].title), dates: dates))
+            if let at = positions[offeringId] { rows[at] = row }
+        }
+        return rows.filter {
+            if case .series(let group) = $0 { return !group.dates.isEmpty }
+            return true
+        }
     }
 
     public static func deleteMessage(_ thread: MessageThread) -> String {
@@ -272,7 +333,7 @@ public struct ChatSearchGate: Sendable, Equatable {
         case .unread(let id, let unread):
             ChatSearchResult(threads: result.threads.map { $0.id == id ? $0.with(unread: unread ? max($0.unread, 1) : 0) : $0 }, people: result.people)
         case .muted(let id, let muted):
-            ChatSearchResult(threads: result.threads.map { $0.id == id ? $0.with(muted: muted, swipeLeft: muted ? "unmute" : "mute") : $0 }, people: result.people)
+            ChatSearchResult(threads: result.threads.map { $0.id == id ? $0.with(muted: muted, swipeLeft: $0.swipeLeft == "delete" ? "delete" : (muted ? "unmute" : "mute")) : $0 }, people: result.people)
         }
     }
 }
@@ -287,7 +348,7 @@ extension MessageThread {
     func with(unread: Int? = nil, muted: Bool? = nil, swipeLeft: String? = nil) -> MessageThread {
         MessageThread(id: id, kind: kind, title: title, username: username, photoUrl: photoUrl, subtitle: subtitle, providerId: providerId, mode: mode,
                       muted: muted ?? self.muted, past: past, lastMessageAt: lastMessageAt, lastMessage: lastMessage, unread: unread ?? self.unread,
-                      swipeLeft: swipeLeft ?? self.swipeLeft, lastMessageMine: lastMessageMine, photoTiles: photoTiles, eventDates: eventDates, sessionId: sessionId)
+                      swipeLeft: swipeLeft ?? self.swipeLeft, lastMessageMine: lastMessageMine, photoTiles: photoTiles, eventDates: eventDates, sessionId: sessionId, offeringId: offeringId)
     }
 }
 

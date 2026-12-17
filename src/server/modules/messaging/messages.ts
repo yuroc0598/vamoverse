@@ -59,6 +59,8 @@ export interface Thread {
   iBlocked: boolean
   offeringId: string | null
   eventId: string | null
+  // Build 80: per-date series chat when set (whole-series groups carry null).
+  sessionId: string | null
   optionId: string | null
   nextOccurrenceSessionId: string | null
   viewerBookingId: string | null
@@ -145,7 +147,10 @@ export const PAST_SQL = (now: string = 'now()') => `CASE c.kind
       ELSE NOT EXISTS (SELECT 1 FROM sessions s WHERE s.offering_id = c.offering_id AND s.status = 'scheduled' AND s.ends_at > ${now}) END
     WHEN 'event' THEN (SELECT e.status IN ('cancelled', 'completed') OR COALESCE((SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id) < ${now}, false) FROM events e WHERE e.id = c.event_id)
     ELSE false END`
-const SHOWN_SQL = (now: string = 'now()') => `(cm.hidden_at IS NULL OR (c.kind NOT IN ('direct', 'pair') AND NOT ${PAST_SQL(now)})
+// Build 80: Delete-for-me covers active group threads too. A hidden thread
+// stays hidden for that member until a new message they can see arrives in
+// that same thread — becoming active/past again never unhides it.
+const SHOWN_SQL = () => `(cm.hidden_at IS NULL
   OR EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.created_at > cm.hidden_at AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')}))`
 export const HOST_SQL = (user: string) => `COALESCE(${user} = pr.user_id OR (c.kind = 'event' AND EXISTS (SELECT 1 FROM event_hosts h WHERE h.event_id = c.event_id AND h.user_id = ${user} AND h.status = 'accepted')), false)`
 
@@ -400,7 +405,7 @@ export async function listThreads(db: Db, actor: Actor, at?: Date | null, opts?:
   for (const t of synced) await syncMembers(db, t.id, t.kind)
   const rows = await db.query<Omit<Thread, 'title' | 'username' | 'photoUrl' | 'subtitle' | 'swipeLeft' | 'photoTiles'> & { viewerHost: boolean; peerId: string | null; title: string; providerUserId: string | null; coachName: string | null; directName: string | null; otherName: string | null;
     coachUsername: string | null; directUsername: string | null; otherUsername: string | null; coachPhoto: string | null; directPhoto: string | null; otherPhoto: string | null; directUserId: string | null; pairUserA: string | null; pairUserB: string | null }>(
-    `SELECT c.id, c.kind, c.provider_id AS "providerId", c.title, c.mode, c.offering_id AS "offeringId", c.event_id AS "eventId", c.direct_user_id AS "directUserId", c.pair_user_a AS "pairUserA", c.pair_user_b AS "pairUserB",
+    `SELECT c.id, c.kind, c.provider_id AS "providerId", c.title, c.mode, c.offering_id AS "offeringId", c.event_id AS "eventId", c.session_id AS "sessionId", c.direct_user_id AS "directUserId", c.pair_user_a AS "pairUserA", c.pair_user_b AS "pairUserB",
        lm.at AS "lastMessageAt", lm.text AS "lastMessage", COALESCE(lm.mine, false) AS "lastMessageMine", ${HOST_SQL('cm.user_id')} AS "viewerHost",
        CASE c.kind WHEN 'pair' THEN ou.id WHEN 'direct' THEN CASE WHEN $1 = pr.user_id THEN du.id ELSE pu.id END END AS "peerId",
        pu.display_name AS "coachName", du.display_name AS "directName", pr.user_id AS "providerUserId", ou.display_name AS "otherName",
@@ -418,7 +423,7 @@ export async function listThreads(db: Db, actor: Actor, at?: Date | null, opts?:
      LEFT JOIN LATERAL (SELECT CASE WHEN m.kind = 'update' THEN m.title ELSE m.body END AS text, m.created_at AS at, (m.kind = 'text' AND m.sender_user_id = $1) AS mine
        FROM messages m WHERE m.conversation_id = c.id AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')} ORDER BY m.created_at DESC, m.id DESC LIMIT 1) lm ON true
      WHERE cm.user_id = $1 AND cm.left_at IS NULL AND ${opts?.includeArchived ? `(c.archived_at IS NULL OR (c.kind = 'offering' AND c.session_id IS NOT NULL))` : `c.archived_at IS NULL`} AND (c.kind NOT IN ('direct', 'pair') OR EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')}))
-       AND ${at === undefined ? SHOWN_SQL() : SHOWN_SQL(`COALESCE($2::timestamptz, now())`)}
+       AND ${SHOWN_SQL()}
      ORDER BY lm.at DESC NULLS LAST, c.created_at DESC, c.id`, [actor.userId, ...(at === undefined ? [] : [at])])
   const { subtitles, eventDates } = await groupThreadPresentation(db, rows.map((r) => r.id))
   const tiles = await groupPhotoTiles(db, actor.userId, rows.filter((r) => !oneToOne(r.kind)).map((r) => ({ id: r.id, viewerHost: r.viewerHost })))
@@ -452,7 +457,7 @@ export async function listThreads(db: Db, actor: Actor, at?: Date | null, opts?:
     photoUrl: peerId && hidden.has(peerId) ? null : r.kind === 'pair' ? otherPhoto : r.kind !== 'direct' ? null : actor.userId === providerUserId ? directPhoto : coachPhoto,
     photoTiles: tiles.get(r.id) ?? [],
     ...(eventDates.has(r.id) ? { eventDates: eventDates.get(r.id)! } : {}),
-    subtitle: subtitles.get(r.id) ?? null, swipeLeft: oneToOne(r.kind) || r.past ? 'delete' : r.muted ? 'unmute' : 'mute',
+    subtitle: subtitles.get(r.id) ?? null, swipeLeft: 'delete' as const,
     optionId: null,
     nextOccurrenceSessionId: r.kind === 'offering' && r.offeringId ? nextByOffering.get(r.offeringId) ?? null : r.kind === 'event' && r.eventId ? nextDayByEvent.get(r.eventId) ?? null : null,
     viewerBookingId: r.kind === 'offering' && r.offeringId && nextByOffering.get(r.offeringId) ? viewerIds.bookingBySession.get(nextByOffering.get(r.offeringId)!) ?? null : null,
@@ -1209,10 +1214,12 @@ export async function startSessionThread(db: Db, actor: Actor, sessionId: string
   if (!['group', 'semi_private'].includes(s.kind) || !s.repeating) {
     return startOfferingThread(db, actor, s.offeringId)
   }
+  // The open gate mirrors membership (qualifyingSql): waitlisted players are
+  // refused here, not handed a thread id they can neither list nor post in.
   const member = actor.providerId === s.providerId || Boolean(await maybeOne(db,
-    `SELECT 1 FROM bookings b LEFT JOIN players p ON p.id = b.player_id
-     WHERE b.session_id = $1 AND b.status = ANY($3) AND (b.booked_by_user_id = $2 OR p.user_id = $2 OR p.guardian_user_id = $2) LIMIT 1`,
-    [sessionId, actor.userId, OPEN_STATUSES]))
+    `SELECT 1 FROM bookings b LEFT JOIN players p ON p.id = b.player_id JOIN sessions s ON s.id = b.session_id
+     WHERE b.session_id = $1 AND (${IN_GROUP} OR (${UPCOMING_BOOKING('$3::timestamptz')})) AND (b.booked_by_user_id = $2 OR p.user_id = $2 OR p.guardian_user_id = $2) LIMIT 1`,
+    [sessionId, actor.userId, businessNow()]))
   if (!member) throw fail.notFound('Session')
   return tx((t) => sessionThread(t, { id: sessionId, offeringId: s.offeringId, providerId: s.providerId, title: s.title, audience: s.audience, startsAt: s.startsAt, timezone: s.timezone }))
 }
@@ -1337,11 +1344,10 @@ export async function setUnread(db: Db, actor: Actor, conversationId: string, un
 }
 
 export async function hideThread(db: Db, actor: Actor, conversationId: string): Promise<void> {
-  const convo = await requireMember(db, actor, conversationId)
-  if (!oneToOne(convo.kind)) {
-    const past = (await maybeOne<{ past: boolean }>(db, `SELECT ${PAST_SQL()} AS past FROM conversations c WHERE c.id = $1`, [conversationId]))!.past
-    if (!past) throw fail.conflict(MESSAGE_COPY.cantHide, { reason: 'group_current' })
-  }
+  // Build 80: Delete-for-me covers every thread kind, active groups included.
+  // Per member/thread only (hidden_at on this member's row); mute, notify tier
+  // and history are untouched, so Delete never loses Mute.
+  await requireMember(db, actor, conversationId)
   await db.query(`UPDATE conversation_members SET hidden_at = clock_timestamp(), marked_unread = false, last_read_at = now() WHERE conversation_id = $1 AND user_id = $2`, [conversationId, actor.userId])
 }
 

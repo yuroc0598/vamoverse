@@ -122,9 +122,11 @@ struct CalendarVisualWiringTests {
         for banned in [".foregroundStyle(.red)", ".foregroundStyle(.green)", ".foregroundStyle(.orange)"] { #expect(!Self.source("CalendarPalette.swift").contains(banned)) }
     }
 
-    @Test(.enabled(if: CalendarVisualWiringTests.appSources != nil)) func theSeriesReplyCardShowsOneCardPerSeriesWithPendingRowsAndNoPayTag() {
+    @Test(.enabled(if: CalendarVisualWiringTests.appSources != nil)) func calendarListShowsNoReplySectionPendingRowsRetainChatIntact() {
         let views = Self.source("CalendarAgendaViews.swift")
-        #expect(views.contains("Text(\"Needs your reply\")") && views.contains("struct SeriesCard: View {") && views.contains("struct SeriesPendingRow: View {"))
+        #expect(!views.contains("Needs your reply") && !views.contains("agenda.section.series"), "the reply section header is gone from the list")
+        #expect(!views.contains("SeriesCard(group:") && !views.contains("SingleInviteCard(item:"), "no reply cards render in the list")
+        #expect(views.contains("struct SeriesCard: View {") && views.contains("struct SeriesPendingRow: View {"))
         #expect(views.contains("Text(\"Invitation\")") && views.contains("Text(\"Pending\")"))
         #expect(views.contains("AcceptInviteInput(bookingId: series.firstBookingId, token: nil, allInSeries: true)"))
         #expect(views.contains("BookingInput(bookingId: series.firstBookingId, allInSeries: true)"))
@@ -144,6 +146,10 @@ struct CalendarVisualWiringTests {
         #expect(views.contains("struct SingleInviteCard: View {") && views.contains("CalendarAgenda.isSingleInvite($0)"))
         #expect(views.contains("SeriesPaySheet(bookingId: bookingId, offerTag: item.id") && views.contains(".accessibilityIdentifier(\"calendar.single.accept.\\(item.id)\")"))
         #expect(views.contains(".accessibilityIdentifier(\"calendar.single.decline.\\(item.id)\")") && views.contains(".accessibilityIdentifier(\"calendar.single.price.\\(item.id)\")"))
+        let inbox = Self.source("InboxScreens.swift")
+        #expect(inbox.contains("error.reason == \"session_full\"") && inbox.contains("struct FilledUpSheet: View {"), "chat accept still catches session_full with the filled-up sheet")
+        #expect(inbox.contains("Text(\"Join the waitlist\")") && inbox.contains("waitlistPosition"), "chat waitlist path intact")
+        #expect(inbox.contains("paymentStatus == \"refunded\""), "chat refund line intact")
     }
 
     @Test(.enabled(if: CalendarVisualWiringTests.appSources != nil)) func rangeEdgeChevronsStayRealDisabledControlsWithLabels() {

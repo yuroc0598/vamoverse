@@ -11,12 +11,14 @@ struct MessagesScreen: View {
     @State private var searchGate = ChatSearchGate()
     @State private var deleting: MessageThread?
     @State private var moreThread: MessageThread?
+    @State private var expandedSeries = Set<String>()
     @State private var showRequests = false
     @State private var requests: RequestsModel?
     @State private var showInvitations = false
     @State private var invitations: RequestsModel?
     @State private var pendingInvitations = 0
     @State private var handoff = RequestsHandoff()
+    @Environment(\.scenePhase) private var phase
     @State private var showNewMessage = false
     @State private var showNewGroup = false
     @State private var showConnectors = false
@@ -114,6 +116,15 @@ struct MessagesScreen: View {
             }
             .sheet(item: $moreThread) { thread in menuSheet(thread) }
             .refreshable { await reload() }
+            .task {
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(15))
+                    guard !Task.isCancelled else { return }
+                    if navigator.selected == .chat && trimmed.isEmpty && deleting == nil && moreThread == nil && phase == .active {
+                        await reload()
+                    }
+                }
+            }
         }
     }
 
@@ -164,8 +175,52 @@ struct MessagesScreen: View {
                 .listRowSeparator(.hidden).accessibilityIdentifier("chat.empty")
         }
         if !sections.threads.isEmpty {
-            Section { ForEach(sections.threads) { threadRow($0) } }
+            Section {
+                ForEach(ChatList.chatThreadRows(sections.threads)) { row in
+                    switch row {
+                    case .thread(let thread): threadRow(thread)
+                    case .series(let group):
+                        if expandedSeries.contains(group.offeringId) {
+                            seriesRow(group, expanded: true)
+                            ForEach(group.dates) { threadRow($0) }
+                        } else {
+                            seriesRow(group, expanded: false)
+                        }
+                    }
+                }
+            }
         }
+    }
+
+    private func seriesRow(_ group: ChatSeriesGroup, expanded: Bool) -> some View {
+        Button { if expanded { expandedSeries.remove(group.offeringId) } else { expandedSeries.insert(group.offeringId) } } label: {
+            HStack(alignment: .center, spacing: scheme == .light ? ChatLook.rowSpacing : 12) {
+                ZStack(alignment: .topTrailing) {
+                    ChatThreadThumb(thread: group.latest ?? group.dates[0])
+                    if group.unread > 0 {
+                        Text(group.unread > 99 ? "99+" : String(group.unread)).font(.caption2.bold()).foregroundStyle(.white)
+                            .padding(.horizontal, 6).padding(.vertical, 2).chatBadgeLook().offset(x: 6, y: -4)
+                            .accessibilityLabel("\(group.unread) unread")
+                    }
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Text(group.title).font(.headline).lineLimit(1)
+                        Text(String(group.dates.count)).font(.caption2.bold()).foregroundStyle(SagePaint.secondaryText)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Color(.secondarySystemBackground)).clipShape(Capsule())
+                            .accessibilityLabel("\(group.dates.count) dates")
+                        Spacer(minLength: 0)
+                        Image(systemName: expanded ? "chevron.down" : "chevron.right").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                    }
+                    if let latest = group.latest {
+                        Text(ChatList.preview(latest)).chatRowPreviewFont().foregroundStyle(ChatMutedStyle()).lineLimit(2)
+                    }
+                }
+            }
+            .frame(minHeight: 44)
+        }
+        .accessibilityIdentifier("chat.series.\(group.offeringId)")
     }
 
     @ViewBuilder private func requestedSection(_ rows: [ChatList.RequestedRow]) -> some View {
@@ -237,12 +292,15 @@ struct MessagesScreen: View {
             Text(thread.title).font(.headline).padding(.horizontal, 16).padding(.vertical, 12)
                 .accessibilityIdentifier("chat.menu.title")
             ForEach(ChatList.menuRows(thread), id: \.self) { swipe in
-                Button(swipe.label, role: swipe == .delete ? .destructive : nil) {
+                Button(role: swipe == .delete ? .destructive : nil) {
                     moreThread = nil
                     Task { await apply(swipe, to: thread) }
+                } label: {
+                    Text(swipe.label)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("chat.menu.\(swipe.label.lowercased())")
                 Divider()
             }

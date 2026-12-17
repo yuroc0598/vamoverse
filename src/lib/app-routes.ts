@@ -32,7 +32,6 @@ export const APP_ROUTES: AppRoute[] = [
   native('/offerings/new', 'offeringNew', { query: ['kind', 'date', 'time', 'for'] }),
   native('/lessons/new', 'lessonNew', { query: ['date', 'time'] }),
   native('/offerings/:id', 'offering'),
-  native('/series/:id', 'series', { public: true }),
   native('/crew', 'crew', { query: ['q'] }),
   native('/crew/:id', 'student'),
   native('/events', 'hosting', { query: ['scope', 'kind'] }),
