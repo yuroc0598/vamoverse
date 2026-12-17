@@ -157,7 +157,7 @@ describe('Chat list rows: unread counts and mute', () => {
     await as(w.maya)('messages.mute', { threadId: w.groupId, muted: true })
     const state = JSON.stringify(await db.query(`SELECT * FROM conversation_members WHERE user_id = $1 ORDER BY conversation_id`, [w.maya.userId]))
     const muted = await row(w.maya, w.groupId)
-    expect(muted).toMatchObject({ unread: 2, muted: true, swipeLeft: 'unmute' })
+    expect(muted).toMatchObject({ unread: 2, muted: true, swipeLeft: 'delete' })
     expect(await row(w.maya, direct)).toMatchObject({ unread: 1, muted: false })
     expect(await unreadCount(db, w.maya.userId)).toBe(before - 2)
     expect(JSON.stringify(await db.query(`SELECT * FROM conversation_members WHERE user_id = $1 ORDER BY conversation_id`, [w.maya.userId]))).toBe(state)

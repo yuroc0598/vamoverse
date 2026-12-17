@@ -489,7 +489,7 @@ describe('caching and exposure: per-viewer, signed-in only, never in a link-only
     expect(prepaid).toContain('usePrepaidOnBooking(t, bookingId, actor.userId)')
     const page = readFileSync('src/app/(public)/b/[id]/page.tsx', 'utf8')
     expect(page).not.toMatch(/use cache|export const (dynamic|revalidate|fetchCache)|unstable_cache|generateStaticParams/)
-    expect(page).toContain('requireSignedIn()')
+    expect(page).toContain('requireOnboarded()')
     for (const f of ['src/app/api/calendar/[token]/route.ts', 'src/app/api/bookings/[id]/calendar/route.ts']) {
       try { expect(readFileSync(f, 'utf8')).not.toContain('confirmationTitle') } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e }
     }

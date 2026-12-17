@@ -150,10 +150,14 @@ describe('Lessons 48/110 fixture', () => {
     const was = new Map(bookingsBefore.map((b) => [b.id, b]))
     const flipped = bookingsAfter.filter((b) => was.get(b.id)!.status !== b.status)
     expect(flipped.map((b) => `${b.title}: ${was.get(b.id)!.status} -> ${b.status}`)).toEqual(['Junior Development (10–14): confirmed -> cancelled'])
-    expect(Object.keys(grew(before, after)).sort()).toEqual(['conversation_members', 'conversations', 'notifications', 'offerings', 'series_skips', 'sessions'])
-    expect(grew(before, after)).toMatchObject({ conversation_members: 2, conversations: 2, notifications: 9, offerings: 2 })
+    // Build 78 (2): repeating series get no whole-series chat (offeringThread
+    // refuses them) and offerings.create makes no threads; per-date chats
+    // open only on booking/announce. The two created series are unbooked, so
+    // the fixture grows no conversation rows.
+    expect(Object.keys(grew(before, after)).sort()).toEqual(['notifications', 'offerings', 'series_skips', 'sessions'])
+    expect(grew(before, after)).toMatchObject({ notifications: 9, offerings: 2 })
     const members = await db.query<{ name: string }>(`SELECT u.display_name AS name FROM conversation_members m JOIN users u ON u.id = m.user_id WHERE m.conversation_id IN (SELECT id FROM conversations WHERE offering_id IN (SELECT id FROM offerings WHERE title = ANY($1)))`, [['Little Aces (6–9)', 'Adult Advanced Group (UTR 6–8)']])
-    expect(members.map((m) => m.name)).toEqual(['Alex Rivera', 'Alex Rivera'])
+    expect(members.map((m) => m.name)).toEqual([])
     expect((await db.query(`SELECT 1 FROM series_skips WHERE reason = 'event' AND detail = 'Fremont Open'`))).toHaveLength(2)
     expect(changedTables(before, after).filter((t) => !['bookings', 'conversation_members', 'conversations', 'notifications', 'offerings', 'series_skips', 'sessions', 'availability_exceptions', 'rate_limits'].includes(t))).toEqual([])
   })

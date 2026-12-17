@@ -265,7 +265,7 @@ export const messagingCommands = {
   }),
 
   'messages.hide': command({
-    summary: 'Swipe left Delete: hide a 1:1, question or past group from your Chat list, for you only. It comes back when a new message arrives. Groups you’re booked in can’t be hidden (Mute them instead); each row’s swipeLeft says which action it gets.',
+    summary: 'Swipe left Delete: hide any conversation from your Chat list, for you only — 1:1s, questions and groups, active or past. It comes back when a new message arrives in that thread. Hiding never changes your mute or notification setting for it; each row’s swipeLeft says which action it gets.',
     access: 'user',
     mutates: true,
     input: z.object({ threadId: z.string() }),

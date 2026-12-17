@@ -152,6 +152,34 @@ describe('pay after the session', () => {
     expect((await as(coach)('money.summary', {})).owed.map((o) => o.bookingId)).toEqual([second.booking.id])
   })
 
+  it('late-cancel after a failed charge bills only the policy fee, not the full price', async () => {
+    const coach = await makeProvider()
+    await connectPayouts(coach)
+    await as(coach)('provider.update', { cancelWindowHours: 168, lateCancelFeePct: 50 })
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { methods: ['card'], cardTiming: 'after_session', priceCents: 10000, kind: 'private', capacity: 1 })
+    const maya = await makeUser('Maya')
+    const created = await as(maya)('bookings.create', { sessionId })
+    await payCheckout(created.checkoutUrl)
+    // Friday's charge was declined: failed off-session row + full price owed.
+    await db.query(`UPDATE bookings SET payment_status = 'failed', balance_due_cents = 10000 WHERE id = $1`, [created.booking.id])
+    await db.query(
+      `INSERT INTO payments (id, provider_id, payer_user_id, purpose, booking_id, amount_cents, mode, status, processor, idempotency_key)
+       VALUES ('pay_h1_fail', $1, $2, 'booking', $3, 10000, 'off_session', 'failed', 'dev', 'pay_h1_fail')`,
+      [coach.providerId, maya.userId, created.booking.id])
+    // The card is still bad, so the fee charge declines too: Maya owes the $50 policy fee, not $100.
+    await db.query(`UPDATE payment_methods SET id = id || '0002' WHERE user_id = $1`, [maya.userId])
+    const cancelled = await as(maya)('bookings.cancel', { bookingId: created.booking.id })
+    expect(cancelled.summary).toBe('Late cancellation fee: $50 (+ $1.81 card fee).')
+    expect(await status(created.booking.id)).toEqual({ status: 'late_cancelled', payment_status: 'failed' })
+    const [row] = await db.query<{ bal: number }>(`SELECT balance_due_cents AS bal FROM bookings WHERE id = $1`, [created.booking.id])
+    expect(row.bal).toBe(5000)
+    expect(await db.query(`SELECT status FROM payments WHERE id = 'pay_h1_fail'`)).toEqual([{ status: 'canceled' }])
+    expect(await db.query(`SELECT amount_cents FROM payments WHERE booking_id = $1 AND purpose = 'late_cancel_fee'`, [created.booking.id]))
+      .toEqual([{ amount_cents: 5000 }])
+    const owed = (await as(coach)('money.summary', {})).owed
+    expect(owed.find((o) => o.bookingId === created.booking.id)?.amountCents).toBe(5000)
+  })
+
   it('charges no-show and late-cancel fees from the policy, and lets the coach waive them', async () => {
     const coach = await makeProvider()
     await connectPayouts(coach)

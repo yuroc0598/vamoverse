@@ -539,6 +539,7 @@ function baseCancellationTerms(booking: Booking, session: SessionView, opts: { b
         summary: feePct ? 'Late cancel: this uses one from your package.' : 'It goes back on your package.' }
     case 'due':
     case 'charging':
+    case 'failed':
       return { ...base, refundCents: 0, returnCredit: false, feeCents: collectionOf(booking) === 'card_after' ? fee : 0,
         summary: fee ? (collectionOf(booking) === 'card_after' ? `Late cancellation fee: ${cardFeeText(fee)}.` : `Late cancellation: ${session.providerName} may ask for ${formatMoney(fee)}.`) : CANCEL_RULE_COPY.nothingDue }
     case 'paid_external': {
@@ -616,8 +617,11 @@ async function settleEnd(t: Db, booking: Booking, session: SessionView, terms: P
     await returnCredit(t, booking.packagePurchaseId)
     paymentStatus = 'refunded'
   }
-  if (booking.paymentStatus === 'charging') await cancelPendingCharges(t, booking.id)
-  if (booking.paymentStatus === 'due' || booking.paymentStatus === 'charging') {
+  if (booking.paymentStatus === 'charging' || booking.paymentStatus === 'failed') await cancelPendingCharges(t, booking.id)
+  if (booking.paymentStatus === 'due' || booking.paymentStatus === 'charging' || booking.paymentStatus === 'failed') {
+    // A failed charge stored the full price as owed; only the policy fee (if
+    // any) survives the cancel — chargeLater re-records it below.
+    if (booking.paymentStatus === 'failed') await t.query(`UPDATE bookings SET balance_due_cents = 0 WHERE id = $1`, [booking.id])
     paymentStatus = 'none'
     if (terms.feeCents > 0) paymentStatus = await chargeLater(t, booking, session, feePurpose, terms.feeCents, effects)
   }

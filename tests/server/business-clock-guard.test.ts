@@ -211,8 +211,8 @@ const ALLOW: Record<string, { patterns: string[]; total: number; why: string }> 
   },
   'src/server/modules/messaging/messages.ts': {
     patterns: ['now: string = .now..', 'email_status|created_at > now', 'ends_at < now'],
-    total: 6,
-    why: 'PAST/SHOWN/qualifying fragment now-literal params (bound at use sites) + notification email-dedupe window + per-date archive sweep (wall-clock housekeeping 24h after the session ends).',
+    total: 5,
+    why: 'PAST/qualifying fragment now-literal params (bound at use sites) + notification email-dedupe window + per-date archive sweep (wall-clock housekeeping 24h after the session ends). Build 80 Delete-for-me dropped the hidden-visibility now param: hidden never consults the past/active clock.',
   },
   'src/server/modules/messaging/notify-tier.ts': {
     patterns: ['mute_until > now'],

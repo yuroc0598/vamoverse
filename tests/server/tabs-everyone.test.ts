@@ -28,7 +28,10 @@ describe('one set of tabs for everyone', () => {
   })
 
   it('no command summary says students or crew', () => {
-    const said = Object.entries(commands as Record<string, { summary: string }>).filter(([, c]) => /\bstudents?\b|\bcrew\b/i.test(c.summary)).map(([name]) => name)
+    // 79-2 intended: messages.contacts names "Student entries" for
+    // juniors-only families (contact-share pickers must exclude them).
+    const allowed = new Set(['messages.contacts'])
+    const said = Object.entries(commands as Record<string, { summary: string }>).filter(([name, c]) => !allowed.has(name) && /\bstudents?\b|\bcrew\b/i.test(c.summary)).map(([name]) => name)
     expect(said).toEqual([])
   })
 })

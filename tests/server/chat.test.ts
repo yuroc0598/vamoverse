@@ -141,11 +141,11 @@ describe('swipe actions on the chat list', () => {
   }
   const row = async (who: Actor, id: string) => (await as(who)('messages.threads', {})).find((t) => t.id === id)
 
-  it('tells each row its swipe-left action: Delete for 1:1s and past groups, Mute or Unmute for a group you’re booked in', async () => {
+  it('tells each row its swipe-left action: Delete everywhere; muting lives in thread settings, not the swipe', async () => {
     const { coach, maya, direct, group, pastGroup } = await setup()
-    expect([(await row(maya, direct))?.swipeLeft, (await row(maya, group))?.swipeLeft, (await row(maya, pastGroup))?.swipeLeft]).toEqual(['delete', 'mute', 'delete'])
+    expect([(await row(maya, direct))?.swipeLeft, (await row(maya, group))?.swipeLeft, (await row(maya, pastGroup))?.swipeLeft]).toEqual(['delete', 'delete', 'delete'])
     await as(maya)('messages.mute', { threadId: group, muted: true })
-    expect((await row(maya, group))?.swipeLeft).toBe('unmute')
+    expect((await row(maya, group))?.swipeLeft).toBe('delete')
     expect((await row(coach, direct))?.swipeLeft).toBe('delete')
   })
 
@@ -181,21 +181,32 @@ describe('swipe actions on the chat list', () => {
     expect(await row(maya, direct)).toBeDefined()
   })
 
-  it('hides a past group but not a group you’re booked in', async () => {
-    const { maya, group, pastGroup } = await setup()
-    await expect(as(maya)('messages.hide', { threadId: group })).rejects.toMatchObject({ code: 'conflict', message: 'You can mute this group instead.' })
-    expect(await row(maya, group)).toBeDefined()
+  it('hides an active group for you only, keeps your mute, and brings it back only for you on a new message', async () => {
+    const { coach, maya, group, pastGroup } = await setup()
+    await as(maya)('messages.mute', { threadId: group, muted: true })
+    await as(maya)('messages.hide', { threadId: group })
+    expect(await row(maya, group)).toBeUndefined()
+    expect(await row(coach, group)).toBeDefined()
+    expect((await db.query(`SELECT muted_at FROM conversation_members WHERE conversation_id = $1 AND user_id = $2`, [group, maya.userId]))[0].muted_at).not.toBeNull()
     await as(maya)('messages.hide', { threadId: pastGroup })
+    expect(await row(maya, pastGroup)).toBeUndefined()
+    await as(coach)('messages.send', { threadId: group, body: 'Back again' })
+    expect(await row(maya, group)).toMatchObject({ muted: true, lastMessage: 'Back again' })
     expect(await row(maya, pastGroup)).toBeUndefined()
   })
 
-  it('brings a hidden past group back once it has lessons again', async () => {
-    const { maya, pastGroup } = await setup()
+  it('keeps a hidden group hidden when it gains lessons again; only a new message brings it back', async () => {
+    const { coach, maya, group, pastGroup } = await setup()
+    await as(maya)('messages.hide', { threadId: group })
     await as(maya)('messages.hide', { threadId: pastGroup })
     expect(await row(maya, pastGroup)).toBeUndefined()
     await db.query(`UPDATE sessions SET starts_at = now() + interval '2 days', ends_at = now() + interval '2 days' + interval '1 hour'
       WHERE offering_id = (SELECT offering_id FROM conversations WHERE id = $1)`, [pastGroup])
-    expect(await row(maya, pastGroup)).toMatchObject({ past: false, swipeLeft: 'mute' })
+    expect(await row(maya, pastGroup)).toBeUndefined()
+    expect(await row(maya, group)).toBeUndefined()
+    await as(coach)('messages.send', { threadId: pastGroup, body: 'New dates' })
+    expect(await row(maya, pastGroup)).toMatchObject({ past: false, swipeLeft: 'delete' })
+    expect(await row(maya, group)).toBeUndefined()
   })
 })
 

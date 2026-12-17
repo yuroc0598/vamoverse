@@ -394,20 +394,21 @@ public struct MessageThread: Decodable, Sendable, Equatable, Identifiable {
     public let eventDates: ThreadEventDates?
     public let needsAction: Bool
     public let sessionId: String?
+    public let offeringId: String?
 
     public init(id: String, kind: String, title: String, username: String? = nil, photoUrl: String? = nil, subtitle: String? = nil,
                 providerId: String? = nil, mode: String? = nil, muted: Bool = false, past: Bool = false, lastMessageAt: Date? = nil,
                 lastMessage: String? = nil, unread: Int = 0, swipeLeft: String? = nil, lastMessageMine: Bool = false, photoTiles: [ThreadPhotoTile] = [],
-                eventDates: ThreadEventDates? = nil, needsAction: Bool = false, sessionId: String? = nil) {
+                eventDates: ThreadEventDates? = nil, needsAction: Bool = false, sessionId: String? = nil, offeringId: String? = nil) {
         self.id = id; self.kind = kind; self.title = title; self.username = username; self.photoUrl = photoUrl; self.subtitle = subtitle
         self.providerId = providerId; self.mode = mode; self.muted = muted; self.past = past; self.lastMessageAt = lastMessageAt
         self.lastMessage = lastMessage; self.unread = unread; self.swipeLeft = swipeLeft
         self.lastMessageMine = lastMessageMine; self.photoTiles = photoTiles; self.eventDates = eventDates; self.needsAction = needsAction
-        self.sessionId = sessionId
+        self.sessionId = sessionId; self.offeringId = offeringId
     }
 
     private enum Keys: String, CodingKey {
-        case id, kind, title, username, photoUrl, subtitle, providerId, mode, muted, past, lastMessageAt, lastMessage, lastMessageMine, photoTiles, unread, swipeLeft, eventDates, needsAction, sessionId
+        case id, kind, title, username, photoUrl, subtitle, providerId, mode, muted, past, lastMessageAt, lastMessage, lastMessageMine, photoTiles, unread, swipeLeft, eventDates, needsAction, sessionId, offeringId
     }
 
     public init(from decoder: Decoder) throws {
@@ -423,7 +424,8 @@ public struct MessageThread: Decodable, Sendable, Equatable, Identifiable {
                   photoTiles: try c.decodeIfPresent([ThreadPhotoTile].self, forKey: .photoTiles) ?? [],
                   eventDates: try? c.decodeIfPresent(ThreadEventDates.self, forKey: .eventDates),
                   needsAction: try c.decodeIfPresent(Bool.self, forKey: .needsAction) ?? false,
-                  sessionId: try c.decodeIfPresent(String.self, forKey: .sessionId))
+                  sessionId: try c.decodeIfPresent(String.self, forKey: .sessionId),
+                  offeringId: try c.decodeIfPresent(String.self, forKey: .offeringId))
     }
 }
 

@@ -17,7 +17,7 @@ describe('per-date chat list rows (78-2 F1)', () => {
   it('threads carry the server session linkage, nil on old payloads', () => {
     expect(models).toContain('public let sessionId: String?')
     expect(models).toContain('sessionId: try c.decodeIfPresent(String.self, forKey: .sessionId)')
-    expect(list).toContain('eventDates: eventDates, sessionId: sessionId)')
+    expect(list).toContain('eventDates: eventDates, sessionId: sessionId, offeringId: offeringId)')
   })
 
   it('per-date rows render the unified title on one baseline, other rows unchanged', () => {
@@ -71,5 +71,19 @@ describe('per-date chat list rows (78-2 F1)', () => {
     expect(move).toContain('.accessibilityIdentifier("move.scope.sheet")')
     expect(move).not.toContain('EPSegmented(selection: $scope')
     expect(move).not.toContain('.borderedProminent')
+  })
+
+  it('series collapse: per-date chats group by offering, date-named delete, mute keeps server delete', () => {
+    expect(models).toContain('public let offeringId: String?')
+    expect(models).toContain('offeringId: try c.decodeIfPresent(String.self, forKey: .offeringId)')
+    expect(list).toContain('public struct ChatSeriesGroup')
+    expect(list).toContain('public static func chatThreadRows(_ threads: [MessageThread]) -> [ChatThreadRow]')
+    expect(list).toContain('if isPerDate(thread) { return "Delete \\(dateLabel(thread.title))?" }')
+    expect(list).toContain('public static func dateLabel(_ title: String) -> String')
+    expect(list).toContain('$0.swipeLeft == "delete" ? "delete"')
+    expect(inbox).toContain('ChatList.chatThreadRows(sections.threads)')
+    expect(inbox).toContain('private func seriesRow(_ group: ChatSeriesGroup, expanded: Bool) -> some View')
+    expect(inbox).toContain('@State private var expandedSeries = Set<String>()')
+    expect(inbox).toContain('accessibilityIdentifier("chat.series.\\(group.offeringId)")')
   })
 })
