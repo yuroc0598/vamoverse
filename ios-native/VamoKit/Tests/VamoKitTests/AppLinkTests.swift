@@ -51,6 +51,14 @@ struct AppLinkTests {
 
     @Test func everyNativeRouteInTheServerTableHasAScreenOrIsListedAsPending() {
         for route in AppLink.routes where route.target == "native" {
+            if route.screen == "sessionDetail" {
+                #expect(AppLink.parse("/sessions/detail?booking=bkg_1") == .booking(id: "bkg_1", token: nil))
+                #expect(AppLink.parse("/sessions/detail?session=ses_1") == .manageSession(id: "ses_1"))
+                #expect(AppLink.parse("/sessions/detail") == .web(path: "/sessions/detail"))
+                #expect(AppLink.parse("/sessions/detail?booking=") == .web(path: "/sessions/detail?booking="))
+                #expect(AppLink.parse("/sessions/detail?session=") == .web(path: "/sessions/detail?session="))
+                continue
+            }
             let sample = route.pattern.split(separator: "/").map { $0.hasPrefix(":") ? "x1" : String($0) }.joined(separator: "/")
             let link = AppLink.parse("/" + sample)
             if Self.notYetNative.contains(route.screen) {

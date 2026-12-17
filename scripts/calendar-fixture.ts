@@ -1,4 +1,4 @@
-import { addDays, weekdayOf } from '../src/lib/time'
+import { addDays, todayIn, weekdayOf } from '../src/lib/time'
 import { runAs } from '../src/server/commands/run'
 import type { ProviderActor } from '../src/server/commands/define'
 import { paymentsMode } from '../src/server/config'
@@ -1893,7 +1893,11 @@ export async function seedClinicAnnouncements(): Promise<{ threadId: string; pos
     // Later lane states may have booked over Dec 16 (e.g. RichStates books Ladder Group there);
     // walk forward to the first Wednesday the coach can actually add.
     let added = false
-    for (const date of ['2026-12-16', '2026-12-23', '2026-12-30', '2027-01-06']) {
+    const [tzRow] = await db.query<{ tz: string }>('SELECT timezone AS tz FROM offerings WHERE id = $1', [offering.id]);
+    const base = todayIn(tzRow.tz);
+    const dates: string[] = [];
+    for (let i = 1; dates.length < 4 && i < 60; i++) { const d = addDays(base, i); if (weekdayOf(d) === 3) dates.push(d); }
+    for (const date of dates) {
       try {
         await runAs(alex)('offerings.addDate', { offeringId: offering.id, date, allowOverlap: true })
         added = true

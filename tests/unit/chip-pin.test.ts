@@ -5,11 +5,12 @@ import { describe, expect, it } from 'vitest'
 const app = (n: string) => readFileSync(`ios-native/Vamoverse/${n}`, 'utf8')
 
 describe('type chip compression', () => {
-  it('sizes to content with priority inside the rail scroller', () => {
+  it('sizes to content with priority inside the wrapping rail', () => {
     const views = app('CalendarAgendaViews.swift')
     expect(views).toContain('.fixedSize(horizontal: true, vertical: false)')
     expect(views).toContain('.layoutPriority(1)')
     expect(views).toContain('.lineLimit(1)')
-    expect(views).toContain('ScrollView(.horizontal, showsIndicators: false)')
+    expect(views).not.toContain('ScrollView(.horizontal, showsIndicators: false)')
+    expect(views).toContain('AgendaFlow {')
   })
 })

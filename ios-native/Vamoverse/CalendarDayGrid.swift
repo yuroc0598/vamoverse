@@ -127,7 +127,7 @@ struct GridEntryCard: View {
                 }
             }
             VStack(alignment: .leading, spacing: 1) {
-                Text(isAvailable ? GridTimeText.shortRange(of: entry, timeZoneId: timeZoneId) : entry.visibleLabel).font(.caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(compact ? 2 : 1).minimumScaleFactor(compact ? 0.85 : 1).foregroundStyle(epTitleInk)
+                Text(isAvailable ? GridTimeText.shortRange(of: entry, timeZoneId: timeZoneId) : entry.visibleLabel).font(.caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(compact ? (compactHidesTime ? 2 : 3) : 1).minimumScaleFactor(compact ? 0.85 : 1).foregroundStyle(epTitleInk)
                 if !compactHidesTime && !isAvailable {
                     Text(GridTimeText.shortRange(of: entry, timeZoneId: timeZoneId)).font(.caption2).foregroundStyle(entry.cancelled ? EP.readable : (isAvailable || isTeaching ? EP.green : EP.readable)).lineLimit(1)
                 }
@@ -557,7 +557,7 @@ struct WeekGridCanvas: View {
                 ForEach(Array(column.slots.enumerated()), id: \.offset) { index, slot in
                     if slot.free, slot.instants.count == 1, let start = slot.instants.first {
                         let end = min(start.addingTimeInterval(3600), column.day.day.frame.end)
-                        if end > now {
+                        if start >= GridLiveness.cutoff(after: now, timeZoneId: week.timezone) {
                             let target = GridTarget(kind: .empty, id: nil, start: start, end: end)
                             GridSlotButton(target: target, selected: highlighted == target, timeZoneId: week.timezone, focusedTarget: focusedTarget) { onSlotTap(target) }
                                 .frame(width: width - 6, height: GridConstants.weekHourHeight - 2)
@@ -755,7 +755,7 @@ struct CalendarDayGridScreen: View {
     private func changeEnabled(_ layout: DayModelLayout) -> Bool { layout.controls.edit == .enabled || layout.controls.remove == .enabled }
 
     private func candidates(_ layout: DayModelLayout) -> [GridTarget] {
-        (createEnabled(layout) || blockEnabled(layout)) ? DayGridMetrics(layout: layout.layout).emptySlots(entries: layout.layout.entries, now: Business.now()) : []
+        (createEnabled(layout) || blockEnabled(layout)) ? DayGridMetrics(layout: layout.layout).emptySlots(entries: layout.layout.entries, now: Business.now(), timeZoneId: model.providerTimezone ?? Business.timeZone.identifier) : []
     }
 
     private func targeting(_ layout: DayModelLayout) -> CalendarForm.Targeting? {

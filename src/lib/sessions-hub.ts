@@ -10,6 +10,9 @@ export interface HubRow {
   kindLabel: string
   when: string
   current: boolean
+  // Build 82 (D#12): a cancelled booking is history no more — the row says
+  // so instead of rendering as silent completed history.
+  cancelled: boolean
   at: number
   // Trailing income label, preformatted ("$50", "$150 total") or null.
   // Rows never carry raw amounts — only this label.
@@ -44,14 +47,24 @@ export const hubCurrent = (endsAt: string | Date, now: number): boolean => new D
 // One row per session (native semantics): 1:1 rows name the counterpart,
 // group and unbooked rows name the title. The trailing label is income-only
 // ("$50", "$150 total"); raw amounts live one tap deeper on detail.
-export function sessionRow(side: HubSide, key: string, person: string, kind: OfferingKind, session: HubSession, trail: string | null, bookingId: string | null, now: number): HubRow {
+export function sessionRow(side: HubSide, key: string, person: string, kind: OfferingKind, session: HubSession, trail: string | null, bookingId: string | null, now: number, opts?: { cancelled?: boolean }): HubRow {
   const current = hubCurrent(session.endsAt, now)
+  const cancelled = opts?.cancelled ?? false
   return {
-    key, side, person, kindLabel: KIND_LABELS[kind],
+    key, side, person, kindLabel: cancelled ? `${KIND_LABELS[kind]} · Cancelled` : KIND_LABELS[kind],
     when: hubWhenLine(session.startsAt, session.endsAt, session.timezone, current),
-    current, at: +new Date(session.startsAt),
+    current, cancelled, at: +new Date(session.startsAt),
     trail, sessionId: session.id, bookingId,
   }
+}
+
+// Play-side row from a bookings.mine item: cancelled bookings surface as
+// cancelled (never silent completed history). Buckets still come from the
+// mine scopes (queries.ts past scope keeps cancelled rows).
+export function playHubRow(b: { id: string; sessionId: string; status: string; session: { providerName: string; kind: OfferingKind; startsAt: string | Date; endsAt: string | Date; timezone: string } }, now: number): HubRow {
+  return sessionRow('play', `play:${b.id}`, b.session.providerName, b.session.kind,
+    { id: b.sessionId, startsAt: b.session.startsAt, endsAt: b.session.endsAt, seatsTaken: 1, timezone: b.session.timezone },
+    null, b.id, now, { cancelled: b.status === 'cancelled' || b.status === 'late_cancelled' })
 }
 
 export const earnText = (cents: number): string => formatMoney(cents)

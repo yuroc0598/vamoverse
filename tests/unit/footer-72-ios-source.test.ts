@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 const me = readFileSync('ios-native/Vamoverse/MeScreen.swift', 'utf8')
 const shared = readFileSync('ios-native/Config/Shared.xcconfig', 'utf8')
 
-describe('Settings footer exact build string (build 81)', () => {
+describe('Settings footer exact build string (build 82)', () => {
   it('renders exactly "Vamoverse build <number>" with no version, commit, or stamp suffix', () => {
     expect(me).toContain('return "Vamoverse build \\(buildNumber)"')
     expect(me).not.toContain('CFBundleShortVersionString')
@@ -12,7 +12,7 @@ describe('Settings footer exact build string (build 81)', () => {
     expect(me).not.toContain('(build \\(buildNumber))')
   })
 
-  it('ships build number 81 so the footer reads exactly "Vamoverse build 81"', () => {
-    expect(shared).toContain('CURRENT_PROJECT_VERSION = 81')
+  it('ships build number 82 so the footer reads exactly "Vamoverse build 82"', () => {
+    expect(shared).toContain('CURRENT_PROJECT_VERSION = 82')
   })
 })

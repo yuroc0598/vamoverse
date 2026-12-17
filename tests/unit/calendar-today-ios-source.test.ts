@@ -26,3 +26,44 @@ describe('Today button always visible (build #9)', () => {
     expect(coach.slice(coach.indexOf('private func goToday()'), coach.indexOf('private var selection'))).not.toContain('selection.wrappedValue')
   })
 })
+
+describe('Build 82 Bank B agenda gaps', () => {
+  it('#1 compact title allows a 3rd line when height allows', () => {
+    const grid = app('CalendarDayGrid.swift')
+    expect(grid).toContain('.lineLimit(compact ? (compactHidesTime ? 2 : 3) : 1)')
+  })
+
+  it('#3 empty slots follow the start cutoff like .available', () => {
+    const metrics = kit('DayGridMetrics.swift')
+    expect(metrics).toContain('slot.start >= cutoff')
+    expect(metrics).toContain('GridLiveness.cutoff(after: now, timeZoneId: timeZoneId)')
+    expect(metrics).not.toContain('slot.end > now')
+    const grid = app('CalendarDayGrid.swift')
+    expect(grid).toContain('start >= GridLiveness.cutoff(after: now, timeZoneId: week.timezone)')
+    expect(grid).toContain('timeZoneId: model.providerTimezone ?? Business.timeZone.identifier')
+  })
+
+  it('#4 SeriesPendingRow taps through to its route, dashed Pending kept', () => {
+    const views = app('CalendarAgendaViews.swift')
+    expect(views).toContain('Button { navigator.open(route, isProvider: session.account?.isProvider ?? false) } label: { content }')
+    expect(views).toContain('.accessibilityIdentifier("calendar.agenda.pending.\\(item.id)")')
+    expect(views).toContain('dashed: true')
+    expect(views).toContain('Text("Reply in To do")')
+  })
+
+  it('#5 chip bar shows full labels in wrapping rows, filter kept', () => {
+    const views = app('CalendarAgendaViews.swift')
+    expect(views).not.toContain('ScrollView(.horizontal, showsIndicators: false)')
+    expect(views).toContain('CalendarTypeChip(filter: typeFilter, minHeight: minHeight)')
+    const look = readFileSync('ios-native/Vamoverse/CalendarAgendaLook.swift', 'utf8')
+    expect(look).not.toContain('lineLimit')
+  })
+
+  it('#6 HomeScreen wires through + Show later', () => {
+    const home = app('HomeScreen.swift')
+    expect(home).toContain('extraDays: extraDays, through: windowEnd(')
+    expect(home).toContain('onShowLater:')
+    expect(home).toContain('CalendarAgenda.laterSpan')
+    expect(home).toContain('agendaInput(today: today, zone: zone, extraDays: extraDays)')
+  })
+})

@@ -27,7 +27,7 @@ import { claimFor, claimColumns, sentClaimOf, shownMethodSql, unclaimed, type Cl
 import { refundsFor, refundSumsSql, refundViews, type RefundDue, type RefundSent, type RefundSums } from '../payments/refunds-due'
 import { bookingHowToPay } from './sent'
 import { outsideMethods, paidFixes, type OutsideMethod, type PaidFix } from '../payments/paid-fix'
-import { bookedTexts, inviteTexts, seriesCancelTexts, type CancelAll, type InvitePicker, type SeriesWaiting } from './invite-texts'
+import { bookedTexts, inviteTexts, seriesCancelTexts, type CancelAll, type ConfirmAll, type InvitePicker, type SeriesWaiting } from './invite-texts'
 import { heldFor, type HeldNotice } from '../payments/holds'
 import { orderStatusFor, PAYER_SQL, payerStatuses, type OrderStatus } from '../payments/order-status'
 import { canUsePrepaidForBooking, prepaidBalance, prepaidPaymentBlock } from './prepaid'
@@ -69,7 +69,7 @@ export interface BookingDetail {
   refundDirect: RefundDue | null
   refundSent: RefundSent | null
   paidCents: number
-  confirmAll: { count: number; allLabel: string; oneLabel: string } | null
+  confirmAll: ConfirmAll | null
   invite: InvitePicker | null
   summaryText: string | null
   seriesWaiting: SeriesWaiting | null
