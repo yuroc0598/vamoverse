@@ -86,6 +86,7 @@ struct TraySend: View {
     let title: String
     let disabled: Bool
     let identifier: String
+    let axLabel: String
     let action: () -> Void
 
     var body: some View {
@@ -95,6 +96,7 @@ struct TraySend: View {
     .buttonStyle(EPButtonStyle(role: .primary))
     .disabled(disabled)
     .accessibilityIdentifier(identifier)
+    .accessibilityLabel(axLabel)
     .padding(.horizontal, 16).padding(.vertical, 8)
     }
 }
@@ -132,7 +134,7 @@ private struct TrayInvitePanel: View {
                 }
             }
             .frame(height: 154)
-            TraySend(title: "Continue", disabled: picked.isEmpty, identifier: "chat.tray.invite.continue") {
+            TraySend(title: "Continue", disabled: picked.isEmpty, identifier: "chat.tray.invite.continue", axLabel: "Continue") {
                 onDone(people.map(\.playerId).filter { picked.contains($0) })
             }
         }
@@ -161,7 +163,7 @@ private struct TrayLocationPanel: View {
                         .padding(.horizontal, 16)
                 }
                 .frame(height: 158)
-                TraySend(title: "Send", disabled: false, identifier: "chat.tray.location.send") { onSend(picked) }
+                TraySend(title: "Send", disabled: false, identifier: "chat.tray.location.send", axLabel: "Send location") { onSend(picked) }
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {
@@ -182,7 +184,7 @@ private struct TrayLocationPanel: View {
                     .padding(.vertical, 4)
                 }
                 .frame(height: 158)
-                TraySend(title: "Send", disabled: true, identifier: "chat.tray.location.send") {}
+                TraySend(title: "Send", disabled: true, identifier: "chat.tray.location.send", axLabel: "Send location") {}
             }
         }
         .task { await load() }
@@ -212,7 +214,7 @@ private struct TrayContactPanel: View {
                         .padding(.horizontal, 16)
                 }
                 .frame(height: 158)
-                TraySend(title: "Send", disabled: false, identifier: "chat.tray.contact.send") { onSend(picked) }
+                TraySend(title: "Send", disabled: false, identifier: "chat.tray.contact.send", axLabel: "Send contact") { onSend(picked) }
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {
@@ -238,7 +240,7 @@ private struct TrayContactPanel: View {
                     .padding(.vertical, 4)
                 }
                 .frame(height: 158)
-                TraySend(title: "Send", disabled: true, identifier: "chat.tray.contact.send") {}
+                TraySend(title: "Send", disabled: true, identifier: "chat.tray.contact.send", axLabel: "Send contact") {}
             }
         }
         .task { await load() }

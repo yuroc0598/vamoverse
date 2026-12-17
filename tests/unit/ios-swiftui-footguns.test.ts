@@ -22,7 +22,6 @@ const KNOWN_A: string[] = [
   "ios-native/Vamoverse/EventInviteSearch.swift :: EventInviteSearch :: Button(\"Done\")",
   "ios-native/Vamoverse/EventInviteSearch.swift :: EventInviteSearch :: Button(\"Invite\")",
   "ios-native/Vamoverse/GroupDetailsScreen.swift :: PinBarView :: Button(GroupDetailsCopy.nextPin(index: shown, count: co)",
-  "ios-native/Vamoverse/InboxScreens.swift :: MessagesScreen :: Button(swipe.label, role: swipe == .delete ? .destructi)",
   "ios-native/Vamoverse/InviteKidsChooser.swift :: InviteKidsChooser :: Button(\"Done\")",
   "ios-native/Vamoverse/MeScreen.swift :: PhotoButton :: Button(\"Camera unavailable\")",
   "ios-native/Vamoverse/MeScreen.swift :: PhotoButton :: Button(\"Cancel\", role: .cancel)",

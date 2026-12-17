@@ -11,7 +11,7 @@ struct LessonsPacksHost: View {
         Section {
             if let packs {
                 ForEach(packs) { pack in
-                    NavigationLink(value: AppLink.packEditor(id: pack.id, hittingOnly: hittingOnly)) { PackListRow(pack: pack) }
+                    NavigationLink(value: AppLink.packEditor(id: pack.id, hittingOnly: pack.kinds == ["hitting"])) { PackListRow(pack: pack) }
                         .epRow()
                         .accessibilityIdentifier("packs.row.\(pack.id)")
                 }

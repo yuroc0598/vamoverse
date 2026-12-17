@@ -324,7 +324,7 @@ describe('tabs, the + menu, the Me page and account settings', () => {
     expect(page.groups[1].rows.map((x) => [x.title, x.path])).toEqual([['Mia Kim', `/settings/family#${r.mia}`], ['Add your child', '/settings/family#add']])
     const students = (await as(r.dave)('clients.list', { booked: true, includeArchived: true })).length
     expect(page.groups[3].rows.map((x) => [x.title, x.path])).toEqual([
-      ['Lessons', '/lessons'], [`Students · ${students}`, '/students'], ['Packages', '/settings/payouts'], ['Prices', '/me/prices'], ['Cancellation rules', '/me/cancel-rules'],
+      ['Sessions', '/sessions'], [`Students · ${students}`, '/students'], ['Packages', '/settings/payouts'], ['Prices', '/me/prices'], ['Cancellation rules', '/me/cancel-rules'],
     ])
     expect(page.groups[4].rows.map((x) => x.title)).toEqual(['Notifications', 'Calendar sync', 'Account', 'Home courts', 'Time between lessons', 'Cancellation rules', 'Sign out', 'Delete account'])
     expect(page.groups[4].rows.map((x) => x.path)).toEqual(['/settings/account#notifications', '/settings/calendar', '/settings/account#account', '/settings/coaching/courts', '/settings/coaching/gap', '/me/cancel-rules', null, '/settings/account#delete'])
@@ -333,13 +333,16 @@ describe('tabs, the + menu, the Me page and account settings', () => {
     expect(JSON.stringify(page)).not.toMatch(/Plan/)
     const player = await as(await makeUser('Sam Park'))('me.get', {})
     expect(player.groups.map((g) => g.key)).toEqual(['you', 'money', 'coaching', 'settings'])
-    expect(player.groups[2].rows).toEqual([expect.objectContaining({ key: 'start', title: 'Start coaching' })])
+    expect(player.groups[2].rows).toEqual([
+      expect.objectContaining({ key: 'sessions', title: 'Sessions', path: '/sessions' }),
+      expect.objectContaining({ key: 'start', title: 'Start coaching' }),
+    ])
     expect(player.groups[3].rows.map((x) => [x.title, x.path])[0]).toEqual(['Add your child', '/settings/family#add'])
     expect(player.groups[3].rows.map((x) => x.title)).toEqual(['Add your child', 'Notifications', 'Calendar sync', 'Account', 'Sign out', 'Delete account'])
     const hitter = await makeProvider('Hit Partner')
     await db.query(`UPDATE providers SET offers_coaching = false, offers_hitting = true WHERE id = $1`, [hitter.providerId])
     const rows = (await as(hitter)('me.get', {})).groups.find((g) => g.key === 'coaching')!.rows
-    expect(rows.slice(0, 2).map((x) => [x.title, x.path])).toEqual([['Paid hitting', '/hitting'], ['Players · 0', '/students']])
+    expect(rows.slice(0, 2).map((x) => [x.title, x.path])).toEqual([['Sessions', '/sessions'], ['Players · 0', '/students']])
     expect(rows.some((x) => x.path === '/crew')).toBe(false)
   })
 })

@@ -239,6 +239,7 @@ public struct SeriesView: Codable, Sendable, Equatable {
 extension Command where Input == SeriesViewInput, Output == SeriesView { public static var seriesView: Self { .init("series.view") } }
 extension Command where Input == CreateBookingInput, Output == BookingCreated { public static var bookingsCreate: Self { .init("bookings.create") } }
 extension Command where Input == BookingsMineInput, Output == [MyBooking] { public static var bookingsMine: Self { .init("bookings.mine") } }
+extension Command where Input == SessionsOfferedInput, Output == [OfferedSession] { public static var sessionsOffered: Self { .init("sessions.offered") } }
 extension Command where Input == BookingInput, Output == BookingDetail { public static var bookingsGet: Self { .init("bookings.get") } }
 extension Command where Input == BookingInput, Output == CheckoutLink { public static var bookingsCheckout: Self { .init("bookings.checkout") } }
 extension Command where Input == BookingInput, Output == CheckoutLink { public static var bookingsPayBalance: Self { .init("bookings.payBalance") } }

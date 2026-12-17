@@ -39,7 +39,7 @@ describe('offerings.all adds lessonType and startYear, additively, from the exis
     expect(byTitle['Winter Camp']).toMatchObject({ type: 'event', lessonType: 'camps' })
     expect(byTitle['Club Open']).toMatchObject({ type: 'event', lessonType: 'camps' })
     expect(current.map((i) => i.lessonType).sort()).toEqual(['camps', 'camps', 'group', 'private'])
-    for (const item of current) expect(Object.keys(item).slice(-3)).toEqual(['type', 'lessonType', 'startYear'])
+    for (const item of current) expect(Object.keys(item).slice(-4)).toEqual(['type', 'lessonType', 'startYear', 'hasIncome'])
     expect(Object.keys(await as(c)('offerings.all', { kind: 'lessons' }))).toEqual(['current', 'past'])
   })
 

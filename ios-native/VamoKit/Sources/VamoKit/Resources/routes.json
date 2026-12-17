@@ -67,6 +67,11 @@
       "target": "native"
     },
     {
+      "pattern": "/sessions",
+      "screen": "sessions",
+      "target": "native"
+    },
+    {
       "pattern": "/students",
       "screen": "students",
       "target": "native"
@@ -136,6 +141,17 @@
       "target": "native",
       "query": [
         "week"
+      ]
+    },
+    {
+      "pattern": "/sessions/detail",
+      "screen": "sessionDetail",
+      "target": "native",
+      "query": [
+        "side",
+        "session",
+        "booking",
+        "filter"
       ]
     },
     {

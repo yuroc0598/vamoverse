@@ -182,7 +182,7 @@ struct MessagesScreen: View {
                     case .series(let group):
                         if expandedSeries.contains(group.offeringId) {
                             seriesRow(group, expanded: true)
-                            ForEach(group.dates) { threadRow($0) }
+                            ForEach(group.dates) { threadRow($0).padding(.leading, 32) }
                         } else {
                             seriesRow(group, expanded: false)
                         }
@@ -206,15 +206,16 @@ struct MessagesScreen: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
                         Text(group.title).font(.headline).lineLimit(1)
-                        Text(String(group.dates.count)).font(.caption2.bold()).foregroundStyle(SagePaint.secondaryText)
+                        Text("\(group.dates.count) dates").font(.caption2.bold()).foregroundStyle(SagePaint.secondaryText)
                             .padding(.horizontal, 6).padding(.vertical, 2)
                             .background(Color(.secondarySystemBackground)).clipShape(Capsule())
                             .accessibilityLabel("\(group.dates.count) dates")
                         Spacer(minLength: 0)
+                        if let at = group.latest?.lastMessageAt { ChatRowTime(at: at) }
                         Image(systemName: expanded ? "chevron.down" : "chevron.right").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                     }
                     if let latest = group.latest {
-                        Text(ChatList.preview(latest)).chatRowPreviewFont().foregroundStyle(ChatMutedStyle()).lineLimit(2)
+                        Text("\(ChatList.dateLabel(latest.title)) · \(ChatList.preview(latest))").chatRowPreviewFont().foregroundStyle(ChatMutedStyle()).lineLimit(2)
                     }
                 }
             }
@@ -3346,8 +3347,8 @@ private struct MessageComposer: View, Equatable {
     }
 
     private var caret: Int? {
-        if let selection, selection.length == 0 { return selection.location }
-        if selection == nil, !draft.text.isEmpty { return draft.text.utf16.count }
+        if let selection { return selection.length == 0 ? selection.location : NSMaxRange(selection) }
+        if !draft.text.isEmpty { return draft.text.utf16.count }
         return nil
     }
 
@@ -3466,7 +3467,7 @@ private struct MessageComposer: View, Equatable {
 
     private func selectionChanged(_ selected: NSRange?) {
         selection = selected
-        if query == nil { roster = nil; rosterContext = nil }
+        if query == nil && draft.text.isEmpty { roster = nil; rosterContext = nil }
     }
 
     private func applyEdit(_ range: NSRange?, _ replacement: String?, _ result: String) {

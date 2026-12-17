@@ -119,6 +119,20 @@ public enum ChatList {
         title.split(separator: "·").last.map { $0.trimmingCharacters(in: .whitespaces) } ?? title
     }
 
+    public static let sessionMonths = ["Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6, "Jul": 7, "Aug": 8, "Sep": 9, "Oct": 10, "Nov": 11, "Dec": 12]
+
+    public static func sessionDateKey(_ title: String, now: Date = Date()) -> Int? {
+        let words = dateLabel(title).split(separator: " ")
+        let tail = words.count == 3 ? Array(words.dropFirst()) : Array(words)
+        guard tail.count == 2, let month = sessionMonths[String(tail[0])], let day = Int(tail[1]) else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let year = calendar.component(.year, from: now)
+        guard let candidate = calendar.date(from: DateComponents(year: year, month: month, day: day)) else { return nil }
+        let resolved = candidate < now.addingTimeInterval(-180 * 24 * 3600) ? year + 1 : year
+        return resolved * 10000 + month * 100 + day
+    }
+
     public static func seriesBaseTitle(_ title: String) -> String {
         let parts = title.split(separator: "·")
         guard parts.count > 1 else { return title }
@@ -140,7 +154,14 @@ public enum ChatList {
         }
         var rows = singles
         for offeringId in order {
-            let dates = (buckets[offeringId] ?? []).sorted(by: { ($0.lastMessageAt ?? .distantPast) > ($1.lastMessageAt ?? .distantPast) })
+            let dates = (buckets[offeringId] ?? []).sorted {
+                switch (sessionDateKey($0.title), sessionDateKey($1.title)) {
+                case let (a?, b?): return a < b
+                case (nil, _?): return false
+                case (_?, nil): return true
+                default: return ($0.lastMessageAt ?? .distantPast) > ($1.lastMessageAt ?? .distantPast)
+                }
+            }
             guard !dates.isEmpty else { continue }
             let row: ChatThreadRow = dates.count == 1 ? .thread(dates[0]) : .series(ChatSeriesGroup(offeringId: offeringId, title: seriesBaseTitle(dates[0].title), dates: dates))
             if let at = positions[offeringId] { rows[at] = row }

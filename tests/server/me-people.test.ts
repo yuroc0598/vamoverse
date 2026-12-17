@@ -242,7 +242,7 @@ describe('Me for coaches and paid hitters', () => {
     expect(lessons.past[0]).toMatchObject({ type: 'event', statusLabel: 'Cancelled' })
     expect(await as(coach)('offerings.all', { kind: 'hitting' })).toMatchObject({ current: [{ id: hit.id, type: 'offering' }], past: [] })
     const rows = (await as(coach)('me.get', {})).groups.find((g) => g.key === 'coaching')!.rows
-    expect(rows.slice(0, 3).map((r) => [r.key, r.title, r.path])).toEqual([['lessons', 'Lessons', '/lessons'], ['hitting', 'Paid hitting', '/hitting'], ['students', 'Students · 0', '/students']])
+    expect(rows.slice(0, 2).map((r) => [r.key, r.title, r.path])).toEqual([['sessions', 'Sessions', '/sessions'], ['students', 'Students · 0', '/students']])
     expect(rows.map((r) => r.key)).not.toContain('bio')
   })
 })

@@ -9025,7 +9025,7 @@
       "name": "offerings.all",
       "access": "provider",
       "mutates": false,
-      "summary": "Me → Lessons or Paid hitting: every lesson type you’ve made of that kind, Private and invite-only included, and for lessons also the camps and tournaments you host. current is what hasn’t ended (drafts included), oldest start first, except that for lessons the everyday Private lesson (the generated Private title, open to adults, not assigned to anyone) comes first; past is what ended, stopped or was cancelled, newest first. type says which: offering (same card as the tab) or event (id, kind camp or match to open the camp page, summary with dates and price, priceText, cancelText, statusLabel).",
+      "summary": "Me → Lessons or Paid hitting: every lesson type you’ve made of that kind, Private and invite-only included, and for lessons also the camps and tournaments you host. current is what hasn’t ended (drafts included), oldest start first, except that for lessons the everyday Private lesson (the generated Private title, open to adults, not assigned to anyone) comes first; past is what ended, stopped or was cancelled, newest first. type says which: offering (same card as the tab) or event (id, kind camp or match to open the camp page, summary with dates and price, priceText, cancelText, statusLabel). Every row also carries hasIncome: true when you have taken or are owed money here (your Me → Sessions $ badge); false means no badge. It is never an amount. Rows also carry the amount-free schedule text (whenText, no price) for the Sessions list; per-session ledger totals live on sessions.offered — existing price-carrying fields stay byte-identical for other clients.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -12185,6 +12185,26 @@
         "required": [
           "sessionId"
         ]
+      }
+    },
+    {
+      "name": "sessions.offered",
+      "access": "provider",
+      "mutates": false,
+      "summary": "Me → Sessions, I offer: one row per session you provide (title + date), upcoming or past. Each group row carries its session total from the ledger (card takings, outside receipts, sent-back refunds and open receivables; never roster or sticker sums); 1:1 rows (private, paid hitting) carry the counterpart and that booking’s amount instead.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "scope": {
+            "default": "upcoming",
+            "type": "string",
+            "enum": [
+              "upcoming",
+              "past"
+            ]
+          }
+        }
       }
     },
     {

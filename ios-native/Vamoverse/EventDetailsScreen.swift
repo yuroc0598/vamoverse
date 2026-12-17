@@ -17,6 +17,7 @@ struct EventDetailsScreen: View {
         let threadId: String?
         let regByPlayer: [String: String]
         let summary: EventRosterSummary?
+        let earnCents: Int?
     }
 
     var body: some View {
@@ -65,7 +66,17 @@ struct EventDetailsScreen: View {
             eventDetail = try? await session.api.run(.eventsGet, EventIdInput(eventId: eventId))
         }
         let roster = sessionRows.isEmpty && view.eventId != nil ? regRows.map(RosterEntry.init(eventRegistration:)) : sessionRows
-        return Data(view: view, rosterSessionId: rosterSessionId, priceCents: price, eventDetail: eventDetail, roster: roster, clients: await clients, plan: plan, announcements: announcements, threadId: threadId, regByPlayer: regByPlayer, summary: summary)
+        return Data(view: view, rosterSessionId: rosterSessionId, priceCents: price, eventDetail: eventDetail, roster: roster, clients: await clients, plan: plan, announcements: announcements, threadId: threadId, regByPlayer: regByPlayer, summary: summary, earnCents: await offeredEarn(matching: [rosterSessionId, sessionId]))
+    }
+
+    private func offeredEarn(matching ids: [String]) async -> Int? {
+        for scope in ["upcoming", "past"] {
+            if let rows = try? await session.api.run(.sessionsOffered, SessionsOfferedInput(scope: scope)),
+               let row = rows.first(where: { ids.contains($0.id) }) {
+                return row.isOneToOne ? (row.bookingAmountCents ?? row.totalCents) : row.totalCents
+            }
+        }
+        return nil
     }
 }
 
@@ -298,6 +309,9 @@ private struct EventDetailsContent: View {
             factRow("Place", data.view.locationName ?? "—")
             if data.priceCents > 0 {
                 factRow("Price", VamoFormat.money(data.priceCents) + " per player")
+            }
+            if let earn = data.earnCents, earn > 0 {
+                factRow("You earn", VamoFormat.money(earn))
             }
             factRow("Spots", spotsText)
             if let desc = data.view.description, !desc.isEmpty {
@@ -544,6 +558,7 @@ private struct EventDetailsContent: View {
         case "Time": symbol = "clock"
         case "Place": symbol = "mappin.and.ellipse"
         case "Price": symbol = "creditcard"
+        case "You earn": symbol = "dollarsign.circle"
         case "Spots": symbol = "person.2"
         case "Description": symbol = "text.alignleft"
         default: symbol = "circle"
