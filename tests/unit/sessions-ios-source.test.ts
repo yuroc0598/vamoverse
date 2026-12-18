@@ -11,7 +11,7 @@ const routes = 'src/lib/app-routes.ts'
 describe('sessions unified screen (81)', () => {
   it('one entry point: hub symbol, route, AppLink, navigator', () => {
     expect(existsSync(screen)).toBe(true)
-    expect(readFileSync(look, 'utf8')).toContain('case "sessions": "calendar"')
+    expect(readFileSync(look, 'utf8')).toContain('case "sessions": "calendar.badge.checkmark"')
     expect(readFileSync(kit, 'utf8')).toContain('case sessions')
     expect(readFileSync(kit, 'utf8')).toContain('case "sessions": return .sessions')
     expect(readFileSync(kit, 'utf8')).toContain('case .sessions: "/sessions"')
@@ -87,5 +87,48 @@ describe('sessions unified screen (81)', () => {
 
   it('income marker decodes tolerantly (absent means no $)', () => {
     expect(readFileSync(commands, 'utf8')).toContain('public let hasIncome: Bool?')
+  })
+})
+
+describe('Build 82 Bank D sessions gaps', () => {
+  const s = readFileSync(screen, 'utf8')
+
+  it('#10 Next: only on the soonest upcoming row per section', () => {
+    expect(s).toContain('soonest: !past && index == 0')
+    expect(s).toContain('playRow(item, prefix: index == 0 ? prefix : nil)')
+    expect(s).toContain('(soonest ? "Next:" : nil)')
+  })
+
+  it('#11 play rows lead with the session title, provider (+ junior) second', () => {
+    expect(s).toContain('Text(item.session.title).fontWeight(.bold)')
+    expect(s).toContain('Text(playSubtitle(item))')
+    expect(s).toContain("return first.isEmpty ? name")
+  })
+
+  it('#12 cancelled play rows carry a Cancelled badge', () => {
+    expect(s).toContain('Text("Cancelled")')
+  })
+
+  it('#14 chip bar hides for play-only accounts, defaulting to play', () => {
+    expect(s).toContain('let showChips = isProvider || !data.offeredUp.isEmpty || !data.offeredPast.isEmpty')
+    expect(s).toContain('let effective: SessionsScope = showChips ? scope : .play')
+  })
+
+  it('#15 booking detail keeps its price, suppressing the generic session price', () => {
+    const booking = readFileSync('ios-native/Vamoverse/BookingScreen.swift', 'utf8')
+    expect(booking).toContain('SessionDetails(session: detail.session, showSeats: false, showPrice: false)')
+    expect(booking).toContain('booking.price')
+    expect(booking).toContain('detail.priceText')
+    const components = readFileSync('ios-native/Vamoverse/Components.swift', 'utf8')
+    const start = components.indexOf('struct SessionDetails: View {')
+    const details = components.slice(start, components.indexOf('struct HostedPage', start))
+    expect(details).toContain('var showPrice = true')
+    expect(details).toContain('if showPrice {')
+    expect(details).toContain('dollarsign.circle')
+  })
+
+  it('#8 group header reserves trailing room for the menu button', () => {
+    const inbox = readFileSync('ios-native/Vamoverse/InboxScreens.swift', 'utf8')
+    expect(inbox).toContain('.padding(.trailing, 56)')
   })
 })

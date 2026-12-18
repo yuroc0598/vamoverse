@@ -764,6 +764,23 @@ export async function answerMove(t: Db, bookingId: string): Promise<void> {
   if (!rows.length) throw fail.conflict(MOVE_COPY.nothingToAnswer, { reason: 'nothing_to_answer' })
 }
 
+// Build 83 C: decline a coach move — free cancel of ONLY this learner's
+// occurrence (never siblings or the series). Latest revision only: the
+// booking must be currently pending. Family protections match cancelBooking
+// (scheduled future session); freeness is structural through movedByCoach.
+// Marks move_declined_at so counts tell declined apart from ordinary cancels.
+export async function declineMove(t: Db, bookingId: string): Promise<{ booking: Booking; terms: CancellationTerms; effects: Effects }> {
+  const [pending] = await t.query<{ movedAt: Date }>(
+    `SELECT moved_at AS "movedAt" FROM bookings WHERE id = $1 AND moved_at IS NOT NULL AND move_answered_at IS NULL AND status = ANY($2)`,
+    [bookingId, OPEN_STATUSES])
+  if (!pending) throw fail.conflict(MOVE_COPY.nothingToAnswer, { reason: 'nothing_to_answer' })
+  const { booking, terms, effects } = await cancelBooking(t, bookingId, { byProvider: false })
+  // Business clock, not DB wall time: declined_at must sit on the same
+  // clock as moved_at consumers and the fixture override.
+  await t.query(`UPDATE bookings SET move_declined_at = $2 WHERE id = $1`, [bookingId, businessNow()])
+  return { booking, terms, effects }
+}
+
 export async function remindMoved(db: Db): Promise<number> {
   const due = await db.query<Booking & { title: string; startsAt: Date; timezone: string }>(
     `SELECT ${BOOKING_COLUMNS}, o.title, s.starts_at AS "startsAt", o.timezone FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = s.offering_id
@@ -782,15 +799,19 @@ export async function remindMoved(db: Db): Promise<number> {
 
 const shortTime = (at: Date, tz: string) => formatTime(at, tz).replace(/\u202f/g, ' ').replace(':00 ', ' ')
 
-export function moveAskText(coach: string, whose: string, title: string, from: Date | null, to: Date, tz: string): string {
-  if (!from) return MOVE_COPY.ask.replace('{coach}', firstName(coach)).replace('{when}', formatDateTime(to, tz))
-  const sameDay = zonedParts(new Date(from), tz).date === zonedParts(new Date(to), tz).date
-  const day = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: tz }).format(new Date(from))
-  const a = shortTime(from, tz)
-  const b = shortTime(to, tz)
-  const fromText = sameDay ? `${day} ${a.slice(-2) === b.slice(-2) ? a.slice(0, -3) : a}` : formatDateTime(from, tz)
-  const toText = sameDay ? b : formatDateTime(to, tz)
-  return MOVE_COPY.askFrom.replace('{coach}', firstName(coach)).replace('{whose}', whose).replace('{title}', title).replace('{from}', fromText).replace('{to}', toText)
+export function moveAskText(coach: string, whose: string, title: string, from: Date | null, to: Date, tz: string, court?: string | null): string {
+  const base = (() => {
+    if (!from) return MOVE_COPY.ask.replace('{coach}', firstName(coach)).replace('{when}', formatDateTime(to, tz))
+    const sameDay = zonedParts(new Date(from), tz).date === zonedParts(new Date(to), tz).date
+    const day = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: tz }).format(new Date(from))
+    const a = shortTime(from, tz)
+    const b = shortTime(to, tz)
+    const fromText = sameDay ? `${day} ${a.slice(-2) === b.slice(-2) ? a.slice(0, -3) : a}` : formatDateTime(from, tz)
+    const toText = sameDay ? b : formatDateTime(to, tz)
+    return MOVE_COPY.askFrom.replace('{coach}', firstName(coach)).replace('{whose}', whose).replace('{title}', title).replace('{from}', fromText).replace('{to}', toText)
+  })()
+  // Combined time+court revision: the prompt must name BOTH changes.
+  return court ? `${base} ${MOVE_COPY.courtAlso.replace('{court}', court)}` : base
 }
 
 export async function whoseBooking(t: Db, booking: Pick<Booking, 'playerId' | 'playerName' | 'bookedByUserId'>): Promise<string> {
@@ -806,14 +827,35 @@ export async function recordMovedFrom(t: Db, starts: Map<string, Date>): Promise
   }
 }
 
-export async function notifySessionMoved(t: Db, session: SessionView, from: Date | null = null): Promise<number> {
+export async function notifySessionMoved(t: Db, session: SessionView, from: Date | null = null, court?: string | null): Promise<number> {
   if (from && new Date(from).getTime() !== new Date(session.startsAt).getTime()) await recordMovedFrom(t, new Map([[session.id, from]]))
   await markMovedByCoach(t, [session.id])
   const open = await t.query<Booking & { movedFrom: Date | null }>(`SELECT ${BOOKING_COLUMNS}, b.moved_from AS "movedFrom" FROM bookings b WHERE b.session_id = $1 AND b.status = ANY($2)`, [session.id, OPEN_STATUSES])
   for (const booking of open) {
-    const ask = moveAskText(session.providerName, await whoseBooking(t, booking), session.title, booking.movedFrom, session.startsAt, session.timezone)
+    const ask = moveAskText(session.providerName, await whoseBooking(t, booking), session.title, booking.movedFrom, session.startsAt, session.timezone, court ?? null)
     await notifyBooker(t, booking, 'session.moved', MOVE_COPY.movedTitle.replace('{title}', session.title), `${ask} ${MOVE_COPY.tapToAnswer}`)
   }
+  if (open.length) await t.query(`UPDATE bookings SET move_time_at = moved_at WHERE session_id = $1 AND status = ANY($2)`, [session.id, OPEN_STATUSES])
+  return open.length
+}
+
+export function courtAskText(coach: string, whose: string, title: string, court: string): string {
+  return MOVE_COPY.courtAsk.replace('{coach}', firstName(coach)).replace('{whose}', whose).replace('{title}', title).replace('{court}', court)
+}
+
+// Build 83 C14 follow-up: court-only change notice — same once-per-booking round as a
+// move, with court copy. moved_from is left untouched (null for a fresh
+// court ask, so detail/todo read it as a place change, not a time move).
+// move_court_at mirrors moved_at exactly so the pending prompt can tell the
+// latest revision is court-only (no stale time text); history times stay.
+export async function notifyCourtChanged(t: Db, session: SessionView, court: string): Promise<number> {
+  await markMovedByCoach(t, [session.id])
+  const open = await t.query<Booking & { movedAt: Date }>(`SELECT ${BOOKING_COLUMNS}, b.moved_at AS "movedAt" FROM bookings b WHERE b.session_id = $1 AND b.status = ANY($2)`, [session.id, OPEN_STATUSES])
+  for (const booking of open) {
+    const ask = courtAskText(session.providerName, await whoseBooking(t, booking), session.title, court)
+    await notifyBooker(t, booking, 'session.moved', MOVE_COPY.courtTitle.replace('{title}', session.title), `${ask} ${MOVE_COPY.tapToAnswer}`)
+  }
+  if (open.length) await t.query(`UPDATE bookings SET move_court_at = moved_at WHERE session_id = $1 AND status = ANY($2)`, [session.id, OPEN_STATUSES])
   return open.length
 }
 

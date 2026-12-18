@@ -13,7 +13,7 @@ import {
 import { clearFind, holdFind, peekFind, restoreSnapshot, type FindSnapshot } from '@/lib/find-memory'
 import { createFindSession, initialFindState, type FindApi, type FindSession, type Load, type SessionsData } from '@/lib/find-session'
 import { cn } from '@/lib/utils'
-import { Chip, FilterRow, FindTabs, PANEL_ID, PickChip, PlayerRows, SessionRows, tabLabelledBy } from './find-parts'
+import { Chip, FilterRow, FiltersDisclosure, FindTabs, PANEL_ID, PickChip, playerFilterCount, PlayerRows, sessionFilterCount, SessionRows, tabLabelledBy } from './find-parts'
 
 const browserApi: FindApi = {
   familyList: () => call('family.list', {}),
@@ -112,6 +112,16 @@ function FindWorkspace({ signedIn, boundary }: { signedIn: boolean; boundary: st
   }, [ready, restore])
   const leave = () => holdFind(boundary, { side, sf, pf, scrollY: window.scrollY })
   const childName = children.find((c) => c.id === sf.childId)?.name ?? ''
+  // CTO: Filters start collapsed on fresh entry and on tab change. A restored
+  // entry with selected values opens so nothing held is hidden.
+  const [filtersOpen, setFiltersOpen] = useState(() => sessionFilterCount(initial.sf) + playerFilterCount(initial.pf) > 0)
+  const prevSide = useRef(side)
+  if (prevSide.current !== side) {
+    prevSide.current = side
+    setFiltersOpen(false)
+  }
+  const filterCount = side === 'sessions' ? sessionFilterCount(sf) : playerFilterCount(pf)
+  const toggleFilters = () => setFiltersOpen((v) => !v)
 
   const sessionFilters = (
     <>
@@ -178,23 +188,22 @@ function FindWorkspace({ signedIn, boundary }: { signedIn: boolean; boundary: st
 
   const controls = (
     <>
-      {signedIn && <FindTabs side={side} onSide={(next) => session?.setSide(next)} />}
       {side === 'sessions' ? (
         <>
           <SearchField id="find-sessions-q" label={C.sessionsSearch} value={sf.q} onChange={(q) => setS({ q })} onEnter={() => session?.submit()} />
-          {sessionFilters}
+          <FiltersDisclosure open={filtersOpen} count={filterCount} onToggle={toggleFilters}>{sessionFilters}</FiltersDisclosure>
         </>
       ) : (
         <>
           <SearchField id="find-players-q" label={C.playersSearch} value={pf.q} onChange={(q) => setP({ q })} onEnter={() => session?.submit()} />
-          {playerFilters}
+          <FiltersDisclosure open={filtersOpen} count={filterCount} onToggle={toggleFilters}>{playerFilters}</FiltersDisclosure>
         </>
       )}
     </>
   )
 
   return (
-    <EmeraldPage title={C.title} controls={controls}>
+    <EmeraldPage title={C.title} actions={signedIn ? <FindTabs side={side} onSide={(next) => session?.setSide(next)} /> : undefined} controls={controls}>
       <div role={signedIn ? 'tabpanel' : undefined} id={signedIn ? PANEL_ID : undefined} aria-labelledby={signedIn ? tabLabelledBy(side) : undefined}>
         {side === 'sessions' ? sessionList : playerList}
       </div>

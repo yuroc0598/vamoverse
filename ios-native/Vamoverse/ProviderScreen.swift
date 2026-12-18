@@ -25,6 +25,8 @@ struct ProviderScreen: View {
     @State private var booking = false
     @State private var payPack: CreditPackage?
     @State private var showingPhoto = false
+    @State private var textInvite = false
+    @State private var qrURL: String?
 
     struct Data: Sendable {
         let schedule: PublicSchedule
@@ -107,6 +109,10 @@ struct ProviderScreen: View {
                                     if index > 0 { Divider() }
                                     Button { booking = true } label: {
                                         HStack {
+                                            Image(systemName: "mappin.and.ellipse")
+                                                .font(.subheadline)
+                                                .foregroundStyle(EP.green)
+                                                .accessibilityHidden(true)
                                             Text(court.name).font(.subheadline).frame(minHeight: 50, alignment: .leading)
                                             Spacer(minLength: 8)
                                             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
@@ -170,6 +176,10 @@ struct ProviderScreen: View {
             }
             .toolbar(.hidden)
             .checkoutSession($checkout) { _ in Task { await reload() } }
+            .sheet(isPresented: $textInvite) { TextInviteSheet() }
+            .navigationDestination(isPresented: Binding { qrURL != nil } set: { if !$0 { qrURL = nil } }) {
+                if let qrURL { ShareQRScreen(url: qrURL, title: "Share my page").sagePush() }
+            }
             .sheet(item: $payPack) { pack in
                 PackPaySheet(pack: pack, coachFirst: providerFirstName(provider.displayName), paid: { await reload() }, checkout: { checkout = HostedPage(url: $0) })
             }
@@ -208,7 +218,18 @@ struct ProviderScreen: View {
             }
             Spacer(minLength: 8)
             if isSelf {
-                ShareLink(item: session.api.baseURL.appending(path: "p/\(provider.slug)")) {
+                Menu {
+                    let shareUrl = session.api.baseURL.appending(path: "p/\(provider.slug)")
+                    Button("Copy link") {
+                        UIPasteboard.general.string = shareUrl.absoluteString
+                        toasts.success("Link copied.")
+                    }
+                    .accessibilityIdentifier("mypage.share.copy")
+                    Button("Text invite") { textInvite = true }
+                        .accessibilityIdentifier("mypage.share.textInvite")
+                    Button("QR code") { qrURL = shareUrl.absoluteString }
+                        .accessibilityIdentifier("mypage.share.qr")
+                } label: {
                     Text("Share")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(EP.ink)

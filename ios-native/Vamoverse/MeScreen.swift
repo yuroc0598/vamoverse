@@ -278,17 +278,10 @@ struct MeShareScreen: View {
     let share: MePage.Row.Share
     @Environment(Toasts.self) private var toasts
     @State private var textInvite = false
+    @State private var showQR = false
 
     var body: some View {
         List {
-            Section {
-                VStack(spacing: 14) {
-                    QRCodeView(text: share.url, label: "QR code for my page").frame(width: 200, height: 200)
-                    Text(share.url).font(.footnote).foregroundStyle(SagePaint.secondaryText).multilineTextAlignment(.center).textSelection(.enabled)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-            }
             Section {
                 Button("Copy link") {
                     UIPasteboard.general.string = share.url
@@ -296,16 +289,17 @@ struct MeShareScreen: View {
                 }
                 .frame(minHeight: 44)
                 .accessibilityIdentifier("me.share.copy")
-                if let url = URL(string: share.url) {
-                    ShareLink(item: url, message: Text(share.text)) { Text("Share").frame(minHeight: 44, alignment: .leading) }
-                        .accessibilityIdentifier("me.share.send")
-                }
                 Button("Text invite") { textInvite = true }
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("share.textInvite")
+                Button { showQR = true } label: {
+                    Text("QR code").frame(minHeight: 44, alignment: .leading)
+                }
+                .accessibilityIdentifier("me.share.qr")
             }
         }
         .sheet(isPresented: $textInvite) { TextInviteSheet() }
+        .navigationDestination(isPresented: $showQR) { ShareQRScreen(url: share.url, title: "Share my page").sagePush() }
         .navigationTitle("Share my page")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -345,7 +339,7 @@ private struct SettingsContent: View {
     private var topRows: [MePage.Row] { settings.top.filter { $0.key != "addChild" && $0.key != "start" } }
 
     private var accountRows: [AnyView] {
-        var rows = settings.account.map { AnyView(SettingsLink(entry: $0)) }
+        var rows = settings.account.filter { $0.id != "settings.profile" }.map { AnyView(SettingsLink(entry: $0)) }
         if let addChild = settings.addChild, session.account?.adultConfirmed == true { rows.append(AnyView(SettingsLink(entry: addChild))) }
         rows.append(AnyView(SettingsNavRow(link: .accountSecurity, title: "Password", symbol: HubSymbol.password, identifier: "me.password")))
         rows.append(AnyView(SettingsNavRow(link: .accountPrivacy, title: "Privacy", symbol: HubSymbol.privacy, identifier: "me.privacy")))

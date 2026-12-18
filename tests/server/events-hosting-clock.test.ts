@@ -35,9 +35,17 @@ describe('hosted events honor the fixture business clock', () => {
     expect(upcoming.events.map((e) => e.id)).toContain(eventId)
     const past = await as(alex)('events.hosting', { scope: 'past' }) as unknown as { events: { id: string }[] }
     expect(past.events.map((e) => e.id)).not.toContain(eventId)
-    const movedUpcoming = await hostingEvents(db, alex, 'upcoming', null, new Date('2026-12-25T00:00:00Z'))
+    // The Winter camp is anchored to the seed-run day (first day tomorrow,
+    // Mon–Fri), so its effective end rolls daily: probe one hour after its
+    // actual last day ends instead of a fixed instant (verified Dec 18 PT:
+    // days Dec 21–25, last ends 2026-12-25T20:00:00Z, so the old fixed
+    // 2026-12-25T00:00:00Z probe landed mid-camp).
+    const campDays = await db.query<{ endsAt: Date }>(
+      `SELECT ends_at AS "endsAt" FROM event_days WHERE event_id = $1 AND status = 'scheduled'`, [eventId])
+    const afterEnd = new Date(Math.max(...campDays.map((d) => new Date(d.endsAt).getTime())) + 3_600_000)
+    const movedUpcoming = await hostingEvents(db, alex, 'upcoming', null, afterEnd)
     expect(movedUpcoming.events.map((e) => e.id)).not.toContain(eventId)
-    const movedPast = await hostingEvents(db, alex, 'past', null, new Date('2026-12-25T00:00:00Z'))
+    const movedPast = await hostingEvents(db, alex, 'past', null, afterEnd)
     expect(movedPast.events.map((e) => e.id)).toContain(eventId)
   })
 

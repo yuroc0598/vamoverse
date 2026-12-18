@@ -37,11 +37,15 @@ async function login(userId: string) {
   request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
 }
 
-const listHtml = (userId: string, filter?: string) =>
-  login(userId).then(async () => renderToStaticMarkup((await (SessionsPage as (p: unknown) => Promise<unknown>)({ searchParams: Promise.resolve(filter ? { filter } : {}) })) as unknown as ReactElement))
+const listHtml = (userId: string) =>
+  login(userId).then(async () => renderToStaticMarkup((await (SessionsPage as () => Promise<unknown>)()) as unknown as ReactElement))
 
 const detailHtml = (userId: string, params: Record<string, string>) =>
   login(userId).then(async () => renderToStaticMarkup((await (SessionDetailPage as (p: unknown) => Promise<unknown>)({ searchParams: Promise.resolve(params) })) as unknown as ReactElement))
+
+// Past-only page: fixtures must end in the past or neither scope returns them.
+const toPast = (ids: string[]) =>
+  db.query(`UPDATE sessions SET starts_at = now() - interval '2 days' - (starts_at - min_at), ends_at = now() - interval '2 days' - (starts_at - min_at) + (ends_at - starts_at) FROM (SELECT min(starts_at) AS min_at FROM sessions WHERE id = ANY($1)) m WHERE id = ANY($1)`, [ids])
 
 async function paidCoach() {
   const coach = await makeProvider('Alex Rivera', { hitting: true })
@@ -50,15 +54,18 @@ async function paidCoach() {
   return coach
 }
 
-describe('sessions hub on sessions.offered (build 81)', () => {
-  it('1:1 rows name the counterpart with that booking’s amount; unbooked rows name the title', async () => {
+describe('past sessions on sessions.offered (build 83 D)', () => {
+  it('1:1 rows name the counterpart with an income badge; unbooked rows name the title', async () => {
     const coach = await paidCoach()
     const { sessionIds } = await makeSeries(coach, { kind: 'hitting', title: 'Hitting', capacity: 4, priceCents: 5000, methods: ['venmo'], cardTiming: 'after_session', repeatWeekdays: [2, 4] })
     const maya = await makeUser('Maya Chen')
     await as(maya)('bookings.create', { sessionId: sessionIds[0] })
+    await toPast(sessionIds)
     const page = await listHtml((coach as unknown as { userId: string }).userId)
+    expect(page).toContain('Past Sessions')
     expect(page).toContain('Maya Chen')
-    expect(page).toContain('>$50<')
+    expect(page).toContain('aria-label="Income"')
+    expect(page).not.toMatch(/>\$[\d,]+</)
     expect(page).toContain('Hitting')
     expect(page).toContain(`/sessions/detail?side=offer&amp;session=${sessionIds[0]}`)
     expect(page).toContain(`/sessions/detail?side=offer&amp;session=${sessionIds[1]}`)
@@ -69,11 +76,12 @@ describe('sessions hub on sessions.offered (build 81)', () => {
     const { sessionIds } = await makeSeries(coach, { kind: 'hitting', title: 'Hitting', capacity: 4, priceCents: 5000, methods: ['venmo'], cardTiming: 'after_session', repeatWeekdays: [2, 4] })
     const maya = await makeUser('Maya Chen')
     await as(maya)('bookings.create', { sessionId: sessionIds[0] })
+    await toPast(sessionIds)
     const page = await listHtml((coach as unknown as { userId: string }).userId)
-    expect(page.match(/>\$[\d,]+</g)).toHaveLength(1)
+    expect(page.match(/aria-label="Income"/g)).toHaveLength(1)
   })
 
-  it('group rows label the ledger session total; partial refunds net out', async () => {
+  it('group rows name the title; amounts live one tap deeper on detail', async () => {
     const coach = await paidCoach()
     const { sessionIds: [sid] } = await makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 6000, methods: ['card', 'venmo'], cardTiming: 'at_booking' })
     const maya = await makeUser('Maya Chen')
@@ -84,10 +92,12 @@ describe('sessions hub on sessions.offered (build 81)', () => {
     await db.query(`UPDATE bookings SET price_cents = 4000, balance_due_cents = 4000 WHERE id = $1`, [b.booking.id])
     const [pay] = await db.query<{ id: string; intent: string }>(`SELECT id, payment_intent_id AS intent FROM payments WHERE booking_id = $1`, [a.booking.id])
     await applyProcessorEvent(db, 'evt_refund_1', { type: 'payment.refunded', paymentIntentId: pay.intent, refundedCents: 2000 }, 'dev')
+    await toPast([sid])
     const page = await listHtml((coach as unknown as { userId: string }).userId)
-    expect(page).toContain('>$80 total<')
+    expect(page).toContain('Clinic')
     expect(page).not.toContain('Maya Chen')
-    const offer = await detailHtml((coach as unknown as { userId: string }).userId, { side: 'offer', session: sid, filter: 'all' })
+    expect(page).not.toMatch(/>\$[\d,]+</)
+    const offer = await detailHtml((coach as unknown as { userId: string }).userId, { side: 'offer', session: sid })
     expect(offer).toContain('Clinic · ')
     expect(offer).toContain('$80')
   })
@@ -97,56 +107,59 @@ describe('sessions hub on sessions.offered (build 81)', () => {
     const { sessionIds: [sid] } = await makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 6000, methods: ['venmo'], cardTiming: 'after_session' })
     const maya = await makeUser('Maya Chen')
     await as(maya)('bookings.create', { sessionId: sid })
+    await toPast([sid])
     const page = await listHtml((coach as unknown as { userId: string }).userId)
-    expect(page).toContain('>$60 total<')
-    const offer = await detailHtml((coach as unknown as { userId: string }).userId, { side: 'offer', session: sid, filter: 'all' })
+    expect(page).toContain('Clinic')
+    expect(page).toContain('aria-label="Income"')
+    const offer = await detailHtml((coach as unknown as { userId: string }).userId, { side: 'offer', session: sid })
     expect(offer).toContain('Clinic · ')
     expect(offer).toContain('$60')
   })
 
-  it('player list shows one row per booking with no trail', async () => {
+  it('player list shows one row per booking with an expense badge and no amount text', async () => {
     const coach = await paidCoach()
     const { sessionIds: [sid] } = await makeSeries(coach, { kind: 'hitting', title: 'Hitting', capacity: 1, priceCents: 5000, methods: ['venmo'], cardTiming: 'after_session' })
     const maya = await makeUser('Maya Chen')
     const { booking } = await as(maya)('bookings.create', { sessionId: sid }) as unknown as { booking: { id: string } }
+    await toPast([sid])
     const page = await listHtml((maya as unknown as { userId: string }).userId)
-    expect(page).toContain('I play')
+    expect(page).toContain('Past Sessions')
     expect(page).toContain('Alex Rivera')
-    expect(page).not.toContain('>$')
+    expect(page).toContain('aria-label="Expense"')
+    expect(page).not.toMatch(/>\$[\d,]+</)
     expect(page).toContain(`booking=${booking.id}`)
   })
 
-  it('empty filtered scopes show Nothing yet instead of blank', async () => {
+  it('empty history shows Nothing yet instead of blank', async () => {
     const coach = await paidCoach()
     const uid = (coach as unknown as { userId: string }).userId
-    const offer = await listHtml(uid, 'offer')
-    expect(offer).toContain('Nothing yet.')
-    const play = await listHtml(uid, 'play')
-    expect(play).toContain('Nothing yet.')
-    const all = await listHtml(uid)
-    expect(all).toContain('Nothing yet.')
+    const page = await listHtml(uid)
+    expect(page).toContain('Nothing yet.')
   })
 
-  it('a populated scope never shows Nothing yet', async () => {
+  it('a populated history never shows Nothing yet', async () => {
+    const coach = await paidCoach()
+    const { sessionIds } = await makeSeries(coach, { kind: 'hitting', title: 'Hitting', capacity: 1, priceCents: 5000, methods: ['venmo'], cardTiming: 'after_session' })
+    const maya = await makeUser('Maya Chen')
+    await as(maya)('bookings.create', { sessionId: sessionIds[0] })
+    await toPast(sessionIds)
+    const page = await listHtml((coach as unknown as { userId: string }).userId)
+    expect(page).not.toContain('Nothing yet.')
+  })
+
+  it('rows link to detail without a scope filter; detail back returns to the history', async () => {
     const coach = await paidCoach()
     const { sessionIds: [sid] } = await makeSeries(coach, { kind: 'hitting', title: 'Hitting', capacity: 1, priceCents: 5000, methods: ['venmo'], cardTiming: 'after_session' })
     const maya = await makeUser('Maya Chen')
     await as(maya)('bookings.create', { sessionId: sid })
-    const offer = await listHtml((coach as unknown as { userId: string }).userId, 'offer')
-    expect(offer).not.toContain('Nothing yet.')
-  })
-
-  it('filter narrows sections and detail back restores the filter', async () => {
-    const coach = await paidCoach()
-    const { sessionIds: [sid] } = await makeSeries(coach, { kind: 'hitting', title: 'Hitting', capacity: 1, priceCents: 5000, methods: ['venmo'], cardTiming: 'after_session' })
-    const maya = await makeUser('Maya Chen')
-    await as(maya)('bookings.create', { sessionId: sid })
+    await toPast([sid])
     const uid = (coach as unknown as { userId: string }).userId
-    const offer = await listHtml(uid, 'offer')
-    expect(offer).toContain('aria-label="CURRENT"')
-    expect(offer).not.toContain('aria-label="I PLAY"')
-    const detail = await detailHtml(uid, { side: 'offer', session: sid, filter: 'offer' })
-    expect(detail).toContain('/sessions?filter=offer')
+    const page = await listHtml(uid)
+    expect(page).toContain('All types')
+    expect(page).not.toContain('aria-label="CURRENT"')
+    expect(page).not.toContain('aria-label="I PLAY"')
+    const detail = await detailHtml(uid, { side: 'offer', session: sid })
+    expect(detail).toContain('/sessions"')
   })
 
   it('offer detail shows Date, Time, Location and You earn/earned; play detail shows You pay/paid', async () => {
@@ -154,19 +167,19 @@ describe('sessions hub on sessions.offered (build 81)', () => {
     const { sessionIds: [sid] } = await makeSeries(coach, { kind: 'hitting', title: 'Hitting', capacity: 1, priceCents: 5000, methods: ['venmo'], cardTiming: 'after_session' })
     const maya = await makeUser('Maya Chen')
     const { booking } = await as(maya)('bookings.create', { sessionId: sid }) as unknown as { booking: { id: string } }
-    const offer = await detailHtml((coach as unknown as { userId: string }).userId, { side: 'offer', session: sid, filter: 'all' })
+    const offer = await detailHtml((coach as unknown as { userId: string }).userId, { side: 'offer', session: sid })
     expect(offer).toContain('Session details')
     expect(offer).toContain('Maya Chen')
     expect(offer).not.toContain('Hitting · ')
     expect(offer).toContain('You earn')
     expect(offer).toContain('$50')
-    const play = await detailHtml((maya as unknown as { userId: string }).userId, { side: 'play', session: sid, booking: booking.id, filter: 'all' })
+    const play = await detailHtml((maya as unknown as { userId: string }).userId, { side: 'play', session: sid, booking: booking.id })
     expect(play).toContain('You pay')
     expect(play).toContain('$50')
     await db.query(`UPDATE sessions SET starts_at = now() - interval '2 days', ends_at = now() - interval '2 days' + interval '1 hour' WHERE id = $1`, [sid])
-    const pastOffer = await detailHtml((coach as unknown as { userId: string }).userId, { side: 'offer', session: sid, filter: 'all' })
+    const pastOffer = await detailHtml((coach as unknown as { userId: string }).userId, { side: 'offer', session: sid })
     expect(pastOffer).toContain('You earned')
-    const pastPlay = await detailHtml((maya as unknown as { userId: string }).userId, { side: 'play', session: sid, booking: booking.id, filter: 'all' })
+    const pastPlay = await detailHtml((maya as unknown as { userId: string }).userId, { side: 'play', session: sid, booking: booking.id })
     expect(pastPlay).toContain('You paid')
   })
 })

@@ -57,10 +57,11 @@ public struct DayGridMetrics: Sendable, Equatable {
         return rows.lastIndex { $0.start <= target } ?? 0
     }
 
-    public func emptySlots(entries: [GridEntry], now: Date) -> [GridTarget] {
+    public func emptySlots(entries: [GridEntry], now: Date, timeZoneId: String) -> [GridTarget] {
         var targets: [GridTarget] = []
+        let cutoff = GridLiveness.cutoff(after: now, timeZoneId: timeZoneId)
         for index in rows.indices {
-            guard let slot = slot(atRow: index), slot.end > now else { continue }
+            guard let slot = slot(atRow: index), slot.start >= cutoff else { continue }
             let covered = entries.contains { $0.start < slot.end && $0.end > slot.start }
             if !covered { targets.append(GridTarget(kind: .empty, id: nil, start: slot.start, end: slot.end)) }
         }

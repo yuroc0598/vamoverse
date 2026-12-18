@@ -85,6 +85,13 @@ struct MoneyLedgerRowView: View {
     }
 
     private var amountBadge: some View {
+        HStack(spacing: 4) {
+            PastFlowMark(income: row.side == "receive", expense: row.side != "receive", pending: isPending)
+            amountText
+        }
+    }
+
+    private var amountText: some View {
         Text(row.amountText)
             .font(.subheadline.weight(.semibold).monospacedDigit())
             .epText(.primary)

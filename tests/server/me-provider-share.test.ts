@@ -27,7 +27,7 @@ vi.mock('next/navigation', () => ({
 
 const { default: MePage } = await import('@/app/(app)/me/page')
 const { MeProfile } = await import('@/app/(app)/me/me-profile')
-const { ProviderShareBody } = await import('@/app/(app)/me/provider-share')
+const { SharePageView } = await import('@/app/(app)/me/share/share-page-view')
 
 beforeEach(resetDb)
 
@@ -52,7 +52,8 @@ const SHARE_BUTTON = 'aria-label="Share my page"'
 const ADULT_BUTTON = 'aria-label="Share my QR"'
 // r6 p.14 (UX ruling): both triggers share one Me-scoped look: 44x44, 8px radius, 1px Mint outline, Pearl fill, 23px Ink glyph
 const QR_LOOK = ['size-11', 'md:h-11 md:w-11', 'rounded-lg', 'border-emerald-pearl-jade-mint', 'bg-emerald-pearl-pearl-white', 'text-emerald-pearl-text-on-white', '[&amp;&gt;svg]:size-[23px]']
-const triggerOf = (m: string, label: string) => m.match(new RegExp(`<button[^>]*class="([^"]*)"[^>]*${label}`))?.[1] ?? ''
+const triggerOf = (m: string, label: string) => m.match(new RegExp(`<(?:button|a)[^>]*class="([^"]*)"[^>]*${label}`))?.[1] ?? ''
+const shareHrefOf = (m: string) => m.match(/<a[^>]*href="([^"]*)"[^>]*aria-label="Share my page"/)?.[1] ?? m.match(/<a[^>]*aria-label="Share my page"[^>]*href="([^"]*)"/)?.[1] ?? ''
 
 describe('Me: provider Share my page QR entry', () => {
   it('a coach sees the 44px trailing QR button, never the adult QR, and keeps Public page', async () => {
@@ -61,6 +62,7 @@ describe('Me: provider Share my page QR entry', () => {
     expect(m).toContain(SHARE_BUTTON)
     expect(m).toContain('data-log="me.shareMyPage"')
     expect(m).toContain('size-11')
+    expect(shareHrefOf(m)).toBe('/me/share')
     for (const c of QR_LOOK) expect(triggerOf(m, SHARE_BUTTON)).toContain(c)
     expect(triggerOf(m, SHARE_BUTTON)).not.toMatch(/clay|f1d3c1|rounded-\[10px\]|text-emerald-pearl-emerald-green/)
     expect(m).not.toContain(ADULT_BUTTON)
@@ -108,28 +110,26 @@ describe('Me: provider Share my page QR entry', () => {
     expect(Object.values(profile.props).every((v) => typeof v !== 'function')).toBe(true)
   })
 
-  it('the Sheet body shows the QR and a read-only Page link from the authorized URL, with explicit Copy link and Share, and no other URL', async () => {
+  it('the share page is a parent menu — Copy link, Text invite, QR code — with the QR isolated in its own view', async () => {
     const coach = await makeProvider('Alex Rivera')
     const me = await as(coach)('me.get', {})
     const share = me.groups.find((g) => g.key === 'you')!.rows.find((r) => r.key === 'share')!.share!
-    const body = renderToStaticMarkup(createElement(ProviderShareBody, { url: share.url, text: share.text, qr: await qrSvg(share.url) }))
-    expect(body).toContain('role="img"')
-    expect(body).toContain('aria-label="QR code for my page"')
-    expect(body).toContain('<svg')
-    expect(body).toMatch(/<input[^>]*aria-label="Page link"[^>]*readOnly=""|<input[^>]*readonly=""[^>]*aria-label="Page link"|<input[^>]*aria-label="Page link"[^>]*readonly=""/i)
-    expect(body).toContain(`value="${share.url}"`)
+    const body = renderToStaticMarkup(createElement(SharePageView, { url: share.url, qr: await qrSvg(share.url) }))
     expect(body).toContain('>Copy link<')
-    expect(body).toContain('> Share</button>')
-    const urls = body.match(/https?:\/\/[^"'<\s]+/g) ?? []
-    expect(urls.every((u) => u === share.url || u === 'http://www.w3.org/2000/svg')).toBe(true)
+    expect(body).toContain('>Text invite<')
+    expect(body).toContain('>QR code<')
+    expect(body).not.toContain('role="img"')
+    expect(body).not.toContain(`value="${share.url}"`)
+    expect(body).not.toContain('> Share</button>')
     expect(body).not.toMatch(/\/invite|\/q\/|\/connect/)
   })
 
-  it('without a drawable QR the link and both actions remain', () => {
-    const body = renderToStaticMarkup(createElement(ProviderShareBody, { url: 'http://localhost:3000/p/alex', text: 'Book a lesson on Vamoverse: http://localhost:3000/p/alex', qr: null }))
+  it('without a drawable QR the menu keeps copy and text invite but offers no QR entry', () => {
+    const body = renderToStaticMarkup(createElement(SharePageView, { url: 'http://localhost:3000/p/alex', qr: null }))
     expect(body).not.toContain('role="img"')
-    expect(body).toContain('value="http://localhost:3000/p/alex"')
     expect(body).toContain('>Copy link<')
+    expect(body).toContain('>Text invite<')
+    expect(body).not.toContain('>QR code<')
   })
 })
 

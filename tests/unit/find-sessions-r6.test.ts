@@ -60,6 +60,9 @@ describe('Find Sessions comes back from a detail with the same query and filters
     holdFind('same', { side: 'sessions', sf: { ...EMPTY_SESSION_FILTERS, q: 'fremont' }, pf: EMPTY_PLAYER_FILTERS, scrollY: 0 })
     const other = screen('other')
     expect(other).not.toContain('value="fremont"')
-    expect(other).toContain('>Any day<')
+    // CTO: fresh entry starts collapsed — no filter rows until Filters opens.
+    expect(other).toContain('aria-expanded="false"')
+    expect(other).toContain('>Filters<')
+    expect(other).not.toContain('>Any day<')
   })
 })

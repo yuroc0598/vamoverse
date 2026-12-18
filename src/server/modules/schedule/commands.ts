@@ -16,10 +16,11 @@ import { namesOf } from './series-notice'
 
 const fill = (text: string, values: Record<string, string | number>) => Object.entries(values).reduce((s, [k, v]) => s.replaceAll(`{${k}}`, String(v)), text)
 import { fail } from '../../errors'
-import { lockSession, notifySessionMoved, promoteWaitlist, refreshOfferDeadlines } from '../bookings/engine'
+import { lockSession, notifyCourtChanged, notifySessionMoved, promoteWaitlist, refreshOfferDeadlines } from '../bookings/engine'
 import { postBookingMovedUpdate } from '../bookings/booking-updates'
 import { OPEN_STATUSES } from '../bookings/status'
-import { postGroupLessonMoved } from '../messaging/group-events'
+import { postGroupCourtChanged, postGroupLessonMoved } from '../messaging/group-events'
+import { getCourt } from '../providers/courts'
 import { createThreadRowsInTx, settleAliases } from '../messaging/messages'
 import { getPlayer } from '../users/players'
 import { requirePublicProvider } from '../providers/profile'
@@ -55,8 +56,29 @@ async function applySessionUpdate(t: Db, providerId: string, input: z.output<typ
   const result = await updateSession(t, providerId, input, opts)
   if (result.moved) await checkOverlaps(t, providerId, [result.session.id], { ...input, allowBookedOverlap: input.allowOverlap })
   if (result.moved) await refreshOfferDeadlines(t, result.session)
-  const notified = result.moved ? await notifySessionMoved(t, result.session, before.startsAt) : 0
+  // Combined time+court revision: the prompt must name BOTH changes, so the
+  // push ask carries the court and the marker records that the latest
+  // revision touched the court.
+  const combinedCourt = result.moved && result.courtChanged && input.courtId
+    ? (await getCourt(t, providerId, input.courtId))?.name ?? result.session.locationName ?? null
+    : null
+  const notified = result.moved ? await notifySessionMoved(t, result.session, before.startsAt, combinedCourt) : 0
+  if (result.moved && result.courtChanged) {
+    await t.query(`UPDATE bookings SET move_court_at = moved_at WHERE session_id = $1 AND status = ANY($2)`, [result.session.id, OPEN_STATUSES])
+  }
   if (result.moved) await postGroupLessonMoved(t, result.session, before.startsAt)
+  // Build 83 C14: court-only change on a booked occurrence — per-date court,
+  // fresh pending per booking (no stale accepts), one notify round with
+  // court copy, group line via court_changed. 1:1 threads get no line (the
+  // booking_moved template is time-shaped); push + todo + detail carry it.
+  let courtNotified = 0
+  if (result.courtChanged && !result.moved && input.courtId) {
+    const court = (await getCourt(t, providerId, input.courtId))?.name ?? result.session.locationName ?? 'a new court'
+    courtNotified = await notifyCourtChanged(t, result.session, court)
+    const place = [result.session.locationName || court, result.session.locationNote].filter(Boolean).join(' · ') || court
+    await postGroupCourtChanged(t,
+      { id: result.session.id, offeringId: result.session.offeringId, title: result.session.title, providerName: result.session.providerName, timezone: result.session.timezone, startsAt: result.session.startsAt }, court, place)
+  }
   if (result.moved && result.session.capacity === 1) {
     const moved = await t.query<{ id: string; providerId: string; playerId: string | null; playerName: string; bookedByUserId: string }>(
       `SELECT id, provider_id AS "providerId", player_id AS "playerId", player_name AS "playerName", booked_by_user_id AS "bookedByUserId"
@@ -64,7 +86,7 @@ async function applySessionUpdate(t: Db, providerId: string, input: z.output<typ
     for (const b of moved) await postBookingMovedUpdate(t, b, result.session, before.startsAt)
   }
   if (input.capacity !== undefined) await promoteWaitlist(t, await lockSession(t, input.sessionId))
-  return { ...result, notified }
+  return { ...result, notified: notified + courtNotified }
 }
 
 async function requireOwnSession(db: Db, providerId: string, sessionId: string) {
@@ -330,7 +352,7 @@ export const scheduleCommands = {
   }),
 
   'sessions.offered': command({
-    summary: 'Me → Sessions, I offer: one row per session you provide (title + date), upcoming or past. Each group row carries its session total from the ledger (card takings, outside receipts, sent-back refunds and open receivables; never roster or sticker sums); 1:1 rows (private, paid hitting) carry the counterpart and that booking’s amount instead.',
+    summary: 'Me → Sessions, I offer: one row per session you provide (title + date), upcoming or past, plus one row per camp/tournament (per-event totals, never split by day). Each group row carries its session total from the ledger (card takings, outside receipts, sent-back refunds and open receivables; never roster or sticker sums); 1:1 rows (private, paid hitting) carry the counterpart and that booking’s amount instead. Rows carry status (scheduled/cancelled/completed; published/cancelled/completed for events) for Cancelled badging; cancelled sessions stay in their time scope. unsettled is true while anyone still owes on the row (dashed income signal).',
     access: 'provider',
     mutates: false,
     input: z.object({ scope: z.enum(['upcoming', 'past']).default('upcoming') }),
@@ -346,7 +368,7 @@ export const scheduleCommands = {
   }),
 
   'sessions.update': command({
-    summary: 'Edit one session: move it (booked players are told), change duration/capacity/price, add a note, record the court booking, or — for an open block with no bookings — change its court or switch it between Once and Every week.',
+    summary: 'Edit one session: change duration/capacity/price, add a note, record the court booking, or — for an open block with no bookings — move it, change its court or switch it between Once and Every week. Time changes with bookings go through sessions.move, where each booked learner accepts.',
     access: 'provider',
     mutates: true,
     input: sessionUpdateInput,
@@ -394,7 +416,7 @@ export const scheduleCommands = {
   }),
 
   'sessions.move': command({
-    summary: 'Move one lesson to a new date, time or length. Everyone booked is told and can cancel free until it starts; no answer means they’re coming.',
+    summary: 'Move one lesson to a new date, time, length or court. Every booked learner goes pending on the change until they accept; no reply stays pending (never auto-accepted). Declining cancels only that learner’s occurrence, free. A newer change re-opens acceptance. Court changes apply to that date only.',
     access: 'provider',
     mutates: true,
     input: sessionMoveInput,

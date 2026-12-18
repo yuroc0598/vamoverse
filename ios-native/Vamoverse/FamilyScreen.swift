@@ -85,7 +85,13 @@ private struct FamilyHub: View {
                     }
                 }
                 Section {
-                    Button { pane = .add } label: { HubLabel(title: "Add your child", symbol: "person.badge.plus").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
+                    Button { pane = .add } label: {
+                        HStack(spacing: 12) {
+                            AddChildIcon()
+                            Text("Add your child")
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                    }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("family.add")
                 }

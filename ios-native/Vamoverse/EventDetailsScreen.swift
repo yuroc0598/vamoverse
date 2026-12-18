@@ -93,6 +93,7 @@ private struct EventDetailsContent: View {
     @State private var confirmingDay = false
     @State private var checkingIn = false
     @State private var focusTold = false
+    @State private var moving = false
 
     private var taken: Int { data.roster.filter { $0.status != "invited" && $0.status != "waitlisted" && $0.status != "withdrawn" && $0.status != "cancelled" && $0.status != "late_cancelled" }.count }
     private var visibleRoster: [RosterEntry] { data.roster.filter { $0.status != "cancelled" && $0.status != "late_cancelled" } }
@@ -105,10 +106,34 @@ private struct EventDetailsContent: View {
     }
     private var excludedIds: Set<String> { Set(visibleRoster.compactMap(\.playerId)) }
 
+    private var meterCapacity: Int { data.summary?.capacity ?? data.view.capacity }
+    private var meterTaken: Int {
+        if let summary = data.summary { return summary.taken }
+        return taken
+    }
+    private var showsCapacity: Bool {
+        guard meterCapacity > 0, data.view.status != "cancelled" else { return false }
+        if data.view.eventId != nil { return true }
+        return data.view.kind == "group" || data.view.kind == "semi_private"
+    }
+    private var showsMove: Bool {
+        data.view.eventId == nil
+            && data.view.oneTime != true
+            && (data.view.kind == "group" || data.view.kind == "semi_private")
+            && data.view.status != "cancelled"
+            && data.view.ended != true
+            && data.view.actions?.change == true
+    }
+    private var moveToldNames: [String] {
+        visibleRoster.filter { !["cancelled", "late_cancelled", "declined"].contains($0.status) }
+            .map { $0.junior ? ($0.contactName ?? $0.playerName) : $0.playerName }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
+                dayLinksSection
                 detailsSection
                 attendanceRow
                 planSection
@@ -120,6 +145,18 @@ private struct EventDetailsContent: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
         }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Edit") {
+                    if let eventId = data.view.eventId {
+                        navigator.open(.editEvent(id: eventId), isProvider: true)
+                    } else {
+                        navigator.open(.offering(id: data.view.offeringId), isProvider: true)
+                    }
+                }
+                .accessibilityIdentifier("eventDetails.edit")
+            }
+        }
         // Integration (v66): camp-option invites call the event commands; lesson
         // invites are a new one-time offering (offerings.create) and stay parked.
         .sheet(item: $menuEntry) { entry in
@@ -130,6 +167,9 @@ private struct EventDetailsContent: View {
                                  onCancelInvite: { await cancelInvite(entry) },
                                  onChanged: { Task { await reload() } })
             .epSheetPresentation(height: 340)
+        }
+        .sheet(isPresented: $moving) {
+            CoachMoveSheet(session: data.view, kids: visibleRoster.contains { $0.junior }, toldNames: moveToldNames, reload: reload)
         }
     }
 
@@ -294,13 +334,62 @@ private struct EventDetailsContent: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(data.view.title).font(.title3.weight(.bold))
-                .accessibilityIdentifier("eventDetails.title")
-            Text(VamoFormat.date(data.view.startsAt, timeZone: data.view.timezone) + " · " + VamoFormat.time(data.view.startsAt, timeZone: data.view.timezone) + "–" + VamoFormat.time(data.view.endsAt, timeZone: data.view.timezone))
-                .font(.subheadline).foregroundStyle(SagePaint.secondaryText)
-                .accessibilityIdentifier("eventDetails.subtitle")
+        EventSummaryCard(
+            kind: data.view.kind,
+            dateLine: VamoFormat.date(data.view.startsAt, timeZone: data.view.timezone),
+            title: data.view.title,
+            timeLine: VamoFormat.time(data.view.startsAt, timeZone: data.view.timezone) + "–" + VamoFormat.time(data.view.endsAt, timeZone: data.view.timezone),
+            duration: EventDurationText.label(start: data.view.startsAt, end: data.view.endsAt),
+            placeName: data.view.locationName,
+            placeAddress: data.view.locationAddress,
+            titleId: "eventDetails.title",
+            timeId: "eventDetails.subtitle"
+        )
+    }
+
+    private var dayLinksSection: some View {
+        Group {
+            if let days = data.eventDetail?.days, days.count > 1 {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(days) { day in
+                            let on = day.id == data.view.id
+                            if on {
+                                Text(dayChipLabel(day))
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(Color.white)
+                                    .frame(minWidth: 64, minHeight: 44)
+                                    .padding(.horizontal, 12)
+                                    .background(EP.green, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                                    .accessibilityAddTraits(.isSelected)
+                                    .accessibilityIdentifier("eventDetails.dayChip.\(day.id)")
+                            } else {
+                                NavigationLink(value: AppLink.manageSession(id: day.id)) {
+                                    Text(dayChipLabel(day))
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(EP.green)
+                                        .frame(minWidth: 64, minHeight: 44)
+                                        .padding(.horizontal, 12)
+                                        .background(EP.white, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                                        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(EP.green, lineWidth: 1))
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("eventDetails.dayChip.\(day.id)")
+                            }
+                        }
+                    }
+                }
+                .accessibilityIdentifier("eventDetails.dayChips")
+            }
         }
+    }
+
+    private func dayChipLabel(_ day: EventDayView) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "EEE d"
+        f.timeZone = TimeZone(identifier: data.view.timezone)
+        return f.string(from: day.startsAt)
     }
 
     private var detailsSection: some View {
@@ -320,19 +409,7 @@ private struct EventDetailsContent: View {
                 factRow("Description", "No description")
             }
         } header: {
-            HStack {
-                SageHeader("Details")
-                Spacer(minLength: 8)
-                Button("Edit") {
-                    if let eventId = data.view.eventId {
-                        navigator.open(.editEvent(id: eventId), isProvider: true)
-                    } else {
-                        navigator.open(.offering(id: data.view.offeringId), isProvider: true)
-                    }
-                }
-                    .buttonStyle(EPButtonStyle(role: .primary, fillsWidth: false))
-                    .accessibilityIdentifier("eventDetails.edit")
-            }
+            SageHeader("Details")
         }
     }
 
@@ -431,6 +508,10 @@ private struct EventDetailsContent: View {
     }
     private var playersSection: some View {
         Section {
+            if showsCapacity {
+                CapacityMeter(taken: meterTaken, capacity: meterCapacity, waitlisted: data.view.waitlistCount, tint: EventKindTheme.color(data.view.kind))
+                    .padding(.bottom, 4)
+            }
             playerSearch
             ForEach(visibleRoster) { entry in
                 EventPlayerRow(entry: entry, onMenu: { menuEntry = $0 }, onOpenStudent: { entry in if let pid = entry.playerId { navigator.open(.student(id: pid), isProvider: session.account?.isProvider ?? false) } })
@@ -464,7 +545,7 @@ private struct EventDetailsContent: View {
                 HStack(spacing: 12) {
                     if !navigator.cameFromChat {
                         Button { Task { await messageGroup() } } label: { Text("Message group").frame(maxWidth: .infinity, minHeight: 44) }
-                            .buttonStyle(EPButtonStyle(role: .secondary))
+                            .buttonStyle(EPButtonStyle(role: .primary))
                             .accessibilityIdentifier("eventDetails.message")
                     }
                     Button { if let id = data.view.eventId { navigator.open(.event(id: id), isProvider: true) } } label: { Text("Camp details").frame(maxWidth: .infinity, minHeight: 44) }
@@ -483,8 +564,13 @@ private struct EventDetailsContent: View {
             } else {
                 if !navigator.cameFromChat {
                     Button { Task { await messageGroup() } } label: { Text(seriesSession ? "Group chat" : "Message group").frame(maxWidth: .infinity, minHeight: 44) }
-                        .buttonStyle(EPButtonStyle(role: .secondary))
+                        .buttonStyle(EPButtonStyle(role: .primary))
                         .accessibilityIdentifier("eventDetails.message")
+                }
+                if showsMove {
+                    Button { moving = true } label: { Text("Move").frame(maxWidth: .infinity, minHeight: 44) }
+                        .buttonStyle(EPButtonStyle(role: .secondary))
+                        .accessibilityIdentifier("eventDetails.move")
                 }
                 if seriesSession {
                     Button { navigator.open(.series(id: data.view.offeringId), isProvider: true) } label: { Text("Series details ›").frame(maxWidth: .infinity, minHeight: 44) }

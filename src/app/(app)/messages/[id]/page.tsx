@@ -12,7 +12,9 @@ import { inviteTargets } from '@/server/chat-targets'
 import type { ProviderActor } from '@/server/commands/define'
 import { runAs } from '@/server/commands/run'
 import { PinBar } from '@/components/chat/pin-bar'
+import { ThreadDateBanner } from '@/components/chat/thread-date-banner'
 import { PinsProvider } from '@/components/chat/pins-context'
+import { isCivilDate } from '@/lib/thread-dates'
 import { ThreadSurface } from '@/components/chat/thread-surface'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
 import type { PinPage } from '@/lib/group-pins'
@@ -25,12 +27,13 @@ import { resolveAuth } from '@/server/auth/session'
 import { Conversation } from './conversation'
 import { HitUnavailable } from './hit-unavailable'
 
-export default async function ThreadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ draft?: string; around?: string; hit?: string }> }) {
+export default async function ThreadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ draft?: string; around?: string; hit?: string; date?: string }> }) {
   const actor = await requireOnboarded()
   const auth = await resolveAuth()
   const chatBoundary = auth?.kind === 'web' ? chatBoundaryOf(auth.authSessionKey) : null
   const run = runAs(actor)
-  const [{ id }, { draft, around, hit }] = await Promise.all([params, searchParams])
+  const [{ id }, { draft, around, hit, date }] = await Promise.all([params, searchParams])
+  const threadDate = isCivilDate(date) ? date : null
   const jumped = hit
     ? await run('messages.openSearchHit', { threadId: id, messageId: hit }).catch(() => null)
     : around ? await run('messages.readAround', { threadId: id, messageId: around }).catch(() => null) : null
@@ -74,7 +77,7 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
         {thread.subtitle && <p className={cn('truncate text-xs', EP.text.onGreenSub)}>{thread.subtitle}</p>}
       </div>
       {coachTools && <InviteToButton tone="emerald" playerIds={thread.people.map((p) => p.playerId)} targets={targets} />}
-      <ThreadMenu tone="emerald" searchHref={`/messages/${thread.id}/search`} detailsHref={`/messages/${thread.id}/info`} detailsLabel={threadDetailsLabel(thread.eventId)} settingsHref={`/messages/${thread.id}/settings`} plain />
+      <ThreadMenu tone="emerald" searchHref={`/messages/${thread.id}/search`} detailsHref={`/messages/${thread.id}/info`} detailsLabel={threadDetailsLabel(thread.eventId)} settingsHref={`/messages/${thread.id}/settings`} dateRemove={threadDate ? { threadId: thread.id, date: threadDate } : undefined} plain />
     </div>
   ) : (
     <div data-ep-header className={cn(EP.hero, 'flex items-center gap-2 px-4 pb-[13px] pt-[calc(8px+env(safe-area-inset-top))]')}>
@@ -86,7 +89,7 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
           {(thread.subtitle || thread.username) && <span className={cn('block truncate text-xs', EP.text.onGreenSub)}>{thread.subtitle ?? `@${thread.username}`}</span>}
         </span>
       </Link>
-      <ThreadMenu tone="emerald" searchHref={`/messages/${thread.id}/search`} settingsHref={`/messages/${thread.id}/settings`} plain />
+      <ThreadMenu tone="emerald" searchHref={`/messages/${thread.id}/search`} settingsHref={`/messages/${thread.id}/settings`} dateRemove={threadDate ? { threadId: thread.id, date: threadDate } : undefined} plain />
     </div>
   )
   return (
@@ -95,6 +98,7 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
       <ThreadSurface key={`${thread.id}:${chatBoundary ?? ''}`} chatBoundary={chatBoundary} header={header}>
         <div data-ep-sheet className={EP_THREAD_SHEET}>
         {group && <PinBar timeZone={zone} />}
+        {threadDate && <ThreadDateBanner date={threadDate} title={thread.title} />}
         <Conversation threadId={thread.id} chatBoundary={chatBoundary} group={group} zone={zone} jump={jumped ? { anchorId: jumped.anchorId } : null} initialDraft={draft?.slice(0, 2000) ?? ''}
           cantSend={thread.cantSend} coachView={thread.coach} replyPrivately={thread.replyPrivately ? { providerId: thread.replyPrivately.providerId, coach: thread.replyPrivately.coach.split(' ')[0] } : null}
           canInvite={Boolean(coachTools)} people={people} targets={targets}

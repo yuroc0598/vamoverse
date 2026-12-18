@@ -114,7 +114,6 @@ struct AgendaChipLook: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.chipRadius, style: .continuous)
         content
             .font(.subheadline.weight(.medium))
-            .lineLimit(1)
             .foregroundStyle(Color(ep: spec.foreground))
             .padding(.horizontal, 12)
             .frame(minHeight: minHeight)
@@ -127,7 +126,6 @@ struct AgendaChipLook: ViewModifier {
         let light = scheme == .light
         content
             .font(.footnote.weight(selected ? .bold : .semibold))
-            .lineLimit(1)
             .foregroundStyle(light ? (selected ? CalendarPalette.accent : CalendarPalette.ink) : (selected ? Color.accentColor : Color.primary))
             .padding(.horizontal, AgendaLook.chipInsetX)
             .padding(.vertical, AgendaLook.chipInsetY)

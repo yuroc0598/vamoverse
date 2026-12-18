@@ -13,7 +13,8 @@ describe('Month Today selects today (79-5)', () => {
     expect(goToday).not.toContain('selection.wrappedValue')
   })
 
-  it('player: Today stays in month on the current-month anchor', () => {
-    expect(home).toContain('if tab == .month { anchor = t } else { anchor = t; tab = .day }')
+  it('player: Today keeps the current view on the today anchor', () => {
+    expect(home).toContain('onToday: { anchor = CalendarAgenda.today(zone: data.zone) ?? anchor }')
+    expect(home).not.toContain('tab = .day } })')
   })
 })

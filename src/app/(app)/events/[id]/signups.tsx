@@ -135,7 +135,7 @@ export function Signups({ eventId, rows, canExport, canMessage, timeZone, option
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
-        {canMessage && <StartThreadButton target={{ eventId }} label="Message everyone" />}
+        {canMessage && <StartThreadButton target={{ eventId }} label={EVENT_COPY.messageGroup} />}
         {canExport && (
           <Button size="sm" variant="outline" onClick={async () => {
             try {
@@ -148,9 +148,12 @@ export function Signups({ eventId, rows, canExport, canMessage, timeZone, option
         )}
       </div>
       {rows.length === 0 ? <p className="text-sm text-muted-foreground">No sign-ups yet.</p> : (
-        <ul className="divide-y rounded-xl border">
-          {rows.filter((r) => !r.closed).map(row)}
-        </ul>
+        <details open>
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">{EVENT_COPY.managePlayers}</summary>
+          <ul className="divide-y rounded-xl border">
+            {rows.filter((r) => !r.closed).map(row)}
+          </ul>
+        </details>
       )}
       {rows.some((r) => r.closed) && (
         <div className="space-y-2">

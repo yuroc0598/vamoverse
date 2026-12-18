@@ -68,9 +68,10 @@ describe('the typed writer', () => {
     const at = new Date(sess.startsAt)
     const weekday = new Intl.DateTimeFormat('en-US', { timeZone: sess.timezone, weekday: 'long' }).format(at)
     const time = new Intl.DateTimeFormat('en-US', { timeZone: sess.timezone, hour: 'numeric', minute: '2-digit' }).format(at).replace(/[ ‪‬]/g, ' ').replace(':00 ', ' ')
+    const fromTime = new Intl.DateTimeFormat('en-US', { timeZone: sess.timezone, hour: 'numeric', minute: '2-digit' }).format(from).replace(/[ ‪‬]/g, ' ').replace(':00 ', ' ')
+    const fromShort = fromTime.slice(-2) === time.slice(-2) ? fromTime.slice(0, -3) : fromTime
     expect(bodies).toHaveLength(2)
-    expect(bodies[1]).toMatchObject({ audience: 'others', body: `Alex moved Noah’s ${weekday} group to ${time}.` })
-    expect(bodies[1].body).not.toMatch(/from|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec/)
+    expect(bodies[1]).toMatchObject({ audience: 'others', body: `Alex moved Noah’s ${weekday} group from ${fromShort} to ${time}.` })
     expect(bodies[0].body).toMatch(/^You moved Clinic from .* to .* on .*\.$/)
   })
 
@@ -87,7 +88,7 @@ describe('the typed writer', () => {
       `SELECT audience, body FROM messages WHERE conversation_id = $1 AND kind = 'update' AND update_kind = 'booking_moved' ORDER BY created_at`, [threadId])
     expect(bodies).toHaveLength(2)
     const family = bodies.find((b) => b.audience === 'others')!.body
-    expect(family).toMatch(/^Alex moved your lesson to \d{1,2}(:\d{2})? (AM|PM) \w+, \w+ \d{1,2}\.$/)
+    expect(family).toMatch(/^Alex moved your lesson from .* to \d{1,2}(:\d{2})? (AM|PM) \w+, \w+ \d{1,2}\.$/)
     expect(family).not.toMatch(/(Mon|Tue|Wed|Thu|Fri|Sat|Sun).*\1/)
     const side = bodies.find((b) => b.audience === 'coach')!.body
     expect(side).toMatch(/^You moved .* from .* to \d{1,2}(:\d{2})? (AM|PM) on \w+, \w+ \d{1,2}\.$/)
@@ -133,7 +134,7 @@ describe('the typed writer', () => {
     expect([coachRow.audience, coachRow.recipient]).toEqual(['coach', w.coach.userId])
     expect([familyRow.audience, familyRow.recipient]).toEqual(['others', w.maya.userId])
     expect(coachRow.body).toBe('You moved Leo’s private lesson from 5 PM to 6 PM on Thu, Dec 3.')
-    expect(familyRow.body).toBe('Alex moved Leo’s lesson to 6 PM Thu, Dec 3.')
+    expect(familyRow.body).toBe('Alex moved Leo’s lesson from 5 PM to 6 PM Thu, Dec 3.')
     expect([coachRow.title, familyRow.title]).toEqual(['Lesson moved', 'Lesson moved'])
     await postUpdate(db, { ...directMoved(w, 'titled'), eventKey: 'booking_moved:bkg_1:titled',
       params: { ...directMoved(w, 'titled').params, headline: 'Thu lesson moved' } })
@@ -269,7 +270,7 @@ describe('viewer-safe reads', () => {
     expect(JSON.stringify(threads)).not.toMatch(/Can I make it|PM/)
     expect((await seenBy(w.coach, w.direct)).map((m) => m.body)).toEqual(['You moved Leo’s private lesson from 5 PM to 6 PM on Thu, Dec 3.'])
     const mayaSees = await seenBy(w.maya, w.direct)
-    expect(mayaSees.map((m) => m.body)).toEqual(['Alex moved Leo’s lesson to 6 PM Thu, Dec 3.'])
+    expect(mayaSees.map((m) => m.body)).toEqual(['Alex moved Leo’s lesson from 5 PM to 6 PM Thu, Dec 3.'])
     expect((await seenBy(w.coach, w.group)).map((m) => m.body)).toEqual(['You moved Wed’s Clinic from 3:30 PM to 4:30 PM.'])
     expect((await seenBy(w.sam, w.group)).map((m) => m.body)).toEqual(['Alex moved Wed’s Clinic from 3:30 PM to 4:30 PM.'])
     expect(mayaSees[0]).toMatchObject({ kind: 'system', mine: false, senderName: '', senderUsername: null, senderPhotoUrl: null, update: { kind: 'booking_moved', title: 'Lesson moved', action: { label: 'View booking', path: '/sessions' } } })

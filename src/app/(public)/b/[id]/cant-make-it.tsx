@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useCommand } from '@/lib/client/api'
 import type { CommandOutput } from '@/server/commands/registry'
-import { CANT_MAKE_IT_COPY } from '@/lib/format'
+import { CANT_MAKE_IT_COPY, MOVE_COPY } from '@/lib/format'
 import type { CancelAll } from '@/server/modules/bookings/invite-texts'
 import { ConfirmCancel } from '@/components/confirm-cancel'
 
@@ -108,19 +108,19 @@ export function CantMakeIt({ bookingId, token, cancel: terms }: { bookingId: str
 
 export function MoveAskCard({ bookingId, token, ask, cancelConfirm, cancelSummary = null }: { bookingId: string; token: string | null; ask: { text: string; okLabel: string; cantLabel: string }; cancelSummary?: string | null; cancelConfirm: string | null }) {
   const router = useRouter()
-  const answer = useCommand('bookings.moveAnswer')
-  const cancel = useCommand('bookings.cancel')
+  const accept = useCommand('bookings.acceptChange')
+  const decline = useCommand('bookings.declineChange')
   return (
     <section className="space-y-3 rounded-2xl bg-blue-50 p-5 text-blue-900">
       <p className="text-sm font-medium">{ask.text}</p>
       <div className="grid gap-2 sm:grid-cols-2">
-        <Button disabled={answer.pending || cancel.pending} onClick={async () => {
-          const result = await answer.run({ bookingId, answer: 'ok', token })
+        <Button disabled={accept.pending || decline.pending} onClick={async () => {
+          const result = await accept.run({ bookingId, token })
           if (!result) return
-          toast.success(result.message)
+          toast.success(MOVE_COPY.okDone)
           router.refresh()
         }}>{ask.okLabel}</Button>
-        <ConfirmCancel label={ask.cantLabel} sentence={cancelConfirm} pending={answer.pending || cancel.pending} onConfirm={async () => { if (await cancel.run({ bookingId, token })) { toast.success(cancelSummary ?? CANT_MAKE_IT_COPY.cancelled); router.refresh() } }} />
+        <ConfirmCancel label={ask.cantLabel} sentence={cancelConfirm} pending={accept.pending || decline.pending} onConfirm={async () => { const result = await decline.run({ bookingId, token }); if (!result) return; toast.success(result.message); router.refresh() }} />
       </div>
     </section>
   )

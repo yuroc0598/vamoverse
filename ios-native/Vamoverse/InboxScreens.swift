@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import VamoKit
 
 struct MessagesScreen: View {
@@ -11,6 +12,7 @@ struct MessagesScreen: View {
     @State private var searchGate = ChatSearchGate()
     @State private var deleting: MessageThread?
     @State private var moreThread: MessageThread?
+    @State private var pinMenu: String?
     @State private var expandedSeries = Set<String>()
     @State private var showRequests = false
     @State private var requests: RequestsModel?
@@ -30,6 +32,7 @@ struct MessagesScreen: View {
         let threads: [MessageThread]
         let requests: ConnectionRequests?
         let pinned: TodoThread.Pinned?
+        let pinnedIds: [String]
     }
 
     enum SearchState: Equatable {
@@ -96,7 +99,7 @@ struct MessagesScreen: View {
                 if !trimmed.isEmpty {
                     searchSections
                 } else {
-                    threadSections(ChatList.sections(data.threads))
+                    threadSections(ChatList.sections(data.threads), pins: data.pinnedIds)
                 }
                 requestedSection(ChatList.requested(data.requests))
             }
@@ -169,7 +172,7 @@ struct MessagesScreen: View {
             .listRowSeparator(.visible, edges: .bottom)
     }
 
-    @ViewBuilder private func threadSections(_ sections: ChatSections) -> some View {
+    @ViewBuilder private func threadSections(_ sections: ChatSections, pins: [String]) -> some View {
         if sections.isEmpty {
             Text(ChatList.emptyText(searching: false)).foregroundStyle(SagePaint.secondaryText).frame(maxWidth: .infinity).padding(.vertical, 24)
                 .listRowSeparator(.hidden).accessibilityIdentifier("chat.empty")
@@ -178,11 +181,11 @@ struct MessagesScreen: View {
             Section {
                 ForEach(ChatList.chatThreadRows(sections.threads)) { row in
                     switch row {
-                    case .thread(let thread): threadRow(thread)
+                    case .thread(let thread): threadRow(thread, pins: pins)
                     case .series(let group):
                         if expandedSeries.contains(group.offeringId) {
                             seriesRow(group, expanded: true)
-                            ForEach(group.dates) { threadRow($0).padding(.leading, 32) }
+                            ForEach(group.dates) { threadRow($0, pins: pins).padding(.leading, 32) }
                         } else {
                             seriesRow(group, expanded: false)
                         }
@@ -243,7 +246,39 @@ struct MessagesScreen: View {
         }
     }
 
-    private func threadRow(_ thread: MessageThread, showsEventDates: Bool = true) -> some View {
+    private func threadRow(_ thread: MessageThread, showsEventDates: Bool = true, pins: [String] = []) -> some View {
+        return Group {
+            if pins.contains(thread.id) {
+                HStack(spacing: 0) {
+                    threadLink(thread, showsEventDates: showsEventDates)
+                    pinHandle(thread: thread, pins: pins)
+                }
+                .onDrag { NSItemProvider(object: thread.id as NSString) }
+                .onDrop(of: [.text], delegate: PinDropDelegate(threadId: thread.id, onDrop: { dragged, above in
+                    DispatchQueue.main.async { Task { await dropPin(dragged: dragged, above: above, pins: pins) } }
+                }))
+            } else {
+                threadLink(thread, showsEventDates: showsEventDates)
+            }
+        }
+        .accessibilityIdentifier("chat.row.\(thread.id)")
+        .chatRowIndicator()
+        .chatRowMetrics()
+        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            if let right = ChatList.rightSwipe(thread) {
+                Button(right.label) { Task { await apply(right, to: thread) } }.tint(SagePaint.link).accessibilityIdentifier("chat.swipe.\(right.label.lowercased())")
+            }
+            if let mute = ChatList.muteRow(thread) {
+                Button(mute.label) { Task { await apply(mute, to: thread) } }.tint(SagePaint.neutralAction).accessibilityIdentifier("chat.swipe.\(mute.label.lowercased())")
+            }
+        }
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            Button("More") { moreThread = thread }
+                .tint(SagePaint.neutralAction).accessibilityIdentifier("chat.swipe.more")
+        }
+    }
+
+    private func threadLink(_ thread: MessageThread, showsEventDates: Bool) -> some View {
         NavigationLink(value: AppLink.conversation(id: thread.id)) {
             HStack(alignment: .center, spacing: scheme == .light ? ChatLook.rowSpacing : 12) {
                 ZStack(alignment: .topTrailing) {
@@ -271,25 +306,73 @@ struct MessagesScreen: View {
             .padding(.vertical, 3)
             .frame(minHeight: 44)
         }
-        .accessibilityIdentifier("chat.row.\(thread.id)")
-        .chatRowIndicator()
-        .chatRowMetrics()
-        .swipeActions(edge: .leading, allowsFullSwipe: true) {
-            if let right = ChatList.rightSwipe(thread) {
-                Button(right.label) { Task { await apply(right, to: thread) } }.tint(SagePaint.link).accessibilityIdentifier("chat.swipe.\(right.label.lowercased())")
-            }
-            if let mute = ChatList.muteRow(thread) {
-                Button(mute.label) { Task { await apply(mute, to: thread) } }.tint(SagePaint.neutralAction).accessibilityIdentifier("chat.swipe.\(mute.label.lowercased())")
-            }
+    }
+
+    // Conversation pin reorder (manual pin_rank order, server-persisted per viewer).
+    @ViewBuilder
+    private func pinHandle(thread: MessageThread, pins: [String]) -> some View {
+        Button { pinMenu = thread.id } label: {
+            Image(systemName: "line.3.horizontal")
+                .font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
         }
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            Button("More") { moreThread = thread }
-                .tint(SagePaint.neutralAction).accessibilityIdentifier("chat.swipe.more")
+        .buttonStyle(.plain)
+        .accessibilityLabel(ThreadPinOrderCopy.handle)
+        .accessibilityIdentifier("chat.pinhandle.\(thread.id)")
+        .popover(isPresented: Binding(get: { pinMenu == thread.id }, set: { if !$0 { pinMenu = nil } })) {
+            pinMenuContent(thread: thread, pins: pins)
         }
     }
 
-    private func menuSheet(_ thread: MessageThread) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+    private func pinMenuContent(thread: MessageThread, pins: [String]) -> some View {
+        VStack(spacing: 0) {
+            Button { pinMenu = nil; Task { await movePin(ThreadPinOrder.up(thread.id, in: pins), threadId: thread.id) } } label: {
+                ChatMenuRowLabel(title: ThreadPinOrderCopy.moveUp, systemImage: "arrow.up")
+            }
+            .disabled(ThreadPinOrder.up(thread.id, in: pins) == .noop)
+            .accessibilityIdentifier("chat.pinmenu.up")
+            Button { pinMenu = nil; Task { await movePin(ThreadPinOrder.down(thread.id, in: pins), threadId: thread.id) } } label: {
+                ChatMenuRowLabel(title: ThreadPinOrderCopy.moveDown, systemImage: "arrow.down")
+            }
+            .disabled(ThreadPinOrder.down(thread.id, in: pins) == .noop)
+            .accessibilityIdentifier("chat.pinmenu.down")
+            Button { pinMenu = nil; Task { await unpinFromList(thread.id) } } label: {
+                ChatMenuRowLabel(title: ThreadPinTopCopy.unpin, systemImage: "pin.slash")
+            }
+            .accessibilityIdentifier("chat.pinmenu.unpin")
+        }
+        .padding(.horizontal, 16).frame(minWidth: 220)
+        .presentationCompactAdaptation(.popover)
+    }
+
+    private func movePin(_ move: PinMove, threadId: String) async {
+        switch move {
+        case .noop: return
+        case .above(let before): await sendPinMove(threadId: threadId, beforeThreadId: before)
+        case .bottom: await sendPinMove(threadId: threadId, beforeThreadId: nil)
+        }
+    }
+
+    private func sendPinMove(threadId: String, beforeThreadId: String?) async {
+        guard let result: MoveThreadPinResult = await perform(session, toasts, { () async throws(APIError) in
+            try await session.api.run(.messagesMoveThreadPin, MoveThreadPinInput(threadId: threadId, beforeThreadId: beforeThreadId))
+        }) else { return }
+        _ = result.moved
+    }
+
+    private func unpinFromList(_ threadId: String) async {
+        guard let result: UnpinThreadResult = await perform(session, toasts, { () async throws(APIError) in
+            try await session.api.run(.messagesUnpinThread, PinThreadInput(threadId: threadId))
+        }) else { return }
+        _ = result.pinned
+        toasts.success(GroupDetailsCopy.unpinned)
+    }
+
+    private func dropPin(dragged: String, above: String, pins: [String]) async {
+        await movePin(ThreadPinOrder.drop(dragged, above: above, in: pins), threadId: dragged)
+    }
+
+    private func menuSheet(_ thread: MessageThread) -> some View {        VStack(alignment: .leading, spacing: 0) {
             Text(thread.title).font(.headline).padding(.horizontal, 16).padding(.vertical, 12)
                 .accessibilityIdentifier("chat.menu.title")
             ForEach(ChatList.menuRows(thread), id: \.self) { swipe in
@@ -352,7 +435,8 @@ struct MessagesScreen: View {
         let threads = try await session.api.run(.messagesThreads)
         let requests = try? await session.api.run(.connectionsRequests)
         let pinned = (try? await session.api.run(.todoThread))?.pinned
-        return Data(threads: threads, requests: requests, pinned: pinned)
+        let pinnedIds = ThreadPinOrder.pinnedIds((try? await session.api.run(.messagesThreadsPinned)) ?? [])
+        return Data(threads: threads, requests: requests, pinned: pinned, pinnedIds: pinnedIds)
     }
 
     private func runSearch(quiet: Bool = false) async {
@@ -960,6 +1044,7 @@ private struct UpdateAnswerButtons: View {
     @State private var checkoutPage: HostedPage?
     @State private var declining = false
     @State private var confirmingCancel = false
+    @State private var confirmingChangeDecline = false
     @State private var cancelName: String? = nil
     @State private var filledInfo: FilledUpInfo? = nil
     @State private var filledShown = false
@@ -1032,11 +1117,13 @@ private struct UpdateAnswerButtons: View {
             result = await perform(session, toasts, refresh: true) { () async throws(APIError) in
                 try await session.api.run(.moneyRemind, UpdateAnswerInput(bookingId: bookingId)) }
         case (ChatRowCopy.bookingMovedKind, false):
-            result = await perform(session, toasts, refresh: true) { () async throws(APIError) in
-                try await session.api.run(.bookingsMoveAnswer, MoveAnswerInput(bookingId: bookingId)) }
+            if await perform(session, toasts, refresh: true, { () async throws(APIError) -> AcceptChangeResult in
+                try await session.api.run(.bookingsAcceptChange, ChangeAnswerInput(bookingId: bookingId))
+            }) != nil { toasts.success(BookingChangeCopy.acceptedToast) }
+            return
         case (ChatRowCopy.bookingMovedKind, true):
-            result = await perform(session, toasts, refresh: true) { () async throws(APIError) in
-                try await session.api.run(.bookingsCancel, UpdateAnswerInput(bookingId: bookingId)) }
+            confirmingChangeDecline = true
+            return
         case (ChatRowCopy.inviteKind, true):
             declining = true
             result = nil
@@ -1085,6 +1172,16 @@ private struct UpdateAnswerButtons: View {
         let result: Ignored? = await perform(session, toasts, refresh: true) { () async throws(APIError) in
             try await session.api.run(.bookingsDeclineInvite, BookingInput(bookingId: bookingId)) }
         if result != nil { toasts.success("You declined.") }
+    }
+
+    private func runDeclineChange() async {
+        guard let bookingId else { return }
+        confirmingChangeDecline = false
+        answering = true
+        defer { answering = false }
+        if let result: DeclineChangeResult = await perform(session, toasts, refresh: true, { () async throws(APIError) in
+            try await session.api.run(.bookingsDeclineChange, ChangeAnswerInput(bookingId: bookingId))
+        }) { toasts.success(result.message ?? "Done.") }
     }
 
     private func slotInviteOpen(second: Bool) -> Bool {
@@ -1179,6 +1276,12 @@ private struct UpdateAnswerButtons: View {
             Button("Keep", role: .cancel) { confirmingCancel = false }
         } message: {
             Text(cancelMessage)
+        }
+        .confirmationDialog(BookingChangeCopy.declineTitle, isPresented: $confirmingChangeDecline, titleVisibility: .visible) {
+            Button(BookingChangeCopy.decline, role: .destructive) { Task { await runDeclineChange() } }
+            Button(BookingChangeCopy.back, role: .cancel) { confirmingChangeDecline = false }
+        } message: {
+            Text(BookingChangeCopy.declineMessage)
         }
     }
 
@@ -1350,6 +1453,7 @@ struct ConversationScreen: View {
     @State private var pinsFor: GroupContext?
     @State private var canPin = false
     @State private var pinIndex = 0
+    @State private var removingDate: ThreadDate?
     @State private var openRuns: Set<String> = []
     @State private var loadedContext: GroupContext?
     @State private var jumpedAnchor = false
@@ -1372,6 +1476,7 @@ struct ConversationScreen: View {
                     if GroupChat.isGroup(conversation.thread), let pins, pinsFor?.accepts(currentContext()) == true {
                         PinBarView(pins: pins, index: $pinIndex, pinsContext: pinsFor, current: { currentContext() }, stillShown: { pinsFor?.accepts(currentContext()) == true })
                     }
+                    threadDatesSection()
                     ScrollViewReader { proxy in
                         ScrollView {
                             LazyVStack(spacing: 8) {
@@ -1466,7 +1571,7 @@ struct ConversationScreen: View {
                             }
                         }
                     }
-                    if DirectChat.isOneToOne(conversation.thread), !DirectChat.menu(conversation.thread, muted: muteState.value).isEmpty {
+                    if DirectChat.isOneToOne(conversation.thread), !DirectChat.menu(conversation.thread, muted: muteState.value).isEmpty || viewedDate != nil {
                         trailingCluster(thread: conversation.thread)
                     }
                 }
@@ -1478,6 +1583,12 @@ struct ConversationScreen: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
+        .alert(ThreadDateCopy.removeTitle(date: removingDate.map { ThreadDates.shortLabel($0.date) ?? $0.date } ?? ""), isPresented: Binding(get: { removingDate != nil }, set: { if !$0 { removingDate = nil } }), presenting: removingDate) { row in
+            Button(ThreadDateCopy.removeConfirm, role: .destructive) { Task { await hideDate(row) } }
+            Button(ThreadDateCopy.cancel, role: .cancel) {}
+        } message: { _ in
+            Text(ThreadDateCopy.removeMessage)
+        }
         .onChange(of: visible) { _, nowVisible in if !nowVisible { clearConversation() } }
         .sheet(item: $aliasCard, onDismiss: restoreFocus) { card in
             if card.context.accepts(currentContext()) {
@@ -1593,6 +1704,89 @@ struct ConversationScreen: View {
         pinsFor = started
         pinIndex = 0
         toasts.success(GroupDetailsCopy.unpinned)
+    }
+
+    // Build 83 slice F: series date rows + per-viewer date removal.
+    private var viewedDate: ThreadDate? {
+        guard let conversation else { return nil }
+        return ThreadDates.viewed(in: conversation.thread.dates, threadId: conversation.thread.id)
+    }
+
+    private var threadDateRows: [ThreadDate] {
+        guard let conversation else { return [] }
+        return ThreadDates.rows(conversation.thread.dates, threadId: conversation.thread.id)
+    }
+
+    @ViewBuilder
+    private func threadDatesSection() -> some View {
+        if let viewed = viewedDate {
+            dateBanner(viewed)
+        } else {
+            let rows = threadDateRows
+            if !rows.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(rows) { row in dateRow(row) }
+                }
+            }
+        }
+    }
+
+    private func dateBanner(_ row: ThreadDate) -> some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(ThreadDates.shortLabel(row.date) ?? row.date).font(.headline).epText(.primary)
+                Text(conversation?.thread.title ?? "").font(.caption).epText(.secondary).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button { navigator.popToRootTab(.chat) } label: {
+                Text(ThreadDateCopy.allDates)
+                    .font(.subheadline.weight(.semibold))
+            }
+            .buttonStyle(.plain)
+            .frame(minWidth: 44, minHeight: 44)
+            .accessibilityLabel(ThreadDateCopy.allDates)
+            .accessibilityIdentifier("thread.dates.all")
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .background(EP.tintMint, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(.horizontal).padding(.vertical, 8)
+        .accessibilityIdentifier("thread.datebanner")
+    }
+
+    @ViewBuilder
+    private func dateRow(_ row: ThreadDate) -> some View {
+        let label = ThreadDates.shortLabel(row.date) ?? row.date
+        if let target = row.threadId {
+            Button { navigator.open(.conversation(id: target), isProvider: session.account?.isProvider ?? false) } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "calendar").foregroundStyle(SagePaint.secondaryText).frame(width: 16)
+                    Text(label).epText(.primary)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("thread.date.\(row.date)")
+        } else {
+            HStack(spacing: 10) {
+                Image(systemName: "calendar").foregroundStyle(SagePaint.secondaryText).frame(width: 16)
+                Text(label).epText(.primary)
+                Spacer(minLength: 0)
+                Text(ThreadDateCopy.noThreadYet).font(.caption).foregroundStyle(SagePaint.secondaryText)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .accessibilityIdentifier("thread.date.\(row.date)")
+        }
+    }
+
+    private func hideDate(_ row: ThreadDate) async {
+        let started = currentContext()
+        guard let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesHideThreadDate, ThreadDateInput(threadId: threadId, date: row.date)) }) else { return }
+        guard result.hidden, started.accepts(currentContext()) else { return }
+        toasts.success(ThreadDateCopy.removedToast(date: ThreadDates.shortLabel(row.date) ?? row.date))
+        navigator.popToRootTab(.chat)
     }
 
     private func bubble(_ message: ChatMessage, threadKind: String) -> some View {
@@ -2062,7 +2256,7 @@ struct ConversationScreen: View {
                 }
                 .accessibilityIdentifier("conversation.book")
             }
-            DirectMenuButton(openSearch: { showSearch = true }, openSettings: { showSettings = true })
+            DirectMenuButton(openSearch: { showSearch = true }, openSettings: { showSettings = true }, removeDate: viewedDate.map { viewed in { removingDate = viewed } })
         }
     }
 
@@ -2074,6 +2268,7 @@ struct ConversationScreen: View {
                 if GroupChat.isGroup(conversation.thread), let pins, pinsFor?.accepts(currentContext()) == true {
                     PinBarView(pins: pins, index: $pinIndex, pinsContext: pinsFor, current: { currentContext() }, stillShown: { pinsFor?.accepts(currentContext()) == true })
                 }
+                threadDatesSection()
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(spacing: 8) {
@@ -2133,6 +2328,7 @@ struct ConversationScreen: View {
     private func groupHeader(_ conversation: Conversation) -> some View {
         ZStack(alignment: .trailing) {
             EPPageHeader(title: GroupChat.header(conversation.thread)?.title ?? conversation.thread.displayTitle, back: { navigator.pop() }, subtitle: GroupChat.header(conversation.thread)?.subtitle, bandHeight: 62, backSize: 41, backLeading: 11, titleSize: 20, titleWeight: .semibold, gap: 12)
+                .padding(.trailing, 56)
             Button { menuOpen = true } label: {
                 Image(systemName: "ellipsis")
                     .font(.body.weight(.semibold))
@@ -2158,6 +2354,12 @@ struct ConversationScreen: View {
                         ChatMenuRowLabel(title: GroupChatCopy.settings, systemImage: "gearshape")
                     }
                     .accessibilityIdentifier("group.menu.settings")
+                    if let viewed = viewedDate {
+                        Button { menuOpen = false; removingDate = viewed } label: {
+                            ChatMenuRowLabel(title: ThreadDateCopy.removeItem, systemImage: "eye.slash")
+                        }
+                        .accessibilityIdentifier("group.menu.remove-date")
+                    }
                 }
                 .padding(.horizontal, 16).frame(minWidth: 220)
                 .presentationCompactAdaptation(.popover)
@@ -2224,6 +2426,7 @@ struct ConversationScreen: View {
         pinsFor = nil
         canPin = false
         pinIndex = 0
+        removingDate = nil
         notifyState.reset()
     }
 
@@ -2377,6 +2580,8 @@ private struct GroupSettingsScreen: View {
     @State private var confirm: GroupConfirm?
     @State private var muteFlip = OptimisticToggle(shown: false)
     @State private var showFlip = OptimisticToggle(shown: false)
+    @State private var pinned: Bool?
+    @State private var pinWant: Bool?
     @State private var working = false
     @State private var mode: String?
     @State private var modeFor: GroupContext?
@@ -2409,6 +2614,20 @@ private struct GroupSettingsScreen: View {
     private var listBody: some View {
         let setting = notify.value
         return List {
+            if let pinned {
+                // Pin tap records intent synchronously (async dispatch rides .task below):
+                // a bare Task{} in this List-row action never fired on device (83w).
+                Button { pinWant = !pinned } label: {
+                    ChatMenuRowLabel(title: ThreadPinTop.label(pinned: pinned), systemImage: "pin")
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .epRow()
+                .disabled(pinWant != nil)
+                .accessibilityIdentifier("group.settings.pinTop")
+                // Clear the intent only after the send completes: nil-ing first cancels this task mid-flight (83z).
+                .task(id: pinWant) { if let want = pinWant { await togglePin(!want); pinWant = nil } }
+            }
             if let setting, NotifyOptions.available(oneToOne: false, setting: setting) {
                 Button { push = .notifications } label: {
                     LocalPushLabel { GroupSettingsRowLabel(title: NotifyCopy.title, summary: NotifyOptions.summary(setting)) }
@@ -2417,7 +2636,7 @@ private struct GroupSettingsScreen: View {
                 .epRow()
                 .accessibilityIdentifier("group.settings.notifications")
             }
-            ForEach(GroupChat.settingsRows(thread, membership: membership, muted: mute.value), id: \.self) { row in
+            ForEach(GroupChat.settingsRows(thread, membership: loadedMembership, muted: mute.value), id: \.self) { row in
                 if case .mute(let muted) = row, setting == nil {
                     HStack {
                         Text("Mute").font(.subheadline)
@@ -2459,6 +2678,36 @@ private struct GroupSettingsScreen: View {
         .onChange(of: context()) { _, _ in clearIntents(); push = nil; mode = nil; modeFor = nil }
         .onChange(of: loadedMembership) { _, _ in clearIntents() }
         .task(id: context()) { await loadMembership() }
+        .task(id: context()) { await loadPinned() }
+    }
+
+    // Conversation pin-to-top (server persists per-viewer order).
+    private func loadPinned() async {
+        let started = context()
+        guard started.userId != nil else { return }
+        guard let envelope = try? await session.api.run(.messagesReadPinned, ThreadIdInput(threadId: threadId)),
+              !Task.isCancelled, started.accepts(context()) else { return }
+        pinned = envelope.thread.pinned
+    }
+
+    private func togglePin(_ now: Bool) async {
+        let started = context()
+        guard started.userId != nil else { toasts.warn(ThreadPinTopCopy.notReady); return }
+        if now {
+            guard let result: UnpinThreadResult = await perform(session, toasts, { () async throws(APIError) in
+                try await session.api.run(.messagesUnpinThread, PinThreadInput(threadId: threadId))
+            }) else { return }
+            guard started.accepts(context()) else { return }
+            pinned = result.pinned
+            toasts.success(GroupDetailsCopy.unpinned)
+        } else {
+            guard let result: PinThreadResult = await perform(session, toasts, { () async throws(APIError) in
+                try await session.api.run(.messagesPinThread, PinThreadInput(threadId: threadId))
+            }) else { return }
+            guard started.accepts(context()) else { return }
+            pinned = result.pinned
+            toasts.success(GroupDetailsCopy.pinned)
+        }
     }
 
     @ViewBuilder private var memberRows: some View {
@@ -2848,6 +3097,21 @@ struct NotificationsScreen: View {
 }
 
 
+private struct PinDropDelegate: DropDelegate {
+    let threadId: String
+    let onDrop: (String, String) -> Void
+
+    func performDrop(info: DropInfo) -> Bool {
+        guard let provider = info.itemProviders(for: [.text]).first,
+              provider.canLoadObject(ofClass: NSString.self) else { return false }
+        _ = provider.loadObject(ofClass: NSString.self) { value, _ in
+            guard let dragged = value as? String, dragged != threadId else { return }
+            DispatchQueue.main.async { onDrop(dragged, threadId) }
+        }
+        return true
+    }
+}
+
 private struct ChatMenuRowLabel: View {
     let title: String
     let systemImage: String
@@ -2864,6 +3128,7 @@ private struct ChatMenuRowLabel: View {
 private struct DirectMenuButton: View {
     let openSearch: () -> Void
     let openSettings: () -> Void
+    var removeDate: (() -> Void)? = nil
     @State private var open = false
 
     var body: some View {
@@ -2887,6 +3152,12 @@ private struct DirectMenuButton: View {
                         ChatMenuRowLabel(title: GroupChatCopy.settings, systemImage: "gearshape")
                     }
                     .accessibilityIdentifier("direct.menu.settings")
+                    if let removeDate {
+                        Button { open = false; removeDate() } label: {
+                            ChatMenuRowLabel(title: ThreadDateCopy.removeItem, systemImage: "eye.slash")
+                        }
+                        .accessibilityIdentifier("direct.menu.remove-date")
+                    }
                 }
                 .padding(.horizontal, 16).frame(minWidth: 220)
                 .foregroundStyle(EP.ink)
@@ -2984,6 +3255,8 @@ private struct DirectSettingsScreen: View {
     @State private var reportEvidence: [String] = []
     @State private var reportPush = false
     @State private var muteFlip = OptimisticToggle(shown: false)
+    @State private var pinned: Bool?
+    @State private var pinWant: Bool?
     @Environment(Navigator.self) private var navigator
 
     private var available: [DirectAction] { DirectChat.actions(thread) }
@@ -3001,6 +3274,23 @@ private struct DirectSettingsScreen: View {
         return VStack(spacing: 0) {
             EPPageHeader(title: "Settings", back: { navigator.pop() }, subtitle: confirmName, titleSize: 28, titleWeight: .bold)
             List {
+            if let pinned {
+                // Same sync-intent pattern as group settings (bare Task{} actions stay out of List rows).
+                Button { pinWant = !pinned } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: "pin").font(.system(size: 20)).foregroundStyle(EP.ink).frame(width: 22)
+                        Text(ThreadPinTop.label(pinned: pinned)).font(.system(size: 15, weight: .semibold))
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 53, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                .disabled(pinWant != nil)
+                .accessibilityIdentifier("direct.settings.pinTop")
+                // Clear the intent only after the send completes: nil-ing first cancels this task mid-flight (83z).
+                .task(id: pinWant) { if let want = pinWant { await togglePin(!want); pinWant = nil } }
+            }
             ForEach(DirectChat.settingsRows(thread, muted: mute.value), id: \.self) { row in
                 if case .mute(let muted) = row {
                     HStack(spacing: 14) {
@@ -3062,6 +3352,7 @@ private struct DirectSettingsScreen: View {
         .task(id: actionTaskID) { await runAction(actionTaskID) }
         .task(id: DirectChat.role(thread) == nil) { if DirectChat.role(thread) == nil { await reconcile(liveContext()) } }
         .task(id: contextValid) { if !contextValid { await session.reload() } }
+        .task { await loadPinned() }
 
         .onDisappear { actions.reset(); asking = nil }
         }
@@ -3089,6 +3380,37 @@ private struct DirectSettingsScreen: View {
 
     private func liveContext() -> GroupContext {
         GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration)
+    }
+
+    // Conversation pin-to-top (server persists per-viewer order).
+    private func loadPinned() async {
+        let started = liveContext()
+        guard started.userId != nil else { return }
+        guard let envelope = try? await session.api.run(.messagesReadPinned, ThreadIdInput(threadId: threadId)),
+              !Task.isCancelled, started.accepts(liveContext()) else { return }
+        pinned = envelope.thread.pinned
+    }
+
+    private func togglePin(_ now: Bool) async {
+        let started = liveContext()
+        guard started.userId != nil else { toasts.warn(ThreadPinTopCopy.notReady); return }
+        if now {
+            guard let result: UnpinThreadResult = await perform(session, toasts, { () async throws(APIError) in
+                try await session.api.run(.messagesUnpinThread, PinThreadInput(threadId: threadId))
+            }) else { return }
+            guard started.accepts(liveContext()) else { return }
+            pinned = result.pinned
+            toasts.success(GroupDetailsCopy.unpinned)
+            await reconcile(started)
+        } else {
+            guard let result: PinThreadResult = await perform(session, toasts, { () async throws(APIError) in
+                try await session.api.run(.messagesPinThread, PinThreadInput(threadId: threadId))
+            }) else { return }
+            guard started.accepts(liveContext()) else { return }
+            pinned = result.pinned
+            toasts.success(GroupDetailsCopy.pinned)
+            await reconcile(started)
+        }
     }
 
     private func startAction(_ action: DirectAction) {

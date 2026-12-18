@@ -155,6 +155,34 @@ private struct MyPageEditRow: View {
     }
 }
 
+private struct MyPageIdentityRow: View {
+    let caption: String
+    let value: String
+    let photoName: String?
+    let isProvider: Bool
+    let identifier: String
+    @Environment(Navigator.self) private var navigator
+
+    var body: some View {
+        Button { navigator.open(.account, isProvider: isProvider) } label: {
+            HStack(spacing: 12) {
+                if let photoName {
+                    MePortrait(name: photoName, photoUrl: nil, circular: true)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(caption).font(.caption).foregroundStyle(CalendarMutedStyle())
+                    Text(value).font(.subheadline.weight(.medium)).foregroundStyle(CalendarInkStyle())
+                }
+                Spacer(minLength: 0)
+                Text(MyPageEditCopy.edit).font(.subheadline.weight(.semibold)).foregroundStyle(EP.green)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+        }
+        .accessibilityIdentifier(identifier)
+    }
+}
+
 private struct MyPageBioEditor: View {
     let initial: String?
     let save: @MainActor (String?) async -> Bool
@@ -239,20 +267,13 @@ private struct CoachMyPageEdit: View {
                     MyPageTopBar()
                     MyPageSectionLabel(title: MyPageEditCopy.header, isOn: nil)
                     MyPageCard {
-                        Button { navigator.open(.account, isProvider: true) } label: {
-                            HStack(spacing: 12) {
-                                MePortrait(name: settings.displayName, photoUrl: nil, circular: true)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(MyPageEditCopy.photoName).font(.caption).foregroundStyle(CalendarMutedStyle())
-                                    Text(settings.displayName).font(.subheadline.weight(.medium)).foregroundStyle(CalendarInkStyle())
-                                }
-                                Spacer(minLength: 0)
-                                Text(MyPageEditCopy.edit).font(.subheadline.weight(.semibold)).foregroundStyle(EP.green)
-                            }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
+                        MyPageIdentityRow(caption: MyPageEditCopy.photo, value: settings.displayName, photoName: settings.displayName, isProvider: true, identifier: "mypageEdit.photo")
+                        Divider().padding(.leading, 14)
+                        MyPageIdentityRow(caption: MyPageEditCopy.name, value: settings.displayName, photoName: nil, isProvider: true, identifier: "mypageEdit.name")
+                        if let username = session.account?.username, !username.isEmpty {
+                            Divider().padding(.leading, 14)
+                            MyPageIdentityRow(caption: MyPageEditCopy.username, value: "@\(username)", photoName: nil, isProvider: true, identifier: "mypageEdit.username")
                         }
-                        .accessibilityIdentifier("mypageEdit.photoName")
                         Divider().padding(.leading, 14)
                         Button {
                             area = settings.homeArea ?? ""
@@ -601,19 +622,13 @@ private struct PlayerMyPageEdit: View {
                     MyPageTopBar()
                     MyPageSectionLabel(title: MyPageEditCopy.header, isOn: nil)
                     MyPageCard {
-                        Button { navigator.open(.account, isProvider: false) } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(MyPageEditCopy.photoName + (isPlayer ? ", @\(account.username)" : "")).font(.caption).foregroundStyle(CalendarMutedStyle())
-                                    Text(account.displayName).font(.subheadline.weight(.medium)).foregroundStyle(CalendarInkStyle())
-                                }
-                                Spacer(minLength: 0)
-                                Text(MyPageEditCopy.edit).font(.subheadline.weight(.semibold)).foregroundStyle(EP.green)
-                            }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
+                        MyPageIdentityRow(caption: MyPageEditCopy.photo, value: account.displayName, photoName: account.displayName, isProvider: false, identifier: "mypageEdit.photo")
+                        Divider().padding(.leading, 14)
+                        MyPageIdentityRow(caption: MyPageEditCopy.name, value: account.displayName, photoName: nil, isProvider: false, identifier: "mypageEdit.name")
+                        if isPlayer {
+                            Divider().padding(.leading, 14)
+                            MyPageIdentityRow(caption: MyPageEditCopy.username, value: memberHandle(account: account), photoName: nil, isProvider: false, identifier: "mypageEdit.username")
                         }
-                        .accessibilityIdentifier("mypageEdit.photoName")
                         Divider().padding(.leading, 14)
                         Button {
                             area = account.city ?? ""

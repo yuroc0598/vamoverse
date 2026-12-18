@@ -54,11 +54,11 @@ export function Segments({ options, light = false, full = false }: { options: { 
   )
 }
 
-const ADD_HREFS = { lesson: '/offerings/new', hitting: '/offerings/new?kind=hitting', camp: '/events/new', tournament: '/events/new?kind=match' } as const
+const ADD_HREFS = { lesson: '/offerings/new', group: '/offerings/new?kind=group', hitting: '/offerings/new?kind=hitting', camp: '/events/new', tournament: '/events/new?kind=match' } as const
 
 const addHref = (key: keyof typeof ADD_HREFS, start?: { date: string; time: string }) => {
   if (!start) return ADD_HREFS[key]
-  const query = key === 'lesson' || key === 'hitting' ? `date=${start.date}&time=${start.time}` : `date=${start.date}`
+  const query = key === 'lesson' || key === 'group' || key === 'hitting' ? `date=${start.date}&time=${start.time}` : `date=${start.date}`
   return `${ADD_HREFS[key]}${ADD_HREFS[key].includes('?') ? '&' : '?'}${query}`
 }
 

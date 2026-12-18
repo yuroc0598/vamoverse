@@ -120,7 +120,7 @@ describe('Calendar Week: read-only roles (ReadOnlyWeekView)', () => {
 
   it('builds Day empty-slot targets on the app clock like Week (fix-#2 Day dead-slot regression)', () => {
     const grid = read('CalendarDayGrid.swift')
-    expect(grid).toContain('emptySlots(entries: layout.layout.entries, now: Business.now())')
+    expect(grid).toContain('emptySlots(entries: layout.layout.entries, now: Business.now(), timeZoneId: model.providerTimezone ?? Business.timeZone.identifier)')
     expect(grid).not.toContain('emptySlots(entries: layout.layout.entries, now: Date())')
   })
 

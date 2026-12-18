@@ -14,6 +14,7 @@ struct PlayerRangeHost: View {
     @State private var read = ScopedRead<Snapshot>()
     @State private var loadError: APIError?
     @State private var scrollNow = 0
+    @State private var monthDay: String?
 
     struct Snapshot: Sendable {
         let rangeKey: String
@@ -54,6 +55,7 @@ struct PlayerRangeHost: View {
         }
         .task(id: loadKey) { await load(loadKey) }
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await load(loadKey) } } }
+        .onChange(of: tab) { _, _ in monthDay = nil }
     }
 
     @ViewBuilder private func content(_ snapshot: Snapshot, viewer: String) -> some View {
@@ -66,9 +68,9 @@ struct PlayerRangeHost: View {
                     AgendaChipBar(scope: scope, choice: $choice)
                     switch tab {
                     case .month:
-                        AgendaMonthView(model: month, today: scope.today, anchor: CalendarAgenda.monthStart(anchor), onMove: onAnchor, onDate: onDay, onToday: { onToday?(); scrollNow += 1 }, part: .header)
+                        AgendaMonthView(model: month, today: scope.today, anchor: CalendarAgenda.monthStart(anchor), onMove: { monthDay = nil; onAnchor($0) }, onDate: { tapped in monthDay = tapped }, onToday: { onToday?(); monthDay = scope.today; scrollNow += 1 }, selectedDay: monthDay, onClearDay: { monthDay = nil }, part: .header)
                     case .week:
-                        ReadOnlyWeekView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, onDay: onDay, part: .header)
+                        ReadOnlyWeekView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, onDay: onDay, part: .header, onToday: { onAnchor(scope.today); scrollNow += 1 }, todayTick: scrollNow)
                     case .day, .list:
                         ReadOnlyDayView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, part: .header, onToday: { onAnchor(scope.today); scrollNow += 1 })
                     }
@@ -79,9 +81,12 @@ struct PlayerRangeHost: View {
                 ScrollView {
                     switch tab {
                     case .month:
-                        AgendaMonthView(model: month, today: scope.today, anchor: CalendarAgenda.monthStart(anchor), onMove: onAnchor, onDate: onDay, onToday: { onToday?(); scrollNow += 1 }, part: .grid)
+                        AgendaMonthView(model: month, today: scope.today, anchor: CalendarAgenda.monthStart(anchor), onMove: { monthDay = nil; onAnchor($0) }, onDate: { tapped in monthDay = tapped }, onToday: { onToday?(); monthDay = scope.today; scrollNow += 1 }, selectedDay: monthDay, onClearDay: { monthDay = nil }, part: .grid)
+                        if let day = monthDay {
+                            MonthDayDetails(date: day, items: scope.visibleItems(selected).filter { $0.date == day }, zone: snapshot.zone, today: scope.today)
+                        }
                     case .week:
-                        ReadOnlyWeekView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, onDay: onDay, part: .sheet)
+                        ReadOnlyWeekView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, onDay: onDay, part: .sheet, todayTick: scrollNow)
                     case .day, .list:
                         ReadOnlyDayView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, part: .sheet)
                     }

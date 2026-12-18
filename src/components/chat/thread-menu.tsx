@@ -1,15 +1,22 @@
 "use client"
 import { useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Info, MoreHorizontal, Search, Settings } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { CalendarX, Info, MoreHorizontal, Search, Settings } from 'lucide-react'
+import { toast } from 'sonner'
 import { CHAT_SEARCH_COPY as S } from '@/lib/chat-search'
 import { EP } from '@/components/emerald/styles'
 import { THREAD_COPY as C } from '@/lib/format'
+import { ask } from '@/lib/client/ask'
+import { call } from '@/lib/client/api'
+import { threadDateLabel } from '@/lib/thread-dates'
 import { cn } from '@/lib/utils'
 
-export function ThreadMenu({ searchHref, detailsHref, detailsLabel = C.details, settingsHref, plain = false, tone = 'default' }: { searchHref: string; detailsHref?: string; detailsLabel?: string; settingsHref: string; plain?: boolean; tone?: 'default' | 'emerald' }) {
+export function ThreadMenu({ searchHref, detailsHref, detailsLabel = C.details, settingsHref, dateRemove, plain = false, tone = 'default' }: { searchHref: string; detailsHref?: string; detailsLabel?: string; settingsHref: string; dateRemove?: { threadId: string; date: string }; plain?: boolean; tone?: 'default' | 'emerald' }) {
   const emerald = tone === 'emerald'
+  const router = useRouter()
   const [open, setOpen] = useState(false)
+  const [removing, setRemoving] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const panel = useId()
@@ -18,6 +25,23 @@ export function ThreadMenu({ searchHref, detailsHref, detailsLabel = C.details, 
     ...(detailsHref ? [{ href: detailsHref, label: detailsLabel, log: 'thread.details', Icon: Info }] : []),
     { href: settingsHref, label: C.settings, log: 'thread.settings', Icon: Settings },
   ]
+
+  const removeDate = async () => {
+    if (!dateRemove || removing) return
+    const label = threadDateLabel(dateRemove.date) ?? dateRemove.date
+    if (!(await ask(C.removeDateConfirm.replace('{date}', label)))) return
+    setRemoving(true)
+    try {
+      await (call as unknown as (name: string, input: { threadId: string; date: string }) => Promise<unknown>)('messages.hideThreadDate', { threadId: dateRemove.threadId, date: dateRemove.date })
+      toast.success(C.dateRemoved)
+      setOpen(false)
+      router.push('/messages')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Something went wrong.')
+    } finally {
+      setRemoving(false)
+    }
+  }
 
   useEffect(() => {
     if (!open) return
@@ -48,6 +72,12 @@ export function ThreadMenu({ searchHref, detailsHref, detailsLabel = C.details, 
             <Icon className="h-4 w-4" aria-hidden />{label}
           </Link>
         ))}
+        {dateRemove && (
+          <button type="button" data-log="thread.removeDate" tabIndex={open ? 0 : -1} disabled={removing} onClick={() => void removeDate()}
+            className={emerald ? EP.menu.item : 'flex min-h-11 w-full items-center gap-3 px-4 text-left text-sm hover:bg-gray-800 focus-visible:bg-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white'}>
+            <CalendarX className="h-4 w-4" aria-hidden />{C.removeDate}
+          </button>
+        )}
       </div>
     </div>
   )

@@ -76,7 +76,7 @@ export const APP_ROUTES: AppRoute[] = [
   safari('/oauth/consent'),
 ]
 
-export const WEB_ONLY_PAGES = ['/dev/simulate', '/pay/return', '/money/how-i-get-paid', '/help', '/help/contact', '/settings/legal', '/settings/profile', '/settings/profile/:field', '/settings/profile/mobile', '/settings/profile/player', '/settings/notifications', '/settings/privacy', '/settings/password', '/settings/delete', '/me/my-page', '/calendar/gap', '/calendar/courts', '/messages/new-group', '/messages/:id/settings', '/messages/:id/settings/report', '/messages/:id/search', '/messages/:id/info/announce', '/messages/:id/info/notifications', '/messages/:id/info/posting', '/messages/todo', '/messages/todo/:id', '/settings/connections', '/oauth/consent']
+export const WEB_ONLY_PAGES = ['/dev/simulate', '/pay/return', '/money/how-i-get-paid', '/help', '/help/contact', '/settings/legal', '/settings/profile', '/settings/profile/:field', '/settings/profile/mobile', '/settings/profile/player', '/settings/notifications', '/settings/privacy', '/settings/password', '/settings/delete', '/me/my-page', '/me/share', '/calendar/gap', '/calendar/courts', '/messages/new-group', '/messages/:id/settings', '/messages/:id/settings/report', '/messages/:id/search', '/messages/:id/info/announce', '/messages/:id/info/notifications', '/messages/:id/info/posting', '/messages/todo', '/messages/todo/:id', '/settings/connections', '/oauth/consent']
 
 export interface RouteMatch { route: AppRoute; params: Record<string, string>; query: Record<string, string> }
 

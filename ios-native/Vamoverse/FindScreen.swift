@@ -28,6 +28,7 @@ struct FindScreen: View {
     @State private var playersLoad = FindLoad<PlayersSearchResult>()
     @State private var lastQuery = ""
     @State private var sheet: FindSheet?
+    @State private var filtersOpen = false
 
     private var today: String { FindCalendar.civilDate(now: Business.now(), timeZone: Business.timeZone) }
 
@@ -71,7 +72,7 @@ struct FindScreen: View {
     var body: some View {
         let key = runKey
         let scope = readScope
-        EPTabRootScreen(title: "Find", titleSize: 28, topPadding: 18, controlsTopPadding: 17, trailing: { EmptyView() }, controls: { findControls }, content: {
+        EPTabRootScreen(title: "Find", titleSize: 28, topPadding: 18, controlsTopPadding: 17, trailing: { sideSwitcher }, controls: { findControls }, content: {
             List {
                 switch side {
                 case .sessions: sessionResults
@@ -94,20 +95,27 @@ struct FindScreen: View {
         .toolbar(.hidden, for: .navigationBar)
     }
 
-    @ViewBuilder private var findControls: some View {
+    @ViewBuilder private var sideSwitcher: some View {
         if signedIn {
-            EPSegmented(selection: $side, options: [(FindSide.sessions, "Sessions"), (FindSide.players, "Players")], label: "Find", identifier: "find.side",
+            EPSegmented(selection: $side, options: [(FindSide.sessions, "Sessions"), (FindSide.players, "Players")], label: "Find", identifier: "find.side", buttonHeight: 28,
                         optionIdentifier: { $0 == .sessions ? "find.side.sessions" : "find.side.players" })
+                .padding(.vertical, 5)
+                .frame(maxWidth: 220)
         }
+    }
+
+    @ViewBuilder private var findControls: some View {
         switch side {
         case .sessions:
             EPSearchField(title: "Coach, club or area", text: $sessionsQuery, identifier: "find.search", onSubmit: { FindKeyboard.hide() })
-            sessionFilters
+            DisclosureGroup("Filters", isExpanded: $filtersOpen) { sessionFilters }
+                .accessibilityIdentifier("find.filters")
         case .players:
             EPSearchField(title: "Name or @username", text: $playersQuery, identifier: "find.players.search", onSubmit: { FindKeyboard.hide() })
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-            playersFilterRows
+            DisclosureGroup("Filters", isExpanded: $filtersOpen) { playersFilterRows }
+                .accessibilityIdentifier("find.players.filters")
         }
     }
 
