@@ -1,12 +1,22 @@
 import { KIND_LABELS, SESSIONS_COPY, formatMoney, type OfferingKind } from '@/lib/format'
+import { EVENT_KIND_LABELS } from '@/lib/events-format'
 import { formatDateTime, formatTime } from '@/lib/time'
 
+// Row kinds: lessons plus per-event camp/tournament rows.
+export type HubKind = OfferingKind | 'camp' | 'tournament'
+
+const hubKindLabel = (kind: HubKind): string =>
+  kind === 'camp' || kind === 'tournament' ? EVENT_KIND_LABELS[kind === 'tournament' ? 'match' : 'camp'] : KIND_LABELS[kind]
+
 export type HubSide = 'offer' | 'play'
+
+export type HubFlow = 'in' | 'out' | null
 
 export interface HubRow {
   key: string
   side: HubSide
   person: string
+  kind: HubKind
   kindLabel: string
   when: string
   current: boolean
@@ -17,6 +27,13 @@ export interface HubRow {
   // Trailing income label, preformatted ("$50", "$150 total") or null.
   // Rows never carry raw amounts — only this label.
   trail: string | null
+  // Build 83 (D): money direction for the Past Sessions badge (piggy-bank in,
+  // money-out glyph out, none for free rows). Classification only, no amounts.
+  flow: HubFlow
+  // Build 83 (D): payer-side payment still due → dashed badge outline.
+  due: boolean
+  // Build 83 (D): booked player key for the parent child filter (offer rows: null).
+  kid: string | null
   sessionId: string
   bookingId: string | null
 }
@@ -47,24 +64,25 @@ export const hubCurrent = (endsAt: string | Date, now: number): boolean => new D
 // One row per session (native semantics): 1:1 rows name the counterpart,
 // group and unbooked rows name the title. The trailing label is income-only
 // ("$50", "$150 total"); raw amounts live one tap deeper on detail.
-export function sessionRow(side: HubSide, key: string, person: string, kind: OfferingKind, session: HubSession, trail: string | null, bookingId: string | null, now: number, opts?: { cancelled?: boolean }): HubRow {
+export function sessionRow(side: HubSide, key: string, person: string, kind: HubKind, session: HubSession, trail: string | null, bookingId: string | null, now: number, opts?: { cancelled?: boolean; flow?: HubFlow; due?: boolean; kid?: string | null }): HubRow {
   const current = hubCurrent(session.endsAt, now)
   const cancelled = opts?.cancelled ?? false
   return {
-    key, side, person, kindLabel: cancelled ? `${KIND_LABELS[kind]} · Cancelled` : KIND_LABELS[kind],
+    key, side, person, kind,
+    kindLabel: cancelled ? `${hubKindLabel(kind)} · Cancelled` : hubKindLabel(kind),
     when: hubWhenLine(session.startsAt, session.endsAt, session.timezone, current),
     current, cancelled, at: +new Date(session.startsAt),
-    trail, sessionId: session.id, bookingId,
+    trail, flow: opts?.flow ?? null, due: opts?.due ?? false, kid: opts?.kid ?? null, sessionId: session.id, bookingId,
   }
 }
 
 // Play-side row from a bookings.mine item: cancelled bookings surface as
 // cancelled (never silent completed history). Buckets still come from the
 // mine scopes (queries.ts past scope keeps cancelled rows).
-export function playHubRow(b: { id: string; sessionId: string; status: string; session: { providerName: string; kind: OfferingKind; startsAt: string | Date; endsAt: string | Date; timezone: string } }, now: number): HubRow {
+export function playHubRow(b: { id: string; sessionId: string; status: string; priceCents?: number; orderStatus?: { state: string } | null; playerId?: string | null; playerName?: string | null; session: { providerName: string; kind: OfferingKind; startsAt: string | Date; endsAt: string | Date; timezone: string } }, now: number): HubRow {
   return sessionRow('play', `play:${b.id}`, b.session.providerName, b.session.kind,
     { id: b.sessionId, startsAt: b.session.startsAt, endsAt: b.session.endsAt, seatsTaken: 1, timezone: b.session.timezone },
-    null, b.id, now, { cancelled: b.status === 'cancelled' || b.status === 'late_cancelled' })
+    null, b.id, now, { cancelled: b.status === 'cancelled' || b.status === 'late_cancelled', flow: (b.priceCents ?? 0) > 0 ? 'out' : null, due: b.orderStatus?.state === 'due', kid: b.playerId ?? b.playerName ?? null })
 }
 
 export const earnText = (cents: number): string => formatMoney(cents)

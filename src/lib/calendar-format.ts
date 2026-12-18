@@ -46,7 +46,7 @@ export const COACH_CALENDAR_COPY = {
 
 export const COACH_TAB_LABELS = { calendar: 'Calendar', lessons: 'Lessons', hitting: 'Paid hitting', events: 'Camps & tournaments', money: 'Money' } as const
 
-export const COACH_ADD_LABELS = { lesson: 'Add a lesson', hitting: 'Add paid hitting times', camp: 'New camp', tournament: 'New tournament' } as const
+export const COACH_ADD_LABELS = { lesson: 'Add a lesson', group: 'Add a group lesson', hitting: 'Add paid hitting times', camp: 'New camp', tournament: 'New tournament' } as const
 
 export const COACH_MENU_LABELS = { settings: 'Settings', gettingPaid: 'How you get paid', calendarSync: 'Calendar sync' } as const
 

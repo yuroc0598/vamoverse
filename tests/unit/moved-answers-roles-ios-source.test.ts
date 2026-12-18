@@ -5,11 +5,13 @@ const read = (name: string) => readFileSync(`ios-native/Vamoverse/${name}`, 'utf
 const inbox = read('InboxScreens.swift')
 
 describe('Moved answers render for every viewer role (P1)', () => {
-  it('wires OK to moveAnswer and Can\'t make it to cancel on inline, recap and fallback lines', () => {
-    expect(inbox).toContain('case (ChatRowCopy.bookingMovedKind, false):')
-    expect(inbox).toContain('bookingsMoveAnswer, MoveAnswerInput(bookingId: bookingId)')
-    expect(inbox).toContain('case (ChatRowCopy.bookingMovedKind, true):')
-    expect(inbox).toContain('bookingsCancel, UpdateAnswerInput(bookingId: bookingId)')
+  it('wires moved-kind answers through the change endpoints on inline, recap and fallback lines', () => {
+    expect(inbox).toContain('ChatRowCopy.bookingMovedKind')
+    expect(inbox).toContain('runAnswer')
+    expect(inbox).toContain('bookingsAcceptChange')
+    expect(inbox).toContain('acceptedToast')
+    expect(inbox).toContain('confirmingChangeDecline')
+    expect(inbox).toContain('runDeclineChange')
     expect(inbox).toContain('UpdateAnswerButtons(kind: message.updateKind, bookingId: message.updateBookingId')
     expect(inbox).toContain('isOwnInvite: coachSide')
   })

@@ -1,10 +1,9 @@
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { eventDateRange, priceFromLabel } from '@/lib/events-format'
-import { ShieldCheck } from 'lucide-react'
+import { ShieldCheck, MapPin, ChevronRight } from 'lucide-react'
 import { EmptyState } from '@/components/page'
 import { Badge } from '@/components/ui/badge'
-import { SessionRow, groupByDay } from '@/components/session-row'
 import { EVENT_MINE_COPY, SESSION_MINE_COPY, CERTIFICATION_COPY, certificationLabel, formatMoney, policyLabel, PUBLIC_EDIT_COPY } from '@/lib/format'
 import { buttonVariants } from '@/components/ui/button'
 import { orNotFound, currentVisitor } from '@/server/auth/guards'
@@ -13,6 +12,7 @@ import { ShareButton } from '@/components/share-button'
 import { StartThreadButton } from '@/components/start-thread-button'
 import { childBookedLabel } from '@/lib/session-child'
 import { JoinCrewButton, PackageList } from './provider-actions'
+import { BookByDate, type BookableSession } from './book-by-date'
 
 type Visitor = Awaited<ReturnType<typeof currentVisitor>>
 
@@ -36,9 +36,15 @@ const eventMine = (e: object): EventMine | null => ('mine' in e ? (e.mine as Eve
 
 export async function ProviderView({ slug, invite, owner = false }: { slug: string; invite: string | null; owner?: boolean }) {
   const actor = await currentVisitor()
-  const { provider, sessions, events } = await orNotFound(runAs(actor)('schedule.public', { slug }))
+  const { provider, sessions, events, courts } = await orNotFound(runAs(actor)('schedule.public', { slug }))
   const [me, packages] = await Promise.all([viewer(actor, provider.id), runAs(actor)('packages.public', { slug })])
   const roles = [provider.offersCoaching && 'Tennis coach', provider.offersHitting && 'Paid hitting partner'].filter(Boolean).join(' · ')
+  const rates = [
+    provider.ratePrivateCents != null ? { label: 'Private', cents: provider.ratePrivateCents, perPlayer: false } : null,
+    provider.rateSemiPrivateCents != null ? { label: 'Group, up to 4 players', cents: provider.rateSemiPrivateCents, perPlayer: true } : null,
+    provider.rateGroupCents != null ? { label: 'Group', cents: provider.rateGroupCents, perPlayer: true } : null,
+    provider.rateHittingCents != null ? { label: 'Hitting', cents: provider.rateHittingCents, perPlayer: false } : null,
+  ].filter((r): r is { label: string; cents: number; perPlayer: boolean } => r !== null)
   return (
     <div className="space-y-6">
       <section className="rounded-2xl border bg-white p-6">
@@ -49,7 +55,7 @@ export async function ProviderView({ slug, invite, owner = false }: { slug: stri
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
           {me.isSelf && !owner && <Link href="/me/public-page" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-11')}>{PUBLIC_EDIT_COPY.edit}</Link>}
-          <ShareButton title={provider.displayName} />
+          {me.isSelf ? <Link href="/me/share" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-11')} data-log="coachPage.share">Share</Link> : <ShareButton title={provider.displayName} />}
           <JoinCrewButton coachName={provider.displayName} slug={provider.slug} inviteCode={invite} signedIn={me.signedIn} joined={me.joined} isSelf={me.isSelf} />
           {me.joined && !me.isSelf && <StartThreadButton target={{ providerId: provider.id }} />}
         </div>
@@ -70,10 +76,19 @@ export async function ProviderView({ slug, invite, owner = false }: { slug: stri
             </ul>
           </div>
         )}
-        <div className="mt-4 flex flex-wrap gap-3 text-sm">
-          {provider.ratePrivateCents != null && <span className="rounded-lg bg-gray-50 px-3 py-1">Private {formatMoney(provider.ratePrivateCents)}</span>}
-          {provider.rateHittingCents != null && <span className="rounded-lg bg-gray-50 px-3 py-1">Hitting {formatMoney(provider.rateHittingCents)}</span>}
-        </div>
+        {rates.length > 0 && (
+          <dl className="mt-4 divide-y divide-border rounded-xl border bg-white">
+            {rates.map((r) => (
+              <div key={r.label} className="flex items-start justify-between gap-3 px-4 py-2.5">
+                <dt className="text-sm text-muted-foreground">{r.label}</dt>
+                <dd className="shrink-0 text-right">
+                  <div className="text-sm font-semibold">{formatMoney(r.cents)}</div>
+                  {r.perPlayer && <div className="text-xs text-muted-foreground">per player</div>}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
         <p className="mt-4 text-xs text-muted-foreground">{policyLabel(provider.cancelWindowHours, provider.lateCancelFeePct, provider.noShowFeePct)}</p>
       </section>
 
@@ -98,19 +113,29 @@ export async function ProviderView({ slug, invite, owner = false }: { slug: stri
         </section>
       )}
 
-      <section>
+      {courts.length > 0 && (
+        <section>
+          <h2 className="mb-3 font-semibold">{me.isSelf ? PUBLIC_EDIT_COPY.whereTeachSelf : PUBLIC_EDIT_COPY.whereTeachOther.replace('{coach}', provider.displayName.trim().split(/\s+/)[0] || provider.displayName)}</h2>
+          <ul className="divide-y rounded-xl border bg-white">
+            {courts.map((c) => (
+              <li key={c.id}>
+                <a href="#book" className="flex min-h-[52px] items-center gap-3 px-4 py-2.5 hover:bg-[#fafafa]" data-log="coachPage.court">
+                  <MapPin className="h-4 w-4 shrink-0 text-emerald-pearl-emerald-green" aria-hidden />
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{c.name}</span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section id="book">
         <h2 className="mb-3 font-semibold">Book a lesson</h2>
         {sessions.length === 0 ? (
           <EmptyState title="No open lessons right now" description="Check back soon, or message the coach after signing in." />
         ) : (
-          <div className="space-y-5">
-            {groupByDay(sessions).map(({ day, items }) => (
-              <div key={day}>
-                <h3 className="mb-2 text-sm font-semibold text-muted-foreground">{day}</h3>
-                <div className="space-y-2">{items.map((s) => <SessionRow key={s.id} session={s} href={`/s/${s.id}`} aside={mineBadge(s)} />)}</div>
-              </div>
-            ))}
-          </div>
+          <BookByDate sessions={sessions.map((s) => ({ ...s, aside: mineBadge(s) })) as BookableSession[]} />
         )}
       </section>
     </div>

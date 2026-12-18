@@ -1443,6 +1443,35 @@
       }
     },
     {
+      "name": "bookings.acceptChange",
+      "access": "user",
+      "mutates": true,
+      "summary": "Accept a coach’s move of your lesson (latest revision only; a newer move re-opens acceptance). Same effect as answering OK.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "bookingId"
+        ]
+      }
+    },
+    {
       "name": "bookings.acceptInvite",
       "access": "user",
       "mutates": true,
@@ -1861,6 +1890,35 @@
         "properties": {
           "bookingId": {
             "type": "string"
+          }
+        },
+        "required": [
+          "bookingId"
+        ]
+      }
+    },
+    {
+      "name": "bookings.declineChange",
+      "access": "user",
+      "mutates": true,
+      "summary": "Decline a coach’s move: free cancel of only this learner’s occurrence (never siblings or the series). Latest revision only.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -7889,6 +7947,28 @@
       }
     },
     {
+      "name": "messages.hideThreadDate",
+      "access": "user",
+      "mutates": true,
+      "summary": "Delete one date row for yourself only (any viewer): the date stays for everyone else, and the thread and its history are untouched. Hiding again changes nothing.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "threadId",
+          "date"
+        ]
+      }
+    },
+    {
       "name": "messages.leave",
       "access": "user",
       "mutates": true,
@@ -7949,6 +8029,31 @@
         },
         "required": [
           "threadId"
+        ]
+      }
+    },
+    {
+      "name": "messages.moveThreadPin",
+      "access": "user",
+      "mutates": true,
+      "summary": "Move one of your pinned chats directly above another of your pinned chats (beforeThreadId), or to the bottom of your pinned section when null. Both chats must be pinned by you or nothing moves (not_pinned); already there returns moved false. Your order only — everyone else is untouched.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          },
+          "beforeThreadId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "threadId",
+          "beforeThreadId"
         ]
       }
     },
@@ -8116,6 +8221,24 @@
       }
     },
     {
+      "name": "messages.pinThread",
+      "access": "user",
+      "mutates": true,
+      "summary": "Pin a conversation to the bottom of your pinned section in Chat, for you only. Pinned chats come first in your list in your manual order (reorder with messages.moveThreadPin); everyone else’s order is untouched. Pinning again changes nothing.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "threadId"
+        ]
+      }
+    },
+    {
       "name": "messages.read",
       "access": "user",
       "mutates": false,
@@ -8272,6 +8395,28 @@
           "reason"
         ],
         "additionalProperties": false
+      }
+    },
+    {
+      "name": "messages.restoreThreadDate",
+      "access": "user",
+      "mutates": true,
+      "summary": "Bring back a date row you deleted for yourself. Restoring a date you never deleted changes nothing.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "threadId",
+          "date"
+        ]
       }
     },
     {
@@ -8506,6 +8651,24 @@
       }
     },
     {
+      "name": "messages.threadDates",
+      "access": "user",
+      "mutates": false,
+      "summary": "Date-specific chats: the series dates at or after today for one thread you are in — upcoming lesson dates with the per-date thread when one exists, or upcoming camp days. Each row is {date, sessionId, dayId, threadId}. Dates you removed for yourself are left out.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "threadId"
+        ]
+      }
+    },
+    {
       "name": "messages.threadEvents",
       "access": "user",
       "mutates": false,
@@ -8571,6 +8734,24 @@
         "required": [
           "threadId",
           "pinId"
+        ]
+      }
+    },
+    {
+      "name": "messages.unpinThread",
+      "access": "user",
+      "mutates": true,
+      "summary": "Unpin a conversation from the top of your Chat list, for you only. Unpinning a chat you never pinned changes nothing.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "threadId"
         ]
       }
     },
@@ -12009,7 +12190,7 @@
       "name": "sessions.move",
       "access": "provider",
       "mutates": true,
-      "summary": "Move one lesson to a new date, time or length. Everyone booked is told and can cancel free until it starts; no answer means they’re coming.",
+      "summary": "Move one lesson to a new date, time, length or court. Every booked learner goes pending on the change until they accept; no reply stays pending (never auto-accepted). Declining cancels only that learner’s occurrence, free. A newer change re-opens acceptance. Court changes apply to that date only.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -12191,7 +12372,7 @@
       "name": "sessions.offered",
       "access": "provider",
       "mutates": false,
-      "summary": "Me → Sessions, I offer: one row per session you provide (title + date), upcoming or past. Each group row carries its session total from the ledger (card takings, outside receipts, sent-back refunds and open receivables; never roster or sticker sums); 1:1 rows (private, paid hitting) carry the counterpart and that booking’s amount instead. Rows carry status (scheduled/cancelled/completed) for Cancelled badging; cancelled sessions stay in their time scope.",
+      "summary": "Me → Sessions, I offer: one row per session you provide (title + date), upcoming or past, plus one row per camp/tournament (per-event totals, never split by day). Each group row carries its session total from the ledger (card takings, outside receipts, sent-back refunds and open receivables; never roster or sticker sums); 1:1 rows (private, paid hitting) carry the counterpart and that booking’s amount instead. Rows carry status (scheduled/cancelled/completed; published/cancelled/completed for events) for Cancelled badging; cancelled sessions stay in their time scope. unsettled is true while anyone still owes on the row (dashed income signal).",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -12283,7 +12464,7 @@
       "name": "sessions.update",
       "access": "provider",
       "mutates": true,
-      "summary": "Edit one session: move it (booked players are told), change duration/capacity/price, add a note, record the court booking, or — for an open block with no bookings — change its court or switch it between Once and Every week.",
+      "summary": "Edit one session: change duration/capacity/price, add a note, record the court booking, or — for an open block with no bookings — move it, change its court or switch it between Once and Every week. Time changes with bookings go through sessions.move, where each booked learner accepts.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

@@ -27,7 +27,7 @@ export function MeProfile({ name, username, photoUrl, publicPath, qr, providerSh
           )}
         </div>
       </div>
-      {providerShare ? <ProviderShare url={providerShare.url} text={providerShare.text} qr={providerShare.qr} /> : qr && <AdultQrShare key={qr.boundary} boundary={qr.boundary} origin={qr.origin} />}
+      {providerShare ? <ProviderShare /> : qr && <AdultQrShare key={qr.boundary} boundary={qr.boundary} origin={qr.origin} />}
     </div>
   )
 }

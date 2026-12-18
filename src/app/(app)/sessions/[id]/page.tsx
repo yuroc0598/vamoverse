@@ -7,12 +7,13 @@ import { StartThreadButton } from '@/components/start-thread-button'
 import { COACH_LESSON_COPY, ME_TABS_COPY, OFFERING_NOUNS, SERIES_GAP_COPY, SESSION_PLAYERS_TITLE } from '@/lib/format'
 import { SESSION_SCOPE_COPY, scopeDateLabel } from '@/lib/session-scope'
 import { BackLink } from '@/components/back-to-me'
+import { hideMessageGroup } from '@/lib/event-message-origin'
 import { originBack } from '@/lib/return-origin'
 import { zonedParts } from '@/lib/time'
 import { orNotFound, requireProviderPage } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import { appUrl } from '@/server/config'
-import { AddStudent, CancelSession, EditSession, MoveSession, Roster } from './session-manage'
+import { AddStudent, CancelSession, EditSession, MoveSession, Roster, SessionChangeCounts } from './session-manage'
 import { AllCameButton } from '@/components/all-came-button'
 import { studentOptions } from '@/lib/student-label'
 
@@ -39,13 +40,14 @@ export default async function ManageSessionPage({ params, searchParams }: { para
       <PageHeader title={session.title}
         description={session.actions.editSeries ? <Link className="mb-2 flex min-h-11 w-fit items-center pr-3 text-court-500 hover:underline" href={`/offerings/${session.offeringId}`}>{session.oneTime ? 'Edit details' : 'Edit the whole series'}</Link> : SERIES_GAP_COPY.stopped}
         actions={<>
-          <StartThreadButton target={{ offeringId: session.offeringId }} label="Message players" />
+          {!hideMessageGroup(from) && <StartThreadButton target={{ offeringId: session.offeringId }} label="Message players" />}
           <ShareButton title={session.title} url={`${appUrl()}/s/${session.id}`} />
         </>} />
       <Section title="Details"><SessionDetails session={session} coach /></Section>
       <Section title={`${SESSION_PLAYERS_TITLE} · ${session.seatsText}`}
         description={[session.inviteText, session.queueText].filter(Boolean).join(' · ') || undefined}
         actions={session.started && session.status !== 'cancelled' && roster.some((r) => r.status === 'confirmed') ? <AllCameButton target={{ sessionId: session.id }} /> : undefined}>
+        <SessionChangeCounts counts={session.changeCounts} />
         <Roster entries={roster} started={session.started} timeZone={session.timezone} noun={OFFERING_NOUNS[session.kind]} hitting={session.kind === 'hitting'} studentIds={clients.map((c) => c.playerId)} from={`/sessions/${id}`} />
         {session.actions.addStudent && <AddStudent sessionId={session.id} hitting={session.kind === 'hitting'} everyWeek={session.actions.addEveryWeek} clients={studentOptions(clients.filter((c) => !bookedIds.has(c.playerId) && (session.audience === 'juniors' ? c.junior : session.audience === 'adults' ? !c.junior : true)))} />}
       </Section>

@@ -239,6 +239,8 @@ struct ReadOnlyWeekView: View {
     let onDate: (String) -> Void
     let onDay: (String) -> Void
     var part = ReadOnlyPart.all
+    var onToday: (() -> Void)? = nil
+    var todayTick = 0
     @Environment(\.colorScheme) private var scheme
     @Environment(\.epActive) private var epActive
 
@@ -256,7 +258,7 @@ struct ReadOnlyWeekView: View {
         let lookup = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         VStack(spacing: 8) {
             if part != .sheet {
-                ReadOnlyDateNav(title: AgendaWeek.title(of: date), previous: hop(-7), next: hop(7), today: scope.today, onMove: onDate, idPrefix: "calendar.week")
+                ReadOnlyDateNav(title: AgendaWeek.title(of: date), previous: hop(-7), next: hop(7), today: scope.today, onMove: onDate, idPrefix: "calendar.week", onToday: onToday)
             }
             if part != .header {
                 if let empty = scope.empty {
@@ -301,6 +303,7 @@ struct ReadOnlyWeekView: View {
                     weekPages(model: model, lookup: lookup, height: height, columnWidth: columnWidth)
                         .onAppear { hproxy.scrollTo(weekWindowStartID(model), anchor: .leading) }
                         .onChange(of: model.days.map(\.date), initial: true) { _, _ in hproxy.scrollTo(weekWindowStartID(model), anchor: .leading) }
+                        .onChange(of: todayTick) { _, _ in hproxy.scrollTo(weekWindowStartID(model), anchor: .leading) }
                 }
             }
             .frame(height: height + ReadOnlyGrid.weekHeader)

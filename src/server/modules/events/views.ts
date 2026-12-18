@@ -93,7 +93,7 @@ export async function toEventView(db: Db, e: EventRow): Promise<EventView> {
   }
 }
 
-export interface EventDayView { id: string; date: string; startsAt: Date; endsAt: Date; status: 'scheduled' | 'cancelled'; cancelReason: string | null; seatsTaken: number; canCancel: boolean; skills: Skill[] }
+export interface EventDayView { id: string; date: string; startsAt: Date; endsAt: Date; status: 'scheduled' | 'cancelled'; cancelReason: string | null; seatsTaken: number; canCancel: boolean; skills: Skill[]; plan: string | null; planSkills: string[]; planNote: string | null }
 
 const DAY_SEATS_SQL = `(SELECT count(*) FROM event_registrations r JOIN event_options o ON o.id = r.option_id
   WHERE o.event_id = d.event_id AND d.id = ANY(${regDaysSql('r', 'o')}) AND r.status IN ${REG_SEAT_SQL})::int`
@@ -104,6 +104,7 @@ export async function listDays(db: Db, eventId: string): Promise<EventDayView[]>
     `SELECT d.id, d.date::text AS date, d.starts_at AS "startsAt", d.ends_at AS "endsAt", d.status, d.cancel_reason AS "cancelReason",
        (d.status = 'scheduled' AND d.starts_at > $2::timestamptz) AS "canCancel",
        ARRAY(SELECT skill FROM event_day_focus f WHERE f.event_day_id = d.id ORDER BY ${SKILL_ORDER_SQL}) AS skills,
+       d.plan, d.plan_skills AS "planSkills", d.plan_note AS "planNote",
        ${DAY_SEATS_SQL} AS "seatsTaken"
      FROM event_days d WHERE d.event_id = $1 ORDER BY d.date, d.id`, [eventId, businessNow()])
 }

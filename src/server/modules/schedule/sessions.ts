@@ -49,6 +49,8 @@ export interface SessionView {
   cancelReason: string | null
   courtStatus: 'unknown' | 'walk_up' | 'booked' | 'needs_booking'
   courtConfirmation: string | null
+  // Build 83 C14: per-date court override (null = inherit the offering court).
+  courtId: string | null
   locationName: string | null
   locationAddress: string | null
   locationNote: string | null
@@ -74,9 +76,10 @@ export const SESSION_SELECT = `
     o.pay_methods AS methods, o.card_timing AS "cardTiming", (pr.charges_enabled AND pr.stripe_account_id IS NOT NULL) AS "takesCards", o.accepts_credits AS "acceptsCredits", o.level_system AS "levelSystem",
     o.level_min AS "levelMin", o.level_max AS "levelMax", o.level_tiers AS "levelTiers", s.status, (o.repeat_weekdays IS NULL AND o.slots_per_day = 1) AS "oneTime", o.status AS "offeringStatus", s.starts_at <= now() AS started, s.cancel_reason AS "cancelReason",
     s.court_status AS "courtStatus", s.court_confirmation AS "courtConfirmation",
-    COALESCE(c.name, o.location_name) AS "locationName", c.address AS "locationAddress",
-    concat_ws(' · ', c.notes, o.location_note) AS "locationNote", c.booking_url AS "courtBookingUrl",
-    CASE WHEN o.visibility = 'invite' THEN NULL ELSE c.booking_note END AS "courtBookingNote", s.note,
+    s.court_id AS "courtId",
+    COALESCE(sc.name, c.name, o.location_name) AS "locationName", COALESCE(sc.address, c.address) AS "locationAddress",
+    concat_ws(' · ', sc.notes, c.notes, o.location_note) AS "locationNote", COALESCE(sc.booking_url, c.booking_url) AS "courtBookingUrl",
+    CASE WHEN o.visibility = 'invite' THEN NULL ELSE COALESCE(sc.booking_note, c.booking_note) END AS "courtBookingNote", s.note,
     (SELECT count(*) FROM bookings b WHERE b.session_id = s.id AND b.status IN ${SEAT_SQL})::int AS "seatsTaken",
     (SELECT count(*) FROM bookings b WHERE b.session_id = s.id AND b.status = 'waitlisted')::int AS "waitlistCount",
     (SELECT count(*) FROM bookings b WHERE b.session_id = s.id AND b.status = 'requested')::int AS "requestedCount",
@@ -87,7 +90,8 @@ export const SESSION_SELECT = `
   JOIN offerings o ON o.id = s.offering_id
   JOIN providers pr ON pr.id = s.provider_id
   JOIN users u ON u.id = pr.user_id
-  LEFT JOIN courts c ON c.id = o.court_id`
+  LEFT JOIN courts c ON c.id = o.court_id
+  LEFT JOIN courts sc ON sc.id = s.court_id`
 
 export const HOSTED_EVENT_DAY_SQL = (providerExpr: string, startExpr: string, endExpr: string) => `
   SELECT 1 FROM event_days d JOIN events e ON e.id = d.event_id
@@ -152,7 +156,9 @@ export async function sessionInvitees(db: Db, sessionIds: string[]): Promise<Map
   return out
 }
 
-export interface ManagedSession extends SessionView { ended: boolean; invitees: SessionInvitee[]; isInvite: boolean; seatsText: string; queueText: string | null; whoText: string | null; inviteText: string | null; cancelConfirm: string | null; rainOutConfirm: string | null; focus: EditableFocus | null; actions: SessionActions }
+export interface ManagedSession extends SessionView { ended: boolean; invitees: SessionInvitee[]; isInvite: boolean; seatsText: string; queueText: string | null; whoText: string | null; inviteText: string | null; cancelConfirm: string | null; rainOutConfirm: string | null; focus: EditableFocus | null; actions: SessionActions;
+  // Build 83 C: replies to the latest coach move (rev = newest moved_at ISO).
+  changeCounts: { rev: string | null; pending: number; accepted: number; declined: number } }
 
 export async function managedSession(db: Db, providerId: string, sessionId: string): Promise<ManagedSession> {
   const owned = await getSession(db, sessionId).catch(() => null)
@@ -183,8 +189,15 @@ export async function managedSession(db: Db, providerId: string, sessionId: stri
   const stopped = session.offeringStatus !== 'active'
   const names = stopped && session.seatsTaken ? (await maybeOne<{ names: string }>(db, `SELECT string_agg(player_name, ', ' ORDER BY created_at, id) AS names FROM bookings WHERE session_id = $1 AND status IN ('held','confirmed','offered','attended')`, [sessionId]))?.names ?? null : null
   const invitees = (await sessionInvitees(db, [sessionId])).get(sessionId) ?? []
+  const changes = await db.query<{ rev: Date | null; pending: number; accepted: number; declined: number }>(
+    `SELECT max(b.moved_at) AS rev,
+       count(*) FILTER (WHERE b.moved_at IS NOT NULL AND b.move_answered_at IS NULL AND b.status = ANY($2))::int AS pending,
+       count(*) FILTER (WHERE b.moved_at IS NOT NULL AND b.move_answered_at IS NOT NULL AND b.status = ANY($2))::int AS accepted,
+       count(*) FILTER (WHERE b.move_declined_at IS NOT NULL)::int AS declined
+     FROM bookings b WHERE b.session_id = $1 AND (b.moved_at IS NOT NULL OR b.move_declined_at IS NOT NULL)`, [sessionId, OPEN_STATUSES])
+  const changeCounts = { rev: changes[0]?.rev ? changes[0].rev.toISOString() : null, pending: changes[0]?.pending ?? 0, accepted: changes[0]?.accepted ?? 0, declined: changes[0]?.declined ?? 0 }
   return {
-    ...session, started, ended, invitees, isInvite: invitees.length > 0, seatsText: session.status === 'cancelled' ? SESSION_STATUS_COPY.cancelled : stopped ? (names ? SERIES_GAP_COPY.stoppedBooked.replace('{names}', names) : SERIES_GAP_COPY.stoppedSeats) : coachSeatsLabel(session.seatsTaken, session.capacity, session.waitlistCount, session.invitedCount), queueText: queueText(session.waitlistCount, session.requestedCount), rainOutConfirm: rainOut ? await rainOutConfirmText(db, dayIds, dayText, session.started) : null, whoText: (await sessionWho(db, [sessionId])).get(sessionId) ?? null, inviteText: scheduled ? await inviteText(db, { sessionId }) : null,
+    ...session, started, ended, invitees, isInvite: invitees.length > 0, changeCounts, seatsText: session.status === 'cancelled' ? SESSION_STATUS_COPY.cancelled : stopped ? (names ? SERIES_GAP_COPY.stoppedBooked.replace('{names}', names) : SERIES_GAP_COPY.stoppedSeats) : coachSeatsLabel(session.seatsTaken, session.capacity, session.waitlistCount, session.invitedCount), queueText: queueText(session.waitlistCount, session.requestedCount), rainOutConfirm: rainOut ? await rainOutConfirmText(db, dayIds, dayText, session.started) : null, whoText: (await sessionWho(db, [sessionId])).get(sessionId) ?? null, inviteText: scheduled ? await inviteText(db, { sessionId }) : null,
     cancelConfirm: scheduled && !ended ? await cancelConfirmText(db, session) : null,
     focus: session.kind === 'hitting' ? null : { ...focusView((await sessionFocus(db, [sessionId])).get(sessionId) ?? []), canEdit: true },
     actions: {
@@ -260,10 +273,11 @@ export async function managedEventDay(db: Db, providerId: string, dayId: string)
     levelSystem: null, levelMin: null, levelMax: null, levelTiers: null,
     status: scheduled ? 'scheduled' : 'cancelled', oneTime: true, offeringStatus: 'active',
     started, ended, cancelReason: row.cancelReason,
-    courtStatus: 'unknown', courtConfirmation: null,
+    courtStatus: 'unknown', courtConfirmation: null, courtId: null,
     locationName: row.locationName, locationAddress: row.locationAddress, locationNote: row.locationNote,
     courtBookingUrl: null, courtBookingNote: null, note: null,
     seatsTaken: row.taken, waitlistCount: 0, requestedCount: 0, invitedCount: 0,
+    changeCounts: { rev: null, pending: 0, accepted: 0, declined: 0 },
     eventId: row.eventId, optionId: null, eventTitle: row.title,
     cancelWindowHours: 0, lateCancelFeePct: 0, noShowFeePct: 0,
     invitees: [], isInvite: false,
@@ -354,25 +368,32 @@ async function requireOpenSeries(db: Db, offeringId: string): Promise<void> {
   if (booked.length) throw fail.conflict('This series has bookings, so its repeat can’t be changed here.', { reason: 'series_has_bookings', count: booked.length })
 }
 
-export async function updateSession(db: Db, providerId: string, input: z.output<typeof sessionUpdateInput>, opts: { allowMove?: boolean } = {}): Promise<{ session: SessionView; moved: boolean; repeat: 'once' | 'every_week'; futureSessions: number; courtId: string | null }> {
+export async function updateSession(db: Db, providerId: string, input: z.output<typeof sessionUpdateInput>, opts: { allowMove?: boolean } = {}): Promise<{ session: SessionView; moved: boolean; courtChanged: boolean; repeat: 'once' | 'every_week'; futureSessions: number; courtId: string | null }> {
   const current = await requireOwnSession(db, providerId, input.sessionId)
   if (current.status !== 'scheduled') throw fail.conflict('This session is no longer scheduled.')
   if (new Date(current.startsAt).getTime() <= businessNow().getTime()) throw fail.conflict('This session has started, so it can’t be changed.', { reason: 'session_started' })
   if (input.priceCents && !current.methods.length) throw fail.badRequest('Choose the ways to pay for the series first.', { reason: 'no_payment_method' })
   if (input.priceCents === 0 && current.methods.length) throw fail.badRequest(ERROR_REASONS.price_required, { reason: 'price_required' })
-  if (input.courtId !== undefined || input.repeat !== undefined) {
+  if (input.repeat !== undefined) {
     if (current.seatsTaken > 0) {
       throw fail.conflict('This session has bookings, so its court and repeat can’t be changed here.', { reason: 'has_bookings' })
     }
     await requireOpenSession(db, current.id)
   }
   const offering = (input.courtId !== undefined || input.repeat !== undefined) ? await requireOwnOffering(db, providerId, current.offeringId) : null
+  // Build 83 C14: court-only change on a booked occurrence sets a per-date
+  // override (sessions.court_id); the offering court — shared by siblings
+  // and history — is untouched. Booking-free sessions keep the existing
+  // offering-level path.
+  const openBookings = input.courtId !== undefined
+    ? Boolean(await maybeOne(db, OPEN_BOOKING_SQL, [current.id, OPEN_STATUSES])) : false
   if (input.courtId !== undefined) {
     if (!(await getCourt(db, providerId, input.courtId))) throw fail.notFound('Court')
-    if (offering!.courtId !== input.courtId) {
+    if (!openBookings && offering!.courtId !== input.courtId) {
       await db.query(`UPDATE offerings SET court_id = $2, updated_at = now() WHERE id = $1`, [offering!.id, input.courtId])
     }
   }
+  const courtChanged = Boolean(input.courtId !== undefined && openBookings && input.courtId !== (current.courtId ?? offering?.courtId ?? null))
   if (input.repeat !== undefined) {
     if (offering!.slotsPerDay !== 1) throw fail.badRequest('Only single sessions can change repeat here.', { reason: 'series_not_supported' })
     const was = offering!.repeatWeekdays?.length ? 'every_week' : 'once'
@@ -414,15 +435,17 @@ export async function updateSession(db: Db, providerId: string, input: z.output<
   await db.query(
     `UPDATE sessions SET original_starts_at = CASE WHEN starts_at <> $2 THEN COALESCE(original_starts_at, starts_at) ELSE original_starts_at END, starts_at = $2, ends_at = $3, capacity = COALESCE($4, capacity), price_cents = COALESCE($5, price_cents),
        note = CASE WHEN $6::boolean THEN $7 ELSE note END, court_status = COALESCE($8, court_status),
-       court_confirmation = CASE WHEN $9::boolean THEN $10 ELSE court_confirmation END, detached = true, updated_at = now()
+       court_confirmation = CASE WHEN $9::boolean THEN $10 ELSE court_confirmation END,
+       court_id = CASE WHEN $11::boolean THEN $12 ELSE court_id END, detached = true, updated_at = now()
      WHERE id = $1`,
     [current.id, startsAt, endsAt, input.capacity ?? null, input.priceCents ?? null, input.note !== undefined, input.note ?? null,
-      input.courtStatus ?? null, input.courtConfirmation !== undefined, input.courtConfirmation ?? null])
+      input.courtStatus ?? null, input.courtConfirmation !== undefined, input.courtConfirmation ?? null,
+      input.courtId !== undefined && openBookings, input.courtId ?? null])
   const state = (await maybeOne<{ repeatWeekdays: number[] | null; courtId: string | null }>(db,
     `SELECT repeat_weekdays AS "repeatWeekdays", court_id AS "courtId" FROM offerings WHERE id = $1`, [current.offeringId]))!
   const futureSessions = (await db.query<{ n: number }>(
     `SELECT count(*)::int AS n FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > $2::timestamptz`, [current.offeringId, businessNow()]))[0].n
-  return { session: (await getSession(db, current.id))!, moved, repeat: state.repeatWeekdays?.length ? 'every_week' : 'once', futureSessions, courtId: state.courtId }
+  return { session: (await getSession(db, current.id))!, moved, courtChanged, repeat: state.repeatWeekdays?.length ? 'every_week' : 'once', futureSessions, courtId: state.courtId }
 }
 
 export async function removeSeries(db: Db, providerId: string, sessionId: string): Promise<{ offeringId: string; cancelledIds: string[] }> {
@@ -443,29 +466,38 @@ export async function removeSeries(db: Db, providerId: string, sessionId: string
 
 export interface OfferedSession {
   id: string
-  offeringId: string
+  offeringId: string | null
+  eventId: string | null
   title: string
-  kind: OfferingKind
+  kind: OfferingKind | 'camp' | 'tournament'
   startsAt: Date
   endsAt: Date
   timezone: string
   // Build 82 (#12-offer): exact session status for offer-row Cancelled
   // badging (scheduled/cancelled/completed). Cancelled sessions stay in
   // their time scope with totals from the ledger — never hidden.
-  status: 'scheduled' | 'cancelled' | 'completed'
+  // Camps/tournaments carry their event status (published/cancelled/
+  // completed; drafts never surface).
+  status: 'scheduled' | 'cancelled' | 'completed' | 'published'
   // Build 81 (CTO): the session's takings from authoritative accounting
   // (sessionTotals). Group rows carry the session total; 1:1 rows (private,
   // hitting) carry the counterpart and that booking's amount instead.
+  // Camps/tournaments carry per-event totals from the same five ledger
+  // buckets over event registrations (eventTotals) — never split by day.
   totalCents: number
   counterpart: string | null
   bookingAmountCents: number | null
+  // D-web: dashed income signal — true while anyone still owes on the row
+  // (open receivables net of sent claims; session grain for groups and
+  // events, booking grain for 1:1).
+  unsettled: boolean
 }
 
 // Build 81 (CTO): Me → Sessions, I offer — one row per session the provider
 // provides (title + date), upcoming or past. Totals come from the ledger,
 // never roster or sticker sums.
 export async function offeredSessions(db: Db, providerId: string, scope: 'upcoming' | 'past'): Promise<OfferedSession[]> {
-  const { sessionTotals, bookingTotals } = await import('../payments/session-totals')
+  const { sessionTotals, bookingTotals, sessionOwed, bookingOwed, eventTotals, eventOwed } = await import('../payments/session-totals')
   // Business clock, not DB wall time: matches bookings.mine so provider and
   // player scopes agree under the fixture clock too.
   const now = businessNow()
@@ -476,21 +508,51 @@ export async function offeredSessions(db: Db, providerId: string, scope: 'upcomi
        AND ${scope === 'upcoming' ? `s.ends_at > $2::timestamptz` : `s.ends_at <= $2::timestamptz`}
      ORDER BY s.starts_at ${scope === 'upcoming' ? 'ASC' : 'DESC'}, s.id ${scope === 'upcoming' ? 'ASC' : 'DESC'} LIMIT 100`, [providerId, now])
   const totals = await sessionTotals(db, providerId, rows.map((r) => r.id))
+  const owed = await sessionOwed(db, providerId, rows.map((r) => r.id))
   const solo = rows.filter((r) => r.kind === 'private' || r.kind === 'hitting')
   const parts = solo.length ? await db.query<{ sessionId: string; bookingId: string; name: string }>(
     `SELECT DISTINCT ON (b.session_id) b.session_id AS "sessionId", b.id AS "bookingId", b.player_name AS name
      FROM bookings b WHERE b.session_id = ANY($1::text[]) AND b.status NOT IN ('cancelled', 'expired', 'declined')
      ORDER BY b.session_id, b.created_at DESC, b.id DESC`, [solo.map((r) => r.id)]) : []
   const amounts = await bookingTotals(db, providerId, parts.map((p) => p.bookingId))
+  const soloOwed = await bookingOwed(db, providerId, parts.map((p) => p.bookingId))
   const bySession = new Map(parts.map((p) => [p.sessionId, p]))
-  return rows.map((r) => {
+  // D-web: camps/tournaments as per-event rows (never split by day) in the
+  // same time scope, drafts excluded. Bounds come from non-cancelled days.
+  const events = await db.query<{ id: string; title: string; kind: 'camp' | 'tournament'; startsAt: Date; endsAt: Date; timezone: string; status: 'published' | 'cancelled' | 'completed' }>(
+    `SELECT e.id, e.title, CASE WHEN e.kind = 'match' THEN 'tournament' ELSE 'camp' END AS kind,
+       COALESCE(min(d.starts_at) FILTER (WHERE d.status <> 'cancelled'), min(d.starts_at)) AS "startsAt",
+       COALESCE(max(d.ends_at) FILTER (WHERE d.status <> 'cancelled'), max(d.ends_at)) AS "endsAt",
+       e.timezone, e.status
+     FROM events e JOIN event_days d ON d.event_id = e.id
+     WHERE e.creator_provider_id = $1 AND e.status <> 'draft'
+     GROUP BY e.id
+     HAVING ${scope === 'upcoming' ? `COALESCE(max(d.ends_at) FILTER (WHERE d.status <> 'cancelled'), max(d.ends_at)) > $2::timestamptz` : `COALESCE(max(d.ends_at) FILTER (WHERE d.status <> 'cancelled'), max(d.ends_at)) <= $2::timestamptz`}
+     ORDER BY ${scope === 'upcoming' ? 'COALESCE(max(d.ends_at) FILTER (WHERE d.status <> \'cancelled\'), max(d.ends_at)) ASC' : 'COALESCE(max(d.ends_at) FILTER (WHERE d.status <> \'cancelled\'), max(d.ends_at)) DESC'}, e.id ${scope === 'upcoming' ? 'ASC' : 'DESC'} LIMIT 100`, [providerId, now])
+  const eventSums = await eventTotals(db, providerId, events.map((e) => e.id))
+  const eventDue = await eventOwed(db, providerId, events.map((e) => e.id))
+  const out: OfferedSession[] = rows.map((r) => {
     const one = r.kind === 'private' || r.kind === 'hitting' ? bySession.get(r.id) ?? null : null
     return {
-      id: r.id, offeringId: r.offeringId, title: r.title, kind: r.kind,
+      id: r.id, offeringId: r.offeringId, eventId: null, title: r.title, kind: r.kind,
       startsAt: r.startsAt, endsAt: r.endsAt, timezone: r.timezone, status: r.status,
       totalCents: totals.get(r.id) ?? 0,
       counterpart: one?.name ?? null,
       bookingAmountCents: one ? (amounts.get(one.bookingId) ?? 0) : null,
+      unsettled: one ? (soloOwed.get(one.bookingId) ?? 0) > 0 : (owed.get(r.id) ?? 0) > 0,
     }
   })
+  for (const e of events) {
+    out.push({
+      id: e.id, offeringId: null, eventId: e.id, title: e.title, kind: e.kind,
+      startsAt: e.startsAt, endsAt: e.endsAt, timezone: e.timezone, status: e.status,
+      totalCents: eventSums.get(e.id) ?? 0,
+      counterpart: null, bookingAmountCents: null,
+      unsettled: (eventDue.get(e.id) ?? 0) > 0,
+    })
+  }
+  out.sort((a, b) => scope === 'upcoming'
+    ? (+new Date(a.startsAt) - +new Date(b.startsAt)) || (a.id < b.id ? -1 : 1)
+    : (+new Date(b.startsAt) - +new Date(a.startsAt)) || (a.id < b.id ? -1 : 1))
+  return out
 }

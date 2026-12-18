@@ -158,6 +158,8 @@ export interface PublicProvider {
   aboutMe: string | null
   timezone: string
   ratePrivateCents: number | null
+  rateSemiPrivateCents: number | null
+  rateGroupCents: number | null
   rateHittingCents: number | null
   cancelWindowHours: number
   lateCancelFeePct: number
@@ -181,6 +183,7 @@ async function getPublicProvider(db: Db, slug: string): Promise<PublicProvider |
        pr.offers_coaching AS "offersCoaching", pr.offers_hitting AS "offersHitting", pr.headline, pr.bio,
        pr.role_label AS "roleLabel",
        pr.home_area AS "homeArea", u.about_me AS "aboutMe", pr.timezone, pr.rate_private_cents AS "ratePrivateCents",
+       pr.rate_semi_private_cents AS "rateSemiPrivateCents", pr.rate_group_cents AS "rateGroupCents",
        pr.rate_hitting_cents AS "rateHittingCents", pr.cancel_window_hours AS "cancelWindowHours",
        pr.late_cancel_fee_pct AS "lateCancelFeePct", pr.no_show_fee_pct AS "noShowFeePct",
        pr.safety_status = 'verified' AS "safetyVerified", pr.charges_enabled AS "acceptsPayments",

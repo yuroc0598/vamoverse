@@ -24,12 +24,14 @@ export function FindTabs({ side, onSide }: { side: FindSide; onSide: (side: Find
     else if (e.key === 'End') { e.preventDefault(); move(order[order.length - 1]) }
   }
   return (
-    <div role="tablist" aria-label={C.title} className="grid grid-cols-2 gap-1 rounded-xl border border-white/30 p-0.5" onKeyDown={onKey}>
+    <div role="tablist" aria-label={C.title} className="inline-flex items-center gap-1" onKeyDown={onKey}>
       {order.map((key) => (
         <button key={key} ref={(el) => { refs.current[key] = el }} type="button" role="tab" id={TAB_ID(key)} aria-selected={side === key} aria-controls={PANEL_ID}
           tabIndex={side === key ? 0 : -1} onClick={() => onSide(key)}
-          className={cn(epChip({ surface: 'green', selected: side === key }), 'min-h-11 flex-1 rounded-[9px] text-[0.85rem]')}>
-          {key === 'sessions' ? C.sessions : C.players}
+          className="flex min-h-11 min-w-11 items-center justify-center px-1">
+          <span className={cn('flex h-[34px] items-center rounded-full px-3 text-[0.85rem]', side === key ? 'bg-white/25 font-bold text-white' : 'font-semibold text-white/80')}>
+            {key === 'sessions' ? C.sessions : C.players}
+          </span>
         </button>
       ))}
     </div>
@@ -37,6 +39,27 @@ export function FindTabs({ side, onSide }: { side: FindSide; onSide: (side: Find
 }
 
 export function tabLabelledBy(side: FindSide): string { return TAB_ID(side) }
+
+export function sessionFilterCount(sf: { what: string; childId: string | null; audience: string | null; anyLevel: boolean; day: number | null; time: string | null; max: number | null }): number {
+  return (sf.what !== 'all' ? 1 : 0) + (sf.childId !== null || sf.audience !== null ? 1 : 0) + (sf.anyLevel ? 1 : 0)
+    + (sf.day !== null ? 1 : 0) + (sf.time !== null ? 1 : 0) + (sf.max !== null ? 1 : 0)
+}
+
+export function playerFilterCount(pf: { role: string | null; level: string | null; area: string | null }): number {
+  return (pf.role !== null ? 1 : 0) + (pf.level !== null ? 1 : 0) + (pf.area !== null ? 1 : 0)
+}
+
+export function FiltersDisclosure({ open, count, onToggle, children }: { open: boolean; count: number; onToggle: () => void; children: ReactNode }) {
+  return (
+    <div>
+      <button type="button" aria-expanded={open} onClick={onToggle}
+        className={cn(epChip({ surface: 'green', selected: open }), 'min-h-11')}>
+        {count > 0 ? C.filtersActive.replace('{n}', String(count)) : C.filters}
+      </button>
+      {open && <div className="space-y-3 pt-3">{children}</div>}
+    </div>
+  )
+}
 
 const chipClass = (on: boolean) => cn('min-h-11 rounded-lg border px-[9px] py-1.5 text-[12.5px] font-semibold', on ? 'border-clay-500 bg-[#fff2e9] font-bold text-clay-500' : 'border-[#d5d5d9] bg-white text-foreground')
 

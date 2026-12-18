@@ -7,17 +7,44 @@ public struct SessionsOfferedInput: Encodable, Sendable {
 
 public struct OfferedSession: Decodable, Sendable, Equatable, Identifiable {
     public let id: String
-    public let offeringId: String
+    public let offeringId: String?
+    public let eventId: String?
     public let title: String
     public let kind: String
     public let startsAt: Date
     public let endsAt: Date
     public let timezone: String
+    public let status: String
     public let totalCents: Int
     public let counterpart: String?
     public let bookingAmountCents: Int?
+    public let unsettled: Bool
     public var isOneToOne: Bool { kind == "private" || kind == "hitting" }
     public var hasIncome: Bool { totalCents > 0 }
+    public var isEvent: Bool { eventId != nil }
+}
+
+extension OfferedSession {
+    private enum Keys: String, CodingKey {
+        case id, offeringId, eventId, title, kind, startsAt, endsAt, timezone, status, totalCents, counterpart, bookingAmountCents, unsettled
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        id = try c.decode(String.self, forKey: .id)
+        offeringId = try c.decodeIfPresent(String.self, forKey: .offeringId)
+        eventId = try c.decodeIfPresent(String.self, forKey: .eventId)
+        title = try c.decode(String.self, forKey: .title)
+        kind = try c.decode(String.self, forKey: .kind)
+        startsAt = try c.decode(Date.self, forKey: .startsAt)
+        endsAt = try c.decode(Date.self, forKey: .endsAt)
+        timezone = try c.decode(String.self, forKey: .timezone)
+        status = try c.decodeIfPresent(String.self, forKey: .status) ?? "scheduled"
+        totalCents = try c.decode(Int.self, forKey: .totalCents)
+        counterpart = try c.decodeIfPresent(String.self, forKey: .counterpart)
+        bookingAmountCents = try c.decodeIfPresent(Int.self, forKey: .bookingAmountCents)
+        unsettled = try c.decodeIfPresent(Bool.self, forKey: .unsettled) ?? false
+    }
 }
 
 public enum SessionsRows {

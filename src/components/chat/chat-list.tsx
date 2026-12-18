@@ -1,5 +1,5 @@
 "use client"
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { BellOff } from 'lucide-react'
@@ -9,6 +9,9 @@ import { EmeraldPage } from '@/components/emerald/page'
 import { EpBack, EpButton, EpSearch, EpSectionHeading } from '@/components/emerald/controls'
 import { EP } from '@/components/emerald/styles'
 import { ThreadThumb } from '@/components/chat/thread-thumb'
+import { ThreadDateRows } from '@/components/chat/thread-date-rows'
+import { isCivilDate, threadDateLabel, type ThreadDate } from '@/lib/thread-dates'
+import { PinnedHandle } from '@/components/chat/pinned-handle'
 import { SwipeRow, type RowAction } from '@/components/chat/swipe-row'
 import { call } from '@/lib/client/api'
 import { chatEventDates } from '@/lib/chat-event-dates'
@@ -70,19 +73,43 @@ export function ChatList({ threads, requests, timeZone, view, title, actions, pi
 
   // Item 4: BE1 needsAction bank populates Thread.needsAction; absent = false.
   const needsAnswer = (t: Thread): boolean => (t as { needsAction?: boolean }).needsAction === true
+  const isPinned = (t: Thread): boolean => (t as { pinned?: boolean }).pinned === true
+  const pinnedIds = threads.filter((t) => !found && isPinned(t)).map((t) => t.id)
+  const movePin = (threadId: string, beforeThreadId: string | null) =>
+    run(threadId, () => call('messages.moveThreadPin', { threadId, beforeThreadId }))
+  const unpin = (threadId: string) =>
+    run(threadId, () => call('messages.unpinThread', { threadId }))
+  const dropPin = (e: React.DragEvent, targetId: string) => {
+    e.preventDefault()
+    const id = e.dataTransfer.getData('text/plain')
+    if (id && id !== targetId && pinnedIds.includes(id)) movePin(id, targetId)
+  }
   const threadRow = (t: Thread) => {
     const line = t.lastMessage ? `${t.lastMessageMine ? C.mePrefix : ''}${t.lastMessage}` : null
     const eventDates = !found && t.kind === 'event' && t.eventDates ? chatEventDates(t.eventDates) : null
     const { left, right } = actionsFor(t)
+    const series = (t as { offeringId?: string | null; eventId?: string | null }).offeringId ?? (t as { eventId?: string | null }).eventId
+    // Per-date entry: a series thread opened on one date names that date, so a
+    // pinned date row is distinguishable from its series thread.
+    const sessionId = (t as { sessionId?: string | null }).sessionId ?? null
+    const dateEntry = sessionId ? (((t as { dates?: ThreadDate[] }).dates ?? []).find((d) => d.sessionId === sessionId && isCivilDate(d.date)) ?? null) : null
+    const dateLabel = dateEntry ? threadDateLabel(dateEntry.date) : null
+    const title = dateLabel ? `${dateLabel} · ${t.title}` : t.title
+    const pinned = !found && isPinned(t)
     return (
-      <SwipeRow key={t.id} left={left} right={right} tone="emerald">
-        <Link href={`/messages/${t.id}`} data-log="chat.open" className={cn('flex min-h-[74px] items-center gap-3 py-2 hover:bg-emerald-pearl-pearl-white focus-visible:bg-emerald-pearl-pearl-white', busy === t.id && 'opacity-60')}>
+      <Fragment key={t.id}>
+      <SwipeRow left={left} right={right} tone="emerald">
+        <div className={cn(pinned && 'flex items-center gap-1')}
+          onDragOver={pinned ? (e) => e.preventDefault() : undefined}
+          onDrop={pinned ? (e) => dropPin(e, t.id) : undefined}>
+        {pinned && <PinnedHandle title={t.title} threadId={t.id} pinnedIds={pinnedIds} onMove={movePin} onUnpin={unpin} />}
+        <Link href={`/messages/${t.id}`} data-log="chat.open" className={cn('flex min-h-[74px] items-center gap-3 py-2 hover:bg-emerald-pearl-pearl-white focus-visible:bg-emerald-pearl-pearl-white', pinned && 'min-w-0 flex-1', busy === t.id && 'opacity-60')}>
           <span className="relative shrink-0">
             <ThreadThumb thread={t} />
             {t.unread > 0 && <span className="absolute -right-1.5 -top-[5px] grid h-[17px] min-w-[17px] place-items-center rounded-full border border-white bg-emerald-pearl-alert-red px-1 text-[10px] font-bold leading-[15px] text-white">{t.unread}</span>}
           </span>
           <span className="min-w-0 flex-1">
-            <span className={cn('block truncate text-[15.68px] leading-[1.35]', EP.text.title, t.unread ? 'font-[760]' : 'font-semibold')}>{t.title}</span>
+            <span className={cn('block truncate text-[15.68px] leading-[1.35]', EP.text.title, t.unread ? 'font-[760]' : 'font-semibold')}>{title}</span>
             <span className={cn('block truncate text-[13px] leading-[1.45]', EP.text.secondary)}>{line ?? C.noMessages}</span>
           </span>
           <span className={cn('flex shrink-0 flex-col items-end gap-1 self-stretch text-[11px] tabular-nums', EP.text.secondary)}>
@@ -91,7 +118,10 @@ export function ChatList({ threads, requests, timeZone, view, title, actions, pi
             {t.muted && <BellOff className="h-[13px] w-[13px]" aria-label={C.mutedLabel} role="img" />}
           </span>
         </Link>
+        </div>
       </SwipeRow>
+      {!found && series ? <ThreadDateRows threadId={t.id} /> : null}
+      </Fragment>
     )
   }
 

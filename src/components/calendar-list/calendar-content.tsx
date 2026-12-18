@@ -14,7 +14,7 @@ import { ScrollToNow } from '@/components/calendar-day/scroll-to-now'
 import { visibleRange } from '@/lib/calendar-grid/model'
 import { LOOK } from '@/components/calendar-grid/look'
 import { DayStrip, Nav } from '@/components/calendar-day/date-nav'
-import { Sheet } from '@/components/sheet'
+import { TypeFilterMenu } from '@/components/calendar-type-menu'
 import { agendaTitle, buildAgenda, isDashed } from '@/lib/calendar-agenda'
 import { dayModelOf, weekDatesOf, weekRangeOf } from '@/lib/calendar-days'
 import { gutterFor, lineTop } from '@/lib/calendar-grid/geometry'
@@ -22,7 +22,7 @@ import { hourLines } from '@/lib/calendar-grid/frame'
 import { CALENDAR_LIST_COPY, COACH_CALENDAR_COPY } from '@/lib/calendar-format'
 import { coachSeatsLabel, seatsLabel, formatMoney } from '@/lib/format'
 import { monthModel, nextMonth, prevMonth } from '@/lib/calendar-month'
-import { heldChip, holdChip, inScope, selectedKey, TYPE_OPTIONS, typeMatch, type CalendarScope, type CalendarTypeKey, type ScopeItem } from '@/lib/calendar-scope'
+import { heldChip, holdChip, inScope, selectedKey, typeMatch, type CalendarScope, type CalendarTypeKey, type ScopeItem } from '@/lib/calendar-scope'
 import { TYPE_BAR, TYPE_DOT, TYPE_EDGE } from '@/lib/calendar-type-color'
 import { todayOffScreen } from '@/lib/calendar-today'
 import { calendarHref, inCalendarRange } from '@/lib/calendar-view'
@@ -48,31 +48,9 @@ export function CalendarContent({ scope, mode, zone, date, hideToday = false, fr
   const [picked, setPicked] = useState<{ signature: string; key: string } | null>(() => { const key = heldChip(scope.signature); return key ? { signature: scope.signature, key } : null })
   const selected = selectedKey(scope.chips, picked && picked.signature === scope.signature ? picked.key : null)
   const [type, setType] = useState<CalendarTypeKey>('all')
-  const [typeOpen, setTypeOpen] = useState(false)
   const items = inScope(scope.items, selected)
   const shown = mode === 'list' ? items.filter((i) => typeMatch(i, type)) : items
-  const typeLabel = TYPE_OPTIONS.find((o) => o.key === type) ?? TYPE_OPTIONS[0]
-  const typeButton = mode === 'list' && (
-    <>
-      <button type="button" aria-haspopup="dialog" aria-expanded={typeOpen === true} aria-label={`Show: ${typeLabel.label}`} onClick={() => setTypeOpen(true)} className={cn(epChip({ surface: 'green', selected: type !== 'all' }), 'min-h-11')}>
-        {type === 'all' ? 'All types \u25BE' : typeLabel.short}
-      </button>
-      <Sheet title="Show" open={typeOpen === true} onClose={() => setTypeOpen(false)}>
-        <ul className="divide-y overflow-hidden rounded-2xl border" role="radiogroup" aria-label="Show">
-          {TYPE_OPTIONS.map((o) => (
-            <li key={o.key}>
-              <button type="button" role="radio" aria-checked={type === o.key} onClick={() => { setType(o.key); setTypeOpen(false) }}
-                className={cn('flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm', type === o.key ? 'bg-emerald-pearl-pearl-white font-semibold' : 'hover:bg-emerald-pearl-pearl-white')}>
-                <span className="min-w-0 flex-1 truncate">{o.label}</span>
-                {type === o.key && <span aria-hidden>\u2713</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
-        <button type="button" onClick={() => setTypeOpen(false)} className={cn(epChip({ surface: 'sheet', selected: false }), 'mt-3 w-full min-h-11')}>Cancel</button>
-      </Sheet>
-    </>
-  )
+  const typeButton = mode === 'list' && <TypeFilterMenu value={type} onChange={setType} />
   const chips = (scope.chips.length > 1 || mode === 'list') && (
     <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
       {scope.chips.length > 1 && scope.chips.map((c) => (

@@ -11,7 +11,7 @@ const routes = 'src/lib/app-routes.ts'
 describe('sessions unified screen (81)', () => {
   it('one entry point: hub symbol, route, AppLink, navigator', () => {
     expect(existsSync(screen)).toBe(true)
-    expect(readFileSync(look, 'utf8')).toContain('case "sessions": "calendar"')
+    expect(readFileSync(look, 'utf8')).toContain('case "sessions": "calendar.badge.checkmark"')
     expect(readFileSync(kit, 'utf8')).toContain('case sessions')
     expect(readFileSync(kit, 'utf8')).toContain('case "sessions": return .sessions')
     expect(readFileSync(kit, 'utf8')).toContain('case .sessions: "/sessions"')

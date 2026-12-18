@@ -22,19 +22,26 @@ struct BookingScreen: View {
             switch BookingReadGate.settle(result, accepted: accepted) {
             case .value(let detail):
                 reloadsCompleted += 1
-                return detail
+                let change = (try? await session.api.run(.bookingsGetChange, BookingInput(bookingId: bookingId, token: token)))?.change ?? BookingChange()
+                return BookingPayload(detail: detail, change: change)
             case .failure(let error): throw error
             case .dropped: throw APIError.superseded
             }
-        }) { detail, reload in
-            BookingContent(detail: detail, token: token, reload: reload, reloadsCompleted: reloadsCompleted)
+        }) { payload, reload in
+            BookingContent(detail: payload.detail, change: payload.change, token: token, reload: reload, reloadsCompleted: reloadsCompleted)
         }
         .navigationBarTitleDisplayMode(.inline)
     }
 }
 
+private struct BookingPayload: Sendable {
+    let detail: BookingDetail
+    let change: BookingChange
+}
+
 private struct BookingContent: View {
     let detail: BookingDetail
+    let change: BookingChange
     let token: String?
     let reload: @MainActor () async -> Void
     let reloadsCompleted: Int
@@ -50,6 +57,8 @@ private struct BookingContent: View {
     @State private var checkingPayment = false
     @State private var confirmCancel = false
     @State private var confirmMoveCant = false
+    @State private var confirmDeclineChange = false
+    @State private var justDeclined = false
     @State private var addingToCalendar = false
     @State private var method: PayMethod?
     @State private var confirmCancelAll = false
@@ -120,8 +129,33 @@ private struct BookingContent: View {
                         .background(SagePaint.infoFill, in: RoundedRectangle(cornerRadius: 12))
                         .accessibilityIdentifier("booking.movedFrom")
                 }
-                if let ask = detail.moveAsk {
-                    MoveAskCard(ask: ask, kind: detail.session.kind, sentence: cancelSentence, confirmMoveCant: $confirmMoveCant, onAnswer: { await answerMove() }, onCancel: { await cancel() })
+                // A decline cancels this occurrence, but the server change stays
+                // pending (declined rides move_declined_at, not the answered
+                // column), so the card must also retire on a closed booking.
+                if change.isPending && booking.isOpen {
+                    ChangeAnswerCard(askText: detail.moveAsk?.text, previously: rescheduleFrom, onAccept: { await acceptChange() }, onDecline: { confirmDeclineChange = true })
+                        .confirmationDialog(SessionCancelCopy.playerTitle(kind: detail.session.kind), isPresented: $confirmDeclineChange, titleVisibility: .visible) {
+                            Button(SessionCancelCopy.playerConfirm(kind: detail.session.kind), role: .destructive) { Task { await declineChange() } }
+                            Button(BookingChangeCopy.back, role: .cancel) {}
+                        } message: {
+                            Text(BookingChangeCopy.declineMessage)
+                        }
+                        .accessibilityIdentifier("booking.changeDeclineDialog")
+                } else {
+                    if change.isAccepted {
+                        Text(BookingChangeCopy.learnerLine(state: "accepted"))
+                            .font(.subheadline).padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                            .background(SagePaint.infoFill, in: RoundedRectangle(cornerRadius: 12))
+                            .accessibilityIdentifier("booking.changeAccepted")
+                    } else if justDeclined {
+                        Text(BookingChangeCopy.learnerLine(state: "declined"))
+                            .font(.subheadline).padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                            .background(SagePaint.infoFill, in: RoundedRectangle(cornerRadius: 12))
+                            .accessibilityIdentifier("booking.changeDeclined")
+                    }
+                    if let ask = detail.moveAsk {
+                        MoveAskCard(ask: ask, kind: detail.session.kind, sentence: cancelSentence, confirmMoveCant: $confirmMoveCant, onAnswer: { await answerMove() }, onCancel: { await cancel() })
+                    }
                 }
                 ProviderSummaryCard(detail: detail, paymentStatus: booking.paymentStatus)
                 planSection
@@ -583,6 +617,25 @@ private struct BookingContent: View {
         await reload()
     }
 
+    // Build 83 slice C: per-booking answer of the latest coach move/edit.
+    private func acceptChange() async {
+        guard let result: AcceptChangeResult = await perform(session, toasts, { () async throws(APIError) in
+            try await session.api.run(.bookingsAcceptChange, ChangeAnswerInput(bookingId: booking.id, token: token))
+        }) else { return }
+        _ = result.rev
+        toasts.success(BookingChangeCopy.acceptedToast)
+        await reload()
+    }
+
+    private func declineChange() async {
+        guard let result: DeclineChangeResult = await perform(session, toasts, { () async throws(APIError) in
+            try await session.api.run(.bookingsDeclineChange, ChangeAnswerInput(bookingId: booking.id, token: token))
+        }) else { return }
+        justDeclined = true
+        toasts.success(result.message ?? "Done.")
+        await reload()
+    }
+
     private func openReschedule() async {
         showReschedule = true
         loadingTargets = true
@@ -646,6 +699,42 @@ private struct ProviderSummaryCard: View {
             }
             RefundNotes(direct: detail.refundDirect, sent: detail.refundSent, id: "booking")
         }
+    }
+}
+
+private struct ChangeAnswerCard: View {
+    let askText: String?
+    let previously: String?
+    let onAccept: @MainActor () async -> Void
+    let onDecline: @MainActor () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            // The ask text carries the old and new times (same-day included);
+            // rescheduledFrom is date-only server-side, so it is fallback only.
+            if let askText, !askText.isEmpty {
+                Text(askText)
+                    .font(.subheadline)
+                    .accessibilityIdentifier("booking.changeAskText")
+            } else {
+                Text(BookingChangeCopy.learnerLine(state: "pending"))
+                    .font(.subheadline.weight(.semibold))
+                if let previously, !previously.isEmpty {
+                    Text("Previously \(previously)").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                }
+            }
+            HStack(spacing: 12) {
+                Button { Task { await onAccept() } } label: { Text(BookingChangeCopy.accept).frame(maxWidth: .infinity) }
+                    .buttonStyle(EPButtonStyle(role: .primary))
+                    .accessibilityIdentifier("booking.changeAccept")
+                Button { onDecline() } label: { Text(BookingChangeCopy.decline).frame(maxWidth: .infinity) }
+                    .buttonStyle(EPButtonStyle(role: .secondary))
+                    .accessibilityIdentifier("booking.changeDecline")
+            }
+        }
+        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+        .background(SagePaint.infoFill, in: RoundedRectangle(cornerRadius: 12))
+        .accessibilityIdentifier("booking.changeAsk")
     }
 }
 

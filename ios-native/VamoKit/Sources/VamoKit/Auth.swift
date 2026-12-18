@@ -27,7 +27,8 @@ public struct AuthSendCodeInput: Encodable, Sendable {
 public struct AuthVerifyCodeInput: Encodable, Sendable {
     public let phone: String
     public let code: String
-    public init(phone: String, code: String) { self.phone = phone; self.code = code }
+    public let purpose: String
+    public init(phone: String, code: String, purpose: String) { self.phone = phone; self.code = code; self.purpose = purpose }
 }
 
 public struct AuthSignInInput: Encodable, Sendable {

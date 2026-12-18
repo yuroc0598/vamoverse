@@ -1,6 +1,32 @@
 import SwiftUI
 import VamoKit
 
+/// Build 83 blocker #2: the system UISwitch Toggle does not actuate taps on
+/// the lane builds (enabled, never flips), while the app's Button-driven
+/// switches flip fine. Same mechanism as EPToggleStyle, without its
+/// hardcoded identifier or label restyle, so row identifiers and AX Switch
+/// roles stay exactly as they were.
+private struct OnboardingSwitchStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: {
+            HStack(spacing: 0) {
+                configuration.label
+                Spacer(minLength: 8)
+                ZStack(alignment: configuration.isOn ? .trailing : .leading) {
+                    RoundedRectangle(cornerRadius: 15.5, style: .continuous)
+                        .fill(configuration.isOn ? EP.green : EP.line)
+                        .frame(width: 51, height: 31)
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: 25, height: 25)
+                        .padding(2)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 private func copy(_ key: String, _ fallback: String) -> String {
     Labels.shared.onboardingCopy(key, fallback: fallback)
 }
@@ -165,6 +191,7 @@ struct OnboardingScreen: View {
             let childName = kid.wrappedValue.name.trimmingCharacters(in: .whitespaces)
             Toggle(copy("kidConsent", ["name": childName.isEmpty ? copy("thisChild", "this child") : childName],
                         "I’m \(childName.isEmpty ? "this child" : childName)’s parent or legal guardian"), isOn: kid.consent)
+                .toggleStyle(OnboardingSwitchStyle())
                 .accessibilityIdentifier("setup.kid.\(index).consent")
             fieldError("kids.\(index).guardianConsent")
             if kids.count > 1 {
@@ -194,6 +221,7 @@ struct OnboardingScreen: View {
                 Text(hint).font(.caption).foregroundStyle(SagePaint.secondaryText)
             }
         }
+        .toggleStyle(OnboardingSwitchStyle())
         .accessibilityIdentifier(id)
     }
 

@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Ban, BellOff, ChevronRight, Flag } from 'lucide-react'
+import { Ban, BellOff, ChevronRight, Flag, Pin } from 'lucide-react'
 import { toast } from 'sonner'
 import { EP, epButton } from '@/components/emerald/styles'
 import { call } from '@/lib/client/api'
@@ -36,8 +36,8 @@ function Switch({ label, on, onChange, disabled, log, icon }: { label: string; o
 
 export interface AdultSettings { scope: AdultScope; controls: AdultControls; members: { ref: string; label: string }[] }
 
-export function ThreadSettings({ threadId, name, group, coach, muted, notify, muteChoice, showName, mode, canLeave, leaveReason, canBlock, iBlocked, canReport = false, adult = null }: {
-  threadId: string; name: string; group: boolean; coach: boolean; muted: boolean; notify: NotifyState; muteChoice: MuteChoice | null; showName: boolean; mode: 'chat' | 'announcement' | null
+export function ThreadSettings({ threadId, name, group, coach, muted, notify, muteChoice, showName, mode, pinned, canLeave, leaveReason, canBlock, iBlocked, canReport = false, adult = null }: {
+  threadId: string; name: string; group: boolean; coach: boolean; muted: boolean; notify: NotifyState; muteChoice: MuteChoice | null; showName: boolean; mode: 'chat' | 'announcement' | null; pinned: boolean
   canLeave: boolean; leaveReason: string | null; canBlock: boolean; iBlocked: boolean; canReport?: boolean; adult?: AdultSettings | null
 }) {
   const router = useRouter()
@@ -74,6 +74,7 @@ export function ThreadSettings({ threadId, name, group, coach, muted, notify, mu
   return (
     <div>
       <ul>
+        <li className={item}><Switch label={L.pinTop} icon={<Pin className="h-5 w-5" aria-hidden />} on={pinned} disabled={pending} log="chatInfo.pinTop" onChange={(v) => run(() => call(v ? 'messages.pinThread' : 'messages.unpinThread', { threadId }), v ? C.pinnedDone : C.unpinnedDone)} /></li>
         {group
           ? <li className={item}><Link href={`/messages/${threadId}/info/notifications`} data-log="chatInfo.notifications" className={link}><span className={summaryLabel}>{N.title}</span><span className="contents"><span className={summaryValue}>{stateLabel(notify, muteChoice)}</span><ChevronRight className={cn('h-4 w-4', summaryChevron)} aria-hidden /></span></Link></li>
           : <li className={item}><Switch label={L.mute} icon={<BellOff className="h-5 w-5" aria-hidden />} on={muted} disabled={pending} log="chatInfo.mute" onChange={(v) => run(() => call('messages.mute', { threadId, muted: v }), v ? CHAT_LIST_COPY.muted : CHAT_LIST_COPY.unmuted)} /></li>}

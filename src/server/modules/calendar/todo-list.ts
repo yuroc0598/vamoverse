@@ -135,12 +135,14 @@ export function payerPhotoOf(art: Map<string, PayerArt>, ids: (string | null | u
 
 async function playerCards(db: Db, actor: Actor): Promise<TodoCardX[]> {
   const cards: TodoCardX[] = []
-  const mine = await db.query<{ id: string; status: string; playerName: string; self: boolean; title: string; coach: string; coachPhoto: string | null; startsAt: Date; timezone: string; moved: boolean; offerUntil: Date | null; movedFrom: Date | null
+  const mine = await db.query<{ id: string; status: string; playerName: string; self: boolean; title: string; coach: string; coachPhoto: string | null; startsAt: Date; timezone: string; moved: boolean; offerUntil: Date | null; movedFrom: Date | null; movedAt: Date | null; moveCourtAt: Date | null; moveTimeAt: Date | null; locationName: string | null
     offeringId: string; playerId: string | null; kind: OfferingKind; everyWeeks: number | null }>(
     `SELECT b.id, b.status, b.player_name AS "playerName", b.offering_id AS "offeringId", b.player_id AS "playerId", o.kind, o.repeat_every_weeks AS "everyWeeks", (p.user_id = $1 OR (b.player_id IS NULL AND b.booked_by_user_id = $1)) AS self, o.title, u.display_name AS coach, u.avatar_url AS "coachPhoto", b.moved_from AS "movedFrom",
-       s.starts_at AS "startsAt", o.timezone, (b.moved_at IS NOT NULL AND b.move_answered_at IS NULL) AS moved, b.offer_expires_at AS "offerUntil"
+       b.moved_at AS "movedAt", b.move_court_at AS "moveCourtAt", b.move_time_at AS "moveTimeAt",
+       s.starts_at AS "startsAt", o.timezone, (b.moved_at IS NOT NULL AND b.move_answered_at IS NULL) AS moved, b.offer_expires_at AS "offerUntil",
+       COALESCE(sc.name, c.name, o.location_name) AS "locationName"
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN providers pr ON pr.id = b.provider_id JOIN users u ON u.id = pr.user_id
-     LEFT JOIN players p ON p.id = b.player_id
+     LEFT JOIN players p ON p.id = b.player_id LEFT JOIN courts c ON c.id = o.court_id LEFT JOIN courts sc ON sc.id = s.court_id
      WHERE (b.booked_by_user_id = $1 OR p.guardian_user_id = $1) AND s.status = 'scheduled' AND s.starts_at > $2::timestamptz
        AND (b.status IN ('invited','offered') OR (b.status = 'confirmed' AND b.moved_at IS NOT NULL AND b.move_answered_at IS NULL))
      ORDER BY s.starts_at, b.created_at, b.player_name, b.id`, [actor.userId, businessNow()])
@@ -177,9 +179,20 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCardX[]> {
         ? `${shortTime(b.startsAt, b.timezone)} ${formatDateTime(b.startsAt, b.timezone, { hour: undefined, minute: undefined })}`
         : shortTime(b.startsAt, b.timezone)
       const movedWhose = b.self ? TODO_THREAD_COPY.your : T.kids.replace('{kid}', movedKid)
+      // The card names exactly what the latest revision touched: time delta
+      // and/or new court — never a stale dimension.
+      const at = b.movedAt ? new Date(b.movedAt).getTime() : 0
+      const courtTouched = !!(b.moveCourtAt && new Date(b.moveCourtAt).getTime() === at)
+      const timeTouched = !!(b.moveTimeAt && new Date(b.moveTimeAt).getTime() === at)
+      const place = b.locationName ?? 'a new court'
+      const movedText = courtTouched && timeTouched && b.movedFrom
+        ? `${T.moved.replace('{coach}', first(b.coach)).replace('{whose}', b.self ? T.my : b.playerName ? T.kids.replace('{kid}', first(b.playerName)) : T.theirs).replace('{item}', movedItem).replace('{when}', movedTo)} New court: ${place}.`
+        : courtTouched
+          ? T.movedCourt.replace('{coach}', first(b.coach)).replace('{item}', movedItem).replace('{court}', place)
+          : T.moved.replace('{coach}', first(b.coach)).replace('{whose}', b.self ? T.my : b.playerName ? T.kids.replace('{kid}', first(b.playerName)) : T.theirs).replace('{item}', movedItem).replace('{when}', movedTo)
       cards.push({ id: `move:${b.id}`, kind: 'move_ok', badge: true, path, person: person(b.coach, b.coachPhoto),
-        r6: { title: (movedOneOnOne ? TODO_THREAD_COPY.moved : TODO_THREAD_COPY.movedGroup).replace('{whose}', movedWhose), context: `${b.title} · ${movedWhen(b.movedFrom, b.startsAt, b.timezone)}` },
-        text: T.moved.replace('{coach}', first(b.coach)).replace('{whose}', b.self ? T.my : b.playerName ? T.kids.replace('{kid}', first(b.playerName)) : T.theirs).replace('{item}', movedItem).replace('{when}', movedTo),
+        r6: { title: (movedOneOnOne ? TODO_THREAD_COPY.moved : TODO_THREAD_COPY.movedGroup).replace('{whose}', movedWhose), context: `${b.title} · ${courtTouched && timeTouched && b.movedFrom ? `${movedWhen(b.movedFrom, b.startsAt, b.timezone)} · ${place}` : courtTouched ? place : movedWhen(b.movedFrom, b.startsAt, b.timezone)}` },
+        text: movedText,
         actions: [run('ok', T.ok, 'bookings.moveAnswer', { bookingId: b.id, answer: 'ok' }), open('cant', T.cantGo, path, 'secondary')] })
     }
   }

@@ -29,7 +29,7 @@ import { zonedToUtc, addDays } from '@/lib/time'
 import { addClient, isClientOf, isClientUser } from '../clients/clients'
 import { balanceCheckoutUrl, bookingCheckoutUrl } from './checkout'
 import {
-  acceptInvite, admitBooking, answerMove, changeBookingMethod, chargeDayBefore, notifyProvider, changePaidMethod, markNotPaid, approveRequest, cancelBooking, cancelSession, declineInvite, declineInviteSeries, declineRequest, lockSession, markAttendance,
+  acceptInvite, admitBooking, answerMove, changeBookingMethod, chargeDayBefore, declineMove, notifyProvider, changePaidMethod, markNotPaid, approveRequest, cancelBooking, cancelSession, declineInvite, declineInviteSeries, declineRequest, lockSession, markAttendance,
   markPaidExternally, placeBooking, unmarkPaidExternally, requireBooking, usePrepaidOnBooking, waiveFee, cancelFamilySeries, noEffects, addEffects, type Effects,
 } from './engine'
 import { bookingPath } from './links'
@@ -306,6 +306,35 @@ export const bookingCommands = {
       await requirePlayerSide(db, actor, bookingId, token, 'answer')
       await tx((t) => answerMove(t, bookingId))
       return { ok: true, message: MOVE_COPY.okDone }
+    },
+  }),
+
+  'bookings.acceptChange': command({
+    summary: 'Accept a coach’s move of your lesson (latest revision only; a newer move re-opens acceptance). Same effect as answering OK.',
+    access: 'user',
+    mutates: true,
+    input: z.object({ bookingId: z.string(), token: tokenField }),
+    run: async ({ actor, db }, { bookingId, token }) => {
+      await requirePlayerSide(db, actor, bookingId, token, 'answer')
+      const rev = await tx(async (t) => {
+        await answerMove(t, bookingId)
+        return (await maybeOne<{ rev: Date }>(t, `SELECT moved_at AS rev FROM bookings WHERE id = $1`, [bookingId]))!.rev
+      })
+      return { bookingId, rev: rev.toISOString() }
+    },
+  }),
+
+  'bookings.declineChange': command({
+    summary: 'Decline a coach’s move: free cancel of only this learner’s occurrence (never siblings or the series). Latest revision only.',
+    access: 'user',
+    mutates: true,
+    input: z.object({ bookingId: z.string(), token: tokenField }),
+    run: async ({ actor, db }, { bookingId, token }) => {
+      await requirePlayerSide(db, actor, bookingId, token, 'answer')
+      return withEffects(db, async (t) => {
+        const { booking, terms, effects } = await declineMove(t, bookingId)
+        return { result: { bookingId: booking.id, status: booking.status, message: terms.summary }, effects }
+      })
     },
   }),
 
