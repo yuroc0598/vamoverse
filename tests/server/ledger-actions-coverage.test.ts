@@ -391,7 +391,8 @@ const COMMAND_CLASS: Record<string, CommandClass> = {
   'credits.sold': 'read', 'money.ledger': 'read', 'money.month': 'read', 'money.summary': 'read', 'provider.settings': 'read', 'payHow.get': 'read',
   'events.registration': 'read', 'bookings.get': 'read', 'bookings.moveTargets': 'read',
   'money.monthCsv': 'outside_pending', 'payouts.refresh': 'outside_pending', 'bookings.cancel': 'outside_pending', 'events.cancelRegistration': 'outside_pending',
-  'bookings.acceptInvite': 'outside_pending', 'bookings.declineInvite': 'outside_pending', 'bookings.move': 'outside_pending', 'bookings.moveAnswer': 'outside_pending',
+  'bookings.acceptInvite': 'outside_pending', 'bookings.declineInvite': 'outside_pending', 'bookings.move': 'outside_pending',
+  'bookings.acceptChange': 'outside_pending', 'bookings.declineChange': 'outside_pending',
   'messages.start': 'outside_pending',
 }
 const OUTSIDE_PENDING: Record<string, string> = {
@@ -399,7 +400,7 @@ const OUTSIDE_PENDING: Record<string, string> = {
   'payouts.refresh': 'payout setup status refresh on How you get paid',
   'bookings.cancel': 'cancel a lesson from the detail page', 'events.cancelRegistration': 'cancel a camp registration from the detail page',
   'bookings.acceptInvite': 'accept an invited lesson', 'bookings.declineInvite': 'decline an invited lesson',
-  'bookings.move': 'reschedule a lesson', 'bookings.moveAnswer': 'answer a coach reschedule', 'messages.start': 'message the coach',
+  'bookings.move': 'reschedule a lesson', 'bookings.acceptChange': 'accept a coach move of your lesson', 'bookings.declineChange': 'decline a coach move (free cancel of your occurrence)', 'messages.start': 'message the coach',
 }
 const MANUAL_DISPATCH: Record<string, string> = {
   'app/(app)/money/money-ledger-row.tsx: call(request.command, request.input as never)': 'An existing command and authorized input from the row descriptor, checked by ledgerActionRequest before dispatch',
@@ -420,7 +421,7 @@ const PINNED_SOURCES: Record<string, { literal: string[]; nonLiteral: string[] }
   'app/(app)/r/[id]/page.tsx': { literal: ['events.registration'], nonLiteral: [] },
   'app/(app)/r/[id]/registration-actions.tsx': { literal: ['events.cancelRegistration', 'events.checkout', 'events.payBalance'], nonLiteral: [] },
   'app/(public)/b/[id]/booking-actions.tsx': { literal: ['bookings.acceptInvite', 'bookings.cancel', 'bookings.changeMethod', 'bookings.checkout', 'bookings.declineInvite', 'bookings.payBalance', 'bookings.usePrepaid'], nonLiteral: [] },
-  'app/(public)/b/[id]/cant-make-it.tsx': { literal: ['bookings.cancel', 'bookings.move', 'bookings.moveAnswer', 'bookings.moveTargets', 'messages.start'], nonLiteral: [] },
+  'app/(public)/b/[id]/cant-make-it.tsx': { literal: ['bookings.acceptChange', 'bookings.cancel', 'bookings.declineChange', 'bookings.move', 'bookings.moveTargets', 'messages.start'], nonLiteral: [] },
   'app/(public)/b/[id]/page.tsx': { literal: ['bookings.get'], nonLiteral: [] },
   'components/hold-notice.tsx': { literal: ['bookings.checkout', 'checkout.letGo', 'events.checkout'], nonLiteral: [] },
   'components/how-to-pay.tsx': { literal: ['bookings.markSent', 'events.markSent', 'orders.markSent'], nonLiteral: [] },

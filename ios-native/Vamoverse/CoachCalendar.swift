@@ -42,6 +42,7 @@ struct AddMenuCopy {
     static func label(for key: String, fallback: String) -> String {
         switch key {
         case "lesson": return "Lesson"
+        case "group": return "Group lesson"
         case "hitting": return "Paid hitting"
         case "camp": return "Camp"
         case "tournament": return "Tournament"
@@ -52,6 +53,7 @@ struct AddMenuCopy {
     static func icon(for key: String, fallback: String) -> String {
         switch key {
         case "lesson": return Self.lessonIconName
+        case "group": return "person.3"
         case "hitting": return "tennisball"
         case "camp": return "tent"
         case "tournament": return "trophy"
@@ -89,6 +91,35 @@ struct KindStyle {
         case "tournament": color = Color.epRole(EP.green, dark: .purple); icon = "trophy.fill"
         default: color = Color.epRole(EP.readable, dark: .gray); icon = "person.crop.circle"
         }
+    }
+}
+
+extension CalendarTypeFilter {
+    var kindKey: String? {
+        switch self {
+        case .all: nil
+        case .private: "lesson"
+        case .group: "group"
+        case .hitting: "hitting"
+        case .camp: "camp"
+        case .tournament: "tournament"
+        }
+    }
+
+    var icon: String? {
+        switch self {
+        case .all: nil
+        case .private: "tennis.racket"
+        case .group: "person.3.fill"
+        case .hitting: "tennisball.fill"
+        case .camp: "tent.fill"
+        case .tournament: "trophy.fill"
+        }
+    }
+
+    var color: Color {
+        guard let key = kindKey else { return EP.ink }
+        return KindStyle.typeColor(key) ?? EP.ink
     }
 }
 
@@ -326,7 +357,7 @@ struct CoachAddMenuCard: View {
                     HStack(spacing: 7) {
                         Image(systemName: AddMenuCopy.icon(for: item.key, fallback: KindStyle(item.key == "lesson" ? "lesson" : item.key).icon))
                             .font(.footnote)
-                            .foregroundStyle(EP.ink)
+                            .foregroundStyle(KindStyle.typeColor(item.key == "lesson" ? "lesson" : item.key) ?? EP.ink)
                             .frame(width: 24)
                             .accessibilityHidden(true)
                         Text(AddMenuCopy.label(for: item.key, fallback: item.label))

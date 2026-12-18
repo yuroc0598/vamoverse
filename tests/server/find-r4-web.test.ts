@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
 import { loadActor, type Actor } from '@/server/modules/users/accounts'
-import { PlayerRows, SessionRows } from '@/components/find/find-parts'
+import { Chip, FilterRow, PlayerRows, SessionRows } from '@/components/find/find-parts'
 import { FindScreen } from '@/components/find/find-screen'
 import { EMPTY_PLAYER_FILTERS, EMPTY_SESSION_FILTERS, firstName, nearHeading, playersInput, sessionsInput, type Child, type Viewer } from '@/lib/find-r4'
 import { seed } from '../../scripts/seed-data'
@@ -38,12 +38,14 @@ beforeAll(async () => {
 }, 120_000)
 
 describe('the Find shell', () => {
-  it('a signed-out visitor sees one Sessions page: the search field, What, For, When and Price, with no tabs and no Level', () => {
+  it('a signed-out visitor sees one Sessions page: the search field behind a collapsed Filters, with no tabs and no Level', () => {
     const m = renderToStaticMarkup(createElement(FindScreen, { signedIn: false, boundary: 'guest' }))
     expect(m).toContain('>Find<')
     expect(m).toContain('placeholder="Coach, club or area"')
     expect(m).toContain('role="search"')
-    for (const label of ['All', 'Private', 'Paid hitting', 'Group', 'Camps', 'Tournaments', 'Adults', 'Kids', 'Any day', 'Any time', 'Any price']) expect(m).toContain(`>${label}<`)
+    expect(m).toContain('>Filters<')
+    expect(m).toContain('aria-expanded="false"')
+    expect(m).not.toContain('>Any day<')
     expect(m).not.toContain('role="tablist"')
     expect(m).not.toContain('Players')
     expect(m).not.toContain('My level')
@@ -51,15 +53,15 @@ describe('the Find shell', () => {
     expect(m).toContain('Searching…')
   })
 
-  it('a signed-in visitor gets the Sessions | Players tabs, and the For and Level rows wait until the family is known', () => {
+  it('a signed-in visitor gets the compact Sessions | Players tabs beside the title, and the For and Level rows wait until the family is known', () => {
     const m = renderToStaticMarkup(createElement(FindScreen, { signedIn: true, boundary: 'opaque-digest' }))
     expect(m).toContain('role="tablist"')
-    expect(m).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>Sessions</)
-    expect(m).toMatch(/role="tab"[^>]*aria-selected="false"[^>]*>Players</)
+    expect(m).toMatch(/role="tab"[^>]*aria-selected="true"[\s\S]*?Sessions</)
+    expect(m).toMatch(/role="tab"[^>]*aria-selected="false"[\s\S]*?Players</)
     expect(m).toContain('role="tabpanel"')
     expect(m).not.toContain('>Adults<')
     expect(m).not.toContain('My level')
-    expect(m).toContain('>Any day<')
+    expect(m).toContain('>Filters<')
   })
 })
 
@@ -224,9 +226,13 @@ describe('frozen r4 geometry and the bottom bar', () => {
   const shell = readFileSync('src/components/layout/AppShell.tsx', 'utf8')
 
   it('every filter chip is the Emerald chip on green: a 39px target, 10px corners, white selected and 14% white unselected', () => {
-    const m = renderToStaticMarkup(createElement(FindScreen, { signedIn: false, boundary: 'guest' }))
-    const chips = [...m.matchAll(/<button[^>]*class="([^"]*min-h-\[39px\][^"]*)"[^>]*>(All|Private|Adults|Any day|Any price)</g)]
-    expect(chips.map((c) => c[2]).sort()).toEqual(['Adults', 'All', 'Any day', 'Any price', 'Private'])
+    const m = renderToStaticMarkup(createElement(FilterRow, { label: 'For', children: [
+      createElement(Chip, { surface: 'green', key: 'all', label: 'All', on: true, onPick: () => {} }),
+      createElement(Chip, { surface: 'green', key: 'adults', label: 'Adults', on: false, onPick: () => {} }),
+      createElement(Chip, { surface: 'green', key: 'kids', label: 'Kids', on: false, onPick: () => {} }),
+    ] }))
+    const chips = [...m.matchAll(/<button[^>]*class="([^"]*min-h-\[39px\][^"]*)"[^>]*>(All|Adults|Kids)</g)]
+    expect(chips.map((c) => c[2]).sort()).toEqual(['Adults', 'All', 'Kids'])
     for (const [, cls] of chips) for (const token of ['min-h-[39px]', 'rounded-[10px]', 'border', 'px-3', 'text-sm', 'font-semibold']) expect(cls.split(' ')).toContain(token)
     const selected = chips.map((c) => c[1]).filter((cls) => cls.includes('bg-emerald-pearl-pure-white'))
     const unselected = chips.map((c) => c[1]).filter((cls) => !cls.includes('bg-emerald-pearl-pure-white'))
@@ -235,9 +241,11 @@ describe('frozen r4 geometry and the bottom bar', () => {
     for (const cls of unselected) expect(cls).toContain('bg-white/[0.14] text-white')
     expect(m).toMatch(/flex min-w-0 flex-1 flex-wrap gap-1\.5/)
     expect(m).toMatch(/w-10 shrink-0 text-\[13px\] font-semibold text-emerald-pearl-on-green-sub/)
-    expect(m).toContain('min-h-11 w-full rounded-xl border border-white/[0.48]')
-    expect(m).toContain('data-ep-page')
     expect(m).not.toMatch(/clay-|#fff2e9|#d5d5d9|#fafafa/)
+    const page = renderToStaticMarkup(createElement(FindScreen, { signedIn: false, boundary: 'guest' }))
+    expect(page).toContain('min-h-11 w-full rounded-xl border border-white/[0.48]')
+    expect(page).toContain('data-ep-page')
+    expect(page).toContain('>Filters<')
   })
 
   it('rows are the 62px flat hairline rows with a 42px rounded-square photo, and Try again is the Emerald primary button on the sheet', () => {

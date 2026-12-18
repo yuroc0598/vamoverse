@@ -23,7 +23,7 @@ describe('type filter', () => {
     expect(views).toContain('.accessibilityLabel("Show: \\(filter.label)")')
     expect(views).toContain('.frame(minWidth: 44, minHeight: 44)')
     expect(views).toContain('Menu {')
-    expect(views).toContain('Label(option.label, systemImage: "checkmark")')
+    expect(views).toContain('Image(systemName: "checkmark")')
     expect(views).not.toContain('.confirmationDialog("Filter by type"')
     expect(views).not.toContain('Button("Cancel", role: .cancel)')
     expect(views).toContain('.accessibilityIdentifier("calendar.typeFilter")')

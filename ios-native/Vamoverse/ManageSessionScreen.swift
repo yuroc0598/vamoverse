@@ -9,13 +9,17 @@ struct ManageSessionScreen: View {
         let session: SessionView
         let roster: [RosterEntry]
         let clients: [Client]
+        let changeCounts: ChangeCounts
+        let rosterChanges: [RosterChangeRow]
     }
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
             Data(session: try await session.api.run(.sessionsGet, SessionIdInput(sessionId: sessionId)),
                  roster: try await session.api.run(.sessionsRoster, SessionIdInput(sessionId: sessionId)),
-                 clients: try await session.api.run(.clientsList, ClientsListInput()))
+                 clients: try await session.api.run(.clientsList, ClientsListInput()),
+                 changeCounts: (try? await session.api.run(.sessionsGetChange, SessionIdInput(sessionId: sessionId)))?.changeCounts ?? ChangeCounts(),
+                 rosterChanges: (try? await session.api.run(.sessionsRosterChanges, SessionIdInput(sessionId: sessionId))) ?? [])
         }) { data, reload in
             ManageSessionContent(data: data, reload: reload)
         }
@@ -36,6 +40,18 @@ private struct ManageSessionContent: View {
 
     private var s: SessionView { data.session }
     private var scheduled: Bool { s.status == "scheduled" }
+
+    private var changeReplyRows: [(id: String, name: String, reply: String)] {
+        let replies = BookingChangeLogic.replyMap(data.rosterChanges)
+        return data.roster.compactMap { e in
+            guard let state = replies[e.bookingId], let reply = BookingChangeCopy.replyLabel(state: state) else { return nil }
+            return (id: e.bookingId, name: e.playerName, reply: reply)
+        }
+    }
+
+    private var changeReplies: [String: String] {
+        changeReplyRows.reduce(into: [:]) { $0[$1.id] = $1.reply }
+    }
     private var isCompact: Bool {
         s.kind == "private" && s.status == "scheduled"
     }
@@ -67,6 +83,22 @@ private struct ManageSessionContent: View {
                 .buttonStyle(.borderless)
             }
             Section(header: SageHeader("Details")) { SessionDetails(session: s, coach: true) }
+            if data.changeCounts.hasMove {
+                Section(header: SageHeader(BookingChangeCopy.responses)) {
+                    Text(BookingChangeCopy.coachSummary(counts: data.changeCounts))
+                        .font(.subheadline.weight(.semibold))
+                        .accessibilityIdentifier("manage.changeSummary")
+                    ForEach(changeReplyRows, id: \.id) { row in
+                        HStack {
+                            Text(row.name).font(.subheadline)
+                            Spacer(minLength: 0)
+                            Text(row.reply).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                        }
+                        .frame(minHeight: 28)
+                        .accessibilityIdentifier("manage.changeReply.\(row.id)")
+                    }
+                }
+            }
             Section(header: SageHeader("Attendance")) {
                 if s.isCancelled {
                     checkInLocked(reason: "This session was cancelled.")
@@ -80,7 +112,7 @@ private struct ManageSessionContent: View {
             }
             .sheet(isPresented: $checkingIn) { SessionAttendanceScreen(sessionId: s.id) }
             Section {
-                RosterList(entries: data.roster, timeZone: s.timezone, hidePayActions: s.invitePending, reload: reload)
+                RosterList(entries: data.roster, timeZone: s.timezone, hidePayActions: s.invitePending, replies: changeReplies, reload: reload)
             } header: { SageCopy {
                 if s.invitePending {
                     Text("Players")
@@ -178,6 +210,7 @@ private struct RosterList: View {
     let entries: [RosterEntry]
     let timeZone: String
     var hidePayActions = false
+    var replies: [String: String] = [:]
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var store
     @Environment(Toasts.self) private var toasts
@@ -210,6 +243,9 @@ private struct RosterList: View {
                 HStack(spacing: 8) {
                     let status = Labels.shared.rosterStatus(e.status)
                     StatusBadge(text: status.label, variant: status.variant)
+                    if let reply = replies[e.bookingId] {
+                        Text(reply).font(.caption).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("roster.changeReply")
+                    }
                     if let text = e.paymentText {
                         Text(text).font(.caption).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("roster.paymentText")
                     }

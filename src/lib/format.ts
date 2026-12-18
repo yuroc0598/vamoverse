@@ -319,6 +319,7 @@ export const GROUP_DETAILS_COPY = {
   pinnedMessage: 'Pinned message',
   backToChat: 'Back to chat',
   nextPin: 'Next pin',
+  prevPin: 'Previous pin',
   pinOf: '{i} of {n} ›',
   messageActions: 'Message',
   pin: 'Pin',
@@ -356,6 +357,10 @@ export const THREAD_COPY = {
   replyPrivately: 'Reply',
   info: 'Info',
   me: 'Me',
+  allDates: 'All dates',
+  removeDate: 'Remove this date',
+  removeDateConfirm: 'Remove {date} from your chats? Just you — the chat and everyone else stay.',
+  dateRemoved: 'Removed.',
 } as const
 
 export const threadDetailsLabel = (eventId: string | null): string =>
@@ -385,6 +390,8 @@ export const THREAD_INFO_COPY = {
   left: 'You left the group.',
   saved: 'Saved.',
   unblocked: 'Unblocked.',
+  pinnedDone: 'Pinned to the top.',
+  unpinnedDone: 'Unpinned.',
 } as const
 
 export const BACK_COPY = {
@@ -439,7 +446,7 @@ export const PLAYERS_COPY = {
 // Build 81: Me → Sessions hub (All / I offer / I play; income $ on offer
 // rows only; amounts live one tap deeper on the detail screen).
 export const SESSIONS_COPY = {
-  title: 'Sessions',
+  title: 'Past Sessions',
   all: 'All',
   offer: 'I offer',
   play: 'I play',
@@ -447,6 +454,8 @@ export const SESSIONS_COPY = {
   iPlay: 'I PLAY',
   current: 'CURRENT',
   past: 'PAST',
+  typeFilter: 'Show: {type}',
+  allKids: 'All kids',
   next: 'Next: {when}',
   youEarn: 'You earn',
   youEarned: 'You earned',
@@ -524,6 +533,8 @@ export const INVITE_PAGE_COPY = {
   invitedOn: 'Invited {date}',
   resend: 'Resend',
   remove: 'Remove',
+  textInvite: 'Text invite',
+  textInviteFootnote: 'They get a text with your page link and show under Not joined yet.',
 } as const
 
 export const REMOVE_KID_COPY = {
@@ -560,6 +571,8 @@ export const PUBLIC_EDIT_COPY = {
   hiddenNote: 'Hidden from your page. It stays on the calendar.',
   unhide: 'Show again',
   noHidden: 'Nothing hidden.',
+  whereTeachSelf: 'Where I teach',
+  whereTeachOther: 'Where {coach} teaches',
 } as const
 
 export const PRICE_SHEET_COPY = {
@@ -675,7 +688,7 @@ export const CHAT_UPDATE_COPY: Record<ChatUpdateKind, ChatUpdateCopy> = {
   booking_confirmed: { scope: 'direct', title: 'Booking confirmed', actors: ['coach', 'family', 'system'], required: ['family', 'item', 'coach', 'when'],
     coach: { text: '{family} booked {item} for {when}.' }, others: { text: '{item} with {coach} is booked for {when}.', self: 'You booked {item} with {coach} for {when}.' } },
   booking_moved: { scope: 'direct', title: 'Lesson moved', actors: ['coach'], required: ['item', 'coach', 'from', 'to', 'day', 'mine'], optional: { headline: '', date: '' },
-    coach: { text: '{coach} moved {item} from {from} to {to} on {day}.', self: 'You moved {item} from {from} to {to} on {day}.' }, others: { text: '{coach} moved {mine} to {to}{date}.' } },
+    coach: { text: '{coach} moved {item} from {from} to {to} on {day}.', self: 'You moved {item} from {from} to {to} on {day}.' }, others: { text: '{coach} moved {mine} from {from} to {to}{date}.' } },
   booking_cancelled: { scope: 'direct', title: 'Lesson cancelled', actors: ['coach'], required: ['item', 'coach', 'when', 'mine'],
     coach: { text: '{coach} cancelled {item} on {when}.', self: 'You cancelled {item} on {when}.' }, others: { text: '{coach} cancelled {mine} on {when}.' } },
   invite: { scope: 'direct', title: 'Invite', actors: ['coach'], required: ['family', 'item', 'coach', 'who'], optional: { headline: '', state: '' },
@@ -786,6 +799,10 @@ export const CHAT_LABELS = {
   read: 'Read',
   unread: 'Unread',
   delete: 'Delete',
+  pinTop: 'Pin to top',
+  moveUp: 'Move up',
+  moveDown: 'Move down',
+  unpin: 'Unpin',
 } as const
 
 export const OFFERING_COPY = {
@@ -1076,6 +1093,7 @@ export const TODO_LIST_COPY = {
   payOn: '{what} on {date}',
   payAmount: 'Pay {amount}',
   moved: '{coach} moved {item} to {when}.',
+  movedCourt: '{coach} moved {item} to {court}.',
   my: 'your',
   theirs: 'the',
   noShowFee: 'no-show fee',
@@ -1172,6 +1190,9 @@ export const MOVE_COPY = {
   okDone: 'Thanks. See you then.',
   ask: '{coach} moved this to {when}.',
   askFrom: '{coach} moved {whose} {title} from {from} to {to}.',
+  courtAsk: '{coach} moved {whose} {title} to {court}.',
+  courtAlso: 'New court: {court}.',
+  courtTitle: '{title}: new court',
   tapToAnswer: 'Tap to answer.',
   movedTitle: '{title} moved',
   okLabel: 'OK',
@@ -1854,6 +1875,8 @@ export const ERROR_REASONS: Record<string, string> = {
 }
 
 export const EVENT_COPY = {
+  messageGroup: 'Message group',
+  managePlayers: 'Manage players',
   cohostNotCoach: 'Co-hosts need to be coaches on Vamoverse.',
   ageOnDec31: '{age} on Dec 31',
   movedTo: 'Moved to {option}',

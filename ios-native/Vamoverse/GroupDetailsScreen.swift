@@ -497,14 +497,32 @@ struct PinBarView: View {
                 .accessibilityLabel("\(pin.label): \(pin.displayString)")
                 .accessibilityIdentifier("pinbar.open")
                 if count > 1 {
-                    Button(GroupDetailsCopy.nextPin(index: shown, count: count)) { index = GroupRecords.nextIndex(after: shown, count: count) }
-                        .font(.footnote.weight(.medium))
+                    HStack(spacing: 2) {
+                        Button { index = GroupRecords.clampedIndex(shown - 1, count: count) } label: {
+                            Image(systemName: "chevron.left")
+                                .font(.footnote.weight(.medium))
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
                         .foregroundStyle(ep ? EP.green : (scheme == .light ? Color(hex: GroupLookSpec.pinStep) : Color.accentColor))
-                        .fixedSize()
-                        .frame(minWidth: 44, minHeight: 44)
-                        .accessibilityLabel(GroupDetailsCopy.nextPinLabel)
+                        .opacity(shown <= 0 ? 0.35 : 1)
+                        .disabled(shown <= 0)
+                        .accessibilityLabel(GroupDetailsCopy.prevPinLabel)
                         .accessibilityValue(GroupDetailsCopy.pinPosition(index: shown, count: count))
-                        .accessibilityIdentifier("pinbar.next")
+                        .accessibilityIdentifier("pinbar.prev")
+                        Button(GroupDetailsCopy.nextPin(index: shown, count: count)) { index = GroupRecords.clampedIndex(shown + 1, count: count) }
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(ep ? EP.green : (scheme == .light ? Color(hex: GroupLookSpec.pinStep) : Color.accentColor))
+                            .fixedSize()
+                            .frame(minWidth: 44, minHeight: 44)
+                            .opacity(shown >= count - 1 ? 0.35 : 1)
+                            .disabled(shown >= count - 1)
+                            .accessibilityLabel(GroupDetailsCopy.nextPinLabel)
+                            .accessibilityValue(GroupDetailsCopy.pinPosition(index: shown, count: count))
+                            .accessibilityIdentifier("pinbar.next")
+                    }
+                    .fixedSize()
                 }
             }
             .padding(.horizontal, ep ? 9 : GroupLookSpec.pinBarHorizontalPadding)

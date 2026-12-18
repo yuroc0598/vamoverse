@@ -56,7 +56,7 @@ async function calendar(userId: string, params: Record<string, string>) {
 const headerProps = (tree: unknown) => findDeep(tree, (el) => el.type === CalendarActions)[0].props as unknown as { addItems: { key: string; label: string }[]; addOrigin?: string }
 const hrefs = (html: string) => [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, '&'))
 const TODAY = todayIn('America/Los_Angeles')
-const ITEMS = [{ key: 'lesson', label: 'Add a lesson' }, { key: 'hitting', label: 'Add paid hitting times' }, { key: 'camp', label: 'New camp' }, { key: 'tournament', label: 'New tournament' }] as const
+const ITEMS = [{ key: 'lesson', label: 'Add a lesson' }, { key: 'group', label: 'Add a group lesson' }, { key: 'hitting', label: 'Add paid hitting times' }, { key: 'camp', label: 'New camp' }, { key: 'tournament', label: 'New tournament' }] as const
 
 async function hitter() {
   const h = await makeProvider('Sam Okafor', { coaching: false, hitting: true })
@@ -91,15 +91,15 @@ describe('the Calendar header Add menu carries its Calendar state to Add paid hi
   it('renders the origin on the hitting item only, leaving lesson, camp and tournament links unchanged', () => {
     const origin = `/calendar?view=week&date=${TODAY}`
     const html = renderToStaticMarkup(createElement(AddMenu, { items: [...ITEMS], origin, tone: 'light' }))
-    expect(hrefs(html)).toEqual(['/offerings/new', `/offerings/new?kind=hitting&from=${encodeURIComponent(origin)}`, '/events/new', '/events/new?kind=match'])
+    expect(hrefs(html)).toEqual(['/offerings/new', '/offerings/new?kind=group', `/offerings/new?kind=hitting&from=${encodeURIComponent(origin)}`, '/events/new', '/events/new?kind=match'])
     const without = renderToStaticMarkup(createElement(AddMenu, { items: [...ITEMS], tone: 'light' }))
-    expect(hrefs(without)).toEqual(['/offerings/new', '/offerings/new?kind=hitting', '/events/new', '/events/new?kind=match'])
+    expect(hrefs(without)).toEqual(['/offerings/new', '/offerings/new?kind=group', '/offerings/new?kind=hitting', '/events/new', '/events/new?kind=match'])
   })
 
   it('keeps the grid empty-slot Add exactly as before: its start time and no origin', () => {
     const start = { date: addDays(TODAY, 1), time: '09:00' }
     const html = renderToStaticMarkup(createElement(AddMenu, { items: [...ITEMS], start, small: true }))
-    expect(hrefs(html)).toEqual([`/offerings/new?date=${start.date}&time=${start.time}`, `/offerings/new?kind=hitting&date=${start.date}&time=${start.time}`, `/events/new?date=${start.date}`, `/events/new?kind=match&date=${start.date}`])
+    expect(hrefs(html)).toEqual([`/offerings/new?date=${start.date}&time=${start.time}`, `/offerings/new?kind=group&date=${start.date}&time=${start.time}`, `/offerings/new?kind=hitting&date=${start.date}&time=${start.time}`, `/events/new?date=${start.date}`, `/events/new?kind=match&date=${start.date}`])
     expect(html).not.toContain('from=')
   })
 

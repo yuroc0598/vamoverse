@@ -111,7 +111,7 @@ enum HubSymbol {
     static func symbol(forRow key: String) -> String? {
         switch key {
         case "money": "creditcard"
-        case "sessions": "calendar"
+        case "sessions": "calendar.badge.checkmark"
         case "lessons": "tennis.racket"
         case "hitting": "figure.tennis"
         case "students": "person.2"
@@ -130,7 +130,7 @@ enum HubSymbol {
         case "settings.homeCourts": "mappin.and.ellipse"
         case "settings.coachGap": "timer"
         case "settings.cancelRules": "calendar.badge.minus"
-        case "me.addChild": "person.badge.plus"
+        case "me.addChild": "figure.and.child.holdinghands"
         case "me.notifications": "bell"
         case "me.calendarSync": "calendar"
         default: "circle"
@@ -145,7 +145,7 @@ enum HubSymbol {
     static let signOut = "rectangle.portrait.and.arrow.right"
     static let delete = "trash"
     static let settings = "gearshape"
-    static let family = "person.3"
+    static let family = "heart.circle"
     static let progress = "chart.bar"
 
 }

@@ -28,3 +28,12 @@ export const TYPE_BAR: Record<CalendarKind, string> = {
   camp: 'bg-[#0B6E73]',
   tournament: 'bg-[#93348F]',
 }
+
+// Build 83 A-web: the type glyphs render in their calendar colour.
+export const TYPE_TEXT: Record<CalendarKind, string> = {
+  lesson: 'text-[#1F5FA8]',
+  group: 'text-[#6B3FA0]',
+  hitting: 'text-[#8A5A00]',
+  camp: 'text-[#0B6E73]',
+  tournament: 'text-[#93348F]',
+}

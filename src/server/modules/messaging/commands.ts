@@ -8,7 +8,7 @@ import { MEMBER_REF_FORMAT } from './adult-group-ref'
 import { updateGroupDetails } from './group-details-edit'
 import { announce, pinMessage, unpin } from './group-actions'
 import { readAround } from './anchored-read'
-import { eventThread, groupThread, leaveThread, listMembers, listThreads, startOfferingThread, startSessionThread, userBlockTarget, readThread, requireCoachThread, sendMessage, setMode, setMuted, setNotify, setShowName, setUnread, hideThread, startForRegistration, startWithClient, startWithProvider, startWithUser } from './messages'
+import { eventThread, groupThread, hideThreadDate, leaveThread, listMembers, listThreads, moveThreadPin, pinThread, restoreThreadDate, startOfferingThread, startSessionThread, threadDates, unpinThread, userBlockTarget, readThread, requireCoachThread, sendMessage, setMode, setMuted, setNotify, setShowName, setUnread, hideThread, startForRegistration, startWithClient, startWithProvider, startWithUser } from './messages'
 import { threadEvents } from './thread-events'
 import { fixtureBusinessNow } from '../../business-clock'
 import { maybeOne, tx } from '../../db'
@@ -51,6 +51,30 @@ export const messagingCommands = {
     mutates: false,
     input: threadInput,
     run: async ({ actor, db }, { threadId }) => threadEvents(db, actor, threadId, fixtureBusinessNow()),
+  }),
+
+  'messages.threadDates': command({
+    summary: 'Date-specific chats: the series dates at or after today for one thread you are in — upcoming lesson dates with the per-date thread when one exists, or upcoming camp days. Each row is {date, sessionId, dayId, threadId}. Dates you removed for yourself are left out.',
+    access: 'user',
+    mutates: false,
+    input: threadInput,
+    run: async ({ actor, db }, { threadId }) => ({ dates: await threadDates(db, actor, threadId, fixtureBusinessNow()) }),
+  }),
+
+  'messages.hideThreadDate': command({
+    summary: 'Delete one date row for yourself only (any viewer): the date stays for everyone else, and the thread and its history are untouched. Hiding again changes nothing.',
+    access: 'user',
+    mutates: true,
+    input: threadInput.extend({ date: z.string() }),
+    run: async ({ actor, db }, { threadId, date }) => hideThreadDate(db, actor, threadId, date),
+  }),
+
+  'messages.restoreThreadDate': command({
+    summary: 'Bring back a date row you deleted for yourself. Restoring a date you never deleted changes nothing.',
+    access: 'user',
+    mutates: true,
+    input: threadInput.extend({ date: z.string() }),
+    run: async ({ actor, db }, { threadId, date }) => restoreThreadDate(db, actor, threadId, date),
   }),
 
   'messages.send': command({
@@ -262,6 +286,30 @@ export const messagingCommands = {
       await setUnread(db, actor, threadId, unread)
       return { unread }
     },
+  }),
+
+  'messages.pinThread': command({
+    summary: 'Pin a conversation to the bottom of your pinned section in Chat, for you only. Pinned chats come first in your list in your manual order (reorder with messages.moveThreadPin); everyone else’s order is untouched. Pinning again changes nothing.',
+    access: 'user',
+    mutates: true,
+    input: threadInput,
+    run: async ({ actor, db }, { threadId }) => pinThread(db, actor, threadId),
+  }),
+
+  'messages.unpinThread': command({
+    summary: 'Unpin a conversation from the top of your Chat list, for you only. Unpinning a chat you never pinned changes nothing.',
+    access: 'user',
+    mutates: true,
+    input: threadInput,
+    run: async ({ actor, db }, { threadId }) => unpinThread(db, actor, threadId),
+  }),
+
+  'messages.moveThreadPin': command({
+    summary: 'Move one of your pinned chats directly above another of your pinned chats (beforeThreadId), or to the bottom of your pinned section when null. Both chats must be pinned by you or nothing moves (not_pinned); already there returns moved false. Your order only — everyone else is untouched.',
+    access: 'user',
+    mutates: true,
+    input: threadInput.extend({ beforeThreadId: z.string().nullable() }),
+    run: async ({ actor, db }, { threadId, beforeThreadId }) => moveThreadPin(db, actor, threadId, beforeThreadId),
   }),
 
   'messages.hide': command({

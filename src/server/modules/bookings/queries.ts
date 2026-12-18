@@ -11,7 +11,7 @@ import { fail } from '../../errors'
 import { businessNow } from '../../business-clock'
 import { SESSION_SELECT, getSession, type SessionView } from '../schedule/sessions'
 import type { Actor } from '../users/accounts'
-import { BOOKING_COLUMNS, bookingCard, cancellationTerms, payable, requireBooking, type Booking, type CancellationTerms, moveAskText, whoseBooking } from './engine'
+import { BOOKING_COLUMNS, bookingCard, cancellationTerms, courtAskText, payable, requireBooking, type Booking, type CancellationTerms, moveAskText, whoseBooking } from './engine'
 import { bookingHeadline, type BookingHeadline } from './headline'
 import { confirmationTitleFor } from './confirmation'
 import { openClaimLabel } from '@/lib/order-status-label'
@@ -51,6 +51,9 @@ export interface BookingDetail {
   orderStatus: OrderStatus | null
   hold: HeldNotice | null
   moveAsk: { text: string; okLabel: string; cantLabel: string } | null
+  // Build 83 C: per-booking acceptance state for the latest coach move/edit.
+  // rev is the moved_at timestamp (ISO); 'none' when never moved.
+  change: { rev: string | null; state: 'pending' | 'accepted' | 'none' }
   rescheduledFrom: string | null
   rescheduledBy: 'family' | 'coach' | null
   session: SessionView
@@ -111,11 +114,32 @@ async function rescheduledFor(db: Db, booking: Pick<Booking, 'id' | 'movedByCoac
   }
 }
 
+async function changeFor(db: Db, bookingId: string): Promise<BookingDetail['change']> {
+  const row = await maybeOne<{ movedAt: Date | null; answeredAt: Date | null }>(db,
+    `SELECT moved_at AS "movedAt", move_answered_at AS "answeredAt" FROM bookings WHERE id = $1`, [bookingId])
+  if (!row?.movedAt) return { rev: null, state: 'none' }
+  return { rev: row.movedAt.toISOString(), state: row.answeredAt ? 'accepted' : 'pending' }
+}
+
 async function moveAskFor(db: Db, booking: Booking, session: SessionView, access: string): Promise<BookingDetail['moveAsk']> {
   if (access === 'provider' || booking.status !== 'confirmed' || new Date(session.startsAt).getTime() <= businessNow().getTime()) return null
-  const moved = await maybeOne<{ from: Date | null }>(db, `SELECT moved_from AS "from" FROM bookings WHERE id = $1 AND moved_at IS NOT NULL AND move_answered_at IS NULL`, [booking.id])
+  const moved = await maybeOne<{ from: Date | null; at: Date; courtAt: Date | null; timeAt: Date | null }>(db,
+    `SELECT moved_from AS "from", moved_at AS at, move_court_at AS "courtAt", move_time_at AS "timeAt" FROM bookings WHERE id = $1 AND moved_at IS NOT NULL AND move_answered_at IS NULL`, [booking.id])
   if (!moved) return null
-  return { text: moveAskText(session.providerName, await whoseBooking(db, booking), session.title, moved.from, session.startsAt, session.timezone), okLabel: MOVE_COPY.okLabel, cantLabel: MOVE_COPY.cantLabel }
+  // The prompt names exactly what the latest revision touched: time delta
+  // and/or new court — never a stale dimension. History (moved_from) is
+  // preserved in the DB either way.
+  const at = new Date(moved.at).getTime()
+  const court = !!(moved.courtAt && new Date(moved.courtAt).getTime() === at)
+  const time = !!(moved.timeAt && new Date(moved.timeAt).getTime() === at)
+  const place = session.locationName ?? 'a new court'
+  const whose = await whoseBooking(db, booking)
+  let text: string
+  if (court && time && moved.from) text = moveAskText(session.providerName, whose, session.title, moved.from, session.startsAt, session.timezone, place)
+  else if (court) text = courtAskText(session.providerName, whose, session.title, place)
+  else if (moved.from) text = moveAskText(session.providerName, whose, session.title, moved.from, session.startsAt, session.timezone)
+  else text = courtAskText(session.providerName, whose, session.title, place)
+  return { text, okLabel: MOVE_COPY.okLabel, cantLabel: MOVE_COPY.cantLabel }
 }
 
 async function shareTextFor(db: Db, booking: Booking, session: SessionView): Promise<string | null> {
@@ -211,6 +235,7 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
     paidCents: paid?.n ?? 0,
     hold: access !== 'provider' && booking.status === 'held' ? await heldFor(db, 'booking_id', booking.id, booking.holdExpiresAt ?? null, session!.timezone, playerIsBooker ? null : booking.playerName.trim().split(/\s+/)[0]) : null,
     moveAsk: await moveAskFor(db, booking, session!, access),
+    change: await changeFor(db, booking.id),
     ...(await rescheduledFor(db, booking, session!.timezone)),
     booking, session: session!, playerName: order ? order.playersText : booking.playerName, pendingPayment: Boolean(pending), refundedCents: payment?.n ?? 0, access,
     cancelTerms: open ? cancellationTerms(booking, session!, { byProvider: access === 'provider', claim: sentClaimOf((await claimFor(db, 'bookings', booking.id))!), ...(await bookingCard(db, booking.id)) }, businessNow().getTime()) : null,
@@ -293,6 +318,8 @@ export interface RosterEntry {
   paidFix: PaidFix | null
   markPaidMethods: OutsideMethod[]
   markPaidMethod: OutsideMethod | null
+  // Build 83 C: this learner's reply to the latest coach move (coach view).
+  change: 'pending' | 'accepted' | 'declined' | null
   actions: RosterActions
 }
 
@@ -346,11 +373,12 @@ export function admitTexts(row: { playerName: string; contactName: string; payMe
 const withClash = (t: { admitLabel: string | null; admitConfirm: string | null }, clash: string | null) => (clash && t.admitConfirm ? { ...t, admitConfirm: clash } : t)
 
 export async function listRoster(db: Db, providerId: string, sessionId: string): Promise<RosterEntry[]> {
-  const rows = await db.query<RosterRow & RosterLevel & ClaimColumns & RefundSums & { cardBackCents: number; cardFeeBackCents: number; cardLeftCents: number }>(
+  const rows = await db.query<RosterRow & RosterLevel & ClaimColumns & RefundSums & { cardBackCents: number; cardFeeBackCents: number; cardLeftCents: number; movedAt: Date | null; moveAnsweredAt: Date | null; moveDeclinedAt: Date | null }>(
     `SELECT b.id AS "bookingId", b.player_id AS "playerId", b.player_name AS "playerName", p.guardian_user_id IS NOT NULL AS junior,
        p.utr_singles AS "utrSingles", p.utr_doubles AS "utrDoubles", p.ntrp, p.wtn, p.utr_profile_id AS "utrProfileId", p.tier,
        u.display_name AS "contactName", g.display_name AS "guardianName", ${COACH_PHOTO_SQL('$2', 'p')} AS "photoUrl",
        b.status, b.pay_method AS "payMethod", b.card_timing AS "cardTiming", b.payment_status AS "paymentStatus", b.price_cents AS "priceCents", b.waitlisted_at AS "waitlistedAt",
+       b.moved_at AS "movedAt", b.move_answered_at AS "moveAnsweredAt", b.move_declined_at AS "moveDeclinedAt",
        (${OWED_SQL}) AS owed, ${PLAYER_OWES_SQL} AS "playerOwes", ${OWED_AMOUNT_SQL} AS "owedAmount", ${claimColumns('b')},
        (SELECT max(r.sent_at) FROM payment_reminders r WHERE r.booking_id = b.id AND NOT r.skipped) AS "lastRemindedAt",
        ${refundSumsSql('booking_id', 'b.id')},
@@ -380,13 +408,15 @@ export async function listRoster(db: Db, providerId: string, sessionId: string):
     ? (session.priceCents <= 0 ? ADMIT_COPY.freedLessonFree : waiter.payMethod === 'card' ? ADMIT_COPY.freedLessonOffered : waiter.contactName === waiter.playerName ? ADMIT_COPY.freedLessonPaySelf : ADMIT_COPY.freedLessonPay)
       .replace('{name}', waiter.playerName).replace('{payer}', waiter.contactName).replace('{amount}', formatMoney(waiter.priceCents))
     : null
-  return rows.map(({ owed, playerOwes, owedAmount, cardTiming, utrSingles, utrDoubles, ntrp, wtn, utrProfileId, sentMethod, sentAt, sentCents, sentBackCents, notReceivedAt, refundOpenCents, refundOpenMethod, refundSentCents, refundSentMethod, refundSentAt, cardBackCents, cardFeeBackCents, cardLeftCents, ...r }) => {
+  return rows.map(({ owed, playerOwes, owedAmount, cardTiming, utrSingles, utrDoubles, ntrp, wtn, utrProfileId, sentMethod, sentAt, sentCents, sentBackCents, notReceivedAt, refundOpenCents, refundOpenMethod, refundSentCents, refundSentMethod, refundSentAt, cardBackCents, cardFeeBackCents, cardLeftCents, movedAt, moveAnsweredAt, moveDeclinedAt, ...r }) => {
     const remindable = owed && Boolean(session) && payWindowOpen({ ...r, cardTiming, startsAt: session!.startsAt, endsAt: session!.endsAt, cancelWindowHours: session!.cancelWindowHours }, businessNow().getTime()) && canRemind({ ...r, playerOwes })
     const claim = { sentMethod, sentAt, sentCents, sentBackCents, notReceivedAt }
     const sentClaim = owed && playerOwes ? sentClaimOf(claim) : null
     const early = !owed && scheduled && r.status === 'confirmed' && (r.paymentStatus === 'due' || r.paymentStatus === 'failed')
     return {
       ...r, ratings: playerRatings({ utrSingles, utrDoubles, ntrp, wtn, utrProfileId }),
+      // Build 83 C: each learner's reply to the latest move, for the coach.
+      change: moveDeclinedAt ? 'declined' as const : movedAt ? (moveAnsweredAt ? 'accepted' as const : 'pending' as const) : null,
       markPaidConfirm: owed || early ? markPaidConfirm(r.playerName, unclaimed(owedAmount, sentClaim) || owedAmount, session ? lessonWhat(session.title, session.startsAt, session.timezone) : null) : null,
       paymentText: CLOSED_ROSTER.includes(r.status) ? moneyFateText({ cardBackCents, cardFeeBackCents, sentBackCents: refundSentCents, openBackCents: refundOpenCents, openBackMethod: refundOpenMethod }) ?? rosterPaymentText(r.status, r.paymentStatus, r.payMethod, 0, false)
         : [rosterPaymentText(r.status, r.paymentStatus, r.payMethod, owed ? unclaimed(owedAmount, sentClaim) : 0, Boolean(sentClaim)), owed && r.paymentStatus === 'failed' && !sentClaim ? MARK_PAID_COPY.cardFailed : null, owed && !sentClaim && notReceivedAt ? MARK_PAID_COPY.notArrived : null].filter(Boolean).join(' · ') || null,

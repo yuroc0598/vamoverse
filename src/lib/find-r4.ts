@@ -9,6 +9,8 @@ export const FIND_R4_COPY = {
   title: 'Find',
   sessions: 'Sessions',
   players: 'Players',
+  filters: 'Filters',
+  filtersActive: 'Filters · {n}',
   sessionsSearch: 'Coach, club or area',
   playersSearch: 'Name or @username',
   what: 'What',

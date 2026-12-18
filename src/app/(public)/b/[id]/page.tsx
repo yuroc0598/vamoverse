@@ -4,7 +4,7 @@ import { Avatar } from '@/components/avatar'
 import { StartThreadButton } from '@/components/start-thread-button'
 import { CheckCircle2, Clock, XCircle } from 'lucide-react'
 import { SessionDetails } from '@/components/session-details'
-import { BOOKING_COPY, HOLD_COPY, INVITE_COPY, ME_COPY, PAY_COPY, formatMoney, paymentLabel } from '@/lib/format'
+import { BOOKING_COPY, HOLD_COPY, INVITE_COPY, ME_COPY, MOVE_COPY, PAY_COPY, formatMoney, paymentLabel } from '@/lib/format'
 import { SeriesLinks } from '@/components/series-links'
 import { BackLink } from '@/components/back-to-me'
 import { originBack } from '@/lib/return-origin'
@@ -72,6 +72,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
       {detail.hold && <HoldNotice hold={detail.hold} target={{ bookingId: booking.id }} token={token ?? null} />}
       {checkout === 'cancelled' && !detail.hold && booking.status !== 'confirmed' && <p className="rounded-xl bg-gray-100 p-4 text-sm">{HOLD_COPY.notHeld}</p>}
       {moveAsk && <MoveAskCard bookingId={booking.id} token={token ?? null} ask={moveAsk} cancelConfirm={detail.cancelTerms?.rule ?? detail.cancelConfirm} cancelSummary={detail.cancelTerms?.summary ?? null} />}
+      {!moveAsk && detail.change.state === 'accepted' && <p className="rounded-xl bg-green-50 p-4 text-sm font-medium text-green-900">{MOVE_COPY.okDone}</p>}
 {!detail.hold && (
       <section className={`flex items-start gap-3 rounded-2xl p-5 ${TONE[h.tone]}`}>
         <Icon className="mt-0.5 h-6 w-6 shrink-0" aria-hidden />

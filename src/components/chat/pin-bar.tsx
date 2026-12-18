@@ -24,8 +24,12 @@ export function PinBar({ timeZone }: { timeZone: string }) {
         <span className="min-w-0 flex-1 truncate"><MentionText text={pin.text} spans={pin.mentionSpans} /></span>
       </button>
       {items.length > 1 && (
-        <button type="button" aria-label={C.nextPin} onClick={() => setIndex(nextPinIndex(at, items.length))} data-log="chat.pin.next"
-          className="flex min-h-11 shrink-0 items-center whitespace-nowrap text-sm font-medium tabular-nums text-emerald-pearl-emerald-green">{pinCounter(C.pinOf, at, items.length)}</button>
+        <>
+          <button type="button" aria-label={C.prevPin} disabled={at === 0} onClick={() => setIndex(at - 1)} data-log="chat.pin.prev"
+            className="flex min-h-11 shrink-0 items-center whitespace-nowrap text-sm font-medium tabular-nums text-emerald-pearl-emerald-green disabled:opacity-40">‹</button>
+          <button type="button" aria-label={C.nextPin} disabled={at === items.length - 1} onClick={() => setIndex(nextPinIndex(at, items.length))} data-log="chat.pin.next"
+            className="flex min-h-11 shrink-0 items-center whitespace-nowrap text-sm font-medium tabular-nums text-emerald-pearl-emerald-green disabled:opacity-40">{pinCounter(C.pinOf, at, items.length)}</button>
+        </>
       )}
       <Sheet title={C.pinnedMessage} open={open} onClose={() => setOpen(false)}>
         <div className="space-y-3">

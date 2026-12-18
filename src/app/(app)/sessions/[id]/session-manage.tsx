@@ -13,7 +13,7 @@ import { epButton } from '@/components/emerald/styles'
 import { cn } from '@/lib/utils'
 import { SESSION_SCOPE_COPY, offeringMoveInputOf } from '@/lib/session-scope'
 import { toast } from 'sonner'
-import { COACH_LESSON_COPY, CONFIRM_COPY, NO_SHOW_FALLBACK, PAYMENT_REMINDER_COPY, ROSTER_STATUS_LABELS, SESSION_COPY } from '@/lib/format'
+import { COACH_LESSON_COPY, CONFIRM_COPY, NO_SHOW_FALLBACK, PAYMENT_REMINDER_COPY, ROSTER_STATUS_LABELS, SESSION_COPY, type StatusTone } from '@/lib/format'
 import { CancelDay } from '@/components/cancel-day'
 import type { RosterEntry } from '@/server/modules/bookings/queries'
 import { StartThreadButton } from '@/components/start-thread-button'
@@ -21,6 +21,18 @@ import { RefundSentButton } from '@/app/(app)/money/remind-button'
 import { SentClaimLine } from '@/components/sent-claim'
 import { FixPaidButton, MarkPaidButton } from '../../money/remind-button'
 import { ask } from '@/lib/client/ask'
+
+// Build 83 C-web: each learner's reply to the latest coach move.
+const CHANGE_BADGE: Record<NonNullable<RosterEntry['change']>, { label: string; variant: StatusTone }> = {
+  pending: { label: 'Move pending', variant: 'warning' },
+  accepted: { label: 'Move accepted', variant: 'success' },
+  declined: { label: 'Move declined', variant: 'muted' },
+}
+
+export function SessionChangeCounts({ counts }: { counts: { rev: string | null; pending: number; accepted: number; declined: number } }) {
+  if (!counts.rev) return null
+  return <p className="text-sm text-muted-foreground">Move replies: {[`${counts.pending} pending`, `${counts.accepted} accepted`, `${counts.declined} declined`].join(' \u00b7 ')}</p>
+}
 
 export function Roster({ entries, timeZone, noun = 'lesson', hitting = false, studentIds = [], from = '' }: { entries: RosterEntry[]; started?: boolean; timeZone: string; noun?: string; hitting?: boolean; studentIds?: string[]; from?: string }) {
   const router = useRouter()
@@ -53,6 +65,7 @@ export function Roster({ entries, timeZone, noun = 'lesson', hitting = false, st
               <div className="font-medium">{e.playerId && studentIds.includes(e.playerId) ? <Link href={`/people/${e.playerId}${from ? `?from=${encodeURIComponent(from)}` : ''}`} className="hover:underline">{e.playerName}</Link> : e.playerName}{e.junior && <span className="text-muted-foreground"> · parent {e.contactName}</span>}</div>
               <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
                 <Badge variant={status.variant}>{status.label}</Badge>
+                {e.change && <Badge variant={CHANGE_BADGE[e.change].variant}>{CHANGE_BADGE[e.change].label}</Badge>}
                 {e.paymentText && <span>{e.paymentText}</span>}
                 <SentClaimLine claim={e.sentClaim} timeZone={timeZone} />
                 {e.refundSent && <span className="text-xs text-muted-foreground">{e.refundSent.text}</span>}

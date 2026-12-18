@@ -21,7 +21,7 @@ describe('Web Group thread header and surface match the accepted 1:1 treatment, 
   it('uses the plain accent menu button and a thin header divider, with the menu items and gates unchanged', () => {
     expect(group).toContain('data-ep-header')
     expect(group).toContain('<EpBack href="/messages" label={ME_TABS_COPY.chat} data-log="thread.back" />')
-    expect(group).toContain('<ThreadMenu tone="emerald" searchHref={`/messages/${thread.id}/search`} detailsHref={`/messages/${thread.id}/info`} detailsLabel={threadDetailsLabel(thread.eventId)} settingsHref={`/messages/${thread.id}/settings`} plain />')
+    expect(group).toContain('<ThreadMenu tone="emerald" searchHref={`/messages/${thread.id}/search`} detailsHref={`/messages/${thread.id}/info`} detailsLabel={threadDetailsLabel(thread.eventId)} settingsHref={`/messages/${thread.id}/settings`} dateRemove={threadDate ? { threadId: thread.id, date: threadDate } : undefined} plain />')
     expect(group).toContain('{coachTools && <InviteToButton')
     expect(direct).toContain('plain />')
     expect(menu).toContain("plain ? cn('rounded-lg text-clay-500 hover:bg-gray-50 active:bg-clay-50', open && 'bg-clay-50')")
@@ -93,15 +93,21 @@ describe('iOS Group thread wires only the Group gaps', () => {
     expect(rows).toContain('guard ChatList.oneToOneKinds.contains(threadKind), message.mine, message.kind == "text" else { return .none }')
   })
 
-  it('removes only the strip pin glyph, keeping the author face, the counter text and an accessible Next pin with its position as the value', () => {
+  it('removes only the strip pin glyph, keeping the author face, the counter text and accessible prev/next pins with position', () => {
     const strip = details.slice(details.indexOf('struct PinBarView'))
     expect(strip).not.toContain('GroupDetailsCopy.pinIcon')
     expect(strip).toContain('RecordAvatar(author: pin.author, size: GroupLookSpec.pinAvatarSize)')
+    expect(strip).toContain('.accessibilityLabel(GroupDetailsCopy.prevPinLabel)')
+    expect(strip).toContain('.accessibilityIdentifier("pinbar.prev")')
+    expect(strip).toContain('.disabled(shown <= 0)')
     expect(strip).toContain('Button(GroupDetailsCopy.nextPin(index: shown, count: count))')
-    expect(strip).toContain('.accessibilityLabel(GroupDetailsCopy.nextPinLabel)\n                        .accessibilityValue(GroupDetailsCopy.pinPosition(index: shown, count: count))')
+    expect(strip).toContain('.accessibilityLabel(GroupDetailsCopy.nextPinLabel)')
+    expect(strip).toContain('.accessibilityValue(GroupDetailsCopy.pinPosition(index: shown, count: count))')
+    expect(strip).toContain('.disabled(shown >= count - 1)')
     expect(strip).toContain('.accessibilityIdentifier("pinbar.next")')
     expect(strip).toContain('.accessibilityIdentifier("pinbar.open")')
     expect(records).toContain('public static let nextPinLabel = "Next pin"')
+    expect(records).toContain('public static let prevPinLabel = "Previous pin"')
     expect(records).toContain('public static func pinPosition(index: Int, count: Int) -> String { "\\(index + 1) of \\(count)" }')
   })
 })

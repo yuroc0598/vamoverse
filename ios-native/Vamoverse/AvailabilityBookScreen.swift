@@ -31,6 +31,7 @@ struct AvailabilityBookScreen: View {
     @State private var afterCheckout: AppLink?
     @State private var sent: InviteSent?
     @State private var notice: String?
+    @State private var stripPicked = false
     private enum Step { case who, pay }
     @State private var step = Step.who
     @State private var slotQuote: SlotQuote?
@@ -115,7 +116,13 @@ struct AvailabilityBookScreen: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)
                 }
-                .onChange(of: selected) { _, date in withAnimation { reader.scrollTo(date, anchor: .center) } }
+                .onChange(of: selected) { _, date in
+                    if stripPicked {
+                        stripPicked = false
+                    } else {
+                        withAnimation { reader.scrollTo(date, anchor: .center) }
+                    }
+                }
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -159,7 +166,10 @@ struct AvailabilityBookScreen: View {
 
     private func stripButton(_ day: AvailabilityBook.StripDay) -> some View {
         let on = day.date == selected
-        return Button { selected = day.date } label: {
+        return Button {
+            stripPicked = true
+            selected = day.date
+        } label: {
             VStack(spacing: 2) {
                 Text(day.topLabel).font(.caption2.weight(.semibold))
                 Text("\(day.dayNumber)").font(.footnote.weight(.bold))

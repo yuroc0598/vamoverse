@@ -69,7 +69,13 @@ export interface Thread {
   nextOccurrenceSessionId: string | null
   viewerBookingId: string | null
   viewerRegistrationId: string | null
+  dates: ThreadDate[]
+  pins: ThreadPin[]
+  pinned: boolean
 }
+
+export interface ThreadDate { date: string; startsAt: string | null; endsAt: string | null; timezone: string; preview: string | null; sessionId: string | null; dayId: string | null; threadId: string | null }
+export interface ThreadPin { id: string; messageId: string | null; originAt: Date }
 
 export interface ThreadPhotoTile { photoUrl: string | null }
 
@@ -118,6 +124,9 @@ export interface ThreadView {
   nextOccurrenceSessionId: string | null
   viewerBookingId: string | null
   viewerRegistrationId: string | null
+  dates: ThreadDate[]
+  pins: ThreadPin[]
+  pinned: boolean
 }
 
 export interface Convo {
@@ -408,14 +417,14 @@ export async function listThreads(db: Db, actor: Actor, at?: Date | null, opts?:
          WHERE gm.group_id = c.group_id AND (p.user_id = $1 OR p.guardian_user_id = $1))))`, [actor.userId])
   for (const t of synced) await syncMembers(db, t.id, t.kind)
   const rows = await db.query<Omit<Thread, 'title' | 'username' | 'photoUrl' | 'subtitle' | 'swipeLeft' | 'photoTiles' | 'mentionSpans'> & { viewerHost: boolean; lastMessageId: string | null; lastMessageKind: string | null; peerId: string | null; title: string; providerUserId: string | null; coachName: string | null; directName: string | null; otherName: string | null;
-    coachUsername: string | null; directUsername: string | null; otherUsername: string | null; coachPhoto: string | null; directPhoto: string | null; otherPhoto: string | null; directUserId: string | null; pairUserA: string | null; pairUserB: string | null }>(
+    coachUsername: string | null; directUsername: string | null; otherUsername: string | null; coachPhoto: string | null; directPhoto: string | null; otherPhoto: string | null; directUserId: string | null; pairUserA: string | null; pairUserB: string | null; pinnedAt: Date | null }>(
     `SELECT c.id, c.kind, c.provider_id AS "providerId", c.title, c.mode, c.offering_id AS "offeringId", c.event_id AS "eventId", c.session_id AS "sessionId", c.direct_user_id AS "directUserId", c.pair_user_a AS "pairUserA", c.pair_user_b AS "pairUserB",
        lm.at AS "lastMessageAt", lm.text AS "lastMessage", COALESCE(lm.mine, false) AS "lastMessageMine", lm."lastMessageId" AS "lastMessageId", lm."lastMessageKind" AS "lastMessageKind", ${HOST_SQL('cm.user_id')} AS "viewerHost",
        CASE c.kind WHEN 'pair' THEN ou.id WHEN 'direct' THEN CASE WHEN $1 = pr.user_id THEN du.id ELSE pu.id END END AS "peerId",
        pu.display_name AS "coachName", du.display_name AS "directName", pr.user_id AS "providerUserId", ou.display_name AS "otherName",
        pu.username AS "coachUsername", du.username AS "directUsername", ou.username AS "otherUsername",
        pu.avatar_url AS "coachPhoto", du.avatar_url AS "directPhoto", ou.avatar_url AS "otherPhoto",
-       ${MUTED_SQL('cm')} AS muted, ${NOTIFY_TIER_SQL('cm')} AS "notifyTier", ${MUTE_UNTIL_SQL('cm')} AS "muteUntil", ${MUTE_CHOICE_SQL('cm')} AS "muteChoice", ${at === undefined ? PAST_SQL() : PAST_SQL(`COALESCE($2::timestamptz, now())`)} AS past,
+       ${MUTED_SQL('cm')} AS muted, cm.pinned_at AS "pinnedAt", ${NOTIFY_TIER_SQL('cm')} AS "notifyTier", ${MUTE_UNTIL_SQL('cm')} AS "muteUntil", ${MUTE_CHOICE_SQL('cm')} AS "muteChoice", ${at === undefined ? PAST_SQL() : PAST_SQL(`COALESCE($2::timestamptz, now())`)} AS past,
        GREATEST((SELECT count(*) FROM messages m WHERE m.conversation_id = c.id AND ((m.kind = 'text' AND m.sender_user_id <> $1) OR (m.kind = 'update' AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')}))
           AND ${ARRIVAL_ELIGIBLE_SQL('m', 'cm')} AND m.created_at > COALESCE(cm.last_read_at, 'epoch'))::int, CASE WHEN cm.marked_unread THEN 1 ELSE 0 END) AS unread,
        EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.kind = 'update' AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')} AND (
@@ -428,7 +437,7 @@ export async function listThreads(db: Db, actor: Actor, at?: Date | null, opts?:
        FROM messages m WHERE m.conversation_id = c.id AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')} ORDER BY m.created_at DESC, m.id DESC LIMIT 1) lm ON true
      WHERE cm.user_id = $1 AND cm.left_at IS NULL AND ${opts?.includeArchived ? `(c.archived_at IS NULL OR (c.kind = 'offering' AND c.session_id IS NOT NULL))` : `c.archived_at IS NULL`} AND (c.kind NOT IN ('direct', 'pair') OR EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')}))
        AND ${SHOWN_SQL()}
-     ORDER BY lm.at DESC NULLS LAST, c.created_at DESC, c.id`, [actor.userId, ...(at === undefined ? [] : [at])])
+     ORDER BY cm.pin_rank ASC NULLS LAST, lm.at DESC NULLS LAST, c.created_at DESC, c.id`, [actor.userId, ...(at === undefined ? [] : [at])])
   const { subtitles, eventDates } = await groupThreadPresentation(db, rows.map((r) => r.id))
   const tiles = await groupPhotoTiles(db, actor.userId, rows.filter((r) => !oneToOne(r.kind)).map((r) => ({ id: r.id, viewerHost: r.viewerHost })))
   const hidden = await hiddenPeers(db, actor.userId, rows.flatMap((r) => (r.peerId ? [r.peerId] : [])))
@@ -470,8 +479,8 @@ export async function listThreads(db: Db, actor: Actor, at?: Date | null, opts?:
     const list = spans.get(r.id)
     if (list?.length) previewSpans.set(r.id, list)
   }))
-  return rows.map(({ viewerHost: _viewerHost, lastMessageId: _lastMessageId, lastMessageKind: _lastMessageKind, peerId, providerUserId, coachName, directName, otherName, coachUsername, directUsername, otherUsername, coachPhoto, directPhoto, otherPhoto, directUserId: _directUserId, pairUserA: _pairUserA, pairUserB: _pairUserB, ...r }): Thread => ({
-    ...r, title: r.kind === 'pair' ? otherName ?? '' : r.kind !== 'direct' ? r.title : actor.userId === providerUserId ? directName ?? r.title : coachName ?? '',
+  return rows.map(({ viewerHost: _viewerHost, lastMessageId: _lastMessageId, lastMessageKind: _lastMessageKind, peerId, providerUserId, coachName, directName, otherName, coachUsername, directUsername, otherUsername, coachPhoto, directPhoto, otherPhoto, directUserId: _directUserId, pairUserA: _pairUserA, pairUserB: _pairUserB, pinnedAt, ...r }): Thread => ({
+    ...r, pinned: pinnedAt !== null, title: r.kind === 'pair' ? otherName ?? '' : r.kind !== 'direct' ? r.title : actor.userId === providerUserId ? directName ?? r.title : coachName ?? '',
     username: r.kind === 'pair' ? otherUsername : r.kind !== 'direct' ? null : actor.userId === providerUserId ? directUsername : coachUsername,
     photoUrl: peerId && hidden.has(peerId) ? null : r.kind === 'pair' ? otherPhoto : r.kind !== 'direct' ? null : actor.userId === providerUserId ? directPhoto : coachPhoto,
     photoTiles: tiles.get(r.id) ?? [],
@@ -932,6 +941,7 @@ export async function threadViewOf(db: Db, actor: Actor, convo: Awaited<ReturnTy
     replyPrivately: groupBlock?.reason === 'announcement' && !(await providerStartRefusal(db, actor, convo.providerId!)) ? { providerId: convo.providerId!, connected: true, coach: convo.coachName! } : null,
     people: convo.kind === 'direct' && coach ? await familyPlayers(db, convo.providerId!, convo.directUserId!, false) : [],
     bookThemIn: coach && !blocked ? await bookThemIn(db, convo) : null,
+    pinned: (await maybeOne<{ pinnedAt: Date | null }>(db, `SELECT pinned_at AS "pinnedAt" FROM conversation_members WHERE conversation_id = $1 AND user_id = $2`, [convo.id, actor.userId]))?.pinnedAt != null,
     canBlock: Boolean(blocks && (coach || !blocks.theirs)),
     iBlocked: Boolean(blocks?.mine),
     // Reporter banner flag: true ONLY when the viewer filed a report against
@@ -946,6 +956,8 @@ export async function threadViewOf(db: Db, actor: Actor, convo: Awaited<ReturnTy
     nextOccurrenceSessionId: nextSession ?? nextDay,
     viewerBookingId: nextSession ? viewerIds.bookingBySession.get(nextSession) ?? null : null,
     viewerRegistrationId: nextDay && convo.eventId ? viewerIds.regByEvent.get(convo.eventId) ?? null : null,
+    dates: await datesForThread(db, actor.userId, convo, now),
+    pins: await pinsForThread(db, actor, convo.id),
     canReportGroup: !direct && (await groupReportAccess(db, actor, convo)) === 'ok',
     peer: other && other.id !== actor.userId ? { label: other.name, photoUrl: peerShown ? other.photoUrl : null, shownAs: 'real', profile: peerProfile, ...(kids.length ? { children: kids } : {}) } : null,
   }
@@ -1363,12 +1375,134 @@ export async function setUnread(db: Db, actor: Actor, conversationId: string, un
     [conversationId, actor.userId, unread])
 }
 
+export async function pinThread(db: Db, actor: Actor, conversationId: string): Promise<{ pinned: boolean }> {
+  await requireMember(db, actor, conversationId)
+  await db.query(`UPDATE conversation_members SET pinned_at = clock_timestamp(),
+      pin_rank = (SELECT COALESCE(MAX(pin_rank), 0) + 1 FROM conversation_members WHERE user_id = $2)
+    WHERE conversation_id = $1 AND user_id = $2`,
+    [conversationId, actor.userId])
+  return { pinned: true }
+}
+
+export async function unpinThread(db: Db, actor: Actor, conversationId: string): Promise<{ pinned: boolean }> {
+  await requireMember(db, actor, conversationId)
+  await db.query(`UPDATE conversation_members SET pinned_at = NULL, pin_rank = NULL WHERE conversation_id = $1 AND user_id = $2`,
+    [conversationId, actor.userId])
+  return { pinned: false }
+}
+
+export async function moveThreadPin(db: Db, actor: Actor, conversationId: string, beforeId: string | null): Promise<{ moved: boolean }> {
+  await requireMember(db, actor, conversationId)
+  const self = await maybeOne<{ rank: number | null }>(db,
+    `SELECT pin_rank AS rank FROM conversation_members WHERE conversation_id = $1 AND user_id = $2`, [conversationId, actor.userId])
+  if (self?.rank == null) throw fail.conflict('Pin this chat before reordering it.', { reason: 'not_pinned' })
+  if (beforeId === conversationId) return { moved: false }
+  if (beforeId !== null) {
+    await requireMember(db, actor, beforeId)
+    const target = await maybeOne<{ rank: number | null }>(db,
+      `SELECT pin_rank AS rank FROM conversation_members WHERE conversation_id = $1 AND user_id = $2`, [beforeId, actor.userId])
+    if (target?.rank == null) throw fail.conflict('Pin this chat before reordering it.', { reason: 'not_pinned' })
+  }
+  const pinned = await db.query<{ id: string; rank: number }>(
+    `SELECT conversation_id AS id, pin_rank AS rank FROM conversation_members WHERE user_id = $1 AND pin_rank IS NOT NULL ORDER BY pin_rank ASC, conversation_id`, [actor.userId])
+  if (beforeId === null) {
+    if (pinned[pinned.length - 1].id === conversationId) return { moved: false }
+    const rest = pinned.filter((r) => r.id !== conversationId)
+    await db.query(`UPDATE conversation_members SET pin_rank = $3 WHERE conversation_id = $1 AND user_id = $2`,
+      [conversationId, actor.userId, rest.length ? rest[rest.length - 1].rank + 1 : 0])
+    return { moved: true }
+  }
+  const selfIdx = pinned.findIndex((r) => r.id === conversationId)
+  const rest = pinned.filter((r) => r.id !== conversationId)
+  const at = rest.findIndex((r) => r.id === beforeId)
+  if (selfIdx === pinned.findIndex((r) => r.id === beforeId) - 1) return { moved: false }
+  const target = rest[at].rank
+  const rank = at === 0 ? target - 1 : (rest[at - 1].rank + target) / 2
+  await db.query(`UPDATE conversation_members SET pin_rank = $3 WHERE conversation_id = $1 AND user_id = $2`,
+    [conversationId, actor.userId, rank])
+  return { moved: true }
+}
+
 export async function hideThread(db: Db, actor: Actor, conversationId: string): Promise<void> {
   // Build 80: Delete-for-me covers every thread kind, active groups included.
   // Per member/thread only (hidden_at on this member's row); mute, notify tier
   // and history are untouched, so Delete never loses Mute.
   await requireMember(db, actor, conversationId)
   await db.query(`UPDATE conversation_members SET hidden_at = clock_timestamp(), marked_unread = false, last_read_at = now() WHERE conversation_id = $1 AND user_id = $2`, [conversationId, actor.userId])
+}
+
+const CIVIL_DATE = /^\d{4}-\d{2}-\d{2}$/
+
+export async function threadDates(db: Db, actor: Actor, conversationId: string, now?: Date | null): Promise<ThreadDate[]> {
+  const convo = await requireMember(db, actor, conversationId)
+  return datesForThread(db, actor.userId, convo, now ?? businessNow())
+}
+
+async function datesForThread(db: Db, userId: string, convo: { id: string; offeringId: string | null; eventId: string | null }, now: Date): Promise<ThreadDate[]> {
+  const conversationId = convo.id
+  const removed = new Set((await db.query<{ date: string }>(
+    `SELECT date FROM chat_thread_removed_dates WHERE conversation_id = $1 AND user_id = $2`, [conversationId, userId])).map((r) => r.date))
+  const out: ThreadDate[] = []
+  if (convo.offeringId) {
+    const rows = await db.query<{ date: string; startsAt: Date; endsAt: Date; timezone: string; sessionId: string; threadId: string | null }>(
+      `SELECT (s.starts_at AT TIME ZONE o.timezone)::date::text AS date, s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone,
+         s.id AS "sessionId",
+         (SELECT c2.id FROM conversations c2 WHERE c2.session_id = s.id AND c2.kind = 'offering') AS "threadId"
+       FROM sessions s JOIN offerings o ON o.id = s.offering_id
+       WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.starts_at > $2::timestamptz
+       ORDER BY s.starts_at, s.id`, [convo.offeringId, now])
+    const previews = await threadPreviews(db, userId, rows.map((r) => r.threadId))
+    for (const r of rows) if (!removed.has(r.date)) out.push({ date: r.date, startsAt: r.startsAt.toISOString(), endsAt: r.endsAt.toISOString(), timezone: r.timezone, preview: r.threadId ? previews.get(r.threadId) ?? null : null, sessionId: r.sessionId, dayId: null, threadId: r.threadId })
+  } else if (convo.eventId) {
+    const rows = await db.query<{ date: string; startsAt: Date; endsAt: Date; timezone: string; dayId: string }>(
+      `SELECT (d.starts_at AT TIME ZONE e.timezone)::date::text AS date, d.starts_at AS "startsAt", d.ends_at AS "endsAt", e.timezone, d.id AS "dayId"
+       FROM event_days d JOIN events e ON e.id = d.event_id
+       WHERE d.event_id = $1 AND d.status = 'scheduled' AND d.starts_at > $2::timestamptz
+       ORDER BY d.starts_at, d.id`, [convo.eventId, now])
+    const previews = await threadPreviews(db, userId, [conversationId])
+    for (const r of rows) if (!removed.has(r.date)) out.push({ date: r.date, startsAt: r.startsAt.toISOString(), endsAt: r.endsAt.toISOString(), timezone: r.timezone, preview: previews.get(conversationId) ?? null, sessionId: null, dayId: r.dayId, threadId: conversationId })
+  }
+  return out
+}
+
+async function threadPreviews(db: Db, userId: string, threadIds: (string | null)[]): Promise<Map<string, string>> {
+  const ids = [...new Set(threadIds.filter((x): x is string => x !== null))]
+  const out = new Map<string, string>()
+  if (!ids.length) return out
+  const rows = await db.query<{ threadId: string; body: string }>(
+    `SELECT DISTINCT ON (m.conversation_id) m.conversation_id AS "threadId", m.body
+     FROM messages m JOIN conversations c ON c.id = m.conversation_id LEFT JOIN providers pr ON pr.id = c.provider_id
+     WHERE m.conversation_id = ANY($1::text[]) AND m.kind = 'text' AND ${UPDATE_VISIBLE_SQL('m', '$2::text', 'c', 'pr')}
+     ORDER BY m.conversation_id, m.created_at DESC, m.id DESC`, [ids, userId])
+  for (const r of rows) out.set(r.threadId, r.body.length > 160 ? `${r.body.slice(0, 157)}…` : r.body)
+  return out
+}
+
+export async function hideThreadDate(db: Db, actor: Actor, conversationId: string, date: string): Promise<{ hidden: boolean }> {
+  await requireMember(db, actor, conversationId)
+  if (!CIVIL_DATE.test(date)) throw fail.badRequest('That date isn’t valid.', { reason: 'date_invalid' })
+  await db.query(`INSERT INTO chat_thread_removed_dates (conversation_id, user_id, date) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
+    [conversationId, actor.userId, date])
+  return { hidden: true }
+}
+
+export async function restoreThreadDate(db: Db, actor: Actor, conversationId: string, date: string): Promise<{ restored: boolean }> {
+  await requireMember(db, actor, conversationId)
+  if (!CIVIL_DATE.test(date)) throw fail.badRequest('That date isn’t valid.', { reason: 'date_invalid' })
+  await db.query(`DELETE FROM chat_thread_removed_dates WHERE conversation_id = $1 AND user_id = $2 AND date = $3`,
+    [conversationId, actor.userId, date])
+  return { restored: true }
+}
+
+export async function pinsForThread(db: Db, actor: Actor, conversationId: string): Promise<ThreadPin[]> {
+  const rows = await db.query<{ id: string; messageId: string | null; originAt: Date }>(
+    `SELECT p.id,
+       (SELECT m.id FROM messages m JOIN conversations c ON c.id = m.conversation_id LEFT JOIN providers pr ON pr.id = c.provider_id
+        WHERE m.id = COALESCE(p.message_id, (SELECT a.message_id FROM chat_group_announcements a WHERE a.id = p.announcement_id)) AND m.conversation_id = p.conversation_id AND m.kind = 'text'
+          AND ${UPDATE_VISIBLE_SQL('m', '$2::text', 'c', 'pr')}) AS "messageId",
+       p.origin_at AS "originAt"
+     FROM chat_group_pins p WHERE p.conversation_id = $1 ORDER BY p.origin_at ASC, p.id ASC LIMIT 20`, [conversationId, actor.userId])
+  return rows.map((r) => ({ id: r.id, messageId: r.messageId, originAt: r.originAt }))
 }
 
 export async function leaveThread(db: Db, actor: Actor, conversationId: string): Promise<void> {

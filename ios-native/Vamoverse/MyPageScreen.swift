@@ -60,7 +60,16 @@ private struct MyPageRow: View {
     let title: String
     let sub: String?
     let right: String?
+    let rightSub: String?
     let chevron: Bool
+
+    init(title: String, sub: String? = nil, right: String? = nil, rightSub: String? = nil, chevron: Bool) {
+        self.title = title
+        self.sub = sub
+        self.right = right
+        self.rightSub = rightSub
+        self.chevron = chevron
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
@@ -72,7 +81,12 @@ private struct MyPageRow: View {
             }
             Spacer(minLength: 8)
             if let right {
-                Text(right).foregroundStyle(CalendarInkStyle()).lineLimit(1)
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text(right).foregroundStyle(CalendarInkStyle()).lineLimit(1)
+                    if let rightSub {
+                        Text(rightSub).font(.caption).foregroundStyle(CalendarMutedStyle())
+                    }
+                }
             }
             if chevron {
                 Image(systemName: "chevron.right").font(.caption).foregroundStyle(SagePaint.secondaryText).accessibilityHidden(true)
@@ -89,6 +103,7 @@ struct MyPageScreen: View {
     let store: MeSnapshotStore
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
+    @Environment(Toasts.self) private var toasts
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
     @State private var verdict: MyPageVerdict?
@@ -96,6 +111,8 @@ struct MyPageScreen: View {
     @State private var openingSetup: StartCoachingKey?
     @State private var hasLearner = false
     @State private var providerSlug: String?
+    @State private var textInvite = false
+    @State private var qrURL: String?
 
     private var currentKey: StartCoachingKey? { startCoachingKey(session, visit: visits) }
 
@@ -114,6 +131,10 @@ struct MyPageScreen: View {
             }
         }
         .toolbar(.hidden)
+        .sheet(isPresented: $textInvite) { TextInviteSheet() }
+        .navigationDestination(isPresented: Binding { qrURL != nil } set: { if !$0 { qrURL = nil } }) {
+            if let qrURL { ShareQRScreen(url: qrURL, title: "Share my page").sagePush() }
+        }
         .onAppear {
             verdict = nil
             visits += 1
@@ -141,7 +162,17 @@ struct MyPageScreen: View {
             EPPageHeader(title: "My page", back: { dismiss() })
             HStack(spacing: 8) {
                 if let shareUrl {
-                    ShareLink(item: shareUrl) { pillLabel("Share") }
+                    Menu {
+                        Button("Copy link") {
+                            UIPasteboard.general.string = shareUrl.absoluteString
+                            toasts.success("Link copied.")
+                        }
+                        .accessibilityIdentifier("mypage.share.copy")
+                        Button("Text invite") { textInvite = true }
+                            .accessibilityIdentifier("mypage.share.textInvite")
+                        Button("QR code") { qrURL = shareUrl.absoluteString }
+                            .accessibilityIdentifier("mypage.share.qr")
+                    } label: { pillLabel("Share") }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("mypage.share")
                 }
@@ -326,8 +357,8 @@ struct MyPageScreen: View {
         default: kindWord = "Group"
         }
         let title = single ? "\(kindWord) \(offering.durationMinutes) min" : "\(kindWord) · \(offering.capacity) players"
-        let price = single ? VamoFormat.money(offering.priceCents) : "\(VamoFormat.money(offering.priceCents)) per player"
-        return MyPageRow(title: title, sub: nil, right: price, chevron: false)
+        let price = VamoFormat.money(offering.priceCents)
+        return MyPageRow(title: title, sub: nil, right: price, rightSub: single ? nil : "per player", chevron: false)
             .accessibilityIdentifier("mypage.lesson.\(offering.id)")
     }
 

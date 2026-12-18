@@ -452,6 +452,7 @@
     "/settings/password",
     "/settings/delete",
     "/me/my-page",
+    "/me/share",
     "/calendar/gap",
     "/calendar/courts",
     "/messages/new-group",

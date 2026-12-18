@@ -50,10 +50,14 @@ struct CalendarTypeChip: View {
         Menu {
             ForEach(CalendarTypeFilter.allCases, id: \.self) { option in
                 Button { filter = option } label: {
-                    if option == filter {
-                        Label(option.label, systemImage: "checkmark")
-                    } else {
+                    HStack(spacing: 6) {
+                        if let icon = option.icon {
+                            Image(systemName: icon).foregroundStyle(option.color).accessibilityHidden(true)
+                        }
                         Text(option.label)
+                        if option == filter {
+                            Image(systemName: "checkmark").accessibilityHidden(true)
+                        }
                     }
                 }
                 .accessibilityIdentifier("calendar.typeFilter.option.\(option.rawValue)")
@@ -929,6 +933,11 @@ struct MonthDayDetails: View {
                 .foregroundStyle(epActive ? EP.ink : (scheme == .light ? CalendarPalette.ink : Color.primary))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16)
+            if items.isEmpty {
+                Text(CalendarReadOnlyCopy.nothingOnDay).font(.subheadline).foregroundStyle(epActive ? EP.readable : AgendaLook.sub(scheme == .light)).frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .accessibilityIdentifier("calendar.month.day.empty")
+            }
             ForEach(items) { item in
                 Group {
                     if item.series != nil {

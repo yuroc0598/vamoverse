@@ -3,6 +3,9 @@ import { notFound } from 'next/navigation'
 import { PageHeader, Section } from '@/components/page'
 import { buttonVariants } from '@/components/ui/button'
 import { ShareButton } from '@/components/share-button'
+import { StartThreadButton } from '@/components/start-thread-button'
+import { Avatar } from '@/components/avatar'
+import { hideMessageGroup } from '@/lib/event-message-origin'
 import { DIVISION_FORMAT_LABELS, DIVISION_GENDER_LABELS, EVENT_KIND_LABELS, EVENT_NOUNS, EVENT_OPTION_NOUNS, EVENT_STATUS_LABELS, HOSTS_COPY, ageRangeLabel, eventDateRange, shortDate } from '@/lib/events-format'
 import { CoHostList, CoHostSearch, type CoHostRow } from '../cohost-shell'
 import { EVENT_COPY, PAY_METHOD_LABELS, formatMoney, levelLimitLabel } from '@/lib/format'
@@ -37,6 +40,7 @@ export default async function ManageEventPage({ params, searchParams }: { params
             {can.canPublish && <PublishButton eventId={e.id} />}
             {can.canEditEvent && <Link href={`/events/${e.id}/edit`} className={buttonVariants({ variant: 'outline' })}>Edit</Link>}
             {e.status === 'published' && <ShareButton title={e.title} url={d.shareUrl} />}
+            {e.status === 'published' && !d.permissions.canViewSignups && !hideMessageGroup(from) && <StartThreadButton target={{ eventId: e.id }} label={EVENT_COPY.messageGroup} />}
             {can.canDelete && <DeleteEventButton eventId={e.id} noun={EVENT_NOUNS[e.kind]} />}
           </div>
         } />
@@ -53,7 +57,26 @@ export default async function ManageEventPage({ params, searchParams }: { params
         </div>
       </Section>
       {d.permissions.canViewSignups && (
-        <Section title="Sign-ups" description="Message families in the app; phone numbers and emails aren’t shown.">
+        <Section id="playersSection" title="Sign-ups" description="Message families in the app; phone numbers and emails aren’t shown.">
+          {e.kind === 'camp' && (
+            <div className="mb-4">
+              <div className="mb-2 flex gap-4 text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-1"><span aria-hidden className="h-2 w-2 rounded-full bg-emerald-pearl-emerald-green" />Paid</span>
+                <span className="inline-flex items-center gap-1"><span aria-hidden className="h-2 w-2 rounded-full bg-[#D9730D]" />Owes</span>
+              </div>
+              <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+                {signups.filter((r) => !r.closed).map((r) => (
+                  <div key={r.registrationId} className="flex flex-col items-center gap-1 text-center">
+                    <span className="relative inline-block">
+                      <Avatar name={r.playerName} photoUrl={r.photoUrl} size={40} />
+                      <span role="img" aria-label={r.owedCents ? 'Owes' : 'Paid'} className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border border-white ${r.owedCents ? 'bg-[#D9730D]' : 'bg-emerald-pearl-emerald-green'}`} />
+                    </span>
+                    <small className="w-full truncate text-xs">{r.playerName.trim().split(/\s+/)[0] ?? r.playerName}</small>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           <Signups eventId={e.id} optionNoun={EVENT_OPTION_NOUNS[e.kind]} rows={signups} canExport={can.canExport} canMessage={can.canMessage} timeZone={e.timezone} />
         </Section>
       )}

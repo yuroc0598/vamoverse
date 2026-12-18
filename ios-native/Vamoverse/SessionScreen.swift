@@ -35,28 +35,20 @@ struct SessionScreen: View {
                             if page.session.isCancelled {
                                 StatusBadge(text: "Cancelled" + (page.session.cancelReason.map { ": \($0)" } ?? ""), variant: "error")
                             }
-                            findRows(page.session)
+                            summaryCard(page.session)
+                            priceRows(page.session)
                         }
                     } else {
                         if page.session.isCancelled {
                             StatusBadge(text: "Cancelled" + (page.session.cancelReason.map { ": \($0)" } ?? ""), variant: "error")
                         }
-                        findRows(page.session)
+                        summaryCard(page.session)
+                        priceRows(page.session)
                     }
                     if page.isOwner {
                         NavigationLink(value: AppLink.manageSession(id: page.session.id)) { linkCard("Manage this \(Labels.shared.offeringNoun(page.session.kind))") }
                     } else {
-                        ForEach(page.listedBookings, id: \.id) { active in
-                            let player = page.session.kind == "hitting" ? page.family.first { $0.id == active.playerId } : nil
-                            NavigationLink(value: AppLink.booking(id: active.id, token: nil)) {
-                                if let player, player.isJunior {
-                                    linkCard("\(player.displayName) has a booking here (\(active.status)). View or change it →")
-                                } else {
-                                    linkCard("You have a booking here (\(active.status)). View or change it →")
-                                }
-                            }
-                            .accessibilityIdentifier(active.id == page.listedBookings.first?.id ? "session.existingBooking" : "session.existingBooking.\(active.id)")
-                        }
+                        peopleCard(page)
                         if page.showsBookPanel {
                             Button { showOptions = true } label: { Text("See booking options").frame(maxWidth: .infinity, minHeight: 44) }
                                 .buttonStyle(EPButtonStyle(role: .primary))
@@ -79,30 +71,36 @@ struct SessionScreen: View {
         }
     }
 
-    private func findRows(_ session: SessionView) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if entry == .page {
-                findRow(label: "What", id: "what") { Text(session.title) }
-            }
-            findRow(label: "When", id: "when") { Text(VamoFormat.sessionRange(start: session.startsAt, end: session.endsAt, timeZone: session.timezone)) }
-            NavigationLink(value: AppLink.provider(slug: session.providerSlug)) {
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text("With").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
-                        .frame(width: 56, alignment: .leading)
-                    Spacer(minLength: 8)
-                    HStack(spacing: 8) {
-                        Avatar(name: session.providerName, photoUrl: nil, size: 32).accessibilityHidden(true)
-                        Text(session.providerName).font(.subheadline.weight(.medium))
-                    }
+    private func summaryCard(_ session: SessionView) -> some View {
+        EventSummaryCard(
+            kind: session.kind,
+            dateLine: VamoFormat.date(session.startsAt, timeZone: session.timezone),
+            title: session.title,
+            timeLine: VamoFormat.sessionRange(start: session.startsAt, end: session.endsAt, timeZone: session.timezone),
+            duration: EventDurationText.label(start: session.startsAt, end: session.endsAt),
+            placeName: session.locationName,
+            placeAddress: session.locationAddress
+        )
+    }
+
+    private func peopleCard(_ page: SessionPage) -> some View {
+        SessionPeopleCard(
+            coachName: page.session.providerName,
+            coachLink: AppLink.provider(slug: page.session.providerSlug),
+            bookings: page.listedBookings.map { active in
+                var text = "Your booking"
+                if page.session.kind == "hitting",
+                   let player = page.family.first(where: { $0.id == active.playerId }),
+                   player.isJunior {
+                    text = "\(player.displayName)'s booking"
                 }
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .contentShape(Rectangle())
+                return SessionPeopleCard.BookingLine(id: active.id, text: text, status: Labels.shared.bookingStatus(active.status))
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("session.row.with")
-            if session.locationName != nil {
-                findRow(label: "Place", id: "place") { PlaceLink(name: session.locationName, address: session.locationAddress) }
-            }
+        )
+    }
+
+    private func priceRows(_ session: SessionView) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
             findRow(label: "Price", id: "price") { Text(VamoFormat.priceLabel(cents: session.priceCents, methods: session.methods)) }
             if session.priceCents > 0 {
                 Text(VamoFormat.policyLabel(windowHours: session.cancelWindowHours, lateFeePct: session.lateCancelFeePct, noShowPct: session.noShowFeePct))

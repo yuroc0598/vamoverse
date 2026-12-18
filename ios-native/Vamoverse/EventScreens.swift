@@ -71,7 +71,14 @@ struct EventScreen: View {
             List {
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(EventText.kind(e.kind)).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                        HStack(spacing: 6) {
+                            Image(systemName: EventKindTheme.icon(e.kind))
+                                .foregroundStyle(EventKindTheme.color(e.kind))
+                                .accessibilityHidden(true)
+                            Text(EventText.kind(e.kind)).foregroundStyle(EventKindTheme.color(e.kind))
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .accessibilityIdentifier("event.typeLine")
                         Text(e.title).font(.title2.bold())
                         HStack(spacing: 6) {
                             ForEach(page.hosts, id: \.self) { host in

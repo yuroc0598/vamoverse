@@ -574,7 +574,7 @@ export async function coachNav(db: Db, providerId: string, userId: string) {
   if (!row) throw fail.notFound('Coach')
   const unpaid = await notPaidPlayers(db, providerId)
   const keys: TabKey[] = ['calendar', ...(row.coaching ? ['lessons' as const] : []), ...(row.hitting ? ['hitting' as const] : []), ...(row.coaching || row.hosts ? ['events' as const] : []), 'money']
-  const add = [...(row.coaching ? ['lesson' as const] : []), ...(row.hitting ? ['hitting' as const] : []), ...(row.coaching ? ['camp' as const, 'tournament' as const] : [])]
+  const add = [...(row.coaching ? ['lesson' as const, 'group' as const] : []), ...(row.hitting ? ['hitting' as const] : []), ...(row.coaching ? ['camp' as const, 'tournament' as const] : [])]
   return {
     tabs: keys.map((key) => ({ key, label: COACH_TAB_LABELS[key], badge: key === 'money' && unpaid > 0 ? unpaid : null })),
     add: add.map((key) => ({ key, label: COACH_ADD_LABELS[key] })),
