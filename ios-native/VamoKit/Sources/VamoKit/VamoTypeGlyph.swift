@@ -25,15 +25,17 @@ public struct VamoTypeGlyph: View {
     }
 
     public var body: some View {
-        switch kind {
-        case .apps: stroked(apps)
-        case .user: stroked(user)
-        case .users: stroked(users)
-        case .ballTennis: stroked(ballTennis)
-        case .tent: stroked(tent)
-        case .trophy: stroked(trophy)
-        case .check: stroked(check)
-        case .chevronDown: stroked(chevronDown)
+        Group {
+            switch kind {
+            case .apps: stroked(apps)
+            case .user: stroked(user)
+            case .users: stroked(users)
+            case .ballTennis: stroked(ballTennis)
+            case .tent: stroked(tent)
+            case .trophy: stroked(trophy)
+            case .check: stroked(check)
+            case .chevronDown: stroked(chevronDown)
+            }
         }
         .accessibilityHidden(true)
     }
