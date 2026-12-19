@@ -106,20 +106,35 @@ extension CalendarTypeFilter {
         }
     }
 
-    var icon: String? {
+    /// Item-2 palette: mock VVTYPE inks (verified identical to `typeColor`)
+    /// exposed for the dropdown rows + filtered chip.
+    var ink: Color {
+        guard let key = kindKey else { return EP.ink }
+        return KindStyle.typeColor(key) ?? EP.ink
+    }
+
+    /// Item-2 palette: mock VVTYPE fills for the filtered chip.
+    var fill: Color {
         switch self {
-        case .all: nil
-        case .private: "tennis.racket"
-        case .group: "person.3.fill"
-        case .hitting: "tennisball.fill"
-        case .camp: "tent.fill"
-        case .tournament: "trophy.fill"
+        case .all: .clear
+        case .private: Color(hex: 0xE7F0FB)
+        case .group: Color(hex: 0xF0EAFA)
+        case .hitting: Color(hex: 0xFBF1DA)
+        case .camp: Color(hex: 0xDFF3F2)
+        case .tournament: Color(hex: 0xF7E8F6)
         }
     }
 
-    var color: Color {
-        guard let key = kindKey else { return EP.ink }
-        return KindStyle.typeColor(key) ?? EP.ink
+    /// Item-2: Tabler glyph per option (mock `vvSymbols`).
+    var typeGlyph: VamoTypeGlyphKind {
+        switch self {
+        case .all: .apps
+        case .private: .user
+        case .group: .users
+        case .hitting: .ballTennis
+        case .camp: .tent
+        case .tournament: .trophy
+        }
     }
 }
 

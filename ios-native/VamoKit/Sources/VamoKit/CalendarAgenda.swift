@@ -237,7 +237,7 @@ public struct CalendarAgendaScope: Sendable, Equatable {
 
 /// Build-72 item 5: List type filter (server kinds lesson|group|hitting|camp|tournament|booking;
 /// kindDetail private|semi_private|group|hitting on booking rows).
-public enum CalendarTypeFilter: String, Sendable, Equatable, CaseIterable {
+public enum CalendarTypeFilter: String, Sendable, Hashable, Equatable, CaseIterable {
     case all, `private`, group, hitting, camp, tournament
 
     public var label: String {
