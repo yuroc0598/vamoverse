@@ -685,4 +685,4 @@ export const SEEDED = `Seeded. Sign in at /login with the number and the passwor
   (415) 555-0106  Lee Park     plays but hasn't added a rating or level yet (the level step)
   (415) 555-0107  Ken Ito      parent of Kai and Ren
   (415) 555-0108  Nico Newbie  signed up but hasn't finished setup (the setup page)
-  (415) 555-0109  Olivia Martinez  Alex's past student (one lesson 12 days ago, nothing coming up)`
+  (415) 555-0109  Olivia Martinez  Alex's past student (one lesson 12 days ago)`

@@ -25,6 +25,23 @@ describe('onboarding', () => {
     expect(settings).toMatchObject({ slug: 'alex-rivera', offersCoaching: true, offersHitting: false, plan: 'free', cancelWindowHours: 24 })
   })
 
+  it('stores player goals, city once, and per-child interests; goals need plays', async () => {
+    const fresh = await makeUser('Priya New', { onboard: false })
+    await expect(as(fresh)('onboarding.complete', { displayName: 'Priya Shah', adult: true, playsTennis: false, goals: ['Get fit'], booksForKids: true, kids: [{ displayName: 'Avery Shah', birthYear: 2016, guardianConsent: true }] }))
+      .rejects.toMatchObject({ code: 'bad_request', details: { reason: 'goals_require_plays', field: 'goals' } })
+    const done = await as(fresh)('onboarding.complete', {
+      displayName: 'Priya Shah', adult: true, playsTennis: true, level: { ntrp: 3.5 },
+      goals: ['Get fit', 'Meet people to play with'], city: 'Fremont',
+      booksForKids: true,
+      kids: [{ displayName: 'Avery Shah', birthYear: 2016, guardianConsent: true, interests: ['lessons', 'camps'] }],
+    })
+    expect(done.next).toBe('return')
+    const me = await db.query<{ goals: string[] | null; city: string | null }>(`SELECT goals, city FROM users WHERE id = $1`, [fresh.userId])
+    expect(me[0]).toMatchObject({ goals: ['Get fit', 'Meet people to play with'], city: 'Fremont' })
+    const kid = await db.query<{ interests: string[] | null }>(`SELECT interests FROM players WHERE id = $1`, [done.kids[0].id])
+    expect(kid[0]).toMatchObject({ interests: ['lessons', 'camps'] })
+  })
+
   it('gives unique profile links to coaches with the same name', async () => {
     const a = await makeProvider('Sam Lee')
     const b = await makeProvider('Sam Lee')

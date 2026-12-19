@@ -14,6 +14,7 @@ import { ScrollToNow } from '@/components/calendar-day/scroll-to-now'
 import { visibleRange } from '@/lib/calendar-grid/model'
 import { LOOK } from '@/components/calendar-grid/look'
 import { DayStrip, Nav } from '@/components/calendar-day/date-nav'
+import { CollapseSecondary } from '@/components/calendar-day/collapse-controls'
 import { TypeFilterMenu } from '@/components/calendar-type-menu'
 import { agendaTitle, buildAgenda, isDashed } from '@/lib/calendar-agenda'
 import { dayModelOf, weekDatesOf, weekRangeOf } from '@/lib/calendar-days'
@@ -52,7 +53,7 @@ export function CalendarContent({ scope, mode, zone, date, hideToday = false, fr
   const shown = mode === 'list' ? items.filter((i) => typeMatch(i, type)) : items
   const typeButton = mode === 'list' && <TypeFilterMenu value={type} onChange={setType} />
   const chips = (scope.chips.length > 1 || mode === 'list') && (
-    <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
+    <div className="flex flex-wrap gap-2 max-md:gap-1.5" role="group" aria-label="Show">
       {scope.chips.length > 1 && scope.chips.map((c) => (
         <button key={c.key} type="button" aria-pressed={selected === c.key} onClick={() => { holdChip(scope.signature, c.key); setPicked({ signature: scope.signature, key: c.key }) }} className={epChip({ surface: 'green', selected: selected === c.key })}>
           {c.key !== 'all' && c.photoUrl != null ? <span className="flex items-center gap-1.5"><Avatar name={c.label} photoUrl={c.photoUrl} size={20} />{c.label}</span> : c.label}
@@ -65,7 +66,7 @@ export function CalendarContent({ scope, mode, zone, date, hideToday = false, fr
     : mode === 'week' ? <WeekNav scope={scope} date={date} hideToday={hideToday} />
       : mode === 'month' ? <MonthNav scope={scope} date={date} hideToday={hideToday} /> : null
   return (
-    <EmeraldPage title="Calendar" size="calendar" actions={frame.actions} controls={<>{frame.tabs}{chips}{nav}</>}>
+    <EmeraldPage title="Calendar" size="calendar" actions={frame.actions} controls={<><CollapseSecondary>{frame.tabs}{chips}</CollapseSecondary>{nav}</>}>
       <div className="space-y-4">
         {frame.above}
         {mode === 'list' && <Agenda scope={scope} items={shown} zone={zone} />}

@@ -1003,6 +1003,7 @@ function ruleLine(it) {
 }
 function refundLine(it) {
   const tag = payTag(S.pid, it), free = !isLate(it) || it.moved;
+  if (/waiting|report/i.test(tag || '')) return 'Sent \u00b7 waiting for confirmation. Nothing is refunded automatically, and nothing new is owed.';
   if (!free) return tag === 'Paid' ? `I don’t get the ${money(it.s.price)} back.` : `I’ll be charged ${money(it.s.price)}.`;
   if (tag === 'Paid') return `I get ${money(priceOf(it))} back on my card.`;
   if (tag === 'Prepaid') return free ? 'I get the prepaid lesson back.' : 'I lose the prepaid lesson.';
@@ -1015,7 +1016,7 @@ function showOnCalendar(pid, it, msg) { S.ov = null; S.stack = [rootOf('cal'), {
 
 SCR.entry = (c) => {
   const it = findItem(S.pid, c.id), teach = it.side === 'teach';
-  const body = it.cancelled ? ban(it.cancelled === 'moved' ? 'I moved to another time.' : it.cancelled === 'rain' ? `Cancelled · Rain. The day share is back on the Winter Camp order.` : `Cancelled. Everyone involved was told.${it.cancelNote ? ' ' + it.cancelNote : ''}`) + mapsRow(it.s.where) : teach ? teachBody(it) : playBody(it);
+  const body = it.cancelled ? ban(it.cancelled === 'moved' ? 'I moved to another time.' : it.cancelled === 'rain' ? `Cancelled · Rain. The day share is back on the Winter Camp order.` : `Cancelled. Everyone involved was told.${it.cancelNote ? ' ' + it.cancelNote : ''}`) + ((window.VVMoneyM&&window.VVMoneyM.sentPendingLine(it))||'') + mapsRow(it.s.where) : teach ? teachBody(it) : playBody(it);
   return { title: entryTitle(it), sub: `${dShort(it.date)} · ${tmr(it.start, it.end)}`, body, note: teach ? 'Coach side of a lesson: who’s booked and paid, then one-tap actions. Move and Cancel show who’s affected before I confirm.' : 'Player and parent side: when, where, coach, price and pay, then actions. Reschedule shows only before the free-cancel time ends; after that, Cancel shows the fee first.' };
 };
 
@@ -3297,7 +3298,7 @@ function bookSheet(pkey, what, when, sess, slot) {
 // Pay for something already on my calendar (a held spot, the camp, an unpaid lesson)
 function payItem(it) {
   const camp = it.s.kind === 'camp', its = camp ? ITEMS[S.pid].filter((x) => x.s.key === it.s.key && !x.cancelled) : [it];
-  const amount = camp ? 300 : it.s.price, first = COACHES[it.s.coach].first;
+  const amount = camp ? window.VVMoneyM.campDueFor(it) : it.s.price, first = COACHES[it.s.coach].first;
   const what = camp ? `${it.s.what} · ${it.kid || 'Noah and Leo'}` : `${it.s.what} with ${first}`;
   const todos = todosOf(S.pid).filter((n) => (n.btns || []).some(([, a]) => a === 'pay') && its.some((x) => x.id === n.item));
   paySheet({
@@ -3344,7 +3345,7 @@ SCR.money = () => {
     if (!it || i < 0) return;
     const a = sp.body.indexOf('<button class="mini ', i), z = sp.body.indexOf('</button>', a) + 9;
     if (a < 0 || a > sp.body.indexOf('</div></div>', i) + 12) return;
-    const rep = it.paidNow ? `<small style="color:#61686B">${esc(paidLine(it))}</small>` : mini(`Pay ${money(it.s.kind === 'camp' ? 300 : it.s.price)}`, () => payItem(it));
+    const rep = it.paidNow ? `<small style="color:#61686B">${esc(paidLine(it))}</small>` : mini(`Pay ${money(it.s.kind === 'camp' ? window.VVMoneyM.campDueFor(it) : it.s.price)}`, () => payItem(it));
     sp.body = sp.body.slice(0, a) + rep + sp.body.slice(z);
     if (it.paidNow) sp.body = sp.body.replace(`<b>${esc(title)}</b>`, `<b>${esc(title.replace(' · spot held until 4:35 PM', ''))}</b>`);
   });
@@ -3928,7 +3929,7 @@ SCR.entry=function(c){
 SCR.reviewCamp=({day})=>{
   const camp=SERKEY.camp, cancelled='2026-12-22', plan='2026-12-23';
   const cal=camp.dates.map(d=>row(dShort(d),d===cancelled?'Cancelled · Rain':d===plan?'9 AM–3 PM · Serves and point play':'9 AM–3 PM',()=>reviewEvent(d)));
-  const details=day ? `<div class="card">${kv('Day',dShort(day))}${kv('Status',day===cancelled?'Cancelled · Rain':'9 AM–3 PM')}${day===plan?kv('Day plan','Serves and point play. Bring water.'):''}${day===cancelled?kv('Refund','One day share per kid · back to the Winter Camp order')+kv('Policy','Rain days refund the day share · 2 × $225 packs = $450 pre-fee · due $300 (2 × $150)'):''}</div>${day===cancelled?btn('View order',()=>reviewMoney('d-camp'),'s'):''}` : '';
+  const details=day ? `<div class="card">${kv('Day',dShort(day))}${kv('Status',day===cancelled?'Cancelled · Rain':'9 AM–3 PM')}${day===plan?kv('Day plan','Serves and point play. Bring water.'):''}${day===cancelled?kv('Refund','One day share per kid · back to the Winter Camp order')+kv('Policy',(window.VVMoneyM?window.VVMoneyM.campPolicyLine():'')):''}</div>${day===cancelled?btn('View order',()=>reviewMoney('d-camp'),'s'):''}` : '';
   const enrolled=['a','d'].includes(S.pid);
   return {title:'Winter Junior Camp',sub:'Dec 21–23',body:`<div class="card">${kv('Coach','Alex Rivera')}${mapsFact('Place',FTC)}${kv('Time','9 AM–3 PM')}${kv('Price','$85 a day, or $225 for all 3')}${kv('Ages','8–14')}${S.pid==='d'?kv('Pay',orderStatus(orderForRow(ledger.d.find(r=>r[0]==='d-camp')),S.pid)):''}</div>`+details+sec('Days')+listOf(cal)+para('Bring a racquet, water and a snack.')+(enrolled?btn('Group chat',()=>openT(findT('camp')),'s'):btn('Sign up',()=>reviewPublicBookSheet('alex',camp.what,'Dec 21–23',SESS.find(x=>x.key==='camp')),'s')),
     note:'This is the same camp page opened from Find, Calendar or Chat; Chat can open directly to the affected day.'};
@@ -13536,6 +13537,7 @@ html[data-pb-look=after] body #stage #scroller .vv-pin-toggle svg{width:23px!imp
 html[data-pb-look=after] body #stage #scroller .clean-setting-link>svg[data-icon=childAdd]{overflow:visible;flex:none!important}
 </style><!-- VV BE1-Account patch (I): changes 2,8,19,20. Additive JS only; no app/prod/deploy. -->
 <script>
+
 // VV BE1-Account patch (I) — changes 2, 8, 19, 20. Additive only; existing shapes/handlers kept.
 const BE1 = { seq: 0 };
 function BE1_upcoming(pid) {
@@ -13545,7 +13547,6 @@ function BE1_itemLabel(it) {
   try { return `${it.s.short || it.s.what} · ${dShort(it.date)} ${tmr(it.start, it.end)}`; }
   catch { return it.id; }
 }
-function BE1_canShare() { try { return findLvl(P().name) !== 'none'; } catch { return true; } }
 // Change 2: unique empty account per sign-up. Empty profile: no kids, no bookings, own family array.
 function BE1_createAccount(name, number) {
   BE1.seq += 1;
@@ -13572,12 +13573,16 @@ setPerson = function (pid, mode) {
   try { if (typeof closeTopDrop === 'function') closeTopDrop(); } catch {}
   return BE1_personBase(pid, mode);
 };
-// Change 8: blocking-commitments check at confirm. DELETE with upcoming keeps the account.
+// Ruling (3): all 5 deletion blockers explained at confirmation. The confirm
+// rechecks; card charges in flight and hosted events have no mock state, so the
+// dialog says the app rechecks those two when you confirm.
+function BE1_owing(pid) { try { return (MONEY_PAY[pid] || []).slice(); } catch { return []; } }
+const BE1_BLOCKERS = 'Deleting is blocked while you have upcoming bookings (yours or your juniors’), lessons you teach, unpaid or failed charges, a card payment going through, or camps and tournaments you organize with sign-ups. The app rechecks all five when you confirm.';
 function r5DeleteConfirm() {
   if (r5Role().deleteText !== 'DELETE') { r5Role().deleteError = 'Type DELETE exactly to continue.'; return; }
-  const items = BE1_upcoming(S.pid);
-  if (items.length) {
-    r5Role().deleteError = `Resolve ${items.length} upcoming booking${items.length > 1 ? 's' : ''} first — your account stays.`;
+  const items = BE1_upcoming(S.pid), owed = BE1_owing(S.pid);
+  if (items.length || owed.length) {
+    r5Role().deleteError = (items.length ? `Resolve ${items.length} upcoming booking${items.length > 1 ? 's' : ''} first` : '') + (items.length && owed.length ? '; ' : '') + (owed.length ? `pay what’s left (${owed.length} open charge${owed.length > 1 ? 's' : ''})` : '') + ' — your account stays.';
     r5Role().deleteItems = items.map((x) => x.id);
     return;
   }
@@ -13587,13 +13592,13 @@ function r5DeleteConfirm() {
 function r7DeleteAlert() {
   r5Role().deleteText = '';
   r5Role().deleteError = '';
-  const items = BE1_upcoming(S.pid);
-  dialog(() => `<form class="r7-native-alert r7-delete-alert" role="alertdialog" aria-modal="true" aria-labelledby="r7-delete-title" onsubmit="event.preventDefault();r5DeleteConfirm();render()"><h3 id="r7-delete-title">Delete my account?</h3><p>This permanently deletes your profile and your juniors’ data.</p>${items.length ? `<div class="sec">Upcoming to resolve (${items.length})</div><div class="list">${items.slice(0, 8).map((it) => `<div class="row"><div class="m"><b>${esc(BE1_itemLabel(it))}</b></div></div>`).join('')}</div>${items.length > 8 ? para(`…and ${items.length - 8} more. Cancel these first.`) : para('Cancel these first — deleting keeps your account until then.')}` : ''}<div class="r7-alert-field"><label for="r5-delete">Type DELETE to continue</label><input id="r5-delete" value="${esc(r5Role().deleteText)}" oninput="r5Role().deleteText=this.value" autocomplete="off"><span class="r5-error" role="status">${esc(r5Role().deleteError)}</span></div><div class="r7-alert-actions"><button type="button" ${on(() => { S.ov = null; })}>Cancel</button><button type="submit" class="r7-danger">Delete account</button></div></form>`);
+  const items = BE1_upcoming(S.pid), owed = BE1_owing(S.pid);
+  dialog(() => `<form class="r7-native-alert r7-delete-alert" role="alertdialog" aria-modal="true" aria-labelledby="r7-delete-title" onsubmit="event.preventDefault();r5DeleteConfirm();render()"><h3 id="r7-delete-title">Delete my account?</h3><p>This permanently deletes your profile and your juniors’ data.</p><div class="sec">Before you delete</div>${para(BE1_BLOCKERS)}${items.length ? `<div class="sec">Upcoming to resolve (${items.length})</div><div class="list">${items.slice(0, 8).map((it) => `<div class="row"><div class="m"><b>${esc(BE1_itemLabel(it))}</b></div></div>`).join('')}</div>${items.length > 8 ? para(`…and ${items.length - 8} more. Cancel these first.`) : para('Cancel these first — deleting keeps your account until then.')}` : ''}${owed.length ? `<div class="sec">Open charges (${owed.length})</div><div class="list">${owed.map(([t, s]) => `<div class="row"><div class="m"><b>${esc(t)}</b><small>${esc(s)}</small></div></div>`).join('')}</div>` : ''}<div class="r7-alert-field"><label for="r5-delete">Type DELETE to continue</label><input id="r5-delete" value="${esc(r5Role().deleteText)}" oninput="r5Role().deleteText=this.value" autocomplete="off"><span class="r5-error" role="status">${esc(r5Role().deleteError)}</span></div><div class="r7-alert-actions"><button type="button" ${on(() => { S.ov = null; })}>Cancel</button><button type="submit" class="r7-danger">Delete account</button></div></form>`);
 }
 const BE1_cleanDelete = cleanDelete;
 cleanDelete = function () {
-  const items = BE1_upcoming(S.pid);
-  if (items.length) { toast(`Resolve ${items.length} upcoming booking${items.length > 1 ? 's' : ''} first — your account stays.`); return; }
+  const items = BE1_upcoming(S.pid), owed = BE1_owing(S.pid);
+  if (items.length || owed.length) { toast('Resolve what’s open first — your account stays. Details in Settings → Delete account.'); return; }
   BE1_cleanDelete();
 };
 // Change 19: fresh demo credential hints (live values, never stale) + simulated code already verified by r5Code.
@@ -13615,21 +13620,48 @@ SCR.r7PasswordCode = function (r) {
   if (typeof sp.body === 'string') sp.body += para(`Demo code ${r5Code} — no real SMS.`);
   return sp;
 };
-// Change 20: signed-in person's shareable page (Copy/Text/QR); visibility policy enforced.
-try { REVIEW_QR['davekim'] = REVIEW_QR['davekim'] || cleanQr['d']; } catch {}
-try { REVIEW_QR['mayachen'] = REVIEW_QR['mayachen'] || cleanQr['m']; } catch {}
+// Ruling (1): adult non-provider share via the eligible member link (/q/<code>),
+// which opens the signed-in adult profile route. QR, Copy link and Text invite
+// together on the first screen. No anonymous or junior pages.
+// Ruling (2): visibility none blocks discovery only — share is never gated on it.
+try { REVIEW_QR['mx7k2dav'] = REVIEW_QR['mx7k2dav'] || "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQgAAAEIAQAAAACLjVdSAAABjElEQVR4nO1ZQW7DMAwjB///y9xBlOwNA3qqIsxNgDRJeWAJm6JUCi+Or1eAD+IfIxbAuBMAEBAFar+dwrRNj1SCIQUtSOozhWmfHiAgQPRaEbXfjmH6AILH9UkeMxAUcp3wb0QPj0cRC2kgUJgpaW00i2kPAsoAol9nfj2FaQ+C+vngNXK8ncK0DUGfcJ1lbB243Axi2oSg6KVx+CghQtflj6/IGzqSKVTx7L714WSufKhIVupMYdqIUDhI1NqyUufVUUzfjliADiPN/ZLd3HV6eH1AjB3iRSGAV9aXtAwBzIsNJQQaw7Sz3savV8YzCaTLzCimTYiwUVZaTVflff3+ijgGQttPCeydM4VpX32JfoU1CeIeHF7nHxQo6kinO7NrFNP2/tbdbXzK++jCeXJmrxiPUd40CkHGMG3Toybp7mV4dDTX+YfrLc/5aeQPx7NZTN+OWPtWRzZVjYPGMG3Xw9m0fNU3U5g26lHzdXlaFseN84+1/4DKQVAGVI8BpjBtzx+P8vggZiK+AQK9qyKIIFMIAAAAAElFTkSuQmCC"; } catch {}
+try { REVIEW_QR['mx4q9may'] = REVIEW_QR['mx4q9may'] || "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQgAAAEIAQAAAACLjVdSAAABgElEQVR4nO2ZwY6EMAxDnxH//8veQxLoaFea04RoO4CEaH2wosROisyb63gH+CL+MQJXgrhetq8v7ClMexBnRUKAZWFFjGp1CtO+eCAwWDIRCeFaHcO0HSEj8vGfiB4eUxBRK5EbT/J4FHHCIp6yDAjdkjqFab+/vN61PYVpD0J3cYjIDuR1eQrTvvzI2nB8uFZjY7P8OGCJhpTmIij3HcW0CRERQJETwsiOkAxj+mlENB3ptuW1qqggj2HahzD21XncLZkltsuPg1UsBCiqRmC03fySNkK6TE63tbOfv2SjERKqko1qQfbT0+NSDKWwontlGNMehIWdTqtlK51nENMeRM35wmW+VTNb9mPmxV9sEadk45g2IM7UVGenLq5K0SymD8y3pMNcb9itPz25JcM1w0iVNNv57e/z9bxi7N9ufnk5Xy/piAzB8nb5sSBKQ+06BPF+/19WRP6DURx+YG/Yjy3n6/fcUkWzqZ5ec4sRQukzw5i29x+P8vgiZiJ+AM70ydv21W4+AAAAAElFTkSuQmCC"; } catch {}
+// Ruling (2): visibility none blocks discovery only — share is never gated on it.
+// Kept as a helper because onboarding patches call it; always true.
+function BE1_canShare() { return true; }
+const BE1_MEMBER = { d: 'mx7k2dav', m: 'mx4q9may' };
+function BE1_isJunior(name) { try { return !!kidParentOf(name); } catch { return false; } }
+function BE1_memberKey() { try { return BE1_isJunior(P().name) ? null : (BE1_MEMBER[S.pid] || null); } catch { return null; } }
+function BE1_memberLink() { const k = BE1_memberKey(); return k ? `https://vamoverse.example/q/${k}` : null; }
 function reviewShareKey() {
   const base = ({ a: 'alex-rivera', s: 'sam-okafor', nc: 'nina-alvarez' })[S.pid];
   if (base) return base;
-  if (S.pid === 'd') return 'davekim';
-  if (S.pid === 'm') return 'mayachen';
-  return null;
+  return BE1_memberKey();
 }
 function cleanOpenShare() { manageGo('invite2'); }
+const BE1_headerCopyLink = headerCopyLink;
+function headerCopyLink() {
+  if (S.pid === 'd' || S.pid === 'm') {
+    const link = BE1_memberLink();
+    if (!link) { toast('Sharing is for adults with a signed-in profile.'); return; }
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(link).then(() => { toast('Link copied.'); render(); }, () => push({ s: 'invite2' }));
+    else push({ s: 'invite2' });
+    return;
+  }
+  BE1_headerCopyLink();
+}
 const BE1_invite2 = SCR.invite2;
 SCR.invite2 = function () {
-  if (!reviewShareKey()) return { title: 'Share my page', body: para('I need to set up my public page first.') };
-  if (!BE1_canShare()) return { title: 'Share my page', body: para('My page is hidden by my visibility setting. Nothing to share until I change “Who can find me”.') };
+  if (S.pid === 'd' || S.pid === 'm') {
+    const link = BE1_memberLink(), k = BE1_memberKey();
+    if (!link || !k) return { title: 'Share my page', body: para('Sharing is for adults with a signed-in profile. Junior profiles can’t be shared.') };
+    const text = () => { S.form.reviewPhone = ''; sheet(() => `<h3>Text invite</h3><div class="p">Invite link: ${link}</div><div class="fld"><label for="share-phone">Phone</label><input id="share-phone" type="tel" inputmode="tel" placeholder="Phone number" value="${esc(S.form.reviewPhone)}" oninput="S.form.reviewPhone=this.value"></div>${btn('Send', () => { if (S.form.reviewPhone.replace(/\D/g, '').length < 10) return keepToast('Enter a phone number.'); reviewShared.add(k); toast('Invite sent in the tour only.'); })}`); };
+    const copy = () => {
+      const fallback = () => { const input = document.querySelector('#share-link'); if (!input) return; input.focus(); input.select(); if (document.execCommand('copy')) { toast('Link copied.'); render(); } else { keepToast('Link selected. Copy it from the field.'); render(); requestAnimationFrame(() => document.querySelector('#share-link')?.select()); } };
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(link).then(() => { toast('Link copied.'); render(); }, fallback); else fallback();
+    };
+    return { title: 'Share my page', body: `<div class="card" style="align-items:center"><img width="150" height="150" src="${REVIEW_QR[k]}" alt="QR code for my member link"><input id="share-link" aria-label="Member link" readonly value="${esc(link)}" style="width:100%;text-align:center;border:0"></div>${btn('Copy link', copy, 's')}${btn('Text invite', text)}${para('Opens my profile for signed-in adults (sign-in required).')}${reviewShared.has(k) ? sec('Not joined yet') + para('One text invite sent.') : ''}`, note: 'My member link’s QR, link and text invite together. Texting is simulated in this demo.' };
+  }
   return BE1_invite2();
 };
 
@@ -13920,6 +13952,55 @@ window.VV62 = window.VV62 || {};
     };
   }
 })();
+</script>
+<script>
+/* VV-MONEY-M9 (rebased): CTO rulings on the BE1-zone base. (4) sent-claim
+   pending trace; (5) camp figures derived from configured terms. Adds only
+   four functions; touches no existing definition. Lexical bindings only. */
+window.VVMoneyM = window.VVMoneyM || {};
+(function(){
+"use strict";
+const VV = window.VVMoneyM;
+VV.usedByBooking = VV.usedByBooking || {};
+VV.reversedByBooking = VV.reversedByBooking || {};
+VV.campReviewFlags = VV.campReviewFlags || {};
+if(!VV.winterCampTerms) VV.winterCampTerms = function(){
+  const packPerKid = 225;
+  const camp = (typeof SERKEY !== 'undefined' && SERKEY.camp) ? SERKEY.camp : null;
+  const days = (camp && camp.dates) ? camp.dates.length : 0;
+  const kids = (typeof kidsOf === 'function' && typeof PEOPLE !== 'undefined' && PEOPLE.d) ? kidsOf(PEOPLE.d.name) : [];
+  const share = days > 0 ? packPerKid / days : 0;
+  return { packPerKid: packPerKid, days: days, kids: kids.length,
+           preFee: packPerKid * kids.length,
+           due: kids.length * (packPerKid - share) };
+};
+if(!VV.campPolicyLine) VV.campPolicyLine = function(){
+  const t = VV.winterCampTerms();
+  const perKidDue = t.kids > 0 ? t.due / t.kids : 0;
+  return 'Rain days refund the day share · ' + t.kids + ' × $' + t.packPerKid +
+    ' packs = $' + t.preFee + ' pre-fee · due $' + t.due + ' (' + t.kids + ' × $' + perKidDue + ')';
+};
+if(!VV.campDueFor) VV.campDueFor = function(it){
+  try{
+    const o = (typeof itemOrder === 'function' && it) ? itemOrder(it) : null;
+    if(o && typeof o.amount === 'number' && o.amount > 0) return o.amount;
+  }catch(e){}
+  try{ return VV.winterCampTerms().due; }catch(e){ return 0; }
+};
+if(!VV.sentPendingLine) VV.sentPendingLine = function(it){
+  try{
+    if(!it || !it.cancelled) return '';
+    const rows = ledgerEntries().filter(r => r[5] === it.id && ledgerState(r) !== 'paid');
+    const waiting = rows.filter(r => /waiting/i.test(ledgerLabel(r)));
+    if(!waiting.length) return '';
+    const r = waiting[0];
+    return para('Sent ' + money(Math.abs(r[1])) + ' · waiting for ' + r[2] +
+      '. Nothing is refunded automatically.', true) +
+      mini('View payment', () => push({ s: 'money', focusPayment: r[0] }), 's');
+  }catch(e){ return ''; }
+};
+})();
+
 </script>
 </body></html>
 <script>

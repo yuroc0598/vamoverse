@@ -14,8 +14,11 @@ async function world() {
   await connectPayouts(coach)
   await verifySafety(coach)
   await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
-  const clinic = async (day: number, title: string) => (await makeSeries(coach, { title, capacity: 4, methods: ['venmo'], priceCents: 4000, startDate: daysFromToday(day), startTime: '09:00', repeatWeekdays: null })).sessionIds[0]
+  // Change 11: private 1:1 dates (family group moves are coach-only now).
+  const clinic = async (day: number, title: string) => (await makeSeries(coach, { title, kind: 'private', capacity: 1, methods: ['venmo'], priceCents: 4000, startDate: daysFromToday(day), startTime: '09:00', repeatWeekdays: null })).sessionIds[0]
   const [a, b, c] = [await clinic(5, 'A clinic'), await clinic(6, 'B clinic'), await clinic(7, 'C clinic')]
+  // Change 11: same class identity — all three dates belong to one offering.
+  await db.query(`UPDATE sessions SET offering_id = (SELECT offering_id FROM sessions WHERE id = $1) WHERE id = ANY($2)`, [a, [b, c]])
   const maya = await makeUser('Maya Chen')
   const bookingId = (await as(maya)('bookings.create', { sessionId: a, method: 'venmo' })).booking.id
   return { coach, maya, a, b, c, bookingId }

@@ -147,7 +147,7 @@ export async function searchPlayers(db: Db, actor: Actor, query: string, options
      FROM users u LEFT JOIN providers pr ON pr.user_id = u.id LEFT JOIN players pl ON pl.user_id = u.id
      CROSS JOIN LATERAL (SELECT CASE WHEN pr.id IS NOT NULL THEN COALESCE(pr.home_area, u.city) ELSE u.city END AS city, COALESCE(u.city, pr.home_area) AS home) place
      LEFT JOIN near ON near.key = ${CITY_KEY_SQL('place.home')}
-     WHERE u.id <> $1 AND u.onboarded_at IS NOT NULL AND u.deleted_at IS NULL
+     WHERE u.onboarded_at IS NOT NULL AND u.deleted_at IS NULL
        AND (NOT $14::boolean OR u.adult_confirmed_at IS NOT NULL)
        AND (CASE WHEN $17::text IS NOT NULL THEN lower(u.email) = $17
          WHEN $2::text IS NOT NULL OR $15::text IS NOT NULL

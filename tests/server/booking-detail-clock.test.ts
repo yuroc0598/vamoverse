@@ -37,6 +37,8 @@ async function world() {
   const b = await makeSeries(coach, { title: 'Private B', kind: 'private', capacity: 1, audience: 'all', methods: ['cash'], priceCents: 9000, startTime: '19:30' })
   const aid = (a.sessionIds as string[])[0]
   const bid = (b.sessionIds as string[])[0]
+  // Change 11: same class identity — both dates belong to one offering.
+  await db.query(`UPDATE sessions SET offering_id = (SELECT offering_id FROM sessions WHERE id = $1) WHERE id = $2`, [aid, bid])
   await db.query(`UPDATE sessions SET starts_at = '2026-12-04 09:00:00-08', ends_at = '2026-12-04 10:00:00-08' WHERE id = $1`, [aid])
   await db.query(`UPDATE sessions SET starts_at = '2026-12-05 11:00:00-08', ends_at = '2026-12-05 12:00:00-08' WHERE id = $1`, [bid])
   const made = await as(maya)('bookings.create', { sessionId: aid, method: 'cash' }) as unknown as { booking: { id: string } }

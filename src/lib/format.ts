@@ -1182,6 +1182,8 @@ export const PICK_TIME_COPY = {
   done: 'Moved to {when}. {coach} has been told.',
   coachTitle: '{name} moved to {when}',
   coachBody: 'From {title}, {when}.',
+  groupCoachOnly: 'Only the coach can move a group lesson. Message {coach} to find another time.',
+  wrongClass: 'That time is a different class. Pick another {title} time.',
 } as const
 
 export const MOVE_COPY = {
@@ -2354,6 +2356,7 @@ export const ACCOUNT_COPY = {
   savingPassword: 'Changing…',
   passwordChanged: 'Password changed. You’ve been signed out on your other devices.',
   deleteConfirm: 'This permanently deletes your account and your juniors’ data.',
+  deleteConfirmBare: 'This permanently deletes your account.',
 } as const
 
 export const CANT_MAKE_IT_COPY = {

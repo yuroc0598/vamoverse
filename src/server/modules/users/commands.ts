@@ -10,7 +10,7 @@ import { AppError, fail } from '../../errors'
 import { personName } from '../../schemas'
 import { createProvider } from '../providers/profile'
 import { deleteAccount, getAccount, loadActor, normalizeAboutMe, setEmail, setShowNameInNewGroups, type Actor } from './accounts'
-import { addJunior, addJuniorInput, insertJunior, removeJunior } from './guardians'
+import { addJunior, addJuniorInput, insertJunior, juniorInterests, removeJunior } from './guardians'
 import { ERROR_REASONS, JUNIOR_TIERS, ME_TABS_COPY, TIERS, TIER_LABELS } from '@/lib/format'
 import { requireManagedPlayer, getPlayer, levelInput, listFamily, playerUpdateInput, renamePlayer, resolveLevel, updatePlayer, type LevelInput } from './players'
 import { mintSignOutProof, redeemSignOutProof } from '../../auth/sign-out-proofs'
@@ -176,8 +176,10 @@ export const userCommands = {
       adult: z.boolean(),
       playsTennis: z.boolean(),
       level: levelInput.optional(),
+      goals: z.array(z.enum(['Compete in tournaments', 'Join a team', 'Get fit', 'Meet people to play with'])).max(4).default([]),
+      city: z.string().trim().max(80).transform((v) => v || null).nullable().optional(),
       booksForKids: z.boolean().default(false),
-      kids: z.array(addJuniorInput.omit({ guardianConsent: true }).extend({ guardianConsent: z.boolean() })).max(8).default([]),
+      kids: z.array(addJuniorInput.omit({ guardianConsent: true }).extend({ guardianConsent: z.boolean(), interests: z.array(juniorInterests).max(6).default([]) })).max(8).default([]),
       offersCoaching: z.boolean().default(false),
       offersHitting: z.boolean().default(false),
     }),
@@ -188,6 +190,7 @@ export const userCommands = {
         throw fail.badRequest(ERROR_REASONS.nothing_picked, { reason: 'nothing_picked', field: 'picks' })
       }
       if (input.playsTennis && !input.level) throw fail.badRequest(ERROR_REASONS.rating_or_tier_missing, { reason: 'level_required', field: 'level' })
+      if (input.goals.length && !input.playsTennis) throw fail.badRequest('Pick “I play” to add goals.', { reason: 'goals_require_plays', field: 'goals' })
       const kids = input.booksForKids ? input.kids : []
       if (input.booksForKids && !kids.length) throw fail.badRequest(ERROR_REASONS.kids_required, { reason: 'kids_required', field: 'kids' })
       kids.forEach((kid, i) => {
@@ -202,7 +205,7 @@ export const userCommands = {
           if (error instanceof AppError) throw fail.badRequest(error.message, { ...(error.details as object), field: 'level' })
           throw error
         }
-        await t.query(`UPDATE users SET adult_confirmed_at = now(), display_name = $2, updated_at = now() WHERE id = $1`, [actor.userId, input.displayName])
+        await t.query(`UPDATE users SET adult_confirmed_at = now(), display_name = $2, goals = $3, city = COALESCE($4, city), updated_at = now() WHERE id = $1`, [actor.userId, input.displayName, input.goals, input.city ?? null])
         await renamePlayer(t, actor.playerId, input.displayName)
         if (input.username) await setUsername(t, actor.userId, input.username)
         else await claimUsername(t, actor.userId, input.displayName)

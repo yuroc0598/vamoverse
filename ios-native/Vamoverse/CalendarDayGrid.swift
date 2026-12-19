@@ -38,6 +38,8 @@ private enum GridConstants {
     static let weekHourHeight: CGFloat = 34
     static let avatarSize: CGFloat = 24
     static let avatarGap: CGFloat = 5
+    /// Small-phone (SE, 375pt) timeline: entry cards compact like the week grid.
+    static let compactWidth: CGFloat = 375
 }
 
 enum GridInk {
@@ -319,7 +321,7 @@ struct DayGridCanvas: View {
                 ZStack(alignment: .topLeading) {
                     hourRows
                     slotButtons(width: outer.size.width)
-                    entryBlocks(width: outer.size.width)
+                    entryBlocks(width: outer.size.width, compact: outer.size.width <= GridConstants.compactWidth)
                     if let nowTop = nowLineTop {
                         Rectangle().fill(EP.sage).frame(height: 2)
                             .padding(.leading, GridConstants.dayGutter)
@@ -396,12 +398,12 @@ struct DayGridCanvas: View {
         }
     }
 
-    private func entryBlocks(width: CGFloat) -> some View {
+    private func entryBlocks(width: CGFloat, compact: Bool) -> some View {
         let contentWidth = max(0, width - GridConstants.dayGutter - 8)
         return ForEach(layout.entries.filter { coachScope.keeps(kind: $0.kind, item: item($0.sourceId)) && GridLiveness.isLive(kind: $0.kind, start: $0.start, end: $0.end, timeZoneId: model.timezone, now: Business.now()) }) { entry in
             let frame = metrics.frame(for: entry)
             let columnWidth = contentWidth / CGFloat(max(1, entry.columnCount))
-            GridEntryView(entry: entry, item: item(entry.sourceId), timeZoneId: model.timezone, tappableAvailable: tappableAvailable, highlighted: highlighted, compact: false,
+            GridEntryView(entry: entry, item: item(entry.sourceId), timeZoneId: model.timezone, tappableAvailable: tappableAvailable, highlighted: highlighted, compact: compact,
                           focusedTarget: focusedTarget, onAvailableTap: onAvailableTap, onOpenSession: onOpenSession)
                 .frame(width: max(0, columnWidth - 3), height: max(0, frame.height - 2), alignment: .topLeading)
                 .offset(x: GridConstants.dayGutter + 4 + columnWidth * CGFloat(entry.column), y: frame.top + 1)

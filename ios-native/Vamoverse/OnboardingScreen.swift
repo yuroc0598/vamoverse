@@ -35,18 +35,22 @@ private func copy(_ key: String, _ values: [String: String], _ fallback: String)
     Labels.shared.onboardingCopy(key, values, fallback: fallback)
 }
 
+private let onboardingGoals = ["Compete in tournaments", "Join a team", "Get fit", "Meet people to play with"]
+private let onboardingInterests = ["lessons", "groups", "hiring a paid hitter", "casual practice", "camps", "tournaments"]
+
 private struct KidDraft: Identifiable, Equatable {
     let id = UUID()
     var name = ""
     var birthDate: Date?
     var level = LevelDraft()
     var consent = false
+    var interests: [String] = []
 
     static let defaultBirthDate = Calendar.current.date(byAdding: .year, value: -10, to: .now) ?? .now
 
     var input: SetupKidInput {
         SetupKidInput(displayName: name.trimmingCharacters(in: .whitespaces), birthDate: birthDate.map(Self.format) ?? "",
-                      level: level.input.isEmpty ? nil : level.input, guardianConsent: consent)
+                      level: level.input.isEmpty ? nil : level.input, guardianConsent: consent, interests: interests)
     }
 
     static func format(_ date: Date) -> String {
@@ -60,11 +64,13 @@ struct OnboardingScreen: View {
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
     @State private var name = ""
+    @State private var city = ""
     @State private var username = ""
     @State private var usernameEdited = false
     @State private var adult = false
     @State private var plays = false
     @State private var level = LevelDraft()
+    @State private var goals: [String] = []
     @State private var parent = false
     @State private var kids: [KidDraft] = []
     @State private var coaching = false
@@ -86,6 +92,15 @@ struct OnboardingScreen: View {
                     Text(copy("nameLabel", "Your name"))
                 } }
                 .id("displayName")
+                Section {
+                    KeypadField(label: copy("cityLabel", "City"), placeholder: copy("cityLabel", "City"), text: $city, alignment: .natural,
+                                keyboard: .default, capitalization: .words, identifier: "setup.city")
+                        .frame(minHeight: 44)
+                } header: { SageCopy {
+                    Text(copy("cityLabel", "City"))
+                } } footer: { SageCopy {
+                    Text(copy("cityHint", "Once, for finding nearby lessons and players."))
+                } }
                 Section {
                     HStack(spacing: 4) {
                         Text("@").foregroundStyle(SagePaint.secondaryText)
@@ -109,6 +124,12 @@ struct OnboardingScreen: View {
                     box(copy("plays", "I play"), copy("playsHint", "Add your rating, or pick a level if you don’t have one."), $plays, id: "setup.plays")
                     if plays { LevelFields(draft: $level, tiers: tiers) }
                     fieldError("level")
+                    if plays {
+                        ForEach(onboardingGoals, id: \.self) { goal in
+                            pick(goal, isOn: goals.contains(goal), id: "setup.goal.\(goal)") { goals = toggled(goals, goal) }
+                        }
+                        fieldError("goals")
+                    }
                     box(copy("kids", "I book for my kids"), copy("kidsHint", "Add each child now. You can add more later."), $parent, id: "setup.kids")
                     box(copy("coach", "I coach"), copy("coachHint", "Run lessons, get paid, manage your students"), $coaching, id: "setup.coach")
                     box(copy("hitting", "I offer paid hitting"), copy("hittingHint", "Offer hitting sessions by the hour"), $hitting, id: "setup.hitting")
@@ -188,6 +209,11 @@ struct OnboardingScreen: View {
             fieldError("kids.\(index).birthDate")
             LevelFields(draft: kid.level, tiers: juniorTiers.isEmpty ? tiers : juniorTiers, idPrefix: "setup.kid.\(index).")
             fieldError("kids.\(index).level")
+            ForEach(onboardingInterests, id: \.self) { interest in
+                pick(interest, isOn: kid.wrappedValue.interests.contains(interest), id: "setup.kid.\(index).interest.\(interest)") {
+                    kid.wrappedValue.interests = toggled(kid.wrappedValue.interests, interest)
+                }
+            }
             let childName = kid.wrappedValue.name.trimmingCharacters(in: .whitespaces)
             Toggle(copy("kidConsent", ["name": childName.isEmpty ? copy("thisChild", "this child") : childName],
                         "I’m \(childName.isEmpty ? "this child" : childName)’s parent or legal guardian"), isOn: kid.consent)
@@ -214,6 +240,24 @@ struct OnboardingScreen: View {
         }
     }
 
+    private func toggled(_ list: [String], _ value: String) -> [String] {
+        list.contains(value) ? list.filter { $0 != value } : list + [value]
+    }
+
+    private func pick(_ title: String, isOn: Bool, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 0) {
+                Text(title)
+                Spacer(minLength: 8)
+                Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(isOn ? EP.green : SagePaint.secondaryText)
+                    .font(.title3)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
+    }
+
     private func box(_ title: String, _ hint: String, _ isOn: Binding<Bool>, id: String) -> some View {
         Toggle(isOn: isOn) {
             VStack(alignment: .leading, spacing: 2) {
@@ -229,7 +273,9 @@ struct OnboardingScreen: View {
         saving = true
         error = nil
         let handle = username.trimmingCharacters(in: .whitespaces)
+        let cityTrimmed = city.trimmingCharacters(in: .whitespaces)
         let input = OnboardingInput(displayName: name.trimmingCharacters(in: .whitespaces), username: handle.isEmpty ? nil : handle, adult: adult, playsTennis: plays, level: plays ? level.input : nil,
+                                    goals: plays ? goals : [], city: cityTrimmed.isEmpty ? nil : cityTrimmed,
                                     booksForKids: parent, kids: parent ? kids.map(\.input) : [], offersCoaching: coaching, offersHitting: hitting)
         endEditingThen {
             Task {
@@ -238,6 +284,7 @@ struct OnboardingScreen: View {
                     let done = try await session.api.run(.onboardingComplete, input)
                     if navigator.resume != nil, !done.kids.isEmpty { navigator.resume?.playerIds = done.kids.map(\.id) }
                     if done.next == "business" { navigator.pending = .business(welcome: true) }
+                    else if plays || parent { navigator.pending = .find }
                     await session.reload()
                 } catch {
                     self.error = error

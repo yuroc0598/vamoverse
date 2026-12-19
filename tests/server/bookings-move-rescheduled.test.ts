@@ -12,9 +12,14 @@ async function world() {
   await verifySafety(coach)
   await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
   const maya = await makeUser('Maya Chen')
-  const a = await makeSeries(coach, { title: 'Private A', kind: 'private', capacity: 1, audience: 'all', methods: ['cash'], priceCents: 9000, startTime: '18:00' })
-  const b = await makeSeries(coach, { title: 'Private B', kind: 'private', capacity: 1, audience: 'all', methods: ['cash'], priceCents: 9000, startTime: '19:30' })
-  return { coach, maya, a: (a.sessionIds as string[])[0], b: (b.sessionIds as string[])[0] }
+  const a = await makeSeries(coach, { title: 'Private A', kind: 'private', capacity: 1, audience: 'all', methods: ['cash'], priceCents: 9000, startTime: '18:00', repeatWeekdays: [3, 4] })
+  // Change 11: same class identity — the self-move target is a second date of
+  // the SAME offering. A second offering (different class) stays to pin the
+  // wrong-class refusal.
+  const b = a
+  const other = await makeSeries(coach, { title: 'Private B', kind: 'private', capacity: 1, audience: 'all', methods: ['cash'], priceCents: 9000, startTime: '19:30' })
+  const aIds = a.sessionIds as string[]
+  return { coach, maya, a: aIds[0], b: aIds[1], other: (other.sessionIds as string[])[0] }
 }
 
 const dayText = async (sessionId: string) => {
@@ -45,5 +50,12 @@ describe('rescheduledFrom/By', () => {
     const d = await detail(maya, made.booking.id)
     expect(d.rescheduledBy).toBe('coach')
     expect(typeof d.rescheduledFrom).toBe('string')
+  })
+
+  it('cross-class self-move is refused with the wrong-class reason', async () => {
+    const { maya, a, other } = await world()
+    const made = await as(maya)('bookings.create', { sessionId: a, method: 'cash' }) as unknown as { booking: { id: string } }
+    const err = await as(maya)('bookings.move', { bookingId: made.booking.id, sessionId: other }).then(() => null, (e) => e as { status: number; code: string; details: { reason: string } })
+    expect(err).toMatchObject({ status: 409, code: 'conflict', details: { reason: 'wrong_class' } })
   })
 })

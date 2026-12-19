@@ -37,11 +37,11 @@ async function canSee(db: Db, session: SessionView, userId: string): Promise<boo
 async function openTimes(db: Db, booking: Booking, from: SessionView, player: Player | null, onlyId?: string): Promise<SessionView[]> {
   const rows = await db.query<SessionView>(
     `${SESSION_SELECT} WHERE s.provider_id = $1 AND o.kind = $2 AND s.status = 'scheduled' AND s.id <> $3 AND s.price_cents = $4
-       AND s.starts_at > $9::timestamptz AND s.starts_at < $9::timestamptz + make_interval(days => $5) AND ($6::text IS NULL OR s.id = $6)
+       AND s.offering_id = $10 AND s.starts_at > $9::timestamptz AND s.starts_at < $9::timestamptz + make_interval(days => $5) AND ($6::text IS NULL OR s.id = $6)
        AND NOT EXISTS (SELECT 1 FROM bookings x WHERE x.session_id = s.id AND x.status IN ${SEAT_SQL}
          AND ((x.player_id IS NOT NULL AND x.player_id = $7) OR (x.player_id IS NULL AND x.booked_by_user_id = $8)))
      ORDER BY s.starts_at, s.id LIMIT 200`,
-    [booking.providerId, from.kind, from.id, booking.priceCents, LOOK_AHEAD_DAYS, onlyId ?? null, booking.playerId, booking.bookedByUserId, businessNow()])
+    [booking.providerId, from.kind, from.id, booking.priceCents, LOOK_AHEAD_DAYS, onlyId ?? null, booking.playerId, booking.bookedByUserId, businessNow(), from.offeringId])
   const busy = await coachBusy(db, booking)
   const out: SessionView[] = []
   for (const s of rows) {
@@ -141,6 +141,12 @@ export async function moveToTime(t: Db, bookingId: string, sessionId: string): P
   const from = locked.get(booking.sessionId)
   const to = locked.get(sessionId)
   if (!from || !to) throw fail.conflict(PICK_TIME_COPY.gone, { reason: 'time_unavailable' })
+  // Change 11: group moves are coach-only (families ask the coach; the coach
+  // moves the session). 1:1 self-moves stay on this path.
+  if (from.kind === 'group') throw fail.forbidden(PICK_TIME_COPY.groupCoachOnly.replace('{coach}', firstName(from.providerName)), { reason: 'group_coach_only' })
+  // Change 11: same class identity — the target must be another date of the
+  // same offering (no JD→JMP jumps).
+  if (to.offeringId !== booking.offeringId) throw fail.conflict(PICK_TIME_COPY.wrongClass.replace('{title}', from.title), { reason: 'wrong_class' })
   if (booking.status !== 'confirmed') throw fail.conflict(PICK_TIME_COPY.notBooked, { reason: 'not_booked' })
   if (tooLate(booking, from)) throw fail.conflict(PICK_TIME_COPY.tooLate.replace('{coach}', firstName(from.providerName)), { reason: 'past_deadline' })
   const player = booking.playerId ? await getPlayer(t, booking.playerId) : null
