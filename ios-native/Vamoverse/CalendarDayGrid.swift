@@ -38,8 +38,9 @@ private enum GridConstants {
     static let weekHourHeight: CGFloat = 34
     static let avatarSize: CGFloat = 24
     static let avatarGap: CGFloat = 5
-    /// Small-phone (SE, 375pt) timeline: entry cards compact like the week grid.
-    static let compactWidth: CGFloat = 375
+    /// Item-23: day-timeline scroll offset past two hour rows collapses
+    /// secondary header controls (week strip, status line).
+    static let collapseOffset: CGFloat = 132
 }
 
 enum GridInk {
@@ -305,6 +306,9 @@ struct DayGridCanvas: View {
     let onAvailableTap: (GridTarget) -> Void
     var onOpenSession: ((CalendarItem) -> Void)? = nil
     let onDismissMenu: () -> Void
+    /// Item-23: reports timeline scroll offset so the screen can collapse
+    /// secondary header controls on deep scroll (timeline space gain).
+    var onOffsetChange: ((CGFloat) -> Void)? = nil
 
     @State private var viewport = GridViewport()
     @State private var anchoredDay: Date?
@@ -321,7 +325,7 @@ struct DayGridCanvas: View {
                 ZStack(alignment: .topLeading) {
                     hourRows
                     slotButtons(width: outer.size.width)
-                    entryBlocks(width: outer.size.width, compact: outer.size.width <= GridConstants.compactWidth)
+                    entryBlocks(width: outer.size.width)
                     if let nowTop = nowLineTop {
                         Rectangle().fill(EP.sage).frame(height: 2)
                             .padding(.leading, GridConstants.dayGutter)
@@ -346,7 +350,7 @@ struct DayGridCanvas: View {
                 if !empty { anchoredDay = nil; anchorOnce(reader) }
             }
             }
-            .onPreferenceChange(GridOffsetKey.self) { viewport.offset = $0 }
+            .onPreferenceChange(GridOffsetKey.self) { viewport.offset = $0; onOffsetChange?($0) }
             .onChange(of: outer.size.height, initial: true) { _, height in viewport.height = height }
         }
         .accessibilityIdentifier("calendar.dayGrid")
@@ -398,12 +402,12 @@ struct DayGridCanvas: View {
         }
     }
 
-    private func entryBlocks(width: CGFloat, compact: Bool) -> some View {
+    private func entryBlocks(width: CGFloat) -> some View {
         let contentWidth = max(0, width - GridConstants.dayGutter - 8)
         return ForEach(layout.entries.filter { coachScope.keeps(kind: $0.kind, item: item($0.sourceId)) && GridLiveness.isLive(kind: $0.kind, start: $0.start, end: $0.end, timeZoneId: model.timezone, now: Business.now()) }) { entry in
             let frame = metrics.frame(for: entry)
             let columnWidth = contentWidth / CGFloat(max(1, entry.columnCount))
-            GridEntryView(entry: entry, item: item(entry.sourceId), timeZoneId: model.timezone, tappableAvailable: tappableAvailable, highlighted: highlighted, compact: compact,
+            GridEntryView(entry: entry, item: item(entry.sourceId), timeZoneId: model.timezone, tappableAvailable: tappableAvailable, highlighted: highlighted, compact: false,
                           focusedTarget: focusedTarget, onAvailableTap: onAvailableTap, onOpenSession: onOpenSession)
                 .frame(width: max(0, columnWidth - 3), height: max(0, frame.height - 2), alignment: .topLeading)
                 .offset(x: GridConstants.dayGutter + 4 + columnWidth * CGFloat(entry.column), y: frame.top + 1)
@@ -651,6 +655,8 @@ struct CalendarDayGridScreen: View {
     @State private var openItem: CalendarItem?
     @AccessibilityFocusState private var focusedTarget: GridTarget?
     @AccessibilityFocusState private var menuFocused: Bool
+    /// Item-23: deep timeline scroll collapses secondary header controls.
+    @State private var secondaryCollapsed = false
 
     private var coachScope: CoachScopeProjection { rawCoachScope.gated(by: sidesRead) }
 
@@ -677,13 +683,16 @@ struct CalendarDayGridScreen: View {
         VStack(spacing: 0) {
             EPGreenRegion(content: {
                 VStack(alignment: .leading, spacing: 6) {
-                    if view == .day {
+                    if view == .day, !secondaryCollapsed {
                         CalendarWeekStrip(date: date, today: navigator.coachNav?.today ?? CalendarDates.phoneToday, hasMarks: { layout(for: $0)?.layout.entries.contains { $0.kind != .available } == true },
                                           hop: { CalendarDates.add($0, to: date) }, onDate: { setDate($0) })
                     }
                     header
-                    statusBar
+                    if !secondaryCollapsed || status.showsRetry {
+                        statusBar
+                    }
                 }
+                .animation(.easeInOut(duration: 0.2), value: secondaryCollapsed)
             }, bottomPadding: view == .day ? 4 : 11)
             .overlay(alignment: .bottom) {
                 Rectangle()
@@ -812,7 +821,8 @@ struct CalendarDayGridScreen: View {
                               highlighted: selection.highlighted, menuTarget: selection.stage == .menu ? selection.target : nil, menuActions: selectionMenuActions(),
                               focusedTarget: $focusedTarget, menuFocused: $menuFocused,
                               onSlotTap: { slotTapped($0) }, onAvailableTap: { availableTapped($0) }, onOpenSession: { openItem = $0 },
-                              onDismissMenu: { selection.dismissMenu(current: scope) })
+                              onDismissMenu: { selection.dismissMenu(current: scope) },
+                              onOffsetChange: { secondaryCollapsed = $0 > GridConstants.collapseOffset })
             } else {
                 fallbackList
             }

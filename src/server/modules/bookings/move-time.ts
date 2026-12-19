@@ -8,7 +8,8 @@ import { SESSION_SELECT, type SessionView } from '../schedule/sessions'
 import { getPlayer, type Player } from '../users/players'
 import { timeRangeText } from '../calendar/coach'
 import { checkEligibility } from './eligibility'
-import { lockSession, notifyProvider, promoteWaitlist, requireBooking, type Booking } from './engine'
+import { bookingCard, cancellationTerms, lockSession, notifyProvider, promoteWaitlist, requireBooking, type Booking } from './engine'
+import { claimFor, sentClaimOf } from '../payments/direct'
 import { SEAT_SQL } from './status'
 import { blocksBetween } from '../providers/hours'
 import { personalSpans } from '../availability/derive'
@@ -106,8 +107,13 @@ export async function moveTargets(db: Db, booking: Booking, session: SessionView
   const when = formatDateTime(session.startsAt, session.timezone)
   const who = booking.playerId && (await getPlayer(db, booking.playerId))?.userId !== booking.bookedByUserId ? firstName(booking.playerName) : 'I'
   const askCoach = { label: PICK_TIME_COPY.askCoach.replace('{coach}', coach), target: { providerId: session.providerId }, draft: PICK_TIME_COPY.draft.replace('{coach}', coach).replace('{who}', who).replace('{when}', when) }
-  if (booking.status !== 'confirmed') return { allowed: false, reason: PICK_TIME_COPY.notBooked, deadlineText: null, times: [], askCoach }
-  if (tooLate(booking, session)) return { allowed: false, reason: PICK_TIME_COPY.tooLate.replace('{coach}', coach), deadlineText: null, times: [], askCoach }
+  if (booking.status !== 'confirmed') return { allowed: false, reason: PICK_TIME_COPY.notBooked, deadlineText: null, times: [], askCoach, cancelTerms: null }
+  if (tooLate(booking, session)) return {
+    allowed: false, reason: PICK_TIME_COPY.tooLate.replace('{coach}', coach), deadlineText: null, times: [], askCoach,
+    // CTO Maya ruling: inside the window Reschedule hides and the learner
+    // sees the cancel terms before confirming a cancel.
+    cancelTerms: cancellationTerms(booking, session, { byProvider: false, claim: sentClaimOf((await claimFor(db, 'bookings', booking.id))!), ...(await bookingCard(db, booking.id)) }, businessNow().getTime()),
+  }
   const player = booking.playerId ? await getPlayer(db, booking.playerId) : null
   const times = (await openTimes(db, booking, session, player)).map((s) => ({
     sessionId: s.id, startsAt: s.startsAt,
@@ -117,7 +123,7 @@ export async function moveTargets(db: Db, booking: Booking, session: SessionView
     spotsText: s.capacity > 1 ? PICK_TIME_COPY.spots.replace('{n}', String(s.capacity - s.seatsTaken)).replace('{spots}', s.capacity - s.seatsTaken === 1 ? 'spot' : 'spots') : null,
   }))
   return {
-    allowed: true, reason: null,
+    allowed: true, reason: null, cancelTerms: null,
     deadlineText: PICK_TIME_COPY.until.replace('{when}', formatDateTime(deadlineOf(booking, session), session.timezone)),
     times, askCoach,
   }
