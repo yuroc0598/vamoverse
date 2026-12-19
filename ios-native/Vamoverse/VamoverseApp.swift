@@ -54,7 +54,7 @@ struct RootView: View {
         Group {
             switch session.phase {
             case .loading:
-                ProgressView().controlSize(.large)
+                VamoSplashView()
             case .signedOut:
                 if let link = navigator.pending, link.isVisitorPage, !session.wantsPhoneStep {
                     VisitorShell(link: link).id(link)

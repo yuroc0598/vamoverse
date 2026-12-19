@@ -88,17 +88,7 @@ private struct AuthHero: View {
 private struct BrandMark: View {
     var body: some View {
         HStack(spacing: 9) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(EP.white)
-                Path { path in
-                    path.move(to: CGPoint(x: 7.9, y: 8.2))
-                    path.addLine(to: CGPoint(x: 12.5, y: 16.7))
-                    path.addLine(to: CGPoint(x: 17.1, y: 8.2))
-                }
-                .stroke(EP.green, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-            }
-            .frame(width: 25, height: 25)
-            .accessibilityHidden(true)
+            VamoTileMark(size: 25)
             Text("Vamoverse")
                 .font(.subheadline.weight(.bold))
                 .foregroundStyle(EP.ink)

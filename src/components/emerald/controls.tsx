@@ -1,6 +1,6 @@
 import { forwardRef } from 'react'
 import Link from 'next/link'
-import { ChevronDown, ChevronLeft, Search } from 'lucide-react'
+import { ChevronLeft, Search } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { EP, epButton, epChip, type EpButtonProps, type EpChipProps } from './styles'
 
@@ -58,12 +58,18 @@ export function EpTag({ children, className }: { children: React.ReactNode; clas
 }
 
 export function EpMark({ className, variant = 'tile' }: { className?: string; variant?: 'tile' | 'chevron' }) {
+  const glyph = (size: number) => (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" aria-hidden="true" focusable="false" width={size} height={size}>
+      <polygon points="180.0,258.6 361.9,258.6 565.9,515.1 310.5,796.6 226.7,796.6 443.2,517.3" fill="#B7D987" />
+      <polygon points="434.1,203.4 616.0,203.4 820.0,460.0 582.4,720.2 498.6,720.2 697.4,462.1" fill="#FFFFFF" />
+    </svg>
+  )
   if (variant === 'chevron') {
     return (
-      <span aria-hidden className={cn('flex h-[25px] w-[25px] items-center justify-center rounded-[8px] bg-emerald-pearl-pure-white text-emerald-pearl-emerald-green', className)}>
-        <ChevronDown aria-hidden width={17} height={17} strokeWidth={2.8} />
+      <span aria-hidden className={cn('flex h-[25px] w-[25px] items-center justify-center rounded-[8px] bg-emerald-pearl-deep-emerald', className)}>
+        {glyph(25)}
       </span>
     )
   }
-  return <span aria-hidden className={cn('flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-pearl-pure-white font-bold text-emerald-pearl-emerald-green', className)}>V</span>
+  return <span aria-hidden className={cn('flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-pearl-deep-emerald', className)}>{glyph(32)}</span>
 }
