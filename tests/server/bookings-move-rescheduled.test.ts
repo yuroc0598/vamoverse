@@ -25,7 +25,8 @@ async function world() {
 const dayText = async (sessionId: string) => {
   const [s] = await db.query<{ at: Date; tz: string }>(
     `SELECT s.starts_at AS at, o.timezone AS tz FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = $1`, [sessionId])
-  return formatDateTime(new Date(s.at), s.tz, { hour: undefined, minute: undefined })
+  // rescheduledFrom carries date + time (UX-2: date-only was ambiguous).
+  return formatDateTime(new Date(s.at), s.tz)
 }
 
 const detail = (viewer: Parameters<typeof as>[0], bookingId: string) =>

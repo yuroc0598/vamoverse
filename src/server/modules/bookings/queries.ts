@@ -109,7 +109,7 @@ async function rescheduledFor(db: Db, booking: Pick<Booking, 'id' | 'movedByCoac
   const moved = await maybeOne<{ from: Date | null }>(db, `SELECT moved_from AS "from" FROM bookings WHERE id = $1`, [booking.id])
   if (!moved?.from) return { rescheduledFrom: null, rescheduledBy: null }
   return {
-    rescheduledFrom: formatDateTime(new Date(moved.from), timezone, { hour: undefined, minute: undefined }),
+    rescheduledFrom: formatDateTime(new Date(moved.from), timezone),
     rescheduledBy: booking.movedByCoach ? 'coach' : 'family',
   }
 }

@@ -131,7 +131,7 @@ export async function moveToTime(t: Db, bookingId: string, sessionId: string): P
     const sess = await lockSession(t, sessionId)
     const [prev] = await t.query<{ from: Date | null }>(`SELECT moved_from AS "from" FROM bookings WHERE id = $1`, [bookingId])
     return { booking: current, message: PICK_TIME_COPY.alreadyThere,
-      rescheduledFrom: prev?.from ? formatDateTime(new Date(prev.from), sess.timezone, { hour: undefined, minute: undefined }) : null,
+      rescheduledFrom: prev?.from ? formatDateTime(new Date(prev.from), sess.timezone) : null,
       rescheduledBy: prev?.from ? (current.movedByCoach ? 'coach' : 'family') : null }
   }
   if (current.sessionId !== first.sessionId) throw fail.conflict(PICK_TIME_COPY.gone, { reason: 'time_unavailable' })
@@ -159,5 +159,5 @@ export async function moveToTime(t: Db, bookingId: string, sessionId: string): P
   await notifyProvider(t, to, 'booking.moved_by_player', PICK_TIME_COPY.coachTitle.replace('{name}', booking.playerName).replace('{when}', whenTo),
     PICK_TIME_COPY.coachBody.replace('{title}', from.title).replace('{when}', formatDateTime(from.startsAt, from.timezone)), `booking.moved_by_player:${booking.id}:${to.id}`)
   return { booking: (await requireBooking(t, booking.id))!, message: PICK_TIME_COPY.done.replace('{when}', whenTo).replace('{coach}', firstName(from.providerName)),
-    rescheduledFrom: formatDateTime(from.startsAt, from.timezone, { hour: undefined, minute: undefined }), rescheduledBy: 'family' as const }
+    rescheduledFrom: formatDateTime(from.startsAt, from.timezone), rescheduledBy: 'family' as const }
 }
