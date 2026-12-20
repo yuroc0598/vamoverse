@@ -9,6 +9,11 @@ import { as } from '../helpers/run'
 
 beforeEach(resetDb)
 
+// The factory starts series inDays(2) from the real today, so the list
+// window must end on the generated session's own day, never a hard date.
+const sessionDay = async (sessionId: string) =>
+  (await db.query<{ day: string }>(`SELECT to_char(starts_at, 'YYYY-MM-DD') AS day FROM sessions WHERE id = $1`, [sessionId]))[0].day
+
 async function world() {
   const coach = await makeProvider('Alex Rivera', { coaching: true })
   await verifySafety(coach)
@@ -70,8 +75,9 @@ describe('inviteState on invite updates', () => {
   it('cancelled invite leaves the invitee calendar', async () => {
     const w = await world()
     const done = await as(w.coach)('bookings.invite', { sessionId: w.c, playerId: w.maya.playerId }) as unknown as { bookingId: string }
+    const to = await sessionDay(w.c)
     const has = async () =>
-      ((await as(w.maya)('calendar.list', { from: '2026-11-25', to: '2026-12-20' })) as unknown as { items: { id: string }[] }).items
+      ((await as(w.maya)('calendar.list', { from: '2026-11-25', to })) as unknown as { items: { id: string }[] }).items
     expect((await has()).some((i) => i.id === `booking:${done.bookingId}`)).toBe(true)
     await as(w.coach)('bookings.cancel', { bookingId: done.bookingId })
     expect((await has()).filter((i) => i.id === `booking:${done.bookingId}`)).toEqual([])

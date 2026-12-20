@@ -36,9 +36,9 @@ function Switch({ label, on, onChange, disabled, log, icon }: { label: string; o
 
 export interface AdultSettings { scope: AdultScope; controls: AdultControls; members: { ref: string; label: string }[] }
 
-export function ThreadSettings({ threadId, name, group, coach, muted, notify, muteChoice, showName, mode, pinned, canLeave, leaveReason, canBlock, iBlocked, canReport = false, adult = null }: {
+export function ThreadSettings({ threadId, name, group, coach, muted, notify, muteChoice, showName, mode, pinned, canLeave, leaveReason, canBlock, iBlocked, canReport = false, adult = null, details = false }: {
   threadId: string; name: string; group: boolean; coach: boolean; muted: boolean; notify: NotifyState; muteChoice: MuteChoice | null; showName: boolean; mode: 'chat' | 'announcement' | null; pinned: boolean
-  canLeave: boolean; leaveReason: string | null; canBlock: boolean; iBlocked: boolean; canReport?: boolean; adult?: AdultSettings | null
+  canLeave: boolean; leaveReason: string | null; canBlock: boolean; iBlocked: boolean; canReport?: boolean; adult?: AdultSettings | null; details?: boolean
 }) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
@@ -76,10 +76,10 @@ export function ThreadSettings({ threadId, name, group, coach, muted, notify, mu
       <ul>
         <li className={item}><Switch label={L.pinTop} icon={<Pin className="h-5 w-5" aria-hidden />} on={pinned} disabled={pending} log="chatInfo.pinTop" onChange={(v) => run(() => call(v ? 'messages.pinThread' : 'messages.unpinThread', { threadId }), v ? C.pinnedDone : C.unpinnedDone)} /></li>
         {group
-          ? <li className={item}><Link href={`/messages/${threadId}/info/notifications`} data-log="chatInfo.notifications" className={link}><span className={summaryLabel}>{N.title}</span><span className="contents"><span className={summaryValue}>{stateLabel(notify, muteChoice)}</span><ChevronRight className={cn('h-4 w-4', summaryChevron)} aria-hidden /></span></Link></li>
+          ? (!details && <li className={item}><Link href={`/messages/${threadId}/info/notifications`} data-log="chatInfo.notifications" className={link}><span className={summaryLabel}>{N.title}</span><span className="contents"><span className={summaryValue}>{stateLabel(notify, muteChoice)}</span><ChevronRight className={cn('h-4 w-4', summaryChevron)} aria-hidden /></span></Link></li>)
           : <li className={item}><Switch label={L.mute} icon={<BellOff className="h-5 w-5" aria-hidden />} on={muted} disabled={pending} log="chatInfo.mute" onChange={(v) => run(() => call('messages.mute', { threadId, muted: v }), v ? CHAT_LIST_COPY.muted : CHAT_LIST_COPY.unmuted)} /></li>}
-        {group && coach && isGroupMode(mode) && <li className={item}><Link href={`/messages/${threadId}/info/posting`} prefetch={false} data-log="chatInfo.posting" className={link}><span className={summaryLabel}>{C.mode}</span><span className="contents"><span className={summaryValue}>{mode === 'announcement' ? C.modeOnlyMe : C.modeEveryone}</span><ChevronRight className={cn('h-4 w-4', summaryChevron)} aria-hidden /></span></Link></li>}
-        {group && !coach && <li className={item}><Switch label={L.showName} on={showName} disabled={pending} log="chatInfo.showName" onChange={(v) => run(() => call('messages.setShowName', { threadId, show: v }), C.saved)} /></li>}
+        {!details && group && coach && isGroupMode(mode) && <li className={item}><Link href={`/messages/${threadId}/info/posting`} prefetch={false} data-log="chatInfo.posting" className={link}><span className={summaryLabel}>{C.mode}</span><span className="contents"><span className={summaryValue}>{mode === 'announcement' ? C.modeOnlyMe : C.modeEveryone}</span><ChevronRight className={cn('h-4 w-4', summaryChevron)} aria-hidden /></span></Link></li>}
+        {!details && group && !coach && <li className={item}><Switch label={L.showName} on={showName} disabled={pending} log="chatInfo.showName" onChange={(v) => run(() => call('messages.setShowName', { threadId, show: v }), C.saved)} /></li>}
       </ul>
       {adult && adminRows && (
         <div className="divide-y divide-emerald-pearl-jade-mint/30 border-t border-emerald-pearl-jade-mint/30">
