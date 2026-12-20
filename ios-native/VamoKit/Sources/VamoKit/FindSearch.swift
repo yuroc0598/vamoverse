@@ -137,6 +137,7 @@ public struct FindSearchInput: Encodable, Sendable, Equatable {
 public struct FindFilters: Equatable, Sendable {
     public var what = FindWhat.all
     public var childId: String?
+    public var forSelf = false
     public var audience: FindAudience?
     public var anyLevel = false
     public var dates: FindDateRange?
@@ -147,6 +148,13 @@ public struct FindFilters: Equatable, Sendable {
 
     public mutating func toggleChild(_ id: String) {
         childId = childId == id ? nil : id
+        forSelf = false
+        anyLevel = false
+    }
+
+    public mutating func toggleSelf() {
+        forSelf.toggle()
+        if forSelf { childId = nil }
         anyLevel = false
     }
 
@@ -160,16 +168,25 @@ public struct FindFilters: Equatable, Sendable {
     }
 
     public func levelLabel(_ viewer: FindViewer) -> String? {
-        if viewer.isGuardian { return activeChild(viewer).map { "\($0.firstName)’s level" } }
+        if viewer.isGuardian {
+            if let child = activeChild(viewer) { return "\(child.firstName)’s level" }
+            return forSelf ? "My level" : nil
+        }
         return "Your level"
     }
 
     public func matchesLevel(_ viewer: FindViewer) -> Bool {
-        if viewer.isGuardian { return activeChild(viewer) != nil && !anyLevel }
+        if viewer.isGuardian { return (activeChild(viewer) != nil || forSelf) && !anyLevel }
         return !anyLevel
     }
 
     public var hasFilters: Bool { what != .all || childId != nil || audience != nil || anyLevel || dates != nil || times != nil || price != nil }
+
+    public func activeFilterCount(viewer: FindViewer) -> Int {
+        let forCount = (viewer.isGuardian ? (childId != nil || forSelf) : audience != nil) ? 1 : 0
+        let levelCount = (!anyLevel && !viewer.isGuardian) ? 1 : 0
+        return forCount + levelCount + (dates == nil ? 0 : 1) + (times == nil ? 0 : 1) + (price == nil ? 0 : 1)
+    }
 
     public mutating func setPrice(low: Int, high: Int) { price = FindPriceRange.active(low: low, high: high) }
 
@@ -183,7 +200,7 @@ public struct FindFilters: Equatable, Sendable {
     public func input(query: String, viewer: FindViewer) -> FindSearchInput {
         let text = String(query.trimmingCharacters(in: .whitespacesAndNewlines).prefix(FindSearchInput.maxQueryLength))
         let forPlayer: FindForPlayer
-        if viewer.isGuardian { forPlayer = activeChild(viewer).map { .player($0.id) } ?? .browse } else { forPlayer = .selfFit }
+        if viewer.isGuardian { forPlayer = activeChild(viewer).map { .player($0.id) } ?? (forSelf ? .selfFit : .browse) } else { forPlayer = .selfFit }
         return FindSearchInput(what: what.apiValues, forPlayer: forPlayer, matchLevel: matchesLevel(viewer), dateFrom: dates?.from, dateTo: dates?.to,
                                timeFromMinutes: times?.fromMinutes, timeToMinutes: times?.toMinutes, q: text.isEmpty ? nil : text,
                                minPriceCents: price?.minPriceCents, maxPriceCents: price?.maxPriceCents, audience: viewer.isGuardian ? nil : audience?.rawValue)

@@ -33,6 +33,11 @@ public enum MyPageEditCopy {
     public static let ratingAreaTitle = "Rating · area"
     public static let save = "Save"
     public static let saved = "Saved."
+    public static let privateContact = "Private contact info"
+    public static let privateNote = "Only you can see this."
+    public static let mobile = "Mobile"
+    public static let email = "Email"
+    public static let notSet = "Not set"
 }
 
 public struct MyPageSession: Decodable, Sendable, Equatable, Identifiable {
