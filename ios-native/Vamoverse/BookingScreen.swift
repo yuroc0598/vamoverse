@@ -280,7 +280,7 @@ private struct BookingContent: View {
                     }
                 }
             }
-            if detail.paymentReview?.isPending == true {
+            if let review = detail.paymentReview, review.isPending == true {
                 Card {
                     Text(PaymentReviewCopy.heldCopy(transferred: review.transferred)).font(.subheadline).accessibilityIdentifier("booking.reviewHeld")
                 }

@@ -148,6 +148,8 @@ public enum BookingChangeCopy {
     public static let acceptedToast = "Accepted."
     public static let responses = "Student responses"
     public static let declineMessage = "This cancels only this booking, free — the rest of the series stays as is."
+    /// CTO-copy call sites pass detail params; body stays the approved message until owner supplies detail copy.
+    public static func declineDetail(child: String?, when: String, court: String?, previously: String?, coach: String, kind: String) -> String { declineMessage }
 
     public static func learnerLine(state: String) -> String {
         switch state {
