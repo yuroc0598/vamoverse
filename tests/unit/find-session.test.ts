@@ -82,6 +82,17 @@ describe('a signed-in session', () => {
     expect(h.calls.find.at(-1)!.input).toEqual({ matchLevel: true, forPlayerId: 'ply_noah' })
   })
 
+  it('a Me pick omits forPlayerId for the guardian’s own fit, with the level default on', async () => {
+    const h = harness(true)
+    h.session.start()
+    h.calls.family[0].resolve(family('Noah'))
+    await flush()
+    h.time.advance(0)
+    h.session.patchSessions({ meOnly: true, childId: null })
+    h.time.advance(0)
+    expect(h.calls.find.at(-1)!.input).toEqual({ matchLevel: true })
+  })
+
   it('typing waits for a pause, collapses to one request with the latest text, and Enter does not wait', async () => {
     const h = harness(false)
     h.session.start()
@@ -167,7 +178,7 @@ describe('a session that comes back from a profile', () => {
   type Restore = NonNullable<Parameters<typeof createFindSession>[0]['restore']>
   const restore: Restore = {
     side: 'sessions',
-    sf: { q: 'fremont', what: 'camp', day: 6, time: null, max: null, anyLevel: false, audience: null, childId: 'ply_noah' },
+    sf: { q: 'fremont', what: 'camp', day: 6, time: null, max: null, anyLevel: false, audience: null, childId: 'ply_noah', meOnly: false },
     pf: { q: '@sam', role: 'hitter', level: null, area: null },
   }
   const build = (signedIn: boolean, r: Restore | null) => {

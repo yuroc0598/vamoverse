@@ -40,8 +40,8 @@ export function FindTabs({ side, onSide }: { side: FindSide; onSide: (side: Find
 
 export function tabLabelledBy(side: FindSide): string { return TAB_ID(side) }
 
-export function sessionFilterCount(sf: { what: string; childId: string | null; audience: string | null; anyLevel: boolean; day: number | null; time: string | null; max: number | null }): number {
-  return (sf.what !== 'all' ? 1 : 0) + (sf.childId !== null || sf.audience !== null ? 1 : 0) + (sf.anyLevel ? 1 : 0)
+export function sessionFilterCount(sf: { what: string; childId: string | null; audience: string | null; meOnly?: boolean; anyLevel: boolean; day: number | null; time: string | null; max: number | null }): number {
+  return (sf.what !== 'all' ? 1 : 0) + (sf.childId !== null || sf.audience !== null || sf.meOnly === true ? 1 : 0) + (sf.anyLevel ? 1 : 0)
     + (sf.day !== null ? 1 : 0) + (sf.time !== null ? 1 : 0) + (sf.max !== null ? 1 : 0)
 }
 

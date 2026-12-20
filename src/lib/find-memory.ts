@@ -49,6 +49,7 @@ export function restoreSnapshot(raw: FindSnapshot | null, viewer: { signedIn: bo
       anyLevel: sf.anyLevel === true,
       audience: sf.audience === 'adults' || sf.audience === 'kids' ? sf.audience : null,
       childId: viewer.signedIn && typeof sf.childId === 'string' && sf.childId.length <= 80 ? sf.childId : null,
+      meOnly: viewer.signedIn && sf.meOnly === true,
     },
     pf: {
       ...EMPTY_PLAYER_FILTERS,
