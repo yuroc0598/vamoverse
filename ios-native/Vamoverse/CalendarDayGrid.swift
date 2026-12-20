@@ -115,9 +115,9 @@ struct GridEntryCard: View {
     private var epCard: some View {
         let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
         /// Color parity (mock VVTYPE fills): full event-type fill + ink accents.
-        let pair = item.flatMap { KindStyle.typeFillInk($0.kind) }
-        let fill = pair?.fill
-        let ink: Color? = pair?.ink ?? item.flatMap { KindStyle.typeColor($0.kind) }
+        let kind = item?.kind
+        let fill = kind.flatMap { KindStyle.typeFillMixed($0) } ?? EP.tintMint
+        let ink: Color? = kind.flatMap { KindStyle.typeInkForFill($0) } ?? kind.flatMap { KindStyle.typeColor($0) }
         return HStack(alignment: .top, spacing: GridConstants.avatarGap) {
             if !isAvailable, !compact, let item {
                 if (item.kind == "lesson" || item.kind == "booking"), let who = item.who, !who.isEmpty, !who.hasPrefix("No one"), !item.open, !GridEntryCard.isCount(who) {
@@ -146,7 +146,7 @@ struct GridEntryCard: View {
         }
         .padding(.horizontal, 6).padding(.vertical, 3)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(isAvailable ? EP.white : (item.flatMap { KindStyle.typeFillMixed($0.kind) } ?? EP.tintMint), in: shape)
+        .background(isAvailable ? EP.white : fill, in: shape)
         .overlay {
             if !isAvailable {
                 RoundedRectangle(cornerRadius: 2).fill(item.flatMap { KindStyle.typeColor($0.kind) } ?? EP.sage).frame(width: 3).frame(maxWidth: .infinity, alignment: .leading)
