@@ -1977,6 +1977,8 @@ export const PAY_COPY = {
   toRefundHelp: 'Send this back by Venmo, Zelle or cash, then tap Sent back. We’ll tell the family.',
   paymentHeld: 'Payment is held for review.',
   paymentHeldDetail: 'Charges are paused while this payment is under review. Nothing is refunded automatically.',
+  paymentReviewTransferred: 'Payment under review.',
+  paymentReviewTransferredDetail: 'This payment was already collected. It stays under review; nothing is refunded automatically.',
 } as const
 
 export const SESSION_COPY = {

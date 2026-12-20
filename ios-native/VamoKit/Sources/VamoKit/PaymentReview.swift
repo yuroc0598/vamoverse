@@ -23,4 +23,11 @@ public struct PaymentReview: Decodable, Sendable, Equatable {
 public enum PaymentReviewCopy {
     /// One held row per booking; no actor, no refund promise.
     public static let held = "Payment held for review."
+    /// Transferred (captured pre-block / paid externally): under review, but
+    /// never claims funds are held.
+    public static let heldTransferred = "Payment under review."
+
+    public static func heldCopy(transferred: Bool?) -> String {
+        transferred == true ? heldTransferred : held
+    }
 }

@@ -63,11 +63,16 @@ export default async function SessionDetailPage({ searchParams }: { searchParams
   }
 
   const detail = await orNotFound(run('bookings.get', { bookingId: params.booking ?? '' })) as unknown as {
-    booking: { priceCents: number }; session: { providerName: string; startsAt: Date; endsAt: Date; timezone: string; locationName: string | null }
+    booking: { priceCents: number; paymentStatus: string; payMethod: string | null }; session: { providerName: string; startsAt: Date; endsAt: Date; timezone: string; locationName: string | null }
     paymentReview?: { status: 'pending' | 'resolved'; transferred?: boolean } | null
   }
   const playCurrent = new Date(detail.session.endsAt).getTime() > businessNow().getTime()
   const reviewHeld = detail.paymentReview?.status === 'pending'
+  // CTO copy: never claim "funds held" when the money already moved
+  // (captured pre-block, or paid outside the app).
+  const moved = detail.paymentReview?.transferred === true || detail.booking.paymentStatus === 'paid_external'
+  const heldLabel = moved ? PAY_COPY.paymentReviewTransferred : PAY_COPY.paymentHeld
+  const heldDetail = moved ? PAY_COPY.paymentReviewTransferredDetail : PAY_COPY.paymentHeldDetail
   return (
     <EmeraldPage title={detail.session.providerName} size="default" titleSize="default" back={<EpBack href={backHref} label={C.title} />}>
       <section aria-label={C.details}>
@@ -76,7 +81,7 @@ export default async function SessionDetailPage({ searchParams }: { searchParams
         <Fact label={C.time} value={hubWhen(detail.session.startsAt, detail.session.endsAt, detail.session.timezone).split('·')[1].trim()} />
         {detail.session.locationName && <Fact label={C.location} value={detail.session.locationName} />}
         <Fact label={playCurrent ? C.youPay : C.youPaid} value={formatMoney(detail.booking.priceCents)} />
-        {reviewHeld && <Fact label={PAY_COPY.paymentHeld} value={PAY_COPY.paymentHeldDetail} />}
+        {reviewHeld && <Fact label={heldLabel} value={heldDetail} />}
       </section>
     </EmeraldPage>
   )

@@ -20,4 +20,11 @@ struct PaymentReviewTests {
         #expect(PaymentReviewCopy.held == "Payment held for review.")
         #expect(!PaymentReviewCopy.held.contains("refund") && !PaymentReviewCopy.held.contains("you"))
     }
+
+    @Test func transferredPendingNeverClaimsFundsHeld() {
+        #expect(PaymentReviewCopy.heldCopy(transferred: true) == "Payment under review.")
+        #expect(!PaymentReviewCopy.heldCopy(transferred: true).lowercased().contains("held"))
+        #expect(PaymentReviewCopy.heldCopy(transferred: false) == PaymentReviewCopy.held)
+        #expect(PaymentReviewCopy.heldCopy(transferred: nil) == PaymentReviewCopy.held)
+    }
 }

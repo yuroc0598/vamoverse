@@ -2271,7 +2271,7 @@ SCR.req = (c) => {
   let b = `<div style="display:flex;gap:14px;align-items:center">${av(r.from, true)}<div><b style="font-size:18px">${esc(r.from)}</b><div class="p">${esc(playerSub(d))}</div></div></div>`;
   if (r.note) b += `<div class="bub">${esc(r.note)}</div>`;
   b += btns(btn('Accept', () => acceptReq(r.id)), btn('Decline', () => declineReq(r.id), 's'));
-  const more = ['More', () => sheet(() => `<h3>${esc(r.from)}</h3>${btn('Block', () => dialog(() => `<h3>Block ${esc(r.from)}?</h3>${para('They can’t send me requests, message me, book with me or join my groups.', true)}${btn('Block', () => { (REQ[S.pid] || []).splice((REQ[S.pid] || []).indexOf(r), 1); S.ov = null; back(); toast(`${r.from} is blocked.`); }, 'd')}${btn('Back', () => { S.ov = null; }, 's')}`), 'd')}${btn('Report', () => { S.ov = null; toast('Reported. We’ll take a look.'); }, 's')}`)];
+  const more = ['More', () => sheet(() => `<h3>${esc(r.from)}</h3>${btn('Block', () => dialog(() => `<h3>Block ${esc(r.from)}?</h3>${para('They can’t send me requests, message me, book with me or join my groups.', true)}${btn('Block', () => { (REQ[S.pid] || []).splice((REQ[S.pid] || []).indexOf(r), 1); if(window.VVMoneyM) window.VVMoneyM.recordBlock(r.from); S.ov = null; back(); toast(`${r.from} is blocked.`); }, 'd')}${btn('Back', () => { S.ov = null; }, 's')}`), 'd')}${btn('Report', () => { S.ov = null; toast('Reported. We’ll take a look.'); }, 's')}`)];
   return { title: '', right: [more], body: b, note: 'A request to connect. Accept opens my chat with the note in it. Decline is silent, and they can’t ask again for 30 days. Block and Report are under More.' };
 };
 // ---- sending: Add on a person's page ----
@@ -4737,7 +4737,7 @@ function topThreadOptions(cur){
 }
 function topRequestOptions(cur){
  const r=(REQ[S.pid]||[]).find(x=>x.id===cur.id);if(!r)return [];
- return [['Block',()=>manageAsk(`Block ${r.from}?`,'They can’t send me requests, message me, book with me or join my groups.','Block',()=>{REQ[S.pid]=REQ[S.pid].filter(x=>x.id!==r.id);back();toast(`${r.from} is blocked.`);})],['Report',()=>toast('Reported. We’ll take a look.')]];
+ return [['Block',()=>manageAsk(`Block ${r.from}?`,'They can’t send me requests, message me, book with me or join my groups.','Block',()=>{REQ[S.pid]=REQ[S.pid].filter(x=>x.id!==r.id); if(window.VVMoneyM) window.VVMoneyM.recordBlock(r.from); back();toast(`${r.from} is blocked.`);})],['Report',()=>toast('Reported. We’ll take a look.')]];
 }
 function topOptions(cur,label,fn){
  if(cur.s==='chat'&&label==='+')return [['New message',()=>push({s:'topNewMessage'})],...(P().plus==='coach'?[['New group',()=>{S.form.reviewGroupName='';S.form.reviewGroupPeople={};push({s:'topNewGroup'});}]]:[])];
@@ -13998,6 +13998,105 @@ if(!VV.sentPendingLine) VV.sentPendingLine = function(it){
       '. Nothing is refunded automatically.', true) +
       mini('View payment', () => push({ s: 'money', focusPayment: r[0] }), 's');
   }catch(e){ return ''; }
+};
+})();
+
+</script>
+<script>
+/* VV-MONEY-M11: block-triggered refund review. Ordinary cancel shows
+   per-booking refundLine; block-submitted bookings showed only a bare
+   "Submitted for review" status. This appends the SAME refundLine text to
+   all three review surfaces (Blocked sheet, settings subtitle, Money row).
+   Additive only: redefines the three VV review fns, touches no base text,
+   calls the real refundLine (no copy). Lexical bindings only. */
+window.VVMoneyM = window.VVMoneyM || {};
+(function(){
+"use strict";
+const VV = window.VVMoneyM;
+VV.blocked = VV.blocked || {};
+VV.blockReviews = VV.blockReviews || {};
+VV.blockSubmittedIds = function(title){
+  try{
+    const pid = (typeof VV.pidOfName === 'function') ? VV.pidOfName(title) : null;
+    if(!pid || typeof S === 'undefined') return [];
+    const ups = VV.blockReviews[S.pid + '>' + pid];
+    return (ups && ups.length) ? ups.slice() : [];
+  }catch(e){ return []; }
+};
+VV.blockRefundLines = function(ids){
+  const out = [];
+  try{
+    const list = Array.isArray(ids) ? ids : [];
+    const hasOrders = (typeof tourOrders !== 'undefined' && tourOrders && typeof tourOrders.get === 'function');
+    const hasRefund = (typeof refundLine === 'function');
+    if(!hasOrders || !hasRefund) return out;
+    for(const id of list){
+      const o = tourOrders.get(id);
+      if(!o) continue;
+      const items = o.items ? [...o.items] : [];
+      for(const it of items){
+        if(!it || it.cancelled) continue;
+        let t = '';
+        try{ t = refundLine(it); }catch(e){ continue; }
+        if(!t) continue;
+        let label = '';
+        try{ label = (typeof dShort === 'function' && it.date) ? dShort(it.date) + ' · ' : ''; }catch(e){}
+        const line = label + t;
+        if(out.indexOf(line) < 0) out.push(line);
+      }
+    }
+  }catch(e){}
+  return out;
+};
+VV.blockReviewLine = function(title){
+  try{
+    const ids = VV.blockSubmittedIds(title);
+    if(!ids.length) return '';
+    let h = '<small>Submitted for review · ' + ids.length + ' upcoming</small>';
+    const escFn = (typeof esc === 'function') ? esc : (s) => String(s);
+    for(const line of VV.blockRefundLines(ids)) h += '<small>' + escFn(line) + '</small>';
+    return h;
+  }catch(e){ return ''; }
+};
+VV.blockReviewText = function(title){
+  try{
+    const ids = VV.blockSubmittedIds(title);
+    if(!ids.length) return null;
+    const lines = VV.blockRefundLines(ids);
+    return 'Submitted for review · ' + ids.length + ' upcoming' + (lines.length ? ' · ' + lines.join(' · ') : '');
+  }catch(e){ return null; }
+};
+const _m11prevOrderReviewText = VV.orderReviewText;
+VV.orderReviewText = function(id){
+  try{
+    const base = (typeof _m11prevOrderReviewText === 'function') ? _m11prevOrderReviewText(id) : '';
+    if(!base) return base;
+    const lines = VV.blockRefundLines([id]);
+    return lines.length ? base + ' · ' + lines.join(' · ') : base;
+  }catch(e){ return ''; }
+};
+})();
+
+</script>
+<script>
+/* VV-MONEY-M12 (F4): REQ-path block never reached Me → Blocked — the
+   confirm actions spliced the request but recorded nothing, so the Blocked
+   sheet (and the M11 refund-review line inside it) stayed unreachable.
+   recordBlock resolves the requester to their QS entry and calls the REAL
+   markDone, the same call the working "More" path uses. Lexical only. */
+window.VVMoneyM = window.VVMoneyM || {};
+(function(){
+"use strict";
+const VV = window.VVMoneyM;
+VV.recordBlock = function(name){
+  try{
+    if(!name || typeof markDone !== 'function' || typeof S === 'undefined') return false;
+    const qs = (typeof QS !== 'undefined' && QS[S.pid]) || [];
+    const q = qs.find(x => x && x.title === name);
+    if(!q || !q.id) return false;
+    markDone('blocked:' + q.id);
+    return true;
+  }catch(e){ return false; }
 };
 })();
 

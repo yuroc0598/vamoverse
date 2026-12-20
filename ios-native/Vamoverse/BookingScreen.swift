@@ -282,7 +282,7 @@ private struct BookingContent: View {
             }
             if detail.paymentReview?.isPending == true {
                 Card {
-                    Text(PaymentReviewCopy.held).font(.subheadline).accessibilityIdentifier("booking.reviewHeld")
+                    Text(PaymentReviewCopy.heldCopy(transferred: review.transferred)).font(.subheadline).accessibilityIdentifier("booking.reviewHeld")
                 }
             }
             if let left = PrepaidLesson.offered(left: detail.prepaidLessonsLeft), status != "invited", booking.paymentStatus != "charging" {
