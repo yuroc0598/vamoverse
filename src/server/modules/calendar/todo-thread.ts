@@ -106,7 +106,9 @@ export async function doneItems(db: Db, actor: Actor, openIds: Set<string>): Pro
 }
 
 export function pinnedOf(open: TodoItem[], done: TodoItem[]): TodoThread['pinned'] {
-  const newest = [...open, ...done].sort((a, b) => (a.state === 'open' ? a.at : a.completedAt!).localeCompare(b.state === 'open' ? b.at : b.completedAt!)).at(-1)
+  // Newest unresolved first: a completed item must never hide an open invite.
+  const byTime = (a: TodoItem, b: TodoItem) => (a.state === 'open' ? a.at : a.completedAt!).localeCompare(b.state === 'open' ? b.at : b.completedAt!)
+  const newest = [...open].sort(byTime).at(-1) ?? [...done].sort(byTime).at(-1)
   return {
     title: 'To do', count: open.length,
     preview: newest ? (newest.state === 'done' ? `${C.donePrefix} · ${newest.outcome}` : newest.title) : C.empty,

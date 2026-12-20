@@ -37,7 +37,7 @@ struct BookingChangeWiringTests {
         guard Self.appSources != nil else { return }
         let booking = Self.source("BookingScreen.swift")
         #expect(booking.contains("booking.changeAccept") && booking.contains("booking.changeDecline"))
-        #expect(booking.contains("booking.changeDeclineDialog") && booking.contains("BookingChangeCopy.declineMessage"))
+        #expect(booking.contains("booking.changeDeclineDialog") && booking.contains("BookingChangeCopy.declineTitle") && booking.contains("Text(declineDialogMessage)"), "the dialog is Decline-change with child/slot/court/previously/consequence, not Cancel-lesson")
         #expect(booking.contains("booking.changeAccepted"), "an accepted change reads back on the booking")
         #expect(booking.contains("if change.isPending && booking.isOpen"), "the card retires with the booking: a decline leaves change pending server-side")
         #expect(booking.contains("justDeclined") && booking.contains("booking.changeDeclined"), "the declined learner reads Declined, siblings untouched")

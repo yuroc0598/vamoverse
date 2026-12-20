@@ -1045,6 +1045,7 @@ private struct UpdateAnswerButtons: View {
     @State private var declining = false
     @State private var confirmingCancel = false
     @State private var confirmingChangeDecline = false
+    @State private var changeDeclineMessage: String? = nil
     @State private var cancelName: String? = nil
     @State private var filledInfo: FilledUpInfo? = nil
     @State private var filledShown = false
@@ -1122,7 +1123,7 @@ private struct UpdateAnswerButtons: View {
             }) != nil { toasts.success(BookingChangeCopy.acceptedToast) }
             return
         case (ChatRowCopy.bookingMovedKind, true):
-            confirmingChangeDecline = true
+            await prepareChangeDecline()
             return
         case (ChatRowCopy.inviteKind, true):
             declining = true
@@ -1172,6 +1173,20 @@ private struct UpdateAnswerButtons: View {
         let result: Ignored? = await perform(session, toasts, refresh: true) { () async throws(APIError) in
             try await session.api.run(.bookingsDeclineInvite, BookingInput(bookingId: bookingId)) }
         if result != nil { toasts.success("You declined.") }
+    }
+
+    private func prepareChangeDecline() async {
+        guard let bookingId else { return }
+        if let detail: BookingDetail = try? await session.api.run(.bookingsGet, BookingInput(bookingId: bookingId)) {
+            let s = detail.session
+            let when = VamoFormat.sessionRange(start: s.startsAt, end: s.endsAt, timeZone: s.timezone)
+            let court = [s.locationName, s.locationAddress].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+            let child = detail.playerName.split(separator: " ").first.map(String.init)
+            changeDeclineMessage = BookingChangeCopy.declineDetail(child: child, when: when, court: court.isEmpty ? nil : court, previously: detail.rescheduledFrom, coach: BookingReschedule.coachFirst(s.providerName), kind: s.kind)
+        } else {
+            changeDeclineMessage = nil
+        }
+        confirmingChangeDecline = true
     }
 
     private func runDeclineChange() async {
@@ -1281,7 +1296,7 @@ private struct UpdateAnswerButtons: View {
             Button(BookingChangeCopy.decline, role: .destructive) { Task { await runDeclineChange() } }
             Button(BookingChangeCopy.back, role: .cancel) { confirmingChangeDecline = false }
         } message: {
-            Text(BookingChangeCopy.declineMessage)
+            Text(changeDeclineMessage ?? BookingChangeCopy.declineMessage)
         }
     }
 

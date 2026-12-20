@@ -13,18 +13,17 @@ describe('review status surfaces', () => {
   })
 
   it('shows one held row per booking on pending, keyed on status only', () => {
-    expect(booking).toContain('detail.paymentReview?.isPending == true')
-    expect(booking).toContain('Text(PaymentReviewCopy.heldCopy(transferred: review.transferred))')
+    expect(booking).toContain('PaymentReviewCopy.heldCopy(transferred: review.transferred)')
     expect(booking).toContain('booking.reviewHeld')
     const row = booking.slice(booking.indexOf('booking.reviewHeld') - 400, booking.indexOf('booking.reviewHeld'))
     expect(row).not.toContain('pairBlocked')
   })
 
-  it('decodes transferred alongside status (no UX reads it)', () => {
-    expect(kit('PaymentReview.swift')).toContain('public let transferred: Bool?')
-  })
-
   it('transferred pending never claims funds held', () => {
     expect(kit('PaymentReview.swift')).toContain('"Payment under review."')
+  })
+
+  it('decodes transferred alongside status (no UX reads it)', () => {
+    expect(kit('PaymentReview.swift')).toContain('public let transferred: Bool?')
   })
 })

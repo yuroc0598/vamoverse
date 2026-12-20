@@ -148,8 +148,17 @@ public enum BookingChangeCopy {
     public static let acceptedToast = "Accepted."
     public static let responses = "Student responses"
     public static let declineMessage = "This cancels only this booking, free — the rest of the series stays as is."
-    /// CTO-copy call sites pass detail params; body stays the approved message until owner supplies detail copy.
-    public static func declineDetail(child: String?, when: String, court: String?, previously: String?, coach: String, kind: String) -> String { declineMessage }
+
+    /// Gap 1+2 dialog body: who + new slot + court, the previous slot, and the
+    /// cancel-notify consequence. Mirrors the mock's "Decline change?" dialog.
+    public static func declineDetail(child: String?, when: String, court: String?, previously: String?, coach: String, kind: String) -> String {
+        var head = [child, when].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        if let court, !court.isEmpty { head += (head.isEmpty ? "" : " · ") + court }
+        var lines = [head]
+        if let previously, !previously.isEmpty { lines.append("Previously \(previously)") }
+        lines.append("If you decline, the \(SessionCancelCopy.playerWhat(kind: kind)) is cancelled and \(coach) is told.")
+        return lines.joined(separator: "\n")
+    }
 
     public static func learnerLine(state: String) -> String {
         switch state {

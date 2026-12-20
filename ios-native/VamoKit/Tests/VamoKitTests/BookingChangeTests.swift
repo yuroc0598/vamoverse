@@ -49,6 +49,15 @@ struct BookingChangeTests {
         #expect(BookingChangeCopy.responses == "Student responses" && !BookingChangeCopy.declineMessage.isEmpty)
     }
 
+    @Test func theDeclineDialogNamesChildSlotCourtAndConsequence() {
+        let full = BookingChangeCopy.declineDetail(child: "Noah", when: "Tue, Dec 1 · 4:30 PM – 6:00 PM", court: "Fremont Tennis Center", previously: "Tue, Dec 1 · 4:00 PM – 5:30 PM", coach: "Alex", kind: "private")
+        #expect(full.contains("Noah · Tue, Dec 1 · 4:30 PM – 6:00 PM · Fremont Tennis Center"))
+        #expect(full.contains("Previously Tue, Dec 1 · 4:00 PM – 5:30 PM"))
+        #expect(full.contains("If you decline, the lesson is cancelled and Alex is told."))
+        let bare = BookingChangeCopy.declineDetail(child: nil, when: "Tue, Dec 1", court: nil, previously: nil, coach: "Alex", kind: "private")
+        #expect(bare == "Tue, Dec 1\nIf you decline, the lesson is cancelled and Alex is told.")
+    }
+
     @Test func theNewCommandsHitTheFrozenRoutes() {
         #expect(Command<BookingInput, BookingChangeEnvelope>.bookingsGetChange.name == "bookings.get")
         #expect(Command<ChangeAnswerInput, AcceptChangeResult>.bookingsAcceptChange.name == "bookings.acceptChange")
