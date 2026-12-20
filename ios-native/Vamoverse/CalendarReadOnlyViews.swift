@@ -20,6 +20,12 @@ struct ReadOnlyOffsetKey: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
+/// Item-23: sheet viewport-top counterpart in the same stable space.
+struct ReadOnlyViewTopKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
 struct ReadOnlyEntryCard: View {
     let entry: GridEntry
     let item: CalendarListItem?
