@@ -104,7 +104,7 @@ describe('Details (group): read-only facts, Announcements, Members; no Settings 
       expect(html).toContain('>Time<')
       expect(html).toContain('>Announcements<')
       expect(html).toContain('Members ·')
-      for (const gone of ['chatInfo.notifications', 'chatInfo.showName', 'chatInfo.leave', 'chatInfo.mode', 'Who can post', '>Notifications<', 'chatInfo.mute', 'chatInfo.block', 'chatInfo.report']) expect(html).not.toContain(gone)
+      for (const gone of ['chatInfo.notifications', 'chatInfo.showName', 'chatInfo.leave', 'chatInfo.mode', 'Who can post', '>Notifications<', 'chatInfo.mute', 'chatInfo.block', 'chatInfo.report', 'chatInfo.pinTop']) expect(html).not.toContain(gone)
     }
     expect(coach).toContain(`href="/messages/${w.threadId}/info/announce"`)
     expect(member).not.toContain('/info/announce')
@@ -130,6 +130,7 @@ describe('Settings (group): Notifications, Show name, Who can post, Leave', () =
     const members = await as(w.maya)('messages.members', { threadId: w.threadId })
     expect(html).toContain('>Chat settings<')
     expect(html).toContain(`href="/messages/${w.threadId}/info/notifications"`)
+    expect(html).toContain('data-log="chatInfo.pinTop"')
     expect(html).toContain('data-log="chatInfo.showName"')
     expect(html).toMatch(/role="switch"[^>]*data-log="chatInfo\.showName"[^>]*>(<span[^>]*>)?Show your name and photo in this group</)
     expect(html).not.toContain('>Show your name and photo<')

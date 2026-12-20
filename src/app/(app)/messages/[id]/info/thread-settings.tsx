@@ -74,7 +74,7 @@ export function ThreadSettings({ threadId, name, group, coach, muted, notify, mu
   return (
     <div>
       <ul>
-        <li className={item}><Switch label={L.pinTop} icon={<Pin className="h-5 w-5" aria-hidden />} on={pinned} disabled={pending} log="chatInfo.pinTop" onChange={(v) => run(() => call(v ? 'messages.pinThread' : 'messages.unpinThread', { threadId }), v ? C.pinnedDone : C.unpinnedDone)} /></li>
+        {!details && <li className={item}><Switch label={L.pinTop} icon={<Pin className="h-5 w-5" aria-hidden />} on={pinned} disabled={pending} log="chatInfo.pinTop" onChange={(v) => run(() => call(v ? 'messages.pinThread' : 'messages.unpinThread', { threadId }), v ? C.pinnedDone : C.unpinnedDone)} /></li>}
         {group
           ? (!details && <li className={item}><Link href={`/messages/${threadId}/info/notifications`} data-log="chatInfo.notifications" className={link}><span className={summaryLabel}>{N.title}</span><span className="contents"><span className={summaryValue}>{stateLabel(notify, muteChoice)}</span><ChevronRight className={cn('h-4 w-4', summaryChevron)} aria-hidden /></span></Link></li>)
           : <li className={item}><Switch label={L.mute} icon={<BellOff className="h-5 w-5" aria-hidden />} on={muted} disabled={pending} log="chatInfo.mute" onChange={(v) => run(() => call('messages.mute', { threadId, muted: v }), v ? CHAT_LIST_COPY.muted : CHAT_LIST_COPY.unmuted)} /></li>}
