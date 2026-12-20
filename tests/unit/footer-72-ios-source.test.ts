@@ -12,7 +12,7 @@ describe('Settings footer exact build string (build 82)', () => {
     expect(me).not.toContain('(build \\(buildNumber))')
   })
 
-  it('ships build number 82 so the footer reads exactly "Vamoverse build 82"', () => {
-    expect(shared).toContain('CURRENT_PROJECT_VERSION = 82')
+  it('ships build number 84 so the footer reads exactly "Vamoverse build 84"', () => {
+    expect(shared).toContain('CURRENT_PROJECT_VERSION = 84')
   })
 })
