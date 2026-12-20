@@ -46,7 +46,10 @@ describe('my page and find (build 83 slice E)', () => {
   it('find keeps a compact title-side switcher with filters behind a disclosure', () => {
     expect(find).toContain('EPSegmented(selection: $side');
     expect(find).toContain('label: "Find", identifier: "find.side", buttonHeight: 28');
-    expect(find).toContain('DisclosureGroup("Filters"');
+    expect(find).toContain('DisclosureGroup(filtersLabel');
+    expect(find).toContain('DisclosureGroup(playersFiltersLabel');
+    expect(find).toContain('"Filters · \\(count)"');
+    expect(find).toContain('FindFilterRow(label: "For")');
     expect(find).toContain('"find.filters"');
     expect(find).toContain('trailing: { sideSwitcher }');
   });
