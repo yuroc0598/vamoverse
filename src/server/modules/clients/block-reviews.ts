@@ -31,13 +31,16 @@ export async function bookingSettlementHeld(t: Db, bookingId: string): Promise<b
   return Boolean(row)
 }
 
-export async function resolveBlockReviews(t: Db, aUserId: string, bUserId: string): Promise<void> {
+export async function resolveBlockReviews(t: Db, aUserId: string, bUserId: string): Promise<string[]> {
   // Mechanism for the future authorized review-outcome resolver. Deliberately
-  // unwired: unblock must not resolve (see above).
-  await t.query(
+  // unwired: unblock must not resolve (see above). Returns the resolved
+  // booking ids so the resolver can run completeResolvedCaptures next.
+  const done = await t.query<{ bookingId: string }>(
     `UPDATE booking_payment_reviews SET status = 'resolved', resolved_at = now()
      WHERE status = 'pending' AND (
        (user_id = $1 AND provider_id IN (SELECT id FROM providers WHERE user_id = $2)) OR
-       (user_id = $2 AND provider_id IN (SELECT id FROM providers WHERE user_id = $1)))`,
+       (user_id = $2 AND provider_id IN (SELECT id FROM providers WHERE user_id = $1)))
+     RETURNING booking_id AS "bookingId"`,
     [aUserId, bUserId])
+  return done.map((r) => r.bookingId)
 }

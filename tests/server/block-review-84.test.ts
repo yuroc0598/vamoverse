@@ -87,10 +87,37 @@ describe('block-review submission', () => {
        VALUES ('pay_held_1', $1, $2, 'booking', $3, 9000, 'off_session', 'pending', 'dev', 'pay_held_1')`,
       [coach.providerId, maya.userId, bookingId])
     await as(coach)('messages.block', { threadId })
-    const out = await settleCheckout(db, 'pay_held_1', null, null)
+    const out = await settleCheckout(db, 'pay_held_1', 'pi_held_1', null)
     expect(out).toBeNull()
-    const [p] = await db.query<{ status: string }>(`SELECT status FROM payments WHERE id = 'pay_held_1'`)
+    const [p] = await db.query<{ status: string; intent: string | null }>(
+      `SELECT status, payment_intent_id AS intent FROM payments WHERE id = 'pay_held_1'`)
     expect(p.status).toBe('pending')
+  })
+
+  it('recorded capture survives review and settles on resolve with no re-charge', async () => {
+    const { coach, maya, threadId, bookingId } = await paidWorld()
+    await db.query(
+      `INSERT INTO payments (id, provider_id, payer_user_id, purpose, booking_id, amount_cents, mode, status, processor, idempotency_key)
+       VALUES ('pay_held_2', $1, $2, 'booking', $3, 9000, 'off_session', 'pending', 'dev', 'pay_held_2')`,
+      [coach.providerId, maya.userId, bookingId])
+    await as(coach)('messages.block', { threadId })
+    // External capture recorded during review (intent persisted, still pending).
+    expect(await settleCheckout(db, 'pay_held_2', 'pi_held_2', null)).toBeNull()
+    const [held] = await db.query<{ status: string; intent: string | null }>(
+      `SELECT status, payment_intent_id AS intent FROM payments WHERE id = 'pay_held_2'`)
+    expect(held).toMatchObject({ status: 'pending', intent: 'pi_held_2' })
+    // Authorized resolve completes against the stored intent (no new charge).
+    const { resolveBlockReviews } = await import('@/server/modules/clients/block-reviews')
+    const { completeResolvedCaptures } = await import('@/server/modules/payments/settlement')
+    const { tx } = await import('@/server/db')
+    await tx(async (t) => {
+      const ids = await resolveBlockReviews(t, coach.userId, maya.userId)
+      expect(ids).toContain(bookingId)
+      await completeResolvedCaptures(t, ids)
+    })
+    const [done] = await db.query<{ status: string }>(`SELECT status FROM payments WHERE id = 'pay_held_2'`)
+    expect(done.status).toBe('succeeded')
+    expect((await db.query<{ s: string }>(`SELECT payment_status AS s FROM bookings WHERE id = $1`, [bookingId]))[0].s).toBe('paid')
   })
 
   it('connection request block submits (all entry paths reach the handler)', async () => {
