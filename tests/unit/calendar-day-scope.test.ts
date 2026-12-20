@@ -80,9 +80,10 @@ describe('the booked tone', () => {
     expect(css).toContain(String.raw`.text-\[\#14532d\]`)
   })
 
-  it('is the dark green on light green face only for a confirmed, live teaching row', () => {
+  it('paints a confirmed, live teaching row in its type fill (UX-1 RED: replaces the green face)', () => {
     expect(CONFIRMED_TEACHING_TONE).toBe('border-[#14532d] bg-[#dcefe3] text-[#14532d]')
-    expect(dayToneOf(item('a'))).toBe(CONFIRMED_TEACHING_TONE)
+    expect(dayToneOf(item('a'))).toBe('bg-[#E7F0FB] shadow-[inset_3px_0_0_#1F5FA8]')
+    expect(dayToneOf(item('g', { kind: 'group' }))).toBe('bg-[#F0EAFA] shadow-[inset_3px_0_0_#6B3FA0]')
     expect(confirmedTeaching(item('hosted', { kind: 'event' }))).toBe(true)
   })
 
