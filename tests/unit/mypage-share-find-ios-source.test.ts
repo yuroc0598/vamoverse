@@ -8,6 +8,7 @@ const provider = readFileSync(new URL('../../ios-native/Vamoverse/ProviderScreen
 const book = readFileSync(new URL('../../ios-native/Vamoverse/AvailabilityBookScreen.swift', import.meta.url), 'utf8');
 const find = readFileSync(new URL('../../ios-native/Vamoverse/FindScreen.swift', import.meta.url), 'utf8');
 const share = readFileSync(new URL('../../ios-native/Vamoverse/ShareViews.swift', import.meta.url), 'utf8');
+const navigator = readFileSync(new URL('../../ios-native/Vamoverse/Navigator.swift', import.meta.url), 'utf8');
 
 describe('my page and find (build 83 slice E)', () => {
   it('settings hides the profile entry; my page edit owns photo, name and username rows', () => {
@@ -17,9 +18,12 @@ describe('my page and find (build 83 slice E)', () => {
     }
     expect(edit).toContain('navigator.open(.account, isProvider:');
   });
-  it('share is a parent menu with copy link, text invite and a standalone QR page', () => {
+  it('my page share routes directly to the single screen — no menu, no standalone QR page', () => {
+    expect(page).toContain('NavigationLink(value: AppLink.myPageShare(url:');
+    expect(page).toContain('"mypage.share"');
+    expect(page).not.toContain('Menu {');
+    expect(navigator).toContain('case .myPageShare(let url): MeShareScreen(share: .init(url: url, text: ""))');
     for (const id of ['mypage.share.copy', 'mypage.share.textInvite', 'mypage.share.qr']) {
-      expect(page).toContain(`"${id}"`);
       expect(provider).toContain(`"${id}"`);
     }
     expect(me).toContain('"me.share.qr"');
@@ -42,7 +46,10 @@ describe('my page and find (build 83 slice E)', () => {
   it('find keeps a compact title-side switcher with filters behind a disclosure', () => {
     expect(find).toContain('EPSegmented(selection: $side');
     expect(find).toContain('label: "Find", identifier: "find.side", buttonHeight: 28');
-    expect(find).toContain('DisclosureGroup("Filters"');
+    expect(find).toContain('DisclosureGroup(filtersLabel');
+    expect(find).toContain('DisclosureGroup(playersFiltersLabel');
+    expect(find).toContain('"Filters · \\(count)"');
+    expect(find).toContain('FindFilterRow(label: "For")');
     expect(find).toContain('"find.filters"');
     expect(find).toContain('trailing: { sideSwitcher }');
   });

@@ -14,6 +14,7 @@ import { ScrollToNow } from '@/components/calendar-day/scroll-to-now'
 import { visibleRange } from '@/lib/calendar-grid/model'
 import { LOOK } from '@/components/calendar-grid/look'
 import { DayStrip, Nav } from '@/components/calendar-day/date-nav'
+import { CollapseSecondary } from '@/components/calendar-day/collapse-controls'
 import { TypeFilterMenu } from '@/components/calendar-type-menu'
 import { agendaTitle, buildAgenda, isDashed } from '@/lib/calendar-agenda'
 import { dayModelOf, weekDatesOf, weekRangeOf } from '@/lib/calendar-days'
@@ -23,7 +24,7 @@ import { CALENDAR_LIST_COPY, COACH_CALENDAR_COPY } from '@/lib/calendar-format'
 import { coachSeatsLabel, seatsLabel, formatMoney } from '@/lib/format'
 import { monthModel, nextMonth, prevMonth } from '@/lib/calendar-month'
 import { heldChip, holdChip, inScope, selectedKey, typeMatch, type CalendarScope, type CalendarTypeKey, type ScopeItem } from '@/lib/calendar-scope'
-import { TYPE_BAR, TYPE_DOT, TYPE_EDGE } from '@/lib/calendar-type-color'
+import { TYPE_BAR, TYPE_DOT, TYPE_EDGE, TYPE_FILL, TYPE_HOVER } from '@/lib/calendar-type-color'
 import { todayOffScreen } from '@/lib/calendar-today'
 import { calendarHref, inCalendarRange } from '@/lib/calendar-view'
 import { addDays, formatTime } from '@/lib/time'
@@ -52,7 +53,7 @@ export function CalendarContent({ scope, mode, zone, date, hideToday = false, fr
   const shown = mode === 'list' ? items.filter((i) => typeMatch(i, type)) : items
   const typeButton = mode === 'list' && <TypeFilterMenu value={type} onChange={setType} />
   const chips = (scope.chips.length > 1 || mode === 'list') && (
-    <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
+    <div className="flex flex-wrap gap-2 max-md:gap-1.5" role="group" aria-label="Show">
       {scope.chips.length > 1 && scope.chips.map((c) => (
         <button key={c.key} type="button" aria-pressed={selected === c.key} onClick={() => { holdChip(scope.signature, c.key); setPicked({ signature: scope.signature, key: c.key }) }} className={epChip({ surface: 'green', selected: selected === c.key })}>
           {c.key !== 'all' && c.photoUrl != null ? <span className="flex items-center gap-1.5"><Avatar name={c.label} photoUrl={c.photoUrl} size={20} />{c.label}</span> : c.label}
@@ -65,7 +66,7 @@ export function CalendarContent({ scope, mode, zone, date, hideToday = false, fr
     : mode === 'week' ? <WeekNav scope={scope} date={date} hideToday={hideToday} />
       : mode === 'month' ? <MonthNav scope={scope} date={date} hideToday={hideToday} /> : null
   return (
-    <EmeraldPage title="Calendar" size="calendar" actions={frame.actions} controls={<>{frame.tabs}{chips}{nav}</>}>
+    <EmeraldPage title="Calendar" size="calendar" actions={frame.actions} controls={<><CollapseSecondary>{frame.tabs}{chips}</CollapseSecondary>{nav}</>}>
       <div className="space-y-4">
         {frame.above}
         {mode === 'list' && <Agenda scope={scope} items={shown} zone={zone} />}
@@ -222,7 +223,7 @@ function AgendaRow({ item, zone }: { item: ScopeItem; zone: string }) {
           </div>
   </>)
   if (!invite) return (
-    <Link href={item.path} className={cn('flex w-full items-start gap-2.5 py-2.5 tabular-nums', dashed ? cn('my-1 px-3', EP.pendingBlock) : cn(EP.row, 'last:border-b'), cancelled && 'line-through')}>
+    <Link href={item.path} className={cn('flex w-full items-start gap-2.5 py-2.5 tabular-nums', !dashed && !cancelled && TYPE_FILL[item.kind], TYPE_HOVER[item.kind], dashed ? cn('my-1 px-3', EP.pendingBlock) : cn(EP.row, 'last:border-b'), cancelled && 'line-through')}>
       {inner}
     </Link>
   )
@@ -312,7 +313,13 @@ function Day({ scope, items, zone, date, nowMin = null }: { scope: CalendarScope
 
 function toneOf(items: ScopeItem[]): (item: { id: string }) => string | null {
   const byId = new Map(items.map((i) => [i.id, i]))
-  return (item) => { const source = byId.get(item.id); return source ? cn(tonedBlock(source), TYPE_EDGE[source.kind]) : null }
+  return (item) => {
+    const source = byId.get(item.id)
+    if (!source) return null
+    if (isDashed(source)) return cn(EP.pendingBlock, TYPE_EDGE[source.kind])
+    if (source.status?.key === 'cancelled') return cn(EP.block, TYPE_EDGE[source.kind])
+    return cn(TYPE_FILL[source.kind], TYPE_EDGE[source.kind])
+  }
 }
 
 function WeekNav({ scope, date, hideToday }: { scope: CalendarScope; date: string; hideToday: boolean }) {

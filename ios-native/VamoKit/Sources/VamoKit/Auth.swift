@@ -91,8 +91,9 @@ public struct SetupKidInput: Encodable, Sendable, Equatable {
     public let birthDate: String
     public let level: LevelInput?
     public let guardianConsent: Bool
-    public init(displayName: String, birthDate: String, level: LevelInput?, guardianConsent: Bool) {
-        self.displayName = displayName; self.birthDate = birthDate; self.level = level; self.guardianConsent = guardianConsent
+    public let interests: [String]
+    public init(displayName: String, birthDate: String, level: LevelInput?, guardianConsent: Bool, interests: [String] = []) {
+        self.displayName = displayName; self.birthDate = birthDate; self.level = level; self.guardianConsent = guardianConsent; self.interests = interests
     }
 }
 
@@ -102,14 +103,16 @@ public struct OnboardingInput: Encodable, Sendable {
     public let adult: Bool
     public let playsTennis: Bool
     public let level: LevelInput?
+    public let goals: [String]
+    public let city: String?
     public let booksForKids: Bool
     public let kids: [SetupKidInput]
     public let offersCoaching: Bool
     public let offersHitting: Bool
-    public init(displayName: String, username: String? = nil, adult: Bool, playsTennis: Bool, level: LevelInput?, booksForKids: Bool, kids: [SetupKidInput],
-                offersCoaching: Bool, offersHitting: Bool) {
+    public init(displayName: String, username: String? = nil, adult: Bool, playsTennis: Bool, level: LevelInput?, goals: [String] = [], city: String? = nil,
+                booksForKids: Bool, kids: [SetupKidInput], offersCoaching: Bool, offersHitting: Bool) {
         self.displayName = displayName; self.username = username; self.adult = adult; self.playsTennis = playsTennis; self.level = level
-        self.booksForKids = booksForKids; self.kids = kids; self.offersCoaching = offersCoaching; self.offersHitting = offersHitting
+        self.goals = goals; self.city = city; self.booksForKids = booksForKids; self.kids = kids; self.offersCoaching = offersCoaching; self.offersHitting = offersHitting
     }
 }
 

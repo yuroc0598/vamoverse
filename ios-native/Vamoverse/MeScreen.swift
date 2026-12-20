@@ -278,11 +278,13 @@ struct MeShareScreen: View {
     let share: MePage.Row.Share
     @Environment(Toasts.self) private var toasts
     @State private var textInvite = false
-    @State private var showQR = false
 
     var body: some View {
         List {
             Section {
+                QRCodeView(text: share.url, label: "QR code for Share my page")
+                    .frame(maxWidth: .infinity, minHeight: 200)
+                    .accessibilityIdentifier("me.share.qr")
                 Button("Copy link") {
                     UIPasteboard.general.string = share.url
                     toasts.success("Link copied.")
@@ -292,14 +294,9 @@ struct MeShareScreen: View {
                 Button("Text invite") { textInvite = true }
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("share.textInvite")
-                Button { showQR = true } label: {
-                    Text("QR code").frame(minHeight: 44, alignment: .leading)
-                }
-                .accessibilityIdentifier("me.share.qr")
             }
         }
         .sheet(isPresented: $textInvite) { TextInviteSheet() }
-        .navigationDestination(isPresented: $showQR) { ShareQRScreen(url: share.url, title: "Share my page").sagePush() }
         .navigationTitle("Share my page")
         .navigationBarTitleDisplayMode(.inline)
     }

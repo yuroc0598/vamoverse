@@ -88,7 +88,7 @@ struct ProviderScreen: View {
                         let buckets = offerBuckets(sessions: data.schedule.sessions, events: data.schedule.events)
                         if !buckets.isEmpty {
                             VStack(alignment: .leading, spacing: 8) {
-                                visitorLabel("What I offer")
+                                visitorLabel("What I offer", icon: "sportscourt")
                                 ForEach(buckets) { bucket in
                                     offerCard(bucket, pairBlocked: pairBlocked)
                                 }
@@ -96,6 +96,7 @@ struct ProviderScreen: View {
                         }
                         if !data.packages.isEmpty && provider.acceptsPayments {
                             VStack(alignment: .leading, spacing: 8) {
+                                visitorLabel("Packages", icon: "ticket")
                                 ForEach(data.packages) { pack in
                                     packRow(pack, pairBlocked: pairBlocked || (capabilities.enabled(.reportV3) && PairBlocked(pack.blocked).isBlocked), coach: provider.displayName)
                                 }
@@ -104,7 +105,7 @@ struct ProviderScreen: View {
                         }
                         if let courts = data.schedule.courts, !courts.isEmpty {
                             VStack(alignment: .leading, spacing: 0) {
-                                visitorLabel("Where \(first) teaches")
+                                visitorLabel("Where \(first) teaches", icon: "mappin.and.ellipse")
                                 ForEach(Array(courts.enumerated()), id: \.element.id) { index, court in
                                     if index > 0 { Divider() }
                                     Button { booking = true } label: {
@@ -127,7 +128,7 @@ struct ProviderScreen: View {
                         }
                         if let certifications = provider.certifications, !certifications.isEmpty {
                             VStack(alignment: .leading, spacing: 8) {
-                                visitorLabel("Credentials")
+                                visitorLabel("Credentials", icon: "medal")
                                 ForEach(Array(certifications.enumerated()), id: \.offset) { _, cert in
                                     HStack(spacing: 12) {
                                         ZStack {
@@ -151,7 +152,7 @@ struct ProviderScreen: View {
                         if !slots.isEmpty {
                             VStack(alignment: .leading, spacing: 8) {
                                 HStack(alignment: .lastTextBaseline) {
-                                    visitorLabel("Next open times")
+                                    visitorLabel("Next open times", icon: "calendar")
                                     Spacer(minLength: 8)
                                     Button { booking = true } label: {
                                         Text("Full calendar ›").font(.subheadline.weight(.semibold)).foregroundStyle(EP.green)
@@ -189,12 +190,20 @@ struct ProviderScreen: View {
             }
         }
 
-    private func visitorLabel(_ title: String) -> some View {
-        Text(title.uppercased())
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(CalendarMutedStyle())
-            .padding(.top, 10)
-            .accessibilityAddTraits(.isHeader)
+    private func visitorLabel(_ title: String, icon: String? = nil) -> some View {
+        HStack(spacing: 5) {
+            if let icon = icon {
+                Image(systemName: icon)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(CalendarMutedStyle())
+                    .accessibilityHidden(true)
+            }
+            Text(title.uppercased())
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(CalendarMutedStyle())
+        }
+        .padding(.top, 10)
+        .accessibilityAddTraits(.isHeader)
     }
 
     private func band(provider: PublicSchedule.Provider, canBook: Bool, canMessage: Bool, isSelf: Bool, pairBlocked: Bool = false) -> some View {

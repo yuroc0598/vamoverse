@@ -11,6 +11,7 @@ import { familyHref, useHere } from '@/lib/client/here'
 import type { PayMethod } from '@/lib/pay-methods'
 import type { PayOption } from '@/server/modules/payments/payhow'
 import { PayOptionPicker, feeText } from '@/components/pay-option-picker'
+import { StickyActions } from '@/components/sticky-actions'
 
 interface Option { id: string; label: string; currentPriceCents: number; full: boolean; division: { format: 'singles' | 'doubles' } | null; payOptions: PayOption[] }
 interface Member { id: string; displayName: string; guardianUserId: string | null; lastPhotoConsent: boolean | null; attend: 'pick' | 'signed_up' | 'hidden'; state: 'pick' | 'signed_up' | 'held' | 'not_eligible'; attendText: string | null; path: string | null; options: { optionId: string; eligible: boolean; waitlist: boolean; message: string | null }[] }
@@ -146,10 +147,12 @@ export function SignupForm({ eventId, free, options, family, waiver, partner, op
         </div>
       )}
       {waitlist && <p className="text-sm text-muted-foreground">{`This ${optionNoun} is full: you’ll join the waitlist and we’ll tell you when a spot opens.`}</p>}
+      <StickyActions>
       <Button className="w-full" disabled={busy || !entries.length || entries.some((e) => !e.optionId) || !consent || (!free && payOptions.length > 1 && !payWith)}>
         {busy ? EVENT_COPY.registering : !entries.length ? PAY_COPY.pickWho : waitlist ? 'Join the waitlist' : free || payWith !== 'card' ? EVENT_COPY.register : EVENT_COPY.registerAndPay}
       </Button>
       <p className="text-center text-xs text-muted-foreground">{FAMILY_LINK_COPY.addingChild} <Link className="underline" href={familyHref(here, 'add')}>{FAMILY_LINK_COPY.addInFamily}</Link></p>
+      </StickyActions>
     </form>
   )
 }

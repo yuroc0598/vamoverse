@@ -71,6 +71,8 @@ export const CALENDAR_LIST_COPY = {
   offered: 'Spot offered until {time}',
   held: 'Held until {time}',
   cancelled: 'Cancelled',
+  attended: 'Attended',
+  noShow: 'No-show',
   campDay: '{title} day {n}',
   kidWho: '{kid} · {coach}',
   clash: 'Clashes with {what} at {time}',

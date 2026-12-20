@@ -12,15 +12,17 @@ async function world() {
   await verifySafety(coach)
   await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
   const maya = await makeUser('Maya Chen')
-  const a = await makeSeries(coach, { title: 'Private A', kind: 'private', capacity: 1, audience: 'all', methods: ['cash'], priceCents: 9000, startTime: '18:00' })
-  const b = await makeSeries(coach, { title: 'Private B', kind: 'private', capacity: 1, audience: 'all', methods: ['cash'], priceCents: 9000, startTime: '19:30' })
-  return { coach, maya, a: (a.sessionIds as string[])[0], b: (b.sessionIds as string[])[0] }
+  const a = await makeSeries(coach, { title: 'Private A', kind: 'private', capacity: 1, audience: 'all', methods: ['cash'], priceCents: 9000, startTime: '18:00', repeatWeekdays: [3, 4] })
+  const b = a
+  const other = await makeSeries(coach, { title: 'Private B', kind: 'private', capacity: 1, audience: 'all', methods: ['cash'], priceCents: 9000, startTime: '19:30' })
+  const aIds = a.sessionIds as string[]
+  return { coach, maya, a: aIds[0], b: aIds[1], other: (other.sessionIds as string[])[0] }
 }
 
 const dayText = async (sessionId: string) => {
   const [s] = await db.query<{ at: Date; tz: string }>(
     `SELECT s.starts_at AS at, o.timezone AS tz FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = $1`, [sessionId])
-  return formatDateTime(new Date(s.at), s.tz, { hour: undefined, minute: undefined })
+  return formatDateTime(new Date(s.at), s.tz)
 }
 
 const detail = (viewer: Parameters<typeof as>[0], bookingId: string) =>
@@ -45,5 +47,12 @@ describe('rescheduledFrom/By', () => {
     const d = await detail(maya, made.booking.id)
     expect(d.rescheduledBy).toBe('coach')
     expect(typeof d.rescheduledFrom).toBe('string')
+  })
+
+  it('cross-class self-move is refused with the wrong-class reason', async () => {
+    const { maya, a, other } = await world()
+    const made = await as(maya)('bookings.create', { sessionId: a, method: 'cash' }) as unknown as { booking: { id: string } }
+    const err = await as(maya)('bookings.move', { bookingId: made.booking.id, sessionId: other }).then(() => null, (e) => e as { status: number; code: string; details: { reason: string } })
+    expect(err).toMatchObject({ status: 409, code: 'conflict', details: { reason: 'wrong_class' } })
   })
 })

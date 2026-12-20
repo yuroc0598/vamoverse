@@ -406,8 +406,9 @@ describe('Password and Delete are their own pages with their explicit safeguards
     expect(buttons(html)).toContain('Delete my account')
     expect(html).not.toContain('Change password')
     const form = read('src/app/(app)/settings/delete/delete-account.tsx')
-    expect(form).toContain('if (!(await ask(ACCOUNT_COPY.deleteConfirm, CONFIRM_COPY.delete))) return')
-    expect(form.indexOf('await ask(ACCOUNT_COPY.deleteConfirm')).toBeLessThan(form.indexOf("remove.run({ confirm: 'DELETE' })"))
+    expect(form).toContain('ask(hasJuniors ? ACCOUNT_COPY.deleteConfirm : ACCOUNT_COPY.deleteConfirmBare, CONFIRM_COPY.delete)')
+    expect(form).toContain('ACCOUNT_COPY.deleteConfirmBare')
+    expect(form.indexOf('await ask(hasJuniors')).toBeLessThan(form.indexOf("remove.run({ confirm: 'DELETE' })"))
     expect(form.indexOf("remove.run({ confirm: 'DELETE' })")).toBeLessThan(form.indexOf("fetch('/api/auth/signout'"))
   })
 

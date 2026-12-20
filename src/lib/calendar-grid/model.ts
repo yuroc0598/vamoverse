@@ -1,7 +1,7 @@
 import { dayFrame, elapsedMin, elapsedOfWall, passOf, type DayFrame } from './frame'
 import { parseInstant } from './instant'
 
-export type GridItemKind = 'lesson' | 'group' | 'hitting' | 'event' | 'booking' | 'busy'
+export type GridItemKind = 'lesson' | 'group' | 'hitting' | 'camp' | 'tournament' | 'event' | 'booking' | 'busy'
 
 export type Clipped = 'start' | 'end' | 'both' | null
 
@@ -45,7 +45,7 @@ export interface BlockLike {
 }
 
 const KIND: Record<ItemLike['kind'], GridItemKind> = {
-  lesson: 'lesson', group_lesson: 'group', hitting: 'hitting', camp: 'event', tournament: 'event', booking: 'booking',
+  lesson: 'lesson', group_lesson: 'group', hitting: 'hitting', camp: 'camp', tournament: 'tournament', booking: 'booking',
 }
 
 type Placed = { kind: 'inside'; startMin: number; endMin: number; clipped: Clipped } | { kind: 'outside' } | { kind: 'invalid' }

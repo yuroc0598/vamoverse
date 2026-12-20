@@ -11,9 +11,12 @@ import { ERROR_REASONS, KID_COPY } from '@/lib/format'
 import { tombstonePlayerGroups } from './first-join'
 import { ageOn, getPlayer, levelInput, requireManagedPlayer, resolveLevel, SETTLING_SQL, UPCOMING_COUNT_SQL, type Player } from './players'
 
+export const juniorInterests = z.enum(['lessons', 'groups', 'hiring a paid hitter', 'casual practice', 'camps', 'tournaments'])
+export type JuniorInterest = z.output<typeof juniorInterests>
 export const addJuniorInput = z.object({
   displayName: personName.optional(),
   name: personName.optional(),
+  interests: z.array(juniorInterests).max(6).default([]),
   birthDate: isoDate.optional(),
   birthYear: z.number().int().min(new Date().getFullYear() - 18).optional(),
   gender,
@@ -51,10 +54,10 @@ export async function insertJunior(t: Db, guardian: { userId: string; displayNam
   }
   const playerId = newId('ply')
   await t.query(
-    `INSERT INTO players (id, guardian_user_id, display_name, birth_date, birth_year, gender, utr_singles, utr_doubles, ntrp, wtn, utr_profile_id, tier)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+    `INSERT INTO players (id, guardian_user_id, display_name, birth_date, birth_year, gender, utr_singles, utr_doubles, ntrp, wtn, utr_profile_id, tier, interests)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
     [playerId, guardian.userId, displayName, input.birthDate ?? null, input.birthYear ?? null, input.gender ?? null,
-      level.utrSingles, level.utrDoubles, level.ntrp, level.wtn, level.utrProfileId, level.tier])
+      level.utrSingles, level.utrDoubles, level.ntrp, level.wtn, level.utrProfileId, level.tier, input.interests ?? []])
   await t.query(
     `INSERT INTO guardian_consents (id, player_id, guardian_user_id, signature_name, ip) VALUES ($1, $2, $3, $4, $5)`,
     [newId('csn'), playerId, guardian.userId, guardian.displayName, ip])

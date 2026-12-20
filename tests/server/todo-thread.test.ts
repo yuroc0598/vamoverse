@@ -230,7 +230,8 @@ describe('payment claims in the To do thread', () => {
     const after = await thread(w.coach)
     expect(after.open.map((i) => i.id)).not.toContain(first.id)
     expect(after.done.map((i) => [i.id, i.outcome])).toEqual([[first.id, 'Confirmed $90 from Dave']])
-    expect(after.pinned.preview).toBe('Done · Confirmed $90 from Dave')
+    const newestOpen = [...after.open].sort((a, b) => a.at.localeCompare(b.at)).at(-1)!
+    expect(after.pinned.preview).toBe(newestOpen.title)
   })
 })
 

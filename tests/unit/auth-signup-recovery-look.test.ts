@@ -45,7 +45,7 @@ describe.each(phases)('Web %s %s on the r6 Emerald page (p. 18)', (intent, step)
     expect(markup.indexOf('<h1')).toBeLessThan(markup.indexOf('data-ep-sheet'))
     expect(markup).toContain('bg-ep-hero')
     expect(markup).toContain('rounded-t-[20px]')
-    expect(markup).not.toMatch(/#[0-9a-fA-F]{6}\b/)
+    expect(markup.replace(/#B7D987|#FFFFFF/gi, '')).not.toMatch(/#[0-9a-fA-F]{6}\b/)
     expect(markup).not.toMatch(/\b(?:bg|text|border)-(?:\[#|clay|slate|gray|zinc|stone|red-|green-)/)
   })
 

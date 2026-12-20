@@ -272,8 +272,36 @@ struct ChatListTests {
         #expect(group.dates.first(where: { $0.id == "d12" })?.muted == true)
     }
 
-    @Test func mutingKeepsAServerDeleteSwipe() {
-        let before = ChatSearchResult(threads: [MessageThread(id: "t", kind: "offering", title: "3.5 Doubles Clinic · Wed Dec 16", muted: false, swipeLeft: "delete", sessionId: "s1", offeringId: "o1")], people: [])
+    @Test func childDateTitleDropsSeriesRepeatKeepingDateAndRange() {
+        #expect(ChatList.childDateTitle("Junior Development (10–14) · Tue Dec 1") == "Tue Dec 1")
+        #expect(ChatList.childDateTitle("Junior Development (10–14) · Tue Dec 1 · 4:30–6 PM") == "Tue Dec 1 · 4:30–6 PM")
+        #expect(ChatList.childDateTitle("Winter Junior Camp") == "Winter Junior Camp")
+    }
+
+    @Test func childRowTitleUsesSessionTimesWithTitleFallback() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        let start = cal.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 16, minute: 30))!
+        let end = cal.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 18, minute: 0))!
+        #expect(ChatList.childRowTitle(title: "Junior Development (10–14) · Tue Dec 1", startsAt: start, endsAt: end, timeZone: "America/Los_Angeles") == "Tue, Dec 1 · 4:30–6 PM")
+        #expect(ChatList.childRowTitle(title: "Junior Development (10–14) · Tue Dec 1", startsAt: nil, endsAt: nil, timeZone: nil) == "Tue Dec 1")
+    }
+
+    @Test func withPreservesSessionTimes() throws {
+        let t = try FixtureTests.decode(#"{"id":"c","kind":"offering","title":"JD","sessionStartsAt":"2026-12-01T16:30:00-08:00","sessionEndsAt":"2026-12-01T18:00:00-08:00","sessionTimezone":"America/Los_Angeles"}"#.data(using: .utf8)!, as: MessageThread.self)
+        let copy = t.with(unread: 3)
+        #expect(copy.unread == 3)
+        #expect(copy.sessionStartsAt == t.sessionStartsAt && copy.sessionEndsAt == t.sessionEndsAt && copy.sessionTimezone == "America/Los_Angeles")
+    }
+
+    @Test func threadSessionTimesAreOptionalOldPayloadsOmitThem() throws {
+        let with = try FixtureTests.decode(#"{"id":"c","kind":"offering","title":"JD","sessionStartsAt":"2026-12-01T16:30:00-08:00","sessionEndsAt":"2026-12-01T18:00:00-08:00","sessionTimezone":"America/Los_Angeles"}"#.data(using: .utf8)!, as: MessageThread.self)
+        #expect(with.sessionStartsAt != nil && with.sessionEndsAt != nil && with.sessionTimezone == "America/Los_Angeles")
+        let legacy = try FixtureTests.decode(#"{"id":"c","kind":"offering","title":"JD"}"#.data(using: .utf8)!, as: MessageThread.self)
+        #expect(legacy.sessionStartsAt == nil && legacy.sessionEndsAt == nil && legacy.sessionTimezone == nil)
+    }
+
+    @Test func mutingKeepsAServerDeleteSwipe() {        let before = ChatSearchResult(threads: [MessageThread(id: "t", kind: "offering", title: "3.5 Doubles Clinic · Wed Dec 16", muted: false, swipeLeft: "delete", sessionId: "s1", offeringId: "o1")], people: [])
         let after = ChatSearchGate.apply(before, after: .muted("t", true))
         #expect(after.threads[0].muted && after.threads[0].swipeLeft == "delete")
         let muteRow = ChatSearchResult(threads: [MessageThread(id: "m", kind: "offering", title: "Camp", muted: false, swipeLeft: "mute")], people: [])

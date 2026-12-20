@@ -21,10 +21,12 @@ describe('month inline list, all roles', () => {
 })
 
 describe('shared type icons', () => {
-  it('type menu options carry their colored type icons, checkmark kept', () => {
-    expect(views).toContain('Image(systemName: icon).foregroundStyle(option.color).accessibilityHidden(true)')
-    expect(views).toContain('Image(systemName: "checkmark").accessibilityHidden(true)')
-    expect(coach).toContain('var color: Color')
+  it('type menu options carry their Tabler type glyphs, check on selected', () => {
+    expect(views).toContain('struct TypeFilterMenu')
+    expect(views).toContain('VamoTypeGlyph(kind:')
+    expect(views).toContain('VamoTypeGlyph(kind: .check, size: 18)')
+    expect(views).not.toContain('Image(systemName: "checkmark")')
+    expect(coach).toContain('var ink: Color')
   })
 })
 

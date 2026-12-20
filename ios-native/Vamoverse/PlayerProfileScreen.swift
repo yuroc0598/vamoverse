@@ -58,8 +58,10 @@ struct PlayerProfileScreen: View {
             .padding(16)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("player.profile")
-            CoachProfileActions(store: coach, userId: userId)
-            ProfileConnectButton(profile: profile, clientKnown: coach.current(for: userId)?.client != nil, reloaded: { tick += 1 })
+            if profile.userId != account.userId {
+                CoachProfileActions(store: coach, userId: userId)
+                ProfileConnectButton(profile: profile, clientKnown: coach.current(for: userId)?.client != nil, reloaded: { tick += 1 })
+            }
             if let about = AboutMe.shown(profile.aboutMe) {
                 Text(about).font(.subheadline)
                     .frame(maxWidth: .infinity, alignment: .leading)

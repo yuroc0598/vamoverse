@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import VamoKit
 
 struct AgendaChipBar: View {
@@ -45,35 +46,31 @@ struct AgendaChipBar: View {
 struct CalendarTypeChip: View {
     @Binding var filter: CalendarTypeFilter
     var minHeight: CGFloat = 31
+    @State private var showMenu = false
+    @FocusState private var chipFocused: Bool
+    @FocusState private var focusedOption: CalendarTypeFilter?
+
+    private func close(refocusChip: Bool = false) {
+        showMenu = false
+        focusedOption = nil
+        if refocusChip { chipFocused = true }
+    }
 
     var body: some View {
-        Menu {
-            ForEach(CalendarTypeFilter.allCases, id: \.self) { option in
-                Button { filter = option } label: {
-                    HStack(spacing: 6) {
-                        if let icon = option.icon {
-                            Image(systemName: icon).foregroundStyle(option.color).accessibilityHidden(true)
-                        }
-                        Text(option.label)
-                        if option == filter {
-                            Image(systemName: "checkmark").accessibilityHidden(true)
-                        }
-                    }
-                }
-                .accessibilityIdentifier("calendar.typeFilter.option.\(option.rawValue)")
-            }
-        } label: {
+        Button { showMenu.toggle() } label: {
             HStack(spacing: 4) {
                 Text(filter.short)
-                if filter == .all {
-                    Text("▾").font(.caption2)
-                }
+                VamoTypeGlyph(kind: .chevronDown, size: 12)
+                    .foregroundStyle(EP.readable)
             }
-            .agendaChipLook(selected: filter != .all, minHeight: minHeight)
+            .modifier(TypeChipLook(filter: filter, minHeight: minHeight))
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
             .layoutPriority(1)
         }
+        .focused($chipFocused)
+        .accessibilityLabel("Show: \(filter.label)")
+        .accessibilityAddTraits(showMenu ? .isSelected : [])
         // 44pt hit with the 31pt visual AND rail: the clear background extends touch + AX
         // past the painted chip from BEHIND, so nothing sits above the pill.
         .background {
@@ -82,8 +79,100 @@ struct CalendarTypeChip: View {
                 .contentShape(Rectangle())
                 .accessibilityHidden(true)
         }
-        .accessibilityLabel("Show: \(filter.label)")
         .accessibilityIdentifier("calendar.typeFilter")
+        .overlay {
+            if showMenu {
+                GeometryReader { geo in
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .frame(width: UIScreen.main.bounds.width, height: UIScreen.main.bounds.height)
+                        .offset(x: -geo.frame(in: .global).minX, y: -geo.frame(in: .global).minY)
+                        .onTapGesture { close() }
+                        .accessibilityHidden(true)
+                }
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if showMenu {
+                TypeFilterMenu(filter: $filter, focusedOption: $focusedOption, onPick: { filter = $0; close(refocusChip: true) }, onClose: { close(refocusChip: $0) })
+                    .offset(y: 50)
+            }
+        }
+    }
+}
+
+private struct TypeChipLook: ViewModifier {
+    let filter: CalendarTypeFilter
+    var minHeight: CGFloat = 31
+    @Environment(\.epActive) private var epActive
+
+    func body(content: Content) -> some View {
+        if filter == .all || !epActive {
+            content.agendaChipLook(selected: filter != .all, minHeight: minHeight)
+        } else {
+            content
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(filter.ink)
+                .padding(.horizontal, 12)
+                .frame(minHeight: minHeight)
+                .background(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.chipRadius, style: .continuous).fill(filter.fill))
+                .overlay(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.chipRadius, style: .continuous).strokeBorder(filter.ink))
+                .contentShape(Rectangle())
+        }
+    }
+}
+
+private struct TypeFilterMenu: View {
+    @Binding var filter: CalendarTypeFilter
+    var focusedOption: FocusState<CalendarTypeFilter?>.Binding
+    var onPick: (CalendarTypeFilter) -> Void
+    var onClose: (Bool) -> Void
+
+    private func moveFocus(from current: CalendarTypeFilter, delta: Int) {
+        let all = CalendarTypeFilter.allCases
+        guard let i = all.firstIndex(of: current) else { return }
+        focusedOption.wrappedValue = all[(i + delta + all.count) % all.count]
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(CalendarTypeFilter.allCases, id: \.self) { option in
+                Button { onPick(option) } label: {
+                    HStack(spacing: 8) {
+                        VamoTypeGlyph(kind: option.typeGlyph, size: 20)
+                            .foregroundStyle(option.ink)
+                        Text(option.label)
+                            .font(.subheadline)
+                            .foregroundStyle(EP.ink)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if option == filter {
+                            VamoTypeGlyph(kind: .check, size: 18)
+                                .foregroundStyle(option.ink)
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .focused(focusedOption, equals: option)
+                .accessibilityLabel(option.label)
+                .accessibilityAddTraits(option == filter ? .isSelected : [])
+                .accessibilityIdentifier("calendar.typeFilter.option.\(option.rawValue)")
+            }
+        }
+        .frame(minWidth: 220)
+        .background(EP.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .shadow(radius: 8)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("calendar.typeFilter.menu")
+        .onAppear { focusedOption.wrappedValue = filter }
+        .onKeyPress(.downArrow) { moveFocus(from: focusedOption.wrappedValue ?? filter, delta: 1); return .handled }
+        .onKeyPress(.upArrow) { moveFocus(from: focusedOption.wrappedValue ?? filter, delta: -1); return .handled }
+        .onKeyPress(.home) { focusedOption.wrappedValue = CalendarTypeFilter.allCases.first; return .handled }
+        .onKeyPress(.end) { focusedOption.wrappedValue = CalendarTypeFilter.allCases.last; return .handled }
+        .onKeyPress(.escape) { onClose(true); return .handled }
+        .onKeyPress(.tab) { onClose(true); return .handled }
     }
 }
 

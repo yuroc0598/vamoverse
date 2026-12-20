@@ -89,6 +89,8 @@ public struct PlayersFilters: Equatable, Sendable {
 
     public var hasFilters: Bool { role != .all || level != .any || area != .any }
 
+    public var activeFilterCount: Int { (level != .any ? 1 : 0) + (area != .any ? 1 : 0) }
+
     public func isBareDefault(query: String) -> Bool { !hasFilters && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     public func input(query: String) -> PlayersSearchInput {

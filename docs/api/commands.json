@@ -6707,6 +6707,22 @@
             "minLength": 1,
             "maxLength": 80
           },
+          "interests": {
+            "default": [],
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "lessons",
+                "groups",
+                "hiring a paid hitter",
+                "casual practice",
+                "camps",
+                "tournaments"
+              ]
+            }
+          },
           "birthDate": {
             "type": "string",
             "format": "date",
@@ -10696,6 +10712,31 @@
               }
             }
           },
+          "goals": {
+            "default": [],
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "Compete in tournaments",
+                "Join a team",
+                "Get fit",
+                "Meet people to play with"
+              ]
+            }
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "booksForKids": {
             "default": false,
             "type": "boolean"
@@ -10715,6 +10756,22 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 80
+                },
+                "interests": {
+                  "default": [],
+                  "maxItems": 6,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "lessons",
+                      "groups",
+                      "hiring a paid hitter",
+                      "casual practice",
+                      "camps",
+                      "tournaments"
+                    ]
+                  }
                 },
                 "birthDate": {
                   "type": "string",

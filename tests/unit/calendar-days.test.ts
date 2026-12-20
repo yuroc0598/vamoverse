@@ -96,7 +96,7 @@ describe('day and week rendering', () => {
     expect(out).toContain('data-day="2026-12-06"')
     expect(out).toContain('Adult Clinic')
     expect(out).toContain('href="/b/')
-    expect(out).toContain('bg-emerald-pearl-pearl-white')
+    expect(out).toContain('bg-[#E7F0FB]')
     expect(out).not.toContain('who=')
   })
 

@@ -1,9 +1,9 @@
 'use client'
-import { useEffect, useRef, useState, type ComponentType } from 'react'
+import { useEffect, useRef, useState, type ComponentType, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { Check, CircleDot, Tent, Trophy, User, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { epChip } from '@/components/emerald/styles'
-import { TYPE_DOT, TYPE_TEXT } from '@/lib/calendar-type-color'
+import { epChip, EP } from '@/components/emerald/styles'
+import { TYPE_DOT, TYPE_FILL, TYPE_HOVER, TYPE_TEXT } from '@/lib/calendar-type-color'
 import { TYPE_OPTIONS, type CalendarTypeKey } from '@/lib/calendar-scope'
 
 // Build 83 A-web (CTO): the type filter is an anchored in-place dropdown,
@@ -37,22 +37,56 @@ const TEXT_OF: Record<CalendarTypeKey, string | null> = {
   tournament: TYPE_TEXT.tournament,
 }
 
+const FILL_OF: Record<CalendarTypeKey, string | null> = {
+  all: null,
+  private: TYPE_FILL.lesson,
+  group: TYPE_FILL.group,
+  hitting: TYPE_FILL.hitting,
+  camp: TYPE_FILL.camp,
+  tournament: TYPE_FILL.tournament,
+}
+
+const HOVER_OF: Record<CalendarTypeKey, string | null> = {
+  all: null,
+  private: TYPE_HOVER.lesson,
+  group: TYPE_HOVER.group,
+  hitting: TYPE_HOVER.hitting,
+  camp: TYPE_HOVER.camp,
+  tournament: TYPE_HOVER.tournament,
+}
+
 export const TYPE_OPTION_DOT: Record<CalendarTypeKey, string | null> = DOT_OF
 
 export function TypeFilterItems({ value, onSelect }: { value: CalendarTypeKey; onSelect: (t: CalendarTypeKey) => void }) {
+  const btnRefs = useRef<Array<HTMLButtonElement | null>>([])
+  const onItemsKey = (e: ReactKeyboardEvent) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return
+    e.preventDefault()
+    const btns = btnRefs.current.filter((b): b is HTMLButtonElement => !!b)
+    if (!btns.length) return
+    const at = btns.indexOf(document.activeElement as HTMLButtonElement)
+    const next = e.key === 'ArrowDown' ? (at + 1) % btns.length : e.key === 'ArrowUp' ? (at - 1 + btns.length) % btns.length : e.key === 'Home' ? 0 : btns.length - 1
+    btns[next].focus()
+  }
   return (
-    <ul className="overflow-hidden rounded-xl border bg-white shadow-lg" role="menu" aria-label="Show">
-      {TYPE_OPTIONS.map((o) => {
+    <ul className="overflow-hidden rounded-xl border bg-white shadow-lg" role="menu" aria-label="Show" onKeyDown={onItemsKey}>
+      {TYPE_OPTIONS.map((o, i) => {
         const Glyph = o.key === 'all' ? null : TYPE_GLYPH[o.key]
         const dot = DOT_OF[o.key]
         const text = TEXT_OF[o.key]
+        const fill = FILL_OF[o.key]
+        const hover = HOVER_OF[o.key]
         const selected = value === o.key
         return (
           <li key={o.key}>
-            <button type="button" role="menuitemradio" aria-checked={selected} onClick={() => onSelect(o.key)}
-              className={cn('flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm', selected ? 'bg-emerald-pearl-pearl-white font-semibold' : 'hover:bg-emerald-pearl-pearl-white')}>
+            <button ref={(el) => { btnRefs.current[i] = el }} type="button" role="menuitemradio" aria-checked={selected} onClick={() => onSelect(o.key)}
+              className={cn('flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm', EP.text.title, selected ? cn(fill, 'font-semibold') : cn(hover, !hover && 'hover:bg-emerald-pearl-pearl-white'))}>
               {dot && <span aria-hidden className={dot} />}
-              {Glyph && text && <Glyph aria-hidden className={cn('h-4 w-4 shrink-0', text)} />}
+              {Glyph && text && (
+                <span aria-hidden className={cn('grid h-7 w-7 shrink-0 place-items-center rounded-[10px]', FILL_OF[o.key])}>
+                  <Glyph className={cn('h-4 w-4', text)} />
+                </span>
+              )}
               <span className="min-w-0 flex-1 truncate">{o.label}</span>
               {selected && <Check aria-hidden className="h-4 w-4 shrink-0" />}
             </button>
@@ -78,7 +112,7 @@ export function TypeFilterMenu({ value, onChange }: { value: CalendarTypeKey; on
   return (
     <div ref={ref} className="relative">
       <button type="button" aria-haspopup="menu" aria-expanded={open} aria-label={`Show: ${current.label}`} onClick={() => setOpen((o) => !o)}
-        className={cn(epChip({ surface: 'green', selected: value !== 'all' }), 'min-h-11')}>
+        className={cn(epChip({ surface: 'green', selected: value !== 'all' }), 'min-h-11', value !== 'all' && FILL_OF[value], value !== 'all' && TEXT_OF[value])}>
         {value === 'all' ? 'All types ▾' : current.short}
       </button>
       {open && (

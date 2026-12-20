@@ -5,6 +5,7 @@ import { chargeDayBefore, lockSession, onBookingOrderPaid, onBookingPaid, onChar
 import { forEachIsolated } from '../../isolate'
 import { enqueue } from '../notifications/outbox'
 import { activatePurchase } from '../packages/packages'
+import { bookingSettlementHeld } from '../clients/block-reviews'
 import { onRegistrationOrderPaid, onRegistrationPaid } from '../events/registrations'
 import { markGuardianVerified } from '../users/guardians'
 import { CLEAR_CLAIM } from './direct'
@@ -87,6 +88,12 @@ export async function settleCheckout(t: Db, paymentId: string, paymentIntentId: 
   if (target?.eventId) await t.query(`SELECT 1 FROM events WHERE id = $1 FOR UPDATE`, [target.eventId])
   const payment = await getPayment(t, paymentId, { forUpdate: true })
   if (!payment || (payment.status !== 'pending' && payment.status !== 'canceled')) return null
+  if ((payment.purpose === 'booking' || payment.purpose === 'late_cancel_fee' || payment.purpose === 'no_show_fee')
+    && payment.bookingId && (await bookingSettlementHeld(t, payment.bookingId))) {
+    if (paymentIntentId) await t.query(`UPDATE payments SET payment_intent_id = COALESCE(payment_intent_id, $2), updated_at = now() WHERE id = $1`, [paymentId, paymentIntentId])
+    if (card) await saveCard(t, payment.payerUserId, card)
+    return null
+  }
   await t.query(`UPDATE payments SET status = 'succeeded', paid_at = now(), payment_intent_id = COALESCE($2, payment_intent_id), updated_at = now() WHERE id = $1`, [paymentId, paymentIntentId])
   if (card) await saveCard(t, payment.payerUserId, card)
   if (payment.amountCents > 0) await markGuardianVerified(t, payment.payerUserId, payment.id)
@@ -108,6 +115,17 @@ export async function settleCheckout(t: Db, paymentId: string, paymentIntentId: 
 
 async function expireCheckout(db: Db, paymentId: string): Promise<void> {
   await db.query(`UPDATE payments SET status = 'canceled', updated_at = now() WHERE (id = $1 OR checkout_lead_id = $1) AND status = 'pending'`, [paymentId])
+}
+
+export async function completeResolvedCaptures(t: Db, bookingIds: string[]): Promise<void> {
+  if (!bookingIds.length) return
+  const pend = await t.query<{ id: string; intent: string | null }>(
+    `SELECT id, payment_intent_id AS intent FROM payments
+     WHERE booking_id = ANY($1::text[]) AND status = 'pending' AND purpose IN ('booking', 'late_cancel_fee', 'no_show_fee')
+     ORDER BY created_at, id`, [bookingIds])
+  for (const p of pend) {
+    if (p.intent) await settleCheckout(t, p.id, p.intent, null)
+  }
 }
 
 async function settleOrderCheckout(t: Db, ids: string[], paymentIntentId: string | null, card: CardDetails | null): Promise<Effects | null> {
@@ -139,6 +157,10 @@ async function reconcileCharge(t: Db, paymentId: string, paymentIntentId: string
     return (await refundLateCharge(t, paymentId, paymentIntentId)) ? { refunds: [paymentId], charges: [] } : null
   }
   if (payment.status !== 'pending' && payment.status !== 'failed') return null
+  if (payment.bookingId && (await bookingSettlementHeld(t, payment.bookingId))) {
+    if (paymentIntentId) await t.query(`UPDATE payments SET payment_intent_id = COALESCE(payment_intent_id, $2), updated_at = now() WHERE id = $1`, [paymentId, paymentIntentId])
+    return null
+  }
   await t.query(`UPDATE payments SET status = 'succeeded', paid_at = now(), payment_intent_id = $2, failure_message = NULL, updated_at = now() WHERE id = $1`, [paymentId, paymentIntentId])
   await applyChargeOutcome(t, payment, true, null)
   return null

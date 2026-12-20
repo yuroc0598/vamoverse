@@ -94,8 +94,9 @@ describe('Native Edit your page source contract', () => {
     expect(models).toContain('public let showUpcoming: Bool?')
   })
 
-  it('reads the viewer About you on My page without new navigation', () => {
-    expect(screen.match(/NavigationLink/g)).toHaveLength(6)
+  it('reads the viewer About you on My page; the only My-page navigation added is the approved Share single-screen route', () => {
+    expect(screen.match(/NavigationLink/g)).toHaveLength(7)
+    expect(screen.match(/NavigationLink\(value: AppLink\.myPageShare/g)).toHaveLength(1)
     expect(edit).toContain('struct MyPageAboutSection: View')
     expect(edit).toContain('.accessibilityIdentifier("mypage.about")')
   })

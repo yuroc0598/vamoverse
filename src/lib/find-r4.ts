@@ -15,6 +15,7 @@ export const FIND_R4_COPY = {
   playersSearch: 'Name or @username',
   what: 'What',
   for: 'For',
+  me: 'Me',
   level: 'Level',
   when: 'When',
   price: 'Price',
@@ -88,6 +89,7 @@ export interface SessionFilters {
   anyLevel: boolean
   audience: 'adults' | 'kids' | null
   childId: string | null
+  meOnly: boolean
 }
 
 export interface PlayerFilters {
@@ -99,7 +101,7 @@ export interface PlayerFilters {
 
 export interface Viewer { signedIn: boolean; children: readonly Child[] }
 
-export const EMPTY_SESSION_FILTERS: SessionFilters = { q: '', what: 'all', day: null, time: null, max: null, anyLevel: false, audience: null, childId: null }
+export const EMPTY_SESSION_FILTERS: SessionFilters = { q: '', what: 'all', day: null, time: null, max: null, anyLevel: false, audience: null, childId: null, meOnly: false }
 export const EMPTY_PLAYER_FILTERS: PlayerFilters = { q: '', role: null, level: null, area: null }
 
 export const isGuardian = (viewer: Viewer): boolean => viewer.children.length > 0
@@ -113,7 +115,7 @@ export function reconcileChild(filters: SessionFilters, children: readonly Child
 
 export function showsLevel(viewer: Viewer, filters: SessionFilters): boolean {
   if (!viewer.signedIn) return false
-  return isGuardian(viewer) ? viewer.children.some((c) => c.id === filters.childId) : true
+  return isGuardian(viewer) ? filters.meOnly || viewer.children.some((c) => c.id === filters.childId) : true
 }
 
 export function sessionsInput(filters: SessionFilters, viewer: Viewer): CommandInput<'find.search'> {
@@ -128,7 +130,7 @@ export function sessionsInput(filters: SessionFilters, viewer: Viewer): CommandI
     ...(filters.day === null ? {} : { days: [filters.day] }),
     ...(filters.time ? { times: [filters.time] } : {}),
     ...(filters.max === null ? {} : { maxPriceCents: filters.max * 100 }),
-    ...(guardian ? { forPlayerId: child ? child.id : null } : filters.audience && !guardian ? { audience: filters.audience } : {}),
+    ...(guardian ? (filters.meOnly ? {} : { forPlayerId: child ? child.id : null }) : filters.audience && !guardian ? { audience: filters.audience } : {}),
   }
 }
 

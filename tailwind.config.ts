@@ -10,6 +10,7 @@ const config: Config = {
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/lib/calendar-day-scope.ts",
+    "./src/lib/calendar-type-color.ts",
     "./src/lib/thread-frame.ts",
     "./src/lib/details-look.ts",
   ],

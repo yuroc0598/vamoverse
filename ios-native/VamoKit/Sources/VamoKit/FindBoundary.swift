@@ -29,8 +29,9 @@ extension FindFilters {
                 next.childId = nil
                 next.anyLevel = false
             }
-        } else if childId != nil {
+        } else if childId != nil || forSelf {
             next.childId = nil
+            next.forSelf = false
             next.anyLevel = false
         }
         return next

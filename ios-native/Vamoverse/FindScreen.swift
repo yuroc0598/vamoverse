@@ -108,15 +108,26 @@ struct FindScreen: View {
         switch side {
         case .sessions:
             EPSearchField(title: "Coach, club or area", text: $sessionsQuery, identifier: "find.search", onSubmit: { FindKeyboard.hide() })
-            DisclosureGroup("Filters", isExpanded: $filtersOpen) { sessionFilters }
+            DisclosureGroup(filtersLabel, isExpanded: $filtersOpen) { sessionFilters }
                 .accessibilityIdentifier("find.filters")
         case .players:
             EPSearchField(title: "Name or @username", text: $playersQuery, identifier: "find.players.search", onSubmit: { FindKeyboard.hide() })
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-            DisclosureGroup("Filters", isExpanded: $filtersOpen) { playersFilterRows }
+            DisclosureGroup(playersFiltersLabel, isExpanded: $filtersOpen) { playersFilterRows }
                 .accessibilityIdentifier("find.players.filters")
         }
+    }
+
+    private var filtersLabel: String {
+        guard case .ready(let viewer) = viewerState else { return "Filters" }
+        let count = filters.activeFilterCount(viewer: viewer)
+        return count > 0 ? "Filters · \(count)" : "Filters"
+    }
+
+    private var playersFiltersLabel: String {
+        let count = playersFilters.activeFilterCount
+        return count > 0 ? "Filters · \(count)" : "Filters"
     }
 
     @ViewBuilder private var sessionFilters: some View {
@@ -131,6 +142,7 @@ struct FindScreen: View {
             }
             FindFilterRow(label: "For") {
                 if viewer.isGuardian {
+                    FindChip(title: "Me", selected: filters.forSelf, identifier: "find.for.Me") { filters.toggleSelf() }
                     ForEach(viewer.children) { child in
                         let on = filters.childId == child.id
                         FindChip(title: child.firstName, selected: on, identifier: "find.for.\(child.firstName)",

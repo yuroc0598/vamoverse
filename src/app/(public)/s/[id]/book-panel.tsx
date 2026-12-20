@@ -11,6 +11,7 @@ import { familyHref, useHere } from '@/lib/client/here'
 import type { PayMethod } from '@/lib/pay-methods'
 import type { PayOption } from '@/server/modules/payments/payhow'
 import { PayOptionPicker, feeText } from '@/components/pay-option-picker'
+import { StickyActions } from '@/components/sticky-actions'
 
 interface Props {
   sessionId: string
@@ -125,10 +126,10 @@ export function BookPanel({ sessionId, signedIn, family, picked, credits, full, 
         <p className="text-sm text-muted-foreground">{BOOKING_COPY.signInToBook}</p>
       )}
       {signedIn ? (
-        <>
+        <StickyActions>
           <Button className="w-full" disabled={busy || !playerIds.length || missingLevel.length > 0 || (useCredit && !creditPays) || (!creditPays && payOptions.length > 1 && !method)}>{busy ? 'Booking…' : label}</Button>
           <p className="text-center text-xs text-muted-foreground">{FAMILY_LINK_COPY.addingChild} <Link className="underline" href={familyHref(here, 'add')}>{FAMILY_LINK_COPY.addInFamily}</Link></p>
-        </>
+        </StickyActions>
       ) : (
         <Link href={`/login?next=${encodeURIComponent(`/s/${sessionId}`)}`}
           className="flex h-11 w-full items-center justify-center rounded-xl bg-clay-500 text-sm font-semibold text-white hover:bg-clay-600">{BOOKING_COPY.signInButton}</Link>

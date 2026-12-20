@@ -39,7 +39,7 @@ describe('players.search: server-side filters before the limit', () => {
     const w = await world()
     expect((await names(w.viewer, { role: 'coach' })).sort()).toEqual(['Alex Coach', 'Kim Both'])
     expect((await names(w.viewer, { role: 'hitter' })).sort()).toEqual(['Kim Both', 'Sam Hitter'])
-    expect((await names(w.viewer, { role: 'player' })).sort()).toEqual(['Pat Low', 'Quinn High', 'Rae Utr'])
+    expect((await names(w.viewer, { role: 'player' })).sort()).toEqual(['Pat Low', 'Quinn High', 'Rae Utr', 'Vera Viewer'])
     const kim = (await as(w.viewer)('players.search', { query: 'Kim', role: 'coach' })).results[0]
     expect(kim).toMatchObject({ role: 'both', roleLabel: 'Coach · Paid hitting' })
   })
@@ -55,6 +55,14 @@ describe('players.search: server-side filters before the limit', () => {
     expect((await names(w.viewer, { level: 'high' })).sort()).toEqual(['Quinn High', 'Rae Utr'])
   })
 
+  it('shows the viewer’s own listing unless a level filter rules it out', async () => {
+    const w = await world()
+    expect(await names(w.viewer, {})).toContain('Vera Viewer')
+    await as(w.viewer)('players.update', { playerId: w.viewer.playerId, ntrp: 2 })
+    expect(await names(w.viewer, { level: 'low' })).toContain('Vera Viewer')
+    expect(await names(w.viewer, { level: 'high' })).not.toContain('Vera Viewer')
+  })
+
   it('filters by area on the exact city, case-insensitively, across players and providers', async () => {
     const w = await world()
     expect((await names(w.viewer, { area: 'fremont' })).sort()).toEqual(['Alex Coach', 'Pat Low'])
@@ -67,9 +75,9 @@ describe('players.search: server-side filters before the limit', () => {
     const w = await world()
     const near = await as(w.viewer)('players.search', { query: '', nearMiles: 20 })
     expect(near).toMatchObject({ nearApplied: true, nearCity: 'Palo Alto' })
-    expect(near.results.map((r) => r.name).sort()).toEqual(['Alex Coach', 'Pat Low', 'Quinn High', 'Sam Hitter'])
+    expect(near.results.map((r) => r.name).sort()).toEqual(['Alex Coach', 'Pat Low', 'Quinn High', 'Sam Hitter', 'Vera Viewer'])
     const far = await as(w.viewer)('players.search', { query: '', nearMiles: 5 })
-    expect(far.results).toEqual([])
+    expect(far.results.map((r) => r.name)).toEqual(['Vera Viewer'])
     expect(Object.keys(await as(w.viewer)('players.search', { query: '' })).sort()).toEqual(['phone', 'results'])
   })
 
@@ -78,7 +86,7 @@ describe('players.search: server-side filters before the limit', () => {
     await as(w.viewer)('account.update', { city: 'Atlantis' })
     const unknown = await as(w.viewer)('players.search', { query: '', nearMiles: 20 })
     expect(unknown).toMatchObject({ nearApplied: false, nearCity: null })
-    expect(unknown.results.length).toBe(6)
+    expect(unknown.results.length).toBe(7)
     await db.query(`UPDATE users SET city = NULL WHERE id = $1`, [w.viewer.userId])
     expect(await as(w.viewer)('players.search', { query: '', nearMiles: 20 })).toMatchObject({ nearApplied: false, nearCity: null })
   })

@@ -139,6 +139,18 @@ public enum ChatList {
         return parts.dropLast().joined(separator: "·").trimmingCharacters(in: .whitespaces)
     }
 
+    public static func childDateTitle(_ title: String) -> String {
+        let parts = title.split(separator: "·").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        guard parts.count > 1 else { return title }
+        return parts.dropFirst().joined(separator: " · ")
+    }
+
+    public static func childRowTitle(title: String, startsAt: Date?, endsAt: Date?, timeZone: String?) -> String {
+        guard let start = startsAt else { return childDateTitle(title) }
+        let zone = timeZone ?? TimeZone.current.identifier
+        return "\(VamoFormat.date(start, timeZone: zone)) · \(VamoFormat.compactRange(start: start, end: endsAt ?? start, timeZone: zone))"
+    }
+
     public static func chatThreadRows(_ threads: [MessageThread]) -> [ChatThreadRow] {
         var order: [String] = []
         var buckets: [String: [MessageThread]] = [:]
@@ -369,7 +381,8 @@ extension MessageThread {
     func with(unread: Int? = nil, muted: Bool? = nil, swipeLeft: String? = nil) -> MessageThread {
         MessageThread(id: id, kind: kind, title: title, username: username, photoUrl: photoUrl, subtitle: subtitle, providerId: providerId, mode: mode,
                       muted: muted ?? self.muted, past: past, lastMessageAt: lastMessageAt, lastMessage: lastMessage, unread: unread ?? self.unread,
-                      swipeLeft: swipeLeft ?? self.swipeLeft, lastMessageMine: lastMessageMine, photoTiles: photoTiles, eventDates: eventDates, sessionId: sessionId, offeringId: offeringId)
+                      swipeLeft: swipeLeft ?? self.swipeLeft, lastMessageMine: lastMessageMine, photoTiles: photoTiles, eventDates: eventDates, sessionId: sessionId, offeringId: offeringId,
+                      sessionStartsAt: sessionStartsAt, sessionEndsAt: sessionEndsAt, sessionTimezone: sessionTimezone)
     }
 }
 

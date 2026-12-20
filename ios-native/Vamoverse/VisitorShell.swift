@@ -5,8 +5,15 @@ struct VisitorSignUp {
     let start: @MainActor (Resume) -> Void
 }
 
+private struct VisitorSignUpKey: EnvironmentKey {
+    static var defaultValue: VisitorSignUp? { nil }
+}
+
 extension EnvironmentValues {
-    @Entry var visitorSignUp: VisitorSignUp? = nil
+    var visitorSignUp: VisitorSignUp? {
+        get { self[VisitorSignUpKey.self] }
+        set { self[VisitorSignUpKey.self] = newValue }
+    }
 }
 
 extension AppLink {

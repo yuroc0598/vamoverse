@@ -33,7 +33,7 @@ describe('players search', () => {
     ])
     expect(results[2]).toMatchObject({ userId: maya.userId, playerId: maya.playerId, providerId: null, ratingText: 'Intermediate', kids: [] })
     expect(results[1]).toMatchObject({ providerId: sam.providerId })
-    expect(await names(dana, 'Dana')).toEqual([])
+    expect(await names(dana, 'Dana')).toEqual(['Dana'])
   })
 
   it('never returns kids; a coach sees only their active students’ kids, other players don’t', async () => {

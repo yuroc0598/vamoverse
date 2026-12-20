@@ -9,6 +9,9 @@ import { as } from '../helpers/run'
 
 beforeEach(resetDb)
 
+const sessionDay = async (sessionId: string) =>
+  (await db.query<{ day: string }>(`SELECT to_char(starts_at, 'YYYY-MM-DD') AS day FROM sessions WHERE id = $1`, [sessionId]))[0].day
+
 describe('calendar.list kindDetail', () => {
   it('private → lesson/private, semi_private → lesson/semi_private, group → group', async () => {
     const coach = await makeProvider('Alex Rivera', { coaching: true })
@@ -22,7 +25,7 @@ describe('calendar.list kindDetail', () => {
     for (const s of [priv, grp, semi]) {
       await as(maya)('bookings.create', { sessionId: (s.sessionIds as string[])[0] })
     }
-    const items = ((await as(maya)('calendar.list', { from: '2026-11-25', to: '2026-12-20' })) as unknown as {
+    const items = ((await as(maya)('calendar.list', { from: '2026-11-25', to: await sessionDay((priv.sessionIds as string[])[0]) })) as unknown as {
       items: { title: string; kind: string; kindDetail: string | null; priceCents: number | null }[]
     }).items
     const byTitle = Object.fromEntries(items.map((i) => [i.title, i]))
@@ -44,7 +47,7 @@ describe('calendar.list kindDetail', () => {
     const created = await as(maya)('bookings.create', { sessionId }) as unknown as { booking: { id: string } }
     await db.query(`UPDATE users SET avatar_url = '/api/photos/pho_alex' WHERE id = $1`, [coach.userId])
     await db.query(`UPDATE users SET avatar_url = '/api/photos/pho_maya' WHERE id = $1`, [maya.userId])
-    const list = (await as(maya)('calendar.list', { from: '2026-11-25', to: '2026-12-20' })) as unknown as {
+    const list = (await as(maya)('calendar.list', { from: '2026-11-25', to: await sessionDay(sessionId) })) as unknown as {
       items: { id: string; photoUrl: string | null; whoPhotos?: string[]; whoTotal?: number }[]; chips: { key: string; photoUrl?: string | null }[]
     }
     const row = list.items.find((i) => i.id === `booking:${created.booking.id}`)

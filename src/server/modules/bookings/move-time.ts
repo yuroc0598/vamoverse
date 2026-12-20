@@ -8,7 +8,8 @@ import { SESSION_SELECT, type SessionView } from '../schedule/sessions'
 import { getPlayer, type Player } from '../users/players'
 import { timeRangeText } from '../calendar/coach'
 import { checkEligibility } from './eligibility'
-import { lockSession, notifyProvider, promoteWaitlist, requireBooking, type Booking } from './engine'
+import { bookingCard, cancellationTerms, lockSession, notifyProvider, promoteWaitlist, requireBooking, type Booking } from './engine'
+import { claimFor, sentClaimOf } from '../payments/direct'
 import { SEAT_SQL } from './status'
 import { blocksBetween } from '../providers/hours'
 import { personalSpans } from '../availability/derive'
@@ -37,11 +38,11 @@ async function canSee(db: Db, session: SessionView, userId: string): Promise<boo
 async function openTimes(db: Db, booking: Booking, from: SessionView, player: Player | null, onlyId?: string): Promise<SessionView[]> {
   const rows = await db.query<SessionView>(
     `${SESSION_SELECT} WHERE s.provider_id = $1 AND o.kind = $2 AND s.status = 'scheduled' AND s.id <> $3 AND s.price_cents = $4
-       AND s.starts_at > $9::timestamptz AND s.starts_at < $9::timestamptz + make_interval(days => $5) AND ($6::text IS NULL OR s.id = $6)
+       AND s.offering_id = $10 AND s.starts_at > $9::timestamptz AND s.starts_at < $9::timestamptz + make_interval(days => $5) AND ($6::text IS NULL OR s.id = $6)
        AND NOT EXISTS (SELECT 1 FROM bookings x WHERE x.session_id = s.id AND x.status IN ${SEAT_SQL}
          AND ((x.player_id IS NOT NULL AND x.player_id = $7) OR (x.player_id IS NULL AND x.booked_by_user_id = $8)))
      ORDER BY s.starts_at, s.id LIMIT 200`,
-    [booking.providerId, from.kind, from.id, booking.priceCents, LOOK_AHEAD_DAYS, onlyId ?? null, booking.playerId, booking.bookedByUserId, businessNow()])
+    [booking.providerId, from.kind, from.id, booking.priceCents, LOOK_AHEAD_DAYS, onlyId ?? null, booking.playerId, booking.bookedByUserId, businessNow(), from.offeringId])
   const busy = await coachBusy(db, booking)
   const out: SessionView[] = []
   for (const s of rows) {
@@ -106,8 +107,11 @@ export async function moveTargets(db: Db, booking: Booking, session: SessionView
   const when = formatDateTime(session.startsAt, session.timezone)
   const who = booking.playerId && (await getPlayer(db, booking.playerId))?.userId !== booking.bookedByUserId ? firstName(booking.playerName) : 'I'
   const askCoach = { label: PICK_TIME_COPY.askCoach.replace('{coach}', coach), target: { providerId: session.providerId }, draft: PICK_TIME_COPY.draft.replace('{coach}', coach).replace('{who}', who).replace('{when}', when) }
-  if (booking.status !== 'confirmed') return { allowed: false, reason: PICK_TIME_COPY.notBooked, deadlineText: null, times: [], askCoach }
-  if (tooLate(booking, session)) return { allowed: false, reason: PICK_TIME_COPY.tooLate.replace('{coach}', coach), deadlineText: null, times: [], askCoach }
+  if (booking.status !== 'confirmed') return { allowed: false, reason: PICK_TIME_COPY.notBooked, deadlineText: null, times: [], askCoach, cancelTerms: null }
+  if (tooLate(booking, session)) return {
+    allowed: false, reason: PICK_TIME_COPY.tooLate.replace('{coach}', coach), deadlineText: null, times: [], askCoach,
+    cancelTerms: cancellationTerms(booking, session, { byProvider: false, claim: sentClaimOf((await claimFor(db, 'bookings', booking.id))!), ...(await bookingCard(db, booking.id)) }, businessNow().getTime()),
+  }
   const player = booking.playerId ? await getPlayer(db, booking.playerId) : null
   const times = (await openTimes(db, booking, session, player)).map((s) => ({
     sessionId: s.id, startsAt: s.startsAt,
@@ -117,7 +121,7 @@ export async function moveTargets(db: Db, booking: Booking, session: SessionView
     spotsText: s.capacity > 1 ? PICK_TIME_COPY.spots.replace('{n}', String(s.capacity - s.seatsTaken)).replace('{spots}', s.capacity - s.seatsTaken === 1 ? 'spot' : 'spots') : null,
   }))
   return {
-    allowed: true, reason: null,
+    allowed: true, reason: null, cancelTerms: null,
     deadlineText: PICK_TIME_COPY.until.replace('{when}', formatDateTime(deadlineOf(booking, session), session.timezone)),
     times, askCoach,
   }
@@ -131,7 +135,7 @@ export async function moveToTime(t: Db, bookingId: string, sessionId: string): P
     const sess = await lockSession(t, sessionId)
     const [prev] = await t.query<{ from: Date | null }>(`SELECT moved_from AS "from" FROM bookings WHERE id = $1`, [bookingId])
     return { booking: current, message: PICK_TIME_COPY.alreadyThere,
-      rescheduledFrom: prev?.from ? formatDateTime(new Date(prev.from), sess.timezone, { hour: undefined, minute: undefined }) : null,
+      rescheduledFrom: prev?.from ? formatDateTime(new Date(prev.from), sess.timezone) : null,
       rescheduledBy: prev?.from ? (current.movedByCoach ? 'coach' : 'family') : null }
   }
   if (current.sessionId !== first.sessionId) throw fail.conflict(PICK_TIME_COPY.gone, { reason: 'time_unavailable' })
@@ -141,6 +145,8 @@ export async function moveToTime(t: Db, bookingId: string, sessionId: string): P
   const from = locked.get(booking.sessionId)
   const to = locked.get(sessionId)
   if (!from || !to) throw fail.conflict(PICK_TIME_COPY.gone, { reason: 'time_unavailable' })
+  if (from.kind === 'group') throw fail.forbidden(PICK_TIME_COPY.groupCoachOnly.replace('{coach}', firstName(from.providerName)), { reason: 'group_coach_only' })
+  if (to.offeringId !== booking.offeringId) throw fail.conflict(PICK_TIME_COPY.wrongClass.replace('{title}', from.title), { reason: 'wrong_class' })
   if (booking.status !== 'confirmed') throw fail.conflict(PICK_TIME_COPY.notBooked, { reason: 'not_booked' })
   if (tooLate(booking, from)) throw fail.conflict(PICK_TIME_COPY.tooLate.replace('{coach}', firstName(from.providerName)), { reason: 'past_deadline' })
   const player = booking.playerId ? await getPlayer(t, booking.playerId) : null
@@ -153,5 +159,5 @@ export async function moveToTime(t: Db, bookingId: string, sessionId: string): P
   await notifyProvider(t, to, 'booking.moved_by_player', PICK_TIME_COPY.coachTitle.replace('{name}', booking.playerName).replace('{when}', whenTo),
     PICK_TIME_COPY.coachBody.replace('{title}', from.title).replace('{when}', formatDateTime(from.startsAt, from.timezone)), `booking.moved_by_player:${booking.id}:${to.id}`)
   return { booking: (await requireBooking(t, booking.id))!, message: PICK_TIME_COPY.done.replace('{when}', whenTo).replace('{coach}', firstName(from.providerName)),
-    rescheduledFrom: formatDateTime(from.startsAt, from.timezone, { hour: undefined, minute: undefined }), rescheduledBy: 'family' as const }
+    rescheduledFrom: formatDateTime(from.startsAt, from.timezone), rescheduledBy: 'family' as const }
 }

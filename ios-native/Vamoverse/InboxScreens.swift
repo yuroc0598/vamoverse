@@ -185,7 +185,7 @@ struct MessagesScreen: View {
                     case .series(let group):
                         if expandedSeries.contains(group.offeringId) {
                             seriesRow(group, expanded: true)
-                            ForEach(group.dates) { threadRow($0, pins: pins).padding(.leading, 32) }
+                            ForEach(group.dates) { threadRow($0, pins: pins, seriesChild: true).padding(.leading, 32) }
                         } else {
                             seriesRow(group, expanded: false)
                         }
@@ -207,8 +207,8 @@ struct MessagesScreen: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack {
-                        Text(group.title).font(.headline).lineLimit(1)
+                    HStack(alignment: .top) {
+                        Text(group.title).font(.headline).lineLimit(2)
                         Text("\(group.dates.count) dates").font(.caption2.bold()).foregroundStyle(SagePaint.secondaryText)
                             .padding(.horizontal, 6).padding(.vertical, 2)
                             .background(Color(.secondarySystemBackground)).clipShape(Capsule())
@@ -246,11 +246,11 @@ struct MessagesScreen: View {
         }
     }
 
-    private func threadRow(_ thread: MessageThread, showsEventDates: Bool = true, pins: [String] = []) -> some View {
+    private func threadRow(_ thread: MessageThread, showsEventDates: Bool = true, pins: [String] = [], seriesChild: Bool = false) -> some View {
         return Group {
             if pins.contains(thread.id) {
                 HStack(spacing: 0) {
-                    threadLink(thread, showsEventDates: showsEventDates)
+                    threadLink(thread, showsEventDates: showsEventDates, seriesChild: seriesChild)
                     pinHandle(thread: thread, pins: pins)
                 }
                 .onDrag { NSItemProvider(object: thread.id as NSString) }
@@ -258,7 +258,7 @@ struct MessagesScreen: View {
                     DispatchQueue.main.async { Task { await dropPin(dragged: dragged, above: above, pins: pins) } }
                 }))
             } else {
-                threadLink(thread, showsEventDates: showsEventDates)
+                threadLink(thread, showsEventDates: showsEventDates, seriesChild: seriesChild)
             }
         }
         .accessibilityIdentifier("chat.row.\(thread.id)")
@@ -278,7 +278,7 @@ struct MessagesScreen: View {
         }
     }
 
-    private func threadLink(_ thread: MessageThread, showsEventDates: Bool) -> some View {
+    private func threadLink(_ thread: MessageThread, showsEventDates: Bool, seriesChild: Bool = false) -> some View {
         NavigationLink(value: AppLink.conversation(id: thread.id)) {
             HStack(alignment: .center, spacing: scheme == .light ? ChatLook.rowSpacing : 12) {
                 ZStack(alignment: .topTrailing) {
@@ -290,7 +290,7 @@ struct MessagesScreen: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).epText(.primary).lineLimit(thread.sessionId == nil ? 2 : 1)
+                    Text(seriesChild ? ChatList.childRowTitle(title: thread.title, startsAt: thread.sessionStartsAt, endsAt: thread.sessionEndsAt, timeZone: thread.sessionTimezone) : thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).epText(.primary).lineLimit(2)
                     Text(ChatList.preview(thread)).chatRowPreviewFont().foregroundStyle(ChatMutedStyle()).lineLimit(2)
                 }
                 Spacer(minLength: 0)
@@ -1045,6 +1045,7 @@ private struct UpdateAnswerButtons: View {
     @State private var declining = false
     @State private var confirmingCancel = false
     @State private var confirmingChangeDecline = false
+    @State private var changeDeclineMessage: String? = nil
     @State private var cancelName: String? = nil
     @State private var filledInfo: FilledUpInfo? = nil
     @State private var filledShown = false
@@ -1122,7 +1123,7 @@ private struct UpdateAnswerButtons: View {
             }) != nil { toasts.success(BookingChangeCopy.acceptedToast) }
             return
         case (ChatRowCopy.bookingMovedKind, true):
-            confirmingChangeDecline = true
+            await prepareChangeDecline()
             return
         case (ChatRowCopy.inviteKind, true):
             declining = true
@@ -1172,6 +1173,20 @@ private struct UpdateAnswerButtons: View {
         let result: Ignored? = await perform(session, toasts, refresh: true) { () async throws(APIError) in
             try await session.api.run(.bookingsDeclineInvite, BookingInput(bookingId: bookingId)) }
         if result != nil { toasts.success("You declined.") }
+    }
+
+    private func prepareChangeDecline() async {
+        guard let bookingId else { return }
+        if let detail: BookingDetail = try? await session.api.run(.bookingsGet, BookingInput(bookingId: bookingId)) {
+            let s = detail.session
+            let when = VamoFormat.sessionRange(start: s.startsAt, end: s.endsAt, timeZone: s.timezone)
+            let court = [s.locationName, s.locationAddress].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+            let child = detail.playerName.split(separator: " ").first.map(String.init)
+            changeDeclineMessage = BookingChangeCopy.declineDetail(child: child, when: when, court: court.isEmpty ? nil : court, previously: detail.rescheduledFrom, coach: BookingReschedule.coachFirst(s.providerName), kind: s.kind)
+        } else {
+            changeDeclineMessage = nil
+        }
+        confirmingChangeDecline = true
     }
 
     private func runDeclineChange() async {
@@ -1281,7 +1296,7 @@ private struct UpdateAnswerButtons: View {
             Button(BookingChangeCopy.decline, role: .destructive) { Task { await runDeclineChange() } }
             Button(BookingChangeCopy.back, role: .cancel) { confirmingChangeDecline = false }
         } message: {
-            Text(BookingChangeCopy.declineMessage)
+            Text(changeDeclineMessage ?? BookingChangeCopy.declineMessage)
         }
     }
 

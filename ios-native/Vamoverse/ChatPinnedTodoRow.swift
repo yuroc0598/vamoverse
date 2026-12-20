@@ -25,7 +25,7 @@ struct ChatPinnedTodoRow: View {
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(TodoThreadCopy.title).font(.system(size: ChatLook.titleSize, weight: .bold)).epText(.primary).lineLimit(1)
-                    Text(pinned.preview).font(.system(size: ChatLook.previewSize)).epText(.secondary).lineLimit(1)
+                    Text(pinned.preview).font(.system(size: ChatLook.previewSize)).epText(.secondary).lineLimit(2)
                 }
                 Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: 4) {

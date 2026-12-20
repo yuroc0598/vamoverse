@@ -183,6 +183,24 @@ private struct MyPageIdentityRow: View {
     }
 }
 
+private struct MyPagePrivateContact: View {
+    let account: AccountDetails
+    let isProvider: Bool
+
+    var body: some View {
+        MyPageSectionLabel(title: MyPageEditCopy.privateContact, isOn: nil)
+        MyPageCard {
+            MyPageIdentityRow(caption: MyPageEditCopy.mobile, value: account.phoneText ?? account.phone ?? MyPageEditCopy.notSet,
+                              photoName: nil, isProvider: isProvider, identifier: "mypageEdit.mobile")
+            Divider().padding(.leading, 14)
+            MyPageIdentityRow(caption: MyPageEditCopy.email, value: account.email.flatMap { $0.isEmpty ? nil : $0 } ?? MyPageEditCopy.notSet,
+                              photoName: nil, isProvider: isProvider, identifier: "mypageEdit.email")
+        }
+        Text(MyPageEditCopy.privateNote).font(.footnote).foregroundStyle(CalendarMutedStyle()).padding(.horizontal, 2)
+            .accessibilityIdentifier("mypageEdit.privateNote")
+    }
+}
+
 private struct MyPageBioEditor: View {
     let initial: String?
     let save: @MainActor (String?) async -> Bool
@@ -258,7 +276,8 @@ private struct CoachMyPageEdit: View {
             let packs: [OwnPackage] = try await session.api.run(.packagesList)
             let pagePublic = try await session.api.run(.schedulePublic, SlugInput(slug: settings.slug))
             let family = try await session.api.run(.familyList)
-            return (page, settings, courts, certs, offerings, packs, pagePublic.events ?? [], pagePublic.provider, family)
+            let account = try await session.api.run(.accountGet)
+            return (page, settings, courts, certs, offerings, packs, pagePublic.events ?? [], pagePublic.provider, family, account)
         }, reloadsOnDataChange: false) { data, reload in
             let page = data.0
             let settings = data.1
@@ -329,6 +348,7 @@ private struct CoachMyPageEdit: View {
                         Text(MyPageEditCopy.sectionOff).font(.footnote).foregroundStyle(CalendarMutedStyle()).padding(.horizontal, 2)
                             .accessibilityIdentifier("mypageEdit.upcomingOff")
                     }
+                    MyPagePrivateContact(account: data.9, isProvider: true)
                 }
                 .padding(16)
             }
@@ -658,6 +678,7 @@ private struct PlayerMyPageEdit: View {
                         await reload()
                         return true
                     }
+                    MyPagePrivateContact(account: account, isProvider: false)
                 }
                 .padding(16)
             }

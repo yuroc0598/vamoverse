@@ -1,3 +1,5 @@
+import { zonedParts } from '@/lib/time'
+
 // Build 83 (F): date-specific chats. Mirrors the server ThreadDate shape
 // (messages.threadDates); the UI degrades to no date rows until the backend
 // bank lands, and any failed read renders nothing.
@@ -23,6 +25,18 @@ export function threadDateLabel(date: string): string | null {
   if (Number.isNaN(at.getTime())) return null
   const weekday = at.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })
   return `${weekday}, ${MONTHS[at.getUTCMonth()]} ${at.getUTCDate()}`
+}
+
+export function threadSessionCivilDate(startsAt: string | null | undefined, timezone: string | null | undefined): string | null {
+  if (!startsAt || !timezone) return null
+  const at = new Date(startsAt)
+  if (Number.isNaN(at.getTime())) return null
+  try {
+    const civil = zonedParts(at, timezone).date
+    return isCivilDate(civil) ? civil : null
+  } catch {
+    return null
+  }
 }
 
 // HOLD-83: "6–7:30 PM" — compact start (hour alone on the hour), full end.

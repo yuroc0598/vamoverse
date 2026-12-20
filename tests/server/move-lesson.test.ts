@@ -81,10 +81,11 @@ describe('“Pick another time” only when free (76-7)', () => {
     await verifySafety(coach)
     await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
     await db.query(`UPDATE providers SET cancel_window_hours = 1 WHERE id = $1`, [coach.providerId])
-    const mk = (date: string) => makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 6000, methods: ['venmo'], repeatWeekdays: null, startDate: date })
+    const mk = (date: string) => makeSeries(coach, { title: 'Clinic', kind: 'private', capacity: 1, priceCents: 6000, methods: ['venmo'], repeatWeekdays: null, startDate: date })
     const aid = (await mk(daysFromToday(4))).sessionIds[0] as string
     const bid = (await mk(daysFromToday(5))).sessionIds[0] as string
     const cid = (await mk(daysFromToday(6))).sessionIds[0] as string
+    await db.query(`UPDATE sessions SET offering_id = (SELECT offering_id FROM sessions WHERE id = $1) WHERE id = ANY($2)`, [aid, [bid, cid]])
     await db.query(`UPDATE sessions SET starts_at = now() + interval '20 hours', ends_at = now() + interval '21 hours' WHERE id = $1`, [aid])
     await db.query(`UPDATE sessions SET starts_at = now() + interval '23 hours', ends_at = now() + interval '24 hours' WHERE id = $1`, [bid])
     await db.query(`UPDATE sessions SET starts_at = now() + interval '30 hours', ends_at = now() + interval '31 hours' WHERE id = $1`, [cid])

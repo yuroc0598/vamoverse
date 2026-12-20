@@ -82,6 +82,30 @@ struct KindStyle {
         }
     }
 
+    static func typeInkForFill(_ kind: String) -> Color? { typeFillInk(kind)?.ink }
+
+    static func typeFillInk(_ kind: String) -> (fill: Color, ink: Color)? {
+        switch kind {
+        case "lesson", "private", "semi_private": (Color(hex: 0xE7F0FB), Color(hex: 0x1F5FA8))
+        case "group", "group_lesson", "clinic": (Color(hex: 0xF0EAFA), Color(hex: 0x6B3FA0))
+        case "hitting": (Color(hex: 0xFBF1DA), Color(hex: 0x8A5A00))
+        case "camp": (Color(hex: 0xDFF3F2), Color(hex: 0x0B6E73))
+        case "tournament", "event", "match": (Color(hex: 0xF7E8F6), Color(hex: 0x93348F))
+        default: nil
+        }
+    }
+
+    static func typeFillMixed(_ kind: String) -> Color? {
+        guard let pair = typeFillInk(kind) else { return nil }
+        let a = UIColor(pair.fill), b = UIColor(pair.ink)
+        var ar: CGFloat = 0, ag: CGFloat = 0, ab: CGFloat = 0, aa: CGFloat = 0
+        var br: CGFloat = 0, bg: CGFloat = 0, bb: CGFloat = 0, ba: CGFloat = 0
+        a.getRed(&ar, green: &ag, blue: &ab, alpha: &aa)
+        b.getRed(&br, green: &bg, blue: &bb, alpha: &ba)
+        let t: CGFloat = 0.09
+        return Color(red: ar + (br - ar) * t, green: ag + (bg - ag) * t, blue: ab + (bb - ab) * t)
+    }
+
     init(_ kind: String) {
         switch kind {
         case "lesson": color = Color.epRole(EP.green, dark: .blue); icon = "tennis.racket"
@@ -106,20 +130,31 @@ extension CalendarTypeFilter {
         }
     }
 
-    var icon: String? {
+    var ink: Color {
+        guard let key = kindKey else { return EP.ink }
+        return KindStyle.typeColor(key) ?? EP.ink
+    }
+
+    var fill: Color {
         switch self {
-        case .all: nil
-        case .private: "tennis.racket"
-        case .group: "person.3.fill"
-        case .hitting: "tennisball.fill"
-        case .camp: "tent.fill"
-        case .tournament: "trophy.fill"
+        case .all: .clear
+        case .private: Color(hex: 0xE7F0FB)
+        case .group: Color(hex: 0xF0EAFA)
+        case .hitting: Color(hex: 0xFBF1DA)
+        case .camp: Color(hex: 0xDFF3F2)
+        case .tournament: Color(hex: 0xF7E8F6)
         }
     }
 
-    var color: Color {
-        guard let key = kindKey else { return EP.ink }
-        return KindStyle.typeColor(key) ?? EP.ink
+    var typeGlyph: VamoTypeGlyphKind {
+        switch self {
+        case .all: .apps
+        case .private: .user
+        case .group: .users
+        case .hitting: .ballTennis
+        case .camp: .tent
+        case .tournament: .trophy
+        }
     }
 }
 

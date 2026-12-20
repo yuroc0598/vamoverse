@@ -74,7 +74,7 @@ describe('typed update runs in a 1:1', () => {
       expect(strips(html)).toEqual(['3 updates Jun 10, 2025 · Lesson moved, Lesson moved, Lesson moved ›', '2 updates Jun 12, 2025 · Lesson moved, Lesson moved ›'])
       expect(html.match(/aria-expanded="false" data-log="chat\.updates"/g)).toHaveLength(2)
       expect(html).not.toMatch(/Lesson bkg_[abcef]/)
-      expect(html).toContain(viewer.userId === w.coach.userId ? 'You moved Lesson bkg_d from 5 PM to 6 PM on Thu, Dec 3.' : 'Alex moved Your lesson to 6 PM Thu, Dec 3.')
+      expect(html).toContain(viewer.userId === w.coach.userId ? 'You moved Lesson bkg_d from 5 PM to 6 PM on Thu, Dec 3.' : 'Alex moved Your lesson from 5 PM to 6 PM Thu, Dec 3.')
       expect(html).toContain('Welcome Maya')
       expect(html).toContain('See you there')
     }

@@ -36,6 +36,7 @@ public enum AppLink: Hashable, Sendable {
     case accountPrivacy
     case accountDelete
     case myPage
+    case myPageShare(url: String)
     case myProgress
     case family(welcome: Bool, kid: String? = nil)
     case business(welcome: Bool)
@@ -238,6 +239,7 @@ public enum AppLink: Hashable, Sendable {
         case .accountPrivacy: "/settings/account#privacy"
         case .accountDelete: "/settings/account#delete"
         case .myPage: "/me/my-page"
+        case .myPageShare: "/me/my-page/share"
         case .myProgress: "/me/progress"
         case .family(_, let kid): "/settings/family" + (kid.map { "#\($0)" } ?? "")
         case .business: "/settings/business"

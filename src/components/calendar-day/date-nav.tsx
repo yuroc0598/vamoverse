@@ -6,7 +6,7 @@ import { calendarHref, inCalendarRange } from '@/lib/calendar-view'
 import { addDays } from '@/lib/time'
 import { cn } from '@/lib/utils'
 
-const ARROW = cn(epButton({ surface: 'green', variant: 'tinted' }), 'w-11 px-0')
+const ARROW = cn(epButton({ surface: 'green', variant: 'tinted' }), 'w-11 px-0 max-md:w-10')
 const TODAY_LINK = cn(epButton({ surface: 'green', variant: 'secondary' }), 'px-3 text-sm')
 const LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 
@@ -21,7 +21,7 @@ export function Nav({ prev, next, title, today, tabular = false }: { prev: strin
   return (
     <div className="flex items-center justify-between gap-2">
       <Arrow href={prev} label="Earlier" side="left" />
-      <h2 className={cn('text-center text-[1.06rem] font-bold tracking-[-0.02em]', EP.text.onGreen, tabular && 'tabular-nums')}>{title}</h2>
+      <h2 className={cn('text-center text-[1.06rem] font-bold tracking-[-0.02em] max-md:text-base', EP.text.onGreen, tabular && 'tabular-nums')}>{title}</h2>
       <div className="flex items-center gap-1">
         {today && <Link href={today} className={TODAY_LINK}>Today</Link>}
         <Arrow href={next} label="Later" side="right" />
@@ -41,9 +41,9 @@ export function DayStrip({ date, today, marked }: { date: string; today: string;
         const filled = !on && d === today
         return (
           <Link key={d} href={calendarHref({ view: 'day', date: d })} data-date={d} aria-current={on ? 'date' : undefined} aria-label={d}
-            className={cn(epChip({ surface: 'green', selected: on }), 'min-h-11 flex-1 flex-col gap-0 rounded-lg px-0 py-1 text-center', !on && d !== today && 'border-transparent bg-transparent')}>
+            className={cn(epChip({ surface: 'green', selected: on }), 'min-h-11 flex-1 flex-col gap-0 rounded-lg px-0 py-1 text-center max-md:min-h-10', !on && d !== today && 'border-transparent bg-transparent')}>
             <small className={cn('text-[11px]', on ? EP.text.link : filled ? EP.text.onGreen : EP.text.onGreenSub)}>{LETTERS[i]}</small>
-            <b className="text-[0.95rem]">{Number(d.slice(8))}</b>
+            <b className="text-[0.95rem] max-md:text-sm">{Number(d.slice(8))}</b>
             <i className={cn('block h-1.5 w-1.5 rounded-full', marked.has(d) ? (on ? EP.dot : EP.dotLime) : 'bg-transparent')} aria-hidden />
           </Link>
         )

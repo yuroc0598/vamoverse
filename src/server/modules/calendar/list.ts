@@ -118,6 +118,8 @@ function statusOf(status: string, coach: string, until: Date | null, tz: string)
     case 'waitlisted': return { key: status, label: C.waitlisted }
     case 'offered': return { key: status, label: until ? C.offered.replace('{time}', clock(until, tz)) : C.waitlisted }
     case 'held': return { key: status, label: until ? C.held.replace('{time}', clock(until, tz)) : C.held.replace(' until {time}', '') }
+    case 'attended': return { key: status, label: C.attended }
+    case 'no_show': return { key: status, label: C.noShow }
     default: return null
   }
 }

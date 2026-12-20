@@ -4,6 +4,7 @@ import { businessNow } from '../../business-clock'
 import { MESSAGE_COPY } from '@/lib/format'
 import { addEffects, cancelBooking, noEffects, type Effects } from '../bookings/engine'
 import { removeRegistration } from '../events/registrations'
+import { submitBlockReviews } from './block-reviews'
 
 export async function isBlocked(db: Db, providerId: string, userId: string): Promise<boolean> {
   return Boolean(await maybeOne(db, `SELECT 1 FROM provider_blocks WHERE provider_id = $1 AND user_id = $2`, [providerId, userId]))
@@ -28,6 +29,7 @@ export async function block(t: Db, providerId: string, userId: string): Promise<
   const coach = (await maybeOne<{ userId: string }>(t, `SELECT user_id AS "userId" FROM providers WHERE id = $1`, [providerId]))!.userId
   await lockBlockPair(t, coach, userId)
   await t.query(`INSERT INTO provider_blocks (provider_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [providerId, userId])
+  await submitBlockReviews(t, coach, userId)
   const effects = noEffects()
   const bookings = await t.query<{ id: string }>(
     `SELECT b.id FROM bookings b JOIN sessions s ON s.id = b.session_id
@@ -132,6 +134,7 @@ export async function pairBlockState(db: Db, viewer: string, other: string): Pro
 export async function blockUser(t: Db, blocker: string, blocked: string): Promise<void> {
   await lockBlockPair(t, blocker, blocked)
   await t.query(`INSERT INTO user_blocks (blocker_user_id, blocked_user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [blocker, blocked])
+  await submitBlockReviews(t, blocker, blocked)
 }
 
 export async function unblockUser(db: Db, blocker: string, blocked: string): Promise<void> {

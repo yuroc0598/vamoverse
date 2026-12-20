@@ -38,6 +38,7 @@ private enum GridConstants {
     static let weekHourHeight: CGFloat = 34
     static let avatarSize: CGFloat = 24
     static let avatarGap: CGFloat = 5
+    static let collapseOffset: CGFloat = 132
 }
 
 enum GridInk {
@@ -111,6 +112,9 @@ struct GridEntryCard: View {
 
     private var epCard: some View {
         let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+        let kind = item?.kind
+        let fill = kind.flatMap { KindStyle.typeFillMixed($0) } ?? EP.tintMint
+        let ink: Color? = kind.flatMap { KindStyle.typeInkForFill($0) } ?? kind.flatMap { KindStyle.typeColor($0) }
         return HStack(alignment: .top, spacing: GridConstants.avatarGap) {
             if !isAvailable, !compact, let item {
                 if (item.kind == "lesson" || item.kind == "booking"), let who = item.who, !who.isEmpty, !who.hasPrefix("No one"), !item.open, !GridEntryCard.isCount(who) {
@@ -120,14 +124,14 @@ struct GridEntryCard: View {
                 } else {
                     Image(systemName: KindStyle(item.kind).icon)
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(EP.green)
+                    .foregroundStyle(ink ?? EP.green)
                     .frame(width: GridConstants.avatarSize, height: GridConstants.avatarSize)
                     .background(EP.white, in: Circle())
                     .accessibilityHidden(true)
                 }
             }
             VStack(alignment: .leading, spacing: 1) {
-                Text(isAvailable ? GridTimeText.shortRange(of: entry, timeZoneId: timeZoneId) : entry.visibleLabel).font(.caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(compact ? (compactHidesTime ? 2 : 3) : 1).minimumScaleFactor(compact ? 0.85 : 1).foregroundStyle(epTitleInk)
+                Text(isAvailable ? GridTimeText.shortRange(of: entry, timeZoneId: timeZoneId) : entry.visibleLabel).font(.caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(compact ? (compactHidesTime ? 2 : 3) : 1).minimumScaleFactor(compact ? 0.85 : 1).foregroundStyle(entry.cancelled ? EP.readable : (ink ?? epTitleInk))
                 if !compactHidesTime && !isAvailable {
                     Text(GridTimeText.shortRange(of: entry, timeZoneId: timeZoneId)).font(.caption2).foregroundStyle(entry.cancelled ? EP.readable : (isAvailable || isTeaching ? EP.green : EP.readable)).lineLimit(1)
                 }
@@ -139,7 +143,7 @@ struct GridEntryCard: View {
         }
         .padding(.horizontal, 6).padding(.vertical, 3)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(isAvailable ? EP.white : EP.tintMint, in: shape)
+        .background(isAvailable ? EP.white : fill, in: shape)
         .overlay {
             if !isAvailable {
                 RoundedRectangle(cornerRadius: 2).fill(item.flatMap { KindStyle.typeColor($0.kind) } ?? EP.sage).frame(width: 3).frame(maxWidth: .infinity, alignment: .leading)
@@ -303,6 +307,7 @@ struct DayGridCanvas: View {
     let onAvailableTap: (GridTarget) -> Void
     var onOpenSession: ((CalendarItem) -> Void)? = nil
     let onDismissMenu: () -> Void
+    var onOffsetChange: ((CGFloat) -> Void)? = nil
 
     @State private var viewport = GridViewport()
     @State private var anchoredDay: Date?
@@ -344,7 +349,7 @@ struct DayGridCanvas: View {
                 if !empty { anchoredDay = nil; anchorOnce(reader) }
             }
             }
-            .onPreferenceChange(GridOffsetKey.self) { viewport.offset = $0 }
+            .onPreferenceChange(GridOffsetKey.self) { viewport.offset = $0; onOffsetChange?($0) }
             .onChange(of: outer.size.height, initial: true) { _, height in viewport.height = height }
         }
         .accessibilityIdentifier("calendar.dayGrid")
@@ -649,6 +654,7 @@ struct CalendarDayGridScreen: View {
     @State private var openItem: CalendarItem?
     @AccessibilityFocusState private var focusedTarget: GridTarget?
     @AccessibilityFocusState private var menuFocused: Bool
+    @State private var secondaryCollapsed = false
 
     private var coachScope: CoachScopeProjection { rawCoachScope.gated(by: sidesRead) }
 
@@ -675,13 +681,16 @@ struct CalendarDayGridScreen: View {
         VStack(spacing: 0) {
             EPGreenRegion(content: {
                 VStack(alignment: .leading, spacing: 6) {
-                    if view == .day {
+                    if view == .day, !secondaryCollapsed {
                         CalendarWeekStrip(date: date, today: navigator.coachNav?.today ?? CalendarDates.phoneToday, hasMarks: { layout(for: $0)?.layout.entries.contains { $0.kind != .available } == true },
                                           hop: { CalendarDates.add($0, to: date) }, onDate: { setDate($0) })
                     }
                     header
-                    statusBar
+                    if !secondaryCollapsed || status.showsRetry {
+                        statusBar
+                    }
                 }
+                .animation(.easeInOut(duration: 0.2), value: secondaryCollapsed)
             }, bottomPadding: view == .day ? 4 : 11)
             .overlay(alignment: .bottom) {
                 Rectangle()
@@ -810,7 +819,8 @@ struct CalendarDayGridScreen: View {
                               highlighted: selection.highlighted, menuTarget: selection.stage == .menu ? selection.target : nil, menuActions: selectionMenuActions(),
                               focusedTarget: $focusedTarget, menuFocused: $menuFocused,
                               onSlotTap: { slotTapped($0) }, onAvailableTap: { availableTapped($0) }, onOpenSession: { openItem = $0 },
-                              onDismissMenu: { selection.dismissMenu(current: scope) })
+                              onDismissMenu: { selection.dismissMenu(current: scope) },
+                              onOffsetChange: { secondaryCollapsed = $0 > GridConstants.collapseOffset })
             } else {
                 fallbackList
             }

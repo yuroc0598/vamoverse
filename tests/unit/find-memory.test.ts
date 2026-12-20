@@ -64,7 +64,7 @@ describe('restoreSnapshot', () => {
   it('clamps anything that is not one of the offered choices', () => {
     const r = restoreSnapshot({
       side: 'x' as never, scrollY: -5,
-      sf: { q: 'q'.repeat(300), what: 'semi' as never, day: 9, time: 'noon' as never, max: 55, anyLevel: 'yes' as never, audience: 'seniors' as never, childId: 42 as never },
+      sf: { q: 'q'.repeat(300), what: 'semi' as never, day: 9, time: 'noon' as never, max: 55, anyLevel: 'yes' as never, audience: 'seniors' as never, childId: 42 as never, meOnly: 'yes' as never },
       pf: { q: 7 as never, role: 'admin' as never, level: 'mid' as never, area: 'Reno' as never },
     }, { signedIn: true })!
     expect(r.side).toBe('sessions')

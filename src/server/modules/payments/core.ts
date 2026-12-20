@@ -299,6 +299,7 @@ export async function chargePendingOffSession(db: Db, onOutcome: ChargeOutcomeHa
     `SELECT ${PAYMENT_COLUMNS}, pr.stripe_account_id AS "accountId" FROM payments p JOIN providers pr ON pr.id = p.provider_id
      WHERE p.mode = 'off_session' AND p.status = 'pending' AND p.attempts < $1
        AND pr.charges_enabled AND pr.stripe_account_id IS NOT NULL ${paymentIds ? 'AND p.id = ANY($2)' : ''}
+       AND NOT EXISTS (SELECT 1 FROM booking_payment_reviews r WHERE r.booking_id = p.booking_id AND r.status = 'pending')
      ORDER BY p.created_at, p.id LIMIT 100`, paymentIds ? [MAX_CHARGE_ATTEMPTS, paymentIds] : [MAX_CHARGE_ATTEMPTS])
   let settled = 0
   for (const payment of pending) {

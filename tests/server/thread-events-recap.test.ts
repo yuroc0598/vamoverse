@@ -51,7 +51,7 @@ describe('threadEvents recap covers every kind row-for-row', () => {
       action: { label: 'View booking', path: `/sessions/${w.sessionId}` }, secondAction: null,
     })
     expect(seen.recap[1]).toMatchObject({
-      title: 'Lesson moved', detail: 'Thread Coach moved your lesson to 10 AM Sun, Jan 10.',
+      title: 'Lesson moved', detail: 'Thread Coach moved your lesson from 9 to 10 AM Sun, Jan 10.',
       bookingId: w.bookingId, action: { label: 'View booking', path: `/sessions/${w.sessionId}` },
     })
     expect(seen.recap[2]).toEqual(expect.objectContaining({

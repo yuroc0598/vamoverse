@@ -1,5 +1,56 @@
 import SwiftUI
+import UIKit
 import VamoKit
+
+private struct SheetScrollTracker: UIViewRepresentable {
+    var onOffset: (CGFloat) -> Void
+    func makeCoordinator() -> Coordinator { Coordinator(onOffset: onOffset) }
+    func makeUIView(context: Context) -> TrackerView {
+        let view = TrackerView()
+        view.backgroundColor = .clear
+        view.isUserInteractionEnabled = false
+        view.coordinator = context.coordinator
+        return view
+    }
+    func updateUIView(_ uiView: TrackerView, context: Context) {
+        context.coordinator.onOffset = onOffset
+    }
+    final class Coordinator: NSObject {
+        var onOffset: (CGFloat) -> Void
+        weak var scroll: UIScrollView?
+        var baseY: CGFloat?
+        init(onOffset: @escaping (CGFloat) -> Void) {
+            self.onOffset = onOffset
+            super.init()
+        }
+        func attach(_ scrollView: UIScrollView) {
+            guard scroll == nil else { return }
+            scroll = scrollView
+            scrollView.addObserver(self, forKeyPath: "contentOffset", options: [.new, .initial], context: nil)
+            onOffset(0)
+        }
+        override func observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) {
+            guard keyPath == "contentOffset", let point = (change?[.newKey] as? NSValue)?.cgPointValue else { return }
+            if baseY == nil { baseY = point.y }
+            onOffset(point.y - (baseY ?? 0))
+        }
+        deinit {
+            scroll?.removeObserver(self, forKeyPath: "contentOffset")
+        }
+    }
+    final class TrackerView: UIView {
+        weak var coordinator: Coordinator?
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil, coordinator?.scroll == nil else { return }
+            var ancestor: UIView? = superview
+            while let view = ancestor {
+                if let scroll = view as? UIScrollView { coordinator?.attach(scroll); return }
+                ancestor = view.superview
+            }
+        }
+    }
+}
 
 struct PlayerRangeHost: View {
     let tab: CalendarViewTab
@@ -15,6 +66,7 @@ struct PlayerRangeHost: View {
     @State private var loadError: APIError?
     @State private var scrollNow = 0
     @State private var monthDay: String?
+    @State private var roCollapsed = false
 
     struct Snapshot: Sendable {
         let rangeKey: String
@@ -55,7 +107,8 @@ struct PlayerRangeHost: View {
         }
         .task(id: loadKey) { await load(loadKey) }
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await load(loadKey) } } }
-        .onChange(of: tab) { _, _ in monthDay = nil }
+        .onChange(of: tab) { _, _ in monthDay = nil; roCollapsed = false }
+        .onChange(of: anchor) { _, _ in roCollapsed = false }
     }
 
     @ViewBuilder private func content(_ snapshot: Snapshot, viewer: String) -> some View {
@@ -72,24 +125,28 @@ struct PlayerRangeHost: View {
                     case .week:
                         ReadOnlyWeekView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, onDay: onDay, part: .header, onToday: { onAnchor(scope.today); scrollNow += 1 }, todayTick: scrollNow)
                     case .day, .list:
-                        ReadOnlyDayView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, part: .header, onToday: { onAnchor(scope.today); scrollNow += 1 })
+                        ReadOnlyDayView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, part: .header, onToday: { onAnchor(scope.today); scrollNow += 1 }, hideStrip: roCollapsed)
                     }
                 }
+                .animation(.easeInOut(duration: 0.2), value: roCollapsed)
             }
             EPSheet {
                 ScrollViewReader { proxy in
                 ScrollView {
-                    switch tab {
-                    case .month:
-                        AgendaMonthView(model: month, today: scope.today, anchor: CalendarAgenda.monthStart(anchor), onMove: { monthDay = nil; onAnchor($0) }, onDate: { tapped in monthDay = tapped }, onToday: { onToday?(); monthDay = scope.today; scrollNow += 1 }, selectedDay: monthDay, onClearDay: { monthDay = nil }, part: .grid)
-                        if let day = monthDay {
-                            MonthDayDetails(date: day, items: scope.visibleItems(selected).filter { $0.date == day }, zone: snapshot.zone, today: scope.today)
+                    VStack(spacing: 0) {
+                        switch tab {
+                        case .month:
+                            AgendaMonthView(model: month, today: scope.today, anchor: CalendarAgenda.monthStart(anchor), onMove: { monthDay = nil; onAnchor($0) }, onDate: { tapped in monthDay = tapped }, onToday: { onToday?(); monthDay = scope.today; scrollNow += 1 }, selectedDay: monthDay, onClearDay: { monthDay = nil }, part: .grid)
+                            if let day = monthDay {
+                                MonthDayDetails(date: day, items: scope.visibleItems(selected).filter { $0.date == day }, zone: snapshot.zone, today: scope.today)
+                            }
+                        case .week:
+                            ReadOnlyWeekView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, onDay: onDay, part: .sheet, todayTick: scrollNow)
+                        case .day, .list:
+                            ReadOnlyDayView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, part: .sheet)
                         }
-                    case .week:
-                        ReadOnlyWeekView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, onDay: onDay, part: .sheet, todayTick: scrollNow)
-                    case .day, .list:
-                        ReadOnlyDayView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, part: .sheet)
                     }
+                    .background(SheetScrollTracker { roCollapsed = $0 > ReadOnlyGrid.collapseOffset })
                 }
                 .onChange(of: scrollNow) {
                     let id = ReadOnlyGrid.now

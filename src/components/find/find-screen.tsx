@@ -131,14 +131,14 @@ function FindWorkspace({ signedIn, boundary }: { signedIn: boolean; boundary: st
       {family === 'ready' && (
         <>
           {guardian
-            ? <FilterRow label={C.for}>{children.map((c) => <Chip surface="green" key={c.id} label={c.name} on={sf.childId === c.id} onPick={() => setS({ childId: sf.childId === c.id ? null : c.id, anyLevel: false })} />)}</FilterRow>
+            ? <FilterRow label={C.for}>{children.map((c) => <Chip surface="green" key={c.id} label={c.name} on={sf.childId === c.id} onPick={() => setS({ childId: sf.childId === c.id ? null : c.id, meOnly: false, anyLevel: false })} />)}</FilterRow>
             : <FilterRow label={C.for}>
                 <Chip surface="green" label={C.adults} on={sf.audience === 'adults'} onPick={() => setS({ audience: sf.audience === 'adults' ? null : 'adults' })} />
                 <Chip surface="green" label={C.kids} on={sf.audience === 'kids'} onPick={() => setS({ audience: sf.audience === 'kids' ? null : 'kids' })} />
               </FilterRow>}
           {showsLevel(viewer, sf) && (
             <FilterRow label={C.level}>
-              <Chip surface="green" label={guardian ? C.childLevel.replace('{name}', childName) : C.myLevel} on={!sf.anyLevel} onPick={() => setS({ anyLevel: false })} />
+              <Chip surface="green" label={sf.meOnly || !guardian ? C.myLevel : C.childLevel.replace('{name}', childName)} on={!sf.anyLevel} onPick={() => setS({ anyLevel: false })} />
               <Chip surface="green" label={C.any} on={sf.anyLevel} onPick={() => setS({ anyLevel: true })} />
             </FilterRow>
           )}
@@ -175,6 +175,12 @@ function FindWorkspace({ signedIn, boundary }: { signedIn: boolean; boundary: st
   )
 
   const sessionLoad: Load<SessionsData> = family === 'failed' ? { status: 'failed' } : family === 'loading' ? { status: 'loading', data: null } : sessions
+  const whoSelector = guardian && family === 'ready' ? (
+    <div className="flex flex-wrap gap-2 pb-1" role="group" aria-label={C.for}>
+      <Chip label={C.me} on={sf.meOnly} onPick={() => setS({ meOnly: !sf.meOnly, childId: null })} />
+      {children.map((c) => <Chip key={c.id} label={c.name} on={!sf.meOnly && sf.childId === c.id} onPick={() => setS({ meOnly: false, childId: sf.childId === c.id ? null : c.id, anyLevel: false })} />)}
+    </div>
+  ) : null
   const sessionList = (
     <Results load={sessionLoad} empty={C.sessionsEmpty} retry={retry} count={(d) => d.sessions.length} rows={(d) => <SessionRows cards={d.sessions} onLeave={leave} />} />
   )
@@ -205,7 +211,7 @@ function FindWorkspace({ signedIn, boundary }: { signedIn: boolean; boundary: st
   return (
     <EmeraldPage title={C.title} actions={signedIn ? <FindTabs side={side} onSide={(next) => session?.setSide(next)} /> : undefined} controls={controls}>
       <div role={signedIn ? 'tabpanel' : undefined} id={signedIn ? PANEL_ID : undefined} aria-labelledby={signedIn ? tabLabelledBy(side) : undefined}>
-        {side === 'sessions' ? sessionList : playerList}
+        {side === 'sessions' ? <>{whoSelector}{sessionList}</> : playerList}
       </div>
     </EmeraldPage>
   )
