@@ -313,7 +313,13 @@ function Day({ scope, items, zone, date, nowMin = null }: { scope: CalendarScope
 
 function toneOf(items: ScopeItem[]): (item: { id: string }) => string | null {
   const byId = new Map(items.map((i) => [i.id, i]))
-  return (item) => { const source = byId.get(item.id); return source ? cn(tonedBlock(source), TYPE_EDGE[source.kind]) : null }
+  return (item) => {
+    const source = byId.get(item.id)
+    if (!source) return null
+    if (isDashed(source)) return cn(EP.pendingBlock, TYPE_EDGE[source.kind])
+    if (source.status?.key === 'cancelled') return cn(EP.block, TYPE_EDGE[source.kind])
+    return cn(TYPE_FILL[source.kind], TYPE_EDGE[source.kind])
+  }
 }
 
 function WeekNav({ scope, date, hideToday }: { scope: CalendarScope; date: string; hideToday: boolean }) {
