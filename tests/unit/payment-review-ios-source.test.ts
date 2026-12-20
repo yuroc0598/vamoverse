@@ -1,8 +1,6 @@
 import { readFileSync } from 'fs'
 import { describe, expect, it } from 'vitest'
 
-// Review-status contract (BE2): paymentReview on bookings.get only;
-// pending = held; resolved/null = normal; pair only, never who-blocked-whom.
 const kit = (name: string) => readFileSync(`ios-native/VamoKit/Sources/VamoKit/${name}`, 'utf8')
 const booking = readFileSync('ios-native/Vamoverse/BookingScreen.swift', 'utf8')
 

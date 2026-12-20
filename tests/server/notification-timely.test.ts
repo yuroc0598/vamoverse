@@ -76,7 +76,6 @@ describe('a lesson reminder push', () => {
     await verifySafety(coach)
     await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
     await db.query(`UPDATE providers SET cancel_window_hours = 1 WHERE id = $1`, [coach.providerId])
-    // Change 11: private 1:1 dates of one offering (family group moves are coach-only now).
     const mk = (date: string) => makeSeries(coach, { title: 'Clinic', kind: 'private', capacity: 1, priceCents: 6000, methods: ['venmo'], repeatWeekdays: null, startDate: date })
     const aid = (await mk(daysFromToday(4))).sessionIds[0] as string
     const bid = (await mk(daysFromToday(6))).sessionIds[0] as string

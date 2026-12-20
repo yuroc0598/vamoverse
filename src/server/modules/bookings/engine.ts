@@ -950,7 +950,6 @@ async function queueDayBefore(t: Db, bookingId: string): Promise<Effects> {
   const open = await maybeOne(t, `SELECT 1 FROM payments WHERE booking_id = $1 AND purpose = 'booking' AND status IN ('pending','succeeded','partially_refunded','refunded') FOR UPDATE`, [booking.id])
   if (open) return effects
   if (await maybeOne(t, `SELECT 1 FROM bookings WHERE id = $1 AND sent_at IS NOT NULL`, [booking.id])) return effects
-  // Build 84 block-review: no auto-charge while settlement is held.
   if (await bookingSettlementHeld(t, booking.id)) return effects
   const status = await chargeLater(t, booking, session, 'booking', booking.priceCents, effects)
   await t.query(`UPDATE bookings SET payment_status = $2, updated_at = now() WHERE id = $1`, [booking.id, status === 'due' ? 'charging' : status])
@@ -1058,8 +1057,6 @@ export async function markAttendance(t: Db, providerId: string, bookingId: strin
   } else if (collectionOf(booking) === 'card_after' && (booking.paymentStatus === 'due' || (outcome === 'no_show' && booking.paymentStatus === 'failed'))) {
     if (booking.paymentStatus === 'failed') await t.query(`UPDATE payments SET status = 'canceled', updated_at = now() WHERE booking_id = $1 AND status IN ('pending','failed')`, [booking.id])
     const amount = outcome === 'attended' ? booking.priceCents : waiveFee ? 0 : pct(booking.priceCents, session.noShowFeePct)
-    // Build 84 block-review: attendance is still recorded, but no auto-charge
-    // while settlement is held (payout flows on resolution).
     paymentStatus = amount > 0 ? (await bookingSettlementHeld(t, booking.id) ? 'due' : await chargeLater(t, booking, session, outcome === 'attended' ? 'booking' : 'no_show_fee', amount, effects)) : 'waived'
   } else if (paidOutside) {
     await t.query(`UPDATE bookings SET balance_due_cents = $2 WHERE id = $1`, [booking.id, keptFee])

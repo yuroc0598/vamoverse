@@ -1,8 +1,6 @@
 import { readFileSync } from 'fs'
 import { describe, expect, it } from 'vitest'
 
-// Dave strip: scroll state wired across the ReadOnlyHost header/sheet split
-// (DayGrid-only misses the read-only calendar).
 const host = readFileSync('ios-native/Vamoverse/CalendarReadOnlyHost.swift', 'utf8')
 const views = readFileSync('ios-native/Vamoverse/CalendarReadOnlyViews.swift', 'utf8')
 

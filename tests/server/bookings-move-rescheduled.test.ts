@@ -13,9 +13,6 @@ async function world() {
   await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
   const maya = await makeUser('Maya Chen')
   const a = await makeSeries(coach, { title: 'Private A', kind: 'private', capacity: 1, audience: 'all', methods: ['cash'], priceCents: 9000, startTime: '18:00', repeatWeekdays: [3, 4] })
-  // Change 11: same class identity — the self-move target is a second date of
-  // the SAME offering. A second offering (different class) stays to pin the
-  // wrong-class refusal.
   const b = a
   const other = await makeSeries(coach, { title: 'Private B', kind: 'private', capacity: 1, audience: 'all', methods: ['cash'], priceCents: 9000, startTime: '19:30' })
   const aIds = a.sessionIds as string[]
@@ -25,7 +22,6 @@ async function world() {
 const dayText = async (sessionId: string) => {
   const [s] = await db.query<{ at: Date; tz: string }>(
     `SELECT s.starts_at AS at, o.timezone AS tz FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = $1`, [sessionId])
-  // rescheduledFrom carries date + time (UX-2: date-only was ambiguous).
   return formatDateTime(new Date(s.at), s.tz)
 }
 

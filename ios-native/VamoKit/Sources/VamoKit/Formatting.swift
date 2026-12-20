@@ -199,8 +199,6 @@ public enum VamoFormat {
         "\(date(start, timeZone: timeZone)) · \(time(start, timeZone: timeZone)) – \(time(end, timeZone: timeZone))"
     }
 
-    /// Mock `tmr`: compact range with :00 dropped and the meridiem merged
-    /// when shared ("4:30–6 PM", "4–5:30 PM").
     public static func compactRange(start: Date, end: Date, timeZone: String) -> String {
         let p = parts(start, timeZone), q = parts(end, timeZone)
         func t(hour: Int, minute: Int) -> String {

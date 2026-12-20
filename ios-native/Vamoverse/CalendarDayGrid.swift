@@ -38,8 +38,6 @@ private enum GridConstants {
     static let weekHourHeight: CGFloat = 34
     static let avatarSize: CGFloat = 24
     static let avatarGap: CGFloat = 5
-    /// Item-23: day-timeline scroll offset past two hour rows collapses
-    /// secondary header controls (week strip, status line).
     static let collapseOffset: CGFloat = 132
 }
 
@@ -114,7 +112,6 @@ struct GridEntryCard: View {
 
     private var epCard: some View {
         let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
-        /// Color parity (mock VVTYPE fills): full event-type fill + ink accents.
         let kind = item?.kind
         let fill = kind.flatMap { KindStyle.typeFillMixed($0) } ?? EP.tintMint
         let ink: Color? = kind.flatMap { KindStyle.typeInkForFill($0) } ?? kind.flatMap { KindStyle.typeColor($0) }
@@ -310,8 +307,6 @@ struct DayGridCanvas: View {
     let onAvailableTap: (GridTarget) -> Void
     var onOpenSession: ((CalendarItem) -> Void)? = nil
     let onDismissMenu: () -> Void
-    /// Item-23: reports timeline scroll offset so the screen can collapse
-    /// secondary header controls on deep scroll (timeline space gain).
     var onOffsetChange: ((CGFloat) -> Void)? = nil
 
     @State private var viewport = GridViewport()
@@ -659,7 +654,6 @@ struct CalendarDayGridScreen: View {
     @State private var openItem: CalendarItem?
     @AccessibilityFocusState private var focusedTarget: GridTarget?
     @AccessibilityFocusState private var menuFocused: Bool
-    /// Item-23: deep timeline scroll collapses secondary header controls.
     @State private var secondaryCollapsed = false
 
     private var coachScope: CoachScopeProjection { rawCoachScope.gated(by: sidesRead) }

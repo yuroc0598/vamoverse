@@ -138,11 +138,9 @@ export async function blockUser(t: Db, blocker: string, blocked: string): Promis
 }
 
 export async function unblockUser(db: Db, blocker: string, blocked: string): Promise<void> {
-  // CTO BLOCKER: unblock is not resolve — the payment-review hold persists.
   await db.query(`DELETE FROM user_blocks WHERE blocker_user_id = $1 AND blocked_user_id = $2`, [blocker, blocked])
 }
 
 export async function unblock(db: Db, providerId: string, userId: string): Promise<void> {
-  // CTO BLOCKER: unblock is not resolve — the payment-review hold persists.
   await db.query(`DELETE FROM provider_blocks WHERE provider_id = $1 AND user_id = $2`, [providerId, userId])
 }

@@ -22,8 +22,6 @@ export function scopedModel(model: DayModel, scope: DayScopeKey): DayModel {
 
 export const confirmedTeaching = (item: GridItem): boolean => item.kind !== 'busy' && !item.cancelled && item.side === 'teach' && item.state === 'confirmed'
 
-// UX-1 color parity: confirmed blocks take the plain per-type fill with
-// the ink edge; anything else keeps the neutral treatment.
 const GRID_FILL: Partial<Record<GridItem['kind'], string>> = {
   lesson: TYPE_FILL.lesson, group: TYPE_FILL.group, hitting: TYPE_FILL.hitting, camp: TYPE_FILL.camp, tournament: TYPE_FILL.tournament,
 }

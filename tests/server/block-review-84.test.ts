@@ -8,10 +8,6 @@ import { as } from '../helpers/run'
 
 beforeEach(resetDb)
 
-// Build 84 block-review: every block path submits the pair's upcoming
-// confirmed paid bookings once; settlement is held while the review is
-// pending and the pair is blocked; unblock resolves and payout flows.
-// Pending (unpaid) handling is preserved.
 async function paidWorld() {
   const coach = await makeProvider('Alex Rivera', { coaching: true })
   await verifySafety(coach)
@@ -34,7 +30,6 @@ describe('block-review submission', () => {
     const { coach, maya, bookingId, threadId } = await paidWorld()
     await as(coach)('messages.block', { threadId })
     expect(await reviewRow(bookingId)).toBe('pending')
-    // Dupe block submits nothing new.
     await db.query(`DELETE FROM provider_blocks WHERE provider_id = $1 AND user_id = $2`, [coach.providerId, maya.userId])
     await as(coach)('messages.block', { threadId: threadId })
     const n = (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM booking_payment_reviews WHERE booking_id = $1`, [bookingId]))[0].n
@@ -101,12 +96,10 @@ describe('block-review submission', () => {
        VALUES ('pay_held_2', $1, $2, 'booking', $3, 9000, 'off_session', 'pending', 'dev', 'pay_held_2')`,
       [coach.providerId, maya.userId, bookingId])
     await as(coach)('messages.block', { threadId })
-    // External capture recorded during review (intent persisted, still pending).
     expect(await settleCheckout(db, 'pay_held_2', 'pi_held_2', null)).toBeNull()
     const [held] = await db.query<{ status: string; intent: string | null }>(
       `SELECT status, payment_intent_id AS intent FROM payments WHERE id = 'pay_held_2'`)
     expect(held).toMatchObject({ status: 'pending', intent: 'pi_held_2' })
-    // Authorized resolve completes against the stored intent (no new charge).
     const { resolveBlockReviews } = await import('@/server/modules/clients/block-reviews')
     const { completeResolvedCaptures } = await import('@/server/modules/payments/settlement')
     const { tx } = await import('@/server/db')
@@ -139,13 +132,11 @@ describe('settlement hold and payout-on-resolution', () => {
     await as(coach)('messages.block', { threadId: threadId })
     expect(await reviewRow(bookingId)).toBe('pending')
     expect(await bookingSettlementHeld(db, bookingId)).toBe(true)
-    // CTO BLOCKER: unblock is not resolve — the hold persists.
     await as(coach)('messages.unblock', { threadId: threadId })
     expect(await reviewRow(bookingId)).toBe('pending')
     expect(await bookingSettlementHeld(db, bookingId)).toBe(true)
     const detail = await as(coach)('bookings.get', { bookingId }) as unknown as { paymentReview: { status: string } | null }
     expect(detail.paymentReview?.status).toBe('pending')
-    // Authorized review outcome (no in-app writer yet — simulated here).
     await db.query(`UPDATE booking_payment_reviews SET status = 'resolved', resolved_at = now() WHERE booking_id = $1`, [bookingId])
     expect(await bookingSettlementHeld(db, bookingId)).toBe(false)
   })

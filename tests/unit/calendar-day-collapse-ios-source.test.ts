@@ -1,8 +1,6 @@
 import { readFileSync } from 'fs'
 import { describe, expect, it } from 'vitest'
 
-// Item-23 redo: secondary-controls collapse (mechanism) + timeline gain.
-// Entry cards UNCHANGED (no card compaction).
 const grid = readFileSync('ios-native/Vamoverse/CalendarDayGrid.swift', 'utf8')
 
 describe('day header secondary collapse on deep scroll', () => {

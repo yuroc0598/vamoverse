@@ -44,8 +44,6 @@ describe('open-block court and repeat edits', () => {
     const { booking } = await as(maya)('bookings.create', { sessionId: w.sessionId, method: 'cash' }) as unknown as { booking: { id: string } }
     const before = await db.query<{ starts: Date; ends: Date }>(`SELECT starts_at AS starts, ends_at AS ends FROM sessions WHERE id = $1`, [w.sessionId])
     const target = w.courts.find((c) => c.name === 'Bushrod Courts')!
-    // CTO: no bypass — the shared applySessionUpdate pends each booking with
-    // a court ask (no second consent). Time/offering unchanged; per-date court.
     const done = await as(w.coach)('sessions.update', { sessionId: w.sessionId, courtId: target.id }) as unknown as {
       courtChanged: boolean; moved: boolean; session: { locationName: string } }
     expect(done.courtChanged).toBe(true)

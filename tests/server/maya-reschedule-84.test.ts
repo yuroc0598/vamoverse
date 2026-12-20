@@ -7,10 +7,6 @@ import { as } from '../helpers/run'
 
 beforeEach(resetDb)
 
-// CTO Maya ruling: an ordinary confirmed private shows Reschedule at least
-// 24h out; inside the window (same-day) Reschedule hides and the learner
-// gets the cancel terms before confirming a cancel. Coach-move exception,
-// consent flow and the learner group-move refusal are preserved.
 async function world() {
   const coach = await makeProvider('Alex Rivera', { coaching: true })
   await verifySafety(coach)

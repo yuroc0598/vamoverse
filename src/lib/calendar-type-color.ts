@@ -38,8 +38,6 @@ export const TYPE_TEXT: Record<CalendarKind, string> = {
   tournament: 'text-[#93348F]',
 }
 
-// Build 84 UX-1 item 7: per-type fill (mock VVTYPE.fill) for rows, menus
-// and chips; hover tints reuse the same fill.
 export const TYPE_FILL: Record<CalendarKind, string> = {
   lesson: 'bg-[#E7F0FB]',
   group: 'bg-[#F0EAFA]',

@@ -101,8 +101,6 @@ struct CalendarTypeChip: View {
     }
 }
 
-/// Item-2: filtered type chip takes the mock VVTYPE fill/ink/inset ring;
-/// unfiltered (or legacy) chips keep the shared agenda look.
 private struct TypeChipLook: ViewModifier {
     let filter: CalendarTypeFilter
     var minHeight: CGFloat = 31
@@ -124,9 +122,6 @@ private struct TypeChipLook: ViewModifier {
     }
 }
 
-/// Item-2: anchored type dropdown (mock `typeMenu`): glyph + full label +
-/// Tabler check on the selected row; roving focus with ArrowUp/Down/Home/End;
-/// Esc/Tab closes (Esc refocuses the chip).
 private struct TypeFilterMenu: View {
     @Binding var filter: CalendarTypeFilter
     var focusedOption: FocusState<CalendarTypeFilter?>.Binding

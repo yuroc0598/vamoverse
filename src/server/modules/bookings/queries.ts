@@ -54,11 +54,6 @@ export interface BookingDetail {
   // Build 83 C: per-booking acceptance state for the latest coach move/edit.
   // rev is the moved_at timestamp (ISO); 'none' when never moved.
   change: { rev: string | null; state: 'pending' | 'accepted' | 'none' }
-  // Build 84 block-review: payment hold state. pending = submitted at block
-  // and settlement held while the pair is blocked; resolved = pair unblocked
-  // (payout flows normally). null = never submitted: settle normally.
-  // Visible to booking access holders only (pair members); carries no
-  // actor, reason, or block direction.
   paymentReview: { status: 'pending' | 'resolved'; transferred: boolean; createdAt: Date; resolvedAt: Date | null } | null
   rescheduledFrom: string | null
   rescheduledBy: 'family' | 'coach' | null

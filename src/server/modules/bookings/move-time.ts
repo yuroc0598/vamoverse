@@ -110,8 +110,6 @@ export async function moveTargets(db: Db, booking: Booking, session: SessionView
   if (booking.status !== 'confirmed') return { allowed: false, reason: PICK_TIME_COPY.notBooked, deadlineText: null, times: [], askCoach, cancelTerms: null }
   if (tooLate(booking, session)) return {
     allowed: false, reason: PICK_TIME_COPY.tooLate.replace('{coach}', coach), deadlineText: null, times: [], askCoach,
-    // CTO Maya ruling: inside the window Reschedule hides and the learner
-    // sees the cancel terms before confirming a cancel.
     cancelTerms: cancellationTerms(booking, session, { byProvider: false, claim: sentClaimOf((await claimFor(db, 'bookings', booking.id))!), ...(await bookingCard(db, booking.id)) }, businessNow().getTime()),
   }
   const player = booking.playerId ? await getPlayer(db, booking.playerId) : null
@@ -147,11 +145,7 @@ export async function moveToTime(t: Db, bookingId: string, sessionId: string): P
   const from = locked.get(booking.sessionId)
   const to = locked.get(sessionId)
   if (!from || !to) throw fail.conflict(PICK_TIME_COPY.gone, { reason: 'time_unavailable' })
-  // Change 11: group moves are coach-only (families ask the coach; the coach
-  // moves the session). 1:1 self-moves stay on this path.
   if (from.kind === 'group') throw fail.forbidden(PICK_TIME_COPY.groupCoachOnly.replace('{coach}', firstName(from.providerName)), { reason: 'group_coach_only' })
-  // Change 11: same class identity — the target must be another date of the
-  // same offering (no JD→JMP jumps).
   if (to.offeringId !== booking.offeringId) throw fail.conflict(PICK_TIME_COPY.wrongClass.replace('{title}', from.title), { reason: 'wrong_class' })
   if (booking.status !== 'confirmed') throw fail.conflict(PICK_TIME_COPY.notBooked, { reason: 'not_booked' })
   if (tooLate(booking, from)) throw fail.conflict(PICK_TIME_COPY.tooLate.replace('{coach}', firstName(from.providerName)), { reason: 'past_deadline' })

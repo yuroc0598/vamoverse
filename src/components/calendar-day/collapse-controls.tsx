@@ -3,10 +3,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
-// Below md, the secondary calendar controls (view tabs + filter chips)
-// collapse once the timeline scrolls, giving the timeline the space back.
-// The date nav — date selection and Today — lives outside this wrapper and
-// always stays reachable.
 export function CollapseSecondary({ children }: { children: ReactNode }) {
   const [scrolled, setScrolled] = useState(false)
   useEffect(() => {

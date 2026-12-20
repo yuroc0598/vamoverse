@@ -15,7 +15,6 @@ struct PlayerRangeHost: View {
     @State private var loadError: APIError?
     @State private var scrollNow = 0
     @State private var monthDay: String?
-    /// Dave strip collapse: sheet scroll state shared with the header part.
     @State private var roCollapsed = false
 
     struct Snapshot: Sendable {

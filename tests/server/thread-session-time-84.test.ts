@@ -30,7 +30,6 @@ describe('thread session time', () => {
       expect(new Date(t.sessionEndsAt!).getTime()).toBe(new Date(sess.endsAt).getTime())
       expect(t.sessionTimezone).toBe(sess.tz)
     }
-    // The date-only title no longer stands alone: exact session bounds ride along.
     for (const t of threads.filter((t) => !t.sessionId)) {
       expect(t.sessionStartsAt).toBeNull()
       expect(t.sessionEndsAt).toBeNull()

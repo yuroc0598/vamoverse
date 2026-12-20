@@ -68,8 +68,6 @@ export default async function SessionDetailPage({ searchParams }: { searchParams
   }
   const playCurrent = new Date(detail.session.endsAt).getTime() > businessNow().getTime()
   const reviewHeld = detail.paymentReview?.status === 'pending'
-  // CTO copy: never claim "funds held" when the money already moved
-  // (captured pre-block, or paid outside the app).
   const moved = detail.paymentReview?.transferred === true || detail.booking.paymentStatus === 'paid_external'
   const heldLabel = moved ? PAY_COPY.paymentReviewTransferred : PAY_COPY.paymentHeld
   const heldDetail = moved ? PAY_COPY.paymentReviewTransferredDetail : PAY_COPY.paymentHeldDetail

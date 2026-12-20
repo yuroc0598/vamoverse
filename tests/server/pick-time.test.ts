@@ -12,9 +12,6 @@ async function coachWithTimes() {
   await connectPayouts(coach)
   await verifySafety(coach)
   await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
-  // Change 11: the move carriers are private 1:1 dates of ONE offering
-  // (family group moves are coach-only now); the group/price decoys stay
-  // separate classes and must never list.
   const solo = { kind: 'private', capacity: 1, methods: ['card', 'venmo'], cardTiming: 'at_booking', priceCents: 4000, repeatWeekdays: null }
   const mine = await makeSeries(coach, { ...solo, title: 'Thursday Private', startDate: daysFromToday(5), startTime: '17:00' })
   const other = await makeSeries(coach, { ...solo, title: 'Friday Private', startDate: daysFromToday(6), startTime: '18:00' })

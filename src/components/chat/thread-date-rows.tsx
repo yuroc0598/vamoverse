@@ -27,8 +27,6 @@ export function ThreadDateRows({ threadId, sessionStartsAt, sessionEndsAt, sessi
   const router = useRouter()
   const [dates, setDates] = useState<ThreadDate[] | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
-  // Web contract: the thread's session times fill a missing time only on
-  // the expanded row for that session's own date; other rows stay date-only.
   const sessionDate = threadSessionCivilDate(sessionStartsAt, sessionTimezone)
   useEffect(() => {
     let live = true

@@ -140,7 +140,6 @@ describe('four-role booking e2e', () => {
     const { coach, maya } = await world()
     const a = await pinnedSession(coach, 'Private A', '2026-12-04 09:00:00-08', '2026-12-04 10:00:00-08')
     const b = await pinnedSession(coach, 'Private B', '2026-12-05 11:00:00-08', '2026-12-05 12:00:00-08')
-    // Change 11: same class identity — both dates belong to one offering.
     await db.query(`UPDATE sessions SET offering_id = (SELECT offering_id FROM sessions WHERE id = $1) WHERE id = $2`, [a, b])
     const made = await as(maya)('bookings.create', { sessionId: a, method: 'cash' }) as unknown as { booking: { id: string } }
     const targets = await as(maya)('bookings.moveTargets', { bookingId: made.booking.id }) as unknown as { allowed: boolean; times: { sessionId: string }[] }

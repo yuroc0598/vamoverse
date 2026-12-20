@@ -134,7 +134,6 @@ describe('F1–F12 walked through the server', () => {
     await as(alex)('provider.update', { cancelWindowHours: 24, lateCancelFeePct: 50 })
     const { sessionIds: [thursday] } = await makeSeries(alex, { kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['venmo'], repeatWeekdays: null, startDate: day(4) })
     const { sessionIds: [other] } = await makeSeries(alex, { kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['venmo'], repeatWeekdays: null, startDate: day(5) })
-    // Change 11: same class identity — both dates belong to one offering.
     await db.query(`UPDATE sessions SET offering_id = (SELECT offering_id FROM sessions WHERE id = $1) WHERE id = $2`, [thursday, other])
     const emma = await makeUser('Emma')
     const booked = await as(emma)('bookings.create', { sessionId: thursday, method: 'venmo' })

@@ -37,8 +37,6 @@ const TEXT_OF: Record<CalendarTypeKey, string | null> = {
   tournament: TYPE_TEXT.tournament,
 }
 
-// Build 84 UX-1 item 7: menu rows carry their type fill (selected) and
-// hover tint; the All row stays neutral.
 const FILL_OF: Record<CalendarTypeKey, string | null> = {
   all: null,
   private: TYPE_FILL.lesson,

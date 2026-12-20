@@ -1,8 +1,6 @@
 import type { Db } from '../../db'
 import { businessNow } from '../../business-clock'
 
-// Build 84 block-review: per-booking payment review holds. Lives here (not
-// in blocks.ts or bookings/engine.ts) so both importers stay acyclic.
 export async function submitBlockReviews(t: Db, aUserId: string, bUserId: string): Promise<number> {
   const rows = await t.query<{ id: string }>(
     `INSERT INTO booking_payment_reviews (booking_id, provider_id, user_id, transferred)
@@ -19,12 +17,6 @@ export async function submitBlockReviews(t: Db, aUserId: string, bUserId: string
   return rows.length
 }
 
-// A submitted booking's settlement is held while its review is pending.
-// CTO BLOCKER: unblock is NOT resolve — the hold persists through
-// unblock/reblock. Resolution happens only on an authorized review outcome;
-// no in-app authorized review-outcome path exists yet (message_reports
-// review transitions have no app-side writer), so resolveBlockReviews below
-// is the mechanism awaiting that resolver — flagged, nothing invented.
 export async function bookingSettlementHeld(t: Db, bookingId: string): Promise<boolean> {
   const [row] = await t.query<{ id: string }>(
     `SELECT booking_id AS id FROM booking_payment_reviews WHERE booking_id = $1 AND status = 'pending'`, [bookingId])
@@ -32,9 +24,6 @@ export async function bookingSettlementHeld(t: Db, bookingId: string): Promise<b
 }
 
 export async function resolveBlockReviews(t: Db, aUserId: string, bUserId: string): Promise<string[]> {
-  // Mechanism for the future authorized review-outcome resolver. Deliberately
-  // unwired: unblock must not resolve (see above). Returns the resolved
-  // booking ids so the resolver can run completeResolvedCaptures next.
   const done = await t.query<{ bookingId: string }>(
     `UPDATE booking_payment_reviews SET status = 'resolved', resolved_at = now()
      WHERE status = 'pending' AND (

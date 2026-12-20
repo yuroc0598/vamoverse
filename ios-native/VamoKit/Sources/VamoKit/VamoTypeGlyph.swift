@@ -1,9 +1,5 @@
 import SwiftUI
 
-/// Item-2: Tabler outline glyphs for the List type filter, ported point-for-point
-/// from the mock's `vvSymbols` (24×24, stroke 2, round caps/joins — no redrawing).
-/// Geometry below mirrors the mock path data exactly; arc centers were solved
-/// from the SVG endpoint parameterization (see per-glyph comments).
 public enum VamoTypeGlyphKind: String, Sendable, CaseIterable {
     case apps, user, users, ballTennis, tent, trophy, check, chevronDown
 }
@@ -54,7 +50,6 @@ public struct VamoTypeGlyph: View {
         return p
     }
 
-    /// icon-tabler-apps: three 6×6 rounded squares (r1) + plus.
     private var apps: Path {
         var p = Path()
         p.addRoundedRect(in: CGRect(x: 4, y: 4, width: 6, height: 6), cornerSize: CGSize(width: 1, height: 1))
@@ -65,7 +60,6 @@ public struct VamoTypeGlyph: View {
         return p
     }
 
-    /// icon-tabler-user: head circle (8,3,8,8) + shoulders (centers (6,15),(18,15)).
     private var user: Path {
         var p = Path()
         p.addEllipse(in: CGRect(x: 8, y: 3, width: 8, height: 8))
@@ -77,8 +71,6 @@ public struct VamoTypeGlyph: View {
         return p
     }
 
-    /// icon-tabler-users: left person + right head arc (center (15.008,7.005))
-    /// + right shoulder (center (17.47,19.11)).
     private var users: Path {
         var p = Path()
         p.addEllipse(in: CGRect(x: 5, y: 3, width: 8, height: 8))
@@ -94,7 +86,6 @@ public struct VamoTypeGlyph: View {
         return p
     }
 
-    /// icon-tabler-ball-tennis: ball + two inward seams (centers (0,12),(24,12)).
     private var ballTennis: Path {
         var p = Path()
         p.addEllipse(in: CGRect(x: 3, y: 3, width: 18, height: 18))
@@ -105,13 +96,11 @@ public struct VamoTypeGlyph: View {
         return p
     }
 
-    /// icon-tabler-tent: single open polyline.
     private var tent: Path {
         polyline([CGPoint(x: 11, y: 14), CGPoint(x: 15, y: 20), CGPoint(x: 21, y: 20),
                   CGPoint(x: 12, y: 4), CGPoint(x: 3, y: 20), CGPoint(x: 9, y: 20), CGPoint(x: 13, y: 14)])
     }
 
-    /// icon-tabler-trophy: base, stem, rim, bowl (semicircle below), two handles.
     private var trophy: Path {
         var p = Path()
         p.move(to: CGPoint(x: 8, y: 21)); p.addLine(to: CGPoint(x: 16, y: 21))
@@ -125,12 +114,10 @@ public struct VamoTypeGlyph: View {
         return p
     }
 
-    /// icon-tabler-check.
     private var check: Path {
         polyline([CGPoint(x: 5, y: 12), CGPoint(x: 10, y: 17), CGPoint(x: 20, y: 7)])
     }
 
-    /// icon-tabler-chevron-down.
     private var chevronDown: Path {
         polyline([CGPoint(x: 6, y: 9), CGPoint(x: 12, y: 15), CGPoint(x: 18, y: 9)])
     }

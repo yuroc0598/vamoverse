@@ -218,9 +218,6 @@ describe('the opt-in self-play fixture', () => {
     const all = markup('all')
     const teach = markup('teach')
     const play = markup('play')
-    // Post-colors (UX-1 RED): every confirmed teaching block carries its
-    // own type fill in All and I teach, nothing is filled in I play, and
-    // the old green face is gone from the grid entirely.
     const fillOf: Record<string, string> = { lesson: 'bg-[#E7F0FB]', group_lesson: 'bg-[#F0EAFA]', hitting: 'bg-[#FBF1DA]', camp: 'bg-[#DFF3F2]', tournament: 'bg-[#F7E8F6]' }
     for (const [kind, fill] of Object.entries(fillOf)) {
       const n = taught.filter((i) => i.kind === kind).length

@@ -82,7 +82,6 @@ struct KindStyle {
         }
     }
 
-    /// Color parity (mock VVTYPE fills): full event-type card fills.
     static func typeInkForFill(_ kind: String) -> Color? { typeFillInk(kind)?.ink }
 
     static func typeFillInk(_ kind: String) -> (fill: Color, ink: Color)? {
@@ -96,7 +95,6 @@ struct KindStyle {
         }
     }
 
-    /// Mock `color-mix(fill 91%, ink)`: the type fill deepened slightly.
     static func typeFillMixed(_ kind: String) -> Color? {
         guard let pair = typeFillInk(kind) else { return nil }
         let a = UIColor(pair.fill), b = UIColor(pair.ink)
@@ -132,14 +130,11 @@ extension CalendarTypeFilter {
         }
     }
 
-    /// Item-2 palette: mock VVTYPE inks (verified identical to `typeColor`)
-    /// exposed for the dropdown rows + filtered chip.
     var ink: Color {
         guard let key = kindKey else { return EP.ink }
         return KindStyle.typeColor(key) ?? EP.ink
     }
 
-    /// Item-2 palette: mock VVTYPE fills for the filtered chip.
     var fill: Color {
         switch self {
         case .all: .clear
@@ -151,7 +146,6 @@ extension CalendarTypeFilter {
         }
     }
 
-    /// Item-2: Tabler glyph per option (mock `vvSymbols`).
     var typeGlyph: VamoTypeGlyphKind {
         switch self {
         case .all: .apps

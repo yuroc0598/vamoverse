@@ -279,8 +279,6 @@ struct MeShareScreen: View {
     @Environment(Toasts.self) private var toasts
     @State private var textInvite = false
 
-    // UX-2 ruling (Build 84): QR-behind-row is a structural gap — QR, Copy link
-    // and Text invite together on first tap. No menu, no pushed QR screen.
     var body: some View {
         List {
             Section {

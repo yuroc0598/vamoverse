@@ -65,9 +65,6 @@ export interface Thread {
   eventId: string | null
   // Build 80: per-date series chat when set (whole-series groups carry null).
   sessionId: string | null
-  // Per-date session time (set exactly when sessionId is; null otherwise).
-  // The per-date title is date-only, so clients use these to tell same-day
-  // sessions apart. Old clients ignore the keys.
   sessionStartsAt: Date | null
   sessionEndsAt: Date | null
   sessionTimezone: string | null

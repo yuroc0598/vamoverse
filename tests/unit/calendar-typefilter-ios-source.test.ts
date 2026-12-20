@@ -1,8 +1,6 @@
 import { readFileSync } from 'fs'
 import { describe, expect, it } from 'vitest'
 
-// Item-2: List type filter — anchored dropdown with Tabler glyphs, palette,
-// keyboard (mock vvSymbols + typeMenu). No Menu/checkmark-only.
 const views = readFileSync('ios-native/Vamoverse/CalendarAgendaViews.swift', 'utf8')
 const coach = readFileSync('ios-native/Vamoverse/CoachCalendar.swift', 'utf8')
 const glyphs = readFileSync('ios-native/VamoKit/Sources/VamoKit/VamoTypeGlyph.swift', 'utf8')

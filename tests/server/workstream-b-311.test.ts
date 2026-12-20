@@ -46,8 +46,6 @@ describe('workstream B change 10: conflicts check active bookings only', () => {
   async function clashWorld() {
     const coach = await makeProvider('Alex Rivera', { coaching: true })
     await verifySafety(coach)
-    // Two overlapping 1:1 sessions: blocker (repeating, so the holder can
-    // move away through the real path) + level-gated target (requests).
     const blockerSeries = await makeSeries(coach, { kind: 'private', capacity: 1, priceCents: 0, startTime: '18:00', repeatWeekdays: [3, 4] })
     const blockerIds = blockerSeries.sessionIds as string[]
     const blocker = blockerIds[0]
@@ -146,7 +144,6 @@ describe('workstream B change 3: eligibility per player and occurrence', () => {
     expect(ids.length).toBeGreaterThanOrEqual(3)
     const maya = await makeUser('Maya Chen')
     const made = await as(maya)('bookings.create', { sessionId: ids[0] }) as unknown as { booking: { id: string } }
-    // Book Maya into the second date too, and cancel the third.
     await as(maya)('bookings.create', { sessionId: ids[1] })
     await db.query(`UPDATE sessions SET status = 'cancelled' WHERE id = $1`, [ids[2]])
     const targets = await as(maya)('bookings.moveTargets', { bookingId: made.booking.id }) as unknown as { allowed: boolean; times: { sessionId: string; spotsText: string | null }[] }

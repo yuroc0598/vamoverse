@@ -27,8 +27,6 @@ export function threadDateLabel(date: string): string | null {
   return `${weekday}, ${MONTHS[at.getUTCMonth()]} ${at.getUTCDate()}`
 }
 
-// Web contract: the session's civil date in its timezone for matching
-// expanded rows to the thread's session. Null unless both parse.
 export function threadSessionCivilDate(startsAt: string | null | undefined, timezone: string | null | undefined): string | null {
   if (!startsAt || !timezone) return null
   const at = new Date(startsAt)

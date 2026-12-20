@@ -9,8 +9,6 @@ import { as } from '../helpers/run'
 
 beforeEach(resetDb)
 
-// The factory starts series inDays(2) from the real today, so the list
-// window must end on the generated session's own day, never a hard date.
 const sessionDay = async (sessionId: string) =>
   (await db.query<{ day: string }>(`SELECT to_char(starts_at, 'YYYY-MM-DD') AS day FROM sessions WHERE id = $1`, [sessionId]))[0].day
 

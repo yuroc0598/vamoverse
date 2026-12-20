@@ -157,8 +157,6 @@ describe('the auth seams are opt-in and leave other sheets alone', () => {
     expect(chevron).toContain('h-[25px] w-[25px]')
     expect(chevron).toContain('rounded-[8px]')
     expect(chevron).not.toContain('rounded-lg')
-    // Approved kit tile (A3·E2, E2 follow-up): full-bleed 25px lime/white
-    // chevrons on the deep tile; lucide is gone.
     expect(chevron).toContain('bg-emerald-pearl-deep-emerald')
     expect(chevron).not.toContain('lucide')
     expect(chevron).toContain('width="25" height="25"')

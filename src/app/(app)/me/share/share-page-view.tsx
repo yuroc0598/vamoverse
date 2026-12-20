@@ -5,9 +5,6 @@ import { Button } from '@/components/ui/button'
 import { copyShareLink, SHARE_PAGE_COPY as C } from '@/lib/client/share-link'
 import { TextInviteShare } from './text-invite-sheet'
 
-// UX-2 ruling (Build 84): QR-behind-row is a structural gap — the share page
-// shows QR, Copy link and Text invite together on first tap. No parent menu,
-// no isolated QR view.
 export function SharePageView({ url, qr }: { url: string; qr: string | null }) {
   const copy = async () => {
     const outcome = await copyShareLink(url, navigator.clipboard, () => undefined)

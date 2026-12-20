@@ -11,7 +11,6 @@ enum ReadOnlyGrid {
     static let weekGutter: CGFloat = 30
     static let weekHeader: CGFloat = 44
     static let weekHourHeight: CGFloat = 34
-    /// Dave strip collapse: same deep-scroll offset as the Day timeline.
     static let collapseOffset: CGFloat = 132
 }
 
@@ -112,8 +111,6 @@ struct ReadOnlyDayGrid: View {
     let layout: DayGridLayout
     let items: [String: CalendarListItem]
     let zone: String
-    /// Item-23: reports whether the timeline scrolled past the collapse offset,
-    /// derived from hour-row visibility (no geometry preferences).
     var onDeepScroll: ((Bool) -> Void)? = nil
     @State private var visibleRows = Set<Int>()
     @Environment(\.epActive) private var epActive
@@ -158,8 +155,6 @@ struct ReadOnlyDayGrid: View {
         .accessibilityIdentifier("calendar.readonly.dayGrid")
     }
 
-    /// Item-23: deep scroll = every watched row (top above the collapse offset)
-    /// has left the viewport; derived from visibility alone, order-independent.
     private func rowVisibility(_ index: Int, visible: Bool, watched: Set<Int>) {
         if visible { visibleRows.insert(index) } else { visibleRows.remove(index) }
         onDeepScroll?(!watched.isEmpty && watched.isDisjoint(with: visibleRows))
@@ -216,9 +211,7 @@ struct ReadOnlyDayView: View {
     let onDate: (String) -> Void
     var part = ReadOnlyPart.all
     var onToday: (() -> Void)? = nil
-    /// Dave strip collapse: hides the week strip on deep scroll (title nav stays).
     var hideStrip = false
-    /// Item-23: collapse signal from the sheet timeline (header instance ignores it).
     var onDeepScroll: ((Bool) -> Void)? = nil
     @Environment(\.colorScheme) private var scheme
     @Environment(\.epActive) private var epActive

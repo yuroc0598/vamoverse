@@ -575,8 +575,6 @@ private struct BookingContent: View {
         if let url = result.checkoutUrl { checkout = HostedPage.booking(url: url, bookingId: booking.id, capturedViewer: captured, session: session) } else { await reload(); await openCoachChat() }
     }
 
-    /// Gap 4: a confirmed booking opens the correct 1:1 (the booking's thread,
-    /// reused via messagesStart) instead of leaving the player on a stale screen.
     private func openCoachChat() async { await message(detail.session.providerId) }
 
     private func changeMethod() async {

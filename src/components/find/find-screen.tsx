@@ -175,8 +175,6 @@ function FindWorkspace({ signedIn, boundary }: { signedIn: boolean; boundary: st
   )
 
   const sessionLoad: Load<SessionsData> = family === 'failed' ? { status: 'failed' } : family === 'loading' ? { status: 'loading', data: null } : sessions
-  // CTO web Find per-person gap: Me + per-kid selector above Sessions
-  // results (guardians); same state as the For filter row.
   const whoSelector = guardian && family === 'ready' ? (
     <div className="flex flex-wrap gap-2 pb-1" role="group" aria-label={C.for}>
       <Chip label={C.me} on={sf.meOnly} onPick={() => setS({ meOnly: !sf.meOnly, childId: null })} />
