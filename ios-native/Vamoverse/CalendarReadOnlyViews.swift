@@ -126,7 +126,7 @@ struct ReadOnlyDayGrid: View {
         let labels = RepeatedHourLabels(identifier: zone)
         let watched: Set<Int> = Set(layout.rows.indices.filter { metrics.slotTop(atRow: $0) < Double(ReadOnlyGrid.collapseOffset) })
         ZStack(alignment: .topLeading) {
-            VStack(spacing: 0) {
+            LazyVStack(spacing: 0) {
                 ForEach(Array(layout.rows.enumerated()), id: \.element.id) { index, row in
                     HStack(alignment: .top, spacing: 0) {
                         Text(labels?.label(row.label, at: row.start) ?? row.label)
