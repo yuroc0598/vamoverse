@@ -64,7 +64,7 @@ export default async function SessionDetailPage({ searchParams }: { searchParams
 
   const detail = await orNotFound(run('bookings.get', { bookingId: params.booking ?? '' })) as unknown as {
     booking: { priceCents: number }; session: { providerName: string; startsAt: Date; endsAt: Date; timezone: string; locationName: string | null }
-    paymentReview?: { status: 'pending' | 'resolved' } | null
+    paymentReview?: { status: 'pending' | 'resolved'; transferred?: boolean } | null
   }
   const playCurrent = new Date(detail.session.endsAt).getTime() > businessNow().getTime()
   const reviewHeld = detail.paymentReview?.status === 'pending'

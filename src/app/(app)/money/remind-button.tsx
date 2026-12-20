@@ -100,11 +100,7 @@ export function FixPaidButton({ fix, onDone }: { fix: PaidFix; onDone?: () => vo
 
 export function ClaimAnswerButtons({ checkId, yesLabel, reload, emerald = false }: { checkId: string; yesLabel: string; reload?: () => Promise<void>; emerald?: boolean }) {
   const router = useRouter()
-  const [held, setHeld] = useState(false)
-  // Pending is sticky: on 409 review_pending, refresh so the server-held
-  // state renders everywhere; the inline note covers this row meanwhile.
-  const refresh = () => (reload ? reload() : router.refresh())
-  const answer = useCommand('money.claimAnswer', { quiet: { reason: 'review_pending', status: 409, onRefused: () => { setHeld(true); void refresh() } } })
+  const answer = useCommand('money.claimAnswer')
   const gotIt = async () => {
     const done = await answer.run({ checkId, got: true })
     if (done) {
@@ -113,12 +109,6 @@ export function ClaimAnswerButtons({ checkId, yesLabel, reload, emerald = false 
       else router.refresh()
     }
   }
-  if (emerald) return (<>
-    <EpButton surface="sheet" variant="primary" disabled={answer.pending} onClick={gotIt}>{yesLabel}</EpButton>
-    {held && <p role="status" className="text-sm text-muted-foreground">{PAY_COPY.paymentHeld}</p>}
-  </>)
-  return (<span className="inline-flex flex-wrap items-center gap-2">
-    <Button size="sm" variant="outline" disabled={answer.pending} onClick={gotIt}>{yesLabel}</Button>
-    {held && <span role="status" className="text-sm text-muted-foreground">{PAY_COPY.paymentHeld}</span>}
-  </span>)
+  if (emerald) return <EpButton surface="sheet" variant="primary" disabled={answer.pending} onClick={gotIt}>{yesLabel}</EpButton>
+  return <Button size="sm" variant="outline" disabled={answer.pending} onClick={gotIt}>{yesLabel}</Button>
 }

@@ -54,6 +54,12 @@ export interface BookingDetail {
   // Build 83 C: per-booking acceptance state for the latest coach move/edit.
   // rev is the moved_at timestamp (ISO); 'none' when never moved.
   change: { rev: string | null; state: 'pending' | 'accepted' | 'none' }
+  // Build 84 block-review: payment hold state. pending = submitted at block
+  // and settlement held while the pair is blocked; resolved = pair unblocked
+  // (payout flows normally). null = never submitted: settle normally.
+  // Visible to booking access holders only (pair members); carries no
+  // actor, reason, or block direction.
+  paymentReview: { status: 'pending' | 'resolved'; transferred: boolean; createdAt: Date; resolvedAt: Date | null } | null
   rescheduledFrom: string | null
   rescheduledBy: 'family' | 'coach' | null
   session: SessionView
@@ -112,6 +118,12 @@ async function rescheduledFor(db: Db, booking: Pick<Booking, 'id' | 'movedByCoac
     rescheduledFrom: formatDateTime(new Date(moved.from), timezone),
     rescheduledBy: booking.movedByCoach ? 'coach' : 'family',
   }
+}
+
+async function reviewFor(db: Db, bookingId: string): Promise<BookingDetail['paymentReview']> {
+  const [row] = await db.query<{ status: 'pending' | 'resolved'; transferred: boolean; createdAt: Date; resolvedAt: Date | null }>(
+    `SELECT status, transferred, created_at AS "createdAt", resolved_at AS "resolvedAt" FROM booking_payment_reviews WHERE booking_id = $1`, [bookingId])
+  return row ?? null
 }
 
 async function changeFor(db: Db, bookingId: string): Promise<BookingDetail['change']> {
@@ -236,6 +248,7 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
     hold: access !== 'provider' && booking.status === 'held' ? await heldFor(db, 'booking_id', booking.id, booking.holdExpiresAt ?? null, session!.timezone, playerIsBooker ? null : booking.playerName.trim().split(/\s+/)[0]) : null,
     moveAsk: await moveAskFor(db, booking, session!, access),
     change: await changeFor(db, booking.id),
+    paymentReview: await reviewFor(db, booking.id),
     ...(await rescheduledFor(db, booking, session!.timezone)),
     booking, session: session!, playerName: order ? order.playersText : booking.playerName, pendingPayment: Boolean(pending), refundedCents: payment?.n ?? 0, access,
     cancelTerms: open ? cancellationTerms(booking, session!, { byProvider: access === 'provider', claim: sentClaimOf((await claimFor(db, 'bookings', booking.id))!), ...(await bookingCard(db, booking.id)) }, businessNow().getTime()) : null,

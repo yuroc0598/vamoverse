@@ -20,8 +20,7 @@ describe('review status surfaces', () => {
     expect(row).not.toContain('pairBlocked')
   })
 
-  it('maps 409 review_pending to the held copy (no actor, no refund claim)', () => {
-    expect(kit('PackPay.swift')).toContain('error.reason == PaymentReviewCopy.reviewPendingReason')
-    expect(kit('PaymentReview.swift')).toContain('"Payment held for review."')
+  it('decodes transferred alongside status (no UX reads it)', () => {
+    expect(kit('PaymentReview.swift')).toContain('public let transferred: Bool?')
   })
 })
