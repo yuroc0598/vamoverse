@@ -24,7 +24,7 @@ import { CALENDAR_LIST_COPY, COACH_CALENDAR_COPY } from '@/lib/calendar-format'
 import { coachSeatsLabel, seatsLabel, formatMoney } from '@/lib/format'
 import { monthModel, nextMonth, prevMonth } from '@/lib/calendar-month'
 import { heldChip, holdChip, inScope, selectedKey, typeMatch, type CalendarScope, type CalendarTypeKey, type ScopeItem } from '@/lib/calendar-scope'
-import { TYPE_BAR, TYPE_DOT, TYPE_EDGE } from '@/lib/calendar-type-color'
+import { TYPE_BAR, TYPE_DOT, TYPE_EDGE, TYPE_HOVER } from '@/lib/calendar-type-color'
 import { todayOffScreen } from '@/lib/calendar-today'
 import { calendarHref, inCalendarRange } from '@/lib/calendar-view'
 import { addDays, formatTime } from '@/lib/time'
@@ -223,7 +223,7 @@ function AgendaRow({ item, zone }: { item: ScopeItem; zone: string }) {
           </div>
   </>)
   if (!invite) return (
-    <Link href={item.path} className={cn('flex w-full items-start gap-2.5 py-2.5 tabular-nums', dashed ? cn('my-1 px-3', EP.pendingBlock) : cn(EP.row, 'last:border-b'), cancelled && 'line-through')}>
+    <Link href={item.path} className={cn('flex w-full items-start gap-2.5 py-2.5 tabular-nums', TYPE_HOVER[item.kind], dashed ? cn('my-1 px-3', EP.pendingBlock) : cn(EP.row, 'last:border-b'), cancelled && 'line-through')}>
       {inner}
     </Link>
   )

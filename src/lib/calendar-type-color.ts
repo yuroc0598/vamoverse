@@ -37,3 +37,21 @@ export const TYPE_TEXT: Record<CalendarKind, string> = {
   camp: 'text-[#0B6E73]',
   tournament: 'text-[#93348F]',
 }
+
+// Build 84 UX-1 item 7: per-type fill (mock VVTYPE.fill) for rows, menus
+// and chips; hover tints reuse the same fill.
+export const TYPE_FILL: Record<CalendarKind, string> = {
+  lesson: 'bg-[#E7F0FB]',
+  group: 'bg-[#F0EAFA]',
+  hitting: 'bg-[#FBF1DA]',
+  camp: 'bg-[#DFF3F2]',
+  tournament: 'bg-[#F7E8F6]',
+}
+
+export const TYPE_HOVER: Record<CalendarKind, string> = {
+  lesson: 'hover:bg-[#E7F0FB]',
+  group: 'hover:bg-[#F0EAFA]',
+  hitting: 'hover:bg-[#FBF1DA]',
+  camp: 'hover:bg-[#DFF3F2]',
+  tournament: 'hover:bg-[#F7E8F6]',
+}
