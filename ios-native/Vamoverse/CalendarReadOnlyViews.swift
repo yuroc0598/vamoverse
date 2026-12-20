@@ -11,6 +11,13 @@ enum ReadOnlyGrid {
     static let weekGutter: CGFloat = 30
     static let weekHeader: CGFloat = 44
     static let weekHourHeight: CGFloat = 34
+    /// Dave strip collapse: same deep-scroll offset as the Day timeline.
+    static let collapseOffset: CGFloat = 132
+}
+
+private struct ReadOnlyOffsetKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
 struct ReadOnlyEntryCard: View {
@@ -192,6 +199,8 @@ struct ReadOnlyDayView: View {
     let onDate: (String) -> Void
     var part = ReadOnlyPart.all
     var onToday: (() -> Void)? = nil
+    /// Dave strip collapse: hides the week strip on deep scroll (title nav stays).
+    var hideStrip = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.epActive) private var epActive
 
@@ -208,7 +217,9 @@ struct ReadOnlyDayView: View {
         let live = dayItems.filter { !$0.isCancelled }
         VStack(spacing: 8) {
             if part != .sheet {
-                CalendarWeekStrip(date: date, today: scope.today, hasMarks: { AgendaWeek.marks(on: $0, in: items) > 0 }, hop: { hop($0) }, onDate: onDate)
+                if !hideStrip {
+                    CalendarWeekStrip(date: date, today: scope.today, hasMarks: { AgendaWeek.marks(on: $0, in: items) > 0 }, hop: { hop($0) }, onDate: onDate)
+                }
                 ReadOnlyDateNav(title: CalendarAgenda.title(date, today: scope.today), previous: hop(-1), next: hop(1), today: scope.today, onMove: onDate, idPrefix: "calendar.day", onToday: onToday)
             }
             if part != .header {

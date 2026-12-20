@@ -114,6 +114,10 @@ struct GridEntryCard: View {
 
     private var epCard: some View {
         let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+        /// Color parity (mock VVTYPE fills): full event-type fill + ink accents.
+        let pair = item.flatMap { KindStyle.typeFillInk($0.kind) }
+        let fill = pair?.fill
+        let ink: Color? = pair?.ink ?? item.flatMap { KindStyle.typeColor($0.kind) }
         return HStack(alignment: .top, spacing: GridConstants.avatarGap) {
             if !isAvailable, !compact, let item {
                 if (item.kind == "lesson" || item.kind == "booking"), let who = item.who, !who.isEmpty, !who.hasPrefix("No one"), !item.open, !GridEntryCard.isCount(who) {
@@ -123,14 +127,14 @@ struct GridEntryCard: View {
                 } else {
                     Image(systemName: KindStyle(item.kind).icon)
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(EP.green)
+                    .foregroundStyle(ink ?? EP.green)
                     .frame(width: GridConstants.avatarSize, height: GridConstants.avatarSize)
                     .background(EP.white, in: Circle())
                     .accessibilityHidden(true)
                 }
             }
             VStack(alignment: .leading, spacing: 1) {
-                Text(isAvailable ? GridTimeText.shortRange(of: entry, timeZoneId: timeZoneId) : entry.visibleLabel).font(.caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(compact ? (compactHidesTime ? 2 : 3) : 1).minimumScaleFactor(compact ? 0.85 : 1).foregroundStyle(epTitleInk)
+                Text(isAvailable ? GridTimeText.shortRange(of: entry, timeZoneId: timeZoneId) : entry.visibleLabel).font(.caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(compact ? (compactHidesTime ? 2 : 3) : 1).minimumScaleFactor(compact ? 0.85 : 1).foregroundStyle(entry.cancelled ? EP.readable : (ink ?? epTitleInk))
                 if !compactHidesTime && !isAvailable {
                     Text(GridTimeText.shortRange(of: entry, timeZoneId: timeZoneId)).font(.caption2).foregroundStyle(entry.cancelled ? EP.readable : (isAvailable || isTeaching ? EP.green : EP.readable)).lineLimit(1)
                 }
@@ -142,7 +146,7 @@ struct GridEntryCard: View {
         }
         .padding(.horizontal, 6).padding(.vertical, 3)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(isAvailable ? EP.white : EP.tintMint, in: shape)
+        .background(isAvailable ? EP.white : (item.flatMap { KindStyle.typeFillMixed($0.kind) } ?? EP.tintMint), in: shape)
         .overlay {
             if !isAvailable {
                 RoundedRectangle(cornerRadius: 2).fill(item.flatMap { KindStyle.typeColor($0.kind) } ?? EP.sage).frame(width: 3).frame(maxWidth: .infinity, alignment: .leading)

@@ -15,6 +15,8 @@ struct PlayerRangeHost: View {
     @State private var loadError: APIError?
     @State private var scrollNow = 0
     @State private var monthDay: String?
+    /// Dave strip collapse: sheet scroll state shared with the header part.
+    @State private var roCollapsed = false
 
     struct Snapshot: Sendable {
         let rangeKey: String
@@ -72,9 +74,10 @@ struct PlayerRangeHost: View {
                     case .week:
                         ReadOnlyWeekView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, onDay: onDay, part: .header, onToday: { onAnchor(scope.today); scrollNow += 1 }, todayTick: scrollNow)
                     case .day, .list:
-                        ReadOnlyDayView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, part: .header, onToday: { onAnchor(scope.today); scrollNow += 1 })
+                        ReadOnlyDayView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, part: .header, onToday: { onAnchor(scope.today); scrollNow += 1 }, hideStrip: roCollapsed)
                     }
                 }
+                .animation(.easeInOut(duration: 0.2), value: roCollapsed)
             }
             EPSheet {
                 ScrollViewReader { proxy in
@@ -90,7 +93,12 @@ struct PlayerRangeHost: View {
                     case .day, .list:
                         ReadOnlyDayView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, part: .sheet)
                     }
+                    .background(GeometryReader { sheetProxy in
+                        Color.clear.preference(key: ReadOnlyOffsetKey.self, value: -sheetProxy.frame(in: .named("ro.scroll")).minY)
+                    })
                 }
+                .coordinateSpace(name: "ro.scroll")
+                .onPreferenceChange(ReadOnlyOffsetKey.self) { roCollapsed = $0 > ReadOnlyGrid.collapseOffset }
                 .onChange(of: scrollNow) {
                     let id = ReadOnlyGrid.now
                     Task { @MainActor in proxy.scrollTo(id, anchor: .top) }

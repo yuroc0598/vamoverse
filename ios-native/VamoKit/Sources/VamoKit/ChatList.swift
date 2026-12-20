@@ -139,6 +139,22 @@ public enum ChatList {
         return parts.dropLast().joined(separator: "·").trimmingCharacters(in: .whitespaces)
     }
 
+    /// Expanded child rows (mock 11501-05): dShort + time range, no series
+    /// repeat. Standalone titles stay intact (callers gate on series-child).
+    public static func childDateTitle(_ title: String) -> String {
+        let parts = title.split(separator: "·").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        guard parts.count > 1 else { return title }
+        return parts.dropFirst().joined(separator: " · ")
+    }
+
+    /// Expanded child rows with session times (optional contract keys;
+    /// old payloads fall back to the parsed title).
+    public static func childRowTitle(title: String, startsAt: Date?, endsAt: Date?, timeZone: String?) -> String {
+        guard let start = startsAt else { return childDateTitle(title) }
+        let zone = timeZone ?? TimeZone.current.identifier
+        return "\(VamoFormat.date(start, timeZone: zone)) · \(VamoFormat.compactRange(start: start, end: endsAt ?? start, timeZone: zone))"
+    }
+
     public static func chatThreadRows(_ threads: [MessageThread]) -> [ChatThreadRow] {
         var order: [String] = []
         var buckets: [String: [MessageThread]] = [:]

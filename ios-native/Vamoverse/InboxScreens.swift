@@ -185,7 +185,7 @@ struct MessagesScreen: View {
                     case .series(let group):
                         if expandedSeries.contains(group.offeringId) {
                             seriesRow(group, expanded: true)
-                            ForEach(group.dates) { threadRow($0, pins: pins).padding(.leading, 32) }
+                            ForEach(group.dates) { threadRow($0, pins: pins, seriesChild: true).padding(.leading, 32) }
                         } else {
                             seriesRow(group, expanded: false)
                         }
@@ -207,8 +207,8 @@ struct MessagesScreen: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack {
-                        Text(group.title).font(.headline).lineLimit(1)
+                    HStack(alignment: .top) {
+                        Text(group.title).font(.headline).lineLimit(2)
                         Text("\(group.dates.count) dates").font(.caption2.bold()).foregroundStyle(SagePaint.secondaryText)
                             .padding(.horizontal, 6).padding(.vertical, 2)
                             .background(Color(.secondarySystemBackground)).clipShape(Capsule())
@@ -246,11 +246,11 @@ struct MessagesScreen: View {
         }
     }
 
-    private func threadRow(_ thread: MessageThread, showsEventDates: Bool = true, pins: [String] = []) -> some View {
+    private func threadRow(_ thread: MessageThread, showsEventDates: Bool = true, pins: [String] = [], seriesChild: Bool = false) -> some View {
         return Group {
             if pins.contains(thread.id) {
                 HStack(spacing: 0) {
-                    threadLink(thread, showsEventDates: showsEventDates)
+                    threadLink(thread, showsEventDates: showsEventDates, seriesChild: seriesChild)
                     pinHandle(thread: thread, pins: pins)
                 }
                 .onDrag { NSItemProvider(object: thread.id as NSString) }
@@ -278,7 +278,7 @@ struct MessagesScreen: View {
         }
     }
 
-    private func threadLink(_ thread: MessageThread, showsEventDates: Bool) -> some View {
+    private func threadLink(_ thread: MessageThread, showsEventDates: Bool, seriesChild: Bool = false) -> some View {
         NavigationLink(value: AppLink.conversation(id: thread.id)) {
             HStack(alignment: .center, spacing: scheme == .light ? ChatLook.rowSpacing : 12) {
                 ZStack(alignment: .topTrailing) {
@@ -290,7 +290,7 @@ struct MessagesScreen: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).epText(.primary).lineLimit(2)
+                    Text(seriesChild ? ChatList.childRowTitle(title: thread.title, startsAt: thread.sessionStartsAt, endsAt: thread.sessionEndsAt, timeZone: thread.sessionTimezone) : thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).epText(.primary).lineLimit(2)
                     Text(ChatList.preview(thread)).chatRowPreviewFont().foregroundStyle(ChatMutedStyle()).lineLimit(2)
                 }
                 Spacer(minLength: 0)

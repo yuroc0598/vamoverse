@@ -410,6 +410,9 @@ public struct MessageThread: Decodable, Sendable, Equatable, Identifiable {
     public let needsAction: Bool
     public let sessionId: String?
     public let offeringId: String?
+    public let sessionStartsAt: Date?
+    public let sessionEndsAt: Date?
+    public let sessionTimezone: String?
     public let nextOccurrenceSessionId: String?
     public let viewerBookingId: String?
     public let viewerRegistrationId: String?
@@ -420,6 +423,7 @@ public struct MessageThread: Decodable, Sendable, Equatable, Identifiable {
                 providerId: String? = nil, mode: String? = nil, muted: Bool = false, past: Bool = false, lastMessageAt: Date? = nil,
                 lastMessage: String? = nil, unread: Int = 0, swipeLeft: String? = nil, lastMessageMine: Bool = false, photoTiles: [ThreadPhotoTile] = [],
                 eventDates: ThreadEventDates? = nil, needsAction: Bool = false, sessionId: String? = nil, offeringId: String? = nil,
+                sessionStartsAt: Date? = nil, sessionEndsAt: Date? = nil, sessionTimezone: String? = nil,
                 nextOccurrenceSessionId: String? = nil, viewerBookingId: String? = nil, viewerRegistrationId: String? = nil,
                 pairBlocked: Bool? = nil, people: [ThreadPerson] = []) {
         self.id = id; self.kind = kind; self.title = title; self.username = username; self.photoUrl = photoUrl; self.subtitle = subtitle
@@ -427,12 +431,13 @@ public struct MessageThread: Decodable, Sendable, Equatable, Identifiable {
         self.lastMessage = lastMessage; self.unread = unread; self.swipeLeft = swipeLeft
         self.lastMessageMine = lastMessageMine; self.photoTiles = photoTiles; self.eventDates = eventDates; self.needsAction = needsAction
         self.sessionId = sessionId; self.offeringId = offeringId
+        self.sessionStartsAt = sessionStartsAt; self.sessionEndsAt = sessionEndsAt; self.sessionTimezone = sessionTimezone
         self.nextOccurrenceSessionId = nextOccurrenceSessionId; self.viewerBookingId = viewerBookingId
         self.viewerRegistrationId = viewerRegistrationId; self.pairBlocked = pairBlocked; self.people = people
     }
 
     private enum Keys: String, CodingKey {
-        case id, kind, title, username, photoUrl, subtitle, providerId, mode, muted, past, lastMessageAt, lastMessage, lastMessageMine, photoTiles, unread, swipeLeft, eventDates, needsAction, sessionId, offeringId, nextOccurrenceSessionId, viewerBookingId, viewerRegistrationId, pairBlocked, people
+        case id, kind, title, username, photoUrl, subtitle, providerId, mode, muted, past, lastMessageAt, lastMessage, lastMessageMine, photoTiles, unread, swipeLeft, eventDates, needsAction, sessionId, offeringId, sessionStartsAt, sessionEndsAt, sessionTimezone, nextOccurrenceSessionId, viewerBookingId, viewerRegistrationId, pairBlocked, people
     }
 
     public init(from decoder: Decoder) throws {
@@ -450,6 +455,9 @@ public struct MessageThread: Decodable, Sendable, Equatable, Identifiable {
                   needsAction: try c.decodeIfPresent(Bool.self, forKey: .needsAction) ?? false,
                   sessionId: try c.decodeIfPresent(String.self, forKey: .sessionId),
                   offeringId: try c.decodeIfPresent(String.self, forKey: .offeringId),
+                  sessionStartsAt: try c.decodeIfPresent(Date.self, forKey: .sessionStartsAt),
+                  sessionEndsAt: try c.decodeIfPresent(Date.self, forKey: .sessionEndsAt),
+                  sessionTimezone: try c.decodeIfPresent(String.self, forKey: .sessionTimezone),
                   nextOccurrenceSessionId: try c.decodeIfPresent(String.self, forKey: .nextOccurrenceSessionId),
                   viewerBookingId: try c.decodeIfPresent(String.self, forKey: .viewerBookingId),
                   viewerRegistrationId: try c.decodeIfPresent(String.self, forKey: .viewerRegistrationId),

@@ -12,6 +12,8 @@ const routes = readFileSync('src/lib/app-routes.ts', 'utf8')
 const links = readFileSync('ios-native/VamoKit/Sources/VamoKit/AppLink.swift', 'utf8')
 const navigator = readFileSync('ios-native/Vamoverse/Navigator.swift', 'utf8')
 const seriesScreen = readFileSync('ios-native/Vamoverse/SeriesScreen.swift', 'utf8')
+const coach = readFileSync('ios-native/Vamoverse/CoachCalendar.swift', 'utf8')
+const grid = readFileSync('ios-native/Vamoverse/CalendarDayGrid.swift', 'utf8')
 
 describe('per-date chat list rows (78-2 F1)', () => {
   it('threads carry the server session linkage, nil on old payloads', () => {
@@ -21,8 +23,20 @@ describe('per-date chat list rows (78-2 F1)', () => {
   })
 
   it('per-date rows wrap the unified title so the date + time never truncate (Leg9)', () => {
-    expect(inbox).toContain('Text(thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).epText(.primary).lineLimit(2)')
+    expect(inbox).toContain('Text(seriesChild ? ChatList.childRowTitle(title: thread.title, startsAt: thread.sessionStartsAt, endsAt: thread.sessionEndsAt, timeZone: thread.sessionTimezone) : thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).epText(.primary).lineLimit(2)')
+    expect(inbox).toContain('threadRow($0, pins: pins, seriesChild: true)')
     expect(inbox).not.toContain('.lineLimit(thread.sessionId == nil ? 2 : 1)')
+  })
+
+  it('threads carry optional session times (old payloads omit them)', () => {
+    expect(models).toContain('public let sessionStartsAt: Date?')
+    expect(models).toContain('public let sessionEndsAt: Date?')
+    expect(models).toContain('public let sessionTimezone: String?')
+  })
+
+  it('day entries take the 91/9 type mix fill (mock VVTYPE)', () => {
+    expect(coach).toContain('static func typeFillMixed(_ kind: String) -> Color?')
+    expect(grid).toContain('KindStyle.typeFillMixed($0.kind)')
   })
 
   it('chat Details opens that date page, not the next occurrence', () => {

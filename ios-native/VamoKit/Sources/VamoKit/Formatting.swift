@@ -198,4 +198,17 @@ public enum VamoFormat {
     public static func sessionRange(start: Date, end: Date, timeZone: String) -> String {
         "\(date(start, timeZone: timeZone)) · \(time(start, timeZone: timeZone)) – \(time(end, timeZone: timeZone))"
     }
+
+    /// Mock `tmr`: compact range with :00 dropped and the meridiem merged
+    /// when shared ("4:30–6 PM", "4–5:30 PM").
+    public static func compactRange(start: Date, end: Date, timeZone: String) -> String {
+        let p = parts(start, timeZone), q = parts(end, timeZone)
+        func t(hour: Int, minute: Int) -> String {
+            let h12 = hour % 12 == 0 ? 12 : hour % 12
+            let ap = hour < 12 ? "AM" : "PM"
+            return minute == 0 ? "\(h12) \(ap)" : "\(h12):\(minute < 10 ? "0" : "")\(minute) \(ap)"
+        }
+        let a = t(hour: p.hour, minute: p.minute), b = t(hour: q.hour, minute: q.minute)
+        return a.suffix(2) == b.suffix(2) ? "\(a.dropLast(3))–\(b)" : "\(a)–\(b)"
+    }
 }

@@ -1,0 +1,22 @@
+import { readFileSync } from 'fs'
+import { describe, expect, it } from 'vitest'
+
+// Dave strip: scroll state wired across the ReadOnlyHost header/sheet split
+// (DayGrid-only misses the read-only calendar).
+const host = readFileSync('ios-native/Vamoverse/CalendarReadOnlyHost.swift', 'utf8')
+const views = readFileSync('ios-native/Vamoverse/CalendarReadOnlyViews.swift', 'utf8')
+
+describe('read-only day strip collapse on deep scroll', () => {
+  it('host shares sheet scroll state with the header part', () => {
+    expect(host).toContain('@State private var roCollapsed = false')
+    expect(host).toContain('.coordinateSpace(name: "ro.scroll")')
+    expect(host).toContain('.onPreferenceChange(ReadOnlyOffsetKey.self) { roCollapsed = $0 > ReadOnlyGrid.collapseOffset }')
+    expect(host).toContain('hideStrip: roCollapsed')
+  })
+
+  it('header week strip gates on hideStrip, date nav stays', () => {
+    expect(views).toContain('var hideStrip = false')
+    expect(views).toContain('if !hideStrip {')
+    expect(views).toContain('static let collapseOffset: CGFloat = 132')
+  })
+})
