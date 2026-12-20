@@ -258,7 +258,7 @@ struct MessagesScreen: View {
                     DispatchQueue.main.async { Task { await dropPin(dragged: dragged, above: above, pins: pins) } }
                 }))
             } else {
-                threadLink(thread, showsEventDates: showsEventDates)
+                threadLink(thread, showsEventDates: showsEventDates, seriesChild: seriesChild)
             }
         }
         .accessibilityIdentifier("chat.row.\(thread.id)")

@@ -83,8 +83,6 @@ struct KindStyle {
     }
 
     /// Color parity (mock VVTYPE fills): full event-type card fills.
-    static func typeFill(_ kind: String) -> Color? { typeFillInk(kind)?.fill }
-
     static func typeInkForFill(_ kind: String) -> Color? { typeFillInk(kind)?.ink }
 
     static func typeFillInk(_ kind: String) -> (fill: Color, ink: Color)? {

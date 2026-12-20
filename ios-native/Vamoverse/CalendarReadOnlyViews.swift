@@ -63,7 +63,7 @@ struct ReadOnlyEntryCard: View {
         .foregroundStyle(entry.cancelled ? EP.readable : EP.ink)
         .padding(.horizontal, compact ? 3 : 6).padding(.vertical, 3)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(EP.tintMint, in: shape)
+        .background(entry.kind == .available ? EP.white : (item?.kind.flatMap { KindStyle.typeFillMixed($0) } ?? EP.tintMint), in: shape)
         .overlay {
             if entry.kind != .available {
                 RoundedRectangle(cornerRadius: 2).fill(item.flatMap { KindStyle.typeColor($0.kind) } ?? EP.sage).frame(width: 3).frame(maxWidth: .infinity, alignment: .leading)

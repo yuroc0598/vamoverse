@@ -19,12 +19,13 @@ describe('per-date chat list rows (78-2 F1)', () => {
   it('threads carry the server session linkage, nil on old payloads', () => {
     expect(models).toContain('public let sessionId: String?')
     expect(models).toContain('sessionId: try c.decodeIfPresent(String.self, forKey: .sessionId)')
-    expect(list).toContain('eventDates: eventDates, sessionId: sessionId, offeringId: offeringId)')
+    expect(list).toContain('eventDates: eventDates, sessionId: sessionId, offeringId: offeringId,')
   })
 
   it('per-date rows wrap the unified title so the date + time never truncate (Leg9)', () => {
     expect(inbox).toContain('Text(seriesChild ? ChatList.childRowTitle(title: thread.title, startsAt: thread.sessionStartsAt, endsAt: thread.sessionEndsAt, timeZone: thread.sessionTimezone) : thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).epText(.primary).lineLimit(2)')
     expect(inbox).toContain('threadRow($0, pins: pins, seriesChild: true)')
+    expect(inbox).toContain('threadLink(thread, showsEventDates: showsEventDates, seriesChild: seriesChild)')
     expect(inbox).not.toContain('.lineLimit(thread.sessionId == nil ? 2 : 1)')
   })
 
@@ -32,11 +33,13 @@ describe('per-date chat list rows (78-2 F1)', () => {
     expect(models).toContain('public let sessionStartsAt: Date?')
     expect(models).toContain('public let sessionEndsAt: Date?')
     expect(models).toContain('public let sessionTimezone: String?')
+    expect(list).toContain('sessionStartsAt: sessionStartsAt, sessionEndsAt: sessionEndsAt, sessionTimezone: sessionTimezone')
   })
 
   it('day entries take the 91/9 type mix fill (mock VVTYPE)', () => {
     expect(coach).toContain('static func typeFillMixed(_ kind: String) -> Color?')
-    expect(grid).toContain('KindStyle.typeFillMixed($0.kind)')
+    expect(grid).toContain('KindStyle.typeFillMixed($0)')
+    expect(grid).toContain('.background(isAvailable ? EP.white : fill, in: shape)')
   })
 
   it('chat Details opens that date page, not the next occurrence', () => {

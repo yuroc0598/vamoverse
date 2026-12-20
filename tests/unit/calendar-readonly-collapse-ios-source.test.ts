@@ -19,4 +19,12 @@ describe('read-only day strip collapse on deep scroll', () => {
     expect(views).toContain('if !hideStrip {')
     expect(views).toContain('static let collapseOffset: CGFloat = 132')
   })
+
+  it('sheet switch wraps in Group so .background resolves on the old toolchain', () => {
+    expect(host).toContain('Group {\n                        switch tab {')
+  })
+
+  it('learner cards take the 91/9 type mix fill, not tintMint', () => {
+    expect(views).toContain('item?.kind.flatMap { KindStyle.typeFillMixed($0) }')
+  })
 })
