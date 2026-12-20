@@ -25,6 +25,8 @@ describe('read-only day strip collapse on deep scroll', () => {
   })
 
   it('learner cards take the 91/9 type mix fill, not tintMint', () => {
-    expect(views).toContain('item?.kind.flatMap { KindStyle.typeFillMixed($0) }')
+    expect(views).toContain('let fill: Color')
+    expect(views).toContain('KindStyle.typeFillMixed(kind)')
+    expect(views).toContain('.background(fill, in: shape)')
   })
 })
