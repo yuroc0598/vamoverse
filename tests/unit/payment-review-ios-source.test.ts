@@ -23,4 +23,8 @@ describe('review status surfaces', () => {
   it('decodes transferred alongside status (no UX reads it)', () => {
     expect(kit('PaymentReview.swift')).toContain('public let transferred: Bool?')
   })
+
+  it('transferred pending never claims funds held', () => {
+    expect(kit('PaymentReview.swift')).toContain('"Payment under review."')
+  })
 })
