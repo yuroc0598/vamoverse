@@ -14,7 +14,7 @@ describe('review status surfaces', () => {
 
   it('shows one held row per booking on pending, keyed on status only', () => {
     expect(booking).toContain('detail.paymentReview?.isPending == true')
-    expect(booking).toContain('Text(PaymentReviewCopy.held)')
+    expect(booking).toContain('Text(PaymentReviewCopy.heldCopy(transferred: review.transferred))')
     expect(booking).toContain('booking.reviewHeld')
     const row = booking.slice(booking.indexOf('booking.reviewHeld') - 400, booking.indexOf('booking.reviewHeld'))
     expect(row).not.toContain('pairBlocked')
