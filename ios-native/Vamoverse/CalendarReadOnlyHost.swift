@@ -57,7 +57,8 @@ struct PlayerRangeHost: View {
         }
         .task(id: loadKey) { await load(loadKey) }
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await load(loadKey) } } }
-        .onChange(of: tab) { _, _ in monthDay = nil }
+        .onChange(of: tab) { _, _ in monthDay = nil; roCollapsed = false }
+        .onChange(of: anchor) { _, _ in roCollapsed = false }
     }
 
     @ViewBuilder private func content(_ snapshot: Snapshot, viewer: String) -> some View {
@@ -82,7 +83,7 @@ struct PlayerRangeHost: View {
             EPSheet {
                 ScrollViewReader { proxy in
                 ScrollView {
-                    Group {
+                    VStack(spacing: 0) {
                         switch tab {
                         case .month:
                             AgendaMonthView(model: month, today: scope.today, anchor: CalendarAgenda.monthStart(anchor), onMove: { monthDay = nil; onAnchor($0) }, onDate: { tapped in monthDay = tapped }, onToday: { onToday?(); monthDay = scope.today; scrollNow += 1 }, selectedDay: monthDay, onClearDay: { monthDay = nil }, part: .grid)

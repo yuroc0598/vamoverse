@@ -20,8 +20,8 @@ describe('read-only day strip collapse on deep scroll', () => {
     expect(views).toContain('static let collapseOffset: CGFloat = 132')
   })
 
-  it('sheet switch wraps in Group so .background resolves on the old toolchain', () => {
-    expect(host).toContain('Group {\n                        switch tab {')
+  it('sheet switch wraps in VStack so .background resolves on the old toolchain', () => {
+    expect(host).toContain('VStack(spacing: 0) {\n                        switch tab {')
   })
 
   it('learner cards take the 91/9 type mix fill, not tintMint', () => {
