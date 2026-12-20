@@ -38,13 +38,30 @@ describe('open-block court and repeat edits', () => {
     expect((await db.query<{ id: string }>(`SELECT court_id AS id FROM offerings WHERE id = $1`, [w.offering.id]))[0].id).toBe(target.id)
   })
 
-  it('refuses court and repeat changes once the block has bookings', async () => {
+  it('allows a court-only change but refuses repeat changes once the block has bookings', async () => {
     const w = await openOnce()
     const maya = await makeUser('Maya Chen')
-    await bookIt(maya, w.sessionId)
+    const { booking } = await as(maya)('bookings.create', { sessionId: w.sessionId, method: 'cash' }) as unknown as { booking: { id: string } }
+    const before = await db.query<{ starts: Date; ends: Date }>(`SELECT starts_at AS starts, ends_at AS ends FROM sessions WHERE id = $1`, [w.sessionId])
     const target = w.courts.find((c) => c.name === 'Bushrod Courts')!
-    await expect(as(w.coach)('sessions.update', { sessionId: w.sessionId, courtId: target.id }))
-      .rejects.toMatchObject({ details: { reason: 'has_bookings' } })
+    // CTO: no bypass — the shared applySessionUpdate pends each booking with
+    // a court ask (no second consent). Time/offering unchanged; per-date court.
+    const done = await as(w.coach)('sessions.update', { sessionId: w.sessionId, courtId: target.id }) as unknown as {
+      courtChanged: boolean; moved: boolean; session: { locationName: string } }
+    expect(done.courtChanged).toBe(true)
+    expect(done.moved).toBe(false)
+    expect(done.session.locationName).toBe('Bushrod Courts')
+    const [row] = await db.query<{ starts: Date; ends: Date; perDate: string | null; offering: string | null }>(
+      `SELECT s.starts_at AS starts, s.ends_at AS ends, s.court_id AS "perDate", o.court_id AS offering FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = $1`, [w.sessionId])
+    expect(new Date(row.starts).getTime()).toBe(new Date(before[0].starts).getTime())
+    expect(new Date(row.ends).getTime()).toBe(new Date(before[0].ends).getTime())
+    expect(row.perDate).toBe(target.id)
+    expect(row.offering).not.toBe(target.id)
+    const detail = await as(maya)('bookings.get', { bookingId: booking.id }) as unknown as {
+      change: { state: string }; moveAsk: { text: string } | null }
+    expect(detail.change.state).toBe('pending')
+    expect(detail.moveAsk!.text).toMatch(/Bushrod Courts/)
+    expect(detail.moveAsk!.text).not.toMatch(/from /)
     await expect(as(w.coach)('sessions.update', { sessionId: w.sessionId, repeat: 'every_week' }))
       .rejects.toMatchObject({ details: { reason: 'has_bookings' } })
   })
