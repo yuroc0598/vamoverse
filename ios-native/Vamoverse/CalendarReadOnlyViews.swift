@@ -111,8 +111,6 @@ struct ReadOnlyDayGrid: View {
     let layout: DayGridLayout
     let items: [String: CalendarListItem]
     let zone: String
-    var onDeepScroll: ((Bool) -> Void)? = nil
-    @State private var visibleRows = Set<Int>()
     @Environment(\.epActive) private var epActive
 
     var body: some View {
@@ -121,9 +119,8 @@ struct ReadOnlyDayGrid: View {
         let nowRow: Int? = (now >= layout.dayStart && now < layout.dayEnd)
             ? metrics.anchorRow(entries: layout.entries, now: now, isToday: true) : nil
         let labels = RepeatedHourLabels(identifier: zone)
-        let watched: Set<Int> = Set(layout.rows.indices.filter { metrics.slotTop(atRow: $0) < Double(ReadOnlyGrid.collapseOffset) })
         ZStack(alignment: .topLeading) {
-            LazyVStack(spacing: 0) {
+            VStack(spacing: 0) {
                 ForEach(Array(layout.rows.enumerated()), id: \.element.id) { index, row in
                     HStack(alignment: .top, spacing: 0) {
                         Text(labels?.label(row.label, at: row.start) ?? row.label)
@@ -135,8 +132,6 @@ struct ReadOnlyDayGrid: View {
                     }
                     .frame(height: metrics.hourHeight, alignment: .top)
                     .id(nowRow == index ? ReadOnlyGrid.now : "cal-ro-row-\(index)")
-                    .onAppear { rowVisibility(index, visible: true, watched: watched) }
-                    .onDisappear { rowVisibility(index, visible: false, watched: watched) }
                 }
             }
             GeometryReader { geometry in
@@ -153,11 +148,6 @@ struct ReadOnlyDayGrid: View {
         .frame(height: metrics.contentHeight)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("calendar.readonly.dayGrid")
-    }
-
-    private func rowVisibility(_ index: Int, visible: Bool, watched: Set<Int>) {
-        if visible { visibleRows.insert(index) } else { visibleRows.remove(index) }
-        onDeepScroll?(!watched.isEmpty && watched.isDisjoint(with: visibleRows))
     }
 }
 
@@ -212,7 +202,6 @@ struct ReadOnlyDayView: View {
     var part = ReadOnlyPart.all
     var onToday: (() -> Void)? = nil
     var hideStrip = false
-    var onDeepScroll: ((Bool) -> Void)? = nil
     @Environment(\.colorScheme) private var scheme
     @Environment(\.epActive) private var epActive
 
@@ -241,7 +230,7 @@ struct ReadOnlyDayView: View {
                     Text(CalendarReadOnlyCopy.nothingOnDay).font(.subheadline).foregroundStyle(epActive ? EP.readable : AgendaLook.sub(light)).frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("calendar.day.empty")
                 } else if let layout = DayGridLayout.agenda(date: date, timeZoneId: zone, items: dayItems) {
-                    ReadOnlyDayGrid(layout: layout, items: Dictionary(dayItems.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }), zone: zone, onDeepScroll: onDeepScroll)
+                    ReadOnlyDayGrid(layout: layout, items: Dictionary(dayItems.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }), zone: zone)
                 } else {
                     VStack(spacing: 8) {
                         ForEach(dayItems) { item in AgendaRow(item: item, zone: zone, notes: []) }

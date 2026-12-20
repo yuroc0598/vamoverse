@@ -1,5 +1,56 @@
 import SwiftUI
+import UIKit
 import VamoKit
+
+private struct SheetScrollTracker: UIViewRepresentable {
+    var onOffset: (CGFloat) -> Void
+    func makeCoordinator() -> Coordinator { Coordinator(onOffset: onOffset) }
+    func makeUIView(context: Context) -> TrackerView {
+        let view = TrackerView()
+        view.backgroundColor = .clear
+        view.isUserInteractionEnabled = false
+        view.coordinator = context.coordinator
+        return view
+    }
+    func updateUIView(_ uiView: TrackerView, context: Context) {
+        context.coordinator.onOffset = onOffset
+    }
+    final class Coordinator: NSObject {
+        var onOffset: (CGFloat) -> Void
+        weak var scroll: UIScrollView?
+        var baseY: CGFloat?
+        init(onOffset: @escaping (CGFloat) -> Void) {
+            self.onOffset = onOffset
+            super.init()
+        }
+        func attach(_ scrollView: UIScrollView) {
+            guard scroll == nil else { return }
+            scroll = scrollView
+            scrollView.addObserver(self, forKeyPath: "contentOffset", options: [.new, .initial], context: nil)
+            onOffset(0)
+        }
+        override func observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) {
+            guard keyPath == "contentOffset", let point = (change?[.newKey] as? NSValue)?.cgPointValue else { return }
+            if baseY == nil { baseY = point.y }
+            onOffset(point.y - (baseY ?? 0))
+        }
+        deinit {
+            scroll?.removeObserver(self, forKeyPath: "contentOffset")
+        }
+    }
+    final class TrackerView: UIView {
+        weak var coordinator: Coordinator?
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil, coordinator?.scroll == nil else { return }
+            var ancestor: UIView? = superview
+            while let view = ancestor {
+                if let scroll = view as? UIScrollView { coordinator?.attach(scroll); return }
+                ancestor = view.superview
+            }
+        }
+    }
+}
 
 struct PlayerRangeHost: View {
     let tab: CalendarViewTab
@@ -92,9 +143,10 @@ struct PlayerRangeHost: View {
                         case .week:
                             ReadOnlyWeekView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, onDay: onDay, part: .sheet, todayTick: scrollNow)
                         case .day, .list:
-                            ReadOnlyDayView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, part: .sheet, onDeepScroll: { roCollapsed = $0 })
+                            ReadOnlyDayView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, part: .sheet)
                         }
                     }
+                    .background(SheetScrollTracker { roCollapsed = $0 > ReadOnlyGrid.collapseOffset })
                 }
                 .onChange(of: scrollNow) {
                     let id = ReadOnlyGrid.now
