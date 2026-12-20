@@ -65,6 +65,12 @@ export interface Thread {
   eventId: string | null
   // Build 80: per-date series chat when set (whole-series groups carry null).
   sessionId: string | null
+  // Per-date session time (set exactly when sessionId is; null otherwise).
+  // The per-date title is date-only, so clients use these to tell same-day
+  // sessions apart. Old clients ignore the keys.
+  sessionStartsAt: Date | null
+  sessionEndsAt: Date | null
+  sessionTimezone: string | null
   optionId: string | null
   nextOccurrenceSessionId: string | null
   viewerBookingId: string | null
@@ -419,6 +425,7 @@ export async function listThreads(db: Db, actor: Actor, at?: Date | null, opts?:
   const rows = await db.query<Omit<Thread, 'title' | 'username' | 'photoUrl' | 'subtitle' | 'swipeLeft' | 'photoTiles' | 'mentionSpans'> & { viewerHost: boolean; lastMessageId: string | null; lastMessageKind: string | null; peerId: string | null; title: string; providerUserId: string | null; coachName: string | null; directName: string | null; otherName: string | null;
     coachUsername: string | null; directUsername: string | null; otherUsername: string | null; coachPhoto: string | null; directPhoto: string | null; otherPhoto: string | null; directUserId: string | null; pairUserA: string | null; pairUserB: string | null; pinnedAt: Date | null }>(
     `SELECT c.id, c.kind, c.provider_id AS "providerId", c.title, c.mode, c.offering_id AS "offeringId", c.event_id AS "eventId", c.session_id AS "sessionId", c.direct_user_id AS "directUserId", c.pair_user_a AS "pairUserA", c.pair_user_b AS "pairUserB",
+       ss.starts_at AS "sessionStartsAt", ss.ends_at AS "sessionEndsAt", so.timezone AS "sessionTimezone",
        lm.at AS "lastMessageAt", lm.text AS "lastMessage", COALESCE(lm.mine, false) AS "lastMessageMine", lm."lastMessageId" AS "lastMessageId", lm."lastMessageKind" AS "lastMessageKind", ${HOST_SQL('cm.user_id')} AS "viewerHost",
        CASE c.kind WHEN 'pair' THEN ou.id WHEN 'direct' THEN CASE WHEN $1 = pr.user_id THEN du.id ELSE pu.id END END AS "peerId",
        pu.display_name AS "coachName", du.display_name AS "directName", pr.user_id AS "providerUserId", ou.display_name AS "otherName",
@@ -432,6 +439,7 @@ export async function listThreads(db: Db, actor: Actor, at?: Date | null, opts?:
        )) AS "needsAction"
      FROM conversation_members cm JOIN conversations c ON c.id = cm.conversation_id
      LEFT JOIN providers pr ON pr.id = c.provider_id LEFT JOIN users pu ON pu.id = pr.user_id LEFT JOIN users du ON du.id = c.direct_user_id
+     LEFT JOIN sessions ss ON ss.id = c.session_id LEFT JOIN offerings so ON so.id = ss.offering_id
      LEFT JOIN users ou ON c.kind = 'pair' AND ou.id = CASE WHEN c.pair_user_a = $1 THEN c.pair_user_b ELSE c.pair_user_a END
      LEFT JOIN LATERAL (SELECT m.id AS "lastMessageId", m.kind AS "lastMessageKind", CASE WHEN m.kind = 'update' THEN m.title ELSE m.body END AS text, m.created_at AS at, (m.kind = 'text' AND m.sender_user_id = $1) AS mine
        FROM messages m WHERE m.conversation_id = c.id AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')} ORDER BY m.created_at DESC, m.id DESC LIMIT 1) lm ON true
