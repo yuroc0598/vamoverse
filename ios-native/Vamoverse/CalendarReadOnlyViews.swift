@@ -54,6 +54,14 @@ struct ReadOnlyEntryCard: View {
 
     private var epCard: some View {
         let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+        let fill: Color
+        if entry.kind == .available {
+            fill = EP.white
+        } else if let kind = item?.kind, let mixed = KindStyle.typeFillMixed(kind) {
+            fill = mixed
+        } else {
+            fill = EP.tintMint
+        }
         return VStack(alignment: .leading, spacing: 1) {
             Text(entry.visibleLabel).font(compact ? .caption2.weight(.semibold) : .caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(1)
             if !compact {
@@ -63,7 +71,7 @@ struct ReadOnlyEntryCard: View {
         .foregroundStyle(entry.cancelled ? EP.readable : EP.ink)
         .padding(.horizontal, compact ? 3 : 6).padding(.vertical, 3)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(entry.kind == .available ? EP.white : (item?.kind.flatMap { KindStyle.typeFillMixed($0) } ?? EP.tintMint), in: shape)
+        .background(fill, in: shape)
         .overlay {
             if entry.kind != .available {
                 RoundedRectangle(cornerRadius: 2).fill(item.flatMap { KindStyle.typeColor($0.kind) } ?? EP.sage).frame(width: 3).frame(maxWidth: .infinity, alignment: .leading)
