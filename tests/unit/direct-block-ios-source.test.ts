@@ -29,7 +29,10 @@ describe("1:1 Settings clean room (release 6.5 #246/246b)", () => {
     expect(screen).not.toContain('Toggle(GroupChatCopy.showName')
     expect(screen).not.toContain('.chatScreen()')
 
-    expect(screen).not.toContain('.disabled(')
+    // In-flight Pin guard is allowed on the Pin row only; Block and every
+    // other row stay undisabled.
+    expect(screen).toContain('.disabled(pinWant != nil)')
+    expect(screen.split('.disabled(pinWant != nil)').join('')).not.toContain('.disabled(')
     expect(screen).not.toContain('direct.settings.search')
     expect(screen).not.toContain('direct.settings.profile')
     expect(button).toContain('struct SwitchButton: View')
