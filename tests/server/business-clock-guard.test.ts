@@ -43,6 +43,7 @@ const SKIP_RES = [
   /completed_at = now\(\)/,
   /cancelled_at = now/,
   /answered_at = now/,
+  /resolved_at = now/,
   /read_at = now/,
   /last_fetched_at = now/,
   /next_attempt_at = now/,
