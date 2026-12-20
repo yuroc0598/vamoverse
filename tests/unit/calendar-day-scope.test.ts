@@ -84,6 +84,10 @@ describe('the booked tone', () => {
     expect(CONFIRMED_TEACHING_TONE).toBe('border-[#14532d] bg-[#dcefe3] text-[#14532d]')
     expect(dayToneOf(item('a'))).toBe('bg-[#E7F0FB] shadow-[inset_3px_0_0_#1F5FA8]')
     expect(dayToneOf(item('g', { kind: 'group' }))).toBe('bg-[#F0EAFA] shadow-[inset_3px_0_0_#6B3FA0]')
+    expect(dayToneOf(item('h', { kind: 'hitting' }))).toBe('bg-[#FBF1DA] shadow-[inset_3px_0_0_#8A5A00]')
+    expect(dayToneOf(item('c', { kind: 'camp' }))).toBe('bg-[#DFF3F2] shadow-[inset_3px_0_0_#0B6E73]')
+    expect(dayToneOf(item('t', { kind: 'tournament' }))).toBe('bg-[#F7E8F6] shadow-[inset_3px_0_0_#93348F]')
+    expect(dayToneOf(item('b', { kind: 'booking' }))).toBeNull()
     expect(confirmedTeaching(item('hosted', { kind: 'event' }))).toBe(true)
   })
 
