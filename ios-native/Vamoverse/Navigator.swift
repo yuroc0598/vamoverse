@@ -225,6 +225,7 @@ struct LinkDestination: View {
         case .accountDelete: DeleteAccountScreen()
         case .rating: RatingRoute(account: account)
         case .myPage: MyPageScreen(store: navigator.meStore)
+        case .myPageShare(let url): MeShareScreen(share: .init(url: url, text: "")).sagePush()
         case .myProgress: PlayerProgressScreen()
         case .family(let welcome, let kid): FamilyScreen(welcome: welcome, kid: kid)
         case .business(let welcome): BusinessScreen(account: account, welcome: welcome)

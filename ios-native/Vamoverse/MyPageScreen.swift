@@ -103,7 +103,6 @@ struct MyPageScreen: View {
     let store: MeSnapshotStore
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
-    @Environment(Toasts.self) private var toasts
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
     @State private var verdict: MyPageVerdict?
@@ -111,8 +110,6 @@ struct MyPageScreen: View {
     @State private var openingSetup: StartCoachingKey?
     @State private var hasLearner = false
     @State private var providerSlug: String?
-    @State private var textInvite = false
-    @State private var qrURL: String?
 
     private var currentKey: StartCoachingKey? { startCoachingKey(session, visit: visits) }
 
@@ -131,10 +128,6 @@ struct MyPageScreen: View {
             }
         }
         .toolbar(.hidden)
-        .sheet(isPresented: $textInvite) { TextInviteSheet() }
-        .navigationDestination(isPresented: Binding { qrURL != nil } set: { if !$0 { qrURL = nil } }) {
-            if let qrURL { ShareQRScreen(url: qrURL, title: "Share my page").sagePush() }
-        }
         .onAppear {
             verdict = nil
             visits += 1
@@ -162,17 +155,7 @@ struct MyPageScreen: View {
             EPPageHeader(title: "My page", back: { dismiss() })
             HStack(spacing: 8) {
                 if let shareUrl {
-                    Menu {
-                        Button("Copy link") {
-                            UIPasteboard.general.string = shareUrl.absoluteString
-                            toasts.success("Link copied.")
-                        }
-                        .accessibilityIdentifier("mypage.share.copy")
-                        Button("Text invite") { textInvite = true }
-                            .accessibilityIdentifier("mypage.share.textInvite")
-                        Button("QR code") { qrURL = shareUrl.absoluteString }
-                            .accessibilityIdentifier("mypage.share.qr")
-                    } label: { pillLabel("Share") }
+                    NavigationLink(value: AppLink.myPageShare(url: shareUrl.absoluteString)) { pillLabel("Share") }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("mypage.share")
                 }

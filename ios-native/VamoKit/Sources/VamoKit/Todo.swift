@@ -74,6 +74,7 @@ public struct MePage: Decodable, Sendable, Equatable {
         public struct Share: Decodable, Sendable, Equatable {
             public let url: String
             public let text: String
+            public init(url: String, text: String) { self.url = url; self.text = text }
         }
         public let key: String
         public let title: String
