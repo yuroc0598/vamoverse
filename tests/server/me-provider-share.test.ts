@@ -110,26 +110,27 @@ describe('Me: provider Share my page QR entry', () => {
     expect(Object.values(profile.props).every((v) => typeof v !== 'function')).toBe(true)
   })
 
-  it('the share page is a parent menu — Copy link, Text invite, QR code — with the QR isolated in its own view', async () => {
+  it('the share page shows QR, Copy link and Text invite together on first tap — no menu, no isolated QR view', async () => {
     const coach = await makeProvider('Alex Rivera')
     const me = await as(coach)('me.get', {})
     const share = me.groups.find((g) => g.key === 'you')!.rows.find((r) => r.key === 'share')!.share!
     const body = renderToStaticMarkup(createElement(SharePageView, { url: share.url, qr: await qrSvg(share.url) }))
     expect(body).toContain('>Copy link<')
     expect(body).toContain('>Text invite<')
-    expect(body).toContain('>QR code<')
-    expect(body).not.toContain('role="img"')
+    expect(body).toContain('role="img"')
+    expect(body).toContain('data-log="share.qr"')
+    expect(body).toContain('data-log="share.copy"')
+    expect(body).toContain('data-log="share.textInvite"')
     expect(body).not.toContain(`value="${share.url}"`)
     expect(body).not.toContain('> Share</button>')
     expect(body).not.toMatch(/\/invite|\/q\/|\/connect/)
   })
 
-  it('without a drawable QR the menu keeps copy and text invite but offers no QR entry', () => {
+  it('without a drawable QR the page keeps copy and text invite but shows no QR', () => {
     const body = renderToStaticMarkup(createElement(SharePageView, { url: 'http://localhost:3000/p/alex', qr: null }))
     expect(body).not.toContain('role="img"')
     expect(body).toContain('>Copy link<')
     expect(body).toContain('>Text invite<')
-    expect(body).not.toContain('>QR code<')
   })
 })
 
