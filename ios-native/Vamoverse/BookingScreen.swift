@@ -134,11 +134,11 @@ private struct BookingContent: View {
                 // column), so the card must also retire on a closed booking.
                 if change.isPending && booking.isOpen {
                     ChangeAnswerCard(askText: detail.moveAsk?.text, previously: rescheduleFrom, onAccept: { await acceptChange() }, onDecline: { confirmDeclineChange = true })
-                        .confirmationDialog(SessionCancelCopy.playerTitle(kind: detail.session.kind), isPresented: $confirmDeclineChange, titleVisibility: .visible) {
-                            Button(SessionCancelCopy.playerConfirm(kind: detail.session.kind), role: .destructive) { Task { await declineChange() } }
+                        .confirmationDialog(BookingChangeCopy.declineTitle, isPresented: $confirmDeclineChange, titleVisibility: .visible) {
+                            Button(BookingChangeCopy.decline, role: .destructive) { Task { await declineChange() } }
                             Button(BookingChangeCopy.back, role: .cancel) {}
                         } message: {
-                            Text(BookingChangeCopy.declineMessage)
+                            Text(declineDialogMessage)
                         }
                         .accessibilityIdentifier("booking.changeDeclineDialog")
                 } else {
@@ -278,6 +278,11 @@ private struct BookingContent: View {
                     if let label = claim.messageLabel {
                         Button(label) { Task { await message(claim.providerId) } }.buttonStyle(.bordered)
                     }
+                }
+            }
+            if detail.paymentReview?.isPending == true {
+                Card {
+                    Text(PaymentReviewCopy.held).font(.subheadline).accessibilityIdentifier("booking.reviewHeld")
                 }
             }
             if let left = PrepaidLesson.offered(left: detail.prepaidLessonsLeft), status != "invited", booking.paymentStatus != "charging" {
@@ -461,6 +466,13 @@ private struct BookingContent: View {
         .onAppear { if method == nil { method = detail.invite?.preferredMethod.flatMap { m in invitePay.contains { $0.method == m } ? m : nil } } }
     }
 
+    private var declineDialogMessage: String {
+        let when = VamoFormat.sessionRange(start: detail.session.startsAt, end: detail.session.endsAt, timeZone: detail.session.timezone)
+        let court = [detail.session.locationName, detail.session.locationAddress].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+        let child = BookingReschedule.childFirstName(playerName: detail.playerName, bookingPlayerId: detail.booking.playerId, accountPlayerId: session.account?.playerId)
+        return BookingChangeCopy.declineDetail(child: child, when: when, court: court.isEmpty ? nil : court, previously: rescheduleFrom, coach: rescheduleCoach, kind: detail.session.kind)
+    }
+
     private var cancelSentence: String {
         if status == "waitlisted" || status == "requested" { return "Leave anytime, free." }
         if let confirm = detail.cancelConfirm, !confirm.isEmpty { return confirm }
@@ -560,8 +572,12 @@ private struct BookingContent: View {
         guard let result = await run({ () async throws(APIError) in
             try await session.api.run(.bookingsAcceptInvite, AcceptInviteInput(bookingId: booking.id, token: token, allInSeries: allInSeries, method: chosen?.method))
         }, resolveError: { PackPay.bookingRefusal($0, coach: coach) }) else { await reload(); return }
-        if let url = result.checkoutUrl { checkout = HostedPage.booking(url: url, bookingId: booking.id, capturedViewer: captured, session: session) } else { await reload() }
+        if let url = result.checkoutUrl { checkout = HostedPage.booking(url: url, bookingId: booking.id, capturedViewer: captured, session: session) } else { await reload(); await openCoachChat() }
     }
+
+    /// Gap 4: a confirmed booking opens the correct 1:1 (the booking's thread,
+    /// reused via messagesStart) instead of leaving the player on a stale screen.
+    private func openCoachChat() async { await message(detail.session.providerId) }
 
     private func changeMethod() async {
         guard let method = newMethod else { return }

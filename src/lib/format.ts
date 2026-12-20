@@ -1975,6 +1975,8 @@ export const PAY_COPY = {
   refundSentNote: '{coach} says they sent your {amount} back.',
   toRefundTitle: 'Money to send back',
   toRefundHelp: 'Send this back by Venmo, Zelle or cash, then tap Sent back. We’ll tell the family.',
+  paymentHeld: 'Payment is held for review.',
+  paymentHeldDetail: 'Charges are paused while this payment is under review. Nothing is refunded automatically.',
 } as const
 
 export const SESSION_COPY = {

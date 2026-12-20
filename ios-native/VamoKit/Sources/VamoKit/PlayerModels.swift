@@ -252,6 +252,7 @@ public struct BookingDetail: Decodable, Sendable, Equatable {
     public let rescheduledFrom: String?
     public let rescheduledBy: String?
     public let moveAsk: MoveAsk?
+    public let paymentReview: PaymentReview?
 
     public struct MoveAsk: Decodable, Sendable, Equatable {
         public let text: String
