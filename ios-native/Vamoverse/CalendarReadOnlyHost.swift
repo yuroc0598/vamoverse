@@ -17,10 +17,6 @@ struct PlayerRangeHost: View {
     @State private var monthDay: String?
     /// Dave strip collapse: sheet scroll state shared with the header part.
     @State private var roCollapsed = false
-    /// Item-23: live global origins (grid content top, sheet viewport top);
-    /// their difference is pure scroll distance in one stable space.
-    @State private var gridTopY: CGFloat = 0
-    @State private var viewTopY: CGFloat = 0
 
     struct Snapshot: Sendable {
         let rangeKey: String
@@ -39,11 +35,6 @@ struct PlayerRangeHost: View {
     }
 
     private var loadKey: LoadKey { LoadKey(viewer: checkoutScope(session), rangeKey: rangeKey, version: session.dataVersion) }
-
-    /// Item-23: both origins share .global, so their difference is scroll only.
-    private func updateCollapseFromTops() {
-        roCollapsed = (viewTopY - gridTopY) > ReadOnlyGrid.collapseOffset
-    }
 
     var body: some View {
         let viewer = checkoutScope(session)
@@ -93,11 +84,6 @@ struct PlayerRangeHost: View {
                 ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: 0) {
-                        Color.clear.frame(height: 0)
-                            .background(GeometryReader { gridProxy in
-                                Color.clear.preference(key: ReadOnlyOffsetKey.self, value: gridProxy.frame(in: .global).minY)
-                            })
-                            .accessibilityHidden(true)
                         switch tab {
                         case .month:
                             AgendaMonthView(model: month, today: scope.today, anchor: CalendarAgenda.monthStart(anchor), onMove: { monthDay = nil; onAnchor($0) }, onDate: { tapped in monthDay = tapped }, onToday: { onToday?(); monthDay = scope.today; scrollNow += 1 }, selectedDay: monthDay, onClearDay: { monthDay = nil }, part: .grid)
@@ -107,15 +93,10 @@ struct PlayerRangeHost: View {
                         case .week:
                             ReadOnlyWeekView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, onDay: onDay, part: .sheet, todayTick: scrollNow)
                         case .day, .list:
-                            ReadOnlyDayView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, part: .sheet)
+                            ReadOnlyDayView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, part: .sheet, onDeepScroll: { roCollapsed = $0 })
                         }
                     }
                 }
-                .background(GeometryReader { viewProxy in
-                    Color.clear.preference(key: ReadOnlyViewTopKey.self, value: viewProxy.frame(in: .global).minY)
-                })
-                .onPreferenceChange(ReadOnlyOffsetKey.self) { gridTopY = $0; updateCollapseFromTops() }
-                .onPreferenceChange(ReadOnlyViewTopKey.self) { viewTopY = $0; updateCollapseFromTops() }
                 .onChange(of: scrollNow) {
                     let id = ReadOnlyGrid.now
                     Task { @MainActor in proxy.scrollTo(id, anchor: .top) }

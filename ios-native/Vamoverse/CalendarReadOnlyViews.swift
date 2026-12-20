@@ -15,17 +15,6 @@ enum ReadOnlyGrid {
     static let collapseOffset: CGFloat = 132
 }
 
-struct ReadOnlyOffsetKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-}
-
-/// Item-23: sheet viewport-top counterpart in the same stable space.
-struct ReadOnlyViewTopKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-}
-
 struct ReadOnlyEntryCard: View {
     let entry: GridEntry
     let item: CalendarListItem?
@@ -123,6 +112,10 @@ struct ReadOnlyDayGrid: View {
     let layout: DayGridLayout
     let items: [String: CalendarListItem]
     let zone: String
+    /// Item-23: reports whether the timeline scrolled past the collapse offset,
+    /// derived from hour-row visibility (no geometry preferences).
+    var onDeepScroll: ((Bool) -> Void)? = nil
+    @State private var visibleRows = Set<Int>()
     @Environment(\.epActive) private var epActive
 
     var body: some View {
@@ -131,6 +124,7 @@ struct ReadOnlyDayGrid: View {
         let nowRow: Int? = (now >= layout.dayStart && now < layout.dayEnd)
             ? metrics.anchorRow(entries: layout.entries, now: now, isToday: true) : nil
         let labels = RepeatedHourLabels(identifier: zone)
+        let watched: Set<Int> = Set(layout.rows.indices.filter { metrics.slotTop(atRow: $0) < Double(ReadOnlyGrid.collapseOffset) })
         ZStack(alignment: .topLeading) {
             VStack(spacing: 0) {
                 ForEach(Array(layout.rows.enumerated()), id: \.element.id) { index, row in
@@ -144,6 +138,8 @@ struct ReadOnlyDayGrid: View {
                     }
                     .frame(height: metrics.hourHeight, alignment: .top)
                     .id(nowRow == index ? ReadOnlyGrid.now : "cal-ro-row-\(index)")
+                    .onAppear { rowVisibility(index, visible: true, watched: watched) }
+                    .onDisappear { rowVisibility(index, visible: false, watched: watched) }
                 }
             }
             GeometryReader { geometry in
@@ -160,6 +156,13 @@ struct ReadOnlyDayGrid: View {
         .frame(height: metrics.contentHeight)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("calendar.readonly.dayGrid")
+    }
+
+    /// Item-23: deep scroll = every watched row (top above the collapse offset)
+    /// has left the viewport; derived from visibility alone, order-independent.
+    private func rowVisibility(_ index: Int, visible: Bool, watched: Set<Int>) {
+        if visible { visibleRows.insert(index) } else { visibleRows.remove(index) }
+        onDeepScroll?(!watched.isEmpty && watched.isDisjoint(with: visibleRows))
     }
 }
 
@@ -215,6 +218,8 @@ struct ReadOnlyDayView: View {
     var onToday: (() -> Void)? = nil
     /// Dave strip collapse: hides the week strip on deep scroll (title nav stays).
     var hideStrip = false
+    /// Item-23: collapse signal from the sheet timeline (header instance ignores it).
+    var onDeepScroll: ((Bool) -> Void)? = nil
     @Environment(\.colorScheme) private var scheme
     @Environment(\.epActive) private var epActive
 
@@ -243,7 +248,7 @@ struct ReadOnlyDayView: View {
                     Text(CalendarReadOnlyCopy.nothingOnDay).font(.subheadline).foregroundStyle(epActive ? EP.readable : AgendaLook.sub(light)).frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("calendar.day.empty")
                 } else if let layout = DayGridLayout.agenda(date: date, timeZoneId: zone, items: dayItems) {
-                    ReadOnlyDayGrid(layout: layout, items: Dictionary(dayItems.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }), zone: zone)
+                    ReadOnlyDayGrid(layout: layout, items: Dictionary(dayItems.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }), zone: zone, onDeepScroll: onDeepScroll)
                 } else {
                     VStack(spacing: 8) {
                         ForEach(dayItems) { item in AgendaRow(item: item, zone: zone, notes: []) }

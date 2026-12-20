@@ -9,10 +9,9 @@ const views = readFileSync('ios-native/Vamoverse/CalendarReadOnlyViews.swift', '
 describe('read-only day strip collapse on deep scroll', () => {
   it('host shares sheet scroll state with the header part', () => {
     expect(host).toContain('@State private var roCollapsed = false')
-    expect(views).toContain('struct ReadOnlyViewTopKey: PreferenceKey')
+    expect(host).toContain('onDeepScroll: { roCollapsed = $0 }')
     expect(host).not.toContain('.coordinateSpace(name: "ro.scroll")')
-    expect(host).toContain('.onPreferenceChange(ReadOnlyOffsetKey.self) { gridTopY = $0; updateCollapseFromTops() }')
-    expect(host).toContain('.onPreferenceChange(ReadOnlyViewTopKey.self) { viewTopY = $0; updateCollapseFromTops() }')
+    expect(host).not.toContain('ReadOnlyViewTopKey')
     expect(host).toContain('hideStrip: roCollapsed')
   })
 
@@ -22,9 +21,10 @@ describe('read-only day strip collapse on deep scroll', () => {
     expect(views).toContain('static let collapseOffset: CGFloat = 132')
   })
 
-  it('sheet switch wraps in VStack so .background resolves on the old toolchain', () => {
+  it('sheet collapse uses hour-row visibility, no geometry readers', () => {
     expect(host).toContain('VStack(spacing: 0) {')
-    expect(host).toContain('Color.clear.frame(height: 0)')
+    expect(views).toContain('onDeepScroll?(!watched.isEmpty && watched.isDisjoint(with: visibleRows))')
+    expect(host).not.toContain('GeometryReader')
   })
 
   it('learner cards take the 91/9 type mix fill, not tintMint', () => {
