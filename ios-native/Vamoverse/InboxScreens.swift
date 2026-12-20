@@ -290,7 +290,7 @@ struct MessagesScreen: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).epText(.primary).lineLimit(thread.sessionId == nil ? 2 : 1)
+                    Text(thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).epText(.primary).lineLimit(2)
                     Text(ChatList.preview(thread)).chatRowPreviewFont().foregroundStyle(ChatMutedStyle()).lineLimit(2)
                 }
                 Spacer(minLength: 0)

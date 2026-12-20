@@ -13,7 +13,7 @@ describe('81 chat visual alignment (v3)', () => {
     expect(inbox).toContain('Text("\\(group.dates.count) dates")')
     expect(inbox).toContain('ChatList.dateLabel(latest.title)) · \\(ChatList.preview(latest))')
     expect(inbox).toContain('group.latest?.lastMessageAt { ChatRowTime(at: at) }')
-    expect(inbox).toContain('ForEach(group.dates) { threadRow($0).padding(.leading, 32) }')
+    expect(inbox).toContain('ForEach(group.dates) { threadRow($0, pins: pins).padding(.leading, 32) }')
   })
   it('mention caret survives prediction selections; roster kept across transient nils', () => {
     expect(inbox).toContain('selection.length == 0 ? selection.location : NSMaxRange(selection)')

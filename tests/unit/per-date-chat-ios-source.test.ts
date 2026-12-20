@@ -20,8 +20,9 @@ describe('per-date chat list rows (78-2 F1)', () => {
     expect(list).toContain('eventDates: eventDates, sessionId: sessionId, offeringId: offeringId)')
   })
 
-  it('per-date rows render the unified title on one baseline, other rows unchanged', () => {
-    expect(inbox).toContain('.lineLimit(thread.sessionId == nil ? 2 : 1)')
+  it('per-date rows wrap the unified title so the date + time never truncate (Leg9)', () => {
+    expect(inbox).toContain('Text(thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).epText(.primary).lineLimit(2)')
+    expect(inbox).not.toContain('.lineLimit(thread.sessionId == nil ? 2 : 1)')
   })
 
   it('chat Details opens that date page, not the next occurrence', () => {
