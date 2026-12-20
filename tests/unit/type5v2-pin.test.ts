@@ -17,13 +17,14 @@ describe('type filter', () => {
     expect(ka).toContain('case .tournament: item.kind == "tournament"')
     expect(ka).toContain('matching type: CalendarTypeFilter = .all')
   })
-  it('caret only when unfiltered; AX reads Show: <label>; 44pt hit, 31pt visual; native Menu with checkmark', () => {
+  it('caret only when unfiltered; AX reads Show: <label>; 44pt hit, 31pt visual; anchored Tabler dropdown with check on selected', () => {
     const views = app('CalendarAgendaViews.swift')
     expect(views).toContain('if filter == .all')
     expect(views).toContain('.accessibilityLabel("Show: \\(filter.label)")')
     expect(views).toContain('.frame(minWidth: 44, minHeight: 44)')
-    expect(views).toContain('Menu {')
-    expect(views).toContain('Image(systemName: "checkmark")')
+    expect(views).toContain('struct TypeFilterMenu')
+    expect(views).toContain('VamoTypeGlyph(kind: .check, size: 18)')
+    expect(views).not.toContain('Image(systemName: "checkmark")')
     expect(views).not.toContain('.confirmationDialog("Filter by type"')
     expect(views).not.toContain('Button("Cancel", role: .cancel)')
     expect(views).toContain('.accessibilityIdentifier("calendar.typeFilter")')
