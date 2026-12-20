@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ChevronRight } from 'lucide-react'
 import { call } from '@/lib/client/api'
-import { isCivilDate, threadDateLabel, threadDateTimeRange, type ThreadDate } from '@/lib/thread-dates'
+import { isCivilDate, threadDateLabel, threadDateTimeRange, threadSessionCivilDate, type ThreadDate } from '@/lib/thread-dates'
 import { THREAD_COPY } from '@/lib/format'
 
 // Build 83 (F): per-date rows under a series thread. Dates come from the
@@ -21,10 +21,15 @@ async function readDates(threadId: string): Promise<ThreadDate[]> {
   }
 }
 
-export function ThreadDateRows({ threadId }: { threadId: string }) {
+export function ThreadDateRows({ threadId, sessionStartsAt, sessionEndsAt, sessionTimezone }: {
+  threadId: string; sessionStartsAt?: string | null; sessionEndsAt?: string | null; sessionTimezone?: string | null
+}) {
   const router = useRouter()
   const [dates, setDates] = useState<ThreadDate[] | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  // Web contract: the thread's session times fill a missing time only on
+  // the expanded row for that session's own date; other rows stay date-only.
+  const sessionDate = threadSessionCivilDate(sessionStartsAt, sessionTimezone)
   useEffect(() => {
     let live = true
     void readDates(threadId).then((rows) => { if (live) setDates(rows) })
@@ -46,7 +51,8 @@ export function ThreadDateRows({ threadId }: { threadId: string }) {
     <ul aria-label="Lesson dates" className="ml-[66px] border-l-2 border-emerald-pearl-jade-mint/60 pl-2">
       {dates.map((d) => {
         const label = threadDateLabel(d.date) ?? d.date
-        const range = threadDateTimeRange(d.startsAt, d.endsAt, d.timezone)
+        const forSession = sessionDate !== null && d.date === sessionDate
+        const range = threadDateTimeRange(forSession ? (d.startsAt ?? sessionStartsAt ?? null) : d.startsAt, forSession ? (d.endsAt ?? sessionEndsAt ?? null) : d.endsAt, forSession ? (d.timezone ?? sessionTimezone ?? null) : d.timezone)
         const title = range ? `${label} · ${range}` : label
         // HOLD-83: per-date preview when the route provides it; the empty
         // line until then (never blank, never a bare date once provided).

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { isCivilDate, threadDateLabel, threadDateTimeRange } from '@/lib/thread-dates'
+import { isCivilDate, threadDateLabel, threadDateTimeRange, threadSessionCivilDate } from '@/lib/thread-dates'
 
 describe('thread dates (build 83 F)', () => {
   test('labels civil dates without zone shift', () => {
@@ -22,8 +22,15 @@ describe('thread dates (build 83 F)', () => {
   })
   test('rows render time and preview when present, date plus empty line otherwise', () => {
     const source = require('node:fs').readFileSync('src/components/chat/thread-date-rows.tsx', 'utf8') as string
-    expect(source).toContain('threadDateTimeRange(d.startsAt, d.endsAt, d.timezone)')
+    expect(source).toContain('threadDateTimeRange(')
     expect(source).toContain("d.preview?.trim() ? d.preview : THREAD_COPY.noMessages")
     expect(source).toContain('${label} · ${range}')
+  })
+  test('session civil date matches rows to the thread session', () => {
+    expect(threadSessionCivilDate('2026-12-20T02:00:00Z', 'America/Los_Angeles')).toBe('2026-12-19')
+    expect(threadSessionCivilDate('2026-12-20T17:00:00Z', 'America/Los_Angeles')).toBe('2026-12-20')
+    expect(threadSessionCivilDate(null, 'America/Los_Angeles')).toBe(null)
+    expect(threadSessionCivilDate('2026-12-20T17:00:00Z', null)).toBe(null)
+    expect(threadSessionCivilDate('nope', 'America/Los_Angeles')).toBe(null)
   })
 })

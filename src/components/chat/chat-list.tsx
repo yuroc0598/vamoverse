@@ -120,7 +120,7 @@ export function ChatList({ threads, requests, timeZone, view, title, actions, pi
         </Link>
         </div>
       </SwipeRow>
-      {!found && series ? <ThreadDateRows threadId={t.id} /> : null}
+      {!found && series ? <ThreadDateRows threadId={t.id} sessionStartsAt={(t as { sessionStartsAt?: string | null }).sessionStartsAt} sessionEndsAt={(t as { sessionEndsAt?: string | null }).sessionEndsAt} sessionTimezone={(t as { sessionTimezone?: string | null }).sessionTimezone} /> : null}
       </Fragment>
     )
   }
