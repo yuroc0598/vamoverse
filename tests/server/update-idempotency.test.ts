@@ -58,7 +58,7 @@ describe('the same action twice posts one update line per kind', () => {
     const moved = await bodies('booking_moved')
     expect(moved).toEqual([
       { audience: 'coach', body: `You moved Noah’s private lesson from 4 to 5 PM on ${datedAt(sess.startsAt, sess.timezone)}.`, title: movedTitle },
-      { audience: 'others', body: `Alex moved Noah’s lesson to 5 PM ${datedAt(sess.startsAt, sess.timezone)}.`, title: movedTitle },
+      { audience: 'others', body: `Alex moved Noah’s lesson from 4 to 5 PM ${datedAt(sess.startsAt, sess.timezone)}.`, title: movedTitle },
     ])
 
     await postBookingCancelledUpdate(db, lite, session)
