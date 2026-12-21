@@ -136,7 +136,7 @@ function pendingRow(group: StatusGroup): LedgerRow {
   if (pay && lead.method === 'card' && members.every((m) => m.state === 'due' || m.state === 'failed')) {
     feeCents = whole
       ? processingFeeCents(members.reduce((n, m) => n + m.baseCents, 0))
-      : members.reduce((n, m) => n + (m.method === 'card' ? cardFeeNow(m.baseCents, { priceCents: m.priceCents, feeShareCents: m.feeShareCents }) : 0), 0)
+      : members.reduce((n, m) => n + (m.method === 'card' ? cardFeeNow(m.baseCents, m.kind === 'booking' ? m : null) : 0), 0)
   }
   const label = (!pay && status.state === 'sent'
     ? LEDGER_COPY.reportedPaid.replace('{person}', status.person).replace('{amount}', formatMoney(reportedCents))
