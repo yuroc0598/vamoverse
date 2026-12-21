@@ -237,6 +237,9 @@ struct ReadOnlyDayView: View {
                 if let empty = scope.empty {
                     AgendaEmpty(empty: empty)
                 } else if live.isEmpty {
+                    if let layout = DayGridLayout.agenda(date: date, timeZoneId: zone, items: live) {
+                        ReadOnlyDayGrid(layout: layout, items: [:], zone: zone)
+                    }
                     Text(CalendarReadOnlyCopy.nothingOnDay).font(.subheadline).foregroundStyle(epActive ? EP.readable : AgendaLook.sub(light)).frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("calendar.day.empty")
                 } else if let layout = DayGridLayout.agenda(date: date, timeZoneId: zone, items: dayItems) {

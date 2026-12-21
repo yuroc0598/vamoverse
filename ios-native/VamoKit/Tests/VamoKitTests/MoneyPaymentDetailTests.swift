@@ -8,11 +8,11 @@ struct MoneyPaymentDetailTests {
         return "\"" + value + "\""
     }
 
-    private func row(what: String? = "Leo’s private lesson", method: String? = "venmo", dateText: String? = "Thu, Dec 3", label: String = "Dave says he paid $35", destination: String = #"{"kind":"lesson","path":"/sessions/abc"}"#) throws -> MoneyLedgerRow {
+    private func row(kind: String = "booking", title: String = "Dave · Leo’s private lesson", what: String? = "Leo’s private lesson", method: String? = "venmo", dateText: String? = "Thu, Dec 3", label: String = "Dave says he paid $35", destination: String = #"{"kind":"lesson","path":"/sessions/abc"}"#) throws -> MoneyLedgerRow {
         let fields = [
-            #""id":"booking:1""#, #""kind":"booking""#, #""ref":"1""#, #""side":"receive""#, #""amountCents":3500"#, #""amountText":"+$35""#,
+            #""id":"booking:1""#, "\"kind\":" + quoted(kind), #""ref":"1""#, #""side":"receive""#, #""amountCents":3500"#, #""amountText":"+$35""#,
             #""person":"Dave""#, "\"what\":" + quoted(what), "\"dateText\":" + quoted(dateText), #""photoUrl":null"#,
-            #""title":"Dave · Leo’s private lesson""#, #""whenText":"Thu, Dec 3 · 4 PM""#, #""at":"2026-12-03T22:00:00.000Z""#, #""state":"sent""#,
+            "\"title\":" + quoted(title), #""whenText":"Thu, Dec 3 · 4 PM""#, #""at":"2026-12-03T22:00:00.000Z""#, #""state":"sent""#,
             "\"label\":" + quoted(label), "\"method\":" + quoted(method), #""actions":[]"#, "\"destination\":" + destination,
         ]
         let json = "{" + fields.joined(separator: ",") + "}"
@@ -29,6 +29,14 @@ struct MoneyPaymentDetailTests {
         #expect(detail.status == "Dave says he paid $35")
         #expect(detail.viewLabel == "View lesson")
         #expect(detail.viewPath == "/sessions/abc")
+    }
+
+    @Test func registrationKeepsDivisionAndPlayerInThePaymentTitle() throws {
+        let title = "Fremont Open · Open doubles · Maya"
+        let event = try row(kind: "registration", title: title, what: "Fremont Open")
+        #expect(MoneyPaymentDetail(row: event, methodLabel: label).subtitle == title)
+        let unnamed = try row(kind: "registration", title: "", what: "Fremont Open")
+        #expect(MoneyPaymentDetail(row: unnamed, methodLabel: label).subtitle == "Fremont Open")
     }
 
     @Test func fallsBackWhenThereIsNoMethodDateOrSummary() throws {

@@ -43,6 +43,7 @@ public struct SessionView: Codable, Sendable, Equatable, Identifiable, Hashable 
     public let cancelWindowHours: Int
     public let oneTime: Bool?
     public let invitedCount: Int?
+    public var bookedCount: Int { max(0, seatsTaken - (invitedCount ?? 0)) }
     public let queueText: String?
     public let seatsText: String?
     public let statusLabel: String?

@@ -37,7 +37,7 @@ describe('money.ledger: one list from the viewer’s side', () => {
     const { sessionIds: [sessionId] } = await lesson('Private lesson', { kind: 'private', capacity: 1 })
     const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia], method: 'card' })
     const pendingBefore = await ledger(dave)
-    expect(pendingBefore.pending).toEqual([expect.objectContaining({ side: 'pay', state: 'due', label: 'To pay', amountCents: -(9000 + processingFeeCents(9000)), person: 'Alex' })])
+    expect(pendingBefore.pending).toEqual([expect.objectContaining({ side: 'pay', state: 'due', label: 'To pay (includes ' + formatMoney(processingFeeCents(9000)) + ' card fee)', amountCents: -(9000 + processingFeeCents(9000)), person: 'Alex' })])
     expect((await ledger(coach)).pending).toEqual([])
     await payCheckout(booked.checkoutUrl)
     const fee = processingFeeCents(9000)
@@ -90,7 +90,7 @@ describe('money.ledger: one list from the viewer’s side', () => {
     await db.query(`UPDATE payments SET status = 'canceled' WHERE booking_id = $1`, [booked.booking.id])
     await db.query(`UPDATE bookings SET payment_status = 'failed', status = 'attended', charge_failed_at = now() WHERE id = $1`, [booked.booking.id])
     const mine = (await ledger(dave)).pending
-    expect(mine).toEqual([expect.objectContaining({ state: 'failed', label: 'To pay', amountCents: -(9000 + processingFeeCents(9000)) })])
+    expect(mine).toEqual([expect.objectContaining({ state: 'failed', label: 'To pay (includes ' + formatMoney(processingFeeCents(9000)) + ' card fee)', amountCents: -(9000 + processingFeeCents(9000)) })])
     expect((await ledger(coach)).pending).toEqual([expect.objectContaining({ state: 'failed', label: 'Waiting for payment', amountCents: 9000 })])
   })
 

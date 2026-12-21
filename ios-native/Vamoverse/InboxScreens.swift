@@ -3653,9 +3653,18 @@ private struct DirectTitleView: View {
 private struct GroupTitleView: View {
     let header: GroupHeader
 
+    static func datedTitle(_ title: String) -> Bool {
+        guard let range = title.range(of: " · ", options: .backwards) else { return false }
+        let parts = title[range.upperBound...].split(separator: " ")
+        guard parts.count == 3, parts[2].allSatisfy(\.isNumber) else { return false }
+        let days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+        let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        return days.contains(String(parts[0])) && months.contains(String(parts[1]))
+    }
+
     var body: some View {
         VStack(spacing: 1) {
-            Text(header.title).font(.headline).foregroundStyle(EP.text(.primary, on: .green)).lineLimit(1).truncationMode(.tail)
+            Text(header.title).font(.headline).foregroundStyle(EP.text(.primary, on: .green)).lineLimit(1).truncationMode(Self.datedTitle(header.title) ? .middle : .tail)
             if let subtitle = header.subtitle {
                 Text(subtitle).font(.caption).foregroundStyle(EP.text(.secondary, on: .green)).lineLimit(1).truncationMode(.head).accessibilityIdentifier("group.subtitle")
             }

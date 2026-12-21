@@ -103,14 +103,14 @@ private struct EventDetailsContent: View {
         if let summary = data.summary {
             return "\(summary.taken) of \(summary.capacity ?? data.view.capacity) spots taken"
         }
-        return "\(data.view.seatsTaken) of \(data.view.capacity) spots taken"
+        return "\(meterTaken) of \(data.view.capacity) spots taken"
     }
     private var excludedIds: Set<String> { Set(visibleRoster.compactMap(\.playerId)) }
 
     private var meterCapacity: Int { data.summary?.capacity ?? data.view.capacity }
     private var meterTaken: Int {
         if let summary = data.summary { return summary.taken }
-        return taken
+        return data.view.eventId == nil ? data.view.bookedCount : taken
     }
     private var showsCapacity: Bool {
         guard meterCapacity > 0, data.view.status != "cancelled" else { return false }

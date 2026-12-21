@@ -1,4 +1,5 @@
 import { ERROR_REASONS, formatMoney, LEDGER_COPY, monthLabel, PAY_METHOD_LABELS } from '@/lib/format'
+import { cardFeeNow, processingFeeCents } from '@/lib/fees'
 import { eventDateRange } from '@/lib/events-format'
 import { formatDateTime, zonedParts, zonedToUtc } from '@/lib/time'
 import type { PayMethod } from '@/lib/pay-methods'
@@ -131,9 +132,16 @@ function pendingRow(group: StatusGroup): LedgerRow {
   const title = lead.kind === 'purchase' ? lead.title : whole ? `${lead.title.split(' · ')[0]} · ${names}` : `${lead.title} · ${first(lead.player)}`
   const what = lead.kind === 'purchase' ? lead.title : lead.kind === 'registration' ? lead.eventTitle ?? '' : lead.title
   const reportedCents = members.reduce((sum, member) => sum + (member.sentCents ?? member.baseCents), 0)
-  const label = !pay && status.state === 'sent'
+  let feeCents = 0
+  if (pay && lead.method === 'card' && members.every((m) => m.state === 'due' || m.state === 'failed')) {
+    feeCents = whole
+      ? processingFeeCents(members.reduce((n, m) => n + m.baseCents, 0))
+      : members.reduce((n, m) => n + (m.method === 'card' ? cardFeeNow(m.baseCents, { priceCents: m.priceCents, feeShareCents: m.feeShareCents }) : 0), 0)
+  }
+  const label = (!pay && status.state === 'sent'
     ? LEDGER_COPY.reportedPaid.replace('{person}', status.person).replace('{amount}', formatMoney(reportedCents))
-    : status.label
+    : status.label)
+    + (feeCents > 0 ? LEDGER_COPY.inclFee.replace('{fee}', formatMoney(feeCents)) : '')
   const row: LedgerRow = {
     id: whole ? `pending:order:${status.ref}:${lead.role}` : `pending:${lead.kind}:${lead.id}:${lead.role}`,
     kind: status.scope, ref: status.ref, side: status.side,

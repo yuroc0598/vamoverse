@@ -33,6 +33,15 @@ describe('Money ledger row', () => {
     expect(render({ remindedText: 'Reminded Dec 4, 9:15 AM' }, false)).not.toContain('Reminded')
   })
 
+  it('shows the supplied registration title wrapped instead of the bare event', () => {
+    const html = render({ kind: 'registration', what: 'Fremont Open', title: 'Fremont Open · Full week · Maya' }, true)
+    expect(textOf(html)).toContain('Fremont Open · Full week · Maya')
+    expect(html).toContain('break-words')
+    const booking = render({}, true)
+    expect(textOf(booking)).toContain('Open doubles')
+    expect(booking).toContain('truncate')
+  })
+
   it('renders completed amounts normally and links only a supplied destination', () => {
     const html = render({ label: 'Received', amountText: '+$35.75', destination: { kind: 'lesson', path: '/sessions/abc' } }, false)
     expect(html).toContain('+$35.75')

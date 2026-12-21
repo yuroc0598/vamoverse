@@ -2295,6 +2295,7 @@ export const cardWithFee = (cents: number, fee: number) => (fee ? `${formatMoney
 
 export const LEDGER_COPY = {
   toPay: 'To pay',
+  inclFee: ' (includes {fee} card fee)',
   waitingForPayment: 'Waiting for payment',
   iSent: 'You paid {amount} · waiting for {person}',
   packWaiting: 'Waiting for {coach} to confirm payment · {lessons} locked',

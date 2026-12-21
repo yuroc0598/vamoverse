@@ -691,7 +691,7 @@ private struct SignupRow: View {
                 Text(row.playerName).fontWeight(.medium)
                 if row.noPhotos { StatusBadge(text: Labels.shared.photoNo, variant: "warning").accessibilityIdentifier("signup.noPhotos") }
             }
-            Text([row.whoText == nil && row.junior ? "parent \(row.bookerName)" : nil, row.age.map { "age \($0)" },
+            Text([row.junior && !row.bookerName.isEmpty ? "parent \(row.bookerName)" : nil, row.age.map { "age \($0)" },
                   VamoFormat.levelSummary(ratings: row.ratings, tier: row.tier)].compactMap { $0 }.joined(separator: " · "))
                 .font(.caption).foregroundStyle(SagePaint.secondaryText)
             if row.paymentStatus == "paid_external" {

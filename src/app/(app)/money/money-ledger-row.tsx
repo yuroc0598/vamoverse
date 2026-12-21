@@ -46,13 +46,14 @@ export function MoneyLedgerRowView({ row, isPending, reload, origin, focused = f
   useEffect(() => { if (focused) self.current?.scrollIntoView({ block: 'center' }) }, [focused])
   const [busy, setBusy] = useState(false)
   const [asking, setAsking] = useState<Action | null>(null)
+  const regTitle = row.kind === 'registration' && row.title ? row.title : null
   const detail = [row.dateText, row.method && moneyMethodLabel(row.method), compactLedgerLabel(row.label)].filter(Boolean).join(' · ')
   const offered = row.actions.filter((action) => ledgerActionLabel(action) && action.methods?.length !== 0)
   const copy = (
     <>
       <MoneyAvatar name={row.person} photoUrl={row.photoUrl} />
       <span className="min-w-0 py-1">
-        <span className={cn('block truncate text-sm font-semibold', EP.text.title)}>{[row.person, row.what].filter(Boolean).join(' · ')}</span>
+        <span className={cn('block text-sm font-semibold', regTitle ? 'break-words' : 'truncate', EP.text.title)}>{[row.person, regTitle ?? row.what].filter(Boolean).join(' · ')}</span>
         {detail && <span className={cn('mt-0.5 block truncate text-xs', EP.text.secondary)}>{detail}</span>}
         {isPending && row.remindedText && <span className={cn('block break-words text-xs font-semibold', EP.text.secondary)}>{row.remindedText}</span>}
       </span>

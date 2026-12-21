@@ -13,7 +13,8 @@ struct MoneyLedgerRowView: View {
     @ScaledMetric(relativeTo: .subheadline) private var amountWidth = 76.0
 
     private var heading: String {
-        [row.person, row.what.flatMap { $0.isEmpty ? nil : $0 } ?? row.title].filter { !$0.isEmpty }.joined(separator: " · ")
+        let activity = row.kind == "registration" && !row.title.isEmpty ? row.title : (row.what.flatMap { $0.isEmpty ? nil : $0 } ?? row.title)
+        return [row.person, activity].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private var detailLines: [String] {
