@@ -18,8 +18,12 @@ public struct MoneyPaymentDetail: Equatable, Sendable {
     public let viewPath: String?
 
     public init(row: MoneyLedgerRow, methodLabel: (String) -> String) {
-        let what = row.what.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
-        subtitle = what.isEmpty ? row.title : what
+        if row.kind == "registration" && !row.title.isEmpty {
+            subtitle = row.title
+        } else {
+            let what = row.what.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+            subtitle = what.isEmpty ? row.title : what
+        }
         let method = row.method.flatMap { $0.isEmpty ? nil : methodLabel($0) } ?? Self.missingMethod
         let date = row.dateText.flatMap { $0.isEmpty ? nil : $0 } ?? row.whenText
         facts = [Fact(label: "Amount", value: row.amountText), Fact(label: "Method", value: method), Fact(label: "Date", value: date)]

@@ -49,6 +49,18 @@ struct PlayerProgressScreen: View {
 
     private var effectivePid: String? { playerId ?? session.account?.playerId }
     private var personName: String { person ?? session.account?.displayName ?? "" }
+    private var viewingJunior: Bool { playerId != nil && playerId != session.account?.playerId }
+    private var progressTitle: String {
+        guard viewingJunior else { return "Progress" }
+        let first = InviteOptions.firstName(personName)
+        return first.isEmpty ? "Progress" : "\(first)'s Progress"
+    }
+    private var progressEmpty: String {
+        guard viewingJunior else { return progressEmptyCopy }
+        let first = InviteOptions.firstName(personName)
+        guard !first.isEmpty else { return progressEmptyCopy }
+        return "\(first)'s skill radar and lesson history will appear here after their first lesson."
+    }
     private var showFamily: Bool {
         playerId == nil && session.account?.isProvider != true && !(juniors ?? []).isEmpty
     }
@@ -57,7 +69,7 @@ struct PlayerProgressScreen: View {
 
     var body: some View {
         EPPageScreen(title: nil, header: {
-            EPPageHeader(title: "Progress", back: { playerId == nil ? navigator.pop() : dismiss() })
+            EPPageHeader(title: progressTitle, back: { playerId == nil ? navigator.pop() : dismiss() })
         }) {
             ScrollView {
                 if showFamily {
@@ -87,7 +99,7 @@ struct PlayerProgressScreen: View {
                     .padding(.horizontal, 18)
             }
             if loaded, !hasRadar, (history ?? []).isEmpty {
-                Text(progressEmptyCopy)
+                Text(progressEmpty)
                     .font(.subheadline)
                     .foregroundStyle(SagePaint.secondaryText)
                     .multilineTextAlignment(.center)

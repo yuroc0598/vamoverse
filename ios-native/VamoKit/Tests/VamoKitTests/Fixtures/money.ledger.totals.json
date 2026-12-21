@@ -295,6 +295,73 @@
      "payCents": 0
     }
    }
+  },
+  {
+   "name": "a completed refund never inflates Received",
+   "pages": [
+    {
+     "before": null,
+     "page": {
+      "timezone": "America/Los_Angeles",
+      "pendingCount": 0,
+      "pendingIncomplete": false,
+      "pending": [],
+      "completed": [
+       {
+        "month": "2026-12",
+        "monthText": "December 2026",
+        "rows": [
+         {
+          "id": "r1",
+          "kind": "booking",
+          "ref": "ref-r1",
+          "side": "pay",
+          "amountCents": -10000,
+          "amountText": "−$100",
+          "person": "Fixture Person",
+          "title": "Lesson",
+          "whenText": "Dec 2",
+          "at": "2026-12-03T01:00:00.000Z",
+          "state": "paid",
+          "label": "Paid by card",
+          "method": "card",
+          "actions": [],
+          "destination": null
+         },
+         {
+          "id": "r2",
+          "kind": "booking",
+          "ref": "ref-r1",
+          "side": "pay",
+          "amountCents": 10000,
+          "amountText": "+$100",
+          "person": "Fixture Person",
+          "title": "Lesson",
+          "whenText": "Dec 2",
+          "at": "2026-12-04T01:00:00.000Z",
+          "state": "refunded",
+          "label": "Refund received",
+          "method": "card",
+          "actions": [],
+          "destination": null
+         }
+        ]
+       }
+      ],
+      "nextBefore": null
+     }
+    }
+   ],
+   "expect": {
+    "pending": {
+     "receiveCents": 0,
+     "payCents": 0
+    },
+    "completed": {
+     "receiveCents": 0,
+     "payCents": 10000
+    }
+   }
   }
  ]
 }

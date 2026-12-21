@@ -14,6 +14,8 @@ struct ProviderScreen: View {
     let slug: String
     var invite: String? = nil
     let account: Account?
+    private enum Branch { case none, visitor, mine }
+    @State private var branchShown = Branch.none
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
@@ -40,11 +42,47 @@ struct ProviderScreen: View {
             let isSelf = account?.providerId == provider.id
             if isSelf {
                 MyPageScreen(store: navigator.meStore)
+                    .onAppear { branchShown = .mine }
             } else {
                 visitor(provider: provider, data: data, reload: reload)
+                    .onAppear { branchShown = .visitor }
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden)
+        .overlay(alignment: .topLeading) {
+            if branchShown == .none {
+                loadingBackButton()
+            }
+        }
+    }
+
+    private func providerBackButton() -> some View {
+        Button { dismiss() } label: {
+            Image(systemName: "chevron.left")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(EP.text(.primary, on: .green))
+                .frame(width: 42, height: 42)
+                .background(Circle().fill(Color.white))
+                .accessibilityHidden(true)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Back")
+        .accessibilityIdentifier("provider.back")
+    }
+
+    private func loadingBackButton() -> some View {
+        Button { dismiss() } label: {
+            Image(systemName: "chevron.left")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(EP.text(.primary, on: .white))
+                .frame(width: 42, height: 42)
+                .background(Circle().fill(Color(.systemGray5)))
+                .accessibilityHidden(true)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Back")
+        .accessibilityIdentifier("provider.back")
     }
 
     private func visitor(provider: PublicSchedule.Provider, data: Data, reload: @escaping @MainActor () async -> Void) -> some View {
@@ -175,7 +213,6 @@ struct ProviderScreen: View {
                 }
                 .refreshable { await reload() }
             }
-            .toolbar(.hidden)
             .checkoutSession($checkout) { _ in Task { await reload() } }
             .sheet(isPresented: $textInvite) { TextInviteSheet() }
             .navigationDestination(isPresented: Binding { qrURL != nil } set: { if !$0 { qrURL = nil } }) {
@@ -208,16 +245,7 @@ struct ProviderScreen: View {
 
     private func band(provider: PublicSchedule.Provider, canBook: Bool, canMessage: Bool, isSelf: Bool, pairBlocked: Bool = false) -> some View {
         HStack(spacing: 8) {
-            Button { dismiss() } label: {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(EP.text(.primary, on: .green))
-                    .frame(width: 42, height: 42)
-                    .background(Circle().fill(Color.white))
-                    .accessibilityHidden(true)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Back")
+            providerBackButton()
             if isSelf {
                 Text("My page")
                     .font(.system(size: 22, weight: .bold))

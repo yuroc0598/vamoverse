@@ -59,6 +59,9 @@ struct ReadOnlyEntryCard: View {
         }
         return VStack(alignment: .leading, spacing: 1) {
             Text(entry.visibleLabel).font(compact ? .caption2.weight(.semibold) : .caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(1)
+            if let who = entry.who, !who.isEmpty {
+                Text(who).font(.caption2).foregroundStyle(EP.readable).lineLimit(1)
+            }
             if showsPending {
                 Text("Pending").font(.caption2.weight(.bold)).foregroundStyle(EP.readable).lineLimit(1)
             }
@@ -89,6 +92,9 @@ struct ReadOnlyEntryCard: View {
         let ink = AgendaLook.ink(slot, light: light)
         return VStack(alignment: .leading, spacing: 1) {
             Text(entry.visibleLabel).font(compact ? .caption2.weight(.semibold) : .caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(1)
+            if let who = entry.who, !who.isEmpty {
+                Text(who).font(.caption2).foregroundStyle(AgendaLook.sub(light)).lineLimit(1)
+            }
             if !compact {
                 Text(GridTimeText.shortRange(of: entry, timeZoneId: zone)).font(.caption2).lineLimit(1)
             }
@@ -231,6 +237,9 @@ struct ReadOnlyDayView: View {
                 if let empty = scope.empty {
                     AgendaEmpty(empty: empty)
                 } else if live.isEmpty {
+                    if let layout = DayGridLayout.agenda(date: date, timeZoneId: zone, items: live) {
+                        ReadOnlyDayGrid(layout: layout, items: [:], zone: zone)
+                    }
                     Text(CalendarReadOnlyCopy.nothingOnDay).font(.subheadline).foregroundStyle(epActive ? EP.readable : AgendaLook.sub(light)).frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("calendar.day.empty")
                 } else if let layout = DayGridLayout.agenda(date: date, timeZoneId: zone, items: dayItems) {

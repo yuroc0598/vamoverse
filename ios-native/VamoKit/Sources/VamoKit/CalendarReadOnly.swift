@@ -9,7 +9,7 @@ extension DayGridLayout {
             let time = labels?.range(from: item.startsAt, to: item.endsAt)
                 ?? "\(VamoFormat.time(item.startsAt, timeZone: timeZoneId)) – \(VamoFormat.time(item.endsAt, timeZone: timeZoneId))"
             return GridSource(id: "item:\(item.id)", kind: .booked, sourceId: item.id, start: item.startsAt, end: item.endsAt, cancelled: item.isCancelled,
-                              timeText: time, visible: item.title, accessible: "\(item.title), \(time)")
+                              timeText: time, visible: item.title, accessible: "\(item.title), \(time)", who: item.who)
         }
         return build(date: date, timeZoneId: timeZoneId, sources: sources, busyKnown: false, itemCount: inDay.count, blockCount: 0)
     }

@@ -18,6 +18,7 @@ import { mentionSpansFor, type MentionSpan } from './mention-labels'
 import { checkMentionSpans, mentionableUsers, mentionRef, invalidMention, resolveMentionRefs } from './mentions'
 import { UPDATE_VISIBLE_SQL } from './visibility'
 import { OPEN_SQL, OPEN_STATUSES } from '../bookings/status'
+import { REG_OPEN_SQL } from '../events/events'
 import { regDaysSql } from '../events/coverage'
 import { inviteTargets } from '../clients/invite-targets'
 import { PHOTO_USER_OK } from '../users/photo-policy'
@@ -686,8 +687,13 @@ export async function resolveUpdateButtons(db: Db, kind: ChatUpdateKind, subject
     const [row] = await db.query<{ audience: string }>(`SELECT audience FROM messages WHERE id = $1`, [messageId])
     if (row?.audience === 'coach' && subjectId) {
       const [live] = await db.query<{ one: number }>(
-        `SELECT 1 AS one WHERE EXISTS (SELECT 1 FROM claim_checks cc WHERE (cc.booking_id = $1 OR cc.registration_id = $1) AND cc.answered_at IS NULL)
-          OR EXISTS (SELECT 1 FROM bookings b WHERE b.id = $1 AND b.payment_status NOT IN ('paid', 'paid_external', 'credit', 'waived', 'refunded'))`, [subjectId])
+        `SELECT 1 AS one WHERE EXISTS (
+           SELECT 1 FROM claim_checks cc
+           LEFT JOIN bookings b ON b.id = cc.booking_id
+           LEFT JOIN event_registrations r ON r.id = cc.registration_id
+           WHERE (cc.booking_id = $1 OR cc.registration_id = $1) AND cc.answered_at IS NULL
+             AND (b.id IS NULL OR b.status = ANY($2)) AND (r.id IS NULL OR r.status IN ${REG_OPEN_SQL}))
+          OR EXISTS (SELECT 1 FROM bookings b WHERE b.id = $1 AND b.status = ANY($2) AND b.payment_status NOT IN ('paid', 'paid_external', 'credit', 'waived', 'refunded'))`, [subjectId, OPEN_STATUSES])
       if (live) return { action: { label: 'Got it', path: null }, secondAction: { label: 'Remind', path: null } }
       return done({ label: 'View payment', path: '/money' }, null)
     }

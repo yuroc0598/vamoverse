@@ -104,7 +104,7 @@ struct FindVisualWiringTests {
 
     @Test(.enabled(if: FindVisualWiringTests.appSources != nil)) func theApprovedCopyAndFilterRowsAreExactAndNothingElseIsInvented() {
         let find = Self.source("FindScreen.swift")
-        for token in ["\"Nothing matches. Try fewer filters.\"", "\"No one found.\"", "PlayersText.nearHeader(result, query: playersQuery, filters: playersFilters)",
+        for token in ["\"No sessions match right now.\"", "\"No one found.\"", "PlayersText.nearHeader(result, query: playersQuery, filters: playersFilters)",
                       "FindFilterRow(label: \"What\")", "FindFilterRow(label: \"For\")", "FindFilterRow(label: \"Level\")", "FindFilterRow(label: \"When\")", "FindFilterRow(label: \"Price\")",
                       "FindFilterRow(label: \"Role\", labelWidth: FindLook.playersLabelWidth)", "FindFilterRow(label: \"Area\", labelWidth: FindLook.playersLabelWidth)", "FindChip(title: \"Any\", selected: filters.anyLevel", "FindDateRange.anyLabel", "FindTimeRange.anyLabel", "FindPriceRange.anyLabel"] {
             #expect(find.contains(token), "\(token)")

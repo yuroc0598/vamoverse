@@ -263,11 +263,28 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
   const entries = group ? messages.map((item): Entry<Item> => ({ type: 'row', item })) : groupUpdates(messages, zone, { older: jump !== null || messages.length >= 200, newer: jump !== null })
   const inviteCardOf = (m: Item) => {
     const u = m.update
-    if (m.kind !== 'system' || !u || u.kind !== 'invite' || u.inviteState == null || !u.bookingId) return null
+    if (m.kind !== 'system' || !u) return null
+    const lesson = u.kind === 'invite' && u.inviteState != null && u.bookingId
+    const move = u.kind === 'booking_moved' && u.bookingId
+    const event = u.kind === 'invite' && u.registrationId
+    if (!lesson && (group || (!move && !event))) return null
+    const path = m.updateAction?.path ?? (move && m.updateAction ? `/b/${encodeURIComponent(move)}` : null)
+    const time = <time dateTime={m.createdAt} className="mt-1 block text-[11px] text-emerald-pearl-readable" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
+    const card = lesson ? (
+      <InviteCard body={m.body} inviteState={u.inviteState ?? null} coachView={coachView} card={u.card ?? null} bookingId={lesson} viewPath={path} />
+    ) : (
+      <div className="text-left text-[12.5px] text-emerald-pearl-text-on-white">
+        <p>{m.body}</p>
+        {path && <Link href={path} data-log="chat.updateAction" className="mt-1 inline-flex min-h-11 items-center text-[13px] font-semibold text-emerald-pearl-emerald-green underline">{m.updateAction?.path ? m.updateAction.label : 'View booking'}</Link>}
+      </div>
+    )
+    if (group) return <li key={m.id} className="text-center text-emerald-pearl-text-on-white">{card}{time}</li>
     return (
-      <li key={m.id} className="text-center text-emerald-pearl-text-on-white">
-        <InviteCard body={m.body} inviteState={u.inviteState} coachView={coachView} card={u.card ?? null} bookingId={u.bookingId} viewPath={m.updateAction?.path ?? null} />
-        <time dateTime={m.createdAt} className="mt-1 block text-[11px] text-emerald-pearl-readable" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
+      <li key={m.id} data-msg={m.id} className={cn('flex', coachView ? 'justify-end' : 'justify-start')}>
+        <div className="w-[85%] min-w-0 max-w-sm">
+          <div className="rounded-[14px] border border-[#E4E8E6] bg-emerald-pearl-pearl-white px-3 pb-2 pt-3 [overflow-wrap:anywhere]">{card}</div>
+          {time}
+        </div>
       </li>
     )
   }
@@ -329,9 +346,9 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
         {messages.length === 0 && <li className="text-center text-sm text-emerald-pearl-readable">{C.noMessages}</li>}
         {entries.map((entry) => entry.type === 'run' ? (
           <li key={entry.key} className="flex justify-center">
-            <div className="w-[92%]">
+            <div className="w-full min-w-0">
               <button type="button" aria-expanded={openRuns.has(entry.key)} data-log="chat.updates" onClick={() => setOpenRuns((set) => { const next = new Set(set); if (next.has(entry.key)) next.delete(entry.key); else next.add(entry.key); return next })}
-                className="flex min-h-11 w-full items-center justify-between gap-2 rounded-[10px] bg-emerald-pearl-pearl-white px-3 py-2 text-left text-[13px] text-emerald-pearl-text-on-white">
+                className="mx-auto flex min-h-11 w-[92%] items-center justify-between gap-2 rounded-[10px] bg-emerald-pearl-pearl-white px-3 py-2 text-left text-[13px] text-emerald-pearl-text-on-white">
                 <span className="min-w-0"><b className="text-emerald-pearl-text-on-white">{runLabel(entry.items.length, entry.day, zone)}</b> · {runSummary(entry.items.map((m) => m.update!.title))}</span>
                 <span aria-hidden>{openRuns.has(entry.key) ? '−' : '›'}</span>
               </button>

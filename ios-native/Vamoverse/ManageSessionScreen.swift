@@ -117,7 +117,7 @@ private struct ManageSessionContent: View {
                 if s.invitePending {
                     Text("Players")
                 } else {
-                    Text(s.seatsTaken > s.capacity ? "Players (\(s.seatsTaken) booked · limit \(s.capacity))" : "Players (\(s.seatsTaken) of \(s.capacity) spots taken)")
+                    Text(s.bookedCount > s.capacity ? "Players (\(s.bookedCount) booked · limit \(s.capacity))" : "Players (\(s.bookedCount) of \(s.capacity) spots taken)")
                 }
             } } footer: { SageCopy {
                 if s.waitlistCount > 0 || (s.requestedCount ?? 0) > 0 { Text("\(s.waitlistCount) waiting · \(s.requestedCount ?? 0) asking to join") }

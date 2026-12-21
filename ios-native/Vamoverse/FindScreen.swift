@@ -210,7 +210,7 @@ struct FindScreen: View {
                 FindStateRow.failed(message) { Task { await fetch(runKey) } }
             case .loaded(let result):
                 if result.hasNoSessions {
-                    FindStateRow.empty("Nothing matches. Try fewer filters.", identifier: "find.empty")
+                    FindStateRow.empty("No sessions match right now.", identifier: "find.empty")
                 } else {
                     ForEach(result.sessions) { card in
                         FindNavigationRow(route: FindRoute.session(card)) { FindSessionRow(card: card) }

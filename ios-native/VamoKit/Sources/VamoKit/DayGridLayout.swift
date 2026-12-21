@@ -45,6 +45,7 @@ public struct GridEntry: Sendable, Equatable, Identifiable {
     public let timeText: String
     public let visibleLabel: String
     public let accessibilityLabel: String
+    public var who: String? = nil
     public let startOffset: Int?
     public let endOffset: Int?
     public let fragment: GridFragmentInfo?
@@ -91,6 +92,7 @@ struct GridSource {
     let timeText: String
     let visible: String
     let accessible: String
+    var who: String? = nil
     var startOffset: Int? = nil
     var endOffset: Int? = nil
     var fragment: GridFragmentInfo? = nil
@@ -336,7 +338,7 @@ public struct DayGridLayout: Sendable, Equatable {
             GridEntry(id: pair.placed.source.id, kind: pair.placed.source.kind, sourceId: pair.placed.source.sourceId, start: pair.placed.source.start, end: pair.placed.source.end,
                       topMinutes: pair.placed.top - windowStart, heightMinutes: pair.placed.height, column: pair.column, columnCount: counts[index],
                       clippedStart: pair.placed.clippedStart, clippedEnd: pair.placed.clippedEnd, cancelled: pair.placed.source.cancelled,
-                      timeText: pair.placed.source.timeText, visibleLabel: pair.placed.source.visible, accessibilityLabel: pair.placed.source.accessible,
+                      timeText: pair.placed.source.timeText, visibleLabel: pair.placed.source.visible, accessibilityLabel: pair.placed.source.accessible, who: pair.placed.source.who,
                       startOffset: pair.placed.source.startOffset, endOffset: pair.placed.source.endOffset, fragment: pair.placed.source.fragment)
         }
         return DayGridLayout(date: date, timeZoneId: timeZoneId, dayStart: dayStart, dayEnd: dayEnd, dayLengthMinutes: dayLength, windowStartMinutes: windowStart,
