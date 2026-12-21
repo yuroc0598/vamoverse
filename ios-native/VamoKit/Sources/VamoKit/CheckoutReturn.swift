@@ -133,16 +133,18 @@ public struct BookingPaymentLines: Equatable, Sendable {
     public let paid: String?
     public let external: String?
     public let credit: String?
+    public let fee: String?
 
-    public static func make(paidCents: Int, refundedCents: Int, paymentStatus: String, payMethod: PayMethod?) -> BookingPaymentLines {
+    public static func make(paidCents: Int, refundedCents: Int, paymentStatus: String, payMethod: PayMethod?, feeCents: Int? = nil) -> BookingPaymentLines {
         BookingPaymentLines(
             paid: VamoFormat.paidLine(paidCents: paidCents, refundedCents: refundedCents),
             external: paymentStatus == "paid_external" ? Labels.shared.paymentLabel(paymentStatus, method: payMethod) : nil,
-            credit: paymentStatus == "credit" ? PrepaidLesson.tag : nil)
+            credit: paymentStatus == "credit" ? PrepaidLesson.tag : nil,
+            fee: (feeCents ?? 0) > 0 ? Labels.shared.feeLine(feeCents ?? 0) : nil)
     }
 
     public static func make(_ detail: BookingDetail) -> BookingPaymentLines {
-        make(paidCents: detail.paidCents, refundedCents: detail.refundedCents, paymentStatus: detail.booking.paymentStatus, payMethod: detail.booking.payMethod)
+        make(paidCents: detail.paidCents, refundedCents: detail.refundedCents, paymentStatus: detail.booking.paymentStatus, payMethod: detail.booking.payMethod, feeCents: detail.paidFeeCents)
     }
 }
 

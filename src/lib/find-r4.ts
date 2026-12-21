@@ -30,6 +30,7 @@ export const FIND_R4_COPY = {
   adults: 'Adults',
   kids: 'Kids',
   kidsOnly: 'Kids only',
+  booked: 'Booked',
   available: 'Available',
   sessionsEmpty: 'Nothing matches. Try fewer filters.',
   playersEmpty: 'No one found.',
@@ -209,13 +210,13 @@ export function cardLines(card: FindCard): CardLines {
   if (slot) {
     return {
       title: card.providerName, type: card.typeText, extra: null, needsOk: card.needsOk, kidsOnly: card.kidsOnly,
-      facts: join([full ? card.spotsText : FIND_R4_COPY.available, when, card.priceText]),
+      facts: join([card.booked === true ? FIND_R4_COPY.booked : full ? card.spotsText : FIND_R4_COPY.available, when, card.priceText]),
     }
   }
   return {
     title: card.title, type: card.typeText, needsOk: card.needsOk, kidsOnly: card.kidsOnly,
     facts: join([when, card.levelText]),
-    extra: join([card.providerName, card.spotsText, card.priceText]),
+    extra: join([card.providerName, card.booked === true ? FIND_R4_COPY.booked : card.spotsText, card.priceText]),
   }
 }
 

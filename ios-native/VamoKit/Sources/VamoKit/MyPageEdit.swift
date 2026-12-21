@@ -253,8 +253,9 @@ public enum MyPageSeries {
             } else {
                 pattern = weekdayNames(distinct, short: short, long: long)
             }
+            let ranges = Set(sessions.map { rangeText(start: $0.startsAt, end: $0.endsAt, timeZone: zone) })
             out.append(MyPageUpcomingGroup(key: key, sessionIds: sessions.map(\.id), manageId: first.id, title: first.title, pattern: pattern,
-                                           range: rangeText(start: first.startsAt, end: first.endsAt, timeZone: zone),
+                                           range: ranges.count > 1 ? "Times vary" : rangeText(start: first.startsAt, end: first.endsAt, timeZone: zone),
                                            spots: spotsText(taken: first.seatsTaken, capacity: first.capacity), priceCents: first.priceCents))
         }
         return out

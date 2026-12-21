@@ -27,6 +27,7 @@ struct ReadOnlyEntryCard: View {
     private var light: Bool { scheme == .light }
     private var slot: Int { CalendarAgenda.slot(item?.whose.color ?? 0) }
     private var dashed: Bool { item.map(CalendarAgenda.isDashed) ?? false }
+    private var showsPending: Bool { item?.status?.key == "invited" }
 
     var body: some View {
         if let route = item?.route {
@@ -58,6 +59,9 @@ struct ReadOnlyEntryCard: View {
         }
         return VStack(alignment: .leading, spacing: 1) {
             Text(entry.visibleLabel).font(compact ? .caption2.weight(.semibold) : .caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(1)
+            if showsPending {
+                Text("Pending").font(.caption2.weight(.bold)).foregroundStyle(EP.readable).lineLimit(1)
+            }
             if !compact {
                 Text(GridTimeText.shortRange(of: entry, timeZoneId: zone)).font(.caption2).foregroundStyle(EP.readable).lineLimit(1)
             }
@@ -392,6 +396,13 @@ struct ReadOnlyWeekView: View {
                         .accessibilityLabel("Open \(CalendarAgenda.label(day.date))")
                         .accessibilityIdentifier("calendar.week.fallback.\(day.date)")
                 }
+                if day.isToday, let top = weekNowTop(model: model, zone: zone) {
+                    Rectangle().fill(EP.sage).frame(height: 2)
+                        .offset(y: top)
+                        .accessibilityHidden(true)
+                        .allowsHitTesting(false)
+                        .accessibilityIdentifier("calendar.readonly.week.nowLine")
+                }
             }
             .frame(height: height)
         }
@@ -420,5 +431,14 @@ struct ReadOnlyWeekView: View {
         if epActive { return Color.clear }
         if !isToday { return Color.clear }
         return light ? CalendarPalette.tint.opacity(0.5) : Color.accentColor.opacity(0.08)
+    }
+
+    private func weekNowTop(model: AgendaWeekModel, zone: String) -> CGFloat? {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: zone) ?? TimeZone(identifier: "America/Los_Angeles")!
+        let now = Business.now()
+        let minutes = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
+        guard minutes >= model.windowStartMinutes && minutes < model.windowEndMinutes else { return nil }
+        return CGFloat(minutes - model.windowStartMinutes) / 60 * ReadOnlyGrid.weekHourHeight
     }
 }

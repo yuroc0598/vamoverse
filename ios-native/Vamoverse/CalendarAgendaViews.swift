@@ -1029,7 +1029,7 @@ struct MonthDayDetails: View {
             }
             ForEach(items) { item in
                 Group {
-                    if item.series != nil {
+                    if item.series != nil || CalendarAgenda.isSingleInvite(item) {
                         SeriesPendingRow(item: item, zone: zone)
                     } else {
                         AgendaRow(item: item, zone: zone, notes: [])

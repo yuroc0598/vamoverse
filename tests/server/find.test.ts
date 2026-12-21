@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { db } from '@/server/db'
 import { addDays, todayIn, weekdayOf } from '@/lib/time'
 import { resetDb } from '../helpers/db'
-import { inviteCode, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { forceBooking, inviteCode, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
@@ -33,6 +34,25 @@ describe('find', () => {
     await as(w2)('bookings.create', { sessionId })
     expect((await as(w3)('find.search', {})).sessions).toEqual([])
     expect((await as(m1)('find.search', {})).sessions.map((s) => [s.title, s.spotsText])).toEqual([['Mixed Doubles', '2 spots left']])
+  })
+
+  it('marks Booked for viewer/family confirmed participation only, never other bookings', async () => {
+    const alex = await makeProvider('Alex Rivera')
+    await makeSeries(alex, { title: 'Saturday Clinic', capacity: 6, repeatWeekdays: null })
+    const maya = await makeUser('Maya')
+    const dave = await makeUser('Dave')
+    const mia = await as(dave)('family.addJunior', { displayName: 'Mia Leaf', birthDate: '2015-03-03', guardianConsent: true, level: { tier: 'beginner' } })
+    const sid = (await as(maya)('find.search', {})).sessions[0].sessionId!
+    expect((await as(maya)('find.search', {})).sessions[0]).toMatchObject({ booked: false })
+    await forceBooking(sid, maya)
+    expect((await as(maya)('find.search', {})).sessions[0]).toMatchObject({ booked: true })
+    expect((await as(dave)('find.search', {})).sessions[0]).toMatchObject({ booked: false })
+    expect((await as(null)('find.search', {})).sessions[0]).toMatchObject({ booked: false })
+    await db.query(`UPDATE bookings SET status = 'invited' WHERE session_id = $1 AND player_id = $2`, [sid, maya.playerId])
+    expect((await as(maya)('find.search', {})).sessions[0]).toMatchObject({ booked: false })
+    await db.query(`UPDATE bookings SET status = 'confirmed' WHERE session_id = $1 AND player_id = $2`, [sid, maya.playerId])
+    await forceBooking(sid, { playerId: mia.id, displayName: 'Mia Leaf', userId: dave.userId } as never)
+    expect((await as(dave)('find.search', {})).sessions[0]).toMatchObject({ booked: true })
   })
 
   it('uses the kid’s rating when searching for a kid, and hides adult sessions', async () => {

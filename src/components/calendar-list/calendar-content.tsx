@@ -45,7 +45,7 @@ const PILL = cn(epChip({ surface: 'sheet', selected: false }), 'min-h-0 rounded-
 
 export const tonedBlock = (item: ScopeItem) => (isDashed(item) ? EP.pendingBlock : EP.block)
 
-export function CalendarContent({ scope, mode, zone, date, hideToday = false, frame, after, nowMin = null, laterHref = null }: { scope: CalendarScope; mode: CalendarMode; zone: string; date: string; hideToday?: boolean; frame: CalendarFrame; after?: ReactNode; nowMin?: number | null; laterHref?: string | null }) {
+export function CalendarContent({ scope, mode, zone, date, hideToday = false, frame, after, nowMin = null, weekNowMin = null, laterHref = null }: { scope: CalendarScope; mode: CalendarMode; zone: string; date: string; hideToday?: boolean; frame: CalendarFrame; after?: ReactNode; nowMin?: number | null; weekNowMin?: number | null; laterHref?: string | null }) {
   const [picked, setPicked] = useState<{ signature: string; key: string } | null>(() => { const key = heldChip(scope.signature); return key ? { signature: scope.signature, key } : null })
   const selected = selectedKey(scope.chips, picked && picked.signature === scope.signature ? picked.key : null)
   const [type, setType] = useState<CalendarTypeKey>('all')
@@ -76,7 +76,7 @@ export function CalendarContent({ scope, mode, zone, date, hideToday = false, fr
           </Link>
         )}
         {mode === 'day' && <Day scope={scope} items={items} zone={zone} date={date} nowMin={nowMin} />}
-        {mode === 'week' && <Week scope={scope} items={items} zone={zone} date={date} />}
+        {mode === 'week' && <Week scope={scope} items={items} zone={zone} date={date} weekNowMin={weekNowMin} />}
         {mode === 'month' && <Month scope={scope} items={items} date={date} zone={zone} />}
         {after}
       </div>
@@ -331,7 +331,7 @@ function WeekNav({ scope, date, hideToday }: { scope: CalendarScope; date: strin
   )
 }
 
-function Week({ scope, items, zone, date }: { scope: CalendarScope; items: ScopeItem[]; zone: string; date: string }) {
+function Week({ scope, items, zone, date, weekNowMin = null }: { scope: CalendarScope; items: ScopeItem[]; zone: string; date: string; weekNowMin?: number | null }) {
   const dates = weekDatesOf(date)
   const models = dates.map((d) => dayModelOf(d, zone, items.filter((i) => i.date === d)))
   const range = weekRangeOf(models)
@@ -359,7 +359,7 @@ function Week({ scope, items, zone, date }: { scope: CalendarScope; items: Scope
                 <small className={cn('text-[10px]', EP.text.secondary)}>{WEEKDAYS[i]}</small>
                 <b className={cn('text-sm', d === scope.today ? EP.text.link : EP.text.title)}>{Number(d.slice(8))}</b>
               </Link>
-              {range && models[i].status === 'ok' && models[i].frame.lengthMin === 24 * 60 && <DayGrid model={models[i]} bare range={range} toneOf={tone} />}
+              {range && models[i].status === 'ok' && models[i].frame.lengthMin === 24 * 60 && <DayGrid model={models[i]} bare range={range} toneOf={tone} overlay={d === scope.today && weekNowMin != null && weekNowMin >= range.fromMin && weekNowMin < range.toMin ? ({ fromMin }) => <div aria-hidden="true" data-now-line={scope.today} className="pointer-events-none absolute left-0 right-0 bg-emerald-pearl-emerald-green" style={{ top: lineTop(fromMin, weekNowMin), height: 2 }} /> : undefined} />}
             </section>
           ))}
         </div>

@@ -41,7 +41,7 @@ private let onboardingInterests = ["lessons", "groups", "hiring a paid hitter", 
 private struct KidDraft: Identifiable, Equatable {
     let id = UUID()
     var name = ""
-    var birthDate: Date?
+    var birthDate: Date? = nil
     var level = LevelDraft()
     var consent = false
     var interests: [String] = []
@@ -120,11 +120,15 @@ struct OnboardingScreen: View {
                     box(copy("adult", "I’m 18 or older"), copy("adultHint", "Players under 18 are added by a parent or guardian."), $adult, id: "setup.adult")
                     fieldError("adult")
                 }
+                .id("adult")
                 Section {
                     box(copy("plays", "I play"), copy("playsHint", "Add your rating, or pick a level if you don’t have one."), $plays, id: "setup.plays")
                     if plays { LevelFields(draft: $level, tiers: tiers) }
                     fieldError("level")
                     if plays {
+                        SageCopy {
+                            Text(copy("goalsTitle", "Goals"))
+                        }
                         ForEach(onboardingGoals, id: \.self) { goal in
                             pick(goal, isOn: goals.contains(goal), id: "setup.goal.\(goal)") { goals = toggled(goals, goal) }
                         }
@@ -135,6 +139,7 @@ struct OnboardingScreen: View {
                     box(copy("hitting", "I offer paid hitting"), copy("hittingHint", "Offer hitting sessions by the hour"), $hitting, id: "setup.hitting")
                 } header: { SageCopy {
                     Text(copy("useTitle", "How you’ll use Vamoverse (pick at least one)"))
+                        .id("use")
                 } } footer: { SageCopy {
                     fieldError("picks")
                 } }
@@ -147,6 +152,7 @@ struct OnboardingScreen: View {
                         Button(copy("addKid", "Add another child")) { kids.append(KidDraft()) }.accessibilityIdentifier("setup.addKid")
                         fieldError("kids")
                     }
+                    .id("kids")
                 }
                 if let error, error.detail("field") == nil {
                     Text(error.message).font(.subheadline).foregroundStyle(SagePaint.error).accessibilityIdentifier("setup.error")
@@ -160,8 +166,8 @@ struct OnboardingScreen: View {
                 Section { DifferentNumberButton() }.listRowBackground(Color.clear)
             }
             .onChange(of: error) { _, now in
-                guard let field = now?.detail("field"), ["displayName", "username"].contains(field) else { return }
-                withAnimation { proxy.scrollTo(field, anchor: .top) }
+                guard let field = now?.detail("field"), let anchor = scrollAnchor(for: field) else { return }
+                withAnimation { proxy.scrollTo(anchor, anchor: .top) }
             }
             }
             .scrollDismissesKeyboard(.interactively)
@@ -171,7 +177,7 @@ struct OnboardingScreen: View {
         }
         .onAppear { if name.isEmpty { name = account.displayName } }
         .onChange(of: parent) { _, on in if on && kids.isEmpty { kids = [KidDraft()] } }
-        .onChange(of: name) { _, _ in error = nil }
+        .onChange(of: name) { _, _ in clearError(matching: "displayName") }
         .onChange(of: username) { _, _ in if error?.detail("field") == "username" { error = nil } }
         .task(id: name) {
             let trimmed = name.trimmingCharacters(in: .whitespaces)
@@ -181,13 +187,14 @@ struct OnboardingScreen: View {
                   let suggested = try? await session.api.run(.accountSuggestUsername, SuggestUsernameInput(name: trimmed)) else { return }
             if !usernameEdited { username = suggested.username }
         }
-        .onChange(of: adult) { _, _ in error = nil }
-        .onChange(of: plays) { _, _ in error = nil }
-        .onChange(of: level) { _, _ in error = nil }
-        .onChange(of: parent) { _, _ in error = nil }
-        .onChange(of: kids) { _, _ in error = nil }
-        .onChange(of: coaching) { _, _ in error = nil }
-        .onChange(of: hitting) { _, _ in error = nil }
+        .onChange(of: adult) { _, _ in clearError(matching: "adult") }
+        .onChange(of: plays) { _, _ in clearError(matching: "plays", "level", "goals", "picks") }
+        .onChange(of: level) { _, _ in clearError(matching: "level") }
+        .onChange(of: goals) { _, _ in clearError(matching: "goals") }
+        .onChange(of: parent) { _, _ in clearError(matching: "picks", "kids") }
+        .onChange(of: kids) { _, _ in clearError(matching: "kids") }
+        .onChange(of: coaching) { _, _ in clearError(matching: "picks") }
+        .onChange(of: hitting) { _, _ in clearError(matching: "picks") }
         .task {
             tiers = (try? await session.api.run(.profileTierOptions, TierOptionsInput(playerId: account.playerId)).tiers) ?? []
             juniorTiers = (try? await session.api.run(.profileTierOptions, TierOptionsInput(junior: true)).tiers) ?? []
@@ -202,6 +209,10 @@ struct OnboardingScreen: View {
             if let date = kid.wrappedValue.birthDate {
                 FormDateTimeRow(label: copy("kidBirth", "Birth date"), selection: Binding { date } set: { kid.wrappedValue.birthDate = $0 }, upperBound: .now)
                     .accessibilityIdentifier("setup.kid.\(index).birth")
+                Text(String(Calendar.current.component(.year, from: date)))
+                    .font(.caption)
+                    .foregroundStyle(SagePaint.secondaryText)
+                    .accessibilityIdentifier("setup.kid.\(index).birthYear")
             } else {
                 Button(copy("addBirth", "Add birth date")) { kid.wrappedValue.birthDate = KidDraft.defaultBirthDate }
                     .accessibilityIdentifier("setup.kid.\(index).addBirth")
@@ -209,6 +220,9 @@ struct OnboardingScreen: View {
             fieldError("kids.\(index).birthDate")
             LevelFields(draft: kid.level, tiers: juniorTiers.isEmpty ? tiers : juniorTiers, idPrefix: "setup.kid.\(index).")
             fieldError("kids.\(index).level")
+            SageCopy {
+                Text(copy("interestsTitle", "Interests"))
+            }
             ForEach(onboardingInterests, id: \.self) { interest in
                 pick(interest, isOn: kid.wrappedValue.interests.contains(interest), id: "setup.kid.\(index).interest.\(interest)") {
                     kid.wrappedValue.interests = toggled(kid.wrappedValue.interests, interest)
@@ -226,11 +240,28 @@ struct OnboardingScreen: View {
         } header: { SageCopy {
             Text(childName(kid.wrappedValue, index: index))
         } }
+        .id("kids.\(index)")
     }
 
     private func childName(_ kid: KidDraft, index: Int) -> String {
         let trimmed = kid.name.trimmingCharacters(in: .whitespaces)
         return trimmed.isEmpty ? copy("childNumber", ["number": "\(index + 1)"], "Child \(index + 1)") : trimmed
+    }
+
+    private func scrollAnchor(for field: String) -> String? {
+        switch field {
+        case "displayName", "username", "adult", "kids": return field
+        case "level", "goals", "picks": return "use"
+        default:
+            let parts = field.split(separator: ".")
+            guard parts.count >= 2, parts[0] == "kids", Int(parts[1]) != nil else { return nil }
+            return "kids.\(parts[1])"
+        }
+    }
+
+    private func clearError(matching prefixes: String...) {
+        guard let field = error?.detail("field") else { return }
+        if prefixes.contains(where: { field == $0 || field.hasPrefix($0 + ".") }) { error = nil }
     }
 
     @ViewBuilder

@@ -132,7 +132,7 @@ private struct BookingContent: View {
                 // A decline cancels this occurrence, but the server change stays
                 // pending (declined rides move_declined_at, not the answered
                 // column), so the card must also retire on a closed booking.
-                if change.isPending && booking.isOpen {
+                if change.isPending && booking.isOpen && status != "invited" {
                     ChangeAnswerCard(askText: detail.moveAsk?.text, previously: rescheduleFrom, onAccept: { await acceptChange() }, onDecline: { confirmDeclineChange = true })
                         .confirmationDialog(BookingChangeCopy.declineTitle, isPresented: $confirmDeclineChange, titleVisibility: .visible) {
                             Button(BookingChangeCopy.decline, role: .destructive) { Task { await declineChange() } }
@@ -153,9 +153,15 @@ private struct BookingContent: View {
                             .background(SagePaint.infoFill, in: RoundedRectangle(cornerRadius: 12))
                             .accessibilityIdentifier("booking.changeDeclined")
                     }
-                    if let ask = detail.moveAsk {
+                    if status != "invited", let ask = detail.moveAsk {
                         MoveAskCard(ask: ask, kind: detail.session.kind, sentence: cancelSentence, confirmMoveCant: $confirmMoveCant, onAnswer: { await answerMove() }, onCancel: { await cancel() })
                     }
+                }
+                if status == "invited", let askText = detail.moveAsk?.text {
+                    Text(askText)
+                        .font(.subheadline).padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(SagePaint.infoFill, in: RoundedRectangle(cornerRadius: 12))
+                        .accessibilityIdentifier("booking.moveAskNote")
                 }
                 ProviderSummaryCard(detail: detail, paymentStatus: booking.paymentStatus)
                 planSection
@@ -242,6 +248,10 @@ private struct BookingContent: View {
                 let text = BookingHeadlineText.make(detail)
                 Text(text.title).font(.title3.bold())
                 Text(text.subtitle).font(.subheadline)
+                if status == "cancelled" || detail.session.isCancelled {
+                    StatusBadge(text: "Cancelled", variant: "error")
+                        .accessibilityIdentifier("booking.cancelled")
+                }
             }
         }
         .padding(16)
@@ -710,6 +720,10 @@ private struct ProviderSummaryCard: View {
             }
             if let credit = lines.credit {
                 Text(credit).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+            }
+            if let fee = lines.fee {
+                Text(fee).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                    .accessibilityIdentifier("booking.fee")
             }
             RefundNotes(direct: detail.refundDirect, sent: detail.refundSent, id: "booking")
         }

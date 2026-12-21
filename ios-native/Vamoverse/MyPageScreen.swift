@@ -258,7 +258,7 @@ struct MyPageScreen: View {
                     if !offerings.isEmpty || packs.contains(where: { $0.active }) {
                         VStack(alignment: .leading, spacing: 2) {
                             MyPageSectionLabel(title: MyPageEditCopy.lessons)
-                            ForEach(Array(offerings.filter { !page.hiddenOfferingIds.contains($0.id) }.enumerated()), id: \.element.id) { index, offering in
+                            ForEach(Array(Self.visibleLessonOfferings(offerings: offerings, hiddenIds: page.hiddenOfferingIds).enumerated()), id: \.element.id) { index, offering in
                                 if index > 0 { Divider() }
                                 lessonRow(offering)
                             }
@@ -285,7 +285,7 @@ struct MyPageScreen: View {
                         VStack(alignment: .leading, spacing: 2) {
                             MyPageSectionLabel(title: MyPageEditCopy.credentials)
                             ForEach(certs, id: \.self) { cert in
-                                MyPageRow(title: [cert.name, cert.level].compactMap { $0 }.joined(separator: " "), sub: nil, right: nil, chevron: false)
+                                MyPageRow(title: [cert.name, cert.level].compactMap { $0 }.joined(separator: " "), sub: cert.expired ? Labels.shared.certificationCopy("expired") : nil, right: nil, chevron: false)
                             }
                         }
                     }
@@ -331,6 +331,18 @@ struct MyPageScreen: View {
         }
     }
 
+    private static func visibleLessonOfferings(offerings: [Offering], hiddenIds: [String]) -> [Offering] {
+        var seen = Set<String>()
+        return offerings.filter { offering in
+            guard !hiddenIds.contains(offering.id) else { return false }
+            guard offering.kind == "private" else { return true }
+            let key = "\(offering.kind)/\(offering.durationMinutes)/\(offering.priceCents)"
+            guard !seen.contains(key) else { return false }
+            seen.insert(key)
+            return true
+        }
+    }
+
     private func lessonRow(_ offering: Offering) -> some View {
         let single = offering.kind == "private" || offering.kind == "hitting"
         let kindWord: String
@@ -357,7 +369,8 @@ struct MyPageScreen: View {
 
     private func upcomingRows(page: MyPageState, events: [EventCard]) -> [UpcomingRow] {
         var rows: [UpcomingRow] = []
-        for group in MyPageSeries.groupedSessions(page.visibleUpcoming) {
+        let open = page.visibleUpcoming.filter { !($0.capacity > 0 && $0.seatsTaken >= $0.capacity) }
+        for group in MyPageSeries.groupedSessions(open) {
             let sub = "\(group.pattern) · \(group.range) · \(group.spots) · \(VamoFormat.money(group.priceCents)) per player"
             let link = NavigationLink(value: AppLink.manageSession(id: group.manageId)) {
                 MyPageRow(title: group.title, sub: sub, right: nil, chevron: true)

@@ -1753,7 +1753,13 @@ struct ConversationScreen: View {
                 Text(conversation?.thread.title ?? "").font(.caption).epText(.secondary).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button { navigator.popToRootTab(.chat) } label: {
+            Button {
+                if let offeringId = conversation?.thread.offeringId {
+                    navigator.open(.series(id: offeringId), isProvider: session.account?.isProvider ?? false)
+                } else if let eventId = conversation?.thread.eventId {
+                    navigator.open(.event(id: eventId), isProvider: session.account?.isProvider ?? false)
+                }
+            } label: {
                 Text(ThreadDateCopy.allDates)
                     .font(.subheadline.weight(.semibold))
             }
@@ -3272,7 +3278,7 @@ private struct DirectSettingsScreen: View {
     @State private var muteFlip = OptimisticToggle(shown: false)
     @State private var pinned: Bool?
     @State private var pinWant: Bool?
-    @Environment(Navigator.self) private var navigator
+    @Environment(\.dismiss) private var dismiss
 
     private var available: [DirectAction] { DirectChat.actions(thread) }
 
@@ -3287,7 +3293,7 @@ private struct DirectSettingsScreen: View {
     var body: some View {
         let actionTaskID = actions.activeID
         return VStack(spacing: 0) {
-            EPPageHeader(title: "Settings", back: { navigator.pop() }, subtitle: confirmName, titleSize: 28, titleWeight: .bold)
+            EPPageHeader(title: GroupChatCopy.settings, back: { dismiss() }, subtitle: confirmName, titleSize: 28, titleWeight: .bold)
             List {
             if let pinned {
                 // Same sync-intent pattern as group settings (bare Task{} actions stay out of List rows).

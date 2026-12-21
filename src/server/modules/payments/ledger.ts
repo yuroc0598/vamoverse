@@ -267,7 +267,7 @@ async function directRefundRows(db: Db, events: DirectRefundEvent[], actor: Acto
         : (e.sessionId ? `/sessions/${e.sessionId}` : e.eventId ? (campPath ?? `/events/${e.eventId}`) : null)
       const built: LedgerRow = {
         id: `directRefund:${e.rowId}:${side}`, kind, ref, side, amountCents, amountText: signed(amountCents),
-        person, what: e.what ?? '', photoUrl: null, title, whenText, dateText: occurrenceDate(e, new Date(e.sentAt ?? e.createdAt), zone), at: new Date(e.sentAt ?? e.createdAt), state, label, method: m, remindedText: null, actions,
+        person, what: e.what ?? '', photoUrl: null, title, whenText, dateText: formatDateTime(new Date(e.sentAt ?? e.createdAt), zone, NO_TIME), at: new Date(e.sentAt ?? e.createdAt), state, label, method: m, remindedText: null, actions,
         destination: path ? { kind: kind === 'booking' ? 'lesson' : 'event', path } : null,
       }
       if (allGroup([e])) built.group = true
@@ -337,7 +337,7 @@ function completedRows(events: MoneyEvent[], kind: Kind, actor: Actor, zone: str
       }
       const built: LedgerRow = {
         id: `${kind}:${refKind}:${key}:${side}`, kind: refKind, ref, side, amountCents: cents, amountText: signed(cents),
-        person: first(payer ? lead.providerName : lead.payerName), what: lead.what ?? '', photoUrl: null, title, whenText, dateText: occurrenceDate(lead, new Date(lead.at), zone), at: new Date(lead.at), state, label, method: m, remindedText: null, actions: [], destination: null,
+        person: first(payer ? lead.providerName : lead.payerName), what: lead.what ?? '', photoUrl: null, title, whenText, dateText: kind === 'pay' || kind === 'refund' ? formatDateTime(new Date(lead.at), zone, NO_TIME) : occurrenceDate(lead, new Date(lead.at), zone), at: new Date(lead.at), state, label, method: m, remindedText: null, actions: [], destination: null,
       }
       if (allGroup(list)) built.group = true
       counterpart.set(built, (payer ? lead.providerUserId : lead.payerId) ?? '')

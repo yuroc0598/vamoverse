@@ -288,16 +288,16 @@ struct ChatListTests {
     }
 
     @Test func withPreservesSessionTimes() throws {
-        let t = try FixtureTests.decode(#"{"id":"c","kind":"offering","title":"JD","sessionStartsAt":"2026-12-01T16:30:00-08:00","sessionEndsAt":"2026-12-01T18:00:00-08:00","sessionTimezone":"America/Los_Angeles"}"#.data(using: .utf8)!, as: MessageThread.self)
+        let t = try FixtureTests.decode(#"{"data":{"id":"c","kind":"offering","title":"JD","sessionStartsAt":"2026-12-01T16:30:00-08:00","sessionEndsAt":"2026-12-01T18:00:00-08:00","sessionTimezone":"America/Los_Angeles"}}"#.data(using: .utf8)!, as: MessageThread.self)
         let copy = t.with(unread: 3)
         #expect(copy.unread == 3)
         #expect(copy.sessionStartsAt == t.sessionStartsAt && copy.sessionEndsAt == t.sessionEndsAt && copy.sessionTimezone == "America/Los_Angeles")
     }
 
     @Test func threadSessionTimesAreOptionalOldPayloadsOmitThem() throws {
-        let with = try FixtureTests.decode(#"{"id":"c","kind":"offering","title":"JD","sessionStartsAt":"2026-12-01T16:30:00-08:00","sessionEndsAt":"2026-12-01T18:00:00-08:00","sessionTimezone":"America/Los_Angeles"}"#.data(using: .utf8)!, as: MessageThread.self)
+        let with = try FixtureTests.decode(#"{"data":{"id":"c","kind":"offering","title":"JD","sessionStartsAt":"2026-12-01T16:30:00-08:00","sessionEndsAt":"2026-12-01T18:00:00-08:00","sessionTimezone":"America/Los_Angeles"}}"#.data(using: .utf8)!, as: MessageThread.self)
         #expect(with.sessionStartsAt != nil && with.sessionEndsAt != nil && with.sessionTimezone == "America/Los_Angeles")
-        let legacy = try FixtureTests.decode(#"{"id":"c","kind":"offering","title":"JD"}"#.data(using: .utf8)!, as: MessageThread.self)
+        let legacy = try FixtureTests.decode(#"{"data":{"id":"c","kind":"offering","title":"JD"}}"#.data(using: .utf8)!, as: MessageThread.self)
         #expect(legacy.sessionStartsAt == nil && legacy.sessionEndsAt == nil && legacy.sessionTimezone == nil)
     }
 

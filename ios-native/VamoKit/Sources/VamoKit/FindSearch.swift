@@ -221,6 +221,7 @@ public struct FindSessionCard: Decodable, Sendable, Equatable, Identifiable {
     public let whenText: String
     public let levelText: String?
     public let kidsOnly: Bool
+    public let booked: Bool
     public let spotsText: String?
     public let priceText: String
     public let needsOk: String?
@@ -241,7 +242,7 @@ public struct FindSessionCard: Decodable, Sendable, Equatable, Identifiable {
     public let timezone: String?
 
     private enum Keys: String, CodingKey {
-        case kind, sessionId, eventId, title, providerName, whenText, levelText, kidsOnly, spotsText, priceText, needsOk, link
+        case kind, sessionId, eventId, title, providerName, whenText, levelText, kidsOnly, booked, spotsText, priceText, needsOk, link
         case lessonKind, typeText, providerSlug, providerPhotoUrl, rangeText, capacity, weekly, dayCount, availability, occurrenceText, target
         case startsAt, endsAt, timezone
     }
@@ -256,6 +257,7 @@ public struct FindSessionCard: Decodable, Sendable, Equatable, Identifiable {
         whenText = try c.decode(String.self, forKey: .whenText)
         levelText = try c.decodeIfPresent(String.self, forKey: .levelText)
         kidsOnly = try c.decode(Bool.self, forKey: .kidsOnly)
+        booked = (try? c.decodeIfPresent(Bool.self, forKey: .booked)) ?? false
         spotsText = try c.decodeIfPresent(String.self, forKey: .spotsText)
         priceText = try c.decode(String.self, forKey: .priceText)
         needsOk = try c.decodeIfPresent(String.self, forKey: .needsOk)
@@ -375,6 +377,7 @@ public enum FindCardText {
     }
 
     public static func status(_ card: FindSessionCard) -> String? {
+        if card.booked { return "Booked" }
         if card.lessonKind == "private" || card.lessonKind == "hitting" {
             return card.availability == "waitlist" ? card.spotsText : available
         }

@@ -73,6 +73,7 @@ export interface BookingDetail {
   refundDirect: RefundDue | null
   refundSent: RefundSent | null
   paidCents: number
+  paidFeeCents: number
   confirmAll: ConfirmAll | null
   invite: InvitePicker | null
   summaryText: string | null
@@ -129,7 +130,7 @@ async function changeFor(db: Db, bookingId: string): Promise<BookingDetail['chan
 }
 
 async function moveAskFor(db: Db, booking: Booking, session: SessionView, access: string): Promise<BookingDetail['moveAsk']> {
-  if (access === 'provider' || booking.status !== 'confirmed' || new Date(session.startsAt).getTime() <= businessNow().getTime()) return null
+  if (access === 'provider' || (booking.status !== 'confirmed' && booking.status !== 'invited') || new Date(session.startsAt).getTime() <= businessNow().getTime()) return null
   const moved = await maybeOne<{ from: Date | null; at: Date; courtAt: Date | null; timeAt: Date | null }>(db,
     `SELECT moved_from AS "from", moved_at AS at, move_court_at AS "courtAt", move_time_at AS "timeAt" FROM bookings WHERE id = $1 AND moved_at IS NOT NULL AND move_answered_at IS NULL`, [booking.id])
   if (!moved) return null
@@ -190,7 +191,7 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
     getSession(db, booking.sessionId),
     maybeOne(db, `SELECT 1 FROM payments WHERE booking_id = $1 AND status = 'pending' AND mode = 'checkout'`, [booking.id]),
     maybeOne<{ n: number }>(db, `SELECT COALESCE(sum(refund_requested_cents + fee_refund_requested_cents), 0)::int AS n FROM payments WHERE booking_id = $1`, [booking.id]),
-    maybeOne<{ n: number }>(db, `SELECT COALESCE(sum(amount_cents + processing_fee_cents), 0)::int AS n FROM payments WHERE booking_id = $1 AND status IN ('succeeded','partially_refunded','refunded','disputed')`, [booking.id]),
+    maybeOne<{ n: number; fee: number }>(db, `SELECT COALESCE(sum(amount_cents + processing_fee_cents), 0)::int AS n, COALESCE(sum(processing_fee_cents), 0)::int AS fee FROM payments WHERE booking_id = $1 AND status IN ('succeeded','partially_refunded','refunded','disputed')`, [booking.id]),
   ])
   const open = OPEN_STATUSES.includes(booking.status) && new Date(session!.startsAt).getTime() > businessNow().getTime()
   const owed = await getOwed(db, booking.id, businessNow())
@@ -239,7 +240,7 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
     payByCard: owedNow?.canPayByCard && access !== 'provider' && cardCents > 0 ? { amountCents: cardCents, processingFeeCents: cardFee, totalCents: cardCents + cardFee } : null,
     howToPay: access === 'provider' ? null : await bookingHowToPay(db, together ? { ...booking, playerName: together.players } : booking, owedNow),
     ...(access === 'provider' ? { refundDirect: null, refundSent: null } : await refundsFor(db, { bookingId: booking.id }, { playerName: booking.playerName, payeeName: session!.providerName, timeZone: session!.timezone })),
-    paidCents: paid?.n ?? 0,
+    paidCents: paid?.n ?? 0, paidFeeCents: paid?.fee ?? 0,
     hold: access !== 'provider' && booking.status === 'held' ? await heldFor(db, 'booking_id', booking.id, booking.holdExpiresAt ?? null, session!.timezone, playerIsBooker ? null : booking.playerName.trim().split(/\s+/)[0]) : null,
     moveAsk: await moveAskFor(db, booking, session!, access),
     change: await changeFor(db, booking.id),

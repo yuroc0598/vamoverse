@@ -24,7 +24,7 @@ struct CoachMoveSheet: View {
         self.kids = kids
         self.toldNames = toldNames
         self.reload = reload
-        _day = State(initialValue: session.startsAt.addingTimeInterval(86400))
+        _day = State(initialValue: session.startsAt)
         _time = State(initialValue: session.startsAt)
         _place = State(initialValue: session.locationName ?? "")
     }

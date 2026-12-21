@@ -14,9 +14,13 @@ describe('family week paging', () => {
     const ro = app('CalendarReadOnlyViews.swift')
     expect(ro).toContain('.contentMargins(0, for: .scrollContent)')
   })
-  it('snap stride is the same columnWidth (DaySnapPaging)', () => {
+  it('snap stride is the same columnWidth, stepping at most one column off the original target (DaySnapPaging)', () => {
     const ro = app('CalendarReadOnlyViews.swift')
     expect(ro).toContain('DaySnapPaging(columnWidth: columnWidth, maxStart: max(0, model.days.count - 3))')
     expect(ro).toContain('.scrollTargetLayout()')
+    const coach = app('CalendarDayGrid.swift')
+    expect(coach).toContain('DaySnapPaging(columnWidth: columnWidth, maxStart: max(0, week.columns.count - 3))')
+    expect(coach).toContain('let base = Int((context.originalTarget.rect.minX / columnWidth).rounded())')
+    expect(coach).toContain('let stepped = min(max(proposed, base - 1), base + 1)')
   })
 })

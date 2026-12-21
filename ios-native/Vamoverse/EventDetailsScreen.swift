@@ -96,6 +96,7 @@ private struct EventDetailsContent: View {
     @State private var moving = false
 
     private var taken: Int { data.roster.filter { $0.status != "invited" && $0.status != "waitlisted" && $0.status != "withdrawn" && $0.status != "cancelled" && $0.status != "late_cancelled" }.count }
+    private var isCancelled: Bool { data.view.status == "cancelled" }
     private var visibleRoster: [RosterEntry] { data.roster.filter { $0.status != "cancelled" && $0.status != "late_cancelled" } }
     private var invited: Int { data.roster.filter { $0.status == "invited" }.count }
     private var spotsText: String {
@@ -133,6 +134,10 @@ private struct EventDetailsContent: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
+                if isCancelled {
+                    StatusBadge(text: "Cancelled", variant: "error")
+                        .accessibilityIdentifier("eventDetails.cancelled")
+                }
                 dayLinksSection
                 detailsSection
                 attendanceRow
@@ -147,14 +152,16 @@ private struct EventDetailsContent: View {
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Edit") {
+                if !isCancelled {
+                    Button("Edit") {
                     if let eventId = data.view.eventId {
                         navigator.open(.editEvent(id: eventId), isProvider: true)
                     } else {
                         navigator.open(.offering(id: data.view.offeringId), isProvider: true)
                     }
-                }
+                    }
                 .accessibilityIdentifier("eventDetails.edit")
+                }
             }
         }
         // Integration (v66): camp-option invites call the event commands; lesson
@@ -399,10 +406,12 @@ private struct EventDetailsContent: View {
             if data.priceCents > 0 {
                 factRow("Price", VamoFormat.money(data.priceCents) + " per player")
             }
-            if let earn = data.earnCents, earn > 0 {
+            if let earn = data.earnCents, earn > 0, !isCancelled {
                 factRow("You earn", VamoFormat.money(earn))
             }
-            factRow("Spots", spotsText)
+            if data.view.kind != "private" {
+                factRow("Spots", spotsText)
+            }
             if let desc = data.view.description, !desc.isEmpty {
                 factRow("Description", desc)
             } else {
@@ -512,7 +521,9 @@ private struct EventDetailsContent: View {
                 CapacityMeter(taken: meterTaken, capacity: meterCapacity, waitlisted: data.view.waitlistCount, tint: EventKindTheme.color(data.view.kind))
                     .padding(.bottom, 4)
             }
-            playerSearch
+            if !isCancelled {
+                playerSearch
+            }
             ForEach(visibleRoster) { entry in
                 EventPlayerRow(entry: entry, onMenu: { menuEntry = $0 }, onOpenStudent: { entry in if let pid = entry.playerId { navigator.open(.student(id: pid), isProvider: session.account?.isProvider ?? false) } })
             }
@@ -520,8 +531,10 @@ private struct EventDetailsContent: View {
             HStack {
                 SageHeader("Players")
                 Spacer(minLength: 8)
-                Text(spotsText).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
-                    .accessibilityIdentifier("eventDetails.spots")
+                if data.view.kind != "private" {
+                    Text(spotsText).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                        .accessibilityIdentifier("eventDetails.spots")
+                }
             }
         }
     }
@@ -553,6 +566,7 @@ private struct EventDetailsContent: View {
                         .disabled(data.view.eventId == nil)
                         .accessibilityIdentifier("eventDetails.campDetails")
                 }
+                if !isCancelled {
                 HStack(spacing: 12) {
                     Button { confirmingCancel = true } label: { Text("Cancel").frame(maxWidth: .infinity, minHeight: 44) }
                         .buttonStyle(EPButtonStyle(role: .destructive))
@@ -560,6 +574,7 @@ private struct EventDetailsContent: View {
                     Button { confirmingDay = true } label: { Text("Cancel day").frame(maxWidth: .infinity, minHeight: 44) }
                         .buttonStyle(EPButtonStyle(role: .destructive))
                         .accessibilityIdentifier("eventDetails.cancelDay")
+                }
                 }
             } else {
                 if !navigator.cameFromChat {
@@ -577,9 +592,11 @@ private struct EventDetailsContent: View {
                         .buttonStyle(EPButtonStyle(role: .secondary))
                         .accessibilityIdentifier("eventDetails.seriesDetails")
                 }
+                if !isCancelled {
                 Button { confirmingCancel = true } label: { Text("Cancel").frame(maxWidth: .infinity, minHeight: 44) }
                     .buttonStyle(EPButtonStyle(role: .destructive))
                     .accessibilityIdentifier("eventDetails.cancel")
+                }
             }
         }
         .confirmationDialog("Cancel this session?", isPresented: $confirmingCancel, titleVisibility: .visible) {

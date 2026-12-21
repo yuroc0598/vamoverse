@@ -28,6 +28,7 @@ import { addDays, nowMinutesIn, todayIn } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
 import { calendarScopeMarker } from '@/server/auth/calendar-scope'
+import { businessNow } from '@/server/business-clock'
 import { requireOnboarded, requireProviderPage } from '@/server/auth/guards'
 import { resolveAuth } from '@/server/auth/session'
 import { runAs } from '@/server/commands/run'
@@ -64,6 +65,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const zone = await viewerTimeZone()
   const today = todayIn(zone)
   const nowMin = params.now === '1' ? nowMinutesIn(zone) : null
+  const weekNowMin = nowMinutesIn(zone, businessNow())
   const state = calendarState(params, { today, saved, fallback: 'list', available: PLAYER_VIEWS })
   const run = runAs(actor)
   const week = weekDatesOf(state.date)
@@ -81,7 +83,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <RememberView view={state.view} />
-      <CalendarContent key={scope.signature} scope={scope} mode={state.view} zone={zone} date={state.date} frame={{ tabs }} after={<PlayerBookings actor={actor} extrasOnly />} nowMin={nowMin} laterHref={state.view === 'list' && later < MAX_LATER ? calendarHref({ view: 'list', later: later + 1 }) : null} />
+      <CalendarContent key={scope.signature} scope={scope} mode={state.view} zone={zone} date={state.date} frame={{ tabs }} after={<PlayerBookings actor={actor} extrasOnly />} nowMin={nowMin} weekNowMin={weekNowMin} laterHref={state.view === 'list' && later < MAX_LATER ? calendarHref({ view: 'list', later: later + 1 }) : null} />
     </>
   )
 }

@@ -156,7 +156,7 @@ struct TodoThreadSummary: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(item.title).font(.system(size: 15, weight: .semibold)).epText(.primary).multilineTextAlignment(.leading)
             HStack(spacing: 4) {
-                Text(item.secondLine).lineLimit(1)
+                Text(item.secondLine).fixedSize(horizontal: false, vertical: true)
                 Text("·").accessibilityHidden(true)
                 Text(TodoThreadLayout.moment(item.at, now: Date(), timeZone: TimeZone(identifier: defaultTimeZone) ?? .current)).lineLimit(1).fixedSize()
             }

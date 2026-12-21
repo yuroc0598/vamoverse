@@ -34,6 +34,7 @@ struct PlayerProgressScreen: View {
     var person: String? = nil
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
+    @Environment(\.dismiss) private var dismiss
     @State private var progress: PlayerProgress?
     @State private var history: [LessonHistoryRow]?
     @State private var juniors: [Player]?
@@ -56,7 +57,7 @@ struct PlayerProgressScreen: View {
 
     var body: some View {
         EPPageScreen(title: nil, header: {
-            EPPageHeader(title: "Progress", back: { navigator.pop() })
+            EPPageHeader(title: "Progress", back: { playerId == nil ? navigator.pop() : dismiss() })
         }) {
             ScrollView {
                 if showFamily {

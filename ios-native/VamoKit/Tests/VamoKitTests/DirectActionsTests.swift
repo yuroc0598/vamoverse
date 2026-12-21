@@ -93,7 +93,7 @@ struct DirectActionsTests {
     }
 
     @Test func personMessagesAreTheSharedCopyAndReportStatesNoBlock() {
-        #expect(DirectActionCopy.message(.block, name: "Maya Chen", role: .person) == "Messages from this account will be blocked.")
+        #expect(DirectActionCopy.message(.block, name: "Maya Chen", role: .person) == "Neither of you can message, book or invite the other. Payments for upcoming confirmed lessons may go into review. Unblocking in Chat settings won't end a review.")
         #expect(DirectActionCopy.message(.report, name: "Maya Chen", role: .person) == "We’ll take a look.")
         #expect(DirectActionCopy.message(.unblock, name: "Maya Chen", role: .person) == "You’ll be able to message, book and invite each other again.")
     }
@@ -113,7 +113,7 @@ struct DirectActionsTests {
     }
 
     @Test func coachToFamilyMessagesUseTheSharedCopyAndReportStatesNoBlock() {
-        #expect(DirectActionCopy.message(.block, name: "Dana Cruz", role: .coachToFamily) == "Messages from this account will be blocked.")
+        #expect(DirectActionCopy.message(.block, name: "Dana Cruz", role: .coachToFamily) == "Neither of you can message, book or invite the other. Payments for upcoming confirmed lessons may go into review. Unblocking in Chat settings won't end a review.")
         #expect(DirectActionCopy.message(.report, name: "Dana Cruz", role: .coachToFamily) == "We’ll take a look.")
         #expect(DirectActionCopy.message(.unblock, name: "Dana Cruz", role: .coachToFamily) == "You’ll be able to message, book and invite each other again.")
     }

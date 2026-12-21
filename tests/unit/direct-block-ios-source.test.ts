@@ -18,7 +18,7 @@ describe("1:1 Settings clean room (release 6.5 #246/246b)", () => {
   it('renders Settings title + name, icon rows and switch buttons with no Toggle and no wrappers', () => {
     const start = inbox.indexOf('private struct DirectSettingsScreen: View')
     const screen = inbox.slice(start, inbox.indexOf('private struct ', start + 1))
-    expect(screen).toContain('EPPageHeader(title: "Settings", back: { navigator.pop() }, subtitle: confirmName, titleSize: 28, titleWeight: .bold)')
+    expect(screen).toContain('EPPageHeader(title: GroupChatCopy.settings, back: { dismiss() }, subtitle: confirmName, titleSize: 28, titleWeight: .bold)')
     expect(screen).not.toContain('ToolbarItem(placement: .principal)')
     expect(screen).toContain('Image(systemName: muted ? "bell.slash.fill" : "bell")')
     expect(screen).toContain('Image(systemName: action == .report ? "flag" : "slash.circle")')
@@ -90,7 +90,7 @@ describe("1:1 Settings clean room (release 6.5 #246/246b)", () => {
 
   it('uses the single mock copy variant in every direction', () => {
     const actions = readFileSync('ios-native/VamoKit/Sources/VamoKit/DirectActions.swift', 'utf8')
-    expect(actions).toContain('case (.block, _): "Messages from this account will be blocked."')
+    expect(actions).toContain('case (.block, _): "Neither of you can message, book or invite the other. Payments for upcoming confirmed lessons may go into review. Unblocking in Chat settings won\'t end a review."')
     expect(actions).toContain('case (.report, _): "We’ll take a look."')
     expect(actions).toContain('case (.unblock, _): "You’ll be able to message, book and invite each other again."')
     expect(actions).toContain('case .report: "Report sent."')

@@ -37,6 +37,17 @@ struct EventSignUpSheet: View {
     }
 
     private var members: [EventPublic.FamilyMember] { playerIds.compactMap { id in family.first { $0.playerId == id } } }
+    private var noEligibleChoices: Bool { !family.contains { $0.attend == nil || $0.attend == "pick" } }
+    private var noChoiceReason: String {
+        let signed = family.filter { $0.attend == "signed_up" }
+        if signed.count == 1, let name = signed.first?.displayName {
+            return "\(name) is already signed up, and no one else is eligible."
+        }
+        if !signed.isEmpty {
+            return "\(signed.map(\.displayName).joined(separator: ", ")) are already signed up, and no one else is eligible."
+        }
+        return "No one is eligible to sign up."
+    }
     private var entries: [OrderEntry] {
         members.compactMap { m in
             guard let optionId = options[m.playerId], !optionId.isEmpty else { return nil }
@@ -184,19 +195,20 @@ struct EventSignUpSheet: View {
         let name = m.junior ? m.displayName : "\(m.displayName) (you)"
         let on = playerIds.contains(m.playerId)
         let taken = m.attend == "signed_up"
+        let ineligible = m.attend == "not_eligible"
         return Button {
             if on { playerIds.removeAll { $0 == m.playerId } } else { playerIds.append(m.playerId) }
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? Color.accentColor : Color.secondary)
                 Avatar(name: m.displayName, photoUrl: m.player.photoUrl, size: 28).accessibilityHidden(true)
-                Text(taken ? "\(name) · \(m.attendText ?? "Already signed up")" : name).foregroundStyle(taken ? .secondary : .primary)
+                Text(taken ? "\(name) · \(m.attendText ?? "Already signed up")" : ineligible ? "\(name) · \(m.attendText ?? "Not eligible")" : name).foregroundStyle(taken || ineligible ? .secondary : .primary)
                 Spacer()
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(taken)
+        .disabled(taken || ineligible)
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier("signup.player.\(m.displayName)")
     }
@@ -244,6 +256,7 @@ struct EventSignUpSheet: View {
     }
 
     private var buttonLabel: String {
+        if members.isEmpty, noEligibleChoices { return noChoiceReason }
         if members.isEmpty { return Labels.shared.payCopy("pickWho", fallback: "Pick who’s playing") }
         let register = Labels.shared.eventCopy("register", fallback: "Register")
         guard entries.count == members.count else { return register }

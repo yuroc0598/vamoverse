@@ -49,22 +49,22 @@ describe('Calendar To do claim copy: says they paid', () => {
     const match = await w.open('Saturday Match Play')
     await claim(w.sarah, match.sessionIds[0], undefined)
     const own = await claimCard(w.alex, 'Saturday Match Play')
-    expect(own.text).toBe('Sarah Patel says they paid $30 by Venmo for Saturday Match Play.')
+    expect(own.text).toBe('Sarah Patel says they paid $30 by Venmo for Saturday Match Play on Fri, Dec 25.')
     expect(own.text).not.toMatch(/\b(she|he|her|his|sent)\b/i)
     const zelle = await w.open('Zelle Clinic', { priceCents: 4500, startTime: '19:00' })
     await claim(w.sarah, zelle.sessionIds[0], undefined, 'zelle')
-    expect((await claimCard(w.alex, 'Zelle Clinic')).text).toBe('Sarah Patel says they paid $45 by Zelle for Zelle Clinic.')
+    expect((await claimCard(w.alex, 'Zelle Clinic')).text).toBe('Sarah Patel says they paid $45 by Zelle for Zelle Clinic on Fri, Dec 25.')
   })
 
   it('names the payer and whose lesson when a guardian paid, and the combined amount for a two-kid order', async () => {
     const w = await world()
     const juniors = await w.open('Junior Clinic', { priceCents: 2500 })
     await claim(w.dave, juniors.sessionIds[0], [w.mia])
-    expect((await claimCard(w.alex, 'Junior Clinic')).text).toBe('Dave Kim says they paid $25 by Venmo for Mia’s Junior Clinic.')
+    expect((await claimCard(w.alex, 'Junior Clinic')).text).toBe('Dave Kim says they paid $25 by Venmo for Mia’s Junior Clinic on Fri, Dec 25.')
     const duo = await w.open('Duo Clinic', { priceCents: 2000, startTime: '19:00' })
     await claim(w.dave, duo.sessionIds[0], [w.mia, w.noah])
     const order = (await cards(w.alex)).find((c) => c.kind === 'claim' && c.text.includes('Duo Clinic'))!
-    expect(order.text).toMatch(/^Dave Kim says they paid \$40 by Venmo for Mia and Noah’s Duo Clinic\.$|^Dave Kim says they paid \$40 by Venmo for .*Duo Clinic\.$/)
+    expect(order.text).toMatch(/^Dave Kim says they paid \$40 by Venmo for Mia and Noah’s Duo Clinic on \w+, \w+ \d{1,2}\.$|^Dave Kim says they paid \$40 by Venmo for .*Duo Clinic on \w+, \w+ \d{1,2}\.$/)
     expect(order.text).not.toMatch(/\bsent\b/)
   })
 
@@ -107,10 +107,10 @@ describe('Calendar To do portraits: only an authorized, confirmed adult and only
     const twin = (await as(w.dave)('family.addJunior', { displayName: 'Dave Kim', birthDate: `${y - 9}-04-04`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
     const juniors = await w.open('Junior Clinic', { priceCents: 2500 })
     await claim(w.dave, juniors.sessionIds[0], [twin])
-    expect((await claimCard(w.alex, 'Junior Clinic')).text).toBe('Dave Kim says they paid $25 by Venmo for Dave’s Junior Clinic.')
+    expect((await claimCard(w.alex, 'Junior Clinic')).text).toBe('Dave Kim says they paid $25 by Venmo for Dave’s Junior Clinic on Fri, Dec 25.')
     const own = await w.open('Adult Clinic', { startTime: '19:00' })
     await claim(w.dave, own.sessionIds[0], undefined)
-    expect((await claimCard(w.alex, 'Adult Clinic')).text).toBe('Dave Kim says they paid $30 by Venmo for Adult Clinic.')
+    expect((await claimCard(w.alex, 'Adult Clinic')).text).toBe('Dave Kim says they paid $30 by Venmo for Adult Clinic on Fri, Dec 25.')
   })
 
   it('a booking whose payer is a different adult than the player names the actual payer, drops the portrait and keeps the possessive', async () => {
@@ -120,7 +120,7 @@ describe('Calendar To do portraits: only an authorized, confirmed adult and only
     await db.query(`UPDATE bookings SET booked_by_user_id = $2 WHERE id = $1`, [id, w.olive.userId])
     await setPhoto(w.olive.userId, photo('9'))
     const c = await claimCard(w.alex, 'Saturday Match Play')
-    expect(c.text).toBe('Olive Quinn says they paid $30 by Venmo for Sarah’s Saturday Match Play.')
+    expect(c.text).toBe('Olive Quinn says they paid $30 by Venmo for Sarah’s Saturday Match Play on Fri, Dec 25.')
     expect(c.person).toEqual({ name: 'Olive', photoUrl: null })
     expect(JSON.stringify(c)).not.toContain(photo('9'))
   })

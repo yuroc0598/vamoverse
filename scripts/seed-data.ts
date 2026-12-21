@@ -201,16 +201,20 @@ export async function seed(): Promise<boolean> {
   const localDay = (days: number, time: string) => `((date_trunc('day', now() AT TIME ZONE 'America/Los_Angeles') + interval '${days} days' + time '${time}') AT TIME ZONE 'America/Los_Angeles')`
   const forgetNotices = (sessionId: string) => db.query(
     `DELETE FROM notifications WHERE kind IN ('booking.new','booking.confirmed','booking.invited') AND (link LIKE '%' || $1 || '%' OR EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = $1 AND notifications.link LIKE '%' || b.id || '%'))`, [sessionId])
+  const forgetUpdates = (sessionId: string) => db.query(
+    `DELETE FROM messages WHERE subject_type = 'booking' AND subject_id IN (SELECT id FROM bookings WHERE session_id = $1)`, [sessionId])
   await db.query(
     `UPDATE sessions SET starts_at = ($2::timestamptz AT TIME ZONE $4 - interval '7 days') AT TIME ZONE $4, ends_at = ($3::timestamptz AT TIME ZONE $4 - interval '7 days') AT TIME ZONE $4 WHERE id = $1`,
     [pastJuniorSession.id, juniorSession.startsAt, juniorSession.endsAt, juniorSession.timezone])
   await forgetNotices(pastJuniorSession.id)
+  await forgetUpdates(pastJuniorSession.id)
   await coach('money.remind', { bookingId: owed.booking.id })
   const [pastPrivate] = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at DESC LIMIT 1`, [privateLesson.offering.id])
   const failed = await runAs(maya)('bookings.create', { sessionId: pastPrivate.id, method: 'card' })
   if (failed.checkoutUrl) await simulate(db, 'checkout', new URL(failed.checkoutUrl).searchParams.get('id')!)
   await db.query(`UPDATE sessions SET starts_at = ${localDay(-2, '16:00')}, ends_at = ${localDay(-2, '17:00')} WHERE id = $1`, [pastPrivate.id])
   await forgetNotices(pastPrivate.id)
+  await forgetUpdates(pastPrivate.id)
   await db.query(`UPDATE bookings SET status = 'attended', payment_status = 'failed', charge_failed_at = (SELECT ends_at FROM sessions WHERE id = $2), updated_at = now() WHERE id = $1`, [failed.booking.id, pastPrivate.id])
   const campStart = inDays(21 + ((8 - weekdayOf(inDays(21))) % 7))
   const camp = await coach('events.create', {

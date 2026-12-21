@@ -785,7 +785,7 @@ export async function declineMove(t: Db, bookingId: string): Promise<{ booking: 
 export async function remindMoved(db: Db): Promise<number> {
   const due = await db.query<Booking & { title: string; startsAt: Date; timezone: string }>(
     `SELECT ${BOOKING_COLUMNS}, o.title, s.starts_at AS "startsAt", o.timezone FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = s.offering_id
-     WHERE b.moved_at IS NOT NULL AND b.move_answered_at IS NULL AND b.move_reminded_at IS NULL AND b.status = ANY($1)
+     WHERE b.moved_at IS NOT NULL AND b.move_answered_at IS NULL AND b.move_reminded_at IS NULL AND b.status = ANY($1) AND b.status <> 'invited'
        AND s.status = 'scheduled' AND s.starts_at > $2::timestamptz AND s.starts_at <= $2::timestamptz + interval '24 hours' AND b.moved_at < s.starts_at - interval '24 hours'
      LIMIT 500`, [OPEN_STATUSES, businessNow()])
   for (const b of due) {
@@ -832,12 +832,15 @@ export async function notifySessionMoved(t: Db, session: SessionView, from: Date
   if (from && new Date(from).getTime() !== new Date(session.startsAt).getTime()) await recordMovedFrom(t, new Map([[session.id, from]]))
   await markMovedByCoach(t, [session.id])
   const open = await t.query<Booking & { movedFrom: Date | null }>(`SELECT ${BOOKING_COLUMNS}, b.moved_from AS "movedFrom" FROM bookings b WHERE b.session_id = $1 AND b.status = ANY($2)`, [session.id, OPEN_STATUSES])
+  let sent = 0
   for (const booking of open) {
+    if (booking.status === 'invited') continue
     const ask = moveAskText(session.providerName, await whoseBooking(t, booking), session.title, booking.movedFrom, session.startsAt, session.timezone, court ?? null)
     await notifyBooker(t, booking, 'session.moved', MOVE_COPY.movedTitle.replace('{title}', session.title), `${ask} ${MOVE_COPY.tapToAnswer}`)
+    sent += 1
   }
   if (open.length) await t.query(`UPDATE bookings SET move_time_at = moved_at WHERE session_id = $1 AND status = ANY($2)`, [session.id, OPEN_STATUSES])
-  return open.length
+  return sent
 }
 
 export function courtAskText(coach: string, whose: string, title: string, court: string): string {
@@ -852,12 +855,15 @@ export function courtAskText(coach: string, whose: string, title: string, court:
 export async function notifyCourtChanged(t: Db, session: SessionView, court: string): Promise<number> {
   await markMovedByCoach(t, [session.id])
   const open = await t.query<Booking & { movedAt: Date }>(`SELECT ${BOOKING_COLUMNS}, b.moved_at AS "movedAt" FROM bookings b WHERE b.session_id = $1 AND b.status = ANY($2)`, [session.id, OPEN_STATUSES])
+  let courtSent = 0
   for (const booking of open) {
+    if (booking.status === 'invited') continue
     const ask = courtAskText(session.providerName, await whoseBooking(t, booking), session.title, court)
     await notifyBooker(t, booking, 'session.moved', MOVE_COPY.courtTitle.replace('{title}', session.title), `${ask} ${MOVE_COPY.tapToAnswer}`)
+    courtSent += 1
   }
   if (open.length) await t.query(`UPDATE bookings SET move_court_at = moved_at WHERE session_id = $1 AND status = ANY($2)`, [session.id, OPEN_STATUSES])
-  return open.length
+  return courtSent
 }
 
 export async function approveRequest(t: Db, providerId: string, bookingId: string): Promise<Booking> {
@@ -993,7 +999,8 @@ export async function acceptInvite(t: Db, bookingId: string, method?: PayMethod 
   const allocation = await decideAllocation(t, session, choice, booking.bookedByUserId, 'invited')
   await applyAllocation(t, booking.id, session, booking.bookedByUserId,
     allocation.status === 'invited' ? { ...allocation, expiresAt: booking.offerExpiresAt ?? inviteExpiry(session) } : allocation)
-  if (allocation.status === 'confirmed' && !quiet) {
+  if (allocation.status === 'confirmed') {
+    await t.query(`UPDATE bookings SET move_answered_at = moved_at WHERE id = $1 AND moved_at IS NOT NULL AND move_answered_at IS NULL`, [booking.id])
     const notice = await confirmedNotice(t, booking, session)
     await notifyProvider(t, session, 'booking.new', notice.title, notice.body)
   }

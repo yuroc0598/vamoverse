@@ -498,8 +498,10 @@ private struct FindRowBody: View {
             if !time.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(time[0]).font(.footnote.weight(.semibold)).epText(.primary)
+                        .lineLimit(1).minimumScaleFactor(0.8)
                     ForEach(Array(time.dropFirst().enumerated()), id: \.offset) { _, line in
                         Text(line).font(.footnote).epText(.primary)
+                            .lineLimit(1).minimumScaleFactor(0.8)
                     }
                 }
                 .frame(width: FindLook.timeColumnWidth, alignment: .leading)
