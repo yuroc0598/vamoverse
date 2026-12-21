@@ -6,10 +6,6 @@ import { as } from '../helpers/run'
 
 beforeEach(resetDb)
 
-// #42 Decline scope / #67 Decline and stale buttons: after the family
-// declines a coach move, no stale answer prompt may remain — no todo move
-// card, no chat OK/Can't-make-it buttons, further answers refused — and the
-// coach is told the booking cancelled.
 describe('declined move leaves no stale answer prompt', () => {
   it('declineChange clears the move card, the chat buttons, and notifies the coach', async () => {
     const coach = await makeProvider('Alex Rivera', { coaching: true })
@@ -28,8 +24,6 @@ describe('declined move leaves no stale answer prompt', () => {
     expect(movedBefore.action).toEqual({ label: 'OK', path: null })
     expect(movedBefore.secondAction).toEqual({ label: 'Can\u2019t make it', path: null })
 
-    // #28 decline spec: the dialog answer states the free-cancel reason, and
-    // both sides are notified — family and coach each get booking.cancelled.
     const dec = await as(maya)('bookings.declineChange', { bookingId: booking.id }) as unknown as { message: string }
     expect(dec.message).toMatch(/moved this lesson, so cancelling is free/)
     const famNotes = await db.query<{ kind: string; title: string }>(

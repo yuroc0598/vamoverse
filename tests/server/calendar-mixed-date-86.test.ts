@@ -6,10 +6,6 @@ import { as } from '../helpers/run'
 
 beforeEach(resetDb)
 
-// #21 Dec-28 count (evidence-first): the server item list for one date with
-// a confirmed booking, an invited booking, and a cancelled booking — the
-// matched IDs, kinds, statuses, pay tags and pages the client count must
-// reconcile against. Cancelled bookings never appear; invited ones do.
 describe('calendar.list item identity for a mixed date', () => {
   it('lists confirmed + invited once each with id/kind/status/path, omits cancelled', async () => {
     const coach = await makeProvider('Alex Rivera', { coaching: true })

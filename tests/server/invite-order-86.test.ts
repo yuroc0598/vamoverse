@@ -7,8 +7,6 @@ import { postUpdate } from '@/server/modules/messaging/updates'
 
 beforeEach(resetDb)
 
-// #37: the server read path orders by (created_at, id), so rapid series
-// invites render in one deterministic order on every load — no shuffle.
 describe('#37: series-invite read order is deterministic', () => {
   it('five rapid invite posts read back in the same order twice', async () => {
     const coach = await makeProvider('Alex Rivera')

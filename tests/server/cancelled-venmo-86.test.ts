@@ -22,11 +22,6 @@ async function world() {
 
 const rowsOf = (ledger: Ledger) => ledger.completed.flatMap((m) => m.rows)
 
-// #44 Cancelled Venmo payment: a sent-then-cancelled claim must not leave
-// Got it / Remind buttons on the payment_sent update (they would settle
-// money on a closed booking); it resolves to View payment. Money keeps the
-// completed debit, records the refund obligation, and shows the exact rows
-// once the coach sends the money back.
 describe('cancelled venmo payment: stale actions suppressed, ledger rows exact', () => {
   it('sent-then-cancelled resolves the chat to View payment with the debit standing', async () => {
     const { coach, maya, bookingId, threadId } = await world()
