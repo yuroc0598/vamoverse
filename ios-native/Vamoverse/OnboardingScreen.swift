@@ -73,6 +73,7 @@ struct OnboardingScreen: View {
     @State private var goals: [String] = []
     @State private var parent = false
     @State private var kids: [KidDraft] = []
+    @State private var birthPickerKid: UUID? = nil
     @State private var coaching = false
     @State private var hitting = false
     @State private var tiers: [TierOptions.Option] = []
@@ -213,8 +214,11 @@ struct OnboardingScreen: View {
                     .font(.caption)
                     .foregroundStyle(SagePaint.secondaryText)
                     .accessibilityIdentifier("setup.kid.\(index).birthYear")
+            } else if birthPickerKid == kid.wrappedValue.id {
+                FormDateTimeRow(label: copy("kidBirth", "Birth date"), selection: Binding { kid.wrappedValue.birthDate ?? KidDraft.defaultBirthDate } set: { kid.wrappedValue.birthDate = $0 }, upperBound: .now)
+                    .accessibilityIdentifier("setup.kid.\(index).birth")
             } else {
-                Button(copy("addBirth", "Add birth date")) { kid.wrappedValue.birthDate = KidDraft.defaultBirthDate }
+                Button(copy("addBirth", "Add birth date")) { birthPickerKid = kid.wrappedValue.id }
                     .accessibilityIdentifier("setup.kid.\(index).addBirth")
             }
             fieldError("kids.\(index).birthDate")
@@ -284,6 +288,7 @@ struct OnboardingScreen: View {
                     .foregroundStyle(isOn ? EP.green : SagePaint.secondaryText)
                     .font(.title3)
             }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(id)

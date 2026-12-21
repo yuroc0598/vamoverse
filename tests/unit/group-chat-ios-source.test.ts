@@ -301,7 +301,7 @@ describe('iOS announcement row tap opens the group thread anchored on the messag
     expect(inbox).toContain('var anchorMessageId: String? = nil')
     expect(inbox).toContain('proxy.scrollTo(anchor, anchor: .center)')
     expect(inbox).toContain('.messagesReadAround, ReadAroundInput(threadId: threadId, messageId: anchor)')
-    expect(inbox).toContain('merged.sort { $0.createdAt < $1.createdAt }')
+    expect(inbox).toContain('merged.sort { ($0.createdAt, $0.id) < ($1.createdAt, $1.id) }')
     expect(inbox).not.toContain('AnchoredMessagesScreen')
   })
 })

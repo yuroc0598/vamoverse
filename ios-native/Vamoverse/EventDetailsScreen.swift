@@ -404,7 +404,7 @@ private struct EventDetailsContent: View {
             factRow("Time", VamoFormat.time(data.view.startsAt, timeZone: data.view.timezone) + "–" + VamoFormat.time(data.view.endsAt, timeZone: data.view.timezone))
             factRow("Place", data.view.locationName ?? "—")
             if data.priceCents > 0 {
-                factRow("Price", VamoFormat.money(data.priceCents) + " per player")
+                factRow("Price", VamoFormat.money(data.priceCents) + (data.view.kind == "private" ? "" : " per player"))
             }
             if let earn = data.earnCents, earn > 0, !isCancelled {
                 factRow("You earn", VamoFormat.money(earn))
@@ -602,6 +602,8 @@ private struct EventDetailsContent: View {
         .confirmationDialog("Cancel this session?", isPresented: $confirmingCancel, titleVisibility: .visible) {
             Button("Cancel session", role: .destructive) { Task { await cancelSession() } }
             Button("Back", role: .cancel) {}
+        } message: {
+            Text(cancelScopeLine)
         }
         .overlay {
             if confirmingDay {
@@ -718,6 +720,11 @@ private struct EventDetailsContent: View {
         f.dateFormat = "EEE, MMM d"
         f.timeZone = TimeZone(identifier: data.view.timezone)
         return f.string(from: data.view.startsAt)
+    }
+    private var cancelScopeLine: String {
+        let who = taken == 1 ? "1 player booked" : "\(taken) players booked"
+        let scope = seriesSession ? "Only this session is cancelled — the rest of the series is unchanged." : "Only this session is cancelled."
+        return "\(cancelDayLabel) at \(cancelTimeLabel) · \(who). \(scope)"
     }
     private var cancelTimeLabel: String {
         let f = DateFormatter()

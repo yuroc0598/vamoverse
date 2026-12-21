@@ -59,6 +59,9 @@ struct ReadOnlyEntryCard: View {
         }
         return VStack(alignment: .leading, spacing: 1) {
             Text(entry.visibleLabel).font(compact ? .caption2.weight(.semibold) : .caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(1)
+            if let who = entry.who, !who.isEmpty {
+                Text(who).font(.caption2).foregroundStyle(EP.readable).lineLimit(1)
+            }
             if showsPending {
                 Text("Pending").font(.caption2.weight(.bold)).foregroundStyle(EP.readable).lineLimit(1)
             }
@@ -89,6 +92,9 @@ struct ReadOnlyEntryCard: View {
         let ink = AgendaLook.ink(slot, light: light)
         return VStack(alignment: .leading, spacing: 1) {
             Text(entry.visibleLabel).font(compact ? .caption2.weight(.semibold) : .caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(1)
+            if let who = entry.who, !who.isEmpty {
+                Text(who).font(.caption2).foregroundStyle(AgendaLook.sub(light)).lineLimit(1)
+            }
             if !compact {
                 Text(GridTimeText.shortRange(of: entry, timeZoneId: zone)).font(.caption2).lineLimit(1)
             }

@@ -107,7 +107,9 @@ public struct MoneyTotals: Equatable, Sendable {
         var receive = 0
         var pay = 0
         for row in rows {
-            if row.amountCents > 0 { receive += row.amountCents } else { pay -= row.amountCents }
+            if row.amountCents > 0 {
+                if row.state != "refunded" { receive += row.amountCents }
+            } else { pay -= row.amountCents }
         }
         self.init(receiveCents: receive, payCents: pay)
     }

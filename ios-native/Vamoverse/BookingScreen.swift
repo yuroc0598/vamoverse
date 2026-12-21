@@ -30,6 +30,7 @@ struct BookingScreen: View {
         }) { payload, reload in
             BookingContent(detail: payload.detail, change: payload.change, token: token, reload: reload, reloadsCompleted: reloadsCompleted)
         }
+        .navigationTitle("Booking")
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -37,6 +38,17 @@ struct BookingScreen: View {
 private struct BookingPayload: Sendable {
     let detail: BookingDetail
     let change: BookingChange
+}
+
+private func balanceDueCopy(balance: Int, provider: String, method: PayMethod?) -> String {
+    let amount = "\(VamoFormat.money(balance)) left to pay \(provider)."
+    switch method {
+    case "cash": return "\(amount) Please pay them in cash."
+    case "card": return "\(amount) Please pay them by card."
+    case "venmo": return "\(amount) Please pay them by Venmo."
+    case "zelle": return "\(amount) Please pay them by Zelle."
+    default: return "\(amount) Please pay them by cash, Venmo or Zelle."
+    }
 }
 
 private struct BookingContent: View {
@@ -414,7 +426,7 @@ private struct BookingContent: View {
                 if let quote = detail.payByCard {
                     PayByCardButton(quote: quote) { Task { await payBalance() } }
                 } else {
-                    Text("\(VamoFormat.money(balance)) left to pay \(detail.session.providerName). Please pay them by cash, Venmo or Zelle.")
+                    Text(balanceDueCopy(balance: balance, provider: detail.session.providerName, method: booking.payMethod))
                         .font(.subheadline).foregroundStyle(SagePaint.secondaryText).multilineTextAlignment(.center).frame(maxWidth: .infinity)
                 }
             }

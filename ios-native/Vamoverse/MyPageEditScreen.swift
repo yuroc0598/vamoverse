@@ -641,7 +641,9 @@ private struct PlayerMyPageEdit: View {
             let selfPlayer = data.1.first { $0.userId == session.account?.userId }
             let isPlayer = selfPlayer != nil
             let level = selfPlayer.flatMap { VamoFormat.levelShortSummary(ratings: $0.ratings, tier: $0.tier) }
-            let roleLine = ([MyPage.role(data.2)?.rawValue, level, account.city].compactMap { $0 }.filter { !$0.isEmpty }).joined(separator: " · ")
+            let roleName = MyPage.role(data.2)?.rawValue
+            let showHandle = roleName == MyPageRole.player.rawValue || roleName == MyPageRole.parent.rawValue
+            let roleLine = ([roleName, level, account.city].compactMap { $0 }.filter { !$0.isEmpty }).joined(separator: " · ")
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
                     MyPageTopBar()
@@ -650,7 +652,7 @@ private struct PlayerMyPageEdit: View {
                         MyPageIdentityRow(caption: MyPageEditCopy.photo, value: account.displayName, photoName: account.displayName, isProvider: false, identifier: "mypageEdit.photo")
                         Divider().padding(.leading, 14)
                         MyPageIdentityRow(caption: MyPageEditCopy.name, value: account.displayName, photoName: nil, isProvider: false, identifier: "mypageEdit.name")
-                        if isPlayer {
+                        if showHandle {
                             Divider().padding(.leading, 14)
                             MyPageIdentityRow(caption: MyPageEditCopy.username, value: memberHandle(account: account), photoName: nil, isProvider: false, identifier: "mypageEdit.username")
                         }

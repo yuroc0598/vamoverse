@@ -6,6 +6,8 @@ struct SessionsData: Sendable {
     let offeredPast: [OfferedSession]
     let playUpcoming: [MyBooking]
     let playPast: [MyBooking]
+    let regUpcoming: [MyRegistration]
+    let regPast: [MyRegistration]
 }
 
 enum SessionsScope: String, Hashable, CaseIterable {
@@ -50,15 +52,15 @@ struct SessionsScreen: View {
     @ViewBuilder
     private func listBody(data: SessionsData, reload: @escaping @MainActor () async -> Void, active: SessionsScope, showChips: Bool) -> some View {
         List {
-            if active == .all || (!showChips && data.offeredUp.isEmpty && data.playUpcoming.isEmpty && data.offeredPast.isEmpty && data.playPast.isEmpty) {
+            if active == .all || (!showChips && data.offeredUp.isEmpty && data.playUpcoming.isEmpty && data.regUpcoming.isEmpty && data.offeredPast.isEmpty && data.playPast.isEmpty && data.regPast.isEmpty) {
                 if !data.offeredUp.isEmpty {
                     offerSection(data.offeredUp, title: "I OFFER", emptyId: "sessions.offer.empty", showEmpty: false)
                 }
-                if !data.playUpcoming.isEmpty {
-                    playSection(data.playUpcoming, title: "I PLAY", prefix: "Next:", emptyId: "sessions.play.empty", showEmpty: false)
+                if !data.playUpcoming.isEmpty || !data.regUpcoming.isEmpty {
+                    playSection(data.playUpcoming, title: "I PLAY", prefix: "Next:", regs: data.regUpcoming, emptyId: "sessions.play.empty", showEmpty: false)
                 }
-                if !data.offeredPast.isEmpty || !data.playPast.isEmpty {
-                    pastSection(data.offeredPast, playPast: data.playPast)
+                if !data.offeredPast.isEmpty || !data.playPast.isEmpty || !data.regPast.isEmpty {
+                    pastSection(data.offeredPast, playPast: data.playPast, regPast: data.regPast)
                 }
                 if data.offeredUp.isEmpty && data.playUpcoming.isEmpty && data.offeredPast.isEmpty && data.playPast.isEmpty {
                     Text("Nothing yet.").epText(.secondary).epRow()
@@ -76,9 +78,9 @@ struct SessionsScreen: View {
                         .accessibilityIdentifier("sessions.offer.empty")
                 }
             } else {
-                playSection(data.playUpcoming, title: "CURRENT", prefix: "Next:", emptyId: "sessions.play.empty", showEmpty: true)
-                if !data.playPast.isEmpty {
-                    playSection(filteredPlayPast(data.playPast), title: "PAST", prefix: nil, past: true, kids: pastKids(data.playPast), emptyId: "sessions.play.past.empty", showEmpty: false)
+                playSection(data.playUpcoming, title: "CURRENT", prefix: "Next:", regs: data.regUpcoming, emptyId: "sessions.play.empty", showEmpty: true)
+                if !data.playPast.isEmpty || !data.regPast.isEmpty {
+                    playSection(filteredPlayPast(data.playPast), title: "PAST", prefix: nil, past: true, kids: pastKids(data.playPast, regs: data.regPast), regs: filteredRegPast(data.regPast), emptyId: "sessions.play.past.empty", showEmpty: false)
                 }
             }
         }
@@ -90,7 +92,15 @@ struct SessionsScreen: View {
         let offeredPast = try await offeredOrEmpty("past")
         let upcoming: [MyBooking] = try await session.api.run(.bookingsMine, BookingsMineInput(scope: "upcoming"))
         let past: [MyBooking] = try await session.api.run(.bookingsMine, BookingsMineInput(scope: "past"))
-        return SessionsData(offeredUp: offeredUp, offeredPast: offeredPast, playUpcoming: upcoming, playPast: past)
+        return SessionsData(offeredUp: offeredUp, offeredPast: offeredPast, playUpcoming: upcoming, playPast: past, regUpcoming: try await regsOrEmpty("upcoming"), regPast: try await regsOrEmpty("past"))
+    }
+
+    private func regsOrEmpty(_ scope: String) async throws(APIError) -> [MyRegistration] {
+        do {
+            return try await session.api.run(.eventsMine, MineInput(scope: scope))
+        } catch where error.code == "not_found" || error.code == "forbidden" {
+            return []
+        }
     }
 
     private func offeredOrEmpty(_ scope: String) async throws(APIError) -> [OfferedSession] {
@@ -125,12 +135,12 @@ struct SessionsScreen: View {
     }
 
     @ViewBuilder
-    private func playSection(_ items: [MyBooking], title: String, prefix: String?, past: Bool = false, kids: [PastKid] = [], emptyId: String, showEmpty: Bool) -> some View {
+    private func playSection(_ items: [MyBooking], title: String, prefix: String?, past: Bool = false, kids: [PastKid] = [], regs: [MyRegistration] = [], emptyId: String, showEmpty: Bool) -> some View {
         Section {
             if past {
                 pastFilterBar(kids: kids)
             }
-            if items.isEmpty {
+            if items.isEmpty && regs.isEmpty {
                 if showEmpty {
                     Text("You haven't booked any sessions here yet.").epText(.secondary).epRow()
                         .accessibilityIdentifier(emptyId)
@@ -143,24 +153,30 @@ struct SessionsScreen: View {
                     playRow(item, prefix: index == 0 ? prefix : nil).epRow().listRowSeparator(.hidden).overlay(alignment: .bottomLeading) { EPHairline().padding(.leading, 1).padding(.trailing, 2).allowsHitTesting(false) }
                 }
             }
+            ForEach(regs) { reg in
+                regRow(reg).epRow().listRowSeparator(.hidden).overlay(alignment: .bottomLeading) { EPHairline().padding(.leading, 1).padding(.trailing, 2).allowsHitTesting(false) }
+            }
         } header: { sectionHeader(title) }
     }
 
     @ViewBuilder
-    private func pastSection(_ offers: [OfferedSession], playPast: [MyBooking]) -> some View {
-        let kids = pastKids(playPast)
+    private func pastSection(_ offers: [OfferedSession], playPast: [MyBooking], regPast: [MyRegistration] = []) -> some View {
+        let kids = pastKids(playPast, regs: regPast)
         let pastOffers = filteredOfferPast(offers)
         let pastPlays = filteredPlayPast(playPast)
+        let pastRegs = filteredRegPast(regPast)
         Section {
             pastFilterBar(kids: kids)
-            ForEach(pastMerged(pastOffers, pastPlays), id: \.offset) { entry in
+            ForEach(pastMerged(pastOffers, pastPlays, pastRegs), id: \.offset) { entry in
                 if let offer = entry.offer {
                     pastOfferRow(offer).epRow().listRowSeparator(.hidden).overlay(alignment: .bottomLeading) { EPHairline().padding(.leading, 1).padding(.trailing, 2).allowsHitTesting(false) }
                 } else if let play = entry.play {
                     pastPlayRow(play).epRow().listRowSeparator(.hidden).overlay(alignment: .bottomLeading) { EPHairline().padding(.leading, 1).padding(.trailing, 2).allowsHitTesting(false) }
+                } else if let reg = entry.reg {
+                    regRow(reg).epRow().listRowSeparator(.hidden).overlay(alignment: .bottomLeading) { EPHairline().padding(.leading, 1).padding(.trailing, 2).allowsHitTesting(false) }
                 }
             }
-            if pastOffers.isEmpty && pastPlays.isEmpty && (pastKid != nil || pastType != "all") {
+            if pastOffers.isEmpty && pastPlays.isEmpty && pastRegs.isEmpty && (pastKid != nil || pastType != "all") {
                 Text("No past sessions match these filters.").epText(.secondary).epRow()
                     .accessibilityIdentifier("sessions.past.nomatch")
             }
@@ -171,27 +187,16 @@ struct SessionsScreen: View {
         let offset: Int
         let offer: OfferedSession?
         let play: MyBooking?
+        let reg: MyRegistration?
     }
 
-    private func pastMerged(_ offers: [OfferedSession], _ plays: [MyBooking]) -> [PastEntry] {
-        var out: [PastEntry] = []
-        var i = 0, j = 0
-        var n = 0
-        while i < offers.count || j < plays.count {
-            let takeOffer: Bool
-            if i >= offers.count { takeOffer = false }
-            else if j >= plays.count { takeOffer = true }
-            else { takeOffer = offers[i].startsAt >= plays[j].session.startsAt }
-            if takeOffer {
-                out.append(PastEntry(offset: n, offer: offers[i], play: nil))
-                i += 1
-            } else {
-                out.append(PastEntry(offset: n, offer: nil, play: plays[j]))
-                j += 1
-            }
-            n += 1
+    private func pastMerged(_ offers: [OfferedSession], _ plays: [MyBooking], _ regs: [MyRegistration]) -> [PastEntry] {
+        let dated: [(Date, PastEntry)] = offers.map { ($0.startsAt, PastEntry(offset: 0, offer: $0, play: nil, reg: nil)) }
+            + plays.map { ($0.session.startsAt, PastEntry(offset: 0, offer: nil, play: $0, reg: nil)) }
+            + regs.map { (regStart($0), PastEntry(offset: 0, offer: nil, play: nil, reg: $0)) }
+        return dated.sorted { $0.0 > $1.0 }.enumerated().map { n, pair in
+            PastEntry(offset: n, offer: pair.1.offer, play: pair.1.play, reg: pair.1.reg)
         }
-        return out
     }
 
     private struct PastKid: Hashable {
@@ -199,11 +204,15 @@ struct SessionsScreen: View {
         let name: String
     }
 
-    private func pastKids(_ items: [MyBooking]) -> [PastKid] {
+    private func pastKids(_ items: [MyBooking], regs: [MyRegistration] = []) -> [PastKid] {
         var seen: [String: String] = [:]
         for item in items {
             let pid = item.booking.playerId ?? item.booking.playerName
             if seen[pid] == nil { seen[pid] = item.booking.playerName }
+        }
+        for reg in regs {
+            let pid = reg.registration.playerId ?? reg.registration.playerName
+            if seen[pid] == nil { seen[pid] = reg.registration.playerName }
         }
         return seen.map { PastKid(id: $0.key, name: $0.value) }.sorted { $0.name < $1.name }
     }
@@ -223,6 +232,14 @@ struct SessionsScreen: View {
             if let kid = pastKid { return (item.booking.playerId ?? item.booking.playerName) == kid }
             return true
         }.sorted { $0.session.startsAt > $1.session.startsAt }
+    }
+
+    private func filteredRegPast(_ regs: [MyRegistration]) -> [MyRegistration] {
+        regs.filter { reg in
+            guard pastTypeMatches(reg.event.kind) else { return false }
+            if let kid = pastKid { return (reg.registration.playerId ?? reg.registration.playerName) == kid }
+            return true
+        }.sorted { regStart($0) > regStart($1) }
     }
 
     private func pastDue(_ item: MyBooking) -> Bool {
@@ -396,6 +413,9 @@ struct SessionsScreen: View {
                         if item.booking.status == "cancelled" || item.booking.status == "late_cancelled" {
                             Text("Cancelled").font(.footnote.weight(.bold)).foregroundStyle(EP.red).fixedSize(horizontal: true, vertical: false)
                         }
+                        if item.booking.status == "invited" {
+                            Text("Pending").font(.footnote.weight(.bold)).foregroundStyle(EP.readable).fixedSize(horizontal: true, vertical: false)
+                        }
                         Spacer()
                     }
                     Text(playSubtitle(item)).font(.subheadline).epText(.primary)
@@ -405,6 +425,52 @@ struct SessionsScreen: View {
             .padding(.vertical, 10)
         }
         .accessibilityIdentifier("sessions.play.row")
+    }
+
+    private func regRow(_ reg: MyRegistration) -> some View {
+        NavigationLink(value: AppLink.registration(id: reg.registration.id, token: nil)) {
+            HStack(alignment: .top, spacing: 8) {
+                Avatar(name: reg.registration.playerName, photoUrl: reg.registration.photoUrl, size: 32)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(reg.event.title).fontWeight(.bold).epText(.primary)
+                    Text(regSubtitle(reg)).font(.subheadline).epText(.primary)
+                    Text(regDetail(reg)).font(.subheadline).epText(.secondary)
+                }
+            }
+            .padding(.vertical, 10)
+        }
+        .accessibilityIdentifier("sessions.reg.row")
+    }
+
+    private func regSubtitle(_ reg: MyRegistration) -> String {
+        var bits: [String] = []
+        if let pid = reg.registration.playerId, let mine = session.account?.playerId, pid != mine {
+            bits.append(reg.registration.playerName.split(separator: " ").first.map(String.init) ?? reg.registration.playerName)
+        }
+        if let group = reg.groupLine, !group.isEmpty { bits.append(group) }
+        return bits.joined(separator: " · ")
+    }
+
+    private func regStart(_ reg: MyRegistration) -> Date {
+        reg.days.sorted { $0.startsAt < $1.startsAt }.first?.startsAt ?? reg.event.firstStartsAt ?? .distantPast
+    }
+
+    private func regDetail(_ reg: MyRegistration) -> String {
+        let zone = TimeZone(identifier: reg.event.timezone) ?? .current
+        let day = reg.days.sorted { $0.startsAt < $1.startsAt }.first
+        let when: String
+        if let day {
+            when = SessionsRows.detailLine(start: day.startsAt, end: day.endsAt, timeZone: zone, prefix: nil)
+        } else if let first = reg.event.firstStartsAt {
+            when = SessionsRows.detailLine(start: first, end: first, timeZone: zone, prefix: nil)
+        } else {
+            when = ""
+        }
+        if let status = reg.statusText, !status.isEmpty {
+            return when.isEmpty ? status : "\(when) · \(status)"
+        }
+        return when
     }
 
     private func playSubtitle(_ item: MyBooking) -> String {

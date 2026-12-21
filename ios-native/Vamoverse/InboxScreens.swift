@@ -2035,6 +2035,8 @@ struct ConversationScreen: View {
         let link = !message.mine && !stale ? ChatRowCopy.actionLink(message, coachSide: coachSide) : nil
         let secondLink = !message.mine && !stale ? message.secondAction.flatMap({ ChatRowCopy.recapLink($0, coachSide: coachSide, focus: ChatRowCopy.focusRef(message)) }) : nil
         let answers = UpdateAnswerButtons.answersShown(kind: message.updateKind, bookingId: message.updateBookingId, first: message.updateAction, second: message.secondAction, canAct: !message.mine)
+        let directional = message.updateKind == ChatRowCopy.inviteKind || message.updateKind == ChatRowCopy.bookingMovedKind
+        let inset: Edge.Set = directional ? (coachSide ? .leading : .trailing) : .horizontal
         VStack(spacing: 2) {
             if answers {
                 VStack(spacing: 6) {
@@ -2047,11 +2049,6 @@ struct ConversationScreen: View {
                                         firstId: "conversation.update.answer", secondId: "conversation.update.secondAnswer", tall: true, canAct: !message.mine, card: true,
                                         inviteState: message.updateInviteState, isOwnInvite: coachSide, cancelFirstName: inviteFirstName(message, viewerId: viewerId) ?? peerFirstName)
                 }
-                .padding(.top, 12)
-                .padding(.horizontal, 12)
-                .padding(.bottom, 8)
-                .background(EP.syslineCard, in: RoundedRectangle(cornerRadius: 14))
-                .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(EP.syslineBorder, lineWidth: 1) }
             } else if let link, let action = message.updateAction {
                 Button { activateUpdate(message.id, expecting: link, rendered: rendered) } label: {
                     VStack(spacing: 2) {
@@ -2086,7 +2083,17 @@ struct ConversationScreen: View {
                 }
             }
         }
-        .padding(.horizontal, 56)
+        .padding(.top, answers || directional ? 12 : 0)
+        .padding(.horizontal, answers || directional ? 12 : 0)
+        .padding(.bottom, answers || directional ? 8 : 0)
+        .frame(maxWidth: directional ? .infinity : nil)
+        .background {
+            if answers || directional {
+                RoundedRectangle(cornerRadius: 14).fill(EP.syslineCard)
+                    .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(EP.syslineBorder, lineWidth: 1) }
+            }
+        }
+        .padding(inset, 56)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .contain)
     }
@@ -2512,7 +2519,7 @@ struct ConversationScreen: View {
         var seen = Set(current.messages.map(\.id))
         var merged = current.messages
         for message in window.messages where seen.insert(message.id).inserted { merged.append(message) }
-        merged.sort { $0.createdAt < $1.createdAt }
+        merged.sort { ($0.createdAt, $0.id) < ($1.createdAt, $1.id) }
         if merged.contains(where: { $0.id == anchor }) {
             conversation = Conversation(thread: current.thread, messages: merged)
         } else {

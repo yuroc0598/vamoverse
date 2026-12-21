@@ -49,13 +49,13 @@ struct FindSessionsOnlyTests {
     @Test(.enabled(if: FindSessionsOnlyTests.appDirectory != nil)) func theSessionsTabRendersOnlyRealSessionsAndEventsAndBasesItsEmptyStateOnThem() {
         let find = Self.app("FindScreen.swift")
         for token in ["if result.hasNoSessions {", "ForEach(result.sessions) { card in", "FindNavigationRow(route: FindRoute.session(card)) { FindSessionRow(card: card) }", ".accessibilityIdentifier(\"find.session.\\(card.id)\")",
-                      "FindStateRow.empty(\"Nothing matches. Try fewer filters.\", identifier: \"find.empty\")"] {
+                      "FindStateRow.empty(\"No sessions match right now.\", identifier: \"find.empty\")"] {
             #expect(find.contains(token), "\(token)")
         }
         for token in ["result.people", "FindPersonRow", "find.person.", "FindRoute.person", "showsPeople", "result.isEmpty", "personTypeLine", "personDetailLine", "FindPersonCard", "result.sessions.filter", "result.sessions.prefix", "result.sessions.dropFirst", "providerName =="] { #expect(!find.contains(token), "\(token)") }
         #expect(find.components(separatedBy: "ForEach(result.sessions)").count - 1 == 1)
         let branch = find.components(separatedBy: "if result.hasNoSessions {").last ?? ""
-        let order = ["FindStateRow.empty(\"Nothing matches", "} else {", "ForEach(result.sessions) { card in"].compactMap { branch.range(of: $0)?.lowerBound }
+        let order = ["FindStateRow.empty(\"No sessions match right now.", "} else {", "ForEach(result.sessions) { card in"].compactMap { branch.range(of: $0)?.lowerBound }
         #expect(order.count == 3 && order == order.sorted())
         #expect(!branch.components(separatedBy: "ForEach(result.sessions)").first!.contains("ForEach"))
     }
