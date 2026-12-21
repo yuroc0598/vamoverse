@@ -345,7 +345,20 @@ struct SessionsScreen: View {
 
     @ViewBuilder
     private func offerRow(_ row: OfferedSession, past: Bool, soonest: Bool = false) -> some View {
-        NavigationLink(value: AppLink.manageSession(id: row.id)) {
+        Group {
+            if let eventId = row.eventId {
+                NavigationLink(value: AppLink.event(id: eventId)) {
+                    offerRowLabel(row, past: past, soonest: soonest)
+                }
+            } else {
+                NavigationLink(value: AppLink.manageSession(id: row.id)) {
+                    offerRowLabel(row, past: past, soonest: soonest)
+                }
+            }
+        }
+    }
+
+    private func offerRowLabel(_ row: OfferedSession, past: Bool, soonest: Bool = false) -> some View {
             HStack(alignment: .top, spacing: 8) {
                 Avatar(name: row.counterpart ?? row.title, photoUrl: nil, size: 32)
                     .accessibilityHidden(true)
@@ -363,7 +376,6 @@ struct SessionsScreen: View {
                 }
             }
             .padding(.vertical, 10)
-        }
         .accessibilityIdentifier("sessions.offer.row")
     }
 

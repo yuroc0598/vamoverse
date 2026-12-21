@@ -186,7 +186,7 @@ struct SagePaintCallerTests {
     @Test(.enabled(if: SagePaintCallerTests.present)) func theFixedHourGuttersAreWhiteCanvasWhileTodayAndLessonBlocksKeepMintTint() {
         let grid = Self.source("CalendarDayGrid.swift")
         #expect(grid.contains("        .frame(width: GridConstants.weekGutter + 6)\n        .background(epActive ? EP.white : Color.clear)"))
-        #expect(grid.contains(".background(isAvailable ? EP.white : EP.tintMint, in: shape)") && grid.contains("isToday(column) ? EP.green : EP.ink"))
+        #expect(grid.contains(".background((isAvailable || openPrivate) ? EP.white : fill, in: shape)") && grid.contains("isToday(column) ? EP.green : EP.ink"))
         let readOnly = Self.source("CalendarReadOnlyViews.swift")
         #expect(readOnly.contains("            .frame(width: ReadOnlyGrid.weekGutter)\n            .background(epActive ? EP.white : Color.clear)"))
         #expect(readOnly.contains(".background(EP.tintMint, in: shape)") && readOnly.contains("epActive && isToday ? EP.tintMint : Color.clear"))

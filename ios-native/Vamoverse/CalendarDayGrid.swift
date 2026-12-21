@@ -13,9 +13,10 @@ struct DaySnapPaging: ScrollTargetBehavior {
     var maxStart: Int
     func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
         guard columnWidth > 0 else { return }
-        let proposed = target.rect.minX / columnWidth
-        let snapped = min(max(Int(proposed.rounded()), 0), max(0, maxStart))
-        target.rect.origin.x = CGFloat(snapped) * columnWidth
+        let base = Int((context.originalTarget.rect.minX / columnWidth).rounded())
+        let proposed = Int((target.rect.minX / columnWidth).rounded())
+        let stepped = min(max(proposed, base - 1), base + 1)
+        target.rect.origin.x = CGFloat(min(max(stepped, 0), max(0, maxStart))) * columnWidth
     }
 }
 
@@ -90,6 +91,11 @@ struct GridEntryCard: View {
         return item?.state == "pending"
     }
 
+    private var openPrivate: Bool {
+        guard !isAvailable else { return false }
+        return item?.open == true && item?.offeringKind == "private"
+    }
+
     private var epTitleInk: Color { entry.cancelled ? EP.readable : ((isAvailable || isTeaching) ? EP.green : EP.ink) }
 
     private var compactHidesTime: Bool {
@@ -143,14 +149,14 @@ struct GridEntryCard: View {
         }
         .padding(.horizontal, 6).padding(.vertical, 3)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(isAvailable ? EP.white : fill, in: shape)
+        .background((isAvailable || openPrivate) ? EP.white : fill, in: shape)
         .overlay {
-            if !isAvailable {
+            if !isAvailable && !openPrivate {
                 RoundedRectangle(cornerRadius: 2).fill(item.flatMap { KindStyle.typeColor($0.kind) } ?? EP.sage).frame(width: 3).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .overlay {
-            if isAvailable {
+            if isAvailable || openPrivate {
                 shape.strokeBorder(EP.green, style: StrokeStyle(lineWidth: CalendarAvailableLook.lineWidth, dash: CalendarAvailableLook.dash.map { CGFloat($0) }))
             }
         }
@@ -455,6 +461,14 @@ struct WeekGridCanvas: View {
 
     private var gridMinutes: Int { week.windowEndMinute - week.windowStartMinute }
 
+    private func weekNowTop() -> CGFloat? {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: week.timezone) ?? TimeZone(identifier: "America/Los_Angeles")!
+        let minutes = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
+        guard minutes >= week.windowStartMinute && minutes < week.windowEndMinute else { return nil }
+        return y(minutes - week.windowStartMinute)
+    }
+
     /// First visible 3-day window: today first, clamped to the last 3 days.
     private func windowStartID() -> String {
         let dates = week.columns.map(\.id)
@@ -578,6 +592,13 @@ struct WeekGridCanvas: View {
                               focusedTarget: focusedTarget, onAvailableTap: onAvailableTap, onOpenSession: onOpenSession)
                     .frame(width: max(0, columnWidth - 3), height: max(0, height - 2), alignment: .topLeading)
                     .offset(x: 3 + columnWidth * CGFloat(weekEntry.column), y: y(weekEntry.topMinutes) + 1)
+            }
+            if isToday(column), let top = weekNowTop() {
+                Rectangle().fill(EP.sage).frame(height: 2)
+                    .offset(y: top)
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
+                    .accessibilityIdentifier("calendar.week.nowLine")
             }
         }
         .frame(width: width, height: totalHeight, alignment: .topLeading)

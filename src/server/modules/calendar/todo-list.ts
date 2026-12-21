@@ -1,5 +1,5 @@
 import { formatMoney, KIND_LABELS, type OfferingKind, PAY_METHOD_LABELS, TODO_COPY, TODO_LIST_COPY as T, TODO_THREAD_COPY } from '@/lib/format'
-import { formatDateTime, formatTime, zonedParts } from '@/lib/time'
+import { formatDateTime, formatTime } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
 import { businessNow } from '../../business-clock'
 import type { Actor } from '../users/accounts'
@@ -36,12 +36,6 @@ const first = (name: string) => name.trim().split(/\s+/)[0] || name
 const when = (at: Date, tz: string) => formatDateTime(at, tz)
 
 const shortTime = (at: Date, tz: string) => formatTime(at, tz).replace(/\u202f/g, ' ').replace(':00 ', ' ')
-
-function movedWhen(from: Date | null, to: Date, tz: string): string {
-  const day = (at: Date) => zonedParts(new Date(at), tz).date
-  if (from && day(from) === day(to)) return shortTime(to, tz)
-  return `${shortTime(to, tz)} ${new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(to))}`
-}
 
 interface TodoPerson { name: string; photoUrl: string | null }
 const person = (name: string | null | undefined, photoUrl: string | null | undefined): TodoPerson | null => (name ? { name: first(name), photoUrl: photoUrl ?? null } : null)
@@ -87,6 +81,11 @@ async function payDays(db: Db, bookingIds: string[], members: Map<string, string
     }
   }
   return days
+}
+
+function claimDate(days: Map<string, string>, bookingIds: string[], registrationIds: string[]): string | null {
+  const distinct = [...new Set([...bookingIds, ...registrationIds].flatMap((id) => (days.get(id) ? [days.get(id)!] : [])))]
+  return distinct.length === 1 ? distinct[0] : null
 }
 
 async function genericTitles(db: Db, bookingIds: string[]): Promise<Set<string>> {
@@ -175,9 +174,10 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCardX[]> {
       const movedItem = movedOneOnOne
         ? (b.self ? 'your lesson' : `${movedKid}’s lesson`)
         : (b.self ? `your ${movedWeekday} group` : `${movedKid}’s ${movedWeekday} group`)
-      const movedTo = movedOneOnOne
-        ? `${shortTime(b.startsAt, b.timezone)} ${formatDateTime(b.startsAt, b.timezone, { hour: undefined, minute: undefined })}`
-        : shortTime(b.startsAt, b.timezone)
+      const newDate = formatDateTime(b.startsAt, b.timezone, { hour: undefined, minute: undefined })
+      const newTime = shortTime(b.startsAt, b.timezone)
+      const oldTime = b.movedFrom ? shortTime(b.movedFrom, b.timezone).replace(/ (AM|PM)$/, (m) => (newTime.endsWith(m) ? '' : m)) : null
+      const movedTo = oldTime ? `${oldTime} → ${newTime} ${newDate}` : `${newTime} ${newDate}`
       const movedWhose = b.self ? TODO_THREAD_COPY.your : T.kids.replace('{kid}', movedKid)
       // The card names exactly what the latest revision touched: time delta
       // and/or new court — never a stale dimension.
@@ -191,7 +191,7 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCardX[]> {
           ? T.movedCourt.replace('{coach}', first(b.coach)).replace('{item}', movedItem).replace('{court}', place)
           : T.moved.replace('{coach}', first(b.coach)).replace('{whose}', b.self ? T.my : b.playerName ? T.kids.replace('{kid}', first(b.playerName)) : T.theirs).replace('{item}', movedItem).replace('{when}', movedTo)
       cards.push({ id: `move:${b.id}`, kind: 'move_ok', badge: true, path, person: person(b.coach, b.coachPhoto),
-        r6: { title: (movedOneOnOne ? TODO_THREAD_COPY.moved : TODO_THREAD_COPY.movedGroup).replace('{whose}', movedWhose), context: `${b.title} · ${courtTouched && timeTouched && b.movedFrom ? `${movedWhen(b.movedFrom, b.startsAt, b.timezone)} · ${place}` : courtTouched ? place : movedWhen(b.movedFrom, b.startsAt, b.timezone)}` },
+        r6: { title: (movedOneOnOne ? TODO_THREAD_COPY.moved : TODO_THREAD_COPY.movedGroup).replace('{whose}', movedWhose), context: `${b.title} · ${courtTouched && timeTouched && b.movedFrom ? `${movedTo} · ${place}` : courtTouched ? place : movedTo}` },
         text: movedText,
         actions: [run('ok', T.ok, 'bookings.moveAnswer', { bookingId: b.id, answer: 'ok' }), open('cant', T.cantGo, path, 'secondary')] })
     }
@@ -235,7 +235,7 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCardX[]> {
     const what = payWhat(item, solo.get(key), generic.has(item.bookingId ?? ''))
     const head = fill(base, { coach, fee: item.feeKind === 'no_show' ? T.noShowFee : T.lateFee, amount: item.amountText, what: day ? fill(T.payOn, { what, date: day }) : what })
     cards.push({ id: `pay:${item.bookingId ?? item.registrationId}`, kind: 'pay', badge: true, path: item.link,
-      r6: { title: TODO_THREAD_COPY.pay.replace('{what}', what), context: [coach ? first(coach) : null, `${item.amountText} due`, item.cardFailed ? T.cardFailed : null].filter(Boolean).join(' · ') },
+      r6: { title: TODO_THREAD_COPY.pay.replace('{what}', what), context: [coach ? first(coach) : null, `${item.amountText} due`, day, item.cardFailed ? T.cardFailed : null].filter(Boolean).join(' · ') },
       text: head, person: person(item.coachName, photos.get(item.bookingId ?? item.registrationId ?? '')),
       detail: [item.cardFailed ? T.cardFailed : null, item.note].filter(Boolean).join(' · ') || null,
       actions: [cash ? open('open', T.open, item.link) : open('pay', T.payAmount.replace('{amount}', item.amountText), item.link)] })
@@ -247,6 +247,8 @@ async function coachCards(db: Db, actor: Actor, providerId: string, at?: Date | 
   const cards: TodoCardX[] = []
   const checks = await openClaimChecks(db, providerId)
   const claims = (await readClaims(db, providerId))?.rows ?? []
+  const claimDays = await payDays(db, claims.flatMap((c) => c.bookingIds),
+    new Map(claims.flatMap((c) => c.registrationIds).map((id) => [id, [id]] as [string, string[]])))
   const payerPhoto = await payerPhotos(db, providerId,
     [...checks.flatMap((c) => (c.bookingId ? [c.bookingId] : [])), ...claims.flatMap((c) => c.bookingIds)],
     [...checks.flatMap((c) => (c.registrationId ? [c.registrationId] : [])), ...claims.flatMap((c) => c.registrationIds)])
@@ -266,8 +268,10 @@ async function coachCards(db: Db, actor: Actor, providerId: string, at?: Date | 
       : false
     const text = TODO_COPY.claimAsk.replace('{payer}', c.payerLabel).replace('{amount}', formatMoney(c.amountCents)).replace('{method}', PAY_METHOD_LABELS[c.sentMethod as 'venmo'] ?? c.sentMethod)
       .replace('{whose}', c.payerIsPlayer ? '' : `${first(c.playerName)}’s `).replace('{title}', c.title.split(' · ')[0])
-    cards.push({ id: `claim:${c.orderId ?? c.bookingId ?? c.registrationId}`, kind: 'claim', badge: true, path: '/money', text,
-      r6: { title: TODO_THREAD_COPY.claim.replace('{payer}', first(c.payerLabel)).replace('{amount}', formatMoney(c.amountCents)).replace('{method}', PAY_METHOD_LABELS[c.sentMethod as 'venmo'] ?? c.sentMethod), context: `${c.payerIsPlayer ? '' : `${first(c.playerName)}’s `}${c.title.split(' · ')[0]}`, pending: reminded ? TODO_THREAD_COPY.pendingReminder.replace('{name}', first(c.payerLabel)) : null }, person: person(c.payerLabel, payerPhotoOf(payerPhoto, [...c.bookingIds, ...c.registrationIds])),
+    const lessonDate = claimDate(claimDays, c.bookingIds, c.registrationIds)
+    const datedText = lessonDate ? text.replace(/\.$/, ` on ${lessonDate}.`) : text
+    cards.push({ id: `claim:${c.orderId ?? c.bookingId ?? c.registrationId}`, kind: 'claim', badge: true, path: '/money', text: datedText,
+      r6: { title: TODO_THREAD_COPY.claim.replace('{payer}', first(c.payerLabel)).replace('{amount}', formatMoney(c.amountCents)).replace('{method}', PAY_METHOD_LABELS[c.sentMethod as 'venmo'] ?? c.sentMethod), context: `${c.payerIsPlayer ? '' : `${first(c.playerName)}’s `}${c.title.split(' · ')[0]}${lessonDate ? ` · ${lessonDate}` : ''}`, pending: reminded ? TODO_THREAD_COPY.pendingReminder.replace('{name}', first(c.payerLabel)) : null }, person: person(c.payerLabel, payerPhotoOf(payerPhoto, [...c.bookingIds, ...c.registrationIds])),
       actions: [run('yes', T.gotIt, `${target.cmd}.markPaid`, { ...target.input, method: c.markPaidMethod }), ...(remind ? [run('remind', T.remind, 'money.remind', remind.input, 'secondary')] : [])] })
   }
   const futureWhere = at === undefined ? `s.starts_at > now()` : `s.starts_at > COALESCE($2::timestamptz, now())`

@@ -34,7 +34,7 @@ public enum DirectActionCopy {
 
     public static func message(_ action: DirectAction, name: String, role: DirectRole) -> String? {
         switch (action, role) {
-        case (.block, _): "Messages from this account will be blocked."
+        case (.block, _): "Neither of you can message, book or invite the other. Payments for upcoming confirmed lessons may go into review. Unblocking in Chat settings won't end a review."
         case (.report, _): "We’ll take a look."
         case (.unblock, _): "You’ll be able to message, book and invite each other again."
         }

@@ -408,7 +408,7 @@ private struct CoachMyPageEdit: View {
         ForEach(Array(offerings.enumerated()), id: \.element.id) { index, offering in
             if index > 0 { Divider().padding(.leading, 14) }
             let hidden = hiddenOfferingIds.contains(offering.id)
-            MyPageEditRow(title: "\(offering.title) · \(VamoFormat.money(offering.priceCents))", sub: nil,
+            MyPageEditRow(title: editLessonTitle(offering), sub: nil,
                 onEdit: { navigator.open(.lessons(), isProvider: true) },
                 onRemove: { Task { await setOfferingHidden(offering, hidden: !hidden, reload: reload) } },
                 removeLabel: hidden ? MyPageEditCopy.show : MyPageEditCopy.remove,
@@ -430,6 +430,11 @@ private struct CoachMyPageEdit: View {
                 .padding(.vertical, 10)
         }
         .accessibilityIdentifier("mypageEdit.addLesson")
+    }
+
+    private func editLessonTitle(_ offering: Offering) -> String {
+        guard offering.kind == "private" else { return "\(offering.title) · \(VamoFormat.money(offering.priceCents))" }
+        return "Private \(offering.durationMinutes) min · \(VamoFormat.money(offering.priceCents))"
     }
 
     @MainActor
@@ -658,7 +663,7 @@ private struct PlayerMyPageEdit: View {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     if isPlayer {
-                                        Text(memberHandle(account: account)).font(.caption).foregroundStyle(CalendarMutedStyle())
+                                        Text(MyPageEditCopy.ratingAreaTitle).font(.caption).foregroundStyle(CalendarMutedStyle())
                                     }
                                     Text(roleLine).font(.subheadline.weight(.medium)).foregroundStyle(CalendarInkStyle())
                                 }

@@ -284,7 +284,6 @@ struct PackPaySheet: View {
 
     private func signupSentYes() async {
         guard let pending = pendingSignup, let method else { return }
-        pendingSignup = nil
         busy = true
         defer { busy = false }
         do throws(APIError) {
@@ -295,7 +294,13 @@ struct PackPaySheet: View {
                     _ = try await session.api.run(.eventsMarkSent, EventMarkSentInput(registrationId: registration.id, token: nil, method: method))
                 }
             }
-            await success(SentConfirmCopy.signupSignedTold(player: pending.registrations.first?.playerName ?? "", coachFirst: quote?.payeeFirst ?? "", amount: VamoFormat.money(chosen?.priceCents ?? quote?.amountCents ?? 0)))
+            pendingSignup = nil
+            if let signup = onSignup {
+                dismiss()
+                signup(pending)
+            } else {
+                await success(SentConfirmCopy.signupSignedTold(player: pending.registrations.first?.playerName ?? "", coachFirst: quote?.payeeFirst ?? "", amount: VamoFormat.money(chosen?.priceCents ?? quote?.amountCents ?? 0)))
+            }
         } catch {
             session.handle(error)
             toasts.error(error)
@@ -305,7 +310,12 @@ struct PackPaySheet: View {
     private func signupSentNotYet() async {
         guard let pending = pendingSignup else { return }
         pendingSignup = nil
-        await success(pending.message ?? SentConfirmCopy.signupSigned(player: pending.registrations.first?.playerName ?? ""))
+        if let signup = onSignup {
+            dismiss()
+            signup(pending)
+        } else {
+            await success(pending.message ?? SentConfirmCopy.signupSigned(player: pending.registrations.first?.playerName ?? ""))
+        }
     }
 
     private func payConfirmed(method: PayMethod) async {
@@ -346,15 +356,15 @@ struct PackPaySheet: View {
             case .signup(let pay):
                 let base = pay.input
                 let result = try await session.api.run(.eventsRegister, RegisterInput(eventId: base.eventId, requestId: base.requestId, method: method, photoConsent: base.photoConsent, waiver: base.waiver, entries: base.entries))
-                if let signup = onSignup {
+                if signupNeedsSentConfirm {
+                    pendingSignup = result
+                    confirmingSent = true
+                } else if let signup = onSignup {
                     dismiss()
                     signup(result)
                 } else if let url = result.checkoutUrl {
                     dismiss()
                     checkout(url)
-                } else if signupNeedsSentConfirm {
-                    pendingSignup = result
-                    confirmingSent = true
                 } else {
                     dismiss()
                     await success(PackPay.doneMessage(method: method, coachFirst: quote?.payeeFirst ?? "", amountCents: chosen?.priceCents ?? quote?.amountCents ?? 0, serverMessage: result.message))

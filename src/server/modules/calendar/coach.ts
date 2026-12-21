@@ -26,6 +26,7 @@ export interface CalendarItem {
   id: string
   kind: CalendarKind
   kindLabel: string
+  offeringKind?: OfferingKind | null
   title: string
   startsAt: Date
   endsAt: Date
@@ -192,7 +193,7 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
       date: zonedParts(new Date(s.startsAt), timeZone).date, side: 'teach', state: cancelled ? 'cancelled' : s.confirmed > 0 ? 'confirmed' : s.seats > 0 || s.invitedSeats > 0 ? 'pending' : 'unbooked',
       counted: !cancelled && s.confirmed > 0, pending: !cancelled && (s.seats > 0 || s.invitedSeats > 0) && s.confirmed === 0, eventId: null, eventTitle: null, offeringKind: s.kind, offeringId: s.offeringId, weekly: s.weekly, slots: s.slots,
       item: {
-        id: `session:${s.id}`, kind, kindLabel: CALENDAR_KIND_LABELS[kind], title: s.title, startsAt: s.startsAt, endsAt: s.endsAt,
+        id: `session:${s.id}`, kind, kindLabel: CALENDAR_KIND_LABELS[kind], ...(open && s.kind === 'private' ? { offeringKind: s.kind } : {}), title: s.title, startsAt: s.startsAt, endsAt: s.endsAt,
         timeText: timeRangeText(s.startsAt, s.endsAt, timeZone), place: s.place,
         who: named ? (s.names ?? (s.lateNames ? COACH_CALENDAR_COPY.cancelledLateBy.replace('{name}', s.lateNames) : s.cancelledNames ? COACH_CALENDAR_COPY.cancelledBy.replace('{name}', s.cancelledNames) : COACH_CALENDAR_COPY.noOneBooked)) : `${s.seats} of ${Math.max(s.seats, s.capacity)}`,
         dayText: null, notPaid: cancelled ? null : notPaidText(unpaid.sessions.get(s.id)),
@@ -222,7 +223,7 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
       date: zonedParts(new Date(d.startsAt), timeZone).date, side: 'teach', state: d.cancelled ? 'cancelled' : d.signedUp > 0 ? 'confirmed' : 'unbooked',
       counted: !d.cancelled && d.signedUp > 0, pending: false, eventId: d.eventId, eventTitle: d.title, offeringKind: null, offeringId: null, weekly: false, slots: false,
       item: {
-        id: `eventday:${d.id}`, kind, kindLabel: CALENDAR_KIND_LABELS[kind], title: d.title, startsAt: d.startsAt, endsAt: d.endsAt,
+        id: `eventday:${d.id}`, kind, kindLabel: CALENDAR_KIND_LABELS[kind], offeringKind: null, title: d.title, startsAt: d.startsAt, endsAt: d.endsAt,
         timeText: timeRangeText(d.startsAt, d.endsAt, timeZone), place: d.place,
         who: d.capacity ? `${d.signedUp} of ${Math.max(d.signedUp, d.capacity)}` : `${d.signedUp} signed up`,
         dayText: !d.cancelled && d.dayCount > 1 ? `Day ${d.dayNumber} of ${d.dayCount}` : null,
@@ -254,7 +255,7 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
       date: zonedParts(new Date(b.startsAt), timeZone).date, side: b.self ? 'play' : b.guardian ? 'family' : 'other', state: b.cancelled ? 'cancelled' : 'confirmed',
       counted: false, pending: false, eventId: null, eventTitle: null, offeringKind: null, offeringId: null, weekly: false, slots: false,
       item: {
-        id: `${b.kind}:${b.id}`, kind: 'booking', kindLabel: CALENDAR_KIND_LABELS.booking, title: `${b.title} · ${b.coach}`, startsAt: b.startsAt, endsAt: b.endsAt,
+        id: `${b.kind}:${b.id}`, kind: 'booking', kindLabel: CALENDAR_KIND_LABELS.booking, offeringKind: null, title: `${b.title} · ${b.coach}`, startsAt: b.startsAt, endsAt: b.endsAt,
         timeText: timeRangeText(b.startsAt, b.endsAt, timeZone), place: b.place, who: b.player, dayText: null, notPaid: null, payTag: null, photoUrl: null, alerts: [], open: false, cancelled: b.cancelled,
         statusLabel: b.cancelled ? COACH_CALENDAR_COPY.cancelled : null,
         link: { sessionId: null, eventId: null, dayId: null, bookingId: b.kind === 'booking' ? b.id : null, registrationId },

@@ -60,7 +60,8 @@ public enum ChatList {
     public static func preview(_ thread: MessageThread) -> String {
         guard isKnownKind(thread.kind) else { return "" }
         guard let last = thread.lastMessage else { return "No messages yet" }
-        return thread.lastMessageMine ? mePrefix + last : last
+        let resolved = MentionText.plain(body: last, spans: thread.mentionSpans)
+        return thread.lastMessageMine ? mePrefix + resolved : resolved
     }
 
     public static func emptyText(searching: Bool) -> String { searching ? "No matches." : "No chats yet." }
@@ -381,7 +382,7 @@ extension MessageThread {
     func with(unread: Int? = nil, muted: Bool? = nil, swipeLeft: String? = nil) -> MessageThread {
         MessageThread(id: id, kind: kind, title: title, username: username, photoUrl: photoUrl, subtitle: subtitle, providerId: providerId, mode: mode,
                       muted: muted ?? self.muted, past: past, lastMessageAt: lastMessageAt, lastMessage: lastMessage, unread: unread ?? self.unread,
-                      swipeLeft: swipeLeft ?? self.swipeLeft, lastMessageMine: lastMessageMine, photoTiles: photoTiles, eventDates: eventDates, sessionId: sessionId, offeringId: offeringId,
+                      swipeLeft: swipeLeft ?? self.swipeLeft, lastMessageMine: lastMessageMine, mentionSpans: mentionSpans, photoTiles: photoTiles, eventDates: eventDates, sessionId: sessionId, offeringId: offeringId,
                       sessionStartsAt: sessionStartsAt, sessionEndsAt: sessionEndsAt, sessionTimezone: sessionTimezone)
     }
 }

@@ -51,6 +51,7 @@ public struct CalendarItem: Decodable, Sendable, Equatable, Hashable, Identifiab
     public let id: String
     public let kind: String
     public let kindLabel: String
+    public var offeringKind: String? = nil
     public let title: String
     public let startsAt: Date
     public let endsAt: Date

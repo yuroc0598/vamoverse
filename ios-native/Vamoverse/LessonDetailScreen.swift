@@ -498,7 +498,7 @@ struct LessonHistoryRowView: View {
         }
         .frame(minHeight: 44)
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("calendar.gridWho")
+        .accessibilityIdentifier("calendar.gridWho.history")
     }
 }
 

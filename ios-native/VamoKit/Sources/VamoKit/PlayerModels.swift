@@ -239,6 +239,7 @@ public struct BookingDetail: Decodable, Sendable, Equatable {
     public let pendingPayment: Bool
     public let refundedCents: Int
     public let paidCents: Int
+    public let paidFeeCents: Int?
     public let balanceDueCents: Int?
     public let canPayBalance: Bool?
     public let payByCard: PayByCard?
@@ -403,6 +404,7 @@ public struct MessageThread: Decodable, Sendable, Equatable, Identifiable {
     public let lastMessageAt: Date?
     public let lastMessage: String?
     public let lastMessageMine: Bool
+    public let mentionSpans: [MentionSpan]?
     public let photoTiles: [ThreadPhotoTile]
     public let unread: Int
     public let swipeLeft: String?
@@ -421,7 +423,7 @@ public struct MessageThread: Decodable, Sendable, Equatable, Identifiable {
 
     public init(id: String, kind: String, title: String, username: String? = nil, photoUrl: String? = nil, subtitle: String? = nil,
                 providerId: String? = nil, mode: String? = nil, muted: Bool = false, past: Bool = false, lastMessageAt: Date? = nil,
-                lastMessage: String? = nil, unread: Int = 0, swipeLeft: String? = nil, lastMessageMine: Bool = false, photoTiles: [ThreadPhotoTile] = [],
+                lastMessage: String? = nil, unread: Int = 0, swipeLeft: String? = nil, lastMessageMine: Bool = false, mentionSpans: [MentionSpan]? = nil, photoTiles: [ThreadPhotoTile] = [],
                 eventDates: ThreadEventDates? = nil, needsAction: Bool = false, sessionId: String? = nil, offeringId: String? = nil,
                 sessionStartsAt: Date? = nil, sessionEndsAt: Date? = nil, sessionTimezone: String? = nil,
                 nextOccurrenceSessionId: String? = nil, viewerBookingId: String? = nil, viewerRegistrationId: String? = nil,
@@ -429,7 +431,7 @@ public struct MessageThread: Decodable, Sendable, Equatable, Identifiable {
         self.id = id; self.kind = kind; self.title = title; self.username = username; self.photoUrl = photoUrl; self.subtitle = subtitle
         self.providerId = providerId; self.mode = mode; self.muted = muted; self.past = past; self.lastMessageAt = lastMessageAt
         self.lastMessage = lastMessage; self.unread = unread; self.swipeLeft = swipeLeft
-        self.lastMessageMine = lastMessageMine; self.photoTiles = photoTiles; self.eventDates = eventDates; self.needsAction = needsAction
+        self.lastMessageMine = lastMessageMine; self.mentionSpans = MentionText.validated(mentionSpans, in: lastMessage ?? ""); self.photoTiles = photoTiles; self.eventDates = eventDates; self.needsAction = needsAction
         self.sessionId = sessionId; self.offeringId = offeringId
         self.sessionStartsAt = sessionStartsAt; self.sessionEndsAt = sessionEndsAt; self.sessionTimezone = sessionTimezone
         self.nextOccurrenceSessionId = nextOccurrenceSessionId; self.viewerBookingId = viewerBookingId
@@ -437,7 +439,7 @@ public struct MessageThread: Decodable, Sendable, Equatable, Identifiable {
     }
 
     private enum Keys: String, CodingKey {
-        case id, kind, title, username, photoUrl, subtitle, providerId, mode, muted, past, lastMessageAt, lastMessage, lastMessageMine, photoTiles, unread, swipeLeft, eventDates, needsAction, sessionId, offeringId, sessionStartsAt, sessionEndsAt, sessionTimezone, nextOccurrenceSessionId, viewerBookingId, viewerRegistrationId, pairBlocked, people
+        case id, kind, title, username, photoUrl, subtitle, providerId, mode, muted, past, lastMessageAt, lastMessage, lastMessageMine, mentionSpans, photoTiles, unread, swipeLeft, eventDates, needsAction, sessionId, offeringId, sessionStartsAt, sessionEndsAt, sessionTimezone, nextOccurrenceSessionId, viewerBookingId, viewerRegistrationId, pairBlocked, people
     }
 
     public init(from decoder: Decoder) throws {
@@ -450,6 +452,7 @@ public struct MessageThread: Decodable, Sendable, Equatable, Identifiable {
                   lastMessage: try c.decodeIfPresent(String.self, forKey: .lastMessage), unread: try c.decodeIfPresent(Int.self, forKey: .unread) ?? 0,
                   swipeLeft: try? c.decodeIfPresent(String.self, forKey: .swipeLeft),
                   lastMessageMine: try c.decodeIfPresent(Bool.self, forKey: .lastMessageMine) ?? false,
+                  mentionSpans: try c.decodeIfPresent([MentionSpan].self, forKey: .mentionSpans),
                   photoTiles: try c.decodeIfPresent([ThreadPhotoTile].self, forKey: .photoTiles) ?? [],
                   eventDates: try? c.decodeIfPresent(ThreadEventDates.self, forKey: .eventDates),
                   needsAction: try c.decodeIfPresent(Bool.self, forKey: .needsAction) ?? false,
@@ -487,12 +490,14 @@ public struct Conversation: Decodable, Sendable, Equatable {
         public let viewerRegistrationId: String?
         public let pairBlocked: Bool?
         public let needsAction: Bool?
+        public let offeringId: String?
+        public let eventId: String?
         public let people: [ThreadPerson]
         public let dates: [ThreadDate]
         public let pins: [ThreadPin]
         public var displayTitle: String { kind == "offering" ? "👥 \(title)" : title }
 
-        public init(id: String, title: String, kind: String, subtitle: String? = nil, muted: Bool? = nil, coach: Bool? = nil, cantSend: String? = nil, peer: ChatPeer? = nil, notify: NotifySetting? = nil, canBlock: Bool? = nil, iBlocked: Bool? = nil, mode: String? = nil, username: String? = nil, admin: Bool? = nil, nextOccurrenceSessionId: String? = nil, viewerBookingId: String? = nil, viewerRegistrationId: String? = nil, pairBlocked: Bool? = nil, needsAction: Bool? = nil, people: [ThreadPerson] = [], dates: [ThreadDate] = [], pins: [ThreadPin] = []) {
+        public init(id: String, title: String, kind: String, subtitle: String? = nil, muted: Bool? = nil, coach: Bool? = nil, cantSend: String? = nil, peer: ChatPeer? = nil, notify: NotifySetting? = nil, canBlock: Bool? = nil, iBlocked: Bool? = nil, mode: String? = nil, username: String? = nil, admin: Bool? = nil, nextOccurrenceSessionId: String? = nil, viewerBookingId: String? = nil, viewerRegistrationId: String? = nil, pairBlocked: Bool? = nil, needsAction: Bool? = nil, offeringId: String? = nil, eventId: String? = nil, people: [ThreadPerson] = [], dates: [ThreadDate] = [], pins: [ThreadPin] = []) {
             self.mode = mode
             self.admin = admin
             self.id = id; self.title = title; self.kind = kind; self.subtitle = subtitle; self.muted = muted; self.coach = coach; self.cantSend = cantSend; self.peer = peer; self.notify = notify; self.canBlock = canBlock; self.iBlocked = iBlocked; self.username = username
@@ -500,6 +505,8 @@ public struct Conversation: Decodable, Sendable, Equatable {
             self.viewerBookingId = viewerBookingId
             self.viewerRegistrationId = viewerRegistrationId
             self.needsAction = needsAction
+            self.offeringId = offeringId
+            self.eventId = eventId
             self.pairBlocked = pairBlocked
             self.people = people
             self.dates = dates
@@ -508,10 +515,10 @@ public struct Conversation: Decodable, Sendable, Equatable {
 
         public func keepingCapabilities(of known: Thread?) -> Thread {
             guard let known, known.id == id else { return self }
-            return Thread(id: id, title: title, kind: kind, subtitle: subtitle, muted: muted, coach: coach ?? known.coach, cantSend: cantSend, peer: peer ?? known.peer, notify: notify, canBlock: canBlock ?? known.canBlock, iBlocked: iBlocked ?? known.iBlocked, mode: mode, username: username, admin: admin, nextOccurrenceSessionId: nextOccurrenceSessionId ?? known.nextOccurrenceSessionId, viewerBookingId: viewerBookingId ?? known.viewerBookingId, viewerRegistrationId: viewerRegistrationId ?? known.viewerRegistrationId, pairBlocked: pairBlocked ?? known.pairBlocked, needsAction: needsAction ?? known.needsAction, people: people.isEmpty ? known.people : people, dates: dates.isEmpty ? known.dates : dates, pins: pins.isEmpty ? known.pins : pins)
+            return Thread(id: id, title: title, kind: kind, subtitle: subtitle, muted: muted, coach: coach ?? known.coach, cantSend: cantSend, peer: peer ?? known.peer, notify: notify, canBlock: canBlock ?? known.canBlock, iBlocked: iBlocked ?? known.iBlocked, mode: mode, username: username, admin: admin, nextOccurrenceSessionId: nextOccurrenceSessionId ?? known.nextOccurrenceSessionId, viewerBookingId: viewerBookingId ?? known.viewerBookingId, viewerRegistrationId: viewerRegistrationId ?? known.viewerRegistrationId, pairBlocked: pairBlocked ?? known.pairBlocked, needsAction: needsAction ?? known.needsAction, offeringId: offeringId ?? known.offeringId, eventId: eventId ?? known.eventId, people: people.isEmpty ? known.people : people, dates: dates.isEmpty ? known.dates : dates, pins: pins.isEmpty ? known.pins : pins)
         }
 
-        private enum Keys: String, CodingKey { case id, title, kind, subtitle, muted, coach, cantSend, peer, canBlock, iBlocked, mode, username, admin, nextOccurrenceSessionId, viewerBookingId, viewerRegistrationId, pairBlocked, needsAction, people, dates, pins }
+        private enum Keys: String, CodingKey { case id, title, kind, subtitle, muted, coach, cantSend, peer, canBlock, iBlocked, mode, username, admin, nextOccurrenceSessionId, viewerBookingId, viewerRegistrationId, pairBlocked, needsAction, offeringId, eventId, people, dates, pins }
 
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: Keys.self)
@@ -532,6 +539,8 @@ public struct Conversation: Decodable, Sendable, Equatable {
             viewerRegistrationId = (try? c.decodeIfPresent(String.self, forKey: .viewerRegistrationId)) ?? nil
             pairBlocked = (try? c.decodeIfPresent(Bool.self, forKey: .pairBlocked)) ?? nil
             needsAction = (try? c.decodeIfPresent(Bool.self, forKey: .needsAction)) ?? nil
+            offeringId = (try? c.decodeIfPresent(String.self, forKey: .offeringId)) ?? nil
+            eventId = (try? c.decodeIfPresent(String.self, forKey: .eventId)) ?? nil
             people = (try? c.decodeIfPresent([ThreadPerson].self, forKey: .people)) ?? []
             dates = (try? c.decodeIfPresent([ThreadDate].self, forKey: .dates)) ?? []
             pins = (try? c.decodeIfPresent([ThreadPin].self, forKey: .pins)) ?? []

@@ -17,7 +17,7 @@ import { groupSubtitles, groupThreadPresentation, type EventDateSpan } from './s
 import { mentionSpansFor, type MentionSpan } from './mention-labels'
 import { checkMentionSpans, mentionableUsers, mentionRef, invalidMention, resolveMentionRefs } from './mentions'
 import { UPDATE_VISIBLE_SQL } from './visibility'
-import { OPEN_STATUSES } from '../bookings/status'
+import { OPEN_SQL, OPEN_STATUSES } from '../bookings/status'
 import { regDaysSql } from '../events/coverage'
 import { inviteTargets } from '../clients/invite-targets'
 import { PHOTO_USER_OK } from '../users/photo-policy'
@@ -684,6 +684,13 @@ export async function resolveUpdateButtons(db: Db, kind: ChatUpdateKind, subject
   const done = (action: UpdateButtons['action'], second: UpdateButtons['secondAction'] = secondAction): UpdateButtons => ({ action, secondAction: second })
   if (kind === 'payment_sent') {
     const [row] = await db.query<{ audience: string }>(`SELECT audience FROM messages WHERE id = $1`, [messageId])
+    if (row?.audience === 'coach' && subjectId) {
+      const [live] = await db.query<{ one: number }>(
+        `SELECT 1 AS one WHERE EXISTS (SELECT 1 FROM claim_checks cc WHERE (cc.booking_id = $1 OR cc.registration_id = $1) AND cc.answered_at IS NULL)
+          OR EXISTS (SELECT 1 FROM bookings b WHERE b.id = $1 AND b.payment_status NOT IN ('paid', 'paid_external', 'credit', 'waived', 'refunded'))`, [subjectId])
+      if (live) return { action: { label: 'Got it', path: null }, secondAction: { label: 'Remind', path: null } }
+      return done({ label: 'View payment', path: '/money' }, null)
+    }
     return row?.audience === 'coach'
       ? { action: { label: 'Got it', path: null }, secondAction: { label: 'Remind', path: null } }
       : done({ label: 'View payment', path: '/money' }, null)
@@ -702,7 +709,7 @@ export async function resolveUpdateButtons(db: Db, kind: ChatUpdateKind, subject
     const [row] = await db.query<{ audience: string }>(`SELECT audience FROM messages WHERE id = $1`, [messageId])
     if (row?.audience && row.audience !== 'coach') {
       const [b] = await db.query<{ unanswered: boolean }>(
-        `SELECT (moved_at IS NOT NULL AND move_answered_at IS NULL) AS unanswered FROM bookings WHERE id = $1`, [subjectId])
+        `SELECT (moved_at IS NOT NULL AND move_answered_at IS NULL AND status = ANY($2) AND status <> 'invited') AS unanswered FROM bookings WHERE id = $1`, [subjectId, OPEN_STATUSES])
       if (b?.unanswered) return { action: { label: 'OK', path: null }, secondAction: { label: 'Can\u2019t make it', path: null } }
     }
   }
@@ -903,7 +910,7 @@ export async function viewerThreadIds(db: Db, viewerId: string, sessionIds: stri
 // the single-thread read (one definition; item-4 edits land here once).
 const NEEDS_ACTION_LEGS_SQL = `
          (m.update_kind = 'invite' AND m.subject_type = 'booking' AND $1 <> pr.user_id AND EXISTS (SELECT 1 FROM bookings b WHERE b.id = m.subject_id AND b.status = 'invited' AND b.booked_by_user_id = $1))
-         OR (m.update_kind = 'booking_moved' AND m.subject_type = 'booking' AND EXISTS (SELECT 1 FROM bookings b WHERE b.id = m.subject_id AND b.moved_at IS NOT NULL AND b.move_answered_at IS NULL AND b.booked_by_user_id = $1))
+         OR (m.update_kind = 'booking_moved' AND m.subject_type = 'booking' AND EXISTS (SELECT 1 FROM bookings b WHERE b.id = m.subject_id AND b.moved_at IS NOT NULL AND b.move_answered_at IS NULL AND b.status IN ${OPEN_SQL} AND b.status <> 'invited' AND b.booked_by_user_id = $1))
          OR (m.update_kind = 'payment_remind' AND m.subject_type = 'booking' AND EXISTS (SELECT 1 FROM bookings b WHERE b.id = m.subject_id AND b.status IN ('held','confirmed','invited') AND b.payment_status NOT IN ('paid','paid_external','credit','waived','refunded') AND b.booked_by_user_id = $1))
          OR (m.update_kind = 'payment_remind' AND m.subject_type = 'registration' AND EXISTS (SELECT 1 FROM event_registrations r WHERE r.id = m.subject_id AND r.status IN ('held','confirmed') AND r.payment_status NOT IN ('paid','paid_external','credit','waived','refunded') AND r.booked_by_user_id = $1))
          OR (m.update_kind = 'payment_sent' AND $1 = pr.user_id AND EXISTS (SELECT 1 FROM claim_checks cc WHERE (cc.booking_id = m.subject_id OR cc.registration_id = m.subject_id) AND cc.answered_at IS NULL))
@@ -1456,8 +1463,17 @@ async function datesForThread(db: Db, userId: string, convo: { id: string; offer
        FROM sessions s JOIN offerings o ON o.id = s.offering_id
        WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.starts_at > $2::timestamptz
        ORDER BY s.starts_at, s.id`, [convo.offeringId, now])
-    const previews = await threadPreviews(db, userId, rows.map((r) => r.threadId))
-    for (const r of rows) if (!removed.has(r.date)) out.push({ date: r.date, startsAt: r.startsAt.toISOString(), endsAt: r.endsAt.toISOString(), timezone: r.timezone, preview: r.threadId ? previews.get(r.threadId) ?? null : null, sessionId: r.sessionId, dayId: null, threadId: r.threadId })
+    const dateIds = [...new Set(rows.map((r) => r.threadId).filter((x): x is string => x !== null))]
+    const memberOf = dateIds.length ? new Set((await db.query<{ id: string }>(
+      `SELECT conversation_id AS id FROM conversation_members WHERE conversation_id = ANY($1::text[]) AND user_id = $2 AND left_at IS NULL`,
+      [dateIds, userId])).map((r) => r.id)) : new Set<string>()
+    const gated = (threadId: string | null) => (threadId && memberOf.has(threadId) ? threadId : null)
+    const previews = await threadPreviews(db, userId, rows.map((r) => gated(r.threadId)))
+    for (const r of rows) {
+      if (removed.has(r.date)) continue
+      const link = gated(r.threadId)
+      out.push({ date: r.date, startsAt: r.startsAt.toISOString(), endsAt: r.endsAt.toISOString(), timezone: r.timezone, preview: link ? previews.get(link) ?? null : null, sessionId: r.sessionId, dayId: null, threadId: link })
+    }
   } else if (convo.eventId) {
     const rows = await db.query<{ date: string; startsAt: Date; endsAt: Date; timezone: string; dayId: string }>(
       `SELECT (d.starts_at AT TIME ZONE e.timezone)::date::text AS date, d.starts_at AS "startsAt", d.ends_at AS "endsAt", e.timezone, d.id AS "dayId"

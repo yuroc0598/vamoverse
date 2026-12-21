@@ -38,7 +38,7 @@ struct LearnerHistoryTests {
 
     @Test(.enabled(if: !LearnerHistoryTests.source("LessonDetailScreen.swift").isEmpty)) func theHistoryRowKeepsItsWhoIdentifierOnTheTintedIcon() {
         let lesson = Self.source("LessonDetailScreen.swift")
-        #expect(lesson.contains(".accessibilityIdentifier(\"calendar.gridWho\")"), "R11: the who id survives the avatar-to-icon change")
+        #expect(lesson.contains(".accessibilityIdentifier(\"calendar.gridWho.history\")"), "R11: the history row carries its own per-screen who id")
     }
 
     @Test(.enabled(if: !LearnerHistoryTests.source("MyPageScreen.swift").isEmpty)) func thePlayerPageAndTheGuardianChildPaneMountOnlyTheirOwnHistory() {

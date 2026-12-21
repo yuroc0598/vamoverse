@@ -505,7 +505,7 @@ export async function offeredSessions(db: Db, providerId: string, scope: 'upcomi
     `SELECT s.id, s.offering_id AS "offeringId", o.title, o.kind, s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone, s.status
      FROM sessions s JOIN offerings o ON o.id = s.offering_id
      WHERE s.provider_id = $1
-       AND ${scope === 'upcoming' ? `s.ends_at > $2::timestamptz` : `s.ends_at <= $2::timestamptz`}
+       AND ${scope === 'upcoming' ? `s.ends_at > $2::timestamptz AND s.status <> 'cancelled'` : `s.ends_at <= $2::timestamptz`}
      ORDER BY s.starts_at ${scope === 'upcoming' ? 'ASC' : 'DESC'}, s.id ${scope === 'upcoming' ? 'ASC' : 'DESC'} LIMIT 100`, [providerId, now])
   const totals = await sessionTotals(db, providerId, rows.map((r) => r.id))
   const owed = await sessionOwed(db, providerId, rows.map((r) => r.id))

@@ -90,7 +90,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
         {detail.shareText && <p className="mt-2 text-sm text-muted-foreground">{detail.shareText}</p>}
         {detail.paidCents > 0 && booking.paymentStatus !== 'credit' && (
           <p className="mt-4 text-sm text-muted-foreground">
-            {PAY_COPY.paidLine.replace('{amount}', formatMoney(detail.paidCents))}{detail.refundedCents > 0 && ` · ${PAY_COPY.refundedLine.replace('{amount}', formatMoney(detail.refundedCents))}`}
+            {PAY_COPY.paidLine.replace('{amount}', formatMoney(detail.paidCents))}{detail.refundedCents > 0 && ` · ${PAY_COPY.refundedLine.replace('{amount}', formatMoney(detail.refundedCents))}`}{detail.paidFeeCents > 0 && ` · ${PAY_COPY.feeLine.replace('{fee}', formatMoney(detail.paidFeeCents))}`}
           </p>
         )}
         {booking.paymentStatus === 'paid_external' && <p className="mt-4 text-sm text-muted-foreground">{paymentLabel(booking.paymentStatus, booking.payMethod)}</p>}

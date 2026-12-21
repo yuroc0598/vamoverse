@@ -73,6 +73,7 @@ interface SessionCard {
   needsOk: string | null
   link: string
   startsAt: Date | null
+  booked: boolean
 }
 
 interface FindCard extends Omit<SessionCard, 'startsAt'> {
@@ -171,21 +172,21 @@ async function eventFit(db: Db, card: EventCard, player: Player | null, at?: Dat
   return fits ? 'fits' : 'no'
 }
 
-function sessionCard(s: SessionView, needsOk: boolean): SessionCard {
+function sessionCard(s: SessionView, needsOk: boolean, booked = false): SessionCard {
   const spotsLeft = Math.max(0, s.capacity - s.seatsTaken)
   return {
-    kind: 'session', sessionId: s.id, eventId: null, title: s.title, providerName: s.providerName, whenText: formatDateTime(s.startsAt, s.timezone),
+    kind: 'session', sessionId: s.id, eventId: null, title: s.title, providerName: s.providerName, whenText: formatDateTime(s.startsAt, s.timezone), booked,
     levelText: levelLimitLabel(s.levelSystem, s.levelMin, s.levelMax, s.levelTiers), kidsOnly: s.audience === 'juniors',
     spotsText: spotsLeft > 0 ? count(FIND_CARD_COPY.spotsLeft, spotsLeft) : FIND_CARD_COPY.fullWaitlist, priceText: priceText(s.priceCents),
     needsOk: needsOk ? FIND_CARD_COPY.needsOk.replace('{coach}', first(s.providerName)) : null, link: `/s/${s.id}`, startsAt: s.startsAt,
   }
 }
 
-function eventCard(e: EventCard, needsOk: boolean): SessionCard {
+function eventCard(e: EventCard, needsOk: boolean, booked = false): SessionCard {
   const host = e.hosts[0]?.name ?? ''
   const level = e.levels[0]
   return {
-    kind: e.kind === 'camp' ? 'camp' : 'tournament', sessionId: null, eventId: e.id, title: e.title, providerName: host,
+    kind: e.kind === 'camp' ? 'camp' : 'tournament', sessionId: null, eventId: e.id, title: e.title, providerName: host, booked,
     whenText: e.startDate && e.endDate ? eventDateRange(e.startDate, e.endDate) : '', levelText: level ? levelLimitLabel(level.system, level.min, level.max, level.tiers) : null,
     kidsOnly: e.audience === 'juniors', spotsText: e.spotsLeft === null ? null : e.spotsLeft > 0 ? count(FIND_CARD_COPY.spotsLeft, e.spotsLeft) : FIND_CARD_COPY.fullWaitlist,
     priceText: e.priceFromCents > 0 ? FIND_CARD_COPY.from.replace('{price}', formatMoney(e.priceFromCents)) : FIND_CARD_COPY.free,
@@ -312,12 +313,25 @@ export async function findSearch(db: Db, actor: Actor | null, input: z.output<ty
   const photoRows = shown.some((r) => r.providerId) ? await db.query<{ id: string; photoUrl: string | null }>(
     `SELECT pr.id, u.avatar_url AS "photoUrl" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE pr.id = ANY($1::text[])`, [shown.flatMap((r) => (r.providerId ? [r.providerId] : []))]) : []
   const photos = new Map(photoRows.map((p) => [p.id, p.photoUrl]))
+  const bookedSessions = new Set<string>()
+  const bookedEvents = new Set<string>()
+  if (actor) {
+    const fam = await db.query<{ id: string }>(`SELECT id FROM players WHERE user_id = $1 OR guardian_user_id = $1`, [actor.userId])
+    const famIds = fam.map((pl) => pl.id)
+    if (famIds.length) {
+      const sIds = [...new Set(shown.map((r) => r.card.sessionId).filter((id): id is string => Boolean(id)))]
+      const eIds = [...new Set(shown.map((r) => r.card.eventId).filter((id): id is string => Boolean(id)))]
+      if (sIds.length) (await db.query<{ id: string }>(`SELECT DISTINCT session_id AS id FROM bookings WHERE session_id = ANY($1) AND player_id = ANY($2) AND status = 'confirmed'`, [sIds, famIds])).forEach((r) => bookedSessions.add(r.id))
+      if (eIds.length) (await db.query<{ id: string }>(`SELECT DISTINCT event_id AS id FROM event_registrations WHERE event_id = ANY($1) AND player_id = ANY($2) AND status = 'confirmed'`, [eIds, famIds])).forEach((r) => bookedEvents.add(r.id))
+    }
+  }
   const sessionCards: FindCard[] = shown.map((r) => {
     const o = r.offeringId ? offerings.get(r.offeringId) : undefined
     const weekly = Boolean(o?.weekdays?.length)
     const { startsAt, ...card } = r.card
+    const booked = r.card.sessionId ? bookedSessions.has(r.card.sessionId) : r.card.eventId ? bookedEvents.has(r.card.eventId) : false
     return {
-      ...card, lessonKind: r.lessonKind, typeText: typeText(r.kind, r.capacity, weekly, r.dayCount), providerSlug: r.hostSlug,
+      ...card, booked, lessonKind: r.lessonKind, typeText: typeText(r.kind, r.capacity, weekly, r.dayCount), providerSlug: r.hostSlug,
       providerPhotoUrl: r.providerId ? photos.get(r.providerId) ?? null : r.hostSlug ? hostInfo.get(r.hostSlug)?.photoUrl ?? null : null,
       startsAt, endsAt: r.endsAt, timezone: r.timezone, rangeText: r.rangeText, occurrenceText: startsAt ? formatOccurrence(startsAt, r.endsAt, r.timezone) : null, capacity: r.capacity, spotsLeft: r.spotsLeft, availability: r.availability,
       weekly, recurrence: weekly && o ? weeklyText(o.weekdays!, o.startTime) : null, dayCount: r.dayCount, amountCents: r.amountCents, amountIsFrom: r.amountIsFrom, target: r.target,
