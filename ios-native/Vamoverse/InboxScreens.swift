@@ -1037,7 +1037,7 @@ private struct UpdateAnswerButtons: View {
     let inviteState: String?
     let isOwnInvite: Bool
     let cancelFirstName: String?
-    var accent: Color? = nil
+    let accent: Color?
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
@@ -1051,7 +1051,7 @@ private struct UpdateAnswerButtons: View {
     @State private var filledInfo: FilledUpInfo? = nil
     @State private var filledShown = false
 
-    init(kind: String?, bookingId: String?, first: UpdateAction?, second: UpdateAction?, firstId: String, secondId: String, tall: Bool, canAct: Bool = true, card: Bool = false, inviteState: String? = nil, isOwnInvite: Bool = false, cancelFirstName: String? = nil) {
+    init(kind: String?, bookingId: String?, first: UpdateAction?, second: UpdateAction?, firstId: String, secondId: String, tall: Bool, canAct: Bool = true, card: Bool = false, inviteState: String? = nil, isOwnInvite: Bool = false, cancelFirstName: String? = nil, accent: Color? = nil) {
         self.kind = kind
         self.bookingId = bookingId
         self.first = first
@@ -1064,6 +1064,7 @@ private struct UpdateAnswerButtons: View {
         self.inviteState = inviteState
         self.isOwnInvite = isOwnInvite
         self.cancelFirstName = cancelFirstName
+        self.accent = accent
     }
 
     private var inviteWaiting: Bool { kind == ChatRowCopy.inviteKind && (inviteState == nil || inviteState == "waiting") }
@@ -2367,7 +2368,7 @@ struct ConversationScreen: View {
                     }
                     if let when = whenLine { Text(when).font(.system(size: 13)).foregroundStyle(SagePaint.secondaryText) }
                     if let place = event.event.locationName, !place.isEmpty { Text(place).font(.system(size: 13)).foregroundStyle(SagePaint.secondaryText) }
-                    if let cents = event.priceFromCents {
+                    if let cents = event.event.priceFromCents {
                         if let tint {
                             Text(VamoFormat.money(cents)).font(.system(size: 15).weight(.bold)).foregroundStyle(tint.ink)
                                 .padding(.horizontal, 12).padding(.vertical, 4)

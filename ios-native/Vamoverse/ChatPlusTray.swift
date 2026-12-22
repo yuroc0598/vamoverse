@@ -408,22 +408,6 @@ struct LocationCardView: View {
     var compact = false
 
     var body: some View {
-        Group {
-            if let view = onViewPage {
-                Button(action: view) { content }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("View page")
-                    .accessibilityIdentifier("chat.contact.viewPage")
-            } else {
-                content
-            }
-        }
-        .padding(10)
-        .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .accessibilityIdentifier("chat.contact.card")
-    }
-
-    private var content: some View {
         VStack(alignment: .leading, spacing: 6) {
             Map(position: .constant(.region(MKCoordinateRegion(
                 center: CLLocationCoordinate2D(latitude: location.lat, longitude: location.lng),
