@@ -14,7 +14,7 @@ describe('invite header button (player / parent / coach threads)', () => {
     expect(inbox).not.toContain('.accessibilityIdentifier("conversation.invite")')
     expect(inbox).not.toContain('if thread.pairBlocked != true, bookSlug(thread) == nil, !inviteCandidates(thread).isEmpty')
     expect(inbox).toContain('.accessibilityIdentifier("conversation.invitePlus")')
-    expect(inbox).toContain('Button { tray = .tiles } label: {')
+    expect(inbox).toContain('else { tray = .tiles; revealLatest() }')
     expect(tray).toContain('if canInvite {')
     expect(inbox).toContain('if thread.pairBlocked != true, let slug = bookSlug(thread)')
   })

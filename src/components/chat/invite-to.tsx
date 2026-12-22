@@ -10,7 +10,7 @@ import { INVITE_TO_SHEET_COPY as C } from '@/lib/format'
 import { runWhileLive } from '@/lib/surface-life'
 import { cn } from '@/lib/utils'
 
-export interface InviteTarget { key: string; title: string; detail: string; target: { offeringId: string } | { eventId: string } }
+export interface InviteTarget { key: string; title: string; detail: string; kind?: 'private' | 'group' | 'hitting' | 'camp' | 'tournament'; target: { offeringId: string } | { eventId: string } }
 
 export function InviteToButton({ playerIds, targets, className, tone = 'default', label = C.title }: { playerIds: string[]; targets: InviteTarget[]; className?: string; tone?: 'default' | 'emerald'; label?: string }) {
   const [open, setOpen] = useState(false)

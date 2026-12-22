@@ -34,7 +34,7 @@ struct TodoLayoutTests {
         #expect(screen.contains("openLabel(thread)\n                    openCard(thread)"), "the 12 Open label sits on white above the card")
         #expect(screen.contains(".padding(.horizontal, item.kind == \"attendance\" ? 6 : 10)"), "Everyone came renders about 115 wide and Got it 58 per frame 13 (fix-1 overshot 67 at 14); Remind is green, Decline red (frames 12/13 pixels)")
         #expect(screen.contains(".foregroundStyle(role == .destructive ? EP.red : EP.green)"), "Remind renders green (frames 12/13 pixels)")
-        #expect(screen.contains(".background(SagePaint.quietFill, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.cardRadius, style: .continuous))"), "done rows sit in a card")
+        #expect(screen.contains(".background(EP.white, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.cardRadius, style: .continuous))"), "done rows sit in individual white cards")
     }
 
     @Test(.enabled(if: TodoLayoutTests.appSources != nil)) func noRoleKeepsTheDottedCountAndTheHeadingStillComesFromTheSameActionableCount() throws {

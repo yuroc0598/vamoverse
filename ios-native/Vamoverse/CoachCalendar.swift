@@ -578,7 +578,7 @@ struct CoachCalendarScreen: View {
             case .day, .week:
                 CoachScopeHost(sides: sides, choice: $gridChoice) { projection in
                     CalendarDayGridScreen(date: tab == .week ? CalendarDates.startOfWeek(current) : (dayDate ?? today), view: tab == .week ? .week : .day,
-                                          onDate: { anchor = $0 }, onSides: { read in if read != .loading { sides = read } })
+                                          onDate: { anchor = $0 }, onDay: { dayDate = $0; stored = CalendarViewTab.day.rawValue }, onSides: { read in if read != .loading { sides = read } })
                         .id(gridIdentity)
                         .environment(\.coachScope, projection)
                 }

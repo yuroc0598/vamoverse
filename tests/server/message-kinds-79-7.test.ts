@@ -66,6 +66,8 @@ describe('79-7 message kinds: location + contact', () => {
     const coachView = (await read(coach, threadId)).find((m) => m.kind === 'contact')!
     expect(coachView.contact).toMatchObject({ playerId: samPlayer, name: 'Sam Lee', viewHref: `/people/${samPlayer}` })
     expect(coachView.contact!.username).toBeTruthy()
+    const daveView = (await read(dave, threadId)).find((m) => m.kind === 'contact')!
+    expect(daveView.contact).toMatchObject({ playerId: samPlayer, name: 'Sam Lee', viewHref: null })
   })
 
   it('junior contacts are refused server-side', async () => {

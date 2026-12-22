@@ -12,6 +12,14 @@ import type { CommandOutput } from '@/server/commands/registry'
 type Thread = CommandOutput<'todo.thread'>
 type Item = Thread['open'][number]
 
+const TODO_KIND_LABEL: Record<string, string> = {
+  invite: 'Invite', invite_series: 'Invite', event_invite: 'Invite',
+  pay: 'Payment', claim: 'Payment', claim_check: 'Payment',
+  offer: 'Booking', move_ok: 'Booking', join_request: 'Booking', waiting: 'Booking',
+  attendance: 'Attendance',
+}
+const todoKindLabel = (kind: string) => TODO_KIND_LABEL[kind] ?? 'Booking'
+
 export function TodoCircle({ done }: { done: boolean }) {
   return (
     <span role="img" aria-label={done ? C.doneLabel : C.completesWithAction}
@@ -25,13 +33,17 @@ export function TodoRow({ item, timeZone }: { item: Item; timeZone: string }) {
   const done = item.state === 'done'
   const line = done ? item.outcome : item.pending ?? item.context
   return (
-    <li id={`todo-${item.id}`} data-todo-row={item.id} data-state={item.state} className={cn(EP.row, 'flex items-start gap-3 py-2.5')}>
+    <li id={`todo-${item.id}`} data-todo-row={item.id} data-state={item.state} className="flex items-start gap-3 rounded-[15px] border border-emerald-pearl-jade-mint/30 bg-emerald-pearl-pure-white p-3">
       <TodoCircle done={done} />
       <div className="min-w-0 flex-1">
+        <div className={cn('flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide', EP.text.secondary)}>
+          <span data-todo-kind={item.kind} className="text-emerald-pearl-emerald-green">{todoKindLabel(item.kind)}</span>
+          <time dateTime={item.at} className="ml-auto whitespace-nowrap">{chatTime(item.at, timeZone)}</time>
+        </div>
         <Link href={`/messages/todo/${encodeURIComponent(item.id)}`} aria-label={item.title} data-log="todo.open" className="block min-h-11 rounded-[8px] py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-pearl-emerald-green">
           <strong title={item.title} className={cn('block truncate text-[15px] font-semibold leading-snug', EP.text.title)}>{item.title}</strong>
           <span title={line ?? ''} className={cn('block truncate text-[13px] leading-snug', EP.text.secondary)}>
-            {line}<span aria-hidden> · </span><time dateTime={item.at}>{chatTime(item.at, timeZone)}</time>
+            {line}
           </span>
         </Link>
         {done ? null : <TodoActions item={item} />}
@@ -50,7 +62,7 @@ export function TodoThreadView({ thread, timeZone }: { thread: Thread; timeZone:
         </h2>
       </header>
       {thread.open.length
-        ? <ol className="list-none">{thread.open.map((item) => <TodoRow key={item.id} item={item} timeZone={timeZone} />)}</ol>
+        ? <ol className="grid list-none gap-[13px]">{thread.open.map((item) => <TodoRow key={item.id} item={item} timeZone={timeZone} />)}</ol>
         : <p className={cn('px-1 py-6 text-[14px]', EP.text.secondary)}>{C.caughtUp}</p>}
       <section aria-label={C.done} className="border-t border-emerald-pearl-jade-mint/30">
         <button type="button" id="todo-done-toggle" aria-expanded={doneOpen} aria-controls="todo-done-list" onClick={() => setDoneOpen((v) => !v)}
@@ -60,7 +72,7 @@ export function TodoThreadView({ thread, timeZone }: { thread: Thread; timeZone:
         </button>
         <div id="todo-done-list" hidden={!doneOpen}>
           {thread.done.length
-            ? <ol className="list-none">{thread.done.map((item) => <TodoRow key={item.id} item={item} timeZone={timeZone} />)}</ol>
+            ? <ol className="grid list-none gap-[13px]">{thread.done.map((item) => <TodoRow key={item.id} item={item} timeZone={timeZone} />)}</ol>
             : <p className={cn('px-1 py-4 text-[14px]', EP.text.secondary)}>{C.noneDone}</p>}
         </div>
       </section>

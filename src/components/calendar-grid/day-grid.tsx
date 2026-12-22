@@ -13,6 +13,22 @@ export interface OverlayContext {
   height: number
 }
 
+export function shortLabel(title: string, kind: GridItem['kind']): string {
+  if (kind === 'lesson') return '1:1'
+  const t = title.trim()
+  const view = t.match(/view (\d+) events/i)
+  if (view) return `${view[1]} evt`
+  if (/cardio/i.test(t)) return 'Fit'
+  if (/little aces/i.test(t)) return 'Aces'
+  if (/junior dev/i.test(t)) return 'Jr Dev'
+  if (/advanced/i.test(t)) return 'Adv'
+  if (/doubles/i.test(t)) return 'Dbls'
+  if (/camp/i.test(t)) return 'Camp'
+  if (/match/i.test(t)) return 'Match'
+  if (/clinic/i.test(t)) return 'Clinic'
+  return t.split(/[\s·]/)[0].slice(0, 5)
+}
+
 export interface DayGridProps {
   model: DayModel
   tabStopKey?: string | null
@@ -71,9 +87,9 @@ export function DayGrid({ model, tabStopKey = null, renderSpan, overlay, range, 
           const attrs = { 'data-key': item.id, 'data-kind': item.kind, 'data-starts-at': item.startsAt, 'data-clipped': item.clipped ?? undefined, 'data-range': mode }
           const body = (
             <>
-              <b className={cn('block truncate', item.cancelled && 'line-through')}>{item.kind === 'busy' ? BUSY_LABEL : item.label}</b>
-              {mode === 'inline' && <span className={cn('block truncate', EP.text.secondary)}>{rangeLabel(frame, item.startMin, item.endMin)}</span>}
-              {mode === 'wrap' && (
+              <b className={cn('block truncate', item.cancelled && 'line-through')}>{item.kind === 'busy' ? BUSY_LABEL : bare ? shortLabel(item.title, item.kind) : item.label}</b>
+              {!bare && mode === 'inline' && <span className={cn('block truncate', EP.text.secondary)}>{rangeLabel(frame, item.startMin, item.endMin)}</span>}
+              {!bare && mode === 'wrap' && (
                 <span className={cn('block', EP.text.secondary)}>
                   <span className="whitespace-nowrap">{parts.start} –</span>{' '}<span className="whitespace-nowrap">{parts.end}</span>
                 </span>

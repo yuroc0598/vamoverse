@@ -1,5 +1,5 @@
 "use client"
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
@@ -16,8 +16,9 @@ import { call, CommandError } from '@/lib/client/api'
 import { GROUP_DETAILS_COPY as PIN_COPY, MESSAGE_COPY, THREAD_COPY as C } from '@/lib/format'
 import { pinnable, type PinPage } from '@/lib/group-pins'
 import { activeMention, editBindings, insertMention, matchMembers, mentionPayload, MENTION_MAX, type Binding, type DraftEdit, type Mentionable } from '@/lib/mentions'
-import { messageTime } from '@/lib/message-time'
-import { groupUpdates, runLabel, runSummary, type Entry } from '@/lib/update-runs'
+import { civilDay, messageTime } from '@/lib/message-time'
+import { addDays, todayIn } from '@/lib/time'
+import { groupUpdates, runSummary, type Entry } from '@/lib/update-runs'
 import { resolveTap, tapPhoto } from '@/lib/photo-tap'
 import { runWhileLive } from '@/lib/surface-life'
 import { isSessionChanged, startThreadPolling, type ThreadPollHandle } from '@/lib/thread-poll'
@@ -29,12 +30,20 @@ import type { InviteTarget } from '@/components/chat/invite-to'
 
 export interface CardLocation { lat: number; lng: number; label?: string | null; address?: string | null }
 export interface CardContact { playerId?: string | null; providerId?: string | null; name?: string | null; roleLine?: string | null; viewHref?: string | null }
-export interface Item { id: string; kind: 'text' | 'system' | 'location' | 'contact'; senderName: string; senderPhotoUrl: string | null; body: string; createdAt: string; mine: boolean; fromCoach: boolean; senderShownAs: unknown; senderProfile: unknown; updateAction?: { label: string; path: string | null } | null; update?: { kind: string; title: string; bookingId: string | null; registrationId: string | null; inviteState?: InviteState | null; card?: InviteCardData | null } | null; location?: CardLocation | null; contact?: CardContact | null; mentionSpans?: unknown; isAnnouncement?: true }
+export interface Item { id: string; kind: 'text' | 'system' | 'location' | 'contact'; senderName: string; senderPhotoUrl: string | null; body: string; createdAt: string; mine: boolean; fromCoach: boolean; senderShownAs: unknown; senderProfile: unknown; updateAction?: { label: string; path: string | null } | null; update?: { kind: string; title: string; bookingId: string | null; registrationId: string | null; inviteState?: InviteState | null; card?: InviteCardData | null; inviteKind?: string | null } | null; location?: CardLocation | null; contact?: CardContact | null; mentionSpans?: unknown; isAnnouncement?: true }
+
+const INVITE_TONE: Record<string, { label: string; fill: string; ink: string }> = {
+  private: { label: 'Private', fill: '#E7F0FB', ink: '#1F5FA8' },
+  group: { label: 'Group', fill: '#F0EAFA', ink: '#6B3FA0' },
+  hitting: { label: 'Paid hitting', fill: '#FBF1DA', ink: '#8A5A00' },
+  camp: { label: 'Camp', fill: '#DFF3F2', ink: '#0B6E73' },
+  tournament: { label: 'Tournament', fill: '#F7E8F6', ink: '#93348F' },
+}
 
 const POLL_MS = 5000
-const toItem = (m: Omit<Item, 'createdAt' | 'updateAction'> & { createdAt: Date | string; update?: { kind: string; title: string; bookingId: string | null; registrationId: string | null; inviteState?: InviteState | null; card?: InviteCardData | null; action: { label: string; path: string | null } | null } | null }): Item => ({
+const toItem = (m: Omit<Item, 'createdAt' | 'updateAction'> & { createdAt: Date | string; update?: { kind: string; title: string; bookingId: string | null; registrationId: string | null; inviteState?: InviteState | null; card?: InviteCardData | null; inviteKind?: string | null; action: { label: string; path: string | null } | null } | null }): Item => ({
   id: m.id, kind: m.kind, senderName: m.senderName, senderPhotoUrl: m.senderPhotoUrl, body: m.body, createdAt: new Date(m.createdAt).toISOString(), mine: m.mine, fromCoach: m.fromCoach,
-  senderShownAs: m.senderShownAs, senderProfile: m.senderProfile, updateAction: m.update?.action ?? null, update: m.update ? { kind: m.update.kind, title: m.update.title, bookingId: m.update.bookingId, registrationId: m.update.registrationId, inviteState: m.update.inviteState ?? null, card: m.update.card ?? null } : null, location: m.location ?? null, contact: m.contact ?? null, mentionSpans: m.mentionSpans, ...(m.isAnnouncement ? { isAnnouncement: true as const } : {}),
+  senderShownAs: m.senderShownAs, senderProfile: m.senderProfile, updateAction: m.update?.action ?? null, update: m.update ? { kind: m.update.kind, title: m.update.title, bookingId: m.update.bookingId, registrationId: m.update.registrationId, inviteState: m.update.inviteState ?? null, card: m.update.card ?? null, inviteKind: m.update.inviteKind ?? null } : null, location: m.location ?? null, contact: m.contact ?? null, mentionSpans: m.mentionSpans, ...(m.isAnnouncement ? { isAnnouncement: true as const } : {}),
 })
 
 export function Conversation({ threadId, chatBoundary, initial, initialDraft = '', group, cantSend, replyPrivately, jump = null, zone = 'UTC', coachView = false, canInvite = false, people = [], targets = [] }: {
@@ -60,6 +69,11 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
   const pins = usePins()
   const [menuFor, setMenuFor] = useState<string | null>(null)
   const [traySignal, setTraySignal] = useState(0)
+  const [trayClose, setTrayClose] = useState(0)
+  const focusComposer = () => {
+    setTrayClose((n) => n + 1)
+    requestAnimationFrame(() => bottom.current?.scrollIntoView({ block: 'nearest' }))
+  }
   const [pinning, setPinning] = useState(false)
   const hold = useRef<{ x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null)
   const poll = useRef<ThreadPollHandle | null>(null)
@@ -127,8 +141,17 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
         return
       }
     }
-    bottom.current?.scrollIntoView({ block: 'end' })
+    bottom.current?.scrollIntoView({ block: 'nearest' })
   }, [messages.length, jump])
+
+  useEffect(() => {
+    const viewport = window.visualViewport
+    const reveal = () => {
+      if (document.activeElement === composer.current) bottom.current?.scrollIntoView({ block: 'nearest' })
+    }
+    viewport?.addEventListener('resize', reveal)
+    return () => viewport?.removeEventListener('resize', reveal)
+  }, [])
 
   const active = group && !composing && !unverified ? activeMention(draft, caret, bindings) : null
   const pickerOpen = Boolean(active && dismissed !== active.start && !sending && !denied && !cantSend && !replyPrivately)
@@ -261,17 +284,24 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
   }
 
   const entries = group ? messages.map((item): Entry<Item> => ({ type: 'row', item })) : groupUpdates(messages, zone, { older: jump !== null || messages.length >= 200, newer: jump !== null })
+  const entryDay = (entry: Entry<Item>): string => entry.type === 'run' ? entry.day : civilDay(entry.item.createdAt, zone)
+  const todayCivil = todayIn(zone)
+  const dayHeading = (day: string): string =>
+    day === todayCivil ? 'Today'
+      : day === addDays(todayCivil, -1) ? 'Yesterday'
+        : new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(`${day}T12:00:00Z`))
   const inviteCardOf = (m: Item) => {
     const u = m.update
     if (m.kind !== 'system' || !u) return null
     const lesson = u.kind === 'invite' && u.inviteState != null && u.bookingId
     const move = u.kind === 'booking_moved' && u.bookingId
-    const event = u.kind === 'invite' && u.registrationId
-    if (!lesson && (group || (!move && !event))) return null
+    const invite = u.kind === 'invite'
+    if (!lesson && (group || (!move && !invite))) return null
     const path = m.updateAction?.path ?? (move && m.updateAction ? `/b/${encodeURIComponent(move)}` : null)
     const time = <time dateTime={m.createdAt} className="mt-1 block text-[11px] text-emerald-pearl-readable" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
+    const tone = !group && invite && u.inviteKind ? INVITE_TONE[u.inviteKind] ?? null : null
     const card = lesson ? (
-      <InviteCard body={m.body} inviteState={u.inviteState ?? null} coachView={coachView} card={u.card ?? null} bookingId={lesson} viewPath={path} />
+      <InviteCard body={m.body} inviteState={u.inviteState ?? null} coachView={coachView} card={u.card ?? null} bookingId={lesson} viewPath={path} tone={tone} />
     ) : (
       <div className="text-left text-[12.5px] text-emerald-pearl-text-on-white">
         <p>{m.body}</p>
@@ -282,7 +312,11 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
     return (
       <li key={m.id} data-msg={m.id} className={cn('flex', coachView ? 'justify-end' : 'justify-start')}>
         <div className="w-[85%] min-w-0 max-w-sm">
-          <div className="rounded-[14px] border border-[#E4E8E6] bg-emerald-pearl-pearl-white px-3 pb-2 pt-3 [overflow-wrap:anywhere]">{card}</div>
+          <div className="rounded-[14px] border border-[#E4E8E6] bg-emerald-pearl-pearl-white px-3 pb-2 pt-3 [overflow-wrap:anywhere]"
+            style={tone ? { backgroundColor: tone.fill, borderColor: tone.ink + '42' } : undefined} data-invite-kind={u.inviteKind ?? undefined}>
+            {tone && <span className="mb-1 inline-block rounded-full bg-white px-2 py-1 text-xs font-bold" style={{ color: tone.ink }}>{tone.label}</span>}
+            {card}
+          </div>
           {time}
         </div>
       </li>
@@ -344,18 +378,26 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
     <>
       <ol className="flex-1 space-y-3 overflow-y-auto px-1 py-3" aria-live="polite">
         {messages.length === 0 && <li className="text-center text-sm text-emerald-pearl-readable">{C.noMessages}</li>}
-        {entries.map((entry) => entry.type === 'run' ? (
+        {entries.map((entry, i) => {
+          const day = entryDay(entry)
+          const head = i === 0 || entryDay(entries[i - 1]!) !== day
+          const node = entry.type === 'run' ? (
           <li key={entry.key} className="flex justify-center">
             <div className="w-full min-w-0">
               <button type="button" aria-expanded={openRuns.has(entry.key)} data-log="chat.updates" onClick={() => setOpenRuns((set) => { const next = new Set(set); if (next.has(entry.key)) next.delete(entry.key); else next.add(entry.key); return next })}
                 className="mx-auto flex min-h-11 w-[92%] items-center justify-between gap-2 rounded-[10px] bg-emerald-pearl-pearl-white px-3 py-2 text-left text-[13px] text-emerald-pearl-text-on-white">
-                <span className="min-w-0"><b className="text-emerald-pearl-text-on-white">{runLabel(entry.items.length, entry.day, zone)}</b> · {runSummary(entry.items.map((m) => m.update!.title))}</span>
+                <span className="min-w-0"><b className="text-emerald-pearl-text-on-white">{entry.items.length} updates</b> · {runSummary(entry.items.map((m) => m.update!.title))}</span>
                 <span aria-hidden>{openRuns.has(entry.key) ? '−' : '›'}</span>
               </button>
               {openRuns.has(entry.key) && <ul className="mt-2 space-y-3">{entry.items.map((m) => rowOf(m))}</ul>}
             </div>
           </li>
-        ) : rowOf(entry.item))}
+        ) : rowOf(entry.item)
+          return (<Fragment key={entry.type === 'run' ? entry.key : entry.item.id}>
+            {head && <li aria-label={day} className="mx-auto my-[15px] w-max rounded-lg bg-[#f0f4f1] px-2.5 py-1 text-center text-xs font-semibold text-[#53645e]">{dayHeading(day)}</li>}
+            {node}
+          </Fragment>)
+        })}
         <div ref={bottom} />
       </ol>
       <Sheet title={PIN_COPY.messageActions} open={menuFor !== null} onClose={closeMenu}>
@@ -423,7 +465,8 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
                 setMentionInvalid(false)
               }
             }}
-            onFocus={(e) => { if (group) setCaret(e.currentTarget.selectionStart === e.currentTarget.selectionEnd ? e.currentTarget.selectionStart : null) }}
+            onClick={focusComposer}
+            onFocus={(e) => { focusComposer(); if (group) setCaret(e.currentTarget.selectionStart === e.currentTarget.selectionEnd ? e.currentTarget.selectionStart : null) }}
             onSelect={(e) => { if (group) setCaret(e.currentTarget.selectionStart === e.currentTarget.selectionEnd ? e.currentTarget.selectionStart : null) }}
             onBlur={() => { setCaret(null); pendingEdit.current = null }}
             onCompositionStart={() => { if (group) setComposing(true) }}
@@ -444,9 +487,9 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
               if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit() }
             }}
             className="min-h-11 min-w-0 flex-1 resize-none rounded-[9px] border border-emerald-pearl-jade-mint bg-emerald-pearl-pure-white px-[14px] py-[9px] text-base text-emerald-pearl-text-on-white placeholder:text-emerald-pearl-readable focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-emerald-pearl-emerald-green" />
-          <EpButton type="submit" surface="sheet" variant="primary" className="min-h-11 rounded-[8px] px-3 py-[7px] text-[13px]" disabled={sending || composing || unverified || !draft.trim()} data-log="chat.send">{C.send}</EpButton>
+          <EpButton type="submit" onPointerDown={(e) => { if (document.activeElement === composer.current) e.preventDefault() }} surface="sheet" variant="primary" className="min-h-11 rounded-[8px] px-3 py-[7px] text-[13px]" disabled={sending || composing || unverified || !draft.trim()} data-log="chat.send">{C.send}</EpButton>
         </form>
-        <ChatTray threadId={threadId} chatBoundary={chatBoundary} canInvite={canInvite} people={people} targets={targets} openSignal={traySignal}
+        <ChatTray threadId={threadId} chatBoundary={chatBoundary} canInvite={canInvite} people={people} targets={targets} openSignal={traySignal} closeSignal={trayClose}
           onSent={(sent: SentMessage, card) => setMessages((list) => [...list, toItem({ ...sent, kind: 'text', senderShownAs: null, senderProfile: null, mentionSpans: undefined, location: card?.location ?? null, contact: card?.contact ?? null })])} />
       </>
       )}

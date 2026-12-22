@@ -67,7 +67,7 @@ struct TodoThreadScreen: View {
     }
 
     @ViewBuilder private func openCard(_ thread: TodoThread) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 13) {
             if thread.open.isEmpty {
                 Text(TodoThreadCopy.empty).font(.system(size: 14)).epText(.secondary)
                     .padding(.vertical, 12)
@@ -75,11 +75,9 @@ struct TodoThreadScreen: View {
             }
             ForEach(thread.open) { item in
                 TodoThreadRow(item: item, reload: load)
+                    .todoCard()
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 4)
-        .background(SagePaint.quietFill, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.cardRadius, style: .continuous))
     }
 
     @ViewBuilder private func doneSection(_ thread: TodoThread) -> some View {
@@ -104,14 +102,12 @@ struct TodoThreadScreen: View {
                     .accessibilityIdentifier("todo.done.empty")
                     .epRow()
             }
-            VStack(spacing: 0) {
+            VStack(spacing: 13) {
                 ForEach(thread.done) { item in
                     TodoThreadRow(item: item, reload: load)
+                        .todoCard()
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 4)
-            .background(SagePaint.quietFill, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.cardRadius, style: .continuous))
         }
     }
 
@@ -154,16 +150,38 @@ struct TodoThreadSummary: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(item.title).font(.system(size: 15, weight: .semibold)).epText(.primary).multilineTextAlignment(.leading)
-            HStack(spacing: 4) {
-                Text(item.secondLine).fixedSize(horizontal: false, vertical: true)
-                Text("·").accessibilityHidden(true)
-                Text(TodoThreadLayout.moment(item.at, now: Date(), timeZone: TimeZone(identifier: defaultTimeZone) ?? .current)).lineLimit(1).fixedSize()
+            HStack(spacing: 8) {
+                Text(todoKindLabel(item.kind)).font(.system(size: 11, weight: .semibold)).foregroundStyle(EP.green).textCase(.uppercase)
+                    .accessibilityIdentifier("todo.type.\(item.id)")
+                Spacer(minLength: 8)
+                Text(TodoThreadLayout.moment(item.at, now: Date(), timeZone: TimeZone(identifier: defaultTimeZone) ?? .current))
+                    .font(.system(size: 11)).epText(.secondary).lineLimit(1)
+                    .accessibilityIdentifier("todo.time.\(item.id)")
             }
-            .font(.system(size: 13)).epText(.secondary)
+            Text(item.title).font(.system(size: 15, weight: .semibold)).epText(.primary).multilineTextAlignment(.leading)
+            Text(item.secondLine).font(.system(size: 13)).epText(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .frame(minHeight: 44, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+}
+
+private extension View {
+    func todoCard() -> some View {
+        self
+            .padding(12)
+            .background(EP.white, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.cardRadius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.cardRadius, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+    }
+}
+
+private func todoKindLabel(_ kind: String) -> String {
+    switch kind {
+    case "invite", "invite_series", "event_invite": return "Invite"
+    case "pay", "claim", "claim_check": return "Payment"
+    case "attendance": return "Attendance"
+    case "offer", "move_ok", "join_request", "waiting": return "Booking"
+    default: return "Booking"
     }
 }
 
@@ -196,6 +214,7 @@ struct TodoThreadActionLine: View {
                 if let primary = item.primary { button(primary, role: .primary) }
                 if let secondary = shownSecondary { textButton(secondary, role: item.secondaryIsDestructive ? .destructive : .secondary) }
             }
+            .frame(maxWidth: .infinity, alignment: .center)
             .disabled(busy)
         }
     }
@@ -207,7 +226,7 @@ struct TodoThreadActionLine: View {
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(EP.white)
             .padding(.horizontal, item.kind == "attendance" ? 6 : 10)
-            .frame(minHeight: 36)
+            .frame(minHeight: 44)
             .background(EP.green, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .accessibilityIdentifier("todo.\(item.kind).\(action.key)")
     }
@@ -216,7 +235,7 @@ struct TodoThreadActionLine: View {
         Button(action.label) { tap(action) }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(role == .destructive ? EP.red : EP.green)
-            .frame(minHeight: 36)
+            .frame(minHeight: 44)
             .accessibilityIdentifier("todo.\(item.kind).\(action.key)")
     }
 

@@ -362,7 +362,7 @@ describe('the composer Send is the form’s one real submit control', () => {
   const source = readFileSync('src/app/(app)/messages/[id]/conversation.tsx', 'utf8')
 
   it('is a submit button with its eligibility unchanged, so a click runs the form’s submit handler', () => {
-    expect(source).toContain('<EpButton type="submit" surface="sheet" variant="primary" className="min-h-11 rounded-[8px] px-3 py-[7px] text-[13px]" disabled={sending || composing || unverified || !draft.trim()} data-log="chat.send">{C.send}</EpButton>')
+    expect(source).toContain('<EpButton type="submit" onPointerDown={(e) => { if (document.activeElement === composer.current) e.preventDefault() }} surface="sheet" variant="primary" className="min-h-11 rounded-[8px] px-3 py-[7px] text-[13px]" disabled={sending || composing || unverified || !draft.trim()} data-log="chat.send">{C.send}</EpButton>')
     expect(source.match(/type="submit"/g)).toHaveLength(1)
     expect(source).toContain('onSubmit={(e) => {')
   })

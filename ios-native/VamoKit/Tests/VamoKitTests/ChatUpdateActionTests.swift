@@ -13,6 +13,13 @@ struct ChatUpdateActionTests {
         #"{"id":"m1","senderName":"","body":"I sent a reminder.","createdAt":"2026-12-04T18:00:00Z","mine":false,"kind":"\#(kind)","update":\#(update)}"#
     }
 
+    @Test func inviteKindDecodesWhenPresentAndStaysNilOtherwise() throws {
+        let with = try decode(row(update: #"{"kind":"invite","title":"Invite","inviteKind":"camp","action":{"label":"View invite","path":"/events/ev1?option=o1"}}"#))
+        #expect(with.updateInviteKind == "camp")
+        let without = try decode(row(update: #"{"kind":"invite","title":"Invite","action":{"label":"View invite","path":"/events/ev1?option=o1"}}"#))
+        #expect(without.updateInviteKind == nil)
+    }
+
     @Test func aTypedSystemUpdateKeepsItsSupportedActionExactlyAsTheServerSentIt() throws {
         let message = try decode(row(update: #"{"kind":"payment_remind","title":"Payment","action":{"label":"View payment","path":"/money"}}"#))
         #expect(message.updateAction == UpdateAction(label: "View payment", path: "/money"))

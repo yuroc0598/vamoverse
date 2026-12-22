@@ -179,16 +179,19 @@ public enum UpdateRuns {
         let items = list.filter { seen.insert($0.id).inserted }
         var out: [ChatRow] = []
         var index = 0
+        func collapsible(_ message: ChatMessage) -> Bool {
+            isTypedUpdate(message) && message.updateKind != ChatRowCopy.inviteKind
+        }
         while index < items.count {
             let first = items[index]
-            guard isTypedUpdate(first) else {
+            guard collapsible(first) else {
                 out.append(.message(first))
                 index += 1
                 continue
             }
             let day = ChatMessageTime.civilDay(first.createdAt, calendar: calendar)
             var end = index + 1
-            while end < items.count, isTypedUpdate(items[end]), ChatMessageTime.civilDay(items[end].createdAt, calendar: calendar) == day { end += 1 }
+            while end < items.count, collapsible(items[end]), ChatMessageTime.civilDay(items[end].createdAt, calendar: calendar) == day { end += 1 }
             let run = Array(items[index..<end])
             let cutOlder = index == 0 && cut.older
             let cutNewer = end == items.count && cut.newer
@@ -202,18 +205,25 @@ public enum UpdateRuns {
         return out
     }
 
-    public static func label(count: Int, day: String, now: Date, calendar: Calendar) -> String {
-        let today = ChatMessageTime.civilDay(now, calendar: calendar)
-        let yesterday = calendar.date(byAdding: .day, value: -1, to: now).map { ChatMessageTime.civilDay($0, calendar: calendar) }
-        let when: String
-        if day == today { when = "today" } else if day == yesterday { when = "yesterday" } else { when = dateLabel(day, today: today) }
-        return "\(count) update\(count == 1 ? "" : "s") \(when)"
+    public static func label(count: Int) -> String {
+        "\(count) update\(count == 1 ? "" : "s")"
     }
 
-
-    private static func dateLabel(_ day: String, today: String) -> String {
-        return chipLabel(day: day, calendar: Calendar(identifier: .gregorian), today: today)
+    public static func firstOfDay(_ rows: [ChatRow]) -> Set<String> {
+        var seen = Set<String>()
+        var out = Set<String>()
+        for row in rows {
+            switch row {
+            case .message(let message):
+                let day = ChatMessageTime.civilDay(message.createdAt, calendar: ChatMessageTime.calendar())
+                if seen.insert(day).inserted { out.insert(message.id) }
+            case .run(let run):
+                if seen.insert(run.day).inserted, let first = run.messages.first { out.insert(first.id) }
+            }
+        }
+        return out
     }
+
 
     public static func displayYmd(_ text: String, now: Date, calendar: Calendar) -> String? {
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: " ")
@@ -234,6 +244,8 @@ public enum UpdateRuns {
     }
 
     public static func chipLabel(day: String, calendar: Calendar, today: String? = nil) -> String {
+        if let today, day == today { return "Today" }
+        if let today, day == shiftedYmd(today, by: -1, calendar: calendar) { return "Yesterday" }
         let parts = day.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3, (1...12).contains(parts[1]) else { return day }
         var comps = DateComponents()
@@ -244,6 +256,18 @@ public enum UpdateRuns {
         let base = "\(weekdays[(calendar.component(.weekday, from: date) + 6) % 7]), \(months[parts[1] - 1]) \(parts[2])"
         guard let today, day.prefix(4) != today.prefix(4) else { return base }
         return "\(base), \(parts[0])"
+    }
+
+    private static func shiftedYmd(_ ymd: String, by days: Int, calendar: Calendar) -> String? {
+        let parts = ymd.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        var comps = DateComponents()
+        comps.year = parts[0]; comps.month = parts[1]; comps.day = parts[2]
+        guard let date = calendar.date(from: comps),
+              let shifted = calendar.date(byAdding: .day, value: days, to: date) else { return nil }
+        let c = calendar.dateComponents([.year, .month, .day], from: shifted)
+        guard let y = c.year, let m = c.month, let d = c.day else { return nil }
+        return String(format: "%04d-%02d-%02d", y, m, d)
     }
 
     public static func summary(_ titles: [String]) -> String {

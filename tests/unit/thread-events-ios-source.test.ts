@@ -20,7 +20,7 @@ describe('15/113 updates-today summary + booking-recap rows', () => {
     expect(screen).toContain('@State private var threadEvents: ThreadEvents?')
     expect(screen).not.toContain('ThreadEventsSummary')
     expect(screen).not.toContain('conversation.updatesToggle')
-    expect(screen).toContain('directRow($0, threadKind: conversation.thread.kind).id($0.id)')
+    expect(screen).toContain('ForEach(rows) { row in directRow(row, threadKind: threadKind, firstOfDay: firsts).id(row.id) }')
     expect(screen).toContain('UpdateRuns.label(count: run.messages.count')
     expect(screen).toContain('.accessibilityIdentifier("conversation.updates")')
     expect(screen).toContain('switch DirectChat.footer(conversation.thread)')

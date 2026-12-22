@@ -12,7 +12,7 @@ describe('item 1 composer invite (coach-only +)', () => {
   })
 
   it('composer + opens the tray, Invite tile drives the player chooser', () => {
-    expect(inbox).toContain('Button { tray = .tiles } label: {')
+    expect(inbox).toContain('else { tray = .tiles; revealLatest() }')
     expect(inbox).not.toContain('confirmationDialog("Invite"')
     expect(inbox).toContain('ChatPlusTray(panel:')
     expect(inbox).toContain('onInvitePlayers: { inviteTrayPlayers($0) }')
@@ -24,8 +24,8 @@ describe('item 1 composer invite (coach-only +)', () => {
 })
 
 describe('composer Send keeps the keyboard up (77-17)', () => {
-  it('Send never resigns first responder: send + refocus, no endEditingThen bounce', () => {
-    expect(inbox).toContain('requestedSelection = nil\n                    send()\n                    focusRequest += 1')
+  it('Send never resigns first responder: submit sends in place with no focus bounce and no endEditingThen', () => {
+    expect(inbox).toContain('requestedSelection = nil\n        send()\n    }')
     expect(inbox).not.toContain('endEditingThen {\n                        send()')
   })
 })

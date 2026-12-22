@@ -16,7 +16,7 @@ export type Entry<T extends RunSource> =
 export interface Cut { older: boolean; newer: boolean }
 
 const typed = (m: RunSource): boolean =>
-  m.kind === 'system' && Boolean(m.update) && typeof m.update!.kind === 'string' && m.update!.kind.trim() !== '' && typeof m.update!.title === 'string' && m.update!.title.trim() !== ''
+  m.kind === 'system' && m.update?.kind !== 'invite' && Boolean(m.update) && typeof m.update!.kind === 'string' && m.update!.kind.trim() !== '' && typeof m.update!.title === 'string' && m.update!.title.trim() !== ''
 
 export function groupUpdates<T extends RunSource>(list: readonly T[], zone: string, cut: Cut): Entry<T>[] {
   const seen = new Set<string>()

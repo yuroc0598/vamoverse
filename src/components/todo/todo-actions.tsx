@@ -74,7 +74,7 @@ export function TodoActions({ item, onDone }: { item: Item; onDone?: () => void 
     )
   }
   return (
-    <div className="mt-2 flex flex-wrap gap-2" data-todo-actions>
+    <div className="mt-2 flex flex-wrap justify-center gap-2" data-todo-actions>
       {item.actions.map((a, i) => (
         <EpButton key={a.key} surface="sheet" variant={i === 0 ? 'primary' : DESTRUCTIVE.has(a.key) ? 'destructive' : 'secondary'} aria-disabled={pending || undefined}
           data-todo-action={a.key} onClick={() => (a.confirm ? setAsking(a) : run(a))}>{a.label}</EpButton>

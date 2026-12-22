@@ -44,11 +44,11 @@ describe('+ tray (79-7)', () => {
   })
 
   it('location panel picks a saved court and sends lat/lng', () => {
-    expect(tray).toContain('try? await session.api.run(.courtsList)')
-    expect(tray).toContain('LocationCardView(location:')
+    expect(tray).toContain('async let courtsRead = session.api.run(.courtsList)')
+    expect(tray).toContain('.accessibilityIdentifier("chat.tray.place.picked")')
     expect(tray).toContain('"Open in Maps ›"')
     expect(tray).toContain('"chat.tray.location.send"')
-    expect(inbox).toContain('location: SharedLocation(lat: lat, lng: lng, label:')
+    expect(inbox).toContain('location: SharedLocation(lat: place.lat, lng: place.lng, label:')
   })
 
   it('contact panel lists coaches plus non-junior students, sends player XOR provider', () => {
@@ -69,7 +69,7 @@ describe('+ tray (79-7)', () => {
     expect(inbox).toContain('LocationCardView(location: location, address: nil)')
     expect(inbox).toContain('} else if let contact = message.contact {')
     expect(inbox).toContain('ContactCardView(contact: contact, roleLine: nil, onViewPage:')
-    expect(inbox).toContain('.provider(slug: slug), isProvider: false)')
+    expect(inbox).toContain('contactPageLink(contact, isProvider:')
   })
 
   it('contact sends carry only strict keys, reads keep slug for View page', () => {

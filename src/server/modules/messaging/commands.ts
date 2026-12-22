@@ -8,7 +8,7 @@ import { MEMBER_REF_FORMAT } from './adult-group-ref'
 import { updateGroupDetails } from './group-details-edit'
 import { announce, pinMessage, unpin } from './group-actions'
 import { readAround } from './anchored-read'
-import { eventThread, groupThread, hideThreadDate, leaveThread, listMembers, listThreads, moveThreadPin, pinThread, restoreThreadDate, startOfferingThread, startSessionThread, threadDates, unpinThread, userBlockTarget, readThread, requireCoachThread, sendMessage, setMode, setMuted, setNotify, setShowName, setUnread, hideThread, startForRegistration, startWithClient, startWithProvider, startWithUser } from './messages'
+import { eventThread, groupThread, hideThreadDate, leaveThread, listMembers, listThreads, moveThreadPin, pinThread, restoreThreadDate, startOfferingThread, startSessionThread, threadDates, threadLocations, unpinThread, userBlockTarget, readThread, requireCoachThread, sendMessage, setMode, setMuted, setNotify, setShowName, setUnread, hideThread, startForRegistration, startWithClient, startWithProvider, startWithUser } from './messages'
 import { threadEvents } from './thread-events'
 import { fixtureBusinessNow } from '../../business-clock'
 import { maybeOne, tx } from '../../db'
@@ -51,6 +51,14 @@ export const messagingCommands = {
     mutates: false,
     input: threadInput,
     run: async ({ actor, db }, { threadId }) => threadEvents(db, actor, threadId, fixtureBusinessNow()),
+  }),
+
+  'messages.threadLocations': command({
+    summary: 'Venue pins for one thread you are in: sessions plus scheduled camp/event days with a shared venue that has real map coordinates — {locations: [{id, title, startsAt, endsAt, timezone, lat, lng}]} with ISO instants and the venue label. Same shape for coach and family. Only occurrences with a confirmed enrollment count (your household, kids included, on the family side); invited, held, waitlisted, withdrawn and cancelled never appear, and neither do roster or child ids. Live-now first, then future in time order.',
+    access: 'user',
+    mutates: false,
+    input: threadInput,
+    run: async ({ actor, db }, { threadId }) => ({ locations: await threadLocations(db, actor, threadId, fixtureBusinessNow()) }),
   }),
 
   'messages.threadDates': command({

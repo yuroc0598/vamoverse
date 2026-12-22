@@ -41,6 +41,12 @@ describe('groupUpdates', () => {
     expect(shape(list, ALL_LOADED)).toEqual(['run:2', 'row', 'run:2'])
   })
 
+  it('keeps invitations visible: invite updates split runs and never count toward them', () => {
+    const inv = (at: string, id = `v${++n}`): RunSource => ({ id, kind: 'system', createdAt: at, update: { kind: 'invite', title: 'Leo invited' } })
+    expect(shape([inv('2026-12-04T18:00:00Z'), inv('2026-12-04T19:00:00Z')])).toEqual(['row', 'row'])
+    expect(shape([upd('2026-12-04T18:00:00Z'), inv('2026-12-04T18:30:00Z'), upd('2026-12-04T19:00:00Z'), upd('2026-12-04T19:30:00Z')])).toEqual(['row', 'row', 'run:2'])
+  })
+
   it('dedupes by row id and never counts a row twice', () => {
     const a = upd('2026-12-04T18:00:00Z', 'Lesson moved', 'same')
     expect(shape([a, { ...a }, upd('2026-12-04T19:00:00Z')])).toEqual(['run:2'])

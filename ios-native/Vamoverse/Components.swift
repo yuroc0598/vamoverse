@@ -128,6 +128,7 @@ private final class DismissTapDelegate: NSObject, UIGestureRecognizerDelegate {
     @objc func fire(_: UITapGestureRecognizer) {
         let before = touchFirstResponder
         touchFirstResponder = nil
+        NotificationCenter.default.post(name: .vvChatBlankTap, object: nil)
         DispatchQueue.main.async {
             guard let before, UIResponder.vamoFirstResponder === before else { return }
             KeyboardDismiss.hide()
@@ -938,6 +939,9 @@ struct MultilineField: UIViewRepresentable {
     var onTextEdit: ((NSRange?, String?, String) -> Void)? = nil
     var onSelection: ((NSRange?) -> Void)? = nil
     var placeholderColor: UIColor? = nil
+    var onSend: (() -> Void)? = nil
+    var onFocus: (() -> Void)? = nil
+    var onFocusedTap: (() -> Void)? = nil
 
     func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
 
@@ -973,6 +977,12 @@ struct MultilineField: UIViewRepresentable {
         ])
         hint.isHidden = !text.isEmpty
         context.coordinator.hint = hint
+        context.coordinator.tapRelay.fire = { [weak coordinator = context.coordinator] in
+            Task { @MainActor in coordinator?.onFocusedTap?() }
+        }
+        let tap = UITapGestureRecognizer(target: context.coordinator.tapRelay, action: #selector(TapRelay.handleTap))
+        tap.cancelsTouchesInView = false
+        view.addGestureRecognizer(tap)
         if doneBar {
             let bar = UIToolbar()
             bar.items = [UIBarButtonItem(systemItem: .flexibleSpace), UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak view] _ in view?.resignFirstResponder() })]
@@ -991,6 +1001,9 @@ struct MultilineField: UIViewRepresentable {
         coordinator.wantsEnabled = editable
         coordinator.onTextEdit = onTextEdit
         coordinator.onSelection = onSelection
+        coordinator.onSend = onSend
+        coordinator.onFocus = onFocus
+        coordinator.onFocusedTap = onFocusedTap
         if view.isEditable != editable {
             if !editable && view.isFirstResponder {
                 DispatchQueue.main.async { [weak view, weak coordinator] in
@@ -1034,10 +1047,18 @@ struct MultilineField: UIViewRepresentable {
         var applying = false
         var onTextEdit: ((NSRange?, String?, String) -> Void)?
         var onSelection: ((NSRange?) -> Void)?
+        var onSend: (() -> Void)?
+        var onFocus: (() -> Void)?
+        var onFocusedTap: (() -> Void)?
+        fileprivate let tapRelay = TapRelay()
         private var pendingEdit: (range: NSRange, replacement: String)?
         init(text: Binding<String>) { self.text = text }
 
         func textView(_ view: UITextView, shouldChangeTextIn range: NSRange, replacementText replacement: String) -> Bool {
+            if replacement == "\n", !applying, let onSend {
+                onSend()
+                return false
+            }
             if let onTextEdit, !applying {
                 if let old = view.text, Range(range, in: old) != nil,
                    (old as NSString).replacingCharacters(in: range, with: replacement).utf16.elementsEqual(old.utf16) {
@@ -1067,13 +1088,21 @@ struct MultilineField: UIViewRepresentable {
             if !applying { onSelection?(view.isFirstResponder && view.markedTextRange == nil ? view.selectedRange : nil) }
         }
 
-        func textViewDidBeginEditing(_ view: UITextView) { textViewDidChangeSelection(view) }
+        func textViewDidBeginEditing(_ view: UITextView) { textViewDidChangeSelection(view); onFocus?() }
 
         func textViewDidEndEditing(_ view: UITextView) {
             pendingEdit = nil
             if text.wrappedValue != view.text { text.wrappedValue = view.text }
             onSelection?(nil)
         }
+    }
+}
+
+private final class TapRelay: NSObject {
+    var fire: (() -> Void)?
+    @objc func handleTap(_ sender: UITapGestureRecognizer) {
+        guard let view = sender.view as? UITextView, view.isFirstResponder else { return }
+        fire?()
     }
 }
 

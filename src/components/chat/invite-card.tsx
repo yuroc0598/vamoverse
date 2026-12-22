@@ -33,13 +33,14 @@ const C = {
   cancelledToast: 'Invite cancelled.',
 } as const
 
-export function InviteCard({ body, inviteState, coachView, card, bookingId, viewPath }: {
+export function InviteCard({ body, inviteState, coachView, card, bookingId, viewPath, tone = null }: {
   body: string
   inviteState: InviteState
   coachView: boolean
   card: InviteCardData | null
   bookingId: string
   viewPath: string | null
+  tone?: { fill: string; ink: string } | null
 }) {
   const router = useRouter()
   const [confirming, setConfirming] = useState(false)
@@ -78,10 +79,10 @@ export function InviteCard({ body, inviteState, coachView, card, bookingId, view
   const dead = cancelled || expired
   const first = card?.inviteeFirst ?? ''
   return (
-    <div className="mx-auto w-full max-w-sm text-left">
+    <div className="mx-auto w-full max-w-sm text-left" style={tone ? { maxWidth: 'none' } : undefined}>
       <p className="text-[12.5px] text-emerald-pearl-text-on-white">{body}</p>
       {card && (
-        <div className={cn('mt-1.5 rounded-[10px] border border-[#E4E8E6] px-3 py-2.5', dead && 'opacity-70')}>
+        <div className={cn('mt-1.5 rounded-[10px] border border-[#E4E8E6] px-3 py-2.5', dead && 'opacity-70')} style={tone ? { boxShadow: `inset 3px 0 0 ${tone.ink}` } : undefined}>
           <div className={cn('text-[15px] font-semibold leading-5 text-[#1D2124]', dead && 'line-through')}>{card.title}</div>
           <div className="mt-0.5 text-[13px] leading-[18px] text-[#61686B]">{card.when}{card.place ? ` · ${card.place}` : ''} · {card.price}</div>
         </div>

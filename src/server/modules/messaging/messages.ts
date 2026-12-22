@@ -87,7 +87,7 @@ export const THREAD_TILE_CAP = 4
 
 export interface MessageLocation { lat: number; lng: number; label: string | null }
 export interface MessageContact { playerId: string | null; providerId: string | null; name: string; slug: string | null; username: string | null; viewHref: string | null }
-export interface Message { id: string; sentVia: string | null; mentionsMe: boolean; mentionSpans?: MentionSpan[]; personSpans?: PersonSpan[]; isAnnouncement?: true; kind: 'text' | 'system' | 'location' | 'contact'; body: string; createdAt: Date; mine: boolean; fromCoach: boolean; senderName: string; senderUsername: string | null; senderPhotoUrl: string | null; system: { kind: 'booked' | 'joined' } | null; update: { kind: ChatUpdateKind; title: string; action: { label: string; path: string | null } | null; secondAction: { label: string; path: string | null } | null; bookingId: string | null; registrationId: string | null; paymentId: string | null } | null; location: MessageLocation | null; contact: MessageContact | null; senderShownAs: ShownAs | null; senderProfile: ProfileTarget | null }
+export interface Message { id: string; sentVia: string | null; mentionsMe: boolean; mentionSpans?: MentionSpan[]; personSpans?: PersonSpan[]; isAnnouncement?: true; kind: 'text' | 'system' | 'location' | 'contact'; body: string; createdAt: Date; mine: boolean; fromCoach: boolean; senderName: string; senderUsername: string | null; senderPhotoUrl: string | null; system: { kind: 'booked' | 'joined' } | null; update: { kind: ChatUpdateKind; title: string; action: { label: string; path: string | null } | null; secondAction: { label: string; path: string | null } | null; bookingId: string | null; registrationId: string | null; paymentId: string | null; inviteKind: InviteKind | null } | null; location: MessageLocation | null; contact: MessageContact | null; senderShownAs: ShownAs | null; senderProfile: ProfileTarget | null }
 
 interface Person { playerId: string; name: string }
 
@@ -653,6 +653,31 @@ export async function inviteStateFor(db: Db, subjectType: string | null, subject
   return 'cancelled'
 }
 
+export type InviteKind = 'private' | 'group' | 'hitting' | 'camp' | 'tournament'
+
+const INVITE_BOOKING_KIND: Record<string, InviteKind> = { private: 'private', semi_private: 'private', group: 'group', hitting: 'hitting' }
+const INVITE_EVENT_KIND: Record<string, InviteKind> = { camp: 'camp', match: 'tournament' }
+
+export async function inviteKindsFor(db: Db, refs: { key: string; subjectType: string | null; subjectId: string }[]): Promise<Map<string, InviteKind>> {
+  const out = new Map<string, InviteKind>()
+  const put = (key: string, kind: string | undefined) => { const k = kind ? INVITE_BOOKING_KIND[kind] ?? INVITE_EVENT_KIND[kind] : undefined; if (k) out.set(key, k) }
+  const bookings = refs.filter((r) => r.subjectType === 'booking')
+  const regs = refs.filter((r) => r.subjectType === 'registration')
+  if (bookings.length) {
+    const rows = await db.query<{ id: string; kind: string }>(
+      `SELECT b.id, o.kind FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = s.offering_id WHERE b.id = ANY($1::text[])`, [bookings.map((r) => r.subjectId)])
+    const kindById = new Map(rows.map((r) => [r.id, r.kind]))
+    for (const r of bookings) put(r.key, kindById.get(r.subjectId))
+  }
+  if (regs.length) {
+    const rows = await db.query<{ id: string; kind: string }>(
+      `SELECT r.id, e.kind FROM event_registrations r JOIN events e ON e.id = r.event_id WHERE r.id = ANY($1::text[])`, [regs.map((r) => r.subjectId)])
+    const kindById = new Map(rows.map((r) => [r.id, r.kind]))
+    for (const r of regs) put(r.key, kindById.get(r.subjectId))
+  }
+  return out
+}
+
 // 6.8 syslines: optional Money focus for payment cues. Latest backing row per
 // kind (subject booking or registration); null when none — the client opens
 // Money unfocused. Refunds link payments only by booking; registration
@@ -806,6 +831,9 @@ export async function presentMessages(db: Db, actor: Actor, convo: Convo, rows: 
   await Promise.all(rows
     .filter((r) => r.kind === 'update' && r.updateKind)
     .map(async (r) => { inviteStates.set(r.id, await inviteStateFor(db, r.subjectType, r.subjectId, r.updateKind!)) }))
+  const inviteKinds = await inviteKindsFor(db, rows
+    .filter((r) => r.kind === 'update' && r.updateKind === 'invite' && r.subjectId)
+    .map((r) => ({ key: r.id, subjectType: r.subjectType, subjectId: r.subjectId! })))
   const contacts = await resolveContacts(db, actor, rows)
   // 6.8 syslines: person spans for system + update rows (direct: coach +
   // family candidates; groups: coach only). Fail-closed: ambiguous names are
@@ -839,7 +867,7 @@ export async function presentMessages(db: Db, actor: Actor, convo: Convo, rows: 
       senderPhotoUrl: r.kind !== 'text' && !rich ? null : direct ? (faceOk(r) ? r.photoUrl : null) : memberPhoto(viewerHost, shown),
       system: r.systemKind ? { kind: r.systemKind } : null,
       update: r.kind === 'update' && r.updateKind && r.updateTitle
-        ? { kind: r.updateKind, title: r.updateTitle, bookingId: r.subjectType === 'booking' ? r.subjectId : null, registrationId: r.subjectType === 'registration' ? r.subjectId : null, paymentId: payIds.get(r.id) ?? null, inviteState: inviteStates.get(r.id) ?? null, ...(buttons.get(r.id) ?? { action: CHAT_UPDATE_ACTIONS[r.updateKind] ?? null, secondAction: CHAT_UPDATE_SECOND_ACTIONS[r.updateKind] ?? null }) }
+        ? { kind: r.updateKind, title: r.updateTitle, bookingId: r.subjectType === 'booking' ? r.subjectId : null, registrationId: r.subjectType === 'registration' ? r.subjectId : null, paymentId: payIds.get(r.id) ?? null, inviteState: inviteStates.get(r.id) ?? null, inviteKind: r.updateKind === 'invite' ? inviteKinds.get(r.id) ?? null : null, ...(buttons.get(r.id) ?? { action: CHAT_UPDATE_ACTIONS[r.updateKind] ?? null, secondAction: CHAT_UPDATE_SECOND_ACTIONS[r.updateKind] ?? null }) }
         : null,
       location: r.kind === 'location' && r.locLat !== null && r.locLng !== null ? { lat: r.locLat, lng: r.locLng, label: r.locLabel } : null,
       contact: r.kind === 'contact' ? contacts.get(r.id) ?? { playerId: null, providerId: null, name: r.body, slug: null, username: null, viewHref: null } : null,
@@ -1490,6 +1518,105 @@ async function datesForThread(db: Db, userId: string, convo: { id: string; offer
     for (const r of rows) if (!removed.has(r.date)) out.push({ date: r.date, startsAt: r.startsAt.toISOString(), endsAt: r.endsAt.toISOString(), timezone: r.timezone, preview: previews.get(conversationId) ?? null, sessionId: null, dayId: r.dayId, threadId: conversationId })
   }
   return out
+}
+
+export interface ThreadLocation { id: string; title: string; startsAt: string; endsAt: string; timezone: string; lat: number; lng: number }
+
+export async function threadLocations(db: Db, actor: Actor, conversationId: string, now?: Date | null): Promise<ThreadLocation[]> {
+  const seen = await loadConvo(db, conversationId)
+  if (!seen) throw fail.notFound('Conversation')
+  const theirs = actor.userId === seen.providerUserId
+    ? (seen.directUserId ?? (await maybeOne<{ id: string }>(db,
+      `SELECT user_id AS id FROM conversation_members WHERE conversation_id = $1 AND user_id <> $2 AND user_id <> $3 AND left_at IS NULL ORDER BY user_id LIMIT 1`,
+      [conversationId, actor.userId, seen.providerUserId ?? '']))?.id ?? null)
+    : seen.providerUserId
+  if (theirs && theirs !== actor.userId && await eitherBlocked(db, actor.userId, theirs)) {
+    throw fail.forbidden(MESSAGE_COPY.pairBlocked, { reason: 'blocked_pair' })
+  }
+  const convo = await requireMember(db, actor, conversationId)
+  return locationsForThread(db, actor, convo, now ?? businessNow())
+}
+
+async function locationsForThread(db: Db, actor: Actor, convo: { id: string; kind: string; providerId: string | null; directUserId: string | null; providerUserId: string | null; sessionId: string | null; offeringId: string | null; eventId: string | null }, now: Date): Promise<ThreadLocation[]> {
+  const household = (n: number) => `(b.booked_by_user_id = $${n} OR p.user_id = $${n} OR p.guardian_user_id = $${n})`
+  const isCoach = !!actor.providerId && actor.providerId === convo.providerId
+  const out = new Map<string, ThreadLocation>()
+  const place = (id: string, title: string | null, startsAt: Date, endsAt: Date, timezone: string, lat: number | null, lng: number | null) => {
+    if (!title || lat === null || lng === null || out.has(id)) return
+    out.set(id, { id, title, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), timezone, lat, lng })
+  }
+  if (convo.kind === 'direct' && convo.providerId) {
+    const family = convo.directUserId
+      ?? (await maybeOne<{ id: string }>(db,
+        `SELECT user_id AS id FROM conversation_members WHERE conversation_id = $1 AND user_id <> $2 AND user_id <> $3 AND left_at IS NULL ORDER BY user_id LIMIT 1`,
+        [convo.id, actor.userId, convo.providerUserId ?? '']))?.id ?? null
+    if (family) {
+      const sess = await db.query<{ id: string; startsAt: Date; endsAt: Date; timezone: string; title: string | null; lat: number | null; lng: number | null; courtId: string | null; scLat: number | null; scLng: number | null; cLat: number | null; cLng: number | null }>(
+        `SELECT s.id, s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone,
+           COALESCE(sc.name, c.name, o.location_name) AS title, s.court_id AS "courtId",
+           sc.latitude AS "scLat", sc.longitude AS "scLng", c.latitude AS "cLat", c.longitude AS "cLng"
+         FROM sessions s JOIN offerings o ON o.id = s.offering_id
+         LEFT JOIN courts sc ON sc.id = s.court_id LEFT JOIN courts c ON c.id = o.court_id
+         WHERE s.provider_id = $1 AND s.status = 'scheduled' AND s.ends_at > $2::timestamptz
+           AND EXISTS (SELECT 1 FROM bookings b LEFT JOIN players p ON p.id = b.player_id
+             WHERE b.session_id = s.id AND b.status = 'confirmed' AND ${household(3)})
+         ORDER BY s.starts_at, s.id`, [convo.providerId, now, family])
+      for (const r of sess) place(r.id, r.title, r.startsAt, r.endsAt, r.timezone, r.courtId ? r.scLat : r.cLat, r.courtId ? r.scLng : r.cLng)
+      const days = await db.query<{ id: string; startsAt: Date; endsAt: Date; timezone: string; title: string | null; lat: number | null; lng: number | null }>(
+        `SELECT d.id, d.starts_at AS "startsAt", d.ends_at AS "endsAt", e.timezone,
+           COALESCE(c.name, e.location_name) AS title, c.latitude AS lat, c.longitude AS lng
+         FROM event_days d JOIN events e ON e.id = d.event_id LEFT JOIN courts c ON c.id = e.court_id
+         WHERE e.creator_provider_id = $1 AND d.status = 'scheduled' AND d.ends_at > $2::timestamptz
+           AND EXISTS (SELECT 1 FROM event_registrations r JOIN event_options o ON o.id = r.option_id LEFT JOIN players p ON p.id = r.player_id
+             WHERE r.event_id = e.id AND r.status = 'confirmed' AND d.id = ANY(COALESCE(r.day_ids, o.day_ids))
+               AND (r.booked_by_user_id = $3 OR p.user_id = $3 OR p.guardian_user_id = $3))
+         ORDER BY d.starts_at, d.id`, [convo.providerId, now, family])
+      for (const r of days) place(r.id, r.title, r.startsAt, r.endsAt, r.timezone, r.lat, r.lng)
+    }
+  }
+  if (convo.sessionId || convo.offeringId) {
+    const rows = await db.query<{ id: string; startsAt: Date; endsAt: Date; timezone: string; title: string | null; lat: number | null; lng: number | null; courtId: string | null; scLat: number | null; scLng: number | null; cLat: number | null; cLng: number | null }>(
+      `SELECT s.id, s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone,
+         COALESCE(sc.name, c.name, o.location_name) AS title, s.court_id AS "courtId",
+         sc.latitude AS "scLat", sc.longitude AS "scLng", c.latitude AS "cLat", c.longitude AS "cLng"
+       FROM sessions s JOIN offerings o ON o.id = s.offering_id
+       LEFT JOIN courts sc ON sc.id = s.court_id LEFT JOIN courts c ON c.id = o.court_id
+       WHERE (s.id = $1 OR s.offering_id = $2) AND s.status = 'scheduled' AND s.ends_at > $3::timestamptz
+       ORDER BY s.starts_at, s.id`, [convo.sessionId, convo.offeringId, now])
+    const enrolled = new Set(isCoach
+      ? (await db.query<{ id: string }>(`SELECT DISTINCT b.session_id AS id FROM bookings b WHERE b.session_id = ANY($1::text[]) AND b.status = 'confirmed'`, [rows.map((r) => r.id)])).map((r) => r.id)
+      : (await db.query<{ id: string }>(
+        `SELECT DISTINCT b.session_id AS id FROM bookings b LEFT JOIN players p ON p.id = b.player_id WHERE b.session_id = ANY($1::text[]) AND b.status = 'confirmed' AND ${household(2)}`, [rows.map((r) => r.id), actor.userId])).map((r) => r.id))
+    for (const r of rows) {
+      if (!enrolled.has(r.id)) continue
+      const lat = r.courtId ? r.scLat : r.cLat
+      const lng = r.courtId ? r.scLng : r.cLng
+      place(r.id, r.title, r.startsAt, r.endsAt, r.timezone, lat, lng)
+    }
+  }
+  if (convo.eventId) {
+    const rows = await db.query<{ id: string; startsAt: Date; endsAt: Date; timezone: string; title: string | null; lat: number | null; lng: number | null }>(
+      `SELECT d.id, d.starts_at AS "startsAt", d.ends_at AS "endsAt", e.timezone,
+         COALESCE(c.name, e.location_name) AS title, c.latitude AS lat, c.longitude AS lng
+       FROM event_days d JOIN events e ON e.id = d.event_id LEFT JOIN courts c ON c.id = e.court_id
+       WHERE d.event_id = $1 AND d.status = 'scheduled' AND d.ends_at > $2::timestamptz
+       ORDER BY d.starts_at, d.id`, [convo.eventId, now])
+    const cover = `d.id = ANY(COALESCE(r.day_ids, o.day_ids))`
+    const enrolled = new Set(isCoach
+      ? (await db.query<{ id: string }>(
+        `SELECT DISTINCT d.id FROM event_days d JOIN events e ON e.id = d.event_id JOIN event_registrations r ON r.event_id = e.id JOIN event_options o ON o.id = r.option_id
+         WHERE d.id = ANY($1::text[]) AND r.status = 'confirmed' AND ${cover}`, [rows.map((r) => r.id)])).map((r) => r.id)
+      : (await db.query<{ id: string }>(
+        `SELECT DISTINCT d.id FROM event_days d JOIN events e ON e.id = d.event_id JOIN event_registrations r ON r.event_id = e.id JOIN event_options o ON o.id = r.option_id LEFT JOIN players p ON p.id = r.player_id
+         WHERE d.id = ANY($1::text[]) AND r.status = 'confirmed' AND ${cover} AND (r.booked_by_user_id = $2 OR p.user_id = $2 OR p.guardian_user_id = $2)`, [rows.map((r) => r.id), actor.userId])).map((r) => r.id))
+    for (const r of rows) if (enrolled.has(r.id)) place(r.id, r.title, r.startsAt, r.endsAt, r.timezone, r.lat, r.lng)
+  }
+  const at = now.getTime()
+  return [...out.values()].sort((a, b) => {
+    const aa = Date.parse(a.startsAt) <= at ? 0 : 1
+    const bb = Date.parse(b.startsAt) <= at ? 0 : 1
+    return aa - bb || Date.parse(a.startsAt) - Date.parse(b.startsAt) || (a.id < b.id ? -1 : 1)
+  })
 }
 
 async function threadPreviews(db: Db, userId: string, threadIds: (string | null)[]): Promise<Map<string, string>> {
