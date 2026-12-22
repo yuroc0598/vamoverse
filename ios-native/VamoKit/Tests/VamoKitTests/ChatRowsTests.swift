@@ -28,6 +28,14 @@ struct ChatRowsTests {
         }
     }
 
+    @Test func invitationsNeverCollapseAndBreakRunsAroundThem() {
+        let a = update("a", "2026-12-04T18:00:00Z", kind: "invite")
+        let b = update("b", "2026-12-04T18:30:00Z", kind: "invite")
+        #expect(shape([a, b]) == ["row", "row"])
+        let moved = update("m1", "2026-12-04T18:00:00Z"), moved2 = update("m2", "2026-12-04T19:00:00Z")
+        #expect(shape([moved, a, moved2]) == ["row", "row", "row"])
+    }
+
     @Test func twoOrMoreAdjacentTypedUpdatesOnOneLocalDayCollapseAndASingleOneStaysInline() {
         #expect(shape([]) == [])
         #expect(shape([update("a", "2026-12-04T18:00:00Z")]) == ["row"])
@@ -80,19 +88,22 @@ struct ChatRowsTests {
         #expect(run.messages.map(\.id) == ["first", "second"])
     }
 
-    @Test func labelsSayTodayYesterdayOrTheDateByTheSameLocalCalendar() {
-        let now = date("2026-12-04T22:30:00Z")
-        #expect(UpdateRuns.label(count: 3, day: "2026-12-04", now: now, calendar: calendar) == "3 updates today")
-        #expect(UpdateRuns.label(count: 1, day: "2026-12-04", now: now, calendar: calendar) == "1 update today")
-        #expect(UpdateRuns.label(count: 2, day: "2026-12-03", now: now, calendar: calendar) == "2 updates yesterday")
-        #expect(UpdateRuns.label(count: 1, day: "2026-12-03", now: now, calendar: calendar) == "1 update yesterday")
-        #expect(UpdateRuns.label(count: 4, day: "2026-12-02", now: now, calendar: calendar) == "4 updates Wed, Dec 2")
-        #expect(UpdateRuns.label(count: 1, day: "2026-12-02", now: now, calendar: calendar) == "1 update Wed, Dec 2")
-        #expect(UpdateRuns.label(count: 2, day: "2025-12-31", now: now, calendar: calendar) == "2 updates Wed, Dec 31, 2025")
-        #expect(UpdateRuns.label(count: 2, day: "2026-12-04", now: date("2026-12-05T07:59:00Z"), calendar: calendar) == "2 updates today")
-        #expect(UpdateRuns.label(count: 2, day: "2026-12-04", now: date("2026-12-05T08:01:00Z"), calendar: calendar) == "2 updates yesterday")
-        #expect(UpdateRuns.label(count: 2, day: "2026-03-08", now: date("2026-03-09T07:30:00Z"), calendar: calendar) == "2 updates yesterday")
-        #expect(UpdateRuns.label(count: 2, day: "2026-11-01", now: date("2026-11-02T08:30:00Z"), calendar: calendar) == "2 updates yesterday")
+    @Test func datesBelongToTheLocalDayHeadingAndCountsStandAlone() {
+        func heading(_ day: String, at instant: String) -> String {
+            let today = ChatMessageTime.civilDay(date(instant), calendar: calendar)
+            return UpdateRuns.chipLabel(day: day, calendar: calendar, today: today)
+        }
+        let now = "2026-12-04T22:30:00Z"
+        #expect(UpdateRuns.label(count: 1) == "1 update")
+        #expect(UpdateRuns.label(count: 3) == "3 updates")
+        #expect(heading("2026-12-04", at: now) == "Today")
+        #expect(heading("2026-12-03", at: now) == "Yesterday")
+        #expect(heading("2026-12-02", at: now) == "Wed, Dec 2")
+        #expect(heading("2025-12-31", at: now) == "Wed, Dec 31, 2025")
+        #expect(heading("2026-12-04", at: "2026-12-05T07:59:00Z") == "Today")
+        #expect(heading("2026-12-04", at: "2026-12-05T08:01:00Z") == "Yesterday")
+        #expect(heading("2026-03-08", at: "2026-03-09T07:30:00Z") == "Yesterday")
+        #expect(heading("2026-11-01", at: "2026-11-02T08:30:00Z") == "Yesterday")
     }
 
     @Test func theSummaryListsTheFirstThreeTitlesAndCountsTheRest() {
@@ -268,14 +279,6 @@ struct GroupOwnFaceTests {
         #expect(rows.count == 1)
         guard case .run(let run) = rows[0] else { Issue.record("expected a run"); return }
         #expect(run.messages.count == 3)
-        #expect(UpdateRuns.label(count: run.messages.count, day: run.day, now: date("2026-12-04T22:30:00Z"), calendar: calendar) == "3 updates today")
-    }
-
-    @Test func invitationsNeverCollapseAndBreakRunsAroundThem() {
-        let a = update("a", "2026-12-04T18:00:00Z", kind: "invite")
-        let b = update("b", "2026-12-04T18:30:00Z", kind: "invite")
-        #expect(shape([a, b]) == ["row", "row"])
-        let moved = update("m1", "2026-12-04T18:00:00Z"), moved2 = update("m2", "2026-12-04T19:00:00Z")
-        #expect(shape([moved, a, moved2]) == ["row", "row", "row"])
+        #expect(UpdateRuns.label(count: run.messages.count) == "3 updates")
     }
 }

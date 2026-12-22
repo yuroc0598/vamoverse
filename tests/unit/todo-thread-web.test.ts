@@ -97,20 +97,27 @@ describe('the details screen', () => {
 })
 
 describe('the pinned To do entry in Chat', () => {
-  it('links to the thread, shows the open count badge with an accessible label, the preview, Pinned and the time', () => {
+  it('links to the thread and shows only the title and accessible count, even for a single task', () => {
     const m = renderToStaticMarkup(createElement(TodoPin, { pinned: { title: 'To do', count: 3, preview: 'Done · Confirmed $35 from Sarah', at: '2026-12-01T18:00:00.000Z' }, timeZone: TZ }))
     expect(m).toContain('href="/messages/todo"')
     expect(m).toContain('aria-label="3 open to-dos"')
-    expect(m).toContain('Done · Confirmed $35 from Sarah')
-    expect(m).toContain('Pinned')
+    expect(m).not.toContain('Done · Confirmed $35 from Sarah')
+    expect(m).not.toContain('Pinned')
+    expect(m).not.toContain('<time')
+    expect(m).not.toContain('10:00')
+    const one = renderToStaticMarkup(createElement(TodoPin, { pinned: { title: 'To do', count: 1, preview: 'Sam is waiting for a spot', at: null }, timeZone: TZ }))
+    expect(one).toContain('>1</span>')
+    expect(one).toContain('>To do</b>')
+    expect(one).not.toContain('Sam is waiting for a spot')
     expect(m).toContain('>To do</b>')
     expect(m).not.toContain('<img')
   })
 
-  it('shows no badge at zero, caps at 99+, and says No tasks yet with no time when empty', () => {
+  it('shows the title without a preview at zero and caps the count at 99+', () => {
     const zero = renderToStaticMarkup(createElement(TodoPin, { pinned: { title: 'To do', count: 0, preview: 'No tasks yet', at: null }, timeZone: TZ }))
     expect(zero).not.toContain('open to-dos')
-    expect(zero).toContain('No tasks yet')
+    expect(zero).not.toContain('No tasks yet')
+    expect(zero).toContain('>To do</b>')
     expect(zero).not.toContain('<time')
     const big = renderToStaticMarkup(createElement(TodoPin, { pinned: { title: 'To do', count: 120, preview: 'x', at: null }, timeZone: TZ }))
     expect(big).toContain('>99+<')
