@@ -1050,7 +1050,7 @@ struct MultilineField: UIViewRepresentable {
         var onSend: (() -> Void)?
         var onFocus: (() -> Void)?
         var onFocusedTap: (() -> Void)?
-        let tapRelay = TapRelay()
+        fileprivate let tapRelay = TapRelay()
         private var pendingEdit: (range: NSRange, replacement: String)?
         init(text: Binding<String>) { self.text = text }
 

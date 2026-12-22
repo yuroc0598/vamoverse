@@ -2602,7 +2602,7 @@ struct ConversationScreen: View {
                 }
                 switch DirectChat.footer(conversation.thread) {
                 case .composer:
-                    MessageComposer(threadId: threadId, group: GroupChat.isGroup(conversation.thread), liveContext: { currentContext() }, sent: { await refresh() }, canInvite: (session.account?.isProvider ?? false) && !inviteCandidates(conversation.thread).isEmpty, people: conversation.thread.people, onInvitePlayers: { inviteTrayPlayers($0) }}).equatable()
+                    MessageComposer(threadId: threadId, group: GroupChat.isGroup(conversation.thread), liveContext: { currentContext() }, sent: { await refresh() }, canInvite: (session.account?.isProvider ?? false) && !inviteCandidates(conversation.thread).isEmpty, people: conversation.thread.people, onInvitePlayers: { inviteTrayPlayers($0) }).equatable()
                 case .restricted(let text):
                     if DirectChat.isOneToOne(conversation.thread) && conversation.thread.iBlocked != true && conversation.thread.pairBlocked != true {
                         VStack(spacing: 6) {
