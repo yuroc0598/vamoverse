@@ -112,8 +112,17 @@ export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, o
   const [pickedContact, setPickedContact] = useState<TrayContact | null>(null)
   const [busy, setBusy] = useState(false)
 
+  const [pinBusy, setPinBusy] = useState(false)
+  const [pinDenied, setPinDenied] = useState(false)
+  const pinRequest = useRef(0)
+  const selectPlace = (place: TrayCourt | null) => {
+    pinRequest.current += 1
+    setPinBusy(false)
+    setPickedCourt(place)
+  }
+
   const show = (next: Panel) => { setPanel(next); setOpen(true) }
-  const close = () => { setOpen(false); setPanel('tiles') }
+  const close = () => { selectPlace(null); setOpen(false); setPanel('tiles') }
   const lastSignal = useRef(0)
   const lastClose = useRef(0)
   if (openSignal !== lastSignal.current) {
@@ -135,17 +144,19 @@ export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, o
       () => setCourts([]),
     )
   }
-  const [pinBusy, setPinBusy] = useState(false)
-  const [pinDenied, setPinDenied] = useState(false)
   const requestPin = () => {
+    selectPlace(null)
+    setPinDenied(false)
+    const request = pinRequest.current
     if (typeof navigator === 'undefined' || !('geolocation' in navigator)) { setPinDenied(true); return }
     setPinBusy(true)
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        if (request !== pinRequest.current) return
         setPinBusy(false)
         setPickedCourt({ id: 'pin', name: 'My current location', address: null, latitude: pos.coords.latitude, longitude: pos.coords.longitude })
       },
-      () => { setPinBusy(false); setPinDenied(true) },
+      () => { if (request === pinRequest.current) { setPinBusy(false); setPinDenied(true) } },
       { timeout: 10000 },
     )
   }
@@ -216,6 +227,12 @@ export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, o
   }
 
   const sendableCourts = (courts ?? []).filter((c) => c.latitude != null && c.longitude != null)
+  const places = shared?.length
+    ? shared.map((s) => ({
+        id: s.id, name: s.title, address: null, latitude: s.lat, longitude: s.lng,
+        detail: (Date.parse(s.startsAt) <= Date.now() && Date.now() < Date.parse(s.endsAt) ? 'Now' : 'Upcoming') + ' · ' + formatDateTime(s.startsAt, s.timezone),
+      }))
+    : sendableCourts.map((c) => ({ ...c, detail: c.address ? 'Home court · ' + c.address : 'Home court' }))
   const adults = (contacts ?? []).filter((c) => (c.target.playerId || c.target.providerId) && !c.junior)
 
   if (!open) return null
@@ -228,7 +245,7 @@ export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, o
                   <Calendar className="h-6 w-6" aria-hidden /><span className="text-xs font-medium">{T.invite}</span>
                 </button>
               )}
-              <button type="button" onClick={() => { setPickedCourt(null); loadShared(); loadCourts(); show('location') }} className={cn(TILE, 'flex-1')} data-log="chat.tray.location">
+              <button type="button" onClick={() => { selectPlace(null); loadShared(); loadCourts(); show('location') }} className={cn(TILE, 'flex-1')} data-log="chat.tray.location">
                 <MapPin className="h-6 w-6" aria-hidden /><span className="text-xs font-medium">{T.location}</span>
               </button>
               <button type="button" onClick={() => { loadContacts(); show('contact') }} className={cn(TILE, 'flex-1')} data-log="chat.tray.contact">
@@ -288,58 +305,41 @@ export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, o
           )}
           {panel === 'location' && (
             <div>
-              <PanelHeader title={T.location} onBack={() => pickedCourt ? setPickedCourt(null) : show('tiles')} />
-              {pickedCourt && pickedCourt.latitude != null && pickedCourt.longitude != null ? (
-                <>
-                  <div className="max-h-[158px] overflow-y-auto px-4">
-                    <LocationCard lat={pickedCourt.latitude} lng={pickedCourt.longitude} label={pickedCourt.name} address={pickedCourt.address} />
-                  </div>
-                  <EpButton surface="sheet" variant="primary" className="mt-2 w-full" disabled={busy} onClick={() => void sendLocation(pickedCourt)} data-log="chat.tray.location.send">{T.send}</EpButton>
-                </>
-              ) : courts === null || shared === null ? (
-                <div className="h-11" aria-busy="true" />
-              ) : (
-                <>
-                  <button type="button" onClick={requestPin} disabled={pinBusy} className="flex min-h-11 w-full items-center gap-2 px-1 text-left disabled:opacity-60" data-log="chat.tray.location.pin">
-                    <MapPin className="h-4 w-4 shrink-0 text-emerald-pearl-emerald-green" aria-hidden />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-emerald-pearl-text-on-white">My current location</span>
-                      <span className="block truncate text-xs text-emerald-pearl-readable">{pinBusy ? 'Locating…' : pinDenied ? 'Location unavailable' : 'Share a one-time pin'}</span>
-                    </span>
-                  </button>
-                  {shared.length > 0 ? (
-                <ul className="max-h-[154px] overflow-y-auto">
-                  {shared.map((s) => (
-                    <li key={s.id}>
-                      <button type="button" onClick={() => setPickedCourt({ id: s.id, name: s.title, address: null, latitude: s.lat, longitude: s.lng })} className="flex min-h-11 w-full items-center gap-2 px-1 text-left" data-log="chat.tray.location.shared">
-                        <MapPin className="h-4 w-4 shrink-0 text-emerald-pearl-emerald-green" aria-hidden />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium text-emerald-pearl-text-on-white">{s.title}</span>
-                          <span className="block truncate text-xs text-emerald-pearl-readable">{formatDateTime(s.startsAt, s.timezone)}</span>
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : sendableCourts.length === 0 ? (
-                <p className="px-1 py-2 text-sm text-emerald-pearl-readable">{T.noCourts}</p>
-              ) : (
-                <ul className="max-h-[154px] overflow-y-auto">
-                  {sendableCourts.map((c) => (
-                    <li key={c.id}>
-                      <button type="button" onClick={() => setPickedCourt(c)} className="flex min-h-11 w-full items-center gap-2 px-1 text-left" data-log="chat.tray.location.court">
-                        <MapPin className="h-4 w-4 shrink-0 text-emerald-pearl-emerald-green" aria-hidden />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium text-emerald-pearl-text-on-white">{c.name}</span>
-                          {c.address && <span className="block truncate text-xs text-emerald-pearl-readable">{c.address}</span>}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-                </>
-              )}
+              <PanelHeader title={T.location} onBack={() => { selectPlace(null); show('tiles') }} />
+              <div className="max-h-[182px] overflow-y-auto">
+                <button type="button" onClick={requestPin} disabled={busy || pinBusy} aria-pressed={pickedCourt?.id === 'pin'}
+                  className="flex min-h-11 w-full items-center gap-2 px-1 text-left disabled:opacity-60" data-log="chat.tray.location.pin">
+                  <MapPin className="h-4 w-4 shrink-0 text-emerald-pearl-emerald-green" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-emerald-pearl-text-on-white">My current location</span>
+                    <span className="block truncate text-xs text-emerald-pearl-readable">{pinBusy ? 'Locating…' : pinDenied ? 'Location unavailable' : 'Share a one-time pin'}</span>
+                  </span>
+                  {pickedCourt?.id === 'pin' && <Check className="h-5 w-5 text-emerald-pearl-emerald-green" aria-hidden />}
+                </button>
+                {shared === null || (!shared.length && courts === null) ? (
+                  <div className="h-11" aria-busy="true" />
+                ) : places.length === 0 ? (
+                  <p className="px-1 py-2 text-sm text-emerald-pearl-readable">{T.noCourts}</p>
+                ) : (
+                  <ul>
+                    {places.map((place) => (
+                      <li key={place.id}>
+                        <button type="button" disabled={busy} onClick={() => selectPlace(place)} aria-pressed={pickedCourt?.id === place.id}
+                          className="flex min-h-11 w-full items-center gap-2 px-1 text-left" data-log={shared.length ? 'chat.tray.location.shared' : 'chat.tray.location.court'}>
+                          <MapPin className="h-4 w-4 shrink-0 text-emerald-pearl-emerald-green" aria-hidden />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-medium text-emerald-pearl-text-on-white">{place.name}</span>
+                            <span className="block truncate text-xs text-emerald-pearl-readable">{place.detail}</span>
+                          </span>
+                          {pickedCourt?.id === place.id && <Check className="h-5 w-5 text-emerald-pearl-emerald-green" aria-hidden />}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <EpButton surface="sheet" variant="primary" className="mt-2 w-full" disabled={busy || !pickedCourt}
+                onClick={() => { if (pickedCourt) void sendLocation(pickedCourt) }} data-log="chat.tray.location.send">{T.send}</EpButton>
             </div>
           )}
           {panel === 'contact' && (

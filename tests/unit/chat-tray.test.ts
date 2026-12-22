@@ -40,6 +40,13 @@ describe('chat + tray (79-7)', () => {
     expect(m).toContain('disabled')
   })
 
+  it('offers a one-time pin before venues load and waits for a selection before sending', () => {
+    const m = renderToStaticMarkup(createElement(ChatTray, { ...base, canInvite: true, openSignal: 1, initialPanel: 'location' }))
+    expect(m).toContain('My current location')
+    expect(m).toContain('aria-pressed="false"')
+    expect(m).toMatch(/<button(?=[^>]*disabled)(?=[^>]*chat\.tray\.location\.send)[^>]*>/)
+  })
+
   it('location card shows label, address and a Maps link with the coordinates', () => {
     const m = renderToStaticMarkup(createElement(LocationCard, { lat: 37.5, lng: -121.9, label: 'Fremont Tennis Center', address: '1110 Stevenson Blvd' }))
     expect(m).toContain('Fremont Tennis Center')
