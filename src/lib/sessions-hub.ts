@@ -1,4 +1,4 @@
-import { KIND_LABELS, SESSIONS_COPY, formatMoney, type OfferingKind } from '@/lib/format'
+import { KIND_LABELS, SESSIONS_COPY, type OfferingKind } from '@/lib/format'
 import { EVENT_KIND_LABELS } from '@/lib/events-format'
 import { formatDateTime, formatTime } from '@/lib/time'
 
@@ -85,5 +85,4 @@ export function playHubRow(b: { id: string; sessionId: string; status: string; p
     null, b.id, now, { cancelled: b.status === 'cancelled' || b.status === 'late_cancelled', flow: (b.priceCents ?? 0) > 0 ? 'out' : null, due: b.orderStatus?.state === 'due', kid: b.playerId ?? b.playerName ?? null })
 }
 
-export const earnText = (cents: number): string => formatMoney(cents)
 

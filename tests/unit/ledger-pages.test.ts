@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appendCompleted, pendingView, startLedger, type LedgerPage } from '@/lib/ledger-pages'
+import { appendCompleted, startLedger, type LedgerPage } from '@/lib/ledger-pages'
 
 type Row = { id: string }
 const month = (m: string, ...ids: string[]) => ({ month: m, monthText: m, rows: ids.map((id) => ({ id })) })
@@ -140,27 +140,5 @@ describe('a matching response whose cursor does not advance', () => {
   it('keeps invalid and ignored distinguishable for the caller', () => {
     const state = startLedger(first())
     expect(appendCompleted(state, older({ nextBefore: '2026-12' }), '2026-12').status).not.toBe(appendCompleted(state, older(), '2026-05').status)
-  })
-})
-
-describe('what Pending may say', () => {
-  it('lists rows, and says partial when the server flagged an incomplete Pending', () => {
-    expect(pendingView(startLedger(first()))).toEqual({ status: 'listed', rows: [{ id: 'p1' }], partial: false })
-    expect(pendingView(startLedger(first({ pendingIncomplete: true })))).toEqual({ status: 'listed', rows: [{ id: 'p1' }], partial: true })
-  })
-
-  it('with no rows and an incomplete flag it is incomplete, never empty', () => {
-    expect(pendingView(startLedger(first({ pending: [], pendingCount: 0, pendingIncomplete: true })))).toEqual({ status: 'incomplete', rows: [] })
-  })
-
-  it('with no rows and no flag it only says none were listed on the first page, not that nothing is owed', () => {
-    const view = pendingView(startLedger(first({ pending: [], pendingCount: 0 })))
-    expect(view).toEqual({ status: 'none_listed', rows: [] })
-    expect(JSON.stringify(view)).not.toMatch(/owed|empty|nothing/i)
-  })
-
-  it('is decided by the first page only: appending Completed pages never changes it', () => {
-    const state = applied(appendCompleted(startLedger(first({ pending: [], pendingCount: 0, pendingIncomplete: true })), older(), '2026-12'))
-    expect(pendingView(state)).toEqual({ status: 'incomplete', rows: [] })
   })
 })

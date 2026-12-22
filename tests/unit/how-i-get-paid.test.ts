@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { paidRows, paidSubtitle, showsSharedEdit, type PaidMethod, type PaidSource } from '@/lib/how-i-get-paid'
+import { paidRows, paidSubtitle, type PaidMethod, type PaidSource } from '@/lib/how-i-get-paid'
 
 const m = (method: PaidMethod['method'], on: boolean, summary: string, hasQr = false): PaidMethod => ({ method, on, summary, hasQr })
 const all = (over: Partial<Record<PaidMethod['method'], PaidMethod>> = {}): PaidMethod[] => [
@@ -48,12 +48,5 @@ describe('How you get paid entry subtitle', () => {
   it('says none when nothing is on, and nothing at all when the read is missing', () => {
     expect(paidSubtitle(src(all({ venmo: m('venmo', false, 'x'), zelle: m('zelle', false, 'x'), card: m('card', false, 'x'), cash: m('cash', false, 'Off') })), 'No methods')).toBe('No methods')
     expect(paidSubtitle(null, 'No methods')).toBeNull()
-  })
-})
-
-describe('shared edit row', () => {
-  it('shows when a Venmo or Zelle row exists', () => {
-    expect(showsSharedEdit(paidRows(src(all())))).toBe(true)
-    expect(showsSharedEdit(paidRows(src([m('card', true, 'x'), m('cash', true, 'On')])))).toBe(false)
   })
 })

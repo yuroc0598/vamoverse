@@ -11,7 +11,7 @@ import { CALENDAR_DRAFT_COPY as COPY } from '@/lib/calendar-grid/copy'
 import { draftForSlot } from '@/lib/calendar-grid/form'
 import { dayFrame } from '@/lib/calendar-grid/frame'
 import { gridPermissions } from '@/lib/calendar-grid/permissions'
-import { gridFrom, writesEnabled, type SourceDay } from '@/lib/calendar-grid/read'
+import { gridFrom, type SourceDay } from '@/lib/calendar-grid/read'
 import type { LiveRead } from '@/lib/calendar-grid/controller'
 import type { Writer } from '@/lib/calendar-grid/availability-client'
 import { resetDb } from '../helpers/db'
@@ -95,7 +95,7 @@ describe('the real server read for a coach with hours and no court', () => {
     expect(day.occurrences[0].court).toEqual({ intent: 'default', state: 'none_listed', id: null, name: null })
     expect(day.occurrences[0].fragments.map((f) => [f.startsAt, f.bookable])).toEqual([[iso(D, '09:00'), false]])
     const meta = metaOf(r, [D])
-    expect(writesEnabled(meta)).toBe(false)
+    expect(meta.capabilities.create.allowed && meta.capabilities.edit.allowed && meta.capabilities.remove.allowed).toBe(false)
     expect(gridPermissions(meta)).toMatchObject({ mode: 'courtless', mountable: true, make: true, save: false, editSpans: false, block: true, prompt: true })
   })
 
@@ -295,11 +295,9 @@ describe('the real Calendar route mounts the grid for a courtless coach and keep
     expect(find(await page(player.userId, {}), CalendarGrid)).toHaveLength(0)
   })
 
-  it('the page decides by the permission, and writesEnabled itself is untouched', () => {
+  it('the page decides by the permission', () => {
     const src = readFileSync('src/app/(app)/calendar/page.tsx', 'utf8')
     expect(src).toContain('ready.ok && gridPermissions(ready.meta).mountable')
     expect(src).not.toContain('writesEnabled')
-    const read = readFileSync('src/lib/calendar-grid/read.ts', 'utf8')
-    expect(read).toContain('export const writesEnabled = (meta: GridMeta): boolean => meta.capabilities.create.allowed && meta.capabilities.edit.allowed && meta.capabilities.remove.allowed')
   })
 })

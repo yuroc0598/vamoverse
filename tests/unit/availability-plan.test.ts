@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addDays, weekdayOf } from '@/lib/time'
-import { CHECK_ORDER, diffHours, nextCourtIntent, planReplace, type CourtChoice, type RawPlan, type PlanRule, type PlanRequest, type Scope, type StoredHour } from '@/server/modules/availability/plan'
+import { diffHours, nextCourtIntent, planReplace, type CourtChoice, type RawPlan, type PlanRule, type PlanRequest, type Scope, type StoredHour } from '@/server/modules/availability/plan'
 import { wallToInstant } from '@/server/modules/availability/wall'
 
 const LA = 'America/Los_Angeles'
@@ -163,7 +163,6 @@ describe('planReplace: structural refusals and their order', () => {
   })
 
   it('checks in the fixed order: scope, then ordering, then source, then fold', () => {
-    expect(CHECK_ORDER).toEqual(['not_minute_aligned', 'stale_revision', 'stale_fragment', 'scope_unsupported', 'end_before_start', 'visible_outside_source', 'fold_unrepresentable', 'boundary_outside_day', 'validation', 'no_op', 'write'])
     const fold = { rule: onceRule({ startTime: '00:30', endTime: '03:00' }), zone: NY, date: '2026-11-01' }
     const secondFold = { startsAt: new Date('2026-11-01T06:15:00Z'), endsAt: new Date('2026-11-01T08:00:00Z') }
     expect(refusal(request({ ...fold, scope: 'every_week', visible: secondFold, next: secondFold }))).toEqual({ reason: 'scope_unsupported' })

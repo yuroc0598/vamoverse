@@ -3,7 +3,6 @@ import path from 'path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { addDays, daysFromToday } from '@/lib/time'
-import { ledgerRowHref } from '@/lib/ledger-link'
 import { resetDb } from '../helpers/db'
 import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout, startSession, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
@@ -524,7 +523,7 @@ describe('coverage of the existing Money view: every legacy action is compared b
     const { booking } = await as(dave)('bookings.create', { sessionId, playerIds: [kids[0]], method: 'venmo' })
     const { pending, completed } = await as(dave)('money.ledger', { timezone: 'America/Los_Angeles', before: null })
     const row = pending.find((r) => r.kind === 'booking' && r.ref === booking.id)
-    expect(row && ledgerRowHref(row)).toBe(`/b/${booking.id}`)
+    expect(row).toMatchObject({ kind: 'booking', ref: booking.id })
     expect([...pending, ...completed.flatMap((month) => month.rows)].flatMap((r) => r.actions.map((a) => a.command))).not.toContain('bookings.usePrepaid')
     expect((await as(dave)('bookings.get', { bookingId: booking.id })).prepaidLessonsLeft).toBe(1)
     expect((await as(coach)('bookings.get', { bookingId: booking.id })).prepaidLessonsLeft).toBe(0)

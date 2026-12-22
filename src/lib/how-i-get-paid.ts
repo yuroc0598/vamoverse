@@ -5,8 +5,6 @@ export interface PaidRow { id: PaidMethod['method']; title: string; summary: str
 
 const PAID_TITLES = { venmo: 'Venmo', zelle: 'Zelle', card: 'Card', cash: 'Cash at court' } as const
 const SUBTITLE_TITLES = { venmo: 'Venmo', zelle: 'Zelle', card: 'Card', cash: 'Cash' } as const
-const SHARED_EDIT_METHODS: readonly PaidMethod['method'][] = ['venmo', 'zelle']
-
 const supported = (m: { method: string }): m is PaidMethod => m.method in PAID_TITLES
 
 export function paidRows(paid: PaidSource): PaidRow[] {
@@ -22,4 +20,3 @@ export function paidSubtitle(paid: Pick<PaidSource, 'methods'> | null, none: str
   return on.length ? on.join(' · ') : none
 }
 
-export const showsSharedEdit = (rows: PaidRow[]): boolean => rows.some((r) => SHARED_EDIT_METHODS.includes(r.id))

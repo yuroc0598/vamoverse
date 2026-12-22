@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { CalendarContent, tonedBlock } from '@/components/calendar-list/calendar-content'
+import { CalendarContent } from '@/components/calendar-list/calendar-content'
+import { isDashed } from '@/lib/calendar-agenda'
+import { EP } from '@/components/emerald/styles'
 import { dayModelOf, itemLikeOf, weekDatesOf, weekRangeOf, weekStartOf } from '@/lib/calendar-days'
 import type { CalendarScope, ScopeItem } from '@/lib/calendar-scope'
 
@@ -64,9 +66,11 @@ describe('the read-only day model', () => {
     const mine = item('2026-12-06', '2026-12-06T22:00:00Z', '2026-12-06T23:00:00Z')
     const kid = item('2026-12-06', '2026-12-06T23:00:00Z', '2026-12-07T00:00:00Z', { whose: { key: 'kid0', label: 'Mia', color: 2 } })
     const waiting = item('2026-12-06', '2026-12-06T20:00:00Z', '2026-12-06T21:00:00Z', { status: { key: 'waitlisted', label: 'Waitlist' } })
-    expect(tonedBlock(mine)).toBe(tonedBlock(kid))
-    expect(tonedBlock(mine)).toContain('bg-emerald-pearl-pearl-white')
-    expect(tonedBlock(waiting)).toContain('border-dashed')
+    expect(isDashed(mine)).toBe(false)
+    expect(isDashed(kid)).toBe(false)
+    expect(isDashed(waiting)).toBe(true)
+    expect(EP.block).toContain('bg-emerald-pearl-pearl-white')
+    expect(EP.pendingBlock).toContain('border-dashed')
   })
 
   it('takes the visible hours of a week from its busiest days, or none when nothing is usable', () => {

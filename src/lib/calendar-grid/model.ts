@@ -80,12 +80,6 @@ function toBusy(frame: DayFrame, block: BlockLike, placed: Extract<Placed, { kin
   }
 }
 
-export function gridItems(frame: DayFrame, items: ItemLike[], hrefOf: (item: ItemLike) => string | null = () => null): GridItem[] {
-  return items.flatMap((item) => {
-    const p = place(frame, item.startsAt, item.endsAt)
-    return p.kind === 'inside' ? [toItem(frame, item, p, hrefOf)] : []
-  })
-}
 
 export type Availability =
   | { state: 'unknown' }
@@ -187,7 +181,6 @@ export function buildDay(input: {
   }
 }
 
-export const dayUsable = (model: DayModel): boolean => model.status === 'ok'
 
 export function detailBlockers(model: DayModel, modeOf: (item: GridItem) => 'inline' | 'wrap' | 'detail'): string[] {
   return [...model.items, ...model.busy].filter((i) => !i.href && modeOf(i) === 'detail').map((i) => i.id)

@@ -53,7 +53,6 @@ export interface PlanRefusal {
 
 export type PlanResult = { ok: true; plan: RawPlan; noOpCandidate: false } | { ok: true; plan: null; noOpCandidate: true } | { ok: false; refusal: PlanRefusal }
 
-export const CHECK_ORDER = ['not_minute_aligned', 'stale_revision', 'stale_fragment', 'scope_unsupported', 'end_before_start', 'visible_outside_source', 'fold_unrepresentable', 'boundary_outside_day', 'validation', 'no_op', 'write'] as const
 
 const wallOf = (instant: Date, zone: string) => zonedParts(instant, zone)
 

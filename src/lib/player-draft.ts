@@ -20,6 +20,3 @@ export function playerDraftPatch(committed: PlayerDraft, draft: PlayerDraft, lev
   return patch
 }
 
-export function playerDraftPayload(draft: PlayerDraft, levelPayload: (level: LevelForm) => Record<string, unknown>): Record<string, unknown> {
-  return { gender: draft.gender || null, ...levelPayload(clean(draft.level)) }
-}

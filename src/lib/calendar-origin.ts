@@ -1,8 +1,6 @@
-import { backTo, withFrom } from '@/lib/back'
-import { ME_TABS_COPY } from '@/lib/format'
+import { withFrom } from '@/lib/back'
 import type { CalendarScope } from '@/lib/calendar-scope'
 import { calendarHref, type CalendarState, type CalendarView } from '@/lib/calendar-view'
-import type { TodoCard } from '@/server/modules/calendar/todo-list'
 
 const VIEWS: readonly CalendarView[] = ['list', 'day', 'week', 'month']
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -35,10 +33,6 @@ export function validCalendarOrigin(from: string | undefined | null): string | n
   })
 }
 
-export function backWithCalendarOrigin(from: string | undefined | null, fallback: { href: string; label: string }): { href: string; label: string } {
-  const calendar = validCalendarOrigin(from)
-  return calendar ? { href: calendar, label: ME_TABS_COPY.calendar } : backTo(from, fallback)
-}
 
 const DETAIL_PATH = /^\/(?:b|r)\/[^/?#]+(?:\?|$)/
 
@@ -48,10 +42,3 @@ export function originScope(scope: CalendarScope, origin: string): CalendarScope
   return { ...scope, items: scope.items.map((item) => ({ ...item, path: originPath(item.path, origin) })) }
 }
 
-export function originCards(cards: TodoCard[], origin: string): TodoCard[] {
-  return cards.map((card) => ({
-    ...card,
-    path: originPath(card.path, origin),
-    actions: card.actions.map((action) => (action.key === 'accept' && action.path ? { ...action, path: originPath(action.path, origin) } : action)),
-  }))
-}

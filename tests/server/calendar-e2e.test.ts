@@ -9,7 +9,7 @@ import { CalendarGrid } from '@/components/calendar-grid/calendar-grid'
 import { outcomeFrom, type WriteOutcome, type Writer } from '@/lib/calendar-grid/availability-client'
 import { planRemove, planWrite, seedFromHeld, settleWrite, type LiveRead, type Settle } from '@/lib/calendar-grid/controller'
 import { draftForFragment, draftForSlot, resolvedCourtId, type Draft } from '@/lib/calendar-grid/form'
-import { gridFrom, writesEnabled, type GridDay, type GridResult, type SourceDay } from '@/lib/calendar-grid/read'
+import { gridFrom, type GridDay, type GridResult, type SourceDay } from '@/lib/calendar-grid/read'
 import { emptySlots } from '@/lib/calendar-grid/slots'
 import { resetDb } from '../helpers/db'
 import { makeProvider } from '../helpers/factories'
@@ -109,13 +109,13 @@ describe('the real server turns writes on, and the read drives the grid', () => 
     const { c } = await coach()
     const ui = await session(c)
     const g = await ui.view()
-    expect(writesEnabled(g.meta)).toBe(true)
+    expect(g.meta.capabilities.create.allowed && g.meta.capabilities.edit.allowed && g.meta.capabilities.remove.allowed).toBe(true)
     expect(typeof ui.read.revision).toBe('number')
     expect(g.meta.minimumMinutes).toBe(60)
     const none = await coach({ minutes: null })
     const blocked = await session(none.c)
     const grid = gridFrom({ read: blocked.read, days: await sourcesFor(none.c, [D]), dates: [D] })
-    expect(grid.ok && writesEnabled(grid.meta)).toBe(false)
+    expect(grid.ok && grid.meta.capabilities.create.allowed && grid.meta.capabilities.edit.allowed && grid.meta.capabilities.remove.allowed).toBe(false)
     expect(blocked.read.prerequisite).toMatchObject({ step: 'offer', reason: 'length_missing' })
   })
 

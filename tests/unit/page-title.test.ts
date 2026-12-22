@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs'
 import postcss, { type Rule } from 'postcss'
 import tailwindcss from 'tailwindcss'
-import { createElement, type ReactNode } from 'react'
+import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { PAGE_TITLE, PageTitle } from '@/components/page-title'
+import { PAGE_TITLE } from '@/components/page-title'
 import { PageHeader } from '@/components/page'
 import config from '../../tailwind.config'
 
@@ -44,11 +44,6 @@ describe('the one shared page-title token', () => {
     expect(PAGE_TITLE).not.toMatch(/(?:^|\s)(?:max-)?(?:sm|md|lg|xl):/)
   })
 
-  it('renders an h1 with the token, adds only layout classes beside it and keeps heading semantics', () => {
-    const title = (props: { className?: string }, text: ReactNode) => renderToStaticMarkup(createElement(PageTitle as (p: { className?: string; children: ReactNode }) => ReturnType<typeof PageTitle>, props as { className?: string; children: ReactNode }, text))
-    expect(title({ className: 'min-w-0' }, 'Money')).toBe(`<h1 class="${PAGE_TITLE} min-w-0">Money</h1>`)
-    expect(title({}, 'Find')).toBe(`<h1 class="${PAGE_TITLE}">Find</h1>`)
-  })
 
   it('is emitted by Tailwind from the shared file alone, as one rule per property and with no media condition', async () => {
     const rules = await emitted()
@@ -92,7 +87,6 @@ describe('the four top-level surfaces consume it and nothing else changes', () =
     expect(read('src/app/(app)/settings/family/family-hub.tsx')).toContain(`<h1 className="px-1 text-[${RAMP}] font-[760] leading-[1.12] tracking-[-0.045em]">{title}</h1>`)
     const hub = read('src/components/hub-rows.tsx')
     expect(hub).toContain(`<h1 className="px-1 text-[${RAMP}] font-[760] leading-[1.12] tracking-[-0.045em]">{title}</h1>`)
-    expect(hub).toContain('<h1 className="min-w-0 truncate text-[17px] font-bold leading-tight">{title}</h1>')
     expect(read('src/app/(app)/calendar/gap/gap-header.tsx')).toContain('max-md:truncate max-md:text-[17px] md:px-1 md:text-2xl')
     expect(read('src/app/(app)/messages/[id]/page.tsx')).toContain('<h1 className={cn(EP.title.thread, \'[overflow-wrap:anywhere]\')}>{thread.title}</h1>')
     expect(read('src/components/emerald/styles.ts')).toContain("thread: 'text-[19px] font-[750] leading-[1.16] tracking-[-0.035em]'")

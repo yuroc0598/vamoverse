@@ -34,14 +34,6 @@ export function buildAgenda(items: ScopeItem[], today: string): AgendaDay[] {
   return days
 }
 
-const WHOSE_COLORS = [
-  { fill: 'bg-[#dcefe3]', ink: 'text-[#14532d]', edge: 'border-[#14532d]' },
-  { fill: 'bg-[#dbe8fb]', ink: 'text-[#1e3a8a]', edge: 'border-[#1e3a8a]' },
-  { fill: 'bg-[#efe1fb]', ink: 'text-[#581c87]', edge: 'border-[#581c87]' },
-  { fill: 'bg-[#fdecc8]', ink: 'text-[#7c2d12]', edge: 'border-[#7c2d12]' },
-] as const
-
-export const whoseColor = (color: number) => WHOSE_COLORS[color < 2 ? color : 2 + ((color - 2) % 2)]
 
 const DASHED = new Set(['invited', 'requested', 'waitlisted', 'offered', 'held'])
 export const isDashed = (item: ScopeItem) => DASHED.has(item.status?.key ?? '')

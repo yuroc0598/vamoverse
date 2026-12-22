@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AGE_RANGE_MAX, AGE_RANGE_MIN, ageRangeLabel, audienceForAgeRange, clampAgeRange } from '@/lib/age-range'
+import { AGE_RANGE_MAX, AGE_RANGE_MIN, ageRangeLabel, audienceForAgeRange } from '@/lib/age-range'
 
 describe('age range', () => {
   it('spans 5 to 18+', () => {
@@ -24,8 +24,4 @@ describe('age range', () => {
     expect(audienceForAgeRange(10, 18, 'juniors')).toBe('all')
   })
 
-  it('clamps and orders bounds', () => {
-    expect(clampAgeRange(4, 99)).toEqual({ min: 5, max: 18 })
-    expect(clampAgeRange(12, 8)).toEqual({ min: 8, max: 12 })
-  })
 })

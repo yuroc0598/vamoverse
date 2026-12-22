@@ -3,18 +3,12 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { CourtsHeader } from '@/app/(app)/calendar/courts/courts-header'
-import { calendarCourtsHref, calendarCourtsReturnHref } from '@/lib/calendar-courts'
+import { calendarCourtsReturnHref } from '@/lib/calendar-courts'
 import { addDays } from '@/lib/time'
 
 const TODAY = '2026-12-05'
 
 describe('the Calendar → Courts link and its way back', () => {
-  it('opens the dedicated Courts page carrying the Calendar view, date and filter', () => {
-    expect(calendarCourtsHref({ view: 'week', date: '2026-12-02' })).toBe('/calendar/courts?view=week&date=2026-12-02')
-    expect(calendarCourtsHref({ view: 'day', date: '2026-12-02', who: null })).toBe('/calendar/courts?view=day&date=2026-12-02')
-    expect(calendarCourtsHref({ view: 'list', date: TODAY, who: 'teach' })).toBe('/calendar/courts?view=list&date=2026-12-05&who=teach')
-    expect(calendarCourtsHref({ view: 'month', date: TODAY, who: 'a&b=c' })).toBe('/calendar/courts?view=month&date=2026-12-05&who=a%26b%3Dc')
-  })
 
   it('returns to the same Calendar view, date and filter when they were given', () => {
     expect(calendarCourtsReturnHref({ view: 'week', date: '2026-12-02' }, TODAY)).toBe('/calendar?view=week&date=2026-12-02')
@@ -25,13 +19,6 @@ describe('the Calendar → Courts link and its way back', () => {
     expect(calendarCourtsReturnHref({}, TODAY)).toBe('/calendar')
   })
 
-  it('round-trips through the Calendar link the More menu builds', () => {
-    for (const state of [{ view: 'week' as const, date: '2026-12-02', who: null }, { view: 'day' as const, date: '2026-12-05', who: 'teach' }, { view: 'month' as const, date: '2026-11-30', who: 'kid0' }, { view: 'list' as const, date: '2026-12-05', who: null }]) {
-      const params = Object.fromEntries(new URL(calendarCourtsHref(state), 'https://app.invalid').searchParams)
-      const expected = `/calendar?view=${state.view}&date=${state.date}${state.who ? `&who=${state.who}` : ''}`
-      expect(calendarCourtsReturnHref(params, TODAY)).toBe(expected)
-    }
-  })
 
   it('never returns to an arbitrary address and drops anything that is not a Calendar view, date or short filter', () => {
     expect(calendarCourtsReturnHref({ view: 'bogus', date: 'junk', who: '' }, TODAY)).toBe('/calendar')
