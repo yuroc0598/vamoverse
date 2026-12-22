@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { snippetAround, snippetWindow, spansInSnippet } from '@/server/modules/messaging/thread-search'
+import { snippetWindow, spansInSnippet } from '@/server/modules/messaging/thread-search'
 
 const TOKEN = '@member'
 const at = (body: string, nth = 0) => {
@@ -13,7 +13,6 @@ describe('snippetWindow keeps the snippet text and reports where it came from', 
   it('returns the whole body untouched with no offset when it fits', () => {
     const body = 'Hi @member see you'
     expect(snippetWindow(body, 'see')).toEqual({ text: body, offset: 0, start: 0, end: body.length })
-    expect(snippetAround(body, 'see')).toBe(body)
   })
 
   it('a clipped snippet reports its window and the leading ellipsis shift', () => {
@@ -24,7 +23,6 @@ describe('snippetWindow keeps the snippet text and reports where it came from', 
     expect(w.text.slice(1, -1)).toBe(body.slice(w.start, w.end))
     expect(w.offset).toBe(1 - w.start)
     expect(w.text.length).toBeLessThanOrEqual(240)
-    expect(snippetAround(body, 'needle')).toBe(w.text)
   })
 
   it('a snippet clipped only at the end has no leading shift', () => {

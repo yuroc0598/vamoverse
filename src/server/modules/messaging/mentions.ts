@@ -48,9 +48,6 @@ export async function resolveMentionRefs(db: Db, conversationId: string, provide
   return out
 }
 
-export async function resolveMentions(db: Db, conversationId: string, providerId: string | null, senderUserId: string, refs: string[] | undefined): Promise<string[]> {
-  return [...new Set((await resolveMentionRefs(db, conversationId, providerId, senderUserId, refs)).values())]
-}
 
 export function checkMentionSpans(body: string, refs: string[] | undefined, spans: unknown): MentionSpanInput[] {
   if (spans === undefined) return []

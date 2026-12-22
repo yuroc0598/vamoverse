@@ -43,9 +43,3 @@ export async function postCampDayPlan(t: Db, event: EventRow, input: DayPlanInpu
   return { dayId: day.id, plan: text, planSkills: input.skills, planNote: input.note?.trim() || null }
 }
 
-export async function dayPlanState(t: Db, dayId: string): Promise<DayPlanResult | null> {
-  const [day] = await t.query<{ id: string; plan: string | null; planSkills: string[]; planNote: string | null }>(
-    `SELECT id, plan, plan_skills AS "planSkills", plan_note AS "planNote" FROM event_days WHERE id = $1`, [dayId])
-  if (!day || !day.plan) return null
-  return { dayId: day.id, plan: day.plan, planSkills: day.planSkills, planNote: day.planNote }
-}

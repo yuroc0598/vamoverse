@@ -49,10 +49,6 @@ export function oauthSessionCookie(token: string, maxAge = OAUTH_LOGIN_SESSION_S
   return parts.join('; ')
 }
 
-export function expiredOAuthSessionCookie(): string {
-  const { name, attributes } = getCookies(oauthOptions).sessionToken
-  return `${name}=; Path=${attributes.path ?? '/'}; Max-Age=0; HttpOnly; SameSite=Lax`
-}
 
 export async function clearOAuthLoginSessions(db: Db, userId: string): Promise<void> {
   await db.query(`DELETE FROM session WHERE "userId" = $1`, [userId])

@@ -12,7 +12,6 @@ import { tombstonePlayerGroups } from './first-join'
 import { ageOn, getPlayer, levelInput, requireManagedPlayer, resolveLevel, SETTLING_SQL, UPCOMING_COUNT_SQL, type Player } from './players'
 
 export const juniorInterests = z.enum(['lessons', 'groups', 'hiring a paid hitter', 'casual practice', 'camps', 'tournaments'])
-export type JuniorInterest = z.output<typeof juniorInterests>
 export const addJuniorInput = z.object({
   displayName: personName.optional(),
   name: personName.optional(),

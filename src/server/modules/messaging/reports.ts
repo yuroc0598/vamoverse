@@ -9,7 +9,6 @@ import { blockUser, lockBlockPair } from '../clients/blocks'
 import { reportV3Enabled } from '../app/commands'
 
 export const REPORT_REASONS = ['spam', 'harassment', 'other'] as const
-export type ReportReason = (typeof REPORT_REASONS)[number]
 
 export interface ThreadReportResult { reported: true; alreadyReported: boolean; blocked: boolean }
 

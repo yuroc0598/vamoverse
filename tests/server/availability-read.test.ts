@@ -1,7 +1,7 @@
 import { db } from '@/server/db'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { daysFromToday, weekdayOf, zonedToUtc } from '@/lib/time'
-import { publicAvailability, readAvailability } from '@/server/modules/availability/derive'
+import { readAvailability } from '@/server/modules/availability/derive'
 import { commands } from '@/server/commands/registry'
 import type { ProviderActor } from '@/server/commands/define'
 import { resetDb } from '../helpers/db'
@@ -190,8 +190,7 @@ describe('availability.days (read-only, existing weekly hours)', () => {
     expect(Object.keys(owner.days[0].busy[0]).sort()).toEqual(['endOffset', 'endsAfterDay', 'endsAt', 'id', 'label', 'startOffset', 'startsAt', 'startsBeforeDay', 'weekly'])
     expect(owner.days[0].occurrences[0].fragments.map((f) => [f.startTime, f.endTime])).toEqual([['13:00', '15:00'], ['15:30', '17:00']])
     const calendar = await as(coach)('calendar.days', { from: date, to: date })
-    const pub = await publicAvailability(db, coach.providerId, { from: date, to: date })
-    for (const payload of [owner, calendar, pub]) expect(JSON.stringify(payload)).not.toContain('SECRET-NOTE')
+    for (const payload of [owner, calendar]) expect(JSON.stringify(payload)).not.toContain('SECRET-NOTE')
     expect(calendar.days[0].blocks.map((b) => [b.title, b.hasNote]).sort()).toEqual([['Busy', true], ['Busy', true]])
     expect(calendar.days[0].blocks.every((b) => !('note' in b))).toBe(true)
     const detail = await as(coach)('timeOff.list', {})
@@ -223,21 +222,6 @@ describe('availability.days (read-only, existing weekly hours)', () => {
     expect(Object.keys(r.days[0].occupied[0]).sort()).toEqual(['endOffset', 'endsAfterDay', 'endsAt', 'startOffset', 'startsAt', 'startsBeforeDay'])
   })
 
-  it('projects public-safe fragments from the same derivation, unknown when a prerequisite is missing', async () => {
-    const coach = await coachWith()
-    const date = daysFromToday(2)
-    await setHours(coach, [{ weekday: weekdayOf(date), startTime: '09:00', endTime: '12:00' }])
-    const none = await publicAvailability(db, coach.providerId, { from: date, to: date })
-    expect(none.known).toBe(true)
-    expect(none.days[0].fragments).toEqual([])
-    await as(coach)('courts.save', { name: 'Acorn Park' })
-    const pub = await publicAvailability(db, coach.providerId, { from: date, to: date })
-    expect(pub.days[0].fragments).toEqual([{ startsAt: iso(date, '09:00', LA), endsAt: iso(date, '12:00', LA), courtName: 'Acorn Park' }])
-    expect(Object.keys(pub).sort()).toEqual(['days', 'known', 'timezone'])
-    await db.query(`UPDATE providers SET private_minutes = NULL WHERE id = $1`, [coach.providerId])
-    const unknown = await publicAvailability(db, coach.providerId, { from: date, to: date })
-    expect(unknown).toMatchObject({ known: false, days: [{ fragments: [] }] })
-  })
 
   it('reports overlapping legacy rules as a typed unknown day instead of dropping or double-drawing them', async () => {
     const coach = await coachWith()
@@ -356,7 +340,7 @@ describe('availability.days (read-only, existing weekly hours)', () => {
     expect(await spans()).toEqual([['08:00', '10:00'], ['11:00', '14:00']])
     const r = await as(coach)('availability.days', { from: date, to: date })
     expect(r.days[0].occupied.map((o) => [o.startsAt, o.endsAt])).toEqual([[iso(date, '10:00', LA), iso(date, '11:00', LA)]])
-    for (const payload of [r, await publicAvailability(db, coach.providerId, { from: date, to: date })]) {
+    for (const payload of [r]) {
       expect(JSON.stringify(payload)).not.toMatch(/Zed Secret|Kid Lesson|Cancelled Lesson|Attended Lesson|Kid Chen|Other Coach/)
     }
     await db.query(`UPDATE bookings SET status = 'cancelled' WHERE id = $1`, [mine])

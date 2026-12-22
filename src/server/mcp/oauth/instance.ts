@@ -3,7 +3,7 @@ import { kyselyAdapter } from '@better-auth/kysely-adapter'
 import { mcp } from '@better-auth/mcp'
 import { cimd } from '@better-auth/cimd'
 import { Kysely, PostgresDialect } from 'kysely'
-import { db, sharedPool, type Db } from '../../db'
+import { sharedPool } from '../../db'
 import { appUrl, secret } from '../../config'
 import {
   DCR_REGISTER_MAX,
@@ -106,6 +106,3 @@ export function dropOAuthAuthCache(): void {
   cached = null
 }
 
-export function oauthDb(): Db {
-  return db
-}

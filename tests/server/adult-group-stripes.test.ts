@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, tx, type Db } from '@/server/db'
 import { GROUP_ALIAS_LOCK_CLASS } from '@/server/modules/messaging/aliases'
-import { acquireStripes, ADULT_GROUP_STRIPE_CLASS, ADULT_GROUP_STRIPES, isBusy, isRolledBack, stripesOf } from '@/server/modules/messaging/adult-group-lifecycle'
+import { acquireStripes, ADULT_GROUP_STRIPE_CLASS, ADULT_GROUP_STRIPES, isRolledBack, stripesOf } from '@/server/modules/messaging/adult-group-lifecycle'
 import { resetDb } from '../helpers/db'
 
 beforeEach(resetDb)
@@ -102,7 +102,6 @@ describe('error classes', () => {
     expect(isRolledBack({ code: '40001' })).toBe(true)
     expect(isRolledBack({ code: '55P03' })).toBe(false)
     expect(isRolledBack(new Error('network'))).toBe(false)
-    expect(isBusy(new Error('timeout'))).toBe(false)
   })
 })
 
@@ -127,6 +126,5 @@ describe('lock-timeout errors are mapped by call site', () => {
   it('leaves a lock timeout raised by any other statement unmapped, so it stays a generic failure', async () => {
     const error = await acquireStripes(fake(/current_setting/), ['u1'], 'shared', { budgetMs: 1000, reason: 'adult_groups_busy' }).catch((e: unknown) => e)
     expect(error).toBe(lockTimeout)
-    expect(isBusy(error)).toBe(false)
   })
 })

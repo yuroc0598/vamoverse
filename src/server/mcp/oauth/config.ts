@@ -21,9 +21,6 @@ export const OAUTH_LOGIN_SESSION_SECONDS = 60 * 60
 export const DCR_REGISTER_WINDOW_SECONDS = 60
 export const DCR_REGISTER_MAX = 5
 
-export function oauthBaseUrl(): string {
-  return `${appUrl()}${OAUTH_BASE_PATH}`
-}
 
 export function oauthIssuer(): string {
   return `${appUrl()}${OAUTH_BASE_PATH}`
