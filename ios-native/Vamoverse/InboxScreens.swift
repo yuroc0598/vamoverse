@@ -4057,7 +4057,7 @@ private struct MessageComposer: View, Equatable {
             .padding(.horizontal).padding(.vertical, 8)
             .chatComposerBarLook()
             if let trayPanel = tray {
-                ChatPlusTray(panel: Binding(get: { trayPanel }, set: { tray = $0 }), people: people, canInvite: canInvite,
+                ChatPlusTray(panel: Binding(get: { trayPanel }, set: { tray = $0 }), threadId: threadId, people: people, canInvite: canInvite,
                              onInvitePlayers: { onInvitePlayers?($0); tray = nil },
                              onSendLocation: { sendLocation($0) }, onSendContact: { sendContact($0) })
             }
@@ -4080,10 +4080,9 @@ private struct MessageComposer: View, Equatable {
         NotificationCenter.default.post(name: .vvRevealLatest, object: threadId)
     }
 
-    private func sendLocation(_ court: Court) {
-        guard let lat = court.latitude, let lng = court.longitude else { return }
-        let body = court.name.isEmpty ? "Shared location" : court.name
-        let input = SendMessageInput(threadId: threadId, body: body, location: SharedLocation(lat: lat, lng: lng, label: court.name.isEmpty ? nil : court.name))
+    private func sendLocation(_ place: TrayPlace) {
+        let body = place.title.isEmpty ? "Shared location" : place.title
+        let input = SendMessageInput(threadId: threadId, body: body, location: SharedLocation(lat: place.lat, lng: place.lng, label: place.title.isEmpty ? nil : place.title))
         tray = nil
         Task {
             if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesSend, input) }) != nil {
