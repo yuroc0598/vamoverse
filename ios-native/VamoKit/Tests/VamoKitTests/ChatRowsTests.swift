@@ -270,4 +270,12 @@ struct GroupOwnFaceTests {
         #expect(run.messages.count == 3)
         #expect(UpdateRuns.label(count: run.messages.count, day: run.day, now: date("2026-12-04T22:30:00Z"), calendar: calendar) == "3 updates today")
     }
+
+    @Test func invitationsNeverCollapseAndBreakRunsAroundThem() {
+        let a = update("a", "2026-12-04T18:00:00Z", kind: "invite")
+        let b = update("b", "2026-12-04T18:30:00Z", kind: "invite")
+        #expect(shape([a, b]) == ["row", "row"])
+        let moved = update("m1", "2026-12-04T18:00:00Z"), moved2 = update("m2", "2026-12-04T19:00:00Z")
+        #expect(shape([moved, a, moved2]) == ["row", "row", "row"])
+    }
 }

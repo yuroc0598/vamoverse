@@ -1037,6 +1037,7 @@ private struct UpdateAnswerButtons: View {
     let inviteState: String?
     let isOwnInvite: Bool
     let cancelFirstName: String?
+    var accent: Color? = nil
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
@@ -1224,7 +1225,7 @@ private struct UpdateAnswerButtons: View {
         }
         .buttonStyle(.plain)
         .frame(maxWidth: .infinity, minHeight: 44)
-        .background(primary ? EP.green : EP.white, in: RoundedRectangle(cornerRadius: 18))
+        .background(primary ? (accent ?? EP.green) : EP.white, in: RoundedRectangle(cornerRadius: 18))
         .overlay {
             if !primary { RoundedRectangle(cornerRadius: 18).stroke(EP.green, lineWidth: 1) }
         }
@@ -1332,9 +1333,7 @@ private struct UpdateAnswerButtons: View {
         }
         .buttonStyle(.plain)
         .frame(maxWidth: .infinity, minHeight: 44)
-        .background(EP.white, in: RoundedRectangle(cornerRadius: 18))
-        .overlay { RoundedRectangle(cornerRadius: 18).stroke(EP.red, lineWidth: 1) }
-        .contentShape(RoundedRectangle(cornerRadius: 18))
+        .contentShape(Rectangle())
         .foregroundStyle(EP.red)
         .disabled(answering)
         .accessibilityIdentifier(firstId + ".cancel")
@@ -1392,6 +1391,51 @@ private struct InviteLessonBlock: View {
     }
 }
 
+private enum InviteBubbleDetail: Equatable {
+    case booking(id: String)
+    case event(id: String)
+}
+
+private func inviteBubbleDetail(_ message: ChatMessage) -> InviteBubbleDetail? {
+    if let bookingId = message.updateBookingId, !bookingId.isEmpty { return .booking(id: bookingId) }
+    for action in [message.updateAction, message.secondAction].compactMap({ $0 }) {
+        if let path = action.path, path.hasPrefix("/events/") {
+            let id = String(path.dropFirst("/events/".count).split(separator: "?").first ?? "")
+            if !id.isEmpty { return .event(id: id) }
+        }
+    }
+    return nil
+}
+
+private func inviteKindChip(inviteKind: String?, detailKind: String?) -> (label: String, fill: Color, ink: Color)? {
+    let resolved: String
+    if let detailKind {
+        switch detailKind {
+        case "private", "semi_private", "lesson": resolved = "private"
+        case "group", "group_lesson", "clinic": resolved = "group"
+        case "hitting": resolved = "hitting"
+        case "camp": resolved = "camp"
+        case "tournament", "event", "match": resolved = "tournament"
+        default:
+            guard let inviteKind, ["private", "group", "hitting", "camp", "tournament"].contains(inviteKind) else { return nil }
+            resolved = inviteKind
+        }
+    } else {
+        guard let inviteKind, ["private", "group", "hitting", "camp", "tournament"].contains(inviteKind) else { return nil }
+        resolved = inviteKind
+    }
+    let label: String
+    switch resolved {
+    case "private": label = "Private"
+    case "group": label = "Group"
+    case "hitting": label = "Paid hitting"
+    case "camp": label = "Camp"
+    default: label = "Tournament"
+    }
+    guard let pair = KindStyle.typeFillInk(resolved) else { return nil }
+    return (label, pair.fill, pair.ink)
+}
+
 private func isAnswerable(_ m: ChatMessage) -> Bool {
     let labels = ["Got it", "Remind", "Accept", "Decline", "OK", "Can't make it"]
     func answer(_ a: UpdateAction?) -> Bool { a.map { $0.path == nil && labels.contains($0.label) } ?? false }
@@ -1423,7 +1467,7 @@ private func cueWords(_ label: String) -> String {
 }
 
 private func dateChip(_ day: String) -> some View {
-    Text(UpdateRuns.chipLabel(day: day, calendar: ChatMessageTime.calendar()))
+    Text(UpdateRuns.chipLabel(day: day, calendar: ChatMessageTime.calendar(), today: ChatMessageTime.civilDay(Date(), calendar: ChatMessageTime.calendar())))
         .font(.caption2.weight(.semibold)).foregroundStyle(ChatMutedStyle())
         .frame(maxWidth: .infinity).padding(.top, 16)
         .accessibilityIdentifier("conversation.dateChip")
@@ -1436,6 +1480,13 @@ private func updateTimeNote(_ message: ChatMessage) -> some View {
     if !meta.isEmpty {
         Text(meta).font(.caption2).foregroundStyle(ChatMutedStyle())
     }
+}
+
+private func contactPageLink(_ contact: SharedContact, isProvider: Bool) -> AppLink? {
+    guard contact.viewHref != nil else { return nil }
+    if let slug = contact.slug { return .provider(slug: slug) }
+    guard isProvider, let playerId = contact.playerId else { return nil }
+    return .student(id: playerId)
 }
 
 struct ConversationScreen: View {
@@ -1497,18 +1548,24 @@ struct ConversationScreen: View {
                             LazyVStack(spacing: 8) {
                                 if conversation.messages.isEmpty { Text("Say hello 👋").foregroundStyle(SagePaint.secondaryText).padding(.top, 40) }
                                 if DirectChat.isOneToOne(conversation.thread) {
-                                    ForEach(directRows(conversation)) { directRow($0, threadKind: conversation.thread.kind).id($0.id) }
+                                    directRowsView(conversation, threadKind: conversation.thread.kind)
                                 } else {
-                                    ForEach(groupRows(conversation)) { groupChatRow($0, threadKind: conversation.thread.kind).id($0.id) }
+                                    groupRowsView(conversation, threadKind: conversation.thread.kind)
                                 }
                                 Color.clear.frame(height: 1).id("bottom")
                             }
                             .padding()
                         }
                         .chatThreadBackground()
-                        .scrollDismissesKeyboard(.interactively)
                         .dismissKeyboardOnTapOutside()
                         .onAppear { settle(proxy) }
+                        .onReceive(NotificationCenter.default.publisher(for: .vvRevealLatest)) { note in
+                            guard (note.object as? String) == threadId else { return }
+                            revealBottom(proxy)
+                        }
+                        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                            proxy.scrollTo("bottom", anchor: .bottom)
+                        }
                         .onChange(of: conversation.messages.count) { _, _ in settle(proxy) }
                     }
                     switch DirectChat.footer(conversation.thread) {
@@ -1843,12 +1900,24 @@ struct ConversationScreen: View {
     }
 
     @ViewBuilder
-    private func groupChatRow(_ row: ChatRow, threadKind: String) -> some View {
+    private func groupRowsView(_ conversation: Conversation, threadKind: String) -> some View {
+        let rows = groupRows(conversation)
+        let firsts = UpdateRuns.firstOfDay(rows)
+        ForEach(rows) { row in groupChatRow(row, threadKind: threadKind, firstOfDay: firsts).id(row.id) }
+    }
+
+    @ViewBuilder
+    private func directRowsView(_ conversation: Conversation, threadKind: String) -> some View {
+        let rows = directRows(conversation)
+        let firsts = UpdateRuns.firstOfDay(rows)
+        ForEach(rows) { row in directRow(row, threadKind: threadKind, firstOfDay: firsts).id(row.id) }
+    }
+
+    @ViewBuilder
+    private func groupChatRow(_ row: ChatRow, threadKind: String, firstOfDay: Set<String>) -> some View {
         switch row {
         case .message(let message):
-            if UpdateRuns.isTypedUpdate(message)
-                && ChatMessageTime.civilDay(message.createdAt, calendar: ChatMessageTime.calendar())
-                    != ChatMessageTime.civilDay(Date(), calendar: ChatMessageTime.calendar()) {
+            if firstOfDay.contains(message.id) {
                 VStack(spacing: 0) {
                     dateChip(ChatMessageTime.civilDay(message.createdAt, calendar: ChatMessageTime.calendar()))
                     groupRow(message, threadKind: threadKind).padding(.top, 16)
@@ -1858,8 +1927,9 @@ struct ConversationScreen: View {
             } else { groupRow(message, threadKind: threadKind) }
         case .run(let run):
             let open = openRuns.contains(run.key)
+            let first = run.messages.first.map { firstOfDay.contains($0.id) } ?? false
             VStack(spacing: 16) {
-                if run.day != ChatMessageTime.civilDay(Date(), calendar: ChatMessageTime.calendar()) { dateChip(run.day) }
+                if first { dateChip(run.day) }
                 Button { toggleRun(run.key) } label: {
                     HStack(spacing: 10) {
                         Rectangle().fill(EP.syslineBorder).frame(minWidth: 0, maxWidth: .infinity).frame(height: 1)
@@ -1867,7 +1937,7 @@ struct ConversationScreen: View {
                             Circle().fill(Color(red: 0.85, green: 0.45, blue: 0.05)).frame(width: 9, height: 9)
                                 .accessibilityLabel("Needs your answer")
                         }
-                        Text(open ? "Hide \(run.messages.count) updates ⌃" : UpdateRuns.label(count: run.messages.count, day: run.day, now: Date(), calendar: ChatMessageTime.calendar()) + " ›")
+                        Text(open ? "Hide \(run.messages.count) updates ⌃" : UpdateRuns.label(count: run.messages.count) + " ›")
                             .font(.footnote.weight(.semibold)).foregroundStyle(ChatMutedStyle()).lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false).layoutPriority(1)
                         Rectangle().fill(EP.syslineBorder).frame(minWidth: 0, maxWidth: .infinity).frame(height: 1)
@@ -1964,23 +2034,30 @@ struct ConversationScreen: View {
     }
 
     @ViewBuilder
-    private func directRow(_ row: ChatRow, threadKind: String) -> some View {
+    private func directRow(_ row: ChatRow, threadKind: String, firstOfDay: Set<String>) -> some View {
         switch row {
         case .message(let message):
-            if message.location != nil || message.contact != nil { directBubble(message, threadKind: threadKind) }
-            else if message.kind == "text" && !UpdateRuns.isTypedUpdate(message) { directBubble(message, threadKind: threadKind) }
-            else if UpdateRuns.isTypedUpdate(message)
-                && ChatMessageTime.civilDay(message.createdAt, calendar: ChatMessageTime.calendar())
-                    != ChatMessageTime.civilDay(Date(), calendar: ChatMessageTime.calendar()) {
+            if firstOfDay.contains(message.id) {
                 VStack(spacing: 0) {
                     dateChip(ChatMessageTime.civilDay(message.createdAt, calendar: ChatMessageTime.calendar()))
-                    directSystemLine(message).padding(.top, 16)
+                    Group {
+                        if message.location != nil || message.contact != nil { directBubble(message, threadKind: threadKind) }
+                        else if message.kind == "text" && !UpdateRuns.isTypedUpdate(message) { directBubble(message, threadKind: threadKind) }
+                        else if message.updateKind == ChatRowCopy.inviteKind, inviteBubbleDetail(message) != nil { inviteBubble(message, threadKind: threadKind) }
+                        else { directSystemLine(message) }
+                    }.padding(.top, 16)
                 }
-            } else { directSystemLine(message).padding(.top, 16) }
+            } else if message.location != nil || message.contact != nil { directBubble(message, threadKind: threadKind) }
+            else if message.kind == "text" && !UpdateRuns.isTypedUpdate(message) { directBubble(message, threadKind: threadKind) }
+            else if message.updateKind == ChatRowCopy.inviteKind, inviteBubbleDetail(message) != nil {
+                inviteBubble(message, threadKind: threadKind, firstOfDay: firstOfDay)
+            }
+            else { directSystemLine(message).padding(.top, 16) }
         case .run(let run):
             let open = openRuns.contains(run.key)
+            let first = run.messages.first.map { firstOfDay.contains($0.id) } ?? false
             VStack(spacing: 16) {
-                if run.day != ChatMessageTime.civilDay(Date(), calendar: ChatMessageTime.calendar()) { dateChip(run.day) }
+                if first { dateChip(run.day) }
                 Button { toggleRun(run.key) } label: {
                     HStack(spacing: 10) {
                         Rectangle().fill(EP.syslineBorder).frame(minWidth: 0, maxWidth: .infinity).frame(height: 1)
@@ -1988,7 +2065,7 @@ struct ConversationScreen: View {
                             Circle().fill(Color(red: 0.85, green: 0.45, blue: 0.05)).frame(width: 9, height: 9)
                                 .accessibilityLabel("Needs your answer")
                         }
-                        Text(open ? "Hide \(run.messages.count) updates ⌃" : UpdateRuns.label(count: run.messages.count, day: run.day, now: Date(), calendar: ChatMessageTime.calendar()) + " ›")
+                        Text(open ? "Hide \(run.messages.count) updates ⌃" : UpdateRuns.label(count: run.messages.count) + " ›")
                             .font(.footnote.weight(.semibold)).foregroundStyle(ChatMutedStyle()).lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false).layoutPriority(1)
                         Rectangle().fill(EP.syslineBorder).frame(minWidth: 0, maxWidth: .infinity).frame(height: 1)
@@ -2130,11 +2207,212 @@ struct ConversationScreen: View {
     }
 
     @ViewBuilder
+    private func inviteBubble(_ message: ChatMessage, threadKind: String, firstOfDay: Set<String> = []) -> some View {
+        let mine = coachSide
+        let peer = conversation?.thread.peer?.label ?? ""
+        let author: String? = (!mine && !peer.isEmpty) ? peer : nil
+        let row = ChatRowWidth(kind: .message(mine: mine)) {
+            HStack(alignment: .top, spacing: 4) {
+                if let author {
+                    face(Avatar(name: author, photoUrl: nil, size: avatarSize), message: message, threadKind: threadKind, current: currentContext())
+                }
+                VStack(alignment: mine ? .trailing : .leading, spacing: 2) {
+                    inviteBubbleContent(message, author: author)
+                    Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(EP.ink)
+                    sentViaLabel(message)
+                }
+            }
+        }
+        if firstOfDay.contains(message.id) {
+            VStack(spacing: 0) {
+                dateChip(ChatMessageTime.civilDay(message.createdAt, calendar: ChatMessageTime.calendar()))
+                row.padding(.top, 16)
+            }
+        } else {
+            row
+        }
+    }
+
+    @ViewBuilder
+    private func inviteBubbleContent(_ message: ChatMessage, author: String?) -> some View {
+        switch inviteBubbleDetail(message) {
+        case .booking(let bookingId):
+            InviteBubbleBookingCard(message: message, bookingId: bookingId, coachSide: coachSide, author: author,
+                cancelName: inviteFirstName(message, viewerId: viewerId) ?? peerFirstName)
+        case .event(let eventId):
+            InviteBubbleEventCard(message: message, eventId: eventId, coachSide: coachSide, author: author,
+                actionLabel: cueWords(message.updateAction?.label ?? message.secondAction?.label ?? "View invite"),
+                link: ChatRowCopy.actionLink(message, coachSide: coachSide), onOpen: { link in
+                activateUpdate(message.id, expecting: link, rendered: loadedContext)
+            })
+        case nil:
+            Text(viewerLine(message, viewerId: viewerId)).font(.subheadline)
+        }
+    }
+
+    private struct InviteBubbleBookingCard: View {
+        let message: ChatMessage
+        let bookingId: String
+        let coachSide: Bool
+        let author: String?
+        let cancelName: String?
+        @Environment(SessionStore.self) private var session
+        @State private var detail: BookingDetail?
+
+        private var cancelled: Bool { message.updateInviteState == "cancelled" || message.updateInviteState == "expired" }
+
+        private var tint: (label: String, fill: Color, ink: Color)? {
+            inviteKindChip(inviteKind: message.updateInviteKind, detailKind: detail?.session.kind)
+        }
+
+        private var whenLine: String? {
+            guard let detail else { return nil }
+            let day = VamoFormat.date(detail.session.startsAt, timeZone: detail.session.timezone)
+            let start = CalendarAgenda.clock(detail.session.startsAt, zone: detail.session.timezone)
+            let end = CalendarAgenda.clock(detail.session.endsAt, zone: detail.session.timezone)
+            return "\(day) \u{00B7} \(start)\u{2013}\(end)"
+        }
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: 8) {
+                if let author { Text(author).font(.caption2.weight(.semibold)).foregroundStyle(tint?.ink ?? EP.ink) }
+                if let detail {
+                    HStack(spacing: 8) {
+                        Text(detail.session.title)
+                            .font(.system(size: 15).weight(.semibold))
+                            .foregroundStyle(cancelled ? SagePaint.secondaryText : (tint?.ink ?? EP.ink))
+                            .strikethrough(cancelled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if let tint {
+                            Text(tint.label).font(.system(size: 11).weight(.bold)).foregroundStyle(tint.ink)
+                                .padding(.horizontal, 10).padding(.vertical, 4)
+                                .background(Color.white.opacity(0.87), in: Capsule())
+                        }
+                    }
+                    if let when = whenLine { Text(when).font(.system(size: 13)).foregroundStyle(SagePaint.secondaryText) }
+                    if let place = detail.session.locationName, !place.isEmpty { Text(place).font(.system(size: 13)).foregroundStyle(SagePaint.secondaryText) }
+                    if let tint {
+                        Text(VamoFormat.money(detail.booking.priceCents)).font(.system(size: 15).weight(.bold)).foregroundStyle(tint.ink)
+                            .padding(.horizontal, 12).padding(.vertical, 4)
+                            .background(Color.white.opacity(0.87), in: RoundedRectangle(cornerRadius: 10))
+                    } else {
+                        Text(VamoFormat.money(detail.booking.priceCents)).font(.system(size: 13)).foregroundStyle(SagePaint.secondaryText)
+                    }
+                } else {
+                    Text(message.updateTitle ?? "Invitation").font(.system(size: 15).weight(.semibold)).foregroundStyle(tint?.ink ?? EP.ink)
+                }
+                UpdateAnswerButtons(kind: message.updateKind, bookingId: message.updateBookingId, first: message.updateAction, second: message.secondAction,
+                    firstId: "conversation.update.answer", secondId: "conversation.update.secondAnswer", tall: true, canAct: true, card: true,
+                    inviteState: message.updateInviteState, isOwnInvite: coachSide, cancelFirstName: cancelName, accent: tint?.ink)
+            }
+            .padding(.horizontal, 14).padding(.top, 13).padding(.bottom, 8)
+            .frame(maxWidth: 274, alignment: .leading)
+            .background(tint?.fill ?? EP.white, in: RoundedRectangle(cornerRadius: 16))
+            .overlay {
+                if let tint { RoundedRectangle(cornerRadius: 16).strokeBorder(tint.ink.opacity(0.26), lineWidth: 1) }
+                else { RoundedRectangle(cornerRadius: 16).strokeBorder(EP.syslineBorder, lineWidth: 1) }
+            }
+            .frame(maxWidth: .infinity, alignment: coachSide ? .trailing : .leading)
+            .accessibilityIdentifier("conversation.invite.card.\(bookingId)")
+            .task { await load() }
+        }
+
+        private func load() async {
+            guard detail == nil else { return }
+            detail = try? await session.api.run(.bookingsGet, BookingInput(bookingId: bookingId))
+        }
+    }
+
+    private struct InviteBubbleEventCard: View {
+        let message: ChatMessage
+        let eventId: String
+        let coachSide: Bool
+        let author: String?
+        let actionLabel: String
+        let link: AppLink?
+        let onOpen: (AppLink) -> Void
+        @Environment(SessionStore.self) private var session
+        @State private var event: EventPublic?
+
+        private var tint: (label: String, fill: Color, ink: Color)? {
+            inviteKindChip(inviteKind: message.updateInviteKind, detailKind: event?.event.kind)
+        }
+
+        private var whenLine: String? {
+            guard let event, !event.days.isEmpty else { return nil }
+            let days = event.days
+            guard let first = days.first else { return nil }
+            if days.count == 1 {
+                let start = CalendarAgenda.clock(first.startsAt, zone: event.event.timezone)
+                let end = CalendarAgenda.clock(first.endsAt, zone: event.event.timezone)
+                return "\(ThreadDates.shortLabel(first.date) ?? first.date) \u{00B7} \(start)\u{2013}\(end)"
+            }
+            let last = days.last!
+            return "\(ThreadDates.shortLabel(first.date) ?? first.date)\u{2013}\(ThreadDates.shortLabel(last.date) ?? last.date)"
+        }
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: 8) {
+                if let author { Text(author).font(.caption2.weight(.semibold)).foregroundStyle(tint?.ink ?? EP.ink) }
+                if let event {
+                    HStack(spacing: 8) {
+                        Text(event.event.title)
+                            .font(.system(size: 15).weight(.semibold)).foregroundStyle(tint?.ink ?? EP.ink)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if let tint {
+                            Text(tint.label).font(.system(size: 11).weight(.bold)).foregroundStyle(tint.ink)
+                                .padding(.horizontal, 10).padding(.vertical, 4)
+                                .background(Color.white.opacity(0.87), in: Capsule())
+                        }
+                    }
+                    if let when = whenLine { Text(when).font(.system(size: 13)).foregroundStyle(SagePaint.secondaryText) }
+                    if let place = event.event.locationName, !place.isEmpty { Text(place).font(.system(size: 13)).foregroundStyle(SagePaint.secondaryText) }
+                    if let cents = event.priceFromCents {
+                        if let tint {
+                            Text(VamoFormat.money(cents)).font(.system(size: 15).weight(.bold)).foregroundStyle(tint.ink)
+                                .padding(.horizontal, 12).padding(.vertical, 4)
+                                .background(Color.white.opacity(0.87), in: RoundedRectangle(cornerRadius: 10))
+                        } else {
+                            Text(VamoFormat.money(cents)).font(.system(size: 13)).foregroundStyle(SagePaint.secondaryText)
+                        }
+                    }
+                } else {
+                    Text(message.updateTitle ?? "Invitation").font(.system(size: 15).weight(.semibold)).foregroundStyle(tint?.ink ?? EP.ink)
+                }
+                if let link {
+                    Button { onOpen(link) } label: {
+                        Text(actionLabel).font(.footnote.weight(.semibold)).foregroundStyle(EP.green)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("conversation.invite.eventAction")
+                }
+            }
+            .padding(.horizontal, 14).padding(.top, 13).padding(.bottom, 8)
+            .frame(maxWidth: 274, alignment: .leading)
+            .background(tint?.fill ?? EP.white, in: RoundedRectangle(cornerRadius: 16))
+            .overlay {
+                if let tint { RoundedRectangle(cornerRadius: 16).strokeBorder(tint.ink.opacity(0.26), lineWidth: 1) }
+                else { RoundedRectangle(cornerRadius: 16).strokeBorder(EP.syslineBorder, lineWidth: 1) }
+            }
+            .frame(maxWidth: .infinity, alignment: coachSide ? .trailing : .leading)
+            .accessibilityIdentifier("conversation.invite.eventCard.\(eventId)")
+            .task { await load() }
+        }
+
+        private func load() async {
+            guard event == nil else { return }
+            event = try? await session.api.run(.eventsView, EventIdInput(eventId: eventId))
+        }
+    }
+
+    @ViewBuilder
     private func bubbleContent(_ message: ChatMessage) -> some View {
         if let location = message.location {
             LocationCardView(location: location, address: nil)
         } else if let contact = message.contact {
-            ContactCardView(contact: contact, roleLine: nil, onViewPage: contact.slug.map { slug in { navigator.open(.provider(slug: slug), isProvider: false) } })
+            ContactCardView(contact: contact, roleLine: nil, onViewPage: contactPageLink(contact, isProvider: session.account?.isProvider ?? false).map { link in { navigator.open(link, isProvider: false) } })
         } else if message.isAnnouncement {
             VStack(alignment: .leading, spacing: GroupLookSpec.announcementLabelGap) {
                 AnnouncementLabel()
@@ -2302,23 +2580,29 @@ struct ConversationScreen: View {
                         LazyVStack(spacing: 8) {
                             if conversation.messages.isEmpty { Text("Say hello 👋").foregroundStyle(SagePaint.secondaryText).padding(.top, 40) }
                             if DirectChat.isOneToOne(conversation.thread) {
-                                ForEach(directRows(conversation)) { directRow($0, threadKind: conversation.thread.kind).id($0.id) }
+                                directRowsView(conversation, threadKind: conversation.thread.kind)
                             } else {
-                                ForEach(groupRows(conversation)) { groupChatRow($0, threadKind: conversation.thread.kind).id($0.id) }
+                                groupRowsView(conversation, threadKind: conversation.thread.kind)
                             }
                             Color.clear.frame(height: 1).id("bottom")
                         }
                         .padding()
                     }
                     .chatThreadBackground()
-                    .scrollDismissesKeyboard(.interactively)
                     .dismissKeyboardOnTapOutside()
                     .onAppear { settle(proxy) }
+                    .onReceive(NotificationCenter.default.publisher(for: .vvRevealLatest)) { note in
+                        guard (note.object as? String) == threadId else { return }
+                        revealBottom(proxy)
+                    }
+                    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                        proxy.scrollTo("bottom", anchor: .bottom)
+                    }
                     .onChange(of: conversation.messages.count) { _, _ in settle(proxy) }
                 }
                 switch DirectChat.footer(conversation.thread) {
                 case .composer:
-                    MessageComposer(threadId: threadId, group: GroupChat.isGroup(conversation.thread), liveContext: { currentContext() }, sent: { await refresh() }, canInvite: (session.account?.isProvider ?? false) && !inviteCandidates(conversation.thread).isEmpty, people: conversation.thread.people, onInvitePlayers: { inviteTrayPlayers($0) }).equatable()
+                    MessageComposer(threadId: threadId, group: GroupChat.isGroup(conversation.thread), liveContext: { currentContext() }, sent: { await refresh() }, canInvite: (session.account?.isProvider ?? false) && !inviteCandidates(conversation.thread).isEmpty, people: conversation.thread.people, onInvitePlayers: { inviteTrayPlayers($0) }}).equatable()
                 case .restricted(let text):
                     if DirectChat.isOneToOne(conversation.thread) && conversation.thread.iBlocked != true && conversation.thread.pairBlocked != true {
                         VStack(spacing: 6) {
@@ -2497,11 +2781,7 @@ struct ConversationScreen: View {
 
     private func settle(_ proxy: ScrollViewProxy) {
         guard let anchor = anchorMessageId, !jumpedAnchor else {
-            if let last = conversation.flatMap({ directRows($0).last }) {
-                proxy.scrollTo(last.id, anchor: .bottom)
-            } else {
-                proxy.scrollTo("bottom", anchor: .bottom)
-            }
+            revealBottom(proxy)
             return
         }
         if conversation?.messages.contains(where: { $0.id == anchor }) == true {
@@ -2509,6 +2789,16 @@ struct ConversationScreen: View {
             proxy.scrollTo(anchor, anchor: .center)
         } else {
             Task { await loadAnchor(proxy, anchor) }
+        }
+    }
+
+    private func revealBottom(_ proxy: ScrollViewProxy) {
+        guard let conversation else { return }
+        let rows = DirectChat.isOneToOne(conversation.thread) ? directRows(conversation) : groupRows(conversation)
+        if let last = rows.last {
+            proxy.scrollTo(last.id, anchor: .bottom)
+        } else {
+            proxy.scrollTo("bottom", anchor: .bottom)
         }
     }
 
@@ -3676,6 +3966,11 @@ private struct GroupTitleView: View {
     }
 }
 
+extension Notification.Name {
+    static let vvChatBlankTap = Notification.Name("vv.chatBlankTap")
+    static let vvRevealLatest = Notification.Name("vv.revealLatest")
+}
+
 private struct MessageComposer: View, Equatable {
     let threadId: String
     let group: Bool
@@ -3729,7 +4024,9 @@ private struct MessageComposer: View, Equatable {
                     .accessibilityIdentifier("conversation.mentionInvalid")
             }
             HStack(alignment: .bottom, spacing: 8) {
-                Button { tray = .tiles } label: {
+                Button {
+                    if tray != nil { tray = nil } else { tray = .tiles; revealLatest() }
+                } label: {
                     Text("+")
                         .font(.system(size: 22, weight: .semibold))
                         .foregroundStyle(Color(hex: 0x4F7463))
@@ -3739,13 +4036,13 @@ private struct MessageComposer: View, Equatable {
                 .accessibilityIdentifier("conversation.invitePlus")
                 MultilineField(label: "Message", placeholder: "Message", text: textBinding, lines: 1...5, doneBar: true, identifier: "conversation.composer", focusRequest: focusRequest,
                 requestedSelection: requestedSelection, onTextEdit: editHandler,
-                onSelection: selectionHandler, placeholderColor: UIColor(EP.readable))
+                onSelection: selectionHandler, placeholderColor: UIColor(EP.readable),
+                onSend: { submit() }, onFocus: { tray = nil; revealLatest() },
+                onFocusedTap: { tray = nil; revealLatest() })
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .chatFieldLook()
                 Button {
-                    requestedSelection = nil
-                    send()
-                    focusRequest += 1
+                    submit()
                 } label: {
                     Text("Send")
                         .font(.subheadline.weight(.semibold))
@@ -3765,6 +4062,21 @@ private struct MessageComposer: View, Equatable {
             }
         }
         .task(id: rosterRequest) { await loadRoster(rosterRequest) }
+        .onReceive(NotificationCenter.default.publisher(for: .vvChatBlankTap)) { _ in tray = nil }
+        .onKeyPress(.escape) {
+            tray = nil
+            endEditingThen({})
+            return .handled
+        }
+    }
+
+    private func submit() {
+        requestedSelection = nil
+        send()
+    }
+
+    private func revealLatest() {
+        NotificationCenter.default.post(name: .vvRevealLatest, object: threadId)
     }
 
     private func sendLocation(_ court: Court) {

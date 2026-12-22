@@ -11,10 +11,11 @@ enum TrayPanel: Equatable {
 
 struct ChatPlusTray: View {
     @Binding var panel: TrayPanel
+    let threadId: String
     let people: [ThreadPerson]
     let canInvite: Bool
     let onInvitePlayers: ([String]) -> Void
-    let onSendLocation: (Court) -> Void
+    let onSendLocation: (TrayPlace) -> Void
     let onSendContact: (ChatContact) -> Void
 
     var body: some View {
@@ -23,7 +24,7 @@ struct ChatPlusTray: View {
             switch panel {
             case .tiles: tilesView
             case .invite: TrayInvitePanel(people: people, onBack: { panel = .tiles }, onDone: onInvitePlayers)
-            case .location: TrayLocationPanel(onBack: { panel = .tiles }, onSend: onSendLocation)
+            case .location: TrayLocationPanel(threadId: threadId, onBack: { panel = .tiles }, onSend: onSendLocation)
             case .contact: TrayContactPanel(onBack: { panel = .tiles }, onSend: onSendContact)
             }
         }
@@ -145,55 +146,196 @@ private struct TrayInvitePanel: View {
     }
 }
 
+struct TrayPlace: Equatable {
+    let id: String
+    let title: String
+    let sub: String
+    let lat: Double
+    let lng: Double
+    let address: String?
+}
+
+private final class OneShotLocation: NSObject, ObservableObject, CLLocationManagerDelegate {
+    @Published var coordinate: CLLocationCoordinate2D?
+    @Published var failed = false
+    private let manager = CLLocationManager()
+    private var started = false
+
+    func start() {
+        guard !started else { return }
+        started = true
+        guard Bundle.main.object(forInfoDictionaryKey: "NSLocationWhenInUseUsageDescription") != nil else { failed = true; return }
+        manager.delegate = self
+        manager.requestWhenInUseAuthorization()
+        manager.requestLocation()
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let last = locations.last else { return }
+        Task { @MainActor in self.coordinate = last.coordinate }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        Task { @MainActor in self.failed = true }
+    }
+
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        Task { @MainActor in
+            switch manager.authorizationStatus {
+            case .authorizedAlways, .authorizedWhenInUse:
+                manager.requestLocation()
+            case .denied, .restricted:
+                self.failed = true
+            default:
+                break
+            }
+        }
+    }
+}
+
 private struct TrayLocationPanel: View {
+    let threadId: String
     let onBack: () -> Void
-    let onSend: (Court) -> Void
+    let onSend: (TrayPlace) -> Void
     @Environment(SessionStore.self) private var session
+    @StateObject private var pin = OneShotLocation()
     @State private var courts: [Court]?
-    @State private var picked: Court?
+    @State private var locations: [ThreadLocation]?
+    @State private var picked: TrayPlace?
 
     private var sendable: [Court] { (courts ?? []).filter { $0.latitude != nil && $0.longitude != nil } }
+
+    private var rows: [TrayPlace] {
+        var out: [TrayPlace] = []
+        if let at = pin.coordinate {
+            out.append(TrayPlace(id: "pin", title: "My current location", sub: "Share a one-time pin", lat: at.latitude, lng: at.longitude, address: nil))
+        }
+        let now = Date()
+        out += (locations ?? []).map { loc in
+            let zone = TimeZone(identifier: loc.timezone) ?? .current
+            let live = loc.startsAt <= now && now <= loc.endsAt
+            let time = live ? placeRange(start: loc.startsAt, end: loc.endsAt, zone: zone) : placeDay(loc.startsAt, zone: zone)
+            return TrayPlace(id: "loc:\(loc.id)", title: loc.title, sub: "\(live ? "Now" : "Upcoming") · \(time)", lat: loc.lat, lng: loc.lng, address: nil)
+        }
+        if locations?.isEmpty ?? true {
+            out += sendable.compactMap { court in
+                guard let lat = court.latitude, let lng = court.longitude else { return nil }
+                return TrayPlace(id: "court:\(court.id)", title: court.name,
+                                 sub: court.address.map { "Home court · \($0)" } ?? "Home court",
+                                 lat: lat, lng: lng, address: court.address)
+            }
+        }
+        return out
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             TrayHeader(title: "Location", onBack: onBack)
-            if let picked, let lat = picked.latitude, let lng = picked.longitude {
-                ScrollView {
-                    LocationCardView(location: SharedLocation(lat: lat, lng: lng, label: picked.name), address: picked.address, compact: true)
-                        .padding(.horizontal, 16)
+            if let picked {
+                Button { self.picked = nil } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "mappin").foregroundStyle(Color(hex: 0x4F7463))
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(picked.title).font(.subheadline.weight(.medium)).foregroundStyle(EP.ink)
+                            Text(picked.sub).font(.caption).foregroundStyle(SagePaint.secondaryText)
+                        }
+                        Spacer(minLength: 8)
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(EP.green).font(.title3)
+                            .accessibilityHidden(true)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .padding(.horizontal, 16).contentShape(Rectangle())
                 }
-                .frame(height: 158)
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("chat.tray.place.picked")
+            }
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    if pin.coordinate == nil, !pin.failed {
+                        HStack(spacing: 8) {
+                            Image(systemName: "mappin").foregroundStyle(Color(hex: 0x4F7463))
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("My current location").font(.subheadline.weight(.medium)).foregroundStyle(EP.ink)
+                                Text("Locating…").font(.caption).foregroundStyle(SagePaint.secondaryText)
+                            }
+                            Spacer(minLength: 8)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .padding(.horizontal, 16)
+                        .accessibilityIdentifier("chat.tray.pin.locating")
+                    }
+                    if pin.failed {
+                        HStack(spacing: 8) {
+                            Image(systemName: "mappin.slash").foregroundStyle(SagePaint.secondaryText)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("My current location").font(.subheadline.weight(.medium)).foregroundStyle(EP.ink)
+                                Text("Location unavailable").font(.caption).foregroundStyle(SagePaint.secondaryText)
+                            }
+                            Spacer(minLength: 8)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .padding(.horizontal, 16)
+                        .accessibilityIdentifier("chat.tray.pin.unavailable")
+                    }
+                    ForEach(rows, id: \.id) { place in
+                        Button { picked = (picked == place ? nil : place) } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "mappin").foregroundStyle(Color(hex: 0x4F7463))
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(place.title).font(.subheadline.weight(.medium)).foregroundStyle(EP.ink)
+                                    Text(place.sub).font(.caption).foregroundStyle(SagePaint.secondaryText)
+                                }
+                                Spacer(minLength: 8)
+                                if picked == place {
+                                    Image(systemName: "checkmark.circle.fill").foregroundStyle(EP.green).font(.title3)
+                                        .accessibilityHidden(true)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .padding(.horizontal, 16).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("chat.tray.place.\(place.id)")
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+            .frame(height: picked == nil ? 158 : 96)
+            if let picked {
                 TraySend(title: "Send", disabled: false, identifier: "chat.tray.location.send", axLabel: "Send location") { onSend(picked) }
             } else {
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        ForEach(sendable) { court in
-                            Button { picked = court } label: {
-                                HStack(spacing: 8) {
-                                    Image(systemName: "mappin").foregroundStyle(Color(hex: 0x4F7463))
-                                    Text(court.name).font(.subheadline.weight(.medium)).foregroundStyle(EP.ink)
-                                    Spacer(minLength: 8)
-                                }
-                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                                .padding(.horizontal, 16).contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("chat.tray.court.\(court.id)")
-                        }
-                    }
-                    .padding(.vertical, 4)
-                }
-                .frame(height: 158)
                 TraySend(title: "Send", disabled: true, identifier: "chat.tray.location.send", axLabel: "Send location") {}
             }
         }
         .task { await load() }
+        .onAppear { pin.start() }
     }
 
     private func load() async {
         guard courts == nil else { return }
-        courts = (try? await session.api.run(.courtsList)) ?? []
+        async let courtsRead = session.api.run(.courtsList)
+        async let locationsRead = session.api.run(.messagesThreadLocations, ThreadEventsInput(threadId: threadId))
+        courts = (try? await courtsRead) ?? []
+        locations = (try? await locationsRead)?.locations ?? []
     }
+}
+
+private func placeRange(start: Date, end: Date, zone: TimeZone) -> String {
+    let f = DateFormatter()
+    f.timeZone = zone
+    f.locale = Locale(identifier: "en_US")
+    f.dateFormat = "h a"
+    let s = f.string(from: start).split(separator: " "), e = f.string(from: end).split(separator: " ")
+    if s.count == 2, e.count == 2, s[1] == e[1] { return "\(s[0])–\(e.joined(separator: " "))" }
+    return "\(s.joined(separator: " "))–\(e.joined(separator: " "))"
+}
+
+private func placeDay(_ start: Date, zone: TimeZone) -> String {
+    let f = DateFormatter()
+    f.timeZone = zone
+    f.locale = Locale(identifier: "en_US")
+    f.dateFormat = "EEE, h:mm a"
+    return f.string(from: start)
 }
 
 private struct TrayContactPanel: View {
@@ -266,6 +408,22 @@ struct LocationCardView: View {
     var compact = false
 
     var body: some View {
+        Group {
+            if let view = onViewPage {
+                Button(action: view) { content }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("View page")
+                    .accessibilityIdentifier("chat.contact.viewPage")
+            } else {
+                content
+            }
+        }
+        .padding(10)
+        .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .accessibilityIdentifier("chat.contact.card")
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 6) {
             Map(position: .constant(.region(MKCoordinateRegion(
                 center: CLLocationCoordinate2D(latitude: location.lat, longitude: location.lng),
@@ -313,6 +471,22 @@ struct ContactCardView: View {
     var compact = false
 
     var body: some View {
+        Group {
+            if let view = onViewPage {
+                Button(action: view) { content }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("View page")
+                    .accessibilityIdentifier("chat.contact.viewPage")
+            } else {
+                content
+            }
+        }
+        .padding(10)
+        .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .accessibilityIdentifier("chat.contact.card")
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 12) {
                 Avatar(name: contact.name ?? "Contact", photoUrl: nil, size: 40).accessibilityHidden(true)
@@ -324,17 +498,11 @@ struct ContactCardView: View {
                 }
                 Spacer(minLength: 8)
             }
-            if let onViewPage {
-                Button { onViewPage() } label: {
-                    Text("View page ›").font(.subheadline.weight(.semibold)).foregroundStyle(Color(hex: 0x4F7463))
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("chat.contact.viewPage")
+            if onViewPage != nil {
+                Text("View page ›").font(.subheadline.weight(.semibold)).foregroundStyle(Color(hex: 0x4F7463))
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .accessibilityHidden(true)
             }
         }
-        .padding(10)
-        .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .accessibilityIdentifier("chat.contact.card")
     }
 }

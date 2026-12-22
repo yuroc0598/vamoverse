@@ -306,4 +306,11 @@ struct AnsweredUpdateLineTests {
         let plan = typed(kind: "camp_day_plan", label: "Day plan", path: "/events/ev1/days/day2")
         #expect(ChatRowCopy.actionLink(plan, coachSide: false) == .event(id: "ev1", option: nil, partner: nil))
     }
+
+    @Test func inviteKindDecodesWhenPresentAndStaysNilOtherwise() throws {
+        let with = try decode(row(update: #"{"kind":"invite","title":"Invite","inviteKind":"camp","action":{"label":"View invite","path":"/events/ev1?option=o1"}}"#))
+        #expect(with.updateInviteKind == "camp")
+        let without = try decode(row(update: #"{"kind":"invite","title":"Invite","action":{"label":"View invite","path":"/events/ev1?option=o1"}}"#))
+        #expect(without.updateInviteKind == nil)
+    }
 }

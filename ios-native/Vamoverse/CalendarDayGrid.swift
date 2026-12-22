@@ -8,23 +8,6 @@ private struct GridViewport: Equatable {
 
 /// Build-72 item 6: snap by whole day columns; last window shows 3 full columns.
 @available(iOS 17, *)
-struct DaySnapPaging: ScrollTargetBehavior {
-    var columnWidth: CGFloat
-    var maxStart: Int
-    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
-        guard columnWidth > 0 else { return }
-        let base = Int((context.originalTarget.rect.minX / columnWidth).rounded())
-        let proposed = Int((target.rect.minX / columnWidth).rounded())
-        let stepped = min(max(proposed, base - 1), base + 1)
-        target.rect.origin.x = CGFloat(min(max(stepped, 0), max(0, maxStart))) * columnWidth
-    }
-}
-
-private struct WeekHOffsetKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-}
-
 private struct GridOffsetKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
@@ -453,9 +436,10 @@ struct WeekGridCanvas: View {
     let onAvailableTap: (GridTarget) -> Void
     var onOpenSession: ((CalendarItem) -> Void)? = nil
     let onDismissMenu: () -> Void
+    var onDayTap: ((String) -> Void)? = nil
+    var onWeekSwipe: ((Int) -> Void)? = nil
 
     @State private var viewport = GridViewport()
-    @State private var hOffset: CGFloat = 0
     @Environment(\.coachScope) private var coachScope
     @Environment(\.epActive) private var epActive
 
@@ -469,14 +453,6 @@ struct WeekGridCanvas: View {
         return y(minutes - week.windowStartMinute)
     }
 
-    /// First visible 3-day window: today first, clamped to the last 3 days.
-    private func windowStartID() -> String {
-        let dates = week.columns.map(\.id)
-        guard !dates.isEmpty else { return "" }
-        let today = CalendarAgenda.today(zone: week.timezone) ?? ""
-        let idx = dates.firstIndex(of: today) ?? 0
-        return dates[max(0, min(idx, dates.count - 3))]
-    }
     private var gridHeight: CGFloat { CGFloat(gridMinutes) / 60 * GridConstants.weekHourHeight }
     private var totalHeight: CGFloat { GridConstants.weekHeader + gridHeight }
 
@@ -505,20 +481,16 @@ struct WeekGridCanvas: View {
 
     var body: some View {
         GeometryReader { outer in
-            let columnWidth = max(0, (outer.size.width - GridConstants.weekGutter - 6) / 3)
+            let columnWidth = max(0, (outer.size.width - GridConstants.weekGutter - 6) / 7)
             ScrollView(.vertical) {
                 ZStack(alignment: .topLeading) {
                     HStack(alignment: .top, spacing: 0) {
                         gutterColumn
-                        ScrollViewReader { hproxy in
-                            weekPages(columnWidth: columnWidth)
-                                .onAppear { hproxy.scrollTo(windowStartID(), anchor: .leading) }
-                                .onChange(of: week.dates, initial: true) { _, _ in hproxy.scrollTo(windowStartID(), anchor: .leading) }
-                        }
+                        weekPages(columnWidth: columnWidth)
                     }
                     if menuTarget != nil, !menuActions.isEmpty {
                         dismissLayer
-                        menu(width: columnWidth, visibleLeft: -hOffset, visibleRight: -hOffset + columnWidth * 3)
+                        menu(width: columnWidth)
                     }
                 }
                 .frame(height: totalHeight)
@@ -556,18 +528,24 @@ struct WeekGridCanvas: View {
         let canCreate = coachScope.editable && (column.day.controls.create == .enabled || column.day.blockControl == .enabled)
         let parts = weekHeaderParts(column.day.day.frame.start)
         return ZStack(alignment: .topLeading) {
-            VStack(spacing: 0) {
-                Text(parts.dow)
-                    .font(.caption)
-                    .foregroundStyle(headerInk(column))
-                Text(parts.day)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(headerInk(column))
+            Button { onDayTap?(column.date) } label: {
+                VStack(spacing: 0) {
+                    Text(parts.dow)
+                        .font(.caption)
+                        .foregroundStyle(headerInk(column))
+                        .lineLimit(1)
+                    Text(parts.day)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(headerInk(column))
+                        .lineLimit(1)
+                }
+                .frame(width: width - 6, height: GridConstants.weekHeader - 8)
+                .frame(width: width, height: GridConstants.weekHeader)
             }
-            .frame(width: width - 6, height: GridConstants.weekHeader - 8)
-            .frame(width: width, height: GridConstants.weekHeader)
+            .buttonStyle(.plain)
             .accessibilityAddTraits(.isHeader)
-            .accessibilityIdentifier("calendar.weekHeader")
+            .accessibilityLabel("\(parts.dow) \(parts.day)")
+            .accessibilityIdentifier("calendar.weekHeader.\(column.date)")
             ForEach(Array(week.gutter.enumerated()), id: \.offset) { index, _ in
                 Rectangle().fill(GridInk.line(epActive)).frame(width: width, height: 1)
                     .offset(y: y(index * 60))
@@ -613,27 +591,16 @@ struct WeekGridCanvas: View {
             .accessibilityHidden(true)
     }
 
-    @ViewBuilder private func weekPages(columnWidth: CGFloat) -> some View {
-        if #available(iOS 17, *) {
-            weekPageContent(columnWidth: columnWidth)
-                .scrollTargetBehavior(DaySnapPaging(columnWidth: columnWidth, maxStart: max(0, week.columns.count - 3)))
-        } else {
-            weekPageContent(columnWidth: columnWidth)
+    private func weekPages(columnWidth: CGFloat) -> some View {
+        HStack(alignment: .top, spacing: 0) {
+            ForEach(week.columns) { column in columnView(column, width: columnWidth) }
         }
-    }
-
-    private func weekPageContent(columnWidth: CGFloat) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: 0) {
-                ForEach(week.columns) { column in columnView(column, width: columnWidth) }
-            }
-            .scrollTargetLayout()
-            .background(GeometryReader { proxy in
-                Color.clear.preference(key: WeekHOffsetKey.self, value: proxy.frame(in: .named("weekgrid.h")).minX)
-            })
-        }
-        .coordinateSpace(name: "weekgrid.h")
-        .onPreferenceChange(WeekHOffsetKey.self) { hOffset = $0 }
+        .gesture(DragGesture(minimumDistance: 60).onEnded { value in
+            let dx = value.translation.width, dy = value.translation.height
+            guard abs(dx) > 80, abs(dx) > abs(dy) else { return }
+            if dx < 0 { onWeekSwipe?(1) }
+            else { onWeekSwipe?(-1) }
+        })
     }
 
     @ViewBuilder
@@ -656,6 +623,7 @@ struct CalendarDayGridScreen: View {
     @State var date: String
     var view: CalendarGridView = .day
     var onDate: (String) -> Void = { _ in }
+    var onDay: ((String) -> Void)? = nil
     var onSides: (CoachSidesRead) -> Void = { _ in }
 
     @Environment(SessionStore.self) private var session
@@ -858,7 +826,7 @@ struct CalendarDayGridScreen: View {
                            menuTarget: selection.stage == .menu ? selection.target : nil, menuActions: selectionMenuActions(),
                            focusedTarget: $focusedTarget, menuFocused: $menuFocused,
                            onSlotTap: { slotTapped($0) }, onAvailableTap: { availableTapped($0) }, onOpenSession: { openItem = $0 },
-                           onDismissMenu: { selection.dismissMenu(current: scope) })
+                           onDismissMenu: { selection.dismissMenu(current: scope) }, onDayTap: onDay, onWeekSwipe: { move($0) })
             .padding(.top, 10)
         case .useList:
             weekFallbackList

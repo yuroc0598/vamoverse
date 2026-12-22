@@ -52,10 +52,12 @@ struct TodoThreadScreenTests {
         #expect(thread.contains("item.secondaryIsDestructive ? .destructive : .secondary"))
     }
 
-    @Test(.enabled(if: TodoThreadScreenTests.appSources != nil)) func theOpenSectionSitsInATintedCardWithCompactPillsAndTextSecondaries() {
+    @Test(.enabled(if: TodoThreadScreenTests.appSources != nil)) func theOpenSectionSitsInWhiteCardsWithCenteredTallActions() {
         let thread = Self.source("TodoThreadScreen.swift")
-        #expect(thread.contains(".background(SagePaint.quietFill, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.cardRadius, style: .continuous))"), "the tinted grouped card behind Open")
-        #expect(thread.contains(".background(EP.green, in: RoundedRectangle(cornerRadius: 10, style: .continuous))") && thread.contains(".frame(minHeight: 36)"), "compact primary pills")
+        #expect(thread.contains(".background(EP.white, in: RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.cardRadius, style: .continuous))"), "individual white cards")
+        #expect(thread.contains("VStack(alignment: .leading, spacing: 13)"), "cards sit ~13 apart")
+        #expect(thread.contains(".background(EP.green, in: RoundedRectangle(cornerRadius: 10, style: .continuous))") && thread.contains(".frame(minHeight: 44)"), "tall primary pills")
+        #expect(thread.contains(".frame(maxWidth: .infinity, alignment: .center)"), "actions centered")
         #expect(thread.contains(".foregroundStyle(role == .destructive ? EP.red : EP.green)"), "secondaries are plain text with Remind in green (frames 12/13 pixels)")
         #expect(thread.contains(".padding(.horizontal, item.kind == \"attendance\" ? 6 : 10)"), "Everyone came renders about 115 wide and Got it 58 per frame 13 (fix-1 overshot 67 at 14); Remind is green, Decline red (frames 12/13 pixels)")
         #expect(thread.contains("private var shownSecondary: TodoList.Action? { item.kind == \"attendance\" ? nil : item.secondary }"), "attendance rows show only Everyone came")

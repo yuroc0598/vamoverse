@@ -78,6 +78,20 @@ public struct ThreadEventsInput: Encodable, Sendable {
     public init(threadId: String) { self.threadId = threadId }
 }
 
+public struct ThreadLocation: Decodable, Sendable, Equatable, Identifiable {
+    public let id: String
+    public let title: String
+    public let startsAt: Date
+    public let endsAt: Date
+    public let timezone: String
+    public let lat: Double
+    public let lng: Double
+}
+
+public struct ThreadLocations: Decodable, Sendable, Equatable {
+    public let locations: [ThreadLocation]
+}
+
 public struct ThreadEventRecap: Decodable, Sendable, Equatable, Identifiable {
     public let id: String
     public let title: String
@@ -341,6 +355,7 @@ extension Command where Input == NoInput, Output == [MyCoach] { public static va
 extension Command where Input == NoInput, Output == [MessageThread] { public static var messagesThreads: Self { .init("messages.threads") } }
 extension Command where Input == ThreadIdInput, Output == Conversation { public static var messagesRead: Self { .init("messages.read") } }
 extension Command where Input == ThreadEventsInput, Output == ThreadEvents { public static var messagesThreadEvents: Self { .init("messages.threadEvents") } }
+extension Command where Input == ThreadEventsInput, Output == ThreadLocations { public static var messagesThreadLocations: Self { .init("messages.threadLocations") } }
 extension Command where Input == SendMessageInput, Output == ChatMessage { public static var messagesSend: Self { .init("messages.send") } }
 extension Command where Input == StartThreadInput, Output == ThreadStarted { public static var messagesStart: Self { .init("messages.start") } }
 extension Command where Input == NoInput, Output == Ignored { public static var notificationsMarkRead: Self { .init("notifications.markRead") } }
