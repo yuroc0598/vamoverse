@@ -155,24 +155,51 @@ struct TrayPlace: Equatable {
     let address: String?
 }
 
+@MainActor
 private final class OneShotLocation: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published var coordinate: CLLocationCoordinate2D?
     @Published var failed = false
     private let manager = CLLocationManager()
     private var started = false
+    private var requested = false
 
     func start() {
         guard !started else { return }
         started = true
         guard Bundle.main.object(forInfoDictionaryKey: "NSLocationWhenInUseUsageDescription") != nil else { failed = true; return }
         manager.delegate = self
-        manager.requestWhenInUseAuthorization()
-        manager.requestLocation()
+        if manager.authorizationStatus == .notDetermined {
+            manager.requestWhenInUseAuthorization()
+        } else {
+            updateAuthorization()
+        }
+    }
+
+    private func updateAuthorization() {
+        switch manager.authorizationStatus {
+        case .authorizedAlways, .authorizedWhenInUse:
+            guard !requested else { return }
+            requested = true
+            failed = false
+            manager.requestLocation()
+        case .denied, .restricted:
+            requested = false
+            coordinate = nil
+            failed = true
+        default:
+            break
+        }
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let last = locations.last else { return }
-        Task { @MainActor in self.coordinate = last.coordinate }
+        let lat = last.coordinate.latitude
+        let lng = last.coordinate.longitude
+        Task { @MainActor in
+            guard self.requested else { return }
+            self.coordinate = CLLocationCoordinate2D(latitude: lat, longitude: lng)
+            self.failed = false
+        }
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
@@ -180,16 +207,7 @@ private final class OneShotLocation: NSObject, ObservableObject, CLLocationManag
     }
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        Task { @MainActor in
-            switch manager.authorizationStatus {
-            case .authorizedAlways, .authorizedWhenInUse:
-                manager.requestLocation()
-            case .denied, .restricted:
-                self.failed = true
-            default:
-                break
-            }
-        }
+        Task { @MainActor in self.updateAuthorization() }
     }
 }
 
