@@ -412,7 +412,7 @@ export async function seed(): Promise<boolean> {
   await coach('bookings.markPaid', { bookingId: outsideBooked.booking.id, method: 'venmo' })
   await coach('sessions.cancel', { sessionId: outside.sessionId! })
 
-  for (const [offeringId, sessionId] of [[cardio.offering.id, cardioSession.id], [matchPlay.offering.id, matchSession.id]] as const) {
+  for (const [, sessionId] of [[cardio.offering.id, cardioSession.id], [matchPlay.offering.id, matchSession.id]] as const) {
     const groupThread = await coach('messages.start', { sessionId })
     for (const player of [maya, sarah]) await runAs(player)('messages.setShowName', { threadId: groupThread.threadId, show: true })
   }

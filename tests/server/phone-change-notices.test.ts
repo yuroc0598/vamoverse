@@ -7,7 +7,6 @@ import { deliverPending } from '@/server/modules/notifications/dispatcher'
 import * as notices from '@/server/modules/notifications/phone-change-notices'
 import { resetDb } from '../helpers/db'
 import { makeUser } from '../helpers/factories'
-import { as } from '../helpers/run'
 import { deleteAccount } from '@/server/modules/users/accounts'
 
 beforeEach(resetDb)

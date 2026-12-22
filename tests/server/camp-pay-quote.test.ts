@@ -6,7 +6,6 @@ import { daysFromToday } from '@/lib/time'
 import { resetDb } from '../helpers/db'
 import { connectPayouts, makeProvider, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
-import type { ProviderActor } from '@/server/commands/define'
 
 beforeEach(resetDb)
 

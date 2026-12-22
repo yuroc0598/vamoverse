@@ -71,7 +71,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
       )}
       {detail.hold && <HoldNotice hold={detail.hold} target={{ bookingId: booking.id }} token={token ?? null} />}
       {checkout === 'cancelled' && !detail.hold && booking.status !== 'confirmed' && <p className="rounded-xl bg-gray-100 p-4 text-sm">{HOLD_COPY.notHeld}</p>}
-      {moveAsk && <MoveAskCard bookingId={booking.id} token={token ?? null} ask={moveAsk} cancelConfirm={detail.cancelTerms?.rule ?? detail.cancelConfirm} cancelSummary={detail.cancelTerms?.summary ?? null} />}
+      {moveAsk && <MoveAskCard bookingId={booking.id} token={token ?? null} ask={moveAsk} cancelConfirm={detail.cancelTerms?.rule ?? detail.cancelConfirm} />}
       {!moveAsk && detail.change.state === 'accepted' && <p className="rounded-xl bg-green-50 p-4 text-sm font-medium text-green-900">{MOVE_COPY.okDone}</p>}
 {!detail.hold && (
       <section className={`flex items-start gap-3 rounded-2xl p-5 ${TONE[h.tone]}`}>

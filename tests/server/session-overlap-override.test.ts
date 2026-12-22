@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
-import { daysFromToday, weekdayOf } from '@/lib/time'
+import { daysFromToday } from '@/lib/time'
 import { resetDb } from '../helpers/db'
 import { forceBooking, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'

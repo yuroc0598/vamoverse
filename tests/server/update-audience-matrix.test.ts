@@ -10,7 +10,6 @@ import {
   postPaymentRemindUpdate, postPaymentSentUpdate, postRefundUpdate, postWaitlistUpdate,
 } from '@/server/modules/bookings/booking-updates'
 import { postGroupCourtChanged, postGroupLessonCancelled } from '@/server/modules/messaging/group-events'
-import type { ProviderActor } from '@/server/commands/define'
 import type { Actor } from '@/server/modules/users/accounts'
 
 beforeEach(resetDb)
@@ -159,7 +158,7 @@ describe('per-audience update payload matrix (#13)', () => {
     await as(coach)('connections.accept', { requestId })
     const thread = (await as(maya)('messages.start', { providerId: coach.providerId })).threadId
     const { sessionIds: [sid] } = await makeSeries(coach, { kind: 'private', capacity: 1, title: 'Private lesson' })
-    const booked = await as(maya)('bookings.create', { sessionId: sid, method: 'venmo' }) as unknown as { booking: { id: string } }
+    await as(maya)('bookings.create', { sessionId: sid, method: 'venmo' })
     await as(coach)('sessions.move', { sessionId: sid, startTime: '15:00' })
     for (const [who, side] of [[coach, 'coach'], [maya, 'others']] as const) {
       const seen = await inlineOf(who as Actor, thread)
@@ -209,7 +208,7 @@ describe('per-audience update payload matrix (#13)', () => {
     const kid = await as(parent)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 11}-04-01`, guardianConsent: true, level: { tier: 'green_ball' } })
     const { requestId } = await as(parent)('connections.request', { userId: coach.userId, note: 'Hi' })
     await as(coach)('connections.accept', { requestId })
-    const invite = await as(coach)('events.inviteToOption', { eventId, optionId, playerId: (kid as unknown as { id: string }).id })
+    await as(coach)('events.inviteToOption', { eventId, optionId, playerId: (kid as unknown as { id: string }).id })
     const thread = (await as(parent)('messages.start', { providerId: coach.providerId })).threadId
     const seen = await inlineOf(parent, thread)
     expect(seen.find((u) => u.kind === 'invite')!.action).toEqual({ label: 'View invite', path: `/events/${eventId}?option=${optionId}` })

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { eventThread, listThreads, offeringThread, readThread } from '@/server/modules/messaging/messages'
 import { resetDb } from '../helpers/db'
 import { as } from '../helpers/run'
-import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { makeProvider, makeUser, verifySafety } from '../helpers/factories'
 import { daysFromToday } from '@/lib/time'
 
 beforeEach(resetDb)

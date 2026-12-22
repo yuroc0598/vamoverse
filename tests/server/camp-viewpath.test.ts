@@ -38,7 +38,7 @@ async function camp(method: 'card' | 'venmo' = 'venmo', kind: 'camp' | 'match' =
   } else {
     [playerId] = (await db.query<{ id: string }>(`SELECT id FROM players WHERE user_id = $1 AND removed_at IS NULL`, [dave.userId])).map((r) => r.id)
   }
-  const signed = await as(dave)('events.register', {
+  await as(dave)('events.register', {
     eventId: made.event.id, optionId, playerId, photoConsent: true, method, requestId: `req-${kind}-${method}`,
   } as never)
   return { coach, dave, eventId: made.event.id as string }

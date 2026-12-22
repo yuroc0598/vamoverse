@@ -153,7 +153,7 @@ export const packageCommands = {
     access: 'provider',
     mutates: true,
     input: z.object({ purchaseId: z.string() }),
-    run: async ({ actor, db }, { purchaseId }) => {
+    run: async ({ actor }, { purchaseId }) => {
       const purchase = await tx(async (t) => {
         const row = await getPurchase(t, purchaseId)
         if (!row || row.providerId !== actor.providerId) throw fail.notFound('Purchase')
@@ -177,7 +177,7 @@ export const packageCommands = {
     access: 'provider',
     mutates: true,
     input: z.object({ purchaseId: z.string() }),
-    run: async ({ actor, db }, { purchaseId }) => {
+    run: async ({ actor }, { purchaseId }) => {
       const purchase = await tx(async (t) => {
         const row = await getPurchase(t, purchaseId)
         if (!row || row.providerId !== actor.providerId) throw fail.notFound('Purchase')

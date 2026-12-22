@@ -3,7 +3,6 @@ import { db } from '@/server/db'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
-import { newId } from '@/server/ids'
 import { postUpdate } from '@/server/modules/messaging/updates'
 
 beforeEach(resetDb)

@@ -1,11 +1,9 @@
 import { readFileSync } from 'fs'
-import { inflateSync } from 'zlib'
 import { describe, expect, it } from 'vitest'
 
 const provider = readFileSync('ios-native/Vamoverse/ProviderScreen.swift', 'utf8')
 const journeys = readFileSync('ios-native/VamoverseUITests/Journeys.swift', 'utf8')
 const flows = readFileSync('scripts/e2e-ios/native-flows.ts', 'utf8')
-const fixture = readFileSync('scripts/calendar-fixture.ts', 'utf8')
 
 describe("A provider's photo opens view-only and large (frame 197)", () => {
   it('taps the header avatar into a view-only sheet titled for the provider', () => {

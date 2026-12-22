@@ -106,7 +106,7 @@ export function CantMakeIt({ bookingId, token, cancel: terms }: { bookingId: str
   )
 }
 
-export function MoveAskCard({ bookingId, token, ask, cancelConfirm, cancelSummary = null }: { bookingId: string; token: string | null; ask: { text: string; okLabel: string; cantLabel: string }; cancelSummary?: string | null; cancelConfirm: string | null }) {
+export function MoveAskCard({ bookingId, token, ask, cancelConfirm }: { bookingId: string; token: string | null; ask: { text: string; okLabel: string; cantLabel: string }; cancelConfirm: string | null }) {
   const router = useRouter()
   const accept = useCommand('bookings.acceptChange')
   const decline = useCommand('bookings.declineChange')

@@ -8,7 +8,7 @@ import type { CommandOutput } from '@/server/commands/registry'
 
 type Pinned = CommandOutput<'todo.thread'>['pinned']
 
-export function TodoPin({ pinned, timeZone }: { pinned: Pinned; timeZone: string }) {
+export function TodoPin({ pinned }: { pinned: Pinned }) {
   const count = pinned.count > 99 ? '99+' : String(pinned.count)
   return (
     <Link href="/messages/todo" id="todo-pin" data-log="chat.todo" className={cn(EP.row, 'flex min-h-[74px] items-center gap-3 px-1 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-pearl-emerald-green')}>
