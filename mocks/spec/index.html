@@ -12313,7 +12313,7 @@ function open(plus){
  }
  function picker(mode){
   const multi=mode==='Invite',loc=mode==='Location';
-  if(multi&&invite.length===1){
+  if(multi&&invite.length===1&&!window.build87.inDemo()){
    close();
    window.vvInviteSelected(chat,[invite[0].key]);
    render();
@@ -12325,6 +12325,7 @@ function open(plus){
   panel.innerHTML='<div class="uxt-head"><button type="button" class="uxt-back" aria-label="Back to sharing">'+icon.back+'</button><span>'+(multi?'Invite':'Share '+mode.toLowerCase())+'</span></div><div class="uxt-options"></div><button type="button" class="uxt-go" disabled aria-label="'+(multi?'Continue':'Send '+mode.toLowerCase())+'">'+(multi?'Continue':'Send')+'</button>';
   const go=panel.querySelector('.uxt-go'),box=panel.querySelector('.uxt-options'),back=panel.querySelector('.uxt-back');
   back.onclick=tiles;
+  if(window.build87.inDemo())return window.build87.picker(panel,mode,icon);
   if(!choices.length)box.innerHTML='<div class="uxt-empty">No contacts available.</div>';
   choices.forEach(c=>{
    const row=document.createElement('button');
@@ -12366,7 +12367,7 @@ document.addEventListener('click',e=>{
   return;
  }
  e.preventDefault();e.stopImmediatePropagation();
- if(document.getElementById('uxtray'))close();else open(plus);
+ window.build87.dismiss();if(document.getElementById('uxtray'))close();else open(plus);
 },true);
 document.addEventListener('focusin',e=>{if(e.target.matches?.('#round-compose,#cmpIn'))close()},true);
 document.addEventListener('keydown',e=>{
@@ -15487,4 +15488,364 @@ span.vvai-logo.vv-ai-brand{background:#fff!important;outline:3px solid var(--r7-
 })();
 </script>
 
+<style>
+#ux1-review-menu,#ux1-davealex-menu,#peopleBtn,#vv-partb{display:none!important}
+body{background:linear-gradient(130deg,#f6f9f7,#edf5f1)!important;display:block!important;height:100dvh!important;margin:0!important;overflow:auto!important}
+body>.wrap{display:flex!important;align-items:center!important;justify-content:center!important;min-height:100dvh!important;gap:55px!important;width:100%!important;padding:16px!important;box-sizing:border-box!important}
+#controls,#panel{display:none!important}
+#stage{transform:none!important;flex:none!important;margin:0!important;width:min(390px,100vw)!important;height:min(844px,calc(100dvh - 34px))!important;min-height:575px;position:relative!important}
+#stage>.phone{width:100%!important;height:100%!important;transform:none!important;box-shadow:0 18px 50px #0a3e2917!important}
+#stage *{scrollbar-width:none}
+#guide87{width:278px;color:#1b312a;display:flex;flex-direction:column;gap:5px;flex-shrink:0;font-size:14px}
+#guide87 h1{display:flex;align-items:center;gap:8px;font-size:23px;letter-spacing:-.7px;margin:0 0 18px}
+#guide87 h1 img{height:31px;border-radius:9px}
+#guide87 small{font-size:11px;letter-spacing:1.7px;text-transform:uppercase;font-weight:700;color:#517364;margin:5px 0 8px}
+#guide87 button{display:flex;align-items:center;gap:13px;text-align:left;padding:10px 12px;border-radius:12px;background:transparent;font:600 15px system-ui;color:#31483e;width:100%;min-height:42px}
+#guide87 button span{font-size:12px;opacity:.75;font-variant-numeric:tabular-nums}
+#guide87 button:hover{background:#e1ede7}
+#guide87 button.on{color:white;background:#124b3d}
+#guide87 p{margin:12px 0 10px;line-height:1.48;font-size:14px;min-height:64px;color:#3e574c}
+#guide87 label{display:flex;align-items:center;gap:7px;color:#53675d;font-size:13px}
+#guide87 input{width:16px;height:16px;accent-color:#bc2842}
+#guide87 nav{display:grid;gap:3px}
+@media(max-width:780px){
+body>.wrap{flex-direction:column!important;gap:0!important;justify-content:flex-start!important;padding:0!important}
+#guide87{flex-flow:row wrap;width:min(100vw,390px);padding:5px 0;gap:2px;justify-content:space-between;align-items:center}
+#guide87 nav{display:grid;grid-template-columns:repeat(4,1fr);width:100%;gap:1px}
+#guide87 nav button{font-size:12px;padding:3px 0;justify-content:center;min-height:32px}
+#guide87 nav span,#guide87 small,#guide87 p{display:none}
+#guide87 h1{margin:0 5px;font-size:15px}#guide87 h1 img{height:19px;border-radius:5px}
+#guide87 label{margin-right:6px;font-size:11px}
+#stage{height:min(844px,calc(100dvh - 102px))!important;min-height:510px}
+#stage>.phone{border-radius:15px!important}
+}
+html body #stage .phone .r3-week.vvwk3{width:100%!important;max-width:100%!important;overflow-x:hidden!important;scroll-snap-type:none!important;touch-action:pan-y;user-select:none;cursor:grab}
+html body #stage .phone .r3-week.vvwk3 .grid{min-width:0!important;width:100%!important}
+html body #stage .phone .r3-week.vvwk3 .blk{padding:1px!important;border-radius:5px!important;display:flex!important;text-align:center!important;align-items:center;justify-content:center;font-size:clamp(9px,2.8vw,10.5px)!important;font-weight:650;line-height:1.1!important;word-break:normal!important;white-space:normal!important;overflow:hidden!important;background:var(--vvtc-fill,#e4f0ec)!important;color:var(--vvtc-ink,#174b3a)!important;border:none!important}
+html body #stage .phone .r3-week.vvwk3 .blk.dash{border:1px dashed currentColor!important}
+html body #stage .phone .r3-week.vvwk3 [data-week-date]{padding:0!important;min-width:0!important}
+html body #stage .r6-pin .clean-chat-preview,html body #stage .r6-pin .clean-chat-meta{display:none!important}
+html body #stage .phone .ep-sheet:has(.r6-thread){background:#f3f7f5!important;padding:0!important}
+html body #stage .phone .ep-sheet .r6-thread{background:transparent!important;padding:0 14px 18px!important}
+html body #stage .phone .ep-sheet .r6-thread .r6-tools{padding:15px 2px 10px!important;background:#f3f7f5!important}
+html body #stage .phone .ep-sheet .r6-thread .r6-feed{padding:0!important;background:transparent!important;display:grid!important;gap:13px!important}
+html body #stage .phone .ep-sheet .r6-thread .r6-card{padding:14px 15px!important;border:1px solid #dce7e0!important;border-radius:17px!important;background:white!important;box-shadow:0 2px 3px #19392f07!important;display:flex!important;gap:9px!important;align-items:flex-start!important}
+html body #stage .phone .ep-sheet .r6-card .r6-check-static{display:none!important}
+html body #stage .phone .ep-sheet .r6-card .r6-row-content{flex:1;min-width:0;display:block!important}
+html body #stage .phone .ep-sheet .r6-card .r6-task-open{display:block!important;text-align:left!important;width:100%!important;padding:0!important}
+html body #stage .phone .ep-sheet .r6-card strong{font-size:17px!important;font-weight:680!important;line-height:1.28!important;display:block!important;white-space:normal!important;overflow:visible!important}
+html body #stage .phone .ep-sheet .r6-card .r6-context{display:block!important;font-size:13px!important;line-height:1.45!important;margin-top:4px;white-space:normal!important}
+html body #stage .phone .ep-sheet .r6-card .r6-action-line{display:flex!important;gap:9px!important;padding:0!important;margin:12px 0 0!important}
+html body #stage .phone .ep-sheet .r6-card .r6-action{flex:1;height:44px!important;justify-content:center!important;font-size:14px!important;font-weight:600!important;background:#edf4f0!important;color:#295344!important;border-radius:13px!important;border:none!important}
+html body #stage .phone .ep-sheet .r6-card .r6-action.primary{background:#406c59!important;color:white!important}
+#stage .meta87{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px;font-size:12px;font-weight:500;color:#586c62}
+#stage .meta87 span{padding:3px 9px;font-size:11.5px;font-weight:650;border-radius:8px;color:#285941;background:#e4f3e9}
+#stage .meta87.pay span{color:#74461a;background:#fff1d7}
+#stage .meta87.req span{color:#514d88;background:#edeafa}
+#stage .date87{text-align:center;color:#53645e;font-size:12px;font-weight:650;margin:15px auto 10px;width:max-content;padding:4px 10px;border-radius:8px;background:#f0f4f1}
+#stage .share87{display:flex;align-items:center;gap:10px;padding:13px;width:100%;border-radius:15px;border:1px solid #ccded4;background:#edf7f1;color:#142d21;text-align:left;min-height:66px}
+#stage .share87 span.copy87{flex:1;min-width:0;font-size:15px}
+#stage .share87 small{font-size:13px;display:block;color:#485e53;margin-top:4px}
+#stage .share87 .av{width:36px;height:36px;flex-shrink:0}
+#stage .share87 svg{width:26px;height:26px;color:#346650}
+#stage .share87 .av svg{width:100%;height:100%}
+#stage .row87{margin:11px 0 8px;width:calc(100% - 56px);max-width:300px}
+#stage .row87.out87{margin-left:auto}
+#stage .row87:not(.out87) .share87{background:#f6f8f7}
+#stage .row87 .message-time{margin-top:4px;text-align:left}
+#stage .row87.out87 .message-time{text-align:right}
+#stage .key87{background:#d9dfe3;flex:none;width:100%;padding:10px 3px 12px;box-sizing:border-box}
+#stage .key87 div{display:flex;justify-content:center;gap:5px;margin-bottom:8px}
+#stage .key87 button{height:37px;min-width:0;min-height:0;padding:0;flex:0 1 8.62%;background:white;color:#162029;font:17px system-ui;box-shadow:0 1px 1px #15293255;border-radius:6px}
+#stage .key87 .wide87{flex-basis:22%;font-size:13px;background:#b9c3ca}
+#stage .key87 .space87{flex-basis:54%;font-size:14px}
+html body #stage .phone #uxtray{height:auto!important;flex:0 1 315px!important;max-height:60%;background:#f4f8f6}
+html body #stage .phone #uxtray:has(.uxt-tiles){flex-basis:143px!important}
+html body #stage #uxtray .uxt-options{display:flex;flex-direction:column;gap:5px}
+html body #stage #uxtray .uxt-option{padding:9px 12px!important;min-height:57px!important;background:#fff!important;border:1px solid #dbe7e1!important;border-radius:13px!important}
+html body #stage #uxtray .uxt-option[aria-pressed=true]{background:#e4f3eb!important;border-color:#3f755f!important}
+html body #stage #uxtray .uxt-text small{display:block;white-space:normal!important}
+html body #stage #uxtray .uxt-head{font-size:16px}
+html body #stage .phone #uxtray .uxt-go{font-weight:650}
+html body #stage .phone .red87, html body #stage .phone .dm-invite .facts{outline:none!important}
+html.mark87 body #stage .phone .red87{outline:2px solid #c43343!important;outline-offset:-2px!important}
+html,body{scrollbar-width:none!important}
+html[data-pb-look] body #stage#stage>.phone{width:100%!important;max-width:100%!important;height:100%!important;max-height:100%!important}
+#stage#stage .phone .r6-thread .r6-card{background:#fff!important}
+#stage#stage .phone .r6-thread .r6-action{display:flex!important;align-items:center!important;justify-content:center!important;text-align:center!important}
+#stage#stage .phone .r6-thread .r6-action:not(.primary){border:1px solid #c7ddd1!important;background:#f3f8f5!important}
+#stage#stage .phone .r6-thread .r6-action.primary{background:#406c59!important}
+#stage#stage .phone .r6-thread .r6-action-line{flex-wrap:nowrap!important}
+#stage .r3-week .cal-draft-available{font-size:10px!important;padding:0!important;min-width:0!important}
+@media(max-width:780px){
+#guide87{display:grid;grid-template-columns:1fr auto;grid-template-rows:25px auto;height:101px;box-sizing:border-box}
+#guide87 nav{grid-column:1/3;grid-row:2}
+#guide87 label{grid-column:2;grid-row:1}
+#guide87 h1{grid-column:1;grid-row:1}
+#stage#stage{height:min(844px,calc(100dvh - 104px))!important;min-height:440px}
+}
+#stage#stage .key87 button{display:grid;place-items:center;text-align:center;line-height:1.1!important}
+#stage#stage .key87 .wide87{font-size:12px}
+#stage#stage .phone .chat-message-body:has(.dm-invite){min-width:0!important}
+#stage#stage .inv-title{overflow-wrap:anywhere}
+#stage#stage .uxt-option .uxt-text{line-height:1.3}
+#stage#stage .uxt-option .uxt-text b{font-size:14px}
+@media(max-width:355px){#stage#stage .phone .r3-week .blk{font-size:9px!important}#stage#stage .r3-week .cal-draft-available{font-size:9px!important}
+#stage#stage .phone #uxtray .uxt-option{padding:5px 8px!important}
+#stage#stage .phone .dm-invite .dm-actions button{font-size:12px!important;white-space:normal!important}
+}
+html body #stage#stage#stage .phone .bub.event87,
+html body #stage#stage#stage .phone .bub.event87 .dm-invite,
+html body #stage#stage#stage .phone .bub.event87 .dm-invite :is(.pad,.dm-actions,.inv-facts,.fact,.inv-head),
+html body #stage#stage#stage #uxtray .uxt-option.event87{background:var(--fill87)!important;border-color:color-mix(in srgb,var(--event87) 26%,white)!important}
+html body #stage#stage#stage .event87 :is(.kindchip,.pricepill){background:#ffffffdf!important;color:var(--event87)!important}
+html body #stage#stage#stage .event87 :is(.inv-title,.inv-head .kindchip,svg.lucide,.message-author){color:var(--event87)!important}
+html body #stage#stage#stage .event87 .dm-invite .dm-actions .main{background:var(--event87)!important;color:white!important}
+html body #stage#stage#stage #uxtray .uxt-option.event87[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--event87)!important}
+html body #stage#stage .event87 .inv-head{flex-wrap:wrap!important;gap:6px!important}
+html body #stage#stage .event87 .inv-head .inv-title{flex:1 1 100px!important;white-space:normal!important}
+html body #stage#stage .event87 .inv-head .kindchip{flex:none!important;white-space:nowrap!important}
+html body #stage#stage .event87 .dm-invite .facts{outline:none!important}
+</style>
+<style>
+#stage .detail87{position:absolute;inset:0;z-index:50;background:#15342f55;display:flex;align-items:flex-end}
+#stage .detail87 section{padding:22px;background:white;width:100%;border-radius:22px 22px 0 0}
+#stage .detail87 button{background:#426955;color:white;border-radius:14px;margin:6px;padding:10px}
+</style>
+<script>
+(function(){
+const q=(s,p=document)=>p.querySelector(s), all=(s,p=document)=>Array.from(p.querySelectorAll(s)), phone=()=>q('#stage .phone'), historyBox=()=>q('#stage #scroller');
+const typeLabels={private:'Private',group:'Group',camp:'Camp',hitting:'Paid hitting',tournament:'Tournament'};
+function tint(card,key){
+ const t=window.VVTYPE[key];if(!t)return;
+ const bubble=card.closest('.bub')||card;
+ bubble.classList.add('event87');
+ bubble.dataset.type87=key;
+ bubble.style.setProperty('--event87',t.ink);bubble.style.setProperty('--fill87',t.fill);
+ const chip=q('.kindchip',card);
+ if(chip)chip.textContent=typeLabels[key];
+}
+const steps=[
+ ['Week','Swipe across the grid to move a full week. Tap a short event title for details. All roles see seven days.'],
+ ['Chat','To do shows only its count, even with one task. Tap the row to open the list.'],
+ ['To do','Try a payment or attendance action. Each card shows what to do, who it affects and when.'],
+ ['Alex','Use + to send an invitation. Its color matches Calendar. Switch to Dave and collapse updates. The invitation stays visible.'],
+ ['Dave','These are the same invitations from Dave’s side. Each day gets one date heading. Tap an update count to expand it.'],
+ ['Location','Pick a location to enable Send. Current location is simulated. Shared events come first after it, including Dave’s children.'],
+ ['No events','Without shared events, Alex’s home courts follow current location. Try tapping the message field to close the tray.'],
+ ['Contact','Send Maya’s contact and tap the card to open her profile. Try +, then tap Message and send text. The keyboard here is simulated.']
+];
+const menu=document.createElement('aside');
+menu.id='guide87';
+document.title='Vamoverse · Build 87 review';
+const brand=q('#r6-pin img')?.src||q('.vv-wordmark img')?.src;
+menu.innerHTML='<h1>'+(brand?'<img alt="" src="'+brand+'">':'')+'Vamoverse</h1><small>Build 87 · Interactive review</small><nav>'+steps.map(([name],i)=>'<button data-go="'+i+'"><span>0'+(i+1)+'</span>'+name+'</button>').join('')+'</nav><p></p><label><input type="checkbox" checked> Highlight changes</label>';
+q('.wrap').prepend(menu);
+document.documentElement.classList.add('mark87');
+q('input',menu).onchange=e=>document.documentElement.classList.toggle('mark87',e.target.checked);
+let view=0,none=false,lines=[],active=false;
+function highlight(i){
+ view=i;
+ all('button',menu).forEach((b,j)=>b.classList.toggle('on',i===j));
+ q('p',menu).textContent=steps[i][1];
+}
+const bottom=()=>{let s=historyBox();if(s)s.scrollTop=s.scrollHeight};
+function jump(i){
+ active=false;none=i===6;highlight(i);
+ setPerson(i===4?'d':'a');
+ goTab(i===0?'cal':'chat');
+ if(i===0)Object.assign(curScr(),{view:'week',arg:0,filter:'all'});
+ if(i===2)push({s:'r6Todo',doneOpen:false});
+ if(i>=3)push({s:'thread2',id:i===4?'alex':'dave'});
+ render();
+ if(i===3||i===4){requestAnimationFrame(()=>{const s=historyBox(),today=all('.date87',s).at(-1);if(today&&!lines.length)s.scrollTop+=today.getBoundingClientRect().top-s.getBoundingClientRect().top-6})}
+ if(i>=5){
+  q('#stage .vvx-plus')?.click();
+  q('#stage [data-tile="'+(i===7?'Contact':'Location')+'"]')?.click();
+  highlight(i);bottom();
+ }
+}
+all('button',menu).forEach((b,i)=>b.onclick=()=>jump(i));
+function calendar(w){
+ highlight(0);
+ w.classList.add('red87');
+ const grid=q('.grid',w);
+ grid.style.setProperty('min-width','0','important');
+ all('.vvwk3-snap',w).forEach(n=>n.remove());
+ w.scrollLeft=0;
+ all('.blk',grid).forEach(b=>{
+  const t=b.innerText.trim(),title=b.title||t;
+  const labels=[[/^private/i,'1:1'],[/cardio/i,'Fit'],[/view (\d+) events/i,'$1'],[/little aces/i,'Aces'],[/junior dev/i,'Jr Dev'],[/advanced/i,'Adv'],[/doubles/i,'Dbls'],[/camp/i,'Camp'],[/match/i,'Match'],[/clinic/i,'Clinic']];
+  const pair=labels.find(([rx])=>rx.test(t));
+  let label=pair?(pair[1]==='$1'?t.match(pair[0])[1]+' evt':pair[1]):t.split(/[\s·]/)[0].slice(0,5);
+  if(/^private/i.test(t))label=title.includes('Maya')?'Maya':title.includes('Noah')?'Noah':'1:1';b.title=title;b.setAttribute('aria-label',title);b.textContent=label;
+ });
+ let start=null,drag=false;
+ w.addEventListener('pointerdown',e=>{start=[e.clientX,e.clientY];drag=false},{capture:true});
+ w.addEventListener('pointermove',e=>{if(start&&Math.abs(e.clientX-start[0])>10&&Math.abs(e.clientX-start[0])>Math.abs(e.clientY-start[1])){drag=true;w.setPointerCapture(e.pointerId)}},true);
+ w.addEventListener('pointerup',e=>{
+  if(!start)return;
+  const dx=e.clientX-start[0],dy=e.clientY-start[1];start=null;
+  if(Math.abs(dx)>35&&Math.abs(dx)>Math.abs(dy)){
+    drag=true;e.preventDefault();e.stopImmediatePropagation();
+    all('.nav button',historyBox())[dx<0?1:0]?.click()
+  }
+ },true);
+ w.addEventListener('click',e=>{if(drag){e.preventDefault();e.stopImmediatePropagation()}},true);
+ w.addEventListener('pointercancel',()=>start=null);
+}
+function todo(root){
+ highlight(2);
+ const kinds={attendance:['Attendance',''],dave:['Payment','pay'],sarah:['Payment','pay'],ken:['Join request','req']};
+ q('.r6-open-feed',root)?.classList.add('red87');
+ all('.r6-open-feed .r6-card',root).forEach(c=>{
+  const task=q('.r6-task-open',c);if(!task||q('.meta87',task))return;
+  const time=q('time',task),txt=task.textContent;
+  const [kind,tone]=kinds[c.dataset.r6Card]||(/Venmo|payment/.test(txt)?['Payment','pay']:/asked to join/.test(txt)?['Join request','req']:['Reminder','']);
+  const meta=document.createElement('div');meta.className='meta87 '+tone;
+  meta.innerHTML='<span>'+kind+'</span>';
+  if(time){if(time.previousElementSibling?.getAttribute('aria-hidden'))time.previousElementSibling.remove();meta.append(time)}
+  task.prepend(meta);
+ });
+}
+function keyboard(){
+ const input=q('#stage #cmpIn');if(!input)return;
+ q('#uxtray')?.remove();highlight(S.pid==='d'?4:3);q('#stage .vvx-plus')?.setAttribute('aria-expanded','false');
+ active=true;
+ if(!q('.key87')){
+  const k=document.createElement('section');k.className='key87';k.setAttribute('aria-label','Demo keyboard');
+  const key=(ch,cls='')=>'<button type="button" class="'+cls+'">'+ch+'</button>';
+  k.innerHTML=['qwertyuiop','asdfghjkl','zxcvbnm'].map((s,i)=>'<div>'+Array.from(s).map(a=>key(a)).join('')+(i===2?key('Delete','wide87'):'')+'</div>').join('')+'<div>'+key('Dismiss','wide87')+key('space','space87')+key('Return','wide87')+'</div>';
+  k.onpointerdown=e=>e.preventDefault();
+  k.onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=b.textContent;if(t==='Dismiss')return dismiss();if(t==='Return')return sendText();input.value=t==='Delete'?input.value.slice(0,-1):input.value+(t==='space'?' ':t);input.dispatchEvent(new Event('input'));input.focus()};
+  phone().append(k);
+ }
+ bottom();requestAnimationFrame(bottom);
+}
+function dismiss(){active=false;q('#stage .key87')?.remove();q('#stage #cmpIn')?.blur()}
+const inDemo=()=>curScr()?.s==='thread2'&&((S.pid==='a'&&curScr().id==='dave')||(S.pid==='d'&&curScr().id==='alex'));
+function addLine(item){
+ const host=q('.ep-sheet',historyBox());
+ const mine=item.from===S.pid;
+ const row=document.createElement('div');
+ if(item.kind==='text'){
+   row.className='chat-message'+(mine?' chat-message-mine':'');
+   row.innerHTML='<div class="chat-message-body"><div class="bub '+(mine?'me':'')+'">'+esc(item.title)+'</div><div class="message-time">4:25 PM</div></div>';
+ }else{
+  row.className='row87'+(mine?' out87':'');
+  const person=item.kind==='Contact';
+  const invite=item.kind==='Invite';
+  const lead=person?avatarMarkup(item.title):item.icon;
+  row.innerHTML='<button type="button" class="share87 red87">'+lead+'<span class="copy87"><b>'+esc(item.title)+'</b><small>'+esc(item.sub)+'</small>'+(invite?'<small>'+(item.answer|| (mine?'Waiting for a response':'View invitation'))+'</small>':'')+'</span>›</button><div class="message-time">4:25 PM</div>';
+  const openDetail=()=>{
+    dismiss();
+    if(person){openChatProfile(item.title);render();return}
+    const panel=document.createElement('div');panel.className='detail87';
+    panel.innerHTML='<section><h3>'+esc(item.title)+'</h3><p>'+esc(item.sub)+'</p>'+(invite&&!mine&&!item.answer?'<button>Accept</button><button>Decline</button>':'')+'<button>Close</button></section>';
+    panel.onclick=e=>{if(e.target.tagName!=='BUTTON')return;panel.remove();if(e.target.textContent!=='Close'){item.answer=e.target.textContent==='Accept'?'Accepted':'Declined';render();bottom()}};
+    phone().append(panel);
+  };
+  q('button',row).onclick=openDetail;
+  const source=q('[data-invite-id="invite"]',host);
+  if(invite&&source){
+   const copy=source.cloneNode(true);copy.dataset.inviteId='shared-'+lines.indexOf(item);
+   q('.inv-title',copy).textContent=item.title;
+   copy.setAttribute('aria-label','Invitation · '+item.title);
+   copy.dataset.vvinv=mine?'sent':'recipient';
+   q('[role=status]',copy)?.remove();
+   const action=q('.dm-actions',copy),main=q('button',action);
+   main.removeAttribute('onclick');main.onclick=openDetail;
+   if(item.answer||mine){const status=document.createElement('div');status.setAttribute('role','status');status.textContent=item.answer||'Waiting for a response';action.before(status)}
+   if(item.type!=='camp'){
+    q('.kindchip',copy).textContent='Private';
+    q('.fact .k',copy).innerHTML='<small>Date · Time</small>'+esc(item.sub);
+    q('.pricepill',copy).closest('.fact').remove();
+   }
+   const sender=item.from==='a'?'Alex Rivera':'Dave Kim';
+   row.className='chat-message'+(mine?' chat-message-mine':'');
+   row.innerHTML=(mine?'':'<button class="chat-profile-photo" aria-label="Open profile">'+avatarMarkup(sender)+'</button>')+'<div class="chat-message-body"><div class="bub '+(mine?'me':'')+'">'+(mine?'':'<small class="message-author">'+sender+'</small>')+'</div><div class="message-time">4:25 PM</div></div>';
+   if(!mine)q('.chat-profile-photo',row).onclick=()=>{openChatProfile(sender);render()};
+   q('.bub',row).append(copy);tint(copy,item.type);
+  }else if(source){
+   const target=source.getBoundingClientRect(),outer=host.getBoundingClientRect();
+   row.style.width=target.width+'px';
+   if(!mine)row.style.marginLeft=Math.max(0,outer.width-target.width-32-32)+'px';
+  }
+ }
+ host.append(row);
+}
+function sendText(){
+ const input=q('#stage #cmpIn');if(!input?.value.trim())return;
+ const line={kind:'text',from:S.pid,title:input.value.trim()};lines.push(line);addLine(line);
+ input.value='';input.dispatchEvent(new Event('input'));if(active)input.focus({preventScroll:true});bottom()
+}
+function thread(){
+ const s=historyBox(),host=q('.ep-sheet',s);
+ if(!host||!q('#cmpIn',phone()))return;
+ if(view<5||S.pid==='d')highlight(S.pid==='a'?3:4);
+ const input=q('#cmpIn',phone());input.inputMode='none';if(document.activeElement===input)input.blur();
+ const stamp=(before,label)=>{
+  if(!before)return;
+  const d=document.createElement('div');d.className='date87 red87';d.textContent=label;before.before(d)
+ };
+ const date=q('.vvsys-date',host);
+ if(date){date.className='date87 red87';date.textContent='Yesterday'}
+ const first=q('.chat-message',host);
+ if(first&&first!==date&&date&&first.compareDocumentPosition(date)&4)stamp(first,'Sat, Nov 28');
+ const cards=all('.dm-invite',host);
+ const today=cards[0]?.closest('.chat-message')||q('.vvsys-run',host);
+ if(today)stamp(today,'Today');
+ cards.forEach(c=>{
+  const key={invite:'camp','leo-move':'private','noah-move':'group'}[c.dataset.inviteId];
+  if(key){tint(c,key);c.closest('.bub').classList.add('red87');if(c.dataset.inviteId.includes('move'))q('.kindchip',c).textContent='Change'}
+  else c.classList.add('red87')
+ });
+ all('.vvsys-run .vvsys-rule span',host).forEach(n=>{if(/updates? today/i.test(n.textContent))n.textContent=n.textContent.replace(/ today/i,'')});
+ lines.forEach(addLine);
+ input.addEventListener('focus',keyboard);
+ input.addEventListener('click',keyboard);
+ input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopImmediatePropagation();sendText()}if(e.key==='Escape')dismiss()},true);
+ const send=q('#sendBtn',phone());send.onpointerdown=e=>e.preventDefault();send.onclick=e=>{e.preventDefault();e.stopPropagation();sendText()};
+ s.addEventListener('click',e=>{if(e.target===host||e.target===s||e.target.matches('.chat-message,.date87'))dismiss()});
+ q('.cmp',phone()).classList.add('red87');
+ if(lines.length)requestAnimationFrame(bottom);
+}
+function picker(panel,mode,icon){
+ highlight(mode==='Location'?(none?6:5):mode==='Contact'?7:3);
+ const isLoc=mode==='Location',isInvite=mode==='Invite';
+ const choices=isLoc?[['My current location','Share a one-time pin'],...(none?[['Fremont Tennis Center','Home court · 1110 Stevenson Blvd'],['Central Park Courts','Home court']]:[['Fremont Tennis Center','Now · Leo’s lesson · 4–5 PM'],['Central Park Courts','Next · Noah’s group · Tue, 4:30 PM']])]:isInvite?[['Junior Camp · Mia','Dec 28–30 · 9 AM–noon','camp'],['Private lesson · Leo','Thu, Dec 3 · 5 PM','private'],['Junior Dev · Noah','Tue, Dec 1 · 4:30 PM','group'],['Hitting with Sam','Fri, Dec 4 · 7 AM','hitting'],['Junior Open','Sat, Dec 12 · 9 AM','tournament']]:[['Maya Chen','Player'],['Ken Ito','Player'],['Sam Okafor','Paid hitter']];
+ q('#cmpIn',phone())?.blur();const box=q('.uxt-options',panel),go=q('.uxt-go',panel);box.replaceChildren();box.classList.add('red87');
+ q('.uxt-head span',panel).textContent=isLoc?'Share location':isInvite?'Send invitation':'Share contact';
+ let picked=-1;
+ choices.forEach(([title,sub],idx)=>{
+  const b=document.createElement('button');b.className='uxt-option';b.type='button';b.setAttribute('aria-pressed','false');
+  b.innerHTML=(mode==='Contact'?avatarMarkup(title):icon[mode])+'<span class="uxt-text"><b>'+title+'</b><small>'+sub+'</small></span><span class="uxt-tick"></span>';
+  if(isInvite){const ty=choices[idx][2];tint(b,ty);q('small',b).textContent=typeLabels[ty]+' · '+sub}
+  b.onclick=()=>{picked=idx;go.disabled=false;all('button',box).forEach((el,j)=>{el.setAttribute('aria-pressed',String(j===idx));q('.uxt-tick',el).innerHTML=idx===j?icon.check:''})};
+  box.append(b);
+ });
+ go.textContent='Send';go.disabled=true;
+ go.onclick=()=>{
+  if(picked<0)return;
+  const [title,sub]=choices[picked];highlight(S.pid==='d'?4:3);
+  const item={kind:mode,title,type:choices[picked][2],sub:isLoc&&picked===0?'Shared pin · Fremont, CA':sub,icon:icon[mode],from:S.pid};
+  lines.push(item);panel.remove();q('.vvx-plus',phone()).setAttribute('aria-expanded','false');addLine(item);bottom()
+ };
+ bottom();
+}
+window.addEventListener('focusin',e=>{if(e.target.id==='cmpIn'&&inDemo())keyboard()},true);
+window.build87={picker,inDemo,dismiss};
+function decorate(){
+ const p=phone();if(!p)return;
+ const w=q('.r3-week',p),t=q('.r6-thread',p),pin=q('#r6-pin',p);
+ if(w)calendar(w);
+ if(pin){if(!q('h1 img',menu)&&q('img',pin))q('h1',menu).prepend(q('img',pin).cloneNode());highlight(1);pin.classList.add('red87');q('.clean-chat-preview',pin)?.remove();q('.clean-chat-meta',pin)?.remove()}
+ if(t)todo(t);
+ if(inDemo())thread();
+}
+const baseRender=render;
+render=function(){let result=baseRender.apply(this,arguments);decorate();return result};
+jump(0);
+})();
+</script>
 </body></html>
