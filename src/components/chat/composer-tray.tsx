@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { EpButton } from '@/components/emerald/controls'
 import { call } from '@/lib/client/api'
 import { CHAT_TRAY_COPY as T, INVITE_TO_SHEET_COPY as IC } from '@/lib/format'
+import { formatDateTime } from '@/lib/time'
 import { runWhileLive } from '@/lib/surface-life'
 import { useThreadSurface } from '@/components/chat/thread-surface'
 import type { InviteTarget } from '@/components/chat/invite-to'
@@ -14,6 +15,8 @@ import { cn } from '@/lib/utils'
 
 export interface TrayPerson { playerId: string; name: string; junior?: boolean | null }
 export interface TrayCourt { id: string; name: string; address: string | null; latitude: number | null; longitude: number | null }
+
+interface SharedLoc { id: string; title: string; startsAt: string; endsAt: string; timezone: string; lat: number; lng: number }
 export interface TrayContact { label: string; username: string; target: { playerId?: string | null; providerId?: string | null; userId?: string | null }; area: string | null; roleLabel: string | null; junior?: boolean }
 
 export interface SentMessage { id: string; body: string; createdAt: string | Date; mine: boolean; fromCoach: boolean; senderName: string; senderPhotoUrl: string | null }
@@ -67,7 +70,7 @@ export function LocationCard({ lat, lng, label, address }: { lat: number; lng: n
 
 export function ContactCard({ name, roleLine, viewHref }: { name: string; roleLine: string | null; viewHref: string | null }) {
   return (
-    <div className="rounded-xl bg-white p-2.5" data-log="chat.contact.card">
+    <div className="relative rounded-xl bg-white p-2.5" data-log="chat.contact.card">
       <div className="flex items-center gap-3 px-1">
         <Avatar name={name} photoUrl={null} size={40} />
         <div className="min-w-0">
@@ -75,7 +78,7 @@ export function ContactCard({ name, roleLine, viewHref }: { name: string; roleLi
           {roleLine ? <div className="truncate text-xs text-emerald-pearl-readable">{roleLine}</div> : null}
         </div>
       </div>
-      {viewHref && <a href={viewHref} className="flex min-h-11 items-center px-1 text-sm font-semibold text-emerald-pearl-emerald-green" data-log="chat.contact.viewPage">{T.viewPage}</a>}
+      {viewHref && <a href={viewHref} className="after:absolute after:inset-0 flex min-h-11 items-center px-1 text-sm font-semibold text-emerald-pearl-emerald-green" data-log="chat.contact.viewPage">{T.viewPage}</a>}
     </div>
   )
 }
@@ -94,8 +97,8 @@ export function TrayPlusButton({ onClick }: { onClick: () => void }) {
   )
 }
 
-export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, onSent, openSignal, initialPanel = 'tiles' }: {
-  threadId: string; chatBoundary: string | null; canInvite: boolean; people: TrayPerson[]; targets: InviteTarget[]; onSent: (sent: SentMessage, card: { location?: { lat: number; lng: number; label?: string | null; address?: string | null }; contact?: { name?: string | null; roleLine?: string | null } } | null) => void; openSignal: number; initialPanel?: Panel
+export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, onSent, openSignal, closeSignal = 0, initialPanel = 'tiles' }: {
+  threadId: string; chatBoundary: string | null; canInvite: boolean; people: TrayPerson[]; targets: InviteTarget[]; onSent: (sent: SentMessage, card: { location?: { lat: number; lng: number; label?: string | null; address?: string | null }; contact?: { name?: string | null; roleLine?: string | null; viewHref?: string | null } } | null) => void; openSignal: number; closeSignal?: number; initialPanel?: Panel
 }) {
   const surface = useThreadSurface()
   const [open, setOpen] = useState(openSignal > 0)
@@ -103,6 +106,7 @@ export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, o
   const [pickedPeople, setPickedPeople] = useState<Set<string>>(new Set())
   const [pickedTarget, setPickedTarget] = useState<string | null>(null)
   const [courts, setCourts] = useState<TrayCourt[] | null>(null)
+  const [shared, setShared] = useState<SharedLoc[] | null>(null)
   const [pickedCourt, setPickedCourt] = useState<TrayCourt | null>(null)
   const [contacts, setContacts] = useState<TrayContact[] | null>(null)
   const [pickedContact, setPickedContact] = useState<TrayContact | null>(null)
@@ -111,6 +115,7 @@ export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, o
   const show = (next: Panel) => { setPanel(next); setOpen(true) }
   const close = () => { setOpen(false); setPanel('tiles') }
   const lastSignal = useRef(0)
+  const lastClose = useRef(0)
   if (openSignal !== lastSignal.current) {
     lastSignal.current = openSignal
     if (openSignal > 0 && !open) {
@@ -118,12 +123,37 @@ export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, o
       setOpen(true)
     }
   }
+  if (closeSignal !== lastClose.current) {
+    lastClose.current = closeSignal
+    if (closeSignal > 0 && open) close()
+  }
 
   const loadCourts = () => {
     if (courts) return
     void call('courts.list', { activeOnly: true }).then(
       (out) => setCourts((out as unknown as { courts: TrayCourt[] }).courts ?? (out as unknown as TrayCourt[])),
       () => setCourts([]),
+    )
+  }
+  const [pinBusy, setPinBusy] = useState(false)
+  const [pinDenied, setPinDenied] = useState(false)
+  const requestPin = () => {
+    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) { setPinDenied(true); return }
+    setPinBusy(true)
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setPinBusy(false)
+        setPickedCourt({ id: 'pin', name: 'My current location', address: null, latitude: pos.coords.latitude, longitude: pos.coords.longitude })
+      },
+      () => { setPinBusy(false); setPinDenied(true) },
+      { timeout: 10000 },
+    )
+  }
+  const loadShared = () => {
+    if (shared !== null) return
+    void call('messages.threadLocations', { threadId }).then(
+      (out) => setShared(out.locations.filter((l) => Number.isFinite(l.lat) && Number.isFinite(l.lng))),
+      () => setShared([]),
     )
   }
   const loadContacts = () => {
@@ -159,7 +189,7 @@ export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, o
     const body = contact.label.trim() || T.shareContact
     try {
       const sent = await call('messages.send', { threadId, body, contact: target, chatBoundary })
-      onSent(sent, { contact: { name: contact.label, roleLine: contactRoleLine(contact) } })
+      onSent(sent, { contact: { name: contact.label, roleLine: contactRoleLine(contact), viewHref: sent.contact?.viewHref ?? null } })
       close()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Something went wrong.')
@@ -198,7 +228,7 @@ export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, o
                   <Calendar className="h-6 w-6" aria-hidden /><span className="text-xs font-medium">{T.invite}</span>
                 </button>
               )}
-              <button type="button" onClick={() => { loadCourts(); show('location') }} className={cn(TILE, 'flex-1')} data-log="chat.tray.location">
+              <button type="button" onClick={() => { setPickedCourt(null); loadShared(); loadCourts(); show('location') }} className={cn(TILE, 'flex-1')} data-log="chat.tray.location">
                 <MapPin className="h-6 w-6" aria-hidden /><span className="text-xs font-medium">{T.location}</span>
               </button>
               <button type="button" onClick={() => { loadContacts(); show('contact') }} className={cn(TILE, 'flex-1')} data-log="chat.tray.contact">
@@ -241,8 +271,11 @@ export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, o
                     {targets.map((t) => (
                       <li key={t.key}>
                         <button type="button" role="radio" aria-checked={pickedTarget === t.key} onClick={() => setPickedTarget(t.key)}
-                          className={cn('flex min-h-14 w-full flex-col justify-center px-4 py-2 text-left hover:bg-gray-50', pickedTarget === t.key && 'bg-clay-50')}>
-                          <span className="text-sm font-medium">{t.title}</span>
+                          className={cn('flex min-h-14 w-full flex-col justify-center px-4 py-2 text-left hover:bg-gray-50', pickedTarget === t.key && 'bg-clay-50',
+                            t.kind === 'private' ? 'bg-[#E7F0FB]' : t.kind === 'group' ? 'bg-[#F0EAFA]' : t.kind === 'hitting' ? 'bg-[#FBF1DA]' : t.kind === 'camp' ? 'bg-[#DFF3F2]' : t.kind === 'tournament' ? 'bg-[#F7E8F6]' : null)}>
+                          <span className="flex items-center gap-2 text-sm font-medium">{t.title}{t.kind && (
+                            <span className={cn('rounded-md px-1.5 py-px text-[11px] font-semibold',
+                              t.kind === 'private' ? 'text-[#1F5FA8]' : t.kind === 'group' ? 'text-[#6B3FA0]' : t.kind === 'hitting' ? 'text-[#8A5A00]' : t.kind === 'camp' ? 'text-[#0B6E73]' : 'text-[#93348F]')}>{t.kind === 'private' ? 'Private' : t.kind === 'group' ? 'Group' : t.kind === 'hitting' ? 'Paid hitting' : t.kind === 'camp' ? 'Camp' : 'Tournament'}</span>)}</span>
                           <span className="text-xs text-muted-foreground">{t.detail}</span>
                         </button>
                       </li>
@@ -255,7 +288,7 @@ export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, o
           )}
           {panel === 'location' && (
             <div>
-              <PanelHeader title={T.location} onBack={() => show('tiles')} />
+              <PanelHeader title={T.location} onBack={() => pickedCourt ? setPickedCourt(null) : show('tiles')} />
               {pickedCourt && pickedCourt.latitude != null && pickedCourt.longitude != null ? (
                 <>
                   <div className="max-h-[158px] overflow-y-auto px-4">
@@ -263,8 +296,31 @@ export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, o
                   </div>
                   <EpButton surface="sheet" variant="primary" className="mt-2 w-full" disabled={busy} onClick={() => void sendLocation(pickedCourt)} data-log="chat.tray.location.send">{T.send}</EpButton>
                 </>
-              ) : courts === null ? (
+              ) : courts === null || shared === null ? (
                 <div className="h-11" aria-busy="true" />
+              ) : (
+                <>
+                  <button type="button" onClick={requestPin} disabled={pinBusy} className="flex min-h-11 w-full items-center gap-2 px-1 text-left disabled:opacity-60" data-log="chat.tray.location.pin">
+                    <MapPin className="h-4 w-4 shrink-0 text-emerald-pearl-emerald-green" aria-hidden />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-emerald-pearl-text-on-white">My current location</span>
+                      <span className="block truncate text-xs text-emerald-pearl-readable">{pinBusy ? 'Locating…' : pinDenied ? 'Location unavailable' : 'Share a one-time pin'}</span>
+                    </span>
+                  </button>
+                  {shared.length > 0 ? (
+                <ul className="max-h-[154px] overflow-y-auto">
+                  {shared.map((s) => (
+                    <li key={s.id}>
+                      <button type="button" onClick={() => setPickedCourt({ id: s.id, name: s.title, address: null, latitude: s.lat, longitude: s.lng })} className="flex min-h-11 w-full items-center gap-2 px-1 text-left" data-log="chat.tray.location.shared">
+                        <MapPin className="h-4 w-4 shrink-0 text-emerald-pearl-emerald-green" aria-hidden />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium text-emerald-pearl-text-on-white">{s.title}</span>
+                          <span className="block truncate text-xs text-emerald-pearl-readable">{formatDateTime(s.startsAt, s.timezone)}</span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               ) : sendableCourts.length === 0 ? (
                 <p className="px-1 py-2 text-sm text-emerald-pearl-readable">{T.noCourts}</p>
               ) : (
@@ -281,6 +337,8 @@ export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, o
                     </li>
                   ))}
                 </ul>
+              )}
+                </>
               )}
             </div>
           )}

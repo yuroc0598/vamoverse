@@ -1,9 +1,8 @@
 import Link from 'next/link'
-import { ListChecks, Pin } from 'lucide-react'
+import { ListChecks } from 'lucide-react'
 import { EpBadge } from '@/components/emerald/controls'
 import { EP } from '@/components/emerald/styles'
 import { TODO_WEB_COPY as C } from '@/lib/format'
-import { chatTime } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import type { CommandOutput } from '@/server/commands/registry'
 
@@ -19,11 +18,6 @@ export function TodoPin({ pinned, timeZone }: { pinned: Pinned; timeZone: string
       </span>
       <span className="min-w-0 flex-1">
         <b className={cn('block truncate text-[15px] font-semibold', EP.text.title)}>{C.title}</b>
-        <span className={cn('block truncate text-[13px]', EP.text.secondary)}>{pinned.preview}</span>
-      </span>
-      <span className={cn('flex shrink-0 flex-col items-end gap-1 text-[11px]', EP.text.secondary)}>
-        <small className="flex items-center gap-1"><Pin aria-hidden className="h-3 w-3" />{C.pinned}</small>
-        {pinned.at ? <small>{chatTime(pinned.at, timeZone)}</small> : null}
       </span>
     </Link>
   )
