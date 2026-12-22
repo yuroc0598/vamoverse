@@ -29,7 +29,6 @@ const { default: CalendarPage } = await import('@/app/(app)/calendar/page')
 const { default: BookingPage } = await import('@/app/(public)/b/[id]/page')
 const { default: RegistrationPage } = await import('@/app/(app)/r/[id]/page')
 const { CalendarContent } = await import('@/components/calendar-list/calendar-content')
-const { TodoStrip } = await import('@/components/todo-strip')
 const { BackLink } = await import('@/components/back-to-me')
 
 beforeEach(resetDb)
@@ -79,7 +78,6 @@ describe('opening a booking from the Calendar and going Back', () => {
     const { booking } = await as(maya)('bookings.create', { sessionId, method: 'venmo' })
     const origin = encodeURIComponent(`/calendar?view=day&date=${D}`)
     const day = await calendar(maya.userId, { view: 'day', date: D, who: 'teach' })
-    expect(findDeep(day, TodoStrip)).toHaveLength(0)
     const [content] = findDeep(day, CalendarContent)
     const items = (content.props as unknown as { scope: { items: { path: string }[] } }).scope.items
     expect(items.map((i) => i.path)).toEqual([expect.stringContaining(`from=${origin}`)])
@@ -94,7 +92,6 @@ describe('opening a booking from the Calendar and going Back', () => {
     const mia = (await as(dave)('family.addJunior', { displayName: 'Mia Kim', birthDate: `${new Date().getUTCFullYear() - 11}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
     await as(dave)('bookings.create', { sessionId, playerIds: [mia], method: 'venmo' })
     const day = await calendar(dave.userId, { view: 'day', date: D, who: mia })
-    expect(findDeep(day, TodoStrip)).toHaveLength(0)
     const [content] = findDeep(day, CalendarContent)
     const text = JSON.stringify((content.props as unknown as { scope: unknown }).scope)
     expect(text).not.toContain(mia)

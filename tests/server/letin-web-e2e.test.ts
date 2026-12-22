@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { addDays, formatDateTime } from '@/lib/time'
-import { confirmedLineOf, mergeRows, type Confirmed } from '@/lib/todo-confirm'
 import type { TodoCard } from '@/server/modules/calendar/todo-list'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeUser } from '../helpers/factories'
@@ -31,16 +30,12 @@ describe('Let in through the real To do row', () => {
     const card = requestCard(before, placed.booking.id)
     expect(card).toBeTruthy()
     expect(card.actions.map((a) => a.label)).toContain('Let in')
-    const result = await letIn(coach, card)
-    const line = confirmedLineOf(result)
-    expect(line).toBe(`Kai is in · ${dayText(date)}, 9:00 AM`)
-    expect(line).not.toMatch(/, [A-Z][a-z]{2} [A-Z][a-z]{2} /)
+    const result = (await letIn(coach, card)) as { outcome: string; confirmedLine: string }
+    expect(result.outcome).toBe('confirmed')
+    expect(result.confirmedLine).toBe(`Kai is in · ${dayText(date)}, 9:00 AM`)
+    expect(result.confirmedLine).not.toMatch(/, [A-Z][a-z]{2} [A-Z][a-z]{2} /)
     const after = await cards(coach)
     expect(after.find((c) => c.id === card.id)).toBeUndefined()
-    const kept: Confirmed = { line: line!, href: card.path, index: before.indexOf(card), refocus: false }
-    const rows = mergeRows(after, { [card.id]: kept })
-    expect(rows.filter((r) => r.kind === 'confirmed').map((r) => (r.kind === 'confirmed' ? r.confirmed.line : ''))).toEqual([line])
-    expect(rows.filter((r) => r.kind === 'card')).toHaveLength(after.length)
     const onDate = await days(coach, date)
     expect(onDate[0].items.map((i) => [i.who, i.alerts])).toEqual([['Kai Ito', []]])
     for (const d of await days(coach, addDays(date, -3), addDays(date, -1))) expect(d.items).toEqual([])
@@ -57,9 +52,6 @@ describe('Let in through the real To do row', () => {
     const card = requestCard(await cards(coach), placed.booking.id)
     const result = (await letIn(coach, card)) as { outcome: string; message: string }
     expect(result.outcome).toBe('waitlisted')
-    expect(confirmedLineOf(result)).toBeNull()
-    const rows = mergeRows(await cards(coach), {})
-    expect(rows.filter((r) => r.kind === 'confirmed')).toEqual([])
     expect((await days(coach, date))[0].items.map((i) => i.who)).toEqual(['Holder One'])
   })
 
@@ -71,12 +63,6 @@ describe('Let in through the real To do row', () => {
     const result = (await letIn(coach, card)) as { outcome: string; message: string }
     expect(result.message).toBe('Lee is in. Lee Park was told.')
     expect(result.outcome).toBe('offered')
-    expect(confirmedLineOf(result)).toBeNull()
     expect((await db.query<{ status: string }>(`SELECT status FROM bookings WHERE id = $1`, [placed.booking.id]))[0].status).toBe('offered')
-    expect(mergeRows(await cards(coach), {}).filter((r) => r.kind === 'confirmed')).toEqual([])
-  })
-
-  it('a result without an outcome (an older server) is never treated as a confirmation', () => {
-    expect(confirmedLineOf({ id: 'bkg_1', status: 'confirmed', message: 'Kai is in. Kai Ito was told.' })).toBeNull()
   })
 })

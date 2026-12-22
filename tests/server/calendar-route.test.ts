@@ -29,7 +29,6 @@ const { CalendarGrid } = await import('@/components/calendar-grid/calendar-grid'
 const { CalendarContent } = await import('@/components/calendar-list/calendar-content')
 const { CalendarActions, Segments } = await import('@/components/calendar-card')
 const { PlayerBookings } = await import('@/components/player-bookings')
-const { TodoStrip } = await import('@/components/todo-strip')
 
 beforeEach(resetDb)
 
@@ -122,7 +121,7 @@ describe('the real Calendar route', () => {
   })
 
   it('never shows To do on any Calendar view, for a player or a coach, with the tabs full width and the bookings list last', async () => {
-    const types: [string, unknown][] = [['coachHeader', CalendarActions], ['todo', TodoStrip], ['tabs', Segments], ['content', CalendarContent], ['grid', CalendarGrid], ['bookings', PlayerBookings]]
+    const types: [string, unknown][] = [['coachHeader', CalendarActions], ['tabs', Segments], ['content', CalendarContent], ['grid', CalendarGrid], ['bookings', PlayerBookings]]
     const player = await makeUser('Pat Player')
     expect(order(await page(player.userId, {}), types)).toEqual(['content', 'tabs', 'bookings'])
     for (const view of ['list', 'day', 'week', 'month']) expect(order(await page(player.userId, { view, date: D }), types)).not.toContain('todo')
