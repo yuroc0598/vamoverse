@@ -351,7 +351,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
       )}
       {week && (
         <div className={cn('overflow-x-auto rounded-[7px] border', EP.hairline, LOOK.sheet, LOOK.focus)} role="region" tabIndex={0} aria-label={`${days[0].title} – ${days[days.length - 1].title}`} data-week>
-          <div className="flex w-full min-w-[48rem]">
+          <div className="flex w-full min-w-0 md:min-w-[48rem]">
             {gutterLines.length > 0 && weekRange && gutterFrame && (
               <div className={cn('sticky left-0 z-10 shrink-0', LOOK.sheet)} style={{ width: gutterPx }} aria-hidden="true">
                 <div className="h-11" />

@@ -8703,6 +8703,24 @@
       }
     },
     {
+      "name": "messages.threadLocations",
+      "access": "user",
+      "mutates": false,
+      "summary": "Venue pins for one thread you are in: sessions plus scheduled camp/event days with a shared venue that has real map coordinates — {locations: [{id, title, startsAt, endsAt, timezone, lat, lng}]} with ISO instants and the venue label. Same shape for coach and family. Only occurrences with a confirmed enrollment count (your household, kids included, on the family side); invited, held, waitlisted, withdrawn and cancelled never appear, and neither do roster or child ids. Live-now first, then future in time order.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "threadId"
+        ]
+      }
+    },
+    {
       "name": "messages.threads",
       "access": "user",
       "mutates": false,

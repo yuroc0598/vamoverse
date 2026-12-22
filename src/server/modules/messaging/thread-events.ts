@@ -4,7 +4,7 @@ import { businessNow } from '../../business-clock'
 import { type Db } from '../../db'
 import { fail } from '../../errors'
 import type { Actor } from '../users/accounts'
-import { requireMember, resolvePaymentId, resolveUpdateButtons, inviteStateFor } from './messages'
+import { requireMember, resolvePaymentId, resolveUpdateButtons, inviteStateFor, inviteKindsFor, type InviteKind } from './messages'
 import { personSpans } from './person-spans'
 import { UPDATE_VISIBLE_SQL } from './visibility'
 
@@ -27,6 +27,7 @@ export interface ThreadEventRecap {
   // (waiting/accepted/declined/cancelled/expired from the booking status); action
   // buttons (Accept/Decline) are present iff waiting.
   inviteState?: 'waiting' | 'accepted' | 'declined' | 'cancelled' | 'expired' | null
+  inviteKind?: InviteKind | null
   // 6.8 syslines: personSpans indexes `detail`, except booking_confirmed
   // where it indexes `title`; paymentId is the Money focus row (nullable).
   personSpans?: import('./person-spans').PersonSpan[]
@@ -87,6 +88,9 @@ export async function threadEvents(db: Db, actor: Actor, threadId: string, at?: 
     : []
   const people = [...(pr ? [{ userId: pr.userId, name: pr.coach }] : []), ...(fam ? [{ userId: fam.userId, name: fam.family }] : [])]
   const viewerPerson = { userId: actor.userId, name: actor.displayName }
+  const inviteKinds = await inviteKindsFor(db, rows
+    .filter((r) => r.updateKind === 'invite' && r.subjectId)
+    .map((r) => ({ key: r.id, subjectType: r.subjectType, subjectId: r.subjectId! })))
   const recap: ThreadEventRecap[] = []
   for (const row of rows) {
     if (row.updateKind === 'booking_confirmed') {
@@ -131,6 +135,7 @@ export async function threadEvents(db: Db, actor: Actor, threadId: string, at?: 
       bookingId: row.subjectType === 'booking' ? row.subjectId : null,
       registrationId: row.subjectType === 'registration' ? row.subjectId : null,
       inviteState: await inviteStateFor(db, row.subjectType, row.subjectId, row.updateKind as string),
+      inviteKind: row.updateKind === 'invite' ? inviteKinds.get(row.id) ?? null : null,
       personSpans: personSpans(row.body, people, viewerPerson, theyLink),
       paymentId: await resolvePaymentId(db, row.updateKind as ChatUpdateKind, row.subjectType, row.subjectId),
     })

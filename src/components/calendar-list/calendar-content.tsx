@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { call } from '@/lib/client/api'
 import { Avatar } from '@/components/avatar'
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { EmeraldPage } from '@/components/emerald/page'
 import { EP, epButton, epChip } from '@/components/emerald/styles'
 import { EmptyState } from '@/components/page'
@@ -332,6 +332,8 @@ function WeekNav({ scope, date, hideToday }: { scope: CalendarScope; date: strin
 }
 
 function Week({ scope, items, zone, date, weekNowMin = null }: { scope: CalendarScope; items: ScopeItem[]; zone: string; date: string; weekNowMin?: number | null }) {
+  const router = useRouter()
+  const touch = useRef<{ x: number; y: number } | null>(null)
   const dates = weekDatesOf(date)
   const models = dates.map((d) => dayModelOf(d, zone, items.filter((i) => i.date === d)))
   const range = weekRangeOf(models)
@@ -343,7 +345,20 @@ function Week({ scope, items, zone, date, weekNowMin = null }: { scope: Calendar
   return (
     <div className="space-y-3">
       {scope.empty && <EmptyState title={scope.empty.text} action={{ href: scope.empty.action.path, label: scope.empty.action.label }} />}
-      <div className={cn('flex rounded-[7px] border', EP.hairline)} role="group" aria-label={`${shortDay(dates[0])} – ${shortDay(dates[6])}`}>
+      <div className={cn('flex overflow-hidden rounded-[7px] border', EP.hairline)} role="group" aria-label={`${shortDay(dates[0])} – ${shortDay(dates[6])}`}
+        onTouchStart={(e) => { const t = e.touches[0]; touch.current = t ? { x: t.clientX, y: t.clientY } : null }}
+        onTouchEnd={(e) => {
+          const start = touch.current
+          touch.current = null
+          if (!start) return
+          const t = e.changedTouches[0]
+          if (!t) return
+          const dx = t.clientX - start.x
+          const dy = t.clientY - start.y
+          if (Math.abs(dx) <= 35 || Math.abs(dx) <= Math.abs(dy)) return
+          const to = addDays(date, dx < 0 ? 7 : -7)
+          if (inCalendarRange(to, scope.today)) router.push(calendarHref({ view: 'week', date: to }))
+        }}>
         {range && lines.length > 0 && (
           <div className="shrink-0" style={{ width: gutter }} aria-hidden="true">
             <div className="h-11" />

@@ -32,7 +32,7 @@ describe('the Web To do thread rows', () => {
     const m = html(thread([item('a'), item('b')], []))
     expect(m.indexOf('Title a')).toBeLessThan(m.indexOf('Title b'))
     expect(m).toContain('Context a')
-    expect(m).toContain('<time dateTime="2026-12-01T18:00:00.000Z">')
+    expect(m).toContain('<time dateTime="2026-12-01T18:00:00.000Z"')
     expect(m).toContain('h-[22px] w-[22px]')
     expect(m).toContain('border-2 border-emerald-pearl-jade-mint')
     expect(m).toContain('aria-label="Completes when its action is finished"')
@@ -42,7 +42,15 @@ describe('the Web To do thread rows', () => {
     expect(m).not.toContain('<button type="button" aria-label="Mark done')
   })
 
-  it('has no leading avatar or image, type label, subtitle, filter, search, composer or View button', () => {
+  it('reads the type chip from the item kind with a separate timestamp above the title', () => {
+    const m = html(thread([item('a', { kind: 'pay' })], []))
+    expect(m).toContain('data-todo-kind="pay"')
+    expect(m).toContain('>Payment</span>')
+    expect(m.indexOf('>Payment</span>')).toBeLessThan(m.indexOf('Title a'))
+    expect(m).toContain('<time dateTime="2026-12-01T18:00:00.000Z"')
+  })
+
+  it('has no leading avatar or image, subtitle, filter, search, composer or View button', () => {
     const m = html(thread([item('a')], [doneItem('z')]))
     expect(m).not.toMatch(/<img|<svg[^>]*avatar|role="tablist"|aria-pressed|type="search"|<textarea|<input|>View<|Filter/)
   })
