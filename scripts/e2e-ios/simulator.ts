@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 
@@ -74,27 +74,4 @@ export class Simulator {
   async grant(service: string, bundleId: string): Promise<void> {
     await simctl('privacy', this.udid, 'grant', service, bundleId)
   }
-}
-
-export function pointAppAt(appPath: string, serverUrl: string): () => void {
-  const file = join(appPath, 'capacitor.config.json')
-  if (!existsSync(file)) throw new Error(`${file} is missing; rebuild the app with --build.`)
-  const original = readFileSync(file, 'utf8')
-  const config = JSON.parse(original)
-  config.server = { ...config.server, url: serverUrl, cleartext: true, allowNavigation: [new URL(serverUrl).hostname] }
-  writeFileSync(file, JSON.stringify(config, null, '\t'))
-  return () => writeFileSync(file, original)
-}
-
-export async function buildApp(root: string, sim: Simulator, serverUrl: string): Promise<string> {
-  const wrapper = join(root, 'ios-wrapper')
-  if (!existsSync(join(wrapper, 'ios/App/App/capacitor.config.json'))) {
-    await run('npx', ['cap', 'copy', 'ios'], { cwd: wrapper, env: { ...process.env, CAPACITOR_ALLOW_LIVERELOAD: 'true', CAPACITOR_DEV_URL: serverUrl } })
-  }
-  const derived = join(wrapper, 'ios/App/build/e2e')
-  await run('xcodebuild', [
-    '-workspace', 'ios-wrapper/ios/App/App.xcworkspace', '-scheme', 'App', '-configuration', 'Debug',
-    '-destination', `id=${sim.udid}`, '-derivedDataPath', derived, 'build',
-  ], { cwd: root, maxBuffer: 256 * 1024 * 1024 })
-  return join(derived, 'Build/Products/Debug-iphonesimulator/App.app')
 }

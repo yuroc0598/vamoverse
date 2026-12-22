@@ -45,7 +45,7 @@ export class Surface {
   private session: PageSession | null = null
 
   constructor(
-    readonly name: 'app' | 'safari',
+    readonly name: 'safari',
     private readonly sim: Simulator,
     private readonly inspector: Inspector,
     private readonly baseUrl: string,

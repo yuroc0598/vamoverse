@@ -18,7 +18,6 @@ export default defineConfig([
     'out/**',
     'mocks/**',
     'coverage/**',
-    'ios-wrapper/**',
     'ios-native/build/**',
     'ios-native/**/.build/**',
     'node_modules/**',
