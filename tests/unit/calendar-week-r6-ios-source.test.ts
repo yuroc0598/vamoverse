@@ -49,11 +49,14 @@ describe('Calendar Week: coach grid (WeekGridCanvas)', () => {
     }
   })
 
-  it('keeps the shared gutter outside any sideways scroll, one column per model column, the shared entry view and the same accessibility identifiers', () => {
-    expect(week).toContain('ScrollView(.horizontal, showsIndicators: false)') // item 6 v3: 3-day paging
+  it('keeps the shared gutter outside the week columns, one column per model column, the shared entry view and the same accessibility identifiers', () => {
     expect(week).toContain('ForEach(week.columns) { column in columnView(column, width: columnWidth) }')
+    expect(week).toContain('onWeekSwipe?(1)')
+    expect(week).toContain('onWeekSwipe?(-1)')
+    expect(week).toContain('Button { onDayTap?(column.date) }')
+    expect(week).not.toContain('ScrollView(.horizontal, showsIndicators: false)')
     expect(week).toContain('GridEntryView(entry: weekEntry.entry')
-    for (const id of ['calendar.weekGrid', 'calendar.weekHeader']) expect(week).toContain(`"${id}"`)
+    for (const id of ['calendar.weekGrid', 'calendar.weekHeader.\\(column.date)']) expect(week).toContain(`"${id}"`)
     expect(week).toContain('.accessibilityAddTraits(.isHeader)')
     expect(count(week, 'GridMenuView(')).toBe(1)
   })
@@ -102,10 +105,11 @@ describe('Calendar Week: read-only roles (ReadOnlyWeekView)', () => {
     expect(readOnlyWeek).toContain('if epActive { return Color.clear }')
   })
 
-  it('keeps the read-only boundary: no editing, no provider commands and no new navigation', () => {
-    for (const banned of ['CalendarDayGridScreen', 'Availability', 'availability', 'Menu', 'onTapGesture', 'DragGesture', 'LongPressGesture', 'confirm', 'Toasts', 'toasts', '.run(', 'api.', 'navigator.open(']) {
+  it('keeps the read-only boundary: no editing, no provider commands and no destination navigation', () => {
+    for (const banned of ['CalendarDayGridScreen', 'Availability', 'availability', 'Menu', 'onTapGesture', 'LongPressGesture', 'confirm', 'Toasts', 'toasts', '.run(', 'api.', 'navigator.open(']) {
       expect(readOnlyWeek.includes(banned), banned).toBe(false)
     }
+    expect(readOnlyWeek).toContain('let next = hop(7)')
     for (const id of ['calendar.readonly.weekGrid', 'calendar.week.day.', 'calendar.week.fallback.', 'calendar.week.empty']) expect(readOnlyWeek).toContain(id)
   })
 

@@ -67,7 +67,7 @@ describe('thread update strip + recap actions (build #9)', () => {
   it('renders answer rows as pill-button cards driven by the same predicates', () => {
     expect(screen).toContain('static func answersShown(kind: String?, bookingId: String?, first: UpdateAction?, second: UpdateAction?, canAct: Bool) -> Bool')
     expect(screen).toContain('let answers = UpdateAnswerButtons.answersShown(')
-    expect(screen).toContain('.background(primary ? EP.green : EP.white, in: RoundedRectangle(cornerRadius: 18))')
+    expect(screen).toContain('.background(primary ? (accent ?? EP.green) : EP.white, in: RoundedRectangle(cornerRadius: 18))')
     expect(screen).toContain('RoundedRectangle(cornerRadius: 18).stroke(EP.green, lineWidth: 1)')
     expect(screen).toContain('.contentShape(RoundedRectangle(cornerRadius: 18))')
     expect(screen).toContain('.frame(maxWidth: .infinity, minHeight: 44)')
@@ -78,13 +78,13 @@ describe('thread update strip + recap actions (build #9)', () => {
     expect(screen).toContain('Rectangle().fill(EP.syslineBorder).frame(minWidth: 0, maxWidth: .infinity).frame(height: 1)')
     expect(screen).toContain('.lineLimit(1)')
     expect(screen).toContain('Text(open ? "Hide \\(run.messages.count) updates ⌃"')
-    expect(screen).toContain('UpdateRuns.label(count: run.messages.count, day: run.day')
+    expect(screen).toContain('UpdateRuns.label(count: run.messages.count)')
     expect(screen).toContain('.accessibilityIdentifier("conversation.updates")')
   })
 
   it('anchors 1:1 rows with stable ids and settles without animation', () => {
-    expect(screen).toContain('directRow($0, threadKind: conversation.thread.kind).id($0.id)')
-    expect(screen).toContain('if let last = conversation.flatMap({ directRows($0).last }) {')
+    expect(screen).toContain('ForEach(rows) { row in directRow(row, threadKind: threadKind, firstOfDay: firsts).id(row.id) }')
+    expect(screen).toContain('let rows = DirectChat.isOneToOne(conversation.thread) ? directRows(conversation) : groupRows(conversation)')
     expect(screen).toContain('proxy.scrollTo(last.id, anchor: .bottom)')
     expect(screen).not.toContain('withAnimation { proxy.scrollTo("bottom") }')
   })

@@ -16,9 +16,9 @@ describe('sysline v6 action card (grey, not green)', () => {
   it('card chrome: #F6F8F7 fill, 1pt #D9DEDC border, 14pt radius, 12/12/8 padding', () => {
     expect(theme).toContain('public static let syslineCard = 0xF6F8F7');
     expect(theme).toContain('public static let syslineBorder = 0xD9DEDC');
-    expect(inbox).toContain('.background(EP.syslineCard, in: RoundedRectangle(cornerRadius: 14))');
+    expect(inbox).toContain('RoundedRectangle(cornerRadius: 14).fill(EP.syslineCard)');
     expect(inbox).toContain('RoundedRectangle(cornerRadius: 14).strokeBorder(EP.syslineBorder, lineWidth: 1)');
-    expect(inbox).toContain('.padding(.top, 12)');
+    expect(inbox).toContain('.padding(.top, answers || directional ? 12 : 0)');
     expect(inbox).toContain('.padding(.bottom, 8)');
   });
 });
@@ -54,7 +54,7 @@ describe('sysline v6 collapse row and date chip', () => {
   it('date chip: 11.5pt semibold above non-today runs and single lines', () => {
     expect(inbox).toContain('.font(.caption2.weight(.semibold))');
     expect(inbox).toContain('.accessibilityIdentifier("conversation.dateChip")');
-    expect(inbox).toContain('if run.day != ChatMessageTime.civilDay(Date(), calendar: ChatMessageTime.calendar()) { dateChip(run.day) }');
+    expect(inbox).toContain('if first { dateChip(run.day) }');
     expect(rows).toContain('public static func chipLabel(day: String, calendar: Calendar, today: String? = nil) -> String');
   });
 });

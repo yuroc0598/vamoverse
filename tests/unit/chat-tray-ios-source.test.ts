@@ -44,8 +44,8 @@ describe('+ tray (79-7)', () => {
   })
 
   it('location panel picks a saved court and sends lat/lng', () => {
-    expect(tray).toContain('try? await session.api.run(.courtsList)')
-    expect(tray).toContain('LocationCardView(location:')
+    expect(tray).toContain('async let courtsRead = session.api.run(.courtsList)')
+    expect(tray).toContain('.accessibilityIdentifier("chat.tray.place.picked")')
     expect(tray).toContain('"Open in Maps ›"')
     expect(tray).toContain('"chat.tray.location.send"')
     expect(inbox).toContain('location: SharedLocation(lat: place.lat, lng: place.lng, label:')

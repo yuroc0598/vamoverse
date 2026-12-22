@@ -24,7 +24,7 @@ describe('in-thread run row (collapsed by default, run toggle + info lines)', ()
   });
 
   it('run answer rows use the grey v6 action-card chrome with pills', () => {
-    expect(inbox).toContain('.background(EP.syslineCard, in: RoundedRectangle(cornerRadius: 14))');
+    expect(inbox).toContain('RoundedRectangle(cornerRadius: 14).fill(EP.syslineCard)');
     expect(inbox).toContain('tall: true, canAct: !message.mine, card: true,');
   });
 
@@ -36,9 +36,9 @@ describe('in-thread run row (collapsed by default, run toggle + info lines)', ()
 
 describe('group threads collapse runs like 1:1 threads', () => {
   it('group rows group typed updates into runs with the collapse row', () => {
-    expect(inbox).toContain('ForEach(groupRows(conversation)) { groupChatRow($0, threadKind: conversation.thread.kind).id($0.id) }');
+    expect(inbox).toContain('ForEach(rows) { row in groupChatRow(row, threadKind: threadKind, firstOfDay: firsts).id(row.id) }');
     expect(inbox).toContain('UpdateRuns.group(conversation.messages, calendar: ChatMessageTime.calendar(),');
-    expect(inbox).toContain('private func groupChatRow(_ row: ChatRow, threadKind: String) -> some View');
+    expect(inbox).toContain('private func groupChatRow(_ row: ChatRow, threadKind: String, firstOfDay: Set<String>) -> some View');
     expect(inbox).toContain('.accessibilityIdentifier("conversation.updates")');
   });
 });
