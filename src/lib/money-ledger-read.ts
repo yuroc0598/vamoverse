@@ -1,8 +1,7 @@
-import { appendCompleted, startLedger, type LedgerPage, type LedgerState } from './ledger-pages'
-import type { CommandOutput } from '@/server/commands/registry'
+import { appendCompleted, startLedger, type LedgerMonth, type LedgerPage, type LedgerState } from './ledger-pages'
+import type { LedgerRow } from '@/api/types.gen'
 
-type LedgerCommand = CommandOutput<'money.ledger'>
-export type MoneyLedgerRow = Omit<LedgerCommand['pending'][number], 'at'> & { at: string }
+export type MoneyLedgerRow = Omit<LedgerRow, 'at'> & { at: string }
 export type MoneyLedgerSegment = 'pending' | 'completed'
 type MoneyLedgerPage = LedgerPage<MoneyLedgerRow> & { timezone: string }
 
@@ -35,12 +34,44 @@ export function beginMoneyLedgerRead(state: MoneyLedgerRead, before: string | nu
     : { ...state, older: 'loading', request: state.request + 1 }
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
+
+function ledgerRow(value: unknown): MoneyLedgerRow | null {
+  if (!isRecord(value) || typeof value.id !== 'string' || !Array.isArray(value.actions)) return null
+  if (typeof value.at !== 'string' && !(value.at instanceof Date)) return null
+  return { ...(value as MoneyLedgerRow), at: value.at instanceof Date ? value.at.toISOString() : value.at }
+}
+
+function ledgerMonth(value: unknown): LedgerMonth<MoneyLedgerRow> | null {
+  if (!isRecord(value) || typeof value.month !== 'string' || typeof value.monthText !== 'string' || !Array.isArray(value.rows) || value.rows.length === 0) return null
+  const rows: MoneyLedgerRow[] = []
+  for (const row of value.rows) {
+    const valid = ledgerRow(row)
+    if (!valid) return null
+    rows.push(valid)
+  }
+  return { month: value.month, monthText: value.monthText, rows }
+}
+
 function ledgerPage(value: unknown): MoneyLedgerPage | null {
-  if (typeof value !== 'object' || value === null) return null
-  const page = value as Partial<MoneyLedgerPage>
-  const rowIsValid = (row: MoneyLedgerRow) => typeof row?.id === 'string' && typeof row.at === 'string' && Array.isArray(row.actions)
-  if (!Array.isArray(page.pending) || !page.pending.every(rowIsValid) || page.pendingCount !== page.pending.length || typeof page.pendingIncomplete !== 'boolean' || !Array.isArray(page.completed) || !page.completed.every((month) => typeof month?.month === 'string' && typeof month.monthText === 'string' && Array.isArray(month.rows) && month.rows.length > 0 && month.rows.every(rowIsValid)) || typeof page.timezone !== 'string' || !(page.nextBefore === null || (typeof page.nextBefore === 'string' && /^\d{4}-\d{2}$/.test(page.nextBefore)))) return null
-  return page as MoneyLedgerPage
+  if (!isRecord(value)) return null
+  if (!Array.isArray(value.pending)) return null
+  const pending: MoneyLedgerRow[] = []
+  for (const row of value.pending) {
+    const valid = ledgerRow(row)
+    if (!valid) return null
+    pending.push(valid)
+  }
+  if (value.pendingCount !== pending.length || typeof value.pendingIncomplete !== 'boolean') return null
+  if (!Array.isArray(value.completed)) return null
+  const completed: LedgerMonth<MoneyLedgerRow>[] = []
+  for (const month of value.completed) {
+    const valid = ledgerMonth(month)
+    if (!valid) return null
+    completed.push(valid)
+  }
+  if (typeof value.timezone !== 'string' || !(value.nextBefore === null || (typeof value.nextBefore === 'string' && /^\d{4}-\d{2}$/.test(value.nextBefore)))) return null
+  return { pending, pendingCount: pending.length, pendingIncomplete: value.pendingIncomplete, completed, nextBefore: value.nextBefore, timezone: value.timezone }
 }
 
 export function finishMoneyLedgerRead(state: MoneyLedgerRead, request: number, before: string | null, response?: unknown): MoneyLedgerRead {

@@ -3,18 +3,18 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { MoneyField, SelectField, TextField } from '@/components/ui/field'
-import { useCommand } from '@/lib/client/api'
+import { useAction } from '@/lib/client/actions'
+import { addPackage, changePackage, connectPayouts } from '@/api/sdk.gen'
 import { formatMoney } from '@/lib/format'
-import type { CommandInput } from '@/server/commands/registry'
-import type { Package } from '@/server/modules/packages/packages'
+import type { Package } from '@/api/types.gen'
 
-function useRedirect<N extends 'payouts.connect'>(name: N) {
-  const command = useCommand(name)
-  return { pending: command.pending, go: async () => { const r = await command.run({} as CommandInput<N>); if (r) window.location.assign(r.url) } }
+function useRedirect() {
+  const command = useAction(connectPayouts)
+  return { pending: command.pending, go: async () => { const r = await command.run({}); if (r) window.location.assign(r.url) } }
 }
 
 export function PayoutsButton({ connected }: { connected: boolean }) {
-  const connect = useRedirect('payouts.connect')
+  const connect = useRedirect()
   return <Button variant={connected ? 'outline' : 'default'} disabled={connect.pending} onClick={connect.go}>{connected ? 'Update bank details' : 'Set up card payments'}</Button>
 }
 
@@ -22,7 +22,9 @@ const EMPTY = { name: '', credits: 10, priceCents: null as number | null, validD
 
 export function PackagesManager({ packages, canSell }: { packages: Package[]; canSell: boolean }) {
   const router = useRouter()
-  const save = useCommand('packages.save', { success: 'Package saved' })
+  const add = useAction(addPackage, { success: 'Package saved' })
+  const change = useAction(changePackage, { success: 'Package saved' })
+  const pending = add.pending || change.pending
   const [form, setForm] = useState(EMPTY)
   return (
     <div className="space-y-4">
@@ -36,7 +38,7 @@ export function PackagesManager({ packages, canSell }: { packages: Package[]; ca
                   <span className="font-medium">{p.name}</span> · {p.credits} lessons · {formatMoney(p.priceCents)}{p.validDays ? ` · ${p.validDays} days` : ''}{durationMinutes === null ? '' : ` · ${durationMinutes} min each`}
                 </span>
                 {durationMinutes !== null && p.kinds.length === 1 && p.kinds[0] === 'private' ? (
-                  <Button size="sm" variant="ghost" disabled={save.pending} onClick={async () => { if (await save.run({ ...p, durationMinutes, active: !p.active })) router.refresh() }}>{p.active ? 'Stop selling' : 'Sell again'}</Button>
+                  <Button size="sm" variant="ghost" disabled={pending} onClick={async () => { if (await change.run({ path: { packageId: p.id }, body: { active: !p.active } })) router.refresh() }}>{p.active ? 'Stop selling' : 'Sell again'}</Button>
                 ) : <span className="text-muted-foreground">Not for sale</span>}
               </li>
             )
@@ -48,7 +50,7 @@ export function PackagesManager({ packages, canSell }: { packages: Package[]; ca
         e.preventDefault()
         const durationMinutes = Number(form.durationMinutes)
         if (!Number.isInteger(durationMinutes) || durationMinutes < 15 || durationMinutes > 480) return
-        const saved = await save.run({ name: form.name, credits: form.credits, priceCents: form.priceCents ?? 0, validDays: form.validDays ? Number(form.validDays) : null, durationMinutes, kinds: ['private'] })
+        const saved = await add.run({ body: { name: form.name, credits: form.credits, priceCents: form.priceCents ?? 0, validDays: form.validDays ? Number(form.validDays) : null, durationMinutes, kinds: ['private'] } })
         if (!saved) return
         setForm(EMPTY)
         router.refresh()
@@ -63,7 +65,7 @@ export function PackagesManager({ packages, canSell }: { packages: Package[]; ca
           <SelectField label="Expires" value={form.validDays} onChange={(e) => setForm({ ...form, validDays: e.target.value })}
             options={[{ value: '90', label: 'After 3 months' }, { value: '180', label: 'After 6 months' }, { value: '365', label: 'After 1 year' }, { value: '', label: 'Never' }]} />
         </div>
-        <Button variant="outline" disabled={!canSell || save.pending}>Add package</Button>
+        <Button variant="outline" disabled={!canSell || pending}>Add package</Button>
       </form>
     </div>
   )

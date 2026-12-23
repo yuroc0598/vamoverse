@@ -9,7 +9,7 @@ import { photoSrc } from '@/lib/photo-src'
 import { Button } from '@/components/ui/button'
 import { EpButton } from '@/components/emerald/controls'
 import { EP } from '@/components/emerald/styles'
-import { call } from '@/lib/client/api'
+import { sendRequest } from '@/lib/client/actions'
 import { withFrom } from '@/lib/back'
 import { cn } from '@/lib/utils'
 import { compactLedgerLabel, ledgerActionIsPrimary, ledgerActionLabel, ledgerActionRequest, moneyMethodLabel, pendingAmountSpeech, type MoneyRowData } from './money-ledger-row-data'
@@ -70,7 +70,7 @@ export function MoneyLedgerRowView({ row, isPending, reload, origin, focused = f
     inFlight.current = true
     setBusy(true)
     try {
-      const result = await call(request.command, request.input as never) as { message?: string; checkoutUrl?: string | null } | null
+      const result = await sendRequest(request) as { message?: string; checkoutUrl?: string | null } | null
       setAsking(null)
       if (result?.message) toast.success(result.message)
       if (result?.checkoutUrl && (action.key === 'pay' || action.key === 'checkout')) {

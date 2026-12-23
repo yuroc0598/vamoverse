@@ -2,9 +2,9 @@ import Link from 'next/link'
 import { Section } from '@/components/page'
 import { PAY_COPY } from '@/lib/format'
 import { formatDateTime } from '@/lib/time'
-import type { CommandOutput } from '@/server/commands/registry'
+import type { PaymentList } from '@/api/types.gen'
 
-export function YouPay({ data, timeZone }: { data: CommandOutput<'payments.mine'>; timeZone: string }) {
+export function YouPay({ data, timeZone }: { data: Pick<PaymentList, 'card' | 'receipts'>; timeZone: string }) {
   const { receipts, card } = data
   return (
     <div id="you-pay" className="scroll-mt-20 space-y-6">

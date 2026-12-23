@@ -2,10 +2,10 @@
 
 import { EP } from '@/components/emerald/styles'
 import { cn } from '@/lib/utils'
-import type { CommandOutput } from '@/server/commands/registry'
+import type { ClaimChecksGroup } from '@/api/types.gen'
 import { ClaimAnswerButtons } from './remind-button'
 
-export type MoneyClaimChecksData = NonNullable<CommandOutput<'money.summary'>['claimChecks']>
+export type MoneyClaimChecksData = ClaimChecksGroup
 
 export function MoneyClaimChecks({ checks, reload }: { checks: MoneyClaimChecksData | null; reload?: () => Promise<void> }) {
   const standalone = checks?.rows.filter((check) => !check.sharedOrder) ?? []

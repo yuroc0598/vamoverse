@@ -2,11 +2,11 @@ import Link from 'next/link'
 import { Section } from '@/components/page'
 import { FEE_COPY, MONEY_COPY, MONEY_LINE_LABELS, formatMoney, monthLabel } from '@/lib/format'
 import { formatDateTime, todayIn } from '@/lib/time'
-import type { ProviderActor } from '@/server/commands/define'
-import { runAs } from '@/server/commands/run'
+import { ask } from '@/web/ask'
+import { getCoachSettings, getMoneyMonth, getMoneySummary, listSoldCredits } from '@/api/sdk.gen'
 import { MonthControls } from './month-controls'
 import { MONEY_NOTICE } from '@/lib/calendar-format'
-import { MONTH_PATTERN, monthOf, previousMonthOf } from '@/server/modules/payments/month'
+import { MONTH_PATTERN, monthOf, previousMonthOf } from '@/web/money'
 
 function Who({ text, row }: { text: string; row: { playerId?: string | null; student?: boolean } }) {
   return row.student && row.playerId ? <Link href={`/people/${row.playerId}?from=%2Fmoney`} className="hover:underline">{text}</Link> : <>{text}</>
@@ -32,13 +32,12 @@ function monthsSince(first: string, current: string): string[] {
   return out
 }
 
-export async function YouGetPaid({ actor, month, title }: { actor: ProviderActor; month: string | undefined; title: string | null }) {
-  const run = runAs(actor)
+export async function YouGetPaid({ month, title }: { month: string | undefined; title: string | null }) {
   const selected = month && MONTH_PATTERN.test(month) ? month : null
-  const [money, settings, sold] = await Promise.all([run('money.summary', {}), run('provider.settings', {}), run('credits.sold', {})])
+  const [money, settings, sold] = await Promise.all([ask(getMoneySummary), ask(getCoachSettings), ask(listSoldCredits)])
   const tz = settings.timezone
   const current = monthOf(todayIn(tz))
-  const report = await run('money.month', { month: selected ?? current })
+  const report = await ask(getMoneyMonth, { path: { month: selected ?? current } })
   const months = monthsSince(report.firstMonth, current)
   const net = money.collectedCents - money.refundedCents - money.feesCents
   const feeLabel = money.feeLabel
@@ -72,10 +71,10 @@ export async function YouGetPaid({ actor, month, title }: { actor: ProviderActor
           <MoneyRowList rows={money.rows} timeZone={tz} empty="No money moved in the last 30 days." />
         </Section>
       )}
-      {sold.length > 0 && (
+      {sold.items.length > 0 && (
         <Section title="Packages sold">
           <ul className="divide-y text-sm">
-            {sold.map((p) => <li key={p.id} className="py-2">{p.name} · {p.creditsTotal - p.creditsUsed} of {p.creditsTotal} credits left</li>)}
+            {sold.items.map((p) => <li key={p.id} className="py-2">{p.name} · {p.creditsTotal - p.creditsUsed} of {p.creditsTotal} credits left</li>)}
           </ul>
         </Section>
       )}

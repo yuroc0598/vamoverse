@@ -4,8 +4,7 @@ import { EP } from '@/components/emerald/styles'
 import { PageHeader } from '@/components/page'
 import { MONEY_PAGE_COPY, ME_TABS_COPY } from '@/lib/format'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
-import { requireOnboarded } from '@/server/auth/guards'
-import type { ProviderActor } from '@/server/commands/define'
+import { requireOnboarded } from '@/web/guards'
 import { YouGetPaid } from './get-paid'
 import { HowIGetPaidRow } from './how-i-get-paid-row'
 import { LegacyHowForward } from './legacy-how-forward'
@@ -23,8 +22,8 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
         <Link href="/money" className="text-sm font-medium text-primary">{MONEY_PAGE_COPY.title}</Link>
         <LegacyHowForward />
         <PageHeader title={MONEY_PAGE_COPY.title} />
-        <HowIGetPaidRow actor={actor as ProviderActor} />
-        <YouGetPaid actor={actor as ProviderActor} month={month || undefined} title={MONEY_PAGE_COPY.youGetPaid} />
+        <HowIGetPaidRow />
+        <YouGetPaid month={month || undefined} title={MONEY_PAGE_COPY.youGetPaid} />
       </div>
     )
   }
@@ -36,7 +35,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
   return (
     <>
       {isProvider && <LegacyHowForward />}
-      <MoneyLedgerScreen key={`${actor.userId}:${actor.providerId ?? ''}:${timeZone}`} timeZone={timeZone} isProvider={isProvider} initialView={parseMoneyView(view)} back={back} howIGetPaid={isProvider ? <HowIGetPaidRow actor={actor as ProviderActor} /> : null} focus={focus ?? null} />
+      <MoneyLedgerScreen key={`${actor.userId}:${actor.providerId ?? ''}:${timeZone}`} timeZone={timeZone} isProvider={isProvider} initialView={parseMoneyView(view)} back={back} howIGetPaid={isProvider ? <HowIGetPaidRow /> : null} focus={focus ?? null} />
     </>
   )
 }
