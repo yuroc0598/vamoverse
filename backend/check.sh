@@ -1,8 +1,10 @@
 #!/bin/bash
 set -u
 cd "$(dirname "$0")" || exit 1
-PYTHON=${PYTHON:-.venv/bin/python}
-command -v "$PYTHON" >/dev/null || PYTHON=python3
+if [ -z "${PYTHON:-}" ]; then
+  PYTHON=.venv/bin/python
+  ./run.sh install && "$PYTHON" -m pip install --quiet --disable-pip-version-check -e '.[dev]' || exit 1
+fi
 PATHS=("$@")
 [ $# -eq 0 ] && PATHS=(app tests)
 TYPED=()

@@ -1,6 +1,8 @@
 import asyncio
 from pathlib import Path
 
+from psycopg_pool import PoolTimeout
+
 from app.core import db
 from app.core.log import logger
 
@@ -33,8 +35,11 @@ async def migrate(files: dict[str, str]) -> list[str]:
 
 
 async def main() -> None:
-    async with db.opened(1):
-        logger.info("db.migrated", {"applied": await migrate(read_files(MIGRATIONS))})
+    try:
+        async with db.opened(1):
+            logger.info("db.migrated", {"applied": await migrate(read_files(MIGRATIONS))})
+    except PoolTimeout:
+        raise SystemExit("The database does not answer. Is it running? On your own computer you start it with: npm run db:dev") from None
 
 
 if __name__ == "__main__":
