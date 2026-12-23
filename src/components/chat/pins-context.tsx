@@ -1,6 +1,7 @@
 "use client"
 import { createContext, useCallback, useContext, useMemo, useState } from 'react'
-import { pinIdByMessage, type PinItem, type PinPage } from '@/lib/group-pins'
+import { pinIdByMessage, type PinPage } from '@/lib/group-pins'
+import type { PinItem } from '@/api/types.gen'
 
 interface PinsState {
   items: PinItem[]

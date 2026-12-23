@@ -3,17 +3,19 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ChevronRight } from 'lucide-react'
-import { call } from '@/lib/client/api'
-import { isCivilDate, threadDateLabel, threadDateTimeRange, threadSessionCivilDate, type ThreadDate } from '@/lib/thread-dates'
+import { send } from '@/lib/client/actions'
+import { listThreadDates, startThread } from '@/api/sdk.gen'
+import type { ThreadDate } from '@/api/types.gen'
+import { isCivilDate, threadDateLabel, threadDateTimeRange, threadSessionCivilDate } from '@/lib/thread-dates'
 import { THREAD_COPY } from '@/lib/format'
 
 // Build 83 (F): per-date rows under a series thread. Dates come from the
 // thread's own series (messages.threadDates); until that command lands the
 // read fails and no rows render. A row with a thread opens that date's chat;
 // a lesson date with no thread yet starts it (server-gated per-date chat).
-async function readDates(threadId: string): Promise<ThreadDate[]> {
+async function readDates(threadId: string, chatBoundary: string | null): Promise<ThreadDate[]> {
   try {
-    const out = await (call as unknown as (name: string, input: { threadId: string }) => Promise<{ dates: ThreadDate[] }>)('messages.threadDates', { threadId })
+    const out = await send(listThreadDates, { path: { threadId }, headers: { 'X-Page-Session': chatBoundary } })
     const dates = Array.isArray(out?.dates) ? out.dates : []
     return dates.filter((d) => d && isCivilDate(d.date))
   } catch {
@@ -21,8 +23,8 @@ async function readDates(threadId: string): Promise<ThreadDate[]> {
   }
 }
 
-export function ThreadDateRows({ threadId, sessionStartsAt, sessionEndsAt, sessionTimezone }: {
-  threadId: string; sessionStartsAt?: string | null; sessionEndsAt?: string | null; sessionTimezone?: string | null
+export function ThreadDateRows({ threadId, chatBoundary, sessionStartsAt, sessionEndsAt, sessionTimezone }: {
+  threadId: string; chatBoundary: string | null; sessionStartsAt?: string | null; sessionEndsAt?: string | null; sessionTimezone?: string | null
 }) {
   const router = useRouter()
   const [dates, setDates] = useState<ThreadDate[] | null>(null)
@@ -30,15 +32,15 @@ export function ThreadDateRows({ threadId, sessionStartsAt, sessionEndsAt, sessi
   const sessionDate = threadSessionCivilDate(sessionStartsAt, sessionTimezone)
   useEffect(() => {
     let live = true
-    void readDates(threadId).then((rows) => { if (live) setDates(rows) })
+    void readDates(threadId, chatBoundary).then((rows) => { if (live) setDates(rows) })
     return () => { live = false }
-  }, [threadId])
+  }, [threadId, chatBoundary])
   if (!dates || dates.length === 0) return null
 
   const startDate = async (date: string, sessionId: string) => {
     setBusy(date)
     try {
-      const out = await (call as unknown as (name: string, input: { sessionId: string }) => Promise<{ threadId: string }>)('messages.start', { sessionId })
+      const out = await send(startThread, { body: { sessionId }, headers: { 'X-Page-Session': chatBoundary } })
       router.push(`/messages/${out.threadId}?date=${date}`)
     } catch {
       setBusy(null)

@@ -7,10 +7,8 @@ import { InviteToButton } from '@/components/chat/invite-to'
 import { ThreadMenu } from '@/components/chat/thread-menu'
 import { ME_TABS_COPY, threadDetailsLabel } from '@/lib/format'
 import { resolveTap, tapPhoto } from '@/lib/photo-tap'
-import { orNotFound, requireOnboarded } from '@/server/auth/guards'
-import { inviteTargets } from '@/server/chat-targets'
-import type { ProviderActor } from '@/server/commands/define'
-import { runAs } from '@/server/commands/run'
+import { orNotFound, requireOnboarded } from '@/web/guards'
+import { inviteTargets } from '@/web/links'
 import { PinBar } from '@/components/chat/pin-bar'
 import { ThreadDateBanner } from '@/components/chat/thread-date-banner'
 import { PinsProvider } from '@/components/chat/pins-context'
@@ -18,12 +16,14 @@ import { isCivilDate } from '@/lib/thread-dates'
 import { ThreadSurface } from '@/components/chat/thread-surface'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
 import type { PinPage } from '@/lib/group-pins'
-import { projectedSpans } from '@/lib/mentions'
 import { formatMoney } from '@/lib/format'
-import type { InviteCardData, InviteState } from '@/components/chat/invite-card'
+import type { InviteCardData } from '@/components/chat/invite-card'
 import { EP_THREAD_FRAME, EP_THREAD_SHEET } from '@/lib/thread-frame'
-import { chatBoundaryOf } from '@/server/auth/chat-boundary'
-import { resolveAuth } from '@/server/auth/session'
+import { chatBoundaryOf } from '@/web/boundaries'
+import { resolveAuth } from '@/web/session'
+import { ask, everything } from '@/web/ask'
+import { getBooking, getThreadDetails, listClients, listMessages, listMessagesAround, openSearchHit, setReadPosition } from '@/api/sdk.gen'
+import type { Client } from '@/api/types.gen'
 import { Conversation } from './conversation'
 import { HitUnavailable } from './hit-unavailable'
 
@@ -31,25 +31,23 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
   const actor = await requireOnboarded()
   const auth = await resolveAuth()
   const chatBoundary = auth?.kind === 'web' ? chatBoundaryOf(auth.authSessionKey) : null
-  const run = runAs(actor)
   const [{ id }, { draft, around, hit, date }] = await Promise.all([params, searchParams])
   const threadDate = isCivilDate(date) ? date : null
   const jumped = hit
-    ? await run('messages.openSearchHit', { threadId: id, messageId: hit }).catch(() => null)
-    : around ? await run('messages.readAround', { threadId: id, messageId: around }).catch(() => null) : null
+    ? await ask(openSearchHit, { path: { threadId: id, messageId: hit }, headers: { 'X-Page-Session': chatBoundary } }).catch(() => null)
+    : around ? await ask(listMessagesAround, { path: { threadId: id, messageId: around }, headers: { 'X-Page-Session': chatBoundary } }).catch(() => null) : null
   if (hit && !jumped) return <HitUnavailable threadId={id} />
-  const { thread, messages } = jumped ? { thread: jumped.thread, messages: jumped.messages } : await orNotFound(run('messages.read', { threadId: id }))
+  const { thread, messages } = jumped ? { thread: jumped.thread, messages: jumped.messages } : await orNotFound(ask(listMessages, { path: { threadId: id }, query: { limit: 200 }, headers: { 'X-Page-Session': chatBoundary } }))
+  if (!jumped && messages.length > 0) await ask(setReadPosition, { path: { threadId: id }, body: { throughMessageId: messages[messages.length - 1].id }, headers: { 'X-Page-Session': chatBoundary } }).catch(() => null)
   const group = thread.kind !== 'direct' && thread.kind !== 'pair'
-  const details = group && !hit ? await run('messages.groupDetails', { threadId: id }).catch(() => null) : null
-  const pinPage: PinPage | null = details ? { items: details.pins.items.map((p) => ({ ...p, sentAt: new Date(p.sentAt).toISOString() })) as PinPage['items'], next: details.pins.next } : null
+  const details = group && !hit ? await ask(getThreadDetails, { path: { threadId: id }, headers: { 'X-Page-Session': chatBoundary } }).catch(() => null) : null
+  const pinPage: PinPage | null = details ? details.pins : null
   const zone = await viewerTimeZone()
   const inviteCards = new Map<string, InviteCardData>()
   await Promise.all(messages.map(async (m) => {
-    const u = (m as { update?: { kind?: string; bookingId?: string | null } | null }).update
+    const u = m.update
     if (!u || u.kind !== 'invite' || !u.bookingId) return
-    const detail = await run('bookings.get', { bookingId: u.bookingId, token: null }).catch(() => null) as unknown as {
-      booking: { priceCents: number; playerName: string }; session: { title: string; startsAt: Date; endsAt: Date; timezone: string; id: string; locationName: string | null }
-    } | null
+    const detail = await ask(getBooking, { path: { bookingId: u.bookingId } }).catch(() => null)
     if (!detail) return
     const start = new Date(detail.session.startsAt)
     const end = new Date(detail.session.endsAt)
@@ -65,8 +63,10 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
     })
   }))
   const coachTools = thread.bookThemIn && actor.providerId
-  const targets = coachTools ? await inviteTargets(actor as ProviderActor) : []
-  const juniors = coachTools ? new Map((await run('clients.list', {}).catch(() => []) as { playerId: string; junior: boolean }[]).map((c) => [c.playerId, c.junior])) : new Map<string, boolean>()
+  const targets = coachTools && actor.providerId ? await inviteTargets(thread.people.map((p) => p.playerId)) : []
+  let clients: Client[] = []
+  if (coachTools) clients = await everything(listClients, { headers: { 'X-Page-Session': chatBoundary } }).catch(() => clients)
+  const juniors = new Map(clients.map((c) => [c.playerId, c.junior]))
   const people = thread.people.map((p) => ({ ...p, junior: juniors.get(p.playerId) ?? null }))
   const directTap = resolveTap({ shownAs: thread.peer?.shownAs, profile: thread.blocked ? null : thread.peer?.profile, name: thread.peer?.label ?? thread.title, from: `/messages/${thread.id}` })
   const header = group ? (
@@ -77,7 +77,7 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
         {thread.subtitle && <p className={cn('truncate text-xs', EP.text.onGreenSub)}>{thread.subtitle}</p>}
       </div>
       {coachTools && <InviteToButton tone="emerald" playerIds={thread.people.map((p) => p.playerId)} targets={targets} />}
-      <ThreadMenu tone="emerald" searchHref={`/messages/${thread.id}/search`} detailsHref={`/messages/${thread.id}/info`} detailsLabel={threadDetailsLabel(thread.eventId)} settingsHref={`/messages/${thread.id}/settings`} dateRemove={threadDate ? { threadId: thread.id, date: threadDate } : undefined} plain />
+      <ThreadMenu tone="emerald" searchHref={`/messages/${thread.id}/search`} detailsHref={`/messages/${thread.id}/info`} detailsLabel={threadDetailsLabel(thread.eventId)} settingsHref={`/messages/${thread.id}/settings`} dateRemove={threadDate ? { threadId: thread.id, date: threadDate } : undefined} plain chatBoundary={chatBoundary} />
     </div>
   ) : (
     <div data-ep-header className={cn(EP.hero, 'flex items-center gap-2 px-4 pb-[13px] pt-[calc(8px+env(safe-area-inset-top))]')}>
@@ -89,7 +89,7 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
           {(thread.subtitle || thread.username) && <span className={cn('block truncate text-xs', EP.text.onGreenSub)}>{thread.subtitle ?? `@${thread.username}`}</span>}
         </span>
       </Link>
-      <ThreadMenu tone="emerald" searchHref={`/messages/${thread.id}/search`} settingsHref={`/messages/${thread.id}/settings`} dateRemove={threadDate ? { threadId: thread.id, date: threadDate } : undefined} plain />
+      <ThreadMenu tone="emerald" searchHref={`/messages/${thread.id}/search`} settingsHref={`/messages/${thread.id}/settings`} dateRemove={threadDate ? { threadId: thread.id, date: threadDate } : undefined} plain chatBoundary={chatBoundary} />
     </div>
   )
   return (
@@ -100,9 +100,9 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
         {group && <PinBar timeZone={zone} />}
         {threadDate && <ThreadDateBanner date={threadDate} title={thread.title} />}
         <Conversation threadId={thread.id} chatBoundary={chatBoundary} group={group} zone={zone} jump={jumped ? { anchorId: jumped.anchorId } : null} initialDraft={draft?.slice(0, 2000) ?? ''}
-          cantSend={thread.cantSend} coachView={thread.coach} replyPrivately={thread.replyPrivately ? { providerId: thread.replyPrivately.providerId, coach: thread.replyPrivately.coach.split(' ')[0] } : null}
+          cantSend={thread.cantSend} coachView={thread.coach} replyPrivately={thread.replyPrivately?.providerId && thread.replyPrivately.coach ? { providerId: thread.replyPrivately.providerId, coach: thread.replyPrivately.coach.split(' ')[0] } : null}
           canInvite={Boolean(coachTools)} people={people} targets={targets}
-          initial={messages.map((m) => ({ id: m.id, kind: m.kind, senderName: m.senderName, senderPhotoUrl: m.senderPhotoUrl, body: m.body, createdAt: new Date(m.createdAt).toISOString(), mine: m.mine, fromCoach: m.fromCoach, senderShownAs: m.senderShownAs, senderProfile: m.senderProfile, updateAction: m.update?.action ?? null, update: m.update ? { kind: m.update.kind, title: m.update.title, bookingId: m.update.bookingId, registrationId: m.update.registrationId, inviteState: ((m.update as { inviteState?: InviteState | null }).inviteState ?? null) as InviteState | null, card: inviteCards.get(m.id) ?? null, inviteKind: m.update.inviteKind ?? null } : null, location: (m as { location?: { lat: number; lng: number; label?: string | null } | null }).location ?? null, contact: (m as { contact?: { name?: string | null; viewHref?: string | null } | null }).contact ?? null, mentionSpans: projectedSpans(m), ...(m.isAnnouncement ? { isAnnouncement: true as const } : {}) }))} />
+          initial={messages.map((m) => ({ id: m.id, kind: m.kind, senderName: m.senderName, senderPhotoUrl: m.senderPhotoUrl, body: m.body, createdAt: m.createdAt.toISOString(), mine: m.mine, fromCoach: m.fromCoach, senderShownAs: m.senderShownAs, senderProfile: m.senderProfile, updateAction: m.update?.action ?? null, update: m.update ? { kind: m.update.kind, title: m.update.title, bookingId: m.update.bookingId, registrationId: m.update.registrationId, inviteState: m.update.inviteState ?? null, card: inviteCards.get(m.id) ?? null, inviteKind: m.update.inviteKind ?? null } : null, location: m.location ?? null, contact: m.contact ?? null, mentionSpans: m.mentionSpans, ...(m.isAnnouncement ? { isAnnouncement: true as const } : {}) }))} />
         </div>
       </ThreadSurface>
       </PinsProvider>

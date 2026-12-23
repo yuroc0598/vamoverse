@@ -4,16 +4,13 @@ import { useRouter } from 'next/navigation'
 import { Check } from 'lucide-react'
 import { toast } from 'sonner'
 import { EP } from '@/components/emerald/styles'
-import { call } from '@/lib/client/api'
+import { send } from '@/lib/client/actions'
+import { setThreadMode } from '@/api/sdk.gen'
 import { THREAD_INFO_COPY as C } from '@/lib/format'
 import { isDenial, isGroupMode, mayComplete, postingLocked, shownMode, SingleFlight, type GroupMode, type HeldResult } from '@/lib/group-mode'
 import { cn } from '@/lib/utils'
 
 const CHOICES = [{ value: 'chat', label: C.modeEveryone }, { value: 'announcement', label: C.modeOnlyMe }] as const
-
-export function postingInput(threadId: string, mode: GroupMode, chatBoundary: string | null) {
-  return { threadId, mode, chatBoundary }
-}
 
 export function PostingForm({ threadId, mode: served, chatBoundary, stamp }: { threadId: string; mode: unknown; chatBoundary: string | null; stamp: string }) {
   const router = useRouter()
@@ -47,7 +44,7 @@ export function PostingForm({ threadId, mode: served, chatBoundary, stamp }: { t
     const rendered = stamp
     setPending(true)
     try {
-      const result = await call('messages.setMode', postingInput(threadId, next, chatBoundary))
+      const result = await send(setThreadMode, { path: { threadId }, body: { mode: next }, headers: { 'X-Page-Session': chatBoundary } })
       if (!mayComplete(started, scope.current)) return
       if (isGroupMode(result.mode)) {
         setHeld({ mode: result.mode, stamp: rendered })

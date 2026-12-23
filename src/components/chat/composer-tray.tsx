@@ -5,7 +5,9 @@ import { Calendar, Check, ChevronLeft, Circle, MapPin, Plus, SquareUser } from '
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { EpButton } from '@/components/emerald/controls'
-import { call } from '@/lib/client/api'
+import type { ThreadLocation } from '@/api/types.gen'
+import { send } from '@/lib/client/actions'
+import { listChatContacts, listCourts, listThreadLocations, sendInvites as sendInvitesOp, sendMessage } from '@/api/sdk.gen'
 import { CHAT_TRAY_COPY as T, INVITE_TO_SHEET_COPY as IC } from '@/lib/format'
 import { formatDateTime } from '@/lib/time'
 import { runWhileLive } from '@/lib/surface-life'
@@ -16,7 +18,6 @@ import { cn } from '@/lib/utils'
 export interface TrayPerson { playerId: string; name: string; junior?: boolean | null }
 export interface TrayCourt { id: string; name: string; address: string | null; latitude: number | null; longitude: number | null }
 
-interface SharedLoc { id: string; title: string; startsAt: string; endsAt: string; timezone: string; lat: number; lng: number }
 export interface TrayContact { label: string; username: string; target: { playerId?: string | null; providerId?: string | null; userId?: string | null }; area: string | null; roleLabel: string | null; junior?: boolean }
 
 export interface SentMessage { id: string; body: string; createdAt: string | Date; mine: boolean; fromCoach: boolean; senderName: string; senderPhotoUrl: string | null }
@@ -106,7 +107,7 @@ export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, o
   const [pickedPeople, setPickedPeople] = useState<Set<string>>(new Set())
   const [pickedTarget, setPickedTarget] = useState<string | null>(null)
   const [courts, setCourts] = useState<TrayCourt[] | null>(null)
-  const [shared, setShared] = useState<SharedLoc[] | null>(null)
+  const [shared, setShared] = useState<ThreadLocation[] | null>(null)
   const [pickedCourt, setPickedCourt] = useState<TrayCourt | null>(null)
   const [contacts, setContacts] = useState<TrayContact[] | null>(null)
   const [pickedContact, setPickedContact] = useState<TrayContact | null>(null)
@@ -139,8 +140,8 @@ export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, o
 
   const loadCourts = () => {
     if (courts) return
-    void call('courts.list', { activeOnly: true }).then(
-      (out) => setCourts((out as unknown as { courts: TrayCourt[] }).courts ?? (out as unknown as TrayCourt[])),
+    void send(listCourts, { query: { activeOnly: true } }).then(
+      (out) => setCourts(out.items),
       () => setCourts([]),
     )
   }
@@ -162,17 +163,16 @@ export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, o
   }
   const loadShared = () => {
     if (shared !== null) return
-    void call('messages.threadLocations', { threadId }).then(
+    void send(listThreadLocations, { path: { threadId }, headers: { 'X-Page-Session': chatBoundary } }).then(
       (out) => setShared(out.locations.filter((l) => Number.isFinite(l.lat) && Number.isFinite(l.lng))),
       () => setShared([]),
     )
   }
   const loadContacts = () => {
     if (contacts) return
-    void call('messages.contacts', {}).then(
+    void send(listChatContacts, { headers: { 'X-Page-Session': chatBoundary } }).then(
       (out) => {
-        const o = out as unknown as { coaches: TrayContact[]; students: TrayContact[] }
-        setContacts([...(o.coaches ?? []), ...(o.students ?? [])])
+        setContacts([...out.coaches, ...out.students])
       },
       () => setContacts([]),
     )
@@ -183,7 +183,7 @@ export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, o
     setBusy(true)
     const body = court.name.trim() || T.shareLocation
     try {
-      const sent = await call('messages.send', { threadId, body, location: { lat: court.latitude, lng: court.longitude, label: court.name.trim() || undefined }, chatBoundary })
+      const sent = await send(sendMessage, { path: { threadId }, body: { body, location: { lat: court.latitude, lng: court.longitude, label: court.name.trim() || undefined } }, headers: { 'X-Page-Session': chatBoundary } })
       onSent(sent, { location: { lat: court.latitude, lng: court.longitude, label: court.name.trim() || null, address: court.address } })
       close()
     } catch (error) {
@@ -199,7 +199,7 @@ export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, o
     setBusy(true)
     const body = contact.label.trim() || T.shareContact
     try {
-      const sent = await call('messages.send', { threadId, body, contact: target, chatBoundary })
+      const sent = await send(sendMessage, { path: { threadId }, body: { body, contact: target }, headers: { 'X-Page-Session': chatBoundary } })
       onSent(sent, { contact: { name: contact.label, roleLine: contactRoleLine(contact), viewHref: sent.contact?.viewHref ?? null } })
       close()
     } catch (error) {
@@ -214,9 +214,9 @@ export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, o
     if (!t || busy) return
     setBusy(true)
     const playerIds = people.map((p) => p.playerId).filter((id) => pickedPeople.has(id))
-    await runWhileLive(surface.live, () => call('invites.send', { playerIds, ...t.target }), {
+    await runWhileLive(surface.live, () => send(sendInvitesOp, { body: { playerIds, ...t.target } }), {
       onSuccess: (r) => {
-        const res = r as unknown as { sent?: number; skipped?: { name: string; reason: string }[] }
+        const res = r
         if (res.sent) toast.success(res.sent === 1 ? IC.sentOne : IC.sentMany.replace('{n}', String(res.sent)))
         for (const s of res.skipped ?? []) toast(IC.skipped.replace('{name}', s.name).replace('{reason}', s.reason))
         close()
@@ -230,7 +230,7 @@ export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, o
   const places = shared?.length
     ? shared.map((s) => ({
         id: s.id, name: s.title, address: null, latitude: s.lat, longitude: s.lng,
-        detail: (Date.parse(s.startsAt) <= Date.now() && Date.now() < Date.parse(s.endsAt) ? 'Now' : 'Upcoming') + ' · ' + formatDateTime(s.startsAt, s.timezone),
+        detail: (s.startsAt.getTime() <= Date.now() && Date.now() < s.endsAt.getTime() ? 'Now' : 'Upcoming') + ' · ' + formatDateTime(s.startsAt, s.timezone),
       }))
     : sendableCourts.map((c) => ({ ...c, detail: c.address ? 'Home court · ' + c.address : 'Home court' }))
   const adults = (contacts ?? []).filter((c) => (c.target.playerId || c.target.providerId) && !c.junior)

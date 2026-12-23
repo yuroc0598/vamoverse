@@ -4,13 +4,10 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { EpButton } from '@/components/emerald/controls'
 import { EP } from '@/components/emerald/styles'
-import { call } from '@/lib/client/api'
+import { send } from '@/lib/client/actions'
+import { announce } from '@/api/sdk.gen'
 import { GROUP_DETAILS_COPY as G } from '@/lib/format'
 import { cn } from '@/lib/utils'
-
-export function announceInput(threadId: string, body: string, chatBoundary: string | null) {
-  return { threadId, body, chatBoundary }
-}
 
 export function AnnounceForm({ threadId, chatBoundary }: { threadId: string; chatBoundary: string | null }) {
   const router = useRouter()
@@ -23,7 +20,7 @@ export function AnnounceForm({ threadId, chatBoundary }: { threadId: string; cha
     if (pending) return
     setPending(true)
     try {
-      await call('messages.announce', announceInput(threadId, body, chatBoundary))
+      await send(announce, { path: { threadId }, body: { body }, headers: { 'X-Page-Session': chatBoundary } })
       toast.success(G.announced)
       router.push(`/messages/${threadId}/info`)
       router.refresh()

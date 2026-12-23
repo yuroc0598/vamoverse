@@ -11,17 +11,17 @@ import { buttonVariants } from '@/components/ui/button'
 import { CHAT_LABELS, GROUP_DETAILS_COPY as G, THREAD_INFO_COPY as C, threadDetailsLabel } from '@/lib/format'
 import { formatDateTime } from '@/lib/time'
 import { cn } from '@/lib/utils'
-import { inviteTargets } from '@/server/chat-targets'
-import type { ProviderActor } from '@/server/commands/define'
+import { inviteTargets } from '@/web/links'
 import { choiceOf, stateOf } from '@/lib/group-notify'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
 import { resolveTap, tapPhoto } from '@/lib/photo-tap'
-import { orNotFound, requireOnboarded } from '@/server/auth/guards'
-import { runAs } from '@/server/commands/run'
+import { orNotFound, requireOnboarded } from '@/web/guards'
+import { ask } from '@/web/ask'
+import { getBookingDraft, getThreadDetails, listMessages, listThreadMembers } from '@/api/sdk.gen'
 import { ThreadSettings } from './thread-settings'
 import { AdultRename } from './adult-group-controls'
-import { chatBoundaryOf } from '@/server/auth/chat-boundary'
-import { resolveAuth } from '@/server/auth/session'
+import { chatBoundaryOf } from '@/web/boundaries'
+import { resolveAuth } from '@/web/session'
 import { adultMember, isAdultGroup, viewerIsAdmin } from '@/lib/adult-group-details'
 import { ADULT_GROUP_COPY as AG } from '@/lib/format'
 
@@ -50,13 +50,14 @@ function GroupAnnouncement({ threadId, item, zone }: { threadId: string; item: A
 
 export default async function ThreadInfoPage({ params }: { params: Promise<{ id: string }> }) {
   const actor = await requireOnboarded()
-  const run = runAs(actor)
   const { id } = await params
-  const [{ thread }, info] = await Promise.all([orNotFound(run('messages.read', { threadId: id })), orNotFound(run('messages.members', { threadId: id }))])
+  const auth = await resolveAuth()
+  const boundary = auth?.kind === 'web' ? chatBoundaryOf(auth.authSessionKey) : null
+  const session = { 'X-Page-Session': boundary }
+  const [{ thread }, info] = await Promise.all([orNotFound(ask(listMessages, { path: { threadId: id }, headers: session })), orNotFound(ask(listThreadMembers, { path: { threadId: id }, headers: session }))])
   const group = thread.kind !== 'direct' && thread.kind !== 'pair'
   const adultThread = isAdultGroup(thread.kind)
-  const details = group && !adultThread ? await run('messages.groupDetails', { threadId: id }).catch(() => null) : null
-  const auth = adultThread ? await resolveAuth() : null
+  const details = group && !adultThread ? await ask(getThreadDetails, { path: { threadId: id }, headers: session }).catch(() => null) : null
   const adminScope = adultThread ? { threadId: thread.id, viewer: actor.userId, boundary: auth?.kind === 'web' && auth.via === 'cookie' ? chatBoundaryOf(auth.authSessionKey) : null } : null
   const viewerAdmin = adultThread && viewerIsAdmin(thread)
   const zone = await viewerTimeZone()
@@ -64,7 +65,7 @@ export default async function ThreadInfoPage({ params }: { params: Promise<{ id:
   const back = encodeURIComponent(`/messages/${thread.id}/info`)
   const coachTools = !group && thread.bookThemIn && actor.providerId
   const [book, targets] = coachTools
-    ? await Promise.all([run('messages.bookDraft', { threadId: id }), inviteTargets(actor as ProviderActor)])
+    ? await Promise.all([ask(getBookingDraft, { path: { threadId: id }, headers: session }), inviteTargets(thread.people.map((p) => p.playerId))])
     : [null, []]
   const bookHref = book && book.players[0]
     ? `/offerings/new?${new URLSearchParams({ for: book.players[0].playerId, ...(book.date ? { date: book.date } : {}), ...(book.startTime ? { time: book.startTime } : {}) })}`
@@ -148,7 +149,7 @@ export default async function ThreadInfoPage({ params }: { params: Promise<{ id:
             </ul>
           </section>
           <ThreadSettings threadId={thread.id} name={thread.title} group={group} coach={coach} muted={info.muted} notify={stateOf(info.notifyTier)} muteChoice={choiceOf(info.muteChoice)} showName={info.showName} mode={thread.mode} pinned={thread.pinned}
-            canLeave={info.canLeave} leaveReason={info.leaveReason} canBlock={thread.canBlock} iBlocked={thread.iBlocked} details />
+            canLeave={info.canLeave} leaveReason={info.leaveReason} canBlock={thread.canBlock} iBlocked={thread.iBlocked} details boundary={boundary} />
         </div>
       </EmeraldPage>
     )
@@ -207,7 +208,7 @@ export default async function ThreadInfoPage({ params }: { params: Promise<{ id:
         </ul>
       </section>
       <ThreadSettings threadId={thread.id} name={thread.title} group={group} coach={coach} muted={info.muted} notify={stateOf(info.notifyTier)} muteChoice={choiceOf(info.muteChoice)} showName={info.showName} mode={thread.mode} pinned={thread.pinned}
-        canLeave={info.canLeave} leaveReason={info.leaveReason} canBlock={thread.canBlock} iBlocked={thread.iBlocked} />
+        canLeave={info.canLeave} leaveReason={info.leaveReason} canBlock={thread.canBlock} iBlocked={thread.iBlocked} boundary={boundary} />
     </div>
   )
 }

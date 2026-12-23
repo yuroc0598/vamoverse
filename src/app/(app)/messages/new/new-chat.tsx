@@ -3,11 +3,12 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Avatar } from '@/components/avatar'
-import { call } from '@/lib/client/api'
+import { send } from '@/lib/client/actions'
+import { startThread } from '@/api/sdk.gen'
+import type { ContactList } from '@/api/types.gen'
 import { NEW_CHAT_COPY as C } from '@/lib/format'
-import type { CommandInput, CommandOutput } from '@/server/commands/registry'
 
-type Contacts = CommandOutput<'messages.contacts'>
+type Contacts = ContactList
 type Contact = Contacts['coaches'][number]
 
 export function NewChat({ contacts }: { contacts: Contacts }) {
@@ -23,7 +24,7 @@ export function NewChat({ contacts }: { contacts: Contacts }) {
   async function start(c: Contact) {
     setBusy(true)
     try {
-      const { threadId } = await call('messages.start', c.target as CommandInput<'messages.start'>)
+      const { threadId } = await send(startThread, { body: { playerId: c.target.playerId, providerId: c.target.providerId, userId: c.target.userId } })
       router.push(`/messages/${threadId}`)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Something went wrong.')

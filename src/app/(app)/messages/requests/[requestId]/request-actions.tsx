@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { call } from '@/lib/client/api'
+import { send } from '@/lib/client/actions'
+import { acceptConnection, blockConnection, declineConnection, reportConnection } from '@/api/sdk.gen'
 import { ask } from '@/lib/client/ask'
 import { CHAT_LABELS, CHAT_LIST_COPY, CONNECT_COPY, REQUEST_COPY as C } from '@/lib/format'
 
@@ -25,14 +26,14 @@ export function RequestActions({ requestId, name }: { requestId: string; name: s
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2">
-        <Button disabled={pending} data-log="request.accept" onClick={() => run(async () => `/messages/${(await call('connections.accept', { requestId })).threadId}`, null)}>{CONNECT_COPY.accept}</Button>
-        <Button variant="outline" disabled={pending} data-log="request.decline" onClick={() => run(async () => { await call('connections.decline', { requestId }); return null }, CHAT_LIST_COPY.declined)}>{CONNECT_COPY.decline}</Button>
+        <Button disabled={pending} data-log="request.accept" onClick={() => run(async () => `/messages/${(await send(acceptConnection, { path: { requestId } })).threadId}`, null)}>{CONNECT_COPY.accept}</Button>
+        <Button variant="outline" disabled={pending} data-log="request.decline" onClick={() => run(async () => { await send(declineConnection, { path: { requestId } }); return null }, CHAT_LIST_COPY.declined)}>{CONNECT_COPY.decline}</Button>
       </div>
       <div className="grid grid-cols-2 gap-2">
         <Button variant="ghost" className="text-red-700" disabled={pending} data-log="request.block"
-          onClick={async () => { if (await ask(C.blockConfirm.replace('{name}', name), CHAT_LABELS.block)) await run(async () => { await call('connections.block', { requestId }); return null }, CHAT_LIST_COPY.blocked) }}>{CHAT_LABELS.block}</Button>
+          onClick={async () => { if (await ask(C.blockConfirm.replace('{name}', name), CHAT_LABELS.block)) await run(async () => { await send(blockConnection, { path: { requestId } }); return null }, CHAT_LIST_COPY.blocked) }}>{CHAT_LABELS.block}</Button>
         <Button variant="ghost" className="text-red-700" disabled={pending} data-log="request.report"
-          onClick={async () => { if (await ask(C.reportConfirm.replace('{name}', name), CHAT_LABELS.report)) await run(async () => { await call('connections.report', { requestId }); return null }, CHAT_LIST_COPY.reported) }}>{CHAT_LABELS.report}</Button>
+          onClick={async () => { if (await ask(C.reportConfirm.replace('{name}', name), CHAT_LABELS.report)) await run(async () => { await send(reportConnection, { path: { requestId }, body: {} }); return null }, CHAT_LIST_COPY.reported) }}>{CHAT_LABELS.report}</Button>
       </div>
     </div>
   )

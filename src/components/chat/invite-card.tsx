@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Sheet } from '@/components/sheet'
 import { epButton } from '@/components/emerald/styles'
-import { call } from '@/lib/client/api'
+import { send } from '@/lib/client/actions'
+import { acceptInvite, cancelBooking, declineInvite } from '@/api/sdk.gen'
 import { cn } from '@/lib/utils'
 
 export interface InviteCardData {
@@ -46,7 +47,7 @@ export function InviteCard({ body, inviteState, coachView, card, bookingId, view
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
 
-  const run = async (fn: () => Promise<unknown>, after: (r: unknown) => void) => {
+  const run = async <T,>(fn: () => Promise<T>, after: (r: T) => void) => {
     setBusy(true)
     try {
       const r = await fn()
@@ -58,19 +59,19 @@ export function InviteCard({ body, inviteState, coachView, card, bookingId, view
     }
   }
   const accept = () => run(
-    () => call('bookings.acceptInvite', { bookingId, token: null, allInSeries: false }),
+    () => send(acceptInvite, { path: { bookingId }, body: {} }),
     (r) => {
-      const url = (r as { checkoutUrl?: string | null })?.checkoutUrl
+      const url = r.checkoutUrl
       if (url) window.location.assign(url)
       else router.refresh()
     },
   )
   const decline = () => run(
-    () => call('bookings.declineInvite', { bookingId, token: null, allInSeries: false }),
+    () => send(declineInvite, { path: { bookingId }, body: {} }),
     () => router.refresh(),
   )
   const cancel = () => run(
-    () => call('bookings.cancel', { bookingId, token: null, waiveFee: false, allInSeries: false }),
+    () => send(cancelBooking, { path: { bookingId }, body: {} }),
     () => { setConfirming(false); toast.success(C.cancelledToast); router.refresh() },
   )
 

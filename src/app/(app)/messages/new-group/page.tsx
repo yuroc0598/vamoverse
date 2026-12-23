@@ -1,8 +1,8 @@
 import { notFound } from 'next/navigation'
 import { adultGroupsCreationEnabled } from '@/lib/adult-groups-ui'
-import { chatBoundaryOf } from '@/server/auth/chat-boundary'
-import { requireOnboarded } from '@/server/auth/guards'
-import { resolveAuth } from '@/server/auth/session'
+import { chatBoundaryOf } from '@/web/boundaries'
+import { requireOnboarded } from '@/web/guards'
+import { resolveAuth } from '@/web/session'
 import { NewGroup } from './new-group'
 
 export const dynamic = 'force-dynamic'
