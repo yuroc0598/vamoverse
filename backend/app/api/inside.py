@@ -66,7 +66,7 @@ def _operation(path: str, method: str, shown: dict[str, Any], shapes: dict[str, 
 
 
 @lru_cache(maxsize=1)
-def _operations(app: FastAPI) -> dict[str, Operation]:
+def operations(app: FastAPI) -> dict[str, Operation]:
     described = app.openapi()
     shapes = described["components"]["schemas"]
     every = [_operation(path, method, shown, shapes) for path, methods in described["paths"].items() for method, shown in methods.items()]
@@ -79,10 +79,10 @@ class OwnApi:
     who: Caller
 
     def operation(self, name: str) -> Operation | None:
-        return _operations(self.app).get(name)
+        return operations(self.app).get(name)
 
     async def run(self, name: str, given: dict[str, Any], key: str | None = None) -> Any:
-        operation = _operations(self.app)[name]
+        operation = operations(self.app)[name]
         sent: dict[str, dict[str, Any]] = {"path": {}, "query": {}, "header": {}, "body": {}}
         for field, place in operation.places.items():
             if given.get(field) is not None or (place == "body" and field in given):
