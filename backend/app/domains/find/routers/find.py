@@ -21,7 +21,10 @@ Kind = Annotated[Literal["coaching", "hitting", "any"] | None, Query(alias="type
 Area = Annotated[str | None, Query(max_length=80, description="A neighbourhood, club or town the coach teaches in.")]
 Text = Annotated[str | None, Query(max_length=80, description="A name, club or area to look for.")]
 What = Annotated[list[str] | None, Query(description="private, semi_private, group, hitting, camp or tournament. Left out means everything with an opening.")]
-ForPlayer = Annotated[str | None, Query(alias="forPlayerId", description="One of your managed players to fit for, or left out for yourself.")]
+ForPlayer = Annotated[
+    str | None,
+    Query(alias="forPlayerId", description="One of your managed players to fit for. Left out: yourself. `none`: nobody, so every opening is listed."),
+]
 Audience = Annotated[Literal["adults", "kids"] | None, Query(description="Only lessons open to adults, or only lessons open to juniors.")]
 MatchLevel = Annotated[
     bool | None, Query(alias="matchLevel", description="On: only what fits that player's rating. Off: everything, marked for the coach to OK.")
@@ -70,8 +73,11 @@ def _filters(query: Annotated[SearchQuery, Query()]) -> FindQuery:
         "timeFromMinutes": query.time_from_minutes,
         "timeToMinutes": query.time_to_minutes,
     }
+    asked = {key: value for key, value in given.items() if value is not None}
+    if query.for_player_id == "none":
+        asked["forPlayerId"] = None
     try:
-        return FindQuery.model_validate({key: value for key, value in given.items() if value is not None})
+        return FindQuery.model_validate(asked)
     except ValidationError as wrong:
         raise RequestValidationError([{**entry, "loc": ("body", *entry["loc"])} for entry in wrong.errors()]) from wrong
 
