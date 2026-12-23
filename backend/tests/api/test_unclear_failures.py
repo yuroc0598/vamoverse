@@ -65,6 +65,17 @@ async def test_a_failure_after_saving_is_never_repeated_by_itself(api: httpx.Asy
     assert await _saved() == 2
 
 
+async def test_a_refusal_in_between_does_not_hide_the_first_answer(api: httpx.AsyncClient) -> None:
+    coach = await _coach()
+    first = await api.post(COURTS, headers=coach, json=CENTER)
+    await db.db.query("UPDATE rate_limits SET count = 500 WHERE key LIKE 'cmd:%'")
+    assert refusal(await api.post(COURTS, headers=coach, json=CENTER))[:2] == (429, "rate_limited")
+    await db.db.query("DELETE FROM rate_limits")
+    again = await api.post(COURTS, headers=coach, json=CENTER)
+    assert (again.status_code, again.json(), again.headers["idempotency-replayed"]) == (201, first.json(), "true")
+    assert await _saved() == 1
+
+
 @pytest.mark.parametrize("production", [False, True])
 async def test_only_declared_answers_leave(
     api: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], production: bool

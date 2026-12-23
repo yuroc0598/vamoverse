@@ -11,10 +11,11 @@ from app.core.errors import AppError, fail
 from app.core.idempotency import Answer, Claim, claim, give_back, keep_answer
 from app.core.log import logger
 
+CANNOT_TELL = "We can’t tell if this went through. Check before you try again."
 REPEATED = {
-    "other_request": ("This key was already used for something else.", {"reason": "key_reused"}),
+    "other_request": (CANNOT_TELL, {"reason": "key_reused"}),
     "still_running": ("We’re still working on this. Give it a moment.", {"reason": "still_running", "retryAfterSeconds": 2}),
-    "outcome_unknown": ("We can’t tell if this went through. Check before you try again.", {"reason": "outcome_unknown", "retryAfterSeconds": 30}),
+    "outcome_unknown": (CANNOT_TELL, {"reason": "outcome_unknown", "retryAfterSeconds": 30}),
 }
 
 
