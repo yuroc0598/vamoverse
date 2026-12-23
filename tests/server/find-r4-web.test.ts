@@ -3,15 +3,21 @@ import { EP } from '@/components/emerald/styles'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { search } from '@/api/sdk.gen'
+import { createSession } from '@/server/auth/sessions'
+import { webCookieName } from '@/server/auth/web-session'
 import { db } from '@/server/db'
 import { loadActor, type Actor } from '@/server/modules/users/accounts'
 import { Chip, FilterRow, PlayerRows, SessionRows } from '@/components/find/find-parts'
 import { FindScreen } from '@/components/find/find-screen'
-import { EMPTY_PLAYER_FILTERS, EMPTY_SESSION_FILTERS, firstName, nearHeading, playersInput, sessionsInput, type Child, type FindPlayer, type Viewer } from '@/lib/find-r4'
+import { EMPTY_PLAYER_FILTERS, EMPTY_SESSION_FILTERS, firstName, nearHeading, playersInput, sessionsInput, type Child, type FindPlayer, type SearchInput, type Viewer } from '@/lib/find-r4'
+import { ask } from '@/web/ask'
 import { seed } from '../../scripts/seed-data'
 import { resetDb } from '../helpers/db'
 import { as } from '../helpers/run'
 
+const request = vi.hoisted(() => ({ headers: new Headers() }))
+vi.mock('next/headers', () => ({ headers: async () => request.headers }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }) }))
 
 const byPhone = async (phone: string): Promise<Actor> => {
@@ -22,8 +28,12 @@ const byPhone = async (phone: string): Promise<Actor> => {
 let alex: Actor, sam: Actor, maya: Actor, dave: Actor, ken: Actor
 let daveKids: readonly Child[]
 
-const sessionsFor = (actor: Actor | null, viewer: Viewer, patch: Partial<typeof EMPTY_SESSION_FILTERS> = {}) =>
-  as(actor)('find.search', sessionsInput({ ...EMPTY_SESSION_FILTERS, ...patch }, viewer) as never)
+const searchAs = async (actor: Actor | null, query: SearchInput) => {
+  const session = actor && (await createSession(db, actor.userId, 'web'))
+  request.headers = new Headers({ host: 'localhost:3000', ...(session ? { cookie: `${webCookieName()}=${session.token}` } : {}) })
+  return ask(search, { query })
+}
+const sessionsFor = (actor: Actor | null, viewer: Viewer, patch: Partial<typeof EMPTY_SESSION_FILTERS> = {}) => searchAs(actor, sessionsInput({ ...EMPTY_SESSION_FILTERS, ...patch }, viewer))
 const viewerOf = async (actor: Actor): Promise<Viewer> => ({
   signedIn: true,
   children: (await as(actor)('family.list', {})).filter((p) => p.guardianUserId).map((p) => ({ id: p.id, name: firstName(p.displayName) })),
@@ -151,9 +161,9 @@ describe('a guardian’s children', () => {
     const noah = daveKids.find((c) => c.name === 'Noah')!
     const input = sessionsInput({ ...EMPTY_SESSION_FILTERS, childId: noah.id }, dave1)
     expect(input).toMatchObject({ forPlayerId: noah.id, matchLevel: true })
-    const forNoah = await as(dave)('find.search', input as never)
+    const forNoah = await searchAs(dave, input)
     expect(forNoah.sessions.some((c) => c.title === 'Winter Junior Camp')).toBe(true)
-    const anyLevel = await as(dave)('find.search', sessionsInput({ ...EMPTY_SESSION_FILTERS, childId: noah.id, anyLevel: true }, dave1) as never)
+    const anyLevel = await searchAs(dave, sessionsInput({ ...EMPTY_SESSION_FILTERS, childId: noah.id, anyLevel: true }, dave1))
     expect(anyLevel.sessions.length).toBeGreaterThanOrEqual(forNoah.sessions.length)
     const html = rows(forNoah.sessions)
     for (const kid of ['Noah', 'Leo', 'Mia', 'Kim']) expect(html).not.toContain(kid)
@@ -162,14 +172,16 @@ describe('a guardian’s children', () => {
   it('another family’s child id is refused by the command, whatever the client sends', async () => {
     const kenKids = await viewerOf(ken)
     expect(kenKids.children.length).toBeGreaterThan(0)
-    await expect(as(dave)('find.search', { matchLevel: true, forPlayerId: kenKids.children[0].id } as never)).rejects.toBeTruthy()
+    await expect(searchAs(dave, { matchLevel: true, forPlayerId: kenKids.children[0].id })).rejects.toMatchObject({ status: 403 })
   })
 
   it('a guardian with nobody picked sends no player and sees every open session', async () => {
     const input = sessionsInput(EMPTY_SESSION_FILTERS, { signedIn: true, children: daveKids })
-    expect(input).toMatchObject({ forPlayerId: null, matchLevel: false })
-    const result = await as(dave)('find.search', input as never)
-    expect(result.sessions.length).toBeGreaterThan(0)
+    expect(input).toMatchObject({ forPlayerId: 'none', matchLevel: false })
+    const everything = (await searchAs(dave, input)).sessions.map((card) => card.link)
+    const own = (await searchAs(dave, { matchLevel: false })).sessions.map((card) => card.link)
+    expect(everything.length).toBeGreaterThan(own.length)
+    expect(everything).toEqual((await as(dave)('find.search', { matchLevel: false, forPlayerId: null })).sessions.map((card) => card.link))
   })
 })
 

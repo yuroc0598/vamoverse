@@ -1,5 +1,7 @@
 import { withFrom } from '@/lib/back'
-import type { FindCard, PeoplePage, PeopleQuery, SearchedPerson, SearchData } from '@/api/types.gen'
+import type { search } from '@/api/sdk.gen'
+import type { FindCard, PeoplePage, PeopleQuery, SearchedPerson } from '@/api/types.gen'
+import type { Wish } from '@/lib/api'
 
 export type FindSide = 'sessions' | 'players'
 export type { FindCard }
@@ -119,7 +121,9 @@ export function showsLevel(viewer: Viewer, filters: SessionFilters): boolean {
   return isGuardian(viewer) ? filters.meOnly || viewer.children.some((c) => c.id === filters.childId) : true
 }
 
-export function sessionsInput(filters: SessionFilters, viewer: Viewer): NonNullable<SearchData['query']> {
+export type SearchInput = NonNullable<Wish<typeof search>['query']>
+
+export function sessionsInput(filters: SessionFilters, viewer: Viewer): SearchInput {
   const guardian = viewer.signedIn && isGuardian(viewer)
   const child = guardian ? viewer.children.find((c) => c.id === filters.childId) ?? null : null
   const what = WHAT_OPTIONS.find((o) => o.key === filters.what)?.what ?? []
@@ -131,7 +135,7 @@ export function sessionsInput(filters: SessionFilters, viewer: Viewer): NonNulla
     ...(filters.day === null ? {} : { days: [filters.day] }),
     ...(filters.time ? { times: [filters.time] } : {}),
     ...(filters.max === null ? {} : { maxPriceCents: filters.max * 100 }),
-    ...(guardian ? (filters.meOnly ? {} : { forPlayerId: child ? child.id : null }) : filters.audience && !guardian ? { audience: filters.audience } : {}),
+    ...(guardian ? (filters.meOnly ? {} : { forPlayerId: child ? child.id : 'none' }) : filters.audience && !guardian ? { audience: filters.audience } : {}),
   }
 }
 

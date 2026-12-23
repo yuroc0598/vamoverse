@@ -24,7 +24,7 @@ describe('sessionsInput', () => {
   })
 
   it('a guardian sends no player until a child is picked, then that child and the level choice; audience never goes along', () => {
-    expect(sessionsInput(f(), parent)).toEqual({ matchLevel: false, forPlayerId: null })
+    expect(sessionsInput(f(), parent)).toEqual({ matchLevel: false, forPlayerId: 'none' })
     expect(showsLevel(parent, f())).toBe(false)
     expect(sessionsInput(f({ childId: 'ply_noah' }), parent)).toEqual({ matchLevel: true, forPlayerId: 'ply_noah' })
     expect(sessionsInput(f({ childId: 'ply_noah', anyLevel: true }), parent)).toEqual({ matchLevel: false, forPlayerId: 'ply_noah' })
@@ -33,7 +33,7 @@ describe('sessionsInput', () => {
   })
 
   it('an id that is not one of the viewer’s children is never sent', () => {
-    expect(sessionsInput(f({ childId: 'ply_stranger' }), parent)).toEqual({ matchLevel: false, forPlayerId: null })
+    expect(sessionsInput(f({ childId: 'ply_stranger' }), parent)).toEqual({ matchLevel: false, forPlayerId: 'none' })
     expect(sessionsInput(f({ childId: 'ply_noah' }), adult)).not.toHaveProperty('forPlayerId')
   })
 

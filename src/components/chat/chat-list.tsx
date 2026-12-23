@@ -41,7 +41,7 @@ export function ChatList({ threads, requests, timeZone, view, title, actions, pi
     const query = q.trim()
     if (!query) { setFound(null); return }
     let live = true
-    const wait = setTimeout(() => { send(searchThreads, { body: { q: query }, headers: { 'X-Page-Session': chatBoundary } }).then((r) => { if (live) setFound(r) }).catch(() => undefined) }, 250)
+    const wait = setTimeout(() => { send(searchThreads, { body: { q: query }, query: { limit: 200 }, headers: { 'X-Page-Session': chatBoundary } }).then((r) => { if (live) setFound(r) }).catch(() => undefined) }, 250)
     return () => { live = false; clearTimeout(wait) }
   }, [q, chatBoundary])
 

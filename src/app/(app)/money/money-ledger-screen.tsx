@@ -37,7 +37,7 @@ export function MoneyLedgerScreen({ timeZone, isProvider, back, howIGetPaid, ini
     update(next)
     let result: unknown
     try {
-      result = await send(listLedger, { query: { timezone: before === null ? timeZone : next.snapshot!.timezone, before } })
+      result = await send(listLedger, { query: { timezone: before === null ? timeZone : next.snapshot!.timezone, before: before ?? undefined } })
     } catch {
       result = undefined
     }

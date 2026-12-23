@@ -23025,7 +23025,7 @@ export type SearchData = {
          */
         what?: Array<string> | null;
         /**
-         * One of your managed players to fit for, or left out for yourself.
+         * One of your managed players to fit for. Left out: yourself. `none`: nobody, so every opening is listed.
          */
         forPlayerId?: string | null;
         /**

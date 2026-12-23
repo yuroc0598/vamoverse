@@ -5,7 +5,10 @@ export type Operation = (options: never) => Promise<unknown>
 type Options<F extends Operation> = NonNullable<Parameters<F>[0]>
 type Said<F extends Operation> = Exclude<Awaited<ReturnType<F>>, undefined>
 
-export type Wish<F extends Operation> = Pick<Options<F>, Extract<keyof Options<F>, 'path' | 'query' | 'body'>> & {
+type NoNulls<Q> = { [K in keyof Q]: Exclude<Q[K], null> }
+type Address<F extends Operation> = Options<F> extends { query: infer Q } ? { query: NoNulls<Q> } : Options<F> extends { query?: infer Q } ? { query?: NoNulls<NonNullable<Q>> } : unknown
+
+export type Wish<F extends Operation> = Pick<Options<F>, Extract<keyof Options<F>, 'path' | 'body'>> & Address<F> & {
   headers?: { 'X-Link-Token'?: string | null; 'X-Page-Session'?: string | null }
 } & Pick<RequestInit, 'signal' | 'cache' | 'redirect' | 'referrerPolicy'>
 export type Answer<F extends Operation> = [Said<F>] extends [void] ? Record<string, never> : Said<F>
