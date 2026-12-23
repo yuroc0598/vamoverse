@@ -261,13 +261,15 @@ struct InputSamplesTests {
     struct ManifestField: Decodable, Sendable {
         let name: String
         let required: Bool
+        let place: String
 
-        enum Keys: String, CodingKey { case name, required }
+        enum Keys: String, CodingKey { case name, required, place = "in" }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: Keys.self)
             name = try c.decode(String.self, forKey: .name)
             required = try c.decode(Bool.self, forKey: .required)
+            place = try c.decode(String.self, forKey: .place)
         }
     }
 
