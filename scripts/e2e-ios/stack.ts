@@ -3,9 +3,14 @@ import { openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { PGlite } from '@electric-sql/pglite'
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket'
-import { startApi, stopGroup } from '../api-server'
+import { startApi } from '../api-server'
 
 const ROOT = resolve(__dirname, '../..')
+const REAL_SERVICES = [
+  'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_PRO_PRICE_ID', 'RESEND_API_KEY', 'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_FROM',
+  'ANTHROPIC_API_KEY', 'APNS_KEY_ID', 'APNS_PRIVATE_KEY', 'LOG_ENDPOINT', 'LOG_HEADERS',
+]
+export const NOBODY_OUTSIDE: Record<string, string> = { ...Object.fromEntries(REAL_SERVICES.map((name) => [name, ''])), PUSH_MODE: 'off' }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export interface Stack {
@@ -33,7 +38,7 @@ export async function startStack({ port, dbPort, logDir, warm = [] }: Options): 
   }
 
   try {
-    const env = { ...process.env, DATABASE_URL: databaseUrl, PG_POOL_MAX: '1', LOG_SINK: 'off' }
+    const env = { ...process.env, ...NOBODY_OUTSIDE, DATABASE_URL: databaseUrl, PG_POOL_MAX: '1', LOG_SINK: 'off' }
     const runScript = (script: string) => new Promise<void>((done, fail) => {
       const child = spawn('npx', ['tsx', script], { cwd: ROOT, env, stdio: ['ignore', setupLog, setupLog] })
       child.on('exit', (code) => (code === 0 ? done() : fail(new Error(`${script} failed (see ${relative(ROOT, logDir)}/setup.log)`))))
@@ -52,8 +57,9 @@ export async function startStack({ port, dbPort, logDir, warm = [] }: Options): 
       stops.push(() => writeFileSync(path, contents))
     }
     const site = { ...env, APP_URL: baseUrl, NEXT_PUBLIC_APP_URL: baseUrl }
-    const api = await startApi(port + 5000, site, ['ignore', serverLog, serverLog])
-    stops.push(() => stopGroup(api))
+    const api = startApi(port + 5000, site, ['ignore', serverLog, serverLog])
+    stops.push(api.stop)
+    await api.ready
     const child: ChildProcess = spawn('npx', ['next', 'dev', '-p', String(port), '-H', '127.0.0.1'], {
       cwd: ROOT, detached: true, stdio: ['ignore', serverLog, serverLog],
       env: { ...site, API_URL: `http://127.0.0.1:${port + 5000}`, NEXT_DIST_DIR: '.next-e2e', PORT: String(port) },
