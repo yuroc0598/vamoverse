@@ -7,6 +7,7 @@ from urllib.parse import quote
 import httpx
 import pytest
 
+from app.core import db
 from app.openapi import document
 from tests import world
 from tests.api.people import on_the_phone
@@ -42,27 +43,29 @@ def _odd_body(schema: dict[str, Any] | None, value: object) -> dict[str, Any]:
 
 @pytest.mark.parametrize("method", ["get", "post", "put", "patch", "delete"])
 async def test_nonsense_is_refused_and_never_an_error_of_the_server(api: httpx.AsyncClient, method: str) -> None:
-    coach = await on_the_phone(await world.coach())
-    broken = []
+    broken, stopped = [], 0
     for path, operations in document()["paths"].items():
         if method not in operations or path.startswith("/v1/assistant"):
             continue
         operation = operations[method]
+        coach = await on_the_phone(await world.coach(operation["operationId"]))
         schema = operation.get("requestBody", {}).get("content", {}).get("application/json", {}).get("schema")
         query = [field["name"] for field in operation.get("parameters", []) if field["in"] == "query"]
         for value in ODD:
             word = value if isinstance(value, str) else json.dumps(value)
             address = re.sub(r"\{\w+\}", quote(word, safe="", errors="replace") or "-", path)
             asked = "&".join(f"{name}={quote(word, safe='', errors='replace')}" for name in query)
+            await db.db.query("DELETE FROM rate_limits")
             answer = await api.request(
                 method.upper(),
                 f"{address}?{asked}" if asked else address,
                 headers={**coach, "Idempotency-Key": f"nonsense-{next(_keys):06}", "Content-Type": "application/json"},
                 content=json.dumps(_odd_body(schema, value)).encode() if schema else None,
             )
+            stopped += answer.status_code == 429
             if answer.status_code >= 500:
                 broken.append((operation["operationId"], value, answer.text[:120]))
-    assert broken == []
+    assert (broken, stopped) == ([], 0)
 
 
 @pytest.mark.parametrize(
