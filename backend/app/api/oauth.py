@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Request, Response
 
-from app.api.http import head_response, reply
+from app.api.http import head_response, reply, visitor_of_website
 from app.api.methods import MethodsRoute, head_passthrough
 from app.api.session import resolve_auth
 from app.core import json as codec
@@ -67,6 +67,11 @@ def _off() -> Response | None:
     return None
 
 
+def _bucket(request: Request) -> str:
+    visitor = visitor_of_website(request)
+    return request_validate.rate_bucket(visitor.ip if visitor else request.headers.get("x-forwarded-for"))
+
+
 def _limited(bucket: str, key: str, window: int, limit: int) -> Response | None:
     if rate_limited(key, bucket, window, limit):
         return _oauth_error(rate_limit_failure(key, bucket, window))
@@ -74,7 +79,7 @@ def _limited(bucket: str, key: str, window: int, limit: int) -> Response | None:
 
 
 async def _authorize_request(request: Request) -> Response:
-    bucket = request_validate.rate_bucket(request.headers.get("x-forwarded-for"))
+    bucket = _bucket(request)
     hit = _limited(bucket, "oauth2/authorize", config.AUTHORIZE_WINDOW_SECONDS, config.AUTHORIZE_MAX)
     if hit is not None:
         return hit
@@ -122,7 +127,7 @@ async def _register_request(request: Request) -> Response:
     raw = await request.body()
     if request.headers.get("content-type") is None:
         if raw:
-            bucket = request_validate.rate_bucket(request.headers.get("x-forwarded-for"))
+            bucket = _bucket(request)
             hit = _limited(bucket, "oauth2/register", config.DCR_REGISTER_WINDOW_SECONDS, config.DCR_REGISTER_MAX)
             if hit is not None:
                 return hit
@@ -130,7 +135,7 @@ async def _register_request(request: Request) -> Response:
         body = None
     else:
         if "application/json" not in content_type.lower():
-            bucket = request_validate.rate_bucket(request.headers.get("x-forwarded-for"))
+            bucket = _bucket(request)
             hit = _limited(bucket, "oauth2/register", config.DCR_REGISTER_WINDOW_SECONDS, config.DCR_REGISTER_MAX)
             if hit is not None:
                 return hit
@@ -140,7 +145,7 @@ async def _register_request(request: Request) -> Response:
         except ValueError:
             return reply({"message": "Invalid JSON in request body", "code": "BAD_REQUEST"}, 400)
     try:
-        status, answer = await clients.register_client(db, body, request_validate.rate_bucket(request.headers.get("x-forwarded-for")))
+        status, answer = await clients.register_client(db, body, _bucket(request))
     except OAuthError as failure:
         return _oauth_error(failure)
     return reply(answer, status)
@@ -164,7 +169,7 @@ async def _form_pairs_or_415(request: Request, bucket: str, key: str, window: in
 
 
 async def _introspect_request(request: Request) -> Response:
-    bucket = request_validate.rate_bucket(request.headers.get("x-forwarded-for"))
+    bucket = _bucket(request)
     pairs, error = await _form_pairs_or_415(request, bucket, "oauth2/introspect", config.INTROSPECT_WINDOW_SECONDS, config.INTROSPECT_MAX)
     if error is not None or pairs is None:
         return error if error is not None else Response(b"", 500)
@@ -177,7 +182,7 @@ async def _introspect_request(request: Request) -> Response:
 
 
 async def _revoke_request(request: Request) -> Response:
-    bucket = request_validate.rate_bucket(request.headers.get("x-forwarded-for"))
+    bucket = _bucket(request)
     pairs, error = await _form_pairs_or_415(request, bucket, "oauth2/revoke", config.REVOKE_WINDOW_SECONDS, config.REVOKE_MAX)
     if error is not None or pairs is None:
         return error if error is not None else Response(b"", 500)
@@ -191,7 +196,7 @@ async def _revoke_request(request: Request) -> Response:
 
 
 async def _userinfo_request(request: Request) -> Response:
-    bucket = request_validate.rate_bucket(request.headers.get("x-forwarded-for"))
+    bucket = _bucket(request)
     body_token: str | None = None
     if request.method == "POST":
         pairs, error = await _form_pairs_or_415(request, bucket, "oauth2/userinfo", config.USERINFO_WINDOW_SECONDS, config.USERINFO_MAX)

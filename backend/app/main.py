@@ -1,10 +1,11 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 
 from app.api.docs import DESCRIPTION, TAGS, describe
 from app.api.errors import handle_errors
+from app.api.http import visitor_of_website
 from app.api.load import load_routers
 from app.api.methods import MethodsRoute
 from app.commands.load import load_commands
@@ -42,6 +43,6 @@ load_routers(app)
 
 
 @app.get("/api/health", include_in_schema=False)
-async def health() -> dict[str, bool]:
+async def health(request: Request) -> dict[str, bool]:
     await db.db.query("SELECT 1")
-    return {"ok": True}
+    return {"ok": True, "throughWebsite": visitor_of_website(request) is not None}
