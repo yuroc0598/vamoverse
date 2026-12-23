@@ -373,7 +373,6 @@ export async function cancelInvite(t: Db, actor: Actor, target: { registrationId
   if (event.creatorProviderId !== actor.providerId) throw fail.forbidden('Only the camp organizer can cancel invites.', { reason: 'not_organizer' })
   const { reg } = await lockRegistration(t, registrationId)
   if (reg.status !== 'invited') throw fail.conflict('Only pending invites can be cancelled.', { reason: 'not_invited' })
-  const name = reg.playerName.trim().split(/\s+/)[0] || reg.playerName
   await t.query(`UPDATE event_registrations SET status = 'withdrawn', cancelled_at = now(), cancelled_by_user_id = $2, offer_expires_at = NULL, updated_at = now() WHERE id = $1`, [registrationId, actor.userId])
   await t.query(`INSERT INTO event_registration_changes (id, registration_id, by_user_id, kind, before, after) VALUES ($1, $2, $3, 'withdraw', $4, $5)`,
     [newId('erc'), registrationId, actor.userId, JSON.stringify({ status: 'invited' }), JSON.stringify({ status: 'withdrawn' })])

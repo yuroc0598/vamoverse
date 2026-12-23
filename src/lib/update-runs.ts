@@ -43,18 +43,6 @@ export function groupUpdates<T extends RunSource>(list: readonly T[], zone: stri
   return out
 }
 
-export function runLabel(count: number, day: string, zone: string, now: Date = new Date()): string {
-  const today = civilDay(now, zone)
-  const yesterday = civilDay(new Date(new Date(`${today}T12:00:00Z`).getTime() - 86_400_000), 'UTC')
-  const when = day === today ? 'today' : day === yesterday ? 'yesterday' : dateLabel(day, today)
-  return `${count} updates ${when}`
-}
-
-function dateLabel(day: string, today: string): string {
-  const at = new Date(`${day}T12:00:00Z`)
-  const text = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', ...(day.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }) }).format(at)
-  return text.replace(/[\u202f\u00a0]/g, ' ')
-}
 
 export function runSummary(titles: readonly string[]): string {
   const shown = titles.slice(0, 3).join(', ')

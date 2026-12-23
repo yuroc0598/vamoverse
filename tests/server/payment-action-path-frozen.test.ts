@@ -9,7 +9,6 @@ import {
   postDisputeUpdate, postPaymentReceivedUpdate, postPaymentRemindUpdate,
   postPaymentSentUpdate, postRefundUpdate,
 } from '@/server/modules/bookings/booking-updates'
-import type { Actor } from '@/server/modules/users/accounts'
 
 beforeEach(resetDb)
 

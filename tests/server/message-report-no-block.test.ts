@@ -3,7 +3,6 @@ import { db } from '@/server/db'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
-import type { Actor } from '@/server/modules/users/accounts'
 
 // Yurong decision: Report must NOT block. A report writes ONLY message_reports
 // (no provider_blocks/user_blocks row, no side effect on bookings/threads);

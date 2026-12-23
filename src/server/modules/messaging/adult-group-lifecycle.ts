@@ -15,7 +15,6 @@ const BUSY_COPY = 'This is taking longer than usual. Nothing was changed. Please
 
 export const busy = (reason: BusyReason) => fail.unavailable(BUSY_COPY, { reason })
 
-export const isBusy = (error: unknown): boolean => error instanceof Error && 'details' in error && ['adult_groups_busy', 'deletion_busy'].includes((error as { details?: { reason?: string } }).details?.reason ?? '')
 
 const sqlState = (error: unknown): string | null => (typeof error === 'object' && error !== null && 'code' in error ? String((error as { code: unknown }).code) : null)
 

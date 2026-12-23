@@ -9,7 +9,7 @@ import { TYPE_OPTIONS, type CalendarTypeKey } from '@/lib/calendar-scope'
 // Build 83 A-web (CTO): the type filter is an anchored in-place dropdown,
 // not a Sheet. Each type carries its calendar glyph in its calendar colour;
 // the selected row carries a check. Shared with Past Sessions (D-web) and
-// creation: consume TYPE_GLYPH / TYPE_OPTION_DOT / TypeFilterMenu directly.
+// creation: consume TYPE_GLYPH / TypeFilterMenu directly.
 
 export const TYPE_GLYPH: Record<Exclude<CalendarTypeKey, 'all'>, ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>> = {
   private: User,
@@ -55,7 +55,6 @@ const HOVER_OF: Record<CalendarTypeKey, string | null> = {
   tournament: TYPE_HOVER.tournament,
 }
 
-export const TYPE_OPTION_DOT: Record<CalendarTypeKey, string | null> = DOT_OF
 
 export function TypeFilterItems({ value, onSelect }: { value: CalendarTypeKey; onSelect: (t: CalendarTypeKey) => void }) {
   const btnRefs = useRef<Array<HTMLButtonElement | null>>([])

@@ -13,7 +13,6 @@ async function world() {
   await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
   const maya = await makeUser('Maya Chen')
   const a = await makeSeries(coach, { title: 'Private A', kind: 'private', capacity: 1, audience: 'all', methods: ['cash'], priceCents: 9000, startTime: '18:00', repeatWeekdays: [3, 4] })
-  const b = a
   const other = await makeSeries(coach, { title: 'Private B', kind: 'private', capacity: 1, audience: 'all', methods: ['cash'], priceCents: 9000, startTime: '19:30' })
   const aIds = a.sessionIds as string[]
   return { coach, maya, a: aIds[0], b: aIds[1], other: (other.sessionIds as string[])[0] }

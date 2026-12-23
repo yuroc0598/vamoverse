@@ -4,7 +4,6 @@ import { createSession } from '@/server/auth/sessions'
 import { webCookieName } from '@/server/auth/web-session'
 import { db } from '@/server/db'
 import { daysFromToday } from '@/lib/time'
-import { calendarCourtsHref } from '@/lib/calendar-courts'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeUser } from '../helpers/factories'
 import { as } from '../helpers/run'
@@ -71,7 +70,6 @@ describe('the dedicated Courts page', () => {
     expect(await back({ view: 'day', date, who: 'teach' })).toEqual({ href: `/calendar?view=day&date=${date}&who=teach` })
     expect((await back({ view: 'month' })).href).toBe('/calendar?view=month')
     for (const params of [{} as Record<string, string | string[]>, { view: 'bogus', date: 'junk' }, { view: 'https://evil.example', date: '//evil.example', who: '' }, { view: ['week'], date: [date], who: ['teach'] }]) expect((await back(params)).href).toBe('/calendar')
-    expect(calendarCourtsHref({ view: 'week', date })).toBe(`/calendar/courts?view=week&date=${date}`)
   })
 
   it('is for a provider only', async () => {

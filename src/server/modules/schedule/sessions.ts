@@ -235,9 +235,6 @@ export const COACH_FREE_SQL = `NOT (s.capacity = 1 AND EXISTS (
            AND s2.starts_at < s.ends_at AND s2.ends_at > s.starts_at))
        AND NOT (s.capacity = 1 AND EXISTS (${HOSTED_EVENT_DAY_SQL('s.provider_id', 's.starts_at', 's.ends_at')}))`
 
-export interface EventDaySession {
-  dayId: string; eventId: string; optionId: string | null; eventTitle: string; startsAt: Date; endsAt: Date
-}
 
 // Event-day resolution for sessions.get: the shell holds camp-day ids (thread
 // nextOccurrenceSessionId) and needs the event mapping. Days carry no option

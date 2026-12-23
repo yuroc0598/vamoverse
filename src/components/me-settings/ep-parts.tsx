@@ -1,9 +1,7 @@
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
-import { EmeraldPage } from '@/components/emerald/page'
 import { EpBack, EpSectionHeading } from '@/components/emerald/controls'
 import { EP } from '@/components/emerald/styles'
-import { SETTINGS_PAGE_COPY } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 export function EpBackLink({ href, label, dataLog = 'me.subBack' }: { href: string; label: string; dataLog?: string }) {
@@ -28,24 +26,7 @@ export function EpRow({ href, icon: Icon, title, value, chevron = false, danger 
   )
 }
 
-export function EpStaticRow({ title, value, dataLog }: { title: string; value: string; dataLog?: string }) {
-  return (
-    <div data-log={dataLog} className={EP_ROW}>
-      <span className="min-w-0 flex-1">
-        <span className="block">{title}</span>
-        <span className={cn('block truncate text-[13px] font-normal', EP.text.secondary)}>{value}</span>
-      </span>
-    </div>
-  )
-}
 
-export function SettingsLeaf({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <EmeraldPage title={title} size="default" titleSize="default" back={<EpBackLink href="/settings" label={SETTINGS_PAGE_COPY.title} />}>
-      {children}
-    </EmeraldPage>
-  )
-}
 
 export function EpList({ label, children }: { label?: string; children: React.ReactNode }) {
   return <ul aria-label={label} className="[&>li:not(:last-child)>*]:!border-b">{children}</ul>

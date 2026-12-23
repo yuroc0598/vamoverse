@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, type Mock } from 'vitest'
 import { CommandError } from '@/lib/client/api'
-import { classifyFailure, codeDigits, createMobileChangeFlow as createFlow, eligibleAt, initialMobileChangeState, mobileChangeReducer, toMs, type AccountRead, type Changed, type CodeSent, type MobileChangeIo, type MobileChangeOptions } from '@/lib/mobile-change'
+import { classifyFailure, codeDigits, createMobileChangeFlow as createFlow, initialMobileChangeState, mobileChangeReducer, toMs, type AccountRead, type Changed, type CodeSent, type MobileChangeIo, type MobileChangeOptions } from '@/lib/mobile-change'
 
 const FIXTURE_NOW = Date.parse('2026-12-08T10:00:00.000Z')
 const createMobileChangeFlow = (io: MobileChangeIo, options: MobileChangeOptions = {}) => createFlow(io, { now: () => FIXTURE_NOW, ...options })
@@ -151,7 +151,6 @@ describe('starting a change', () => {
     flow.setDraft('4155550100')
     await flow.start(null)
     expect(flow.state()).toMatchObject({ problem: { kind: 'limited' }, holdAt: Date.parse('2026-12-08T10:30:00.000Z') })
-    expect(eligibleAt(flow.state())).toBe(Date.parse('2026-12-08T10:30:00.000Z'))
     expect(await flow.start(null)).toBe(false)
     expect(x.start).toHaveBeenCalledTimes(1)
     clock = Date.parse('2026-12-08T10:30:01.000Z')

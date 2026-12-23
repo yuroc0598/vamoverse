@@ -57,7 +57,7 @@ describe('per-date chats for repeating series (build 78-2)', () => {
   })
 
   it('archives per-date chats 24h after the session ends: out of the list, still readable, no sending', async () => {
-    const { coach, offering, sessionIds } = await repeating()
+    const { offering, sessionIds } = await repeating()
     const [s1] = sessionIds
     const a = await makeUser('Archive Fan')
     await as(a)('bookings.create', { sessionId: s1 })

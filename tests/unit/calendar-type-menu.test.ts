@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { TYPE_GLYPH, TYPE_OPTION_DOT, TypeFilterItems, TypeFilterMenu } from '@/components/calendar-type-menu'
+import { TYPE_GLYPH, TypeFilterItems, TypeFilterMenu } from '@/components/calendar-type-menu'
 import { TYPE_OPTIONS } from '@/lib/calendar-scope'
 
 const selectedOf = (html: string) => [...html.matchAll(/aria-checked="true"/g)].length
@@ -13,11 +13,6 @@ describe('calendar type dropdown (83 A-web)', () => {
   })
   it('maps every type to a glyph and its calendar colour; All carries none', () => {
     expect(Object.keys(TYPE_GLYPH).sort()).toEqual(['camp', 'group', 'hitting', 'private', 'tournament'])
-    expect(TYPE_OPTION_DOT).toMatchObject({
-      all: null, private: 'block h-1.5 w-1.5 rounded-full bg-[#1F5FA8]', group: 'block h-1.5 w-1.5 rounded-full bg-[#6B3FA0]',
-      hitting: 'block h-1.5 w-1.5 rounded-full bg-[#8A5A00]', camp: 'block h-1.5 w-1.5 rounded-full bg-[#0B6E73]',
-      tournament: 'block h-1.5 w-1.5 rounded-full bg-[#93348F]',
-    })
   })
   it('renders five coloured glyphs and checks only the selected row', () => {
     const html = renderToStaticMarkup(createElement(TypeFilterItems, { value: 'group', onSelect: () => {} }))

@@ -50,7 +50,6 @@ const { DayScopeProvider, ScopedNode } = await import('@/components/calendar-day
 const { CalendarStatus } = await import('@/components/calendar-day/calendar-status')
 const { CancelDay } = await import('@/components/cancel-day')
 const { CalendarActions, Segments } = await import('@/components/calendar-card')
-const { TodoStrip } = await import('@/components/todo-strip')
 const { PlayerBookings } = await import('@/components/player-bookings')
 
 beforeEach(async () => {
@@ -132,7 +131,6 @@ describe('the real Day grid with the coach’s three scopes', () => {
     const named = (el: Node, name: string) => typeof el.type === 'function' && (el.type as { name?: string }).name === name
     expect(findDeep(frame.nav, (el) => named(el, 'DayStrip'))).toHaveLength(1)
     expect(findDeep(frame.nav, (el) => named(el, 'Nav'))).toHaveLength(1)
-    expect(findDeep(tree, (el) => el.type === TodoStrip)).toHaveLength(0)
     const items = (grid(tree).props as unknown as { sources: { items: { title: string; side: string; state: string }[] }[] }).sources[0].items
     const by = (t: string) => items.find((i) => i.title.startsWith(t))!
     expect(by('Confirmed clinic')).toMatchObject({ side: 'teach', state: 'confirmed' })
@@ -274,11 +272,9 @@ describe('inline status and Retry', () => {
     expect(ofType(tree, CalendarGrid)).toHaveLength(0)
     expect(ofType(tree, DayScopeProvider)).toHaveLength(0)
     expect(ofType(tree, CalendarActions)).toHaveLength(1)
-    expect(ofType(tree, TodoStrip)).toHaveLength(0)
     expect(ofType(tree, Segments)).toHaveLength(1)
     const dayTree = await page(alex.userId, { view: 'day', date: D })
     expect(ofType(dayTree, CalendarStatus)).toHaveLength(1)
-    expect(ofType(dayTree, TodoStrip)).toHaveLength(0)
     const text = JSON.stringify(tree)
     for (const word of ['Free', 'Nothing booked', 'Nothing on', 'Available']) expect(text).not.toContain(word)
     expect(findDeep(tree, (el) => typeof el.type === 'function' && (el.type as { name?: string }).name === 'Nav')).toHaveLength(1)

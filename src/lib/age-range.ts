@@ -23,8 +23,3 @@ export function audienceForAgeRange(
   return 'all'
 }
 
-export function clampAgeRange(min: number, max: number): { min: number; max: number } {
-  const lo = Math.max(AGE_RANGE_MIN, Math.min(AGE_RANGE_MAX, Math.round(min)))
-  const hi = Math.max(AGE_RANGE_MIN, Math.min(AGE_RANGE_MAX, Math.round(max)))
-  return lo <= hi ? { min: lo, max: hi } : { min: hi, max: lo }
-}

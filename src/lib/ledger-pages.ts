@@ -34,12 +34,3 @@ export function appendCompleted<Row>(state: LedgerState<Row>, older: LedgerPage<
   return { status: 'applied', state: { ...state, completed, nextBefore: older.nextBefore } }
 }
 
-export type PendingView<Row> =
-  | { status: 'listed'; rows: Row[]; partial: boolean }
-  | { status: 'incomplete'; rows: [] }
-  | { status: 'none_listed'; rows: [] }
-
-export function pendingView<Row>(state: LedgerState<Row>): PendingView<Row> {
-  if (state.pending.length) return { status: 'listed', rows: state.pending, partial: state.pendingIncomplete }
-  return state.pendingIncomplete ? { status: 'incomplete', rows: [] } : { status: 'none_listed', rows: [] }
-}

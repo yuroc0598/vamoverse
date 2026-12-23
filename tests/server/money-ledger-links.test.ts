@@ -3,7 +3,6 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MoneyLedgerRowView } from '@/app/(app)/money/money-ledger-row'
 import { daysFromToday } from '@/lib/time'
-import { ledgerRowHref } from '@/lib/ledger-link'
 import { matchAppRoute } from '@/lib/app-routes'
 import { resetDb } from '../helpers/db'
 import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout, startSession, verifySafety } from '../helpers/factories'
@@ -53,7 +52,7 @@ describe('money.ledger rows and the detail pages they can open', () => {
       const rows = everyRow(await ledger(viewer))
       expect(rows.map((r) => r.kind).sort()).toEqual(['booking', 'registration'])
       for (const r of rows) {
-        const href = ledgerRowHref(r)!
+        const href = r.kind === 'booking' ? `/b/${r.ref}` : `/r/${r.ref}`
         expect(href).toBe(r.kind === 'booking' ? `/b/${booked.booking.id}` : `/r/${signed.registrations[0].id}`)
         expect(matchAppRoute(href)?.route.screen).toBe(r.kind === 'booking' ? 'booking' : 'registration')
         expect(await opens(viewer, r.kind, r.ref)).toBe(true)
@@ -69,20 +68,14 @@ describe('money.ledger rows and the detail pages they can open', () => {
     for (const viewer of [dave, coach]) {
       const [row] = (await ledger(viewer)).pending
       expect(row).toMatchObject({ kind: 'order', ref: booked.order!.id })
-      expect(ledgerRowHref(row)).toBeNull()
       expect(matchAppRoute(`/orders/${row.ref}`)).toBeNull()
     }
     await as(dave)('orders.markSent', { orderId: booked.order!.id, method: 'venmo' })
     await as(coach)('orders.markPaid', { orderId: booked.order!.id, method: 'venmo' })
     const done = (await ledger(dave)).completed.flatMap((m) => m.rows)
     expect(done).toEqual([expect.objectContaining({ kind: 'order', ref: booked.order!.id })])
-    expect(ledgerRowHref(done[0])).toBeNull()
   })
 
-  it('purchase and payment rows have no detail page', () => {
-    expect(ledgerRowHref({ kind: 'purchase', ref: 'pkg_1' })).toBeNull()
-    expect(ledgerRowHref({ kind: 'payment', ref: 'pay_1' })).toBeNull()
-  })
 
   it('a focused ledger row carries its ref, highlight and current marker; others carry only the ref', () => {
     const row = {

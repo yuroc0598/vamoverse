@@ -8,8 +8,8 @@ import { EP } from '@/components/emerald/styles'
 import { clockLabel, dateLabel, dayFrame, elapsedMin, elapsedOfWall, hourLines, gmtOffsetLabel, passOf, rangeLabel, rangeParts, repeatedHours, splitOffset } from '@/lib/calendar-grid/frame'
 import { GUTTER_PX, gutterFor, HOUR_PX, laneStyle, rangeMode, rectOf, WRAP_RANGE_MIN_HEIGHT_PX } from '@/lib/calendar-grid/geometry'
 import { isCalendarDate, parseInstant } from '@/lib/calendar-grid/instant'
-import { assignLanes, availabilityStatus, availableSpans, buildDay, BUSY_LABEL, dayUsable, detailBlockers, gridItems, UNKNOWN, visibleRange, type Availability, type BlockLike, type ItemLike } from '@/lib/calendar-grid/model'
-import { focusAfterClose, keptKey, rovingNext } from '@/lib/calendar-grid/focus'
+import { assignLanes, availabilityStatus, availableSpans, buildDay, BUSY_LABEL, detailBlockers, UNKNOWN, visibleRange, type Availability, type BlockLike, type GridItem, type ItemLike } from '@/lib/calendar-grid/model'
+import { focusAfterClose, rovingNext } from '@/lib/calendar-grid/focus'
 import { NO_SELECTION, selectionReducer, type SelectionState } from '@/lib/calendar-grid/selection'
 
 const LA = 'America/Los_Angeles'
@@ -98,7 +98,6 @@ describe('frame alignment fails closed', () => {
     for (const date of ['2026-10-04', '2026-04-05']) {
       const m = model({ date, zone: 'Australia/Lord_Howe', items: [item({ id: 'a', startsAt: '2026-10-03T20:00:00.000Z', endsAt: '2026-10-03T21:00:00.000Z' })], availability: open })
       expect(m.status).toBe('unsupported')
-      expect(dayUsable(m)).toBe(false)
       expect([m.items, m.busy, m.availability.spans]).toEqual([[], [], []])
       expect(visibleRange(m.frame, [])).toEqual({ fromMin: 0, toMin: 0 })
       const markup = html({ date, zone: 'Australia/Lord_Howe', availability: open })
@@ -188,7 +187,9 @@ describe('hour lines across DST', () => {
 describe('item geometry', () => {
   it('positions by elapsed time on a DST day: a 3-4 AM PDT lesson starts 120 minutes in and is one hour tall', () => {
     const f = dayFrame(SPRING, LA)
-    const [g] = gridItems(f, [item({ id: 'a', startsAt: '2026-03-08T10:00:00.000Z', endsAt: '2026-03-08T11:00:00.000Z' })])
+    const placed = model({ date: SPRING, items: [item({ id: 'a', startsAt: '2026-03-08T10:00:00.000Z', endsAt: '2026-03-08T11:00:00.000Z' })] })
+    expect(placed.status).toBe('ok')
+    const [g] = placed.items as GridItem[]
     expect([g.startMin, g.endMin]).toEqual([120, 180])
     expect(rectOf(0, g).height).toBe(HOUR_PX - 3)
     expect(rangeLabel(f, g.startMin, g.endMin)).toBe('3–4 AM')
@@ -196,10 +197,12 @@ describe('item geometry', () => {
 
   it('two 1:30 AM lessons on fall-back day sit at different positions and read differently, only on the ambiguous times', () => {
     const f = dayFrame(FALL, LA)
-    const gs = gridItems(f, [
+    const placed = model({ date: FALL, items: [
       item({ id: 'pdt', startsAt: '2026-11-01T08:30:00.000Z', endsAt: '2026-11-01T09:00:00.000Z' }),
       item({ id: 'pst', startsAt: '2026-11-01T09:30:00.000Z', endsAt: '2026-11-01T10:00:00.000Z' }),
-    ])
+    ] })
+    expect(placed.status).toBe('ok')
+    const gs = placed.items as GridItem[]
     expect(gs.map((g) => g.startMin)).toEqual([90, 150])
     expect(gs.map((g) => rangeLabel(f, g.startMin, g.endMin))).toEqual(['1:30 AM GMT\u22127 – 1 AM GMT\u22128', '1:30 AM GMT\u22128 – 2 AM'])
     expect(rangeLabel(f, elapsedOfWall(f, '09:00'), elapsedOfWall(f, '10:00'))).toBe('9–10 AM')
@@ -265,8 +268,8 @@ describe('date and zone mismatch is surfaced, never shown as an empty day', () =
     expect(mismatch).toContain('data-frame="mismatch"')
     expect(mismatch).not.toContain('data-key')
     expect(mismatch).not.toContain('data-frame="ok"')
-    expect(dayUsable(model({ date: PLAIN, zone: 'Asia/Tokyo', items: [lesson] }))).toBe(false)
-    expect(dayUsable(model({ date: PLAIN, zone: LA, items: [lesson] }))).toBe(true)
+    expect(model({ date: PLAIN, zone: 'Asia/Tokyo', items: [lesson] }).status).toBe('mismatch')
+    expect(model({ date: PLAIN, zone: LA, items: [lesson] }).status).toBe('ok')
     expect(html({ date: '2026-02-30' })).toContain('data-frame="unsupported"')
   })
 
@@ -280,7 +283,6 @@ describe('date and zone mismatch is surfaced, never shown as an empty day', () =
     const far = item({ id: 'far', startsAt: '2026-12-09T18:00:00.000Z', endsAt: '2026-12-09T19:00:00.000Z' })
     const m = model({ date: PLAIN, items: [lesson, far] })
     expect(m.status).toBe('partial')
-    expect(dayUsable(m)).toBe(false)
     expect([m.items, m.busy]).toEqual([[], []])
     expect(m.outsideBy).toEqual({ items: 1, busy: 0 })
     const markup = html({ date: PLAIN, items: [lesson, far] })
@@ -305,7 +307,6 @@ describe('date and zone mismatch is surfaced, never shown as an empty day', () =
     for (const wrong of [boundsOf(PLAIN, 'America/Denver'), boundsOf(PLAIN, 'America/Phoenix'), boundsOf(PLAIN, NY), boundsOf('2026-12-05', LA), boundsOf('2026-12-03', LA)]) {
       const m = model({ date: PLAIN, zone: LA, bounds: wrong, items: [lesson], blocks: [block] })
       expect(m.status, JSON.stringify(wrong)).toBe('mismatch')
-      expect(dayUsable(m)).toBe(false)
       expect(html({ date: PLAIN, zone: LA, bounds: wrong, items: [lesson], blocks: [block] })).toContain('data-frame="mismatch"')
     }
     expect(model({ date: PLAIN, zone: LA, bounds: { startsAt: new Date(dayFrame(PLAIN, LA).startMs).toISOString(), endsAt: new Date(dayFrame(PLAIN, LA).endMs + 60_000).toISOString() } }).status).toBe('mismatch')
@@ -315,7 +316,6 @@ describe('date and zone mismatch is surfaced, never shown as an empty day', () =
     for (const bounds of [undefined, null, {}, { startsAt: '2026-12-04T08:00:00', endsAt: '2026-12-05T08:00:00' }, { startsAt: 'x', endsAt: 'y' }, { startsAt: 5, endsAt: 6 }, { startsAt: boundsOf(PLAIN, LA).startsAt }] as const) {
       const m = model({ date: PLAIN, bounds: bounds as never, items: [lesson] })
       expect(m.status).toBe('invalid')
-      expect(dayUsable(m)).toBe(false)
     }
   })
 
@@ -708,9 +708,6 @@ describe('selection and focus rules for the later interactive layer (pure; no DO
     expect(rovingNext(keys, 'b', 'Home')).toBe('a')
     expect(rovingNext(keys, 'b', 'End')).toBe('c')
     expect(rovingNext([], 'a', 'ArrowDown')).toBeNull()
-    expect(keptKey(keys, 'b')).toBe('b')
-    expect(keptKey(keys, 'gone')).toBe('a')
-    expect(keptKey([], 'b')).toBeNull()
   })
 })
 

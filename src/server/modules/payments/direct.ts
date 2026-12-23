@@ -152,10 +152,3 @@ export function sentText(playerName: string, amountCents: number, method: SentMe
   return `${playerName} says they paid ${formatMoney(amountCents)} by ${PAY_METHOD_LABELS[method]}`
 }
 
-export function notReceivedText(payeeName: string): string {
-  return `${payeeName} hasn’t received your payment yet`
-}
-
-export function notMarkedSent(): never {
-  throw fail.conflict('They haven’t said they paid yet.', { reason: 'not_marked_sent' })
-}

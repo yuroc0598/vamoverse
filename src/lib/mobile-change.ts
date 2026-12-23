@@ -163,10 +163,6 @@ export interface MobileChangeFlow {
   dispose: () => void
 }
 
-export function eligibleAt(state: MobileChangeState): number | null {
-  const times = [state.holdAt, state.lockAt, ...Object.values(state.resendGates)].filter((t): t is number => t !== null)
-  return times.length ? Math.max(...times) : null
-}
 
 export function createMobileChangeFlow(io: MobileChangeIo, options: MobileChangeOptions = {}): MobileChangeFlow {
   const inPlace = options.inPlaceResend ?? IN_PLACE_RESEND

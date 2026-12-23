@@ -254,16 +254,3 @@ export async function readAvailabilitySnapshot(providerId: string, input: z.outp
   })
 }
 
-export interface PublicAvailability { timezone: string; known: boolean; days: { date: string; fragments: { startsAt: string; endsAt: string; courtName: string | null }[] }[] }
-
-export async function publicAvailability(db: Db, providerId: string, input: z.output<typeof availabilityDaysInput>, now = new Date()): Promise<PublicAvailability> {
-  const read = await readAvailability(db, providerId, input, now)
-  const known = read.days.every((d) => d.state === 'known')
-  return {
-    timezone: read.timezone, known,
-    days: read.days.map((d) => ({
-      date: d.date,
-      fragments: d.occurrences.flatMap((o) => o.fragments.filter((f) => f.bookable).map((f) => ({ startsAt: f.startsAt, endsAt: f.endsAt, courtName: o.court.name }))).sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
-    })),
-  }
-}

@@ -801,7 +801,7 @@ export const eventCommands = {
     mutates: true,
     assistant: false,
     input: z.object({ registrationId: z.string() }),
-    run: async ({ actor, db }, input) => tx((t) => remindInvite(t, actor, input.registrationId)),
+    run: async ({ actor }, input) => tx((t) => remindInvite(t, actor, input.registrationId)),
   }),
 
   'events.cancelInvite': command({
@@ -811,7 +811,7 @@ export const eventCommands = {
     assistant: false,
     input: z.object({ registrationId: z.string().optional(), inviteId: z.string().optional() })
       .refine((v) => Boolean(v.registrationId) !== Boolean(v.inviteId), 'Send registrationId or inviteId.'),
-    run: async ({ actor, db }, input) => tx((t) => cancelInvite(t, actor, input)),
+    run: async ({ actor }, input) => tx((t) => cancelInvite(t, actor, input)),
   }),
 
   'events.inviteByPhone': command({
@@ -856,7 +856,7 @@ export const eventCommands = {
     mutates: true,
     assistant: false,
     input: z.object({ eventId: z.string(), optionId: z.string(), playerId: z.string() }),
-    run: async ({ actor, db }, input) => tx((t) => inviteToOption(t, actor, input)),
+    run: async ({ actor }, input) => tx((t) => inviteToOption(t, actor, input)),
   }),
 
   'events.postDayPlan': command({

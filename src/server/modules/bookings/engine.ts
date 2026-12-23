@@ -1,7 +1,6 @@
 import { openClaimCheck } from '../payments/claim-checks'
 import { postGroupLessonCancelled } from '../messaging/group-events'
 import { isRepeatingOffering, sessionThread } from '../messaging/messages'
-import { postSystemMessage } from '../messaging/system'
 import { processingFeeCents, processingFeeSql } from '@/lib/fees'
 import { collectionOf, type CardTiming, type PayMethod } from '@/lib/pay-methods'
 import { ADMIT_COPY, BOOKING_COPY, CLAIMS_COPY, ERROR_REASONS, formatMoney, CANCEL_RULE_COPY, HOLD_COPY, INVITE_COPY, MOVE_COPY, nameList, NO_SHOW_COPY, OFFERING_NOUNS, ORDER_COPY, PAY_METHOD_LABELS, kindNoun } from '@/lib/format'

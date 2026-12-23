@@ -43,7 +43,6 @@ export interface CalendarFrame {
 
 const PILL = cn(epChip({ surface: 'sheet', selected: false }), 'min-h-0 rounded-lg px-[7px] py-0.5 text-[11px]')
 
-export const tonedBlock = (item: ScopeItem) => (isDashed(item) ? EP.pendingBlock : EP.block)
 
 export function CalendarContent({ scope, mode, zone, date, hideToday = false, frame, after, nowMin = null, weekNowMin = null, laterHref = null }: { scope: CalendarScope; mode: CalendarMode; zone: string; date: string; hideToday?: boolean; frame: CalendarFrame; after?: ReactNode; nowMin?: number | null; weekNowMin?: number | null; laterHref?: string | null }) {
   const [picked, setPicked] = useState<{ signature: string; key: string } | null>(() => { const key = heldChip(scope.signature); return key ? { signature: scope.signature, key } : null })

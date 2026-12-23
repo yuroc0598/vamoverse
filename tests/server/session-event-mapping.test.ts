@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { resetDb } from '../helpers/db'
 import { as } from '../helpers/run'
-import { makeProvider, makeUser, verifySafety } from '../helpers/factories'
+import { makeProvider, verifySafety } from '../helpers/factories'
 import { daysFromToday } from '@/lib/time'
 
 beforeEach(resetDb)

@@ -4,7 +4,6 @@ import type { DirectMethod } from '@/lib/pay-methods'
 import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
 import { newId } from '../../ids'
-import { claimKey, reverseReceipt } from './receipts'
 import { openClaimCheck } from './claim-checks'
 
 export type RefundTarget = { bookingId: string; registrationId?: never } | { registrationId: string; bookingId?: never }
@@ -52,14 +51,6 @@ export async function addRefundDue(t: Db, input: { providerId: string; target: R
     [newId('rfd'), input.providerId, id, input.cents, input.method, input.reason.slice(0, 200), Boolean(input.fromClaim)])
 }
 
-export async function voidClaimRefunds(t: Db, target: RefundTarget, claimAt: Date | string): Promise<void> {
-  const { col, id } = where(target)
-  await t.query(`UPDATE claim_checks SET got = false, answered_at = now() WHERE ${col} = $1 AND answered_at IS NULL`, [id])
-  await t.query(`DELETE FROM refunds_due WHERE ${col} = $1 AND from_claim AND sent_at IS NULL`, [id])
-  const keyed = await t.query<{ id: string }>(`SELECT id FROM outside_receipts WHERE claim_key = $1
-    AND NOT EXISTS (SELECT 1 FROM refunds_due WHERE ${col} = $2 AND from_claim AND sent_at IS NOT NULL)`, [claimKey(target, claimAt), id])
-  for (const r of keyed) await reverseReceipt(t, r.id)
-}
 
 export async function refundsFor(db: Db, target: RefundTarget, ctx: { playerName: string; payeeName: string; timeZone: string }): Promise<{ refundDirect: RefundDue | null; refundSent: RefundSent | null }> {
   const { col, id } = where(target)

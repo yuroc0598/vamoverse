@@ -288,7 +288,7 @@ describe('groups', () => {
 
   it('makes junior groups announcements: parents reply privately, and it changes only when the coach switches it', async () => {
     const coach = await makeProvider('Alex Rivera')
-    const { offering, sessionIds: [sessionId] } = await juniorGroup(coach, 14)
+    const { sessionIds: [sessionId] } = await juniorGroup(coach, 14)
     const dave = await makeUser('Dave')
     await as(dave)('bookings.create', { sessionId, playerIds: [(await addKid(dave, 'Leo')).id] })
     const { threadId } = await as(coach)('messages.start', { sessionId: sessionId })
@@ -308,7 +308,7 @@ describe('groups', () => {
 
   it('shows other families as made-up names, never real names or kids, unless they turn on Show your name', async () => {
     const coach = await makeProvider('Alex Rivera')
-    const { offering, sessionIds: [sessionId] } = await juniorGroup(coach)
+    const { sessionIds: [sessionId] } = await juniorGroup(coach)
     const [dave, ana] = [await makeUser('Dave Chen'), await makeUser('Ana Ruiz')]
     await as(dave)('bookings.create', { sessionId, playerIds: [(await addKid(dave, 'Mia Chen')).id] })
     await as(ana)('bookings.create', { sessionId, playerIds: [(await addKid(ana, 'Zoe Ruiz')).id] })
@@ -452,7 +452,7 @@ describe('review fixes, round 2', () => {
 
   it('gives a returning group member their old name back', async () => {
     const coach = await makeProvider('Alex Rivera')
-    const { offering, sessionIds: [first, second] } = await makeSeries(coach, { capacity: 4, repeatWeekdays: [weekdayOf(addDays(todayIn('America/Los_Angeles'), 2))], endDate: addDays(todayIn('America/Los_Angeles'), 20) })
+    const { sessionIds: [first] } = await makeSeries(coach, { capacity: 4, repeatWeekdays: [weekdayOf(addDays(todayIn('America/Los_Angeles'), 2))], endDate: addDays(todayIn('America/Los_Angeles'), 20) })
     const [maya, sam] = [await makeUser('Maya'), await makeUser('Sam')]
     await as(maya)('bookings.create', { sessionId: first })
     const { booking } = await as(sam)('bookings.create', { sessionId: first })

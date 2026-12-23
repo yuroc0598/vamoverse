@@ -12,7 +12,6 @@ const config: Config = {
     "./src/lib/calendar-day-scope.ts",
     "./src/lib/calendar-type-color.ts",
     "./src/lib/thread-frame.ts",
-    "./src/lib/details-look.ts",
   ],
   theme: {
     extend: {

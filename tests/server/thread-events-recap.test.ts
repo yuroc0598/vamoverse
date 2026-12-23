@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { directThread } from '@/server/modules/messaging/messages'
-import { threadEvents } from '@/server/modules/messaging/thread-events'
 import { postUpdate } from '@/server/modules/messaging/updates'
 import { resetDb } from '../helpers/db'
 import { as } from '../helpers/run'

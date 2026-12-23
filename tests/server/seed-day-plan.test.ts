@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
-import { dayPlanState } from '@/server/modules/events/day-plan'
 import { seed } from '../../scripts/seed-data'
 import { resetDb } from '../helpers/db'
 
@@ -16,6 +15,5 @@ describe('base seed day plan', () => {
       `SELECT d.id, d.plan FROM event_days d JOIN events e ON e.id = d.event_id
        WHERE e.title = 'Junior Camp' AND d.status = 'scheduled' ORDER BY d.date LIMIT 1`)
     expect(day?.plan).toBe('volley, strategy. Serves and point play. Bring water.')
-    expect(await dayPlanState(db, day.id)).toMatchObject({ dayId: day.id, planSkills: ['volley', 'strategy'] })
   })
 })

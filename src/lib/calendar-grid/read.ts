@@ -117,4 +117,3 @@ export function gridFrom(input: { read: AvailabilityRead | null; days: SourceDay
 const capabilityAllowed = (read: AvailabilityRead, key: string): boolean =>
   (read.capabilities as unknown as Record<string, { allowed?: unknown } | undefined>)[key]?.allowed === true
 
-export const writesEnabled = (meta: GridMeta): boolean => meta.capabilities.create.allowed && meta.capabilities.edit.allowed && meta.capabilities.remove.allowed

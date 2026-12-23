@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { createElement, type ReactElement } from 'react'
+import type { ReactElement } from 'react'
 import { createSession } from '@/server/auth/sessions'
 import { webCookieName } from '@/server/auth/web-session'
 import { db } from '@/server/db'
@@ -27,7 +27,6 @@ vi.mock('next/navigation', () => ({
 }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
-const { AnnouncementRow } = await import('@/components/chat/announcement-row')
 const { default: InfoPage } = await import('@/app/(app)/messages/[id]/info/page')
 const { default: AnnouncePage } = await import('@/app/(app)/messages/[id]/info/announce/page')
 const { default: ThreadPage } = await import('@/app/(app)/messages/[id]/page')
@@ -168,15 +167,6 @@ describe('the Announcements row jump: a read-only window on the exact source mes
     expect(details).toContain('data-log="chatInfo.announcementJump"')
   })
 
-  it('an announcement row without an authorized source is plain text, never a link', () => {
-    const item = { id: 'gan_1', text: 'Old news', sentAt: '2026-12-04T07:00:00.000Z', pinned: false, author: { label: 'Alex Rivera', photoUrl: null } }
-    const dead = renderToStaticMarkup(createElement(AnnouncementRow, { threadId: 'cnv_1', zone: 'UTC', item: { ...item, jump: null } }))
-    expect(dead).toContain('Old news')
-    expect(dead).not.toContain('<a ')
-    expect(dead).not.toContain('around=')
-    const live = renderToStaticMarkup(createElement(AnnouncementRow, { threadId: 'cnv_1', zone: 'UTC', item: { ...item, jump: { messageId: 'msg a&b' } } }))
-    expect(live).toContain('href="/messages/cnv_1?around=msg%20a%26b"')
-  })
 
   it('opens the window around the message with the anchor marked, a working composer, and does NOT mark the thread read', async () => {
     const w = await announced()

@@ -43,15 +43,6 @@ export function EpSectionHeading({ children, className, ...props }: React.HTMLAt
   return <h2 className={cn(EP.sectionHeading, className)} {...props}>{children}</h2>
 }
 
-export function EpRow({ icon, trailing, children, className, ...props }: React.HTMLAttributes<HTMLDivElement> & { icon?: React.ReactNode; trailing?: React.ReactNode }) {
-  return (
-    <div className={cn(EP.row, EP.settingsRow, className)} {...props}>
-      {icon ? <span aria-hidden className="flex h-6 w-6 shrink-0 items-center justify-center text-emerald-pearl-emerald-green">{icon}</span> : null}
-      <div className="min-w-0 flex-1">{children}</div>
-      {trailing}
-    </div>
-  )
-}
 
 export function EpTag({ children, className }: { children: React.ReactNode; className?: string }) {
   return <span className={cn(EP.tag, className)}>{children}</span>

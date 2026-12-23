@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupUpdates, runLabel, runSummary, type RunSource } from '@/lib/update-runs'
+import { groupUpdates, runSummary, type RunSource } from '@/lib/update-runs'
 
 const LA = 'America/Los_Angeles'
 const ALL_LOADED = { older: false, newer: false }
@@ -66,25 +66,6 @@ describe('groupUpdates', () => {
     const run = out[0]
     expect(run.type === 'run' && run.key).toBe('first:2026-12-04')
     expect(run.type === 'run' && run.items.map((i) => i.id)).toEqual(['first', 'second'])
-  })
-})
-
-describe('runLabel', () => {
-  const NOW = new Date('2026-12-04T22:30:00Z')
-  it('says today, yesterday or the date by the same viewer-local calendar', () => {
-    expect(runLabel(3, '2026-12-04', LA, NOW)).toBe('3 updates today')
-    expect(runLabel(2, '2026-12-03', LA, NOW)).toBe('2 updates yesterday')
-    expect(runLabel(4, '2026-12-02', LA, NOW)).toBe('4 updates Dec 2')
-    expect(runLabel(2, '2025-12-31', LA, NOW)).toBe('2 updates Dec 31, 2025')
-  })
-
-  it('rolls over at the viewer midnight, not after 24 elapsed hours', () => {
-    const before = new Date('2026-12-05T07:59:00Z')
-    const after = new Date('2026-12-05T08:01:00Z')
-    expect(runLabel(2, '2026-12-04', LA, before)).toBe('2 updates today')
-    expect(runLabel(2, '2026-12-04', LA, after)).toBe('2 updates yesterday')
-    expect(runLabel(2, '2026-03-08', LA, new Date('2026-03-09T07:30:00Z'))).toBe('2 updates yesterday')
-    expect(runLabel(2, '2026-11-01', LA, new Date('2026-11-02T08:30:00Z'))).toBe('2 updates yesterday')
   })
 })
 

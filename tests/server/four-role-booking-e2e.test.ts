@@ -221,7 +221,7 @@ describe('four-role booking e2e', () => {
   })
 
   it('waitlist promotes on cancel; one camp day cancels with its share back', async () => {
-    const { coach, maya, dave, kid } = await world()
+    const { coach, maya, dave } = await world()
     const e = await pinnedSession(coach, 'Private E', '2026-12-06 18:00:00-08', '2026-12-06 19:00:00-08')
     await as(maya)('bookings.create', { sessionId: e, method: 'cash' })
     const w = await as(dave)('bookings.create', { sessionId: e, method: 'cash' }) as unknown as { booking: { id: string; status: string } }

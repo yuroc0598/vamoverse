@@ -45,9 +45,6 @@ const VIEWS: readonly CalendarView[] = ['list', 'day', 'week', 'month']
 
 export const isGapMinutes = (value: unknown): value is GapMinutes => GAP_OPTIONS.includes(value as GapMinutes)
 
-export function calendarGapHref({ view, date }: { view: CalendarView; date: string }): string {
-  return `/calendar/gap?${new URLSearchParams({ view, date }).toString()}`
-}
 
 export function calendarReturnHref(params: { view?: unknown; date?: unknown }, today: string): string {
   const view = typeof params.view === 'string' && VIEWS.includes(params.view as CalendarView) ? params.view : undefined

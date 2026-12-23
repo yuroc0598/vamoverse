@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { calendarGapHref, calendarReturnHref, gapOutcome, readOutcome, snapshotOf, type GapResponse, type GapSnapshot } from '@/lib/calendar-gap'
+import { calendarReturnHref, gapOutcome, readOutcome, snapshotOf, type GapResponse, type GapSnapshot } from '@/lib/calendar-gap'
 import { GapChoice } from '@/app/(app)/calendar/gap/gap-choice'
 import { GapHeader } from '@/app/(app)/calendar/gap/gap-header'
 
@@ -12,9 +12,6 @@ const ok = (data: unknown, status = 200): GapResponse => ({ status, payload: { d
 const err = (status: number, details?: Record<string, unknown>, message = 'Your calendar changed. Try again.'): GapResponse => ({ status, payload: { error: { message, code: 'conflict', details } } })
 
 describe('the Time between lessons return and entry links', () => {
-  it('builds the entry from the canonical view and date only', () => {
-    expect(calendarGapHref({ view: 'week', date: '2026-12-02' })).toBe('/calendar/gap?view=week&date=2026-12-02')
-  })
 
   it('returns to the same viewed Calendar and drops anything that is not a valid view or date', () => {
     expect(calendarReturnHref({ view: 'week', date: '2026-12-02' }, TODAY)).toBe('/calendar?view=week&date=2026-12-02')

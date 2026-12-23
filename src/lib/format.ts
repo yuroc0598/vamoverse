@@ -2421,7 +2421,6 @@ export const NEW_OFFERING_COPY = {
   hitting: 'Add paid hitting',
 } as const
 
-export const TODO_TITLE = 'To do'
 
 export const GROUP_REPORT_COPY = {
   row: 'Report',

@@ -95,7 +95,7 @@ describe('connect screens', () => {
 
   it('auto-approves through the real authorize → consent page path', async () => {
     vi.stubEnv('VAMO_CONNECTOR', '1')
-    const { authorizeQuery, loggedInCookie, oauthCall, pkce, registeredClient, TEST_ORIGIN } =
+    const { authorizeQuery, oauthCall, pkce, registeredClient, TEST_ORIGIN } =
       await import('./mcp-oauth-helpers')
     const user = await makeUser('Maya Page')
     const s = await createSession(db, user.userId, 'web')

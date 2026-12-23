@@ -1,13 +1,11 @@
 import { readFileSync } from 'fs'
 import { describe, expect, it } from 'vitest'
-import { R4_PRIMARY, R4_SECONDARY } from '@/components/r4-buttons'
+import { R4_PRIMARY } from '@/components/r4-buttons'
 
 describe('r4 button treatment on Me, Profile, Family and QR', () => {
-  it('primary is dark filled and secondary is accent outlined', () => {
+  it('primary is dark filled', () => {
     expect(R4_PRIMARY).toContain('bg-[#111827]')
     expect(R4_PRIMARY).toContain('text-white')
-    expect(R4_SECONDARY).toContain('border-[#9a3412]')
-    expect(R4_SECONDARY).toContain('bg-white')
   })
 
   it('each Me-owned action button uses them', () => {

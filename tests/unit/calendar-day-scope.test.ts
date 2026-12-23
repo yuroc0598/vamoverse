@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import postcss from 'postcss'
-import tailwindcss from 'tailwindcss'
-import tailwindConfig from '../../tailwind.config'
-import { confirmedTeaching, CONFIRMED_TEACHING_TONE, dayToneOf, dismissForScope, heldScope, holdScope, inScope, reconcileScope, scopedModel, surfaceOpen, writesAllowed, type Surface } from '@/lib/calendar-day-scope'
+import { confirmedTeaching, dayToneOf, dismissForScope, heldScope, holdScope, inScope, reconcileScope, scopedModel, surfaceOpen, writesAllowed, type Surface } from '@/lib/calendar-day-scope'
 import type { DayModel, GridItem } from '@/lib/calendar-grid/model'
 
 const chips = [{ key: 'all' as const, label: 'All' }, { key: 'teach' as const, label: 'I teach' }, { key: 'play' as const, label: 'I play' }]
@@ -73,15 +70,8 @@ describe('scopedModel only changes what is displayed', () => {
 })
 
 describe('the booked tone', () => {
-  it('emits the confirmed teaching color utilities with the real Tailwind content config', async () => {
-    const { css } = await postcss([tailwindcss(tailwindConfig)]).process('@tailwind utilities;', { from: undefined })
-    expect(css).toContain(String.raw`.bg-\[\#dcefe3\]`)
-    expect(css).toContain(String.raw`.border-\[\#14532d\]`)
-    expect(css).toContain(String.raw`.text-\[\#14532d\]`)
-  })
 
   it('paints a confirmed, live teaching row in its type fill (UX-1 RED: replaces the green face)', () => {
-    expect(CONFIRMED_TEACHING_TONE).toBe('border-[#14532d] bg-[#dcefe3] text-[#14532d]')
     expect(dayToneOf(item('a'))).toBe('bg-[#E7F0FB] shadow-[inset_3px_0_0_#1F5FA8]')
     expect(dayToneOf(item('g', { kind: 'group' }))).toBe('bg-[#F0EAFA] shadow-[inset_3px_0_0_#6B3FA0]')
     expect(dayToneOf(item('h', { kind: 'hitting' }))).toBe('bg-[#FBF1DA] shadow-[inset_3px_0_0_#8A5A00]')

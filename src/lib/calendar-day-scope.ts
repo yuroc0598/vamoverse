@@ -5,7 +5,6 @@ export type DayScopeKey = 'all' | 'teach' | 'play'
 
 export interface DayScopeChip { key: DayScopeKey; label: string }
 
-export const CONFIRMED_TEACHING_TONE = 'border-[#14532d] bg-[#dcefe3] text-[#14532d]'
 
 export function reconcileScope(scopes: readonly DayScopeChip[], picked: string | null | undefined): DayScopeKey {
   return picked && picked !== 'all' && scopes.some((s) => s.key === picked) ? (picked as DayScopeKey) : 'all'

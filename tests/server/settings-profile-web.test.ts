@@ -9,7 +9,7 @@ import { resetDb } from '../helpers/db'
 import { makeProvider, makeUser } from '../helpers/factories'
 import { as } from '../helpers/run'
 import { accountInput } from '@/lib/profile-fields'
-import { playerDraftPayload } from '@/lib/player-draft'
+import { playerDraftPatch } from '@/lib/player-draft'
 import { chatBoundaryOf } from '@/server/auth/chat-boundary'
 import { emptyLevel, levelPayload } from '@/components/level-fields'
 import { classifyWrite } from '@/lib/client/autosave-failure'
@@ -470,13 +470,16 @@ describe('what the autosave sends is accepted by the real commands', () => {
     expect(row).toEqual({ e: true, s: false, p: true })
   })
 
-  it('the player draft payload is accepted by players.update and an out-of-range rating is refused', async () => {
+  it('the player draft patch is sent trimmed, accepted by players.update, and an out-of-range rating is refused', async () => {
     const maya = await makeUser('Maya Chen')
-    const base = { gender: 'female', level: { ...emptyLevel(), ntrp: ' 3.5 ' } }
-    await as(maya)('players.update', { playerId: maya.playerId!, ...playerDraftPayload(base, levelPayload) } as never)
+    const empty = { gender: '', level: emptyLevel() }
+    const draft = { gender: 'female', level: { ...emptyLevel(), ntrp: ' 3.5 ' } }
+    const patch = playerDraftPatch(empty, draft, levelPayload)
+    expect(patch).toEqual({ gender: 'female', ntrp: '3.5' })
+    await as(maya)('players.update', { playerId: maya.playerId!, ...patch } as never)
     const [row] = await db.query<{ gender: string | null; ntrp: string | null }>(`SELECT gender, ntrp::text FROM players WHERE id = $1`, [maya.playerId])
     expect(row).toEqual({ gender: 'female', ntrp: '3.5' })
-    const error = await as(maya)('players.update', { playerId: maya.playerId!, ...playerDraftPayload({ gender: 'female', level: { ...emptyLevel(), ntrp: '9' } }, levelPayload) } as never)
+    const error = await as(maya)('players.update', { playerId: maya.playerId!, ...playerDraftPatch(draft, { ...draft, level: { ...draft.level, ntrp: '9' } }, levelPayload) } as never)
       .then(() => null, (e: unknown) => e as { status: number; message: string; code: string })
     expect(error).not.toBeNull()
     expect(classifyWrite(new CommandError(error!.message, error!.code, error!.status)).kind).toBe('rejected')

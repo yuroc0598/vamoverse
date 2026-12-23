@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { daysFromToday } from '@/lib/time'
-import { db } from '@/server/db'
 import { resetDb } from '../helpers/db'
 import { inviteCode, makeProvider, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'

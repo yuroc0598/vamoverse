@@ -987,7 +987,7 @@ export async function seedRichStates(opts: { avoidDays?: string[] } = {}): Promi
   const rich = marker.length > 0 && shapeCovers(await currentShape(stock.providerId), RICH_FIXTURE_SHAPE)
   if (!rich) await seedCalendarFixture()
   const thread = await seedClinicThreadBackAndForth()
-  const jdUpdates = await seedJDThreadUpdates()
+  await seedJDThreadUpdates()
   const fresh = await seedFreshAccounts()
   const invites = await seedConnectionInvites()
   const cardioDue = await seedMayaCardioDue()
@@ -1472,7 +1472,6 @@ export async function seedCampEvent(): Promise<{ eventId: string }> {
 }
 
 const JUNIOR_CAMP_TITLE = 'Winter Junior Camp'
-const JUNIOR_CAMP_DAYS = ['2026-12-21', '2026-12-22', '2026-12-23']
 const JUNIOR_CAMP_ALL3_PRICE = 22500
 
 const juniorCampKid = async (guardianUserId: string, displayName: string) => {

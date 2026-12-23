@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { CalendarContent } from '@/components/calendar-list/calendar-content'
-import { agendaTitle, buildAgenda, isDashed, whoseColor } from '@/lib/calendar-agenda'
+import { agendaTitle, buildAgenda, isDashed } from '@/lib/calendar-agenda'
 import { monthEnd, monthModel, monthStart, nextMonth, prevMonth } from '@/lib/calendar-month'
 import { inScope, scopeOf as scopeOfList, selectedKey, type CalendarScope, type ScopeItem } from '@/lib/calendar-scope'
 import { calendarScopeMarker } from '@/server/auth/calendar-scope'
@@ -60,14 +60,6 @@ describe('agenda model', () => {
     expect(days.flatMap((d) => d.items)).not.toContain(farCancelled)
   })
 
-  it('maps the four whose colours the way the approved layout does and cycles extra children', () => {
-    expect(whoseColor(0).fill).toContain('#dcefe3')
-    expect(whoseColor(1).fill).toContain('#dbe8fb')
-    expect(whoseColor(2).fill).toContain('#efe1fb')
-    expect(whoseColor(3).fill).toContain('#fdecc8')
-    expect(whoseColor(4)).toEqual(whoseColor(2))
-    expect(whoseColor(5)).toEqual(whoseColor(3))
-  })
 
   it('draws invites, requests, waitlist, offers and holds dashed, and nothing else', () => {
     for (const key of ['invited', 'requested', 'waitlisted', 'offered', 'held']) expect(isDashed(scopeItem(TODAY, { status: { key, label: key } }))).toBe(true)

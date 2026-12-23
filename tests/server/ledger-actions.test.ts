@@ -345,9 +345,6 @@ describe('camps', () => {
   it('a camp Money confirmation rechecks the exact registration total before writing receipts', async () => {
     const { coach, dave, noah, leo, camp } = await world()
     const c = await camp()
-    const [day] = await db.query<{ id: string }>(
-      `SELECT id FROM event_days WHERE event_id = $1 ORDER BY starts_at LIMIT 1`, [c.eventId])
-    const dayPath = `/sessions/${day.id}`
     const signed = await as(dave)('events.register', { eventId: c.eventId, photoConsent: true, method: 'venmo', requestId: 'req-camp-stale-amount', entries: [{ playerId: noah, optionId: c.optionId }, { playerId: leo, optionId: c.optionId }] })
     const orderId = signed.order!.id
     const [shown] = await pending(coach)
@@ -473,9 +470,6 @@ describe('offered descriptors against their real commands, and why the others ar
   it('a registration Remind follows the same 24 hour rule as the real command', async () => {
     const { coach, dave, noah, camp } = await world()
     const c = await camp()
-    const [day] = await db.query<{ id: string }>(
-      `SELECT id FROM event_days WHERE event_id = $1 ORDER BY starts_at LIMIT 1`, [c.eventId])
-    const dayPath = `/sessions/${day.id}`
     const signed = await as(dave)('events.register', { eventId: c.eventId, photoConsent: true, method: 'venmo', requestId: 'req-ledger-remind-reg', entries: [{ playerId: noah, optionId: c.optionId }] })
     const registrationId = signed.registrations[0].id
     expect((await pending(coach))[0].actions.map((a) => a.key)).toEqual(['gotIt', 'remind'])
@@ -521,9 +515,6 @@ describe('offered descriptors against their real commands, and why the others ar
   it('a co-host who manages money is not a provider of the camp: no ledger row, and the existing Money summary shows nothing either', async () => {
     const { coach, dave, noah, camp } = await world()
     const c = await camp()
-    const [day] = await db.query<{ id: string }>(
-      `SELECT id FROM event_days WHERE event_id = $1 ORDER BY starts_at LIMIT 1`, [c.eventId])
-    const dayPath = `/sessions/${day.id}`
     await as(dave)('events.register', { eventId: c.eventId, photoConsent: true, method: 'venmo', requestId: 'req-ledger-cohost', entries: [{ playerId: noah, optionId: c.optionId }] })
     const cohost = await makeProvider('Beth Coach')
     await db.query(`INSERT INTO event_hosts (id, event_id, user_id, role, status) VALUES ('eho_cohost_1', $1, $2, 'cohost', 'accepted')`, [c.eventId, cohost.userId])

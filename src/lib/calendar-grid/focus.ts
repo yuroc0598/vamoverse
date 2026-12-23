@@ -21,10 +21,6 @@ export function rovingNext(keys: string[], current: string | null, key: 'ArrowDo
   return keys[Math.min(keys.length - 1, Math.max(0, next))]
 }
 
-export function keptKey(keys: string[], previous: string | null): string | null {
-  if (!keys.length) return null
-  return previous !== null && keys.includes(previous) ? previous : keys[0]
-}
 
 export type AfterRemoval = { kind: 'slot'; key: string } | { kind: 'day' }
 

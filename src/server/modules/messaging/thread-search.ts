@@ -38,7 +38,6 @@ export function snippetWindow(body: string, query: string, size = THREAD_SEARCH_
   return { text: `${lead}${body.slice(start, end)}${end < body.length ? '…' : ''}`, offset: lead.length - start, start, end }
 }
 
-export const snippetAround = (body: string, query: string, size = THREAD_SEARCH_SNIPPET): string => snippetWindow(body, query, size).text
 
 export function spansInSnippet(spans: readonly MentionSpan[] | undefined, snippet: Snippet): MentionSpan[] {
   if (!spans?.length) return []
