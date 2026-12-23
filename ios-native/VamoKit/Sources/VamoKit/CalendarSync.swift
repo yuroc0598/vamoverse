@@ -98,14 +98,14 @@ public struct ProviderFeedLink: Decodable, Sendable, Equatable {
     public let httpsUrl: URL
 }
 
-extension Command where Input == NoInput, Output == ProviderFeedStatus {
-    public static var calendarProviderFeedStatus: Self { .init("calendar.providerFeedStatus") }
-}
+extension Call where Input == NoInput, Output == ProviderFeedStatus { public static var getCalendarFeeds: Self { .init(.getCalendarFeeds) } }
 
-extension Command where Input == ProviderFeedInput, Output == ProviderFeedLink {
-    public static var calendarConnectProviderFeed: Self { .init("calendar.connectProviderFeed") }
-    public static var calendarDisconnectProviderFeed: Self { .init("calendar.disconnectProviderFeed") }
+public struct DisconnectedFeed: Decodable, Sendable, Equatable {
+    public let provider: String
+    public let state: String
 }
+extension Call where Input == ProviderFeedInput, Output == DisconnectedFeed { public static var disconnectCalendarFeed: Self { .init(.disconnectCalendarFeed) } }
+extension Call where Input == ProviderFeedInput, Output == ProviderFeedLink { public static var connectCalendarFeed: Self { .init(.connectCalendarFeed) } }
 
 extension ProviderFeedLink: Identifiable {
     public var id: String { provider }

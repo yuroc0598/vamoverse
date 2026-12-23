@@ -60,9 +60,8 @@ public struct ThreadPinnedEnvelope: Decodable, Sendable, Equatable {
     }
 }
 
-extension Command where Input == PinThreadInput, Output == PinThreadResult { public static var messagesPinThread: Self { .init("messages.pinThread") } }
-extension Command where Input == PinThreadInput, Output == UnpinThreadResult { public static var messagesUnpinThread: Self { .init("messages.unpinThread") } }
-extension Command where Input == ThreadIdInput, Output == ThreadPinnedEnvelope { public static var messagesReadPinned: Self { .init("messages.read") } }
+extension Call where Input == PinThreadInput, Output == Ignored { public static var pinThread: Self { .init(.pinThread) } }
+extension Call where Input == PinThreadInput, Output == Ignored { public static var unpinThread: Self { .init(.unpinThread) } }
 
 public enum ThreadPinTopCopy {
     public static let pin = "Pin to top"

@@ -1,47 +1,45 @@
 {
-  "data": {
-    "userId": "usr_cb845041f14a4d6c83cf60714353c737",
-    "email": "maya@demo.vamoverse.app",
-    "phone": "+14155550103",
-    "displayName": "Maya Chen",
-    "username": "mayachen",
-    "isAdmin": false,
-    "adultConfirmed": true,
-    "onboarded": true,
-    "playerId": "ply_46371185b406447ab1c71691d1b2a558",
-    "providerId": null,
-    "phoneVerified": true,
-    "next": "done",
-    "hasPassword": true,
-    "needsRatingOrTier": false,
-    "canSkipLevel": false,
-    "phoneText": "(415) 555-0103",
-    "tabs": [
-      {
-        "key": "calendar",
-        "label": "Calendar",
-        "path": "/calendar",
-        "badge": 1
-      },
-      {
-        "key": "chat",
-        "label": "Chat",
-        "path": "/messages",
-        "badge": 1
-      },
-      {
-        "key": "find",
-        "label": "Find",
-        "path": "/find",
-        "badge": null
-      },
-      {
-        "key": "me",
-        "label": "Me",
-        "path": "/me",
-        "badge": null
-      }
-    ],
-    "add": []
-  }
+  "userId": "usr_cb845041f14a4d6c83cf60714353c737",
+  "email": "maya@demo.vamoverse.app",
+  "phone": "+14155550103",
+  "displayName": "Maya Chen",
+  "username": "mayachen",
+  "isAdmin": false,
+  "adultConfirmed": true,
+  "onboarded": true,
+  "playerId": "ply_46371185b406447ab1c71691d1b2a558",
+  "providerId": null,
+  "phoneVerified": true,
+  "next": "done",
+  "hasPassword": true,
+  "needsRatingOrTier": false,
+  "canSkipLevel": false,
+  "phoneText": "(415) 555-0103",
+  "tabs": [
+    {
+      "key": "calendar",
+      "label": "Calendar",
+      "path": "/calendar",
+      "badge": 1
+    },
+    {
+      "key": "chat",
+      "label": "Chat",
+      "path": "/messages",
+      "badge": 1
+    },
+    {
+      "key": "find",
+      "label": "Find",
+      "path": "/find",
+      "badge": null
+    },
+    {
+      "key": "me",
+      "label": "Me",
+      "path": "/me",
+      "badge": null
+    }
+  ],
+  "add": []
 }

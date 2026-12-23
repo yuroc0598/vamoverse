@@ -10,7 +10,7 @@ describe('camp-day Edit/Cancel id class', () => {
     expect(screen).toContain('navigator.open(.offering(id: data.view.offeringId)');
   });
   it('day cancel posts events.cancelDay with (eventId, day id)', () => {
-    expect(screen).toContain('.eventsCancelDay, EventDayInput(eventId: eventId, dayId: data.view.id)');
+    expect(screen).toContain('.cancelEventDay, EventDayInput(eventId: eventId, dayId: data.view.id)');
     expect(screen).toContain('title: EventCancelCopy.dayTitle(day: cancelDayLabel)');
   });
 });

@@ -12,7 +12,7 @@ struct SingleLessonScreen: View {
             EPPageHeader(title: "New lesson", back: { dismiss() }, bandHeight: 60, backSize: 41, backLeading: 11, titleSize: 20, titleWeight: .semibold, gap: 12)
         }) {
             Loaded(load: { () async throws(APIError) in
-                (try await session.api.run(.providerSettings), try await session.api.run(.clientsList, ClientsListInput()), try await session.api.run(.courtsList))
+                (try await session.api.run(.getCoachSettings, NoInput()), try await session.api.allPages(.listClients, ClientsListInput()) as [Client], try await session.api.allPages(.listCourts, NoInput()) as [Court])
             }, reloadsOnDataChange: false) { data, _ in
                 SingleLessonForm(timezone: data.0.timezone, payHow: data.0.payHow, clients: data.1, courts: data.2, initialDate: initialDate, initialTime: initialTime)
             }
@@ -96,7 +96,7 @@ private struct SingleLessonForm: View {
             repeatWeekdays: repeatWeekly ? [weekday] : nil,
             repeatEveryWeeks: 1, endDate: nil,
             ageMin: ageLo, ageMax: ageHi)
-        input.playerId = !isGroup && !playerId.isEmpty ? playerId : nil
+        input.forPlayerId = !isGroup && !playerId.isEmpty ? playerId : nil
         if !isGroup, !invitePhone.isEmpty {
             guard !inviteName.trimmingCharacters(in: .whitespaces).isEmpty else { inviteNameMissing = true; return }
             inviteNameMissing = false
@@ -107,13 +107,13 @@ private struct SingleLessonForm: View {
         Task {
             defer { saving = false }
             do throws(APIError) {
-                let result: OfferingSaved = try await session.api.run(.offeringsCreate, input)
+                let result: OfferingSaved = try await session.api.run(.createOffering, input)
                 if isGroup, let sessionId = result.sessionId {
                     var failed: [String] = []
                     for pick in groupPlayers {
                         guard let pid = pick.playerId else { continue }
                         do throws(APIError) {
-                            _ = try await session.api.run(.bookingsAddPlayer, AddPlayerInput(sessionId: sessionId, playerId: pid, allFuture: false))
+                            _ = try await session.api.run(.addPlayerToSession, AddPlayerInput(sessionId: sessionId, playerId: pid, allFuture: false))
                         } catch {
                             failed.append(pick.name)
                         }
@@ -121,7 +121,7 @@ private struct SingleLessonForm: View {
                     let phoneChips = groupPlayers.filter(\.isPhoneInvite)
                     if !phoneChips.isEmpty {
                         do throws(APIError) {
-                            let sent = try await session.api.run(.invitesText, TextInvitesInput(people: phoneChips.map {
+                            let sent = try await session.api.run(.textInvites, TextInvitesInput(people: phoneChips.map {
                                 TextInvitesInput.Person(name: nil, phone: $0.key.replacingOccurrences(of: "phone:", with: ""))
                             }))
                             toasts.success(sent.message)

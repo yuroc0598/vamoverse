@@ -17,8 +17,8 @@ struct SessionAttendanceScreen: View {
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
-            Data(view: try await session.api.run(.sessionsGet, SessionIdInput(sessionId: sessionId)),
-                 roster: try await session.api.run(.sessionsRoster, SessionIdInput(sessionId: sessionId)))
+            Data(view: try await session.api.run(Call<SessionIdInput, SessionView>.getCoachSession, SessionIdInput(sessionId: sessionId)),
+                 roster: try await session.api.allPages(.getRoster, SessionIdInput(sessionId: sessionId)))
         }) { data, reload in
             attendanceBody(data, reload: reload)
         }
@@ -112,11 +112,7 @@ struct SessionAttendanceScreen: View {
     }
 
     private func save(_ data: Data, reload: @MainActor () async -> Void) async {
-        var writes: [(bookingId: String, outcome: String)] = []
-        for entry in data.roster where entry.actions?.attendance ?? false {
-            let wanted = present.contains(entry.bookingId) ? "attended" : "no_show"
-            if entry.status != wanted { writes.append((entry.bookingId, wanted)) }
-        }
+        let writes = SessionAttendancePlan.writes(roster: data.roster, present: present)
         guard !writes.isEmpty else { return }
         if !confirmingNoShow, writes.contains(where: { $0.outcome == "no_show" }) {
             confirmingNoShow = true
@@ -128,7 +124,7 @@ struct SessionAttendanceScreen: View {
         var failed = false
         for write in writes {
             let ok = await perform(session, toasts, { () async throws(APIError) in
-                try await session.api.run(.bookingsAttendance, AttendanceInput(bookingId: write.bookingId, outcome: write.outcome))
+                try await session.api.run(.setAttendance, AttendanceInput(bookingId: write.bookingId, outcome: write.outcome))
             }) != nil
             if !ok { failed = true; break }
         }

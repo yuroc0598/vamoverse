@@ -92,7 +92,7 @@ struct HowIGetPaidRows: View {
         savingCash = true
         cashOverride = on
         Task {
-            _ = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.payHowUpdateMethod, PayHowMethodInput(.cash(on))) })
+            _ = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.updatePayMethods, PayHowMethodInput(.cash(on))) })
             await store.refresh(session)
             cashOverride = nil
             savingCash = false
@@ -110,7 +110,7 @@ struct PayMethodEditScreen: View {
         EPPageScreen(title: nil, header: {
             EPPageHeader(title: PayHowMethodEdit.title(kind), back: { dismiss() })
         }) {
-            Loaded(load: { () async throws(APIError) in try await session.api.run(.payHowGet) }) { paid, _ in
+            Loaded(load: { () async throws(APIError) in try await session.api.run(.getPayMethods, NoInput()) }) { paid, _ in
                 PayMethodEditForm(kind: kind, payHow: paid.payHow, store: store)
             }
         }
@@ -191,7 +191,7 @@ private struct PayMethodEditForm: View {
         saving = true
         defer { saving = false }
         let input = PayHowMethodInput(PayHowMethodEdit.change(kind, text: text))
-        if let updated = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.payHowUpdateMethod, input) }) {
+        if let updated = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.updatePayMethods, input) }) {
             payHow = updated
             await store.refresh(session)
             toasts.success(PayHowMethodEdit.saved)
@@ -207,7 +207,7 @@ private struct PayMethodEditForm: View {
             return
         }
         let input = UploadQrInput(kind: kind.rawValue, contentType: "image/jpeg", data: base64)
-        if let updated = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.payHowUploadQr, input) }) {
+        if let updated = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.setPayQr, input) }) {
             payHow = updated
             await store.refresh(session)
             toasts.success(Labels.shared.payHow("qrSaved"))
@@ -216,7 +216,7 @@ private struct PayMethodEditForm: View {
 
     private func remove() async {
         let input = QrKindInput(kind: kind.rawValue)
-        if let updated = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.payHowRemoveQr, input) }) {
+        if let updated = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.removePayQr, input) }) {
             payHow = updated
             await store.refresh(session)
         }

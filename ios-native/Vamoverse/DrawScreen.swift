@@ -32,9 +32,9 @@ struct DrawScreen: View {
 
     private func load() async throws(APIError) -> State {
         do throws(APIError) {
-            return .draw(try await session.api.run(.drawsView, DrawInput(eventId: eventId, optionId: optionId)))
+            return .draw(try await session.api.run(.getDraw, DrawInput(eventId: eventId, optionId: optionId)))
         } catch where error.code == "not_found" {
-            return .noDraw(try await session.api.run(.eventsGet, EventIdInput(eventId: eventId)))
+            return .noDraw(try await session.api.run(.getHostedEvent, EventIdInput(eventId: eventId)))
         }
     }
 
@@ -65,12 +65,12 @@ struct DrawScreen: View {
                 Text(Labels.shared.draw("seedingRandom")).tag("random")
             }
             Button(hasRounds ? Labels.shared.draw("regenerate") : Labels.shared.draw("generate")) {
-                Task { await run(reload, "Draft draw made") { () async throws(APIError) in _ = try await session.api.run(.drawsGenerate, GenerateDrawInput(optionId: optionId, format: format, seeding: seeding)) } }
+                Task { await run(reload, "Draft draw made") { () async throws(APIError) in _ = try await session.api.run(.makeDraw, GenerateDrawInput(optionId: optionId, format: format, seeding: seeding)) } }
             }
             .accessibilityIdentifier("draw.generate")
             if status == "draft" && hasRounds {
                 Button(Labels.shared.draw("publish")) {
-                    Task { await run(reload, "Draw published; players were told") { () async throws(APIError) in _ = try await session.api.run(.drawsPublish, OptionIdInput(optionId: optionId)) } }
+                    Task { await run(reload, "Draw published; players were told") { () async throws(APIError) in _ = try await session.api.run(.publishDraw, OptionIdInput(optionId: optionId)) } }
                 }
                 .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("draw.publish")
@@ -209,7 +209,7 @@ private struct ScheduleMatchSheet: View {
     private func save() async {
         let label = court.trimmingCharacters(in: .whitespaces)
         if await perform(session, toasts, { () async throws(APIError) in
-            _ = try await session.api.run(.matchesSchedule, ScheduleMatchInput(matchId: match.id, startsAt: hasTime ? when : nil, courtLabel: label.isEmpty ? nil : label))
+            _ = try await session.api.run(.scheduleMatch, ScheduleMatchInput(matchId: match.id, startsAt: hasTime ? when : nil, courtLabel: label.isEmpty ? nil : label))
         }) != nil {
             toasts.success("Saved; both sides are told")
             done()
@@ -286,7 +286,7 @@ private struct ResultSheet: View {
     }
 
     private func clear() async {
-        if await perform(session, toasts, { () async throws(APIError) in _ = try await session.api.run(.matchesClearResult, MatchIdInput(matchId: match.id)) }) != nil {
+        if await perform(session, toasts, { () async throws(APIError) in _ = try await session.api.run(.clearMatchResult, MatchIdInput(matchId: match.id)) }) != nil {
             toasts.success("Result cleared")
             done()
         }
@@ -299,7 +299,7 @@ private struct ResultSheet: View {
         }
         let tiebreak = matchTiebreak ? Int(mtbA).flatMap { a in Int(mtbB).map { MatchView.Tiebreak(a: a, b: $0) } } : nil
         let input = MatchResultInput(matchId: match.id, outcome: outcome, winner: winner, sets: outcome == "walkover" ? nil : played, matchTiebreak: outcome == "walkover" ? nil : tiebreak)
-        if await perform(session, toasts, { () async throws(APIError) in _ = try await session.api.run(.matchesResult, input) }) != nil {
+        if await perform(session, toasts, { () async throws(APIError) in _ = try await session.api.run(.setMatchResult, input) }) != nil {
             toasts.success("Result saved")
             done()
         }

@@ -24,7 +24,6 @@ describe('report v3 evidence model', () => {
   it('sends wire reason values with 1..20 evidence ids', () => {
     expect(kit('DirectActions.swift')).toContain('public let evidenceMessageIds: [String]?')
     expect(kit('DirectActions.swift')).toContain('case .other: return "other"')
-    expect(kit('DirectActions.swift')).toContain('public let alreadyReported: Bool?')
     expect(inbox).toContain('reason: reportReason?.wireValue, evidenceMessageIds:')
     expect(inbox).toContain('Array(reportEvidence.prefix(20))')
   });
@@ -80,7 +79,7 @@ describe('report v3 settled states', () => {
 
 describe('report sent toast fires only on success', () => {
   it('toasts after the awaited messagesReport result, errors otherwise', () => {
-    const send = inbox.indexOf('session.api.run(.messagesReport');
+    const send = inbox.indexOf('session.api.run(.reportThread');
     const toast = inbox.indexOf('toasts.success(DirectActionCopy.done(dispatch.action))');
     expect(send).toBeGreaterThan(-1)
     expect(toast).toBeGreaterThan(send)

@@ -26,9 +26,9 @@ struct StudentScreen: View {
     var body: some View {
         Loaded(load: { () async throws(APIError) in
             let api = session.api
-            async let student = attempt { () async throws(APIError) in try await api.run(.clientsGet, PlayerIdInput(playerId: playerId)) }
-            async let settings = attempt { () async throws(APIError) in try await api.run(.providerSettings) }
-            async let progress = attempt { () async throws(APIError) in try await api.run(.progressGet, ProgressInput(playerId: playerId)) }
+            async let student = attempt { () async throws(APIError) in try await api.run(.getClient, PlayerIdInput(playerId: playerId)) }
+            async let settings = attempt { () async throws(APIError) in try await api.run(.getCoachSettings, NoInput()) }
+            async let progress = attempt { () async throws(APIError) in try await api.run(.getProgress, ProgressInput(playerId: playerId)) }
             let loaded = try await settings.get()
             return Data(student: try await student.get(), timeZone: loaded.timezone, settings: loaded, progress: try? await progress.get())
         }) { data, reload in
@@ -256,8 +256,8 @@ struct StudentScreen: View {
 
     private func markPaid(bookingId id: String, _ method: PayMethod, _ reload: @MainActor () async -> Void) async {
         let api = session.api
-        if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.bookingsMarkPaid, MarkPaidInput(bookingId: id, method: method)) }) {
-            toasts.markedPaid(result, session: session) { () async throws(APIError) in try await api.run(.bookingsUnmarkPaid, BookingInput(bookingId: id)) }
+        if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.markBookingPaid, BookingMarkPaidInput(bookingId: id, method: method)) }) {
+            toasts.markedPaid(result, session: session) { () async throws(APIError) in try await api.run(.undoMarkBookingPaid, BookingInput(bookingId: id)) }
         }
         await reload()
     }
@@ -272,19 +272,19 @@ struct StudentScreen: View {
 
     private func markPaid(_ row: ClientDetail.NotPaid.Row, _ method: PayMethod, _ reload: @MainActor () async -> Void) async {        let api = session.api
         if let id = row.bookingId {
-            if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.bookingsMarkPaid, MarkPaidInput(bookingId: id, method: method)) }) {
-                toasts.markedPaid(result, session: session) { () async throws(APIError) in try await api.run(.bookingsUnmarkPaid, BookingInput(bookingId: id)) }
+            if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.markBookingPaid, BookingMarkPaidInput(bookingId: id, method: method)) }) {
+                toasts.markedPaid(result, session: session) { () async throws(APIError) in try await api.run(.undoMarkBookingPaid, BookingInput(bookingId: id)) }
             }
         } else if let id = row.registrationId {
-            if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.eventsMarkPaid, MarkPaidInput(registrationId: id, method: method)) }) {
-                toasts.markedPaid(result, session: session) { () async throws(APIError) in try await api.run(.eventsUnmarkPaid, RegistrationIdInput(registrationId: id)) }
+            if let result: MarkPaidResult = await perform(session, toasts, { () async throws(APIError) in try await api.run(.markRegistrationPaid, MarkPaidInput(registrationId: id, method: method)) }) {
+                toasts.markedPaid(result, session: session) { () async throws(APIError) in try await api.run(.undoMarkRegistrationPaid, RegistrationIdInput(registrationId: id)) }
             }
         }
         await reload()
     }
 
     private func message(_ playerId: String) async {
-        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesStart, StartThreadInput(playerId: playerId)) }) {
+        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.startThread, StartThreadInput(playerId: playerId)) }) {
             navigator.open(.conversation(id: started.threadId), isProvider: true)
         }
     }
@@ -388,7 +388,7 @@ private struct StudentNotesEditor: View {
     }
 
     private func save() async {
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.clientsUpdate, ClientNotesInput(playerId: playerId, notes: draft.isEmpty ? nil : draft)) }) != nil {
+        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.updateClient, ClientNotesInput(playerId: playerId, note: draft.isEmpty ? nil : draft)) }) != nil {
             toasts.success("Notes saved")
             editing = false
             await reload()

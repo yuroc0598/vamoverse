@@ -44,10 +44,6 @@ public struct PrivacyFindBySetInput: Encodable, Sendable {
     }
 }
 
-extension Command where Input == NoInput, Output == PrivacyFindBy {
-    public static var mePrivacyGet: Self { .init("me.privacy.get") }
-}
+extension Call where Input == NoInput, Output == PrivacyFindBy { public static var getPrivacy: Self { .init(.getPrivacy) } }
 
-extension Command where Input == PrivacyFindBySetInput, Output == PrivacyFindBy {
-    public static var mePrivacySet: Self { .init("me.privacy.set") }
-}
+extension Call where Input == PrivacyFindBySetInput, Output == PrivacyFindBy { public static var updatePrivacy: Self { .init(.updatePrivacy) } }

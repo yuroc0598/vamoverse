@@ -48,7 +48,7 @@ final class CapabilitiesStore {
             return
         }
         do {
-            let fetched = try await api.run(.appCapabilities)
+            let fetched = try await api.run(.getCapabilities, NoInput())
             current = fetched
             if let data = try? JSONEncoder().encode(fetched) {
                 UserDefaults.standard.set(data, forKey: cacheKey)

@@ -66,7 +66,7 @@ struct EventScreen: View {
     @Environment(\.visitorSignUp) private var visitorSignUp
 
     var body: some View {
-        Loaded(load: { () async throws(APIError) in try await session.api.run(.eventsView, EventIdInput(eventId: eventId, partner: partnerCode)) }) { page, reload in
+        Loaded(load: { () async throws(APIError) in try await session.api.run(.getEvent, EventIdInput(eventId: eventId, partner: partnerCode)) }) { page, reload in
             let e = page.event
             List {
                 Section {
@@ -229,6 +229,20 @@ struct EventScreen: View {
     }
 }
 
+private func listAllHostedEvents(_ api: APIClient, scope: String, kind: String?) async throws(APIError) -> HostingList {
+    var events: [EventCard] = []
+    var invites: [EventCard] = []
+    var first = true
+    var cursor: String? = nil
+    repeat {
+        let page: HostingList = try await api.run(.listHostedEvents, HostingInput(scope: scope, kind: kind, cursor: cursor))
+        events += page.items
+        if first { invites = page.invites; first = false }
+        cursor = page.nextCursor
+    } while cursor != nil
+    return HostingList(items: events, invites: invites)
+}
+
 struct HostingScreen: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
@@ -242,7 +256,7 @@ struct HostingScreen: View {
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
-            Data(list: try await session.api.run(.eventsHosting, HostingInput(scope: scope, kind: kind)), defaults: try await session.api.run(.eventsNewDefaults))
+            Data(list: try await listAllHostedEvents(session.api, scope: scope, kind: kind), defaults: try await session.api.run(.getEventDefaults, NoInput()))
         }) { data, reload in
             List {
                 Section {
@@ -274,8 +288,8 @@ struct HostingScreen: View {
                         Text("Past").tag("past")
                     }
                     .pickerStyle(.segmented)
-                    if data.list.events.isEmpty { Text("Nothing here yet").font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
-                    ForEach(data.list.events) { event in
+                    if data.list.items.isEmpty { Text("Nothing here yet").font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
+                    ForEach(data.list.items) { event in
                         NavigationLink(value: AppLink.manageEvent(id: event.id)) { EventRow(event: event) }
                     }
                 }
@@ -303,7 +317,7 @@ struct HostingScreen: View {
     }
 
     private func respond(_ eventId: String, _ accept: Bool, _ reload: @escaping @MainActor () async -> Void) async {
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsRespondHost, RespondHostInput(eventId: eventId, accept: accept)) }) != nil {
+        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.answerHostInvite, RespondHostInput(eventId: eventId, accept: accept)) }) != nil {
             toasts.success(accept ? "You’re a co-host" : "Invitation declined")
             await reload()
         }
@@ -316,8 +330,8 @@ struct EventManageScreen: View {
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
-            EventManageData(detail: try await session.api.run(.eventsGet, EventIdInput(eventId: eventId)),
-                            rows: (try? await session.api.run(.eventsRegistrations, RegistrationsInput(eventId: eventId))) ?? [])
+            EventManageData(detail: try await session.api.run(.getHostedEvent, EventIdInput(eventId: eventId)),
+                            rows: (try? await session.api.allPages(.listEventRegistrations, RegistrationsInput(eventId: eventId))) ?? [])
         }) { data, reload in
             EventManageContent(detail: data.detail, rows: data.rows, reload: reload)
                 .navigationTitle(data.detail.event.title)
@@ -464,7 +478,7 @@ private struct EventManageContent: View {
         defer { reminding = false }
         for row in livePlayers where row.owedCents > 0 && row.actions.remind {
             if await perform(session, toasts, { () async throws(APIError) in
-                try await session.api.run(.moneyRemind, RemindInput(registrationId: row.registrationId))
+                try await session.api.run(.remindToPay, RemindInput(registrationId: row.registrationId))
             }) != nil { sent += 1 }
         }
         if sent > 0 {
@@ -564,7 +578,7 @@ private struct EventManageContent: View {
                 }
                 .buttonStyle(.borderless)
                 if can.canPublish {
-                    Button("Publish") { Task { await run("Published") { () async throws(APIError) in _ = try await session.api.run(.eventsPublish, EventIdInput(eventId: e.id)) } } }
+                    Button("Publish") { Task { await run("Published") { () async throws(APIError) in _ = try await session.api.run(.publishEvent, EventIdInput(eventId: e.id)) } } }
                         .buttonStyle(.borderedProminent).accessibilityIdentifier("event.publish")
                 }
                 if can.canEditEvent {
@@ -755,7 +769,7 @@ private struct EventManageContent: View {
 
     private func respond(_ accept: Bool) async {
         await run(accept ? "You’re a co-host" : "Invitation declined") { () async throws(APIError) in
-            _ = try await session.api.run(.eventsRespondHost, RespondHostInput(eventId: e.id, accept: accept))
+            _ = try await session.api.run(.answerHostInvite, RespondHostInput(eventId: e.id, accept: accept))
         }
     }
 
@@ -768,7 +782,7 @@ private struct EventManageContent: View {
             try? await Task.sleep(nanoseconds: 250_000_000)
             guard ticket == inviteTicket else { return }
             do throws(APIError) {
-                let result: PlayersSearchResult = try await session.api.run(.playersSearch, PlayersSearchInput(query: String(q.prefix(80)), role: "coach"))
+                let result: PlayersSearchResult = try await session.api.run(.searchPeople, PlayersSearchInput(query: String(q.prefix(80)), role: "coach"))
                 guard ticket == inviteTicket else { return }
                 inviteResults = result.results
             } catch {
@@ -778,31 +792,31 @@ private struct EventManageContent: View {
     }
 
     private func inviteHost(userId: String) async {
-        await run("Invite sent") { () async throws(APIError) in _ = try await session.api.run(.eventsInviteHost, InviteHostInput(eventId: e.id, userId: userId)) }
+        await run("Invite sent") { () async throws(APIError) in _ = try await session.api.run(.inviteHost, InviteHostInput(eventId: e.id, userId: userId)) }
         inviteQuery = ""
         inviteResults = []
     }
 
     private func invitePhone(_ phone: String) async {
-        await run("Invite sent") { () async throws(APIError) in _ = try await session.api.run(.eventsInviteHost, InviteHostInput(eventId: e.id, phone: phone)) }
+        await run("Invite sent") { () async throws(APIError) in _ = try await session.api.run(.inviteHost, InviteHostInput(eventId: e.id, phone: phone)) }
         inviteQuery = ""
         inviteResults = []
     }
 
     private func allow(_ host: EventHostView) async {
-        await run("Approved") { () async throws(APIError) in _ = try await session.api.run(.eventsAllowHost, AllowHostInput(eventId: e.id, hostId: host.hostId)) }
+        await run("Approved") { () async throws(APIError) in _ = try await session.api.run(.allowHost, AllowHostInput(eventId: e.id, hostId: host.hostId)) }
     }
 
     private func deny(_ host: EventHostView) async {
-        await run(nil) { () async throws(APIError) in _ = try await session.api.run(.eventsDenyHost, DenyHostInput(eventId: e.id, hostId: host.hostId)) }
+        await run(nil) { () async throws(APIError) in _ = try await session.api.run(.denyHost, DenyHostInput(eventId: e.id, hostId: host.hostId)) }
     }
 
     private func removeHost(_ host: EventHostView) async {
-        await run("Removed") { () async throws(APIError) in _ = try await session.api.run(.eventsRemoveHost, RemoveHostInput(eventId: e.id, hostId: host.hostId)) }
+        await run("Removed") { () async throws(APIError) in _ = try await session.api.run(.removeHost, RemoveHostInput(eventId: e.id, hostId: host.hostId)) }
     }
 
     private func saveWaiver() async {
-        if await run("Waiver saved as a new version", { () async throws(APIError) in _ = try await session.api.run(.eventsSetWaiver, SetWaiverInput(eventId: e.id, body: waiver)) }) {
+        if await run("Waiver saved as a new version", { () async throws(APIError) in _ = try await session.api.run(.setWaiver, SetWaiverInput(eventId: e.id, body: waiver)) }) {
             editingWaiver = false
         }
     }
@@ -810,7 +824,7 @@ private struct EventManageContent: View {
     private func previewDay(_ day: EventDayView) async {
         busy = true
         defer { busy = false }
-        if let result = await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.eventsCancelDayPreview, EventDayInput(eventId: e.id, dayId: day.id)) }) {
+        if let result = await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.previewCancelEventDay, EventDayInput(eventId: e.id, dayId: day.id)) }) {
             preview = result.summary
             reason = ""
             cancellingDay = day
@@ -820,7 +834,7 @@ private struct EventManageContent: View {
     private func previewEvent() async {
         busy = true
         defer { busy = false }
-        if let result = await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.eventsCancelPreview, EventIdInput(eventId: e.id)) }) {
+        if let result = await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.previewCancelEvent, EventIdInput(eventId: e.id)) }) {
             preview = result.summary
             reason = ""
             confirmCancel = true
@@ -831,7 +845,7 @@ private struct EventManageContent: View {
         busy = true
         defer { busy = false }
         let note = reason.trimmingCharacters(in: .whitespaces)
-        if let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsCancelDay, EventDayInput(eventId: e.id, dayId: day.id, reason: note.isEmpty ? nil : note)) }) {
+        if let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.cancelEventDay, EventDayInput(eventId: e.id, dayId: day.id, reason: note.isEmpty ? nil : note)) }) {
             toasts.success(result.summary)
             await reload()
         }
@@ -841,7 +855,7 @@ private struct EventManageContent: View {
         busy = true
         defer { busy = false }
         let note = reason.trimmingCharacters(in: .whitespaces)
-        if let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsCancel, CancelEventInput(eventId: e.id, reason: note.isEmpty ? nil : note)) }) {
+        if let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.cancelEvent, CancelEventInput(eventId: e.id, reason: note.isEmpty ? nil : note)) }) {
             toasts.success(result.summary)
             await reload()
         }
@@ -850,7 +864,7 @@ private struct EventManageContent: View {
     private func delete() async {
         busy = true
         defer { busy = false }
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsDelete, EventIdInput(eventId: e.id)) }) != nil {
+        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.deleteEvent, EventIdInput(eventId: e.id)) }) != nil {
             toasts.success("Deleted")
             navigator.open(.hosting(), isProvider: session.account?.isProvider ?? false)
         }
@@ -859,14 +873,14 @@ private struct EventManageContent: View {
     private func leave() async {
         busy = true
         defer { busy = false }
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsLeave, EventIdInput(eventId: e.id)) }) != nil {
+        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.leaveEvent, EventIdInput(eventId: e.id)) }) != nil {
             toasts.success("You left this \(Labels.shared.eventNoun(e.kind))")
             navigator.open(.hosting(), isProvider: session.account?.isProvider ?? false)
         }
     }
 
     private func messageEveryone() async {
-        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesStart, StartThreadInput(eventId: e.id)) }) {
+        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.startThread, StartThreadInput(eventId: e.id)) }) {
             navigator.open(.conversation(id: started.threadId), isProvider: session.account?.isProvider ?? false)
         }
     }

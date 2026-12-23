@@ -1,58 +1,56 @@
 {
-  "data": {
-    "userId": "usr_ca4f02c263ed467cb909978f8d24e695",
-    "email": "alex@demo.vamoverse.app",
-    "phone": "+14155550101",
-    "displayName": "Alex Rivera",
-    "username": "alexrivera",
-    "isAdmin": false,
-    "adultConfirmed": true,
-    "onboarded": true,
-    "playerId": "ply_c31fe51975d94713b7d41dc987825513",
-    "providerId": "pro_25d13acff3094a4692ed7ec575f59c92",
-    "phoneVerified": true,
-    "next": "done",
-    "hasPassword": true,
-    "needsRatingOrTier": false,
-    "canSkipLevel": true,
-    "phoneText": "(415) 555-0101",
-    "tabs": [
-      {
-        "key": "calendar",
-        "label": "Calendar",
-        "path": "/calendar",
-        "badge": 4
-      },
-      {
-        "key": "chat",
-        "label": "Chat",
-        "path": "/messages",
-        "badge": null
-      },
-      {
-        "key": "find",
-        "label": "Find",
-        "path": "/find",
-        "badge": null
-      },
-      {
-        "key": "me",
-        "label": "Me",
-        "path": "/me",
-        "badge": null
-      }
-    ],
-    "add": [
-      {
-        "key": "lesson",
-        "label": "Lesson",
-        "path": "/offerings/new"
-      },
-      {
-        "key": "camp",
-        "label": "Camp",
-        "path": "/events/new"
-      }
-    ]
-  }
+  "userId": "usr_ca4f02c263ed467cb909978f8d24e695",
+  "email": "alex@demo.vamoverse.app",
+  "phone": "+14155550101",
+  "displayName": "Alex Rivera",
+  "username": "alexrivera",
+  "isAdmin": false,
+  "adultConfirmed": true,
+  "onboarded": true,
+  "playerId": "ply_c31fe51975d94713b7d41dc987825513",
+  "providerId": "pro_25d13acff3094a4692ed7ec575f59c92",
+  "phoneVerified": true,
+  "next": "done",
+  "hasPassword": true,
+  "needsRatingOrTier": false,
+  "canSkipLevel": true,
+  "phoneText": "(415) 555-0101",
+  "tabs": [
+    {
+      "key": "calendar",
+      "label": "Calendar",
+      "path": "/calendar",
+      "badge": 4
+    },
+    {
+      "key": "chat",
+      "label": "Chat",
+      "path": "/messages",
+      "badge": null
+    },
+    {
+      "key": "find",
+      "label": "Find",
+      "path": "/find",
+      "badge": null
+    },
+    {
+      "key": "me",
+      "label": "Me",
+      "path": "/me",
+      "badge": null
+    }
+  ],
+  "add": [
+    {
+      "key": "lesson",
+      "label": "Lesson",
+      "path": "/offerings/new"
+    },
+    {
+      "key": "camp",
+      "label": "Camp",
+      "path": "/events/new"
+    }
+  ]
 }

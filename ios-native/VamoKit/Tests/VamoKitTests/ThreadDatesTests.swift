@@ -62,15 +62,14 @@ struct ThreadDatesTests {
     @Test func theHideRestoreAndDatesResponsesTolerateEmptyPayloads() throws {
         #expect(try decode(HideThreadDateResult.self, #"{"hidden":true}"#).hidden)
         #expect(try decode(HideThreadDateResult.self, #"{}"#).hidden == false)
-        #expect(try decode(RestoreThreadDateResult.self, #"{"restored":true}"#).restored)
         #expect(try decode(ThreadDatesResult.self, #"{"dates":[]}"#).dates.isEmpty)
         #expect(ThreadDateInput(threadId: "t", date: "2026-12-05").date == "2026-12-05")
     }
 
     @Test func theNewCommandsHitTheFrozenRoutes() {
-        #expect(Command<ThreadIdInput, ThreadDatesResult>.messagesThreadDates.name == "messages.threadDates")
-        #expect(Command<ThreadDateInput, HideThreadDateResult>.messagesHideThreadDate.name == "messages.hideThreadDate")
-        #expect(Command<ThreadDateInput, RestoreThreadDateResult>.messagesRestoreThreadDate.name == "messages.restoreThreadDate")
+        #expect(Call<ThreadIdInput, ThreadDatesResult>.listThreadDates.operation.name == "listThreadDates")
+        #expect(Call<ThreadDateInput, Ignored>.hideThreadDate.operation.name == "hideThreadDate")
+        #expect(Call<ThreadDateInput, Ignored>.restoreThreadDate.operation.name == "restoreThreadDate")
     }
 
     @Test func thePinStepperStopsAtBothEnds() {

@@ -63,7 +63,7 @@ describe('court picker everywhere (#court-picker)', () => {
       '"No courts nearby."',
       'item.identifier?.rawValue',
       'latitude: picked.latitude, longitude: picked.longitude, placeId: picked.placeId',
-      'session.api.run(.courtsSave, input)',
+      'session.api.run(.addCourt, input)',
       '"Added to your home courts."',
       'NSLocationWhenInUseUsageDescription',
     ]) expect(picker, token).toContain(token)
@@ -86,7 +86,7 @@ describe('court picker everywhere (#court-picker)', () => {
       'public let placeId: String?',
       'latitude: Double? = nil, longitude: Double? = nil, placeId: String? = nil',
     ]) expect(models + commands, token).toContain(token)
-    expect(commands).toContain('Output == Court { public static var courtsSave')
+    expect(commands).toContain('Output == Court { public static var addCourt')
   })
 
   it('is the only court control on every form it covers', () => {

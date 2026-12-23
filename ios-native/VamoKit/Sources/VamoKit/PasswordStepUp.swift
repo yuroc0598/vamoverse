@@ -56,10 +56,10 @@ public struct PasswordChanged: Decodable, Sendable, Equatable {
     }
 }
 
-extension Command where Input == PasswordProofInput, Output == PasswordProof { public static var accountPasswordProof: Self { .init("account.passwordProof") } }
-extension Command where Input == NoInput, Output == PasswordCodeSent { public static var accountPasswordCodeSend: Self { .init("account.passwordCodeSend") } }
-extension Command where Input == PasswordCodeVerifyInput, Output == PasswordProof { public static var accountPasswordCodeVerify: Self { .init("account.passwordCodeVerify") } }
-extension Command where Input == PasswordChangeInput, Output == PasswordChanged { public static var accountChangePassword: Self { .init("account.changePassword") } }
+extension Call where Input == PasswordProofInput, Output == PasswordProof { public static var provePassword: Self { .init(.provePassword) } }
+extension Call where Input == NoInput, Output == PasswordCodeSent { public static var sendPasswordCode: Self { .init(.sendPasswordCode) } }
+extension Call where Input == PasswordCodeVerifyInput, Output == PasswordProof { public static var verifyPasswordCode: Self { .init(.verifyPasswordCode) } }
+extension Call where Input == PasswordChangeInput, Output == PasswordChanged { public static var changePassword: Self { .init(.changePassword) } }
 
 public enum PasswordStepUpStep: Sendable, Equatable { case verify, code, newPassword }
 
@@ -127,7 +127,10 @@ public enum PasswordStepUp {
     public static func failure(of error: APIError) -> Failure {
         if error.isSuperseded { return .superseded }
         if error.status == 401 { return .unauthorized }
-        guard let reason = error.reason, let row = rows[reason], row.status == error.status, row.code == error.code else { return .unknown }
+        guard let reason = error.reason, let row = rows[reason] else { return .unknown }
+        let status = error.isInvalidInput ? 400 : error.status
+        let code = error.isInvalidInput ? "bad_request" : error.code
+        guard row.status == status, row.code == code else { return .unknown }
         switch reason {
         case "wrong_password": return .wrongPassword(attemptsLeft: ChangeMobile.count(error, "attemptsLeft"))
         case "current_password_required": return .currentPasswordRequired
@@ -343,7 +346,7 @@ public final class PasswordStepUpEngine {
         guard canVerifyPassword else { return nil }
         let id = begin()
         let result: Result<PasswordProof, APIError>
-        do throws(APIError) { result = .success(try await api.runBound(.accountPasswordProof, PasswordProofInput(currentPassword: currentPassword), stillCurrent: current(id))) } catch { result = .failure(error) }
+        do throws(APIError) { result = .success(try await api.run(.provePassword, PasswordProofInput(currentPassword: currentPassword), stillCurrent: current(id))) } catch { result = .failure(error) }
         switch result {
         case .success(let granted):
             guard settle(id) else { return nil }
@@ -370,7 +373,7 @@ public final class PasswordStepUpEngine {
         guard canSendCode else { return nil }
         let id = begin()
         let result: Result<PasswordCodeSent, APIError>
-        do throws(APIError) { result = .success(try await api.runBound(.accountPasswordCodeSend, NoInput(), stillCurrent: current(id))) } catch { result = .failure(error) }
+        do throws(APIError) { result = .success(try await api.run(.sendPasswordCode, NoInput(), stillCurrent: current(id))) } catch { result = .failure(error) }
         switch result {
         case .success(let issued):
             guard settle(id) else { return nil }
@@ -392,7 +395,7 @@ public final class PasswordStepUpEngine {
         let id = begin()
         let entered = code
         let result: Result<PasswordProof, APIError>
-        do throws(APIError) { result = .success(try await api.runBound(.accountPasswordCodeVerify, PasswordCodeVerifyInput(code: entered), stillCurrent: current(id))) } catch { result = .failure(error) }
+        do throws(APIError) { result = .success(try await api.run(.verifyPasswordCode, PasswordCodeVerifyInput(code: entered), stillCurrent: current(id))) } catch { result = .failure(error) }
         switch result {
         case .success(let granted):
             guard settle(id) else { return nil }
@@ -426,7 +429,7 @@ public final class PasswordStepUpEngine {
         let id = begin()
         let password = newPassword
         let result: Result<PasswordChanged, APIError>
-        do throws(APIError) { result = .success(try await api.runBound(.accountChangePassword, PasswordChangeInput(proof: held.proof, password: password), stillCurrent: ticket(id))) } catch { result = .failure(error) }
+        do throws(APIError) { result = .success(try await api.run(.changePassword, PasswordChangeInput(proof: held.proof, password: password), stillCurrent: ticket(id))) } catch { result = .failure(error) }
         switch result {
         case .success(let done):
             guard settle(id, allowingViewerDrift: true) else { return nil }

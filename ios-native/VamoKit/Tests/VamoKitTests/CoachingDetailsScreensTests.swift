@@ -37,7 +37,7 @@ struct CoachingDetailsScreensTests {
         #expect(screen.contains("identifier: \"coaching.quiet.from\", labelWeight: .regular, compact: true)"))
         #expect(screen.contains("identifier: \"coaching.quiet.to\", labelWeight: .regular, compact: true)"))
         #expect(screen.contains("Text(\"Updated.\").accessibilityIdentifier(\"coaching.quiet.updated\")"))
-        #expect(screen.contains("session.api.run(.notificationsSetPreferences, patch)"))
+        #expect(screen.contains("session.api.run(.updateNotificationPreferences, patch)"))
     }
 
     @Test(.enabled(if: !CoachingDetailsScreensTests.source("MeScreen.swift").isEmpty)) func theSettingsRootUsesTheFifteenBandAndRendersDetails() {

@@ -147,8 +147,7 @@ struct GroupRecordsTests {
 
     @Test func anAnchoredWindowDecodesTheRecordedGroupMessageAndFindsItsAnchorIndex() throws {
         let fixture = try #require(FixtureTests.fixtures.first { $0.file == "messages.read.coach.group.json" })
-        let root = try #require(try JSONSerialization.jsonObject(with: fixture.data) as? [String: Any])
-        let data = try #require(root["data"] as? [String: Any])
+        let data = try #require(try JSONSerialization.jsonObject(with: fixture.data) as? [String: Any])
         let messages = try #require(data["messages"] as? [[String: Any]])
         let id = try #require(messages[0]["id"] as? String)
         let window = try Self.decode(AnchoredWindow.self, ["anchorId": id, "messages": messages, "hasOlder": true, "hasNewer": false])
@@ -177,13 +176,13 @@ struct GroupRecordsTests {
     }
 
     @Test func theCommandsUseTheContractedNames() {
-        #expect(Command<ThreadIdInput, GroupDetails>.messagesGroupDetails.name == "messages.groupDetails")
-        #expect(Command<AnnounceInput, PinChange>.messagesAnnounce.name == "messages.announce")
-        #expect(Command<PinInput, PinChange>.messagesPin.name == "messages.pin")
-        #expect(Command<UnpinInput, PinChange>.messagesUnpin.name == "messages.unpin")
-        #expect(Command<GroupPinsInput, GroupRecordPage<PinRecord>>.messagesGroupPins.name == "messages.groupRecords")
-        #expect(Command<GroupAnnouncementsInput, GroupRecordPage<AnnouncementRecord>>.messagesGroupAnnouncements.name == "messages.groupRecords")
-        #expect(Command<ReadAroundInput, AnchoredWindow>.messagesReadAround.name == "messages.readAround")
+        #expect(Call<ThreadIdInput, GroupDetails>.getThreadDetails.operation.name == "getThreadDetails")
+        #expect(Call<AnnounceInput, PinChange>.announce.operation.name == "announce")
+        #expect(Call<PinInput, PinChange>.pinMessage.operation.name == "pinMessage")
+        #expect(Call<UnpinInput, PinChange>.unpinMessage.operation.name == "unpinMessage")
+        #expect(Call<GroupPinsInput, GroupRecordPage<PinRecord>>.listThreadRecords.operation.name == "listThreadRecords")
+        #expect(Call<GroupAnnouncementsInput, GroupRecordPage<AnnouncementRecord>>.listThreadRecords.operation.name == "listThreadRecords")
+        #expect(Call<ReadAroundInput, AnchoredWindow>.listMessagesAround.operation.name == "listMessagesAround")
     }
 
     @Test func aJumpExistsOnlyWhenTheServerReturnedANonBlankMessageId() {

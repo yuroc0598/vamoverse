@@ -1,123 +1,121 @@
 {
-  "data": {
-    "groups": [
-      {
-        "key": "you",
-        "title": "You",
-        "rows": [
-          {
-            "key": "profile",
-            "title": "Dave Kim",
-            "detail": "Add your rating",
-            "path": "/settings/account#profile",
-            "action": null
-          }
-        ]
-      },
-      {
-        "key": "family",
-        "title": "Family",
-        "rows": [
-          {
-            "key": "kid:ply_7a34335603494baf88ec0dd82504a5a4",
-            "title": "Leo Kim",
-            "detail": "Green ball",
-            "path": "/settings/family#ply_7a34335603494baf88ec0dd82504a5a4",
-            "action": null,
-            "photoUrl": null
-          },
-          {
-            "key": "kid:ply_ce602067663c4f27842dd8065154dd2d",
-            "title": "Mia Kim",
-            "detail": "Orange ball",
-            "path": "/settings/family#ply_ce602067663c4f27842dd8065154dd2d",
-            "action": null,
-            "photoUrl": null
-          },
-          {
-            "key": "kid:ply_f811c8cf3c854805a3c968a24d511520",
-            "title": "Noah Kim",
-            "detail": "Add Noah’s rating",
-            "path": "/settings/family#ply_f811c8cf3c854805a3c968a24d511520",
-            "action": null,
-            "photoUrl": null
-          },
-          {
-            "key": "addChild",
-            "title": "Add my child",
-            "detail": null,
-            "path": "/settings/family#add",
-            "action": null
-          }
-        ]
-      },
-      {
-        "key": "money",
-        "title": "Money",
-        "rows": [
-          {
-            "key": "money",
-            "title": "Money",
-            "detail": "To pay $475",
-            "path": "/money",
-            "action": null
-          }
-        ]
-      },
-      {
-        "key": "coaching",
-        "title": "Coaching",
-        "rows": [
-          {
-            "key": "start",
-            "title": "Start coaching",
-            "detail": null,
-            "path": "/settings/business?welcome=1",
-            "action": null
-          }
-        ]
-      },
-      {
-        "key": "settings",
-        "title": "Settings",
-        "rows": [
-          {
-            "key": "notifications",
-            "title": "Notifications",
-            "detail": null,
-            "path": "/settings/account#notifications",
-            "action": null
-          },
-          {
-            "key": "calendarSync",
-            "title": "Calendar sync",
-            "detail": null,
-            "path": "/settings/calendar",
-            "action": null
-          },
-          {
-            "key": "account",
-            "title": "Account",
-            "detail": null,
-            "path": "/settings/account#account",
-            "action": null
-          },
-          {
-            "key": "signOut",
-            "title": "Sign out",
-            "detail": null,
-            "path": null,
-            "action": "signOut"
-          },
-          {
-            "key": "delete",
-            "title": "Delete account",
-            "detail": null,
-            "path": "/settings/account#delete",
-            "action": null
-          }
-        ]
-      }
-    ]
-  }
+  "groups": [
+    {
+      "key": "you",
+      "title": "You",
+      "rows": [
+        {
+          "key": "profile",
+          "title": "Dave Kim",
+          "detail": "Add your rating",
+          "path": "/settings/account#profile",
+          "action": null
+        }
+      ]
+    },
+    {
+      "key": "family",
+      "title": "Family",
+      "rows": [
+        {
+          "key": "kid:ply_7a34335603494baf88ec0dd82504a5a4",
+          "title": "Leo Kim",
+          "detail": "Green ball",
+          "path": "/settings/family#ply_7a34335603494baf88ec0dd82504a5a4",
+          "action": null,
+          "photoUrl": null
+        },
+        {
+          "key": "kid:ply_ce602067663c4f27842dd8065154dd2d",
+          "title": "Mia Kim",
+          "detail": "Orange ball",
+          "path": "/settings/family#ply_ce602067663c4f27842dd8065154dd2d",
+          "action": null,
+          "photoUrl": null
+        },
+        {
+          "key": "kid:ply_f811c8cf3c854805a3c968a24d511520",
+          "title": "Noah Kim",
+          "detail": "Add Noah’s rating",
+          "path": "/settings/family#ply_f811c8cf3c854805a3c968a24d511520",
+          "action": null,
+          "photoUrl": null
+        },
+        {
+          "key": "addChild",
+          "title": "Add my child",
+          "detail": null,
+          "path": "/settings/family#add",
+          "action": null
+        }
+      ]
+    },
+    {
+      "key": "money",
+      "title": "Money",
+      "rows": [
+        {
+          "key": "money",
+          "title": "Money",
+          "detail": "To pay $475",
+          "path": "/money",
+          "action": null
+        }
+      ]
+    },
+    {
+      "key": "coaching",
+      "title": "Coaching",
+      "rows": [
+        {
+          "key": "start",
+          "title": "Start coaching",
+          "detail": null,
+          "path": "/settings/business?welcome=1",
+          "action": null
+        }
+      ]
+    },
+    {
+      "key": "settings",
+      "title": "Settings",
+      "rows": [
+        {
+          "key": "notifications",
+          "title": "Notifications",
+          "detail": null,
+          "path": "/settings/account#notifications",
+          "action": null
+        },
+        {
+          "key": "calendarSync",
+          "title": "Calendar sync",
+          "detail": null,
+          "path": "/settings/calendar",
+          "action": null
+        },
+        {
+          "key": "account",
+          "title": "Account",
+          "detail": null,
+          "path": "/settings/account#account",
+          "action": null
+        },
+        {
+          "key": "signOut",
+          "title": "Sign out",
+          "detail": null,
+          "path": null,
+          "action": "signOut"
+        },
+        {
+          "key": "delete",
+          "title": "Delete account",
+          "detail": null,
+          "path": "/settings/account#delete",
+          "action": null
+        }
+      ]
+    }
+  ]
 }

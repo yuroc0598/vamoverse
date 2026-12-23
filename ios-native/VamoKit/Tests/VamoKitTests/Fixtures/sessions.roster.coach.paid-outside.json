@@ -1,65 +1,63 @@
-{
-  "data": [
-    {
-      "bookingId": "bkg_b0c6226eed224eb79764a1fe9a702d11",
-      "playerId": "ply_7a34335603494baf88ec0dd82504a5a4",
-      "playerName": "Leo Kim",
-      "junior": true,
-      "tier": "green_ball",
-      "contactName": "Dave Kim",
-      "photoUrl": null,
-      "status": "confirmed",
-      "payMethod": "cash",
-      "paymentStatus": "paid_external",
-      "priceCents": 3500,
-      "waitlistedAt": null,
-      "lastRemindedAt": "2026-12-02T21:30:04.830Z",
-      "ratings": [],
-      "markPaidConfirm": null,
-      "paymentText": "Paid · Cash",
-      "markPaidLabel": "Mark paid",
-      "whoText": "Leo Kim · parent Dave Kim",
-      "noShowConfirm": "Mark Leo Kim as a no-show? Per your policy you keep the full $35, and Dave will be told.",
-      "removeConfirm": "Remove Leo Kim? You’ll need to send Dave $35 back in cash. Dave Kim will be told.",
-      "paidFix": {
-        "target": {
-          "bookingId": "bkg_b0c6226eed224eb79764a1fe9a702d11"
-        },
-        "methods": [
-          "venmo",
-          "zelle",
-          "cash"
-        ],
-        "current": "cash",
-        "changeLabel": "Change how they paid",
-        "notPaidLabel": "Mark not paid",
-        "notPaidConfirm": "Mark Leo Kim’s Junior Development (10–14) on Sun, Nov 29 as not paid? Dave Kim isn’t told now; the usual payment reminders will go out."
+[
+  {
+    "bookingId": "bkg_b0c6226eed224eb79764a1fe9a702d11",
+    "playerId": "ply_7a34335603494baf88ec0dd82504a5a4",
+    "playerName": "Leo Kim",
+    "junior": true,
+    "tier": "green_ball",
+    "contactName": "Dave Kim",
+    "photoUrl": null,
+    "status": "confirmed",
+    "payMethod": "cash",
+    "paymentStatus": "paid_external",
+    "priceCents": 3500,
+    "waitlistedAt": null,
+    "lastRemindedAt": "2026-12-02T21:30:04.830Z",
+    "ratings": [],
+    "markPaidConfirm": null,
+    "paymentText": "Paid · Cash",
+    "markPaidLabel": "Mark paid",
+    "whoText": "Leo Kim · parent Dave Kim",
+    "noShowConfirm": "Mark Leo Kim as a no-show? Per your policy you keep the full $35, and Dave will be told.",
+    "removeConfirm": "Remove Leo Kim? You’ll need to send Dave $35 back in cash. Dave Kim will be told.",
+    "paidFix": {
+      "target": {
+        "bookingId": "bkg_b0c6226eed224eb79764a1fe9a702d11"
       },
-      "markPaidMethods": [
+      "methods": [
         "venmo",
         "zelle",
         "cash"
       ],
-      "markPaidMethod": "cash",
-      "owedCents": 0,
-      "remindedText": "Reminded Dec 2, 1:30 PM",
-      "canRemind": false,
-      "sentClaim": null,
-      "refundDirect": null,
-      "refundSent": null,
-      "admitLabel": null,
-      "admitConfirm": null,
-      "actions": {
-        "markPaid": false,
-        "admit": false,
-        "waive": false,
-        "remind": false,
-        "remove": false,
-        "approve": false,
-        "decline": false,
-        "attendance": true,
-        "refundSent": false
-      }
+      "current": "cash",
+      "changeLabel": "Change how they paid",
+      "notPaidLabel": "Mark not paid",
+      "notPaidConfirm": "Mark Leo Kim’s Junior Development (10–14) on Sun, Nov 29 as not paid? Dave Kim isn’t told now; the usual payment reminders will go out."
+    },
+    "markPaidMethods": [
+      "venmo",
+      "zelle",
+      "cash"
+    ],
+    "markPaidMethod": "cash",
+    "owedCents": 0,
+    "remindedText": "Reminded Dec 2, 1:30 PM",
+    "canRemind": false,
+    "sentClaim": null,
+    "refundDirect": null,
+    "refundSent": null,
+    "admitLabel": null,
+    "admitConfirm": null,
+    "actions": {
+      "markPaid": false,
+      "admit": false,
+      "waive": false,
+      "remind": false,
+      "remove": false,
+      "approve": false,
+      "decline": false,
+      "attendance": true,
+      "refundSent": false
     }
-  ]
-}
+  }
+]

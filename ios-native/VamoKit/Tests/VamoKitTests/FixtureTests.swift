@@ -39,7 +39,7 @@ struct FixtureTests {
         "messages.threads": { _ = try decode($0, as: [MessageThread].self) },
         "messages.read": { _ = try decode($0, as: Conversation.self) },
         "messages.members": { _ = try decode($0, as: GroupMembership.self) },
-        "messages.reportGroup": { _ = try decode($0, as: GroupReportResult.self) },
+        "messages.reportGroup": { _ = try decode($0, as: Ignored.self) },
         "messages.setShowName": { _ = try decode($0, as: ShowNameResult.self) },
         "messages.leave": { _ = try decode($0, as: LeaveResult.self) },
         "messages.mute": { _ = try decode($0, as: ThreadMuteResult.self) },
@@ -49,8 +49,8 @@ struct FixtureTests {
         "messages.contacts": { _ = try decode($0, as: ChatContacts.self) },
         "connections.accept": { _ = try decode($0, as: ConnectionAccepted.self) },
         "connections.decline": { _ = try decode($0, as: ConnectionDeclined.self) },
-        "connections.block": { _ = try decode($0, as: ConnectionBlocked.self) },
-        "connections.report": { _ = try decode($0, as: ConnectionReported.self) },
+        "connections.block": { _ = try decode($0, as: Ignored.self) },
+        "connections.report": { _ = try decode($0, as: Ignored.self) },
         "family.list": { _ = try decode($0, as: [Player].self) },
         "provider.settings": { _ = try decode($0, as: ProviderSettings.self) },
         "sessions.list": { _ = try decode($0, as: [SessionView].self) },
@@ -202,7 +202,7 @@ struct FixtureTests {
     }
 
     @Test func zelleWithOnlyAContactDecodes() throws {
-        let json = #"{"data":{"method":"zelle","payNow":true,"amountCents":3500,"amountText":"35.00","note":"Lesson","payeeName":"Alex","venmo":null,"zelle":{"qr":null,"contact":"alex@example.com"},"cash":false,"sent":null,"notReceivedAt":null,"canMarkSent":true,"sentLabel":"I’ve sent it by Zelle"}}"#
+        let json = #"{"method":"zelle","payNow":true,"amountCents":3500,"amountText":"35.00","note":"Lesson","payeeName":"Alex","venmo":null,"zelle":{"qr":null,"contact":"alex@example.com"},"cash":false,"sent":null,"notReceivedAt":null,"canMarkSent":true,"sentLabel":"I’ve sent it by Zelle"}"#
         let how = try Self.decode(Data(json.utf8), as: HowToPay.self)
         #expect(how.zelle?.qr == nil && how.zelle?.contact == "alex@example.com")
     }
@@ -212,9 +212,12 @@ struct FixtureTests {
         for command in Self.decoders.keys { #expect(Self.fixtures.contains { $0.command == command && !$0.isError }, "no fixture for \(command)") }
     }
 
-    @Test(arguments: fixtures) func isAWellFormedEnvelope(_ fixture: Fixture) throws {
-        let envelope = try JSONDecoder().decode([String: JSONValue].self, from: fixture.data)
-        #expect(Array(envelope.keys) == [fixture.isError ? "error" : "data"])
+    @Test(arguments: fixtures) func isAWellFormedPayload(_ fixture: Fixture) throws {
+        let payload = try JSONDecoder().decode(JSONValue.self, from: fixture.data)
+        if fixture.isError {
+            guard case .object(let envelope) = payload else { Issue.record("\(fixture.file) is not an object"); return }
+            #expect(Array(envelope.keys) == ["error"])
+        }
         func walk(_ value: JSONValue, _ path: String) {
             switch value {
             case .string(let text) where text.range(of: #"^\d{4}-\d{2}-\d{2}(T|$)"#, options: .regularExpression) != nil:
@@ -224,7 +227,7 @@ struct FixtureTests {
             default: break
             }
         }
-        walk(.object(envelope), "")
+        walk(payload, "")
     }
 
     // The argument arrays are precomputed because Swift 6.0.3 on Linux crashes (signal 11 in swift-frontend,

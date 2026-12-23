@@ -49,8 +49,8 @@ struct CoachProfileLoader: ViewModifier {
         let userId = userId
         do throws(APIError) {
             let api = session.api
-            async let read = attempt { () async throws(APIError) in try await api.run(.playersClientContext, PlayerClientContextInput(userId: userId)) }
-            async let settings = attempt { () async throws(APIError) in try await api.run(.providerSettings) }
+            async let read = attempt { () async throws(APIError) in try await api.run(.getClientContext, PlayerClientContextInput(userId: userId)) }
+            async let settings = attempt { () async throws(APIError) in try await api.run(.getCoachSettings, NoInput()) }
             let value = try await read.get()
             let loadedSettings = try? await settings.get()
             guard !Task.isCancelled, ReadScope.accepts(ticket: scope, current: checkoutReadScope(session)) else { return }
@@ -106,7 +106,7 @@ struct CoachProfileActions: View {
 
     private func openInvite() async {
         if store.settings == nil {
-            let loaded: ProviderSettings? = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.providerSettings) })
+            let loaded: ProviderSettings? = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.getCoachSettings, NoInput()) })
             guard let loaded else { return }
             store.settings = loaded
         }
@@ -114,7 +114,7 @@ struct CoachProfileActions: View {
     }
 
     private func start(_ playerId: String) async {
-        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesStart, StartThreadInput(playerId: playerId)) }) {
+        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.startThread, StartThreadInput(playerId: playerId)) }) {
             navigator.open(.conversation(id: started.threadId), isProvider: true)
             store.tick += 1
         }

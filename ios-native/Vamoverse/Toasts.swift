@@ -51,6 +51,7 @@ final class Toasts {
     }
 
     private func show(_ toast: Toast, action: (@MainActor () async -> Void)? = nil, seconds: Int? = nil) {
+        guard toast.message != APIError.superseded.message else { return }
         current = toast
         self.action = action
         AccessibilityNotification.Announcement(toast.kind == .error ? "Error: \(toast.message)" : toast.message).post()

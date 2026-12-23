@@ -4,13 +4,13 @@ import VamoKit
 @MainActor
 func myPageLearnerContent(_ session: SessionStore) async -> Bool {
     guard let pid = session.account?.playerId else { return false }
-    async let fetchedProgress = attempt { () async throws(APIError) in try await session.api.run(.progressGet, ProgressInput(playerId: pid)) }
-    async let fetchedHistory = attempt { () async throws(APIError) in try await session.api.run(.lessonsHistory, LessonsHistoryInput(playerId: pid)) }
+    async let fetchedProgress = attempt { () async throws(APIError) in try await session.api.run(.getProgress, ProgressInput(playerId: pid)) }
+    async let fetchedHistory: Result<[LessonHistoryRow], APIError> = attempt { () async throws(APIError) in try await session.api.allPages(.listLessons, LessonsHistoryInput(playerId: pid)) }
     let progressResult = await fetchedProgress
     let historyResult = await fetchedHistory
     guard !Task.isCancelled, session.account?.playerId == pid else { return false }
     if case .success(let fetched) = progressResult, ProgressRadar.hasAnyLevel(fetched.axes) { return true }
-    if case .success(let fetched) = historyResult, !fetched.history.isEmpty { return true }
+    if case .success(let fetched) = historyResult, !fetched.isEmpty { return true }
     return false
 }
 
@@ -173,7 +173,7 @@ struct PlayerProgressScreen: View {
     @MainActor
     private func boot() async {
         if playerId == nil, session.account?.isProvider != true {
-            let result = await attempt { () async throws(APIError) in try await session.api.run(.familyList) }
+            let result = await attempt { () async throws(APIError) in try await session.api.run(.listPlayers, NoInput()) }
             if case .success(let fetched) = result {
                 juniors = fetched.filter(\.isJunior)
                 ownPlayer = fetched.first { $0.id == session.account?.playerId }
@@ -192,13 +192,13 @@ struct PlayerProgressScreen: View {
     @MainActor
     private func load() async {
         guard let pid = effectivePid else { loaded = true; return }
-        async let fetchedProgress = attempt { () async throws(APIError) in try await session.api.run(.progressGet, ProgressInput(playerId: pid)) }
-        async let fetchedHistory = attempt { () async throws(APIError) in try await session.api.run(.lessonsHistory, LessonsHistoryInput(playerId: pid)) }
+        async let fetchedProgress = attempt { () async throws(APIError) in try await session.api.run(.getProgress, ProgressInput(playerId: pid)) }
+        async let fetchedHistory: Result<[LessonHistoryRow], APIError> = attempt { () async throws(APIError) in try await session.api.allPages(.listLessons, LessonsHistoryInput(playerId: pid)) }
         let progressResult = await fetchedProgress
         let historyResult = await fetchedHistory
         guard !Task.isCancelled, playerId != nil || session.account?.playerId == pid else { return }
         if case .success(let fetched) = progressResult { progress = fetched }
-        if case .success(let fetched) = historyResult { history = fetched.history }
+        if case .success(let fetched) = historyResult { history = fetched }
         loaded = true
     }
 }

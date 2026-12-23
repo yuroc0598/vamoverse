@@ -107,7 +107,7 @@ struct InviteSheet: View {
 
     private func load() async {
         do throws(APIError) {
-            targets = try await session.api.run(.invitesTargets, InviteTargetsInput(playerId: playerId))
+            targets = try await session.api.run(.listInviteTargets, InviteTargetsInput(playerId: playerId))
             failure = nil
         } catch {
             if targets == nil { failure = error }
@@ -162,14 +162,14 @@ struct InviteSheet: View {
         do throws(APIError) {
             var lists: [InviteTargets] = []
             for id in ids {
-                lists.append(try await session.api.run(.invitesTargets, InviteTargetsInput(playerId: id)))
+                lists.append(try await session.api.run(.listInviteTargets, InviteTargetsInput(playerId: id)))
             }
             lists.sort { (ids.firstIndex(of: $0.player.id) ?? Int.max) < (ids.firstIndex(of: $1.player.id) ?? Int.max) }
             multiTargets = lists
             var fitting: [InviteTargets.Group] = []
             for group in InviteGroupFit.commonGroups(lists) {
                 guard let sessionId = group.nextSessionId else { continue }
-                if let view = try? await session.api.run(.sessionsGet, SessionIdInput(sessionId: sessionId)),
+                if let view = try? await session.api.run(Call<SessionIdInput, SessionView>.getCoachSession, SessionIdInput(sessionId: sessionId)),
                    InviteGroupFit.hasSpace(seatsTaken: view.seatsTaken, capacity: view.capacity, pickedCount: ids.count) {
                     fitting.append(group)
                 }
@@ -192,7 +192,7 @@ struct InviteSheet: View {
         var sentAny = false
         for player in players {
             do throws(APIError) {
-                _ = try await session.api.run(.bookingsInvite, SessionInviteInput(sessionId: sessionId, playerId: player.id))
+                _ = try await session.api.run(.inviteToSession, SessionInviteInput(sessionId: sessionId, playerId: player.id))
             } catch {
                 session.handle(error)
                 toasts.error(InviteGroupFit.inviteFailure(firstName: InviteOptions.firstName(player.displayName), lessonTitle: row.title))
@@ -208,7 +208,7 @@ struct InviteSheet: View {
         guard case .group(let sessionId) = row.kind else { return }
         busy = true
         defer { busy = false }
-        guard let added = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.bookingsAddPlayer, AddPlayerInput(sessionId: sessionId, playerId: player.id, allFuture: false)) }) else { return }
+        guard let added = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.addPlayerToSession, AddPlayerInput(sessionId: sessionId, playerId: player.id, allFuture: false)) }) else { return }
         let result = added.results.first
         let sent = InviteSent.makeGroup(addressee: addressee ?? player.displayName, sessionTitle: row.title, startsAtISO: result?.startsAt, priceCents: result?.priceCents, fallbackWhen: row.subtitle)
         if let onSent {

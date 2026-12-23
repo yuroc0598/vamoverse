@@ -3,8 +3,8 @@ import Testing
 @testable import VamoKit
 
 extension APIClientTests {
-    private static let codeSent = Data(#"{"data":{"phone":"+14155550100","phoneText":"(415) 555-0100","expiresAt":"2027-01-15T08:10:00.000Z","resendAt":"2027-01-15T08:00:30.000Z","attemptsLeft":5}}"#.utf8)
-    private static let verifiedBody = Data(#"{"data":{"actor":{"userId":"u1","phone":"+14155550100","phoneText":"(415) 555-0100","displayName":"Dave Kim","isAdmin":false,"adultConfirmed":true,"onboarded":true,"playerId":"p1"},"phone":"+14155550100","phoneText":"(415) 555-0100"}}"#.utf8)
+    private static let codeSent = Data(#"{"phone":"+14155550100","phoneText":"(415) 555-0100","expiresAt":"2027-01-15T08:10:00.000Z","resendAt":"2027-01-15T08:00:30.000Z","attemptsLeft":5}"#.utf8)
+    private static let verifiedBody = Data(#"{"actor":{"userId":"u1","phone":"+14155550100","phoneText":"(415) 555-0100","displayName":"Dave Kim","isAdmin":false,"adultConfirmed":true,"onboarded":true,"playerId":"p1"},"phone":"+14155550100","phoneText":"(415) 555-0100"}"#.utf8)
 
     private actor ChangeSwitch {
         private var current = true
@@ -19,7 +19,7 @@ extension APIClientTests {
         let answer = await ChangeMobile.start(client(), phone: "415 555 0100", currentPassword: "pw", stillCurrent: { true })
         #expect(answer.value?.phone == "+14155550100" && answer.value?.attemptsLeft == 5 && answer.failure == nil)
         let request = try #require(StubProtocol.requests.first)
-        #expect(StubProtocol.requests.count == 1 && request.url?.path() == "/api/commands/account.changePhoneStart")
+        #expect(StubProtocol.requests.count == 1 && request.url?.path() == "/v1/me/phone-change")
         let body = changeBody(request)
         #expect(body.contains(#""phone":"415 555 0100""#) && body.contains(#""currentPassword":"pw""#))
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer tok_123")
@@ -35,13 +35,13 @@ extension APIClientTests {
         StubProtocol.reset { _ in (200, Self.verifiedBody) }
         let answer = await ChangeMobile.verify(client(), phone: "+14155550100", code: "123456", stillCurrent: { true })
         #expect(answer.value?.phone == "+14155550100" && answer.value?.actor.phone == "+14155550100" && answer.failure == nil)
-        #expect(StubProtocol.requests.first?.url?.path() == "/api/commands/account.changePhoneVerify")
+        #expect(StubProtocol.requests.first?.url?.path() == "/v1/me/phone-change/verify")
         #expect(changeBody(StubProtocol.requests.first).contains(#""code":"123456""#))
         // a 200 for a different number, or one that does not decode strictly, is never a claimed success
         StubProtocol.reset { _ in (200, Self.verifiedBody) }
         let other = await ChangeMobile.verify(client(), phone: "+14155550999", code: "123456", stillCurrent: { true })
         #expect(other.value == nil && other.failure == .unknown)
-        StubProtocol.reset { _ in (200, Data(#"{"data":{"phone":"+14155550100"}}"#.utf8)) }
+        StubProtocol.reset { _ in (200, Data(#"{"phone":"+14155550100"}"#.utf8)) }
         let partial = await ChangeMobile.verify(client(), phone: "+14155550100", code: "123456", stillCurrent: { true })
         #expect(partial.value == nil && partial.failure == .unknown)
     }
@@ -50,15 +50,15 @@ extension APIClientTests {
         StubProtocol.reset { _ in (200, Self.codeSent) }
         let answer = await ChangeMobile.resend(client(), phone: "+14155550100", stillCurrent: { true })
         #expect(answer.value?.phone == "+14155550100")
-        #expect(StubProtocol.requests.first?.url?.path() == "/api/commands/account.changePhoneResend")
+        #expect(StubProtocol.requests.first?.url?.path() == "/v1/me/phone-change/resend")
         #expect(!changeBody(StubProtocol.requests.first).contains("currentPassword"))
     }
 
     @Test func aSentAnswerThatDoesNotDecodeOrNamesNoNumberIsUnknownNotACode() async throws {
-        StubProtocol.reset { _ in (200, Data(#"{"data":{"phone":"+14155550100"}}"#.utf8)) }
+        StubProtocol.reset { _ in (200, Data(#"{"phone":"+14155550100"}"#.utf8)) }
         let partial = await ChangeMobile.start(client(), phone: "415", currentPassword: nil, stillCurrent: { true })
         #expect(partial.value == nil && partial.failure == .unknown)
-        StubProtocol.reset { _ in (200, Data(#"{"data":{"phone":"","expiresAt":"2027-01-15T08:10:00.000Z","resendAt":"2027-01-15T08:00:30.000Z","attemptsLeft":5}}"#.utf8)) }
+        StubProtocol.reset { _ in (200, Data(#"{"phone":"","expiresAt":"2027-01-15T08:10:00.000Z","resendAt":"2027-01-15T08:00:30.000Z","attemptsLeft":5}"#.utf8)) }
         let empty = await ChangeMobile.start(client(), phone: "415", currentPassword: nil, stillCurrent: { true })
         #expect(empty.value == nil && empty.failure == .unknown)
     }

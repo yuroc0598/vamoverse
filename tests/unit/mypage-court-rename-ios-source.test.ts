@@ -22,6 +22,6 @@ describe("Edit page court Edit opens the Rename court sheet (release 6.5 #277)",
   it('reuses the Home-courts rename call, leaving the court unchanged on empty input', () => {
     expect(helper).toContain('guard !trimmed.isEmpty else { return nil }')
     expect(helper).toContain('CourtInput(name: trimmed, address: court.address')
-    expect(edit).toContain('try await session.api.run(.courtsSave, input)')
+    expect(edit).toContain('try await session.api.run(.changeCourt, input)')
   })
 })

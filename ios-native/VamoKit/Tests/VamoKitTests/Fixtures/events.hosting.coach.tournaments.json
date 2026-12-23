@@ -1,49 +1,48 @@
 {
-  "data": {
-    "events": [
-      {
-        "id": "evt_cac2c1ae10714a018a78fa783fdf197e",
-        "kind": "match",
-        "status": "published",
-        "title": "Fremont Open",
-        "hosts": [
-          {
-            "name": "Alex Rivera",
-            "slug": "alex-rivera"
-          }
-        ],
-        "timezone": "America/Los_Angeles",
-        "startDate": "2027-01-02",
-        "endDate": "2027-01-03",
-        "firstStartsAt": "2027-01-02T16:00:00.000Z",
-        "dayCount": 2,
-        "locationName": "Fremont Tennis Center",
-        "audience": "all",
-        "ageMin": null,
-        "ageMax": null,
-        "levels": [
-          {
-            "system": "ntrp",
-            "min": 3,
-            "max": 5,
-            "tiers": null,
-            "requireLinkedRating": false
-          }
-        ],
-        "methods": [
-          "cash"
-        ],
-        "priceFromCents": 3000,
-        "spotsLeft": null,
-        "full": false,
-        "waitlistOpen": true,
-        "signupDeadline": null,
-        "open": true,
-        "role": "creator",
-        "roleLabel": "You organize",
-        "spotsText": "25 spots left"
-      }
-    ],
-    "invites": []
-  }
+  "invites": [],
+  "items": [
+    {
+      "ageMax": null,
+      "ageMin": null,
+      "audience": "all",
+      "dayCount": 2,
+      "endDate": "2027-01-03",
+      "firstStartsAt": "2027-01-02T16:00:00.000Z",
+      "full": false,
+      "hosts": [
+        {
+          "name": "Alex Rivera",
+          "slug": "alex-rivera"
+        }
+      ],
+      "id": "evt_cac2c1ae10714a018a78fa783fdf197e",
+      "kind": "match",
+      "levels": [
+        {
+          "max": 5,
+          "min": 3,
+          "requireLinkedRating": false,
+          "system": "ntrp",
+          "tiers": null
+        }
+      ],
+      "locationName": "Fremont Tennis Center",
+      "methods": [
+        "cash"
+      ],
+      "open": true,
+      "priceFromCents": 3000,
+      "role": "creator",
+      "roleLabel": "You organize",
+      "signupDeadline": null,
+      "spotsLeft": null,
+      "spotsText": "25 spots left",
+      "startDate": "2027-01-02",
+      "status": "published",
+      "timezone": "America/Los_Angeles",
+      "title": "Fremont Open",
+      "waitlistOpen": true
+    }
+  ],
+  "nextCursor": null
 }

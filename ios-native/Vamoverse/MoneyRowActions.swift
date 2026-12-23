@@ -108,7 +108,7 @@ struct MoneyRowActionBar: View {
         guard let started = await perform(session, toasts, onError: { error in
             if error.reason == "message_ref_expired" { Task { await reload() } }
         }, refresh: false, { () async throws(APIError) in
-            try await session.api.run(.moneyMessageRow, MoneyMessageRowInput(messageRef: ref))
+            try await session.api.run(.messageAboutMoney, MoneyMessageRowInput(messageRef: ref))
         }), checkoutScope(session) == viewer else { return }
         navigator.open(.conversation(id: started.threadId), isProvider: session.account?.isProvider ?? false)
     }
@@ -154,27 +154,29 @@ struct MoneyRowActionBar: View {
     }
 
     private func run(_ action: MoneyLedgerAction, method: String? = nil) async {
-        if (action.key == "pay" || action.key == "checkout"),
-           action.command.hasPrefix("bookings.") || action.command.hasPrefix("events.") {
+        guard let request = action.request else { return }
+        if action.key == "pay" || action.key == "checkout" {
             let kind: BalancePay.Kind?
-            let ref: String?
-            if action.command.hasPrefix("bookings.") {
-                ref = action.input["bookingId"]
+            if row.kind == "booking" {
                 kind = action.key == "checkout" ? .bookingCheckout : .bookingBalance
-            } else {
-                ref = action.input["registrationId"]
+            } else if row.kind == "registration" {
                 kind = action.key == "checkout" ? .eventCheckout : .eventBalance
+            } else {
+                kind = nil
             }
-            if let kind, let ref, !ref.isEmpty {
-                paySheet = .balance(BalancePay(title: row.title, subtitle: row.what, kind: kind, ref: ref, token: nil))
+            if let kind, !row.ref.isEmpty {
+                paySheet = .balance(BalancePay(title: row.title, subtitle: row.what, kind: kind, ref: row.ref, token: nil))
                 return
             }
         }
-        var input = action.input
-        if let method { input["method"] = method }
+        var body = request.body
+        if let method, case .object(var fields) = body ?? .object([:]) {
+            fields["method"] = .string(method)
+            body = .object(fields)
+        }
         let viewer = checkoutScope(session)
         guard let output = await perform(session, toasts, refresh: false, { () async throws(APIError) in
-            try await session.api.run(Command<[String: String], JSONValue>(action.command), input)
+            try await session.api.runAction(request.method, request.path, body, as: JSONValue.self)
         }), checkoutScope(session) == viewer else { return }
         if case .object(let fields) = output {
             if case .string(let message)? = fields["message"], !message.isEmpty { toasts.success(message) }
@@ -184,8 +186,8 @@ struct MoneyRowActionBar: View {
             }
             if (action.key == "pay" || action.key == "checkout"),
                case .string(let link)? = fields["checkoutUrl"], let url = URL(string: link) {
-                if let booking = action.input["bookingId"] {
-                    bookingPage = HostedPage.booking(url: url, bookingId: booking, capturedViewer: viewer, session: session)
+                if row.kind == "booking" {
+                    bookingPage = HostedPage.booking(url: url, bookingId: row.ref, capturedViewer: viewer, session: session)
                 } else {
                     checkoutPage = HostedPage(url: url)
                 }
@@ -196,20 +198,18 @@ struct MoneyRowActionBar: View {
     }
 
     private func actionLabel(_ action: MoneyLedgerAction) -> String? {
-        switch (action.key, action.command) {
-        case ("pay", "orders.payByCard"), ("pay", "bookings.payBalance"), ("pay", "events.payBalance"),
-             ("checkout", "bookings.checkout"), ("checkout", "events.checkout"): "Pay by card"
-        case ("iPaid", "orders.markSent"), ("iPaid", "bookings.markSent"), ("iPaid", "events.markSent"): "I paid"
-        case ("gotIt", "orders.markPaid"), ("gotIt", "bookings.markPaid"), ("gotIt", "events.markPaid"),
-             ("gotIt", "money.refundGotIt"), ("gotIt", "packages.markPaid"): "Got it"
-        case ("iRefunded", "bookings.refundSent"), ("iRefunded", "events.refundSent"): "I refunded"
-        case ("remind", "money.remind"): "Remind"
-        case ("letGo", "checkout.letGo"): "Let go"
-        case ("changeMethod", "bookings.changeMethod"), ("changePaid", "bookings.changePaid"),
-             ("changePaid", "events.changePaid"): "Change method"
-        case ("markNotPaid", "bookings.markNotPaid"), ("markNotPaid", "events.markNotPaid"): "Mark not paid"
-        case ("notReceived", "packages.markNotReceived"): "Not received"
-        default: nil
+        guard action.request != nil else { return nil }
+        switch action.key {
+        case "pay", "checkout": return "Pay by card"
+        case "iPaid": return "I paid"
+        case "gotIt": return "Got it"
+        case "iRefunded": return "I refunded"
+        case "remind": return "Remind"
+        case "letGo": return "Let go"
+        case "changeMethod", "changePaid": return "Change method"
+        case "markNotPaid": return "Mark not paid"
+        case "notReceived": return "Not received"
+        default: return nil
         }
     }
 }

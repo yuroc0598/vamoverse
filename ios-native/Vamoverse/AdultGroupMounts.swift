@@ -11,32 +11,33 @@ enum AdultGroupLive {
         return AdultGroupAdminActions(
             rename: { name in
                 await AdultGroupRunner.write({ () async throws(APIError) -> RenameGroupResult in
-                    try await api.runBound(.messagesRenameGroup, RenameGroupInput(threadId: threadId, name: name), stillCurrent: bound)
+                    try await api.run(.renameThread, RenameGroupInput(threadId: threadId, name: name), stillCurrent: bound)
                 }, reload: { _ = await reload() })
             },
             add: { userIds in
                 let outcome = await AdultGroupRunner.write({ () async throws(APIError) -> AddGroupMembersResult in
-                    try await api.runBound(.messagesAddGroupMembers, AddGroupMembersInput(threadId: threadId, userIds: userIds), stillCurrent: bound)
+                    try await api.run(.addThreadMembers, AddGroupMembersInput(threadId: threadId, userIds: userIds), stillCurrent: bound)
                 }, reload: { _ = await reload() })
                 if outcome == .refused(.unavailable) { await onUnavailable() }
                 return outcome
             },
             remove: { ref in
-                await AdultGroupRunner.removeMember(ref: ref, { () async throws(APIError) -> RemoveGroupMemberResult in
-                    try await api.runBound(.messagesRemoveGroupMember, RemoveGroupMemberInput(threadId: threadId, memberRef: ref), stillCurrent: bound)
+                await AdultGroupRunner.removeMember(ref: ref, { () async throws(APIError) -> Ignored in
+                    try await api.run(.removeThreadMember, RemoveGroupMemberInput(threadId: threadId, memberRef: ref), stillCurrent: bound)
                 }, reload: { await reload() })
             },
             setPosting: { posting in
                 await AdultGroupRunner.write({ () async throws(APIError) -> ThreadModeResult in
-                    try await api.runBound(.messagesSetMode, ThreadModeInput(threadId: threadId, mode: posting.rawValue), stillCurrent: bound)
+                    try await api.run(.setThreadMode, ThreadModeInput(threadId: threadId, mode: posting.rawValue), stillCurrent: bound)
                 }, reload: { _ = await reload() })
             },
             leave: {
                 await AdultGroupRunner.leave({ () async throws(APIError) -> LeaveResult in
-                    try await api.runBound(.messagesLeave, ThreadIdInput(threadId: threadId), stillCurrent: bound)
+                    _ = try await api.run(.leaveThread, ThreadIdInput(threadId: threadId), stillCurrent: bound)
+                    return LeaveResult(left: true)
                 }, stillMember: {
                     do throws(APIError) {
-                        _ = try await api.runBound(.messagesAdultGroupMembers, ThreadIdInput(threadId: threadId), stillCurrent: bound)
+                        let _: AdultGroupMembers = try await api.run(.listThreadMembers, ThreadIdInput(threadId: threadId), stillCurrent: bound)
                         return true
                     } catch {
                         return AdultGroupFailure.classify(error) == .notFound ? false : nil
@@ -45,7 +46,7 @@ enum AdultGroupLive {
             },
             candidates: {
                 do throws(APIError) {
-                    let people = try await api.runBound(.messagesNewGroupPeople, NoInput(), stillCurrent: bound).people
+                    let people = try await api.run(.listChatGroupPeople, NoInput(), stillCurrent: bound).people
                     return .success(people)
                 } catch {
                     let failure = AdultGroupFailure.classify(error)
@@ -60,7 +61,7 @@ enum AdultGroupLive {
         let started = context()
         let bound: @Sendable () async -> Bool = { await MainActor.run { started.accepts(context()) } }
         do throws(APIError) {
-            return .success(try await session.api.runBound(.messagesAdultGroupMembers, ThreadIdInput(threadId: threadId), stillCurrent: bound))
+            return .success(try await session.api.run(.listThreadMembers, ThreadIdInput(threadId: threadId), stillCurrent: bound))
         } catch {
             return .failure(error)
         }

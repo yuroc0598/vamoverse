@@ -1,139 +1,137 @@
 {
-  "data": {
-    "groups": [
-      {
-        "key": "you",
-        "title": "You",
-        "rows": [
-          {
-            "key": "profile",
-            "title": "Alex Rivera",
-            "detail": "UTR 9.4 · NTRP 5.0",
-            "path": "/settings/account#profile",
-            "action": null
-          },
-          {
-            "key": "publicPage",
-            "title": "Public page",
-            "detail": null,
-            "path": "/me/public",
-            "action": null
-          },
-          {
-            "key": "share",
-            "title": "Share",
-            "detail": null,
-            "path": null,
-            "action": "share",
-            "share": {
-              "url": "http://localhost:3131/p/alex-rivera",
-              "text": "Book a lesson with me on Vamoverse: http://localhost:3131/p/alex-rivera"
-            }
+  "groups": [
+    {
+      "key": "you",
+      "title": "You",
+      "rows": [
+        {
+          "key": "profile",
+          "title": "Alex Rivera",
+          "detail": "UTR 9.4 · NTRP 5.0",
+          "path": "/settings/account#profile",
+          "action": null
+        },
+        {
+          "key": "publicPage",
+          "title": "Public page",
+          "detail": null,
+          "path": "/me/public",
+          "action": null
+        },
+        {
+          "key": "share",
+          "title": "Share",
+          "detail": null,
+          "path": null,
+          "action": "share",
+          "share": {
+            "url": "http://localhost:3131/p/alex-rivera",
+            "text": "Book a lesson with me on Vamoverse: http://localhost:3131/p/alex-rivera"
           }
-        ]
-      },
-      {
-        "key": "money",
-        "title": "Money",
-        "rows": [
-          {
-            "key": "money",
-            "title": "Money",
-            "detail": "$545 in the last 30 days",
-            "path": "/money",
-            "action": null
-          }
-        ]
-      },
-      {
-        "key": "coaching",
-        "title": "Coaching",
-        "rows": [
-          {
-            "key": "lessons",
-            "title": "Lessons",
-            "detail": null,
-            "path": "/lessons",
-            "action": null
-          },
-          {
-            "key": "students",
-            "title": "Students · 11",
-            "detail": null,
-            "path": "/students",
-            "action": null
-          },
-          {
-            "key": "packages",
-            "title": "Packages",
-            "detail": null,
-            "path": "/settings/payouts",
-            "action": null
-          },
-          {
-            "key": "prices",
-            "title": "Prices",
-            "detail": null,
-            "path": "/me/prices",
-            "action": null
-          },
-          {
-            "key": "cancelRules",
-            "title": "Cancellation rules",
-            "detail": null,
-            "path": "/me/cancel-rules",
-            "action": null
-          }
-        ]
-      },
-      {
-        "key": "settings",
-        "title": "Settings",
-        "rows": [
-          {
-            "key": "addChild",
-            "title": "Add my child",
-            "detail": null,
-            "path": "/settings/family#add",
-            "action": null
-          },
-          {
-            "key": "notifications",
-            "title": "Notifications",
-            "detail": null,
-            "path": "/settings/account#notifications",
-            "action": null
-          },
-          {
-            "key": "calendarSync",
-            "title": "Calendar sync",
-            "detail": null,
-            "path": "/settings/calendar",
-            "action": null
-          },
-          {
-            "key": "account",
-            "title": "Account",
-            "detail": null,
-            "path": "/settings/account#account",
-            "action": null
-          },
-          {
-            "key": "signOut",
-            "title": "Sign out",
-            "detail": null,
-            "path": null,
-            "action": "signOut"
-          },
-          {
-            "key": "delete",
-            "title": "Delete account",
-            "detail": null,
-            "path": "/settings/account#delete",
-            "action": null
-          }
-        ]
-      }
-    ]
-  }
+        }
+      ]
+    },
+    {
+      "key": "money",
+      "title": "Money",
+      "rows": [
+        {
+          "key": "money",
+          "title": "Money",
+          "detail": "$545 in the last 30 days",
+          "path": "/money",
+          "action": null
+        }
+      ]
+    },
+    {
+      "key": "coaching",
+      "title": "Coaching",
+      "rows": [
+        {
+          "key": "lessons",
+          "title": "Lessons",
+          "detail": null,
+          "path": "/lessons",
+          "action": null
+        },
+        {
+          "key": "students",
+          "title": "Students · 11",
+          "detail": null,
+          "path": "/students",
+          "action": null
+        },
+        {
+          "key": "packages",
+          "title": "Packages",
+          "detail": null,
+          "path": "/settings/payouts",
+          "action": null
+        },
+        {
+          "key": "prices",
+          "title": "Prices",
+          "detail": null,
+          "path": "/me/prices",
+          "action": null
+        },
+        {
+          "key": "cancelRules",
+          "title": "Cancellation rules",
+          "detail": null,
+          "path": "/me/cancel-rules",
+          "action": null
+        }
+      ]
+    },
+    {
+      "key": "settings",
+      "title": "Settings",
+      "rows": [
+        {
+          "key": "addChild",
+          "title": "Add my child",
+          "detail": null,
+          "path": "/settings/family#add",
+          "action": null
+        },
+        {
+          "key": "notifications",
+          "title": "Notifications",
+          "detail": null,
+          "path": "/settings/account#notifications",
+          "action": null
+        },
+        {
+          "key": "calendarSync",
+          "title": "Calendar sync",
+          "detail": null,
+          "path": "/settings/calendar",
+          "action": null
+        },
+        {
+          "key": "account",
+          "title": "Account",
+          "detail": null,
+          "path": "/settings/account#account",
+          "action": null
+        },
+        {
+          "key": "signOut",
+          "title": "Sign out",
+          "detail": null,
+          "path": null,
+          "action": "signOut"
+        },
+        {
+          "key": "delete",
+          "title": "Delete account",
+          "detail": null,
+          "path": "/settings/account#delete",
+          "action": null
+        }
+      ]
+    }
+  ]
 }

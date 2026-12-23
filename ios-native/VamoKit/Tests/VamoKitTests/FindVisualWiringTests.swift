@@ -95,7 +95,7 @@ struct FindVisualWiringTests {
 
     @Test(.enabled(if: FindVisualWiringTests.appSources != nil)) func theScreenCallsOnlyTheTypedSearchCommandsAndNoLegacyFindCalls() {
         let find = Self.source("FindScreen.swift")
-        for token in [".findSearch", ".playersSearch", ".familyList", "FindFilters", "PlayersFilters", "FindViewer(family: players)"] { #expect(find.contains(token), "\(token)") }
+        for token in [".search", ".playersSearch", ".familyList", "FindFilters", "PlayersFilters", "FindViewer(family: players)"] { #expect(find.contains(token), "\(token)") }
         for token in [".findProviders", ".findSessions", ".findEvents", "FindInput(", "FindEventsInput", "yourCoaches", "Labels.shared.find(", "AsyncImage", "AppLink.parse", ".link"] {
             #expect(!find.contains(token), "\(token)")
         }

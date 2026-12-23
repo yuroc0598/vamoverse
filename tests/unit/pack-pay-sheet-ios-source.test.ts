@@ -8,8 +8,8 @@ const pay = kit('PackPay.swift')
 
 describe('iOS pack Buy opens the in-app Pay sheet instead of a web checkout', () => {
   it('quotes methods and buys with an optional method, keeping the legacy no-method checkout path', () => {
-    expect(commands).toContain('extension Command where Input == PackageQuoteInput, Output == PackageQuote { public static var packagesQuote: Self { .init("packages.quote") } }')
-    expect(commands).toContain('extension Command where Input == PackageBuyInput, Output == PackageBuyResult { public static var packagesBuy: Self { .init("packages.buy") } }')
+    expect(commands).toContain('extension Call where Input == PackageQuoteInput, Output == PackageQuote { public static var quotePackage: Self { .init(.quotePackage) } }')
+    expect(commands).toContain('extension Call where Input == PackageBuyInput, Output == PackageBuyResult { public static var buyPackage: Self { .init(.buyPackage) } }')
     expect(commands).toContain('public let suggestedMethod: PayMethod?')
     expect(commands).toContain('public let payHow: PackPayHow?')
     expect(commands).toContain('public let venmoHandle: String?')
@@ -38,14 +38,14 @@ describe('iOS pack Buy opens the in-app Pay sheet instead of a web checkout', ()
     const sheet = view('PackPaySheet.swift')
     expect(sheet).toContain('struct BalancePay: Identifiable, Sendable, Equatable {')
     expect(sheet).toContain('enum PaySheetSource: Identifiable, Sendable {')
-    expect(sheet).toContain('.bookingsPayBalance, BookingInput(bookingId: pay.ref, token: pay.token)')
-    expect(sheet).toContain('.eventsPayBalance, RegistrationInput(registrationId: pay.ref, token: pay.token)')
-    expect(sheet).toContain('.bookingsMarkSent, MarkSentInput(bookingId: pay.ref, token: pay.token, method: method)')
-    expect(sheet).toContain('.eventsMarkSent, EventMarkSentInput(registrationId: pay.ref, token: pay.token, method: method)')
+    expect(sheet).toContain('.payBookingBalance, BookingInput(bookingId: pay.ref, token: pay.token)')
+    expect(sheet).toContain('.payRegistrationBalance, RegistrationInput(registrationId: pay.ref, token: pay.token)')
+    expect(sheet).toContain('.markBookingSent, MarkSentInput(bookingId: pay.ref, token: pay.token, method: method)')
+    expect(sheet).toContain('.markRegistrationSent, EventMarkSentInput(registrationId: pay.ref, token: pay.token, method: method)')
     expect(sheet).toContain('BalancePayQuote.make(title: pay.title, subtitle: pay.subtitle')
     expect(pay).toContain('public static func make(title: String, subtitle: String?, amountCents: Int, payeeName: String, payByCard: PayByCard?, how: HowToPay?) -> PaySheetQuote?')
     const money = view('MoneyRowActions.swift')
-    expect(money).toContain('paySheet = .balance(BalancePay(title: row.title, subtitle: row.what, kind: kind, ref: ref, token: nil))')
+    expect(money).toContain('paySheet = .balance(BalancePay(title: row.title, subtitle: row.what, kind: kind, ref: row.ref, token: nil))')
     expect(money).toContain('.sheet(item: $paySheet) { source in')
     const booking = view('BookingScreen.swift')
     expect(booking).toContain('kind: .bookingBalance, ref: detail.booking.id, token: token')
@@ -57,10 +57,10 @@ describe('iOS pack Buy opens the in-app Pay sheet instead of a web checkout', ()
     expect(signup).toContain('signupPay = EventSignupPay(title: page.event.title, subtitle: names.isEmpty ? nil : names, payeeFirst: first, input: input)')
     expect(signup).toContain('.sheet(item: $signupPay) { pay in')
     expect(signup).toContain('PackPaySheet(source: .signup(pay), paid: {}, checkout: { _ in }) { result in')
-    expect(kit('Events.swift')).toContain('extension Command where Input == EventsQuoteInput, Output == EventQuote { public static var eventsQuote: Self { .init("events.quote") } }')
+    expect(kit('Events.swift')).toContain('extension Call where Input == EventsQuoteInput, Output == EventQuote { public static var quoteEvent: Self { .init(.quoteEvent) } }')
     expect(sheet).toContain('case .signup(let pay):')
-    expect(sheet).toContain('.eventsQuote, EventsQuoteInput(eventId: pay.input.eventId, optionId: optionId, playerIds: pay.playerIds)')
-    expect(sheet).toContain('.eventsRegister, RegisterInput(eventId: base.eventId, requestId: base.requestId, method: method, photoConsent: base.photoConsent, waiver: base.waiver, entries: base.entries)')
+    expect(sheet).toContain('.quoteEvent, EventsQuoteInput(eventId: pay.input.eventId, optionId: optionId, playerIds: pay.playerIds)')
+    expect(sheet).toContain('.registerForEvent, RegisterInput(eventId: base.eventId, requestId: base.requestId, method: method, photoConsent: base.photoConsent, waiver: base.waiver, entries: base.entries)')
   })
 
   it('routes the pro page Buy through the sheet and keeps the visitor guard and row identifiers', () => {
@@ -68,7 +68,7 @@ describe('iOS pack Buy opens the in-app Pay sheet instead of a web checkout', ()
     expect(provider).toContain('payPack = pack')
     expect(provider).toContain('.sheet(item: $payPack) { pack in')
     expect(provider).toContain('PackPaySheet(pack: pack, coachFirst: providerFirstName(provider.displayName), paid: { await reload() }, checkout: { checkout = HostedPage(url: $0) })')
-    expect(provider).not.toContain('session.api.run(.packagesBuy')
+    expect(provider).not.toContain('session.api.run(.buyPackage')
     expect(provider).toContain('.accessibilityIdentifier("packs.buy.\\(pack.id)")')
   })
   it('routes every pay entry through the one shared sheet model with the same title, methods and card fee', () => {
@@ -88,11 +88,12 @@ describe('iOS pack Buy opens the in-app Pay sheet instead of a web checkout', ()
       ['MoneyRowActions.swift', 'paySheet = .balance(BalancePay('],
       ['BookingScreen.swift', 'kind: .bookingBalance, ref: detail.booking.id'],
       ['BookingScreen.swift', 'kind: .bookingCheckout, ref: detail.booking.id'],
-      ['EventSignup.swift', '? .eventCheckout : .eventBalance'],
+      ['EventSignup.swift', 'pay(.eventCheckout,'],
+      ['EventSignup.swift', 'pay(.eventBalance,'],
       ['EventSignup.swift', 'signupPay = EventSignupPay('],
     ]
     for (const [file, token] of entries) expect(view(file)).toContain(token)
-    expect(view('PacksScreens.swift')).not.toContain('session.api.run(.packagesBuy')
+    expect(view('PacksScreens.swift')).not.toContain('session.api.run(.buyPackage')
   })
 
   it('renders the mock single layout on every dues page: one Pay button into the sheet, no inline method UI', () => {

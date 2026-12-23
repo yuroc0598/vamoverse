@@ -14,12 +14,12 @@ describe('availability slot two-step (#63)', () => {
     expect(models).toContain('public let suggestedMethod: PayMethod?')
     expect(models).toContain('public let credits: Int')
     expect(models).toContain('public let bookable: Bool')
-    expect(auth).toContain('.init("availability.slotQuote")')
+    expect(auth).toContain('.init(.quoteOpenTime)')
   })
 
   it('advances who to a picker pay step and books with the chosen method or credit', () => {
     expect(screen).toContain('private enum Step { case who, pay }')
-    expect(screen).toContain('slotQuote = try? await session.api.run(.slotQuote, SlotQuoteInput(slotToken: slot.slotToken))')
+    expect(screen).toContain('slotQuote = try? await session.api.run(.quoteOpenTime, SlotQuoteInput(slotToken: slot.slotToken))')
     expect(screen).toContain('PayOptionPicker(options: payOptions')
     expect(screen).toContain('PrepaidOptionRow(left: slotQuote?.credits ?? 0')
     expect(screen).toContain('step == .who ? "book.next" : "book.submit"')

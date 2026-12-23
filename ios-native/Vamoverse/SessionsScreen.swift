@@ -90,14 +90,15 @@ struct SessionsScreen: View {
     private func load() async throws(APIError) -> SessionsData {
         let offeredUp = try await offeredOrEmpty("upcoming")
         let offeredPast = try await offeredOrEmpty("past")
-        let upcoming: [MyBooking] = try await session.api.run(.bookingsMine, BookingsMineInput(scope: "upcoming"))
-        let past: [MyBooking] = try await session.api.run(.bookingsMine, BookingsMineInput(scope: "past"))
+        let upcoming: [MyBooking] = try await session.api.allPages(.listBookings, BookingsMineInput(scope: "upcoming"))
+        let past: [MyBooking] = try await session.api.allPages(.listBookings, BookingsMineInput(scope: "past"))
         return SessionsData(offeredUp: offeredUp, offeredPast: offeredPast, playUpcoming: upcoming, playPast: past, regUpcoming: try await regsOrEmpty("upcoming"), regPast: try await regsOrEmpty("past"))
     }
 
     private func regsOrEmpty(_ scope: String) async throws(APIError) -> [MyRegistration] {
         do {
-            return try await session.api.run(.eventsMine, MineInput(scope: scope))
+            let rows: [MyRegistration] = try await session.api.allPages(.listRegistrations, MineInput(scope: scope))
+            return rows
         } catch where error.code == "not_found" || error.code == "forbidden" {
             return []
         }
@@ -106,7 +107,8 @@ struct SessionsScreen: View {
     private func offeredOrEmpty(_ scope: String) async throws(APIError) -> [OfferedSession] {
         guard isProvider else { return [] }
         do {
-            return try await session.api.run(.sessionsOffered, SessionsOfferedInput(scope: scope))
+            let rows: [OfferedSession] = try await session.api.allPages(.listOfferedSessions, SessionsOfferedInput(scope: scope))
+            return rows
         } catch where error.code == "not_found" || error.code == "forbidden" {
             return []
         }

@@ -32,6 +32,4 @@ public enum AppFeature: Sendable {
     case reportV3
 }
 
-extension Command where Input == NoInput, Output == AppCapabilities {
-    public static var appCapabilities: Self { .init("app.capabilities") }
-}
+extension Call where Input == NoInput, Output == AppCapabilities { public static var getCapabilities: Self { .init(.getCapabilities) } }

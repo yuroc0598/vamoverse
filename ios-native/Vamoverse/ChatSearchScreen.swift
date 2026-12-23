@@ -112,8 +112,8 @@ struct ChatSearchScreen: View {
         let sequence = gate.begin()
         submitted = q
         phase = .loading
-        do {
-            let page = try await session.api.run(.messagesSearchThread, ChatThreadSearchInput(threadId: threadId, q: q))
+        do throws(APIError) {
+            let page = try await session.api.run(.searchMessages, ChatThreadSearchInput(threadId: threadId, q: q))
             guard gate.isNewest(sequence), started.accepts(context()) else { return }
             loadedFor = started
             phase = .results(hits: page.items, next: page.next, more: .idle)
@@ -130,8 +130,8 @@ struct ChatSearchScreen: View {
         guard started.userId != nil else { return }
         let sequence = gate.begin()
         phase = .results(hits: hits, next: cursor, more: .loading)
-        do {
-            let page = try await session.api.run(.messagesSearchThread, ChatThreadSearchInput(threadId: threadId, q: submitted, after: cursor))
+        do throws(APIError) {
+            let page = try await session.api.run(.searchMessages, ChatThreadSearchInput(threadId: threadId, q: submitted, after: cursor))
             guard gate.isNewest(sequence), started.accepts(context()) else { return }
             phase = .results(hits: ChatSearch.appended(hits, page), next: page.next, more: .idle)
         } catch {
@@ -212,8 +212,8 @@ struct SearchHitWindowScreen: View {
     private func load() async {
         let started = context()
         guard started.userId != nil else { return }
-        do {
-            let fresh = try await session.api.run(.messagesOpenSearchHit, OpenSearchHitInput(threadId: threadId, messageId: messageId))
+        do throws(APIError) {
+            let fresh = try await session.api.run(.openSearchHit, OpenSearchHitInput(threadId: threadId, messageId: messageId))
             guard !Task.isCancelled, started.accepts(context()) else { return }
             window = fresh
             loadedFor = started

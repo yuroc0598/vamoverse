@@ -15,10 +15,10 @@ struct EventFormScreen: View {
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
-            let defaults = try await session.api.run(.eventsNewDefaults)
+            let defaults = try await session.api.run(.getEventDefaults, NoInput())
             var detail: EventDetail?
-            if let eventId { detail = try await session.api.run(.eventsGet, EventIdInput(eventId: eventId)) }
-            let tiers = try await session.api.run(.profileTierOptions, TierOptionsInput(junior: true)).tiers
+            if let eventId { detail = try await session.api.run(.getHostedEvent, EventIdInput(eventId: eventId)) }
+            let tiers = try await session.api.run(.listLevels, TierOptionsInput(junior: true)).tiers
             return Data(defaults: defaults, detail: detail, tiers: tiers)
         }, reloadsOnDataChange: false) { data, _ in
             if eventId == nil && !data.defaults.canCreate {
@@ -632,7 +632,7 @@ private struct EventForm: View {
             defer { saving = false }
             let api = session.api
             if !isNew && !confirmedMoveIn {
-                guard let preview = await perform(session, toasts, onError: { fieldError = FieldError($0) }, refresh: false, { () async throws(APIError) in try await api.run(.eventsUpdatePreview, input) }) else { return }
+                guard let preview = await perform(session, toasts, onError: { fieldError = FieldError($0) }, refresh: false, { () async throws(APIError) in try await api.run(.previewEventUpdate, input) }) else { return }
                 if let text = preview.text {
                     moveIn = text
                     return
@@ -641,11 +641,11 @@ private struct EventForm: View {
             confirmedMoveIn = false
             let publish = isNew && publishAfterSave
             guard let saved = await perform(session, toasts, onError: { fieldError = FieldError($0) }, { () async throws(APIError) in
-                try await (isNew ? api.run(.eventsCreate, input) : api.run(.eventsUpdate, input))
+                try await (isNew ? api.run(.createEvent, input) : api.run(.updateEvent, input))
             }) else { return }
             pristine = d
             if !publish { toasts.success(isNew ? "Draft saved" : "Saved") }
-            if publish, await perform(session, toasts, { () async throws(APIError) in _ = try await api.run(.eventsPublish, EventIdInput(eventId: saved.event.id)) }) != nil {
+            if publish, await perform(session, toasts, { () async throws(APIError) in _ = try await api.run(.publishEvent, EventIdInput(eventId: saved.event.id)) }) != nil {
                 toasts.success("Published")
             }
             if isNew {

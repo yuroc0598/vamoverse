@@ -20,9 +20,9 @@ describe('coach day-plan flow (build #10)', () => {
   it('posts the structured plan through events.postDayPlan', () => {
     const cmds = kit('ProviderCommands.swift')
     expect(cmds).toContain('PostDayPlanInput')
-    expect(cmds).toContain('eventsPostDayPlan')
-    expect(cmds).toContain('"events.postDayPlan"')
-    expect(app('EventDayScreen.swift')).toContain('.eventsPostDayPlan')
+    expect(cmds).toContain('postDayPlan')
+    expect(cmds).toContain('.init(.postDayPlan)')
+    expect(app('EventDayScreen.swift')).toContain('.postDayPlan')
   })
   it('day payload carries plan, skills, and note', () => {
     const events = kit('Events.swift')

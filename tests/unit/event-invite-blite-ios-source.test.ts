@@ -8,12 +8,12 @@ const kit = readFileSync(new URL('../../ios-native/VamoKit/Sources/VamoKit/Event
 
 describe('B-lite invite wiring', () => {
   it('session name invite calls bookings.invite with a success toast', () => {
-    expect(kit).toContain('public static var bookingsInvite: Self { .init("bookings.invite") }');
-    expect(screen).toContain('.bookingsInvite,');
+    expect(kit).toContain('public static var inviteToSession: Self { .init(.inviteToSession) }');
+    expect(screen).toContain('.inviteToSession,');
     expect(screen).toContain('SessionInviteInput(sessionId: data.view.id, playerId: client.playerId)');
   });
   it('session phone invite calls bookings.invitePhone only on one-time sessions', () => {
-    expect(kit).toContain('public static var bookingsInvitePhone: Self { .init("bookings.invitePhone") }');
+    expect(kit).toContain('public static var invitePhoneToSession: Self { .init(.invitePhoneToSession) }');
     expect(screen).toContain('guard data.view.oneTime == true else { return }');
     expect(screen).toContain('phoneInviteEnabled');
     expect(search).toContain('if isPhone, phoneEnabled {');

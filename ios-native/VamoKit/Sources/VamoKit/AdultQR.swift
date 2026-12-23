@@ -88,8 +88,6 @@ public struct AdultQRConnect: Decodable, Sendable {
     }
 }
 
-public extension Command {
-    static var adultQRMine: Command<NoInput, AdultQRMine> { Command<NoInput, AdultQRMine>("qr.mine") }
-    static var adultQRResolve: Command<AdultQRCode, AdultQRResolve> { Command<AdultQRCode, AdultQRResolve>("qr.resolve") }
-    static var adultQRConnect: Command<AdultQRCode, AdultQRConnect> { Command<AdultQRCode, AdultQRConnect>("qr.connect") }
-}
+extension Call where Input == NoInput, Output == AdultQRMine { public static var getMyQr: Self { .init(.getMyQr) } }
+extension Call where Input == AdultQRCode, Output == AdultQRResolve { public static var resolveQr: Self { .init(.resolveQr) } }
+extension Call where Input == AdultQRCode, Output == AdultQRConnect { public static var connectByQr: Self { .init(.connectByQr) } }

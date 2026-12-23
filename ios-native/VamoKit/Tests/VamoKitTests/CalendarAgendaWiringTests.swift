@@ -121,7 +121,7 @@ struct CalendarAgendaWiringTests {
 
     @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func theProviderMonthAndListReadInTheProviderZoneProvedByTheServerWithNoPhoneZoneFallback() {
         let views = Self.source("CalendarAgendaViews.swift")
-        for token in ["session.api.run(.calendarDays, DateRangeInput(from: day, to: day))", "CalendarAgenda.agendaInput(today: proof.today, zone: proof.timezone, extraDays: key.extraDays)", "CalendarAgenda.monthInput(date: anchor, zone: proof.timezone)",
+        for token in ["session.api.run(.getCoachDays, DateRangeInput(from: day, to: day))", "CalendarAgenda.agendaInput(today: proof.today, zone: proof.timezone, extraDays: key.extraDays)", "CalendarAgenda.monthInput(date: anchor, zone: proof.timezone)",
                       "zone: snapshot.zone", "guard let input else { throw APIError(code: \"client\""] { #expect(views.contains(token), "\(token)") }
         #expect(!views.contains("TimeZone.current") && !views.contains("TimeZone(identifier: \"America") && !views.contains("defaultTimeZone"))
         let home = Self.source("HomeScreen.swift")

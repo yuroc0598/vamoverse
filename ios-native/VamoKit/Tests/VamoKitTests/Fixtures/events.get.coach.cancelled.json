@@ -1,147 +1,145 @@
 {
-  "data": {
-    "event": {
-      "id": "evt_83c2d915d26a4cf78962f7be914110a9",
-      "kind": "camp",
+  "event": {
+    "id": "evt_83c2d915d26a4cf78962f7be914110a9",
+    "kind": "camp",
+    "status": "cancelled",
+    "title": "Holiday clinic",
+    "description": null,
+    "audience": "all",
+    "timezone": "America/Los_Angeles",
+    "courtId": null,
+    "locationName": null,
+    "locationAddress": null,
+    "locationNote": null,
+    "methods": [
+      "cash"
+    ],
+    "capacity": 8,
+    "ageMin": null,
+    "ageMax": null,
+    "level": null,
+    "signupDeadline": null,
+    "refund": {
+      "fullRefundDaysBefore": 7,
+      "lateRefundPct": 50
+    },
+    "refundSummary": "Full refund until 7 days before the first day, then 50% back; no refunds once it starts.",
+    "listed": true,
+    "cancelReason": "Courts closed",
+    "startDate": null,
+    "endDate": null
+  },
+  "days": [
+    {
+      "id": "evd_5c29eb1ba5284169a82819ceaf7f266a",
+      "date": "2026-12-05",
+      "startsAt": "2026-12-05T17:00:00.000Z",
+      "endsAt": "2026-12-05T19:00:00.000Z",
       "status": "cancelled",
-      "title": "Holiday clinic",
-      "description": null,
-      "audience": "all",
-      "timezone": "America/Los_Angeles",
-      "courtId": null,
-      "locationName": null,
-      "locationAddress": null,
-      "locationNote": null,
-      "methods": [
-        "cash"
-      ],
-      "capacity": 8,
-      "ageMin": null,
-      "ageMax": null,
-      "level": null,
-      "signupDeadline": null,
-      "refund": {
-        "fullRefundDaysBefore": 7,
-        "lateRefundPct": 50
-      },
-      "refundSummary": "Full refund until 7 days before the first day, then 50% back; no refunds once it starts.",
-      "listed": true,
       "cancelReason": "Courts closed",
-      "startDate": null,
-      "endDate": null
-    },
-    "days": [
-      {
-        "id": "evd_5c29eb1ba5284169a82819ceaf7f266a",
-        "date": "2026-12-05",
-        "startsAt": "2026-12-05T17:00:00.000Z",
-        "endsAt": "2026-12-05T19:00:00.000Z",
-        "status": "cancelled",
-        "cancelReason": "Courts closed",
-        "canCancel": false,
-        "skills": [
-          "volley",
-          "footwork"
-        ],
-        "seatsTaken": 0
-      },
-      {
-        "id": "evd_4ba412c31d2b478f8854d715f7da17df",
-        "date": "2026-12-06",
-        "startsAt": "2026-12-06T17:00:00.000Z",
-        "endsAt": "2026-12-06T19:00:00.000Z",
-        "status": "cancelled",
-        "cancelReason": "Courts closed",
-        "canCancel": false,
-        "skills": [],
-        "seatsTaken": 0
-      }
-    ],
-    "options": [
-      {
-        "id": "eop_0d9a7e16ca88439aaaa45230a8f1093f",
-        "label": "Both days",
-        "priceCents": 10000,
-        "earlyPriceCents": null,
-        "earlyUntil": null,
-        "currentPriceCents": 0,
-        "priceText": "Free",
-        "capacity": 8,
-        "groupCapacity": null,
-        "dayIds": [
-          "evd_5c29eb1ba5284169a82819ceaf7f266a",
-          "evd_4ba412c31d2b478f8854d715f7da17df"
-        ],
-        "seatsLeft": 0,
-        "waitlistCount": 0,
-        "full": true,
-        "daysText": "",
-        "seatsText": "Full",
-        "summary": "Free · Full",
-        "line": "Both days · Free · Full",
-        "publicLine": "Both days · Free · Full, join the waitlist",
-        "division": null
-      },
-      {
-        "id": "eop_c95e5d16a06047a081b52a9063042f8d",
-        "label": "Day one",
-        "priceCents": 6000,
-        "earlyPriceCents": null,
-        "earlyUntil": null,
-        "currentPriceCents": 0,
-        "priceText": "Free",
-        "capacity": 8,
-        "groupCapacity": null,
-        "dayIds": [
-          "evd_5c29eb1ba5284169a82819ceaf7f266a"
-        ],
-        "seatsLeft": 0,
-        "waitlistCount": 0,
-        "full": true,
-        "daysText": "",
-        "seatsText": "Full",
-        "summary": "Free · Full",
-        "line": "Day one · Free · Full",
-        "publicLine": "Day one · Free · Full, join the waitlist",
-        "division": null
-      }
-    ],
-    "hosts": [
-      {
-        "hostId": "eho_c7a676be994a415e8d7185eb5b2a6e21",
-        "userId": "usr_ca4f02c263ed467cb909978f8d24e695",
-        "name": "Alex Rivera",
-        "slug": "alex-rivera",
-        "role": "creator",
-        "status": "accepted"
-      }
-    ],
-    "waiver": null,
-    "myRole": "creator",
-    "permissions": {
-      "canViewSignups": true,
-      "canEditEvent": false,
-      "canEditWaiver": false,
-      "canPublish": false,
       "canCancel": false,
-      "canDelete": false,
-      "canManageHosts": false,
-      "canManageMoney": true,
-      "canMove": false,
-      "canWithdraw": false,
-      "canAttendance": true,
-      "canMessage": true,
-      "canExport": true,
-      "canRunDraw": false,
-      "canScore": false
+      "skills": [
+        "volley",
+        "footwork"
+      ],
+      "seatsTaken": 0
     },
-    "counts": {
-      "confirmed": 0,
-      "held": 0,
-      "waitlisted": 0,
-      "owedCents": 0,
-      "text": "0 signed up"
+    {
+      "id": "evd_4ba412c31d2b478f8854d715f7da17df",
+      "date": "2026-12-06",
+      "startsAt": "2026-12-06T17:00:00.000Z",
+      "endsAt": "2026-12-06T19:00:00.000Z",
+      "status": "cancelled",
+      "cancelReason": "Courts closed",
+      "canCancel": false,
+      "skills": [],
+      "seatsTaken": 0
+    }
+  ],
+  "options": [
+    {
+      "id": "eop_0d9a7e16ca88439aaaa45230a8f1093f",
+      "label": "Both days",
+      "priceCents": 10000,
+      "earlyPriceCents": null,
+      "earlyUntil": null,
+      "currentPriceCents": 0,
+      "priceText": "Free",
+      "capacity": 8,
+      "groupCapacity": null,
+      "dayIds": [
+        "evd_5c29eb1ba5284169a82819ceaf7f266a",
+        "evd_4ba412c31d2b478f8854d715f7da17df"
+      ],
+      "seatsLeft": 0,
+      "waitlistCount": 0,
+      "full": true,
+      "daysText": "",
+      "seatsText": "Full",
+      "summary": "Free · Full",
+      "line": "Both days · Free · Full",
+      "publicLine": "Both days · Free · Full, join the waitlist",
+      "division": null
     },
-    "shareUrl": "http://localhost:3141/e/evt_83c2d915d26a4cf78962f7be914110a9"
-  }
+    {
+      "id": "eop_c95e5d16a06047a081b52a9063042f8d",
+      "label": "Day one",
+      "priceCents": 6000,
+      "earlyPriceCents": null,
+      "earlyUntil": null,
+      "currentPriceCents": 0,
+      "priceText": "Free",
+      "capacity": 8,
+      "groupCapacity": null,
+      "dayIds": [
+        "evd_5c29eb1ba5284169a82819ceaf7f266a"
+      ],
+      "seatsLeft": 0,
+      "waitlistCount": 0,
+      "full": true,
+      "daysText": "",
+      "seatsText": "Full",
+      "summary": "Free · Full",
+      "line": "Day one · Free · Full",
+      "publicLine": "Day one · Free · Full, join the waitlist",
+      "division": null
+    }
+  ],
+  "hosts": [
+    {
+      "hostId": "eho_c7a676be994a415e8d7185eb5b2a6e21",
+      "userId": "usr_ca4f02c263ed467cb909978f8d24e695",
+      "name": "Alex Rivera",
+      "slug": "alex-rivera",
+      "role": "creator",
+      "status": "accepted"
+    }
+  ],
+  "waiver": null,
+  "myRole": "creator",
+  "permissions": {
+    "canViewSignups": true,
+    "canEditEvent": false,
+    "canEditWaiver": false,
+    "canPublish": false,
+    "canCancel": false,
+    "canDelete": false,
+    "canManageHosts": false,
+    "canManageMoney": true,
+    "canMove": false,
+    "canWithdraw": false,
+    "canAttendance": true,
+    "canMessage": true,
+    "canExport": true,
+    "canRunDraw": false,
+    "canScore": false
+  },
+  "counts": {
+    "confirmed": 0,
+    "held": 0,
+    "waitlisted": 0,
+    "owedCents": 0,
+    "text": "0 signed up"
+  },
+  "shareUrl": "http://localhost:3141/e/evt_83c2d915d26a4cf78962f7be914110a9"
 }

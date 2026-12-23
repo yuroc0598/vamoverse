@@ -64,7 +64,7 @@ describe("1:1 Settings clean room (release 6.5 #246/246b)", () => {
     expect(inbox).toContain('if actions.confirming == nil {')
     expect(inbox).toContain('_ = actions.tap(.report, available: available, context: liveContext())')
     expect(inbox).toContain('_ = actions.confirm(true, available: available, current: liveContext())')
-    expect(inbox).toContain('_ = try await session.api.run(.messagesReport, ThreadActionInput(threadId: threadId, reason: reportReason?.rawValue))')
+    expect(inbox).toContain('_ = try await session.api.run(.reportThread, ThreadActionInput(threadId: threadId, reason: reportReason?.rawValue))')
     expect(inbox).toContain('toasts.success(DirectActionCopy.done(dispatch.action))')
     expect(inbox).not.toContain('reportArmed')
     expect(inbox).not.toContain('try? await Task.sleep(for: .milliseconds(400))')
@@ -76,7 +76,7 @@ describe("1:1 Settings clean room (release 6.5 #246/246b)", () => {
   it('binds dialog confirm to the block command with the confirming toast', () => {
     expect(inbox).toContain('actionLabel: DirectActionCopy.label(asking)')
     expect(inbox).toContain('onAction: { answer(true) }')
-    expect(inbox).toContain('case .block: _ = try await session.api.run(.messagesBlock, ThreadActionInput(threadId: threadId))')
+    expect(inbox).toContain('case .block: _ = try await session.api.run(.blockThread, ThreadActionInput(threadId: threadId))')
     expect(inbox).toContain('toasts.success(DirectActionCopy.done(dispatch.action))')
   })
 

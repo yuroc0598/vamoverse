@@ -1,110 +1,108 @@
-{
-  "data": [
-    {
-      "bookingId": "bkg_18de099d32a04b8f9bb546d382807536",
-      "playerId": "ply_46371185b406447ab1c71691d1b2a558",
-      "playerName": "Maya Chen",
-      "junior": false,
-      "tier": null,
-      "contactName": "Maya Chen",
-      "photoUrl": null,
-      "status": "confirmed",
-      "payMethod": "card",
-      "paymentStatus": "paid",
-      "priceCents": 4000,
-      "waitlistedAt": null,
-      "lastRemindedAt": null,
-      "ratings": [
-        {
-          "system": "ntrp",
-          "value": 3.5,
-          "source": "self_reported"
-        }
-      ],
-      "markPaidConfirm": null,
-      "paymentText": "Paid · Card",
-      "markPaidLabel": "Mark paid",
-      "whoText": "Maya Chen",
-      "noShowConfirm": null,
-      "removeConfirm": "Remove Maya Chen? Maya gets $41.51 back on their card. Maya will be told.",
-      "paidFix": null,
-      "markPaidMethods": [
-        "venmo",
-        "zelle"
-      ],
-      "markPaidMethod": null,
-      "owedCents": 0,
-      "remindedText": null,
-      "canRemind": false,
-      "sentClaim": null,
-      "refundDirect": null,
-      "refundSent": null,
-      "admitLabel": null,
-      "admitConfirm": null,
-      "actions": {
-        "markPaid": false,
-        "admit": false,
-        "waive": false,
-        "remind": false,
-        "remove": true,
-        "approve": false,
-        "decline": false,
-        "attendance": false,
-        "refundSent": false
+[
+  {
+    "bookingId": "bkg_18de099d32a04b8f9bb546d382807536",
+    "playerId": "ply_46371185b406447ab1c71691d1b2a558",
+    "playerName": "Maya Chen",
+    "junior": false,
+    "tier": null,
+    "contactName": "Maya Chen",
+    "photoUrl": null,
+    "status": "confirmed",
+    "payMethod": "card",
+    "paymentStatus": "paid",
+    "priceCents": 4000,
+    "waitlistedAt": null,
+    "lastRemindedAt": null,
+    "ratings": [
+      {
+        "system": "ntrp",
+        "value": 3.5,
+        "source": "self_reported"
       }
-    },
-    {
-      "bookingId": "bkg_e16ddb18e85742ebacb8ace864739471",
-      "playerId": "ply_0846b2849d104b48ba0d66a2c95e30a9",
-      "playerName": "Sarah Patel",
-      "junior": false,
-      "tier": null,
-      "contactName": "Sarah Patel",
-      "photoUrl": null,
-      "status": "confirmed",
-      "payMethod": "venmo",
-      "paymentStatus": "due",
-      "priceCents": 4000,
-      "waitlistedAt": null,
-      "lastRemindedAt": null,
-      "ratings": [
-        {
-          "system": "ntrp",
-          "value": 4,
-          "source": "self_reported"
-        }
-      ],
-      "markPaidConfirm": "Mark Sarah Patel’s $40 for 3.5 Doubles Clinic on Thu, Dec 3 paid? How did they pay?",
-      "paymentText": "$40 not paid",
-      "markPaidLabel": "Mark paid",
-      "whoText": "Sarah Patel",
-      "noShowConfirm": null,
-      "removeConfirm": "Remove Sarah Patel? Nothing was paid, so there’s nothing to refund. Sarah will be told.",
-      "paidFix": null,
-      "markPaidMethods": [
-        "venmo",
-        "zelle"
-      ],
-      "markPaidMethod": "venmo",
-      "owedCents": 4000,
-      "remindedText": null,
-      "canRemind": false,
-      "sentClaim": null,
-      "refundDirect": null,
-      "refundSent": null,
-      "admitLabel": null,
-      "admitConfirm": null,
-      "actions": {
-        "markPaid": true,
-        "admit": false,
-        "waive": false,
-        "remind": false,
-        "remove": true,
-        "approve": false,
-        "decline": false,
-        "attendance": false,
-        "refundSent": false
-      }
+    ],
+    "markPaidConfirm": null,
+    "paymentText": "Paid · Card",
+    "markPaidLabel": "Mark paid",
+    "whoText": "Maya Chen",
+    "noShowConfirm": null,
+    "removeConfirm": "Remove Maya Chen? Maya gets $41.51 back on their card. Maya will be told.",
+    "paidFix": null,
+    "markPaidMethods": [
+      "venmo",
+      "zelle"
+    ],
+    "markPaidMethod": null,
+    "owedCents": 0,
+    "remindedText": null,
+    "canRemind": false,
+    "sentClaim": null,
+    "refundDirect": null,
+    "refundSent": null,
+    "admitLabel": null,
+    "admitConfirm": null,
+    "actions": {
+      "markPaid": false,
+      "admit": false,
+      "waive": false,
+      "remind": false,
+      "remove": true,
+      "approve": false,
+      "decline": false,
+      "attendance": false,
+      "refundSent": false
     }
-  ]
-}
+  },
+  {
+    "bookingId": "bkg_e16ddb18e85742ebacb8ace864739471",
+    "playerId": "ply_0846b2849d104b48ba0d66a2c95e30a9",
+    "playerName": "Sarah Patel",
+    "junior": false,
+    "tier": null,
+    "contactName": "Sarah Patel",
+    "photoUrl": null,
+    "status": "confirmed",
+    "payMethod": "venmo",
+    "paymentStatus": "due",
+    "priceCents": 4000,
+    "waitlistedAt": null,
+    "lastRemindedAt": null,
+    "ratings": [
+      {
+        "system": "ntrp",
+        "value": 4,
+        "source": "self_reported"
+      }
+    ],
+    "markPaidConfirm": "Mark Sarah Patel’s $40 for 3.5 Doubles Clinic on Thu, Dec 3 paid? How did they pay?",
+    "paymentText": "$40 not paid",
+    "markPaidLabel": "Mark paid",
+    "whoText": "Sarah Patel",
+    "noShowConfirm": null,
+    "removeConfirm": "Remove Sarah Patel? Nothing was paid, so there’s nothing to refund. Sarah will be told.",
+    "paidFix": null,
+    "markPaidMethods": [
+      "venmo",
+      "zelle"
+    ],
+    "markPaidMethod": "venmo",
+    "owedCents": 4000,
+    "remindedText": null,
+    "canRemind": false,
+    "sentClaim": null,
+    "refundDirect": null,
+    "refundSent": null,
+    "admitLabel": null,
+    "admitConfirm": null,
+    "actions": {
+      "markPaid": true,
+      "admit": false,
+      "waive": false,
+      "remind": false,
+      "remove": true,
+      "approve": false,
+      "decline": false,
+      "attendance": false,
+      "refundSent": false
+    }
+  }
+]

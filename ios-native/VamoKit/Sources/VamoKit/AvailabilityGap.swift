@@ -25,7 +25,7 @@ public struct AvailabilityGapResult: Decodable, Sendable, Equatable {
     }
 }
 
-extension Command where Input == AvailabilitySetGapInput, Output == AvailabilityGapResult { public static var availabilitySetGap: Self { .init("availability.setGap") } }
+extension Call where Input == AvailabilitySetGapInput, Output == AvailabilityGapResult { public static var setLessonGap: Self { .init(.setLessonGap) } }
 
 public struct GapSnapshot: Sendable, Equatable {
     public static let choices = [0, 15, 30]

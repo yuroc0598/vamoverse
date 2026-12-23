@@ -51,7 +51,7 @@ public struct AuthIntentVerified: Decodable, Sendable, Equatable {
     }
 }
 
-extension Command where Input == AuthIntentSendInput, Output == PhoneCodeSent { public static var authSendIntentCode: Self { .init("auth.sendIntentCode") } }
-extension Command where Input == AuthIntentVerifyInput, Output == AuthIntentVerified { public static var authVerifyIntentCode: Self { .init("auth.verifyIntentCode") } }
-extension Command where Input == AuthCompleteSignUpInput, Output == AuthSignedIn { public static var authCompleteSignUp: Self { .init("auth.completeSignUp") } }
-extension Command where Input == AuthCompleteResetInput, Output == AuthSignedIn { public static var authCompleteReset: Self { .init("auth.completeReset") } }
+extension Call where Input == AuthIntentSendInput, Output == PhoneCodeSent { public static var sendCode: Self { .init(.sendCode) } }
+extension Call where Input == AuthIntentVerifyInput, Output == AuthIntentVerified { public static var verifyCode: Self { .init(.verifyCode) } }
+extension Call where Input == AuthCompleteSignUpInput, Output == AuthSignedIn { public static var completeSignUp: Self { .init(.completeSignUp) } }
+extension Call where Input == AuthCompleteResetInput, Output == AuthSignedIn { public static var completePasswordReset: Self { .init(.completePasswordReset) } }

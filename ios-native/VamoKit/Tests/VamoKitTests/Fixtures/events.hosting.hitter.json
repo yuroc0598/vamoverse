@@ -1,59 +1,58 @@
 {
-  "data": {
-    "events": [
-      {
-        "id": "evt_ac876cd6ab2143378c6e0bd143c24b6d",
-        "kind": "camp",
-        "status": "published",
-        "title": "Junior Camp",
-        "hosts": [
-          {
-            "name": "Alex Rivera",
-            "slug": "alex-rivera"
-          },
-          {
-            "name": "Sam Okafor",
-            "slug": "sam-okafor"
-          }
-        ],
-        "timezone": "America/Los_Angeles",
-        "startDate": "2026-12-28",
-        "endDate": "2027-01-01",
-        "firstStartsAt": "2026-12-28T17:00:00.000Z",
-        "dayCount": 5,
-        "locationName": "Fremont Tennis Center",
-        "audience": "juniors",
-        "ageMin": 8,
-        "ageMax": 14,
-        "levels": [
-          {
-            "system": null,
-            "min": null,
-            "max": null,
-            "tiers": [
-              "orange_ball",
-              "green_ball",
-              "beginner",
-              "intermediate"
-            ],
-            "requireLinkedRating": false
-          }
-        ],
-        "methods": [
-          "card",
-          "venmo"
-        ],
-        "priceFromCents": 37500,
-        "spotsLeft": 9,
-        "full": false,
-        "waitlistOpen": true,
-        "signupDeadline": null,
-        "open": true,
-        "role": "cohost",
-        "roleLabel": "Co-host",
-        "spotsText": "Mon–Wed full · 9 spots left"
-      }
-    ],
-    "invites": []
-  }
+  "invites": [],
+  "items": [
+    {
+      "ageMax": 14,
+      "ageMin": 8,
+      "audience": "juniors",
+      "dayCount": 5,
+      "endDate": "2027-01-01",
+      "firstStartsAt": "2026-12-28T17:00:00.000Z",
+      "full": false,
+      "hosts": [
+        {
+          "name": "Alex Rivera",
+          "slug": "alex-rivera"
+        },
+        {
+          "name": "Sam Okafor",
+          "slug": "sam-okafor"
+        }
+      ],
+      "id": "evt_ac876cd6ab2143378c6e0bd143c24b6d",
+      "kind": "camp",
+      "levels": [
+        {
+          "max": null,
+          "min": null,
+          "requireLinkedRating": false,
+          "system": null,
+          "tiers": [
+            "orange_ball",
+            "green_ball",
+            "beginner",
+            "intermediate"
+          ]
+        }
+      ],
+      "locationName": "Fremont Tennis Center",
+      "methods": [
+        "card",
+        "venmo"
+      ],
+      "open": true,
+      "priceFromCents": 37500,
+      "role": "cohost",
+      "roleLabel": "Co-host",
+      "signupDeadline": null,
+      "spotsLeft": 9,
+      "spotsText": "Mon\u2013Wed full \u00b7 9 spots left",
+      "startDate": "2026-12-28",
+      "status": "published",
+      "timezone": "America/Los_Angeles",
+      "title": "Junior Camp",
+      "waitlistOpen": true
+    }
+  ],
+  "nextCursor": null
 }

@@ -3,9 +3,9 @@ import Testing
 @testable import VamoKit
 
 extension APIClientTests {
-    private static let sentJSON = #"{"data":{"phone":"+14155550100","phoneText":"(415) 555-0100","expiresAt":"2027-01-15T08:10:00.000Z","resendAt":"2027-01-15T08:00:30.000Z","attemptsLeft":5}}"#
-    private static let verifiedJSON = #"{"data":{"actor":{"userId":"u1","phone":"+14155550100","phoneText":"(415) 555-0100","displayName":"Dave Kim","isAdmin":false,"adultConfirmed":true,"onboarded":true,"playerId":"p1"},"phone":"+14155550100","phoneText":"(415) 555-0100"}}"#
-    private static func meJSON(_ phone: String) -> String { #"{"data":{"userId":"u1","phone":"\#(phone)","phoneText":"x","displayName":"Dave Kim","isAdmin":false,"adultConfirmed":true,"onboarded":true,"playerId":"p1"}}"# }
+    private static let sentJSON = #"{"phone":"+14155550100","phoneText":"(415) 555-0100","expiresAt":"2027-01-15T08:10:00.000Z","resendAt":"2027-01-15T08:00:30.000Z","attemptsLeft":5}"#
+    private static let verifiedJSON = #"{"actor":{"userId":"u1","phone":"+14155550100","phoneText":"(415) 555-0100","displayName":"Dave Kim","isAdmin":false,"adultConfirmed":true,"onboarded":true,"playerId":"p1"},"phone":"+14155550100","phoneText":"(415) 555-0100"}"#
+    private static func meJSON(_ phone: String) -> String { #"{"userId":"u1","phone":"\#(phone)","phoneText":"x","displayName":"Dave Kim","isAdmin":false,"adultConfirmed":true,"onboarded":true,"playerId":"p1"}"# }
     private static func failure(_ code: String, _ reason: String, _ extra: String = "") -> String { #"{"error":{"code":"\#(code)","message":"m","details":{"reason":"\#(reason)"\#(extra)}}}"# }
 
     private final class Clock: @unchecked Sendable {
@@ -71,7 +71,7 @@ extension APIClientTests {
     }
 
     @Test @MainActor func startIssuesTheCodeStepClearsThePasswordAndKeepsTheDraft() async throws {
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON)]))
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON)]))
         let (engine, _) = engine(client())
         engine.setDraft("415 555 0100")
         #expect(!engine.canStart)
@@ -87,7 +87,7 @@ extension APIClientTests {
     }
 
     @Test @MainActor func aPasswordlessAccountStartsWithNoPasswordKey() async throws {
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON)]))
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON)]))
         let (engine, _) = engine(client(), hasPassword: false)
         engine.setDraft("415 555 0100")
         #expect(engine.canStart)
@@ -96,7 +96,7 @@ extension APIClientTests {
     }
 
     @Test @MainActor func aWrongPasswordClearsThePasswordKeepsTheNumberAndShowsTheApprovedLine() async throws {
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (400, Self.failure("bad_request", "wrong_password", #","attemptsLeft":4,"field":"currentPassword""#))]))
+        StubProtocol.reset(Self.route(["phone-change": (400, Self.failure("bad_request", "wrong_password", #","attemptsLeft":4,"field":"currentPassword""#))]))
         let (engine, _) = engine(client())
         engine.setDraft("415 555 0100")
         engine.password = "bad"
@@ -107,7 +107,7 @@ extension APIClientTests {
 
     @Test @MainActor func aRateLimitCountsDownFromTheServerTimeDisablesSendAndReEnablesAtZero() async throws {
         let retry = "2027-01-15T08:00:45.000Z"
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (429, Self.failure("rate_limited", "rate_limited", #","retryAt":"\#(retry)""#))]))
+        StubProtocol.reset(Self.route(["phone-change": (429, Self.failure("rate_limited", "rate_limited", #","retryAt":"\#(retry)""#))]))
         let (engine, clock) = engine(client())
         engine.setDraft("415 555 0100")
         engine.password = "pw"
@@ -126,7 +126,7 @@ extension APIClientTests {
 
     @Test @MainActor func anUnavailableRefusalWithAServerTimeCountsDownAcrossTheHourBoundaryAndReEnablesAtZero() async throws {
         let retry = "2027-01-15T09:00:00.000Z"
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (503, Self.failure("unavailable", "auth_unavailable", #","retryAt":"\#(retry)""#))]))
+        StubProtocol.reset(Self.route(["phone-change": (503, Self.failure("unavailable", "auth_unavailable", #","retryAt":"\#(retry)""#))]))
         let (engine, clock) = engine(client())
         engine.setDraft("415 555 0100")
         engine.password = "pw"
@@ -142,7 +142,7 @@ extension APIClientTests {
     }
 
     @Test @MainActor func editingAfterExpiryKeepsTheExpiredNoteAndTheNewCodePath() async throws {
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON), "account.changePhoneVerify": (400, Self.failure("bad_request", "code_expired"))]))
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON), "verify": (400, Self.failure("bad_request", "code_expired"))]))
         let (engine, _) = engine(client())
         await toCode(engine)
         engine.code = "123456"
@@ -154,7 +154,7 @@ extension APIClientTests {
     }
 
     @Test @MainActor func timerExpiryPopsToTheNumberEntryKeepingTheExpiredNoteAndTheNewCodePath() async throws {
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON)]))
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON)]))
         let (engine, clock) = engine(client())
         await toCode(engine)
         engine.code = "123456"
@@ -167,7 +167,7 @@ extension APIClientTests {
     }
 
     @Test @MainActor func tooManyAttemptsExhaustsTheCodeAndUsesTheNewCodePathWithNoCountdown() async throws {
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON), "account.changePhoneVerify": (400, Self.failure("bad_request", "too_many_attempts"))]))
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON), "verify": (400, Self.failure("bad_request", "too_many_attempts"))]))
         let (engine, _) = engine(client())
         await toCode(engine)
         engine.code = "123456"
@@ -177,7 +177,7 @@ extension APIClientTests {
     }
 
     @Test @MainActor func aMissingServerTimeShowsPlainTryAgainLaterAndGatesNothing() async throws {
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (503, Self.failure("unavailable", "auth_unavailable"))]))
+        StubProtocol.reset(Self.route(["phone-change": (503, Self.failure("unavailable", "auth_unavailable"))]))
         let (engine, _) = engine(client())
         engine.setDraft("415 555 0100")
         engine.password = "pw"
@@ -186,7 +186,7 @@ extension APIClientTests {
     }
 
     @Test @MainActor func aReauthRequiredStartKeepsTheDraftAndOffersNoAutomaticSignOut() async throws {
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (403, Self.failure("forbidden", "reauth_required"))]))
+        StubProtocol.reset(Self.route(["phone-change": (403, Self.failure("forbidden", "reauth_required"))]))
         let (engine, _) = engine(client(), hasPassword: false)
         engine.setDraft("415 555 0100")
         let event = await engine.start()
@@ -195,7 +195,7 @@ extension APIClientTests {
     }
 
     @Test @MainActor func aSuccessfulVerifyCompletesAndClearsEveryEntry() async throws {
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON), "account.changePhoneVerify": (200, Self.verifiedJSON)]))
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON), "verify": (200, Self.verifiedJSON)]))
         let (engine, _) = engine(client())
         await toCode(engine)
         engine.code = "123 456"
@@ -204,11 +204,11 @@ extension APIClientTests {
         guard case .completed(let verified)? = event else { Issue.record("expected completed"); return }
         #expect(verified.phone == "+14155550100" && engine.flow.isDone && engine.code.isEmpty && engine.password.isEmpty)
         #expect(String(decoding: StubProtocol.requests[1].httpBody ?? Data(), as: UTF8.self).contains(#""code":"123456""#))
-        #expect(StubProtocol.requests.map { $0.url?.lastPathComponent } == ["account.changePhoneStart", "account.changePhoneVerify"])
+        #expect(StubProtocol.requests.map { $0.url?.lastPathComponent } == ["phone-change", "verify"])
     }
 
     @Test @MainActor func aWrongCodeStaysOnVerifyWithTheApprovedLineAndAllowsCorrection() async throws {
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON), "account.changePhoneVerify": (400, Self.failure("bad_request", "code_wrong", #","attemptsLeft":4,"field":"code""#))]))
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON), "verify": (400, Self.failure("bad_request", "code_wrong", #","attemptsLeft":4,"field":"code""#))]))
         let (engine, _) = engine(client())
         await toCode(engine)
         engine.code = "111111"
@@ -219,7 +219,7 @@ extension APIClientTests {
     }
 
     @Test @MainActor func anExpiredCodeReturnsToTheNumberEntryOfferingSendNewCodeAndSendsNothing() async throws {
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON), "account.changePhoneVerify": (400, Self.failure("bad_request", "code_expired"))]))
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON), "verify": (400, Self.failure("bad_request", "code_expired"))]))
         let (engine, _) = engine(client())
         await toCode(engine)
         engine.code = "123456"
@@ -230,7 +230,7 @@ extension APIClientTests {
     }
 
     @Test @MainActor func anUnknownVerifyNeverReplaysAndOnlyTheProfileCheckCanConclude() async throws {
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON), "account.changePhoneVerify": (500, #"{"error":{"code":"internal","message":"m"}}"#), "account.me": (200, Self.meJSON("+14155550100"))]))
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON), "verify": (500, #"{"error":{"code":"internal","message":"m"}}"#), "session": (200, Self.meJSON("+14155550100"))]))
         let (engine, _) = engine(client())
         await toCode(engine)
         engine.code = "123456"
@@ -241,11 +241,11 @@ extension APIClientTests {
         #expect(blind == nil && StubProtocol.requests.count == 2, "no blind Verify replay")
         let event = await engine.checkProfile()
         guard case .completed(let verified)? = event else { Issue.record("expected completed"); return }
-        #expect(verified.phone == "+14155550100" && StubProtocol.requests.map { $0.url?.lastPathComponent } == ["account.changePhoneStart", "account.changePhoneVerify", "account.me"])
+        #expect(verified.phone == "+14155550100" && StubProtocol.requests.map { $0.url?.lastPathComponent } == ["phone-change", "verify", "session"])
     }
 
     @Test @MainActor func aProfileCheckThatShowsTheOldNumberClaimsNothingAndReturnsToNumberEntry() async throws {
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON), "account.changePhoneVerify": (500, #"{"error":{"code":"internal","message":"m"}}"#), "account.me": (200, Self.meJSON("+14155550111"))]))
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON), "verify": (500, #"{"error":{"code":"internal","message":"m"}}"#), "session": (200, Self.meJSON("+14155550111"))]))
         let (engine, _) = engine(client())
         await toCode(engine)
         engine.code = "123456"
@@ -258,8 +258,8 @@ extension APIClientTests {
     @Test @MainActor func aProfileCheckThatCannotReadStaysUnconfirmedAndCanBeRepeated() async throws {
         StubProtocol.reset { request in
             switch request.url?.lastPathComponent {
-            case "account.changePhoneStart": return (200, Data(Self.sentJSON.utf8))
-            case "account.changePhoneVerify": return (500, Data(#"{"error":{"code":"internal","message":"m"}}"#.utf8))
+            case "phone-change": return (200, Data(Self.sentJSON.utf8))
+            case "verify": return (500, Data(#"{"error":{"code":"internal","message":"m"}}"#.utf8))
             default: throw URLError(.networkConnectionLost)
             }
         }
@@ -272,7 +272,7 @@ extension APIClientTests {
     }
 
     @Test @MainActor func aThirdNumberOnTheProfileIsTheChangedElsewhereState() async throws {
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON), "account.changePhoneVerify": (409, Self.failure("conflict", "phone_changed"))]))
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON), "verify": (409, Self.failure("conflict", "phone_changed"))]))
         let (engine, _) = engine(client())
         await toCode(engine)
         engine.code = "123456"
@@ -281,7 +281,7 @@ extension APIClientTests {
     }
 
     @Test @MainActor func resendFollowsTheServerGateAcknowledgesAndNeverOnAnExpiredChallenge() async throws {
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON), "account.changePhoneResend": (200, Self.sentJSON)]))
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON), "resend": (200, Self.sentJSON)]))
         let (engine, clock) = engine(client())
         await toCode(engine)
         #expect(!engine.canResend && engine.resendWaitLine == "Try again later · 0:30")
@@ -291,13 +291,13 @@ extension APIClientTests {
         #expect(engine.canResend && engine.resendWaitLine == nil)
         engine.code = "123"
         _ = await engine.resend()
-        #expect(engine.notice == .codeRequested && engine.code.isEmpty && StubProtocol.requests.last?.url?.lastPathComponent == "account.changePhoneResend")
+        #expect(engine.notice == .codeRequested && engine.code.isEmpty && StubProtocol.requests.last?.url?.lastPathComponent == "resend")
         engine.code = "1"
         #expect(engine.notice == nil, "typing clears the acknowledgement")
     }
 
     @Test @MainActor func aResendThatFindsNoPendingCodeReturnsToNumberEntryWithExpired() async throws {
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON), "account.changePhoneResend": (400, Self.failure("bad_request", "no_code"))]))
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON), "resend": (400, Self.failure("bad_request", "no_code"))]))
         let (engine, clock) = engine(client())
         await toCode(engine)
         clock.set(Self.t1)
@@ -306,7 +306,7 @@ extension APIClientTests {
     }
 
     @Test @MainActor func anUnauthorizedAnswerIsHandedToTheCallerAndTheEngineSignsNothingOut() async throws {
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (401, #"{"error":{"code":"unauthorized","message":"Please sign in.","details":{"reason":"session_expired"}}}"#)]))
+        StubProtocol.reset(Self.route(["phone-change": (401, #"{"error":{"code":"unauthorized","message":"Please sign in.","details":{"reason":"session_expired"}}}"#)]))
         let (engine, _) = engine(client())
         engine.setDraft("415 555 0100")
         engine.password = "pw"
@@ -316,7 +316,7 @@ extension APIClientTests {
     }
 
     @Test @MainActor func editNumberKeepsOnlyTheDraftAndALateVerifyAnswerIsIgnored() async throws {
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON), "account.changePhoneVerify": (200, Self.verifiedJSON)]))
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON), "verify": (200, Self.verifiedJSON)]))
         let gate = Gate()
         let (engine, _) = engine(client())
         await toCode(engine)
@@ -335,7 +335,7 @@ extension APIClientTests {
     }
 
     @Test @MainActor func leavingTheFlowClearsEverythingAndIgnoresInFlightAnswers() async throws {
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON)]))
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON)]))
         let gate = Gate()
         let slow = ChangeMobileEngine(api: gated(gate), currentPhone: "+14155550111", currentText: "x", hasPassword: true)
         slow.setDraft("415 555 0100")
@@ -352,7 +352,7 @@ extension APIClientTests {
     }
 
     @Test @MainActor func theEngineNotifiesItsViewOnEveryStateChange() async throws {
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON)]))
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON)]))
         let (engine, _) = engine(client())
         var changes = 0
         engine.didChange = { changes += 1 }
@@ -365,7 +365,7 @@ extension APIClientTests {
     private static let t2 = ChangeMobileTests.fixedDate("2027-01-15T08:10:00.000Z")
 
     @Test @MainActor func aSameNumberNeutralStartThenAnUnknownVerifyNeverShowsSuccessOnTheUnchangedReadBack() async throws {
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON), "account.changePhoneVerify": (500, #"{"error":{"code":"internal","message":"m"}}"#), "account.me": (200, Self.meJSON("+14155550100"))]))
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON), "verify": (500, #"{"error":{"code":"internal","message":"m"}}"#), "session": (200, Self.meJSON("+14155550100"))]))
         let (engine, _) = engine(client(), phone: "+14155550100")
         await toCode(engine)
         engine.code = "123456"
@@ -376,8 +376,8 @@ extension APIClientTests {
     }
 
     @Test @MainActor func aReadBackAnsweredForAnotherAccountOrASwitchedSessionClaimsNothing() async throws {
-        let other = #"{"data":{"userId":"u2","phone":"+14155550100","phoneText":"x","displayName":"Eve","isAdmin":false,"adultConfirmed":true,"onboarded":true,"playerId":"p2"}}"#
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON), "account.changePhoneVerify": (500, #"{"error":{"code":"internal","message":"m"}}"#), "account.me": (200, other)]))
+        let other = #"{"userId":"u2","phone":"+14155550100","phoneText":"x","displayName":"Eve","isAdmin":false,"adultConfirmed":true,"onboarded":true,"playerId":"p2"}"#
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON), "verify": (500, #"{"error":{"code":"internal","message":"m"}}"#), "session": (200, other)]))
         let (engine, _) = engine(client())
         await toCode(engine)
         engine.code = "123456"
@@ -388,7 +388,7 @@ extension APIClientTests {
 
     @Test @MainActor func typingANewNumberKeepsTheApplicableCountdownVisibleAndSendDisabled() async throws {
         let retry = "2027-01-15T08:00:45.000Z"
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (429, Self.failure("rate_limited", "rate_limited", #","retryAt":"\#(retry)""#))]))
+        StubProtocol.reset(Self.route(["phone-change": (429, Self.failure("rate_limited", "rate_limited", #","retryAt":"\#(retry)""#))]))
         let (engine, _) = engine(client())
         engine.setDraft("415 555 0100")
         engine.password = "pw"
@@ -401,7 +401,7 @@ extension APIClientTests {
 
     @Test @MainActor func aResendTooSoonAtStartBlocksTheSameNumberOnlyWhileADifferentNumberCanStart() async throws {
         let at = "2027-01-15T08:00:30.000Z"
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (429, Self.failure("rate_limited", "resend_too_soon", #","resendAt":"\#(at)""#))]))
+        StubProtocol.reset(Self.route(["phone-change": (429, Self.failure("rate_limited", "resend_too_soon", #","resendAt":"\#(at)""#))]))
         let (engine, _) = engine(client())
         engine.setDraft("415 555 0100")
         engine.password = "pw"
@@ -412,7 +412,7 @@ extension APIClientTests {
     }
 
     @Test @MainActor func anUnknownStartIsNeutralClearsThePasswordAndOffersAnExplicitTryAgainThatIsAnotherStart() async throws {
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (500, #"{"error":{"code":"internal","message":"m"}}"#)]))
+        StubProtocol.reset(Self.route(["phone-change": (500, #"{"error":{"code":"internal","message":"m"}}"#)]))
         let (engine, _) = engine(client())
         engine.setDraft("415 555 0100")
         engine.password = "pw"
@@ -423,21 +423,21 @@ extension APIClientTests {
         engine.password = "pw"
         #expect(engine.canStart)
         _ = await engine.start()
-        #expect(StubProtocol.requests.count == 2 && StubProtocol.requests.allSatisfy { $0.url?.lastPathComponent == "account.changePhoneStart" })
+        #expect(StubProtocol.requests.count == 2 && StubProtocol.requests.allSatisfy { $0.url?.lastPathComponent == "phone-change" })
     }
 
     @Test @MainActor func anUnknownResendReturnsToNumberEntryWithTheNeutralLineAndNeverReplays() async throws {
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON), "account.changePhoneResend": (502, #"{"error":{"code":"internal","message":"m"}}"#)]))
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON), "resend": (502, #"{"error":{"code":"internal","message":"m"}}"#)]))
         let (engine, clock) = engine(client())
         await toCode(engine)
         clock.set(Self.t1)
         _ = await engine.resend()
         #expect(engine.flow.step == .number && engine.failureLine(context: .verify) == "We couldn't confirm that. Try again." && engine.startLabel == "Try again" && engine.password.isEmpty)
-        #expect(StubProtocol.requests.map { $0.url?.lastPathComponent } == ["account.changePhoneStart", "account.changePhoneResend"])
+        #expect(StubProtocol.requests.map { $0.url?.lastPathComponent } == ["phone-change", "resend"])
     }
 
     @Test @MainActor func reauthRequiredShowsSignInOnlyForAPasswordlessAccountAndAPasswordAccountJustRestarts() async throws {
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (403, Self.failure("forbidden", "reauth_required"))]))
+        StubProtocol.reset(Self.route(["phone-change": (403, Self.failure("forbidden", "reauth_required"))]))
         let (passwordless, _) = engine(client(), hasPassword: false)
         passwordless.setDraft("415 555 0100")
         _ = await passwordless.start()
@@ -452,7 +452,7 @@ extension APIClientTests {
     }
 
     @Test @MainActor func anExpiredChallengeLeavesVerifyForTheStartPathAndNothingIsSent() async throws {
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON)]))
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON)]))
         let (engine, clock) = engine(client())
         await toCode(engine)
         clock.set(Self.t2.addingTimeInterval(-1))
@@ -467,7 +467,7 @@ extension APIClientTests {
 
     @Test @MainActor func aLockThatOutlastsTheChallengeStaysVisibleAndGatesStartAfterExpiry() async throws {
         let lock = "2027-01-15T09:00:00.000Z"
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON), "account.changePhoneVerify": (429, Self.failure("rate_limited", "code_locked", #","retryAt":"\#(lock)""#))]))
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON), "verify": (429, Self.failure("rate_limited", "code_locked", #","retryAt":"\#(lock)""#))]))
         let (engine, clock) = engine(client())
         await toCode(engine)
         engine.code = "123456"
@@ -485,8 +485,8 @@ extension APIClientTests {
     }
 
     @Test @MainActor func theCodeRequestedNoticeStaysBesideAVisibleResendCountdown() async throws {
-        let again = #"{"data":{"phone":"+14155550100","phoneText":"(415) 555-0100","expiresAt":"2027-01-15T08:11:00.000Z","resendAt":"2027-01-15T08:01:30.000Z","attemptsLeft":5}}"#
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON), "account.changePhoneResend": (200, again)]))
+        let again = #"{"phone":"+14155550100","phoneText":"(415) 555-0100","expiresAt":"2027-01-15T08:11:00.000Z","resendAt":"2027-01-15T08:01:30.000Z","attemptsLeft":5}"#
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON), "resend": (200, again)]))
         let (engine, clock) = engine(client())
         await toCode(engine)
         clock.set(Self.t1)
@@ -497,7 +497,7 @@ extension APIClientTests {
     }
 
     @Test @MainActor func aSameUserReSignInBeforeDispatchSendsNothingAndAbandonsTheAttempt() async throws {
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON)]))
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON)]))
         let viewer = Viewer()
         let (engine, _) = engine(client(), viewer: viewer)
         engine.setDraft("415 555 0100")
@@ -508,7 +508,7 @@ extension APIClientTests {
     }
 
     @Test @MainActor func aSameUserReSignInDuringTheTokenReadSendsNothing() async throws {
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON)]))
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON)]))
         let gate = Gate()
         let viewer = Viewer()
         let engine = ChangeMobileEngine(api: gated(gate), currentPhone: "+14155550111", currentUserId: "u1", currentText: "x", hasPassword: true, sameViewer: { viewer.current == "u1#1" })
@@ -546,28 +546,28 @@ extension APIClientTests {
 
     @Test @MainActor func aReadBackBoundToAReSignedInGenerationClaimsNothing() async throws {
         let viewer = Viewer()
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON), "account.changePhoneVerify": (500, #"{"error":{"code":"internal","message":"m"}}"#)]))
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON), "verify": (500, #"{"error":{"code":"internal","message":"m"}}"#)]))
         let (engine, _) = engine(client(), viewer: viewer)
         await toCode(engine)
         engine.code = "123456"
         _ = await engine.verify()
         #expect(engine.flow.unconfirmed)
         viewer.signInAgain()
-        StubProtocol.reset(Self.route(["account.me": (200, Self.meJSON("+14155550100"))]))
+        StubProtocol.reset(Self.route(["session": (200, Self.meJSON("+14155550100"))]))
         let event = await engine.checkProfile()
         #expect(event == nil && !engine.flow.isDone && StubProtocol.requests.isEmpty)
     }
 
     @Test @MainActor func aDirectVerifyThatIsASameNumberOrWrongActorSuccessStaysUnconfirmed() async throws {
-        let sameNumber = #"{"data":{"actor":{"userId":"u1","phone":"+14155550100","phoneText":"(415) 555-0100","displayName":"Dave Kim","isAdmin":false,"adultConfirmed":true,"onboarded":true,"playerId":"p1"},"phone":"+14155550100","phoneText":"(415) 555-0100"}}"#
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON), "account.changePhoneVerify": (200, sameNumber)]))
+        let sameNumber = #"{"actor":{"userId":"u1","phone":"+14155550100","phoneText":"(415) 555-0100","displayName":"Dave Kim","isAdmin":false,"adultConfirmed":true,"onboarded":true,"playerId":"p1"},"phone":"+14155550100","phoneText":"(415) 555-0100"}"#
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON), "verify": (200, sameNumber)]))
         let (original, _) = engine(client(), phone: "+14155550100")
         await toCode(original)
         original.code = "123456"
         let none = await original.verify()
         #expect(none == nil && !original.flow.isDone && original.flow.unconfirmed, "target equals the captured original: no success claim")
-        let wrongActor = #"{"data":{"actor":{"userId":"u9","phone":"+14155550100","phoneText":"x","displayName":"Eve","isAdmin":false,"adultConfirmed":true,"onboarded":true,"playerId":"p9"},"phone":"+14155550100","phoneText":"x"}}"#
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON), "account.changePhoneVerify": (200, wrongActor)]))
+        let wrongActor = #"{"actor":{"userId":"u9","phone":"+14155550100","phoneText":"x","displayName":"Eve","isAdmin":false,"adultConfirmed":true,"onboarded":true,"playerId":"p9"},"phone":"+14155550100","phoneText":"x"}"#
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON), "verify": (200, wrongActor)]))
         let (other, _) = engine(client())
         await toCode(other)
         other.code = "123456"
@@ -577,7 +577,7 @@ extension APIClientTests {
 
     @Test @MainActor func aCodeLockAnsweredAtStartHoldsTheWholeFlowWithAVisibleCountdown() async throws {
         let lock = "2027-01-16T08:00:00.000Z"
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (429, Self.failure("rate_limited", "code_locked", #","retryAt":"\#(lock)""#))]))
+        StubProtocol.reset(Self.route(["phone-change": (429, Self.failure("rate_limited", "code_locked", #","retryAt":"\#(lock)""#))]))
         let (engine, _) = engine(client())
         engine.setDraft("415 555 0100")
         engine.password = "pw"
@@ -588,7 +588,7 @@ extension APIClientTests {
 
     @Test @MainActor func aCodeLockAnsweredAtResendHoldsVerifyResendAndStartUntilTheServerRetryAtThenReEnablesWithoutSending() async throws {
         let lock = "2027-01-15T08:05:00.000Z"
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON), "account.changePhoneResend": (429, Self.failure("rate_limited", "code_locked", #","retryAt":"\#(lock)""#))]))
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON), "resend": (429, Self.failure("rate_limited", "code_locked", #","retryAt":"\#(lock)""#))]))
         let (engine, clock) = engine(client())
         await toCode(engine)
         clock.set(Self.t1)
@@ -608,7 +608,7 @@ extension APIClientTests {
 
     @Test @MainActor func aCodeLockAnsweredAtStartKeepsStartLockedForEveryNumberUntilRetryAtThenEligible() async throws {
         let lock = "2027-01-15T08:05:00.000Z"
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (429, Self.failure("rate_limited", "code_locked", #","retryAt":"\#(lock)""#))]))
+        StubProtocol.reset(Self.route(["phone-change": (429, Self.failure("rate_limited", "code_locked", #","retryAt":"\#(lock)""#))]))
         let (engine, clock) = engine(client())
         engine.setDraft("415 555 0100")
         engine.password = "pw"
@@ -646,7 +646,7 @@ extension APIClientTests {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubProtocol.self]
         let api = APIClient(baseURL: URL(string: "http://localhost:3100")!, session: APIClient.makeSession(configuration: configuration), token: { await gate.token() })
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (200, Self.sentJSON), "account.changePhoneVerify": (500, #"{"error":{"code":"internal","message":"m"}}"#), "account.me": (200, Self.meJSON("+14155550100"))]))
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON), "verify": (500, #"{"error":{"code":"internal","message":"m"}}"#), "session": (200, Self.meJSON("+14155550100"))]))
         var same: (@MainActor @Sendable () -> Bool)?
         same = { viewer.current == "u1#1" }
         let engine = ChangeMobileEngine(api: api, currentPhone: "+14155550111", currentUserId: "u1", currentText: "x", hasPassword: true, sameViewer: same)
@@ -683,7 +683,7 @@ extension APIClientTests {
 
     @Test @MainActor func aLateRefusalForTheNumberThatWasReplacedNeverShowsItsTimerBesideTheEligibleOne() async throws {
         let gate = Gate()
-        StubProtocol.reset(Self.route(["account.changePhoneStart": (429, Self.failure("rate_limited", "resend_too_soon", #","resendAt":"2027-01-15T08:00:30.000Z""#))]))
+        StubProtocol.reset(Self.route(["phone-change": (429, Self.failure("rate_limited", "resend_too_soon", #","resendAt":"2027-01-15T08:00:30.000Z""#))]))
         let engine = ChangeMobileEngine(api: gated(gate), currentPhone: "+14155550111", currentUserId: "u1", currentText: "x", hasPassword: false, clock: { Self.t0 })
         engine.setDraft("415 555 0100")
         let pending = Task { await engine.start() }

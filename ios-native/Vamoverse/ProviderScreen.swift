@@ -511,24 +511,21 @@ struct ProviderScreen: View {
         let first = String(name.split(separator: " ").first ?? Substring(name))
         busy = true
         defer { busy = false }
-        if await perform(session, toasts, resolveError: { PackPay.bookingRefusal($0) }, { () async throws(APIError) in try await session.api.run(.clientsJoin, JoinInput(code: invite ?? "")) }) != nil {
+        if await perform(session, toasts, resolveError: { PackPay.bookingRefusal($0) }, { () async throws(APIError) in try await session.api.run(.joinCoach, JoinInput(code: invite ?? "")) }) != nil {
             toasts.success(Labels.shared.myCoaches("joined", ["coach": first], fallback: "Joined"))
             await reload()
         }
     }
 
-    // The report came from an existing thread, and a family/player cannot
-    // messages.start with a coach (403) -- so resolve that thread instead of
-    // starting one. No thread => tap does nothing (row hides when unresolvable).
     private func threadIdFor(_ provider: PublicSchedule.Provider) async -> String? {
-        guard let threads = await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.messagesThreads) }) else { return nil }
+        guard let threads: [MessageThread] = await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.allPages(Operation.listThreads, NoInput()) }) else { return nil }
         return threads.first(where: { $0.providerId == provider.id })?.id
     }
 
     private func unblockProvider(_ provider: PublicSchedule.Provider, threadId: String, reload: @escaping @MainActor () async -> Void) async {
         busy = true
         defer { busy = false }
-        guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesUnblock, ThreadActionInput(threadId: threadId)) }) != nil else { return }
+        guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.unblockThread, ThreadIdInput(threadId: threadId)) }) != nil else { return }
         toasts.success("Unblocked.")
         await reload()
     }
@@ -536,15 +533,15 @@ struct ProviderScreen: View {
     private func message(_ providerId: String) async {
         busy = true
         defer { busy = false }
-        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesStart, StartThreadInput(providerId: providerId)) }) {
+        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.startThread, StartThreadInput(providerId: providerId)) }) {
             navigator.open(.conversation(id: started.threadId), isProvider: account?.isProvider ?? false)
         }
     }
 
     private func load() async throws(APIError) -> Data {
-        let schedule = try await session.api.run(.schedulePublic, SlugInput(slug: slug))
-        let packages = try await session.api.run(.packagesPublic, SlugInput(slug: slug))
-        let coaches = account == nil ? [] : try await session.api.run(.coachesMine)
+        let schedule = try await session.api.run(.getCoachSchedule, SlugInput(slug: slug))
+        let packages: [CreditPackage] = try await session.api.allPages(.listCoachPackages, SlugInput(slug: slug))
+        let coaches: [MyCoach] = account == nil ? [] : try await session.api.allPages(.listMyCoaches, NoInput())
         return Data(schedule: schedule, packages: packages, joined: coaches.contains { $0.providerId == schedule.provider.id })
     }
 }

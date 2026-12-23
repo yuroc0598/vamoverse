@@ -221,12 +221,10 @@ final class ChatPresentationHarness {
 struct ChatPresentationBoundaryTests {
     private func conversation(_ file: String, extra: [[String: Any]] = []) throws -> Conversation {
         let fixture = try #require(FixtureTests.fixtures.first { $0.file == file }, "missing \(file)")
-        var envelope = try #require(try JSONSerialization.jsonObject(with: fixture.data) as? [String: Any])
-        var data = try #require(envelope["data"] as? [String: Any])
+        var data = try #require(try JSONSerialization.jsonObject(with: fixture.data) as? [String: Any])
         var messages = try #require(data["messages"] as? [[String: Any]])
         messages.append(contentsOf: extra)
         data["messages"] = messages
-        envelope["data"] = data
         return try VamoJSON.decoder().decode(Conversation.self, from: JSONSerialization.data(withJSONObject: data))
     }
 
@@ -462,13 +460,13 @@ struct ChatPresentationBoundaryTests {
             }
         }
         try inOrder(try body("func reload() async {"), [
-            "let generation = signInGeneration", "let fetched = try await api.run(.accountMe)", "guard generation == signInGeneration else { return }",
+            "let generation = signInGeneration", "let fetched = try await api.run(.getSignedIn, NoInput())", "guard generation == signInGeneration else { return }",
             "enter(account, generation: generation)", "} catch {", "guard generation == signInGeneration else { return }", "signOut(notice: error.message)"])
         try inOrder(try body("func refreshAccount() async {"), [
-            "let generation = signInGeneration", "guard case .signedIn(let current) = phase", "api.run(.accountMe)", "generation == signInGeneration, fresh.userId == current.userId",
+            "let generation = signInGeneration", "guard case .signedIn(let current) = phase", "api.run(.getSignedIn, NoInput())", "generation == signInGeneration, fresh.userId == current.userId",
             "if fresh != current { enter(fresh, generation: generation) } else { confirmedGeneration = generation }"])
         try inOrder(try body("func devSignIn(email: String) async throws(APIError) {"), [
-            "signInGeneration += 1", "let generation = signInGeneration", "do throws(APIError) {", "fetched = try await api.run(.accountMe)", "} catch {",
+            "signInGeneration += 1", "let generation = signInGeneration", "do throws(APIError) {", "fetched = try await api.run(.getSignedIn, NoInput())", "} catch {",
             "guard generation == signInGeneration else { return }", "throw error", "guard generation == signInGeneration else { return }",
             "tokens.clear()", "enter(account, generation: generation)"])
         let contextStart = try #require(screen.range(of: "private func currentContext() -> GroupContext {"))

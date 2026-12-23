@@ -7,13 +7,13 @@ const copy = readFileSync('ios-native/VamoKit/Sources/VamoKit/SessionCancelCopy.
 
 describe('iOS per-day camp cancel from the registration Days section', () => {
   it('wires preview then cancel through the day commands with the owner and scheduled gates', () => {
-    expect(events).toContain('public static var eventsCancelSignupDayPreview: Self { .init("events.cancelSignupDayPreview") }')
-    expect(events).toContain('public static var eventsCancelSignupDay: Self { .init("events.cancelSignupDay") }')
+    expect(events).toContain('public static var previewCancelRegistrationDay: Self { .init(.previewCancelRegistrationDay) }')
+    expect(events).toContain('public static var cancelRegistrationDay: Self { .init(.cancelRegistrationDay) }')
     expect(events).toContain('public let dayLabel: String')
     expect(events).toContain('public let wholeCancelled: Bool')
     expect(signup).toContain('d.access == "owner" && ["held", "confirmed", "offered"].contains(d.registration.status) && day.status == "scheduled" && day.canCancel')
-    expect(signup).toContain('.eventsCancelSignupDayPreview, SignupDayCancelInput(registrationId: registrationId, dayId: day.id, token: token)')
-    expect(signup).toContain('.eventsCancelSignupDay, SignupDayCancelInput(registrationId: registrationId, dayId: preview.dayId, token: token)')
+    expect(signup).toContain('.previewCancelRegistrationDay, SignupDayCancelInput(registrationId: registrationId, dayId: day.id, token: token)')
+    expect(signup).toContain('.cancelRegistrationDay, SignupDayCancelInput(registrationId: registrationId, dayId: preview.dayId, token: token)')
     expect(signup).toContain('toasts.success(SessionCancelCopy.campDayCancelToast(hostName: hostName))')
   })
 

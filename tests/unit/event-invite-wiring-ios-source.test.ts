@@ -10,28 +10,28 @@ const cmds = readFileSync(new URL('../../ios-native/VamoKit/Sources/VamoKit/Even
 
 describe('event details invite wiring (E13–E16)', () => {
   it('camp name invite calls inviteToOption with the E13 toast + clears search', () => {
-    expect(shell).toContain('.eventsInviteToOption');
+    expect(shell).toContain('.inviteToEvent');
     expect(shell).toContain('EventInviteToOptionInput(eventId: scope.eventId, optionId: scope.optionId, playerId: client.playerId)');
     expect(shell).toContain('let payer = client.junior ? client.contactName : client.playerName');
     expect(shell).toContain('Invite sent to \\(EventPlayerStatus.firstName(payer)).');
     expect(shell).toContain('query = ""');
   });
   it('phone invite calls inviteByPhone with the E16 toast + clears search', () => {
-    expect(shell).toContain('.eventsInviteByPhone');
+    expect(shell).toContain('.invitePhoneToEvent');
     expect(shell).toContain('Invite texted.');
-    expect(cmds).toContain('events.inviteByPhone');
+    expect(cmds).toContain('.init(.invitePhoneToEvent)');
   });
   it('remind uses the registration command when the row carries one', () => {
-    expect(shell).toContain('.eventsRemindInvite, RegistrationIdInput(registrationId: registrationId)');
+    expect(shell).toContain('.remindEventInvite, RegistrationIdInput(registrationId: registrationId)');
     expect(menu).toContain('sees it as paid.');
   });
   it('cancel takes registration path, else bookings.cancel (E15 copy stays client-side)', () => {
-    expect(shell).toContain('.eventsCancelInvite, RegistrationIdInput(registrationId: registrationId)');
-    expect(shell).toContain('.bookingsCancel, CancelBookingInput(bookingId: entry.bookingId)');
+    expect(shell).toContain('.cancelRegistrationInvite, RegistrationIdInput(registrationId: registrationId)');
+    expect(shell).toContain('.cancelBooking, CancelBookingInput(bookingId: entry.bookingId)');
     expect(menu).toContain('Cancel the invite to \\(first)?');
     expect(menu).toContain('Invite cancelled.');
   });
   it('mark paid calls bookingsMarkPaid with the entry booking id', () => {
-    expect(shell).toContain('.bookingsMarkPaid, MarkPaidInput(bookingId: entry.bookingId, method: entry.markPaidMethod)');
+    expect(shell).toContain('.markBookingPaid, BookingMarkPaidInput(bookingId: entry.bookingId, method: entry.markPaidMethod)');
   });
 });

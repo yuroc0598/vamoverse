@@ -137,7 +137,7 @@ struct FindCorrectionsTests {
     @Test func theProfileReadSendsOnlyTheUserIdAndShowsOnlyDisplayFactsWithOneUnavailableMessageForEveryRefusal() throws {
         let body = try JSONSerialization.jsonObject(with: JSONEncoder().encode(PlayerProfileInput(userId: "usr_2"))) as? [String: Any]
         #expect(body?.count == 1 && body?["userId"] as? String == "usr_2")
-        #expect(Command.playersProfile.name == "players.profile")
+        #expect(Call<PlayerProfileInput, PlayerProfile>.getPerson.operation.name == "getPerson")
         let profile = PlayerProfile(userId: "usr_2", name: "Maya Chen", username: "maya", photoUrl: nil, roleLabel: "Player", city: "Fremont", ratingText: "NTRP 3.5", target: nil)
         #expect(PlayerProfileText.line(profile) == "Player · NTRP 3.5 · Fremont · @maya")
         #expect(PlayerProfileText.unavailable == "This person isn’t available.")

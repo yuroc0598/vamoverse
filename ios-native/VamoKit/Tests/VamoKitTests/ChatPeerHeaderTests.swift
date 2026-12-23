@@ -12,8 +12,7 @@ struct ChatPeerHeaderTests {
 
     private func rawThread(_ file: String) throws -> [String: Any] {
         let fixture = try #require(FixtureTests.fixtures.first { $0.file == file }, "missing \(file)")
-        let envelope = try #require(try JSONSerialization.jsonObject(with: fixture.data) as? [String: Any])
-        let data = try #require(envelope["data"] as? [String: Any])
+        let data = try #require(try JSONSerialization.jsonObject(with: fixture.data) as? [String: Any])
         return try #require(data["thread"] as? [String: Any])
     }
 

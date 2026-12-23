@@ -323,7 +323,7 @@ struct AvailabilityBookScreen: View {
             .sagePush()
             .task(id: slot.slotToken) {
                 guard invite == nil else { return }
-                slotQuote = try? await session.api.run(.slotQuote, SlotQuoteInput(slotToken: slot.slotToken))
+                slotQuote = try? await session.api.run(.quoteOpenTime, SlotQuoteInput(slotToken: slot.slotToken))
             }
             }
         }
@@ -337,7 +337,7 @@ struct AvailabilityBookScreen: View {
             open = result
             failure = nil
             if selected.isEmpty || !AvailabilityBook.strip(result).contains(where: { $0.date == selected }) { selected = result.today }
-            if !visitor, invite == nil, family.isEmpty { family = (try? await session.api.run(.familyList)) ?? [] }
+            if !visitor, invite == nil, family.isEmpty { family = (try? await session.api.allPages(.listPlayers, NoInput())) ?? [] }
         } catch {
             if open == nil { failure = error }
         }
@@ -350,7 +350,7 @@ struct AvailabilityBookScreen: View {
         Task {
             defer { pending = false }
             do throws(APIError) {
-                let saved = try await session.api.run(.offeringsCreate, request)
+                let saved = try await session.api.run(.createOffering, request)
                 session.dataChanged()
                 confirming = nil
                 sent = InviteSent.make(player: invite.player, kind: request.kind ?? "private", slot: slot, zone: open.timezone)

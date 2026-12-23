@@ -11,8 +11,8 @@ public struct DeviceTokenInput: Encodable, Sendable {
     public init(token: String) { self.token = token }
 }
 
-extension Command where Input == RegisterDeviceInput, Output == DeviceRegistered { public static var devicesRegister: Self { .init("devices.register") } }
-extension Command where Input == DeviceTokenInput, Output == Ignored { public static var devicesUnregister: Self { .init("devices.unregister") } }
+extension Call where Input == RegisterDeviceInput, Output == DeviceRegistered { public static var registerDevice: Self { .init(.registerDevice) } }
+extension Call where Input == DeviceTokenInput, Output == Ignored { public static var unregisterDevice: Self { .init(.unregisterDevice) } }
 
 public func deviceTokenHex(_ data: Data) -> String {
     data.map { String(format: "%02x", $0) }.joined()
@@ -74,7 +74,7 @@ public struct AssistantResolveInput: Encodable, Sendable {
     public init(actionId: String, decision: String) { self.actionId = actionId; self.decision = decision }
 }
 
-extension Command where Input == NoInput, Output == AssistantHistory { public static var assistantHistory: Self { .init("assistant.history") } }
-extension Command where Input == AssistantSendInput, Output == AssistantReply { public static var assistantSend: Self { .init("assistant.send") } }
-extension Command where Input == AssistantResolveInput, Output == AssistantOutcomes { public static var assistantResolve: Self { .init("assistant.resolve") } }
-extension Command where Input == NoInput, Output == Ignored { public static var assistantReset: Self { .init("assistant.reset") } }
+extension Call where Input == NoInput, Output == AssistantHistory { public static var listAssistantMessages: Self { .init(.listAssistantMessages) } }
+extension Call where Input == AssistantSendInput, Output == AssistantReply { public static var sendAssistantMessage: Self { .init(.sendAssistantMessage) } }
+extension Call where Input == AssistantResolveInput, Output == AssistantOutcomes { public static var resolveAssistantAction: Self { .init(.resolveAssistantAction) } }
+extension Call where Input == NoInput, Output == Ignored { public static var clearAssistant: Self { .init(.clearAssistant) } }

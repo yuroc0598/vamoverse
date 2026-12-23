@@ -36,7 +36,7 @@ struct MainTabs: View {
     private func loadNav() async {
         guard account.isProvider else { return }
         do {
-            let nav = try await session.api.run(.coachNav)
+            let nav = try await session.api.run(.getCoachNav, NoInput())
             if nav != navigator.coachNav { navigator.coachNav = nav }
             if navError != nil { navError = nil }
         } catch {

@@ -45,7 +45,7 @@ struct LessonsPacksHost: View {
 
     private func load() async {
         do throws(APIError) {
-            packs = try await session.api.run(.packagesList, NoInput())
+            packs = try await session.api.run(.listPackages, NoInput())
             failure = nil
         } catch {
             if Task.isCancelled { return }
@@ -63,7 +63,7 @@ struct PackEditorRoute: View {
     var body: some View {
         Loaded(load: { () async throws(APIError) in
             if packId == nil { return PackDraft.fresh(hittingOnly: hittingOnly) }
-            let packs: [OwnPackage] = try await session.api.run(.packagesList, NoInput())
+            let packs: [OwnPackage] = try await session.api.run(.listPackages, NoInput())
             guard let pack = packs.first(where: { $0.id == packId }) else {
                 throw APIError(code: "not_found", message: "We couldn't find this pack.", status: 404)
             }
@@ -293,13 +293,22 @@ struct PackEditorScreen: View {
         while again {
             if let input = draft.input() {
                 if input != lastSaved {
-                    let saved = await perform(session, toasts, onError: { error in
-                        fieldError = FieldError(error)
-                        notice = error.plainMessage
-                    }, refresh: false, { () async throws(APIError) in try await session.api.run(.packSave, input) })
-                    if saved != nil {
+                    let saved: OwnPackage?
+                    if draft.isNew && !savedOnce {
+                        saved = await perform(session, toasts, onError: { error in
+                            fieldError = FieldError(error)
+                            notice = error.plainMessage
+                        }, refresh: false, { () async throws(APIError) in try await session.api.run(.addPackage, PackCreateInput(input)) })
+                    } else {
+                        saved = await perform(session, toasts, onError: { error in
+                            fieldError = FieldError(error)
+                            notice = error.plainMessage
+                        }, refresh: false, { () async throws(APIError) in try await session.api.run(.changePackage, PackChangeInput(input)) })
+                    }
+                    if let saved {
                         savedOnce = true
-                        lastSaved = input
+                        draft.id = saved.id
+                        lastSaved = PackSaveInput(id: saved.id, name: input.name, credits: input.credits, priceCents: input.priceCents, validDays: input.validDays, durationMinutes: input.durationMinutes, kinds: input.kinds, active: input.active)
                         fieldError = nil
                         notice = PackText.saved
                     } else {
@@ -327,7 +336,7 @@ struct PackEditorScreen: View {
     private func remove() async {
         saveTask?.cancel()
         guard !draft.id.isEmpty else { return }
-        if await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.packagesDelete, PackageIdInput(packageId: draft.id)) }) != nil {
+        if await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.removePackage, PackageIdInput(packageId: draft.id)) }) != nil {
             toasts.success(PackText.deletedToast)
             dismiss()
         }

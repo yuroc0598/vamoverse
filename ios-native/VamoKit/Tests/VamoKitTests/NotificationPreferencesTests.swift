@@ -4,8 +4,8 @@ import Testing
 
 struct NotificationPreferencesTests {
     @Test func theCommandsAndTheServerShapeAreTheBackendOnes() throws {
-        #expect(Command<NoInput, NotificationPreferences>.notificationsPreferences.name == "notifications.preferences")
-        #expect(Command<NotificationPreferencesPatch, NotificationPreferences>.notificationsSetPreferences.name == "notifications.setPreferences")
+        #expect(Call<NoInput, NotificationPreferences>.getNotificationPreferences.operation.name == "getNotificationPreferences")
+        #expect(Call<NotificationPreferencesPatch, NotificationPreferences>.updateNotificationPreferences.operation.name == "updateNotificationPreferences")
         let json = #"{"messages":false,"groupUpdates":true,"bookings":true,"payments":true,"invites":true,"reminder24h":true,"reminder2h":false,"quietHours":true,"quietFrom":"21:30","quietTo":"06:15"}"#
         let decoded = try JSONDecoder().decode(NotificationPreferences.self, from: Data(json.utf8))
         #expect(decoded == NotificationPreferences(messages: false, groupUpdates: true, bookings: true, payments: true, invites: true, reminder24h: true, reminder2h: false, quietHours: true, quietFrom: "21:30", quietTo: "06:15"))
@@ -81,9 +81,9 @@ struct NotificationPreferencesTests {
 
     @Test(.enabled(if: NotificationPreferencesTests.appSources != nil)) func theNotificationScreensDrawTheApprovedRowsAndSaveOnlyThroughThePreferenceCommands() {
         let screens = Self.source("NotificationPreferenceScreens.swift")
-        #expect(screens.contains("session.api.run(.notificationsPreferences, NoInput())"))
-        #expect(screens.contains("session.api.run(.notificationsSetPreferences, patch)"))
-        #expect(screens.components(separatedBy: ".notificationsSetPreferences").count - 1 == 1)
+        #expect(screens.contains("session.api.run(.getNotificationPreferences, NoInput())"))
+        #expect(screens.contains("session.api.run(.updateNotificationPreferences, patch)"))
+        #expect(screens.components(separatedBy: ".updateNotificationPreferences").count - 1 == 1)
         #expect(screens.contains("preferences = before.applying(patch)"), "optimistic")
         #expect(screens.contains("if pending == 0 { preferences = saved }"), "only the last write adopts the server answer")
         #expect(screens.contains("guard signIn == session.signInGeneration, seen == version else { return }"), "a load older than the latest tap never clobbers it")

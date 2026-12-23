@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { beginMoneyLedgerRead, finishMoneyLedgerRead, initialMoneyLedgerRead, type MoneyLedgerRead } from '@/lib/money-ledger-read'
 import { moneyTotals, moneyTotalsView, MONEY_TOTALS_COPY } from '@/lib/money-totals'
-import envelope from '../../ios-native/VamoKit/Tests/VamoKitTests/Fixtures/money.ledger.totals.json'
-
-const fixtures = envelope.data
+import fixtures from '../../ios-native/VamoKit/Tests/VamoKitTests/Fixtures/money.ledger.totals.json'
 
 type Totals = { receiveCents: number; payCents: number } | null
 type Step = { before: string | null; page: unknown }

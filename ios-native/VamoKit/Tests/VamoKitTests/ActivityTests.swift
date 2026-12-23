@@ -32,7 +32,7 @@ final class ActivityStub: URLProtocol, @unchecked Sendable {
             return Self.status
         }
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(#"{"data":{}}"#.utf8))
+        client?.urlProtocol(self, didLoad: Data(#"{}"#.utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
 }
@@ -137,7 +137,7 @@ struct ActivityTests {
     @Test func everyCommandSendsARequestIdAndTheSession() async throws {
         ActivityStub.reset(status: 200)
         let client = APIClient(baseURL: URL(string: "http://localhost:3151")!, session: session(), token: { nil })
-        _ = try? await client.run(.notificationsList, NotificationsInput(limit: 1))
+        _ = try? await client.run(.listNotifications, NotificationsInput(limit: 1))
         let headers = try #require(ActivityStub.headers.first)
         #expect(UUID(uuidString: headers["x-request-id"] ?? "") != nil)
         #expect(headers["x-vamo-session"] == (await ActivityLog.shared.sessionId))

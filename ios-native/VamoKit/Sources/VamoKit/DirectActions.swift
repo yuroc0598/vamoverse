@@ -71,19 +71,9 @@ public enum DirectReportReason: String, Sendable, CaseIterable {
 }
 
 public struct ThreadBlockResult: Decodable, Sendable, Equatable { public let blocked: Bool }
-public struct ThreadReportResult: Decodable, Sendable, Equatable {
-    public let reported: Bool
-    public let alreadyReported: Bool?
-    public let blocked: Bool?
-}
-
-extension Command where Input == ThreadActionInput, Output == ThreadBlockResult {
-    public static var messagesBlock: Self { .init("messages.block") }
-    public static var messagesUnblock: Self { .init("messages.unblock") }
-}
-extension Command where Input == ThreadActionInput, Output == ThreadReportResult {
-    public static var messagesReport: Self { .init("messages.report") }
-}
+extension Call where Input == ThreadActionInput, Output == Ignored { public static var blockThread: Self { .init(.blockThread) } }
+extension Call where Input == ThreadIdInput, Output == Ignored { public static var unblockThread: Self { .init(.unblockThread) } }
+extension Call where Input == ThreadActionInput, Output == Ignored { public static var reportThread: Self { .init(.reportThread) } }
 
 public struct UpdateAnswerInput: Encodable, Sendable, Equatable {
     public let bookingId: String
@@ -105,14 +95,12 @@ public struct UpdateAnswerResult: Decodable, Sendable, Equatable {
     private enum Keys: String, CodingKey { case message }
 }
 
-extension Command where Input == UpdateAnswerInput, Output == UpdateAnswerResult {
-    public static var bookingsMarkPaid: Self { .init("bookings.markPaid") }
-    public static var bookingsCancel: Self { .init("bookings.cancel") }
-    public static var moneyRemind: Self { .init("money.remind") }
+extension Call where Input == UpdateAnswerInput, Output == MarkPaidResult { public static var markBookingPaid: Self { .init(.markBookingPaid) } }
+
+extension Call where Input == UpdateAnswerInput, Output == UpdateAnswerResult {
+    public static var cancelBooking: Self { .init(.cancelBooking) }
 }
-extension Command where Input == MoveAnswerInput, Output == UpdateAnswerResult {
-    public static var bookingsMoveAnswer: Self { .init("bookings.moveAnswer") }
-}
+extension Call where Input == MoveAnswerInput, Output == UpdateAnswerResult { public static var answerBookingMove: Self { .init(.answerBookingMove) } }
 
 public struct DirectActionMachine: Sendable, Equatable {
     public enum Phase: Sendable, Equatable {

@@ -1,8 +1,6 @@
 {
-  "data": {
-    "enabled": false,
-    "threadId": null,
-    "messages": [],
-    "pendingAction": null
-  }
+  "enabled": false,
+  "threadId": null,
+  "messages": [],
+  "pendingAction": null
 }

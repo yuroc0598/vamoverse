@@ -38,8 +38,8 @@ struct AvailabilityBookTests {
         #expect(Set(object.keys) == ["slug", "role", "days"])
         let book = try JSONSerialization.jsonObject(with: JSONEncoder().encode(BookTimeInput(slotToken: "t"))) as? [String: Any]
         #expect(Set((book ?? [:]).keys) == ["slotToken"])
-        #expect(Command<AvailabilityOpenInput, OpenAvailability>.availabilityOpen.name == "availability.open")
-        #expect(Command<BookTimeInput, BookingCreated>.bookingsBookTime.name == "bookings.bookTime")
+        #expect(Call<AvailabilityOpenInput, OpenAvailability>.listOpenTimes.operation == .listOpenTimes)
+        #expect(Call<BookTimeInput, BookingCreated>.bookOpenTime.operation == .bookOpenTime)
     }
 
     @Test func theStripStartsOnTheProviderLocalTodayWithWeekdaysAndDayNumbers() throws {
@@ -176,7 +176,7 @@ struct AvailabilityBookTests {
 
     @Test(.enabled(if: !AvailabilityBookTests.source("AvailabilityBookScreen.swift").isEmpty)) func theConfirmationSheetTakesTwoStepsWithASlotQuotePayStep() {
         let screen = Self.source("AvailabilityBookScreen.swift")
-        for token in ["private enum Step { case who, pay }", "@State private var slotQuote: SlotQuote?", "session.api.run(.slotQuote, SlotQuoteInput(slotToken: slot.slotToken))",
+        for token in ["private enum Step { case who, pay }", "@State private var slotQuote: SlotQuote?", "session.api.run(.quoteOpenTime, SlotQuoteInput(slotToken: slot.slotToken))",
                       "PayOptionPicker(options: payOptions", "PrepaidOptionRow(left: slotQuote?.credits ?? 0",
                       ".accessibilityIdentifier(\"book.pay\")", ".accessibilityIdentifier(\"book.back\")",
                       "step == .who ? \"book.next\" : \"book.submit\"", "useCredit: creditPays ? true : nil, method: creditPays ? nil : chosen?.method",

@@ -24,13 +24,6 @@ public struct AuthSendCodeInput: Encodable, Sendable {
     public init(phone: String, purpose: String) { self.phone = phone; self.purpose = purpose }
 }
 
-public struct AuthVerifyCodeInput: Encodable, Sendable {
-    public let phone: String
-    public let code: String
-    public let purpose: String
-    public init(phone: String, code: String, purpose: String) { self.phone = phone; self.code = code; self.purpose = purpose }
-}
-
 public struct AuthSignInInput: Encodable, Sendable {
     public let phone: String
     public let password: String
@@ -61,11 +54,10 @@ public struct PasswordSet: Decodable, Sendable, Equatable {
     public let next: String?
 }
 
-extension Command where Input == AuthPhoneInput, Output == AuthStart { public static var authStart: Self { .init("auth.start") } }
-extension Command where Input == AuthSendCodeInput, Output == PhoneCodeSent { public static var authSendCode: Self { .init("auth.sendCode") } }
-extension Command where Input == AuthVerifyCodeInput, Output == AuthSignedIn { public static var authVerifyCode: Self { .init("auth.verifyCode") } }
-extension Command where Input == AuthSignInInput, Output == AuthSignedIn { public static var authSignIn: Self { .init("auth.signIn") } }
-extension Command where Input == AuthRefreshInput, Output == AuthRefreshed { public static var authRefresh: Self { .init("auth.refresh") } }
+extension Call where Input == AuthPhoneInput, Output == AuthStart { public static var startSignIn: Self { .init(.startSignIn) } }
+extension Call where Input == AuthSendCodeInput, Output == PhoneCodeSent { public static var sendSignInCode: Self { .init(.sendSignInCode) } }
+extension Call where Input == AuthSignInInput, Output == AuthSignedIn { public static var signIn: Self { .init(.signIn) } }
+extension Call where Input == AuthRefreshInput, Output == AuthRefreshed { public static var refreshSession: Self { .init(.refreshSession) } }
 public struct AuthSignOutInput: Encodable, Sendable, Equatable {
     public let token: String
     public let deviceToken: String?
@@ -83,8 +75,8 @@ public enum SignOutRequest {
     }
 }
 
-extension Command where Input == AuthSignOutInput, Output == Ignored { public static var authSignOut: Self { .init("auth.signOut") } }
-extension Command where Input == SetPasswordInput, Output == PasswordSet { public static var accountSetPassword: Self { .init("account.setPassword") } }
+extension Call where Input == AuthSignOutInput, Output == Ignored { public static var signOut: Self { .init(.signOut) } }
+extension Call where Input == SetPasswordInput, Output == PasswordSet { public static var setPassword: Self { .init(.setPassword) } }
 
 public struct SetupKidInput: Encodable, Sendable, Equatable {
     public let displayName: String
@@ -125,7 +117,7 @@ public struct OnboardingDone: Decodable, Sendable, Equatable {
     public let next: String?
 }
 
-extension Command where Input == OnboardingInput, Output == OnboardingDone { public static var onboardingComplete: Self { .init("onboarding.complete") } }
+extension Call where Input == OnboardingInput, Output == OnboardingDone { public static var completeOnboarding: Self { .init(.completeOnboarding) } }
 
 public struct OrderSummary: Decodable, Sendable, Equatable {
     public let id: String
@@ -183,10 +175,10 @@ public struct OrderMarkPaidInput: Encodable, Sendable {
     public init(orderId: String, method: PayMethod?) { self.orderId = orderId; self.method = method }
 }
 
-extension Command where Input == OrderMarkPaidInput, Output == OrderSent { public static var ordersMarkPaid: Self { .init("orders.markPaid") } }
-extension Command where Input == OrderQuoteInput, Output == OrderQuote { public static var ordersQuote: Self { .init("orders.quote") } }
-extension Command where Input == SlotQuoteInput, Output == SlotQuote { public static var slotQuote: Self { .init("availability.slotQuote") } }
-extension Command where Input == OrderMarkSentInput, Output == OrderSent { public static var ordersMarkSent: Self { .init("orders.markSent") } }
+extension Call where Input == OrderMarkPaidInput, Output == OrderSent { public static var markOrderPaid: Self { .init(.markOrderPaid) } }
+extension Call where Input == OrderQuoteInput, Output == OrderQuote { public static var quoteOrder: Self { .init(.quoteOrder) } }
+extension Call where Input == SlotQuoteInput, Output == SlotQuote { public static var quoteOpenTime: Self { .init(.quoteOpenTime) } }
+extension Call where Input == OrderMarkSentInput, Output == OrderSent { public static var markOrderSent: Self { .init(.markOrderSent) } }
 
 public struct CoachSetup: Decodable, Sendable, Equatable {
     public struct Option: Decodable, Sendable, Equatable, Hashable {
@@ -213,5 +205,5 @@ public struct CoachSetup: Decodable, Sendable, Equatable {
     public let share: Share?
 }
 
-extension Command where Input == NoInput, Output == CoachSetup? { public static var coachSetup: Self { .init("coach.setup") } }
-extension Command where Input == NoInput, Output == Ignored { public static var coachDismissSetup: Self { .init("coach.dismissSetup") } }
+extension Call where Input == NoInput, Output == CoachSetup? { public static var getCoachSetup: Self { .init(.getCoachSetup) } }
+extension Call where Input == NoInput, Output == Ignored { public static var dismissCoachSetup: Self { .init(.dismissCoachSetup) } }

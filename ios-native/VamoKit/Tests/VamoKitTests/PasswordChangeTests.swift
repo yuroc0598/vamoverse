@@ -40,6 +40,6 @@ struct PasswordChangeTests {
         #expect(String(decoding: withCurrent, as: UTF8.self) == #"{"currentPassword":"old-pass","password":"new-pass-1"}"#)
         let legacy = try encoder.encode(PasswordChange.input(current: "ignored", new: "new-pass-1", hasPassword: false))
         #expect(String(decoding: legacy, as: UTF8.self) == #"{"password":"new-pass-1"}"#)
-        #expect(Command.accountSetPassword.name == "account.setPassword")
+        #expect(Call.setPassword.operation == .setPassword)
     }
 }

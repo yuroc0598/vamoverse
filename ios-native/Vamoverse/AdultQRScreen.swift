@@ -72,7 +72,7 @@ struct AdultQRShareScreen: View {
         shown = nil
         guard let viewer else { return }
         do {
-            let result = try await session.api.runPrivateQR(.adultQRMine, NoInput()) { [session] in await qrViewer(session) == viewer }
+            let result: AdultQRMine = try await session.api.runPrivate(.getMyQr, NoInput(), stillCurrent: { [session] in await qrViewer(session) == viewer })
             guard !Task.isCancelled, self.viewer == viewer else { return }
             shown = (viewer, result.url(origin: session.api.baseURL))
         } catch {
@@ -160,7 +160,7 @@ struct AdultQRConnectScreen: View {
         clear()
         guard let viewer, let code else { return }
         do {
-            let result = try await session.api.runPrivateQR(.adultQRResolve, code) { [session] in await qrViewer(session) == viewer }
+            let result: AdultQRResolve = try await session.api.runPrivate(.resolveQr, code, stillCurrent: { [session] in await qrViewer(session) == viewer })
             guard !Task.isCancelled, presented, self.viewer == viewer else { return }
             shown = (viewer, result)
         } catch {
@@ -176,7 +176,7 @@ struct AdultQRConnectScreen: View {
         write = ticket
         writeTask = Task {
             do throws(APIError) {
-                let result = try await session.api.runPrivateQR(.adultQRConnect, code) { [session] in await qrViewer(session) == viewer }
+                let result: AdultQRConnect = try await session.api.runPrivate(.connectByQr, code, stillCurrent: { [session] in await qrViewer(session) == viewer })
                 guard presented, self.viewer == viewer, write == ticket else { return }
                 write = nil
                 writeTask = nil

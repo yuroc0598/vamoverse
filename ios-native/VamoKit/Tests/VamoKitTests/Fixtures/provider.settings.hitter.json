@@ -1,68 +1,66 @@
 {
-  "data": {
-    "id": "pro_23a5c5c36d074947b172eefe99019641",
-    "userId": "usr_8fc7c3bced154e35823abd9a40fc757e",
-    "slug": "sam-okafor",
-    "displayName": "Sam Okafor",
-    "offersCoaching": false,
-    "offersHitting": true,
-    "headline": "Former D1 player · consistent, heavy ball",
-    "bio": null,
-    "homeArea": "Fremont",
-    "timezone": "America/Los_Angeles",
-    "ratePrivateCents": null,
-    "rateSemiPrivateCents": null,
-    "rateGroupCents": null,
-    "rateHittingCents": 6000,
-    "privateMinutes": null,
-    "hittingMinutes": 60,
-    "cancelWindowHours": 24,
-    "lateCancelFeePct": 50,
-    "noShowFeePct": 100,
-    "listed": true,
-    "plan": "free",
-    "planStatus": null,
-    "chargesEnabled": true,
-    "payoutsEnabled": true,
-    "stripeAccountId": "acct_dev_eefe99019641",
-    "safetyStatus": "none",
-    "payHow": {
-      "venmoHandle": null,
-      "venmoQr": null,
-      "zelleQr": null,
-      "zelleContact": null,
-      "takesCash": true,
-      "methodChoices": [
-        {
-          "value": "card",
-          "allowed": true,
-          "reason": null,
-          "message": null
-        },
-        {
-          "value": "venmo",
-          "allowed": false,
-          "reason": "venmo_not_set_up",
-          "message": "Add your Venmo username in How you get paid."
-        },
-        {
-          "value": "zelle",
-          "allowed": false,
-          "reason": "zelle_not_set_up",
-          "message": "Add your Zelle email or phone in How you get paid."
-        },
-        {
-          "value": "cash",
-          "allowed": true,
-          "reason": null,
-          "message": null
-        }
-      ]
-    },
-    "defaultStart": {
-      "date": "2026-12-02",
-      "time": "15:00"
-    },
-    "weeklyCardText": "Card · charged the day before each lesson (when free cancelling ends)"
-  }
+  "id": "pro_23a5c5c36d074947b172eefe99019641",
+  "userId": "usr_8fc7c3bced154e35823abd9a40fc757e",
+  "slug": "sam-okafor",
+  "displayName": "Sam Okafor",
+  "offersCoaching": false,
+  "offersHitting": true,
+  "headline": "Former D1 player · consistent, heavy ball",
+  "bio": null,
+  "homeArea": "Fremont",
+  "timezone": "America/Los_Angeles",
+  "ratePrivateCents": null,
+  "rateSemiPrivateCents": null,
+  "rateGroupCents": null,
+  "rateHittingCents": 6000,
+  "privateMinutes": null,
+  "hittingMinutes": 60,
+  "cancelWindowHours": 24,
+  "lateCancelFeePct": 50,
+  "noShowFeePct": 100,
+  "listed": true,
+  "plan": "free",
+  "planStatus": null,
+  "chargesEnabled": true,
+  "payoutsEnabled": true,
+  "stripeAccountId": "acct_dev_eefe99019641",
+  "safetyStatus": "none",
+  "payHow": {
+    "venmoHandle": null,
+    "venmoQr": null,
+    "zelleQr": null,
+    "zelleContact": null,
+    "takesCash": true,
+    "methodChoices": [
+      {
+        "value": "card",
+        "allowed": true,
+        "reason": null,
+        "message": null
+      },
+      {
+        "value": "venmo",
+        "allowed": false,
+        "reason": "venmo_not_set_up",
+        "message": "Add your Venmo username in How you get paid."
+      },
+      {
+        "value": "zelle",
+        "allowed": false,
+        "reason": "zelle_not_set_up",
+        "message": "Add your Zelle email or phone in How you get paid."
+      },
+      {
+        "value": "cash",
+        "allowed": true,
+        "reason": null,
+        "message": null
+      }
+    ]
+  },
+  "defaultStart": {
+    "date": "2026-12-02",
+    "time": "15:00"
+  },
+  "weeklyCardText": "Card · charged the day before each lesson (when free cancelling ends)"
 }

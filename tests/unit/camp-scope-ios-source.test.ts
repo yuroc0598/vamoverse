@@ -27,7 +27,7 @@ describe('camp invite option scope (E13/E16 400 fix)', () => {
     expect(shell).toContain('optionIdForSessionDay(eventId: eventId)');
   });
   it('day chain matches session date to event day to option dayIds', () => {
-    expect(shell).toContain('.eventsGet, EventIdInput(eventId: eventId)');
+    expect(shell).toContain('.getHostedEvent, EventIdInput(eventId: eventId)');
     expect(shell).toContain('dayIds.contains(day.id)');
   });
   it('both invite paths use the resolved scope (no nil optionId)', () => {

@@ -67,7 +67,7 @@ describe('Native Settings source contract', () => {
   it('summarizes the saved cancellation rules under Cancellation rules (frames 106/130)', () => {
     expect(me).toContain('SettingsLink(entry: entry, subtitle: entry.id == "settings.cancelRules" ? cancelSubtitle : nil)')
     expect(me).toContain('static func cancelSummary(window: Int, fee: Int) -> String')
-    expect(me).toContain('try await session.api.run(.providerSettings)')
+    expect(me).toContain('try await session.api.run(.getCoachSettings, NoInput())')
     expect(me).toContain('.task { await loadProviderSettings() }')
   })
 

@@ -1,19 +1,33 @@
 {
-  "data": {
-    "thread": {
-      "id": "cnv_74f2f02fd1da47b5af38f9e388b3cc8e",
-      "kind": "direct",
-      "mode": null,
-      "muted": false,
-      "blocked": false,
-      "coach": true,
-      "past": false,
-      "title": "Dave Kim",
-      "username": "davekim",
-      "subtitle": null,
-      "cantSend": null,
-      "replyPrivately": null,
-      "people": [
+  "thread": {
+    "id": "cnv_74f2f02fd1da47b5af38f9e388b3cc8e",
+    "kind": "direct",
+    "mode": null,
+    "muted": false,
+    "blocked": false,
+    "coach": true,
+    "past": false,
+    "title": "Dave Kim",
+    "username": "davekim",
+    "subtitle": null,
+    "cantSend": null,
+    "replyPrivately": null,
+    "people": [
+      {
+        "playerId": "ply_7a34335603494baf88ec0dd82504a5a4",
+        "name": "Leo Kim"
+      },
+      {
+        "playerId": "ply_ce602067663c4f27842dd8065154dd2d",
+        "name": "Mia Kim"
+      },
+      {
+        "playerId": "ply_f811c8cf3c854805a3c968a24d511520",
+        "name": "Noah Kim"
+      }
+    ],
+    "bookThemIn": {
+      "players": [
         {
           "playerId": "ply_7a34335603494baf88ec0dd82504a5a4",
           "name": "Leo Kim"
@@ -26,53 +40,37 @@
           "playerId": "ply_f811c8cf3c854805a3c968a24d511520",
           "name": "Noah Kim"
         }
-      ],
-      "bookThemIn": {
-        "players": [
-          {
-            "playerId": "ply_7a34335603494baf88ec0dd82504a5a4",
-            "name": "Leo Kim"
-          },
-          {
-            "playerId": "ply_ce602067663c4f27842dd8065154dd2d",
-            "name": "Mia Kim"
-          },
-          {
-            "playerId": "ply_f811c8cf3c854805a3c968a24d511520",
-            "name": "Noah Kim"
-          }
-        ]
-      },
-      "canBlock": true,
-      "iBlocked": false
+      ]
     },
-    "messages": [
-      {
-        "id": "msg_df3c31bcf2464547989fdd2a35340323",
-        "kind": "system",
-        "body": "Noah booked a private lesson with Alex · Thu Dec 3, 10 AM",
-        "createdAt": "2026-12-02T21:30:04.721Z",
-        "mine": false,
-        "fromCoach": false,
-        "senderName": "",
-        "senderUsername": null,
-        "senderPhotoUrl": null,
-        "system": {
-          "kind": "booked"
-        }
-      },
-      {
-        "id": "msg_9518e5c4568a4364b2d4a263237f0f82",
-        "kind": "text",
-        "body": "Leo can bring his own racquet on Friday for the tournament.",
-        "createdAt": "2026-12-02T21:30:04.964Z",
-        "mine": true,
-        "fromCoach": true,
-        "senderName": "Alex Rivera",
-        "senderUsername": "alexrivera",
-        "senderPhotoUrl": null,
-        "system": null
+    "canBlock": true,
+    "iBlocked": false
+  },
+  "messages": [
+    {
+      "id": "msg_df3c31bcf2464547989fdd2a35340323",
+      "kind": "system",
+      "body": "Noah booked a private lesson with Alex · Thu Dec 3, 10 AM",
+      "createdAt": "2026-12-02T21:30:04.721Z",
+      "mine": false,
+      "fromCoach": false,
+      "senderName": "",
+      "senderUsername": null,
+      "senderPhotoUrl": null,
+      "system": {
+        "kind": "booked"
       }
-    ]
-  }
+    },
+    {
+      "id": "msg_9518e5c4568a4364b2d4a263237f0f82",
+      "kind": "text",
+      "body": "Leo can bring his own racquet on Friday for the tournament.",
+      "createdAt": "2026-12-02T21:30:04.964Z",
+      "mine": true,
+      "fromCoach": true,
+      "senderName": "Alex Rivera",
+      "senderUsername": "alexrivera",
+      "senderPhotoUrl": null,
+      "system": null
+    }
+  ]
 }

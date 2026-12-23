@@ -24,8 +24,11 @@ struct SignInWiringTests {
         let view = Self.source("SignInView.swift")
         let page = Self.section(of: view, from: "private struct SignInPage: View {", to: "struct SetPasswordScreen: View {")
         #expect(!page.isEmpty)
-        #expect(page.components(separatedBy: ".authSignIn").count - 1 == 1 && page.contains("AuthSignInInput(phone: ticket.phone, password: password)"))
-        for legacy in [".authStart", ".authSendCode", ".authVerifyCode", ".accountSetPassword", "authRequestCode", "authVerifyPhoneCode", ".authCompleteReset"] { #expect(!page.contains(legacy), "\(legacy)") }
+        #expect(page.components(separatedBy: ".signIn").count - 1 == 1 && page.contains("AuthSignInInput(phone: ticket.phone, password: password)"))
+        for legacy in [".authStart", ".authSendCode", ".authVerifyCode", ".accountSetPassword", "authRequestCode", "authVerifyPhoneCode", ".completePasswordReset"] { #expect(!page.contains(legacy), "\(legacy)") }
+        #expect(page.components(separatedBy: "session.api.run(").count - 1 == 1)
+        #expect(page.components(separatedBy: ".signIn").count - 1 == 1 && page.contains("AuthSignInInput(phone: ticket.phone, password: password)"))
+        for legacy in [".authStart", ".authSendCode", ".authVerifyCode", ".accountSetPassword", "authRequestCode", "authVerifyPhoneCode", ".completePasswordReset"] { #expect(!page.contains(legacy), "\(legacy)") }
         #expect(page.components(separatedBy: "session.api.run(").count - 1 == 1)
         #expect(page.contains("CodeFlowGateway.send(session.api, phone: ticket.phone, intent: ticket.intent)") && page.contains("CodeFlowGateway.verify(session.api, phone: ticket.phone, code: code, intent: ticket.intent)"))
         #expect(page.contains("CodeFlowGateway.complete(session.api, token: token,") && page.components(separatedBy: "CodeFlowGateway.").count - 1 == 3)
@@ -80,7 +83,7 @@ struct SignInWiringTests {
         #expect(!screen.contains("signedIn(fresh, resetting"), "the fresh session is an ordinary session, not another reset")
         #expect(screen.contains("case .unconfirmed:\n                guard generation == session.signInGeneration else { return }\n                session.settleSignedOut(notice: SignInCopy.resetUnconfirmed, phone: lapsedPhone)"))
         #expect(!screen.contains("phase == .signedOut") && !screen.contains("|| session.phase"), "a late answer never overwrites a newer sign-in flow")
-        #expect(screen.contains("_ = try await session.api.run(.accountSetPassword, SetPasswordInput(password: password))\n            await session.passwordSaved()"), "the legacy signed-in setPassword stays as it was")
+        #expect(screen.contains("_ = try await session.api.run(.setPassword, SetPasswordInput(password: password))\n            await session.passwordSaved()"), "the legacy signed-in setPassword stays as it was")
         let store = Self.source("SessionStore.swift")
         let signedIn = Self.section(of: store, from: "    func signedIn(_ result: AuthSignedIn, resetting: Bool = false) async {", to: "    func devSignIn(")
         #expect(signedIn.contains("tokens.save(result.session)") && signedIn.contains("retainedPhone = nil") && signedIn.contains("await reload()"))

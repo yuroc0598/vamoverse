@@ -246,8 +246,8 @@ struct GroupDetailsScreen: View {
     private func load() async {
         let started = context()
         guard started.userId != nil else { return }
-        do {
-            let fresh = try await session.api.run(.messagesGroupDetails, ThreadIdInput(threadId: threadId))
+        do throws(APIError) {
+            let fresh = try await session.api.run(.getThreadDetails, ThreadIdInput(threadId: threadId))
             guard !Task.isCancelled, started.accepts(context()) else { return }
             details = fresh
             announcements = fresh.announcements
@@ -274,8 +274,8 @@ struct GroupDetailsScreen: View {
         let started = context()
         loadingMore = true
         defer { loadingMore = false }
-        do {
-            let page = try await session.api.run(.messagesGroupAnnouncements, GroupAnnouncementsInput(threadId: threadId, after: cursor))
+        do throws(APIError) {
+            let page = try await session.api.run(.listThreadRecords, GroupAnnouncementsInput(threadId: threadId, after: cursor))
             guard !Task.isCancelled, started.accepts(context()), announcements?.next == cursor else { return }
             announcements = current.appending(page)
         } catch {
@@ -333,8 +333,8 @@ struct AnnounceScreen: View {
         busy = true
         defer { busy = false }
         let started = context()
-        do {
-            let change = try await session.api.run(.messagesAnnounce, AnnounceInput(threadId: threadId, body: body))
+        do throws(APIError) {
+            let change = try await session.api.run(.announce, AnnounceInput(threadId: threadId, body: body))
             session.dataChanged()
             guard started.accepts(context()) else { return }
             draft = ""
@@ -345,7 +345,7 @@ struct AnnounceScreen: View {
             session.handle(error)
             toasts.error(error)
             if GroupRecords.outcomeUnknown(error), started.accepts(context()) {
-                if let fresh = try? await session.api.run(.messagesGroupPins, GroupPinsInput(threadId: threadId)),
+                if let fresh = try? await session.api.run(.listThreadRecords, GroupPinsInput(threadId: threadId)),
                    started.accepts(context()) {
                     await posted(PinChange(unchanged: true, pinId: nil, announcementId: nil, messageId: nil, pins: fresh))
                 }
@@ -585,7 +585,7 @@ private struct DetailsNotificationsRow: View {
     private func reload() async {
         let muteToken = mute.begin()
         let notifyToken = notify.begin()
-        guard let fresh = try? await session.api.run(.messagesRead, ThreadIdInput(threadId: threadId)), !Task.isCancelled else { return }
+        guard let fresh = try? await session.api.readConversation(threadId: threadId), !Task.isCancelled else { return }
         _ = mute.read(fresh.thread.muted, token: muteToken)
         _ = notify.read(fresh.thread.notify, token: notifyToken)
     }

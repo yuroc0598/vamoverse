@@ -33,8 +33,8 @@ struct GroupRecordsPublicSurfaceTests {
                     GroupDetailsCopy.writeFirst, GroupDetailsCopy.pinnedMessage, GroupDetailsCopy.backToChat, GroupDetailsCopy.pin, GroupDetailsCopy.unpin, GroupDetailsCopy.pinned,
                     GroupDetailsCopy.unpinned, GroupDetailsCopy.pinIcon, GroupDetailsCopy.announcementLabel, GroupDetailsCopy.nextPin(index: 0, count: 2), GroupDetailsCopy.announcementLine(when: "now", pinned: true)]
         #expect(copy.allSatisfy { !$0.isEmpty })
-        #expect(Command<ThreadIdInput, GroupDetails>.messagesGroupDetails.name == "messages.groupDetails")
-        #expect(Command<AnnounceInput, PinChange>.messagesAnnounce.name == "messages.announce" && Command<PinInput, PinChange>.messagesPin.name == "messages.pin")
-        #expect(Command<UnpinInput, PinChange>.messagesUnpin.name == "messages.unpin" && Command<ReadAroundInput, AnchoredWindow>.messagesReadAround.name == "messages.readAround")
+        #expect(Call<ThreadIdInput, GroupDetails>.getThreadDetails.operation.name == "getThreadDetails")
+        #expect(Call<AnnounceInput, PinChange>.announce.operation.name == "announce" && Call<PinInput, PinChange>.pinMessage.operation.name == "pinMessage")
+        #expect(Call<UnpinInput, PinChange>.unpinMessage.operation.name == "unpinMessage" && Call<ReadAroundInput, AnchoredWindow>.listMessagesAround.operation.name == "listMessagesAround")
     }
 }

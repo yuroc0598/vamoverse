@@ -1,9 +1,7 @@
 {
-  "data": {
-    "skills": [
-      "serve",
-      "return"
-    ],
-    "text": "Serve, Return"
-  }
+  "skills": [
+    "serve",
+    "return"
+  ],
+  "text": "Serve, Return"
 }

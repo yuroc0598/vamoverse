@@ -26,18 +26,12 @@ public struct EventCancelInviteResult: Decodable, Sendable, Equatable {
     public let message: String?
 }
 
-extension Command where Input == RegistrationIdInput, Output == EventRemindResult {
-    public static var eventsRemindRegistration: Self { .init("events.remindRegistration") }
-    public static var eventsRemindInvite: Self { .init("events.remindInvite") }
-}
+extension Call where Input == RegistrationIdInput, Output == EventRemindResult { public static var remindEventInvite: Self { .init(.remindEventInvite) } }
+extension Call where Input == RegistrationIdInput, Output == EventRemindResult { public static var remindRegistration: Self { .init(.remindRegistration) } }
 
-extension Command where Input == RegistrationIdInput, Output == EventCancelInviteResult {
-    public static var eventsCancelInvite: Self { .init("events.cancelInvite") }
-}
+extension Call where Input == RegistrationIdInput, Output == EventCancelInviteResult { public static var cancelRegistrationInvite: Self { .init(.cancelRegistrationInvite) } }
 
-extension Command where Input == EventInviteToOptionInput, Output == EventInviteToOptionResult {
-    public static var eventsInviteToOption: Self { .init("events.inviteToOption") }
-}
+extension Call where Input == EventInviteToOptionInput, Output == EventInviteToOptionResult { public static var inviteToEvent: Self { .init(.inviteToEvent) } }
 
 public struct EventInviteByPhoneInput: Encodable, Sendable {
     public let eventId: String
@@ -55,9 +49,7 @@ public struct EventInviteByPhoneResult: Decodable, Sendable, Equatable {
     public let inviteId: String?
 }
 
-extension Command where Input == EventInviteByPhoneInput, Output == EventInviteByPhoneResult {
-    public static var eventsInviteByPhone: Self { .init("events.inviteByPhone") }
-}
+extension Call where Input == EventInviteByPhoneInput, Output == EventInviteByPhoneResult { public static var invitePhoneToEvent: Self { .init(.invitePhoneToEvent) } }
 
 // Compose 4: registration removal (refund required: 'full'|'policy'|'none';
 // registration view inside result is opaque to the client) + roster summary.
@@ -70,16 +62,11 @@ public struct EventRemoveRegistrationInput: Encodable, Sendable {
 }
 
 public struct EventRemoveRegistrationResult: Decodable, Sendable, Equatable {
-    public struct Result: Decodable, Sendable, Equatable {
-        public let refundedCents: Int?
-        public let message: String?
-    }
-    public let result: Result?
+    public let message: String?
+    public let refundedCents: Int?
 }
 
-extension Command where Input == EventRemoveRegistrationInput, Output == EventRemoveRegistrationResult {
-    public static var eventsRemoveRegistration: Self { .init("events.removeRegistration") }
-}
+extension Call where Input == EventRemoveRegistrationInput, Output == EventRemoveRegistrationResult { public static var removeRegistration: Self { .init(.removeRegistration) } }
 
 public struct EventRosterSummaryInput: Encodable, Sendable {
     public let eventId: String
@@ -96,9 +83,7 @@ public struct EventRosterSummary: Decodable, Sendable, Equatable {
     public let capacity: Int?
 }
 
-extension Command where Input == EventRosterSummaryInput, Output == EventRosterSummary {
-    public static var eventsRosterSummary: Self { .init("events.rosterSummary") }
-}
+extension Call where Input == EventRosterSummaryInput, Output == EventRosterSummary { public static var getRosterSummary: Self { .init(.getRosterSummary) } }
 
 // B-lite session invites (6.6): clinic/lesson name + phone invites on sessions.
 // Camps stay on events.inviteToOption/inviteByPhone.
@@ -127,10 +112,6 @@ public struct SessionInvitePhoneResult: Decodable, Sendable, Equatable {
     public let message: String?
 }
 
-extension Command where Input == SessionInviteInput, Output == SessionInviteResult {
-    public static var bookingsInvite: Self { .init("bookings.invite") }
-}
+extension Call where Input == SessionInviteInput, Output == SessionInviteResult { public static var inviteToSession: Self { .init(.inviteToSession) } }
 
-extension Command where Input == SessionInvitePhoneInput, Output == SessionInvitePhoneResult {
-    public static var bookingsInvitePhone: Self { .init("bookings.invitePhone") }
-}
+extension Call where Input == SessionInvitePhoneInput, Output == SessionInvitePhoneResult { public static var invitePhoneToSession: Self { .init(.invitePhoneToSession) } }

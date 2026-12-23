@@ -962,10 +962,10 @@ struct CalendarDayGridScreen: View {
         form = working
         let result: Result<AvailabilityWriteResult, APIError>
         switch begun.request {
-        case .add(let input): result = await attempt { () async throws(APIError) in try await session.api.run(.availabilityAdd, input) }
-        case .edit(let input): result = await attempt { () async throws(APIError) in try await session.api.run(.availabilityEdit, input) }
-        case .remove(let input): result = await attempt { () async throws(APIError) in try await session.api.run(.availabilityRemove, input) }
-        case .block(let input): result = await attempt { () async throws(APIError) in try await session.api.run(.availabilityBlock, input) }
+        case .add(let input): result = await attempt { () async throws(APIError) in try await session.api.run(.addAvailability, input) }
+        case .edit(let input): result = await attempt { () async throws(APIError) in try await session.api.run(.editAvailability, input) }
+        case .remove(let input): result = await attempt { () async throws(APIError) in try await session.api.run(.removeAvailability, input) }
+        case .block(let input): result = await attempt { () async throws(APIError) in try await session.api.run(.blockTime, input) }
         }
         var updated = form ?? working
         let outcome = write.finish(begun.ticket, result: result, current: scope, cancelled: Task.isCancelled, form: &updated, model: &model)
@@ -1032,12 +1032,12 @@ struct CalendarDayGridScreen: View {
     private func fetch(_ started: CalendarScope, role requested: AvailabilityRole?) async {
         guard let ticket = model.begin(scope: started, role: requested) else { return }
         let requests = model.requests(for: ticket)
-        let availability = await attempt { () async throws(APIError) in try await session.api.run(.availabilityDays, requests.availability) }
+        let availability = await attempt { () async throws(APIError) in try await session.api.run(.listAvailability, requests.availability) }
         switch availability {
         case .success(let read): _ = model.applyAvailability(read, ticket: ticket, current: scope, cancelled: Task.isCancelled)
         case .failure(let error): if model.failAvailability(error, ticket: ticket, current: scope, cancelled: Task.isCancelled) { session.handle(error) }
         }
-        let calendar = await attempt { () async throws(APIError) in try await session.api.run(.calendarDays, requests.calendar) }
+        let calendar = await attempt { () async throws(APIError) in try await session.api.run(.getCoachDays, requests.calendar) }
         switch calendar {
         case .success(let days): _ = model.applyCalendar(days, ticket: ticket, current: scope, cancelled: Task.isCancelled)
         case .failure(let error): if model.failCalendar(error, ticket: ticket, current: scope, cancelled: Task.isCancelled) { session.handle(error) }

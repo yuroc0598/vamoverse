@@ -67,16 +67,17 @@ struct TodoThreadTests {
     @Test func theApprovedMockStringsAreUnchangedAndTheCommandsAreNamedForTheServer() {
         #expect(TodoThreadCopy.title == "To do" && TodoThreadCopy.open == "Open" && TodoThreadCopy.empty == "You’re all caught up." && TodoThreadCopy.noDone == "No completed items yet.")
         #expect(TodoThreadCopy.doneToggle(count: 3) == "Done (3)")
-        #expect(Command.todoThread.name == "todo.thread" && Command.todoItem.name == "todo.item")
+        #expect(Call<NoInput, TodoThread>.getTodoThread.operation.name == "getTodoThread" && Call<TodoItemInput, TodoThread.Item>.getTodoItem.operation.name == "getTodoItem")
         #expect(TodoThreadLayout.circleSize == 22)
     }
 }
 
 struct TodoThreadActionTests {
-    private func action(key: String = "go", command: String? = "x.y", input: JSONValue? = .object(["id": .string("1")]), path: String? = nil, confirm: TodoList.Action.Confirm? = nil) throws -> TodoList.Action {
+    private func action(key: String = "go", command: String? = "x.y", input: JSONValue? = .object(["id": .string("1")]), path: String? = nil, confirm: TodoList.Action.Confirm? = nil, request: TodoList.ActionRequest? = TodoList.ActionRequest(method: "POST", path: "/v1/things/1/do", body: .object(["id": .string("1")]))) throws -> TodoList.Action {
         var object: [String: JSONValue] = ["key": .string(key), "label": .string("L"), "style": .string("primary")]
         object["command"] = command.map { .string($0) } ?? .null
         object["input"] = input ?? .null
+        if let request { object["request"] = .object(["method": .string(request.method), "path": .string(request.path), "body": request.body ?? .null]) } else { object["request"] = .null }
         object["path"] = path.map { .string($0) } ?? .null
         if let confirm { object["confirm"] = .object(["text": .string(confirm.text), "confirmLabel": .string(confirm.confirmLabel)]) } else { object["confirm"] = .null }
         let data = try JSONEncoder().encode(JSONValue.object(object))
@@ -92,14 +93,15 @@ struct TodoThreadActionTests {
         let c = try #require(try? JSONDecoder().decode(TodoList.Action.Confirm.self, from: Data(#"{"text":"Send a reminder?","confirmLabel":"Remind"}"#.utf8)))
         let a = try action(confirm: c)
         #expect(TodoActionPlan.plan(a, confirmed: false) == .confirm(c))
-        #expect(TodoActionPlan.plan(a, confirmed: true) == .run(command: "x.y", input: .object(["id": .string("1")])))
+        #expect(TodoActionPlan.plan(a, confirmed: true) == .run(request: TodoList.ActionRequest(method: "POST", path: "/v1/things/1/do", body: .object(["id": .string("1")]))))
     }
 
     @Test func aRequestMessageRunsTheStartChatFlowAndAMissingCommandIsUnavailable() throws {
-        let message = try action(key: "message", command: RequestChatInput.command, input: .object(["bookingId": .string("b1")]))
+        let message = try action(key: "message", request: TodoList.ActionRequest(method: "POST", path: "/v1/threads", body: .object(["bookingId": .string("b1")])))
         #expect(TodoActionPlan.plan(message, confirmed: false) == .messageRequest)
-        #expect(TodoActionPlan.plan(try action(command: nil, input: nil), confirmed: false) == .unavailable)
-        #expect(TodoActionPlan.plan(try action(input: nil), confirmed: false) == .run(command: "x.y", input: .object([:])))
+        #expect(TodoActionPlan.plan(try action(command: nil, input: nil, request: nil), confirmed: false) == .unavailable)
+        #expect(TodoActionPlan.plan(try action(input: nil), confirmed: false) == .run(request: TodoList.ActionRequest(method: "POST", path: "/v1/things/1/do", body: .object(["id": .string("1")]))))
+        #expect(TodoActionPlan.plan(try action(input: nil, request: nil), confirmed: false) == .unavailable)
     }
 
     @Test func aCompletedItemReadsItsRealOutcomeAndAnOpenItemHasNone() throws {

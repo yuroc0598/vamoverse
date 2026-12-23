@@ -1,128 +1,126 @@
 {
-  "data": {
-    "session": {
-      "id": "ses_2ce2f5b93c0b43ff86e48d70d3b746fb",
-      "offeringId": "off_19435d5380fa4f36a9efd42d6c86652f",
-      "providerId": "pro_25d13acff3094a4692ed7ec575f59c92",
-      "providerUserId": "usr_ca4f02c263ed467cb909978f8d24e695",
-      "providerSlug": "alex-rivera",
-      "providerName": "Alex Rivera",
-      "kind": "group",
-      "title": "3.5 Doubles Clinic",
-      "description": null,
-      "discipline": "doubles",
-      "audience": "adults",
-      "visibility": "public",
-      "startsAt": "2026-12-04T02:30:00.000Z",
-      "endsAt": "2026-12-04T04:00:00.000Z",
-      "timezone": "America/Los_Angeles",
-      "capacity": 8,
-      "priceCents": 4000,
-      "methods": [
-        "card",
-        "venmo",
-        "zelle"
+  "session": {
+    "id": "ses_2ce2f5b93c0b43ff86e48d70d3b746fb",
+    "offeringId": "off_19435d5380fa4f36a9efd42d6c86652f",
+    "providerId": "pro_25d13acff3094a4692ed7ec575f59c92",
+    "providerUserId": "usr_ca4f02c263ed467cb909978f8d24e695",
+    "providerSlug": "alex-rivera",
+    "providerName": "Alex Rivera",
+    "kind": "group",
+    "title": "3.5 Doubles Clinic",
+    "description": null,
+    "discipline": "doubles",
+    "audience": "adults",
+    "visibility": "public",
+    "startsAt": "2026-12-04T02:30:00.000Z",
+    "endsAt": "2026-12-04T04:00:00.000Z",
+    "timezone": "America/Los_Angeles",
+    "capacity": 8,
+    "priceCents": 4000,
+    "methods": [
+      "card",
+      "venmo",
+      "zelle"
+    ],
+    "cardTiming": "at_booking",
+    "takesCards": true,
+    "acceptsCredits": true,
+    "levelSystem": "ntrp",
+    "levelMin": 3,
+    "levelMax": 4,
+    "levelTiers": null,
+    "status": "scheduled",
+    "oneTime": false,
+    "offeringStatus": "active",
+    "started": false,
+    "cancelReason": null,
+    "courtStatus": "unknown",
+    "courtConfirmation": null,
+    "locationName": "Fremont Tennis Center",
+    "locationAddress": "1801 Stevenson Blvd, Fremont, CA 94538",
+    "locationNote": "",
+    "courtBookingUrl": "https://example.com/courts",
+    "courtBookingNote": "7 days ahead at 8 AM",
+    "note": null,
+    "seatsTaken": 2,
+    "waitlistCount": 0,
+    "requestedCount": 0,
+    "invitedCount": 0,
+    "cancelWindowHours": 24,
+    "lateCancelFeePct": 50,
+    "noShowFeePct": 100,
+    "payOptions": [
+      {
+        "method": "card",
+        "priceCents": 4000,
+        "processingFeeCents": 151,
+        "totalCents": 4151,
+        "cardTiming": "at_booking"
+      },
+      {
+        "method": "venmo",
+        "priceCents": 4000,
+        "processingFeeCents": 0,
+        "totalCents": 4000,
+        "cardTiming": null
+      },
+      {
+        "method": "zelle",
+        "priceCents": 4000,
+        "processingFeeCents": 0,
+        "totalCents": 4000,
+        "cardTiming": null
+      }
+    ]
+  },
+  "suggestedMethod": "card",
+  "family": [
+    {
+      "id": "ply_46371185b406447ab1c71691d1b2a558",
+      "userId": "usr_cb845041f14a4d6c83cf60714353c737",
+      "guardianUserId": null,
+      "displayName": "Maya Chen",
+      "birthDate": null,
+      "gender": "female",
+      "utrSingles": null,
+      "utrDoubles": null,
+      "ntrp": 3.5,
+      "wtn": null,
+      "utrProfileId": null,
+      "tier": null,
+      "photoUrl": null,
+      "ratings": [
+        {
+          "system": "ntrp",
+          "value": 3.5,
+          "source": "self_reported"
+        }
       ],
-      "cardTiming": "at_booking",
-      "takesCards": true,
-      "acceptsCredits": true,
-      "levelSystem": "ntrp",
-      "levelMin": 3,
-      "levelMax": 4,
-      "levelTiers": null,
-      "status": "scheduled",
-      "oneTime": false,
-      "offeringStatus": "active",
-      "started": false,
-      "cancelReason": null,
-      "courtStatus": "unknown",
-      "courtConfirmation": null,
-      "locationName": "Fremont Tennis Center",
-      "locationAddress": "1801 Stevenson Blvd, Fremont, CA 94538",
-      "locationNote": "",
-      "courtBookingUrl": "https://example.com/courts",
-      "courtBookingNote": "7 days ahead at 8 AM",
-      "note": null,
-      "seatsTaken": 2,
-      "waitlistCount": 0,
-      "requestedCount": 0,
-      "invitedCount": 0,
-      "cancelWindowHours": 24,
-      "lateCancelFeePct": 50,
-      "noShowFeePct": 100,
-      "payOptions": [
-        {
-          "method": "card",
-          "priceCents": 4000,
-          "processingFeeCents": 151,
-          "totalCents": 4151,
-          "cardTiming": "at_booking"
-        },
-        {
-          "method": "venmo",
-          "priceCents": 4000,
-          "processingFeeCents": 0,
-          "totalCents": 4000,
-          "cardTiming": null
-        },
-        {
-          "method": "zelle",
-          "priceCents": 4000,
-          "processingFeeCents": 0,
-          "totalCents": 4000,
-          "cardTiming": null
-        }
-      ]
-    },
-    "suggestedMethod": "card",
-    "family": [
-      {
-        "id": "ply_46371185b406447ab1c71691d1b2a558",
-        "userId": "usr_cb845041f14a4d6c83cf60714353c737",
-        "guardianUserId": null,
-        "displayName": "Maya Chen",
-        "birthDate": null,
-        "gender": "female",
-        "utrSingles": null,
-        "utrDoubles": null,
-        "ntrp": 3.5,
-        "wtn": null,
-        "utrProfileId": null,
-        "tier": null,
-        "photoUrl": null,
-        "ratings": [
-          {
-            "system": "ntrp",
-            "value": 3.5,
-            "source": "self_reported"
-          }
-        ],
-        "needsRatingOrTier": false,
-        "upcomingCount": 5,
-        "settling": false,
-        "eligibility": {
-          "eligible": true,
-          "needsApproval": false,
-          "reason": null,
-          "message": null
-        }
+      "needsRatingOrTier": false,
+      "upcomingCount": 5,
+      "settling": false,
+      "eligibility": {
+        "eligible": true,
+        "needsApproval": false,
+        "reason": null,
+        "message": null
       }
-    ],
-    "bookings": [
-      {
-        "id": "bkg_18de099d32a04b8f9bb546d382807536",
-        "playerId": "ply_46371185b406447ab1c71691d1b2a558",
-        "status": "confirmed"
-      }
-    ],
-    "credits": 0,
-    "isOwner": false,
-    "bookable": true,
-    "busyText": null,
-    "signedOutNote": null,
-    "focus": {
-      "skills": [],
-      "text": null
     }
+  ],
+  "bookings": [
+    {
+      "id": "bkg_18de099d32a04b8f9bb546d382807536",
+      "playerId": "ply_46371185b406447ab1c71691d1b2a558",
+      "status": "confirmed"
+    }
+  ],
+  "credits": 0,
+  "isOwner": false,
+  "bookable": true,
+  "busyText": null,
+  "signedOutNote": null,
+  "focus": {
+    "skills": [],
+    "text": null
   }
 }

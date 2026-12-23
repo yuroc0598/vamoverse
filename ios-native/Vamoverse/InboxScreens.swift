@@ -355,16 +355,15 @@ struct MessagesScreen: View {
 
     private func sendPinMove(threadId: String, beforeThreadId: String?) async {
         guard let result: MoveThreadPinResult = await perform(session, toasts, { () async throws(APIError) in
-            try await session.api.run(.messagesMoveThreadPin, MoveThreadPinInput(threadId: threadId, beforeThreadId: beforeThreadId))
+            try await session.api.run(.moveThreadPin, MoveThreadPinInput(threadId: threadId, beforeThreadId: beforeThreadId))
         }) else { return }
         _ = result.moved
     }
 
     private func unpinFromList(_ threadId: String) async {
-        guard let result: UnpinThreadResult = await perform(session, toasts, { () async throws(APIError) in
-            try await session.api.run(.messagesUnpinThread, PinThreadInput(threadId: threadId))
-        }) else { return }
-        _ = result.pinned
+        guard await perform(session, toasts, { () async throws(APIError) in
+            try await session.api.run(.unpinThread, PinThreadInput(threadId: threadId))
+        }) != nil else { return }
         toasts.success(GroupDetailsCopy.unpinned)
     }
 
@@ -432,10 +431,10 @@ struct MessagesScreen: View {
     }
 
     private func load() async throws(APIError) -> Data {
-        let threads = try await session.api.run(.messagesThreads)
-        let requests = try? await session.api.run(.connectionsRequests)
-        let pinned = (try? await session.api.run(.todoThread))?.pinned
-        let pinnedIds = ThreadPinOrder.pinnedIds((try? await session.api.run(.messagesThreadsPinned)) ?? [])
+        let threads: [MessageThread] = try await session.api.allPages(.listThreads, NoInput())
+        let requests = try? await session.api.run(.listConnectionRequests, NoInput())
+        let pinned = (try? await session.api.run(.getTodoThread, NoInput()))?.pinned
+        let pinnedIds = threads.filter { $0.pinned }.map(\.id)
         return Data(threads: threads, requests: requests, pinned: pinned, pinnedIds: pinnedIds)
     }
 
@@ -449,7 +448,18 @@ struct MessagesScreen: View {
         let q = String(trimmed.prefix(80))
         let token = searchGate.begin(q)
         let result: Result<ChatSearchResult, APIError>
-        do throws(APIError) { result = .success(try await session.api.run(.messagesSearch, ChatSearchInput(q: q))) } catch { result = .failure(error) }
+        do throws(APIError) {
+            var threads: [MessageThread] = []
+            var people: [FoundPerson] = []
+            var cursor: String? = nil
+            repeat {
+                let page: ChatSearchResult = try await session.api.run(.searchThreads, SearchThreadsInput(q: q, cursor: cursor))
+                threads.append(contentsOf: page.threads)
+                people.append(contentsOf: page.people)
+                cursor = page.nextCursor
+            } while cursor != nil
+            result = .success(ChatSearchResult(threads: threads, people: people))
+        } catch { result = .failure(error) }
         guard !Task.isCancelled, searchGate.accepts(token, for: String(trimmed.prefix(80))) else { return }
         if case .failure(let error) = result { session.handle(error) }
         if quiet {
@@ -465,13 +475,13 @@ struct MessagesScreen: View {
     private func apply(_ swipe: ChatSwipe, to thread: MessageThread) async {
         switch swipe {
         case .read, .unread:
-            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesMarkUnread, ThreadUnreadInput(threadId: thread.id, unread: swipe == .unread)) }) != nil {
+            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.markThreadUnread, ThreadUnreadInput(threadId: thread.id, unread: swipe == .unread)) }) != nil {
                 reconcile(.unread(thread.id, swipe == .unread))
                 await session.refreshUnread()
             }
         case .mute, .unmute:
             let muting = swipe == .mute
-            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesMute, ThreadMuteInput(threadId: thread.id, muted: muting)) }) != nil {
+            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.muteThread, ThreadMuteInput(threadId: thread.id, muted: muting)) }) != nil {
                 toasts.success(ChatList.muteToast(muted: muting))
                 reconcile(.muted(thread.id, muting))
                 await session.refreshUnread()
@@ -483,7 +493,7 @@ struct MessagesScreen: View {
 
     private func hide(_ thread: MessageThread) async {
         deleting = nil
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesHide, ThreadHideInput(threadId: thread.id)) }) != nil {
+        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.hideThread, ThreadHideInput(threadId: thread.id)) }) != nil {
             toasts.success(ChatList.deletedToast(thread))
             reconcile(.hidden(thread.id))
             await session.refreshUnread()
@@ -496,7 +506,7 @@ struct MessagesScreen: View {
 
     private func start(_ person: FoundPerson) async {
         guard let target = person.start else { return }
-        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesStart, target) }) {
+        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.startThread, target) }) {
             navigator.open(.conversation(id: started.threadId), isProvider: isProvider)
         }
     }
@@ -629,7 +639,7 @@ final class RequestsModel {
         checkPresence(session)
         guard let ticket, let token = coordinator.beginLoad(ticket, now: now(session)) else { return }
         let result: Result<ConnectionRequests, APIError>
-        do throws(APIError) { result = .success(try await session.api.run(.connectionsRequests)) } catch { result = .failure(error) }
+        do throws(APIError) { result = .success(try await session.api.run(.listConnectionRequests, NoInput())) } catch { result = .failure(error) }
         checkPresence(session)
         switch result {
         case .success(let fresh):
@@ -648,9 +658,9 @@ final class RequestsModel {
             let result: Result<String?, APIError>
             do throws(APIError) {
                 switch decision {
-                case .accept: result = .success(try await api.run(.connectionsAccept, ConnectionRequestInput(requestId: id)).threadId)
+                case .accept: result = .success(try await api.run(.acceptConnection, ConnectionRequestInput(requestId: id)).threadId)
                 case .decline:
-                    _ = try await api.run(.connectionsDecline, ConnectionRequestInput(requestId: id))
+                    _ = try await api.run(.declineConnection, ConnectionRequestInput(requestId: id))
                     result = .success(nil)
                 }
             } catch { result = .failure(error) }
@@ -664,7 +674,7 @@ final class RequestsModel {
         let api = session.api
         Task { [weak session, weak toasts] in
             do throws(APIError) {
-                _ = try await api.run(.connectionsHideInvitation, ConnectionRequestInput(requestId: id))
+                _ = try await api.run(.hideConnectionRequest, ConnectionRequestInput(requestId: id))
                 guard let session, let toasts else { return }
                 toasts.success(InvitationsCopy.deleted)
                 session.dataChanged()
@@ -861,7 +871,7 @@ struct NewMessageScreen: View {
             EPPageHeader(title: "New message", back: { if let onBack { onBack() } else { navigator.pop() } })
         }) {
             Group {
-        Loaded(load: { () async throws(APIError) in try await session.api.run(.messagesContacts) }) { contacts, reload in
+        Loaded(load: { () async throws(APIError) in try await session.api.run(.listChatContacts, NoInput()) }) { contacts, reload in
             let students = Set(contacts.students.map(\.username))
             let rows = NewMessage.entries(contacts).filter { contact in
                 let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -932,7 +942,7 @@ struct NewMessageScreen: View {
 
     private func start(_ contact: ChatContact) async {
         guard let target = contact.start else { return }
-        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesStart, target) }) {
+        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.startThread, target) }) {
             opened(started.threadId)
         }
     }
@@ -1111,17 +1121,20 @@ private struct UpdateAnswerButtons: View {
         guard let kind, let bookingId else { return }
         answering = true
         defer { answering = false }
-        let result: UpdateAnswerResult?
         switch (kind, second) {
         case (ChatRowCopy.paymentSentKind, false):
-            result = await perform(session, toasts, refresh: true) { () async throws(APIError) in
-                try await session.api.run(.bookingsMarkPaid, UpdateAnswerInput(bookingId: bookingId)) }
+            if let result: MarkPaidResult = await perform(session, toasts, refresh: true, { () async throws(APIError) in
+                try await session.api.run(.markBookingPaid, UpdateAnswerInput(bookingId: bookingId)) }) {
+                toasts.success(result.message ?? "Done.")
+            }
         case (ChatRowCopy.paymentSentKind, true):
-            result = await perform(session, toasts, refresh: true) { () async throws(APIError) in
-                try await session.api.run(.moneyRemind, UpdateAnswerInput(bookingId: bookingId)) }
+            if await perform(session, toasts, refresh: true, { () async throws(APIError) -> Reminded in
+                try await session.api.run(.remindToPay, RemindInput(bookingId: bookingId)) }) != nil {
+                toasts.success(BookingChangeCopy.remindedToast)
+            }
         case (ChatRowCopy.bookingMovedKind, false):
             if await perform(session, toasts, refresh: true, { () async throws(APIError) -> AcceptChangeResult in
-                try await session.api.run(.bookingsAcceptChange, ChangeAnswerInput(bookingId: bookingId))
+                try await session.api.run(.acceptLessonChange, ChangeAnswerInput(bookingId: bookingId))
             }) != nil { toasts.success(BookingChangeCopy.acceptedToast) }
             return
         case (ChatRowCopy.bookingMovedKind, true):
@@ -1129,17 +1142,16 @@ private struct UpdateAnswerButtons: View {
             return
         case (ChatRowCopy.inviteKind, true):
             declining = true
-            result = nil
-        default: result = nil
+            return
+        default: return
         }
-        if let result { toasts.success(result.message ?? "Done.") }
     }
 
     private func runAccept(bookingId: String) async {
         answering = true
         defer { answering = false }
         do throws(APIError) {
-            let accepted = try await session.api.run(.bookingsAcceptInvite, AcceptInviteInput(bookingId: bookingId, token: nil, allInSeries: false))
+            let accepted = try await session.api.run(.acceptInvite, AcceptInviteInput(bookingId: bookingId, token: nil, allInSeries: false))
             session.dataChanged()
             if let url = accepted.checkoutUrl {
                 checkoutPage = HostedPage(url: url)
@@ -1161,7 +1173,7 @@ private struct UpdateAnswerButtons: View {
     }
 
     private func showFilled(bookingId: String, position: Int?) async {
-        let detail = try? await session.api.run(.bookingsGet, BookingInput(bookingId: bookingId))
+        let detail: BookingDetail? = try? await session.api.run(.getBooking, BookingInput(bookingId: bookingId))
         let refunded = detail?.booking.paymentStatus == "refunded"
         session.dataChanged()
         filledInfo = FilledUpInfo(position: position, count: 0, refunded: refunded)
@@ -1172,14 +1184,14 @@ private struct UpdateAnswerButtons: View {
         declining = false
         answering = true
         defer { answering = false }
-        let result: Ignored? = await perform(session, toasts, refresh: true) { () async throws(APIError) in
-            try await session.api.run(.bookingsDeclineInvite, BookingInput(bookingId: bookingId)) }
+        let result: Booking? = await perform(session, toasts, refresh: true) { () async throws(APIError) in
+            try await session.api.run(.declineInvite, BookingInput(bookingId: bookingId)) }
         if result != nil { toasts.success("You declined.") }
     }
 
     private func prepareChangeDecline() async {
         guard let bookingId else { return }
-        if let detail: BookingDetail = try? await session.api.run(.bookingsGet, BookingInput(bookingId: bookingId)) {
+        if let detail: BookingDetail = try? await session.api.run(.getBooking, BookingInput(bookingId: bookingId)) {
             let s = detail.session
             let when = VamoFormat.sessionRange(start: s.startsAt, end: s.endsAt, timeZone: s.timezone)
             let court = [s.locationName, s.locationAddress].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
@@ -1197,7 +1209,7 @@ private struct UpdateAnswerButtons: View {
         answering = true
         defer { answering = false }
         if let result: DeclineChangeResult = await perform(session, toasts, refresh: true, { () async throws(APIError) in
-            try await session.api.run(.bookingsDeclineChange, ChangeAnswerInput(bookingId: bookingId))
+            try await session.api.run(.declineLessonChange, ChangeAnswerInput(bookingId: bookingId))
         }) { toasts.success(result.message ?? "Done.") }
     }
 
@@ -1318,7 +1330,7 @@ private struct UpdateAnswerButtons: View {
     }
 
     private func prepareCancel(bookingId: String) async {
-        let detail = try? await session.api.run(.bookingsGet, BookingInput(bookingId: bookingId))
+        let detail: BookingDetail? = try? await session.api.run(.getBooking, BookingInput(bookingId: bookingId))
         let full = detail?.booking.playerName ?? ""
         let first = full.split(separator: " ").first.map(String.init) ?? ""
         cancelName = first.isEmpty ? nil : first
@@ -1345,7 +1357,7 @@ private struct UpdateAnswerButtons: View {
         answering = true
         defer { answering = false }
         let result: BookingCancelled? = await perform(session, toasts, refresh: true) { () async throws(APIError) in
-            try await session.api.run(.bookingsCancel, CancelBookingInput(bookingId: bookingId)) }
+            try await session.api.run(.cancelBooking, CancelBookingInput(bookingId: bookingId)) }
         if result != nil { toasts.success("Invite cancelled.") }
     }
 }
@@ -1388,7 +1400,7 @@ private struct InviteLessonBlock: View {
 
     private func load() async {
         guard detail == nil else { return }
-        detail = try? await session.api.run(.bookingsGet, BookingInput(bookingId: bookingId))
+        detail = try? await session.api.run(.getBooking, BookingInput(bookingId: bookingId))
     }
 }
 
@@ -1742,8 +1754,8 @@ struct ConversationScreen: View {
         guard let conversation, GroupChat.hasRecords(conversation.thread) else { return }
         let started = currentContext()
         guard started.userId != nil else { return }
-        do {
-            let details = try await session.api.run(.messagesGroupDetails, ThreadIdInput(threadId: threadId))
+        do throws(APIError) {
+            let details = try await session.api.run(.getThreadDetails, ThreadIdInput(threadId: threadId))
             guard !Task.isCancelled, started.accepts(currentContext()) else { return }
             pins = details.pins
             pinsFor = started
@@ -1761,7 +1773,7 @@ struct ConversationScreen: View {
 
     private func pin(_ messageId: String) async {
         let started = currentContext()
-        guard let change = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesPin, PinInput(threadId: threadId, messageId: messageId)) }) else { return }
+        guard let change = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.pinMessage, PinInput(threadId: threadId, messageId: messageId)) }) else { return }
         guard started.accepts(currentContext()) else { return }
         pins = change.pins
         pinsFor = started
@@ -1771,7 +1783,7 @@ struct ConversationScreen: View {
 
     private func unpin(_ pinId: String) async {
         let started = currentContext()
-        guard let change = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesUnpin, UnpinInput(threadId: threadId, pinId: pinId)) }) else { return }
+        guard let change = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.unpinMessage, UnpinInput(threadId: threadId, pinId: pinId)) }) else { return }
         guard started.accepts(currentContext()) else { return }
         pins = change.pins
         pinsFor = started
@@ -1862,8 +1874,7 @@ struct ConversationScreen: View {
 
     private func hideDate(_ row: ThreadDate) async {
         let started = currentContext()
-        guard let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesHideThreadDate, ThreadDateInput(threadId: threadId, date: row.date)) }) else { return }
-        guard result.hidden, started.accepts(currentContext()) else { return }
+        guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.hideThreadDate, ThreadDateInput(threadId: threadId, date: row.date)) }) != nil, started.accepts(currentContext()) else { return }
         toasts.success(ThreadDateCopy.removedToast(date: ThreadDates.shortLabel(row.date) ?? row.date))
         navigator.popToRootTab(.chat)
     }
@@ -2320,7 +2331,7 @@ struct ConversationScreen: View {
 
         private func load() async {
             guard detail == nil else { return }
-            detail = try? await session.api.run(.bookingsGet, BookingInput(bookingId: bookingId))
+            detail = try? await session.api.run(.getBooking, BookingInput(bookingId: bookingId))
         }
     }
 
@@ -2404,7 +2415,7 @@ struct ConversationScreen: View {
 
         private func load() async {
             guard event == nil else { return }
-            event = try? await session.api.run(.eventsView, EventIdInput(eventId: eventId))
+            event = try? await session.api.run(.getEvent, EventIdInput(eventId: eventId))
         }
     }
 
@@ -2695,7 +2706,7 @@ struct ConversationScreen: View {
         invitePlayerId = playerId
         Task {
             do throws(APIError) {
-                inviteSettings = try await session.api.run(.providerSettings)
+                inviteSettings = try await session.api.run(.getCoachSettings, NoInput())
                 showInvite = true
             } catch {
                 toasts.error(error)
@@ -2805,7 +2816,7 @@ struct ConversationScreen: View {
 
     private func loadAnchor(_ proxy: ScrollViewProxy, _ anchor: String) async {
         guard !jumpedAnchor, let current = conversation, !Task.isCancelled else { return }
-        guard let window = try? await session.api.run(.messagesReadAround, ReadAroundInput(threadId: threadId, messageId: anchor)),
+        guard let window: AnchoredWindow = try? await session.api.run(.listMessagesAround, ReadAroundInput(threadId: threadId, messageId: anchor)),
               !Task.isCancelled else { return }
         var seen = Set(current.messages.map(\.id))
         var merged = current.messages
@@ -2835,8 +2846,8 @@ struct ConversationScreen: View {
         let notifyToken = notifyState.begin()
         let start = GroupReadStart(context: started, sequence: readGate.begin(), muteToken: muteToken)
         defer { dismissStaleAlias() }
-        do {
-            let fresh = try await session.api.run(.messagesRead, ThreadIdInput(threadId: threadId))
+        do throws(APIError) {
+            let fresh = try await session.api.readConversation(threadId: threadId)
             guard GroupReadGate.mayApplyData(start, current: currentContext(), cancelled: Task.isCancelled, gate: readGate) else {
                 if ChatRead.clearsStale(start, current: currentContext(), cancelled: Task.isCancelled, gate: readGate) { clearConversation() }
                 return false
@@ -2848,7 +2859,7 @@ struct ConversationScreen: View {
             loadedContext = start.context
             readSucceeded = true
             if DirectChat.isOneToOne(fresh.thread) {
-                threadEvents = try? await session.api.run(.messagesThreadEvents, ThreadEventsInput(threadId: threadId))
+                threadEvents = try? await session.api.run(.getThreadEvents, ThreadEventsInput(threadId: threadId))
             } else if threadEvents != nil { threadEvents = nil }
             muteState.read(fresh.thread.muted, token: muteToken)
             notifyState.read(fresh.thread.notify, token: notifyToken)
@@ -3002,29 +3013,25 @@ private struct GroupSettingsScreen: View {
 
     // Conversation pin-to-top (server persists per-viewer order).
     private func loadPinned() async {
-        let started = context()
-        guard started.userId != nil else { return }
-        guard let envelope = try? await session.api.run(.messagesReadPinned, ThreadIdInput(threadId: threadId)),
-              !Task.isCancelled, started.accepts(context()) else { return }
-        pinned = envelope.thread.pinned
+        pinned = thread.pinned
     }
 
     private func togglePin(_ now: Bool) async {
         let started = context()
         guard started.userId != nil else { toasts.warn(ThreadPinTopCopy.notReady); return }
         if now {
-            guard let result: UnpinThreadResult = await perform(session, toasts, { () async throws(APIError) in
-                try await session.api.run(.messagesUnpinThread, PinThreadInput(threadId: threadId))
-            }) else { return }
+            guard await perform(session, toasts, { () async throws(APIError) in
+                try await session.api.run(.unpinThread, PinThreadInput(threadId: threadId))
+            }) != nil else { return }
             guard started.accepts(context()) else { return }
-            pinned = result.pinned
+            pinned = !now
             toasts.success(GroupDetailsCopy.unpinned)
         } else {
-            guard let result: PinThreadResult = await perform(session, toasts, { () async throws(APIError) in
-                try await session.api.run(.messagesPinThread, PinThreadInput(threadId: threadId))
-            }) else { return }
+            guard await perform(session, toasts, { () async throws(APIError) in
+                try await session.api.run(.pinThread, PinThreadInput(threadId: threadId))
+            }) != nil else { return }
             guard started.accepts(context()) else { return }
-            pinned = result.pinned
+            pinned = !now
             toasts.success(GroupDetailsCopy.pinned)
         }
     }
@@ -3149,7 +3156,7 @@ private struct GroupSettingsScreen: View {
         guard muteFlip.begin(want: wanted) else { return }
         Task {
             do throws(APIError) {
-                let result = try await session.api.run(.messagesMute, ThreadMuteInput(threadId: threadId, muted: wanted))
+                let result = try await session.api.run(.muteThread, ThreadMuteInput(threadId: threadId, muted: wanted))
                 mute.applied(result.muted)
                 session.dataChanged()
                 muteFlip.resolve(ok: true, want: wanted)
@@ -3187,7 +3194,7 @@ private struct GroupSettingsScreen: View {
         let startedEpoch = epoch
         guard started.userId != nil else { return }
         do throws(APIError) {
-            let fresh = try await session.api.run(.messagesMembers, ThreadIdInput(threadId: threadId))
+            let fresh: GroupMembership = try await session.api.run(.listThreadMembers, ThreadIdInput(threadId: threadId))
             guard !Task.isCancelled, started.accepts(context()), startedEpoch == epoch else { return }
             let recovering = deniedFor?.accepts(started) == true
             fetched = fresh
@@ -3239,7 +3246,7 @@ private struct GroupSettingsScreen: View {
         }
         working = true
         defer { working = false }
-        guard await dispatch(intended, { () async throws(APIError) in try await session.api.run(.messagesSetShowName, ShowNameInput(threadId: threadId, show: show)) }) != nil else { return false }
+        guard await dispatch(intended, { () async throws(APIError) in try await session.api.run(.setThreadShowName, ShowNameInput(threadId: threadId, show: show)) }) != nil else { return false }
         guard !Task.isCancelled, intended.accepts(context()) else { return false }
         toasts.success(GroupChatCopy.saved)
         await loadMembership()
@@ -3250,7 +3257,7 @@ private struct GroupSettingsScreen: View {
         guard intended.userId != nil, intended.accepts(context()), !denied, !writesBusy, GroupChat.canDispatchLeave(thread, membership: loadedMembership) else { return }
         working = true
         defer { working = false }
-        guard await dispatch(intended, { () async throws(APIError) in try await session.api.run(.messagesLeave, ThreadIdInput(threadId: threadId)) }) != nil else { return }
+        guard await dispatch(intended, { () async throws(APIError) in try await session.api.run(.leaveThread, ThreadIdInput(threadId: threadId)) }) != nil else { return }
         guard !Task.isCancelled, intended.accepts(context()) else { return }
         toasts.success(GroupChatCopy.left)
         navigator.open(.messages, isProvider: session.account?.isProvider ?? false)
@@ -3260,7 +3267,7 @@ private struct GroupSettingsScreen: View {
         guard intended.userId != nil, intended.accepts(context()), live(), !denied, !writesBusy, GroupChat.canDispatchMode(thread, value: value, shown: shownMode) else { return }
         working = true
         defer { working = false }
-        guard let result = await dispatch(intended, { () async throws(APIError) in try await session.api.run(.messagesSetMode, ThreadModeInput(threadId: threadId, mode: value)) }) else { return }
+        guard let result = await dispatch(intended, { () async throws(APIError) in try await session.api.run(.setThreadMode, ThreadModeInput(threadId: threadId, mode: value)) }) else { return }
         guard !Task.isCancelled, intended.accepts(context()) else { return }
         mode = result.mode
         modeFor = intended
@@ -3399,7 +3406,7 @@ struct NotificationsScreen: View {
     private func apply(_ choice: NotifyChoice, started: GroupContext) async {
         defer { pending = false }
         do throws(APIError) {
-            let result = try await session.api.run(.messagesNotify, NotifyInput(threadId: threadId, choice: choice))
+            let result = try await session.api.run(.updateThreadNotifications, NotifyInput(threadId: threadId, choice: choice))
             guard started.accepts(context(), cancelled: Task.isCancelled) else { return }
             notify.applied(result)
             mute.applied(NotifyOptions.mutedFlag(after: result))
@@ -3685,7 +3692,7 @@ private struct DirectSettingsScreen: View {
         guard muteFlip.begin(want: wanted) else { return }
         Task {
             do throws(APIError) {
-                let result = try await session.api.run(.messagesMute, ThreadMuteInput(threadId: threadId, muted: wanted))
+                let result = try await session.api.run(.muteThread, ThreadMuteInput(threadId: threadId, muted: wanted))
                 mute.applied(result.muted)
                 session.dataChanged()
                 muteFlip.resolve(ok: true, want: wanted)
@@ -3703,30 +3710,26 @@ private struct DirectSettingsScreen: View {
 
     // Conversation pin-to-top (server persists per-viewer order).
     private func loadPinned() async {
-        let started = liveContext()
-        guard started.userId != nil else { return }
-        guard let envelope = try? await session.api.run(.messagesReadPinned, ThreadIdInput(threadId: threadId)),
-              !Task.isCancelled, started.accepts(liveContext()) else { return }
-        pinned = envelope.thread.pinned
+        pinned = thread.pinned
     }
 
     private func togglePin(_ now: Bool) async {
         let started = liveContext()
         guard started.userId != nil else { toasts.warn(ThreadPinTopCopy.notReady); return }
         if now {
-            guard let result: UnpinThreadResult = await perform(session, toasts, { () async throws(APIError) in
-                try await session.api.run(.messagesUnpinThread, PinThreadInput(threadId: threadId))
-            }) else { return }
+            guard await perform(session, toasts, { () async throws(APIError) in
+                try await session.api.run(.unpinThread, PinThreadInput(threadId: threadId))
+            }) != nil else { return }
             guard started.accepts(liveContext()) else { return }
-            pinned = result.pinned
+            pinned = !now
             toasts.success(GroupDetailsCopy.unpinned)
             await reconcile(started)
         } else {
-            guard let result: PinThreadResult = await perform(session, toasts, { () async throws(APIError) in
-                try await session.api.run(.messagesPinThread, PinThreadInput(threadId: threadId))
-            }) else { return }
+            guard await perform(session, toasts, { () async throws(APIError) in
+                try await session.api.run(.pinThread, PinThreadInput(threadId: threadId))
+            }) != nil else { return }
             guard started.accepts(liveContext()) else { return }
-            pinned = result.pinned
+            pinned = !now
             toasts.success(GroupDetailsCopy.pinned)
             await reconcile(started)
         }
@@ -3757,13 +3760,13 @@ private struct DirectSettingsScreen: View {
         let started = dispatch.context
         do throws(APIError) {
             switch dispatch.action {
-            case .block: _ = try await session.api.run(.messagesBlock, ThreadActionInput(threadId: threadId))
-            case .unblock: _ = try await session.api.run(.messagesUnblock, ThreadActionInput(threadId: threadId))
+            case .block: _ = try await session.api.run(.blockThread, ThreadActionInput(threadId: threadId))
+            case .unblock: _ = try await session.api.run(.unblockThread, ThreadIdInput(threadId: threadId))
             case .report:
                 if capabilities.enabled(.reportV3) {
-                    _ = try await session.api.run(.messagesReport, ThreadActionInput(threadId: threadId, reason: reportReason?.wireValue, evidenceMessageIds: reportEvidence.isEmpty ? nil : Array(reportEvidence.prefix(20))))
+                    _ = try await session.api.run(.reportThread, ThreadActionInput(threadId: threadId, reason: reportReason?.wireValue, evidenceMessageIds: reportEvidence.isEmpty ? nil : Array(reportEvidence.prefix(20))))
                 } else {
-                    _ = try await session.api.run(.messagesReport, ThreadActionInput(threadId: threadId, reason: reportReason?.rawValue))
+                    _ = try await session.api.run(.reportThread, ThreadActionInput(threadId: threadId, reason: reportReason?.rawValue))
                 }
             }
             guard started.accepts(liveContext(), cancelled: Task.isCancelled) else { actions.cancelled(id: id); return }
@@ -4085,7 +4088,7 @@ private struct MessageComposer: View, Equatable {
         let input = SendMessageInput(threadId: threadId, body: body, location: SharedLocation(lat: place.lat, lng: place.lng, label: place.title.isEmpty ? nil : place.title))
         tray = nil
         Task {
-            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesSend, input) }) != nil {
+            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.sendMessage, input) }) != nil {
                 await sent()
             }
         }
@@ -4099,7 +4102,7 @@ private struct MessageComposer: View, Equatable {
         let input = SendMessageInput(threadId: threadId, body: contact.label.isEmpty ? "Shared contact" : contact.label, contact: payload)
         tray = nil
         Task {
-            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesSend, input) }) != nil {
+            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.sendMessage, input) }) != nil {
                 await sent()
             }
         }
@@ -4161,7 +4164,7 @@ private struct MessageComposer: View, Equatable {
     private func loadRoster(_ started: GroupContext?) async {
         guard let started, started.accepts(context, cancelled: Task.isCancelled) else { return }
         do throws(APIError) {
-            let result = try await session.api.run(.messagesMembers, ThreadIdInput(threadId: threadId, mentionPicker: true))
+            let result: GroupMembership = try await session.api.run(.listThreadMembers, ThreadIdInput(threadId: threadId, mentionPicker: true))
             guard started.accepts(context, cancelled: Task.isCancelled), query != nil else { return }
             roster = result.members.filter { $0.mention?.isEmpty == false }
             rosterContext = started
@@ -4185,7 +4188,7 @@ private struct MessageComposer: View, Equatable {
         Task {
             defer { sending = false }
             if !group {
-                if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesSend, SendMessageInput(threadId: threadId, body: body)) }) != nil {
+                if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.sendMessage, SendMessageInput(threadId: threadId, body: body)) }) != nil {
                     draft = MentionDraft()
                     await sent()
                 }
@@ -4193,7 +4196,7 @@ private struct MessageComposer: View, Equatable {
             }
             guard started.accepts(context, cancelled: Task.isCancelled) else { return }
             do throws(APIError) {
-                _ = try await session.api.run(.messagesSend, SendMessageInput(threadId: threadId, body: body, mentions: refs.isEmpty ? nil : refs, mentionSpans: spans.isEmpty ? nil : spans))
+                _ = try await session.api.run(.sendMessage, SendMessageInput(threadId: threadId, body: body, mentions: refs.isEmpty ? nil : refs, mentionSpans: spans.isEmpty ? nil : spans))
                 guard started.accepts(context, cancelled: Task.isCancelled) else { return }
                 if draft == snapshot { draft = MentionDraft() }
                 mentionInvalid = false
@@ -4217,11 +4220,12 @@ private struct MessageComposer: View, Equatable {
 /// cannot be resolved — the caller falls back to the legacy details screens.
 private func fullDetailsLink(_ thread: Conversation.Thread, session: SessionStore, coachSide: Bool, eventDetails: Bool) async -> AppLink? {
     guard thread.kind == "event" || thread.kind == "offering" else { return nil }
-    let listed = (try? await session.api.run(.messagesThreads))?.first(where: { $0.id == thread.id })
+    let listed: [MessageThread] = (try? await session.api.allPages(.listThreads, NoInput())) ?? []
+    let match = listed.first(where: { $0.id == thread.id })
     var sid = thread.nextOccurrenceSessionId?.trimmingCharacters(in: .whitespacesAndNewlines)
-    if let perDate = listed?.sessionId?.trimmingCharacters(in: .whitespacesAndNewlines), !perDate.isEmpty { sid = perDate }
+    if let perDate = match?.sessionId?.trimmingCharacters(in: .whitespacesAndNewlines), !perDate.isEmpty { sid = perDate }
     guard let sid, !sid.isEmpty,
-          let view = try? await session.api.run(.sessionsGet, SessionIdInput(sessionId: sid)) else { return nil }
+          let view: SessionView = try? await session.api.run(.getCoachSession, SessionIdInput(sessionId: sid)) else { return nil }
     if coachSide {
         if let eventId = view.eventId {
             let dayId = view.id.isEmpty ? sid : view.id

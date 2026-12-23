@@ -38,7 +38,7 @@ struct DirectActionGateTests {
     @Test(.enabled(if: !DirectActionGateTests.source("InboxScreens.swift").isEmpty)) func confirmingBlockBindsTheBlockCommand() {
         let inbox = Self.source("InboxScreens.swift")
         #expect(inbox.contains("Button(asking.map(DirectActionCopy.label) ?? \"\", role: .destructive) { answer(true) }"))
-        #expect(inbox.contains("case .block: _ = try await session.api.run(.messagesBlock, ThreadActionInput(threadId: threadId))"))
+        #expect(inbox.contains("case .block: _ = try await session.api.run(.blockThread, ThreadActionInput(threadId: threadId))"))
         #expect(inbox.contains("toasts.success(DirectActionCopy.done(dispatch.action))"))
     }
 }

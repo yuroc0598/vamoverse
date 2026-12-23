@@ -42,7 +42,6 @@ struct SignOutRequestTests {
     }
 
     @Test func theCommandNameIsTheExistingSignOut() {
-        let name = Command<AuthSignOutInput, Ignored>.authSignOut.name
-        #expect(name == "auth.signOut")
+        #expect(Call.signOut.operation == .signOut)
     }
 }

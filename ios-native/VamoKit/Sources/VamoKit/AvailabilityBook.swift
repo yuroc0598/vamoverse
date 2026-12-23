@@ -85,12 +85,12 @@ public struct OpenAvailability: Decodable, Sendable, Equatable {
     public let nextAvailableDate: String?
 }
 
-extension Command where Input == AvailabilityOpenInput, Output == OpenAvailability {
-    public static var availabilityOpen: Self { .init("availability.open") }
+extension Call where Input == AvailabilityOpenInput, Output == OpenAvailability {
+    public static var listOpenTimes: Self { .init(.listOpenTimes) }
 }
 
-extension Command where Input == BookTimeInput, Output == BookingCreated {
-    public static var bookingsBookTime: Self { .init("bookings.bookTime") }
+extension Call where Input == BookTimeInput, Output == BookingCreated {
+    public static var bookOpenTime: Self { .init(.bookOpenTime) }
 }
 
 public protocol AvailabilityBookTransport: Sendable {
@@ -103,9 +103,9 @@ public struct LiveAvailabilityBookTransport: AvailabilityBookTransport {
 
     public init(api: APIClient) { self.api = api }
 
-    public func open(_ input: AvailabilityOpenInput) async throws(APIError) -> OpenAvailability { try await api.run(.availabilityOpen, input) }
+    public func open(_ input: AvailabilityOpenInput) async throws(APIError) -> OpenAvailability { try await api.run(.listOpenTimes, input) }
 
-    public func bookTime(_ input: BookTimeInput) async throws(APIError) -> BookingCreated { try await api.run(.bookingsBookTime, input) }
+    public func bookTime(_ input: BookTimeInput) async throws(APIError) -> BookingCreated { try await api.run(.bookOpenTime, input) }
 }
 
 public enum AvailabilityBook {

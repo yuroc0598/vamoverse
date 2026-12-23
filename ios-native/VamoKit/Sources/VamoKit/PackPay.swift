@@ -15,6 +15,13 @@ public enum PackPay {
         return "Thanks. \(coachFirst) is told you sent \(amount)."
     }
 
+    public enum MarkSentScope: String, Sendable { case booking, registration, order }
+
+    public static func cashAckMessage(method: PayMethod, scope: MarkSentScope, coachFirst: String, amountCents: Int) -> String? {
+        guard method == "cash" else { return nil }
+        return doneMessage(method: method, coachFirst: coachFirst, amountCents: amountCents, serverMessage: nil)
+    }
+
     /// Item 9: booking-refusal message. Server 403 text wins; fallback mirrors its shape.
     public static func bookingRefusal(_ error: APIError, coach: String? = nil) -> String {
         let server = error.plainMessage.trimmingCharacters(in: .whitespacesAndNewlines)

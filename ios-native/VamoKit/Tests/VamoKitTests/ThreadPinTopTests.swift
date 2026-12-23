@@ -26,8 +26,8 @@ struct ThreadPinTopTests {
     }
 
     @Test func theNewCommandsHitTheFrozenRoutes() {
-        #expect(Command<PinThreadInput, PinThreadResult>.messagesPinThread.name == "messages.pinThread")
-        #expect(Command<PinThreadInput, UnpinThreadResult>.messagesUnpinThread.name == "messages.unpinThread")
-        #expect(Command<ThreadIdInput, ThreadPinnedEnvelope>.messagesReadPinned.name == "messages.read")
+        #expect(Call<PinThreadInput, Ignored>.pinThread.operation.name == "pinThread")
+        #expect(Call<PinThreadInput, Ignored>.unpinThread.operation.name == "unpinThread")
+        #expect(Call<MoveThreadPinInput, MoveThreadPinResult>.moveThreadPin.operation.name == "moveThreadPin")
     }
 }

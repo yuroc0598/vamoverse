@@ -16,7 +16,7 @@ describe('privacy switches stay live after off', () => {
     expect(sec).toContain('PrivacyFindBySetInput(findByName: next)');
     expect(sec).toContain('PrivacyFindBySetInput(findByPhone: next)');
     expect(sec).toContain('PrivacyFindBySetInput(findByEmail: next)');
-    expect(sec).toContain("try await session.api.run(.mePrivacySet, input)");
+    expect(sec).toContain("try await session.api.run(.updatePrivacy, input)");
   });
 });
 

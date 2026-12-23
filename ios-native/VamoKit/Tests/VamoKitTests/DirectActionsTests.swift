@@ -144,13 +144,11 @@ struct DirectActionsTests {
     }
 
     @Test func theCommandsAreTheThreadScopedOnesAndSendOnlyTheThreadId() throws {
-        #expect(Command<ThreadActionInput, ThreadBlockResult>.messagesBlock.name == "messages.block")
-        #expect(Command<ThreadActionInput, ThreadBlockResult>.messagesUnblock.name == "messages.unblock")
-        #expect(Command<ThreadActionInput, ThreadReportResult>.messagesReport.name == "messages.report")
+        #expect(Call<ThreadActionInput, Ignored>.blockThread.operation.name == "blockThread")
+        #expect(Call<ThreadIdInput, Ignored>.unblockThread.operation.name == "unblockThread")
+        #expect(Call<ThreadActionInput, Ignored>.reportThread.operation.name == "reportThread")
         let body = try JSONSerialization.jsonObject(with: VamoJSON.encoder().encode(ThreadActionInput(threadId: "cnv_1"))) as? [String: String]
         #expect(body == ["threadId": "cnv_1"])
-        let report = try VamoJSON.decoder().decode(ThreadReportResult.self, from: Data(#"{"reported":true,"blocked":true}"#.utf8))
-        #expect(report.reported && report.blocked == true)
         #expect(try VamoJSON.decoder().decode(ThreadBlockResult.self, from: Data(#"{"blocked":false}"#.utf8)).blocked == false)
     }
 
@@ -332,7 +330,7 @@ struct DirectActionsTests {
                       ".accessibilityIdentifier(\"direct.settings.\\(action.rawValue)\")", ".disabled(machine.activeID != nil || actions.busy)", "Button(DirectActionCopy.cancel, role: .cancel) { answer(false) }", ".onDisappear { actions.reset(); asking = nil }",
                       "let actionTaskID = actions.activeID", ".task(id: actionTaskID) { await runAction(actionTaskID) }", ".task(id: DirectChat.role(thread) == nil) { if DirectChat.role(thread) == nil { await reconcile(liveContext()) } }", "guard machine.activeID == nil, !actions.busy || (actions.confirming != nil && asking == nil) else { return }", "muteBusy: machine.activeID != nil", "private func tap(_ wanted: Bool) {\n        guard !actions.busy else { return }", ".alert(asking.flatMap { DirectActionCopy.title($0, name: confirmName) } ?? \"\"", "} message: {\n            if let asking, let role = DirectChat.role(thread), let text = DirectActionCopy.message(asking, name: confirmName, role: role) { Text(text) }", "private var confirmName: String { DirectChat.settingsSubtitle(thread) ?? thread.title }", "actions.begin(id: id, available: available, current: liveContext(), cancelled: Task.isCancelled)",
                       "guard started.accepts(liveContext(), cancelled: Task.isCancelled) else { actions.cancelled(id: id); return }", "_ = actions.confirm(accepted, available: available, current: liveContext())",
-                      "try await session.api.run(.messagesBlock, ThreadActionInput(threadId: threadId))", "try await session.api.run(.messagesUnblock, ThreadActionInput(threadId: threadId))", "try await session.api.run(.messagesReport, ThreadActionInput(threadId: threadId))"] {
+                      "try await session.api.run(.blockThread, ThreadActionInput(threadId: threadId))", "try await session.api.run(.unblockThread, ThreadActionInput(threadId: threadId))", "try await session.api.run(.reportThread, ThreadActionInput(threadId: threadId))"] {
             #expect(direct.contains(token), "\(token)")
         }
         #expect(direct.components(separatedBy: "toasts.success(DirectActionCopy.done(dispatch.action))").count - 1 == 1)
@@ -343,12 +341,12 @@ struct DirectActionsTests {
         #expect(outcome26)
         #expect(!direct.contains("DirectActionCopy.confirm(") && !direct.contains("client list"))
         #expect(!direct.contains("optimistic") && !direct.contains("retry") && !direct.contains("Task.sleep"))
-        for command in [".messagesBlock", ".messagesUnblock", ".messagesReport,"] {
+        for command in [".blockThread", ".unblockThread", ".reportThread,"] {
             #expect(inbox.components(separatedBy: command).count - 1 == 1, "\(command) is used once, in Direct Settings")
         }
         for name in ["GroupDetailsScreen.swift", "ChatSearchScreen.swift", "MainTabs.swift", "FamilyScreen.swift"] {
             let text = Self.appSource(name)
-            for command in [".messagesBlock", ".messagesUnblock", ".messagesReport", "DirectAction"] { #expect(!text.contains(command), "\(name) \(command)") }
+            for command in [".blockThread", ".unblockThread", ".reportThread", "DirectAction"] { #expect(!text.contains(command), "\(name) \(command)") }
         }
         let requests = Self.section(of: inbox, from: "struct RequestsListScreen: View {", to: "struct NewMessageScreen: View {")
         #expect(!requests.contains("DirectAction") && !requests.contains("messagesBlock") && !requests.contains("messagesReport"))

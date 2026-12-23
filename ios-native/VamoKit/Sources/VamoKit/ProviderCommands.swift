@@ -24,6 +24,27 @@ public struct AttendanceInput: Encodable, Sendable {
     public init(bookingId: String, outcome: String) { self.bookingId = bookingId; self.outcome = outcome }
 }
 
+public struct SessionEveryoneCameInput: Encodable, Sendable {
+    public let sessionId: String
+    public let requestId: String?
+    public init(sessionId: String, requestId: String? = nil) { self.sessionId = sessionId; self.requestId = requestId }
+}
+
+public struct EventEveryoneCameInput: Encodable, Sendable {
+    public let eventId: String
+    public let dayId: String
+    public let requestId: String?
+    public init(eventId: String, dayId: String, requestId: String? = nil) { self.eventId = eventId; self.dayId = dayId; self.requestId = requestId }
+}
+
+public struct EveryoneMarked: Decodable, Sendable, Equatable {
+    public let marked: Int
+    public let message: String
+}
+
+extension Call where Input == SessionEveryoneCameInput, Output == EveryoneMarked { public static var markEveryoneCame: Self { .init(.markEveryoneCame) } }
+extension Call where Input == EventEveryoneCameInput, Output == EveryoneMarked { public static var markEveryoneCameToEvent: Self { .init(.markEveryoneCameToEvent) } }
+
 public struct UpdateSessionInput: Encodable, Sendable {
     public let sessionId: String
     public let date: String
@@ -116,7 +137,6 @@ public struct OfferingInput: Encodable, Sendable {
     public var repeatWeekdays: [Int]?
     public var repeatEveryWeeks: Int
     public var endDate: String?
-    public var playerId: String?
     public var forPlayerId: String?
     public var forPhone: String?
     public var forName: String?
@@ -141,13 +161,12 @@ public struct OfferingInput: Encodable, Sendable {
     private enum Keys: String, CodingKey {
         case offeringId, kind, title, description, discipline, audience, ageMin, ageMax, capacity, priceCents, methods, cardTiming, acceptsCredits, levelSystem,
              levelMin, levelMax, visibility, courtId, locationName, locationNote, startDate, startTime, durationMinutes, slotsPerDay,
-             repeatWeekdays, repeatEveryWeeks, endDate, levelTiers, playerId, forPlayerId, forPhone, forName, allowOverlap, removeEmpty, skipEventDays, holidays
+             repeatWeekdays, repeatEveryWeeks, endDate, levelTiers, forPlayerId, forPhone, forName, allowOverlap, removeEmpty, skipEventDays, holidays
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: Keys.self)
         try c.encodeIfPresent(offeringId, forKey: .offeringId)
-        try c.encodeIfPresent(playerId, forKey: .playerId)
         try c.encodeIfPresent(forPlayerId, forKey: .forPlayerId)
         try c.encodeIfPresent(forPhone, forKey: .forPhone)
         try c.encodeIfPresent(forName, forKey: .forName)
@@ -311,11 +330,18 @@ public struct ClientDetail: Decodable, Sendable, Equatable {
     public let blocked: String?
 }
 
-extension Command where Input == PlayerIdInput, Output == ClientDetail { public static var clientsGet: Self { .init("clients.get") } }
+extension Call where Input == PlayerIdInput, Output == ClientDetail { public static var getClient: Self { .init(.getClient) } }
 public struct MarkPaidResult: Decodable, Sendable, Equatable {
     public let message: String?
     public let undoLabel: String?
     public let undoUntil: Date?
+    public let booking: Booking?
+}
+
+public struct BookingMarkPaidInput: Encodable, Sendable {
+    public let bookingId: String
+    public let method: PayMethod?
+    public init(bookingId: String, method: PayMethod?) { self.bookingId = bookingId; self.method = method }
 }
 
 public struct UnmarkPaidResult: Decodable, Sendable, Equatable {
@@ -337,12 +363,10 @@ public struct ArchiveInput: Encodable, Sendable {
     public init(offeringId: String, cancelBooked: Bool) { self.offeringId = offeringId; self.cancelBooked = cancelBooked }
 }
 
-extension Command where Input == MarkPaidInput, Output == MarkPaidResult {
-    public static var bookingsMarkPaid: Self { .init("bookings.markPaid") }
-    public static var eventsMarkPaid: Self { .init("events.markPaid") }
-}
-extension Command where Input == BookingInput, Output == UnmarkPaidResult { public static var bookingsUnmarkPaid: Self { .init("bookings.unmarkPaid") } }
-extension Command where Input == RegistrationIdInput, Output == UnmarkPaidResult { public static var eventsUnmarkPaid: Self { .init("events.unmarkPaid") } }
+extension Call where Input == MarkPaidInput, Output == MarkPaidResult { public static var markRegistrationPaid: Self { .init(.markRegistrationPaid) } }
+extension Call where Input == BookingMarkPaidInput, Output == MarkPaidResult { public static var markBookingPaid: Self { .init(.markBookingPaid) } }
+extension Call where Input == BookingInput, Output == UnmarkPaidResult { public static var undoMarkBookingPaid: Self { .init(.undoMarkBookingPaid) } }
+extension Call where Input == RegistrationIdInput, Output == UnmarkPaidResult { public static var undoMarkRegistrationPaid: Self { .init(.undoMarkRegistrationPaid) } }
 public struct AddDateInput: Encodable, Sendable {
     public let offeringId: String
     public let date: String
@@ -354,15 +378,15 @@ public struct DateAdded: Decodable, Sendable, Equatable {
     public let message: String?
 }
 
-extension Command where Input == AddDateInput, Output == DateAdded { public static var offeringsAddDate: Self { .init("offerings.addDate") } }
+extension Call where Input == AddDateInput, Output == DateAdded { public static var addOfferingDate: Self { .init(.addOfferingDate) } }
 
 public struct EmptyDatesRemoved: Decodable, Sendable, Equatable {
     public let removed: Int
     public let message: String?
 }
 
-extension Command where Input == OfferingIdInput, Output == EmptyDatesRemoved { public static var offeringsRemoveEmptyDates: Self { .init("offerings.removeEmptyDates") } }
-extension Command where Input == OfferingIdInput, Output == StopPreview { public static var offeringsStopPreview: Self { .init("offerings.stopPreview") } }
+extension Call where Input == OfferingIdInput, Output == EmptyDatesRemoved { public static var removeEmptyDates: Self { .init(.removeEmptyDates) } }
+extension Call where Input == OfferingIdInput, Output == StopPreview { public static var previewStopOffering: Self { .init(.previewStopOffering) } }
 
 public struct ClientsListInput: Encodable, Sendable {
     public let search: String?
@@ -408,14 +432,14 @@ public struct InviteIdInput: Encodable, Sendable {
 
 public struct ClientNotesInput: Encodable, Sendable {
     public let playerId: String
-    public let notes: String?
-    public init(playerId: String, notes: String?) { self.playerId = playerId; self.notes = notes }
+    public let note: String?
+    public init(playerId: String, note: String?) { self.playerId = playerId; self.note = note }
 
-    private enum Keys: String, CodingKey { case playerId, notes }
+    private enum Keys: String, CodingKey { case playerId, note }
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: Keys.self)
         try c.encode(playerId, forKey: .playerId)
-        try c.encode(notes, forKey: .notes)
+        try c.encode(note, forKey: .note)
     }
 }
 
@@ -523,6 +547,13 @@ public struct PhotoRemoveInput: Encodable, Sendable {
     public init(playerId: String? = nil) { self.playerId = playerId }
 }
 
+public struct SetMyPhotoInput: Encodable, Sendable {
+    public let image: String
+    public init(image: String) { self.image = image }
+}
+
+extension Call where Input == SetMyPhotoInput, Output == PhotoSaved { public static var setMyPhoto: Self { .init(.setMyPhoto) } }
+
 public struct PhotoSaved: Decodable, Sendable, Equatable {
     public let photoUrl: String?
 }
@@ -538,7 +569,7 @@ public struct OfferingPriceInput: Encodable, Sendable {
     public init(offeringId: String, priceCents: Int) { self.offeringId = offeringId; self.priceCents = priceCents }
 }
 
-extension Command where Input == OfferingPriceInput, Output == OfferingSaved { public static var offeringsSetPrice: Self { .init("offerings.update") } }
+extension Call where Input == OfferingPriceInput, Output == OfferingSaved { public static var updateOffering: Self { .init(.updateOffering) } }
 
 public struct LessonItem: Decodable, Sendable, Equatable, Identifiable {
     public let type: String
@@ -646,12 +677,41 @@ public struct CourtInput: Encodable, Sendable {
         self.id = id; self.active = active
         self.latitude = latitude; self.longitude = longitude; self.placeId = placeId
     }
+    enum CodingKeys: String, CodingKey {
+        case id = "courtId"
+        case name, address, notes, bookingUrl, bookingNote, active, latitude, longitude, placeId
+    }
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        let editing = id != nil
+        func clearable<T: Encodable>(_ value: T?, _ key: CodingKeys) throws {
+            if let value { try container.encode(value, forKey: key) } else if editing { try container.encodeNil(forKey: key) }
+        }
+        try container.encodeIfPresent(id, forKey: .id)
+        try container.encode(name, forKey: .name)
+        try clearable(address, .address)
+        try clearable(notes, .notes)
+        try clearable(bookingUrl, .bookingUrl)
+        try clearable(bookingNote, .bookingNote)
+        try container.encodeIfPresent(active, forKey: .active)
+        try container.encodeIfPresent(latitude, forKey: .latitude)
+        try container.encodeIfPresent(longitude, forKey: .longitude)
+        try container.encodeIfPresent(placeId, forKey: .placeId)
+    }
 }
 
 public struct CourtIdInput: Encodable, Sendable {
     public let courtId: String
     public init(courtId: String) { self.courtId = courtId }
 }
+
+public struct ChangeCourtInput: Encodable, Sendable {
+    public let courtId: String
+    public let active: Bool
+    public init(courtId: String, active: Bool) { self.courtId = courtId; self.active = active }
+}
+
+extension Call where Input == ChangeCourtInput, Output == Court { public static var changeCourt: Self { .init(.changeCourt) } }
 
 public struct CourtsReorderInput: Encodable, Sendable, Equatable {
     public let courtIds: [String]
@@ -692,6 +752,14 @@ public struct PackageInput: Encodable, Sendable {
     }
 }
 
+public struct ChangePackageInput: Encodable, Sendable {
+    public let packageId: String
+    public let active: Bool
+    public init(packageId: String, active: Bool) { self.packageId = packageId; self.active = active }
+}
+
+extension Call where Input == ChangePackageInput, Output == OwnPackage { public static var changePackage: Self { .init(.changePackage) } }
+
 public struct OfferingMoveInput: Encodable, Sendable {
     public let offeringId: String
     public let startDate: String?
@@ -707,16 +775,16 @@ public struct OfferingMoveInput: Encodable, Sendable {
     }
 }
 
-extension Command where Input == NoInput, Output == ProviderSettings { public static var providerSettings: Self { .init("provider.settings") } }
-extension Command where Input == SessionsListInput, Output == [SessionView] { public static var sessionsList: Self { .init("sessions.list") } }
-extension Command where Input == SessionIdInput, Output == SessionView { public static var sessionsGet: Self { .init("sessions.get") } }
-extension Command where Input == SessionIdInput, Output == [RosterEntry] { public static var sessionsRoster: Self { .init("sessions.roster") } }
-extension Command where Input == UpdateSessionInput, Output == Notified { public static var sessionsUpdate: Self { .init("sessions.update") } }
-extension Command where Input == UpdateSessionInput, Output == UpdatePreview { public static var sessionsUpdatePreview: Self { .init("sessions.updatePreview") } }
-extension Command where Input == UpdateSessionInput, Output == MovePreview { public static var sessionsMovePreview: Self { .init("sessions.movePreview") } }
-extension Command where Input == UpdateSessionInput, Output == Notified { public static var sessionsMove: Self { .init("sessions.move") } }
-extension Command where Input == BookingInput, Output == AdmitResult { public static var bookingsAdmit: Self { .init("bookings.admit") } }
-extension Command where Input == CancelSessionInput, Output == DayCancelled { public static var sessionsCancel: Self { .init("sessions.cancel") } }
+extension Call where Input == NoInput, Output == ProviderSettings { public static var getCoachSettings: Self { .init(.getCoachSettings) } }
+extension Call where Input == SessionsListInput, Output == [SessionView] { public static var listCoachSessions: Self { .init(.listCoachSessions) } }
+extension Call where Input == SessionIdInput, Output == SessionView { public static var getCoachSession: Self { .init(.getCoachSession) } }
+extension Call where Input == SessionIdInput, Output == [RosterEntry] { public static var getRoster: Self { .init(.getRoster) } }
+extension Call where Input == UpdateSessionInput, Output == Notified { public static var updateSession: Self { .init(.updateSession) } }
+extension Call where Input == UpdateSessionInput, Output == UpdatePreview { public static var previewSessionUpdate: Self { .init(.previewSessionUpdate) } }
+extension Call where Input == UpdateSessionInput, Output == MovePreview { public static var previewMoveSession: Self { .init(.previewMoveSession) } }
+extension Call where Input == UpdateSessionInput, Output == Notified { public static var moveSession: Self { .init(.moveSession) } }
+extension Call where Input == BookingInput, Output == AdmitResult { public static var admitBooking: Self { .init(.admitBooking) } }
+extension Call where Input == CancelSessionInput, Output == DayCancelled { public static var cancelSession: Self { .init(.cancelSession) } }
 
 public struct RemoveSeriesInput: Encodable, Sendable {
     public let sessionId: String
@@ -727,60 +795,59 @@ public struct RemoveSeriesResult: Decodable, Sendable, Equatable {
     public let cancelledIds: [String]?
 }
 
-extension Command where Input == RemoveSeriesInput, Output == RemoveSeriesResult { public static var sessionsRemoveSeries: Self { .init("sessions.removeSeries") } }
-extension Command where Input == CancelDayInput, Output == DayCancelled { public static var sessionsCancelDay: Self { .init("sessions.cancelDay") } }
-extension Command where Input == DayInput, Output == DayCancelPreview { public static var dayCancelPreview: Self { .init("day.cancelPreview") } }
-extension Command where Input == CancelDayInput, Output == DayCancelDone { public static var dayCancel: Self { .init("day.cancel") } }
-extension Command where Input == PostDayPlanInput, Output == Notified { public static var eventsPostDayPlan: Self { .init("events.postDayPlan") } }
-extension Command where Input == SetFocusInput, Output == FocusView { public static var sessionsSetFocus: Self { .init("sessions.setFocus") } }
-extension Command where Input == AddPlayerInput, Output == PlayersAdded { public static var bookingsAddPlayer: Self { .init("bookings.addPlayer") } }
-extension Command where Input == BookingInput, Output == Answered {
-    public static var bookingsApprove: Self { .init("bookings.approve") }
-    public static var bookingsDecline: Self { .init("bookings.decline") }
+extension Call where Input == RemoveSeriesInput, Output == RemoveSeriesResult { public static var removeSessionSeries: Self { .init(.removeSessionSeries) } }
+extension Call where Input == CancelDayInput, Output == DayCancelled { public static var cancelLessonsOnDay: Self { .init(.cancelLessonsOnDay) } }
+extension Call where Input == DayInput, Output == DayCancelPreview { public static var previewCancelDay: Self { .init(.previewCancelDay) } }
+extension Call where Input == CancelDayInput, Output == DayCancelDone { public static var cancelDay: Self { .init(.cancelDay) } }
+extension Call where Input == PostDayPlanInput, Output == Notified { public static var postDayPlan: Self { .init(.postDayPlan) } }
+extension Call where Input == SetFocusInput, Output == FocusView { public static var setSessionSkills: Self { .init(.setSessionSkills) } }
+extension Call where Input == AddPlayerInput, Output == PlayersAdded { public static var addPlayerToSession: Self { .init(.addPlayerToSession) } }
+extension Call where Input == BookingInput, Output == Answered { public static var approveBooking: Self { .init(.approveBooking) } }
+extension Call where Input == BookingInput, Output == Answered { public static var declineBooking: Self { .init(.declineBooking) } }
+extension Call where Input == BookingInput, Output == Ignored { public static var waiveBookingFee: Self { .init(.waiveBookingFee) } }
+extension Call where Input == AttendanceInput, Output == Ignored { public static var setAttendance: Self { .init(.setAttendance) } }
+extension Call where Input == NoInput, Output == [Offering] { public static var listWeeklySeries: Self { .init(.listWeeklySeries) } }
+extension Call where Input == OfferingIdInput, Output == Offering { public static var getOffering: Self { .init(.getOffering) } }
+extension Call where Input == OfferingInput, Output == OfferingSaved {
+    public static var createOffering: Self { .init(.createOffering) }
+    public static var updateOffering: Self { .init(.updateOffering) }
+    public static var moveOffering: Self { .init(.moveOffering) }
 }
-extension Command where Input == BookingInput, Output == Ignored {
-    public static var bookingsWaiveFee: Self { .init("bookings.waiveFee") }
-}
-extension Command where Input == AttendanceInput, Output == Ignored { public static var bookingsAttendance: Self { .init("bookings.attendance") } }
-extension Command where Input == NoInput, Output == [Offering] { public static var offeringsList: Self { .init("offerings.list") } }
-extension Command where Input == OfferingIdInput, Output == Offering { public static var offeringsGet: Self { .init("offerings.get") } }
-extension Command where Input == OfferingInput, Output == OfferingSaved {
-    public static var offeringsCreate: Self { .init("offerings.create") }
-    public static var offeringsUpdate: Self { .init("offerings.update") }
-    public static var offeringsMove: Self { .init("offerings.move") }
-}
-extension Command where Input == OfferingInput, Output == MovePreview { public static var offeringsMovePreview: Self { .init("offerings.movePreview") } }
-extension Command where Input == OfferingMoveInput, Output == Notified { public static var offeringsMoveDates: Self { .init("offerings.move") } }
-extension Command where Input == OfferingMoveInput, Output == MovePreview { public static var offeringsMoveDatesPreview: Self { .init("offerings.movePreview") } }
-extension Command where Input == ArchiveInput, Output == SeriesStopped { public static var offeringsArchive: Self { .init("offerings.archive") } }
-extension Command where Input == ClientsListInput, Output == [Client] { public static var clientsList: Self { .init("clients.list") } }
-extension Command where Input == NoInput, Output == [Invite] { public static var clientsInvites: Self { .init("clients.invites") } }
-extension Command where Input == ImportInvitesInput, Output == ImportResult { public static var clientsImport: Self { .init("clients.import") } }
-extension Command where Input == InviteIdInput, Output == Ignored { public static var clientsRemoveInvite: Self { .init("clients.removeInvite") } }
-extension Command where Input == PreviewImportInput, Output == ImportPreview { public static var clientsPreview: Self { .init("clients.preview") } }
-extension Command where Input == ClientNotesInput, Output == Ignored { public static var clientsUpdate: Self { .init("clients.update") } }
-extension Command where Input == MoneyInput, Output == MoneySummary { public static var moneySummary: Self { .init("money.summary") } }
-extension Command where Input == NoInput, Output == PlanInfo { public static var planGet: Self { .init("plan.get") } }
-extension Command where Input == NoInput, Output == [SoldPackage] { public static var creditsSold: Self { .init("credits.sold") } }
-extension Command where Input == NoInput, Output == [OwnPackage] { public static var packagesList: Self { .init("packages.list") } }
-extension Command where Input == PackageInput, Output == Ignored { public static var packagesSave: Self { .init("packages.save") } }
-extension Command where Input == PackageIdInput, Output == Ignored { public static var packagesDeactivate: Self { .init("packages.deactivate") } }
-extension Command where Input == PackageIdInput, Output == Ignored { public static var packagesDelete: Self { .init("packages.delete") } }
-extension Command where Input == NoInput, Output == MyPayments { public static var paymentsMine: Self { .init("payments.mine") } }
-extension Command where Input == NoInput, Output == AccountDetails { public static var accountGet: Self { .init("account.get") } }
-extension Command where Input == AccountUpdateInput, Output == Ignored { public static var accountUpdate: Self { .init("account.update") } }
-extension Command where Input == AccountPatchInput, Output == Ignored { public static var accountPatch: Self { .init("account.update") } }
-extension Command where Input == SuggestUsernameInput, Output == SuggestedUsername { public static var accountSuggestUsername: Self { .init("account.suggestUsername") } }
-extension Command where Input == PhotoSetInput, Output == PhotoSaved { public static var photosSet: Self { .init("photos.set") } }
-extension Command where Input == PhotoRemoveInput, Output == PhotoSaved { public static var photosRemove: Self { .init("photos.remove") } }
-extension Command where Input == OfferingsAllInput, Output == AllOfferings { public static var offeringsAll: Self { .init("offerings.all") } }
-extension Command where Input == DeleteAccountInput, Output == Ignored { public static var accountDelete: Self { .init("account.delete") } }
-extension Command where Input == ProviderSetupInput, Output == Ignored { public static var providerSetup: Self { .init("provider.setup") } }
-extension Command where Input == ProviderUpdateInput, Output == Ignored { public static var providerUpdate: Self { .init("provider.update") } }
-extension Command where Input == NoInput, Output == [Court] { public static var courtsList: Self { .init("courts.list") } }
-extension Command where Input == CourtInput, Output == Court { public static var courtsSave: Self { .init("courts.save") } }
-extension Command where Input == CourtIdInput, Output == Ignored { public static var courtsDelete: Self { .init("courts.delete") } }
-extension Command where Input == CourtsReorderInput, Output == [Court] { public static var courtsReorder: Self { .init("courts.reorder") } }
-extension Command where Input == SafetyInput, Output == Ignored { public static var safetySubmit: Self { .init("safety.submit") } }
-extension Command where Input == NoInput, Output == HostedLink { public static var payoutsConnect: Self { .init("payouts.connect") } }
-extension Command where Input == NoInput, Output == Ignored { public static var payoutsRefresh: Self { .init("payouts.refresh") } }
+extension Call where Input == OfferingInput, Output == MovePreview { public static var previewMoveOffering: Self { .init(.previewMoveOffering) } }
+extension Call where Input == OfferingMoveInput, Output == Notified { public static var moveOffering: Self { .init(.moveOffering) } }
+extension Call where Input == OfferingMoveInput, Output == MovePreview { public static var previewMoveOffering: Self { .init(.previewMoveOffering) } }
+extension Call where Input == ArchiveInput, Output == SeriesStopped { public static var stopOffering: Self { .init(.stopOffering) } }
+extension Call where Input == ClientsListInput, Output == [Client] { public static var listClients: Self { .init(.listClients) } }
+extension Call where Input == ClientsListInput, Output == [Client] { public static var searchClients: Self { .init(.searchClients) } }
+extension Call where Input == NoInput, Output == [Invite] { public static var listClientInvites: Self { .init(.listClientInvites) } }
+extension Call where Input == ImportInvitesInput, Output == ImportResult { public static var addClientInvites: Self { .init(.addClientInvites) } }
+extension Call where Input == InviteIdInput, Output == Ignored { public static var removeClientInvite: Self { .init(.removeClientInvite) } }
+extension Call where Input == PreviewImportInput, Output == ImportPreview { public static var previewClientInvites: Self { .init(.previewClientInvites) } }
+extension Call where Input == ClientNotesInput, Output == Ignored { public static var updateClient: Self { .init(.updateClient) } }
+extension Call where Input == MoneyInput, Output == MoneySummary { public static var getMoneySummary: Self { .init(.getMoneySummary) } }
+extension Call where Input == NoInput, Output == PlanInfo { public static var getPlan: Self { .init(.getPlan) } }
+extension Call where Input == NoInput, Output == [SoldPackage] { public static var listSoldCredits: Self { .init(.listSoldCredits) } }
+extension Call where Input == NoInput, Output == [OwnPackage] { public static var listPackages: Self { .init(.listPackages) } }
+extension Call where Input == PackageInput, Output == Ignored { public static var addPackage: Self { .init(.addPackage) } }
+extension Call where Input == PackageIdInput, Output == Ignored { public static var removePackage: Self { .init(.removePackage) } }
+extension Call where Input == NoInput, Output == MyPayments { public static var listPayments: Self { .init(.listPayments) } }
+extension Call where Input == NoInput, Output == AccountDetails { public static var getAccount: Self { .init(.getAccount) } }
+extension Call where Input == AccountUpdateInput, Output == Ignored { public static var updateAccount: Self { .init(.updateAccount) } }
+extension Call where Input == AccountPatchInput, Output == Ignored { public static var updateAccount: Self { .init(.updateAccount) } }
+extension Call where Input == SuggestUsernameInput, Output == SuggestedUsername { public static var suggestUsername: Self { .init(.suggestUsername) } }
+extension Call where Input == PhotoSetInput, Output == PhotoSaved { public static var setMyPhoto: Self { .init(.setMyPhoto) } }
+extension Call where Input == PhotoSetInput, Output == PhotoSaved { public static var setPlayerPhoto: Self { .init(.setPlayerPhoto) } }
+extension Call where Input == PhotoRemoveInput, Output == PhotoSaved { public static var removeMyPhoto: Self { .init(.removeMyPhoto) } }
+extension Call where Input == PhotoRemoveInput, Output == PhotoSaved { public static var removePlayerPhoto: Self { .init(.removePlayerPhoto) } }
+extension Call where Input == OfferingsAllInput, Output == AllOfferings { public static var listOfferings: Self { .init(.listOfferings) } }
+extension Call where Input == DeleteAccountInput, Output == Ignored { public static var deleteAccount: Self { .init(.deleteAccount) } }
+extension Call where Input == ProviderSetupInput, Output == Ignored { public static var setUpCoaching: Self { .init(.setUpCoaching) } }
+extension Call where Input == ProviderUpdateInput, Output == Ignored { public static var updateCoachSettings: Self { .init(.updateCoachSettings) } }
+extension Call where Input == NoInput, Output == [Court] { public static var listCourts: Self { .init(.listCourts) } }
+extension Call where Input == CourtInput, Output == Court { public static var addCourt: Self { .init(.addCourt) } }
+extension Call where Input == CourtInput, Output == Court { public static var changeCourt: Self { .init(.changeCourt) } }
+extension Call where Input == CourtIdInput, Output == Ignored { public static var removeCourt: Self { .init(.removeCourt) } }
+extension Call where Input == CourtsReorderInput, Output == [Court] { public static var orderCourts: Self { .init(.orderCourts) } }
+extension Call where Input == SafetyInput, Output == Ignored { public static var submitSafetyCheck: Self { .init(.submitSafetyCheck) } }
+extension Call where Input == NoInput, Output == HostedLink { public static var connectPayouts: Self { .init(.connectPayouts) } }
+extension Call where Input == NoInput, Output == Ignored { public static var refreshPayouts: Self { .init(.refreshPayouts) } }

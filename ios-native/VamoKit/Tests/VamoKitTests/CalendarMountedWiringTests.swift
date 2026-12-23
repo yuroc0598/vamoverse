@@ -70,7 +70,7 @@ struct CalendarMountedWiringTests {
         let submit = Self.section(of: screen, from: "private func submit() async {", to: "private var sheetBinding")
         let beginsThroughSession = submit.contains("write.begin(form: &working, model: model, scope: scope)")
         let finishesThroughSession = submit.contains("write.finish(begun.ticket, result: result, current: scope, cancelled: Task.isCancelled, form: &updated, model: &model)")
-        let addEditRemove = submit.contains(".availabilityAdd") && submit.contains(".availabilityEdit") && submit.contains(".availabilityRemove") && submit.contains(".availabilityBlock")
+        let addEditRemove = submit.contains(".addAvailability") && submit.contains(".editAvailability") && submit.contains(".removeAvailability") && submit.contains(".blockTime")
         let singleSend = submit.components(separatedBy: "session.api.run(.availability").count - 1 == 4
         let refusedRereads = submit.contains("case .refused:\n            await fetch(scope, role: role)")
         let failedRereadsToo = submit.contains("case .failed(let error):\n            session.handle(error)\n            await fetch(scope, role: role)")

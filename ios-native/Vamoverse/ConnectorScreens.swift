@@ -102,10 +102,10 @@ struct ConnectorPage: View {
 
     private func load() async {
         let api = session.api
-        async let fetchedClients = attempt { try await api.run(.connectClients) }
-        async let fetchedGrants = attempt { try await api.run(.connectList) }
-        async let settings = attempt { try await api.run(.providerSettings) }
-        async let family = attempt { try await api.run(.familyList, NoInput()) }
+        async let fetchedClients = attempt { try await api.run(.listAvailableAgents, NoInput()) }
+        async let fetchedGrants = attempt { try await api.run(.listAgents, NoInput()) }
+        async let settings = attempt { try await api.run(.getCoachSettings, NoInput()) }
+        async let family = attempt { try await api.run(.listPlayers, NoInput()) }
         let builtin: [ConnectorClientEntry] = ConnectorAgent.allCases.map {
             ConnectorClientEntry(key: $0.rawValue, name: $0.name)
         }
@@ -390,7 +390,7 @@ private struct ConnectorAllowView: View {
         defer { busy = false }
         let scopes = level == .readWrite ? ["read", "write"] : ["read"]
         guard let result: ConnectAllowResult = await perform(session, toasts, { () async throws(APIError) in
-            try await session.api.run(.connectAllow, ConnectAllowInput(clientKey: key, scopes: scopes))
+            try await session.api.run(.allowAgent, ConnectAllowInput(clientKey: key, scopes: scopes))
         }) else { return }
         guard result.preApproved else {
             toasts.warn(ConnectorCopy.couldntStart)
@@ -491,7 +491,7 @@ private struct ConnectorManageView: View {
             busy = true
             defer { busy = false }
             guard let result: ConnectAllowResult = await perform(session, toasts, { () async throws(APIError) in
-                try await session.api.run(.connectAllow, ConnectAllowInput(clientKey: grant.clientId, scopes: scopes))
+                try await session.api.run(.allowAgent, ConnectAllowInput(clientKey: grant.clientId, scopes: scopes))
             }) else { return }
             guard result.preApproved else {
                 toasts.warn(ConnectorCopy.couldntStart)
@@ -511,7 +511,7 @@ private struct ConnectorManageView: View {
         guard await perform(session, toasts, onError: { error in
             if next == .readWrite, error.reason == "needs_consent" { widening = true }
         }, { () async throws(APIError) in
-            try await session.api.run(.connectUpdateScopes, ConnectorScopesInput(clientId: grant.clientId, scopes: scopes))
+            try await session.api.run(.updateAgent, ConnectorScopesInput(clientId: grant.clientId, scopes: scopes))
         }) != nil else { return }
         level = next
         changed(nil)
@@ -526,7 +526,7 @@ private struct ConnectorManageView: View {
         busy = true
         defer { busy = false }
         guard let result: ConnectorRevoked = await perform(session, toasts, { () async throws(APIError) in
-            try await session.api.run(.connectRevoke, ConnectorRevokeInput(clientId: grant.clientId))
+            try await session.api.run(.disconnectAgent, ConnectorRevokeInput(clientId: grant.clientId))
         }) else { return }
         ConnectorKnownGrants.forget(grant.clientId)
         if result.notice == nil {

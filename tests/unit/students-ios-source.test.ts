@@ -69,7 +69,7 @@ describe('Native Students and Players source contract', () => {
     expect(row).toContain('StudentFact.text(client, timeZone: timeZone)')
     expect(row).toContain('.accessibilityIdentifier("student.\\(client.playerName)")')
     expect(row).toContain('.frame(minHeight: 44)')
-    for (const gone of ['owedCents', 'notPaid', 'Message', 'message', 'Private notes', 'clientsUpdate', 'messagesStart', 'KeypadField', 'whoText', 'upcomingText']) expect(row).not.toContain(gone)
+    for (const gone of ['owedCents', 'notPaid', 'Message', 'message', 'Private notes', 'updateClient', 'messagesStart', 'KeypadField', 'whoText', 'upcomingText']) expect(row).not.toContain(gone)
   })
 
   it('uses the same search rule as the Web list: name, contact name or username prefix, with a leading @ meaning username only', () => {
@@ -86,7 +86,7 @@ describe('Native Students and Players source contract', () => {
 describe('Native student detail source contract', () => {
   it('decodes the authorized last-attended time the server already sends, and shows its provider-local date through the same fact formatter', () => {
     expect(models).toContain('public let lastSessionAt: Date?')
-    expect(detail).toContain('try await api.run(.providerSettings)')
+    expect(detail).toContain('try await api.run(.getCoachSettings, NoInput())')
     expect(detail).toContain('Text(StudentFact.last(last, timeZone: data.timeZone)).accessibilityIdentifier("student.lastLesson")')
     expect(detail).toContain('if let last = student.lastSessionAt {')
     expect(detail).not.toMatch(/lastSessionAt[^\n]*(paid|amount|payment)/i)
@@ -100,8 +100,8 @@ describe('Native student detail source contract', () => {
   it('keeps the existing upcoming list, Message, payments and camps, and moves the private notes editor here from the roster row with the same command', () => {
     for (const kept of ['student.message', 'student.header', 'student.comingUp', 'AppLink.manageSession(id: sessionId)', 'AppLink.event(id: camp.eventId']) expect(detail).toContain(kept)
     expect(detail).toContain('StudentNotesEditor(playerId: student.playerId, notes: student.notes, reload: reload)')
-    expect(detail).toContain('ClientNotesInput(playerId: playerId, notes: draft.isEmpty ? nil : draft)')
-    expect(detail).toContain('try await session.api.run(.clientsUpdate')
+    expect(detail).toContain('ClientNotesInput(playerId: playerId, note: draft.isEmpty ? nil : draft)')
+    expect(detail).toContain('try await session.api.run(.updateClient')
     expect(detail).toContain('.accessibilityIdentifier("student.notes")')
   })
 })

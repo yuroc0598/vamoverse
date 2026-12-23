@@ -57,13 +57,9 @@ public struct MoveBookingResult: Decodable, Sendable, Equatable {
     public let rescheduledBy: String?
 }
 
-extension Command where Input == BookingInput, Output == MoveTargetsResponse {
-    public static var bookingsMoveTargets: Self { .init("bookings.moveTargets") }
-}
+extension Call where Input == BookingInput, Output == MoveTargetsResponse { public static var listBookingMoveTargets: Self { .init(.listBookingMoveTargets) } }
 
-extension Command where Input == MoveBookingInput, Output == MoveBookingResult {
-    public static var bookingsMove: Self { .init("bookings.move") }
-}
+extension Call where Input == MoveBookingInput, Output == MoveBookingResult { public static var moveBooking: Self { .init(.moveBooking) } }
 
 
 public enum BookingReschedule: Sendable {

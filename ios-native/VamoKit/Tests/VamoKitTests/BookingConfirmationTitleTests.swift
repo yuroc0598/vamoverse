@@ -14,7 +14,7 @@ struct BookingConfirmationTitleTests {
         let data = try recordedData(file)
         let parsed = try JSONSerialization.jsonObject(with: data)
         var root = try #require(parsed as? [String: Any])
-        var payload = (root["data"] as? [String: Any]) ?? root
+        var payload = root
         for (key, value) in changes { payload[key] = value ?? NSNull() }
         if !headline.isEmpty {
             var current = (payload["headline"] as? [String: Any]) ?? [:]
@@ -26,7 +26,7 @@ struct BookingConfirmationTitleTests {
             for (key, value) in booking { current[key] = value ?? NSNull() }
             payload["booking"] = current
         }
-        if root["data"] != nil { root["data"] = payload } else { root = payload }
+        root = payload
         let rebuilt = try JSONSerialization.data(withJSONObject: root)
         return try FixtureTests.decode(rebuilt, as: BookingDetail.self)
     }

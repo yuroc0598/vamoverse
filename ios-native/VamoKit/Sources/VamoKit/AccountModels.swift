@@ -28,6 +28,18 @@ public struct TierOptions: Codable, Sendable, Equatable {
         public var id: String { value }
     }
     public let tiers: [Option]
+
+    private enum Keys: String, CodingKey { case items }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        self.tiers = try c.decode([Option].self, forKey: .items)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        try c.encode(tiers, forKey: .items)
+    }
 }
 
 public struct TierOptionsInput: Encodable, Sendable {
@@ -69,10 +81,6 @@ public struct SetLevelInput: Encodable, Sendable {
     public init(playsTennis: Bool, level: LevelInput?) { self.playsTennis = playsTennis; self.level = level }
 }
 
-extension Command where Input == SetLevelInput, Output == Account {
-    public static var accountSetLevel: Self { .init("account.setLevel") }
-}
+extension Call where Input == SetLevelInput, Output == Account { public static var setMyLevel: Self { .init(.setMyLevel) } }
 
-extension Command where Input == TierOptionsInput, Output == TierOptions {
-    public static var profileTierOptions: Self { .init("profile.tierOptions") }
-}
+extension Call where Input == TierOptionsInput, Output == TierOptions { public static var listLevels: Self { .init(.listLevels) } }

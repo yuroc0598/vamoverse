@@ -219,7 +219,7 @@ public final class ChangeMobileEngine {
         changed()
         var refreshed: Account?
         var failure: APIError?
-        do throws(APIError) { refreshed = try await api.runBound(.accountMe, NoInput(), stillCurrent: current(ticket.id)) } catch { failure = error }
+        do throws(APIError) { refreshed = try await api.run(.getSignedIn, NoInput(), stillCurrent: current(ticket.id)) } catch { failure = error }
         if abandonedByViewer(ticket.id, failure.map { ChangeMobile.failure(of: $0, for: .verify) }) { return nil }
         guard live.isLive(ticket.id), !viewerChanged(ticket.id) else { return nil }
         live.end()

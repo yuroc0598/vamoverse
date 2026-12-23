@@ -267,7 +267,7 @@ struct PlayerPicker: View {
     private func loadTitles() async {
         guard recentTitles == nil else { return }
         do throws(APIError) {
-            let threads: [MessageThread] = try await session.api.run(.messagesThreads)
+            let threads: [MessageThread] = try await session.api.allPages(.listThreads, NoInput())
             loadedTitles = threads.map(\.title)
         } catch {
             loadedTitles = []
@@ -286,7 +286,7 @@ struct PlayerPicker: View {
             try? await Task.sleep(nanoseconds: 250_000_000)
             guard ticket == searchTicket else { return }
             do throws(APIError) {
-                let result: PlayersSearchResult = try await session.api.run(.playersSearch, PlayersSearchInput(query: String(q.prefix(80))))
+                let result: PlayersSearchResult = try await session.api.run(.searchPeople, PlayersSearchInput(query: String(q.prefix(80))))
                 guard ticket == searchTicket else { return }
                 serverRows = result.results.map(PickedPlayer.init(result:))
             } catch {

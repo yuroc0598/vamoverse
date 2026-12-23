@@ -14,7 +14,7 @@ struct LessonsScreen: View {
     private var hitting: Bool { kind == "hitting" }
 
     var body: some View {
-        Loaded(load: { () async throws(APIError) in try await session.api.run(.offeringsAll, OfferingsAllInput(kind: kind)) }) { data, reload in
+        Loaded(load: { () async throws(APIError) in try await session.api.run(.listOfferings, OfferingsAllInput(kind: kind)) }) { data, reload in
             Group {
                 if !hitting && !data.current.isEmpty {
                     EPScreen(controls: {
@@ -177,7 +177,7 @@ struct LessonPriceSheet: View {
     var body: some View {
         NavigationStack {
             Loaded(load: { () async throws(APIError) in
-                Data(offering: try await session.api.run(.offeringsGet, OfferingIdInput(offeringId: item.id)))
+                Data(offering: try await session.api.run(.getOffering, OfferingIdInput(offeringId: item.id)))
             }, reloadsOnDataChange: false) { data, _ in
                 LessonPriceForm(item: item, data: data) { await saved() } openDetails: {
                     dismiss()
@@ -251,7 +251,7 @@ private struct LessonPriceForm: View {
         defer { busy = false }
         do throws(APIError) {
             if cents != data.offering.priceCents {
-                _ = try await session.api.run(.offeringsSetPrice, OfferingPriceInput(offeringId: item.id, priceCents: cents))
+                _ = try await session.api.run(.updateOffering, OfferingPriceInput(offeringId: item.id, priceCents: cents))
             }
             session.dataChanged()
             dismiss()

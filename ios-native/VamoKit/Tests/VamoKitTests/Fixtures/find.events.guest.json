@@ -1,125 +1,123 @@
-{
-  "data": [
-    {
-      "id": "evt_ac876cd6ab2143378c6e0bd143c24b6d",
-      "kind": "camp",
-      "status": "published",
-      "title": "Junior Camp",
-      "hosts": [
-        {
-          "name": "Alex Rivera",
-          "slug": "alex-rivera"
-        },
-        {
-          "name": "Sam Okafor",
-          "slug": "sam-okafor"
-        }
-      ],
-      "timezone": "America/Los_Angeles",
-      "startDate": "2026-12-28",
-      "endDate": "2027-01-01",
-      "firstStartsAt": "2026-12-28T17:00:00.000Z",
-      "dayCount": 5,
-      "locationName": "Fremont Tennis Center",
-      "audience": "juniors",
-      "ageMin": 8,
-      "ageMax": 14,
-      "levels": [
-        {
-          "system": null,
-          "min": null,
-          "max": null,
-          "tiers": [
-            "orange_ball",
-            "green_ball",
-            "beginner",
-            "intermediate"
-          ],
-          "requireLinkedRating": false
-        }
-      ],
-      "methods": [
-        "card",
-        "venmo"
-      ],
-      "priceFromCents": 37500,
-      "spotsLeft": 9,
-      "full": false,
-      "waitlistOpen": true,
-      "signupDeadline": null,
-      "open": true
-    },
-    {
-      "id": "evt_cac2c1ae10714a018a78fa783fdf197e",
-      "kind": "match",
-      "status": "published",
-      "title": "Fremont Open",
-      "hosts": [
-        {
-          "name": "Alex Rivera",
-          "slug": "alex-rivera"
-        }
-      ],
-      "timezone": "America/Los_Angeles",
-      "startDate": "2027-01-02",
-      "endDate": "2027-01-03",
-      "firstStartsAt": "2027-01-02T16:00:00.000Z",
-      "dayCount": 2,
-      "locationName": "Fremont Tennis Center",
-      "audience": "all",
-      "ageMin": null,
-      "ageMax": null,
-      "levels": [
-        {
-          "system": "ntrp",
-          "min": 3,
-          "max": 5,
-          "tiers": null,
-          "requireLinkedRating": false
-        }
-      ],
-      "methods": [
-        "cash"
-      ],
-      "priceFromCents": 3000,
-      "spotsLeft": null,
-      "full": false,
-      "waitlistOpen": true,
-      "signupDeadline": null,
-      "open": true
-    },
-    {
-      "id": "evt_e8fb0204070e4218844c5b52091113d6",
-      "kind": "camp",
-      "status": "published",
-      "title": "Winter Camp",
-      "hosts": [
-        {
-          "name": "Alex Rivera",
-          "slug": "alex-rivera"
-        }
-      ],
-      "timezone": "America/Los_Angeles",
-      "startDate": "2027-01-11",
-      "endDate": "2027-01-13",
-      "firstStartsAt": "2027-01-11T17:00:00.000Z",
-      "dayCount": 3,
-      "locationName": "Fremont Tennis Center",
-      "audience": "juniors",
-      "ageMin": 10,
-      "ageMax": 14,
-      "levels": [],
-      "methods": [
-        "card",
-        "venmo",
-        "cash"
-      ],
-      "priceFromCents": 30000,
-      "spotsLeft": 16,
-      "full": false,
-      "waitlistOpen": true,
-      "signupDeadline": null,
-      "open": true
-    }
-  ]
-}
+[
+  {
+    "id": "evt_ac876cd6ab2143378c6e0bd143c24b6d",
+    "kind": "camp",
+    "status": "published",
+    "title": "Junior Camp",
+    "hosts": [
+      {
+        "name": "Alex Rivera",
+        "slug": "alex-rivera"
+      },
+      {
+        "name": "Sam Okafor",
+        "slug": "sam-okafor"
+      }
+    ],
+    "timezone": "America/Los_Angeles",
+    "startDate": "2026-12-28",
+    "endDate": "2027-01-01",
+    "firstStartsAt": "2026-12-28T17:00:00.000Z",
+    "dayCount": 5,
+    "locationName": "Fremont Tennis Center",
+    "audience": "juniors",
+    "ageMin": 8,
+    "ageMax": 14,
+    "levels": [
+      {
+        "system": null,
+        "min": null,
+        "max": null,
+        "tiers": [
+          "orange_ball",
+          "green_ball",
+          "beginner",
+          "intermediate"
+        ],
+        "requireLinkedRating": false
+      }
+    ],
+    "methods": [
+      "card",
+      "venmo"
+    ],
+    "priceFromCents": 37500,
+    "spotsLeft": 9,
+    "full": false,
+    "waitlistOpen": true,
+    "signupDeadline": null,
+    "open": true
+  },
+  {
+    "id": "evt_cac2c1ae10714a018a78fa783fdf197e",
+    "kind": "match",
+    "status": "published",
+    "title": "Fremont Open",
+    "hosts": [
+      {
+        "name": "Alex Rivera",
+        "slug": "alex-rivera"
+      }
+    ],
+    "timezone": "America/Los_Angeles",
+    "startDate": "2027-01-02",
+    "endDate": "2027-01-03",
+    "firstStartsAt": "2027-01-02T16:00:00.000Z",
+    "dayCount": 2,
+    "locationName": "Fremont Tennis Center",
+    "audience": "all",
+    "ageMin": null,
+    "ageMax": null,
+    "levels": [
+      {
+        "system": "ntrp",
+        "min": 3,
+        "max": 5,
+        "tiers": null,
+        "requireLinkedRating": false
+      }
+    ],
+    "methods": [
+      "cash"
+    ],
+    "priceFromCents": 3000,
+    "spotsLeft": null,
+    "full": false,
+    "waitlistOpen": true,
+    "signupDeadline": null,
+    "open": true
+  },
+  {
+    "id": "evt_e8fb0204070e4218844c5b52091113d6",
+    "kind": "camp",
+    "status": "published",
+    "title": "Winter Camp",
+    "hosts": [
+      {
+        "name": "Alex Rivera",
+        "slug": "alex-rivera"
+      }
+    ],
+    "timezone": "America/Los_Angeles",
+    "startDate": "2027-01-11",
+    "endDate": "2027-01-13",
+    "firstStartsAt": "2027-01-11T17:00:00.000Z",
+    "dayCount": 3,
+    "locationName": "Fremont Tennis Center",
+    "audience": "juniors",
+    "ageMin": 10,
+    "ageMax": 14,
+    "levels": [],
+    "methods": [
+      "card",
+      "venmo",
+      "cash"
+    ],
+    "priceFromCents": 30000,
+    "spotsLeft": 16,
+    "full": false,
+    "waitlistOpen": true,
+    "signupDeadline": null,
+    "open": true
+  }
+]

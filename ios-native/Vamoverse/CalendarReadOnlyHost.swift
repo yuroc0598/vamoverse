@@ -167,7 +167,7 @@ struct PlayerRangeHost: View {
             return
         }
         do throws(APIError) {
-            let result = try await session.api.run(.calendarList, input)
+            let result = try await session.api.run(.getCalendar, input)
             read.finish(ticket, with: Snapshot(rangeKey: key.rangeKey, zone: zone, result: result), startedFor: key.viewer, current: checkoutScope(session))
         } catch {
             if Task.isCancelled { return }

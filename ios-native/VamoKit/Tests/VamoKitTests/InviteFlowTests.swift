@@ -65,7 +65,7 @@ struct InviteFlowTests {
         let input = InviteOffering.input(slot: slot, open: open, player: try Self.targets().player, methods: ["card", "cash"])
         #expect(input.kind == "private" && input.capacity == 1 && input.slotsPerDay == 1 && input.priceCents == 9000 && input.durationMinutes == 60 && input.courtId == "crt_9")
         #expect(input.startDate == "2026-11-30" && input.startTime == "18:00", "02:00Z is 6:00 PM on Nov 30 in Los Angeles")
-        #expect(input.playerId == "pl_maya" && input.visibility == "invite" && input.audience == "adults" && input.methods == ["card", "cash"] && !input.acceptsCredits)
+        #expect(input.forPlayerId == "pl_maya" && input.visibility == "invite" && input.audience == "adults" && input.methods == ["card", "cash"] && !input.acceptsCredits)
         #expect(input.repeatWeekdays == nil && input.endDate == nil)
     }
 
@@ -89,7 +89,7 @@ struct InviteFlowTests {
     }
 
     @Test func theCommandsUseTheContractNames() throws {
-        #expect(Command<InviteTargetsInput, InviteTargets>.invitesTargets.name == "invites.targets")
+        #expect(Call<InviteTargetsInput, InviteTargets>.listInviteTargets.operation.name == "listInviteTargets")
         let keys = Set((try JSONSerialization.jsonObject(with: JSONEncoder().encode(InviteTargetsInput(playerId: "p"))) as? [String: Any] ?? [:]).keys)
         #expect(keys == ["playerId"])
     }
@@ -108,7 +108,7 @@ struct InviteFlowTests {
         #expect(student.contains("HStack(spacing: 8) {"), "Message and Invite sit side by side (frames 35/126)")
         #expect(student.contains("Text(\"Edit\").fontWeight(.semibold).frame(minWidth: 88, minHeight: 44)"), "Edit is a 44pt pill beside PROGRESS (sheet 2 P2)")
         let sheet = Self.source("InviteSheet.swift")
-        for token in ["try await session.api.run(.invitesTargets, InviteTargetsInput(playerId: playerId))", "InviteOptions.rows(targets)", "AvailabilityBookScreen(slug: settings.slug", "invite: InviteContext(player: targets.player", "try await session.api.run(.bookingsAddPlayer, AddPlayerInput(sessionId: sessionId, playerId: player.id, allFuture: false))", ".accessibilityIdentifier(\"invite.private\")", ".accessibilityIdentifier(\"invite.group\")"] {
+        for token in ["try await session.api.run(.listInviteTargets, InviteTargetsInput(playerId: playerId))", "InviteOptions.rows(targets)", "AvailabilityBookScreen(slug: settings.slug", "invite: InviteContext(player: targets.player", "try await session.api.run(.bookingsAddPlayer, AddPlayerInput(sessionId: sessionId, playerId: player.id, allFuture: false))", ".accessibilityIdentifier(\"invite.private\")", ".accessibilityIdentifier(\"invite.group\")"] {
             #expect(sheet.contains(token), "\(token)")
         }
         #expect(sheet.contains("RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1)"), "rows in one bordered card (frames 36/127)")

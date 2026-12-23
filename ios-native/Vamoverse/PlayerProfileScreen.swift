@@ -102,7 +102,7 @@ struct PlayerProfileScreen: View {
         guard FindBoundary.mayDispatch(ticket: key.scope, current: checkoutReadScope(session), signedIn: session.account != nil) else { return }
         let ticket = load.begin(scope: key.scope)
         do throws(APIError) {
-            let profile = try await session.api.run(.playersProfile, PlayerProfileInput(userId: key.userId))
+            let profile = try await session.api.run(.getPerson, PlayerProfileInput(userId: key.userId))
             load.accept(profile, ticket: ticket, current: checkoutReadScope(session))
         } catch {
             if Task.isCancelled { return }
@@ -181,7 +181,7 @@ private struct ProfileConnectButton: View {
         .task(id: RequestsKey(userId: profile.userId, connection: profile.connection, retry: retry)) {
             if profile.connection == "received" {
                 do throws(APIError) {
-                    requests = try await session.api.run(.connectionsRequests, NoInput())
+                    requests = try await session.api.run(.listConnectionRequests, NoInput())
                 } catch {
                     if Task.isCancelled { return }
                     session.handle(error)
@@ -210,7 +210,7 @@ private struct ProfileConnectButton: View {
     private func send() async {
         let trimmed = String(note.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
         guard await perform(session, toasts, { () async throws(APIError) in
-            try await session.api.run(.connectionsRequest, ConnectionSendInput(userId: profile.userId, note: trimmed.isEmpty ? nil : trimmed))
+            try await session.api.run(.requestConnection, ConnectionSendInput(userId: profile.userId, note: trimmed.isEmpty ? nil : trimmed))
         }) != nil else { return }
         sheet = false
         sent = true
@@ -218,19 +218,19 @@ private struct ProfileConnectButton: View {
     }
 
     private func message() async {
-        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesStart, StartThreadInput(userId: profile.userId)) }) {
+        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.startThread, StartThreadInput(userId: profile.userId)) }) {
             navigator.open(.conversation(id: started.threadId), isProvider: session.account?.isProvider ?? false)
         }
     }
 
     private func answer(_ requestId: String, accept: Bool) async {
         if accept {
-            if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.connectionsAccept, ConnectionRequestInput(requestId: requestId)) }) {
+            if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.acceptConnection, ConnectionRequestInput(requestId: requestId)) }) {
                 toasts.success(RequestsCopy.connected(profile.name))
                 navigator.open(.conversation(id: started.threadId), isProvider: session.account?.isProvider ?? false)
             } else { return }
         } else {
-            guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.connectionsDecline, ConnectionRequestInput(requestId: requestId)) }) != nil else { return }
+            guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.declineConnection, ConnectionRequestInput(requestId: requestId)) }) != nil else { return }
         }
         reloaded()
     }

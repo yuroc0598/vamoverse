@@ -8,7 +8,7 @@ describe('Moved answers render for every viewer role (P1)', () => {
   it('wires moved-kind answers through the change endpoints on inline, recap and fallback lines', () => {
     expect(inbox).toContain('ChatRowCopy.bookingMovedKind')
     expect(inbox).toContain('runAnswer')
-    expect(inbox).toContain('bookingsAcceptChange')
+    expect(inbox).toContain('acceptLessonChange')
     expect(inbox).toContain('acceptedToast')
     expect(inbox).toContain('confirmingChangeDecline')
     expect(inbox).toContain('runDeclineChange')

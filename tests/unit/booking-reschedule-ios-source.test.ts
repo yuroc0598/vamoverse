@@ -15,8 +15,8 @@ describe('family reschedule (207/218)', () => {
     expect(move).toContain('public let allowed: Bool')
     expect(move).toContain('public struct MoveBookingInput: Encodable, Sendable, Equatable')
     expect(move).toContain('public struct MoveBookingResult: Decodable, Sendable, Equatable')
-    expect(move).toContain('.init("bookings.moveTargets")')
-    expect(move).toContain('.init("bookings.move")')
+    expect(move).toContain('.init(.listBookingMoveTargets)')
+    expect(move).toContain('.init(.moveBooking)')
   })
 
   it('tolerantly decodes the family-move banner fields on Booking', () => {

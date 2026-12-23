@@ -70,7 +70,7 @@ struct SettingsValueRoutesTests {
     @Test(.enabled(if: SettingsValueRoutesTests.appSources != nil)) func theRatingRouteReadsItsOwnPlayerAndKeepsItsTitleBackAndLiveReload() {
         let settings = Self.source("SettingsScreens.swift")
         let route = Self.section(of: settings, from: "struct RatingRoute: View {", to: "struct RatingScreen: View {")
-        #expect(!route.isEmpty && route.contains("try await session.api.run(.familyList).first { $0.id == account.playerId }") && route.contains("reloadsOnDataChange: false"))
+        #expect(!route.isEmpty && route.contains("players.first { $0.id == account.playerId }") && route.contains("reloadsOnDataChange: false"))
         #expect(route.contains("RatingScreen(player: me, reload: reload)") && !route.contains(".navigationTitle("))
         let profile = Self.section(of: settings, from: "private struct ProfileForm: View {", to: "struct NotificationsSettingsScreen: View {")
         #expect(profile.contains("if let me = data.me {\n                    Button { ratingShown = true } label: {") && profile.contains(".navigationDestination(isPresented: $ratingShown) { if let me = data.me { RatingScreen(player: me, reload: reload) } }") && profile.contains(".accessibilityIdentifier(\"profile.rating\")"))

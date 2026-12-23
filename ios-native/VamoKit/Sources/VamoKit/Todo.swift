@@ -45,6 +45,11 @@ public struct TodoList: Decodable, Sendable, Equatable {
             self.person = person
         }
     }
+    public struct ActionRequest: Decodable, Sendable, Equatable {
+        public let method: String
+        public let path: String
+        public let body: JSONValue?
+    }
     public struct Action: Decodable, Sendable, Equatable {
         public struct Confirm: Decodable, Sendable, Equatable {
             public let text: String
@@ -55,6 +60,7 @@ public struct TodoList: Decodable, Sendable, Equatable {
         public let style: String
         public let command: String?
         public let input: JSONValue?
+        public let request: ActionRequest?
         public let path: String?
         public let confirm: Confirm?
     }
@@ -89,22 +95,18 @@ public struct MePage: Decodable, Sendable, Equatable {
     public let groups: [Group]
 }
 
-extension Command where Input == NoInput, Output == TodoList { public static var todoList: Self { .init("todo.list") } }
+extension Call where Input == NoInput, Output == TodoList { public static var listTodo: Self { .init(.listTodo) } }
 
 public struct RequestChatInput: Encodable, Sendable, Equatable {
     public let bookingId: String
 
     public init?(action: TodoList.Action, rowID: String) {
-        guard action.key == "message", action.command == Self.command, case .object(let fields)? = action.input,
+        guard action.key == "message", case .object(let fields)? = action.request?.body,
               fields.count == 1, case .string(let bookingId)? = fields["bookingId"],
               !bookingId.isEmpty, rowID == "request:\(bookingId)" else { return nil }
         self.bookingId = bookingId
     }
-
-    public static let command = "messages.start"
 }
 
-extension Command where Input == RequestChatInput, Output == ThreadStarted {
-    public static var messagesStartForBooking: Self { .init(RequestChatInput.command) }
-}
-extension Command where Input == NoInput, Output == MePage { public static var meGet: Self { .init("me.get") } }
+extension Call where Input == RequestChatInput, Output == ThreadStarted { public static var startThreadForBooking: Self { .init(.startThread) } }
+extension Call where Input == NoInput, Output == MePage { public static var getMePage: Self { .init(.getMePage) } }

@@ -10,8 +10,8 @@ describe('profile Add / Requested (280)', () => {
     expect(kit).toContain('connection = (try? c.decodeIfPresent(String.self, forKey: .connection)) ?? nil')
   })
   it('the request goes through connections.request with userId + capped note', () => {
-    expect(kit).toContain('public static var connectionsRequest: Self { .init("connections.request") }')
-    expect(profile).toContain('try await session.api.run(.connectionsRequest, ConnectionSendInput(userId: profile.userId')
+    expect(kit).toContain('public static var requestConnection: Self { .init(.requestConnection) }')
+    expect(profile).toContain('try await session.api.run(.requestConnection, ConnectionSendInput(userId: profile.userId')
     expect(profile).toContain('.prefix(200)')
   })
   it('strangers get Add, sent requests show Requested, both wired to the sheet and toasts', () => {
@@ -28,17 +28,17 @@ describe('profile Add / Requested (280)', () => {
     expect(profile).toContain('profile.connection == "connected" && !clientKnown')
     expect(profile).toContain('ProfileConnectButton(profile: profile, clientKnown: coach.current(for: userId)?.client != nil, reloaded: { tick += 1 })')
     expect(profile).toContain('.accessibilityIdentifier("player.message")')
-    expect(profile).toContain('try await session.api.run(.messagesStart, StartThreadInput(userId: profile.userId')
+    expect(profile).toContain('try await session.api.run(.startThread, StartThreadInput(userId: profile.userId)')
     expect(profile).toContain('navigator.open(.conversation(id: started.threadId), isProvider: session.account?.isProvider ?? false)')
   })
   it('received profiles get Accept / Decline, resolving the inbound requestId by userId', () => {
     expect(profile).toContain('profile.connection == "received"')
-    expect(profile).toContain('try await session.api.run(.connectionsRequests, NoInput())')
+    expect(profile).toContain('try await session.api.run(.listConnectionRequests, NoInput())')
     expect(profile).toContain('requests?.incoming.first(where: { $0.person.userId == profile.userId })?.requestId')
     expect(profile).toContain('.accessibilityIdentifier("player.accept")')
     expect(profile).toContain('.accessibilityIdentifier("player.decline")')
-    expect(profile).toContain('try await session.api.run(.connectionsAccept, ConnectionRequestInput(requestId: requestId))')
-    expect(profile).toContain('try await session.api.run(.connectionsDecline, ConnectionRequestInput(requestId: requestId))')
+    expect(profile).toContain('try await session.api.run(.acceptConnection, ConnectionRequestInput(requestId: requestId))')
+    expect(profile).toContain('try await session.api.run(.declineConnection, ConnectionRequestInput(requestId: requestId))')
     expect(profile).toContain('reloaded: { tick += 1 }')
   })
   it('a failed or unmatched request fetch never renders empty: retry or gone text', () => {

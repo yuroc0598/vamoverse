@@ -113,7 +113,7 @@ struct FindSearchTests {
         let plain = try Self.object(FindSearchInput())
         #expect(Set(plain.keys) == ["matchLevel"] && plain["matchLevel"] as? Bool == true)
         let browse = try Self.object(FindSearchInput(forPlayer: .browse, matchLevel: false))
-        #expect(browse["forPlayerId"] is NSNull && browse["matchLevel"] as? Bool == false)
+        #expect(browse["forPlayerId"] as? String == "none" && browse["matchLevel"] as? Bool == false)
         let exact = try Self.object(FindSearchInput(what: ["private"], forPlayer: .player("pl_1"), dateFrom: "2026-12-12", dateTo: "2026-12-13", timeFromMinutes: 0, timeToMinutes: 719, q: "club", minPriceCents: 1000, maxPriceCents: 3000, audience: "adults"))
         #expect(exact["forPlayerId"] as? String == "pl_1" && exact["what"] as? [String] == ["private"])
         #expect(exact["dateFrom"] as? String == "2026-12-12" && exact["dateTo"] as? String == "2026-12-13" && exact["timeFromMinutes"] as? Int == 0 && exact["timeToMinutes"] as? Int == 719)

@@ -28,10 +28,10 @@ struct TodoAttendanceWiringTests {
         let screen = Self.source("TodoAttendanceScreen.swift")
         #expect(screen.contains("try await session.api.run(.sessionsGet, SessionIdInput(sessionId: sessionId))"))
         #expect(screen.contains("try await session.api.run(.sessionsRoster, SessionIdInput(sessionId: sessionId))"))
-        #expect(screen.contains("try? await session.api.run(.lessonsPast, LessonPastInput(sessionId: sessionId, playerId: playerId))"))
+        #expect(screen.contains("try? await session.api.run(.getLesson, LessonPastInput(sessionId: sessionId, playerId: playerId))"))
         #expect(screen.contains("try await session.api.run(.bookingsAttendance, AttendanceInput(bookingId: write.bookingId, outcome: write.outcome))"))
-        #expect(screen.contains("try await session.api.run(.lessonsSetWorkedOn, LessonSetWorkedOnInput(sessionId: sessionId, playerId: focus.participant.playerId, skills: skills))"))
-        #expect(screen.contains("try await session.api.run(Command<JSONValue, JSONValue>(name), input)"))
+        #expect(screen.contains("try await session.api.run(.setLessonSkills, LessonSetWorkedOnInput(sessionId: sessionId, playerId: focus.participant.playerId, skills: skills))"))
+        #expect(screen.contains("try await session.api.run(Call<JSONValue, JSONValue>(name), input)"))
         #expect(!screen.contains("Timer") && screen.contains("try? await Task.sleep(for: .milliseconds(LessonDetail.autosaveDelayMilliseconds))") && screen.contains("guard !Task.isCancelled else { return }"), "the notes box debounces like the approved lesson autosave; nothing replays a write")
         #expect(Self.count(of: "session.api.run(", in: screen) == 7, "session, roster, focus, attendance, worked-on, note, everyone")
     }
@@ -57,7 +57,7 @@ struct TodoAttendanceWiringTests {
         #expect(screen.contains("TodoAttendanceCopy.noteHelper") && screen.contains("\"Shared with everyone who came and their parents or guardians.\""))
         #expect(screen.contains("guard let playerId = entry.playerId, present.contains(entry.bookingId) else { continue }"), "absent players get nothing")
         #expect(screen.contains("guard let current = notes[playerId], current.isEmpty || current == lastSaved, current != text else { continue }"), "only an empty note or the previous group text is written")
-        #expect(screen.contains("try await session.api.run(.lessonsSaveNote, LessonSaveNoteInput(sessionId: sessionId, playerId: playerId, note: text))"))
+        #expect(screen.contains("try await session.api.run(.setLessonNote, LessonSaveNoteInput(sessionId: sessionId, playerId: playerId, note: text))"))
         #expect(screen.contains(".task(id: draft) { await autosaveNotes(data) }") && screen.contains("LessonDetail.noteIsSavable(text, original: lastSaved)"))
     }
 }

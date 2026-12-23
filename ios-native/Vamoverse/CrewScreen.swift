@@ -95,8 +95,8 @@ struct StudentsScreen: View {
     var body: some View {
         Loaded(load: { () async throws(APIError) in
             let api = session.api
-            async let clients = attempt { () async throws(APIError) in try await api.run(.clientsList, ClientsListInput(includeArchived: true, booked: true)) }
-            async let settings = attempt { () async throws(APIError) in try await api.run(.providerSettings) }
+            async let clients: Result<[Client], APIError> = attempt { () async throws(APIError) in try await api.allPages(.listClients, ClientsListInput(includeArchived: true, booked: true)) }
+            async let settings = attempt { () async throws(APIError) in try await api.run(.getCoachSettings, NoInput()) }
             return Data(clients: try await clients.get(), timeZone: try await settings.get().timezone)
         }) { (data: Data, reload) in
             let chips = StudentFamilies.groupChips(data.clients)
@@ -228,7 +228,7 @@ struct StudentsScreen: View {
             }
         }
         .onChange(of: session.signInGeneration) { _, _ in search = "" }
-        .task { isHitterOnly = (try? await session.api.run(.providerSettings)).map { !$0.offersCoaching } ?? false }
+        .task { isHitterOnly = (try? await session.api.run(.getCoachSettings, NoInput())).map { !$0.offersCoaching } ?? false }
     }
 
     private func toggle(_ playerId: String) {
@@ -247,7 +247,7 @@ struct InviteScreen: View {
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
-            Data(page: try await session.api.run(.invitesPage), settings: try await session.api.run(.providerSettings))
+            Data(page: try await session.api.run(.getInvitePage, NoInput()), settings: try await session.api.run(.getCoachSettings, NoInput()))
         }) { data, reload in
             EPPageScreen(title: nil, header: {
                 EPPageHeader(title: "Invite", back: { navigator.pop() })
@@ -359,7 +359,7 @@ private struct InviteContent: View {
             guard !pasted.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { preview = nil; return }
             try? await Task.sleep(for: .milliseconds(350))
             guard !Task.isCancelled else { return }
-            preview = try? await session.api.run(.clientsPreview, PreviewImportInput(text: pasted))
+            preview = try? await session.api.run(.previewClientInvites, PreviewImportInput(text: pasted))
         }
         .sheet(isPresented: $pickingContacts) {
             ContactPicker { contacts in Task { await importContacts(contacts) } }.ignoresSafeArea()
@@ -407,7 +407,7 @@ private struct InviteContent: View {
         resending = invite.id
         defer { resending = nil }
         let person = TextInvitesInput.Person(name: invite.name.isEmpty ? nil : invite.name, phone: phone)
-        if let sent = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.invitesText, TextInvitesInput(people: [person])) }) {
+        if let sent = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.textInvites, TextInvitesInput(people: [person])) }) {
             toasts.success(sent.message)
             await reload()
         }
@@ -420,7 +420,7 @@ private struct InviteContent: View {
         let name = phoneName.trimmingCharacters(in: .whitespaces)
         let input = TextInvitesInput(people: [.init(name: name.isEmpty ? nil : name, phone: phone.trimmingCharacters(in: .whitespaces))])
         do throws(APIError) {
-            let sent = try await session.api.run(.invitesText, input)
+            let sent = try await session.api.run(.textInvites, input)
             session.dataChanged()
             phoneName = ""
             phone = ""
@@ -445,7 +445,7 @@ private struct InviteContent: View {
             var batch = Array(withPhone[start..<min(start + 10, withPhone.count)])
             while !batch.isEmpty {
                 do throws(APIError) {
-                    out.message = try await session.api.run(.invitesText, TextInvitesInput(people: batch.map { .init(name: $0.name, phone: $0.phone ?? "") })).message
+                    out.message = try await session.api.run(.textInvites, TextInvitesInput(people: batch.map { .init(name: $0.name, phone: $0.phone ?? "") })).message
                     break
                 } catch {
                     session.handle(error)
@@ -477,7 +477,7 @@ private struct InviteContent: View {
     }
 
     private func remove(_ invite: Invite) async {
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.clientsRemoveInvite, InviteIdInput(inviteId: invite.id)) }) != nil {
+        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.removeClientInvite, InviteIdInput(inviteId: invite.id)) }) != nil {
             await reload()
         }
     }
@@ -485,7 +485,7 @@ private struct InviteContent: View {
     private func importText() async {
         importing = true
         defer { importing = false }
-        guard let imported = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.clientsImport, .text(pasted)) }) else { return }
+        guard let imported = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.addClientInvites, .text(pasted)) }) else { return }
         pasted = ""
         preview = nil
         result = summary(imported)
@@ -498,7 +498,7 @@ private struct InviteContent: View {
         var lines = [texted.message].compactMap { $0 }
         lines += texted.refused
         if !texted.leftover.isEmpty,
-           let imported = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.clientsImport, .contacts(texted.leftover)) }) {
+           let imported = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.addClientInvites, .contacts(texted.leftover)) }) {
             lines.append(summary(imported))
         }
         if !lines.isEmpty { result = lines.joined(separator: "\n") }

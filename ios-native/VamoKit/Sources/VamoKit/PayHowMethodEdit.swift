@@ -25,9 +25,7 @@ public struct PayHowMethodInput: Encodable, Sendable, Equatable {
     }
 }
 
-extension Command where Input == PayHowMethodInput, Output == PayHow {
-    public static var payHowUpdateMethod: Self { .init("payHow.update") }
-}
+extension Call where Input == PayHowMethodInput, Output == PayHow { public static var updatePayMethods: Self { .init(.updatePayMethods) } }
 
 public enum PayHowMethodEdit {
     public enum Kind: String, Sendable, CaseIterable, Identifiable {

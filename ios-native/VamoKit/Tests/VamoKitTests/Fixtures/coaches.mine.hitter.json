@@ -1,12 +1,10 @@
-{
-  "data": [
-    {
-      "providerId": "pro_25d13acff3094a4692ed7ec575f59c92",
-      "slug": "alex-rivera",
-      "name": "Alex Rivera",
-      "headline": "USPTA pro · adult doubles and junior development",
-      "offersCoaching": true,
-      "offersHitting": false
-    }
-  ]
-}
+[
+  {
+    "providerId": "pro_25d13acff3094a4692ed7ec575f59c92",
+    "slug": "alex-rivera",
+    "name": "Alex Rivera",
+    "headline": "USPTA pro · adult doubles and junior development",
+    "offersCoaching": true,
+    "offersHitting": false
+  }
+]

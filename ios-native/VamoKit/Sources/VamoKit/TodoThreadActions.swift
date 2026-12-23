@@ -4,15 +4,15 @@ public enum TodoActionPlan: Sendable, Equatable {
     case open(path: String)
     case confirm(TodoList.Action.Confirm)
     case messageRequest
-    case run(command: String, input: JSONValue)
+    case run(request: TodoList.ActionRequest)
     case unavailable
 
     public static func plan(_ action: TodoList.Action, confirmed: Bool) -> TodoActionPlan {
         if let path = action.path { return .open(path: path) }
         if let confirm = action.confirm, !confirmed { return .confirm(confirm) }
-        guard let command = action.command else { return .unavailable }
-        if action.key == "message", command == RequestChatInput.command { return .messageRequest }
-        return .run(command: command, input: action.input ?? .object([:]))
+        if action.key == "message" { return .messageRequest }
+        guard let request = action.request else { return .unavailable }
+        return .run(request: request)
     }
 }
 

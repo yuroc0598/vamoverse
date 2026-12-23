@@ -11,18 +11,18 @@ extension APIClientTests {
     }
 
     @Test func aBoundCallIsNotDispatchedWhenTheContextAlreadyChanged() async throws {
-        StubProtocol.reset { _ in (200, Data(#"{"data":{"items":[],"unread":3}}"#.utf8)) }
+        StubProtocol.reset { _ in (200, Data(#"{"items":[],"unread":3}"#.utf8)) }
         await #expect(throws: APIError.superseded) {
-            _ = try await client().runBound(.notificationsList, NotificationsInput(limit: 1)) { false }
+            _ = try await client().run(.listNotifications, NotificationsInput(limit: 1), stillCurrent: { false })
         }
         #expect(StubProtocol.requests.isEmpty)
     }
 
     @Test func aBoundCallIsNotDispatchedWhenTheContextChangesAfterTheBearerIsRead() async throws {
-        StubProtocol.reset { _ in (200, Data(#"{"data":{"items":[],"unread":3}}"#.utf8)) }
+        StubProtocol.reset { _ in (200, Data(#"{"items":[],"unread":3}"#.utf8)) }
         let flip = Flip(staysCurrentFor: 1)
         await #expect(throws: APIError.superseded) {
-            _ = try await client().runBound(.notificationsList, NotificationsInput(limit: 1)) { await flip.current() }
+            _ = try await client().run(.listNotifications, NotificationsInput(limit: 1), stillCurrent: { await flip.current() })
         }
         #expect(StubProtocol.requests.isEmpty)
     }
@@ -31,7 +31,7 @@ extension APIClientTests {
         let tokens = TokenRefreshTests.Tokens(current: "first-viewer", next: "next-viewer")
         let api = TokenRefreshTests().client(tokens)
         StubProtocol.reset { _ in (401, TokenRefreshTests.unauthorized) }
-        do { _ = try await api.runBound(.notificationsList, NotificationsInput(limit: 1)) { true }; Issue.record("expected a refusal") } catch {
+        do { _ = try await api.run(.listNotifications, NotificationsInput(limit: 1), stillCurrent: { true }); Issue.record("expected a refusal") } catch {
             #expect(error.code == "unauthorized" && error.status == 401 && error.isUnauthorized)
         }
         #expect(StubProtocol.requests.count == 1)
@@ -41,32 +41,32 @@ extension APIClientTests {
 
     @Test func aBoundCallKeepsTheServersTypedRefusalAndPostsToTheCommandPath() async throws {
         StubProtocol.reset { _ in (403, Data(#"{"error":{"code":"forbidden","message":"This group has ended.","details":{"reason":"group_ended"}}}"#.utf8)) }
-        do { _ = try await client().runBound(.notificationsList, NotificationsInput(limit: 1)) { true }; Issue.record("expected a refusal") } catch {
+        do { _ = try await client().run(.listNotifications, NotificationsInput(limit: 1), stillCurrent: { true }); Issue.record("expected a refusal") } catch {
             #expect(error.code == "forbidden" && error.status == 403 && error.reason == "group_ended" && error.message == "This group has ended." && !error.mayHaveCommitted)
         }
         let request = try #require(StubProtocol.requests.first)
-        #expect(request.httpMethod == "POST" && request.url?.path() == "/api/commands/notifications.list")
-        #expect(request.httpBody.map { String(decoding: $0, as: UTF8.self) } == #"{"limit":1}"#)
+        #expect(request.httpMethod == "GET" && request.url?.absoluteString == "http://localhost:3100/v1/notifications?limit=1")
+        #expect(request.httpBody == nil)
     }
 
     @Test func aBoundCallDecodesTheAnswerAndReportsAnUndecodableOneAsAFailureOfTheResponse() async throws {
-        StubProtocol.reset { _ in (200, Data(#"{"data":{"items":[],"unread":3}}"#.utf8)) }
-        let page = try await client().runBound(.notificationsList, NotificationsInput(limit: 1)) { true }
+        StubProtocol.reset { _ in (200, Data(#"{"items":[],"unread":3}"#.utf8)) }
+        let page = try await client().run(.listNotifications, NotificationsInput(limit: 1), stillCurrent: { true })
         #expect(page.unread == 3)
-        StubProtocol.reset { _ in (200, Data(#"{"data":{"unexpected":true}}"#.utf8)) }
-        do { _ = try await client().runBound(.notificationsList, NotificationsInput(limit: 1)) { true }; Issue.record("expected a decoding failure") } catch {
+        StubProtocol.reset { _ in (200, Data(#"{"unexpected":true}"#.utf8)) }
+        do { _ = try await client().run(.listNotifications, NotificationsInput(limit: 1), stillCurrent: { true }); Issue.record("expected a decoding failure") } catch {
             #expect(error.code == "decoding" && error.mayHaveCommitted)
         }
     }
 
     @Test func aBoundCallNeverReplaysALostResponseAndSendsNothingWhenSignedOut() async throws {
         StubProtocol.reset { _ in throw URLError(.networkConnectionLost) }
-        do { _ = try await client().runBound(.notificationsList, NotificationsInput(limit: 1)) { true }; Issue.record("expected a network failure") } catch {
+        do { _ = try await client().run(.listNotifications, NotificationsInput(limit: 1), stillCurrent: { true }); Issue.record("expected a network failure") } catch {
             #expect(error.code == "network" && error.mayHaveCommitted)
         }
         #expect(StubProtocol.requests.count == 1)
-        StubProtocol.reset { _ in (200, Data(#"{"data":{"items":[],"unread":3}}"#.utf8)) }
-        do { _ = try await client(token: nil).runBound(.notificationsList, NotificationsInput(limit: 1)) { true }; Issue.record("expected an unauthorized refusal") } catch {
+        StubProtocol.reset { _ in (200, Data(#"{"items":[],"unread":3}"#.utf8)) }
+        do { _ = try await client(token: nil).run(.listNotifications, NotificationsInput(limit: 1), stillCurrent: { true }); Issue.record("expected an unauthorized refusal") } catch {
             #expect(error.code == "unauthorized" && error.isUnauthorized)
         }
         #expect(StubProtocol.requests.isEmpty)
@@ -75,7 +75,7 @@ extension APIClientTests {
     @Test func theGenericRunStillRefreshesAndRetriesAsBefore() async throws {
         StubProtocol.reset(TokenRefreshTests.onlyFresh)
         let tokens = TokenRefreshTests.Tokens(current: "expired", next: "fresh")
-        let page = try await TokenRefreshTests().client(tokens).run(.notificationsList, NotificationsInput())
+        let page = try await TokenRefreshTests().client(tokens).run(.listNotifications, NotificationsInput())
         #expect(page.unread == 4)
         #expect(await tokens.refreshes == 1)
     }

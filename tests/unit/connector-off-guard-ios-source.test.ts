@@ -35,7 +35,7 @@ describe('connector fail-closed guard per entry point', () => {
 
   it('never allows without the guard', () => {
     expect(screens).toContain('guard capabilities.enabled(.connector) else {')
-    expect(screens).toContain('.connectAllow, ConnectAllowInput(clientKey: key, scopes: scopes)')
+    expect(screens).toContain('.allowAgent, ConnectAllowInput(clientKey: key, scopes: scopes)')
   })
 
   it('never changes level or disconnects without the guard', () => {

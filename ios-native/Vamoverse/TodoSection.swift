@@ -132,7 +132,7 @@ private struct TodoCardRow: View {
     }
 
     private func messageRequest(_ action: TodoList.Action) async {
-        guard let input = RequestChatInput(action: action, rowID: card.id),
+        guard let request = action.request,
               let userId = session.account?.userId, session.confirmedGeneration == session.signInGeneration else { return }
         let generation = session.signInGeneration
         let tab = navigator.selected
@@ -141,8 +141,8 @@ private struct TodoCardRow: View {
             session.signInGeneration == generation && session.confirmedGeneration == generation &&
                 session.account?.userId == userId && navigator.selected == tab && navigator.currentLink == link
         }
-        do {
-            let started = try await session.api.run(.messagesStartForBooking, input)
+        do throws(APIError) {
+            let started: ThreadStarted = try await session.api.runAction(request.method, request.path, request.body)
             guard isCurrent(), !started.threadId.isEmpty else { return }
             navigator.open(.conversation(id: started.threadId), isProvider: true)
         } catch {
@@ -152,19 +152,22 @@ private struct TodoCardRow: View {
         }
     }
 
-    private static let letInCommand = "bookings.approve"
-
     private func run(_ action: TodoList.Action) async {
-        guard let name = action.command, !busy else { return }
+        guard !busy else { return }
         busy = true
         defer { busy = false }
-        if action.key == "message", name == RequestChatInput.command {
+        let request: TodoList.ActionRequest
+        switch TodoActionPlan.plan(action, confirmed: true) {
+        case .messageRequest:
             await messageRequest(action)
             return
+        case .run(let planned):
+            request = planned
+        default:
+            return
         }
-        let input = action.input ?? .object([:])
-        let isLetIn = name == Self.letInCommand
-        if let output = await perform(session, toasts, refresh: !isLetIn, { () async throws(APIError) in try await session.api.run(Command<JSONValue, JSONValue>(name), input) }) {
+        let isLetIn = action.key == "approve"
+        if let output = await perform(session, toasts, refresh: !isLetIn, { () async throws(APIError) in try await session.api.runAction(request.method, request.path, request.body, as: JSONValue.self) }) {
             confirming = nil
             if isLetIn {
                 let result = session.recordLetIn(rowKey: card.id, position: position, output: output)

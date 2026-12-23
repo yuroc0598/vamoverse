@@ -21,9 +21,9 @@ struct InvitationsTests {
         #expect(ChatPlusItem.items(connector: false).last == .invitations && ChatPlusItem.items(newGroup: false, connector: false).last == .invitations, "last in both shapes")
     }
 
-    @Test func olderPayloadsWithoutPastStillDecodeWithAnEmptyPast() throws {
+    @Test func payloadsWithoutPastStillDecodeWithAnEmptyPast() throws {
         let json = """
-        {"data":{"incoming":[],"outgoing":[]}}
+        {"incoming":[],"outgoing":[]}
         """
         let requests = try FixtureTests.decode(Data(json.utf8), as: ConnectionRequests.self)
         #expect(requests.incoming.isEmpty && requests.outgoing.isEmpty && requests.past.isEmpty, "past defaults")
@@ -31,9 +31,9 @@ struct InvitationsTests {
 
     @Test func aPayloadWithPastDecodesEveryField() throws {
         let json = """
-        {"data":{"incoming":[],"outgoing":[],"past":[
+        {"incoming":[],"outgoing":[],"past":[
           {"requestId":"crq_1","person":{"userId":"usr_ken","name":"Ken Ito","username":"ken","photoUrl":null,"roleLabel":"Player","city":"SF"},
-           "note":"Hi","status":"accepted","direction":"incoming","decidedAt":"2026-11-28T10:00:00.000Z"}]}}
+           "note":"Hi","status":"accepted","direction":"incoming","decidedAt":"2026-11-28T10:00:00.000Z"}]}
         """
         let requests = try FixtureTests.decode(Data(json.utf8), as: ConnectionRequests.self)
         #expect(requests.past.count == 1, "one past invitation")

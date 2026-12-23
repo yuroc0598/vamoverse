@@ -36,16 +36,17 @@ struct AnnouncePinWiringTests {
 
     @Test(.enabled(if: AnnouncePinWiringTests.appSources != nil)) func theNewCommandsAreUsedOnlyByTheDetailsAndThreadSurfacesAndEveryResponseIsAppliedOnlyForTheContextThatAskedForIt() {
         var users: [String: [String]] = [:]
-        for token in ["messagesAnnounce", "messagesPin", "messagesUnpin", "messagesGroupDetails", "messagesGroupPins", "messagesGroupAnnouncements", "messagesReadAround"] {
-            for (name, text) in Self.allSources() where text.contains(".\(token)") { users[token, default: []].append(name) }
+        for token in ["announce", "pinMessage", "unpinMessage", "getThreadDetails", "listThreadRecords", "listMessagesAround"] {
+            for (name, text) in Self.allSources() where text.contains("(.\(token)") { users[token, default: []].append(name) }
         }
-        #expect(users["messagesAnnounce"] == ["GroupDetailsScreen.swift"])
-        #expect(users["messagesPin"] == ["InboxScreens.swift"] && users["messagesUnpin"] == ["InboxScreens.swift"])
-        #expect(users["messagesReadAround"] == ["GroupDetailsScreen.swift"])
-        #expect(Set(users["messagesGroupDetails"] ?? []) == ["GroupDetailsScreen.swift", "GroupDetailsEditScreen.swift", "InboxScreens.swift"])
+        #expect(Set(users["announce"] ?? []) == ["EventCampActions.swift", "GroupDetailsScreen.swift"])
+        #expect(users["pinMessage"] == ["InboxScreens.swift"] && users["unpinMessage"] == ["InboxScreens.swift"])
+        #expect(users["listMessagesAround"] == ["InboxScreens.swift"])
+        #expect(users["listThreadRecords"] == ["GroupDetailsScreen.swift"])
+        #expect(Set(users["getThreadDetails"] ?? []) == ["EventDetailsScreen.swift", "GroupDetailsScreen.swift", "GroupDetailsEditScreen.swift", "InboxScreens.swift"])
         let details = Self.source("GroupDetailsScreen.swift")
         let inbox = Self.source("InboxScreens.swift")
-        #expect(Self.count(of: ".messagesAnnounce", in: details) == 1)
+        #expect(Self.count(of: ".announce", in: details) == 1)
         let applies = Self.count(of: "started.accepts(context())", in: details)
         #expect(applies >= 9)
         for load in ["private func load() async {", "private func more() async {", "private func send() async {"] {
@@ -66,8 +67,8 @@ struct AnnouncePinWiringTests {
         let success = Self.section(of: send, from: "let change = try await", to: "} catch {")
         #expect(success.contains("draft = \"\"") && success.contains("toasts.success(GroupAnnounceCopy.success)") && success.contains("await posted(change)") && success.contains("dismiss()"))
         let failure = String(send[(send.range(of: "} catch {")?.lowerBound ?? send.startIndex)...])
-        #expect(!failure.contains("draft = \"\"") && !failure.contains(".messagesAnnounce") && !failure.contains("dismiss()"))
-        #expect(failure.contains("GroupRecords.outcomeUnknown(error)") && failure.contains(".messagesGroupPins"))
+        #expect(!failure.contains("draft = \"\"") && !failure.contains(".announce") && !failure.contains("dismiss()"))
+        #expect(failure.contains("GroupRecords.outcomeUnknown(error)") && failure.contains(".listThreadRecords"))
         #expect(!details.contains("while ") && !details.contains("retry") && !details.contains("Task.sleep") && !details.contains("Timer"))
         #expect(details.contains("Text(GroupAnnounceCopy.helper)") && !details.contains("Everyone is notified"))
         #expect(details.contains("MultilineField(label: GroupDetailsCopy.messageLabel, placeholder: GroupDetailsCopy.announcementPlaceholder"))
@@ -83,7 +84,7 @@ struct AnnouncePinWiringTests {
         let inbox = Self.source("InboxScreens.swift")
         #expect(inbox.contains("var anchorMessageId: String? = nil"))
         #expect(inbox.contains("proxy.scrollTo(anchor, anchor: .center)"))
-        #expect(inbox.contains(".messagesReadAround, ReadAroundInput(threadId: threadId, messageId: anchor)"))
+        #expect(inbox.contains(".listMessagesAround, ReadAroundInput(threadId: threadId, messageId: anchor)"))
         #expect(!inbox.contains("AnchoredMessagesScreen"))
     }
 

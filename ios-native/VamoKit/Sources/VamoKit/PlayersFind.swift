@@ -253,9 +253,7 @@ public struct PlayerProfile: Decodable, Sendable, Equatable {
     }
 }
 
-extension Command where Input == PlayerProfileInput, Output == PlayerProfile {
-    public static var playersProfile: Self { .init("players.profile") }
-}
+extension Call where Input == PlayerProfileInput, Output == PlayerProfile { public static var getPerson: Self { .init(.getPerson) } }
 
 public enum PlayerProfileText {
     public static let unavailable = "This person isn’t available."
@@ -285,9 +283,7 @@ public struct PlayersSearchResult: Decodable, Sendable, Equatable {
     }
 }
 
-extension Command where Input == PlayersSearchInput, Output == PlayersSearchResult {
-    public static var playersSearch: Self { .init("players.search") }
-}
+extension Call where Input == PlayersSearchInput, Output == PlayersSearchResult { public static var searchPeople: Self { .init(.searchPeople) } }
 
 public enum PlayersText {
     public static func line(roleLabel: String, rating: String?, city: String?, username: String) -> String {

@@ -82,6 +82,17 @@ public struct PackSaveInput: Encodable, Sendable, Equatable {
 
     private enum Keys: String, CodingKey { case id, name, credits, priceCents, validDays, durationMinutes, kinds, active }
 
+    public init(id: String, name: String, credits: Int, priceCents: Int, validDays: Int?, durationMinutes: Int?, kinds: [String], active: Bool) {
+        self.id = id
+        self.name = name
+        self.credits = credits
+        self.priceCents = priceCents
+        self.validDays = validDays
+        self.durationMinutes = durationMinutes
+        self.kinds = kinds
+        self.active = active
+    }
+
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: Keys.self)
         try c.encode(id, forKey: .id)
@@ -95,9 +106,77 @@ public struct PackSaveInput: Encodable, Sendable, Equatable {
     }
 }
 
-extension Command where Input == PackSaveInput, Output == OwnPackage {
-    public static var packSave: Self { .init("packages.save") }
+
+public struct PackCreateInput: Encodable, Sendable, Equatable {
+    public let name: String
+    public let credits: Int
+    public let priceCents: Int
+    public let validDays: Int?
+    public let durationMinutes: Int?
+    public let kinds: [String]
+    public let active: Bool
+
+    public init(_ save: PackSaveInput) {
+        self.name = save.name
+        self.credits = save.credits
+        self.priceCents = save.priceCents
+        self.validDays = save.validDays
+        self.durationMinutes = save.durationMinutes
+        self.kinds = save.kinds
+        self.active = save.active
+    }
+
+    private enum Keys: String, CodingKey { case name, credits, priceCents, validDays, durationMinutes, kinds, active }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        try c.encode(name, forKey: .name)
+        try c.encode(credits, forKey: .credits)
+        try c.encode(priceCents, forKey: .priceCents)
+        if let validDays { try c.encode(validDays, forKey: .validDays) } else { try c.encodeNil(forKey: .validDays) }
+        if let durationMinutes { try c.encode(durationMinutes, forKey: .durationMinutes) } else { try c.encodeNil(forKey: .durationMinutes) }
+        try c.encode(kinds, forKey: .kinds)
+        try c.encode(active, forKey: .active)
+    }
 }
+
+public struct PackChangeInput: Encodable, Sendable, Equatable {
+    public let packageId: String
+    public let name: String
+    public let credits: Int
+    public let priceCents: Int
+    public let validDays: Int?
+    public let durationMinutes: Int?
+    public let kinds: [String]
+    public let active: Bool
+
+    public init(_ save: PackSaveInput) {
+        self.packageId = save.id
+        self.name = save.name
+        self.credits = save.credits
+        self.priceCents = save.priceCents
+        self.validDays = save.validDays
+        self.durationMinutes = save.durationMinutes
+        self.kinds = save.kinds
+        self.active = save.active
+    }
+
+    private enum Keys: String, CodingKey { case packageId, name, credits, priceCents, validDays, durationMinutes, kinds, active }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        try c.encode(packageId, forKey: .packageId)
+        try c.encode(name, forKey: .name)
+        try c.encode(credits, forKey: .credits)
+        try c.encode(priceCents, forKey: .priceCents)
+        if let validDays { try c.encode(validDays, forKey: .validDays) } else { try c.encodeNil(forKey: .validDays) }
+        if let durationMinutes { try c.encode(durationMinutes, forKey: .durationMinutes) } else { try c.encodeNil(forKey: .durationMinutes) }
+        try c.encode(kinds, forKey: .kinds)
+        try c.encode(active, forKey: .active)
+    }
+}
+extension Call where Input == PackCreateInput, Output == OwnPackage { public static var addPackage: Self { .init(.addPackage) } }
+extension Call where Input == PackChangeInput, Output == OwnPackage { public static var changePackage: Self { .init(.changePackage) } }
 
 public struct PackDraft: Equatable, Sendable {
     public static let defaultName = "10 private lessons"

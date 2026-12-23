@@ -44,7 +44,7 @@ struct AvailabilityGapTests {
         #expect((full["range"] as? [String: String]) == ["from": "2026-12-04", "to": "2026-12-04"])
         let bare = try keys(AvailabilitySetGapInput(gapMinutes: 0, revision: 1))
         #expect(Set(bare.keys) == ["gapMinutes", "revision"] && bare["role"] == nil)
-        #expect(Command<AvailabilitySetGapInput, AvailabilityGapResult>.availabilitySetGap.name == "availability.setGap")
+        #expect(Call<AvailabilitySetGapInput, AvailabilityGapResult>.setLessonGap.operation.name == "setLessonGap")
     }
 
     @Test func theResultKeepsTheFullReadIncludingTheGapAndTheRevision() throws {
@@ -547,9 +547,9 @@ struct AvailabilityGapTests {
         #expect(screen.contains("if session.account?.isProvider == true, let scope = checkoutScope(session), let date = navigator.coachNav?.today {\n                CalendarGapContent(scope: scope, date: date).id(\"\\(scope)#\\(date)\")"))
         #expect(!screen.contains("phoneToday") && !screen.contains("Date()") && !screen.contains("TimeZone"))
         #expect(screen.components(separatedBy: "session.api.run(").count - 1 == 2)
-        let hoisted73 = try (screen.contains("try await session.api.run(.availabilityDays, AvailabilityInput(from: date, to: date, role: nil))"))
+        let hoisted73 = try (screen.contains("try await session.api.run(.listAvailability, AvailabilityInput(from: date, to: date, role: nil))"))
         #expect(hoisted73)
-        let hoisted74 = try (screen.contains("try await session.api.run(.availabilitySetGap, AvailabilitySetGapInput(gapMinutes: dispatch.gapMinutes, revision: dispatch.revision, range: AvailabilityRange(from: date, to: date)))"))
+        let hoisted74 = try (screen.contains("try await session.api.run(.setLessonGap, AvailabilitySetGapInput(gapMinutes: dispatch.gapMinutes, revision: dispatch.revision, range: AvailabilityRange(from: date, to: date)))"))
         #expect(hoisted74)
         for forbidden in ["hoursSet", "hoursGet", "hours.set", "availabilityAdd", "availabilityEdit", "availabilityRemove", "availabilityBlock", "providerUpdate"] { #expect(!screen.contains(forbidden), "\(forbidden)") }
         let hoisted75 = (screen.contains("guard let dispatch = machine.begin(choice, current: live()) else { return }") && screen.contains("machine.finish(id: dispatch.id, outcome: AvailabilityGapMachine.classify(result), current: live())"))
@@ -570,7 +570,7 @@ struct AvailabilityGapTests {
         #expect(screen.contains("private var window: String { \"\\(scope)#\\(date)\" }\n\n    private func live() -> String? {\n        guard session.account?.isProvider == true, let current = navigator.coachNav?.today else { return nil }\n        return checkoutScope(session).map { \"\\($0)#\\(current)\" }\n    }"))
         let write = screen.components(separatedBy: "    private func write(_ dispatch: AvailabilityGapMachine.Dispatch) async {")[1].components(separatedBy: "\n    }\n")[0]
         let gate = write.range(of: "guard machine.mayDispatch(dispatch, current: live()) else {\n            machine.abandon(dispatch)\n            return\n        }")
-        let call = write.range(of: "try await session.api.run(.availabilitySetGap")
+        let call = write.range(of: "try await session.api.run(.setLessonGap")
         #expect(gate != nil && call != nil && gate!.lowerBound < call!.lowerBound, "the gate runs immediately before the API call")
         let hoisted78 = (write.contains("machine.finish(id: dispatch.id, outcome: AvailabilityGapMachine.classify(result), current: live())"))
         #expect(hoisted78)

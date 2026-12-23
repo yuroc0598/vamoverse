@@ -19,7 +19,7 @@ extension View {
     let input = UpdatePlayerInput(playerId: player.id, displayName: player.displayName, birthDate: player.birthDate, gender: player.gender,
                                   ntrp: ntrp, utrSingles: utrSingles, utrDoubles: RatingScreen.numberOrEmpty(player.utrDoubles),
                                   wtn: RatingScreen.numberOrEmpty(player.wtn), utrProfileId: player.utrProfileId, tier: player.tier)
-    let done: Player? = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.playersUpdate, input) })
+    let done: Player? = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.updatePlayer, input) })
     return done != nil
     }
 }
@@ -268,15 +268,15 @@ private struct CoachMyPageEdit: View {
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
-            let page: MyPageState = try await session.api.run(.mypageGet)
-            let settings = try await session.api.run(.providerSettings)
-            let courts: [Court] = try await session.api.run(.courtsList)
-            let certs = try await session.api.run(.certificationsList)
-            let offerings: [Offering] = try await session.api.run(.offeringsList)
-            let packs: [OwnPackage] = try await session.api.run(.packagesList)
-            let pagePublic = try await session.api.run(.schedulePublic, SlugInput(slug: settings.slug))
-            let family = try await session.api.run(.familyList)
-            let account = try await session.api.run(.accountGet)
+            let page: MyPageState = try await session.api.run(.getCoachPage, NoInput())
+            let settings = try await session.api.run(.getCoachSettings, NoInput())
+            let courts: [Court] = try await session.api.allPages(.listCourts, NoInput())
+            let certs: [Certification] = try await session.api.allPages(.listCertifications, NoInput())
+            let offerings: [Offering] = try await session.api.allPages(.listWeeklySeries, NoInput())
+            let packs: [OwnPackage] = try await session.api.allPages(.listPackages, NoInput())
+            let pagePublic = try await session.api.run(.getCoachSchedule, SlugInput(slug: settings.slug))
+            let family: [Player] = try await session.api.allPages(.listPlayers, NoInput())
+            let account = try await session.api.run(.getAccount, NoInput())
             return (page, settings, courts, certs, offerings, packs, pagePublic.events ?? [], pagePublic.provider, family, account)
         }, reloadsOnDataChange: false) { data, reload in
             let page = data.0
@@ -314,7 +314,7 @@ private struct CoachMyPageEdit: View {
                     MyPageBioEditor(initial: AboutMe.shown(settings.bio) ?? data.7.aboutMe) { text in
                         var input = ProviderUpdateInput(settings)
                         input.bio = text ?? ""
-                        guard await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.providerUpdate, input) }) != nil else { return false }
+                        guard await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.updateCoachSettings, input) }) != nil else { return false }
                         await reload()
                         return true
                     }
@@ -371,7 +371,7 @@ private struct CoachMyPageEdit: View {
                             input.homeArea = area.trimmingCharacters(in: .whitespacesAndNewlines)
                             let roleTrimmed = role.trimmingCharacters(in: .whitespacesAndNewlines)
                             input.roleLabel = roleTrimmed.isEmpty ? nil : String(roleTrimmed.prefix(40))
-                            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.providerUpdate, input) }) != nil {
+                            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.updateCoachSettings, input) }) != nil {
                                 toasts.success(MyPageEditCopy.saved)
                                 areaShown = false
                                 await reload()
@@ -398,7 +398,7 @@ private struct CoachMyPageEdit: View {
     @MainActor
     private func setVisibility(showCredentials: Bool? = nil, showUpcoming: Bool? = nil, reload: @MainActor () async -> Void) async {
         guard await perform(session, toasts, refresh: false, { () async throws(APIError) in
-            try await session.api.run(.mypageUpdate, MyPageUpdateInput(showCredentials: showCredentials, showUpcoming: showUpcoming))
+            try await session.api.run(.updateCoachPage, MyPageUpdateInput(showCredentials: showCredentials, showUpcoming: showUpcoming))
         }) != nil else { return }
         await reload()
     }
@@ -441,7 +441,7 @@ private struct CoachMyPageEdit: View {
     private func setOfferingHidden(_ offering: Offering, hidden: Bool, reload: @MainActor () async -> Void) async {
         let input = hidden ? MyPageUpdateInput(hideOfferingId: offering.id) : MyPageUpdateInput(unhideOfferingId: offering.id)
         guard await perform(session, toasts, refresh: false, { () async throws(APIError) in
-            try await session.api.run(.mypageUpdate, input)
+            try await session.api.run(.updateCoachPage, input)
         }) != nil else { return }
         toasts.success(hidden ? MyPageEditCopy.hiddenNote : MyPageEditCopy.shownNote)
         await reload()
@@ -454,7 +454,7 @@ private struct CoachMyPageEdit: View {
 
     @MainActor
     private func removePack(_ pack: OwnPackage, reload: @MainActor () async -> Void) async {
-        guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.packagesDeactivate, PackageIdInput(packageId: pack.id)) }) != nil else { return }
+        guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.removePackage, PackageIdInput(packageId: pack.id)) }) != nil else { return }
         toasts.success(MyPageEditCopy.removed)
         await reload()
     }
@@ -481,7 +481,7 @@ private struct CoachMyPageEdit: View {
 
     @MainActor
     private func removeCourt(_ court: Court, reload: @MainActor () async -> Void) async {
-        guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.courtsDelete, CourtIdInput(courtId: court.id)) }) != nil else { return }
+        guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.removeCourt, CourtIdInput(courtId: court.id)) }) != nil else { return }
         toasts.success("Court removed.")
         await reload()
     }
@@ -545,7 +545,7 @@ private struct RenameCourtSheet: View {
         saving = true
         Task {
             defer { saving = false }
-            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.courtsSave, input) }) != nil {
+            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.changeCourt, input) }) != nil {
                 await reload()
                 dismiss()
             }
@@ -594,7 +594,7 @@ private struct RenameCourtSheet: View {
         for id in group.sessionIds {
             let input = hidden ? MyPageUpdateInput(hideSessionId: id) : MyPageUpdateInput(unhideSessionId: id)
             guard await perform(session, toasts, refresh: false, { () async throws(APIError) in
-                try await session.api.run(.mypageUpdate, input)
+                try await session.api.run(.updateCoachPage, input)
             }) != nil else { return }
         }
         toasts.success(hidden ? MyPageEditCopy.hiddenNote : MyPageEditCopy.shownNote)
@@ -605,7 +605,7 @@ private struct RenameCourtSheet: View {
     private func setEventHidden(_ event: EventCard, hidden: Bool, reload: @MainActor () async -> Void) async {
         let input = hidden ? MyPageUpdateInput(hideEventId: event.id) : MyPageUpdateInput(unhideEventId: event.id)
         guard await perform(session, toasts, refresh: false, { () async throws(APIError) in
-            try await session.api.run(.mypageUpdate, input)
+            try await session.api.run(.updateCoachPage, input)
         }) != nil else { return }
         toasts.success(hidden ? MyPageEditCopy.hiddenNote : MyPageEditCopy.shownNote)
         await reload()
@@ -614,7 +614,7 @@ private struct RenameCourtSheet: View {
     @MainActor
     private func hideSession(_ item: MyPageSession, reload: @MainActor () async -> Void) async {
         guard await perform(session, toasts, refresh: false, { () async throws(APIError) in
-            try await session.api.run(.mypageUpdate, MyPageUpdateInput(hideSessionId: item.id))
+            try await session.api.run(.updateCoachPage, MyPageUpdateInput(hideSessionId: item.id))
         }) != nil else { return }
         toasts.success(MyPageEditCopy.hiddenNote)
         await reload()
@@ -635,7 +635,7 @@ private struct PlayerMyPageEdit: View {
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
-            (try await session.api.run(.accountGet), try await session.api.run(.familyList, NoInput()), try await session.api.run(.meGet))
+            (try await session.api.run(.getAccount, NoInput()), try await session.api.run(.listPlayers, NoInput()), try await session.api.run(.getMePage, NoInput()))
         }, reloadsOnDataChange: false) { data, reload in
             let account = data.0
             let selfPlayer = data.1.first { $0.userId == session.account?.userId }
@@ -680,7 +680,7 @@ private struct PlayerMyPageEdit: View {
                     MyPageSectionLabel(title: MyPageEditCopy.about, isOn: nil)
                     MyPageBioEditor(initial: account.aboutMe) { text in
                         guard await perform(session, toasts, refresh: false, { () async throws(APIError) in
-                            try await session.api.run(.accountAboutMe, AboutMeInput(aboutMe: text))
+                            try await session.api.run(.updateAccount, AboutMeInput(aboutMe: text))
                         }) != nil else { return false }
                         await reload()
                         return true
@@ -703,7 +703,7 @@ private struct PlayerMyPageEdit: View {
                             }
                             let trimmed = area.trimmingCharacters(in: .whitespacesAndNewlines)
                             let patch = AccountPatchInput(city: trimmed.isEmpty ? .clear : .set(trimmed))
-                            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.accountPatch, patch) }) != nil {
+                            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.updateAccount, patch) }) != nil {
                                 toasts.success(MyPageEditCopy.saved)
                                 areaShown = false
                                 await reload()

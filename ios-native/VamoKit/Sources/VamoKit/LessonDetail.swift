@@ -20,6 +20,16 @@ public struct LessonSaveNoteInput: Encodable, Sendable, Equatable {
     public init(sessionId: String, playerId: String, note: String) { self.sessionId = sessionId; self.playerId = playerId; self.note = note }
 }
 
+public enum LessonNotePlan: Sendable {
+    public static func recipients(roster: [RosterEntry], present: Set<String>, notes: [String: String], text: String, lastSaved: String) -> [String] {
+        roster.compactMap { entry in
+            guard let playerId = entry.playerId, present.contains(entry.bookingId) else { return nil }
+            guard let current = notes[playerId], current.isEmpty || current == lastSaved, current != text else { return nil }
+            return playerId
+        }
+    }
+}
+
 public struct LessonSetLevelInput: Encodable, Sendable, Equatable {
     public let sessionId: String
     public let playerId: String
@@ -169,25 +179,15 @@ public struct LessonPast: Decodable, Sendable, Equatable {
     public let roster: [RosterRow]?
 }
 
-extension Command where Input == LessonPastInput, Output == LessonPast {
-    public static var lessonsPast: Self { .init("lessons.past") }
-}
+extension Call where Input == LessonPastInput, Output == LessonPast { public static var getLesson: Self { .init(.getLesson) } }
 
-extension Command where Input == LessonSetWorkedOnInput, Output == LessonPast {
-    public static var lessonsSetWorkedOn: Self { .init("lessons.setWorkedOn") }
-}
+extension Call where Input == LessonSetWorkedOnInput, Output == LessonPast { public static var setLessonSkills: Self { .init(.setLessonSkills) } }
 
-extension Command where Input == LessonSaveNoteInput, Output == LessonPast {
-    public static var lessonsSaveNote: Self { .init("lessons.saveNote") }
-}
+extension Call where Input == LessonSaveNoteInput, Output == LessonPast { public static var setLessonNote: Self { .init(.setLessonNote) } }
 
-extension Command where Input == LessonSetLevelInput, Output == LessonPast {
-    public static var lessonsSetLevel: Self { .init("lessons.setLevel") }
-}
+extension Call where Input == LessonSetLevelInput, Output == LessonPast { public static var setLessonLevel: Self { .init(.setLessonLevel) } }
 
-extension Command where Input == LessonsHistoryInput, Output == LessonsHistory {
-    public static var lessonsHistory: Self { .init("lessons.history") }
-}
+extension Call where Input == LessonsHistoryInput, Output == Page<LessonHistoryRow> { public static var listLessons: Self { .init(.listLessons) } }
 
 public enum LessonHistoryFilter: String, CaseIterable, Sendable, Identifiable {
     case all, privateLessons, group, camps

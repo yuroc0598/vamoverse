@@ -1,15 +1,13 @@
 {
-  "data": {
-    "notified": 3,
-    "refundedCents": 7730,
-    "directRefunds": [
-      {
-        "registrationId": "reg_099c7ab6690e4a2684483a47f34c6fcc",
-        "playerName": "Mia Kim",
-        "amountCents": 9000,
-        "method": "venmo"
-      }
-    ],
-    "summary": "Back to cards: $77.30. You send back: Mia Kim $90 by Venmo."
-  }
+  "notified": 3,
+  "refundedCents": 7730,
+  "directRefunds": [
+    {
+      "registrationId": "reg_099c7ab6690e4a2684483a47f34c6fcc",
+      "playerName": "Mia Kim",
+      "amountCents": 9000,
+      "method": "venmo"
+    }
+  ],
+  "summary": "Back to cards: $77.30. You send back: Mia Kim $90 by Venmo."
 }

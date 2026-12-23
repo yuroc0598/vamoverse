@@ -56,7 +56,7 @@ struct SettingsRegroupWiringTests {
         #expect(section.contains(".alert(\"Delete my account?\", isPresented: $asking) {") && section.contains("TextField(\"Type DELETE to continue\", text: $typed)"))
         #expect(section.contains("Button(\"Cancel\", role: .cancel) { typed = \"\" }") && section.contains("Button(\"Delete account\", role: .destructive) { Task { await delete() } }\n                        .disabled(typed != \"DELETE\")"))
         #expect(section.contains("Text(\"This permanently deletes your profile and your juniors’ data.\")") && section.contains("Deleting your account permanently removes your profile and your juniors’ data. Cancel upcoming bookings first."))
-        #expect(section.contains("guard typed == \"DELETE\" else { return }") && section.contains("session.api.run(.accountDelete, DeleteAccountInput(confirm: typed))") && section.contains("session.signOut()"))
+        #expect(section.contains("guard typed == \"DELETE\" else { return }") && section.contains("session.api.run(.deleteAccount, DeleteAccountInput(confirm: typed))") && section.contains("session.signOut()"))
         #expect(!section.contains("ReasonSheet"))
     }
 

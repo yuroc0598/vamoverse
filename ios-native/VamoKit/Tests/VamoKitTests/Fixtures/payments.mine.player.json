@@ -1,50 +1,48 @@
 {
-  "data": {
-    "receipts": [
-      {
-        "id": "pay_d10624969587433eb559c276542095b3",
-        "paidAt": "2026-12-02T21:30:04.493Z",
-        "title": "3.5 Doubles Clinic · Maya",
-        "amountCents": 4151,
-        "amountText": "$41.51",
-        "how": "Card",
-        "providerName": "Alex Rivera",
-        "refundedText": null,
-        "link": "/b/bkg_18de099d32a04b8f9bb546d382807536"
-      }
-    ],
-    "payments": [
-      {
-        "id": "pay_d10624969587433eb559c276542095b3",
-        "providerId": "pro_25d13acff3094a4692ed7ec575f59c92",
-        "payerUserId": "usr_cb845041f14a4d6c83cf60714353c737",
-        "purpose": "booking",
-        "bookingId": "bkg_18de099d32a04b8f9bb546d382807536",
-        "packagePurchaseId": null,
-        "registrationId": null,
-        "amountCents": 4000,
-        "processingFeeCents": 151,
-        "totalCents": 4151,
-        "platformFeeCents": 80,
-        "refundRequestedCents": 0,
-        "refundedCents": 0,
-        "feeRefundRequestedCents": 0,
-        "processingFeeRefundedCents": 0,
-        "mode": "checkout",
-        "paymentMethodId": null,
-        "attempts": 0,
-        "status": "succeeded",
-        "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_d10624969587433eb559c276542095b3",
-        "paymentIntentId": "pi_dev_pay_d10624969587433eb559c276542095b3",
-        "failureMessage": null,
-        "createdAt": "2026-12-02T21:30:04.478Z",
-        "providerName": "Alex Rivera"
-      }
-    ],
-    "card": {
-      "id": "pm_dev_4353c7374242",
-      "brand": "visa",
-      "last4": "4242"
+  "receipts": [
+    {
+      "id": "pay_d10624969587433eb559c276542095b3",
+      "paidAt": "2026-12-02T21:30:04.493Z",
+      "title": "3.5 Doubles Clinic · Maya",
+      "amountCents": 4151,
+      "amountText": "$41.51",
+      "how": "Card",
+      "providerName": "Alex Rivera",
+      "refundedText": null,
+      "link": "/b/bkg_18de099d32a04b8f9bb546d382807536"
     }
+  ],
+  "payments": [
+    {
+      "id": "pay_d10624969587433eb559c276542095b3",
+      "providerId": "pro_25d13acff3094a4692ed7ec575f59c92",
+      "payerUserId": "usr_cb845041f14a4d6c83cf60714353c737",
+      "purpose": "booking",
+      "bookingId": "bkg_18de099d32a04b8f9bb546d382807536",
+      "packagePurchaseId": null,
+      "registrationId": null,
+      "amountCents": 4000,
+      "processingFeeCents": 151,
+      "totalCents": 4151,
+      "platformFeeCents": 80,
+      "refundRequestedCents": 0,
+      "refundedCents": 0,
+      "feeRefundRequestedCents": 0,
+      "processingFeeRefundedCents": 0,
+      "mode": "checkout",
+      "paymentMethodId": null,
+      "attempts": 0,
+      "status": "succeeded",
+      "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_d10624969587433eb559c276542095b3",
+      "paymentIntentId": "pi_dev_pay_d10624969587433eb559c276542095b3",
+      "failureMessage": null,
+      "createdAt": "2026-12-02T21:30:04.478Z",
+      "providerName": "Alex Rivera"
+    }
+  ],
+  "card": {
+    "id": "pm_dev_4353c7374242",
+    "brand": "visa",
+    "last4": "4242"
   }
 }

@@ -14,7 +14,7 @@ struct SeriesScreen: View {
     }
 
     private func load() async throws(APIError) -> SeriesView {
-        try await session.api.run(.seriesView, SeriesViewInput(offeringId: offeringId))
+        try await session.api.run(.getSeries, SeriesViewInput(offeringId: offeringId))
     }
 }
 

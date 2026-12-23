@@ -74,7 +74,7 @@ describe('the full-camp mode keeps exactly one anchor option over every day, on 
 })
 
 describe('native and catalog compatibility of the additive camp fields', () => {
-  const fixture = (name: string) => JSON.parse(readFileSync(path.join(process.cwd(), 'ios-native/VamoKit/Tests/VamoKitTests/Fixtures', name), 'utf8')).data
+  const fixture = (name: string) => JSON.parse(readFileSync(path.join(process.cwd(), 'ios-native/VamoKit/Tests/VamoKitTests/Fixtures', name), 'utf8'))
 
   it('the iOS EventView is synthesized Codable (unknown keys ignored) and does not require pricing or bring', () => {
     const swift = readFileSync(path.join(process.cwd(), 'ios-native/VamoKit/Sources/VamoKit/Events.swift'), 'utf8')

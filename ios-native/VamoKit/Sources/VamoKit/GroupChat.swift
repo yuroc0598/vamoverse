@@ -51,12 +51,13 @@ public struct ThreadModeInput: Encodable, Sendable, Equatable {
     public init(threadId: String, mode: String) { self.threadId = threadId; self.mode = mode }
 }
 public struct ThreadModeResult: Decodable, Sendable, Equatable { public let mode: String }
-public struct LeaveResult: Decodable, Sendable, Equatable { public let left: Bool }
+public struct LeaveResult: Decodable, Sendable, Equatable { public let left: Bool
+    public init(left: Bool) { self.left = left } }
 
-extension Command where Input == ThreadIdInput, Output == GroupMembership { public static var messagesMembers: Self { .init("messages.members") } }
-extension Command where Input == ShowNameInput, Output == ShowNameResult { public static var messagesSetShowName: Self { .init("messages.setShowName") } }
-extension Command where Input == ThreadIdInput, Output == LeaveResult { public static var messagesLeave: Self { .init("messages.leave") } }
-extension Command where Input == ThreadModeInput, Output == ThreadModeResult { public static var messagesSetMode: Self { .init("messages.setMode") } }
+extension Call where Input == ThreadIdInput, Output == GroupMembership { public static var listThreadMembers: Self { .init(.listThreadMembers) } }
+extension Call where Input == ShowNameInput, Output == ShowNameResult { public static var setThreadShowName: Self { .init(.setThreadShowName) } }
+extension Call where Input == ThreadIdInput, Output == Ignored { public static var leaveThread: Self { .init(.leaveThread) } }
+extension Call where Input == ThreadModeInput, Output == ThreadModeResult { public static var setThreadMode: Self { .init(.setThreadMode) } }
 
 public enum GroupChatCopy {
     public static let settings = "Chat settings"

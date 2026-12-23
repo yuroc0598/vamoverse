@@ -89,9 +89,9 @@ struct HomeScreen: View {
                         }
                     }
                 }
-                if Features.coHosts || account.isProvider, let hosting = data.hosting, !hosting.events.isEmpty || !hosting.invites.isEmpty {
+                if Features.coHosts || account.isProvider, let hosting = data.hosting, !hosting.items.isEmpty || !hosting.invites.isEmpty {
                     Section {
-                        ForEach(hosting.events.prefix(3)) { event in NavigationLink(value: AppLink.manageEvent(id: event.id)) { EventRow(event: event) } }
+                        ForEach(hosting.items.prefix(3)) { event in NavigationLink(value: AppLink.manageEvent(id: event.id)) { EventRow(event: event) } }
                         NavigationLink(value: AppLink.hosting()) {
                             Text(hosting.invites.isEmpty || !Features.coHosts ? "Your camps and tournaments" : "\(hosting.invites.count) invitation\(hosting.invites.count == 1 ? "" : "s") to co-host").font(.subheadline)
                         }
@@ -154,12 +154,12 @@ struct HomeScreen: View {
         guard let today = CalendarAgenda.today(zone: zone), let input = CalendarAgenda.agendaInput(today: today, zone: zone, extraDays: extraDays) else {
             throw APIError(code: "client", message: "Can’t read this device’s time zone.", status: 0)
         }
-        async let agenda = session.api.run(.calendarList, input)
-        async let bookings = session.api.run(.bookingsMine, BookingsMineInput())
-        async let credits = session.api.run(.creditsMine)
-        async let coaches = session.api.run(.coachesMine)
-        let hosting = try? await session.api.run(.eventsHosting, HostingInput())
-        let signups = (try? await session.api.run(.eventsMine, MineInput())) ?? []
+        async let agenda = session.api.run(.getCalendar, input)
+        async let bookings: [MyBooking] = session.api.allPages(.listBookings, BookingsMineInput())
+        async let credits: [PackagePurchase] = session.api.allPages(.listCredits, NoInput())
+        async let coaches: [MyCoach] = session.api.allPages(.listMyCoaches, NoInput())
+        let hosting = try? await session.api.run(.listHostedEvents, HostingInput())
+        let signups: [MyRegistration] = (try? await session.api.allPages(.listRegistrations, MineInput())) ?? []
         do { return try await Data(bookings: bookings, credits: credits, coaches: coaches, hosting: hosting, signups: signups, agenda: agenda, zone: zone) } catch let error as APIError { throw error } catch { throw APIError(code: "internal", message: "Something went wrong.", status: 0) }
     }
 }

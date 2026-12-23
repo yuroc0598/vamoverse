@@ -44,10 +44,10 @@ public struct ChangeMobileVerified: Decodable, Sendable, Equatable {
     }
 }
 
-extension Command where Input == ChangeMobileStartInput, Output == PhoneCodeSent { public static var accountChangePhoneStart: Self { .init("account.changePhoneStart") } }
+extension Call where Input == ChangeMobileStartInput, Output == PhoneCodeSent { public static var startPhoneChange: Self { .init(.startPhoneChange) } }
 // Provisional: Dev has not cleared the in-place Resend command yet; nothing calls it unless the flow is built with `allowResend`.
-extension Command where Input == ChangeMobileResendInput, Output == PhoneCodeSent { public static var accountChangePhoneResend: Self { .init("account.changePhoneResend") } }
-extension Command where Input == ChangeMobileVerifyInput, Output == ChangeMobileVerified { public static var accountChangePhoneVerify: Self { .init("account.changePhoneVerify") } }
+extension Call where Input == ChangeMobileResendInput, Output == PhoneCodeSent { public static var resendPhoneChangeCode: Self { .init(.resendPhoneChangeCode) } }
+extension Call where Input == ChangeMobileVerifyInput, Output == ChangeMobileVerified { public static var finishPhoneChange: Self { .init(.finishPhoneChange) } }
 
 public enum ChangeMobileCommand: Sendable, Equatable { case start, resend, verify }
 
@@ -136,7 +136,10 @@ public enum ChangeMobile {
     public static func failure(of error: APIError, for command: ChangeMobileCommand) -> ChangeMobileFailure {
         if error.isSuperseded { return .superseded }
         if error.status == 401 { return .unauthorized }
-        guard let reason = error.reason, let row = rows[reason], row.status == error.status, row.code == error.code, row.commands.contains(command) else { return .unknown }
+        guard let reason = error.reason, let row = rows[reason], row.commands.contains(command) else { return .unknown }
+        let status = error.isInvalidInput ? 400 : error.status
+        let code = error.isInvalidInput ? "bad_request" : error.code
+        guard row.status == status, row.code == code else { return .unknown }
         switch reason {
         case "invalid_phone": return .invalidPhone
         case "phone_not_supported": return .phoneNotSupported
@@ -158,18 +161,18 @@ public enum ChangeMobile {
 
     private static func usable(_ sent: PhoneCodeSent) -> Bool { !sent.phone.isEmpty }
 
-    public static func start(_ api: APIClient, phone: String, currentPassword: String?, stillCurrent: @Sendable () async -> Bool) async -> ChangeMobileAnswer<PhoneCodeSent> {
+    public static func start(_ api: APIClient, phone: String, currentPassword: String?, stillCurrent: @Sendable @escaping () async -> Bool) async -> ChangeMobileAnswer<PhoneCodeSent> {
         do throws(APIError) {
-            let sent = try await api.runBound(.accountChangePhoneStart, ChangeMobileStartInput(phone: phone, currentPassword: currentPassword), stillCurrent: stillCurrent)
+            let sent = try await api.run(.startPhoneChange, ChangeMobileStartInput(phone: phone, currentPassword: currentPassword), stillCurrent: stillCurrent)
             return usable(sent) ? .success(sent) : .failed(.unknown)
         } catch {
             return .failed(failure(of: error, for: .start), error)
         }
     }
 
-    public static func resend(_ api: APIClient, phone: String, stillCurrent: @Sendable () async -> Bool) async -> ChangeMobileAnswer<PhoneCodeSent> {
+    public static func resend(_ api: APIClient, phone: String, stillCurrent: @Sendable @escaping () async -> Bool) async -> ChangeMobileAnswer<PhoneCodeSent> {
         do throws(APIError) {
-            let sent = try await api.runBound(.accountChangePhoneResend, ChangeMobileResendInput(phone: phone), stillCurrent: stillCurrent)
+            let sent = try await api.run(.resendPhoneChangeCode, ChangeMobileResendInput(phone: phone), stillCurrent: stillCurrent)
             return usable(sent) ? .success(sent) : .failed(.unknown)
         } catch {
             return .failed(failure(of: error, for: .resend), error)
@@ -178,9 +181,9 @@ public enum ChangeMobile {
 
     /// Success is claimed only when the answer decodes strictly, names the number that was verified, and (when known) belongs to the
     /// same account the attempt started under.
-    public static func verify(_ api: APIClient, phone: String, code: String, expectingUser: String? = nil, originalPhone: String? = nil, stillCurrent: @Sendable () async -> Bool) async -> ChangeMobileAnswer<ChangeMobileVerified> {
+    public static func verify(_ api: APIClient, phone: String, code: String, expectingUser: String? = nil, originalPhone: String? = nil, stillCurrent: @Sendable @escaping () async -> Bool) async -> ChangeMobileAnswer<ChangeMobileVerified> {
         do throws(APIError) {
-            let verified = try await api.runBound(.accountChangePhoneVerify, ChangeMobileVerifyInput(phone: phone, code: code), stillCurrent: stillCurrent)
+            let verified = try await api.run(.finishPhoneChange, ChangeMobileVerifyInput(phone: phone, code: code), stillCurrent: stillCurrent)
             let sameAccount = expectingUser.map { $0 == verified.actor.userId } ?? true
             // A real change: the target differs from the number the attempt started from (a neutral same-number 200 proves nothing).
             let changed = originalPhone.map { ChangeMobileFlow.normalizedNumber($0) != ChangeMobileFlow.normalizedNumber(phone) } ?? true

@@ -12,9 +12,7 @@ public struct AboutMeInput: Encodable, Sendable, Equatable {
     }
 }
 
-extension Command where Input == AboutMeInput, Output == Ignored {
-    public static var accountAboutMe: Self { .init("account.update") }
-}
+extension Call where Input == AboutMeInput, Output == Ignored { public static var updateAccount: Self { .init(.updateAccount) } }
 
 public enum AboutMe {
     public static let title = "About you"

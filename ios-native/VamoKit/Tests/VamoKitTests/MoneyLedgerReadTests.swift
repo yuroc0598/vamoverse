@@ -10,10 +10,6 @@ struct MoneyLedgerReadTests {
         let incomplete: MoneyLedger
     }
 
-    private struct Envelope: Decodable {
-        let data: Fixtures
-    }
-
     private func fixtures() throws -> Fixtures {
         let directory: URL
         if let override = ProcessInfo.processInfo.environment["VAMO_FIXTURES_DIR"] {
@@ -21,7 +17,7 @@ struct MoneyLedgerReadTests {
         } else {
             directory = try #require(Bundle.module.url(forResource: "Fixtures", withExtension: nil))
         }
-        return try VamoJSON.decoder().decode(Envelope.self, from: Data(contentsOf: directory.appending(path: "money.ledger.read-states.json"))).data
+        return try VamoJSON.decoder().decode(Fixtures.self, from: Data(contentsOf: directory.appending(path: "money.ledger.read-states.json")))
     }
 
     private func start(_ ledger: inout MoneyLedgerRead, before: String? = nil) throws -> Int {

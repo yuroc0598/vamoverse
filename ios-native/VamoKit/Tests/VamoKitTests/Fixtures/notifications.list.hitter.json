@@ -1,16 +1,14 @@
 {
-  "data": {
-    "items": [
-      {
-        "id": "ntf_0bc55ec3cce64cce93be1c6d147d949b",
-        "kind": "event.registered",
-        "title": "You’re signed up: Fremont Open",
-        "body": "Sam Okafor · Open doubles.",
-        "link": "/r/reg_fa35dc3246c54a4e82d50e6f70db8cc9?t=R5jS4dMV0DW19pfEZr5xZvaMmPXT64kj",
-        "readAt": null,
-        "createdAt": "2026-12-02T21:30:05.124Z"
-      }
-    ],
-    "unread": 1
-  }
+  "items": [
+    {
+      "id": "ntf_0bc55ec3cce64cce93be1c6d147d949b",
+      "kind": "event.registered",
+      "title": "You’re signed up: Fremont Open",
+      "body": "Sam Okafor · Open doubles.",
+      "link": "/r/reg_fa35dc3246c54a4e82d50e6f70db8cc9?t=R5jS4dMV0DW19pfEZr5xZvaMmPXT64kj",
+      "readAt": null,
+      "createdAt": "2026-12-02T21:30:05.124Z"
+    }
+  ],
+  "unread": 1
 }

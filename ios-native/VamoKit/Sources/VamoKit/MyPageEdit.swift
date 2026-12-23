@@ -262,9 +262,5 @@ public enum MyPageSeries {
     }
 }
 
-extension Command where Input == NoInput, Output == MyPageState {
-    public static var mypageGet: Self { .init("mypage.get") }
-}
-extension Command where Input == MyPageUpdateInput, Output == MyPageState {
-    public static var mypageUpdate: Self { .init("mypage.update") }
-}
+extension Call where Input == NoInput, Output == MyPageState { public static var getCoachPage: Self { .init(.getCoachPage) } }
+extension Call where Input == MyPageUpdateInput, Output == MyPageState { public static var updateCoachPage: Self { .init(.updateCoachPage) } }

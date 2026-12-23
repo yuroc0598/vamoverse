@@ -12,9 +12,9 @@ describe('co-host unknown statuses read as invited (77-3)', () => {
 
   it('invite searches name/@username/phone with no email path', () => {
     expect(screens).toContain('EPSearchField(title: "Name, @username, or phone", text: $inviteQuery')
-    expect(screens).toContain('.playersSearch, PlayersSearchInput(query: String(q.prefix(80)), role: "coach")')
-    expect(screens).toContain('.eventsInviteHost, InviteHostInput(eventId: e.id, userId: userId)')
-    expect(screens).toContain('.eventsInviteHost, InviteHostInput(eventId: e.id, phone: phone)')
+    expect(screens).toContain('.searchPeople, PlayersSearchInput(query: String(q.prefix(80)), role: "coach")')
+    expect(screens).toContain('.inviteHost, InviteHostInput(eventId: e.id, userId: userId)')
+    expect(screens).toContain('.inviteHost, InviteHostInput(eventId: e.id, phone: phone)')
     expect(screens).not.toContain('Invite a co-host by email')
     expect(screens).not.toContain('name@example.com')
     expect(kit).toContain('public let userId: String?')
@@ -23,10 +23,10 @@ describe('co-host unknown statuses read as invited (77-3)', () => {
   it('pending rows carry host Allow / Deny on the allow/deny commands', () => {
     expect(screens).toContain('.accessibilityIdentifier("host.allow.\\(host.hostId)")')
     expect(screens).toContain('.accessibilityIdentifier("host.deny.\\(host.hostId)")')
-    expect(screens).toContain('.eventsAllowHost, AllowHostInput(eventId: e.id, hostId: host.hostId)')
-    expect(screens).toContain('.eventsDenyHost, DenyHostInput(eventId: e.id, hostId: host.hostId)')
-    expect(kit).toContain('public static var eventsAllowHost: Self { .init("events.allowHost") }')
-    expect(kit).toContain('public static var eventsDenyHost: Self { .init("events.denyHost") }')
+    expect(screens).toContain('.allowHost, AllowHostInput(eventId: e.id, hostId: host.hostId)')
+    expect(screens).toContain('.denyHost, DenyHostInput(eventId: e.id, hostId: host.hostId)')
+    expect(kit).toContain('public static var allowHost: Self { .init(.allowHost) }')
+    expect(kit).toContain('public static var denyHost: Self { .init(.denyHost) }')
   })
 
   it('the co-host feature flag is on', () => {

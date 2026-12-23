@@ -17,7 +17,7 @@ struct PayHowMethodEditTests {
     }
 
     @Test func eachChangeSendsOnlyItsOwnFieldSoNothingElseIsCleared() throws {
-        #expect(Command<PayHowMethodInput, PayHow>.payHowUpdateMethod.name == "payHow.update")
+        #expect(Call<PayHowMethodInput, PayHow>.updatePayMethods.operation == .updatePayMethods)
         let venmo = try body(.venmo("alex"))
         #expect(Set(venmo.keys) == ["venmoHandle"] && venmo["venmoHandle"] as? String == "alex")
         let zelle = try body(.zelle("a@b.test"))
@@ -82,14 +82,14 @@ struct PayHowMethodEditTests {
         #expect(screens.contains("Text(HowIGetPaid.subtitleTitle(for: row.id))"))
         #expect(screens.contains("case \"venmo\", \"zelle\":") && screens.contains("case \"card\":") && screens.contains("case \"cash\":"))
         #expect(screens.contains("NavigationLink(value: AppLink.payouts(returned: false)) { Text(PayHowMethodEdit.editButton) }"))
-        #expect(screens.contains("session.api.run(.payHowUpdateMethod, PayHowMethodInput(.cash(on)))"))
+        #expect(screens.contains("session.api.run(.updatePayMethods, PayHowMethodInput(.cash(on)))"))
         #expect(screens.components(separatedBy: "PayHowMethodInput(.cash(").count - 1 == 1)
         #expect(screens.contains("await store.refresh(session)\n            cashOverride = nil"), "the toggle shows the server answer afterwards")
         #expect(screens.contains("EPPageHeader(title: PayHowMethodEdit.title(kind), back: { dismiss() })"))
         #expect(screens.contains("PayHowMethodInput(PayHowMethodEdit.change(kind, text: text))"))
         #expect(screens.contains(".disabled(!PayHowMethodEdit.changed(kind, text: text, payHow: payHow) || saving)"))
         #expect(screens.contains("Button(PayHowMethodEdit.removeQR)") && screens.contains("PhotosPicker(selection: $picked, matching: .images)"))
-        #expect(screens.contains("session.api.run(.payHowUploadQr, input)") && screens.contains("session.api.run(.payHowRemoveQr, input)"))
+        #expect(screens.contains("session.api.run(.setPayQr, input)") && screens.contains("session.api.run(.removePayQr, input)"))
         #expect(screens.components(separatedBy: ".frame(width: 110, height: 110)").count - 1 == 2, "list and edit QR match the locked size")
     }
 }

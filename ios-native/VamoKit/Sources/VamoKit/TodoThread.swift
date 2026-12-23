@@ -48,8 +48,8 @@ public struct TodoItemInput: Encodable, Sendable, Equatable {
     public init(itemId: String) { self.itemId = itemId }
 }
 
-extension Command where Input == NoInput, Output == TodoThread { public static var todoThread: Self { .init("todo.thread") } }
-extension Command where Input == TodoItemInput, Output == TodoThread.Item { public static var todoItem: Self { .init("todo.item") } }
+extension Call where Input == NoInput, Output == TodoThread { public static var getTodoThread: Self { .init(.getTodoThread) } }
+extension Call where Input == TodoItemInput, Output == TodoThread.Item { public static var getTodoItem: Self { .init(.getTodoItem) } }
 
 public enum TodoThreadCopy {
     public static let title = "To do"

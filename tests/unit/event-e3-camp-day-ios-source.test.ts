@@ -10,7 +10,7 @@ describe('family booking page shows the occurrence plan read-only', () => {
   it('loads top-level focus from bookings.get with sessions.view fallback and renders non-editable chips', () => {
     const booking = readFileSync(new URL('../../ios-native/Vamoverse/BookingScreen.swift', import.meta.url), 'utf8');
     expect(booking).toContain('if let focus = detail.focus')
-    expect(booking).toContain('try? await session.api.run(.sessionsView, SessionIdInput(sessionId: detail.session.id))')
+    expect(booking).toContain('try? await session.api.run(.getSession, SessionIdInput(sessionId: detail.session.id))')
     expect(booking).toContain('EventPlanChips(focus: SessionFocus(skills: focus.skills, text: focus.text, canEdit: false)')
     expect(booking).toContain('.accessibilityIdentifier("booking.plan")')
   });
@@ -29,7 +29,7 @@ describe('E3 camp day page', () => {
   });
   it('renders one Plan row per camp day with day-scoped posts', () => {
     expect(screen).toContain('eventPlanSection');
-    expect(screen).toContain('eventsPostDayPlan');
+    expect(screen).toContain('postDayPlan');
     expect(screen).toContain('eventDetails.planDay.');
   });
   it('shows Parent lines under junior names', () => {
@@ -41,7 +41,7 @@ describe('E3 camp day page', () => {
   });
   it('passes the session id (never the day id) to the roster call', () => {
     expect(screen).toContain('let rosterSessionId = view.id');
-    expect(screen).toContain('sessionsRoster, SessionIdInput(sessionId: rosterSessionId)');
-    expect(screen).not.toMatch(/sessionsRoster, SessionIdInput\(sessionId: sessionId\)/);
+    expect(screen).toContain('getRoster, SessionIdInput(sessionId: rosterSessionId)');
+    expect(screen).not.toMatch(/getRoster, SessionIdInput\(sessionId: sessionId\)/);
   });
 });

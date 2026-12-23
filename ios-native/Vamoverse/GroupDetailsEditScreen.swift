@@ -135,8 +135,8 @@ struct GroupDetailsEditScreen: View {
         let stillCurrent: @Sendable () async -> Bool = { await MainActor.run { started.accepts(current()) } }
         let outcome = await GroupDetailsEdit.run(
             threadId: id,
-            save: { try await api.runBound(.messagesUpdateGroupDetails, input, stillCurrent: stillCurrent) },
-            read: { try await api.runBound(.messagesGroupDetails, ThreadIdInput(threadId: id), stillCurrent: stillCurrent) })
+            save: { try await api.run(.updateThreadDetails, input, stillCurrent: stillCurrent) },
+            read: { try await api.run(.getThreadDetails, ThreadIdInput(threadId: id), stillCurrent: stillCurrent) })
         guard started.accepts(context()) else { return }
         switch outcome {
         case .notSent:
@@ -168,7 +168,7 @@ struct GroupDetailsEditScreen: View {
         let current = context
         let stillCurrent: @Sendable () async -> Bool = { await MainActor.run { started.accepts(current()) } }
         do {
-            let read = try await api.runBound(.messagesGroupDetails, ThreadIdInput(threadId: id), stillCurrent: stillCurrent)
+            let read = try await api.run(.getThreadDetails, ThreadIdInput(threadId: id), stillCurrent: stillCurrent)
             guard started.accepts(context()) else { return }
             guard let fresh = GroupDetailsEdit.verified(read, threadId: id) else { return }
             adopt(fresh)

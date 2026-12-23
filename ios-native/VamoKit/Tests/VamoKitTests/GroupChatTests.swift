@@ -47,7 +47,7 @@ struct GroupChatTests {
         }
         #expect(try decoded(#","mode":"announcement""#).mode == "announcement" && decoded(#","mode":"chat""#).mode == "chat")
         #expect(try decoded(#","mode":"open""#).mode == nil && decoded(#","mode":5"#).mode == nil && decoded("").mode == nil)
-        #expect(Command<ThreadModeInput, ThreadModeResult>.messagesSetMode.name == "messages.setMode")
+        #expect(Call<ThreadModeInput, ThreadModeResult>.setThreadMode.operation.name == "setThreadMode")
         let sent = try JSONSerialization.jsonObject(with: JSONEncoder().encode(ThreadModeInput(threadId: "cnv_1", mode: "announcement"))) as? [String: String]
         #expect(sent == ["threadId": "cnv_1", "mode": "announcement"])
         #expect(GroupChatCopy.whoCanSend == "Who can send messages" && GroupChatCopy.everyone == "Everyone" && GroupChatCopy.onlyMe == "Only you")

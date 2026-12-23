@@ -1,13 +1,11 @@
 {
-  "data": {
-    "playersText": "",
-    "lines": [],
-    "feeText": "Card fee $1.51",
-    "totalText": "$41.51",
-    "totalCents": 4151,
-    "players": [],
-    "ask": null,
-    "notes": [],
-    "repeatText": null
-  }
+  "playersText": "",
+  "lines": [],
+  "feeText": "Card fee $1.51",
+  "totalText": "$41.51",
+  "totalCents": 4151,
+  "players": [],
+  "ask": null,
+  "notes": [],
+  "repeatText": null
 }

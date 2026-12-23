@@ -7,7 +7,7 @@ import summary from '../../ios-native/VamoKit/Tests/VamoKitTests/Fixtures/money.
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
 
 it('renders only the positive answer for a legacy-only claim check, separate from ledger rows', () => {
-  const checks = summary.data.claimChecks
+  const checks = summary.claimChecks
   const html = renderToStaticMarkup(createElement(MoneyClaimChecks, { checks, reload: vi.fn(async () => {}) }))
   expect(html).toContain('id="claim-checks"')
   expect(html).toContain(checks.rows[0].yesLabel)
@@ -17,7 +17,7 @@ it('renders only the positive answer for a legacy-only claim check, separate fro
 })
 
 it('does not mount individual answers for a shared-order claim check', () => {
-  const checks = summary.data.claimChecks
+  const checks = summary.claimChecks
   const shared = { ...checks, rows: checks.rows.map((r) => ({ ...r, sharedOrder: true })) }
   expect(renderToStaticMarkup(createElement(MoneyClaimChecks, { checks: shared }))).toBe('')
 })

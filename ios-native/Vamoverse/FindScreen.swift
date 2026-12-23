@@ -287,7 +287,7 @@ struct FindScreen: View {
         let ticket = sessionsLoad.begin(scope: scope)
         let input = selected.input(query: text, viewer: viewer)
         do throws(APIError) {
-            let result = try await session.api.run(.findSearch, input)
+            let result = try await session.api.run(.search, input)
             sessionsLoad.accept(result, ticket: ticket, current: checkoutReadScope(session))
         } catch {
             if Task.isCancelled { return }
@@ -301,7 +301,7 @@ struct FindScreen: View {
         let ticket = playersLoad.begin(scope: scope)
         let input = selected.input(query: text)
         do throws(APIError) {
-            let result = try await session.api.run(.playersSearch, input)
+            let result = try await session.api.run(.searchPeople, input)
             playersLoad.accept(result, ticket: ticket, current: checkoutReadScope(session))
         } catch {
             if Task.isCancelled { return }
@@ -324,7 +324,7 @@ struct FindScreen: View {
         guard signedIn, FindBoundary.mayDispatch(ticket: scope, current: readScope, signedIn: signedIn) else { return }
         let ticket = family.begin(scope: scope)
         do throws(APIError) {
-            let players = try await session.api.run(.familyList, NoInput())
+            let players: [Player] = try await session.api.allPages(.listPlayers, NoInput())
             family.accept(players, ticket: ticket, current: checkoutReadScope(session))
         } catch {
             if Task.isCancelled { return }

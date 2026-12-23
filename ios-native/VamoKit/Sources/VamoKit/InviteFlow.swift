@@ -45,9 +45,7 @@ public struct InviteTargets: Decodable, Sendable, Equatable {
     public let events: [Event]
 }
 
-extension Command where Input == InviteTargetsInput, Output == InviteTargets {
-    public static var invitesTargets: Self { .init("invites.targets") }
-}
+extension Call where Input == InviteTargetsInput, Output == InviteTargets { public static var listInviteTargets: Self { .init(.listInviteTargets) } }
 
 public enum InviteOptions {
     public enum Kind: Sendable, Equatable { case privateTime, group(sessionId: String), event(eventId: String) }
@@ -109,7 +107,7 @@ public enum InviteOffering {
             audience: player.isChild ? "juniors" : "adults", capacity: 1, priceCents: slot.priceCents, methods: slot.priceCents == 0 ? [] : methods,
             cardTiming: nil, acceptsCredits: false, levelSystem: nil, levelMin: nil, levelMax: nil, visibility: "invite", courtId: slot.courtId, locationName: nil, locationNote: nil,
             startDate: start.date, startTime: start.time, durationMinutes: minutes, slotsPerDay: 1, repeatWeekdays: nil, repeatEveryWeeks: 1, endDate: nil)
-        input.playerId = player.id
+        input.forPlayerId = player.id
         return input
     }
 }

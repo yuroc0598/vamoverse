@@ -55,9 +55,7 @@ public struct GroupDetailsEditInput: Encodable, Sendable, Equatable {
     }
 }
 
-extension Command where Input == GroupDetailsEditInput, Output == GroupDetailsSaved {
-    public static var messagesUpdateGroupDetails: Self { .init("messages.updateGroupDetails") }
-}
+extension Call where Input == GroupDetailsEditInput, Output == GroupDetailsSaved { public static var updateThreadDetails: Self { .init(.updateThreadDetails) } }
 
 public struct GroupDetailsEditDraft: Equatable, Sendable {
     public static let timeLimit = 120

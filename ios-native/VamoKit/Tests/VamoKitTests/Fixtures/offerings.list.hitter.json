@@ -1,42 +1,40 @@
-{
-  "data": [
-    {
-      "id": "off_0b2a3c93c90c451da892dbb45cbe9995",
-      "providerId": "pro_23a5c5c36d074947b172eefe99019641",
-      "kind": "hitting",
-      "title": "Paid hitting",
-      "description": null,
-      "discipline": null,
-      "audience": "adults",
-      "capacity": 1,
-      "priceCents": 6000,
-      "methods": [
-        "card"
-      ],
-      "cardTiming": "at_booking",
-      "acceptsCredits": false,
-      "levelSystem": null,
-      "levelMin": null,
-      "levelMax": null,
-      "levelTiers": null,
-      "visibility": "public",
-      "courtId": null,
-      "locationName": null,
-      "locationNote": null,
-      "timezone": "America/Los_Angeles",
-      "startDate": "2026-12-03",
-      "startTime": "07:00",
-      "durationMinutes": 60,
-      "slotsPerDay": 2,
-      "repeatWeekdays": [
-        0,
-        4,
-        6
-      ],
-      "repeatEveryWeeks": 1,
-      "endDate": null,
-      "status": "active",
-      "label": "Paid hitting · Sun, Thu, Sat 7 AM"
-    }
-  ]
-}
+[
+  {
+    "id": "off_0b2a3c93c90c451da892dbb45cbe9995",
+    "providerId": "pro_23a5c5c36d074947b172eefe99019641",
+    "kind": "hitting",
+    "title": "Paid hitting",
+    "description": null,
+    "discipline": null,
+    "audience": "adults",
+    "capacity": 1,
+    "priceCents": 6000,
+    "methods": [
+      "card"
+    ],
+    "cardTiming": "at_booking",
+    "acceptsCredits": false,
+    "levelSystem": null,
+    "levelMin": null,
+    "levelMax": null,
+    "levelTiers": null,
+    "visibility": "public",
+    "courtId": null,
+    "locationName": null,
+    "locationNote": null,
+    "timezone": "America/Los_Angeles",
+    "startDate": "2026-12-03",
+    "startTime": "07:00",
+    "durationMinutes": 60,
+    "slotsPerDay": 2,
+    "repeatWeekdays": [
+      0,
+      4,
+      6
+    ],
+    "repeatEveryWeeks": 1,
+    "endDate": null,
+    "status": "active",
+    "label": "Paid hitting · Sun, Thu, Sat 7 AM"
+  }
+]

@@ -63,8 +63,8 @@ struct PlayerProfileAutosaveTests {
     }
 
     @Test func theCommandIsTheExistingPlayersUpdateAndTheOldFullInputIsNotUsedByTheModel() {
-        #expect(Command<PlayerProfilePatch, Player>.playersPatch.name == "players.update")
-        #expect(Command<UpdatePlayerInput, Player>.playersUpdate.name == "players.update")
+        #expect(Call<PlayerProfilePatch, Player>.updatePlayer.operation.name == "updatePlayer")
+        #expect(Call<UpdatePlayerInput, Player>.updatePlayer.operation.name == "updatePlayer")
     }
 
     @Test func aWriteCarriesOnlyTheRequestedFieldAndNeverAnotherUnsavedDraftOrACachedSibling() throws {
@@ -243,8 +243,9 @@ struct PlayerProfileAutosaveTests {
         #expect(model.status == .failed(Self.definite[0].message))
     }
 
-    @Test func onlyABadRequestWith400IsAnExplicitRejection() {
+    @Test func onlyAnInvalidInputIsAnExplicitRejection() {
         #expect(PlayerProfileAutosave.isRejection(Self.rejected))
+        #expect(PlayerProfileAutosave.isRejection(APIError(code: "invalid_input", message: "x", status: 422)))
         for error in Self.operational { #expect(!PlayerProfileAutosave.isRejection(error), "\(error.code)") }
         #expect(!PlayerProfileAutosave.isRejection(APIError(code: "bad_request", message: "x", status: 0)))
         #expect(!PlayerProfileAutosave.isRejection(APIError(code: "conflict", message: "x", status: 400)))

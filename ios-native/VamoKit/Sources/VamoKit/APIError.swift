@@ -17,11 +17,15 @@ public struct APIError: Error, Sendable, Equatable, LocalizedError {
 
     public var isUnauthorized: Bool { status == 401 }
 
+    public var isInvalidInput: Bool { (status == 400 && code == "bad_request") || (status == 422 && code == "invalid_input") }
+
     public static let superseded = APIError(code: "superseded", message: "That refresh was replaced by a newer one.", status: 0)
 
     public var isSuperseded: Bool { code == "superseded" }
 
     public var reason: String? { detail("reason") }
+
+    public var isUnsure: Bool { reason == "outcome_unknown" || reason == "key_reused" }
 
     public var plainMessage: String {
         guard let field = detail("field"), !field.isEmpty, message.hasPrefix("\(field): ") else { return message }

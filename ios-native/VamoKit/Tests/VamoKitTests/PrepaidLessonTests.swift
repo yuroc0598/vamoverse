@@ -11,12 +11,7 @@ struct PrepaidLessonTests {
     private func derivedBytes(_ file: String, key: String, value: Any?) throws -> Data {
         let parsed = try JSONSerialization.jsonObject(with: try recordedData(file))
         var root = try #require(parsed as? [String: Any])
-        if var payload = root["data"] as? [String: Any] {
-            payload[key] = value ?? NSNull()
-            root["data"] = payload
-        } else {
-            root[key] = value ?? NSNull()
-        }
+        root[key] = value ?? NSNull()
         return try JSONSerialization.data(withJSONObject: root)
     }
 
@@ -97,12 +92,12 @@ struct PrepaidLessonTests {
     }
 
     @Test func theUsePrepaidCommandNameAndInputAreExactlyTheServersContract() throws {
-        let command = Command<BookingInput, BookingDetail>.bookingsUsePrepaid
+        let command = Call<BookingInput, BookingDetail>.usePrepaidLesson
         let withToken = try JSONSerialization.jsonObject(with: try VamoJSON.encoder().encode(BookingInput(bookingId: "bkg_1", token: "abc")))
         let withoutToken = try JSONSerialization.jsonObject(with: try VamoJSON.encoder().encode(BookingInput(bookingId: "bkg_1")))
         let a = try #require(withToken as? [String: Any])
         let b = try #require(withoutToken as? [String: Any])
-        #expect(command.name == "bookings.usePrepaid")
+        #expect(command.operation.name == "usePrepaidLesson")
         #expect(a["bookingId"] as? String == "bkg_1" && a["token"] as? String == "abc")
         #expect(b["bookingId"] as? String == "bkg_1" && b["token"] == nil)
     }
@@ -173,7 +168,7 @@ struct PrepaidLessonTests {
         let offer = Self.section(of: screen, from: "if let left = PrepaidLesson.offered(left: detail.prepaidLessonsLeft)", to: "if let change = detail.changeMethod")
         let gatedByTheServerCountOnly = offer.contains("if let left = PrepaidLesson.offered(left: detail.prepaidLessonsLeft), status != \"invited\", booking.paymentStatus != \"charging\" {") && !offer.contains("credits") && !offer.contains("paidCents")
         let labelFromTheModel = offer.contains("Text(PrepaidLesson.optionLabel(left: left))") && offer.contains(".accessibilityIdentifier(\"booking.usePrepaid\")")
-        let oneCommandWithTheBookingAndToken = action.contains("session.api.run(.bookingsUsePrepaid, BookingInput(bookingId: booking.id, token: token))") && Self.count(of: "session.api.run(", in: action) == 1
+        let oneCommandWithTheBookingAndToken = action.contains("session.api.run(.usePrepaidLesson, BookingInput(bookingId: booking.id, token: token))") && Self.count(of: "session.api.run(", in: action) == 1
         let rereadsOnRefusalAndNeverResubmits = action.contains("if outcome == nil { await reload() } else { session.dataChanged() }") && Self.count(of: "usePrepaid()", in: action) == 1 && !action.contains("while ")
         let viewerGuarded = action.contains("guard captured != nil, checkoutScope(session) == captured else { return }")
         #expect(!action.isEmpty && !offer.isEmpty)
