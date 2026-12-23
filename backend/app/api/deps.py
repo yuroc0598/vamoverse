@@ -96,6 +96,10 @@ def tracks(event: str | Callable[[dict[str, Any]], str], **how: Any) -> Any:
     return Depends(remember)
 
 
+async def queues_nothing(request: Request) -> None:
+    request.state.queues_nothing = True
+
+
 Database = Annotated[Db, Depends(database)]
 Visitor = Annotated[Actor | None, Depends(visitor)]
 AccountDuringReset = Annotated[Actor, Depends(account_during_reset)]
@@ -109,3 +113,4 @@ LinkToken = Annotated[str | None, Header(alias="X-Link-Token", max_length=64, de
 SAME_PAGE = Depends(same_page)
 SAME_PAGE_IF_SENT = Depends(same_page_if_sent)
 FRESH_SPOTS = Depends(release_holds)
+QUEUES_NOTHING = Depends(queues_nothing)

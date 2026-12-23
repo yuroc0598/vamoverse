@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from pydantic_core import ErrorDetails as CoreErrorDetails
 from starlette.exceptions import HTTPException
 
-from app.api.http import error_reply, reply, request_id
+from app.api.http import INTERNAL, error_reply, reply, request_id
 from app.core.errors import AppError
 from app.core.fields import Refusal
 from app.shared.wording import ERROR_REASONS
@@ -90,7 +90,7 @@ def _finish(request: Request, response: Response) -> Response:
 
 
 async def on_failure(request: Request, error: Exception) -> Response:
-    response = error_reply(error, request_id(request), "request.failed")
+    response = error_reply(error, request_id(request), "request.failed", getattr(request.state, "failure", INTERNAL))
     if response.status_code == HTTPStatus.UNAUTHORIZED:
         response.headers["WWW-Authenticate"] = "Bearer"
     wait = (error.details or {}).get("retryAfterSeconds") if isinstance(error, AppError) else None

@@ -32,11 +32,11 @@ def test_the_website_says_who_is_visiting() -> None:
     assert is_same_origin(request)
 
 
-async def test_health_says_whether_the_website_is_connected(api: httpx.AsyncClient) -> None:
-    assert (await api.get("/api/health")).json() == {"ok": True, "throughWebsite": False}
+async def test_the_server_says_whether_the_website_is_connected(api: httpx.AsyncClient) -> None:
+    assert (await api.get("/api/health")).json() == {"ok": True}
     for secret, connected in (("between-us", True), ("another secret", False)):
-        told = await api.get("/api/health", headers={"X-Vamo-Visitor": _signed("203.0.113.9 vamoverse.app", secret)})
-        assert told.json() == {"ok": True, "throughWebsite": connected}
+        told = await api.get("/api/ready", headers={"X-Vamo-Visitor": _signed("203.0.113.9 vamoverse.app", secret)})
+        assert told.json() == {"ready": True, "throughWebsite": connected}
 
 
 def test_the_address_of_the_app_is_ours_even_when_nobody_says_who_is_visiting() -> None:

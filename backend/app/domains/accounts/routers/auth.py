@@ -5,9 +5,10 @@ from typing import Any
 from fastapi import APIRouter, Request, Response, status
 
 from app.api.caller import CallerDep
-from app.api.deps import AccountDuringReset, Database
+from app.api.deps import AccountDuringReset, Database, PageSession
 from app.api.route import ApiRoute
 from app.api.web_session import drop_web_session, is_browser, keep_web_session
+from app.core.errors import fail
 from app.domains.accounts.routers import service_call
 from app.domains.accounts.schemas import (
     CompletePasswordReset,
@@ -25,6 +26,7 @@ from app.domains.accounts.schemas import (
 )
 from app.domains.accounts.service import codes
 from app.domains.accounts.service import sign_in as sign_in_service
+from app.domains.accounts.service.chat_boundary import chat_boundary_matches
 from app.domains.accounts.service.me import session_account
 from app.domains.accounts.service.sign_out_proofs import mint_sign_out_proof, redeem_sign_out_proof
 from app.domains.accounts.types import (
@@ -40,6 +42,7 @@ from app.domains.accounts.types import (
     Started,
 )
 from app.domains.devices.service.devices import registration_of
+from app.shared.wording import ERROR_REASONS
 
 router = APIRouter(prefix="/auth", tags=["auth"], route_class=ApiRoute)
 
@@ -115,9 +118,11 @@ async def refresh_session(request: Request, response: Response, db: Database, wh
 
 
 @router.post("/sign-out", status_code=status.HTTP_204_NO_CONTENT, summary="Sign out of this device, and stop its push notifications when told how.")
-async def sign_out(request: Request, response: Response, db: Database, who: CallerDep, form: SignOut | None = None) -> None:
+async def sign_out(request: Request, response: Response, db: Database, who: CallerDep, form: SignOut | None = None, sent: PageSession = None) -> None:
+    if sent is not None and who.auth_session_key and not chat_boundary_matches(who.auth_session_key, sent):
+        raise fail.unauthorized(ERROR_REASONS["session_expired"], {"reason": "session_changed"})
     await service_call(sign_in_service.sign_out_session(db, (form.token if form else None) or who.token, form.device_token if form else None))
-    if is_browser(request):
+    if is_browser(request) and sent is None:
         drop_web_session(response)
 
 

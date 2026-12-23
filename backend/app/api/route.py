@@ -10,14 +10,15 @@ from pydantic.alias_generators import to_camel
 
 from app.api.caller import Caller
 from app.api.errors import wrong_input
-from app.api.http import reply, request_id
+from app.api.http import INTERNAL, reply, request_id
 from app.api.once import Repeated, settle_claim
 from app.api.trace import activity_trace, after_activity
 from app.api.web_session import is_browser
-from app.core import background, settings
+from app.core import background
 from app.core.activity.events import event_of
 from app.core.activity.record import record_request
 from app.core.db import db
+from app.core.errors import AppError
 from app.core.log import logger
 from app.domains.notifications.service.dispatcher import deliver_pending
 
@@ -53,6 +54,11 @@ async def _event(request: Request, response: Response) -> dict[str, Any] | None:
 
 class ApiRoute(APIRoute):
     quiet = False
+    failure: str | None = None
+
+    def _starts_delivery(self, request: Request) -> bool:
+        only_reads = request.method == "GET" or self.openapi_extra == ONLY_READS
+        return not only_reads and not getattr(request.state, "queues_nothing", False)
 
     def _record(self, request: Request, started: float, *, error: Exception | None = None, event: dict[str, Any] | None = None) -> None:
         who = getattr(request.state, "caller", None) or Caller(
@@ -60,12 +66,17 @@ class ApiRoute(APIRoute):
         )
         record_request(f"v1.{operation_name(self)}", who, (time.perf_counter() - started) * 1000, error=error, event=event)
 
-    def _undeclared(self, error: ResponseValidationError) -> Response:
-        if not settings.is_production():
-            raise error
-        wrong = [{"at": ".".join(str(part) for part in found["loc"]), "type": found["type"]} for found in error.errors()[:5]]
-        logger.error("api.answer_not_as_declared", {"operation": operation_name(self), "wrong": wrong})
-        return reply(error.body, self.status_code or 200)
+    def _undeclared(self, error: ResponseValidationError) -> Exception:
+        wrong = [f"{'.'.join(str(part) for part in found['loc'][1:])} {found['type']}" for found in error.errors()[:5]]
+        return RuntimeError(f"{operation_name(self)} did not answer as declared: {', '.join(wrong)}")
+
+    def _fail_quietly(self, request: Request) -> Response:
+        if self.failure:
+            logger.error(self.failure)
+        response = reply(getattr(request.state, "failure", INTERNAL), 500)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Request-Id"] = request_id(request)
+        return response
 
     def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
         declared = super().get_route_handler()
@@ -74,7 +85,7 @@ class ApiRoute(APIRoute):
             try:
                 return await declared(request)
             except ResponseValidationError as error:
-                return self._undeclared(error)
+                raise self._undeclared(error) from None
 
         async def run(request: Request) -> Response:
             started = time.perf_counter()
@@ -89,10 +100,12 @@ class ApiRoute(APIRoute):
                 await settle_claim(request, error=known)
                 if not self.quiet:
                     self._record(request, started, error=known)
+                elif not isinstance(known, AppError):
+                    return self._fail_quietly(request)
                 raise
             else:
                 await settle_claim(request, response=response)
-                if request.method != "GET":
+                if self._starts_delivery(request):
                     background.after("deliver", deliver_pending(db))
                 if not self.quiet:
                     self._record(request, started, event=await _event(request, response))
@@ -105,3 +118,7 @@ class ApiRoute(APIRoute):
 
 class QuietRoute(ApiRoute):
     quiet = True
+
+
+class CalendarFeedRoute(QuietRoute):
+    failure = "calendar.provider_feed_command_failed"

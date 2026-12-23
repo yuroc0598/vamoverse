@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from fastapi import APIRouter, Request, Response
 
 from app.api.http import error_reply, request_id, request_ip
-from app.api.methods import MethodsRoute
+from app.api.methods import MethodsRoute, head_passthrough
 from app.api.session import current_actor
 from app.core.db import db, maybe_one
 from app.core.errors import fail
@@ -51,6 +51,7 @@ async def get_calendar_feed(request: Request, token: str) -> Response:
 
 
 @router.get("/api/calendar/provider/{token}")
+@head_passthrough
 async def get_provider_feed(request: Request, token: str) -> Response:
     try:
         resolved = await resolve_provider_feed_request(db, token, request_ip(request))
@@ -59,6 +60,8 @@ async def get_provider_feed(request: Request, token: str) -> Response:
         if resolved["status"] == "missing":
             return Response("Not found", 404, headers={**PRIVATE_HEADERS, **PLAIN})
         headers = {**PRIVATE_HEADERS, "Content-Type": "text/calendar; charset=utf-8"}
+        if request.method == "HEAD":
+            return Response(None, 200, headers=headers)
         ics = render_feed(await feed_items(db, resolved["userId"]), "Tennis")
         response = Response(ics.encode(), 200, headers=headers)
         if not await mark_provider_feed_served(db, resolved["hash"], resolved["userId"]):

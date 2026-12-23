@@ -1,5 +1,6 @@
 import atexit
 import os
+import re
 import tempfile
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
@@ -21,6 +22,7 @@ from app.core import settings
 from app.core.unset import UNSET
 
 Row = Any
+CHANGES = re.compile(r"\b(INSERT|DELETE|MERGE)\b|(?<!FOR )(?<!KEY )\bUPDATE\b")
 
 
 class NumberLoader(Loader):
@@ -102,6 +104,11 @@ def conninfo(dsn: str) -> str:
     return urlunsplit(url._replace(query=urlencode(query)))
 
 
+class Written:
+    def __init__(self) -> None:
+        self.anything = False
+
+
 class Database(Db, Protocol):
     def tx(self) -> Any: ...
 
@@ -128,6 +135,7 @@ class PooledDatabase:
 
 _main: Database | None = None
 _scoped: ContextVar[Database | None] = ContextVar("database", default=None)
+_written: ContextVar[Written | None] = ContextVar("written", default=None)
 
 
 def use(database: Database | None) -> None:
@@ -137,6 +145,17 @@ def use(database: Database | None) -> None:
 
 def scope(database: Database | None) -> None:
     _scoped.set(database)
+
+
+def watch_writes() -> Written:
+    written = Written()
+    _written.set(written)
+    return written
+
+
+def _note_write() -> None:
+    if written := _written.get():
+        written.anything = True
 
 
 def current() -> Database:
@@ -168,6 +187,8 @@ async def opened(size: int) -> AsyncIterator[None]:
 
 class _Handle:
     async def query(self, sql: str, params: Sequence[Any] = ()) -> list[Row]:
+        if CHANGES.search(sql):
+            _note_write()
         return await current().query(sql, params)
 
 
@@ -178,6 +199,7 @@ db: Db = _Handle()
 async def tx() -> AsyncIterator[Db]:
     async with current().tx() as handle:
         yield handle
+        _note_write()
 
 
 def in_transaction(handle: Db) -> bool:

@@ -97,7 +97,8 @@ class OwnApi:
             headers["Idempotency-Key"] = key
 
         async def as_this_person(scope: Scope, receive: Receive, send: Send) -> None:
-            await self.app({**scope, "state": {"inside": self.who}}, receive, send)
+            person = Caller(actor=self.who.actor, ip=self.who.ip, client=self.who.client)
+            await self.app({**scope, "state": {"inside": person}}, receive, send)
 
         inside = httpx.ASGITransport(app=as_this_person, raise_app_exceptions=False)
         async with httpx.AsyncClient(transport=inside, base_url="http://inside") as client:

@@ -2,10 +2,8 @@ import asyncio
 from uuid import uuid4
 
 import httpx
-import pytest
 
-from app.core import db, settings
-from app.domains.coaches.service import courts
+from app.core import db
 from app.openapi import document
 from tests import world
 from tests.api.people import on_the_phone, on_the_website, refusal
@@ -42,29 +40,6 @@ async def test_nobody_knows_how_a_broken_request_ended(api: httpx.AsyncClient) -
     await api.post(COURTS, headers=coach, json={"name": "Center"})
     await db.db.query("UPDATE api_requests SET status = NULL, answer = NULL, created_at = now() - interval '1 hour' WHERE user_id = $1", [person["userId"]])
     assert refusal(await api.post(COURTS, headers=coach, json={"name": "Center"})) == (409, "conflict", "outcome_unknown")
-
-
-async def test_a_crash_is_not_repeated(api: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
-    async def crash(*_: object) -> None:
-        raise RuntimeError("the database went away")
-
-    coach = {**await on_the_phone(await world.coach()), "Idempotency-Key": "first-wish"}
-    monkeypatch.setattr(courts, "add_court", crash)
-    assert (await api.post(COURTS, headers=coach, json={"name": "Center"})).status_code == 500
-    monkeypatch.undo()
-    assert refusal(await api.post(COURTS, headers=coach, json={"name": "Center"})) == (409, "conflict", "outcome_unknown")
-
-
-async def test_an_answer_that_was_declared_wrong_still_arrives(api: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
-    async def renamed(*_: object, **__: object) -> list[dict[str, str]]:
-        return [{"title": "Center"}]
-
-    coach = await on_the_phone(await world.coach())
-    monkeypatch.setattr(courts, "list_courts", renamed)
-    assert (await api.get(COURTS, headers=coach)).status_code == 500
-    monkeypatch.setattr(settings, "is_production", lambda: True)
-    answer = await api.get(COURTS, headers=coach)
-    assert (answer.status_code, answer.json()) == (200, {"items": [{"title": "Center"}]})
 
 
 async def test_a_long_list_comes_in_pages(api: httpx.AsyncClient) -> None:

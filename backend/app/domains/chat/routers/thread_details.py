@@ -3,7 +3,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, Path, Query, Request, status
 from pydantic import BeforeValidator
 
-from app.api.deps import SAME_PAGE, CoachId, CurrentUser, Database
+from app.api.deps import QUEUES_NOTHING, SAME_PAGE, CoachId, CurrentUser, Database
 from app.api.once import ONCE
 from app.api.paging import page_request
 from app.api.route import ApiRoute
@@ -51,7 +51,9 @@ async def get_thread_details(db: Database, actor: CurrentUser, thread_id: Thread
     return await group_details(db, actor, thread_id, clock.fixture_business_now())
 
 
-@router.put("/threads/{threadId}/details", summary="Coach: save how one group chat presents its time, place, description and plan.")
+@router.put(
+    "/threads/{threadId}/details", dependencies=[QUEUES_NOTHING], summary="Coach: save how one group chat presents its time, place, description and plan."
+)
 async def update_thread_details(actor: CurrentUser, thread_id: ThreadId, edit: DetailsEdit) -> DetailsChanged:
     return await update_group_details(
         actor,
