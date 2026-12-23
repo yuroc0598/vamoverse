@@ -43,7 +43,10 @@ final class SessionStore {
         }
         self.tokens = tokens
         self.proofs = proofs
-        let refresher = TokenRefresher(tokens: tokens, baseURL: baseURL)
+        let visitor = APIClient(baseURL: baseURL, token: { nil })
+        let refresher = TokenRefresher(vault: tokens, renew: { (old: String) async throws(APIError) -> AuthSession in
+            try await visitor.run(.refreshSession, AuthRefreshInput(refreshToken: old)).session
+        })
         PhotoCache.shared.configure(token: { await refresher.current() })
         let relay = RefusalRelay()
         api = APIClient(baseURL: baseURL, token: { await refresher.current() }, refresh: { () async throws(APIError) in try await refresher.refresh() },
@@ -141,6 +144,7 @@ final class SessionStore {
             PhotoCache.shared.clear()
             clearLetIn()
         }
+        api.keepWishes(of: account.userId)
         phase = .signedIn(account)
         confirmedGeneration = generation
         syncIconBadge(generation: generation)
@@ -381,53 +385,4 @@ private final class RefusalRelay {
     weak var store: SessionStore?
     func refused(_ error: APIError) { store?.refused(error) }
     func signIn() -> Int { store?.signInGeneration ?? 0 }
-}
-
-actor TokenRefresher {
-    private let tokens: TokenStore
-    private let baseURL: URL
-    private var running: Task<Result<String?, APIError>, Never>?
-
-    init(tokens: TokenStore, baseURL: URL) {
-        self.tokens = tokens
-        self.baseURL = baseURL
-    }
-
-    func current() async -> String? {
-        guard let token = tokens.read() else { return nil }
-        guard let expiresAt = tokens.readExpiresAt(), expiresAt.timeIntervalSinceNow < 60 else { return token }
-        do throws(APIError) {
-            return try await refresh()
-        } catch {
-            return token
-        }
-    }
-
-    func refresh() async throws(APIError) -> String? {
-        let task: Task<Result<String?, APIError>, Never>
-        if let running {
-            task = running
-        } else {
-            let tokens = tokens
-            let baseURL = baseURL
-            task = Task {
-                guard let refreshToken = tokens.readRefreshToken() else { return .success(nil) }
-                let client = APIClient(baseURL: baseURL, token: { nil })
-                do throws(APIError) {
-                    let result = try await client.run(.refreshSession, AuthRefreshInput(refreshToken: refreshToken))
-                    tokens.save(result.session)
-                    return .success(result.session.token)
-                } catch where error.isUnauthorized {
-                    tokens.clear()
-                    return .success(nil)
-                } catch {
-                    return .failure(error)
-                }
-            }
-            running = task
-        }
-        let result = await task.value
-        running = nil
-        return try result.get()
-    }
 }

@@ -2,7 +2,8 @@ import Foundation
 import Security
 import VamoKit
 
-struct TokenStore: Sendable {
+struct TokenStore: SessionVault {
+    private static let changing = NSLock()
     private let service = "com.vamoverse.session"
     private let account: String
 
@@ -24,6 +25,20 @@ struct TokenStore: Sendable {
     }
 
     func save(_ token: String, refreshToken: String? = nil, expiresAt: Date? = nil) {
+        Self.changing.withLock { put(token, refreshToken: refreshToken, expiresAt: expiresAt) }
+    }
+
+    func replace(refreshToken old: String, with session: AuthSession?) -> Bool {
+        Self.changing.withLock {
+            guard readRefreshToken() == old else { return false }
+            if let session { put(session.token, refreshToken: session.refreshToken, expiresAt: session.expiresAt) } else { wipe() }
+            return true
+        }
+    }
+
+    func clear() { Self.changing.withLock { wipe() } }
+
+    private func put(_ token: String, refreshToken: String?, expiresAt: Date?) {
         write(token, account: account)
         if let refreshToken { write(refreshToken, account: refreshAccount) } else { SecItemDelete(query(refreshAccount) as CFDictionary) }
         if let expiresAt { write(String(expiresAt.timeIntervalSince1970), account: expiresAccount) } else { SecItemDelete(query(expiresAccount) as CFDictionary) }
@@ -37,7 +52,7 @@ struct TokenStore: Sendable {
 
     func readExpiresAt() -> Date? { readValue(expiresAccount).flatMap(Double.init).map(Date.init(timeIntervalSince1970:)) }
 
-    func clear() {
+    private func wipe() {
         SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service] as CFDictionary)
     }
 

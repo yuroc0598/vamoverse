@@ -37,6 +37,14 @@ final class Wishes: @unchecked Sendable {
     private let lock = NSLock()
     private var keys: [String: String] = [:]
     private var unsure: [String: APIError] = [:]
+    private var owner: String?
+
+    func belong(to person: String) {
+        lock.withLock {
+            if let owner, owner != person { keys = [:]; unsure = [:] }
+            owner = person
+        }
+    }
 
     func key(fingerprint: String, first: String?) -> String {
         lock.withLock {

@@ -82,7 +82,7 @@ extension View {
             return result
         } catch {
             session.handle(error)
-            if let resolveError { toasts.warn(resolveError(error), seconds: 6) } else { toasts.error(error) }
+            if let resolveError, !error.isSuperseded { toasts.warn(resolveError(error), seconds: 6) } else { toasts.error(error) }
             onError?(error)
             return nil
         }

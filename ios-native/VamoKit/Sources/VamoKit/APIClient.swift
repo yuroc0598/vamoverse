@@ -22,6 +22,8 @@ public final class APIClient: Sendable {
         self.signIn = signIn
     }
 
+    public func keepWishes(of person: String) { wishes.belong(to: person) }
+
     public static func makeSession(configuration: URLSessionConfiguration = .ephemeral) -> URLSession {
         configuration.httpCookieStorage = nil
         configuration.httpShouldSetCookies = false
@@ -33,22 +35,25 @@ public final class APIClient: Sendable {
     }
 
     public func run<Input, Output>(_ call: Call<Input, Output>, _ input: Input, idempotencyKey: String? = nil, headers: [String: String] = [:], stillCurrent: (@Sendable () async -> Bool)? = nil) async throws(APIError) -> Output {
+        let person = await signIn?()
         if let stillCurrent {
             guard !Task.isCancelled, await stillCurrent(), !Task.isCancelled else { throw .superseded }
         }
         do throws(APIError) {
-            return try await sendOperation(operation: call.operation, payload: try operationPayload(input, operation: call.operation), key: idempotencyKey, headers: headers, allowsRefresh: stillCurrent == nil, bound: stillCurrent)
+            return try await sendOperation(operation: call.operation, payload: try operationPayload(input, operation: call.operation), key: idempotencyKey, headers: headers, person: person, allowsRefresh: stillCurrent == nil, bound: stillCurrent)
         } catch {
-            await refused?(error)
+            if await signIn?() == person { await refused?(error) }
             throw error
         }
     }
 
     public func runOnce<Input, Output>(_ call: Call<Input, Output>, _ input: Input, idempotencyKey: String? = nil, headers: [String: String] = [:]) async throws(APIError) -> Output {
-        try await sendOperation(operation: call.operation, payload: try operationPayload(input, operation: call.operation), key: idempotencyKey, headers: headers, allowsRefresh: false)
+        let person = await signIn?()
+        return try await sendOperation(operation: call.operation, payload: try operationPayload(input, operation: call.operation), key: idempotencyKey, headers: headers, person: person, allowsRefresh: false)
     }
 
     public func allPages<Item: Decodable & Sendable, Input: Encodable & Sendable>(_ operation: Operation, _ input: Input, headers: [String: String] = [:], stillCurrent: (@Sendable () async -> Bool)? = nil) async throws(APIError) -> [Item] {
+        let person = await signIn?()
         if let stillCurrent {
             guard !Task.isCancelled, await stillCurrent(), !Task.isCancelled else { throw .superseded }
         }
@@ -58,7 +63,7 @@ public final class APIClient: Sendable {
         repeat {
             var payload = base
             if let cursor { payload["cursor"] = cursor }
-            let page: Page<Item> = try await sendOperation(operation: operation, payload: payload, key: nil, headers: headers, allowsRefresh: stillCurrent == nil, bound: stillCurrent)
+            let page: Page<Item> = try await sendOperation(operation: operation, payload: payload, key: nil, headers: headers, person: person, allowsRefresh: stillCurrent == nil, bound: stillCurrent)
             items.append(contentsOf: page.items)
             cursor = page.nextCursor
         } while cursor != nil
@@ -66,8 +71,7 @@ public final class APIClient: Sendable {
     }
 
     public func runAction<Response: Decodable & Sendable>(_ method: String, _ path: String, _ body: JSONValue?, as: Response.Type = Response.self, activity: Bool = true) async throws(APIError) -> Response {
-        let bearer = await token()
-        if bearer != nil { await ActivityLog.shared.use(token: token) }
+        let person = await signIn?()
         let data: Data?
         if let body {
             do { data = try JSONEncoder().encode(body) } catch { throw .decoding(path, error, status: 0) }
@@ -77,17 +81,18 @@ public final class APIClient: Sendable {
         let upper = method.uppercased()
         let wish = "action\n\(upper) \(path)\n\(Wishes.fingerprint(data: data ?? Data()))"
         guard upper != "GET" else {
-            return try await sendAction(method: method, path: path, data: data, bearer: bearer, outgoing: [:], activity: activity)
+            return try await sendAction(method: method, path: path, data: data, person: person, outgoing: [:], activity: activity)
         }
-        return try await once(wish, first: nil, bound: nil) { sendKey in
-            try await sendAction(method: method, path: path, data: data, bearer: bearer, outgoing: ["Idempotency-Key": sendKey], activity: activity)
+        return try await once(wish, first: nil, person: person, bound: nil) { sendKey in
+            try await sendAction(method: method, path: path, data: data, person: person, outgoing: ["Idempotency-Key": sendKey], activity: activity)
         }
     }
 
     public func runPrivate<Input, Output>(_ call: Call<Input, Output>, _ input: Input, stillCurrent: @escaping @Sendable () async -> Bool) async throws(APIError) -> Output {
+        let person = await signIn?()
         guard !Task.isCancelled, await stillCurrent(), !Task.isCancelled else { throw .superseded }
         do throws(APIError) {
-            return try await sendOperation(operation: call.operation, payload: try operationPayload(input, operation: call.operation), key: nil, headers: [:], allowsRefresh: false, activity: false, bound: stillCurrent)
+            return try await sendOperation(operation: call.operation, payload: try operationPayload(input, operation: call.operation), key: nil, headers: [:], person: person, allowsRefresh: false, activity: false, bound: stillCurrent)
         } catch {
             if error.isSuperseded { throw error }
             throw APIError(code: error.isUnauthorized ? "unauthorized" : "unavailable", message: APIError.fallbackMessage, status: error.status)
@@ -158,12 +163,26 @@ public final class APIClient: Sendable {
     }
 }
 extension APIClient {
-    private func sendAction<Response: Decodable & Sendable>(method: String, path: String, data: Data?, bearer: String?, outgoing: [String: String], activity: Bool) async throws(APIError) -> Response {
-        do {
-            return try await request(method: method, path: path, query: [], body: data, label: path, bearer: bearer, headers: outgoing, activity: activity)
-        } catch where error.isUnauthorized && bearer != nil {
-            guard let refresh, let fresh = try await refresh(), fresh != bearer else { throw error }
-            return try await request(method: method, path: path, query: [], body: data, label: path, bearer: fresh, headers: outgoing, activity: activity)
+    private func sendAction<Response: Decodable & Sendable>(method: String, path: String, data: Data?, person: Int?, outgoing: [String: String], activity: Bool) async throws(APIError) -> Response {
+        let bearer = await token()
+        if bearer != nil { await ActivityLog.shared.use(token: token) }
+        return try await send(as: person, bearer: bearer, refreshing: true) { (token: String?) async throws(APIError) -> Response in
+            try await request(method: method, path: path, query: [], body: data, label: path, bearer: token, headers: outgoing, activity: activity)
+        }
+    }
+
+    private func send<Output>(as person: Int?, bearer: String?, refreshing: Bool, _ attempt: (String?) async throws(APIError) -> Output) async throws(APIError) -> Output {
+        guard await signIn?() == person else { throw .superseded }
+        do throws(APIError) {
+            return try await attempt(bearer)
+        } catch where error.isUnauthorized {
+            guard await signIn?() == person else { throw .superseded }
+            guard refreshing, bearer != nil, let refresh else { throw error }
+            let renewed: Result<String?, APIError>
+            do throws(APIError) { renewed = .success(try await refresh()) } catch let failure { renewed = .failure(failure) }
+            guard await signIn?() == person else { throw .superseded }
+            guard let fresh = try renewed.get(), fresh != bearer else { throw error }
+            return try await attempt(fresh)
         }
     }
 
@@ -180,26 +199,25 @@ extension APIClient {
         .decoding(operation.name, NSError(domain: "VamoKit", code: 0, userInfo: [NSLocalizedDescriptionKey: text]), status: 0)
     }
 
-    private func sendOperation<Output: Decodable>(operation: Operation, payload: [String: Any], key: String?, headers: [String: String], allowsRefresh: Bool, activity: Bool = true, bound: (@Sendable () async -> Bool)? = nil) async throws(APIError) -> Output {
+    private func sendOperation<Output: Decodable>(operation: Operation, payload: [String: Any], key: String?, headers: [String: String], person: Int?, allowsRefresh: Bool, activity: Bool = true, bound: (@Sendable () async -> Bool)? = nil) async throws(APIError) -> Output {
         guard operation.idempotent else {
-            return try await requestAttempt(operation: operation, payload: payload, key: nil, headers: headers, allowsRefresh: allowsRefresh, activity: activity, bound: bound)
+            return try await requestAttempt(operation: operation, payload: payload, key: nil, headers: headers, person: person, allowsRefresh: allowsRefresh, activity: activity, bound: bound)
         }
         let given = key ?? (operation.headerFields.contains("requestId") ? payload["requestId"] as? String : nil)
         let wish = given.map { "given\n\($0)" } ?? "\(operation.name)\n\(Wishes.fingerprint(payload))"
-        return try await once(wish, first: given, bound: bound) { sendKey in
-            try await requestAttempt(operation: operation, payload: payload, key: sendKey, headers: headers, allowsRefresh: allowsRefresh, activity: activity, bound: bound)
+        return try await once(wish, first: given, person: person, bound: bound) { sendKey in
+            try await requestAttempt(operation: operation, payload: payload, key: sendKey, headers: headers, person: person, allowsRefresh: allowsRefresh, activity: activity, bound: bound)
         }
     }
 
-    private func requestAttempt<Output: Decodable>(operation: Operation, payload: [String: Any], key: String?, headers: [String: String], allowsRefresh: Bool, activity: Bool, bound: (@Sendable () async -> Bool)?) async throws(APIError) -> Output {
+    private func requestAttempt<Output: Decodable>(operation: Operation, payload: [String: Any], key: String?, headers: [String: String], person: Int?, allowsRefresh: Bool, activity: Bool, bound: (@Sendable () async -> Bool)?) async throws(APIError) -> Output {
         var attempts = 0
-        let person = await signIn?()
         while true {
             do {
                 if operation.paged {
-                    return try await requestOperation(operation: operation, payload: payload, key: key, headers: headers, allowsRefresh: allowsRefresh && bound == nil, activity: activity, bound: bound)
+                    return try await requestOperation(operation: operation, payload: payload, key: key, headers: headers, person: person, allowsRefresh: allowsRefresh && bound == nil, activity: activity, bound: bound)
                 }
-                let whole: Answer<Output> = try await requestOperation(operation: operation, payload: payload, key: key, headers: headers, allowsRefresh: allowsRefresh && bound == nil, activity: activity, bound: bound)
+                let whole: Answer<Output> = try await requestOperation(operation: operation, payload: payload, key: key, headers: headers, person: person, allowsRefresh: allowsRefresh && bound == nil, activity: activity, bound: bound)
                 return whole.value
             } catch {
                 if Task.isCancelled { throw .superseded }
@@ -215,7 +233,7 @@ extension APIClient {
         }
     }
 
-    private func requestOperation<Output: Decodable>(operation: Operation, payload: [String: Any], key: String?, headers: [String: String], allowsRefresh: Bool, activity: Bool = true, bound: (@Sendable () async -> Bool)? = nil) async throws(APIError) -> Output {
+    private func requestOperation<Output: Decodable>(operation: Operation, payload: [String: Any], key: String?, headers: [String: String], person: Int?, allowsRefresh: Bool, activity: Bool, bound: (@Sendable () async -> Bool)?) async throws(APIError) -> Output {
         var path = operation.path
         for field in operation.pathFields {
             guard let value = payload[field] else { throw operationFault(operation, "missing path field \(field)") }
@@ -253,21 +271,13 @@ extension APIClient {
             guard bearer != nil else { throw APIError(code: "unauthorized", message: "Please sign in.", status: 401) }
         }
         if bearer != nil { await ActivityLog.shared.use(token: token) }
-        if allowsRefresh {
-            do {
-                return try await request(method: operation.method.rawValue.uppercased(), path: path, query: query, body: body, label: operation.name, bearer: bearer, headers: outgoing, activity: activity)
-            } catch where error.isUnauthorized && bearer != nil {
-                guard let refresher = refresh, let fresh = try await refresher(), fresh != bearer else { throw error }
-                return try await request(method: operation.method.rawValue.uppercased(), path: path, query: query, body: body, label: operation.name, bearer: fresh, headers: outgoing, activity: activity)
-            }
-        } else {
-            return try await request(method: operation.method.rawValue.uppercased(), path: path, query: query, body: body, label: operation.name, bearer: bearer, headers: outgoing, activity: activity)
+        return try await send(as: person, bearer: bearer, refreshing: allowsRefresh) { (token: String?) async throws(APIError) -> Output in
+            try await request(method: operation.method.rawValue.uppercased(), path: path, query: query, body: body, label: operation.name, bearer: token, headers: outgoing, activity: activity)
         }
     }
 
-    private func once<Output>(_ wish: String, first: String?, bound: (@Sendable () async -> Bool)?, send: (String) async throws -> Output) async throws(APIError) -> Output {
+    private func once<Output>(_ wish: String, first: String?, person: Int?, bound: (@Sendable () async -> Bool)?, send: (String) async throws -> Output) async throws(APIError) -> Output {
         if let unsure = wishes.unsureError(fingerprint: wish) {
-            let person = await signIn?()
             let again = await askAgain?(unsure.message) ?? false
             guard await signIn?() == person, await bound?() ?? true else { throw .superseded }
             guard again else { throw unsure }

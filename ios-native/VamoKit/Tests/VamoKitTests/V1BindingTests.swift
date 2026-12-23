@@ -150,4 +150,97 @@ extension APIClientTests {
         #expect(StubProtocol.requests.map { $0.url?.path() } == ["/v1/coach/certifications/cer_1"])
         #expect(StubProtocol.requests.first?.httpMethod == "DELETE")
     }
+
+    enum Moment: CaseIterable, Sendable { case never, whileTheTokenIsRead, beforeTheRefusal, whileRefreshing }
+
+    final class SignedIn: @unchecked Sendable {
+        private let lock = NSLock()
+        private var person = 1
+        private var renewals = 0
+        var number: Int { lock.withLock { person } }
+        var renewed: Int { lock.withLock { renewals } }
+        func somebodyElse() { lock.withLock { person += 1 } }
+        func renew() { lock.withLock { renewals += 1 } }
+    }
+
+    private func phone(_ signedIn: SignedIn, switching moment: Moment) -> APIClient {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubProtocol.self]
+        return APIClient(baseURL: URL(string: "http://localhost:3100")!, session: APIClient.makeSession(configuration: configuration), token: {
+            if moment == .whileTheTokenIsRead { signedIn.somebodyElse() }
+            return "first"
+        }, refresh: { () async throws(APIError) in
+            signedIn.renew()
+            if moment == .whileRefreshing { signedIn.somebodyElse() }
+            return "second"
+        }, signIn: { signedIn.number })
+    }
+
+    private func expireTheFirstToken(_ signedIn: SignedIn, switching moment: Moment, then answer: Data) {
+        StubProtocol.reset { request in
+            if moment == .beforeTheRefusal { signedIn.somebodyElse() }
+            guard request.value(forHTTPHeaderField: "Authorization") == "Bearer second" else { return (401, Data(#"{"error":{"code":"unauthorized","message":"Please sign in."}}"#.utf8)) }
+            return (200, answer)
+        }
+    }
+
+    private func expectOnePerson(_ signedIn: SignedIn, switching moment: Moment, keys: Int, _ call: () async throws(APIError) -> Void) async {
+        var failure: APIError?
+        do throws(APIError) { try await call() } catch { failure = error }
+        #expect(failure == (moment == .never ? nil : .superseded), "\(moment)")
+        let sent = StubProtocol.requests.map { $0.value(forHTTPHeaderField: "Authorization") ?? "" }
+        #expect(sent == (moment == .never ? ["Bearer first", "Bearer second"] : moment == .whileTheTokenIsRead ? [] : ["Bearer first"]), "\(moment)")
+        #expect(signedIn.renewed == (moment == .never || moment == .whileRefreshing ? 1 : 0), "\(moment)")
+        #expect(Set(StubProtocol.requests.compactMap { $0.value(forHTTPHeaderField: "Idempotency-Key") }).count == (sent.isEmpty ? 0 : keys), "\(moment)")
+    }
+
+    @Test(arguments: Moment.allCases) func aWriteIsNeverRepeatedForSomebodyElse(moment: Moment) async {
+        let signedIn = SignedIn()
+        expireTheFirstToken(signedIn, switching: moment, then: Data(#"{"summary":"ok","message":null}"#.utf8))
+        let api = phone(signedIn, switching: moment)
+        await expectOnePerson(signedIn, switching: moment, keys: 1) { () async throws(APIError) in
+            _ = try await api.run(.cancelBooking, CancelBookingInput(bookingId: "bkg_1"))
+        }
+    }
+
+    @Test(arguments: Moment.allCases) func anActionIsNeverRepeatedForSomebodyElse(moment: Moment) async {
+        let signedIn = SignedIn()
+        expireTheFirstToken(signedIn, switching: moment, then: Data(#"{"ok":true}"#.utf8))
+        let api = phone(signedIn, switching: moment)
+        await expectOnePerson(signedIn, switching: moment, keys: 1) { () async throws(APIError) in
+            _ = try await api.runAction("POST", "/v1/bookings/bkg_1/cancel", .object(["allInSeries": .bool(false)]), as: JSONValue.self)
+        }
+    }
+
+    @Test(arguments: Moment.allCases) func aListIsNeverReadForSomebodyElse(moment: Moment) async {
+        let signedIn = SignedIn()
+        expireTheFirstToken(signedIn, switching: moment, then: Data(#"{"items":[],"nextCursor":null}"#.utf8))
+        let api = phone(signedIn, switching: moment)
+        await expectOnePerson(signedIn, switching: moment, keys: 0) { () async throws(APIError) in
+            let _: [FindPersonCard] = try await api.allPages(.listCoaches, NoInput())
+        }
+    }
+
+    @Test func aListIsNotContinuedForSomebodyElse() async throws {
+        StubProtocol.reset { _ in (200, Data(#"{"items":[],"nextCursor":"next1"}"#.utf8)) }
+        await #expect(throws: APIError.superseded) { let _: [FindPersonCard] = try await phoneWithSomebodyElseAfterTheFirstRequest().allPages(.listCoaches, NoInput()) }
+        #expect(StubProtocol.requests.count == 1)
+    }
+
+    @Test func anUnclearActionIsNeverAskedOfTheNextPerson() async throws {
+        StubProtocol.reset { _ in (500, Self.unclear) }
+        let person = Person()
+        let api = phone(person)
+        let input = CancelBookingInput(bookingId: "bkg_1")
+        api.keepWishes(of: "usr_1")
+        for asked in [0, 1] {
+            do { _ = try await api.run(.cancelBooking, input); Issue.record("expected an unclear answer") } catch { #expect(error.reason == "outcome_unknown") }
+            #expect(await person.asked == asked)
+            api.keepWishes(of: "usr_1")
+        }
+        api.keepWishes(of: "usr_2")
+        do { _ = try await api.run(.cancelBooking, input); Issue.record("expected an unclear answer") } catch { #expect(error.reason == "outcome_unknown") }
+        #expect(await person.asked == 1)
+        #expect(Set(StubProtocol.requests.compactMap { $0.value(forHTTPHeaderField: "Idempotency-Key") }).count == 3)
+    }
 }
