@@ -71,6 +71,14 @@ public struct GroupRecordPage<Item: Decodable & Sendable & Equatable & Identifia
         self.next = next
     }
 
+    private enum Keys: String, CodingKey { case items, next, nextCursor }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        items = try c.decode([Item].self, forKey: .items)
+        next = try c.decodeIfPresent(String.self, forKey: .nextCursor) ?? c.decodeIfPresent(String.self, forKey: .next)
+    }
+
     public func appending(_ page: GroupRecordPage<Item>) -> GroupRecordPage<Item> {
         var seen = Set(items.map(\.id))
         var merged = items
@@ -236,13 +244,13 @@ public struct ReadAroundInput: Encodable, Sendable {
     }
 }
 
-extension Command where Input == ThreadIdInput, Output == GroupDetails { public static var messagesGroupDetails: Self { .init("messages.groupDetails") } }
-extension Command where Input == AnnounceInput, Output == PinChange { public static var messagesAnnounce: Self { .init("messages.announce") } }
-extension Command where Input == PinInput, Output == PinChange { public static var messagesPin: Self { .init("messages.pin") } }
-extension Command where Input == UnpinInput, Output == PinChange { public static var messagesUnpin: Self { .init("messages.unpin") } }
-extension Command where Input == GroupPinsInput, Output == GroupRecordPage<PinRecord> { public static var messagesGroupPins: Self { .init("messages.groupRecords") } }
-extension Command where Input == GroupAnnouncementsInput, Output == GroupRecordPage<AnnouncementRecord> { public static var messagesGroupAnnouncements: Self { .init("messages.groupRecords") } }
-extension Command where Input == ReadAroundInput, Output == AnchoredWindow { public static var messagesReadAround: Self { .init("messages.readAround") } }
+extension Call where Input == ThreadIdInput, Output == GroupDetails { public static var getThreadDetails: Self { .init(.getThreadDetails) } }
+extension Call where Input == AnnounceInput, Output == PinChange { public static var announce: Self { .init(.announce) } }
+extension Call where Input == PinInput, Output == PinChange { public static var pinMessage: Self { .init(.pinMessage) } }
+extension Call where Input == UnpinInput, Output == PinChange { public static var unpinMessage: Self { .init(.unpinMessage) } }
+extension Call where Input == GroupPinsInput, Output == GroupRecordPage<PinRecord> { public static var listThreadRecords: Self { .init(.listThreadRecords) } }
+extension Call where Input == GroupAnnouncementsInput, Output == GroupRecordPage<AnnouncementRecord> { public static var listThreadRecords: Self { .init(.listThreadRecords) } }
+extension Call where Input == ReadAroundInput, Output == AnchoredWindow { public static var listMessagesAround: Self { .init(.listMessagesAround) } }
 
 public enum GroupAnnounceCopy {
     public static let helper = "Posts and pins the announcement in Chat."

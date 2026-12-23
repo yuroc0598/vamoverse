@@ -110,9 +110,7 @@ public enum HowIGetPaid {
     public static func showsSharedEdit(_ rows: [HowIGetPaidRow]) -> Bool { rows.contains { sharedEditMethods.contains($0.id) } }
 }
 
-extension Command where Input == NoInput, Output == GetPaid {
-    public static var payHowGet: Self { .init("payHow.get") }
-}
+extension Call where Input == NoInput, Output == GetPaid { public static var getPayMethods: Self { .init(.getPayMethods) } }
 
 public struct MethodChoice: Codable, Sendable, Equatable, Hashable, Identifiable {
     public let value: PayMethod
@@ -154,9 +152,7 @@ public struct MethodChanged: Decodable, Sendable, Equatable {
     public let message: String?
 }
 
-extension Command where Input == ChangeMethodInput, Output == MethodChanged {
-    public static var bookingsChangeMethod: Self { .init("bookings.changeMethod") }
-}
+extension Call where Input == ChangeMethodInput, Output == MethodChanged { public static var changePayMethod: Self { .init(.changePayMethod) } }
 
 public struct ToPay: Decodable, Sendable, Equatable {
     public struct Item: Decodable, Sendable, Equatable, Identifiable {
@@ -183,9 +179,7 @@ public struct ToPay: Decodable, Sendable, Equatable {
     public let items: [Item]
 }
 
-extension Command where Input == NoInput, Output == ToPay {
-    public static var paymentsToPay: Self { .init("payments.toPay") }
-}
+extension Call where Input == NoInput, Output == ToPay { public static var getToPay: Self { .init(.getToPay) } }
 
 public struct PaidFix: Decodable, Sendable, Equatable {
     public struct Target: Decodable, Sendable, Equatable {
@@ -207,10 +201,21 @@ public struct ChangePaidInput: Encodable, Sendable {
     public init(bookingId: String? = nil, registrationId: String? = nil, method: PayMethod) { self.bookingId = bookingId; self.registrationId = registrationId; self.method = method }
 }
 
+public struct BookingChangePaidInput: Encodable, Sendable {
+    public let bookingId: String
+    public let method: PayMethod
+    public init(bookingId: String, method: PayMethod) { self.bookingId = bookingId; self.method = method }
+}
+
 public struct NotPaidInput: Encodable, Sendable {
     public let bookingId: String?
     public let registrationId: String?
     public init(bookingId: String? = nil, registrationId: String? = nil) { self.bookingId = bookingId; self.registrationId = registrationId }
+}
+
+public struct BookingNotPaidInput: Encodable, Sendable {
+    public let bookingId: String
+    public init(bookingId: String) { self.bookingId = bookingId }
 }
 
 public struct ClaimAnswerInput: Encodable, Sendable {
@@ -223,23 +228,17 @@ public struct ClaimAnswered: Decodable, Sendable, Equatable {
     public let message: String
 }
 
-extension Command where Input == ClaimAnswerInput, Output == ClaimAnswered {
-    public static var moneyClaimAnswer: Self { .init("money.claimAnswer") }
-}
+extension Call where Input == ClaimAnswerInput, Output == ClaimAnswered { public static var answerPaymentCheck: Self { .init(.answerPaymentCheck) } }
 
 public struct PaidFixResult: Decodable, Sendable, Equatable {
     public let message: String?
 }
 
-extension Command where Input == ChangePaidInput, Output == PaidFixResult {
-    public static var bookingsChangePaid: Self { .init("bookings.changePaid") }
-    public static var eventsChangePaid: Self { .init("events.changePaid") }
-}
+extension Call where Input == ChangePaidInput, Output == PaidFixResult { public static var changeRegistrationPaid: Self { .init(.changeRegistrationPaid) } }
+extension Call where Input == BookingChangePaidInput, Output == PaidFixResult { public static var changeBookingPaid: Self { .init(.changeBookingPaid) } }
 
-extension Command where Input == NotPaidInput, Output == PaidFixResult {
-    public static var bookingsMarkNotPaid: Self { .init("bookings.markNotPaid") }
-    public static var eventsMarkNotPaid: Self { .init("events.markNotPaid") }
-}
+extension Call where Input == NotPaidInput, Output == PaidFixResult { public static var markRegistrationNotPaid: Self { .init(.markRegistrationNotPaid) } }
+extension Call where Input == BookingNotPaidInput, Output == PaidFixResult { public static var markBookingNotPaid: Self { .init(.markBookingNotPaid) } }
 
 public struct PayByCard: Decodable, Sendable, Equatable {
     public let amountCents: Int
@@ -357,24 +356,14 @@ public struct EventMarkSentInput: Encodable, Sendable {
     public init(registrationId: String, token: String?, method: PayMethod) { self.registrationId = registrationId; self.token = token; self.method = method }
 }
 
-extension Command where Input == PayHowUpdateInput, Output == PayHow {
-    public static var payHowUpdate: Self { .init("payHow.update") }
+extension Call where Input == PayHowUpdateInput, Output == PayHow { public static var updatePayMethods: Self { .init(.updatePayMethods) } }
+extension Call where Input == UploadQrInput, Output == PayHow { public static var setPayQr: Self { .init(.setPayQr) } }
+extension Call where Input == QrKindInput, Output == PayHow { public static var removePayQr: Self { .init(.removePayQr) } }
+extension Call where Input == EventMarkSentInput, Output == RegistrationDetail { public static var markRegistrationSent: Self { .init(.markRegistrationSent) } }
+public struct BookingRefundSentInput: Encodable, Sendable {
+    public let bookingId: String
+    public init(bookingId: String) { self.bookingId = bookingId }
 }
-extension Command where Input == UploadQrInput, Output == PayHow {
-    public static var payHowUploadQr: Self { .init("payHow.uploadQr") }
-}
-extension Command where Input == QrKindInput, Output == PayHow {
-    public static var payHowRemoveQr: Self { .init("payHow.removeQr") }
-}
-extension Command where Input == MarkSentInput, Output == BookingDetail {
-    public static var bookingsMarkSent: Self { .init("bookings.markSent") }
-}
-extension Command where Input == EventMarkSentInput, Output == RegistrationDetail {
-    public static var eventsMarkSent: Self { .init("events.markSent") }
-}
-extension Command where Input == BookingInput, Output == RefundSentResult {
-    public static var bookingsRefundSent: Self { .init("bookings.refundSent") }
-}
-extension Command where Input == RegistrationIdInput, Output == RefundSentResult {
-    public static var eventsRefundSent: Self { .init("events.refundSent") }
-}
+
+extension Call where Input == BookingRefundSentInput, Output == RefundSentResult { public static var markBookingRefundSent: Self { .init(.markBookingRefundSent) } }
+extension Call where Input == RegistrationIdInput, Output == RefundSentResult { public static var markRegistrationRefundSent: Self { .init(.markRegistrationRefundSent) } }

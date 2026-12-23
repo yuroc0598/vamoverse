@@ -81,6 +81,12 @@ jobs:
 
       - run: pip install -e "backend[dev]"
       - run: backend/check.sh
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run api:ios:check
       - run: python -m pytest -q -n auto
         working-directory: backend
         env:

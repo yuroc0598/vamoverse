@@ -20,17 +20,16 @@ public struct MoneyMessageRowInput: Encodable, Sendable, Equatable {
     }
 }
 
-extension Command where Input == MoneyMessageRowInput, Output == ThreadStarted {
-    public static var moneyMessageRow: Self { .init("money.messageRow") }
-}
+extension Call where Input == MoneyMessageRowInput, Output == ThreadStarted { public static var messageAboutMoney: Self { .init(.messageAboutMoney) } }
 
 public struct MoneyLedgerAction: Decodable, Sendable {
     public let key: String
-    public let command: String
-    public let input: [String: String]
+    public let command: String?
+    public let input: [String: String]?
     public let methods: [String]?
     public let defaultMethod: String?
     public let confirm: String?
+    public let request: TodoList.ActionRequest?
 }
 
 public struct MoneyLedgerDestination: Decodable, Sendable {
@@ -82,9 +81,7 @@ public struct MoneyLedger: Decodable, Sendable {
     }
 }
 
-extension Command where Input == MoneyLedgerInput, Output == MoneyLedger {
-    public static var moneyLedger: Self { .init("money.ledger") }
-}
+extension Call where Input == MoneyLedgerInput, Output == MoneyLedger { public static var listLedger: Self { .init(.listLedger) } }
 
 public enum MoneyLedgerSegment: String, CaseIterable, Hashable, Sendable {
     case pending, completed

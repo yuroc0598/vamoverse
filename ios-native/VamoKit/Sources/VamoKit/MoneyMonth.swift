@@ -48,13 +48,9 @@ public struct CSVExport: Decodable, Sendable, Equatable {
     public let csv: String
 }
 
-extension Command where Input == MonthInput, Output == MoneyMonth {
-    public static var moneyMonth: Self { .init("money.month") }
-}
+extension Call where Input == MonthInput, Output == MoneyMonth { public static var getMoneyMonth: Self { .init(.getMoneyMonth) } }
 
-extension Command where Input == MonthInput, Output == CSVExport {
-    public static var moneyMonthCsv: Self { .init("money.monthCsv") }
-}
+extension Call where Input == MonthInput, Output == CSVExport { public static var exportMoneyMonth: Self { .init(.exportMoneyMonth) } }
 
 extension VamoFormat {
     private static let monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]

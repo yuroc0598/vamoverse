@@ -33,6 +33,23 @@ public struct CertificationInput: Encodable, Sendable {
     public init(id: String?, name: String, level: String?, yearEarned: Int, expiresOn: String?, proofUrl: String?) {
         self.id = id; self.name = name; self.level = level; self.yearEarned = yearEarned; self.expiresOn = expiresOn; self.proofUrl = proofUrl
     }
+    enum CodingKeys: String, CodingKey {
+        case id = "certificationId"
+        case name, level, yearEarned, expiresOn, proofUrl
+    }
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        let editing = id != nil
+        func clearable<T: Encodable>(_ value: T?, _ key: CodingKeys) throws {
+            if let value { try container.encode(value, forKey: key) } else if editing { try container.encodeNil(forKey: key) }
+        }
+        try container.encodeIfPresent(id, forKey: .id)
+        try container.encode(name, forKey: .name)
+        try clearable(level, .level)
+        try container.encode(yearEarned, forKey: .yearEarned)
+        try clearable(expiresOn, .expiresOn)
+        try clearable(proofUrl, .proofUrl)
+    }
 }
 
 public struct CertificationIdInput: Encodable, Sendable {
@@ -40,17 +57,12 @@ public struct CertificationIdInput: Encodable, Sendable {
     public init(id: String) { self.id = id }
 }
 
-extension Command where Input == NoInput, Output == [Certification] {
-    public static var certificationsList: Self { .init("certifications.list") }
-}
+extension Call where Input == NoInput, Output == [Certification] { public static var listCertifications: Self { .init(.listCertifications) } }
 
-extension Command where Input == CertificationInput, Output == Certification {
-    public static var certificationsSave: Self { .init("certifications.save") }
-}
+extension Call where Input == CertificationInput, Output == Certification { public static var addCertification: Self { .init(.addCertification) } }
+extension Call where Input == CertificationInput, Output == Certification { public static var changeCertification: Self { .init(.changeCertification) } }
 
-extension Command where Input == CertificationIdInput, Output == Ignored {
-    public static var certificationsDelete: Self { .init("certifications.delete") }
-}
+extension Call where Input == CertificationIdInput, Output == Ignored { public static var removeCertification: Self { .init(.removeCertification) } }
 
 extension VamoFormat {
     public static func certificationLabel(name: String, level: String?, yearEarned: Int, expiresOn: String?) -> String {

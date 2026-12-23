@@ -14,9 +14,7 @@ public struct PlayerClientContext: Decodable, Sendable, Equatable {
     public let client: Client?
 }
 
-extension Command where Input == PlayerClientContextInput, Output == PlayerClientContext {
-    public static var playersClientContext: Self { .init("players.clientContext") }
-}
+extension Call where Input == PlayerClientContextInput, Output == PlayerClientContext { public static var getClientContext: Self { .init(.getClientContext) } }
 
 public enum PlayerClientContextRules {
     public static func mayRead(isProvider: Bool, signedIn: Bool) -> Bool { isProvider && signedIn }

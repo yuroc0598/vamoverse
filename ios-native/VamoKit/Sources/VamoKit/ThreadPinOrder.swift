@@ -50,8 +50,8 @@ public struct MoveThreadPinResult: Decodable, Sendable, Equatable {
     }
 }
 
-extension Command where Input == NoInput, Output == [ThreadPinRow] { public static var messagesThreadsPinned: Self { .init("messages.threads") } }
-extension Command where Input == MoveThreadPinInput, Output == MoveThreadPinResult { public static var messagesMoveThreadPin: Self { .init("messages.moveThreadPin") } }
+extension Call where Input == NoInput, Output == [ThreadPinRow] { public static var listThreads: Self { .init(.listThreads) } }
+extension Call where Input == MoveThreadPinInput, Output == MoveThreadPinResult { public static var moveThreadPin: Self { .init(.moveThreadPin) } }
 
 public enum PinMove: Sendable, Equatable {
     case noop

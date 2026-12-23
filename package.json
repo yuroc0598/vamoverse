@@ -28,6 +28,8 @@
     "ios:wording": "tsx scripts/check-native-wording.ts",
     "api:catalog": "tsx scripts/api-catalog.ts",
     "db:dev": "tsx scripts/dev-db.ts",
+    "api:ios": "tsx scripts/generate-ios-operations.ts",
+    "api:ios:check": "tsx scripts/generate-ios-operations.ts --check",
     "api:client": "openapi-ts && tsx scripts/once-operations.ts",
     "test:browser": "tsx scripts/e2e-web/run.ts"
   },

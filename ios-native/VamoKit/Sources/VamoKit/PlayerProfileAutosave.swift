@@ -97,7 +97,9 @@ public struct PlayerProfilePatch: Encodable, Sendable, Equatable {
     }
 }
 
-extension Command where Input == PlayerProfilePatch, Output == Player { public static var playersPatch: Self { .init("players.update") } }
+extension Call where Input == PlayerProfilePatch, Output == Player { public static var updatePlayer: Self { .init(.updatePlayer) } }
+
+extension Call where Input == PlayerProfilePatch, Output == Player { public static var patchPlayer: Self { .init(.updatePlayer) } }
 
 public struct PlayerProfileScope: Sendable, Equatable {
     public let userId: String?
@@ -175,7 +177,7 @@ public struct PlayerProfileAutosave: Equatable, Sendable {
 
     public var isIdle: Bool { inFlight == nil && queue.isEmpty }
 
-    public static func isRejection(_ error: APIError) -> Bool { error.code == "bad_request" && error.status == 400 }
+    public static func isRejection(_ error: APIError) -> Bool { error.isInvalidInput }
 
     private mutating func admits(_ current: PlayerProfileScope) -> Bool {
         if isStale { return false }

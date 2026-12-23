@@ -208,6 +208,12 @@ public enum ChatList {
     public static func usesGeneratedAvatar(_ thread: MessageThread) -> Bool { !oneToOneKinds.contains(thread.kind) || thread.photoUrl == nil }
 }
 
+public struct SearchThreadsInput: Encodable, Sendable {
+    public let q: String
+    public let cursor: String?
+    public init(q: String, cursor: String? = nil) { self.q = q; self.cursor = cursor }
+}
+
 public struct ChatSearchInput: Encodable, Sendable {
     public let q: String
     public init(q: String) { self.q = q }
@@ -258,6 +264,13 @@ public struct FoundPerson: Decodable, Sendable, Equatable, Identifiable {
 public struct ChatSearchResult: Decodable, Sendable, Equatable {
     public let threads: [MessageThread]
     public let people: [FoundPerson]
+    public let nextCursor: String?
+
+    public init(threads: [MessageThread], people: [FoundPerson], nextCursor: String? = nil) {
+        self.threads = threads
+        self.people = people
+        self.nextCursor = nextCursor
+    }
 }
 
 public struct ThreadUnreadInput: Encodable, Sendable {
@@ -334,11 +347,11 @@ extension ConnectionRequests {
     }
 }
 
-extension Command where Input == ChatSearchInput, Output == ChatSearchResult { public static var messagesSearch: Self { .init("messages.search") } }
-extension Command where Input == ThreadUnreadInput, Output == ThreadUnreadResult { public static var messagesMarkUnread: Self { .init("messages.markUnread") } }
-extension Command where Input == ThreadMuteInput, Output == ThreadMuteResult { public static var messagesMute: Self { .init("messages.mute") } }
-extension Command where Input == ThreadHideInput, Output == ThreadHideResult { public static var messagesHide: Self { .init("messages.hide") } }
-extension Command where Input == NoInput, Output == ConnectionRequests { public static var connectionsRequests: Self { .init("connections.requests") } }
+extension Call where Input == SearchThreadsInput, Output == ChatSearchResult { public static var searchThreads: Self { .init(.searchThreads) } }
+extension Call where Input == ThreadUnreadInput, Output == ThreadUnreadResult { public static var markThreadUnread: Self { .init(.markThreadUnread) } }
+extension Call where Input == ThreadMuteInput, Output == ThreadMuteResult { public static var muteThread: Self { .init(.muteThread) } }
+extension Call where Input == ThreadHideInput, Output == Ignored { public static var hideThread: Self { .init(.hideThread) } }
+extension Call where Input == NoInput, Output == ConnectionRequests { public static var listConnectionRequests: Self { .init(.listConnectionRequests) } }
 
 public struct ChatSearchGate: Sendable, Equatable {
     public private(set) var generation = 0
@@ -465,4 +478,4 @@ public enum ChatPlusItem: Sendable, Equatable {
     }
 }
 
-extension Command where Input == NoInput, Output == ChatContacts { public static var messagesContacts: Self { .init("messages.contacts") } }
+extension Call where Input == NoInput, Output == ChatContacts { public static var listChatContacts: Self { .init(.listChatContacts) } }

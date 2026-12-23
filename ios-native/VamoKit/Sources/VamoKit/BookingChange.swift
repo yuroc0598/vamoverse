@@ -27,20 +27,7 @@ public struct BookingChange: Decodable, Sendable, Equatable {
     }
 }
 
-public struct BookingChangeEnvelope: Decodable, Sendable, Equatable {
-    public let change: BookingChange
-
-    public init(change: BookingChange = BookingChange()) { self.change = change }
-
-    private enum Keys: String, CodingKey { case change }
-
-    public init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: Keys.self)
-        change = (try? c.decodeIfPresent(BookingChange.self, forKey: .change)) ?? BookingChange()
-    }
-}
-
-public struct ChangeCounts: Decodable, Sendable, Equatable {
+public struct ChangeCounts: Codable, Sendable, Equatable, Hashable {
     public let rev: String?
     public let pending: Int
     public let accepted: Int
@@ -61,19 +48,6 @@ public struct ChangeCounts: Decodable, Sendable, Equatable {
         pending = (try? c.decodeIfPresent(Int.self, forKey: .pending)) ?? 0
         accepted = (try? c.decodeIfPresent(Int.self, forKey: .accepted)) ?? 0
         declined = (try? c.decodeIfPresent(Int.self, forKey: .declined)) ?? 0
-    }
-}
-
-public struct SessionChangeEnvelope: Decodable, Sendable, Equatable {
-    public let changeCounts: ChangeCounts
-
-    public init(changeCounts: ChangeCounts = ChangeCounts()) { self.changeCounts = changeCounts }
-
-    private enum Keys: String, CodingKey { case changeCounts }
-
-    public init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: Keys.self)
-        changeCounts = (try? c.decodeIfPresent(ChangeCounts.self, forKey: .changeCounts)) ?? ChangeCounts()
     }
 }
 
@@ -134,11 +108,8 @@ public struct DeclineChangeResult: Decodable, Sendable, Equatable {
     }
 }
 
-extension Command where Input == BookingInput, Output == BookingChangeEnvelope { public static var bookingsGetChange: Self { .init("bookings.get") } }
-extension Command where Input == ChangeAnswerInput, Output == AcceptChangeResult { public static var bookingsAcceptChange: Self { .init("bookings.acceptChange") } }
-extension Command where Input == ChangeAnswerInput, Output == DeclineChangeResult { public static var bookingsDeclineChange: Self { .init("bookings.declineChange") } }
-extension Command where Input == SessionIdInput, Output == SessionChangeEnvelope { public static var sessionsGetChange: Self { .init("sessions.get") } }
-extension Command where Input == SessionIdInput, Output == [RosterChangeRow] { public static var sessionsRosterChanges: Self { .init("sessions.roster") } }
+extension Call where Input == ChangeAnswerInput, Output == AcceptChangeResult { public static var acceptLessonChange: Self { .init(.acceptLessonChange) } }
+extension Call where Input == ChangeAnswerInput, Output == DeclineChangeResult { public static var declineLessonChange: Self { .init(.declineLessonChange) } }
 
 public enum BookingChangeCopy {
     public static let accept = "Accept change"
@@ -146,6 +117,7 @@ public enum BookingChangeCopy {
     public static let declineTitle = "Decline this change?"
     public static let back = "Back"
     public static let acceptedToast = "Accepted."
+    public static let remindedToast = "Reminder sent."
     public static let responses = "Student responses"
     public static let declineMessage = "This cancels only this booking, free — the rest of the series stays as is."
 

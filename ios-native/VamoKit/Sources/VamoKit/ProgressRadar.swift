@@ -40,13 +40,9 @@ public struct PlayerProgress: Decodable, Sendable, Equatable {
     public let canSetLevel: Bool
 }
 
-extension Command where Input == ProgressInput, Output == PlayerProgress {
-    public static var progressGet: Self { .init("progress.get") }
-}
+extension Call where Input == ProgressInput, Output == PlayerProgress { public static var getProgress: Self { .init(.getProgress) } }
 
-extension Command where Input == ProgressSetLevelInput, Output == PlayerProgress {
-    public static var progressSetLevel: Self { .init("progress.setLevel") }
-}
+extension Call where Input == ProgressSetLevelInput, Output == PlayerProgress { public static var setProgressLevel: Self { .init(.setProgressLevel) } }
 
 public enum ProgressRadar {
     public static let sectionTitle = "PROGRESS"

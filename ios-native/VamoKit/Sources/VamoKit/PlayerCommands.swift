@@ -1,5 +1,17 @@
 import Foundation
 
+public struct ListMessagesInput: Encodable, Sendable {
+    public let threadId: String
+    public let cursor: String?
+    public init(threadId: String, cursor: String? = nil) { self.threadId = threadId; self.cursor = cursor }
+}
+
+public struct SetReadPositionInput: Encodable, Sendable {
+    public let threadId: String
+    public let throughMessageId: String
+    public init(threadId: String, throughMessageId: String) { self.threadId = threadId; self.throughMessageId = throughMessageId }
+}
+
 public struct SessionIdInput: Encodable, Sendable {
     public let sessionId: String
     public init(sessionId: String) { self.sessionId = sessionId }
@@ -216,7 +228,7 @@ public struct UpdatePlayerInput: Encodable, Sendable {
     }
 }
 
-extension Command where Input == SessionIdInput, Output == SessionPage { public static var sessionsView: Self { .init("sessions.view") } }
+extension Call where Input == SessionIdInput, Output == SessionPage { public static var getSession: Self { .init(.getSession) } }
 
 public struct SeriesViewInput: Encodable, Sendable {
     public let offeringId: String
@@ -250,20 +262,21 @@ public struct SeriesView: Codable, Sendable, Equatable {
     public let signedOutNote: String?
 }
 
-extension Command where Input == SeriesViewInput, Output == SeriesView { public static var seriesView: Self { .init("series.view") } }
-extension Command where Input == CreateBookingInput, Output == BookingCreated { public static var bookingsCreate: Self { .init("bookings.create") } }
-extension Command where Input == BookingsMineInput, Output == [MyBooking] { public static var bookingsMine: Self { .init("bookings.mine") } }
-extension Command where Input == SessionsOfferedInput, Output == [OfferedSession] { public static var sessionsOffered: Self { .init("sessions.offered") } }
-extension Command where Input == BookingInput, Output == BookingDetail { public static var bookingsGet: Self { .init("bookings.get") } }
-extension Command where Input == BookingInput, Output == CheckoutLink { public static var bookingsCheckout: Self { .init("bookings.checkout") } }
-extension Command where Input == BookingInput, Output == CheckoutLink { public static var bookingsPayBalance: Self { .init("bookings.payBalance") } }
-extension Command where Input == CancelBookingInput, Output == BookingCancelled { public static var bookingsCancel: Self { .init("bookings.cancel") } }
-extension Command where Input == BookingInput, Output == Ignored { public static var bookingsDeclineInvite: Self { .init("bookings.declineInvite") } }
-extension Command where Input == AcceptInviteInput, Output == InviteAccepted { public static var bookingsAcceptInvite: Self { .init("bookings.acceptInvite") } }
-extension Command where Input == FindInput, Output == [ProviderCard] { public static var findProviders: Self { .init("find.providers") } }
-extension Command where Input == FindInput, Output == [SessionView] { public static var findSessions: Self { .init("find.sessions") } }
-extension Command where Input == SlugInput, Output == PublicSchedule { public static var schedulePublic: Self { .init("schedule.public") } }
-extension Command where Input == SlugInput, Output == [CreditPackage] { public static var packagesPublic: Self { .init("packages.public") } }
+extension Call where Input == SeriesViewInput, Output == SeriesView { public static var getSeries: Self { .init(.getSeries) } }
+extension Call where Input == CreateBookingInput, Output == BookingCreated { public static var createBooking: Self { .init(.createBooking) } }
+extension Call where Input == BookingsMineInput, Output == [MyBooking] { public static var listBookings: Self { .init(.listBookings) } }
+extension Call where Input == SessionsOfferedInput, Output == [OfferedSession] { public static var listOfferedSessions: Self { .init(.listOfferedSessions) } }
+extension Call where Input == BookingInput, Output == BookingDetail { public static var getBooking: Self { .init(.getBooking) } }
+extension Call where Input == BookingInput, Output == CheckoutLink { public static var openBookingCheckout: Self { .init(.openBookingCheckout) } }
+extension Call where Input == BookingInput, Output == CheckoutLink { public static var payBookingBalance: Self { .init(.payBookingBalance) } }
+extension Call where Input == CancelBookingInput, Output == BookingCancelled { public static var cancelBooking: Self { .init(.cancelBooking) } }
+extension Call where Input == MarkSentInput, Output == BookingDetail { public static var markBookingSent: Self { .init(.markBookingSent) } }
+extension Call where Input == BookingInput, Output == Booking { public static var declineInvite: Self { .init(.declineInvite) } }
+extension Call where Input == AcceptInviteInput, Output == InviteAccepted { public static var acceptInvite: Self { .init(.acceptInvite) } }
+extension Call where Input == FindInput, Output == [ProviderCard] { public static var listCoaches: Self { .init(.listCoaches) } }
+extension Call where Input == FindInput, Output == [SessionView] { public static var listSessions: Self { .init(.listSessions) } }
+extension Call where Input == SlugInput, Output == PublicSchedule { public static var getCoachSchedule: Self { .init(.getCoachSchedule) } }
+extension Call where Input == SlugInput, Output == [CreditPackage] { public static var listCoachPackages: Self { .init(.listCoachPackages) } }
 public struct JoinInput: Encodable, Sendable {
     public let code: String
     public let playerId: String?
@@ -275,7 +288,7 @@ public struct InvitePage: Decodable, Sendable, Equatable {
     public let pending: [Invite]
 }
 
-extension Command where Input == JoinInput, Output == Ignored { public static var clientsJoin: Self { .init("clients.join") } }
+extension Call where Input == JoinInput, Output == Ignored { public static var joinCoach: Self { .init(.joinCoach) } }
 public struct TextInvitesInput: Encodable, Sendable {
     public struct Person: Encodable, Sendable {
         public let name: String?
@@ -292,8 +305,8 @@ public struct TextInvitesResult: Decodable, Sendable, Equatable {
     public let message: String
 }
 
-extension Command where Input == NoInput, Output == InvitePage { public static var invitesPage: Self { .init("invites.page") } }
-extension Command where Input == TextInvitesInput, Output == TextInvitesResult { public static var invitesText: Self { .init("invites.text") } }
+extension Call where Input == NoInput, Output == InvitePage { public static var getInvitePage: Self { .init(.getInvitePage) } }
+extension Call where Input == TextInvitesInput, Output == TextInvitesResult { public static var textInvites: Self { .init(.textInvites) } }
 public struct PackageQuoteInput: Encodable, Sendable, Equatable {
     public let packageId: String
 
@@ -348,18 +361,19 @@ public struct PackPurchaseRef: Decodable, Sendable, Equatable {
     public let id: String
 }
 
-extension Command where Input == PackageQuoteInput, Output == PackageQuote { public static var packagesQuote: Self { .init("packages.quote") } }
-extension Command where Input == PackageBuyInput, Output == PackageBuyResult { public static var packagesBuy: Self { .init("packages.buy") } }
-extension Command where Input == NoInput, Output == [PackagePurchase] { public static var creditsMine: Self { .init("credits.mine") } }
-extension Command where Input == NoInput, Output == [MyCoach] { public static var coachesMine: Self { .init("coaches.mine") } }
-extension Command where Input == NoInput, Output == [MessageThread] { public static var messagesThreads: Self { .init("messages.threads") } }
-extension Command where Input == ThreadIdInput, Output == Conversation { public static var messagesRead: Self { .init("messages.read") } }
-extension Command where Input == ThreadEventsInput, Output == ThreadEvents { public static var messagesThreadEvents: Self { .init("messages.threadEvents") } }
-extension Command where Input == ThreadEventsInput, Output == ThreadLocations { public static var messagesThreadLocations: Self { .init("messages.threadLocations") } }
-extension Command where Input == SendMessageInput, Output == ChatMessage { public static var messagesSend: Self { .init("messages.send") } }
-extension Command where Input == StartThreadInput, Output == ThreadStarted { public static var messagesStart: Self { .init("messages.start") } }
-extension Command where Input == NoInput, Output == Ignored { public static var notificationsMarkRead: Self { .init("notifications.markRead") } }
-extension Command where Input == NoInput, Output == [Player] { public static var familyList: Self { .init("family.list") } }
-extension Command where Input == AddJuniorInput, Output == Player { public static var familyAddJunior: Self { .init("family.addJunior") } }
-extension Command where Input == PlayerIdInput, Output == Ignored { public static var familyRemoveJunior: Self { .init("family.removeJunior") } }
-extension Command where Input == UpdatePlayerInput, Output == Player { public static var playersUpdate: Self { .init("players.update") } }
+extension Call where Input == PackageQuoteInput, Output == PackageQuote { public static var quotePackage: Self { .init(.quotePackage) } }
+extension Call where Input == PackageBuyInput, Output == PackageBuyResult { public static var buyPackage: Self { .init(.buyPackage) } }
+extension Call where Input == NoInput, Output == [PackagePurchase] { public static var listCredits: Self { .init(.listCredits) } }
+extension Call where Input == NoInput, Output == [MyCoach] { public static var listMyCoaches: Self { .init(.listMyCoaches) } }
+extension Call where Input == NoInput, Output == [MessageThread] { public static var listThreads: Self { .init(.listThreads) } }
+extension Call where Input == ListMessagesInput, Output == Conversation { public static var listMessages: Self { .init(.listMessages) } }
+extension Call where Input == SetReadPositionInput, Output == Ignored { public static var setReadPosition: Self { .init(.setReadPosition) } }
+extension Call where Input == ThreadEventsInput, Output == ThreadEvents { public static var getThreadEvents: Self { .init(.getThreadEvents) } }
+extension Call where Input == ThreadEventsInput, Output == ThreadLocations { public static var listThreadLocations: Self { .init(.listThreadLocations) } }
+extension Call where Input == SendMessageInput, Output == ChatMessage { public static var sendMessage: Self { .init(.sendMessage) } }
+extension Call where Input == StartThreadInput, Output == ThreadStarted { public static var startThread: Self { .init(.startThread) } }
+extension Call where Input == NoInput, Output == Ignored { public static var markNotificationsRead: Self { .init(.markNotificationsRead) } }
+extension Call where Input == NoInput, Output == [Player] { public static var listPlayers: Self { .init(.listPlayers) } }
+extension Call where Input == AddJuniorInput, Output == Player { public static var addJunior: Self { .init(.addJunior) } }
+extension Call where Input == PlayerIdInput, Output == Ignored { public static var removeJunior: Self { .init(.removeJunior) } }
+extension Call where Input == UpdatePlayerInput, Output == Player { public static var updatePlayer: Self { .init(.updatePlayer) } }

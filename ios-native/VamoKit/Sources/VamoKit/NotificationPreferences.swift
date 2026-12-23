@@ -73,13 +73,9 @@ public struct NotificationPreferencesPatch: Encodable, Sendable, Equatable {
     }
 }
 
-extension Command where Input == NoInput, Output == NotificationPreferences {
-    public static var notificationsPreferences: Self { .init("notifications.preferences") }
-}
+extension Call where Input == NoInput, Output == NotificationPreferences { public static var getNotificationPreferences: Self { .init(.getNotificationPreferences) } }
 
-extension Command where Input == NotificationPreferencesPatch, Output == NotificationPreferences {
-    public static var notificationsSetPreferences: Self { .init("notifications.setPreferences") }
-}
+extension Call where Input == NotificationPreferencesPatch, Output == NotificationPreferences { public static var updateNotificationPreferences: Self { .init(.updateNotificationPreferences) } }
 
 public enum NotificationActivity: Int, CaseIterable, Sendable {
     case messages, groupUpdates, bookings, payments, invites

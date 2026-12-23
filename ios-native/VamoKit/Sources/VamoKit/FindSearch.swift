@@ -310,8 +310,8 @@ public struct FindSearchResult: Decodable, Sendable, Equatable {
     public var hasNoSessions: Bool { sessions.isEmpty }
 }
 
-extension Command where Input == FindSearchInput, Output == FindSearchResult {
-    public static var findSearch: Self { .init("find.search") }
+extension Call where Input == FindSearchInput, Output == FindSearchResult {
+    public static var search: Self { .init(.search) }
 }
 
 public enum FindCardText {

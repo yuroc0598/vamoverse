@@ -150,12 +150,12 @@ public struct AdultGroupMembers: Decodable, Sendable, Equatable {
     public var memberCount: Int { members.count }
 }
 
-extension Command where Input == NoInput, Output == AdultGroupPeople { public static var messagesNewGroupPeople: Self { .init("messages.newGroupPeople") } }
-extension Command where Input == NewGroupInput, Output == NewGroupResult { public static var messagesNewGroup: Self { .init("messages.newGroup") } }
-extension Command where Input == AddGroupMembersInput, Output == AddGroupMembersResult { public static var messagesAddGroupMembers: Self { .init("messages.addGroupMembers") } }
-extension Command where Input == RemoveGroupMemberInput, Output == RemoveGroupMemberResult { public static var messagesRemoveGroupMember: Self { .init("messages.removeGroupMember") } }
-extension Command where Input == RenameGroupInput, Output == RenameGroupResult { public static var messagesRenameGroup: Self { .init("messages.renameGroup") } }
-extension Command where Input == ThreadIdInput, Output == AdultGroupMembers { public static var messagesAdultGroupMembers: Self { .init("messages.members") } }
+extension Call where Input == NoInput, Output == AdultGroupPeople { public static var listChatGroupPeople: Self { .init(.listChatGroupPeople) } }
+extension Call where Input == NewGroupInput, Output == NewGroupResult { public static var createChatGroup: Self { .init(.createChatGroup) } }
+extension Call where Input == AddGroupMembersInput, Output == AddGroupMembersResult { public static var addThreadMembers: Self { .init(.addThreadMembers) } }
+extension Call where Input == RemoveGroupMemberInput, Output == RemoveGroupMemberResult { public static var removeThreadMember: Self { .init(.removeThreadMember) } }
+extension Call where Input == RenameGroupInput, Output == RenameGroupResult { public static var renameThread: Self { .init(.renameThread) } }
+extension Call where Input == ThreadIdInput, Output == AdultGroupMembers { public static var listThreadMembers: Self { .init(.listThreadMembers) } }
 
 public enum AdultGroupFailure: Error, Sendable, Equatable {
     case unavailable

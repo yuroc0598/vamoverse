@@ -277,7 +277,7 @@ public struct AvailabilityInput: Encodable, Sendable, Equatable {
     }
 }
 
-extension Command where Input == AvailabilityInput, Output == AvailabilityRead { public static var availabilityDays: Self { .init("availability.days") } }
+extension Call where Input == AvailabilityInput, Output == AvailabilityRead { public static var listAvailability: Self { .init(.listAvailability) } }
 
 struct WireInstantField: Decodable, Sendable {
     let instant: StrictInstant

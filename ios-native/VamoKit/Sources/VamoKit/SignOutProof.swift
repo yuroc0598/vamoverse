@@ -25,8 +25,8 @@ public struct SignOutWithProofInput: Encodable, Sendable, Equatable {
     public init(proof: String) { self.proof = proof }
 }
 
-extension Command where Input == AuthSignOutProofInput, Output == SignOutProofReply { public static var authSignOutProof: Self { .init("auth.signOutProof") } }
-extension Command where Input == SignOutWithProofInput, Output == Ignored { public static var authSignOutWithProof: Self { .init("auth.signOutWithProof") } }
+extension Call where Input == AuthSignOutProofInput, Output == SignOutProofReply { public static var getSignOutProof: Self { .init(.getSignOutProof) } }
+extension Call where Input == SignOutWithProofInput, Output == Ignored { public static var signOutWithProof: Self { .init(.signOutWithProof) } }
 
 public struct SignOutGrant: Codable, Sendable, Equatable {
     public let proof: String

@@ -68,6 +68,7 @@ public struct RosterEntry: Decodable, Sendable, Equatable, Identifiable {
     public let lastRemindedAt: Date?
     public let remindedText: String?
     public let canRemind: Bool?
+    public let change: String?
     public let actions: RosterActions?
     public let paymentText: String?
     public let markPaidConfirm: String?
@@ -118,6 +119,7 @@ extension RosterEntry {
         self.lastRemindedAt = row.lastRemindedAt
         self.remindedText = row.remindedText
         self.canRemind = nil
+        self.change = nil
         self.actions = RosterActions(admit: row.actions.admit, markPaid: row.actions.markPaid, waive: row.actions.waive, remind: row.actions.remind, remove: row.actions.remove, approve: false, decline: false, attendance: row.actions.attendance, refundSent: row.actions.refundSent)
         self.paymentText = row.paymentText
         self.markPaidConfirm = row.markPaidConfirm
@@ -486,6 +488,20 @@ public struct MyPayments: Decodable, Sendable, Equatable {
     public let card: Card?
 }
 
+public struct PaymentsQuery: Encodable, Sendable {
+    public let cursor: String?
+    public init(cursor: String? = nil) { self.cursor = cursor }
+}
+
+public struct PaymentsPage: Decodable, Sendable {
+    public let card: MyPayments.Card?
+    public let receipts: [MyPayments.Receipt]?
+    public let payments: [PaymentRecord]
+    public let nextCursor: String?
+}
+
+extension Call where Input == PaymentsQuery, Output == PaymentsPage { public static var listPayments: Self { .init(.listPayments) } }
+
 public struct PlanInfo: Decodable, Sendable, Equatable {
     public struct Plan: Decodable, Sendable, Equatable {
         public let label: String
@@ -732,6 +748,4 @@ public struct Reminded: Decodable, Sendable, Equatable {
     public let nextAllowedAt: Date
 }
 
-extension Command where Input == RemindInput, Output == Reminded {
-    public static var moneyRemind: Self { .init("money.remind") }
-}
+extension Call where Input == RemindInput, Output == Reminded { public static var remindToPay: Self { .init(.remindToPay) } }

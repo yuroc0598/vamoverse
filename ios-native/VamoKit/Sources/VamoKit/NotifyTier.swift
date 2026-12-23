@@ -62,7 +62,7 @@ public struct NotifyInput: Encodable, Sendable {
     }
 }
 
-extension Command where Input == NotifyInput, Output == NotifySetting { public static var messagesNotify: Self { .init("messages.notify") } }
+extension Call where Input == NotifyInput, Output == NotifySetting { public static var updateThreadNotifications: Self { .init(.updateThreadNotifications) } }
 
 public struct NotifyState: Sendable, Equatable {
     public struct Token: Sendable, Equatable {

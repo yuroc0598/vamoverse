@@ -168,8 +168,15 @@ public struct EventDetail: Codable, Sendable, Equatable {
 }
 
 public struct HostingList: Codable, Sendable, Equatable {
-    public let events: [EventCard]
+    public let items: [EventCard]
     public let invites: [EventCard]
+    public let nextCursor: String?
+
+    public init(items: [EventCard], invites: [EventCard], nextCursor: String? = nil) {
+        self.items = items
+        self.invites = invites
+        self.nextCursor = nextCursor
+    }
 }
 
 public struct EventDaySlot: Codable, Sendable, Equatable, Identifiable, Hashable {
@@ -323,7 +330,8 @@ public struct EventIdInput: Encodable, Sendable {
 public struct HostingInput: Encodable, Sendable {
     public let scope: String
     public let kind: String?
-    public init(scope: String = "upcoming", kind: String? = nil) { self.scope = scope; self.kind = kind }
+    public let cursor: String?
+    public init(scope: String = "upcoming", kind: String? = nil, cursor: String? = nil) { self.scope = scope; self.kind = kind; self.cursor = cursor }
 }
 
 public struct FindEventsInput: Encodable, Sendable {
@@ -540,7 +548,7 @@ public struct EventCancelled: Decodable, Sendable, Equatable {
     public let summary: String
 }
 
-extension Command where Input == NoInput, Output == EventNewDefaults { public static var eventsNewDefaults: Self { .init("events.newDefaults") } }
+extension Call where Input == NoInput, Output == EventNewDefaults { public static var getEventDefaults: Self { .init(.getEventDefaults) } }
 public struct UpdatePreview: Decodable, Sendable, Equatable {
     public let names: [String]
     public let text: String?
@@ -550,34 +558,28 @@ public struct AdmitResult: Decodable, Sendable, Equatable {
     public let message: String
 }
 
-extension Command where Input == EventInput, Output == UpdatePreview { public static var eventsUpdatePreview: Self { .init("events.updatePreview") } }
-extension Command where Input == RegistrationIdInput, Output == AdmitResult { public static var eventsAdmit: Self { .init("events.admit") } }
-extension Command where Input == EventInput, Output == EventDetail {
-    public static var eventsCreate: Self { .init("events.create") }
-    public static var eventsUpdate: Self { .init("events.update") }
-}
-extension Command where Input == EventIdInput, Output == EventDetail {
-    public static var eventsGet: Self { .init("events.get") }
-    public static var eventsPublish: Self { .init("events.publish") }
-}
-extension Command where Input == EventIdInput, Output == Ignored {
-    public static var eventsDelete: Self { .init("events.delete") }
-    public static var eventsLeave: Self { .init("events.leave") }
-}
-extension Command where Input == EventIdInput, Output == EventPublic { public static var eventsView: Self { .init("events.view") } }
-extension Command where Input == HostingInput, Output == HostingList { public static var eventsHosting: Self { .init("events.hosting") } }
-extension Command where Input == SessionsListInput, Output == [EventDaySlot] { public static var eventsSchedule: Self { .init("events.schedule") } }
-extension Command where Input == FindEventsInput, Output == [EventCard] { public static var findEvents: Self { .init("find.events") } }
-extension Command where Input == InviteHostInput, Output == EventHostView { public static var eventsInviteHost: Self { .init("events.inviteHost") } }
-extension Command where Input == RespondHostInput, Output == Ignored { public static var eventsRespondHost: Self { .init("events.respondHost") } }
-extension Command where Input == RemoveHostInput, Output == Ignored { public static var eventsRemoveHost: Self { .init("events.removeHost") } }
-extension Command where Input == AllowHostInput, Output == Ignored { public static var eventsAllowHost: Self { .init("events.allowHost") } }
-extension Command where Input == DenyHostInput, Output == Ignored { public static var eventsDenyHost: Self { .init("events.denyHost") } }
-extension Command where Input == SetWaiverInput, Output == Ignored { public static var eventsSetWaiver: Self { .init("events.setWaiver") } }
-extension Command where Input == EventDayInput, Output == EventCancelled { public static var eventsCancelDay: Self { .init("events.cancelDay") } }
-extension Command where Input == CancelEventInput, Output == EventCancelled { public static var eventsCancel: Self { .init("events.cancel") } }
-extension Command where Input == EventDayInput, Output == EventCancelled { public static var eventsCancelDayPreview: Self { .init("events.cancelDayPreview") } }
-extension Command where Input == EventIdInput, Output == EventCancelled { public static var eventsCancelPreview: Self { .init("events.cancelPreview") } }
+extension Call where Input == EventInput, Output == UpdatePreview { public static var previewEventUpdate: Self { .init(.previewEventUpdate) } }
+extension Call where Input == RegistrationIdInput, Output == AdmitResult { public static var admitRegistration: Self { .init(.admitRegistration) } }
+extension Call where Input == EventInput, Output == EventDetail { public static var createEvent: Self { .init(.createEvent) } }
+extension Call where Input == EventInput, Output == EventDetail { public static var updateEvent: Self { .init(.updateEvent) } }
+extension Call where Input == EventIdInput, Output == EventDetail { public static var getHostedEvent: Self { .init(.getHostedEvent) } }
+extension Call where Input == EventIdInput, Output == EventDetail { public static var publishEvent: Self { .init(.publishEvent) } }
+extension Call where Input == EventIdInput, Output == Ignored { public static var leaveEvent: Self { .init(.leaveEvent) } }
+extension Call where Input == EventIdInput, Output == Ignored { public static var deleteEvent: Self { .init(.deleteEvent) } }
+extension Call where Input == EventIdInput, Output == EventPublic { public static var getEvent: Self { .init(.getEvent) } }
+extension Call where Input == HostingInput, Output == HostingList { public static var listHostedEvents: Self { .init(.listHostedEvents) } }
+extension Call where Input == SessionsListInput, Output == [EventDaySlot] { public static var listEventDays: Self { .init(.listEventDays) } }
+extension Call where Input == FindEventsInput, Output == [EventCard] { public static var listEvents: Self { .init(.listEvents) } }
+extension Call where Input == InviteHostInput, Output == EventHostView { public static var inviteHost: Self { .init(.inviteHost) } }
+extension Call where Input == RespondHostInput, Output == Ignored { public static var answerHostInvite: Self { .init(.answerHostInvite) } }
+extension Call where Input == RemoveHostInput, Output == Ignored { public static var removeHost: Self { .init(.removeHost) } }
+extension Call where Input == AllowHostInput, Output == Ignored { public static var allowHost: Self { .init(.allowHost) } }
+extension Call where Input == DenyHostInput, Output == Ignored { public static var denyHost: Self { .init(.denyHost) } }
+extension Call where Input == SetWaiverInput, Output == Ignored { public static var setWaiver: Self { .init(.setWaiver) } }
+extension Call where Input == EventDayInput, Output == EventCancelled { public static var cancelEventDay: Self { .init(.cancelEventDay) } }
+extension Call where Input == CancelEventInput, Output == EventCancelled { public static var cancelEvent: Self { .init(.cancelEvent) } }
+extension Call where Input == EventDayInput, Output == EventCancelled { public static var previewCancelEventDay: Self { .init(.previewCancelEventDay) } }
+extension Call where Input == EventIdInput, Output == EventCancelled { public static var previewCancelEvent: Self { .init(.previewCancelEvent) } }
 
 extension VamoFormat {
     private static let shortMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -682,7 +684,7 @@ public struct EventQuote: Decodable, Sendable, Equatable {
     }
 }
 
-extension Command where Input == EventsQuoteInput, Output == EventQuote { public static var eventsQuote: Self { .init("events.quote") } }
+extension Call where Input == EventsQuoteInput, Output == EventQuote { public static var quoteEvent: Self { .init(.quoteEvent) } }
 
 public struct RegistrationDetail: Decodable, Sendable, Equatable {
     public struct CancelTerms: Decodable, Sendable, Equatable {
@@ -911,13 +913,11 @@ public struct RegistrationMoneyResult: Decodable, Sendable, Equatable {
     public let message: String?
 }
 
-extension Command where Input == RegisterInput, Output == Registered { public static var eventsRegister: Self { .init("events.register") } }
-extension Command where Input == RegistrationInput, Output == RegistrationDetail { public static var eventsRegistration: Self { .init("events.registration") } }
-extension Command where Input == RegistrationInput, Output == CheckoutLink {
-    public static var eventsCheckout: Self { .init("events.checkout") }
-    public static var eventsPayBalance: Self { .init("events.payBalance") }
-}
-extension Command where Input == RegistrationInput, Output == RegistrationCancelled { public static var eventsCancelRegistration: Self { .init("events.cancelRegistration") } }
+extension Call where Input == RegisterInput, Output == Registered { public static var registerForEvent: Self { .init(.registerForEvent) } }
+extension Call where Input == RegistrationInput, Output == RegistrationDetail { public static var getRegistration: Self { .init(.getRegistration) } }
+extension Call where Input == RegistrationInput, Output == CheckoutLink { public static var payRegistrationBalance: Self { .init(.payRegistrationBalance) } }
+extension Call where Input == RegistrationInput, Output == CheckoutLink { public static var openRegistrationCheckout: Self { .init(.openRegistrationCheckout) } }
+extension Call where Input == RegistrationInput, Output == RegistrationCancelled { public static var cancelRegistration: Self { .init(.cancelRegistration) } }
 
 public struct SignupDayCancelInput: Encodable, Sendable, Equatable {
     public let registrationId: String
@@ -959,22 +959,18 @@ public struct SignupDayCancel: Decodable, Sendable, Equatable {
     }
 }
 
-extension Command where Input == SignupDayCancelInput, Output == SignupDayCancel {
-    public static var eventsCancelSignupDayPreview: Self { .init("events.cancelSignupDayPreview") }
-    public static var eventsCancelSignupDay: Self { .init("events.cancelSignupDay") }
-}
-extension Command where Input == MineInput, Output == [MyRegistration] { public static var eventsMine: Self { .init("events.mine") } }
-extension Command where Input == RegistrationsInput, Output == [RegistrationRow] { public static var eventsRegistrations: Self { .init("events.registrations") } }
-extension Command where Input == EventIdInput, Output == CSVExport { public static var eventsRegistrationsCsv: Self { .init("events.registrationsCsv") } }
-extension Command where Input == AttendanceDayInput, Output == EventAttendance { public static var eventsAttendance: Self { .init("events.attendance") } }
-extension Command where Input == MarkAttendanceInput, Output == Ignored { public static var eventsMarkAttendance: Self { .init("events.markAttendance") } }
-extension Command where Input == RegistrationIdInput, Output == MoveTargets { public static var eventsMoveTargets: Self { .init("events.moveTargets") } }
-extension Command where Input == MoveRegistrationInput, Output == MoveResult { public static var eventsMoveRegistration: Self { .init("events.moveRegistration") } }
-extension Command where Input == RemoveRegistrationInput, Output == RegistrationMoneyResult { public static var eventsRemoveRegistration: Self { .init("events.removeRegistration") } }
-extension Command where Input == RegistrationIdInput, Output == Ignored {
-    public static var eventsWaive: Self { .init("events.waive") }
-    public static var eventsWithdraw: Self { .init("events.withdraw") }
-}
+extension Call where Input == SignupDayCancelInput, Output == SignupDayCancel { public static var cancelRegistrationDay: Self { .init(.cancelRegistrationDay) } }
+extension Call where Input == SignupDayCancelInput, Output == SignupDayCancel { public static var previewCancelRegistrationDay: Self { .init(.previewCancelRegistrationDay) } }
+extension Call where Input == MineInput, Output == [MyRegistration] { public static var listRegistrations: Self { .init(.listRegistrations) } }
+extension Call where Input == RegistrationsInput, Output == [RegistrationRow] { public static var listEventRegistrations: Self { .init(.listEventRegistrations) } }
+extension Call where Input == EventIdInput, Output == CSVExport { public static var exportEventRegistrations: Self { .init(.exportEventRegistrations) } }
+extension Call where Input == AttendanceDayInput, Output == EventAttendance { public static var getEventAttendance: Self { .init(.getEventAttendance) } }
+extension Call where Input == MarkAttendanceInput, Output == Ignored { public static var setEventAttendance: Self { .init(.setEventAttendance) } }
+extension Call where Input == RegistrationIdInput, Output == MoveTargets { public static var listRegistrationMoveTargets: Self { .init(.listRegistrationMoveTargets) } }
+extension Call where Input == MoveRegistrationInput, Output == MoveResult { public static var moveRegistration: Self { .init(.moveRegistration) } }
+extension Call where Input == RemoveRegistrationInput, Output == RegistrationMoneyResult { public static var removeRegistration: Self { .init(.removeRegistration) } }
+extension Call where Input == RegistrationIdInput, Output == Ignored { public static var withdrawRegistration: Self { .init(.withdrawRegistration) } }
+extension Call where Input == RegistrationIdInput, Output == Ignored { public static var waiveRegistrationFee: Self { .init(.waiveRegistrationFee) } }
 
 extension EventPublic: Identifiable { public var id: String { event.id } }
 
@@ -985,10 +981,8 @@ public struct CalendarFeed: Decodable, Sendable, Equatable {
     public let createdAt: Date
 }
 
-extension Command where Input == NoInput, Output == CalendarFeed {
-    public static var calendarFeed: Self { .init("calendar.feed") }
-    public static var calendarResetFeed: Self { .init("calendar.resetFeed") }
-}
+extension Call where Input == NoInput, Output == CalendarFeed { public static var resetCalendarFeed: Self { .init(.resetCalendarFeed) } }
+extension Call where Input == NoInput, Output == CalendarFeed { public static var createCalendarFeed: Self { .init(.createCalendarFeed) } }
 
 public struct DivisionView: Codable, Sendable, Equatable, Hashable {
     public let format: String
@@ -1135,11 +1129,11 @@ public struct PairInput: Encodable, Sendable {
     public init(registrationId: String, partnerRegistrationId: String) { self.registrationId = registrationId; self.partnerRegistrationId = partnerRegistrationId }
 }
 
-extension Command where Input == DrawInput, Output == DrawView { public static var drawsView: Self { .init("draws.view") } }
-extension Command where Input == GenerateDrawInput, Output == DrawView { public static var drawsGenerate: Self { .init("draws.generate") } }
-extension Command where Input == OptionIdInput, Output == DrawView { public static var drawsPublish: Self { .init("draws.publish") } }
-extension Command where Input == ScheduleMatchInput, Output == Ignored { public static var matchesSchedule: Self { .init("matches.schedule") } }
-extension Command where Input == MatchResultInput, Output == DrawView { public static var matchesResult: Self { .init("matches.result") } }
-extension Command where Input == MatchIdInput, Output == DrawView { public static var matchesClearResult: Self { .init("matches.clearResult") } }
-extension Command where Input == PairInput, Output == Ignored { public static var eventsPair: Self { .init("events.pair") } }
-extension Command where Input == RegistrationIdInput, Output == Ignored { public static var eventsUnpair: Self { .init("events.unpair") } }
+extension Call where Input == DrawInput, Output == DrawView { public static var getDraw: Self { .init(.getDraw) } }
+extension Call where Input == GenerateDrawInput, Output == DrawView { public static var makeDraw: Self { .init(.makeDraw) } }
+extension Call where Input == OptionIdInput, Output == DrawView { public static var publishDraw: Self { .init(.publishDraw) } }
+extension Call where Input == ScheduleMatchInput, Output == Ignored { public static var scheduleMatch: Self { .init(.scheduleMatch) } }
+extension Call where Input == MatchResultInput, Output == DrawView { public static var setMatchResult: Self { .init(.setMatchResult) } }
+extension Call where Input == MatchIdInput, Output == DrawView { public static var clearMatchResult: Self { .init(.clearMatchResult) } }
+extension Call where Input == PairInput, Output == Ignored { public static var pairRegistration: Self { .init(.pairRegistration) } }
+extension Call where Input == RegistrationIdInput, Output == Ignored { public static var unpairRegistration: Self { .init(.unpairRegistration) } }

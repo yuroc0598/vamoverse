@@ -174,9 +174,7 @@ public struct CalendarListResult: Decodable, Sendable, Equatable {
     public let nextDate: String?
 }
 
-extension Command where Input == CalendarListInput, Output == CalendarListResult {
-    public static var calendarList: Self { .init("calendar.list") }
-}
+extension Call where Input == CalendarListInput, Output == CalendarListResult { public static var getCalendar: Self { .init(.getCalendar) } }
 
 public struct CalendarAgendaScope: Sendable, Equatable {
     public static let all = "all"

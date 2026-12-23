@@ -89,8 +89,8 @@ public struct OpenSearchHitInput: Encodable, Sendable {
     }
 }
 
-extension Command where Input == ChatThreadSearchInput, Output == ChatSearchPage { public static var messagesSearchThread: Self { .init("messages.searchThread") } }
-extension Command where Input == OpenSearchHitInput, Output == AnchoredWindow { public static var messagesOpenSearchHit: Self { .init("messages.openSearchHit") } }
+extension Call where Input == ChatThreadSearchInput, Output == ChatSearchPage { public static var searchMessages: Self { .init(.searchMessages) } }
+extension Call where Input == OpenSearchHitInput, Output == AnchoredWindow { public static var openSearchHit: Self { .init(.openSearchHit) } }
 
 public enum ChatSearchCopy {
     public static let menu = "Search"

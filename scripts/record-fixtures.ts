@@ -35,7 +35,7 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
     if (token) headers.authorization = `Bearer ${token}`
     const res = await fetch(`${BASE_URL}/api/commands/${name}`, { method: 'POST', headers, body: JSON.stringify(input) })
     const body = JSON.parse(await res.text()) as Response['body']
-    writeFileSync(join(OUT, `${name}.${who}${suffix}.json`), `${JSON.stringify(body, null, 2)}\n`)
+    writeFileSync(join(OUT, `${name}.${who}${suffix}.json`), `${JSON.stringify(body.error ? body : body.data, null, 2)}\n`)
     written++
     if (body.error && !suffix.startsWith('.error')) log(`  ! ${name} as ${who}: ${res.status} ${body.error.message}`)
     return { status: res.status, body }

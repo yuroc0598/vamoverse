@@ -93,9 +93,9 @@ public struct RestoreThreadDateResult: Decodable, Sendable, Equatable {
     }
 }
 
-extension Command where Input == ThreadIdInput, Output == ThreadDatesResult { public static var messagesThreadDates: Self { .init("messages.threadDates") } }
-extension Command where Input == ThreadDateInput, Output == HideThreadDateResult { public static var messagesHideThreadDate: Self { .init("messages.hideThreadDate") } }
-extension Command where Input == ThreadDateInput, Output == RestoreThreadDateResult { public static var messagesRestoreThreadDate: Self { .init("messages.restoreThreadDate") } }
+extension Call where Input == ThreadIdInput, Output == ThreadDatesResult { public static var listThreadDates: Self { .init(.listThreadDates) } }
+extension Call where Input == ThreadDateInput, Output == Ignored { public static var hideThreadDate: Self { .init(.hideThreadDate) } }
+extension Call where Input == ThreadDateInput, Output == RestoreThreadDateResult { public static var restoreThreadDate: Self { .init(.restoreThreadDate) } }
 
 public enum ThreadDateCopy {
     public static let allDates = "All dates"

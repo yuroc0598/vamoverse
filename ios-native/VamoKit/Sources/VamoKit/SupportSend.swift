@@ -12,9 +12,7 @@ public struct SupportSent: Decodable, Sendable, Equatable {
     public let id: String
 }
 
-extension Command where Input == SupportSendInput, Output == SupportSent {
-    public static var supportSend: Self { .init("support.send") }
-}
+extension Call where Input == SupportSendInput, Output == SupportSent { public static var sendSupportMessage: Self { .init(.sendSupportMessage) } }
 
 public enum ContactUsCopy {
     public static let rowTitle = "Contact us"

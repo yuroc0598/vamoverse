@@ -32,12 +32,12 @@ public struct ConnectionReported: Decodable, Sendable, Equatable {
     public let blocked: Bool
 }
 
-extension Command where Input == ConnectionRequestInput, Output == ConnectionAccepted { public static var connectionsAccept: Self { .init("connections.accept") } }
-extension Command where Input == ConnectionSendInput, Output == ConnectionSent { public static var connectionsRequest: Self { .init("connections.request") } }
-extension Command where Input == ConnectionRequestInput, Output == ConnectionDeclined { public static var connectionsDecline: Self { .init("connections.decline") } }
-extension Command where Input == ConnectionRequestInput, Output == ConnectionBlocked { public static var connectionsBlock: Self { .init("connections.block") } }
-extension Command where Input == ConnectionReportInput, Output == ConnectionReported { public static var connectionsReport: Self { .init("connections.report") } }
-extension Command where Input == ConnectionRequestInput, Output == ConnectionHidden { public static var connectionsHideInvitation: Self { .init("connections.hideInvitation") } }
+extension Call where Input == ConnectionRequestInput, Output == ConnectionAccepted { public static var acceptConnection: Self { .init(.acceptConnection) } }
+extension Call where Input == ConnectionSendInput, Output == ConnectionSent { public static var requestConnection: Self { .init(.requestConnection) } }
+extension Call where Input == ConnectionRequestInput, Output == Ignored { public static var declineConnection: Self { .init(.declineConnection) } }
+extension Call where Input == ConnectionRequestInput, Output == ConnectionBlocked { public static var blockConnection: Self { .init(.blockConnection) } }
+extension Call where Input == ConnectionReportInput, Output == ConnectionReported { public static var reportConnection: Self { .init(.reportConnection) } }
+extension Call where Input == ConnectionRequestInput, Output == Ignored { public static var hideConnectionRequest: Self { .init(.hideConnectionRequest) } }
 
 public enum RequestsList {
     public static func incomingCount(_ requests: ConnectionRequests?) -> Int { requests?.incoming.count ?? 0 }

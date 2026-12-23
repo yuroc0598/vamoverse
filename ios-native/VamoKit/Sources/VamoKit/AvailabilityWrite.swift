@@ -191,10 +191,10 @@ public struct AvailabilityWriteResult: Decodable, Sendable {
     public func days(timezone: String) -> [AvailabilityDayState] { outcomes.map { AvailabilityValidator.state(for: $0, timezone: timezone) } }
 }
 
-extension Command where Input == AvailabilityAddInput, Output == AvailabilityWriteResult { public static var availabilityAdd: Self { .init("availability.add") } }
-extension Command where Input == AvailabilityEditInput, Output == AvailabilityWriteResult { public static var availabilityEdit: Self { .init("availability.edit") } }
-extension Command where Input == AvailabilityRemoveInput, Output == AvailabilityWriteResult { public static var availabilityRemove: Self { .init("availability.remove") } }
-extension Command where Input == AvailabilityBlockInput, Output == AvailabilityWriteResult { public static var availabilityBlock: Self { .init("availability.block") } }
+extension Call where Input == AvailabilityAddInput, Output == AvailabilityWriteResult { public static var addAvailability: Self { .init(.addAvailability) } }
+extension Call where Input == AvailabilityEditInput, Output == AvailabilityWriteResult { public static var editAvailability: Self { .init(.editAvailability) } }
+extension Call where Input == AvailabilityRemoveInput, Output == AvailabilityWriteResult { public static var removeAvailability: Self { .init(.removeAvailability) } }
+extension Call where Input == AvailabilityBlockInput, Output == AvailabilityWriteResult { public static var blockTime: Self { .init(.blockTime) } }
 
 public struct CalendarRefusal: Sendable {
     public enum Field: String, Sendable, Equatable { case start, end, court, recurrence, until, none }

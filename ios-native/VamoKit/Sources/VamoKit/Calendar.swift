@@ -16,9 +16,7 @@ public struct CoachTodo: Decodable, Sendable, Equatable {
     public let rows: [Row]
 }
 
-extension Command where Input == NoInput, Output == CoachTodo? {
-    public static var coachTodo: Self { .init("coach.todo") }
-}
+extension Call where Input == NoInput, Output == CoachTodo? { public static var getCoachTodo: Self { .init(.getCoachTodo) } }
 
 public struct CoachNav: Decodable, Sendable, Equatable {
     public struct Tab: Decodable, Sendable, Equatable, Hashable {
@@ -184,7 +182,7 @@ public struct OfferingsTabInput: Encodable, Sendable {
     public init(kind: String, schedule: String) { self.kind = kind; self.schedule = schedule }
 }
 
-extension Command where Input == NoInput, Output == CoachNav { public static var coachNav: Self { .init("coach.nav") } }
-extension Command where Input == DateRangeInput, Output == CalendarDays { public static var calendarDays: Self { .init("calendar.days") } }
-extension Command where Input == CalendarWeeksInput, Output == CalendarWeeks { public static var calendarWeeks: Self { .init("calendar.weeks") } }
-extension Command where Input == OfferingsTabInput, Output == OfferingsTab { public static var offeringsTab: Self { .init("offerings.tab") } }
+extension Call where Input == NoInput, Output == CoachNav { public static var getCoachNav: Self { .init(.getCoachNav) } }
+extension Call where Input == DateRangeInput, Output == CalendarDays { public static var getCoachDays: Self { .init(.getCoachDays) } }
+extension Call where Input == CalendarWeeksInput, Output == CalendarWeeks { public static var getCoachWeeks: Self { .init(.getCoachWeeks) } }
+extension Call where Input == OfferingsTabInput, Output == OfferingsTab { public static var getOfferingsOverview: Self { .init(.getOfferingsOverview) } }

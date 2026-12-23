@@ -17,6 +17,4 @@ public enum PrepaidLesson {
     }
 }
 
-extension Command where Input == BookingInput, Output == BookingDetail {
-    public static var bookingsUsePrepaid: Self { .init("bookings.usePrepaid") }
-}
+extension Call where Input == BookingInput, Output == BookingDetail { public static var usePrepaidLesson: Self { .init(.usePrepaidLesson) } }

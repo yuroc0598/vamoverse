@@ -155,8 +155,8 @@ public enum ConnectorKnownGrants {
     }
 }
 
-extension Command where Input == NoInput, Output == ConnectorGrantList { public static var connectList: Self { .init("connect.list") } }
-extension Command where Input == NoInput, Output == ConnectorClientList { public static var connectClients: Self { .init("connect.clients") } }
-extension Command where Input == ConnectorScopesInput, Output == Ignored { public static var connectUpdateScopes: Self { .init("connect.updateScopes") } }
-extension Command where Input == ConnectAllowInput, Output == ConnectAllowResult { public static var connectAllow: Self { .init("connect.allow") } }
-extension Command where Input == ConnectorRevokeInput, Output == ConnectorRevoked { public static var connectRevoke: Self { .init("connect.revoke") } }
+extension Call where Input == NoInput, Output == ConnectorGrantList { public static var listAgents: Self { .init(.listAgents) } }
+extension Call where Input == NoInput, Output == ConnectorClientList { public static var listAvailableAgents: Self { .init(.listAvailableAgents) } }
+extension Call where Input == ConnectorScopesInput, Output == Ignored { public static var updateAgent: Self { .init(.updateAgent) } }
+extension Call where Input == ConnectAllowInput, Output == ConnectAllowResult { public static var allowAgent: Self { .init(.allowAgent) } }
+extension Call where Input == ConnectorRevokeInput, Output == ConnectorRevoked { public static var disconnectAgent: Self { .init(.disconnectAgent) } }
