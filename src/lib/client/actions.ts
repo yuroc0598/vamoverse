@@ -6,13 +6,14 @@ import { ApiError, call, connect, type Answer, type Operation, type Wish } from 
 import type { ActionRequest } from '@/api/types.gen'
 import { activityHeaders, newId, track } from './activity'
 import { choose } from './choose'
-import { sendOnce } from './wishes'
+import { keepingKeys, sendOnce } from './wishes'
 
 const browser = connect(process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '') ?? '')
+const keeping = keepingKeys(browser)
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : 'Something went wrong.')
 
-const headersFor = (key: string) => ({ ...activityHeaders(newId()), 'Idempotency-Key': key })
+const headersFor = (key?: string) => ({ ...activityHeaders(newId()), ...(key && { 'Idempotency-Key': key }) })
 
 async function reported<T>(answer: Promise<T>): Promise<T> {
   try {
@@ -24,12 +25,11 @@ async function reported<T>(answer: Promise<T>): Promise<T> {
 }
 
 export function send<F extends Operation>(operation: F, wish: Wish<F>, key?: string): Promise<Answer<F>> {
-  const ask = (given: string) => reported(call(operation, wish, browser, headersFor(given)))
-  return key ? ask(key) : sendOnce(operation, wish, ask)
+  return reported(call(operation, wish, keeping, headersFor(key)))
 }
 
 export function sendRequest({ method, path, body }: ActionRequest): Promise<unknown> {
-  return sendOnce(`${method} ${path}`, body, (key) => reported(browser.request({ method, url: path, body, headers: { 'Content-Type': 'application/json', ...headersFor(key) }, responseStyle: 'data' })))
+  return sendOnce([method, path, body], (key) => reported(browser.request({ method, url: path, body, headers: { 'Content-Type': 'application/json', ...headersFor(key) }, responseStyle: 'data' })))
 }
 
 export interface QuietRefusal {

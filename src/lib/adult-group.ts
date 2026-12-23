@@ -12,6 +12,7 @@ export interface AddGroupResult { memberCount: number }
 
 export type AdultGroupOutcome = 'refused' | 'selection_gone' | 'unavailable' | 'busy_rollback' | 'uncertain' | 'closed'
 
+const OPEN_REASONS = new Set(['still_running', 'outcome_unknown', 'key_reused'])
 const BUSY_REASONS = new Set(['adult_groups_busy', 'deletion_busy'])
 
 export function classifyAdultGroupError(error: unknown): AdultGroupOutcome {
@@ -20,7 +21,7 @@ export function classifyAdultGroupError(error: unknown): AdultGroupOutcome {
   if (status === 503) return reason !== undefined && BUSY_REASONS.has(reason) ? 'busy_rollback' : 'uncertain'
   if (status === 403 && reason === 'adult_groups_unavailable') return 'unavailable'
   if (status === 404) return 'selection_gone'
-  if (status === 409 && (reason === 'still_running' || reason === 'outcome_unknown')) return 'uncertain'
+  if (status === 409 && OPEN_REASONS.has(reason ?? '')) return 'uncertain'
   if (status === 409) return reason === 'request_closed' ? 'closed' : 'refused'
   if (status >= 400 && status < 500) return 'refused'
   return 'uncertain'
