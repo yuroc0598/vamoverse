@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { clampPinIndex, nextPinIndex, pinCounter, pinIdByMessage, pinnable, type PinItem } from '@/lib/group-pins'
 
-const pin = (id: string, messageId: string | null): PinItem => ({ id, kind: 'message', label: 'Pinned message', text: id, sentAt: '2026-12-04T07:00:00.000Z', author: { label: 'Alex', photoUrl: null, coach: true, shownAs: 'real' }, jump: messageId ? { messageId } : null })
+const pin = (id: string, messageId: string | null): PinItem => ({ id, kind: 'message', label: 'Pinned message', text: id, sentAt: new Date('2026-12-04T07:00:00.000Z'), author: { label: 'Alex', photoUrl: null, coach: true, shownAs: 'real' }, jump: messageId ? { messageId } : null })
 
 describe('group pin helpers', () => {
   it('maps a message to its pin and ignores pins without a source message', () => {

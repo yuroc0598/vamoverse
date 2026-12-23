@@ -164,7 +164,7 @@ describe('Sign out confirms once and runs the existing sign-out work', () => {
     expect(source).toContain("router.replace('/login'); router.refresh()")
     expect(source.indexOf('await deps.pick(')).toBeLessThan(source.indexOf('await deps.post()'))
     const helper = readFileSync('src/lib/client/sign-out.ts', 'utf8')
-    expect(helper).toContain("fetch(apiUrl('/api/auth/signout'), { method: 'POST' })")
+    expect(helper).toContain('await send(signOut, {})')
   })
 
   it('a false post toasts, does not leave, and the next tap can retry', async () => {

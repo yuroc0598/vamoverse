@@ -3,9 +3,9 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { CalendarContent } from '@/components/calendar-list/calendar-content'
 import { heldChip, holdChip, scopeOf, type CalendarScope } from '@/lib/calendar-scope'
-import type { calendarList, ListItem } from '@/server/modules/calendar/list'
+import type { CalendarList, ListItem } from '@/api/types.gen'
 
-type CalendarListRead = Awaited<ReturnType<typeof calendarList>>
+type CalendarListRead = CalendarList
 
 const MIA = 'ply_mia_hidden'
 const LEO = 'ply_leo_hidden'
@@ -13,7 +13,7 @@ let n = 0
 const item = (title: string, key: string, label: string, color: number): ListItem => ({
   id: `i${++n}`, kind: 'lesson', startsAt: new Date('2026-12-06T22:00:00Z'), endsAt: new Date('2026-12-06T23:00:00Z'), timezone: 'America/New_York', zoneNote: null, date: '2026-12-06',
   timeText: '5:00 – 6:00 PM', title, place: null, who: null, whose: { key, label, color }, pay: null, payTag: null, photoUrl: null, notPaid: null, status: null, alerts: [], clash: null, path: `/b/${n}`,
-  link: { sessionId: null, eventId: null, dayId: null, bookingId: `b${n}`, registrationId: null },
+  link: { sessionId: null, eventId: null, dayId: null, bookingId: `b${n}`, registrationId: null }, invitees: [], isInvite: false,
 }) as ListItem
 
 const family = (): CalendarListRead => ({ today: '2026-12-04', chips: [{ key: 'all', label: 'All', color: null }, { key: 'me', label: 'I play', color: 1 }, { key: MIA, label: 'Mia', color: 2 }, { key: LEO, label: 'Leo', color: 3 }], empty: null, nextDate: null,

@@ -2,15 +2,19 @@
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { useCommand } from '@/lib/client/api'
+import { useAction } from '@/lib/client/actions'
+import { markEveryoneCame, markEveryoneCameToEvent } from '@/api/sdk.gen'
 import { TODO_LIST_COPY } from '@/lib/format'
 
 export function AllCameButton({ target }: { target: { sessionId: string } | { eventId: string; dayId: string } }) {
   const router = useRouter()
-  const mark = useCommand('attendance.everyoneCame')
+  const markSession = useAction(markEveryoneCame)
+  const markDay = useAction(markEveryoneCameToEvent)
   return (
-    <Button size="sm" disabled={mark.pending} onClick={async () => {
-      const result = await mark.run(target)
+    <Button size="sm" disabled={markSession.pending || markDay.pending} onClick={async () => {
+      const result = 'sessionId' in target
+        ? await markSession.run({ path: { sessionId: target.sessionId }, body: {} })
+        : await markDay.run({ path: { eventId: target.eventId, dayId: target.dayId }, body: {} })
       if (!result) return
       toast.success(result.message)
       router.refresh()

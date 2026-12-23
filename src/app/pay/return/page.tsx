@@ -2,8 +2,8 @@ import { redirect } from 'next/navigation'
 import { CenteredPage } from '@/components/brand'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { RETURN_COPY } from '@/lib/format'
-import { currentActor } from '@/server/auth/session'
-import { appLinkFor, safeReturnPath } from '@/server/return-url'
+import { currentActor } from '@/web/session'
+import { appLinkFor, safeReturnPath } from '@/web/links'
 import { OpenApp } from './open-app'
 
 export const metadata = { title: 'Vamoverse' }

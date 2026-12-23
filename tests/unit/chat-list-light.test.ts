@@ -15,7 +15,7 @@ const thread = (over: Record<string, unknown> = {}) => ({
 })
 const requests = { incoming: [], outgoing: [] }
 const html = (threads: unknown[], view: 'chat' | 'requests' = 'chat', req: unknown = requests) =>
-  renderToStaticMarkup(createElement(ChatList, { threads: threads as never, requests: req as never, timeZone: 'America/Los_Angeles', view }))
+  renderToStaticMarkup(createElement(ChatList, { threads: threads as never, requests: req as never, timeZone: 'America/Los_Angeles', view, chatBoundary: null }))
 
 describe('Chat list: r4 light rows', () => {
   it('rows are flat 74px links with a 48px rounded-square thumbnail, no chevron, one-line title and preview', () => {
@@ -161,7 +161,7 @@ describe('Chat list: r4 light rows', () => {
   })
 
   it('the pin slot puts the BE1 To do entry first in the sheet, above every thread row, and is absent when not passed', () => {
-    const withPin = renderToStaticMarkup(createElement(ChatList, { threads: [thread()] as never, requests: requests as never, timeZone: 'America/Los_Angeles', view: 'chat', pin: createElement('a', { id: 'todo-pin', href: '/messages/todo' }, 'To do') }))
+    const withPin = renderToStaticMarkup(createElement(ChatList, { threads: [thread()] as never, requests: requests as never, timeZone: 'America/Los_Angeles', view: 'chat', pin: createElement('a', { id: 'todo-pin', href: '/messages/todo' }, 'To do'), chatBoundary: null }))
     const at = (needle: string) => withPin.indexOf(needle)
     expect(at('id="todo-pin"')).toBeGreaterThan(-1)
     expect(at('id="todo-pin"')).toBeLessThan(at('href="/messages/cnv_1"'))

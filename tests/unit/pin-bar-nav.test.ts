@@ -6,7 +6,7 @@ import { PinsProvider } from '@/components/chat/pins-context'
 import type { PinItem } from '@/lib/group-pins'
 
 const pin = (id: string, text: string): PinItem => ({
-  id, kind: 'message', label: 'Pinned', text, sentAt: '2026-12-14T18:00:00Z',
+  id, kind: 'message', label: 'Pinned', text, sentAt: new Date('2026-12-14T18:00:00Z'),
   author: { label: 'Alex Rivera', photoUrl: null, coach: true, shownAs: 'real' },
   jump: { messageId: `m-${id}` },
 })

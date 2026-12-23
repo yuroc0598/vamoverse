@@ -34,11 +34,7 @@ describe('Money action emphasis is Money-only and matches Web', () => {
   it('iOS and Web call the same four action keys primary and nothing else', () => {
     expect(swiftKeys.sort()).toEqual(['checkout', 'gotIt', 'iRefunded', 'pay'])
     const known = ['pay', 'iPaid', 'gotIt', 'iRefunded', 'remind', 'checkout', 'letGo', 'changeMethod', 'changePaid', 'markNotPaid']
-    const commands: Record<string, string> = {
-      pay: 'orders.payByCard', iPaid: 'orders.markSent', gotIt: 'orders.markPaid', iRefunded: 'bookings.refundSent', remind: 'money.remind',
-      checkout: 'bookings.checkout', letGo: 'checkout.letGo', changeMethod: 'bookings.changeMethod', changePaid: 'bookings.changePaid', markNotPaid: 'bookings.markNotPaid',
-    }
-    for (const key of known) expect(ledgerActionIsPrimary({ key, command: commands[key], input: {} })).toBe(swiftKeys.includes(key))
+    for (const key of known) expect(ledgerActionIsPrimary({ key, request: { method: 'POST', path: '/v1/x', body: {} } })).toBe(swiftKeys.includes(key))
   })
 
   it('the shared row action defaults to quiet and only the Money row opts in', () => {

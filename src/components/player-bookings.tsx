@@ -5,14 +5,19 @@ import { SessionRow } from '@/components/session-row'
 import { BOOKING_STATUS_LABELS } from '@/lib/format'
 import { formatDateTime } from '@/lib/time'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
-import { runAs } from '@/server/commands/run'
-import type { Actor } from '@/server/modules/users/accounts'
-import { bookingPath } from '@/server/modules/bookings/links'
-import { registrationPath } from '@/server/modules/events/links'
+import { ask, everything } from '@/web/ask'
+import { listBookings, listCredits, listMyCoaches, listRegistrations } from '@/api/sdk.gen'
+import { bookingPath } from '@/web/links'
+import { registrationPath } from '@/web/links'
 
-export async function PlayerBookings({ actor, compact = false, extrasOnly = false }: { actor: Actor; compact?: boolean; extrasOnly?: boolean }) {
-  const run = runAs(actor)
-  const [bookings, credits, coaches, signUps, timeZone] = await Promise.all([run('bookings.mine', {}), run('credits.mine', {}), run('coaches.mine', {}), run('events.mine', {}), viewerTimeZone()])
+export async function PlayerBookings({ actor, compact = false, extrasOnly = false }: { actor: { displayName: string }; compact?: boolean; extrasOnly?: boolean }) {
+  const [bookings, credits, coaches, signUps, timeZone] = await Promise.all([
+    everything(listBookings, {}),
+    ask(listCredits).then((answer) => answer.items),
+    ask(listMyCoaches).then((answer) => answer.items),
+    everything(listRegistrations, {}),
+    viewerTimeZone(),
+  ])
   const activeCredits = credits.filter((c) => c.status === 'active' && c.creditsUsed < c.creditsTotal)
   if (compact && !bookings.length && !signUps.length) return null
   return (

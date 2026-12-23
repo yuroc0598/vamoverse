@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CommandError } from '@/lib/client/api'
+import { ApiError } from '@/lib/api'
 import { GROUP_REPORT_COPY as C } from '@/lib/format'
 import { GROUP_REPORT_REASONS as SERVER_REASONS } from '@/server/modules/messaging/reports'
 import {
@@ -21,7 +21,7 @@ import {
   type GroupReportState,
 } from '@/lib/group-report'
 
-const fail = (code: string, status: number, reason?: string) => new CommandError('x', code, status, reason ? { reason } : undefined)
+const fail = (code: string, status: number, reason?: string) => new ApiError('x', status, code, reason ? { reason } : undefined)
 
 const run = (actions: GroupReportAction[], from: GroupReportState = initialGroupReportState) => actions.reduce(groupReportReducer, from)
 
@@ -71,10 +71,11 @@ describe('classifying a failed report', () => {
 })
 
 describe('recognizing a saved report', () => {
-  it('needs reported true and a boolean alreadyReported', () => {
+  it('needs reported true and a boolean alreadyReported, and the empty 204 answer counts as saved', () => {
+    expect(groupReportSaved(undefined)).toBe(true)
     expect(groupReportSaved({ reported: true, alreadyReported: false })).toBe(true)
     expect(groupReportSaved({ reported: true, alreadyReported: true })).toBe(true)
-    for (const body of [undefined, null, 'ok', 1, {}, { reported: true }, { reported: false, alreadyReported: false }, { reported: 'true', alreadyReported: false }, { reported: true, alreadyReported: 'no' }, { data: { reported: true, alreadyReported: false } }, []]) {
+    for (const body of [null, 'ok', 1, {}, { reported: true }, { reported: false, alreadyReported: false }, { reported: 'true', alreadyReported: false }, { reported: true, alreadyReported: 'no' }, { data: { reported: true, alreadyReported: false } }, []]) {
       expect(groupReportSaved(body)).toBe(false)
     }
   })
@@ -107,7 +108,7 @@ describe('submitting through an isolated fake transport', () => {
       [async () => { throw fail('internal', 500) }, 'unknown'],
       [async () => { throw fail('unavailable', 503) }, 'unknown'],
       [async () => { throw new TypeError('Failed to fetch') }, 'unknown'],
-      [async () => undefined, 'unknown'],
+      [async () => undefined, 'saved'],
       [async () => ({ ok: true }), 'unknown'],
     ]
     for (const [outcome, want] of table) {

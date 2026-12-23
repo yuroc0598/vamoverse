@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import { BackLink } from '@/components/back-to-me'
 import { HELP_COPY as C, SETTINGS_PAGE_COPY } from '@/lib/format'
-import { requireOnboarded } from '@/server/auth/guards'
+import { requireOnboarded } from '@/web/guards'
 
 export default async function HelpPage() {
   await requireOnboarded()

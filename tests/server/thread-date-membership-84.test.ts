@@ -13,7 +13,7 @@ describe('CTO #36: per-date links + previews require per-date membership', () =>
   it('shows link + preview only for the dates viewer belongs to', async () => {
     const coach = await makeProvider('Alex Rivera', { coaching: true })
     await verifySafety(coach)
-    const { offering, sessionIds } = await makeSeries(coach, { title: 'JD', audience: 'all', capacity: 4, methods: ['cash'], priceCents: 9000, startDate: inDays(2), repeatWeekdays: [2, 4] })
+    const { sessionIds } = await makeSeries(coach, { title: 'JD', audience: 'all', capacity: 4, methods: ['cash'], priceCents: 9000, startDate: inDays(2), repeatWeekdays: [2, 4] })
     const [sidA, sidB] = sessionIds
     const dave = await makeUser('Dave Kim')
     const maya = await makeUser('Maya Chen')

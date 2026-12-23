@@ -3,7 +3,7 @@ import { MapPin } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { KIND_LABELS, levelLabel, priceLabel, seatsLabel, SERIES_GAP_COPY } from '@/lib/format'
 import { formatDayHeading, formatSessionRange } from '@/lib/time'
-import type { SessionView } from '@/server/modules/schedule/sessions'
+import type { SessionView } from '@/api/types.gen'
 
 export function SessionRow({ session, href, showPrice = true, aside, priceText = null, flat = false }: {
   session: SessionView; href: string; showPrice?: boolean; aside?: React.ReactNode; priceText?: string | null; flat?: boolean

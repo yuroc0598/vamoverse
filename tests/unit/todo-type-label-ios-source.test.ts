@@ -28,7 +28,7 @@ describe('To-do cards match the final mock card, both clients (Build 87 #2)', ()
     expect(summary).toContain('.accessibilityIdentifier("todo.time.\\(item.id)")')
     expect(summary).toContain('Text(item.secondLine)')
     expect(summary).not.toContain('Text("·")')
-    expect(web).toContain('<time dateTime={item.at} className="ml-auto whitespace-nowrap">')
+    expect(web).toContain('<time dateTime={item.at.toISOString()} className="ml-auto whitespace-nowrap">')
   })
 
   it('centers readable actions at min 44pt', () => {

@@ -13,7 +13,7 @@ const thread = (over: Record<string, unknown> = {}) => ({
 })
 const requests = { incoming: [], outgoing: [] }
 const html = (threads: unknown[]) =>
-  renderToStaticMarkup(createElement(ChatList, { threads: threads as never, requests: requests as never, timeZone: 'America/Los_Angeles', view: 'chat' }))
+  renderToStaticMarkup(createElement(ChatList, { threads: threads as never, requests: requests as never, timeZone: 'America/Los_Angeles', view: 'chat', chatBoundary: null }))
 
 describe('pinned-chat reorder handles (build 83 reorder)', () => {
   it('pinned rows carry a reorder handle; plain rows do not', () => {

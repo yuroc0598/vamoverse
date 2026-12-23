@@ -5,31 +5,29 @@ import { Button } from '@/components/ui/button'
 import { CheckboxField, ChoiceGroup, MoneyField, SelectField, TextAreaField, TextField } from '@/components/ui/field'
 import { AgeRangeField } from '@/components/age-range-field'
 import { AGE_RANGE_MAX, AGE_RANGE_MIN, audienceForAgeRange } from '@/lib/age-range'
-import { CommandError, call, callConfirmingOverlap } from '@/lib/client/api'
-import type { CommandInput } from '@/server/commands/registry'
+import { ApiError, type Wish } from '@/lib/api'
+import { send, sendWithQuestions } from '@/lib/client/actions'
+import { createOffering, moveOffering, previewMoveOffering, updateOffering } from '@/api/sdk.gen'
 import { toast } from 'sonner'
 import { JUNIOR_TIERS, KIND_LABELS, SELECTABLE_KINDS, presentedKind, OFFERING_COPY, OFFERING_SLOTS_LABEL, TIERS, TIER_LABELS, WEEKDAY_LABELS, type OfferingKind, type Tier, LESSON_FOR_COPY, COACH_LESSON_COPY } from '@/lib/format'
 import type { OfferingCardTiming as CardTiming, PayMethod } from '@/lib/pay-methods'
-import type { PayHow } from '@/server/modules/payments/payhow'
+import type { CoachOffering, CoachSettings, Court, PayHow } from '@/api/types.gen'
 import { PayMethodsField } from '@/components/pay-methods-field'
 import { CourtChipPicker } from '@/components/court-chip-picker'
 import { StickyActions } from '@/components/sticky-actions'
 import { weekdayOf } from '@/lib/time'
 import { cn } from '@/lib/utils'
-import type { Court } from '@/server/modules/providers/courts'
-import type { ProviderSettings } from '@/server/modules/providers/profile'
-import type { Offering } from '@/server/modules/schedule/offerings'
 
 type Repeat = 'once' | 'weekly' | 'slots'
 
 const DEFAULT_CAPACITY: Record<OfferingKind, number> = { private: 1, semi_private: 2, group: 8, hitting: 1 }
 
-function defaultPrice(kind: OfferingKind, s: ProviderSettings): number | null {
+function defaultPrice(kind: OfferingKind, s: CoachSettings): number | null {
   return { private: s.ratePrivateCents, semi_private: s.rateSemiPrivateCents, group: s.rateGroupCents, hitting: s.rateHittingCents }[kind]
 }
 
 export function OfferingForm({ settings, courts, offering, today, start, initialKind: wanted, students = [], initialPlayerId = '' }: {
-  settings: ProviderSettings & { payHow: PayHow; weeklyCardText?: string }; courts: Court[]; offering?: Offering; today: string; start?: { date: string; time: string }; initialKind?: OfferingKind; students?: { id: string; name: string }[]; initialPlayerId?: string
+  settings: CoachSettings & { payHow: PayHow; weeklyCardText?: string }; courts: Court[]; offering?: CoachOffering; today: string; start?: { date: string; time: string }; initialKind?: OfferingKind; students?: { id: string; name: string }[]; initialPlayerId?: string
 }) {
   const router = useRouter()
   const kinds: OfferingKind[] = [...SELECTABLE_KINDS].filter((k) => (k === 'hitting' ? settings.offersHitting : settings.offersCoaching))
@@ -72,11 +70,11 @@ export function OfferingForm({ settings, courts, offering, today, start, initial
   const studentName = canPickFor && form.playerId ? students.find((x) => x.id === form.playerId)?.name ?? null : null
   const audience = audienceForAgeRange(form.ageMin, form.ageMax, offering?.audience ?? 'adults')
   const [publishing, setPublishing] = useState(false)
-  const [moving, setMoving] = useState<{ text: string; input: CommandInput<'offerings.move'>; form: typeof form } | null>(null)
-  const createConfirmingOverlap = async (input: CommandInput<'offerings.create'>) => {
+  const [moving, setMoving] = useState<{ text: string; input: Wish<typeof moveOffering>; form: typeof form } | null>(null)
+  const createConfirmingOverlap = async (input: Wish<typeof createOffering> & { body: object }) => {
     setPublishing(true)
     try {
-      const result = await callConfirmingOverlap('offerings.create', input)
+      const result = await sendWithQuestions(createOffering, input)
       if (result) toast.success(result.message)
       return result
     } finally {
@@ -97,12 +95,12 @@ export function OfferingForm({ settings, courts, offering, today, start, initial
     const num = (v: string) => (v.trim() === '' ? null : Number(v))
     const payload = {
       title: form.title.trim() || KIND_LABELS[form.kind], description: form.description || null,
-      discipline: (form.discipline || null) as Offering['discipline'], audience, ageMin: form.ageMin, ageMax: form.ageMax,
+      discipline: (form.discipline || null) as CoachOffering['discipline'], audience, ageMin: form.ageMin, ageMax: form.ageMax,
       capacity: form.repeat === 'slots' ? 1 : form.capacity,
       priceCents: form.free ? 0 : form.priceCents ?? 0, methods: form.free ? [] : form.methods,
       cardTiming: !form.free && form.methods.includes('card') ? form.cardTiming : null,
       acceptsCredits: !form.free && form.acceptsCredits,
-      levelSystem: (form.levelSystem || null) as Offering['levelSystem'],
+      levelSystem: (form.levelSystem || null) as CoachOffering['levelSystem'],
       levelMin: form.levelSystem ? num(form.levelMin) : null, levelMax: form.levelSystem ? num(form.levelMax) : null,
       levelTiers: form.levelTiers.length ? form.levelTiers : null,
       visibility: form.visibility, courtId: form.courtId || null,
@@ -113,19 +111,19 @@ export function OfferingForm({ settings, courts, offering, today, start, initial
       repeatEveryWeeks: form.repeatEveryWeeks, endDate: form.endDate || null,
     }
     if (offering) {
-      const input = { offeringId: offering.id, ...payload }
+      const input = { path: { offeringId: offering.id }, body: payload }
       setPublishing(true)
       setMoving(null)
-      let result: Awaited<ReturnType<typeof call<'offerings.update'>>> | undefined
+      let result: Awaited<ReturnType<typeof send<typeof updateOffering>>> | undefined
       try {
-        result = await call('offerings.update', input)
+        result = await send(updateOffering, input)
       } catch (error) {
-        if (error instanceof CommandError && error.reason === 'move_needed') {
-          const preview = await callConfirmingOverlap('offerings.movePreview', input).finally(() => setPublishing(false))
+        if (error instanceof ApiError && error.reason === 'move_needed') {
+          const preview = await sendWithQuestions(previewMoveOffering, input).finally(() => setPublishing(false))
           if (preview) setMoving({ text: preview.text, input, form })
           return
         }
-        result = await callConfirmingOverlap('offerings.update', input)
+        result = await sendWithQuestions(updateOffering, input)
       } finally {
         setPublishing(false)
       }
@@ -135,7 +133,7 @@ export function OfferingForm({ settings, courts, offering, today, start, initial
       if (result.notice) toast(result.notice)
       router.refresh()
     } else {
-      const result = await createConfirmingOverlap({ kind: form.kind, ...payload, forPlayerId: canPickFor && form.playerId ? form.playerId : null })
+      const result = await createConfirmingOverlap({ body: { kind: form.kind, ...payload, forPlayerId: canPickFor && form.playerId ? form.playerId : null } })
       if (result) router.push(result.sessionId ? `/sessions/${result.sessionId}` : `/offerings/${result.offering.id}`)
     }
   }
@@ -273,7 +271,7 @@ export function OfferingForm({ settings, courts, offering, today, start, initial
           <div className="grid gap-2 sm:grid-cols-2">
             <Button type="button" disabled={publishing} onClick={async () => {
               setPublishing(true)
-              const done = await callConfirmingOverlap('offerings.move', moving.input).finally(() => setPublishing(false))
+              const done = await sendWithQuestions(moveOffering, moving.input).finally(() => setPublishing(false))
               if (!done) return
               toast.success(done.message)
               setMoving(null)

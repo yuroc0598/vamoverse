@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { CommandError } from '@/lib/client/api'
+import { ApiError } from '@/lib/api'
 import type { BoundGroupApi } from '@/lib/adult-group-api'
 import { createNewGroupSession, type NewGroupSession } from '@/lib/new-group-session'
 import { AppError } from '@/server/errors'
@@ -22,7 +22,7 @@ const wire = async <T>(run: () => Promise<T>): Promise<T> => {
   try {
     return await run()
   } catch (error) {
-    if (error instanceof AppError) throw new CommandError(error.message, error.code, error.status, error.details as Reason | undefined)
+    if (error instanceof AppError) throw new ApiError(error.message, error.status, error.code, error.details as Reason | undefined)
     throw error
   }
 }

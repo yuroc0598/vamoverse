@@ -1,4 +1,4 @@
-import { CommandError } from '@/lib/client/api'
+import { ApiError } from '@/lib/api'
 import { phoneForServer } from '@/lib/phone-input'
 
 export type MobileChangeStep = 'number' | 'code'
@@ -88,7 +88,7 @@ export const gateFor = (state: MobileChangeState, phone: string | null): number 
 const problem = (kind: MobileChangeProblemKind, extra: Partial<MobileChangeProblem> = {}): MobileChangeProblem => ({ kind, reason: null, field: null, attemptsLeft: null, retryAt: null, resendAt: null, ...extra })
 
 export function classifyFailure(error: unknown, hasPassword = false): MobileChangeProblem {
-  if (!(error instanceof CommandError)) return problem('unconfirmed')
+  if (!(error instanceof ApiError)) return problem('unconfirmed')
   const reason = typeof error.reason === 'string' ? error.reason : null
   const details = error.details ?? {}
   const attemptsLeft = typeof details.attemptsLeft === 'number' ? details.attemptsLeft : null
@@ -110,7 +110,7 @@ export function classifyFailure(error: unknown, hasPassword = false): MobileChan
     case 'code_expired':
     case 'no_code': return problem('code_gone', { reason })
     case 'phone_changed': return problem('changed', { reason })
-    default: return error.status >= 500 ? problem('unconfirmed', { reason }) : problem('refused', { reason })
+    default: return error.status === 0 || error.status >= 500 ? problem('unconfirmed', { reason }) : problem('refused', { reason })
   }
 }
 

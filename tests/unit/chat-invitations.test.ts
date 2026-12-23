@@ -19,7 +19,7 @@ const past = (over: Record<string, unknown> = {}) => ({
   ...over,
 })
 const list = (req: unknown) =>
-  renderToStaticMarkup(createElement(ChatList, { threads: [], requests: req as never, timeZone: 'America/Los_Angeles', view: 'requests' }))
+  renderToStaticMarkup(createElement(ChatList, { threads: [], requests: req as never, timeZone: 'America/Los_Angeles', view: 'requests', chatBoundary: null }))
 const menu = (props: Record<string, unknown> = {}) =>
   renderToStaticMarkup(createElement(NewMenu, props as never))
 
@@ -27,7 +27,7 @@ describe('Chat invitations (6.3)', () => {
   it('the chat list has no Requests card even with pending invitations', () => {
     const m = renderToStaticMarkup(createElement(ChatList, {
       threads: [], requests: { incoming: [person()], outgoing: [], past: [] } as never,
-      timeZone: 'America/Los_Angeles', view: 'chat',
+      timeZone: 'America/Los_Angeles', view: 'chat', chatBoundary: null,
     }))
     expect(m).not.toContain('/messages?view=requests')
     expect(m).not.toContain('Requests (1)')

@@ -1,12 +1,19 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/lib/api'
+import type { AppError } from '@/web/errors'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { db } from '@/server/db'
-import { AppError } from '@/server/errors'
+import { randomUUID } from 'crypto'
+import { createSession } from '@/server/auth/sessions'
+import { webCookieName } from '@/server/auth/web-session'
+import { ask } from '@/web/ask'
+import { addAvailability, blockTime, editAvailability, listAvailability, removeAvailability } from '@/api/sdk.gen'
+import type { AvailabilityWrite } from '@/api/types.gen'
 import { addDays, daysFromToday, zonedToUtc } from '@/lib/time'
 import type { ProviderActor } from '@/server/commands/define'
 import { CalendarGrid } from '@/components/calendar-grid/calendar-grid'
-import { outcomeFrom, type WriteOutcome, type Writer } from '@/lib/calendar-grid/availability-client'
+import { outcomeOf, type AddInput, type BlockInput, type EditInput, type RemoveInput, type WriteOutcome, type Writer } from '@/lib/calendar-grid/availability-client'
 import { planBlock, settleBlock, type LiveRead } from '@/lib/calendar-grid/controller'
 import { blockedMessage, draftForBlock, type BlockDraft } from '@/lib/calendar-grid/form'
 import { gridFrom, type GridResult } from '@/lib/calendar-grid/read'
@@ -17,6 +24,16 @@ import { sourcesFor } from '../helpers/calendar-sources'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
+const request = vi.hoisted(() => ({ headers: new Headers() }))
+vi.mock('next/headers', () => ({
+  headers: async () => request.headers,
+  cookies: async () => {
+    const pairs = (request.headers.get('cookie') ?? '').split(';').map((c) => c.trim().split('=')).filter(([k]) => k)
+    const jar = new Map(pairs.map(([k, ...v]) => [k, v.join('=')]))
+    return { get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined), getAll: () => [...jar].map(([name, value]) => ({ name, value })) }
+  },
+}))
+
 
 const LA = 'America/Los_Angeles'
 const D = daysFromToday(3)
@@ -30,28 +47,33 @@ async function coach(opts: { minutes?: number | null } = {}) {
   return c
 }
 
-function writerFor(c: ProviderActor, spy: { name: string; input: unknown }[] = []): Writer {
-  const call = async (name: string, input: unknown): Promise<WriteOutcome> => {
-    spy.push({ name, input })
+async function writerFor(c: ProviderActor, spy: { operation: unknown; wish: unknown }[] = []): Promise<Writer> {
+  const s = await createSession(db, c.userId, 'web')
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const call = async (operation: Parameters<typeof ask>[0], wish: never): Promise<WriteOutcome> => {
+    const keyed = { ...(wish as object), headers: { 'Idempotency-Key': randomUUID() } }
+    spy.push({ operation, wish: keyed })
     try {
-      return outcomeFrom(200, { data: (await as(c)(name as never, input as never)) as never })
+      return { ok: true, ...((await ask(operation, keyed as never)) as unknown as AvailabilityWrite) }
     } catch (error) {
-      const e = error as AppError
-      return outcomeFrom(e.status, { error: { message: e.message, code: e.code, details: e.details as Record<string, unknown> } })
+      const { message, status, code, details } = error as AppError
+      return outcomeOf(new ApiError(message, status, code, details as Record<string, unknown>))
     }
   }
+  const bodyOf = (input: { role: 'private' | 'hitting' | null; occurrenceRef?: string }) =>
+    ({ ...input, role: input.role ?? undefined, occurrenceRef: undefined })
   return {
-    read: async (range, role) => ({ ok: true, read: (await as(c)('availability.days', { from: range.from, to: range.to, ...(role ? { role } : {}) })) as LiveRead }),
-    add: (input) => call('availability.add', input),
-    edit: (input) => call('availability.edit', input),
-    remove: (input) => call('availability.remove', input),
-    block: (input) => call('availability.block', input),
+    read: async (range, role) => ({ ok: true, read: await ask(listAvailability, { query: { from: range.from, to: range.to, ...(role ? { role } : {}) } }) }),
+    add: (input: AddInput) => call(addAvailability, { body: bodyOf(input) } as never),
+    edit: (input: EditInput) => call(editAvailability, { path: { occurrenceRef: input.occurrenceRef }, body: bodyOf(input) } as never),
+    remove: (input: RemoveInput) => call(removeAvailability, { path: { occurrenceRef: input.occurrenceRef }, body: bodyOf(input) } as never),
+    block: (input: BlockInput) => call(blockTime, { body: bodyOf(input) } as never),
   }
 }
 
 async function session(c: ProviderActor, dates: string[] = [D]) {
-  const spy: { name: string; input: unknown }[] = []
-  const writer = writerFor(c, spy)
+  const spy: { operation: unknown; wish: unknown }[] = []
+  const writer = await writerFor(c, spy)
   const range = { from: dates[0], to: dates[dates.length - 1] }
   let read = ((await writer.read(range, null)) as { read: LiveRead }).read
   const view = async (): Promise<Extract<GridResult, { ok: true }>> => {
@@ -227,9 +249,9 @@ describe('Block this time: Weekly and the repeated hour', () => {
     const { outcome } = await ui.block(draft, Date.parse('2027-10-01T00:00:00Z'))
     expect(outcome).toMatchObject({ ok: true })
     expect(ui.busy(FALL)).toHaveLength(1)
-    expect(ui.busy(FALL)[0].startsAt).toBe('2027-11-07T09:30:00.000Z')
+    expect(ui.busy(FALL)[0].startsAt.toISOString()).toBe('2027-11-07T09:30:00.000Z')
     expect(ui.busy(FALL)[0].startOffset).toMatch(/^[+−-]?\d{1,2}:\d{2}$|GMT/)
-    const sent = ui.spy.at(-1)!.input as { startsAt: string }
+    const sent = (ui.spy.at(-1)!.wish as { body: { startsAt: string } }).body
     expect(sent.startsAt).toBe('2027-11-07T09:30:00.000Z')
   })
 })

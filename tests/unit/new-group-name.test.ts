@@ -148,9 +148,9 @@ describe('the new-group switch row', () => {
   })
 
   it('writes and reads only through the bound save, with the rendered boundary, and never flips from the write', () => {
-    expect(row.match(/call\(/g)).toHaveLength(2)
-    expect(row).toContain("write: (input) => call('account.update', input as CommandInput<'account.update'>)")
-    expect(row).toContain("read: (input) => call('account.get', input as never)")
+    expect(row.match(/send\(/g)).toHaveLength(2)
+    expect(row).toContain('write: (input) => send(updateAccount, { body: { showNameInNewGroups: input.showNameInNewGroups }')
+    expect(row).toContain("read: (input) => send(getAccount, { headers: { 'X-Page-Session': input.chatBoundary } })")
     expect(row).toContain('saveNewGroupName(!confirmed, chatBoundary, {')
     expect(row.match(/setConfirmed\(/g)).toHaveLength(2)
     expect(row).toContain('setConfirmed(outcome.value)')

@@ -1,38 +1,42 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { ask } from '@/web/ask'
+import { getCoachSettings, getPayMethods, refreshPayouts } from '@/api/sdk.gen'
 import { loadHowIGetPaid } from '@/app/(app)/money/how-i-get-paid/load'
 
-type Call = { name: string; at: 'start' | 'end' }
+vi.mock('@/web/ask', () => ({ ask: vi.fn() }))
 
-function fakeRun(log: Call[], card: { before: string; after: string }) {
+const askMock = vi.mocked(ask as (...args: never[]) => Promise<unknown>)
+
+const calls: unknown[] = []
+function fakeAsk(card: { before: string; after: string }) {
   let refreshed = false
-  const run = async (name: string) => {
-    log.push({ name, at: 'start' })
+  askMock.mockImplementation(async (operation: unknown) => {
+    calls.push(operation)
     await Promise.resolve()
-    await new Promise((resolve) => setTimeout(resolve, name === 'payouts.refresh' ? 15 : 0))
-    log.push({ name, at: 'end' })
-    if (name === 'provider.settings') return { chargesEnabled: false, payoutsEnabled: false, stripeAccountId: null, payHow: { takesCash: true } }
-    if (name === 'payouts.refresh') { refreshed = true; return { chargesEnabled: true, payoutsEnabled: true } }
-    if (name === 'payHow.get') return { methods: [{ method: 'card', on: true, summary: refreshed ? card.after : card.before, hasQr: false }] }
-    throw new Error(`unexpected ${name}`)
-  }
-  return run as unknown as Parameters<typeof loadHowIGetPaid>[0]
+    await new Promise((resolve) => setTimeout(resolve, operation === refreshPayouts ? 15 : 0))
+    if (operation === getCoachSettings) return { chargesEnabled: false, payoutsEnabled: false, stripeAccountId: null, payHow: { takesCash: true } }
+    if (operation === refreshPayouts) { refreshed = true; return { chargesEnabled: true, payoutsEnabled: true } }
+    if (operation === getPayMethods) return { methods: [{ method: 'card', on: true, summary: refreshed ? card.after : card.before, hasQr: false }] }
+    throw new Error('unexpected operation')
+  })
 }
 
 describe('loadHowIGetPaid', () => {
   it('on the return path refreshes first and reads payHow.get only after the refresh has finished, once each', async () => {
-    const log: Call[] = []
-    const { settings, paid } = await loadHowIGetPaid(fakeRun(log, { before: 'Payouts not connected', after: 'Payouts connected' }), true)
-    expect(log.map((c) => `${c.name}:${c.at}`)).toEqual(['provider.settings:start', 'provider.settings:end', 'payouts.refresh:start', 'payouts.refresh:end', 'payHow.get:start', 'payHow.get:end'])
+    calls.length = 0
+    fakeAsk({ before: 'Payouts not connected', after: 'Payouts connected' })
+    const { settings, paid } = await loadHowIGetPaid(true)
+    expect(calls).toEqual([getCoachSettings, refreshPayouts, getPayMethods])
     expect(settings).toMatchObject({ chargesEnabled: true, payoutsEnabled: true })
     expect(paid.methods[0].summary).toBe('Payouts connected')
   })
 
   it('on the plain path never refreshes, reads each once and stays read-only', async () => {
-    const log: Call[] = []
-    const { settings, paid } = await loadHowIGetPaid(fakeRun(log, { before: 'Payouts not connected', after: 'Payouts connected' }), false)
-    const names = log.filter((c) => c.at === 'start').map((c) => c.name).sort()
-    expect(names).toEqual(['payHow.get', 'provider.settings'])
-    expect(log.some((c) => c.name === 'payouts.refresh')).toBe(false)
+    calls.length = 0
+    fakeAsk({ before: 'Payouts not connected', after: 'Payouts connected' })
+    const { settings, paid } = await loadHowIGetPaid(false)
+    expect([...calls].sort()).toEqual([getCoachSettings, getPayMethods].sort())
+    expect(calls).not.toContain(refreshPayouts)
     expect(settings).toMatchObject({ chargesEnabled: false })
     expect(paid.methods[0].summary).toBe('Payouts not connected')
   })

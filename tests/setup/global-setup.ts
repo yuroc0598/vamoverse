@@ -1,6 +1,7 @@
 import { PGlite } from '@electric-sql/pglite'
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket'
 import type { AddressInfo } from 'net'
+import { startApi } from './api-server'
 
 export default async function setup() {
   let stop = async () => {}
@@ -15,9 +16,10 @@ export default async function setup() {
     process.env.PG_POOL_MAX = '1'
     stop = async () => { await server.stop(); await pglite.close() }
   }
-  const { migrate } = await import('../../src/server/migrate')
-  const { closeDb } = await import('../../src/server/db')
+  const { migrate } = await import('@/server/migrate')
+  const { closeDb } = await import('@/server/db')
   await migrate()
   await closeDb()
-  return stop
+  const stopApi = await startApi()
+  return async () => { await stopApi(); await stop() }
 }

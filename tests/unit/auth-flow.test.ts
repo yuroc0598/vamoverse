@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
-import { CommandError } from '@/lib/client/api'
+import { ApiError } from '@/lib/api'
 import { AUTH_FLOW_COPY as C } from '@/lib/format'
 import { createAuthFlow, resendAvailableAt, resendLabel, secondsLeft, type AuthIo, type CodeSent } from '@/lib/auth-flow'
 
 const at = (ms: number) => new Date(1_000_000 + ms).toISOString()
 const sent = (over: Partial<CodeSent> = {}): CodeSent => ({ phone: '+14155550101', phoneText: '(415) 555-0101', expiresAt: at(600_000), resendAt: at(30_000), attemptsLeft: 5, ...over })
-const err = (reason: string, status = 400, details: Record<string, unknown> = {}, message = 'x') => new CommandError(message, 'bad_request', status, { reason, ...details })
+const err = (reason: string, status = 400, details: Record<string, unknown> = {}, message = 'x') => new ApiError(message, status, 'bad_request', { reason, ...details })
 const gate = <T,>() => {
   let release: (value: T) => void = () => undefined
   let fail: (error: unknown) => void = () => undefined
@@ -187,7 +187,7 @@ describe('Reset password', () => {
   })
 
   it('a definite refusal of the first attempt (not a reset session, or the reset session is gone) returns to Sign in with the phone kept and the generic line, never the may-have-gone-through line', async () => {
-    for (const [error, line] of [[err('reset_required', 403), C.fallback], [new CommandError('Sign in', 'unauthorized', 401, { reason: 'session_expired' }), C.fallback]] as const) {
+    for (const [error, line] of [[err('reset_required', 403), C.fallback], [new ApiError('Sign in', 401, 'unauthorized', { reason: 'session_expired' }), C.fallback]] as const) {
       const f = createAuthFlow(io({ completeReset: vi.fn(async () => { throw error }) }))
       f.go('recover')
       f.set('phone', '(415) 555-0101')
@@ -201,7 +201,7 @@ describe('Reset password', () => {
   })
 
   it('an unanswered finish (no response, timeout or 5xx) says it may have gone through, offers Sign in with the phone kept, and never resends or claims the window lapsed', async () => {
-    for (const error of [new TypeError('Failed to fetch'), new CommandError('x', 'internal', 500), new CommandError('x', 'unavailable', 503), new CommandError('x', 'timeout', 408)]) {
+    for (const error of [new TypeError('Failed to fetch'), new ApiError('x', 500, 'internal', {}), new ApiError('x', 503, 'unavailable', {}), new ApiError('x', 408, 'timeout', {})]) {
       const x = io({ completeReset: vi.fn(async () => { throw error }) })
       const f = createAuthFlow(x)
       f.go('recover')
@@ -306,7 +306,7 @@ describe('Sign up', () => {
   })
 
   it('an unanswered Create account says it may have gone through, offers Sign in with the phone kept, and never resends the token', async () => {
-    for (const error of [new TypeError('Failed to fetch'), new CommandError('x', 'internal', 502)]) {
+    for (const error of [new TypeError('Failed to fetch'), new ApiError('x', 502, 'internal', {})]) {
       const x = io({ completeSignUp: vi.fn(async () => { throw error }) })
       const f = createAuthFlow(x)
       f.go('signup')
@@ -428,7 +428,7 @@ describe('the code screen', () => {
   })
 
   it('an unknown reason or a transport failure gets the generic fallback', async () => {
-    for (const error of [err('something_new'), new TypeError('offline'), new CommandError('x', 'internal', 500)]) {
+    for (const error of [err('something_new'), new TypeError('offline'), new ApiError('x', 500, 'internal', {})]) {
       const f = createAuthFlow(io({ sendCode: vi.fn(async () => { throw error }) }))
       f.go('alternate')
       f.set('phone', '(415) 555-0101')

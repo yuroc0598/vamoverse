@@ -1,9 +1,9 @@
-import { runAs } from '../src/server/commands/run'
-import { paymentsMode } from '../src/server/config'
-import { businessNow, fixtureBusinessNow } from '../src/server/business-clock'
-import { db } from '../src/server/db'
-import { loadActor } from '../src/server/modules/users/accounts'
-import { unreadCount } from '../src/server/modules/messaging/messages'
+import { runAs } from '@/server/commands/run'
+import { paymentsMode } from '@/server/config'
+import { businessNow, fixtureBusinessNow } from '@/server/business-clock'
+import { db } from '@/server/db'
+import { loadActor } from '@/server/modules/users/accounts'
+import { unreadCount } from '@/server/modules/messaging/messages'
 import { assertSelfPlayEnv } from './fixture-guard'
 
 // Mirrors calendar-fixture's CALENDAR_FIXTURE_COACH / CALENDAR_FIXTURE_NOW.

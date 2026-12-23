@@ -1,4 +1,4 @@
-import { CommandError } from '@/lib/client/api'
+import { ApiError } from '@/lib/api'
 import { AUTH_COPY, AUTH_FLOW_COPY } from '@/lib/format'
 import type { SingleFlight } from '@/lib/group-mode'
 
@@ -18,11 +18,13 @@ export interface ChooseIo {
   reread: () => Promise<{ userId?: string; next: Next } | null>
 }
 
+const refused = (error: unknown): error is ApiError => error instanceof ApiError
+
 const unanswered = (error: unknown): boolean =>
-  !(error instanceof CommandError) || error.status === 408 || error.status >= 500 || error.reason === 'current_password_required'
+  !refused(error) || error.status === 0 || error.status === 408 || error.status >= 500 || error.reason === 'current_password_required'
 
 const ended = (error: unknown): boolean =>
-  error instanceof CommandError && (error.status === 401 || error.reason === 'session_changed' || error.reason === 'session_expired')
+  refused(error) && (error.status === 401 || error.reason === 'session_changed' || error.reason === 'session_expired')
 
 export async function choosePassword(flight: SingleFlight, io: ChooseIo, password: string, boundary: string | null, expectedUser: string): Promise<ChooseOutcome> {
   if (!boundary || !expectedUser) return { kind: 'missing' }

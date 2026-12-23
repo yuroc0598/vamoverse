@@ -4,7 +4,6 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }) }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
-vi.mock('@/lib/client/api', () => ({ call: vi.fn(), useCommand: () => ({ run: vi.fn(), pending: false }) }))
 vi.mock('@/components/start-thread-button', () => ({ StartThreadButton: () => null }))
 vi.mock('@/app/(app)/money/remind-button', () => ({ FixPaidButton: () => null, MarkPaidButton: () => null, RefundSentButton: () => null }))
 vi.mock('@/lib/client/ask', () => ({ ask: vi.fn() }))

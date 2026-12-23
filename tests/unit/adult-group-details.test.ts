@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { CommandError } from '@/lib/client/api'
+import { ApiError } from '@/lib/api'
 import { ADULT_GROUP_COPY } from '@/lib/format'
 import { SingleFlight } from '@/lib/group-mode'
 import type { AdultGroupApi } from '@/lib/adult-group-api'
@@ -8,7 +8,7 @@ import {
   viewerIsAdmin, type AdminHooks, type AdminLive,
 } from '@/lib/adult-group-details'
 
-const failure = (status: number, reason?: string) => new CommandError('x', 'code', status, reason ? { reason } : undefined)
+const failure = (status: number, reason?: string) => new ApiError('x', status, 'code', reason ? { reason } : undefined)
 
 describe('which threads take the standalone branches', () => {
   it('only the adult_group kind, and the viewer is admin only on the exact server flag', () => {

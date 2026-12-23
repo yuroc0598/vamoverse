@@ -1,7 +1,7 @@
 import { assertSelfPlayEnv } from './fixture-guard'
-import { closeDb, db, tx } from '../src/server/db'
-import { runAs } from '../src/server/commands/run'
-import { loadActor } from '../src/server/modules/users/accounts'
+import { closeDb, db, tx } from '@/server/db'
+import { runAs } from '@/server/commands/run'
+import { loadActor } from '@/server/modules/users/accounts'
 import { addDays, daysFromToday, weekdayOf } from '../src/lib/time'
 
 interface Card {

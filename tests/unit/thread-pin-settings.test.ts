@@ -8,7 +8,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: 
 const props = {
   threadId: 'thr_1', name: 'Sunday Hitting', group: true, coach: true, muted: false,
   notify: 'all' as const, muteChoice: null, showName: true, mode: 'chat' as const,
-  canLeave: false, leaveReason: null, canBlock: false, iBlocked: false,
+  canLeave: false, leaveReason: null, canBlock: false, iBlocked: false, boundary: 'b'.repeat(22),
 }
 
 describe('thread pin to top (build 83 pin)', () => {

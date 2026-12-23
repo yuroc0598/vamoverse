@@ -1,4 +1,4 @@
-import { CommandError } from '@/lib/client/api'
+import { ApiError } from '@/lib/api'
 
 export const ADULT_GROUP_NAME_MAX = 60
 export const ADULT_GROUP_MEMBERS_MAX = 100
@@ -15,7 +15,7 @@ export type AdultGroupOutcome = 'refused' | 'selection_gone' | 'unavailable' | '
 const BUSY_REASONS = new Set(['adult_groups_busy', 'deletion_busy'])
 
 export function classifyAdultGroupError(error: unknown): AdultGroupOutcome {
-  if (!(error instanceof CommandError)) return 'uncertain'
+  if (!(error instanceof ApiError)) return 'uncertain'
   const { status, reason } = error
   if (status === 503) return reason !== undefined && BUSY_REASONS.has(reason) ? 'busy_rollback' : 'uncertain'
   if (status === 403 && reason === 'adult_groups_unavailable') return 'unavailable'

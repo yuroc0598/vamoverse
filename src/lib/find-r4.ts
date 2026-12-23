@@ -1,9 +1,9 @@
 import { withFrom } from '@/lib/back'
-import type { CommandInput, CommandOutput } from '@/server/commands/registry'
+import type { FindCard, PeoplePage, PeopleQuery, SearchedPerson, SearchData } from '@/api/types.gen'
 
 export type FindSide = 'sessions' | 'players'
-export type FindCard = CommandOutput<'find.search'>['sessions'][number]
-export type FindPlayer = CommandOutput<'players.search'>['results'][number]
+export type { FindCard }
+export type FindPlayer = SearchedPerson
 
 export const FIND_R4_COPY = {
   title: 'Find',
@@ -119,7 +119,7 @@ export function showsLevel(viewer: Viewer, filters: SessionFilters): boolean {
   return isGuardian(viewer) ? filters.meOnly || viewer.children.some((c) => c.id === filters.childId) : true
 }
 
-export function sessionsInput(filters: SessionFilters, viewer: Viewer): CommandInput<'find.search'> {
+export function sessionsInput(filters: SessionFilters, viewer: Viewer): NonNullable<SearchData['query']> {
   const guardian = viewer.signedIn && isGuardian(viewer)
   const child = guardian ? viewer.children.find((c) => c.id === filters.childId) ?? null : null
   const what = WHAT_OPTIONS.find((o) => o.key === filters.what)?.what ?? []
@@ -139,7 +139,7 @@ export function filteringPlayers(filters: PlayerFilters): boolean {
   return Boolean(filters.q.trim() || filters.role || filters.level || filters.area)
 }
 
-export function playersInput(filters: PlayerFilters): CommandInput<'players.search'> {
+export function playersInput(filters: PlayerFilters): PeopleQuery {
   const query = filters.q.trim()
   return {
     query,
@@ -151,7 +151,7 @@ export function playersInput(filters: PlayerFilters): CommandInput<'players.sear
   }
 }
 
-export function nearHeading(result: Pick<CommandOutput<'players.search'>, 'nearApplied' | 'nearCity'>): string | null {
+export function nearHeading(result: Pick<PeoplePage, 'nearApplied' | 'nearCity'>): string | null {
   return result.nearApplied && result.nearCity ? FIND_R4_COPY.near.replace('{city}', result.nearCity) : null
 }
 

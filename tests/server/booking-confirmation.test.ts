@@ -379,7 +379,7 @@ describe('source pins', () => {
     }
     walk('src')
     const users = files.filter((f) => /confirmationTitle/.test(readFileSync(f, 'utf8'))).sort()
-    expect(users).toEqual(['src/app/(public)/b/[id]/page.tsx', 'src/server/modules/bookings/commands.ts', 'src/server/modules/bookings/confirmation.ts', 'src/server/modules/bookings/queries.ts'])
+    expect(users).toEqual(['src/api/types.gen.ts', 'src/app/(public)/b/[id]/page.tsx', 'src/server/modules/bookings/commands.ts', 'src/server/modules/bookings/confirmation.ts', 'src/server/modules/bookings/queries.ts'])
     const queries = readFileSync('src/server/modules/bookings/queries.ts', 'utf8')
     expect(queries).toContain('headline,\n    confirmationTitle,')
   })

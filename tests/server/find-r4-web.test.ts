@@ -7,7 +7,7 @@ import { db } from '@/server/db'
 import { loadActor, type Actor } from '@/server/modules/users/accounts'
 import { Chip, FilterRow, PlayerRows, SessionRows } from '@/components/find/find-parts'
 import { FindScreen } from '@/components/find/find-screen'
-import { EMPTY_PLAYER_FILTERS, EMPTY_SESSION_FILTERS, firstName, nearHeading, playersInput, sessionsInput, type Child, type Viewer } from '@/lib/find-r4'
+import { EMPTY_PLAYER_FILTERS, EMPTY_SESSION_FILTERS, firstName, nearHeading, playersInput, sessionsInput, type Child, type FindPlayer, type Viewer } from '@/lib/find-r4'
 import { seed } from '../../scripts/seed-data'
 import { resetDb } from '../helpers/db'
 import { as } from '../helpers/run'
@@ -23,7 +23,7 @@ let alex: Actor, sam: Actor, maya: Actor, dave: Actor, ken: Actor
 let daveKids: readonly Child[]
 
 const sessionsFor = (actor: Actor | null, viewer: Viewer, patch: Partial<typeof EMPTY_SESSION_FILTERS> = {}) =>
-  as(actor)('find.search', sessionsInput({ ...EMPTY_SESSION_FILTERS, ...patch }, viewer))
+  as(actor)('find.search', sessionsInput({ ...EMPTY_SESSION_FILTERS, ...patch }, viewer) as never)
 const viewerOf = async (actor: Actor): Promise<Viewer> => ({
   signedIn: true,
   children: (await as(actor)('family.list', {})).filter((p) => p.guardianUserId).map((p) => ({ id: p.id, name: firstName(p.displayName) })),
@@ -151,9 +151,9 @@ describe('a guardian’s children', () => {
     const noah = daveKids.find((c) => c.name === 'Noah')!
     const input = sessionsInput({ ...EMPTY_SESSION_FILTERS, childId: noah.id }, dave1)
     expect(input).toMatchObject({ forPlayerId: noah.id, matchLevel: true })
-    const forNoah = await as(dave)('find.search', input)
+    const forNoah = await as(dave)('find.search', input as never)
     expect(forNoah.sessions.some((c) => c.title === 'Winter Junior Camp')).toBe(true)
-    const anyLevel = await as(dave)('find.search', sessionsInput({ ...EMPTY_SESSION_FILTERS, childId: noah.id, anyLevel: true }, dave1))
+    const anyLevel = await as(dave)('find.search', sessionsInput({ ...EMPTY_SESSION_FILTERS, childId: noah.id, anyLevel: true }, dave1) as never)
     expect(anyLevel.sessions.length).toBeGreaterThanOrEqual(forNoah.sessions.length)
     const html = rows(forNoah.sessions)
     for (const kid of ['Noah', 'Leo', 'Mia', 'Kim']) expect(html).not.toContain(kid)
@@ -168,7 +168,7 @@ describe('a guardian’s children', () => {
   it('a guardian with nobody picked sends no player and sees every open session', async () => {
     const input = sessionsInput(EMPTY_SESSION_FILTERS, { signedIn: true, children: daveKids })
     expect(input).toMatchObject({ forPlayerId: null, matchLevel: false })
-    const result = await as(dave)('find.search', input)
+    const result = await as(dave)('find.search', input as never)
     expect(result.sessions.length).toBeGreaterThan(0)
   })
 })
@@ -180,7 +180,7 @@ describe('Players on the real players.search', () => {
     expect(result.results.every((r) => r.kids.length === 0)).toBe(true)
     const heading = nearHeading(result)
     if (heading) expect(heading).toMatch(/^Near \S/)
-    const html = renderToStaticMarkup(createElement(PlayerRows, { players: result.results }))
+    const html = renderToStaticMarkup(createElement(PlayerRows, { players: result.results as unknown as FindPlayer[] }))
     for (const kid of ['Leo Kim', 'Mia Kim', 'Noah Kim', 'Ren Ito']) expect(html).not.toContain(kid)
   })
 
@@ -199,9 +199,9 @@ describe('Players on the real players.search', () => {
     expect(alexRow.target).toMatchObject({ kind: 'provider', href: '/p/alex-rivera' })
     expect(plain.results.length).toBeGreaterThan(0)
     expect(plain.results.every((r) => r.target.kind === 'adult' && r.target.href === `/players/${r.userId}`)).toBe(true)
-    const linked = renderToStaticMarkup(createElement(PlayerRows, { players: named.results }))
+    const linked = renderToStaticMarkup(createElement(PlayerRows, { players: named.results as unknown as FindPlayer[] }))
     expect([...linked.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toContain('/p/alex-rivera?from=%2Ffind')
-    const adults = renderToStaticMarkup(createElement(PlayerRows, { players: plain.results }))
+    const adults = renderToStaticMarkup(createElement(PlayerRows, { players: plain.results as unknown as FindPlayer[] }))
     expect([...adults.matchAll(/href="([^"]+)"/g)].map((m) => m[1]).sort()).toEqual(plain.results.map((r) => `/players/${r.userId}`).sort())
     expect(adults.match(/lucide-chevron-right/g)).toHaveLength(plain.results.length)
     expect(adults).not.toContain('<button')
@@ -308,7 +308,7 @@ describe('source pins: nothing about a person or a query goes into an address', 
   })
 
   it('results are fenced and the children come from family.list, never from the server component', () => {
-    expect(screen).toContain("call('family.list', {})")
+    expect(screen).toContain('send(listPlayers, {})')
     expect(session).toContain('const live = () => !disposed && fences[side].current(token)')
     expect(session).toContain('const live = () => !disposed && fences.family.current(token)')
     expect(session.match(/if \(live\(\)\)/g)).toHaveLength(4)

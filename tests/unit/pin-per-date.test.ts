@@ -14,7 +14,7 @@ const thread = (over: Record<string, unknown> = {}) => ({
 })
 const requests = { incoming: [], outgoing: [] }
 const html = (threads: unknown[]) =>
-  renderToStaticMarkup(createElement(ChatList, { threads: threads as never, requests: requests as never, timeZone: 'America/Los_Angeles', view: 'chat' }))
+  renderToStaticMarkup(createElement(ChatList, { threads: threads as never, requests: requests as never, timeZone: 'America/Los_Angeles', view: 'chat', chatBoundary: null }))
 
 const date = { date: '2026-12-14', sessionId: 'ses_1', dayId: null, threadId: 'cnv_1', startsAt: null, endsAt: null, timezone: 'America/Los_Angeles', preview: null }
 

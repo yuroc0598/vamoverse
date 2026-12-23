@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { CommandError } from '@/lib/client/api'
+import { ApiError } from '@/lib/api'
 import { ADULT_GROUP_SELECTION_MAX, classifyAdultGroupError, validGroupName, type AdultGroupPerson, type NewGroupInput } from '@/lib/adult-group'
 import { createNewGroupSession, type NewGroupSession } from '@/lib/new-group-session'
 
 const person = (id: string, name = id): AdultGroupPerson => ({ userId: id, name, username: null, photoUrl: null })
-const error = (status: number, reason?: string) => new CommandError('x', 'err', status, reason ? { reason } : undefined)
+const error = (status: number, reason?: string) => new ApiError('x', status, 'err', reason ? { reason } : undefined)
 
 function deferred<T>() {
   let resolve!: (value: T) => void

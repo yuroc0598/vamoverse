@@ -2,7 +2,7 @@ import { CalendarDays, DollarSign, MapPin, Users } from 'lucide-react'
 import { CARD_TIMING_LABELS, KIND_LABELS, PAY_METHOD_LABELS, SERIES_GAP_COPY, SESSION_STATUS_COPY, coachSeatsLabel, formatMoney, levelLabel, policyLabel, priceLabel, seatsLabel } from '@/lib/format'
 import { PAY_METHODS, type PayMethod } from '@/lib/pay-methods'
 import { formatSessionRange } from '@/lib/time'
-import type { SessionView } from '@/server/modules/schedule/sessions'
+import type { SessionView } from '@/api/types.gen'
 
 export function SessionDetails({ session, showSeats = true, coach = false, priceText = null, firstMethod = null }: { session: SessionView; showSeats?: boolean; coach?: boolean; priceText?: string | null; firstMethod?: PayMethod | null }) {
   const ways = PAY_METHODS.filter((m) => session.methods.includes(m))

@@ -4,7 +4,8 @@ import { useRouter } from 'next/navigation'
 import { EmeraldPage } from '@/components/emerald/page'
 import { EpButton, EpSearch } from '@/components/emerald/controls'
 import { EP } from '@/components/emerald/styles'
-import { call } from '@/lib/client/api'
+import { send } from '@/lib/client/actions'
+import { listPlayers, search, searchPeople } from '@/api/sdk.gen'
 import {
   dayLabel, DAY_OPTIONS, FIND_R4_COPY as C, isGuardian, nearHeading, PLAYER_AREAS, PLAYER_LEVELS, PLAYER_ROLES,
   PRICE_OPTIONS, priceLabel, showsLevel, timeLabel, TIME_OPTIONS, WHAT_OPTIONS,
@@ -16,9 +17,9 @@ import { cn } from '@/lib/utils'
 import { Chip, FilterRow, FiltersDisclosure, FindTabs, PANEL_ID, PickChip, playerFilterCount, PlayerRows, sessionFilterCount, SessionRows, tabLabelledBy } from './find-parts'
 
 const browserApi: FindApi = {
-  familyList: () => call('family.list', {}),
-  findSearch: (input) => call('find.search', input),
-  playersSearch: (input) => call('players.search', input),
+  familyList: () => send(listPlayers, {}).then((answer) => answer.items),
+  findSearch: (input) => send(search, { query: input }),
+  playersSearch: (input) => send(searchPeople, { body: input }),
 }
 
 const REFRESH_GAP = 1500

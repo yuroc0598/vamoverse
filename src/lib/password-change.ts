@@ -1,4 +1,4 @@
-import { CommandError } from '@/lib/client/api'
+import { ApiError } from '@/lib/api'
 import { ACCOUNT_COPY } from '@/lib/format'
 import type { SingleFlight } from '@/lib/group-mode'
 import { PROFILE_FIELD_COPY } from '@/lib/profile-fields'
@@ -26,12 +26,13 @@ export async function changePassword(flight: SingleFlight, io: PasswordIo, form:
     await io.setPassword({ password: form.password, currentPassword: form.currentPassword, chatBoundary: boundary })
     return { kind: 'done' }
   } catch (failure) {
-    if (failure instanceof CommandError && (failure.status === 401 || failure.reason === 'session_changed' || failure.reason === 'session_expired')) {
+    const refused = failure instanceof ApiError
+    if (refused && (failure.status === 401 || failure.reason === 'session_changed' || failure.reason === 'session_expired')) {
       return { kind: 'session', message: PROFILE_FIELD_COPY.session }
     }
-    const field = failure instanceof CommandError ? failure.details?.field : null
+    const field = refused ? failure.details?.field : null
     const message = failure instanceof Error ? failure.message : 'Something went wrong.'
-    const named = field === 'currentPassword' || field === 'password' ? field : failure instanceof CommandError && failure.reason === 'weak_password' ? 'password' : null
+    const named = field === 'currentPassword' || field === 'password' ? field : refused && failure.reason === 'weak_password' ? 'password' : null
     return { kind: 'refused', field: named, message }
   } finally {
     flight.end()

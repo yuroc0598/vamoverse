@@ -29,32 +29,33 @@ vi.mock('next/navigation', () => ({
   redirect: (to: string) => { throw Object.assign(new Error('NEXT_REDIRECT'), { digest: `NEXT_REDIRECT;replace;${to};307;`, target: to }) },
 }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
-vi.mock('@/server/commands/run', async (original) => {
-  const real = await original<typeof import('@/server/commands/run')>()
+vi.mock('@/web/ask', async (original) => {
+  const real = await original<typeof import('@/web/ask')>()
+  const { getBookingDraft, getThreadDetails, listMessages, listThreadMembers } = await import('@/api/sdk.gen')
+  const names = new Map<unknown, string>([
+    [listMessages, 'messages.read'],
+    [listThreadMembers, 'messages.members'],
+    [getThreadDetails, 'messages.groupDetails'],
+    [getBookingDraft, 'messages.bookingDraft'],
+  ])
   return {
     ...real,
-    runAs: (actor: Parameters<typeof real.runAs>[0]) => {
-      const run = real.runAs(actor) as (name: string, input: unknown) => Promise<unknown>
-      return ((name: string, input: unknown) => {
-        state.calls.push(name)
-        if (!state.adult) return run(name, input)
-        const shape = state.adult
-        if (name === 'messages.read') {
-          return run(name, input).then((r) => {
-            const out = r as { thread: Record<string, unknown> }
-            return { ...out, thread: { ...out.thread, kind: 'adult_group', coach: false, mode: shape.mode, bookThemIn: null, replyPrivately: null, ...(shape.admin ? { admin: true } : {}) } }
-          })
-        }
-        if (name === 'messages.members') {
-          return run(name, input).then((r) => {
-            const out = r as { members: Record<string, unknown>[]; canLeave: boolean }
-            const members = out.members.map((m, i) => ({ ...m, coach: false, ref: `ref_${i}_opaque`, admin: i === 0, profile: null, players: undefined }))
-            return { ...out, members, canLeave: shape.canLeave, leaveReason: null }
-          })
-        }
-        return run(name, input)
-      }) as typeof real.runAs extends (a: never) => infer R ? R : never
-    },
+    ask: (async (operation: unknown, wish: unknown) => {
+      state.calls.push(names.get(operation) ?? 'messages.unknown')
+      const out = await (real.ask as (operation: unknown, wish: unknown) => Promise<unknown>)(operation, wish)
+      if (!state.adult) return out
+      const shape = state.adult
+      if (operation === listMessages) {
+        const r = out as { thread: Record<string, unknown> }
+        return { ...r, thread: { ...r.thread, kind: 'adult_group', coach: false, mode: shape.mode, bookThemIn: null, replyPrivately: null, ...(shape.admin ? { admin: true } : {}) } }
+      }
+      if (operation === listThreadMembers) {
+        const r = out as { members: Record<string, unknown>[] }
+        const members = r.members.map((m, i) => ({ ...m, coach: false, ref: `ref_${i}_opaque`, admin: i === 0, profile: null }))
+        return { ...r, members, canLeave: shape.canLeave, leaveReason: null }
+      }
+      return out
+    }) as typeof real.ask,
   }
 })
 

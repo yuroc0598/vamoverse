@@ -41,7 +41,7 @@ export function threadSessionCivilDate(startsAt: string | null | undefined, time
 
 // HOLD-83: "6–7:30 PM" — compact start (hour alone on the hour), full end.
 // Null unless both instants parse and a zone is given.
-export function threadDateTimeRange(startsAt: string | null | undefined, endsAt: string | null | undefined, timezone: string | null | undefined): string | null {
+export function threadDateTimeRange(startsAt: Date | string | null | undefined, endsAt: Date | string | null | undefined, timezone: string | null | undefined): string | null {
   if (!startsAt || !endsAt || !timezone) return null
   const start = new Date(startsAt)
   const end = new Date(endsAt)

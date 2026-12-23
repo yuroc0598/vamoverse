@@ -26,10 +26,10 @@ describe('Settings → Coaching (web)', () => {
   it('serves Home courts, rename, and Time between lessons to providers reusing the existing components', () => {
     for (const page of [courts, rename, gap]) expect(page).toContain('await requireProviderPage()')
     expect(courts).toContain('<CourtsManager courts={courts} />')
-    expect(courts).toContain("runAs(actor)('courts.list', {})")
+    expect(courts).toContain('ask(listCourts)')
     expect(courts).toContain('These show first when you create a lesson or make time available.')
     expect(rename).toContain('Rename court')
-    expect(renameForm).toContain("useCommand('courts.save'")
+    expect(renameForm).toContain('useAction(changeCourt')
     expect(renameForm).toContain('Court name')
     expect(gap).toContain('<GapChoice key={boundary ?? ')
     expect(gap).toContain('Time you keep free between back-to-back lessons.')

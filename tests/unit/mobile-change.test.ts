@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, type Mock } from 'vitest'
-import { CommandError } from '@/lib/client/api'
+import { ApiError } from '@/lib/api'
 import { classifyFailure, codeDigits, createMobileChangeFlow as createFlow, initialMobileChangeState, mobileChangeReducer, toMs, type AccountRead, type Changed, type CodeSent, type MobileChangeIo, type MobileChangeOptions } from '@/lib/mobile-change'
 
 const FIXTURE_NOW = Date.parse('2026-12-08T10:00:00.000Z')
@@ -7,7 +7,7 @@ const createMobileChangeFlow = (io: MobileChangeIo, options: MobileChangeOptions
 
 const SENT: CodeSent = { phone: '+14155550100', phoneText: '(415) 555-0100', expiresAt: '2026-12-08T10:10:00.000Z', resendAt: '2026-12-08T10:00:30.000Z', attemptsLeft: 5 }
 const CHANGED: Changed = { phone: '+14155550100', phoneText: '(415) 555-0100' }
-const refusal = (status: number, reason: string, details: Record<string, unknown> = {}) => new CommandError('server text', 'bad_request', status, { reason, ...details })
+const refusal = (status: number, reason: string, details: Record<string, unknown> = {}) => new ApiError('server text', status, 'bad_request', { reason, ...details })
 const acct = (phone: string | null): AccountRead => ({ userId: 'usr_1', phone })
 const gate = <T,>() => {
   let ok: (value: T) => void = () => undefined
@@ -48,7 +48,7 @@ describe('wire outcomes are classified from the server reason and status alone',
     ['no_code', refusal(400, 'no_code'), { kind: 'code_gone' }],
     ['phone_changed', refusal(409, 'phone_changed'), { kind: 'changed' }],
     ['401 session_expired', refusal(401, 'session_expired'), { kind: 'session' }],
-    ['a bare 401', new CommandError('x', 'unauthorized', 401), { kind: 'session' }],
+    ['a bare 401', new ApiError('x', 401, 'unauthorized', {}), { kind: 'session' }],
     ['an unknown 4xx is a definite refusal, never an uncertain result', refusal(422, 'something_new'), { kind: 'refused', reason: 'something_new' }],
     ['an unexpected 5xx is uncertain', refusal(502, 'upstream'), { kind: 'unconfirmed' }],
     ['a network failure is uncertain', new TypeError('Failed to fetch'), { kind: 'unconfirmed' }],

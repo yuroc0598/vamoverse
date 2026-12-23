@@ -1,4 +1,6 @@
-import { call, CommandError } from '@/lib/client/api'
+import { ApiError } from '@/lib/api'
+import { send } from '@/lib/client/actions'
+import { addThreadMembers, createChatGroup, leaveThread, listChatGroupPeople, removeThreadMember, renameThread, setThreadMode } from '@/api/sdk.gen'
 import type { AddGroupResult, NewGroupInput, NewGroupPeople, NewGroupResult } from '@/lib/adult-group'
 
 export interface Bounded { chatBoundary: string }
@@ -13,17 +15,18 @@ export interface AdultGroupApi {
   leave(input: { threadId: string } & Bounded): Promise<{ left: boolean }>
 }
 
-const closed = (): Promise<never> => Promise.reject(new CommandError('Your session changed. Please reload.', 'unauthorized', 401, { reason: 'session_changed' }))
-const open = (input: Bounded): boolean => typeof input.chatBoundary === 'string' && input.chatBoundary.length > 0
+const closed = (): Promise<never> => Promise.reject(new ApiError('Your session changed. Please reload.', 401, 'unauthorized', { reason: 'session_changed' }))
+const onThisPage = <T>(input: Bounded, ask: (headers: { 'X-Page-Session': string }) => Promise<T>): Promise<T> =>
+  (input.chatBoundary ? ask({ 'X-Page-Session': input.chatBoundary }) : closed())
 
 export const adultGroupApi: AdultGroupApi = {
-  people: (input) => (open(input) ? call('messages.newGroupPeople', input) : closed()),
-  create: (input) => (open(input) ? call('messages.newGroup', input) : closed()),
-  add: (input) => (open(input) ? call('messages.addGroupMembers', input) : closed()),
-  remove: (input) => (open(input) ? call('messages.removeGroupMember', input) : closed()),
-  rename: (input) => (open(input) ? call('messages.renameGroup', input) : closed()),
-  setMode: (input) => (open(input) ? call('messages.setMode', input) : closed()),
-  leave: (input) => (open(input) ? call('messages.leave', input) : closed()),
+  people: (input) => onThisPage(input, (headers) => send(listChatGroupPeople, { headers })),
+  create: ({ name, userIds, requestId, ...input }) => onThisPage(input, (headers) => send(createChatGroup, { body: { name, userIds }, headers }, requestId)),
+  add: ({ threadId, userIds, ...input }) => onThisPage(input, (headers) => send(addThreadMembers, { path: { threadId }, body: { userIds }, headers })),
+  remove: ({ threadId, memberRef, ...input }) => onThisPage(input, (headers) => send(removeThreadMember, { path: { threadId, memberRef }, headers }).then(() => ({ removed: true as const }))),
+  rename: ({ threadId, name, ...input }) => onThisPage(input, (headers) => send(renameThread, { path: { threadId }, body: { name }, headers })),
+  setMode: ({ threadId, mode, ...input }) => onThisPage(input, (headers) => send(setThreadMode, { path: { threadId }, body: { mode }, headers })),
+  leave: ({ threadId, ...input }) => onThisPage(input, (headers) => send(leaveThread, { path: { threadId }, headers }).then(() => ({ left: true as const }))),
 }
 
 export interface BoundGroupApi {

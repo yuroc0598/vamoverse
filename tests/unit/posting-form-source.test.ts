@@ -7,9 +7,9 @@ const settings = readFileSync('src/app/(app)/messages/[id]/info/thread-settings.
 
 describe('Who can send messages screen', () => {
   it('writes only through the existing setMode command with the Web session binding, starts one write synchronously, and ignores a repeat tap, a locked screen or the current choice', () => {
-    expect(form).toContain("await call('messages.setMode', postingInput(threadId, next, chatBoundary))")
-    expect(form).toContain('return { threadId, mode, chatBoundary }')
-    expect(form.match(/messages\./g)).toHaveLength(1)
+    expect(form).toContain("await send(setThreadMode, { path: { threadId }, body: { mode: next }, headers: { 'X-Page-Session': chatBoundary } })")
+    expect(form).toContain("'X-Page-Session': chatBoundary")
+    expect(form.match(/setThreadMode/g)).toHaveLength(2)
     expect(form).toContain('const flight = useRef(new SingleFlight())')
     expect(form).toContain('if (denied || mode === null || locked || next === mode || !flight.current.begin()) return')
     expect(form).toContain('flight.current.end()')
@@ -38,7 +38,7 @@ describe('Who can send messages screen', () => {
 
   it('fails closed on a denial or a changed session without replaying the write', () => {
     expect(form).toContain('if (isDenial(error)) {\n        setDenied(true)\n        router.refresh()\n        return\n      }')
-    expect(form.match(/call\(/g)).toHaveLength(1)
+    expect(form.match(/send\(/g)).toHaveLength(1)
   })
 
   it('opens only for the coach of a group with a known mode, and goes back to Settings', () => {
@@ -51,7 +51,7 @@ describe('Who can send messages screen', () => {
   })
 
   it('leaves Settings with one link row carrying the current value and no inline choices', () => {
-    expect(settings).toContain('{group && coach && isGroupMode(mode) && <li className={item}><Link href={`/messages/${threadId}/info/posting`} prefetch={false} data-log="chatInfo.posting"')
+    expect(settings).toContain('{!details && group && coach && isGroupMode(mode) && <li className={item}><Link href={`/messages/${threadId}/info/posting`} prefetch={false} data-log="chatInfo.posting"')
     expect(settings).toContain("{mode === 'announcement' ? C.modeOnlyMe : C.modeEveryone}</span><ChevronRight")
     expect(settings).not.toContain('messages.setMode')
     expect(settings).not.toContain('chatInfo.mode.')

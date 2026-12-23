@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -35,7 +36,7 @@ describe('calendar type dropdown (83 A-web)', () => {
     expect(group).toContain('Group')
   })
   it('the list view no longer mounts a Sheet for the type filter', () => {
-    const source = require('node:fs').readFileSync('src/components/calendar-list/calendar-content.tsx', 'utf8') as string
+    const source = readFileSync('src/components/calendar-list/calendar-content.tsx', 'utf8') as string
     expect(source).toContain('<TypeFilterMenu value={type} onChange={setType} />')
     expect(source).not.toContain('typeOpen')
     expect(source).not.toContain("from '@/components/sheet'")

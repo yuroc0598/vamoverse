@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { Logo } from '@/components/brand'
 import { AppFrame } from '@/components/layout/app-frame'
-import { currentActor } from '@/server/auth/session'
+import { currentActor } from '@/web/session'
 
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
   const actor = await currentActor()

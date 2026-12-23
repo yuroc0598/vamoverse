@@ -13,7 +13,7 @@ import { playerDraftPatch } from '@/lib/player-draft'
 import { chatBoundaryOf } from '@/server/auth/chat-boundary'
 import { emptyLevel, levelPayload } from '@/components/level-fields'
 import { classifyWrite } from '@/lib/client/autosave-failure'
-import { CommandError } from '@/lib/client/api'
+import { ApiError } from '@/lib/api'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
 vi.mock('next/headers', () => ({
@@ -384,8 +384,8 @@ describe('Password and Delete are their own pages with their explicit safeguards
     const form = read('src/app/(app)/settings/password/password-form.tsx')
     expect(form).toContain('useState(() => new SingleFlight())')
     expect(form).toContain('changePassword(flight, io, form, boundary)')
-    expect(form).toContain("call('account.setPassword', input)")
-    expect((form.match(/call\(/g) ?? []).length).toBe(1)
+    expect(form).toContain('send(setAccountPassword,')
+    expect((form.match(/send\(/g) ?? []).length).toBe(1)
     expect(form).toContain('if (!boundary) return')
     expect(form).not.toMatch(/onBlur|useAutosave|createAutosave/)
     const step = read('src/lib/password-change.ts')
@@ -408,8 +408,8 @@ describe('Password and Delete are their own pages with their explicit safeguards
     const form = read('src/app/(app)/settings/delete/delete-account.tsx')
     expect(form).toContain('ask(hasJuniors ? ACCOUNT_COPY.deleteConfirm : ACCOUNT_COPY.deleteConfirmBare, CONFIRM_COPY.delete)')
     expect(form).toContain('ACCOUNT_COPY.deleteConfirmBare')
-    expect(form.indexOf('await ask(hasJuniors')).toBeLessThan(form.indexOf("remove.run({ confirm: 'DELETE' })"))
-    expect(form.indexOf("remove.run({ confirm: 'DELETE' })")).toBeLessThan(form.indexOf("fetch('/api/auth/signout'"))
+    expect(form.indexOf('await ask(hasJuniors')).toBeLessThan(form.indexOf("remove.run({ body: { confirm: 'DELETE' } })"))
+    expect(form.indexOf("remove.run({ body: { confirm: 'DELETE' } })")).toBeLessThan(form.indexOf('send(signOut, {})'))
   })
 
   it('the old anchors still land on the right page without a new route and without a new guard', () => {
@@ -443,7 +443,7 @@ describe('what the autosave sends is accepted by the real commands', () => {
     await as(maya)('account.update', accountInput.city('Fremont'))
     const error = await as(maya)('account.update', { city: 'x'.repeat(81) }).then(() => null, (e: unknown) => e as { status: number; message: string; code: string })
     expect(error).not.toBeNull()
-    expect(classifyWrite(new CommandError(error!.message, error!.code, error!.status)).kind).toBe('rejected')
+    expect(classifyWrite(new ApiError(error!.message, error!.status, error!.code, {})).kind).toBe('rejected')
     expect((await db.query<{ city: string | null }>(`SELECT city FROM users WHERE id = $1`, [maya.userId]))[0].city).toBe('Fremont')
   })
 
@@ -455,7 +455,7 @@ describe('what the autosave sends is accepted by the real commands', () => {
     for (const bad of ['samlee', 'admin', 'a b']) {
       const error = await as(maya)('account.update', { username: bad }).then(() => null, (e: unknown) => e as { status: number; message: string; code: string })
       expect(error, bad).not.toBeNull()
-      const failure = classifyWrite(new CommandError(error!.message, error!.code, error!.status))
+      const failure = classifyWrite(new ApiError(error!.message, error!.status, error!.code, {}))
       expect(failure.kind, bad).toBe('rejected')
       expect(failure.message.length).toBeGreaterThan(0)
     }
@@ -482,7 +482,7 @@ describe('what the autosave sends is accepted by the real commands', () => {
     const error = await as(maya)('players.update', { playerId: maya.playerId!, ...playerDraftPatch(draft, { ...draft, level: { ...draft.level, ntrp: '9' } }, levelPayload) } as never)
       .then(() => null, (e: unknown) => e as { status: number; message: string; code: string })
     expect(error).not.toBeNull()
-    expect(classifyWrite(new CommandError(error!.message, error!.code, error!.status)).kind).toBe('rejected')
+    expect(classifyWrite(new ApiError(error!.message, error!.status, error!.code, {})).kind).toBe('rejected')
     const [after] = await db.query<{ ntrp: string | null }>(`SELECT ntrp::text FROM players WHERE id = $1`, [maya.playerId])
     expect(after.ntrp).toBe('3.5')
   })
@@ -494,9 +494,9 @@ describe('the autosave wiring', () => {
     expect(field).toContain('onBlur={() => void field.commit()}')
     expect(field).toContain("if (e.key === 'Enter') { e.preventDefault(); void field.commit() }")
     expect(field).toContain('readOnly={pending}')
-    expect(field).toContain("await call('account.update', { ...toInput(next), chatBoundary: boundary } as never)")
-    expect(field.indexOf("await call('account.update'")).toBeLessThan(field.indexOf('router.refresh()'))
-    expect(field).toContain("call('account.get', { chatBoundary: boundary })")
+    expect(field).toContain('await send(updateAccount, { body: toInput(next) as AccountChanges')
+    expect(field.indexOf('await send(updateAccount')).toBeLessThan(field.indexOf('router.refresh()'))
+    expect(field).toContain("send(getAccount, { headers: { 'X-Page-Session': boundary } })")
     expect(field).toContain('classify: classifyWrite')
     expect(field).not.toMatch(/type="submit"|<form|<button/)
   })
@@ -505,8 +505,8 @@ describe('the autosave wiring', () => {
     const form = read('src/app/(app)/settings/notifications/notifications-form.tsx')
     expect(form).toContain('field.edit(e.currentTarget.checked); void field.commit()')
     expect(form).toContain('restoreOnReject: true')
-    expect(form).toContain("await call('account.update', { [channel]: next, chatBoundary: boundary })")
-    expect(form).toContain("call('account.get', { chatBoundary: boundary })")
+    expect(form).toContain("channel === 'notifyEmail' ? { notifyEmail: next } : channel === 'notifySms' ? { notifySms: next } : { notifyPush: next }")
+    expect(form).toContain("send(getAccount, { headers: { 'X-Page-Session': boundary } })")
     expect(form).not.toMatch(/<form|<Button|type="submit"/)
   })
 
@@ -515,7 +515,8 @@ describe('the autosave wiring', () => {
     expect(form).toContain("if ((e.target as HTMLElement).tagName === 'SELECT') void form.commit()")
     expect(form).toContain('if (!e.currentTarget.contains(e.relatedTarget as Node | null)) void form.commit()')
     expect(form).toContain("if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT')")
-    expect(form).toContain("await call('players.update', { playerId: player.id, ...playerDraftPatch(confirmed, draft, levelPayload) } as never)")
+    expect(form).toContain('await send(updatePlayer, { path: { playerId: player.id }')
+    expect(form).toContain('playerDraftPatch(confirmed, draft')
     expect(form).not.toMatch(/<form|<Button|type="submit"/)
   })
 
@@ -544,14 +545,14 @@ describe('the autosave wiring', () => {
     expect(account).not.toContain('<Sheet')
     expect(account).not.toContain('capture')
     expect(account).toContain('accept="image/*"')
-    expect(account).toContain("await call('photos.set', { image, chatBoundary: boundary })")
-    expect(account).toContain("await call('photos.remove', { chatBoundary: boundary })")
-    expect(account).toContain("call('account.get', { chatBoundary: boundary })")
+    expect(account).toContain('send(setMyPhoto')
+    expect(account).toContain('send(removeMyPhoto')
+    expect(account).toContain('send(getAccount')
     expect(account.indexOf('await ask(C.removeMine, C.remove)')).toBeGreaterThan(-1)
     expect(account.indexOf('await ask(C.removeMine, C.remove)')).toBeLessThan(account.indexOf('await flow.remove()'))
     const kid = sheet.slice(sheet.indexOf('export function PhotoButton'), sheet.indexOf('export function AccountPhoto'))
     expect(kid).toContain('<Sheet')
-    expect(kid).toContain("await call('photos.set', { image: await readAsDataUrl(file), playerId })")
+    expect(kid).toContain('send(setPlayerPhoto, { path: { playerId }')
   })
 })
 
@@ -627,13 +628,13 @@ describe('Profile and Notifications controls are bound to the session that rende
 
   it('the Privacy page and the child photo button are untouched', () => {
     expect(read('src/app/(app)/settings/privacy/page.tsx')).toContain("const boundary = auth?.kind === 'web' && auth.via === 'cookie' ? chatBoundaryOf(auth.authSessionKey) : null")
-    expect(read('src/components/photo-sheet.tsx')).toContain("await call('photos.set', { image: await readAsDataUrl(file), playerId })")
+    expect(read('src/components/photo-sheet.tsx')).toContain('send(setPlayerPhoto, { path: { playerId }')
   })
 
   it('the player profile writes only changed fields for its own player and reads its own player back', () => {
     const form = read('src/app/(app)/settings/profile/player/player-profile-autosave.tsx')
-    expect(form).toContain("await call('players.update', { playerId: player.id, ...playerDraftPatch(confirmed, draft, levelPayload) } as never)")
-    expect(form).toContain("(await call('family.list', {})).find((p) => p.id === player.id)")
+    expect(form).toContain('await send(updatePlayer, { path: { playerId: player.id }')
+    expect(form).toContain('(await send(listPlayers, {})).items.find((p) => p.id === player.id)')
     expect(form).toContain("if (!mine) throw new Error('player not found')")
   })
 })

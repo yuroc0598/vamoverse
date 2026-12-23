@@ -100,23 +100,23 @@ describe('the Settings row', () => {
 
   it('leaves the 1:1 Report and the group Leave exactly as they were', () => {
     expect(settings).toContain("if (!group) actions.push(<li key=\"report\"><button type=\"button\" className={cn(destructive, 'gap-3')} disabled={pending} data-log=\"chatInfo.report\"")
-    expect(settings).toContain("call('messages.report', { threadId })")
+    expect(settings).toContain("send(reportThread, { path: { threadId }, body: {}, headers: session })")
     expect(settings).toContain("else if (group && canLeave) actions.push(<li key=\"leave\">")
-    expect(settings).toContain("call('messages.leave', { threadId })")
+    expect(settings).toContain("send(leaveThread, { path: { threadId }, headers: session })")
     expect(settings).toContain('if (adult.controls.leave) actions.push(<li key="leave"><AdultLeave scope={adult.scope} /></li>)')
   })
 })
 
 describe('the reason route and its wiring', () => {
   it('reads the authoritative caller flag and goes back to Settings when it is false', () => {
-    expect(reportPage).toContain("runAs(actor)('messages.members', { threadId: id })")
+    expect(reportPage).toContain("ask(listThreadMembers, { path: { threadId: id } })")
     expect(reportPage).toContain('if (!info.canReportGroup) redirect(settingsHref)')
     expect(reportPage).not.toMatch(/messages\.read|messages\.report|canLeave|leaveReason/)
   })
 
   it('submits only messages.reportGroup, never through choose or ask, and never auto-retries', () => {
-    expect(reasons).toContain("call('messages.reportGroup', input)")
-    expect(reasons.match(/call\(/g)).toHaveLength(1)
+    expect(reasons).toContain("send(reportThreadGroup, { path: { threadId: input.threadId }, body: { reason: input.reason } }")
+    expect(reasons.match(/send\(/g)).toHaveLength(1)
     expect(reasons).not.toMatch(/from '@\/lib\/client\/(ask|choose)'/)
     expect(reasons).not.toMatch(/\bask\(|\bchoose\(/)
     expect(reasons).not.toMatch(/setTimeout|setInterval|while \(|for \(let|retry\(/)

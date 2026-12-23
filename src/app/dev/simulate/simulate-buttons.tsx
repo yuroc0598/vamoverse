@@ -2,7 +2,6 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { apiUrl } from '@/lib/client/api'
 
 export function SimulateButtons({ action, id }: { action: string; id: string }) {
   const [pending, setPending] = useState(false)
@@ -10,7 +9,7 @@ export function SimulateButtons({ action, id }: { action: string; id: string }) 
     <div className="flex gap-3">
       <Button disabled={pending} onClick={async () => {
         setPending(true)
-        const response = await fetch(apiUrl('/api/dev/simulate'), {
+        const response = await fetch('/api/dev/simulate', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, id }),
         })
         const payload = await response.json()

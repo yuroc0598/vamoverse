@@ -1,16 +1,17 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { currentActor } from '@/server/auth/session'
-import { runAs } from '@/server/commands/run'
 import { errorResponse, requestMeta } from '@/server/http'
 import { bookingUrl } from '@/server/modules/bookings/links'
 import { sessionsInvite } from '@/server/modules/notifications/ics'
 import { seriesCalendar } from '@/server/modules/bookings/calendar'
+import { ask } from '@/web/ask'
+import { getBooking } from '@/api/sdk.gen'
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const meta = requestMeta(req)
   try {
     const { id } = await params
-    const detail = await runAs(await currentActor())('bookings.get', { bookingId: id, token: req.nextUrl.searchParams.get('t') })
+    const token = req.nextUrl.searchParams.get('t')
+    const detail = await ask(getBooking, { path: { bookingId: id }, ...(token ? { headers: { 'X-Link-Token': token } } : {}) })
     const cancelled = ['cancelled', 'late_cancelled', 'declined', 'expired'].includes(detail.booking.status)
     const items = cancelled ? [] : await seriesCalendar(detail.booking)
     const ics = sessionsInvite(items.length ? items : [{ session: detail.session, uid: detail.booking.id, url: bookingUrl(detail.booking.id), cancelled }], cancelled)

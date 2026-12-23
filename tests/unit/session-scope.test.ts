@@ -18,8 +18,11 @@ describe('per-date session scope (78-2)', () => {
   it('merges a new start into the stored series schedule with the future starting at the picked session', () => {
     const input = offeringMoveInputOf(offering, { startDate: '2026-12-23', startTime: '19:00', durationMinutes: 60, fromSessionId: 'ses_9' })
     expect(input).toMatchObject({
-      offeringId: 'off_1', startDate: '2026-12-23', startTime: '19:00', durationMinutes: 60,
-      fromSessionId: 'ses_9', title: '3.5 Doubles Clinic', repeatWeekdays: [3], locationName: 'Rally Park',
+      path: { offeringId: 'off_1' },
+      body: {
+        startDate: '2026-12-23', startTime: '19:00', durationMinutes: 60, fromSessionId: 'ses_9',
+        title: '3.5 Doubles Clinic', repeatWeekdays: [3], locationName: 'Rally Park',
+      },
     })
   })
 

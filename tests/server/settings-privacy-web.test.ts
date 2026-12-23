@@ -47,6 +47,23 @@ vi.mock('next/navigation', () => ({
   notFound: () => { throw new Error('NEXT_NOT_FOUND') },
   redirect: (to: string) => { throw Object.assign(new Error('NEXT_REDIRECT'), { target: to }) },
 }))
+vi.mock('@/web/ask', async (original) => {
+  const mod = await original<typeof import('@/web/ask')>()
+  const { getAccount } = await import('@/api/sdk.gen')
+  return {
+    ...mod,
+    ask: ((operation: unknown, wish?: unknown) => {
+      if (operation !== getAccount) return (mod.ask as (op: unknown, w?: unknown) => Promise<unknown>)(operation, wish)
+      if (request.failAccount) return Promise.reject(new Error('offline'))
+      return (mod.ask as (op: unknown, w?: unknown) => Promise<Record<string, unknown>>)(operation, wish).then((a) => {
+        if (request.mode === 'pass') return a
+        const { showNameInNewGroups: _real, ...rest } = a
+        void _real
+        return request.mode === 'missing' ? rest : { ...rest, showNameInNewGroups: request.flag }
+      })
+    }) as typeof mod.ask,
+  }
+})
 
 const { default: SettingsPage } = await import('@/app/(app)/settings/page')
 const { default: PrivacyPage } = await import('@/app/(app)/settings/privacy/page')

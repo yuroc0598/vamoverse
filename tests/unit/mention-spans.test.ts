@@ -168,7 +168,7 @@ describe('rendering', () => {
     }
   })
 
-  const pin = (id: string, text: string, mentionSpans?: unknown): PinItem => ({ id, kind: 'message', label: 'Pinned message', text, sentAt: '2026-12-04T07:00:00.000Z', author: { label: 'Alex', photoUrl: null, coach: true, shownAs: 'real' }, jump: { messageId: 'm1' }, mentionSpans })
+  const pin = (id: string, text: string, mentionSpans?: PinItem['mentionSpans']): PinItem => ({ id, kind: 'message', label: 'Pinned message', text, sentAt: new Date('2026-12-04T07:00:00.000Z'), author: { label: 'Alex', photoUrl: null, coach: true, shownAs: 'real' }, jump: { messageId: 'm1' }, mentionSpans })
   const bar = (items: PinItem[]) => renderToStaticMarkup(React.createElement(PinsProvider, { initial: { items, next: null }, canPin: true } as React.ComponentProps<typeof PinsProvider>, React.createElement(PinBar, { timeZone: 'America/Los_Angeles' })))
 
   it('highlights the pin preview from the pin’s own projection and keeps a pin without one neutral', () => {
@@ -188,8 +188,8 @@ describe('rendering', () => {
 
   it('source: send forwards the whole payload and the thread page maps each message’s own projection', () => {
     const conv = readFileSync('src/app/(app)/messages/[id]/conversation.tsx', 'utf8')
-    expect(conv).toContain("call('messages.send', { threadId, ...payload, chatBoundary })")
+    expect(conv).toContain('send(sendMessage, { path: { threadId }, body: payload,')
     expect(conv).toContain('mentionSpans: m.mentionSpans')
-    expect(readFileSync('src/app/(app)/messages/[id]/page.tsx', 'utf8')).toContain('mentionSpans: projectedSpans(m)')
+    expect(readFileSync('src/app/(app)/messages/[id]/page.tsx', 'utf8')).toContain('mentionSpans: m.mentionSpans')
   })
 })

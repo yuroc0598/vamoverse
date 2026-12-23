@@ -95,9 +95,9 @@ describe('the signed-out Sign in page', () => {
 describe('the wiring', () => {
   it('dispatches only the sign-in, intent-specific send and verify, and the two completions, through the typed adapter', () => {
     const io = read('src/lib/client/auth-io.ts')
-    for (const name of ['auth.signIn', 'auth.sendIntentCode', 'auth.verifyIntentCode', 'auth.completeSignUp', 'auth.completeReset']) expect(io, name).toContain(`call('${name}'`)
-    expect((io.match(/call\('/g) ?? []).length).toBe(5)
-    expect(io).not.toMatch(/auth\.(start|sendCode|verifyCode)\b|as unknown|as never|as any/)
+    for (const name of ['signIn', 'sendCode', 'verifyCode', 'completeSignUp', 'completePasswordReset']) expect(io, name).toContain(`send(${name},`)
+    expect((io.match(/send\(/g) ?? []).length).toBe(5)
+    expect(io).not.toMatch(/auth\.(start|sendCode|verifyCode|signIn|sendIntentCode|verifyIntentCode|completeSignUp|completeReset)\b|as unknown|as never|as any/)
     for (const file of ['login-form.tsx', 'auth-screen.tsx']) expect(read(`src/app/login/${file}`), file).not.toMatch(/call\(|auth\.(start|sendCode|verifyCode|signIn)\b/)
     expect(read('src/app/login/login-form.tsx')).toContain('createAuthFlow(authIo)')
   })

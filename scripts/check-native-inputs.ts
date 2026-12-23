@@ -1,7 +1,7 @@
 import { mkdtempSync, readdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { getCommand } from '../src/server/commands/run'
+import { getCommand } from '@/server/commands/run'
 import { swiftTest } from './e2e-ios/xcode'
 
 export function validateSamples(dir: string): { checked: number; failures: string[] } {

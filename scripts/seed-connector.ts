@@ -1,6 +1,6 @@
-import { db } from '../src/server/db'
-import { runAs } from '../src/server/commands/run'
-import { loadActor } from '../src/server/modules/users/accounts'
+import { db } from '@/server/db'
+import { runAs } from '@/server/commands/run'
+import { loadActor } from '@/server/modules/users/accounts'
 import { assertCalendarFixtureEnv } from './calendar-fixture'
 
 // 6.6 connector (C-frame) seed states: the OAuth assistant clients plus Alex's

@@ -3,12 +3,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { adultGroupsCreationEnabled } from '@/lib/adult-groups-ui'
 import { ADULT_GROUP_COPY as C } from '@/lib/format'
 
-const calls = vi.hoisted(() => [] as { name: string; input: unknown }[])
-vi.mock('@/lib/client/api', async (original) => ({
-  ...(await original<typeof import('@/lib/client/api')>()),
-  call: async (name: string, input: unknown) => { calls.push({ name, input }); return { ok: true } },
+const calls = vi.hoisted(() => [] as { operation: unknown; wish: unknown; key: unknown }[])
+vi.mock('@/lib/client/actions', async (original) => ({
+  ...(await original<typeof import('@/lib/client/actions')>()),
+  send: async (operation: unknown, wish: unknown, key?: unknown) => { calls.push({ operation, wish, key }); return { ok: true } },
 }))
 
+const { addThreadMembers, createChatGroup, leaveThread, listChatGroupPeople, removeThreadMember, renameThread, setThreadMode } = await import('@/api/sdk.gen')
 const { adultGroupApi, bindAdultGroupApi } = await import('@/lib/adult-group-api')
 const { classifyAdultGroupError } = await import('@/lib/adult-group')
 
@@ -30,8 +31,9 @@ describe('the shared group seam', () => {
     expect(C.admin).toBe('Admin')
   })
 
-  it('maps each adapter call to its pinned command and passes chatBoundary through unchanged', async () => {
+  it('maps each adapter call to its pinned operation and passes the page session through unchanged', async () => {
     const chatBoundary = 'b'.repeat(22)
+    const session = { headers: { 'X-Page-Session': chatBoundary } }
     await adultGroupApi.people({ chatBoundary })
     await adultGroupApi.create({ requestId: 'r', name: 'n', userIds: ['u'], chatBoundary })
     await adultGroupApi.add({ threadId: 't', userIds: ['u'], chatBoundary })
@@ -40,13 +42,13 @@ describe('the shared group seam', () => {
     await adultGroupApi.setMode({ threadId: 't', mode: 'announcement', chatBoundary })
     await adultGroupApi.leave({ threadId: 't', chatBoundary })
     expect(calls).toEqual([
-      { name: 'messages.newGroupPeople', input: { chatBoundary } },
-      { name: 'messages.newGroup', input: { requestId: 'r', name: 'n', userIds: ['u'], chatBoundary } },
-      { name: 'messages.addGroupMembers', input: { threadId: 't', userIds: ['u'], chatBoundary } },
-      { name: 'messages.removeGroupMember', input: { threadId: 't', memberRef: 'ref', chatBoundary } },
-      { name: 'messages.renameGroup', input: { threadId: 't', name: 'n', chatBoundary } },
-      { name: 'messages.setMode', input: { threadId: 't', mode: 'announcement', chatBoundary } },
-      { name: 'messages.leave', input: { threadId: 't', chatBoundary } },
+      { operation: listChatGroupPeople, wish: { ...session }, key: undefined },
+      { operation: createChatGroup, wish: { body: { name: 'n', userIds: ['u'] }, ...session }, key: 'r' },
+      { operation: addThreadMembers, wish: { path: { threadId: 't' }, body: { userIds: ['u'] }, ...session }, key: undefined },
+      { operation: removeThreadMember, wish: { path: { threadId: 't', memberRef: 'ref' }, ...session }, key: undefined },
+      { operation: renameThread, wish: { path: { threadId: 't' }, body: { name: 'n' }, ...session }, key: undefined },
+      { operation: setThreadMode, wish: { path: { threadId: 't' }, body: { mode: 'announcement' }, ...session }, key: undefined },
+      { operation: leaveThread, wish: { path: { threadId: 't' }, ...session }, key: undefined },
     ])
   })
 
@@ -73,8 +75,8 @@ describe('the shared group seam', () => {
     await ok.people()
     await ok.create({ requestId: 'r', name: 'n', userIds: ['u'] })
     expect(calls).toEqual([
-      { name: 'messages.newGroupPeople', input: { chatBoundary: 'c'.repeat(22) } },
-      { name: 'messages.newGroup', input: { requestId: 'r', name: 'n', userIds: ['u'], chatBoundary: 'c'.repeat(22) } },
+      { operation: listChatGroupPeople, wish: { headers: { 'X-Page-Session': 'c'.repeat(22) } }, key: undefined },
+      { operation: createChatGroup, wish: { body: { name: 'n', userIds: ['u'] }, headers: { 'X-Page-Session': 'c'.repeat(22) } }, key: 'r' },
     ])
   })
 
