@@ -12,7 +12,7 @@ from app.domains.connector.types import McpToolDeps, VerifiedToken
 
 PROTOCOL_VERSION = "2025-11-25"
 KNOWN_PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05", "2024-10-07")
-SERVER_NAME = "mcp-typescript server on vercel"
+SERVER_NAME = "Vamoverse"
 SERVER_VERSION = "0.1.0"
 
 

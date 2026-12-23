@@ -78,7 +78,7 @@ async def validate(db: Db, provider: ProviderSettings, event: CheckedEvent) -> N
     audience = audience_blocker(provider, event["audience"])
     if audience:
         raise fail.forbidden(audience.message, {"reason": audience.reason})
-    if event["courtId"] and not await get_court(db, provider["id"], event["courtId"]):
+    if event["courtId"] is not None and not await get_court(db, provider["id"], event["courtId"]):
         raise fail.not_found("Court")
     if event["ageMin"] is not None and event["ageMax"] is not None and event["ageMin"] > event["ageMax"]:
         raise fail.bad_request("The minimum age is above the maximum.", {"reason": "age_invalid"})

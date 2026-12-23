@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
 
-from pydantic import BeforeValidator, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, BeforeValidator, ConfigDict, Field, StringConstraints
 
 from app.core.bodies import Body
 from app.core.fields import BLANK_IS_NONE, ClockTime, Day, LeftOut, Refusal, SessionPrice, says, text_up_to
@@ -33,28 +33,21 @@ Methods = Annotated[list[PayMethod], Field(max_length=4)]
 ForName = Annotated[str | None, StringConstraints(strip_whitespace=True, max_length=80), says(lambda name: len(name) >= 1, "Required")]
 
 
-def _take_at_most(items: list | None, longest: int) -> list | None:
-    if items is not None and len(items) > longest:
-        raise Refusal(ERROR_REASONS["invalid_input"])
-    return items
-
-
-def _weekdays(value: list[int] | None) -> list[int] | None:
-    if not isinstance(value, list):
+def _at_most(longest: int) -> BeforeValidator:
+    def check(value: object) -> object:
+        if isinstance(value, list) and len(value) > longest:
+            raise Refusal(ERROR_REASONS["invalid_input"])
         return value
-    days = _take_at_most(value, 7)
-    return sorted(set(days)) if days else None
+
+    return BeforeValidator(check)
 
 
-def _tiers(value: list[str] | None) -> list[str] | None:
-    if not isinstance(value, list):
-        return value
-    kept = _take_at_most(value, 8)
-    return list(dict.fromkeys(kept)) if kept else None
+def _each_once(value: list | None) -> list | None:
+    return list(dict.fromkeys(value)) if value else None
 
 
-Weekdays = Annotated[list[Weekday] | None, BeforeValidator(_weekdays)]
-Tiers = Annotated[list[Tier] | None, BeforeValidator(_tiers)]
+Weekdays = Annotated[list[Weekday] | None, _at_most(7), AfterValidator(_each_once), AfterValidator(lambda days: days and sorted(days))]
+Tiers = Annotated[list[Tier] | None, _at_most(8), AfterValidator(_each_once)]
 
 
 class UpdateOffering(Body):

@@ -77,9 +77,8 @@ def _confirmed_reg(reg_id: str, actor_id: str, player_name: str, photo_consent: 
 
 
 async def register(t: Db, actor: Actor, event_id: str, signup: NewRegistration, ip: str | None, *, order: SignupOrder | None = None) -> PlacedSignup:
-    option_id = signup.option_id
-    player_id = signup.player_id
-    assert option_id and player_id
+    option_id = signup.option_id or ""
+    player_id = signup.player_id or ""
     event = await require_event_row(t, event_id, for_update=True)
     refuse_unfinished_pricing(event)
     span = await event_span(t, event["id"])

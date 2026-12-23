@@ -19,6 +19,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from app.core import json as codec
 from app.core import settings
+from app.core.errors import AppError
 from app.core.unset import UNSET
 
 Row = Any
@@ -50,6 +51,8 @@ def _param(value: Any) -> Any:
     if value is None or value is UNSET:
         return None
     if isinstance(value, str):
+        if "\0" in value:
+            raise AppError("invalid_input", "That text has a character we can’t save.")
         return value if value.isascii() else value.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
     if isinstance(value, Mapping):
         return codec.text(value)

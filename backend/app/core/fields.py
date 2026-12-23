@@ -18,6 +18,14 @@ MAX_SESSION_PRICE_CENTS = 100_000
 MAX_PRICE_CENTS = 1_000_000
 
 
+def is_in_reach(moment: str) -> bool:
+    return "1900" <= moment[:4] <= "9998"
+
+
+def is_day(value: str) -> bool:
+    return re.fullmatch(DATE, value, re.ASCII) is not None and is_in_reach(value)
+
+
 def is_https_url(value: str) -> bool:
     try:
         valid = TypeAdapter(AnyUrl).validate_python(value)
@@ -104,7 +112,7 @@ FROM_TEXT = BeforeValidator(_number_from_text)
 TYPED = WithJsonSchema({"anyOf": [{"type": "number"}, {"type": "string"}, {"type": "null"}]})
 
 PersonName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
-Day = Annotated[str, says(re.compile(DATE, re.ASCII).fullmatch, "Use a date like 2026-12-31"), WithJsonSchema({"type": "string", "format": "date"})]
+Day = Annotated[str, says(is_day, "Use a date like 2026-12-31"), WithJsonSchema({"type": "string", "format": "date"})]
 ClockTime = Annotated[str, says(re.compile(r"([01]\d|2[0-3]):[0-5]\d", re.ASCII).fullmatch, "Use HH:MM"), Field(examples=["18:30"])]
 ProfileSlug = Annotated[str, StringConstraints(min_length=1, max_length=40)]
 SessionPrice = Annotated[int, Field(ge=0), price_up_to(MAX_SESSION_PRICE_CENTS, " per session")]

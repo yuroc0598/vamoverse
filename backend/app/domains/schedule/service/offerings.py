@@ -154,7 +154,7 @@ async def validate(db: Db, provider: ProviderSettings, o: OfferingFields) -> Non
         raise fail.bad_request("Minimum age is above the maximum.")
     if o["audience"] != "adults" and provider["safetyStatus"] != "verified":
         raise fail.forbidden("Sessions for juniors need a completed safety check (Settings → Coaching & paid hitting).")
-    if o["courtId"] and not await get_court(db, provider["id"], o["courtId"]):
+    if o["courtId"] is not None and not await get_court(db, provider["id"], o["courtId"]):
         raise fail.not_found("Court")
     if o["endDate"] and o["endDate"] < o["startDate"]:
         raise fail.bad_request("End date is before the start date.")

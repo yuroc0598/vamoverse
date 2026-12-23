@@ -27,8 +27,8 @@ def seal_adult_qr(user_id: str) -> str | None:
     return PREFIX + base64.urlsafe_b64encode(nonce + sealed).rstrip(b"=").decode("ascii")
 
 
-def open_adult_qr(code: str | None) -> str | None:
-    if code is None or len(code) != 89 or CODE.fullmatch(code) is None:
+def open_adult_qr(code: object) -> str | None:
+    if not isinstance(code, str) or len(code) != 89 or CODE.fullmatch(code) is None:
         return None
     encoded = code[len(PREFIX) :]
     try:
