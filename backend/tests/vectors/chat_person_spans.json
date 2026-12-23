@@ -1,0 +1,217 @@
+{
+  "personSpans": [
+    {
+      "args": [
+        "Hi Maya and Olive",
+        [
+          {
+            "userId": "u-maya",
+            "name": "Maya Chen"
+          },
+          {
+            "userId": "u-olive",
+            "name": "Olive Quinn"
+          }
+        ],
+        {
+          "userId": "u-sam",
+          "name": "Sam Okafor"
+        }
+      ],
+      "want": [
+        {
+          "userId": "u-maya",
+          "start": 3,
+          "length": 4,
+          "name": "Maya"
+        },
+        {
+          "userId": "u-olive",
+          "start": 12,
+          "length": 5,
+          "name": "Olive"
+        }
+      ]
+    },
+    {
+      "args": [
+        "Maya Maya!",
+        [
+          {
+            "userId": "u-maya",
+            "name": "Maya Chen"
+          }
+        ],
+        {
+          "userId": "u-sam",
+          "name": "Sam Okafor"
+        }
+      ],
+      "want": [
+        {
+          "userId": "u-maya",
+          "start": 0,
+          "length": 4,
+          "name": "Maya"
+        },
+        {
+          "userId": "u-maya",
+          "start": 5,
+          "length": 4,
+          "name": "Maya"
+        }
+      ]
+    },
+    {
+      "args": [
+        "Hi Maya",
+        [
+          {
+            "userId": "u-maya",
+            "name": "Maya Chen"
+          },
+          {
+            "userId": "u-x",
+            "name": "Maya Lin"
+          }
+        ],
+        {
+          "userId": "u-sam",
+          "name": "Sam Okafor"
+        }
+      ],
+      "want": []
+    },
+    {
+      "args": [
+        "You did great, your turn",
+        [
+          {
+            "userId": "u-maya",
+            "name": "Maya Chen"
+          }
+        ],
+        {
+          "userId": "u-sam",
+          "name": "Sam Okafor"
+        }
+      ],
+      "want": [
+        {
+          "userId": "u-sam",
+          "start": 0,
+          "length": 3,
+          "name": "Sam"
+        },
+        {
+          "userId": "u-sam",
+          "start": 15,
+          "length": 4,
+          "name": "Sam"
+        }
+      ]
+    },
+    {
+      "args": [
+        "Hey Maya👋, you rock",
+        [
+          {
+            "userId": "u-maya",
+            "name": "Maya Chen"
+          }
+        ],
+        {
+          "userId": "u-sam",
+          "name": "Sam Okafor"
+        }
+      ],
+      "want": [
+        {
+          "userId": "u-maya",
+          "start": 4,
+          "length": 4,
+          "name": "Maya"
+        },
+        {
+          "userId": "u-sam",
+          "start": 12,
+          "length": 3,
+          "name": "Sam"
+        }
+      ]
+    },
+    {
+      "args": [
+        "they paid",
+        [
+          {
+            "userId": "u-maya",
+            "name": "Maya Chen"
+          }
+        ],
+        {
+          "userId": "u-sam",
+          "name": "Sam Okafor"
+        },
+        [
+          {
+            "word": "they",
+            "userId": "u-fam",
+            "name": "Dana"
+          }
+        ]
+      ],
+      "want": [
+        {
+          "userId": "u-fam",
+          "start": 0,
+          "length": 4,
+          "name": "Dana"
+        }
+      ]
+    },
+    {
+      "args": [
+        "nothing here",
+        [],
+        {
+          "userId": "u-sam",
+          "name": "Sam Okafor"
+        }
+      ],
+      "want": []
+    },
+    {
+      "args": [
+        "Mayan ruins",
+        [
+          {
+            "userId": "u-maya",
+            "name": "Maya Chen"
+          }
+        ],
+        {
+          "userId": "u-sam",
+          "name": "Sam Okafor"
+        }
+      ],
+      "want": []
+    },
+    {
+      "args": [
+        "hi maya (lowercase)",
+        [
+          {
+            "userId": "u-maya",
+            "name": "Maya Chen"
+          }
+        ],
+        {
+          "userId": "u-sam",
+          "name": "Sam Okafor"
+        }
+      ],
+      "want": []
+    }
+  ]
+}

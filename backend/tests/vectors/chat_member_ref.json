@@ -1,0 +1,20 @@
+{
+  "memberRef": [
+    {
+      "args": [
+        "cnv9",
+        "viewer1",
+        "member2"
+      ],
+      "want": "D4FqlSLnT1_JJ624Ij_t3T"
+    },
+    {
+      "args": [
+        "cnv9",
+        "member2",
+        "viewer1"
+      ],
+      "want": "oOYetlbjZnQHQYBbehp-oV"
+    }
+  ]
+}

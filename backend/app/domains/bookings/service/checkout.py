@@ -1,0 +1,223 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from app.core import clock, text
+from app.core.db import Db, maybe_one, tx
+from app.core.errors import fail
+from app.core.return_url import return_url
+from app.core.text import fill
+from app.domains.bookings.repo import checkout as repo
+from app.domains.bookings.repo import queries as queries_repo
+from app.domains.bookings.service import links, records
+from app.domains.bookings.service import orders as orders_svc
+from app.domains.bookings.service import owed as owed_svc
+from app.domains.bookings.service.access import require_player_side
+from app.domains.bookings.service.payment_scope import is_per_lesson
+from app.domains.bookings.service.repeat_card import repeat_card_bookings, repeat_card_checkout
+from app.domains.payments.service import core as pay_core
+from app.domains.payments.service import direct as pay_direct
+from app.domains.payments.service import orders as pay_orders
+from app.domains.schedule.service import sessions as sched_sessions
+from app.shared import fees, format, time
+from app.shared.pay_methods import collection_of
+from app.shared.wording import CLAIMS_COPY, INVITE_COPY
+
+if TYPE_CHECKING:
+    from datetime import datetime
+
+    from app.domains.accounts.types import Actor
+    from app.domains.bookings.types import Booking, CheckoutLink
+    from app.domains.payments.types import NewPayment, PaymentPurpose
+    from app.domains.schedule.types import SessionView
+    from app.shared.fees import FeeBooking
+
+MIN_CHECKOUT_MS = 31 * 60_000
+MAX_CHECKOUT_MS = 23 * 3_600_000
+
+
+async def booking_checkout_url(db: Db, booking_id: str) -> str:
+    async with tx() as t:
+        booking = await records.require_booking(t, booking_id)
+        await records.lock_session(t, booking["sessionId"])
+        await t.query(repo.LOCK_BOOKING, [booking_id])
+        booking = await records.require_booking(t, booking_id)
+        if booking.get("status") not in ("held", "offered", "invited") or booking.get("paymentStatus") != "due":
+            raise fail.conflict("This booking is already confirmed." if booking.get("status") == "confirmed" else "This booking can no longer be paid.")
+        session = await sched_sessions.require_session(t, booking["sessionId"])
+        records.assert_not_started(session)
+        repeat = (
+            await repeat_card_checkout(t, booking["id"])
+            if is_per_lesson(session) and booking.get("status") == "held" and booking.get("cardTiming") == "day_before"
+            else None
+        )
+        if repeat and repeat.get("bookingId") != booking.get("id"):
+            repeat_booking = await records.require_booking(t, repeat["bookingId"])
+            await records.lock_session(t, repeat_booking["sessionId"])
+            await t.query(repo.LOCK_BOOKING, [repeat["bookingId"]])
+            booking = await records.require_booking(t, repeat["bookingId"])
+            session = await sched_sessions.require_session(t, booking["sessionId"])
+        pending = repeat or await maybe_one(t, repo.PENDING_CHECKOUT, [booking["id"]])
+        if not pending:
+            now_collection = collection_of(pay_method=booking.get("payMethod"), card_timing=booking.get("cardTiming")) == "card_now"
+
+            fee_share = booking.get("feeShareCents")
+
+            async def _create(t: Db) -> str:
+                payment: NewPayment = {
+                    "providerId": booking["providerId"],
+                    "payerUserId": booking["bookedByUserId"],
+                    "bookingId": booking["id"],
+                    "purpose": "booking" if now_collection else "card_setup",
+                    "amountCents": booking["priceCents"] if now_collection else 0,
+                }
+                if now_collection and fee_share is not None:
+                    payment["processingFeeCents"] = fee_share
+                return await pay_core.create_checkout_payment(t, payment)
+
+            pending = {"id": await _create(t)}
+    hold_ms = clock.ms(booking.get("holdExpiresAt") or booking.get("offerExpiresAt") or clock.now())
+    now_ms = clock.ms(clock.now())
+    expires_ms = min(now_ms + MAX_CHECKOUT_MS, max(now_ms + MIN_CHECKOUT_MS, hold_ms))
+    setup = collection_of(pay_method=booking.get("payMethod"), card_timing=booking.get("cardTiming")) != "card_now"
+    return await pay_core.open_checkout(
+        db,
+        pending["id"],
+        description=await card_setup_text(db, booking, session, bool(repeat))
+        if setup
+        else f"{session.get('title')} · {time.format_date_time(session.get('startsAt'), session.get('timezone', ''))}",
+        success_url=return_url(
+            f"{links.booking_path(booking['id'])}&{'saved' if setup else 'paid'}=1",
+            "card_saved" if setup else "paid",
+        ),
+        cancel_url=return_url(f"/s/{session.get('id')}", "cancelled"),
+        expires_at=clock.from_ms(expires_ms),
+    )
+
+
+async def balance_checkout_url(db: Db, booking_id: str) -> str:
+    async with tx() as t:
+        booking = await records.require_booking(t, booking_id)
+        order_id = booking.get("orderId")
+        if order_id:
+            await orders_svc.lock_booking_order(t, order_id)
+        else:
+            await records.lock_session(t, booking["sessionId"])
+            await t.query(repo.LOCK_BOOKING, [booking_id])
+        owed = await owed_svc.get_owed(t, booking_id)
+        if not owed:
+            raise fail.conflict("This is already paid.", {"reason": "nothing_owed"})
+        if not owed.get("canPayByCard"):
+            raise fail.conflict(
+                f"{owed.get('providerName')} doesn’t take cards. Pay them another way.",
+                {"reason": "coach_cannot_take_cards"},
+            )
+
+        def waiting() -> Exception:
+            first = (text.split_words(text.trim(owed.get("providerName", ""))) or [owed.get("providerName", "")])[0]
+            return fail.conflict(text.fill_all(CLAIMS_COPY["waitingConfirm"], coach=first), {"reason": "claim_pending"})
+
+        if pay_direct.sent_claim_of(owed):
+            raise waiting()
+        if order_id and not await pay_orders.order_is_pay_later(t, order_id) and await pay_orders.order_has_open_claim(t, "bookings", order_id):
+            raise waiting()
+        status = owed.get("status")
+        purpose: PaymentPurpose = "late_cancel_fee" if status == "late_cancelled" else "no_show_fee" if status == "no_show" else "booking"
+        amount = owed.get("amountCents", 0)
+        pending = await maybe_one(t, repo.PENDING_BALANCE, [booking_id, purpose, amount])
+        if not pending:
+            fee_params: FeeBooking | None = (
+                {"priceCents": booking["priceCents"], "feeShareCents": booking.get("feeShareCents")} if purpose == "booking" else None
+            )
+            new_payment: NewPayment = {
+                "providerId": owed.get("providerId"),
+                "payerUserId": owed.get("bookedByUserId"),
+                "bookingId": booking_id,
+                "purpose": purpose,
+                "amountCents": amount,
+                "processingFeeCents": fees.card_fee_now(amount, fee_params),
+            }
+            new_id = await pay_core.create_checkout_payment(t, new_payment)
+            pending = {"id": new_id}
+        pending_id = pending["id"]
+        owed_out = owed
+    return await pay_core.open_checkout(
+        db,
+        pending_id,
+        description=f"{owed_out.get('sessionTitle')} · {time.format_date_time(owed_out.get('startsAt'), owed_out.get('timezone', ''))}",
+        success_url=return_url(f"{links.booking_path(booking_id)}&paid=1", "paid"),
+        cancel_url=return_url(links.booking_path(booking_id), "cancelled"),
+        expires_at=clock.from_ms(clock.ms(clock.now()) + MAX_CHECKOUT_MS),
+    )
+
+
+async def card_setup_text(db: Db, booking: Booking, session: SessionView, repeat: bool = False) -> str:
+    fee_share = booking.get("feeShareCents")
+    amount = format.card_with_fee(
+        booking.get("priceCents", 0),
+        fee_share if fee_share is not None else fees.processing_fee_cents(booking.get("priceCents", 0)),
+    )
+    if booking.get("cardTiming") != "day_before":
+        return fill(INVITE_COPY["saveCardAfter"], amount=amount)
+    window_ms = session.get("cancelWindowHours", 0) * 3_600_000
+    now_ms = clock.ms(clock.now())
+
+    def charge_on(at: datetime) -> datetime:
+        return clock.from_ms(max(now_ms, clock.ms(at) - window_ms))
+
+    repeat_rows = (
+        [b for b in await repeat_card_bookings(db, booking["id"]) if b.get("status") == "held" and clock.ms(b["startsAt"]) > now_ms] if repeat else None
+    )
+
+    def is_due_now(at: datetime) -> bool:
+        return clock.ms(at) - window_ms <= now_ms
+
+    if repeat_rows is not None and any(b.get("priceCents") != booking.get("priceCents") or is_due_now(b["startsAt"]) for b in repeat_rows):
+        charges = []
+        for b in repeat_rows:
+            when = (
+                "after saving your card"
+                if is_due_now(b["startsAt"])
+                else f"on {time.format_date_time(charge_on(b['startsAt']), session.get('timezone', ''), {'hour': None, 'minute': None})}"
+            )
+            charges.append(f"{format.card_with_fee(b.get('priceCents', 0), fees.processing_fee_cents(b.get('priceCents', 0)))} {when}")
+        return f"Save your card. Each lesson is charged separately: {'; '.join(charges)}."
+    if repeat_rows is not None:
+        dates = repeat_rows
+    else:
+        dates = await db.query(repo.REPEAT_HELD, [booking.get("offeringId"), booking.get("playerId"), clock.business_now()])
+    charge_dates: list[datetime | str] = [charge_on(d["startsAt"]) for d in (dates or [{"startsAt": session.get("startsAt")}])]
+    if len(charge_dates) == 1:
+        return fill(
+            INVITE_COPY["saveCardOne"],
+            amount=amount,
+            date=time.format_date_time(charge_dates[0], session.get("timezone", ""), {"hour": None, "minute": None}),
+        )
+    return fill(
+        INVITE_COPY["saveCardText"],
+        amount=amount,
+        window=format.window_text(session.get("cancelWindowHours", 0)),
+        dates=time.dates_list(charge_dates, session.get("timezone", "")),
+    )
+
+
+async def open_checkout(db: Db, actor: Actor, booking_id: str, link: str | None) -> CheckoutLink:
+    booking = await require_player_side(db, actor, booking_id, link, "pay")
+    if booking.get("status") == "invited":
+        raise fail.conflict("Confirm the invite first.")
+    order_id = (await records.require_booking(db, booking_id)).get("orderId")
+    if order_id:
+        return {"checkoutUrl": await orders_svc.booking_order_checkout_url(db, order_id)}
+    return {"checkoutUrl": await booking_checkout_url(db, booking_id)}
+
+
+async def pay_balance_link(db: Db, actor: Actor, booking_id: str, link: str | None) -> CheckoutLink:
+    booking = await require_player_side(db, actor, booking_id, link, "pay")
+    await records.require_booking(db, booking_id)
+    booking_order_id = booking.get("orderId")
+    order = await pay_orders.get_order(db, booking_order_id) if booking_order_id else None
+    if order:
+        owing = await db.query(queries_repo.ORDER_OWING_COUNT, [order.get("id")])
+        if len(owing) > 1:
+            return {"checkoutUrl": await orders_svc.booking_order_balance_url(db, order)}
+    return {"checkoutUrl": await balance_checkout_url(db, booking_id)}

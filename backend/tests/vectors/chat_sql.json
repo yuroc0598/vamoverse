@@ -1,0 +1,194 @@
+{
+  "HOST_SQL": [
+    {
+      "args": [
+        "u1"
+      ],
+      "want": "COALESCE(u1 = pr.user_id OR (c.kind = 'event' AND EXISTS (SELECT 1 FROM event_hosts h WHERE h.event_id = c.event_id AND h.user_id = u1 AND h.status = 'accepted')), false)"
+    }
+  ],
+  "PAST_SQL": [
+    {
+      "args": [],
+      "want": "CASE c.kind\n    WHEN 'offering' THEN CASE WHEN c.session_id IS NOT NULL\n      THEN COALESCE((SELECT s.status <> 'scheduled' OR s.ends_at < now() FROM sessions s WHERE s.id = c.session_id), true)\n      ELSE NOT EXISTS (SELECT 1 FROM sessions s WHERE s.offering_id = c.offering_id AND s.status = 'scheduled' AND s.ends_at > now()) END\n    WHEN 'event' THEN (SELECT e.status IN ('cancelled', 'completed') OR COALESCE((SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id) < now(), false) FROM events e WHERE e.id = c.event_id)\n    ELSE false END"
+    },
+    {
+      "args": [
+        "COALESCE($2::timestamptz, now())"
+      ],
+      "want": "CASE c.kind\n    WHEN 'offering' THEN CASE WHEN c.session_id IS NOT NULL\n      THEN COALESCE((SELECT s.status <> 'scheduled' OR s.ends_at < COALESCE($2::timestamptz, now()) FROM sessions s WHERE s.id = c.session_id), true)\n      ELSE NOT EXISTS (SELECT 1 FROM sessions s WHERE s.offering_id = c.offering_id AND s.status = 'scheduled' AND s.ends_at > COALESCE($2::timestamptz, now())) END\n    WHEN 'event' THEN (SELECT e.status IN ('cancelled', 'completed') OR COALESCE((SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id) < COALESCE($2::timestamptz, now()), false) FROM events e WHERE e.id = c.event_id)\n    ELSE false END"
+    }
+  ],
+  "qualifyingSql": [
+    {
+      "args": [
+        "direct"
+      ],
+      "want": null
+    },
+    {
+      "args": [
+        "pair"
+      ],
+      "want": null
+    },
+    {
+      "args": [
+        "offering"
+      ],
+      "want": "SELECT b.booked_by_user_id AS u, max(b.created_at) AS since FROM conversations c\n      JOIN bookings b ON b.offering_id = c.offering_id AND (c.session_id IS NULL OR b.session_id = c.session_id) JOIN sessions s ON s.id = b.session_id\n      WHERE c.id = $1 AND (b.status IN ('confirmed','attended') OR (b.status = 'cancelled' AND s.status = 'cancelled')) AND (EXISTS (SELECT 1 FROM clients cl WHERE cl.player_id = b.player_id AND cl.provider_id = c.provider_id AND cl.status = 'active') OR b.status IN ('confirmed','invited','requested','held','offered') AND s.status = 'scheduled' AND s.starts_at > now()) GROUP BY 1"
+    },
+    {
+      "args": [
+        "event"
+      ],
+      "want": "SELECT h.user_id AS u, '-infinity'::timestamptz AS since FROM conversations c JOIN event_hosts h ON h.event_id = c.event_id\n      WHERE c.id = $1 AND h.status = 'accepted' AND h.user_id IS NOT NULL\n      UNION ALL\n      SELECT r.booked_by_user_id, max(r.created_at) FROM conversations c JOIN event_registrations r ON r.event_id = c.event_id JOIN events e ON e.id = r.event_id\n      WHERE c.id = $1 AND (r.status = 'confirmed' OR (r.status = 'cancelled' AND e.status = 'cancelled')) AND (EXISTS (SELECT 1 FROM clients cl WHERE cl.player_id = r.player_id AND cl.provider_id = e.creator_provider_id AND cl.status = 'active') OR r.status IN ('held','confirmed','waitlisted','offered') AND e.status = 'published' AND (SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id) > now() OR e.status = 'cancelled') GROUP BY 1"
+    },
+    {
+      "args": [
+        "group"
+      ],
+      "want": "SELECT COALESCE(p.user_id, p.guardian_user_id) AS u, max(gm.added_at) AS since FROM conversations c\n      JOIN student_group_members gm ON gm.group_id = c.group_id JOIN players p ON p.id = gm.player_id\n      WHERE c.id = $1 AND (EXISTS (SELECT 1 FROM clients cl WHERE cl.player_id = p.id AND cl.provider_id = c.provider_id AND cl.status = 'active') OR EXISTS (SELECT 1 FROM bookings b JOIN sessions s ON s.id = b.session_id\n        WHERE b.player_id = p.id AND b.provider_id = c.provider_id AND b.status IN ('confirmed','invited','requested','held','offered') AND s.status = 'scheduled' AND s.starts_at > now())) GROUP BY 1"
+    },
+    {
+      "args": [
+        "adult_group"
+      ],
+      "want": null
+    },
+    {
+      "args": [
+        "offering",
+        true
+      ],
+      "want": "SELECT b.booked_by_user_id AS u, max(b.created_at) AS since FROM conversations c\n      JOIN bookings b ON b.offering_id = c.offering_id AND (c.session_id IS NULL OR b.session_id = c.session_id) JOIN sessions s ON s.id = b.session_id JOIN players cp ON cp.id = b.player_id\n      WHERE c.id = $1 AND (b.status IN ('confirmed','attended') OR (b.status = 'cancelled' AND s.status = 'cancelled')) AND (EXISTS (SELECT 1 FROM clients cl WHERE cl.player_id = b.player_id AND cl.provider_id = c.provider_id AND cl.status = 'active') OR b.status IN ('confirmed','invited','requested','held','offered') AND s.status = 'scheduled' AND s.starts_at > now()) AND cp.guardian_user_id = b.booked_by_user_id GROUP BY 1"
+    }
+  ],
+  "memberCurrentSql": [
+    {
+      "args": [
+        "direct"
+      ],
+      "want": "EXISTS (SELECT 1 FROM conversation_members cm WHERE cm.conversation_id = $1 AND cm.user_id = $2 AND cm.left_at IS NULL)"
+    },
+    {
+      "args": [
+        "pair"
+      ],
+      "want": "EXISTS (SELECT 1 FROM conversation_members cm WHERE cm.conversation_id = $1 AND cm.user_id = $2 AND cm.left_at IS NULL)"
+    },
+    {
+      "args": [
+        "offering"
+      ],
+      "want": "EXISTS (SELECT 1 FROM conversation_members cm WHERE cm.conversation_id = $1 AND cm.user_id = $2 AND cm.left_at IS NULL) AND EXISTS (SELECT 1 FROM (SELECT pr.user_id AS u, '-infinity'::timestamptz AS since FROM conversations c JOIN providers pr ON pr.id = c.provider_id WHERE c.id = $1\n    UNION ALL SELECT b.booked_by_user_id AS u, max(b.created_at) AS since FROM conversations c\n      JOIN bookings b ON b.offering_id = c.offering_id AND (c.session_id IS NULL OR b.session_id = c.session_id) JOIN sessions s ON s.id = b.session_id\n      WHERE c.id = $1 AND (b.status IN ('confirmed','attended') OR (b.status = 'cancelled' AND s.status = 'cancelled')) AND (EXISTS (SELECT 1 FROM clients cl WHERE cl.player_id = b.player_id AND cl.provider_id = c.provider_id AND cl.status = 'active') OR b.status IN ('confirmed','invited','requested','held','offered') AND s.status = 'scheduled' AND s.starts_at > now()) GROUP BY 1) q WHERE q.u = $2 AND NOT EXISTS (SELECT 1 FROM provider_blocks bl JOIN conversations cb ON cb.provider_id = bl.provider_id WHERE cb.id = $1 AND bl.user_id = q.u))"
+    },
+    {
+      "args": [
+        "event"
+      ],
+      "want": "EXISTS (SELECT 1 FROM conversation_members cm WHERE cm.conversation_id = $1 AND cm.user_id = $2 AND cm.left_at IS NULL) AND EXISTS (SELECT 1 FROM (SELECT pr.user_id AS u, '-infinity'::timestamptz AS since FROM conversations c JOIN providers pr ON pr.id = c.provider_id WHERE c.id = $1\n    UNION ALL SELECT h.user_id AS u, '-infinity'::timestamptz AS since FROM conversations c JOIN event_hosts h ON h.event_id = c.event_id\n      WHERE c.id = $1 AND h.status = 'accepted' AND h.user_id IS NOT NULL\n      UNION ALL\n      SELECT r.booked_by_user_id, max(r.created_at) FROM conversations c JOIN event_registrations r ON r.event_id = c.event_id JOIN events e ON e.id = r.event_id\n      WHERE c.id = $1 AND (r.status = 'confirmed' OR (r.status = 'cancelled' AND e.status = 'cancelled')) AND (EXISTS (SELECT 1 FROM clients cl WHERE cl.player_id = r.player_id AND cl.provider_id = e.creator_provider_id AND cl.status = 'active') OR r.status IN ('held','confirmed','waitlisted','offered') AND e.status = 'published' AND (SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id) > now() OR e.status = 'cancelled') GROUP BY 1) q WHERE q.u = $2 AND NOT EXISTS (SELECT 1 FROM provider_blocks bl JOIN conversations cb ON cb.provider_id = bl.provider_id WHERE cb.id = $1 AND bl.user_id = q.u))"
+    },
+    {
+      "args": [
+        "group"
+      ],
+      "want": "EXISTS (SELECT 1 FROM conversation_members cm WHERE cm.conversation_id = $1 AND cm.user_id = $2 AND cm.left_at IS NULL) AND EXISTS (SELECT 1 FROM (SELECT pr.user_id AS u, '-infinity'::timestamptz AS since FROM conversations c JOIN providers pr ON pr.id = c.provider_id WHERE c.id = $1\n    UNION ALL SELECT COALESCE(p.user_id, p.guardian_user_id) AS u, max(gm.added_at) AS since FROM conversations c\n      JOIN student_group_members gm ON gm.group_id = c.group_id JOIN players p ON p.id = gm.player_id\n      WHERE c.id = $1 AND (EXISTS (SELECT 1 FROM clients cl WHERE cl.player_id = p.id AND cl.provider_id = c.provider_id AND cl.status = 'active') OR EXISTS (SELECT 1 FROM bookings b JOIN sessions s ON s.id = b.session_id\n        WHERE b.player_id = p.id AND b.provider_id = c.provider_id AND b.status IN ('confirmed','invited','requested','held','offered') AND s.status = 'scheduled' AND s.starts_at > now())) GROUP BY 1) q WHERE q.u = $2 AND NOT EXISTS (SELECT 1 FROM provider_blocks bl JOIN conversations cb ON cb.provider_id = bl.provider_id WHERE cb.id = $1 AND bl.user_id = q.u))"
+    },
+    {
+      "args": [
+        "adult_group"
+      ],
+      "want": "EXISTS (SELECT 1 FROM conversation_members cm WHERE cm.conversation_id = $1 AND cm.user_id = $2 AND cm.left_at IS NULL)"
+    }
+  ],
+  "UPDATE_VISIBLE_SQL": [
+    {
+      "args": [
+        "m",
+        "$1",
+        "c",
+        "pr"
+      ],
+      "want": "(m.kind <> 'update'\n  OR (m.update_kind NOT IN ('lesson_moved', 'court_changed', 'lesson_cancelled', 'camp_day_cancelled', 'camp_day_plan') AND m.recipient_user_id = $1)\n  OR (m.update_kind IN ('lesson_moved', 'court_changed', 'lesson_cancelled', 'camp_day_cancelled', 'camp_day_plan')\n    AND m.recipient_user_id = $1 AND m.audience = 'others' AND $1 <> pr.user_id\n    AND EXISTS (SELECT 1 FROM conversation_members tm WHERE tm.conversation_id = c.id AND tm.user_id = $1 AND tm.left_at IS NULL)\n    AND NOT EXISTS (SELECT 1 FROM provider_blocks tb WHERE tb.provider_id = c.provider_id AND tb.user_id = $1)\n    AND NOT EXISTS (SELECT 1 FROM user_blocks ub WHERE (ub.blocker_user_id = pr.user_id AND ub.blocked_user_id = $1) OR (ub.blocker_user_id = $1 AND ub.blocked_user_id = pr.user_id))\n    AND NOT EXISTS (SELECT 1 FROM provider_blocks rb JOIN providers rp ON rp.id = rb.provider_id WHERE rp.user_id = $1 AND rb.user_id = pr.user_id))\n  OR (m.recipient_user_id IS NULL AND m.audience = (CASE WHEN $1 = pr.user_id THEN 'coach' ELSE 'others' END)\n    AND ($1 = pr.user_id OR NOT EXISTS (SELECT 1 FROM provider_blocks vb WHERE vb.provider_id = c.provider_id AND vb.user_id = $1))))"
+    }
+  ],
+  "VIEWER_AUDIENCE_SQL": [
+    {
+      "args": [
+        "m",
+        "pr"
+      ],
+      "want": "(CASE WHEN m = pr.user_id THEN 'coach' ELSE 'others' END)"
+    }
+  ],
+  "TARGETED_GROUP_UPDATE_SQL": [
+    {
+      "args": [
+        "m",
+        "$1",
+        "c",
+        "pr"
+      ],
+      "want": "(m.update_kind IN ('lesson_moved', 'court_changed', 'lesson_cancelled', 'camp_day_cancelled', 'camp_day_plan')\n    AND m.recipient_user_id = $1 AND m.audience = 'others' AND $1 <> pr.user_id\n    AND EXISTS (SELECT 1 FROM conversation_members tm WHERE tm.conversation_id = c.id AND tm.user_id = $1 AND tm.left_at IS NULL)\n    AND NOT EXISTS (SELECT 1 FROM provider_blocks tb WHERE tb.provider_id = c.provider_id AND tb.user_id = $1)\n    AND NOT EXISTS (SELECT 1 FROM user_blocks ub WHERE (ub.blocker_user_id = pr.user_id AND ub.blocked_user_id = $1) OR (ub.blocker_user_id = $1 AND ub.blocked_user_id = pr.user_id))\n    AND NOT EXISTS (SELECT 1 FROM provider_blocks rb JOIN providers rp ON rp.id = rb.provider_id WHERE rp.user_id = $1 AND rb.user_id = pr.user_id))"
+    }
+  ],
+  "MUTED_SQL": [
+    {
+      "args": [
+        "m"
+      ],
+      "want": "(m.muted_at IS NOT NULL OR (m.mute_until IS NOT NULL AND m.mute_until > now()))"
+    }
+  ],
+  "NOTIFY_TIER_SQL": [
+    {
+      "args": [
+        "m"
+      ],
+      "want": "(CASE WHEN (m.muted_at IS NOT NULL OR (m.mute_until IS NOT NULL AND m.mute_until > now())) THEN 'mute' ELSE m.notify_tier END)"
+    }
+  ],
+  "MUTE_CHOICE_SQL": [
+    {
+      "args": [
+        "m"
+      ],
+      "want": "(CASE WHEN m.muted_at IS NOT NULL THEN 'always' WHEN m.mute_until IS NOT NULL AND m.mute_until > now() THEN m.mute_choice END)"
+    }
+  ],
+  "MUTE_UNTIL_SQL": [
+    {
+      "args": [
+        "m"
+      ],
+      "want": "(CASE WHEN m.mute_until IS NOT NULL AND m.mute_until > now() THEN m.mute_until END)"
+    }
+  ],
+  "ANNOUNCEMENT_SQL": [
+    {
+      "args": [
+        "m"
+      ],
+      "want": "EXISTS (SELECT 1 FROM chat_group_announcements ga WHERE ga.message_id = m.id)"
+    }
+  ],
+  "MENTIONS_ME_SQL": [
+    {
+      "args": [
+        "m",
+        "mm"
+      ],
+      "want": "EXISTS (SELECT 1 FROM chat_message_mentions mm WHERE mm.message_id = m.id AND mm.conversation_id = m.conversation_id AND mm.mentioned_user_id = mm.user_id)"
+    }
+  ],
+  "ARRIVAL_ELIGIBLE_SQL": [
+    {
+      "args": [
+        "m",
+        "mm"
+      ],
+      "want": "(CASE mm.notify_tier\n  WHEN 'all' THEN true\n  WHEN 'updates' THEN (m.kind = 'update' OR EXISTS (SELECT 1 FROM chat_group_announcements ga WHERE ga.message_id = m.id))\n  ELSE (EXISTS (SELECT 1 FROM chat_group_announcements ga WHERE ga.message_id = m.id) OR EXISTS (SELECT 1 FROM chat_message_mentions mm WHERE mm.message_id = m.id AND mm.conversation_id = m.conversation_id AND mm.mentioned_user_id = mm.user_id)) END)"
+    }
+  ]
+}

@@ -1,0 +1,1109 @@
+{
+  "coach_schedule_list": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "days": {
+        "default": 14,
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 62
+      },
+      "offsetDays": {
+        "default": 0,
+        "type": "integer",
+        "minimum": -62,
+        "maximum": 365
+      },
+      "from": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+      },
+      "to": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+      }
+    },
+    "additionalProperties": false
+  },
+  "coach_students_list": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "search": {
+        "type": "string",
+        "maxLength": 80
+      },
+      "includeArchived": {
+        "default": false,
+        "type": "boolean"
+      },
+      "booked": {
+        "default": false,
+        "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
+  "coach_open_slots": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "from": {
+        "type": "string",
+        "format": "date",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+      },
+      "to": {
+        "type": "string",
+        "format": "date",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+      },
+      "role": {
+        "type": "string",
+        "enum": [
+          "private",
+          "hitting"
+        ]
+      }
+    },
+    "required": [
+      "from",
+      "to"
+    ],
+    "additionalProperties": false
+  },
+  "coach_messages_list": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "coach_message_draft": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "threadId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "body": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4000
+      },
+      "mentions": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "mentionSpans": {}
+    },
+    "required": [
+      "threadId",
+      "body"
+    ],
+    "additionalProperties": false
+  },
+  "coach_message_send": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "threadId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "body": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4000
+      },
+      "mentions": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "mentionSpans": {},
+      "draftId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2000
+      }
+    },
+    "required": [
+      "threadId",
+      "body",
+      "draftId"
+    ],
+    "additionalProperties": false
+  },
+  "coach_availability_set": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "hours": {
+        "maxItems": 70,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "weekday": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6
+            },
+            "startTime": {
+              "type": "string",
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+            },
+            "endTime": {
+              "type": "string",
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+            },
+            "courtId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "weekday",
+            "startTime",
+            "endTime"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "gapMinutes": {
+        "anyOf": [
+          {
+            "type": "number",
+            "const": 0
+          },
+          {
+            "type": "number",
+            "const": 15
+          },
+          {
+            "type": "number",
+            "const": 30
+          }
+        ]
+      }
+    },
+    "required": [
+      "hours"
+    ],
+    "additionalProperties": false
+  },
+  "coach_lesson_create": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "kind": {
+        "type": "string",
+        "enum": [
+          "private",
+          "group",
+          "hitting"
+        ]
+      },
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "priceCents": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "capacity": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 40
+      },
+      "startDate": {
+        "type": "string",
+        "format": "date",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+      },
+      "startTime": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+      },
+      "durationMinutes": {
+        "type": "integer",
+        "minimum": 15,
+        "maximum": 480
+      },
+      "weekdays": {
+        "maxItems": 7,
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6
+        }
+      },
+      "courtId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+      }
+    },
+    "required": [
+      "kind",
+      "startDate",
+      "startTime",
+      "durationMinutes"
+    ],
+    "additionalProperties": false
+  },
+  "coach_lesson_reschedule": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "sessionId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "date": {
+        "type": "string",
+        "format": "date",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+      },
+      "startTime": {
+        "type": "string",
+        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+      },
+      "durationMinutes": {
+        "type": "integer",
+        "minimum": 15,
+        "maximum": 480
+      }
+    },
+    "required": [
+      "sessionId"
+    ],
+    "additionalProperties": false
+  },
+  "coach_time_add": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "date": {
+        "type": "string",
+        "format": "date",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+      },
+      "startsAt": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$"
+      },
+      "endsAt": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$"
+      },
+      "recurrence": {
+        "type": "string",
+        "enum": [
+          "once",
+          "weekly"
+        ]
+      },
+      "courtId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+      },
+      "role": {
+        "type": "string",
+        "enum": [
+          "private",
+          "hitting"
+        ]
+      }
+    },
+    "required": [
+      "date",
+      "startsAt",
+      "endsAt",
+      "recurrence"
+    ],
+    "additionalProperties": false
+  },
+  "coach_time_block": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "date": {
+        "type": "string",
+        "format": "date",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+      },
+      "startsAt": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$"
+      },
+      "endsAt": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$"
+      },
+      "recurrence": {
+        "type": "string",
+        "enum": [
+          "once",
+          "weekly"
+        ]
+      },
+      "until": {
+        "anyOf": [
+          {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "note": {
+        "type": "string",
+        "maxLength": 200
+      },
+      "role": {
+        "type": "string",
+        "enum": [
+          "private",
+          "hitting"
+        ]
+      }
+    },
+    "required": [
+      "date",
+      "startsAt",
+      "endsAt",
+      "recurrence"
+    ],
+    "additionalProperties": false
+  },
+  "hitter_sessions": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "days": {
+        "default": 14,
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 62
+      },
+      "offsetDays": {
+        "default": 0,
+        "type": "integer",
+        "minimum": -62,
+        "maximum": 365
+      },
+      "from": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+      },
+      "to": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+      }
+    },
+    "additionalProperties": false
+  },
+  "hitter_availability": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "from": {
+        "type": "string",
+        "format": "date",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+      },
+      "to": {
+        "type": "string",
+        "format": "date",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+      },
+      "role": {
+        "type": "string",
+        "enum": [
+          "private",
+          "hitting"
+        ]
+      }
+    },
+    "required": [
+      "from",
+      "to"
+    ],
+    "additionalProperties": false
+  },
+  "hitter_hours_set": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "hours": {
+        "maxItems": 70,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "weekday": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6
+            },
+            "startTime": {
+              "type": "string",
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+            },
+            "endTime": {
+              "type": "string",
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+            },
+            "courtId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "weekday",
+            "startTime",
+            "endTime"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "gapMinutes": {
+        "anyOf": [
+          {
+            "type": "number",
+            "const": 0
+          },
+          {
+            "type": "number",
+            "const": 15
+          },
+          {
+            "type": "number",
+            "const": 30
+          }
+        ]
+      }
+    },
+    "required": [
+      "hours"
+    ],
+    "additionalProperties": false
+  },
+  "hitter_time_add": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "date": {
+        "type": "string",
+        "format": "date",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+      },
+      "startsAt": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$"
+      },
+      "endsAt": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$"
+      },
+      "recurrence": {
+        "type": "string",
+        "enum": [
+          "once",
+          "weekly"
+        ]
+      },
+      "courtId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+      },
+      "role": {
+        "type": "string",
+        "enum": [
+          "private",
+          "hitting"
+        ]
+      }
+    },
+    "required": [
+      "date",
+      "startsAt",
+      "endsAt",
+      "recurrence"
+    ],
+    "additionalProperties": false
+  },
+  "hitter_time_block": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "date": {
+        "type": "string",
+        "format": "date",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+      },
+      "startsAt": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$"
+      },
+      "endsAt": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$"
+      },
+      "recurrence": {
+        "type": "string",
+        "enum": [
+          "once",
+          "weekly"
+        ]
+      },
+      "until": {
+        "anyOf": [
+          {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "note": {
+        "type": "string",
+        "maxLength": 200
+      },
+      "role": {
+        "type": "string",
+        "enum": [
+          "private",
+          "hitting"
+        ]
+      }
+    },
+    "required": [
+      "date",
+      "startsAt",
+      "endsAt",
+      "recurrence"
+    ],
+    "additionalProperties": false
+  },
+  "hitter_messages": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "hitter_message_draft": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "threadId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "body": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4000
+      },
+      "mentions": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "mentionSpans": {}
+    },
+    "required": [
+      "threadId",
+      "body"
+    ],
+    "additionalProperties": false
+  },
+  "hitter_message_send": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "threadId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "body": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4000
+      },
+      "mentions": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "mentionSpans": {},
+      "draftId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2000
+      }
+    },
+    "required": [
+      "threadId",
+      "body",
+      "draftId"
+    ],
+    "additionalProperties": false
+  },
+  "player_lessons": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "scope": {
+        "default": "upcoming",
+        "type": "string",
+        "enum": [
+          "upcoming",
+          "past"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "player_open_slots": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "slug": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "role": {
+        "type": "string",
+        "enum": [
+          "private",
+          "hitting"
+        ]
+      },
+      "from": {
+        "type": "string",
+        "format": "date",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+      },
+      "days": {
+        "default": 42,
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 42
+      }
+    },
+    "required": [
+      "slug"
+    ],
+    "additionalProperties": false
+  },
+  "player_book_slot": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "slotToken": {
+        "type": "string",
+        "minLength": 20,
+        "maxLength": 1200
+      },
+      "method": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              "card",
+              "venmo",
+              "zelle",
+              "cash"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "useCredit": {
+        "default": false,
+        "type": "boolean"
+      },
+      "requestId": {
+        "type": "string",
+        "minLength": 8,
+        "maxLength": 64
+      }
+    },
+    "required": [
+      "slotToken"
+    ],
+    "additionalProperties": false
+  },
+  "player_book_session": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "sessionId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "method": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              "card",
+              "venmo",
+              "zelle",
+              "cash"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "useCredit": {
+        "default": false,
+        "type": "boolean"
+      },
+      "requestId": {
+        "type": "string",
+        "minLength": 8,
+        "maxLength": 64
+      }
+    },
+    "required": [
+      "sessionId"
+    ],
+    "additionalProperties": false
+  },
+  "player_coach_threads": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "player_message_start": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "providerId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      }
+    },
+    "required": [
+      "providerId"
+    ],
+    "additionalProperties": false
+  },
+  "player_message_draft": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "threadId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "body": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4000
+      },
+      "mentions": {
+        "maxItems": 20,
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "mentionSpans": {}
+    },
+    "required": [
+      "threadId",
+      "body"
+    ],
+    "additionalProperties": false
+  },
+  "player_message_send": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "threadId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "body": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4000
+      },
+      "draftToken": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2000
+      },
+      "mentions": {
+        "maxItems": 20,
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "mentionSpans": {}
+    },
+    "required": [
+      "threadId",
+      "body",
+      "draftToken"
+    ],
+    "additionalProperties": false
+  },
+  "player_balance": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "player_cancel_booking": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "bookingId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      }
+    },
+    "required": [
+      "bookingId"
+    ],
+    "additionalProperties": false
+  },
+  "parent_children": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "parent_child_lessons": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "scope": {
+        "default": "upcoming",
+        "type": "string",
+        "enum": [
+          "upcoming",
+          "past"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "parent_book_for_child": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "playerId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "slotToken": {
+        "type": "string",
+        "minLength": 20,
+        "maxLength": 1200
+      },
+      "sessionId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "method": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              "card",
+              "venmo",
+              "zelle",
+              "cash"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "useCredit": {
+        "default": false,
+        "type": "boolean"
+      },
+      "requestId": {
+        "type": "string",
+        "minLength": 8,
+        "maxLength": 64
+      }
+    },
+    "required": [
+      "playerId"
+    ],
+    "additionalProperties": false
+  },
+  "parent_cancel_for_child": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "bookingId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      }
+    },
+    "required": [
+      "bookingId"
+    ],
+    "additionalProperties": false
+  },
+  "parent_coach_threads": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "parent_message_start": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "providerId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      }
+    },
+    "required": [
+      "providerId"
+    ],
+    "additionalProperties": false
+  },
+  "parent_message_draft": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "threadId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "body": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4000
+      },
+      "mentions": {
+        "maxItems": 20,
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "mentionSpans": {}
+    },
+    "required": [
+      "threadId",
+      "body"
+    ],
+    "additionalProperties": false
+  },
+  "parent_message_send": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "threadId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "body": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4000
+      },
+      "draftToken": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2000
+      },
+      "mentions": {
+        "maxItems": 20,
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "mentionSpans": {}
+    },
+    "required": [
+      "threadId",
+      "body",
+      "draftToken"
+    ],
+    "additionalProperties": false
+  },
+  "parent_balance": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {},
+    "additionalProperties": false
+  }
+}

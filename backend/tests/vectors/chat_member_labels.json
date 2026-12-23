@@ -1,0 +1,451 @@
+{
+  "memberLabel": [
+    {
+      "args": [
+        true,
+        {
+          "mine": false,
+          "host": false,
+          "showName": false,
+          "alias": null,
+          "name": "Maya Chen",
+          "username": "maya",
+          "photoUrl": "https://x/y.jpg"
+        }
+      ],
+      "want": "Maya Chen"
+    },
+    {
+      "args": [
+        false,
+        {
+          "mine": false,
+          "host": false,
+          "showName": false,
+          "alias": null,
+          "name": "Maya Chen",
+          "username": "maya",
+          "photoUrl": "https://x/y.jpg"
+        }
+      ],
+      "want": "Member"
+    },
+    {
+      "args": [
+        false,
+        {
+          "mine": false,
+          "host": false,
+          "showName": false,
+          "alias": "Bear",
+          "name": "Maya Chen",
+          "username": "maya",
+          "photoUrl": "https://x/y.jpg"
+        }
+      ],
+      "want": "Bear"
+    },
+    {
+      "args": [
+        false,
+        {
+          "mine": false,
+          "host": true,
+          "showName": false,
+          "alias": null,
+          "name": "Maya Chen",
+          "username": "maya",
+          "photoUrl": "https://x/y.jpg"
+        }
+      ],
+      "want": "Maya Chen"
+    },
+    {
+      "args": [
+        false,
+        {
+          "mine": false,
+          "host": false,
+          "showName": true,
+          "alias": null,
+          "name": "Maya Chen",
+          "username": "maya",
+          "photoUrl": "https://x/y.jpg"
+        }
+      ],
+      "want": "Maya Chen"
+    },
+    {
+      "args": [
+        false,
+        {
+          "mine": true,
+          "host": false,
+          "showName": false,
+          "alias": null,
+          "name": "Maya Chen",
+          "username": "maya",
+          "photoUrl": "https://x/y.jpg"
+        }
+      ],
+      "want": "Maya Chen"
+    },
+    {
+      "args": [
+        false,
+        {
+          "mine": false,
+          "host": false,
+          "showName": false,
+          "alias": null,
+          "name": "",
+          "username": "maya",
+          "photoUrl": "https://x/y.jpg"
+        }
+      ],
+      "want": "Member"
+    },
+    {
+      "args": [
+        true,
+        {
+          "mine": false,
+          "host": false,
+          "showName": false,
+          "alias": null,
+          "name": "Maya Chen",
+          "username": null,
+          "photoUrl": "https://x/y.jpg"
+        }
+      ],
+      "want": "Maya Chen"
+    },
+    {
+      "args": [
+        true,
+        {
+          "mine": false,
+          "host": false,
+          "showName": false,
+          "alias": null,
+          "name": "Maya Chen",
+          "username": "maya",
+          "photoUrl": null
+        }
+      ],
+      "want": "Maya Chen"
+    }
+  ],
+  "memberPhoto": [
+    {
+      "args": [
+        true,
+        {
+          "mine": false,
+          "host": false,
+          "showName": false,
+          "alias": null,
+          "name": "Maya Chen",
+          "username": "maya",
+          "photoUrl": "https://x/y.jpg"
+        }
+      ],
+      "want": "https://x/y.jpg"
+    },
+    {
+      "args": [
+        false,
+        {
+          "mine": false,
+          "host": false,
+          "showName": false,
+          "alias": null,
+          "name": "Maya Chen",
+          "username": "maya",
+          "photoUrl": "https://x/y.jpg"
+        }
+      ],
+      "want": null
+    },
+    {
+      "args": [
+        false,
+        {
+          "mine": false,
+          "host": false,
+          "showName": false,
+          "alias": "Bear",
+          "name": "Maya Chen",
+          "username": "maya",
+          "photoUrl": "https://x/y.jpg"
+        }
+      ],
+      "want": null
+    },
+    {
+      "args": [
+        false,
+        {
+          "mine": false,
+          "host": true,
+          "showName": false,
+          "alias": null,
+          "name": "Maya Chen",
+          "username": "maya",
+          "photoUrl": "https://x/y.jpg"
+        }
+      ],
+      "want": "https://x/y.jpg"
+    },
+    {
+      "args": [
+        false,
+        {
+          "mine": false,
+          "host": false,
+          "showName": true,
+          "alias": null,
+          "name": "Maya Chen",
+          "username": "maya",
+          "photoUrl": "https://x/y.jpg"
+        }
+      ],
+      "want": "https://x/y.jpg"
+    },
+    {
+      "args": [
+        false,
+        {
+          "mine": true,
+          "host": false,
+          "showName": false,
+          "alias": null,
+          "name": "Maya Chen",
+          "username": "maya",
+          "photoUrl": "https://x/y.jpg"
+        }
+      ],
+      "want": "https://x/y.jpg"
+    },
+    {
+      "args": [
+        false,
+        {
+          "mine": false,
+          "host": false,
+          "showName": false,
+          "alias": null,
+          "name": "",
+          "username": "maya",
+          "photoUrl": "https://x/y.jpg"
+        }
+      ],
+      "want": null
+    },
+    {
+      "args": [
+        true,
+        {
+          "mine": false,
+          "host": false,
+          "showName": false,
+          "alias": null,
+          "name": "Maya Chen",
+          "username": null,
+          "photoUrl": "https://x/y.jpg"
+        }
+      ],
+      "want": "https://x/y.jpg"
+    },
+    {
+      "args": [
+        true,
+        {
+          "mine": false,
+          "host": false,
+          "showName": false,
+          "alias": null,
+          "name": "Maya Chen",
+          "username": "maya",
+          "photoUrl": null
+        }
+      ],
+      "want": null
+    }
+  ],
+  "shownAsOf": [
+    {
+      "args": [
+        true,
+        {
+          "mine": false,
+          "host": false,
+          "showName": false,
+          "alias": null,
+          "name": "Maya Chen",
+          "username": "maya",
+          "photoUrl": "https://x/y.jpg"
+        }
+      ],
+      "want": "real"
+    },
+    {
+      "args": [
+        false,
+        {
+          "mine": false,
+          "host": false,
+          "showName": false,
+          "alias": null,
+          "name": "Maya Chen",
+          "username": "maya",
+          "photoUrl": "https://x/y.jpg"
+        }
+      ],
+      "want": "alias"
+    },
+    {
+      "args": [
+        false,
+        {
+          "mine": false,
+          "host": false,
+          "showName": false,
+          "alias": "Bear",
+          "name": "Maya Chen",
+          "username": "maya",
+          "photoUrl": "https://x/y.jpg"
+        }
+      ],
+      "want": "alias"
+    },
+    {
+      "args": [
+        false,
+        {
+          "mine": false,
+          "host": true,
+          "showName": false,
+          "alias": null,
+          "name": "Maya Chen",
+          "username": "maya",
+          "photoUrl": "https://x/y.jpg"
+        }
+      ],
+      "want": "real"
+    },
+    {
+      "args": [
+        false,
+        {
+          "mine": false,
+          "host": false,
+          "showName": true,
+          "alias": null,
+          "name": "Maya Chen",
+          "username": "maya",
+          "photoUrl": "https://x/y.jpg"
+        }
+      ],
+      "want": "real"
+    },
+    {
+      "args": [
+        false,
+        {
+          "mine": true,
+          "host": false,
+          "showName": false,
+          "alias": null,
+          "name": "Maya Chen",
+          "username": "maya",
+          "photoUrl": "https://x/y.jpg"
+        }
+      ],
+      "want": "real"
+    },
+    {
+      "args": [
+        false,
+        {
+          "mine": false,
+          "host": false,
+          "showName": false,
+          "alias": null,
+          "name": "",
+          "username": "maya",
+          "photoUrl": "https://x/y.jpg"
+        }
+      ],
+      "want": "alias"
+    },
+    {
+      "args": [
+        true,
+        {
+          "mine": false,
+          "host": false,
+          "showName": false,
+          "alias": null,
+          "name": "Maya Chen",
+          "username": null,
+          "photoUrl": "https://x/y.jpg"
+        }
+      ],
+      "want": "real"
+    },
+    {
+      "args": [
+        true,
+        {
+          "mine": false,
+          "host": false,
+          "showName": false,
+          "alias": null,
+          "name": "Maya Chen",
+          "username": "maya",
+          "photoUrl": null
+        }
+      ],
+      "want": "real"
+    }
+  ],
+  "oneToOne": [
+    {
+      "args": [
+        "direct"
+      ],
+      "want": true
+    },
+    {
+      "args": [
+        "pair"
+      ],
+      "want": true
+    },
+    {
+      "args": [
+        "offering"
+      ],
+      "want": false
+    },
+    {
+      "args": [
+        "event"
+      ],
+      "want": false
+    },
+    {
+      "args": [
+        "group"
+      ],
+      "want": false
+    },
+    {
+      "args": [
+        "adult_group"
+      ],
+      "want": false
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "plainSendPushes": [
+    {
+      "args": [
+        "all",
+        true
+      ],
+      "want": true
+    },
+    {
+      "args": [
+        "all",
+        false
+      ],
+      "want": true
+    },
+    {
+      "args": [
+        "mentions",
+        true
+      ],
+      "want": true
+    },
+    {
+      "args": [
+        "mentions",
+        false
+      ],
+      "want": false
+    },
+    {
+      "args": [
+        "updates",
+        true
+      ],
+      "want": false
+    },
+    {
+      "args": [
+        "updates",
+        false
+      ],
+      "want": false
+    },
+    {
+      "args": [
+        "mute",
+        true
+      ],
+      "want": false
+    },
+    {
+      "args": [
+        "mute",
+        false
+      ],
+      "want": false
+    }
+  ]
+}
