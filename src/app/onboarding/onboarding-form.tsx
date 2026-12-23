@@ -4,7 +4,9 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { CheckboxField, TextField } from '@/components/ui/field'
-import { CommandError, call } from '@/lib/client/api'
+import { ApiError } from '@/lib/api'
+import { send } from '@/lib/client/actions'
+import { completeOnboarding, suggestUsername } from '@/api/sdk.gen'
 import { ME_EDIT_COPY, ONBOARDING_COPY } from '@/lib/format'
 import { withPlayers } from '@/lib/navigation'
 import { LevelFields, emptyLevel, levelPayload, type LevelForm } from '@/components/level-fields'
@@ -38,7 +40,7 @@ export function OnboardingForm({ defaultName, next }: { defaultName: string; nex
     if (usernameEdited || !name.trim()) return
     let live = true
     const wait = setTimeout(() => {
-      call('account.suggestUsername', { name: name.trim() }).then((r) => { if (live) setUsername(r.username) }).catch(() => undefined)
+      send(suggestUsername, { body: { name: name.trim() } }).then((r) => { if (live) setUsername(r.username) }).catch(() => undefined)
     }, 400)
     return () => { live = false; clearTimeout(wait) }
   }, [name, usernameEdited])
@@ -49,12 +51,14 @@ export function OnboardingForm({ defaultName, next }: { defaultName: string; nex
       e.preventDefault()
       setPending(true)
       setError(null)
-      const done = await call('onboarding.complete', {
-        displayName: name, username: username.trim().replace(/^@/, '') || undefined, adult, playsTennis: plays, level: plays ? levelPayload(level) : undefined,
-        booksForKids, kids: booksForKids ? kids.map((k) => ({ displayName: k.displayName, birthDate: k.birthDate, level: levelPayload(k.level), guardianConsent: k.guardianConsent })) : [],
-        offersCoaching: coaching, offersHitting: hitting,
+      const done = await send(completeOnboarding, {
+        body: {
+          displayName: name, username: username.trim().replace(/^@/, '') || undefined, adult, playsTennis: plays, level: plays ? levelPayload(level) : undefined,
+          booksForKids, kids: booksForKids ? kids.map((k) => ({ displayName: k.displayName, birthDate: k.birthDate, level: levelPayload(k.level), guardianConsent: k.guardianConsent })) : [],
+          offersCoaching: coaching, offersHitting: hitting,
+        },
       }).catch((failure: unknown) => {
-        const field = failure instanceof CommandError && typeof failure.details?.field === 'string' ? failure.details.field : null
+        const field = failure instanceof ApiError && typeof failure.details?.field === 'string' ? failure.details.field : null
         if (field) setError({ field, message: failure instanceof Error ? failure.message.replace(/^[\w.]+: /, '') : '' })
         else toast.error(failure instanceof Error ? failure.message : 'Something went wrong.')
         return undefined

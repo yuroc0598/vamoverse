@@ -1,7 +1,7 @@
 "use client"
 import { useState } from 'react'
 import { CONNECTOR_COPY } from '@/lib/format'
-import type { AssistantScope } from '@/server/mcp/oauth/config'
+import type { AssistantScope } from '@/web/oauth'
 
 const DESC = (see: string, act: string): Record<AssistantScope, { label: string; desc: string }> => ({
   read: { label: CONNECTOR_COPY.readOnly, desc: `${see}.` },

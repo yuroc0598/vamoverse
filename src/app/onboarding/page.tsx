@@ -3,7 +3,7 @@ import { CenteredPage } from '@/components/brand'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { safeNext } from '@/lib/navigation'
 import { ONBOARDING_COPY } from '@/lib/format'
-import { requireSignedIn } from '@/server/auth/guards'
+import { requireSignedIn } from '@/web/guards'
 import { OnboardingForm } from './onboarding-form'
 
 export const metadata = { title: 'Welcome · Vamoverse' }

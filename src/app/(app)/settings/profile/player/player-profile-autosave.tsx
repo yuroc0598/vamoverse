@@ -3,15 +3,16 @@ import { useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { LevelFields, emptyLevel, levelPayload, type LevelForm } from '@/components/level-fields'
 import { SelectField } from '@/components/ui/field'
-import { call } from '@/lib/client/api'
+import { send } from '@/lib/client/actions'
+import { listPlayers, updatePlayer } from '@/api/sdk.gen'
+import type { FamilyPlayer } from '@/api/types.gen'
 import { classifyWrite } from '@/lib/client/autosave-failure'
 import { playerDraftKey, playerDraftPatch, type PlayerDraft } from '@/lib/player-draft'
-import type { Player } from '@/server/modules/users/players'
 import { AutosaveStatus, useAutosave } from '../../autosave'
 
 const GENDERS = [{ value: '', label: 'Prefer not to say' }, { value: 'female', label: 'Female' }, { value: 'male', label: 'Male' }, { value: 'nonbinary', label: 'Non-binary' }]
 
-export function PlayerProfileAutosave({ player }: { player: Player }) {
+export function PlayerProfileAutosave({ player }: { player: FamilyPlayer }) {
   const router = useRouter()
   const key = playerDraftKey({ gender: player.gender ?? '', level: emptyLevel(player) })
   const initial = useMemo<PlayerDraft>(() => ({ gender: player.gender ?? '', level: emptyLevel(player) }), [key]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -20,11 +21,12 @@ export function PlayerProfileAutosave({ player }: { player: Player }) {
     equal: (left, right) => playerDraftKey(left) === playerDraftKey(right),
     classify: classifyWrite,
     persist: async (draft, confirmed) => {
-      await call('players.update', { playerId: player.id, ...playerDraftPatch(confirmed, draft, levelPayload) } as never)
+      const patch = playerDraftPatch(confirmed, draft, levelPayload)
+      await send(updatePlayer, { path: { playerId: player.id }, body: patch })
       router.refresh()
     },
     reconcile: async () => {
-      const mine = (await call('family.list', {})).find((p) => p.id === player.id)
+      const mine = (await send(listPlayers, {})).items.find((p) => p.id === player.id)
       if (!mine) throw new Error('player not found')
       return { gender: mine.gender ?? '', level: emptyLevel(mine) }
     },

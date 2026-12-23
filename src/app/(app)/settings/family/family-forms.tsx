@@ -3,7 +3,9 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { CheckboxField, SelectField, TextField } from '@/components/ui/field'
-import { call, CommandError, useCommand } from '@/lib/client/api'
+import { ApiError } from '@/lib/api'
+import { send, useAction } from '@/lib/client/actions'
+import { addJunior, removeJunior } from '@/api/sdk.gen'
 import { choose } from '@/lib/client/choose'
 import { toast } from 'sonner'
 import { LevelFields, emptyLevel, levelPayload } from '@/components/level-fields'
@@ -16,16 +18,18 @@ const EMPTY = { displayName: '', birthDate: '', gender: '', consent: false }
 
 export function AddJuniorForm({ next = null }: { next?: string | null }) {
   const router = useRouter()
-  const add = useCommand('family.addJunior', { success: 'Junior added' })
+  const add = useAction(addJunior, { success: 'Junior added' })
   const [form, setForm] = useState(EMPTY)
   const [level, setLevel] = useState(emptyLevel())
   return (
     <form className="space-y-4" onSubmit={async (e) => {
       e.preventDefault()
       const junior = await add.run({
-        displayName: form.displayName, birthDate: form.birthDate,
-        gender: (form.gender || null) as 'male' | 'female' | 'nonbinary' | null,
-        guardianConsent: form.consent as true, level: levelPayload(level),
+        body: {
+          displayName: form.displayName, birthDate: form.birthDate,
+          gender: (form.gender || null) as 'male' | 'female' | 'nonbinary' | null,
+          guardianConsent: form.consent as true, level: levelPayload(level),
+        },
       })
       if (!junior) return
       if (next) return router.push(withPlayers(next, [junior.id]))
@@ -68,12 +72,12 @@ export function RemoveJuniorButton({ playerId, name, upcomingCount, settling }: 
       if (!await ask(REMOVE_KID_COPY.confirm.replaceAll('{name}', first), REMOVE_KID_COPY.remove)) return
       setPending(true)
       try {
-        await call('family.removeJunior', { playerId })
+        await send(removeJunior, { path: { playerId } })
         toast.success(REMOVE_KID_COPY.removed.replace('{name}', first))
         router.refresh()
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Something went wrong.'
-        if (error instanceof CommandError && (error.reason === 'kid_has_upcoming' || error.reason === 'kid_payments_settling')) await refuse(String(error.details?.title ?? ''), message)
+        if (error instanceof ApiError && (error.reason === 'kid_has_upcoming' || error.reason === 'kid_payments_settling')) await refuse(String(error.details?.title ?? ''), message)
         else toast.error(message)
       } finally {
         setPending(false)

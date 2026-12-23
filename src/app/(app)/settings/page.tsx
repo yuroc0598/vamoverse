@@ -4,8 +4,8 @@ import { EpBackLink, EpList, EpRow, EpSection } from '@/components/me-settings/e
 import { CONNECTOR_COPY, ME_COPY, ME_TABS_COPY, SETTINGS_PAGE_COPY as C } from '@/lib/format'
 import { appVersionFooter } from '@/lib/app-version'
 import { settingsLayout, type SettingsItem } from '@/lib/settings-layout'
-import { requireOnboarded } from '@/server/auth/guards'
-import { connectorEnabled } from '@/server/modules/connect/flag'
+import { requireOnboarded } from '@/web/guards'
+import { connectorEnabled } from '@/web/config'
 import { SignOutButton } from '../me/sign-out-button'
 
 const ICONS: Record<string, LucideIcon> = {

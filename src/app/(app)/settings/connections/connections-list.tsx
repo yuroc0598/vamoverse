@@ -1,9 +1,10 @@
 "use client"
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { call } from '@/lib/client/api'
+import { send } from '@/lib/client/actions'
+import { disconnectAgent, updateAgent } from '@/api/sdk.gen'
 import { CONNECTOR_COPY } from '@/lib/format'
-import type { ConnectClient, ConnectGrant } from '@/server/modules/connect/grants'
+import type { Agent, AvailableAgent, RevokeNotice } from '@/api/types.gen'
 
 const levelOf = (scopes: string[]) => (scopes.includes('write') ? 'write' : 'read')
 
@@ -25,15 +26,13 @@ const lastUsedLabel = (at: string | Date | null) => {
   return `Last used ${rel}, ${timeLabel(d)}`
 }
 
-export interface RevokeNotice { title: string; body: string }
-
-function GrantRow({ grant, shown, onNotice }: { grant: ConnectGrant; shown: { name: string; verified: boolean } | undefined; onNotice: (notice: RevokeNotice) => void }) {
+function GrantRow({ grant, shown, onNotice }: { grant: Agent; shown: { name: string; verified: boolean } | undefined; onNotice: (notice: RevokeNotice) => void }) {
   const router = useRouter()
   const [error, setError] = useState<string | null>(null)
   const changeLevel = async (level: 'read' | 'write') => {
     setError(null)
     try {
-      await call('connect.updateScopes', { clientId: grant.clientId, scopes: level === 'write' ? ['read', 'write'] : ['read'] })
+      await send(updateAgent, { path: { clientId: grant.clientId }, body: { scopes: level === 'write' ? ['read', 'write'] : ['read'] } })
       router.refresh()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Couldn’t change the level.')
@@ -42,7 +41,7 @@ function GrantRow({ grant, shown, onNotice }: { grant: ConnectGrant; shown: { na
   const disconnect = async () => {
     setError(null)
     try {
-      const result = await call('connect.revoke', { clientId: grant.clientId }) as unknown as { notice?: RevokeNotice | null }
+      const result = await send(disconnectAgent, { path: { clientId: grant.clientId } })
       if (result?.notice) onNotice(result.notice)
       router.refresh()
     } catch (e) {
@@ -71,7 +70,7 @@ function GrantRow({ grant, shown, onNotice }: { grant: ConnectGrant; shown: { na
   )
 }
 
-function AddRow({ client }: { client: ConnectClient }) {
+function AddRow({ client }: { client: AvailableAgent }) {
   const [copied, setCopied] = useState(false)
   const copy = async () => {
     try {
@@ -91,7 +90,7 @@ function AddRow({ client }: { client: ConnectClient }) {
   )
 }
 
-export function ConnectionsList({ grants, clients, display = {}, initialNotice = null }: { grants: ConnectGrant[]; clients: ConnectClient[]; display?: Record<string, { name: string; verified: boolean }>; initialNotice?: RevokeNotice | null }) {
+export function ConnectionsList({ grants, clients, display = {}, initialNotice = null }: { grants: Agent[]; clients: AvailableAgent[]; display?: Record<string, { name: string; verified: boolean }>; initialNotice?: RevokeNotice | null }) {
   const [notice, setNotice] = useState<RevokeNotice | null>(initialNotice)
   return (
     <>

@@ -2,7 +2,9 @@
 import { useId } from 'react'
 import { useRouter } from 'next/navigation'
 import { EP } from '@/components/emerald/styles'
-import { call } from '@/lib/client/api'
+import { send } from '@/lib/client/actions'
+import { getAccount, updateAccount } from '@/api/sdk.gen'
+import type { AccountChanges } from '@/api/types.gen'
 import { classifyWrite } from '@/lib/client/autosave-failure'
 import { PROFILE_FIELDS, type ProfileFieldKey } from '@/lib/profile-fields'
 import { cn } from '@/lib/utils'
@@ -31,10 +33,10 @@ export function AutosaveText({ label, initial, logKey, field: fieldKey, type = '
     validate,
     classify: classifyWrite,
     persist: async (next) => {
-      await call('account.update', { ...toInput(next), chatBoundary: boundary } as never)
+      await send(updateAccount, { body: toInput(next) as AccountChanges, headers: { 'X-Page-Session': boundary } })
       router.refresh()
     },
-    reconcile: async () => normalize(read((await call('account.get', { chatBoundary: boundary })) as unknown as Record<string, unknown>)),
+    reconcile: async () => normalize(read({ ...(await send(getAccount, { headers: { 'X-Page-Session': boundary } })) })),
   })
   const pending = field.view.status === 'pending'
   if (!boundary) {

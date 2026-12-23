@@ -2,14 +2,16 @@ import { notFound } from 'next/navigation'
 import { EmptyState, PageHeader } from '@/components/page'
 import { formatDateTime } from '@/lib/time'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
-import { requireOnboarded } from '@/server/auth/guards'
-import { runAs } from '@/server/commands/run'
+import { requireOnboarded } from '@/web/guards'
+import { ask } from '@/web/ask'
+import { listSafetyChecks } from '@/api/sdk.gen'
 import { ReviewButtons } from './review-buttons'
 
 export default async function AdminPage() {
   const actor = await requireOnboarded()
   if (!actor.isAdmin) notFound()
-  const [queue, timeZone] = await Promise.all([runAs(actor)('admin.safetyQueue', {}), viewerTimeZone()])
+  const [listed, timeZone] = await Promise.all([ask(listSafetyChecks, {}), viewerTimeZone()])
+  const queue = listed.items
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader title="Safety reviews" description="Verify each submission with USTA Safe Play or the screening provider before approving." />
