@@ -10,6 +10,7 @@ export type Wish<F extends Operation> = Pick<Options<F>, Extract<keyof Options<F
 } & Pick<RequestInit, 'signal' | 'cache' | 'redirect' | 'referrerPolicy'>
 export type Answer<F extends Operation> = [Said<F>] extends [void] ? Record<string, never> : Said<F>
 export type Wished<F extends Operation> = Record<string, never> extends Wish<F> ? [wish?: Wish<F>] : [wish: Wish<F>]
+export type Asked<F extends Operation> = Options<F> extends { headers: { 'Idempotency-Key': string } } ? [onlyThePersonMaySendThis: never] : Wished<F>
 
 const TROUBLE = 'Something went wrong. Please try again.'
 

@@ -14302,12 +14302,6 @@ export type ConnectPayoutsResponse = ConnectPayoutsResponses[keyof ConnectPayout
 
 export type RefreshPayoutsData = {
     body?: never;
-    headers: {
-        /**
-         * One new key per wish. Send the same key again to repeat a lost request safely.
-         */
-        'Idempotency-Key': string;
-    };
     path?: never;
     query?: never;
     url: '/v1/coach/payouts/refresh';

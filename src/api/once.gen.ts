@@ -49,7 +49,6 @@ export const ONCE: ReadonlySet<string> = new Set([
   "POST /v1/coach/package-purchases/{purchaseId}/mark-paid",
   "POST /v1/coach/packages",
   "POST /v1/coach/payouts/connect",
-  "POST /v1/coach/payouts/refresh",
   "POST /v1/coach/plan/manage",
   "POST /v1/coach/plan/subscribe",
   "POST /v1/coach/safety-check",

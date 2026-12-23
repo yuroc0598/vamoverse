@@ -2145,7 +2145,7 @@ export const connectPayouts = <ThrowOnError extends boolean = true>(options: Opt
 /**
  * Re-check whether your payout account can take payments.
  */
-export const refreshPayouts = <ThrowOnError extends boolean = true>(options: Options<RefreshPayoutsData, ThrowOnError>): RequestResult<RefreshPayoutsResponses, RefreshPayoutsErrors, ThrowOnError, 'data'> => (options.client ?? client).post<RefreshPayoutsResponses, RefreshPayoutsErrors, ThrowOnError, 'data'>({
+export const refreshPayouts = <ThrowOnError extends boolean = true>(options?: Options<RefreshPayoutsData, ThrowOnError>): RequestResult<RefreshPayoutsResponses, RefreshPayoutsErrors, ThrowOnError, 'data'> => (options?.client ?? client).post<RefreshPayoutsResponses, RefreshPayoutsErrors, ThrowOnError, 'data'>({
     responseStyle: 'data',
     security: [{ scheme: 'bearer', type: 'http' }, {
             in: 'cookie',
