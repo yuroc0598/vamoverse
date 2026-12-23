@@ -77,6 +77,6 @@ struct CoachSetupSection: View {
 
     private func close() async {
         setup = nil
-        _ = try? await session.api.run(.coachDismissSetup)
+        _ = try? await session.api.run(.dismissCoachSetup, NoInput())
     }
 }

@@ -55,7 +55,7 @@ describe('Native Edit your page source contract', () => {
   })
 
   it('toggles Credentials and Upcoming through mypage.update and hides one session with the mock toast, never deleting it', () => {
-    expect(edit).toContain('session.api.run(.mypageGet)')
+    expect(edit).toContain('session.api.run(.getCoachPage, NoInput())')
     expect(edit).toContain('MyPageUpdateInput(showCredentials: showCredentials, showUpcoming: showUpcoming)')
     expect(edit).toContain('MyPageUpdateInput(hideSessionId: id)')
     expect(edit).toContain('MyPageUpdateInput(unhideSessionId: id)')
@@ -67,8 +67,8 @@ describe('Native Edit your page source contract', () => {
     expect(edit).toContain('.accessibilityIdentifier("mypageEdit.upcomingOff")')
     expect(edit).toContain('MyPageSeries.groupedSessions(page.upcoming)')
     expect(kit).toContain('public static let hiddenNote = "Hidden from your page. It stays on the calendar."')
-    expect(kit).toContain('public static var mypageGet: Self { .init("mypage.get") }')
-    expect(kit).toContain('public static var mypageUpdate: Self { .init("mypage.update") }')
+    expect(kit).toContain('public static var getCoachPage: Self { .init(.getCoachPage) }')
+    expect(kit).toContain('public static var updateCoachPage: Self { .init(.updateCoachPage) }')
   })
 
   it('edits items through the existing screens and removes only through reversible commands', () => {
@@ -80,10 +80,10 @@ describe('Native Edit your page source contract', () => {
     expect(edit).toContain('MyPageUpdateInput(hideOfferingId: offering.id)')
     expect(edit).toContain('MyPageUpdateInput(unhideOfferingId: offering.id)')
     expect(edit).toContain('hiddenOfferingIds: page.hiddenOfferingIds')
-    expect(edit).toContain('session.api.run(.packagesDeactivate, PackageIdInput(packageId: pack.id))')
-    expect(edit).toContain('session.api.run(.courtsDelete, CourtIdInput(courtId: court.id))')
+    expect(edit).toContain('session.api.run(.removePackage, PackageIdInput(packageId: pack.id))')
+    expect(edit).toContain('session.api.run(.removeCourt, CourtIdInput(courtId: court.id))')
     expect(edit).toContain('CertificationsSection(certifications: data.3, reload: reload, collapsed: true)')
-    expect(edit).not.toContain('offeringsArchive')
+    expect(edit).not.toContain('stopOffering')
     expect(edit).toContain('.accessibilityIdentifier("mypageEdit.addLesson")')
     expect(edit).toContain('.accessibilityIdentifier("mypageEdit.addCourt")')
   })

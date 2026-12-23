@@ -86,7 +86,7 @@ struct SettingsPrivacyLayoutTests {
                       ".accessibilityIdentifier(\"me.showNameInNewGroups\")", ".onChange(of: current) { _, value in choice.sync(value) }",
                       "@State private var choice: OptimisticChoice<Bool>", "_choice = State(initialValue: OptimisticChoice(confirmed: current))",
                       "guard let token = choice.begin(value) else { return }", "SaveEffects.maySend(startedFor: viewer, current: meScope(session))",
-                      "session.api.run(.accountPatch, AccountPatchInput(showNameInNewGroups: value))", "SaveEffects.mayComplete(startedFor: viewer, current: meScope(session))",
+                      "session.api.run(.updateAccount, AccountPatchInput(showNameInNewGroups: value))", "SaveEffects.mayComplete(startedFor: viewer, current: meScope(session))",
                       "SaveEffects.mayHandle(startedFor: viewer, current: now, visible: visible)", "SaveEffects.mayToast(startedFor: viewer, current: now, visible: visible) { toasts.error(failure) }"] {
             #expect(row.contains(token), "\(token)")
         }

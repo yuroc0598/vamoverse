@@ -13,7 +13,7 @@ describe('15/113 updates-today summary + booking-recap rows', () => {
     expect(commands).toContain('public let todayCount: Int')
     expect(commands).toContain('public let labels: [String]')
     expect(commands).toContain('public let recap: [ThreadEventRecap]')
-    expect(commands).toContain('public static var messagesThreadEvents: Self { .init("messages.threadEvents") }')
+    expect(commands).toContain('public static var getThreadEvents: Self { .init(.getThreadEvents) }')
   })
 
   it('renders no band between the message list and the composer; the single in-thread run carries today updates', () => {
@@ -31,6 +31,6 @@ describe('15/113 updates-today summary + booking-recap rows', () => {
     expect(screen).toContain('.accessibilityIdentifier("conversation.updates")')
     expect(screen).not.toContain('conversation.updatesToggle')
     expect(screen).not.toContain('conversation.recap.\\(row.id)')
-    expect(screen).toContain('try? await session.api.run(.messagesThreadEvents, ThreadEventsInput(threadId: threadId))')
+    expect(screen).toContain('try? await session.api.run(.getThreadEvents, ThreadEventsInput(threadId: threadId))')
   })
 })

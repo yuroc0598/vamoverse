@@ -9,7 +9,7 @@ describe("Tapping an Add-student row adds immediately with a toast (release 6.5 
   it('adds on pick with no staged selection, separate Add button, or picked chip', () => {
     expect(manage).toContain('onPick: { pick in\n                add(pick)\n            }')
     expect(manage).toContain('guard let pid = pick.playerId, clients.contains(where: { $0.playerId == pid }), addingId.isEmpty else { return }')
-    expect(manage).toContain('.bookingsAddPlayer, input)')
+    expect(manage).toContain('.addPlayerToSession, input)')
     expect(manage).not.toContain('manage.addPlayer.picked')
     expect(manage).not.toContain('manage.addPlayer.add')
   })

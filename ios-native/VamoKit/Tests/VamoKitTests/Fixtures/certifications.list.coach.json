@@ -1,31 +1,29 @@
-{
-  "data": [
-    {
-      "id": "cer_3005202c3dab4f6b9d98c9df1328e0b0",
-      "name": "USTA High Performance",
-      "level": null,
-      "yearEarned": 2020,
-      "expiresOn": null,
-      "proofUrl": null,
-      "expired": false
-    },
-    {
-      "id": "cer_117aaa3289574ab1855d1807500549a9",
-      "name": "USPTA",
-      "level": "Elite Professional",
-      "yearEarned": 2016,
-      "expiresOn": "2027-12-31",
-      "proofUrl": "https://example.com/uspta",
-      "expired": false
-    },
-    {
-      "id": "cer_e4452e96e7e149a29d1503e43c1ccb77",
-      "name": "PTR",
-      "level": "Professional",
-      "yearEarned": 2012,
-      "expiresOn": "2026-10-23",
-      "proofUrl": null,
-      "expired": true
-    }
-  ]
-}
+[
+  {
+    "id": "cer_3005202c3dab4f6b9d98c9df1328e0b0",
+    "name": "USTA High Performance",
+    "level": null,
+    "yearEarned": 2020,
+    "expiresOn": null,
+    "proofUrl": null,
+    "expired": false
+  },
+  {
+    "id": "cer_117aaa3289574ab1855d1807500549a9",
+    "name": "USPTA",
+    "level": "Elite Professional",
+    "yearEarned": 2016,
+    "expiresOn": "2027-12-31",
+    "proofUrl": "https://example.com/uspta",
+    "expired": false
+  },
+  {
+    "id": "cer_e4452e96e7e149a29d1503e43c1ccb77",
+    "name": "PTR",
+    "level": "Professional",
+    "yearEarned": 2012,
+    "expiresOn": "2026-10-23",
+    "proofUrl": null,
+    "expired": true
+  }
+]

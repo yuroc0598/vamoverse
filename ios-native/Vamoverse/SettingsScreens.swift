@@ -10,8 +10,7 @@ enum SaveLine: Equatable {
 }
 
 @MainActor
-final class ReadSerial {
-    private(set) var value = 0
+final class ReadSerial {    private(set) var value = 0
 
     nonisolated init() {}
 
@@ -19,6 +18,27 @@ final class ReadSerial {
         value += 1
         return value
     }
+}
+
+struct YouPayData: Sendable {
+    let card: MyPayments.Card?
+    let receipts: [MyPayments.Receipt]?
+    let payments: [PaymentRecord]
+}
+
+func loadPayments(_ api: APIClient) async throws(APIError) -> YouPayData {
+    var receipts: [MyPayments.Receipt]?
+    var payments: [PaymentRecord] = []
+    var card: MyPayments.Card?
+    var cursor: String?
+    repeat {
+        let page: PaymentsPage = try await api.run(.listPayments, PaymentsQuery(cursor: cursor))
+        if let rows = page.receipts { receipts = (receipts ?? []) + rows }
+        payments += page.payments
+        if card == nil { card = page.card }
+        cursor = page.nextCursor
+    } while cursor != nil
+    return YouPayData(card: card, receipts: receipts, payments: payments)
 }
 
 struct SaveLineText: View {
@@ -56,8 +76,8 @@ struct ProfileScreen: View {
     var body: some View {
         Loaded(load: { () async throws(APIError) in
             let serial = reads.next()
-            let family = try await session.api.run(.familyList)
-            let details = try await session.api.run(.accountGet)
+            let family: [Player] = try await session.api.allPages(.listPlayers, NoInput())
+            let details = try await session.api.run(.getAccount, NoInput())
             return Data(details: details, me: family.first { $0.id == account.playerId }, hasChildren: family.contains { $0.isJunior }, serial: serial)
         }, reloadsOnDataChange: false) { data, reload in
             ProfileForm(account: account, data: data, reads: reads, reload: reload)
@@ -71,7 +91,8 @@ struct RatingRoute: View {
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
-            try await session.api.run(.familyList).first { $0.id == account.playerId }
+            let players: [Player] = try await session.api.allPages(.listPlayers, NoInput())
+            return players.first { $0.id == account.playerId }
         }, reloadsOnDataChange: false) { me, reload in
             if let me {
                 RatingScreen(player: me, reload: reload)
@@ -180,7 +201,7 @@ struct RatingScreen: View {
         Task {
             line = .saving
             let done: Player? = await perform(session, toasts, onError: { error in line = .failed(error.plainMessage) }, refresh: false, {
-                () async throws(APIError) in try await session.api.run(.playersUpdate, input)
+                () async throws(APIError) in try await session.api.run(.updatePlayer, input)
             })
             if done != nil {
                 line = .saved
@@ -567,7 +588,7 @@ private struct ProfileForm: View {
             return
         }
         var failure: APIError?
-        do throws(APIError) { _ = try await session.api.run(.accountPatch, patch) } catch { failure = error }
+        do throws(APIError) { _ = try await session.api.run(.updateAccount, patch) } catch { failure = error }
         gate.settle(field, issued: reads.value)
         guard owns(viewer) else { return }
         if let failure {
@@ -605,7 +626,7 @@ private struct ProfileForm: View {
 
     private func reconcile(_ field: Field, _ send: TextAutosave.Send, _ viewer: String?) async {
         var fresh: AccountDetails?
-        do throws(APIError) { fresh = try await session.api.run(.accountGet) } catch {}
+        do throws(APIError) { fresh = try await session.api.run(.getAccount, NoInput()) } catch {}
         guard owns(viewer) else { return }
         guard let fresh else {
             autosaves[field]?.leaveUnconfirmed(send.token)
@@ -678,7 +699,7 @@ struct NotificationsSettingsScreen: View {
         }) {
             Loaded(load: { () async throws(APIError) in
                 let serial = reads.next()
-                let details = try await session.api.run(.accountGet)
+                let details = try await session.api.run(.getAccount, NoInput())
                 return Read(details: details, serial: serial)
             }, reloadsOnDataChange: false) { read, reload in
                 NotificationSwitches(read: read, reads: reads, reload: reload)
@@ -841,7 +862,7 @@ private struct NotificationSwitches: View {
         case .push: patch = AccountFields.notificationPatch(push: value)
         }
         var failure: APIError?
-        do throws(APIError) { _ = try await session.api.run(.accountPatch, patch) } catch { failure = error }
+        do throws(APIError) { _ = try await session.api.run(.updateAccount, patch) } catch { failure = error }
         gate.settle(channel, issued: reads.value)
         guard owns(viewer) else {
             choices[channel]?.discard(token)
@@ -865,7 +886,7 @@ private struct NotificationSwitches: View {
         }
         if AccountFields.outcomeUncertain(failure) {
             var fresh: AccountDetails?
-            do throws(APIError) { fresh = try await session.api.run(.accountGet) } catch {}
+            do throws(APIError) { fresh = try await session.api.run(.getAccount, NoInput()) } catch {}
             guard owns(viewer) else {
                 choices[channel]?.discard(token)
                 return
@@ -948,7 +969,7 @@ private struct DeleteAccountSection: View {
 
     private func delete() async {
         guard typed == "DELETE" else { return }
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.accountDelete, DeleteAccountInput(confirm: typed)) }) != nil {
+        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.deleteAccount, DeleteAccountInput(confirm: typed)) }) != nil {
             session.signOut()
         }
     }
@@ -959,7 +980,10 @@ struct PublicPageEditScreen: View {
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
-            (try await session.api.run(.providerSettings), try await session.api.run(.courtsList), try await session.api.run(.certificationsList))
+            let settings: ProviderSettings = try await session.api.run(.getCoachSettings, NoInput())
+            let courts: [Court] = try await session.api.allPages(.listCourts, NoInput())
+            let certifications: [Certification] = try await session.api.allPages(.listCertifications, NoInput())
+            return (settings, courts, certifications)
         }, reloadsOnDataChange: false) { data, reload in
             Form {
                 BioSection(settings: data.0, reload: reload)
@@ -983,7 +1007,8 @@ struct CalendarCourtsScreen: View {
                 EPPageHeader(title: CoachCalendarChrome.courtsTitle, back: { navigator.pop() })
             }) {
                 Loaded(load: { () async throws(APIError) in
-                    try await session.api.run(.courtsList)
+                    let courts: [Court] = try await session.api.allPages(.listCourts, NoInput())
+                    return courts
                 }, reloadsOnDataChange: false) { courts, reload in
                     ScrollView {
                         CourtsSection(courts: courts, reload: reload)
@@ -1037,7 +1062,7 @@ private struct BioSection: View {
         saving = true
         Task {
             defer { saving = false }
-            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.providerUpdate, input) }) != nil {
+            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.updateCoachSettings, input) }) != nil {
                 toasts.success("Saved. Your page is updated.")
                 await reload()
             }
@@ -1055,7 +1080,7 @@ struct BusinessScreen: View {
         Group {
             if account.isProvider {
                 Loaded(load: { () async throws(APIError) in
-                    (try await session.api.run(.providerSettings), ())
+                    (try await session.api.run(.getCoachSettings, NoInput()), ())
                 }, reloadsOnDataChange: false) { data, reload in
                     Form {
                         if welcome {
@@ -1104,7 +1129,7 @@ private struct ProviderSetupForm: View {
                     saving = true
                     Task {
                         defer { saving = false }
-                        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.providerSetup, ProviderSetupInput(offersCoaching: coaching, offersHitting: hitting)) }) != nil {
+                        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.setUpCoaching, ProviderSetupInput(offersCoaching: coaching, offersHitting: hitting)) }) != nil {
                             toasts.success("You’re set up")
                             await session.reload()
                         }
@@ -1137,7 +1162,7 @@ struct BusinessPartScreen: View {
     @Environment(SessionStore.self) private var session
 
     var body: some View {
-        Loaded(load: { () async throws(APIError) in try await session.api.run(.providerSettings) }, reloadsOnDataChange: false) { settings, reload in
+        Loaded(load: { () async throws(APIError) in try await session.api.run(.getCoachSettings, NoInput()) }, reloadsOnDataChange: false) { settings, reload in
             Form { BusinessForm(settings: settings, reload: reload, part: part) }
         }
         .navigationTitle(part.title)
@@ -1256,7 +1281,7 @@ private struct BusinessForm: View {
         fieldError = nil
         Task {
             defer { saving = false }
-            if await perform(session, toasts, onError: { fieldError = FieldError($0) }, { () async throws(APIError) in try await session.api.run(.providerUpdate, input) }) != nil {
+            if await perform(session, toasts, onError: { fieldError = FieldError($0) }, { () async throws(APIError) in try await session.api.run(.updateCoachSettings, input) }) != nil {
                 toasts.success(part == .all ? "Saved" : "Saved. New bookings use this.")
                 await reload()
                 onSaved?()
@@ -1318,7 +1343,7 @@ private struct CourtsSection: View {
         guard !trimmed.isEmpty else { return }
         let input = CourtInput(name: trimmed, address: nil, notes: nil, bookingUrl: nil, bookingNote: nil)
         Task {
-            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.courtsSave, input) }) != nil {
+            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.addCourt, input) }) != nil {
                 name = ""
                 await reload()
             }
@@ -1326,14 +1351,14 @@ private struct CourtsSection: View {
     }
 
     private func remove(_ court: Court) async {
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.courtsDelete, CourtIdInput(courtId: court.id)) }) != nil {
+        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.removeCourt, CourtIdInput(courtId: court.id)) }) != nil {
             await reload()
         }
     }
 
     private func setActive(_ court: Court, _ active: Bool) async {
-        let input = CourtInput(name: court.name, address: court.address, notes: court.notes, bookingUrl: court.bookingUrl, bookingNote: court.bookingNote, id: court.id, active: active)
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.courtsSave, input) }) != nil {
+        let input = ChangeCourtInput(courtId: court.id, active: active)
+        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.changeCourt, input) }) != nil {
             await reload()
         }
     }
@@ -1373,7 +1398,7 @@ private struct SafetySection: View {
         saving = true
         Task {
             defer { saving = false }
-            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.safetySubmit, SafetyInput(method: method, reference: reference)) }) != nil {
+            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.submitSafetyCheck, SafetyInput(method: method, reference: reference)) }) != nil {
                 toasts.success("Submitted for review")
                 await reload()
             }
@@ -1385,7 +1410,7 @@ struct YouPayList: View {
     @Environment(SessionStore.self) private var session
 
     var body: some View {
-        Loaded(load: { () async throws(APIError) in try await session.api.run(.paymentsMine) }) { data, reload in
+        Loaded(load: { () async throws(APIError) in try await loadPayments(session.api) }) { data, reload in
             List {
                 Section {
                     Text(data.card.map { "\($0.brand ?? "Card") •••• \($0.last4)" } ?? "No card saved yet. You’ll add one the first time you book a lesson that’s paid after it happens.")
@@ -1477,20 +1502,23 @@ struct PayoutsScreen: View {
                 PackagesSection(packages: data.packages, canSell: data.settings.chargesEnabled, reload: reload)
             }
             .refreshable { await reload() }
-            .checkoutSession($onboarding) { _ in Task { _ = try? await session.api.run(.payoutsRefresh); await reload() } }
+            .checkoutSession($onboarding) { _ in Task { _ = try? await session.api.run(.refreshPayouts, NoInput()); await reload() } }
         }
         .navigationTitle(Features.proPlan ? "Card payments & plan" : "Card payments")
     }
 
     private func load() async throws(APIError) -> Data {
-        if returned { _ = try? await session.api.run(.payoutsRefresh) }
-        return Data(settings: try await session.api.run(.providerSettings), plan: try await session.api.run(.planGet), packages: try await session.api.run(.packagesList))
+        if returned { _ = try? await session.api.run(.refreshPayouts, NoInput()) }
+        let settings: ProviderSettings = try await session.api.run(.getCoachSettings, NoInput())
+        let plan: PlanInfo = try await session.api.run(.getPlan, NoInput())
+        let packages: [OwnPackage] = try await session.api.allPages(.listPackages, NoInput())
+        return Data(settings: settings, plan: plan, packages: packages)
     }
 
     private func connect() async {
         connecting = true
         defer { connecting = false }
-        if let link = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.payoutsConnect) }) {
+        if let link = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.connectPayouts, NoInput()) }) {
             onboarding = HostedPage(url: link.url)
         }
     }
@@ -1551,8 +1579,8 @@ private struct PackagesSection: View {
     }
 
     private func toggle(_ p: OwnPackage, durationMinutes: Int) async {
-        let input = PackageInput(id: p.id, name: p.name, credits: p.credits, priceCents: p.priceCents, validDays: p.validDays, durationMinutes: durationMinutes, kinds: ["private"], active: !p.active)
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.packagesSave, input) }) != nil {
+        let input = ChangePackageInput(packageId: p.id, active: !p.active)
+        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.changePackage, input) }) != nil {
             toasts.success("Package saved")
             await reload()
         }
@@ -1566,7 +1594,7 @@ private struct PackagesSection: View {
         fieldError = nil
         Task {
             defer { saving = false }
-            if await perform(session, toasts, onError: { fieldError = FieldError($0) }, { () async throws(APIError) in try await session.api.run(.packagesSave, input) }) != nil {
+            if await perform(session, toasts, onError: { fieldError = FieldError($0) }, { () async throws(APIError) in try await session.api.run(.addPackage, input) }) != nil {
                 toasts.success("Package saved")
                 name = ""; credits = 10; price = ""; validDays = 180; length = ""
                 await reload()

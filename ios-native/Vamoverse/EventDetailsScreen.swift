@@ -29,24 +29,24 @@ struct EventDetailsScreen: View {
     }
 
     private func load() async throws(APIError) -> Data {
-        let view = try await session.api.run(.sessionsGet, SessionIdInput(sessionId: sessionId))
+        let view: SessionView = try await session.api.run(.getCoachSession, SessionIdInput(sessionId: sessionId))
         let rosterSessionId = view.id.isEmpty ? sessionId : view.id
-        let sessionRows = (try? await session.api.run(.sessionsRoster, SessionIdInput(sessionId: rosterSessionId))) ?? []
+        let sessionRows: [RosterEntry] = (try? await session.api.allPages(.getRoster, SessionIdInput(sessionId: rosterSessionId))) ?? []
         var regRows: [RegistrationRow] = []
-        async let clients = (try? await session.api.run(.clientsList, ClientsListInput())) ?? []
+        async let clients: [Client] = (try? await session.api.allPages(.listClients, ClientsListInput())) ?? []
         var plan: String? = nil
         var announcements: [AnnouncementRecord] = []
         var threadId: String? = nil
         let threadInput = view.eventId.map { StartThreadInput(eventId: $0) } ?? StartThreadInput(sessionId: rosterSessionId)
-        if let started = try? await session.api.run(.messagesStart, threadInput),
-           let details = try? await session.api.run(.messagesGroupDetails, ThreadIdInput(threadId: started.threadId)) {
+        if let started = try? await session.api.run(.startThread, threadInput),
+           let details = try? await session.api.run(.getThreadDetails, ThreadIdInput(threadId: started.threadId)) {
             plan = details.plan
             announcements = details.announcements.items
             threadId = started.threadId
         }
                 var regByPlayer: [String: String] = [:]
         if let eventId = view.eventId,
-           let rows = try? await session.api.run(.eventsRegistrations, RegistrationsInput(eventId: eventId, optionId: view.optionId)) {
+           let rows: [RegistrationRow] = try? await session.api.allPages(.listEventRegistrations, RegistrationsInput(eventId: eventId, optionId: view.optionId)) {
             regRows = rows
             for row in rows {
                 if let pid = row.playerId { regByPlayer[pid] = row.registrationId }
@@ -54,16 +54,16 @@ struct EventDetailsScreen: View {
         }
         var summary: EventRosterSummary? = nil
         if let eventId = view.eventId {
-            summary = try? await session.api.run(.eventsRosterSummary, EventRosterSummaryInput(eventId: eventId, optionId: view.optionId))
+            summary = try? await session.api.run(.getRosterSummary, EventRosterSummaryInput(eventId: eventId, optionId: view.optionId))
         }
         var price = view.priceFromCents ?? view.priceCents
         if price == 0, let eventId = view.eventId,
-           let detail = try? await session.api.run(.eventsGet, EventIdInput(eventId: eventId)) {
+           let detail = try? await session.api.run(.getHostedEvent, EventIdInput(eventId: eventId)) {
             price = detail.priceFromCents ?? detail.event.priceFromCents ?? detail.options.map(\.currentPriceCents).min() ?? 0
         }
         var eventDetail: EventDetail? = nil
         if let eventId = view.eventId {
-            eventDetail = try? await session.api.run(.eventsGet, EventIdInput(eventId: eventId))
+            eventDetail = try? await session.api.run(.getHostedEvent, EventIdInput(eventId: eventId))
         }
         let roster = sessionRows.isEmpty && view.eventId != nil ? regRows.map(RosterEntry.init(eventRegistration:)) : sessionRows
         return Data(view: view, rosterSessionId: rosterSessionId, priceCents: price, eventDetail: eventDetail, roster: roster, clients: await clients, plan: plan, announcements: announcements, threadId: threadId, regByPlayer: regByPlayer, summary: summary, earnCents: await offeredEarn(matching: [rosterSessionId, sessionId]))
@@ -71,7 +71,7 @@ struct EventDetailsScreen: View {
 
     private func offeredEarn(matching ids: [String]) async -> Int? {
         for scope in ["upcoming", "past"] {
-            if let rows = try? await session.api.run(.sessionsOffered, SessionsOfferedInput(scope: scope)),
+            if let rows: [OfferedSession] = try? await session.api.allPages(.listOfferedSessions, SessionsOfferedInput(scope: scope)),
                let row = rows.first(where: { ids.contains($0.id) }) {
                 return row.isOneToOne ? (row.bookingAmountCents ?? row.totalCents) : row.totalCents
             }
@@ -188,7 +188,7 @@ private struct EventDetailsContent: View {
     }
 
     private func optionIdForSessionDay(eventId: String) async -> String? {
-        guard let detail = try? await session.api.run(.eventsGet, EventIdInput(eventId: eventId)) else { return nil }
+        guard let detail = try? await session.api.run(.getHostedEvent, EventIdInput(eventId: eventId)) else { return nil }
         var tzCal = Calendar(identifier: .gregorian)
         tzCal.timeZone = TimeZone(identifier: data.view.timezone) ?? .current
         let comps = tzCal.dateComponents([.year, .month, .day], from: data.view.startsAt)
@@ -202,7 +202,7 @@ private struct EventDetailsContent: View {
         if data.view.eventId != nil {
             guard let scope = await campScope() else { return }
             let result: EventInviteToOptionResult? = await perform(session, toasts, { () async throws(APIError) in
-                try await session.api.run(.eventsInviteToOption,
+                try await session.api.run(.inviteToEvent,
                     EventInviteToOptionInput(eventId: scope.eventId, optionId: scope.optionId, playerId: client.playerId))
             })
             if result != nil {
@@ -214,7 +214,7 @@ private struct EventDetailsContent: View {
             return
         }
         let result: SessionInviteResult? = await perform(session, toasts, { () async throws(APIError) in
-            try await session.api.run(.bookingsInvite,
+            try await session.api.run(.inviteToSession,
                 SessionInviteInput(sessionId: data.view.id, playerId: client.playerId))
         })
         if result != nil {
@@ -228,7 +228,7 @@ private struct EventDetailsContent: View {
         if data.view.eventId != nil {
             guard let scope = await campScope() else { return }
             let result: EventInviteByPhoneResult? = await perform(session, toasts, { () async throws(APIError) in
-                try await session.api.run(.eventsInviteByPhone,
+                try await session.api.run(.invitePhoneToEvent,
                     EventInviteByPhoneInput(eventId: scope.eventId, optionId: scope.optionId, phone: phone))
             })
             if result != nil {
@@ -240,7 +240,7 @@ private struct EventDetailsContent: View {
         }
         guard data.view.oneTime == true else { return }
         let result: SessionInvitePhoneResult? = await perform(session, toasts, { () async throws(APIError) in
-            try await session.api.run(.bookingsInvitePhone,
+            try await session.api.run(.invitePhoneToSession,
                 SessionInvitePhoneInput(sessionId: data.view.id, phone: phone))
         })
         if result != nil {
@@ -266,14 +266,14 @@ private struct EventDetailsContent: View {
                 return false
             }
             guard await perform(session, toasts, { () async throws(APIError) in
-                try await session.api.run(.eventsRemindInvite, RegistrationIdInput(registrationId: registrationId))
+                try await session.api.run(.remindEventInvite, RegistrationIdInput(registrationId: registrationId))
             }) != nil else { return false }
             await reload()
             return true
         }
         if let registrationId = regId(entry) {
             let result: EventRemindResult? = await perform(session, toasts, { () async throws(APIError) in
-                try await session.api.run(.eventsRemindRegistration, RegistrationIdInput(registrationId: registrationId))
+                try await session.api.run(.remindRegistration, RegistrationIdInput(registrationId: registrationId))
             })
             guard result != nil else { return false }
             if let msg = result?.message, !msg.isEmpty { toasts.success(msg) }
@@ -281,7 +281,7 @@ private struct EventDetailsContent: View {
             return true
         }
         guard await perform(session, toasts, { () async throws(APIError) in
-            try await session.api.run(.moneyRemind, RemindInput(bookingId: entry.bookingId))
+            try await session.api.run(.remindToPay, RemindInput(bookingId: entry.bookingId))
         }) != nil else { return false }
         await reload()
         return true
@@ -290,7 +290,7 @@ private struct EventDetailsContent: View {
     private func markPaid(_ entry: RosterEntry) async -> Bool {
         if let registrationId = regId(entry) {
             let result: MarkPaidResult? = await perform(session, toasts, { () async throws(APIError) in
-                try await session.api.run(.eventsMarkPaid, MarkPaidInput(registrationId: registrationId, method: entry.markPaidMethod))
+                try await session.api.run(.markRegistrationPaid, MarkPaidInput(registrationId: registrationId, method: entry.markPaidMethod))
             })
             guard result != nil else { return false }
             toasts.success(result?.message ?? "Marked as paid.")
@@ -298,7 +298,7 @@ private struct EventDetailsContent: View {
             return true
         } else {
             guard await perform(session, toasts, { () async throws(APIError) in
-                try await session.api.run(.bookingsMarkPaid, MarkPaidInput(bookingId: entry.bookingId, method: entry.markPaidMethod))
+                try await session.api.run(.markBookingPaid, BookingMarkPaidInput(bookingId: entry.bookingId, method: entry.markPaidMethod))
             }) != nil else { return false }
             await reload()
             return true
@@ -308,15 +308,15 @@ private struct EventDetailsContent: View {
     private func remove(_ entry: RosterEntry) async -> Bool {
         if let registrationId = regId(entry) {
             let result: EventRemoveRegistrationResult? = await perform(session, toasts, { () async throws(APIError) in
-                try await session.api.run(.eventsRemoveRegistration, EventRemoveRegistrationInput(registrationId: registrationId, refund: "policy"))
+                try await session.api.run(.removeRegistration, EventRemoveRegistrationInput(registrationId: registrationId, refund: "policy"))
             })
             guard result != nil else { return false }
-            toasts.success(result?.result?.message ?? "Removed.")
+            toasts.success(result?.message ?? "Removed.")
             await reload()
             return true
         } else {
             guard await perform(session, toasts, { () async throws(APIError) in
-                try await session.api.run(.bookingsCancel, CancelBookingInput(bookingId: entry.bookingId))
+                try await session.api.run(.cancelBooking, CancelBookingInput(bookingId: entry.bookingId))
             }) != nil else { return false }
             await reload()
             return true
@@ -326,14 +326,14 @@ private struct EventDetailsContent: View {
     private func cancelInvite(_ entry: RosterEntry) async -> Bool {
         if let registrationId = entry.registrationId {
             let result: EventCancelInviteResult? = await perform(session, toasts, { () async throws(APIError) in
-                try await session.api.run(.eventsCancelInvite, RegistrationIdInput(registrationId: registrationId))
+                try await session.api.run(.cancelRegistrationInvite, RegistrationIdInput(registrationId: registrationId))
             })
             guard result != nil else { return false }
             await reload()
             return true
         } else {
             guard await perform(session, toasts, { () async throws(APIError) in
-                try await session.api.run(.bookingsCancel, CancelBookingInput(bookingId: entry.bookingId))
+                try await session.api.run(.cancelBooking, CancelBookingInput(bookingId: entry.bookingId))
             }) != nil else { return false }
             await reload()
             return true
@@ -450,7 +450,7 @@ private struct EventDetailsContent: View {
 
     private func postDayPlan(eventId: String, day: EventDayView, skills: [String]) async {
         let result: Notified? = await perform(session, toasts, { () async throws(APIError) in
-            try await session.api.run(.eventsPostDayPlan, PostDayPlanInput(eventId: eventId, dayId: day.id, skills: skills, note: day.planNote))
+            try await session.api.run(.postDayPlan, PostDayPlanInput(eventId: eventId, dayId: day.id, skills: skills, note: day.planNote))
         })
         if result != nil {
             if !focusTold { focusTold = true; toasts.success("Saved. Families see it on this day.") }
@@ -469,7 +469,7 @@ private struct EventDetailsContent: View {
         }
         return AnyView(EventPlanChips(focus: SessionFocus(skills: data.view.focus?.skills, text: data.view.focus?.text, canEdit: editable), note: note) { skills in
             let result = await perform(session, toasts, { () async throws(APIError) in
-                try await session.api.run(.sessionsSetFocus, SetFocusInput(sessionId: data.view.id, skills: skills))
+                try await session.api.run(.setSessionSkills, SetFocusInput(sessionId: data.view.id, skills: skills))
             })
             if result != nil {
                 if !focusTold { focusTold = true; toasts.success("Saved. Families see it on this day.") }
@@ -673,7 +673,7 @@ private struct EventDetailsContent: View {
 
     private func messageGroup() async {
         let input = data.view.eventId.map { StartThreadInput(eventId: $0) } ?? StartThreadInput(sessionId: data.rosterSessionId)
-        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesStart, input) }) {
+        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.startThread, input) }) {
             navigator.open(.conversation(id: started.threadId), isProvider: true)
         }
     }
@@ -752,7 +752,7 @@ private struct EventDetailsContent: View {
     }
 
     private func cancelSession() async {
-        guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.sessionsCancel, CancelSessionInput(sessionId: data.view.id, reason: nil)) }) != nil else { return }
+        guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.cancelSession, CancelSessionInput(sessionId: data.view.id, reason: nil)) }) != nil else { return }
         toasts.success("Session cancelled.")
         confirmingCancel = false
             await reload()
@@ -760,10 +760,9 @@ private struct EventDetailsContent: View {
 
     private func cancelEventDay() async {
         guard let eventId = data.view.eventId else { return }
-        let result: EventCancelled? = await perform(session, toasts, { () async throws(APIError) in
-            try await session.api.run(.eventsCancelDay, EventDayInput(eventId: eventId, dayId: data.view.id))
-        })
-        if result != nil {
+        if await perform(session, toasts, { () async throws(APIError) in
+            try await session.api.run(.cancelEventDay, EventDayInput(eventId: eventId, dayId: data.view.id))
+        }) != nil {
             confirmingDay = false
             toasts.success(EventCancelCopy.cancelledToast)
             navigator.open(.coachCalendar(view: "day"), isProvider: true)

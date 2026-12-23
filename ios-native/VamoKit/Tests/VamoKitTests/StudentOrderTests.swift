@@ -170,11 +170,9 @@ struct StudentOrderTests {
 
     private func detail(mutating change: (inout [String: Any]) -> Void) throws -> ClientDetail {
         let fixture = try #require(FixtureTests.fixtures.first { $0.file == "clients.get.coach.json" })
-        var envelope = try #require(try JSONSerialization.jsonObject(with: fixture.data) as? [String: Any])
-        var body = try #require(envelope["data"] as? [String: Any])
+        var body = try #require(try JSONSerialization.jsonObject(with: fixture.data) as? [String: Any])
         change(&body)
-        envelope["data"] = body
-        return try FixtureTests.decode(JSONSerialization.data(withJSONObject: envelope), as: ClientDetail.self)
+        return try FixtureTests.decode(JSONSerialization.data(withJSONObject: body), as: ClientDetail.self)
     }
 
     @Test func aDetailWithUpcomingLessonsAndALastLessonDecodesBoth() throws {

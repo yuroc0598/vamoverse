@@ -331,8 +331,8 @@ private struct TrayLocationPanel: View {
 
     private func load() async {
         guard courts == nil else { return }
-        async let courtsRead = session.api.run(.courtsList)
-        async let locationsRead = session.api.run(.messagesThreadLocations, ThreadEventsInput(threadId: threadId))
+        async let courtsRead = session.api.run(.listCourts, NoInput())
+        async let locationsRead = session.api.run(.listThreadLocations, ThreadEventsInput(threadId: threadId))
         courts = (try? await courtsRead) ?? []
         locations = (try? await locationsRead)?.locations ?? []
     }
@@ -408,7 +408,7 @@ private struct TrayContactPanel: View {
 
     private func load() async {
         guard contacts == nil else { return }
-        guard let all = try? await session.api.run(.messagesContacts) else { contacts = []; return }
+        guard let all = try? await session.api.run(.listChatContacts, NoInput()) else { contacts = []; return }
         contacts = ShareContacts.shareable(all)
     }
 }

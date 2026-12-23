@@ -5,7 +5,7 @@ import Foundation
 private func offered(_ id: String, kind: String = "private", counterpart: String? = "Alex Rivera", total: Int = 5000, start: String = "2026-12-18T17:00:00.000Z", end: String = "2026-12-18T18:00:00.000Z") throws -> OfferedSession {
     let cp = counterpart.map { "\"counterpart\":\"\($0)\"," } ?? ""
     let json = """
-    {"data":{"id":"\(id)","offeringId":"off_1","title":"Paid hitting","kind":"\(kind)","startsAt":"\(start)","endsAt":"\(end)","timezone":"America/Los_Angeles","totalCents":\(total),\(cp)"bookingAmountCents":5000}}
+    {"id":"\(id)","offeringId":"off_1","title":"Paid hitting","kind":"\(kind)","startsAt":"\(start)","endsAt":"\(end)","timezone":"America/Los_Angeles","totalCents":\(total),\(cp)"bookingAmountCents":5000}
     """
     return try APIClient.decode(Data(json.utf8), status: 200, label: "offered")
 }

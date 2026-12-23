@@ -30,8 +30,8 @@ struct MeScreen: View {
     @MainActor
     static func load(_ session: SessionStore) async throws(APIError) -> Data {
         let api = session.api
-        async let page = attempt { () async throws(APIError) in try await api.run(.meGet) }
-        async let details = attempt { () async throws(APIError) in try await api.run(.accountGet) }
+        async let page = attempt { () async throws(APIError) -> MePage in try await api.run(.getMePage, NoInput()) }
+        async let details = attempt { () async throws(APIError) -> AccountDetails in try await api.run(.getAccount, NoInput()) }
         return Data(page: try await page.get(), details: try await details.get())
     }
 }
@@ -387,7 +387,7 @@ private struct SettingsContent: View {
     private func loadProviderSettings() async {
         guard session.account?.isProvider == true else { return }
         do throws(APIError) {
-            providerSettings = try await session.api.run(.providerSettings)
+            providerSettings = try await session.api.run(.getCoachSettings, NoInput())
         } catch {}
     }
 
@@ -725,7 +725,7 @@ private struct FindVisibilityScreen: View {
                 return
             }
             var failure: APIError?
-            do throws(APIError) { _ = try await session.api.run(.accountPatch, AccountPatchInput(findVisibility: value)) } catch { failure = error }
+            do throws(APIError) { _ = try await session.api.run(.updateAccount, AccountPatchInput(findVisibility: value)) } catch { failure = error }
             let current = meScope(session)
             guard SaveEffects.mayComplete(startedFor: viewer, current: current) else {
                 choice.discard(token)
@@ -796,7 +796,7 @@ private struct ShowNameInNewGroupsRow: View {
                 return
             }
             var failure: APIError?
-            do throws(APIError) { _ = try await session.api.run(.accountPatch, AccountPatchInput(showNameInNewGroups: value)) } catch { failure = error }
+            do throws(APIError) { _ = try await session.api.run(.updateAccount, AccountPatchInput(showNameInNewGroups: value)) } catch { failure = error }
             guard SaveEffects.mayComplete(startedFor: viewer, current: meScope(session)) else {
                 choice.discard(token)
                 return
@@ -1027,8 +1027,7 @@ struct PhotoButton: View {
             toasts.error(APIError(code: "bad_request", message: "That photo couldn’t be read. Try another.", status: 400))
             return
         }
-        let input = PhotoSetInput(playerId: playerId, image: "data:image/jpeg;base64,\(base64)")
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.photosSet, input) }) != nil {
+        if await perform(session, toasts, { () async throws(APIError) in try await sendPhoto(api: session.api, playerId: playerId, base64: base64) }) != nil {
             PhotoCache.shared.clear()
             toasts.success(mine ? "Photo saved." : "Saved. Only \(first)’s coaches see it.")
             await saved()
@@ -1038,11 +1037,28 @@ struct PhotoButton: View {
     private func remove() async {
         busy = true
         defer { busy = false }
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.photosRemove, PhotoRemoveInput(playerId: playerId)) }) != nil {
+        if await perform(session, toasts, { () async throws(APIError) in try await removePhoto(api: session.api, playerId: playerId) }) != nil {
             PhotoCache.shared.clear()
             toasts.success("Photo removed.")
             await saved()
         }
+    }
+}
+
+func sendPhoto(api: APIClient, playerId: String?, base64: String) async throws(APIError) -> PhotoSaved {
+    let image = "data:image/jpeg;base64,\(base64)"
+    if let playerId {
+        return try await api.run(.setPlayerPhoto, PhotoSetInput(playerId: playerId, image: image))
+    } else {
+        return try await api.run(.setMyPhoto, SetMyPhotoInput(image: image))
+    }
+}
+
+func removePhoto(api: APIClient, playerId: String?) async throws(APIError) -> PhotoSaved {
+    if let playerId {
+        return try await api.run(.removePlayerPhoto, PhotoRemoveInput(playerId: playerId))
+    } else {
+        return try await api.run(.removeMyPhoto, PhotoRemoveInput(playerId: nil))
     }
 }
 
@@ -1139,7 +1155,7 @@ struct MyPublicPageScreen: View {
     @Environment(SessionStore.self) private var session
 
     var body: some View {
-        Loaded(load: { () async throws(APIError) in try await session.api.run(.providerSettings) }, reloadsOnDataChange: false) { settings, _ in
+        Loaded(load: { () async throws(APIError) in try await session.api.run(.getCoachSettings, NoInput()) }, reloadsOnDataChange: false) { settings, _ in
             ProviderScreen(slug: settings.slug, account: account)
         }
     }

@@ -129,7 +129,7 @@ struct AssistantSheet: View {
     }
 
     private func loadHistory() async {
-        guard let history = try? await session.api.run(.assistantHistory) else { return }
+        guard let history = try? await session.api.run(.listAssistantMessages, NoInput()) else { return }
         lines = history.messages
         pending = history.pendingAction
     }
@@ -141,7 +141,7 @@ struct AssistantSheet: View {
         pending = nil
         lines.append(AssistantLine(role: "user", text: text))
         guarded { () async throws(APIError) in
-            let reply = try await session.api.run(.assistantSend, AssistantSendInput(text: text))
+            let reply = try await session.api.run(.sendAssistantMessage, AssistantSendInput(text: text))
             lines.append(AssistantLine(role: "assistant", text: reply.reply))
             pending = reply.pendingAction
         }
@@ -150,7 +150,7 @@ struct AssistantSheet: View {
     private func resolve(_ decision: String) {
         guard let action = pending else { return }
         guarded { () async throws(APIError) in
-            let result = try await session.api.run(.assistantResolve, AssistantResolveInput(actionId: action.id, decision: decision))
+            let result = try await session.api.run(.resolveAssistantAction, AssistantResolveInput(actionId: action.id, decision: decision))
             pending = nil
             lines += result.outcomes.map { o in
                 AssistantLine(role: "result", text: "\(o.ok ? "✓" : decision == "cancel" ? "–" : "✗") \(o.summary)\(o.ok || decision == "cancel" ? "" : ": \(o.message)")")
@@ -161,7 +161,7 @@ struct AssistantSheet: View {
 
     private func restart() {
         guarded { () async throws(APIError) in
-            _ = try await session.api.run(.assistantReset)
+            _ = try await session.api.run(.clearAssistant, NoInput())
             lines = []
             pending = nil
         }

@@ -41,8 +41,8 @@ struct GroupReportTests {
         #expect(ok == GroupReportResult(reported: true, alreadyReported: true))
         #expect(throws: Error.self) { try JSONDecoder().decode(GroupReportResult.self, from: Data(#"{"reported":true}"#.utf8)) }
         #expect(throws: Error.self) { try JSONDecoder().decode(GroupReportResult.self, from: Data(#"{"alreadyReported":false}"#.utf8)) }
-        #expect(Command<GroupReportInput, GroupReportResult>.messagesReportGroup.name == "messages.reportGroup")
-        #expect(Command<ThreadActionInput, ThreadReportResult>.messagesReport.name == "messages.report")
+        #expect(Call<GroupReportInput, GroupReportResult>.reportThreadGroup.operation.name == "reportThreadGroup")
+        #expect(Call<ThreadActionInput, ThreadReportResult>.reportThread.operation.name == "reportThread")
     }
 
     @Test func theOutcomeClassifierMapsOnlyTheDefiniteEnvelopesAndEverythingElseIsUnknown() {
@@ -50,7 +50,7 @@ struct GroupReportTests {
         #expect(GroupReport.outcome(of: GroupReportResult(reported: true, alreadyReported: true)) == .saved)
         #expect(GroupReport.outcome(of: GroupReportResult(reported: false, alreadyReported: false)) == .unknown)
         #expect(GroupReport.outcome(of: Self.error(429, "rate_limited")) == .retryable)
-        for (status, code) in [(400, "bad_request"), (403, "forbidden"), (404, "not_found")] { #expect(GroupReport.outcome(of: Self.error(status, code)) == .definite, "\\(status)") }
+        for (status, code) in [(400, "bad_request"), (422, "invalid_input"), (403, "forbidden"), (404, "not_found")] { #expect(GroupReport.outcome(of: Self.error(status, code)) == .definite, "\\(status)") }
         #expect(GroupReport.outcome(of: Self.error(401, "unauthorized")) == .unauthorized)
         for (status, code) in [(0, "network"), (0, "decoding"), (200, "decoding"), (500, "internal"), (502, "internal"), (503, "unavailable"), (500, "not_found"), (429, "internal"), (404, "internal"), (403, "bad_request"), (400, "forbidden")] {
             #expect(GroupReport.outcome(of: Self.error(status, code)) == .unknown, "\\(status) \\(code)")
@@ -139,8 +139,8 @@ struct GroupReportTests {
         #expect(rows.components(separatedBy: "GroupReport.canReport(").count - 1 == 1)
         #expect(!inbox.contains("thread.coach == false && GroupReport") && !inbox.contains("canReportGroup") && !inbox.contains("GroupReport.canReport(thread"))
         let direct = Self.section(of: inbox, from: "private func runAction(_ id: Int?) async {", to: "private func ")
-        #expect(direct.contains("case .report: _ = try await session.api.run(.messagesReport, ThreadActionInput(threadId: threadId))") && !direct.contains("messagesReportGroup"))
-        #expect(!inbox.contains("messagesReportGroup") && inbox.components(separatedBy: ".messagesReport,").count - 1 == 1)
+        #expect(direct.contains("case .report: _ = try await session.api.run(.reportThread, ThreadActionInput(threadId: threadId))") && !direct.contains("messagesReportGroup"))
+        #expect(!inbox.contains("messagesReportGroup") && inbox.components(separatedBy: ".reportThread,").count - 1 == 1)
         #expect(!Self.source("GroupReportScreen.swift").contains("messagesReport") && Self.source("GroupReportScreen.swift").contains("GroupReport.submit("))
     }
 

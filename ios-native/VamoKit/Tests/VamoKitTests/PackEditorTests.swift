@@ -176,9 +176,20 @@ struct PackEditorTests {
         #expect(next && !idle && !queue.inFlight)
     }
 
+    @Test func clearingValidDaysAndMinutesSendsExplicitNullsAndAlwaysSendsActive() throws {
+        let cleared = PackChangeInput(PackSaveInput(id: "pkg_1", name: "Ten", credits: 10, priceCents: 5000, validDays: nil, durationMinutes: nil, kinds: ["private"], active: false))
+        let body = try JSONSerialization.jsonObject(with: VamoJSON.encoder().encode(cleared)) as? [String: Any]
+        #expect(body?["validDays"] is NSNull && body?["durationMinutes"] is NSNull)
+        #expect(body?["active"] as? Bool == false && body?["packageId"] as? String == "pkg_1")
+        let created = PackCreateInput(PackSaveInput(id: "pkg_1", name: "Ten", credits: 10, priceCents: 5000, validDays: nil, durationMinutes: nil, kinds: ["private"], active: true))
+        let fresh = try JSONSerialization.jsonObject(with: VamoJSON.encoder().encode(created)) as? [String: Any]
+        #expect(fresh?["validDays"] is NSNull && fresh?["durationMinutes"] is NSNull && fresh?["active"] as? Bool == true)
+        #expect(fresh?["packageId"] == nil && fresh?["id"] == nil)
+    }
+
     @Test func theSavedPackDecodesFromTheServersFullPackShape() throws {
         let full = try Self.pack(#"{"id":"pkg_a","providerId":"prv_1","name":"x","credits":3,"priceCents":9000,"processingFeeCents":300,"totalCents":9300,"validDays":null,"durationMinutes":null,"kinds":["group"],"active":false}"#)
-        #expect(full.kinds == ["group"] && full.durationMinutes == nil && !full.active && Command<PackSaveInput, OwnPackage>.packSave.name == "packages.save")
+        #expect(full.kinds == ["group"] && full.durationMinutes == nil && !full.active && Call<PackChangeInput, OwnPackage>.changePackage.operation == .changePackage)
     }
 
     @Test func publicRowsReadTheSameAsTheOwnerRowsAndKeepTheFeeOutOfTheTerms() throws {

@@ -1,44 +1,42 @@
 {
-  "data": {
-    "tabs": [
-      {
-        "key": "calendar",
-        "label": "Calendar",
-        "badge": null
-      },
-      {
-        "key": "hitting",
-        "label": "Paid hitting",
-        "badge": null
-      },
-      {
-        "key": "money",
-        "label": "Money",
-        "badge": null
-      }
-    ],
-    "add": [
-      {
-        "key": "hitting",
-        "label": "Add paid hitting times"
-      }
-    ],
-    "menu": [
-      {
-        "key": "settings",
-        "label": "Settings"
-      },
-      {
-        "key": "gettingPaid",
-        "label": "How you get paid"
-      },
-      {
-        "key": "calendarSync",
-        "label": "Calendar sync"
-      }
-    ],
-    "unreadNotifications": 1,
-    "today": "2026-12-02",
-    "moneyNotice": null
-  }
+  "tabs": [
+    {
+      "key": "calendar",
+      "label": "Calendar",
+      "badge": null
+    },
+    {
+      "key": "hitting",
+      "label": "Paid hitting",
+      "badge": null
+    },
+    {
+      "key": "money",
+      "label": "Money",
+      "badge": null
+    }
+  ],
+  "add": [
+    {
+      "key": "hitting",
+      "label": "Add paid hitting times"
+    }
+  ],
+  "menu": [
+    {
+      "key": "settings",
+      "label": "Settings"
+    },
+    {
+      "key": "gettingPaid",
+      "label": "How you get paid"
+    },
+    {
+      "key": "calendarSync",
+      "label": "Calendar sync"
+    }
+  ],
+  "unreadNotifications": 1,
+  "today": "2026-12-02",
+  "moneyNotice": null
 }

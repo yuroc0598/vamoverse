@@ -102,7 +102,7 @@ actor WireTokens {
         let sent = try await CodeFlowGateway.send(client(), phone: "(415) 555-0142", intent: .signUp)
         #expect(sent.phone == "+14155550142" && sent.phoneText == "(415) 555-0142" && sent.attemptsLeft == 5)
         #expect(sent.resendAt == VamoJSON.parseDate("2026-12-06T23:04:33.276Z") && sent.expiresAt == VamoJSON.parseDate("2026-12-06T23:14:03.276Z"))
-        #expect(WireStub.requests.count == 1 && WireStub.requests[0].url?.path == "/api/commands/auth.sendIntentCode")
+        #expect(WireStub.requests.count == 1 && WireStub.requests[0].url?.path == "/v1/auth/codes")
         #expect(body() == ["phone": "(415) 555-0142", "intent": "signUp"] && WireStub.requests[0].value(forHTTPHeaderField: "Authorization") == nil)
         #expect(SignInCopy.destination(sent) == "(415) 555-0142")
     }
@@ -145,7 +145,7 @@ actor WireTokens {
         for (intent, wire, fixture) in [(SignInFlow.Intent.code, "signIn", "signin_verify_session"), (.reset, "resetPassword", "reset_verify_session"), (.signUp, "signUp", "signup_verify_token")] {
             always(.recorded(fixture))
             _ = try await CodeFlowGateway.verify(client(), phone: "+14155550142", code: "123456", intent: intent)
-            #expect(WireStub.requests.count == 1 && WireStub.requests[0].url?.path == "/api/commands/auth.verifyIntentCode", "\(wire)")
+            #expect(WireStub.requests.count == 1 && WireStub.requests[0].url?.path == "/v1/auth/codes/verify", "\(wire)")
             #expect(body() == ["phone": "+14155550142", "code": "123456", "intent": wire], "\(wire)")
         }
         always(.recorded("send_ok"))
@@ -156,7 +156,7 @@ actor WireTokens {
     @Test func aRecordedSignUpCompletionAndItsRefusalsMapThroughTheFlow() async throws {
         always(.recorded("complete_ok"))
         let done = try await CodeFlowGateway.complete(client(), token: SignUpToken(completionToken: "tok.sig", expiresAt: Self.now), name: "Alex", password: "correct horse")
-        #expect(done.next == "setup" && WireStub.requests[0].url?.path == "/api/commands/auth.completeSignUp")
+        #expect(done.next == "setup" && WireStub.requests[0].url?.path == "/v1/auth/sign-up")
         #expect(body() == ["completionToken": "tok.sig", "displayName": "Alex", "password": "correct horse"] && WireStub.requests.count == 1)
         let token = SignUpToken(completionToken: "tok.sig", expiresAt: Self.now.addingTimeInterval(600))
         for (name, focus, step) in [("complete_weak_password", SignInFlow.Focus.newPassword, true), ("complete_bad_token_code_expired", .phone, false)] {
@@ -217,7 +217,7 @@ actor WireTokens {
         always(.recorded("reset_complete_ok"))
         let ok = await CodeFlowGateway.finishReset(client(tokens), password: "correct horse")
         guard case .fresh(let fresh) = ok else { Issue.record("not fresh: \(ok)"); return }
-        #expect(fresh.next == "done" && WireStub.requests.count == 1 && WireStub.requests[0].url?.path == "/api/commands/auth.completeReset")
+        #expect(fresh.next == "done" && WireStub.requests.count == 1 && WireStub.requests[0].url?.path == "/v1/auth/password-reset")
         #expect(WireStub.requests[0].value(forHTTPHeaderField: "Authorization") == "Bearer reset-token" && body() == ["password": "correct horse"])
         always(.recorded("reset_complete_weak_password"))
         let weak = await CodeFlowGateway.finishReset(client(tokens), password: "short")
@@ -265,7 +265,7 @@ actor WireTokens {
         #expect(pair.status == unknown.status && pair.body == unknown.body)
         always(.recorded("password_wrong_pair"))
         var failure: APIError?
-        do throws(APIError) { _ = try await client().run(.authSignIn, AuthSignInInput(phone: "(415) 555-0001", password: "x")) } catch { failure = error }
+        do throws(APIError) { _ = try await client().run(.signIn, AuthSignInInput(phone: "(415) 555-0001", password: "x")) } catch { failure = error }
         var flow = SignInFlow(phone: "(415) 555-0001")
         let ticket = flow.beginLogin(passwordFilled: true)!
         _ = flow.finishLogin(ticket, .failure(failure!))

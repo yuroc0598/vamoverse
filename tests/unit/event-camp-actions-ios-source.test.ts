@@ -20,7 +20,7 @@ describe('event camp actions + announce + plan chips', () => {
   it('posts announcements through the existing announce flow', () => {
     const view = app('EventCampActions.swift')
     expect(view).toContain('struct EventAnnounceSheet: View')
-    expect(view).toContain('session.api.run(.messagesAnnounce, AnnounceInput(threadId: threadId, body: body))')
+    expect(view).toContain('session.api.run(.announce, AnnounceInput(threadId: threadId, body: body))')
     expect(view).toContain('GroupRecords.announceBody(draft)')
     expect(view).toContain('toasts.success(GroupAnnounceCopy.success)')
     expect(view).toContain('.accessibilityIdentifier("eventDetails.announceSend")')

@@ -125,13 +125,13 @@ struct GroupDetailsEditTests {
         let filled = GroupDetailsEditInput(threadId: "cnv_1", time: "t", placeName: "p", placeNote: "n", description: "d", plan: "x")
         let sent = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(filled)) as? [String: Any])
         #expect(sent["description"] as? String == "d" && sent["plan"] as? String == "x" && (sent["place"] as? [String: Any])?["note"] as? String == "n")
-        #expect(Command<GroupDetailsEditInput, GroupDetailsSaved>.messagesUpdateGroupDetails.name == "messages.updateGroupDetails")
+        #expect(Call<GroupDetailsEditInput, GroupDetailsSaved>.updateThreadDetails.operation.name == "updateThreadDetails")
     }
 
     @Test func onlyAWellFormedChangedFlagConfirmsASaveAndEverythingElseIsAFailureOfTheResponse() {
-        #expect(Self.decodeSaved(#"{"data":{"changed":true}}"#) == .success(GroupDetailsSaved(changed: true)))
-        #expect(Self.decodeSaved(#"{"data":{"changed":false}}"#) == .success(GroupDetailsSaved(changed: false)))
-        for bad in [#"{"data":{}}"#, #"{"data":{"changed":"yes"}}"#, #"{"data":{"changed":1}}"#, #"{"data":null}"#, #"{"data":[]}"#, #"{"data":true}"#, #"{}"#, "nope", ""] {
+        #expect(Self.decodeSaved(#"{"changed":true}"#) == .success(GroupDetailsSaved(changed: true)))
+        #expect(Self.decodeSaved(#"{"changed":false}"#) == .success(GroupDetailsSaved(changed: false)))
+        for bad in [#"{}"#, #"{"changed":"yes"}"#, #"{"changed":1}"#, #"null"#, #"[]"#, #"true"#, #"{}"#, "nope", ""] {
             guard case .failure(let error) = Self.decodeSaved(bad) else { Issue.record("decoded \(bad)"); continue }
             #expect(error.code == "decoding" && error.mayHaveCommitted, "\(bad)")
         }

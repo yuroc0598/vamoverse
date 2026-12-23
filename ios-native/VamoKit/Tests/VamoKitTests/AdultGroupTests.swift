@@ -22,12 +22,12 @@ struct AdultGroupTests {
     }
 
     @Test func commandNamesMatchThePinnedWire() {
-        #expect(Command<NoInput, AdultGroupPeople>.messagesNewGroupPeople.name == "messages.newGroupPeople", "newGroupPeople")
-        #expect(Command<NewGroupInput, NewGroupResult>.messagesNewGroup.name == "messages.newGroup", "newGroup")
-        #expect(Command<AddGroupMembersInput, AddGroupMembersResult>.messagesAddGroupMembers.name == "messages.addGroupMembers", "addGroupMembers")
-        #expect(Command<RemoveGroupMemberInput, RemoveGroupMemberResult>.messagesRemoveGroupMember.name == "messages.removeGroupMember", "removeGroupMember")
-        #expect(Command<RenameGroupInput, RenameGroupResult>.messagesRenameGroup.name == "messages.renameGroup", "renameGroup")
-        #expect(Command<ThreadIdInput, AdultGroupMembers>.messagesAdultGroupMembers.name == "messages.members", "members")
+        #expect(Call<NoInput, AdultGroupPeople>.listChatGroupPeople.operation.name == "listChatGroupPeople", "newGroupPeople")
+        #expect(Call<NewGroupInput, NewGroupResult>.createChatGroup.operation.name == "createChatGroup", "newGroup")
+        #expect(Call<AddGroupMembersInput, AddGroupMembersResult>.addThreadMembers.operation.name == "addThreadMembers", "addGroupMembers")
+        #expect(Call<RemoveGroupMemberInput, RemoveGroupMemberResult>.removeThreadMember.operation.name == "removeThreadMember", "removeGroupMember")
+        #expect(Call<RenameGroupInput, RenameGroupResult>.renameThread.operation.name == "renameThread", "renameGroup")
+        #expect(Call<ThreadIdInput, AdultGroupMembers>.listThreadMembers.operation.name == "listThreadMembers", "members")
     }
 
     @Test func requestBodiesCarryExactlyTheContractFields() throws {

@@ -11,15 +11,12 @@ struct CalendarBlocksTests {
     private func derived(_ file: String, dayIndex: Int = 0, blocks: Any?, drop: Bool = false) throws -> CalendarDays {
         let fixture = try #require(FixtureTests.fixtures.first { $0.file == file }, "missing \(file)")
         let parsed = try JSONSerialization.jsonObject(with: fixture.data) as? [String: Any]
-        var envelope = try #require(parsed)
-        let inner = envelope["data"] as? [String: Any]
-        var data = try #require(inner)
+        var data = try #require(parsed)
         let list = data["days"] as? [[String: Any]]
         var days = try #require(list)
         if drop { days[dayIndex].removeValue(forKey: "blocks") } else if let blocks { days[dayIndex]["blocks"] = blocks }
         data["days"] = days
-        envelope["data"] = data
-        return try FixtureTests.decode(try JSONSerialization.data(withJSONObject: envelope), as: CalendarDays.self)
+        return try FixtureTests.decode(try JSONSerialization.data(withJSONObject: data), as: CalendarDays.self)
     }
 
     private func block(_ id: String, note: String? = nil, weekly: Bool = false, start: String = "2026-12-04T00:00:00.000Z", end: String = "2026-12-04T01:00:00.000Z", timeText: String = "4 – 5 PM") -> [String: Any] {

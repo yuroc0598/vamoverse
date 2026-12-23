@@ -53,7 +53,7 @@ struct CalendarScreen: View {
 
     private func reload() async {
         feeds = await perform(session, toasts, refresh: false, { () async throws(APIError) in
-            try await session.api.run(.calendarProviderFeedStatus)
+            try await session.api.run(.getCalendarFeeds, NoInput())
         }) ?? feeds
     }
 
@@ -127,7 +127,7 @@ struct CalendarScreen: View {
             return
         }
         if let link = await perform(session, toasts, refresh: false, { () async throws(APIError) in
-            try await session.api.run(.calendarConnectProviderFeed, ProviderFeedInput(provider: provider))
+            try await session.api.run(.connectCalendarFeed, ProviderFeedInput(provider: provider))
         }) {
             sheet = link
         }
@@ -146,7 +146,7 @@ struct CalendarScreen: View {
             apple.unbind()
         } else {
             guard await perform(session, toasts, refresh: false, { () async throws(APIError) in
-                try await session.api.run(.calendarDisconnectProviderFeed, ProviderFeedInput(provider: provider))
+                try await session.api.run(.disconnectCalendarFeed, ProviderFeedInput(provider: provider))
             }) != nil else { return }
         }
         toasts.success(CalendarSyncCopy.disconnectedToast)

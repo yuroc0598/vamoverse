@@ -253,7 +253,7 @@ struct AvailabilityReadTests {
         func body(_ input: AvailabilityInput) throws -> [String: String] {
             try JSONSerialization.jsonObject(with: VamoJSON.encoder().encode(input)) as? [String: String] ?? ["bad": "bad"]
         }
-        #expect(Command<AvailabilityInput, AvailabilityRead>.availabilityDays.name == "availability.days")
+        #expect(Call<AvailabilityInput, AvailabilityRead>.listAvailability.operation.name == "listAvailability")
         #expect(try body(AvailabilityInput(from: "2026-12-07", to: "2026-12-07", role: nil)) == ["from": "2026-12-07", "to": "2026-12-07"])
         #expect(try body(AvailabilityInput(from: "2026-12-07", to: "2026-12-13", role: .private)) == ["from": "2026-12-07", "to": "2026-12-13", "role": "private"])
         #expect(try body(AvailabilityInput(from: "2026-12-07", to: "2026-12-07", role: .hitting))["role"] == "hitting")

@@ -179,14 +179,14 @@ struct MyPageScreen: View {
 
     private var providerView: some View {
         Loaded(load: { () async throws(APIError) in
-            let account = try await session.api.run(.accountGet)
-            let settings = try await session.api.run(.providerSettings)
-            let page = try await session.api.run(.mypageGet)
-            let pagePublic = try await session.api.run(.schedulePublic, SlugInput(slug: settings.slug))
-            let courts: [Court] = try await session.api.run(.courtsList, NoInput())
-            let certs = try await session.api.run(.certificationsList, NoInput())
-            let offerings: [Offering] = try await session.api.run(.offeringsList, NoInput())
-            let packs: [OwnPackage] = try await session.api.run(.packagesList, NoInput())
+            let account = try await session.api.run(.getAccount, NoInput())
+            let settings = try await session.api.run(.getCoachSettings, NoInput())
+            let page = try await session.api.run(.getCoachPage, NoInput())
+            let pagePublic = try await session.api.run(.getCoachSchedule, SlugInput(slug: settings.slug))
+            let courts: [Court] = try await session.api.allPages(.listCourts, NoInput())
+            let certs: [Certification] = try await session.api.allPages(.listCertifications, NoInput())
+            let offerings: [Offering] = try await session.api.allPages(.listWeeklySeries, NoInput())
+            let packs: [OwnPackage] = try await session.api.allPages(.listPackages, NoInput())
             return (account, settings, page, pagePublic.provider, pagePublic.events, courts, certs, offerings, packs)
         }, reloadsOnDataChange: false) { data, _ in
             providerContent(account: data.0, settings: data.1, page: data.2, publicProvider: data.3, events: data.4 ?? [],
@@ -196,7 +196,7 @@ struct MyPageScreen: View {
 
     private func memberView(_ page: MePage) -> some View {
         Loaded(load: { () async throws(APIError) in
-            (try await session.api.run(.accountGet), try await session.api.run(.familyList, NoInput()))
+            (try await session.api.run(.getAccount, NoInput()), try await session.api.allPages(.listPlayers, NoInput()) as [Player])
         }, reloadsOnDataChange: false) { data, _ in
             memberContent(account: data.0, family: data.1)
         }

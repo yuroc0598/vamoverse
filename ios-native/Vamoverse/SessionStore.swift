@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UIKit
 import UserNotifications
 import VamoKit
 
@@ -46,8 +47,28 @@ final class SessionStore {
         PhotoCache.shared.configure(token: { await refresher.current() })
         let relay = RefusalRelay()
         api = APIClient(baseURL: baseURL, token: { await refresher.current() }, refresh: { () async throws(APIError) in try await refresher.refresh() },
-                        refused: { await relay.refused($0) })
+                        refused: { await relay.refused($0) }, askAgain: SessionStore.confirmResend)
         relay.store = self
+    }
+
+    nonisolated static func confirmResend(_ message: String) async -> Bool {
+        await withCheckedContinuation { resume in
+            Task { @MainActor in
+                guard let top = topViewController() else { resume.resume(returning: false); return }
+                let alert = UIAlertController(title: "Send it again?", message: message, preferredStyle: .alert)
+                alert.addAction(UIAlertAction(title: "Back", style: .cancel) { _ in resume.resume(returning: false) })
+                alert.addAction(UIAlertAction(title: "Send again", style: .default) { _ in resume.resume(returning: true) })
+                top.present(alert, animated: true)
+                if alert.presentingViewController == nil { resume.resume(returning: false) }
+            }
+        }
+    }
+
+    private static func topViewController() -> UIViewController? {
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap { $0.windows }
+        var top = windows.first { $0.isKeyWindow }?.rootViewController
+        while let next = top?.presentedViewController, !next.isBeingDismissed { top = next }
+        return top
     }
 
     private(set) var setupRequired = 0
@@ -95,7 +116,7 @@ final class SessionStore {
     func reload() async {
         let generation = signInGeneration
         do {
-            let fetched = try await api.run(.accountMe)
+            let fetched = try await api.run(.getSignedIn, NoInput())
             guard generation == signInGeneration else { return }
             if let account = fetched {
                 enter(account, generation: generation)
@@ -138,7 +159,7 @@ final class SessionStore {
 
     func refreshAccount() async {
         let generation = signInGeneration
-        guard case .signedIn(let current) = phase, let fresh = try? await api.run(.accountMe), generation == signInGeneration, fresh.userId == current.userId else { return }
+        guard case .signedIn(let current) = phase, let fresh = try? await api.run(.getSignedIn, NoInput()), generation == signInGeneration, fresh.userId == current.userId else { return }
         if fresh != current { enter(fresh, generation: generation) } else { confirmedGeneration = generation }
         syncIconBadge(generation: generation)
     }
@@ -189,7 +210,7 @@ final class SessionStore {
         tokens.save(signedIn)
         let fetched: Account?
         do throws(APIError) {
-            fetched = try await api.run(.accountMe)
+            fetched = try await api.run(.getSignedIn, NoInput())
         } catch {
             guard generation == signInGeneration else { return }
             throw error
@@ -207,12 +228,12 @@ final class SessionStore {
         signedOutNotice = nil
         guard let account, (account.next ?? "done") == "done", account.onboarded, !choosingPassword else { return }
         await refreshUnread()
-        assistantEnabled = Features.assistant ? (try? await api.run(.assistantHistory))?.enabled ?? false : false
+        assistantEnabled = Features.assistant ? (try? await api.run(.listAssistantMessages, NoInput()))?.enabled ?? false : false
         await registerPendingDevice()
     }
 
     func refreshUnread() async {
-        guard account != nil, let page = try? await api.run(.notificationsList, NotificationsInput(limit: 1)) else { return }
+        guard account != nil, let page = try? await api.run(.listNotifications, NotificationsInput(limit: 1)) else { return }
         unread = page.unread
     }
 
@@ -240,7 +261,7 @@ final class SessionStore {
             await mintSignOutProof()
             return
         }
-        let registered = try? await api.run(.devicesRegister, RegisterDeviceInput(token: token, environment: AppConfig.apnsEnvironment))
+        let registered = try? await api.run(.registerDevice, RegisterDeviceInput(token: token, environment: AppConfig.apnsEnvironment))
         if let registered {
             rememberSignOutProof(registered.signOutProof, generation: generation)
         } else {
@@ -258,7 +279,7 @@ final class SessionStore {
         let generation = signInGeneration
         guard account != nil else { return }
         let device = UserDefaults.standard.string(forKey: Self.deviceTokenKey)
-        guard let reply = try? await api.run(.authSignOutProof, AuthSignOutProofInput(deviceToken: device)) else { return }
+        guard let reply = try? await api.run(.getSignOutProof, AuthSignOutProofInput(deviceToken: device)) else { return }
         rememberSignOutProof(reply.signOutProof, generation: generation)
     }
 
@@ -272,7 +293,7 @@ final class SessionStore {
         for grant in proofs.read().due(now: now, server: baseURL.absoluteString) {
             var failure: APIError?
             do throws(APIError) {
-                _ = try await APIClient(baseURL: baseURL, token: { nil }).run(.authSignOutWithProof, SignOutWithProofInput(proof: grant.proof))
+                _ = try await APIClient(baseURL: baseURL, token: { nil }).run(.signOutWithProof, SignOutWithProofInput(proof: grant.proof))
             } catch {
                 failure = error
             }
@@ -305,13 +326,13 @@ final class SessionStore {
                         proof: proof,
                         sendProof: { (proof: String) async -> APIError? in
                             do throws(APIError) {
-                                _ = try await client.run(.authSignOutWithProof, SignOutWithProofInput(proof: proof))
+                                _ = try await client.run(.signOutWithProof, SignOutWithProofInput(proof: proof))
                                 return nil
                             } catch {
                                 return error
                             }
                         },
-                        sendSessionOnly: { if let sessionOnly { _ = try? await client.run(.authSignOut, sessionOnly) } })
+                        sendSessionOnly: { if let sessionOnly { _ = try? await client.run(.signOut, sessionOnly) } })
                     if finished, let retired { proofStore.update { $0.settle(retired.proof) } }
                     return true
                 }
@@ -377,7 +398,7 @@ actor TokenRefresher {
                 guard let refreshToken = tokens.readRefreshToken() else { return .success(nil) }
                 let client = APIClient(baseURL: baseURL, token: { nil })
                 do throws(APIError) {
-                    let result = try await client.run(.authRefresh, AuthRefreshInput(refreshToken: refreshToken))
+                    let result = try await client.run(.refreshSession, AuthRefreshInput(refreshToken: refreshToken))
                     tokens.save(result.session)
                     return .success(result.session.token)
                 } catch where error.isUnauthorized {

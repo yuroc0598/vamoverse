@@ -21,7 +21,8 @@ struct CoachingCourtsScreen: View {
                 EPPageHeader(title: CoachingChrome.courtsTitle, back: { navigator.pop() })
             }) {
                 Loaded(load: { () async throws(APIError) in
-                    try await session.api.run(.courtsList)
+                    let courts: [Court] = try await session.api.allPages(.listCourts, NoInput())
+                    return courts
                 }, reloadsOnDataChange: false) { courts, reload in
                     ScrollView {
                         SageCopy { Text(CoachingChrome.courtsNote) }
@@ -136,14 +137,14 @@ private struct CoachingCourtsSection: View {
             defer { moving = false }
             var ids = courts.map(\.id)
             ids.swapAt(index, target)
-            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.courtsReorder, CourtsReorderInput(courtIds: ids)) }) != nil {
+            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.orderCourts, CourtsReorderInput(courtIds: ids)) }) != nil {
                 await reload()
             }
         }
     }
 
     private func remove(_ court: Court) async {
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.courtsDelete, CourtIdInput(courtId: court.id)) }) != nil {
+        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.removeCourt, CourtIdInput(courtId: court.id)) }) != nil {
             toasts.success("Court removed.")
             await reload()
         }
@@ -158,7 +159,8 @@ struct RenameCourtScreen: View {
     var body: some View {
         if session.account?.isProvider == true {
             Loaded(load: { () async throws(APIError) in
-                try await session.api.run(.courtsList)
+                let courts: [Court] = try await session.api.allPages(.listCourts, NoInput())
+                return courts
             }, reloadsOnDataChange: false) { courts, reload in
                 if let court = courts.first(where: { $0.id == courtId }) {
                     RenameCourtForm(court: court, reload: reload)
@@ -220,7 +222,7 @@ private struct RenameCourtForm: View {
         Task {
             defer { saving = false }
             let input = CourtInput(name: trimmed, address: court.address, notes: court.notes, bookingUrl: court.bookingUrl, bookingNote: court.bookingNote, id: court.id, active: court.active)
-            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.courtsSave, input) }) != nil {
+            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.changeCourt, input) }) != nil {
                 toasts.success("Court renamed.")
                 await reload()
                 navigator.pop()
@@ -322,7 +324,7 @@ private struct CoachingGapContent: View {
     private func read() async {
         guard let token = machine.beginRead(current: live()) else { return }
         do throws(APIError) {
-            let result = try await session.api.run(.availabilityDays, AvailabilityInput(from: date, to: date, role: nil))
+            let result = try await session.api.run(.listAvailability, AvailabilityInput(from: date, to: date, role: nil))
             machine.applyRead(result, token: token, current: live())
         } catch {
             let effect = machine.readFailed(token: token, current: live())
@@ -344,7 +346,7 @@ private struct CoachingGapContent: View {
         }
         let result: Result<AvailabilityGapResult, APIError>
         do throws(APIError) {
-            result = .success(try await session.api.run(.availabilitySetGap, AvailabilitySetGapInput(gapMinutes: dispatch.gapMinutes, revision: dispatch.revision, range: AvailabilityRange(from: date, to: date))))
+            result = .success(try await session.api.run(.setLessonGap, AvailabilitySetGapInput(gapMinutes: dispatch.gapMinutes, revision: dispatch.revision, range: AvailabilityRange(from: date, to: date))))
         } catch {
             result = .failure(error)
         }
@@ -438,7 +440,7 @@ private struct CoachingCancelContent: View {
 
     private func load() async {
         do throws(APIError) {
-            let loaded: ProviderSettings = try await session.api.run(.providerSettings)
+            let loaded: ProviderSettings = try await session.api.run(.getCoachSettings, NoInput())
             guard !Task.isCancelled else { return }
             settings = loaded
         } catch {
@@ -464,9 +466,9 @@ private struct CoachingCancelContent: View {
         Task {
             defer { busy = false }
             do throws(APIError) {
-                _ = try await session.api.run(.providerUpdate, input)
+                _ = try await session.api.run(.updateCoachSettings, input)
                 guard !Task.isCancelled else { return }
-                if let loaded: ProviderSettings = try? await session.api.run(.providerSettings) { settings = loaded }
+                if let loaded: ProviderSettings = try? await session.api.run(.getCoachSettings, NoInput()) { settings = loaded }
                 toasts.success("Saved")
             } catch {
                 session.handle(error)
@@ -538,7 +540,7 @@ private struct CoachingQuietContent: View {
 
     private func load() async {
         do throws(APIError) {
-            let loaded: NotificationPreferences = try await session.api.run(.notificationsPreferences)
+            let loaded: NotificationPreferences = try await session.api.run(.getNotificationPreferences, NoInput())
             guard !Task.isCancelled else { return }
             prefs = loaded
         } catch {
@@ -552,7 +554,7 @@ private struct CoachingQuietContent: View {
         Task {
             defer { busy = false }
             do throws(APIError) {
-                let saved: NotificationPreferences = try await session.api.run(.notificationsSetPreferences, patch)
+                let saved: NotificationPreferences = try await session.api.run(.updateNotificationPreferences, patch)
                 guard !Task.isCancelled else { return }
                 prefs = saved
                 updated = true

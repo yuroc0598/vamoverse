@@ -1,62 +1,60 @@
 {
-  "data": {
-    "thread": {
-      "id": "cnv_d67fa604a7d34883b45573a7e20a1e85",
-      "kind": "direct",
-      "mode": null,
-      "muted": false,
-      "blocked": false,
-      "coach": false,
-      "past": false,
-      "title": "Alex Rivera",
-      "username": "alexrivera",
-      "subtitle": null,
-      "cantSend": null,
-      "replyPrivately": null,
-      "people": [],
-      "bookThemIn": null,
-      "canBlock": true,
-      "iBlocked": false
-    },
-    "messages": [
-      {
-        "id": "msg_49cea0ec2298476c8002801d262ecace",
-        "kind": "system",
-        "body": "Maya joined through Alex’s link",
-        "createdAt": "2026-12-02T21:30:04.754Z",
-        "mine": false,
-        "fromCoach": false,
-        "senderName": "",
-        "senderUsername": null,
-        "senderPhotoUrl": null,
-        "system": {
-          "kind": "joined"
-        }
-      },
-      {
-        "id": "msg_a7bc289c257c416cbf190f9fd2ebddfb",
-        "kind": "text",
-        "body": "Hi Alex! Could we work on my second serve at the clinic this week?",
-        "createdAt": "2026-12-02T21:30:04.870Z",
-        "mine": true,
-        "fromCoach": false,
-        "senderName": "Maya Chen",
-        "senderUsername": "mayachen",
-        "senderPhotoUrl": null,
-        "system": null
-      },
-      {
-        "id": "msg_cde370cdfc0b4349a6cb57fd7b4f5d58",
-        "kind": "text",
-        "body": "Absolutely. Bring a basket of balls and we’ll start with the toss.",
-        "createdAt": "2026-12-02T21:30:04.875Z",
-        "mine": false,
-        "fromCoach": true,
-        "senderName": "Alex Rivera",
-        "senderUsername": "alexrivera",
-        "senderPhotoUrl": null,
-        "system": null
+  "thread": {
+    "id": "cnv_d67fa604a7d34883b45573a7e20a1e85",
+    "kind": "direct",
+    "mode": null,
+    "muted": false,
+    "blocked": false,
+    "coach": false,
+    "past": false,
+    "title": "Alex Rivera",
+    "username": "alexrivera",
+    "subtitle": null,
+    "cantSend": null,
+    "replyPrivately": null,
+    "people": [],
+    "bookThemIn": null,
+    "canBlock": true,
+    "iBlocked": false
+  },
+  "messages": [
+    {
+      "id": "msg_49cea0ec2298476c8002801d262ecace",
+      "kind": "system",
+      "body": "Maya joined through Alex’s link",
+      "createdAt": "2026-12-02T21:30:04.754Z",
+      "mine": false,
+      "fromCoach": false,
+      "senderName": "",
+      "senderUsername": null,
+      "senderPhotoUrl": null,
+      "system": {
+        "kind": "joined"
       }
-    ]
-  }
+    },
+    {
+      "id": "msg_a7bc289c257c416cbf190f9fd2ebddfb",
+      "kind": "text",
+      "body": "Hi Alex! Could we work on my second serve at the clinic this week?",
+      "createdAt": "2026-12-02T21:30:04.870Z",
+      "mine": true,
+      "fromCoach": false,
+      "senderName": "Maya Chen",
+      "senderUsername": "mayachen",
+      "senderPhotoUrl": null,
+      "system": null
+    },
+    {
+      "id": "msg_cde370cdfc0b4349a6cb57fd7b4f5d58",
+      "kind": "text",
+      "body": "Absolutely. Bring a basket of balls and we’ll start with the toss.",
+      "createdAt": "2026-12-02T21:30:04.875Z",
+      "mine": false,
+      "fromCoach": true,
+      "senderName": "Alex Rivera",
+      "senderUsername": "alexrivera",
+      "senderPhotoUrl": null,
+      "system": null
+    }
+  ]
 }

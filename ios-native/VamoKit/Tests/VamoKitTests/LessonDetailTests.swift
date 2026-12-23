@@ -88,8 +88,8 @@ struct LessonDetailTests {
         let note = try keys(LessonSaveNoteInput(sessionId: "s", playerId: "p", note: ""))
         let level = try keys(LessonSetLevelInput(sessionId: "s", playerId: "p", skill: "serve", tier: 3))
         #expect(past == ["sessionId", "playerId"] && worked == ["sessionId", "playerId", "skills"] && note == ["sessionId", "playerId", "note"] && level == ["sessionId", "playerId", "skill", "tier"])
-        #expect(Command<LessonPastInput, LessonPast>.lessonsPast.name == "lessons.past" && Command<LessonSetWorkedOnInput, LessonPast>.lessonsSetWorkedOn.name == "lessons.setWorkedOn")
-        #expect(Command<LessonSaveNoteInput, LessonPast>.lessonsSaveNote.name == "lessons.saveNote" && Command<LessonSetLevelInput, LessonPast>.lessonsSetLevel.name == "lessons.setLevel" && Command<LessonsHistoryInput, LessonsHistory>.lessonsHistory.name == "lessons.history")
+        #expect(Call<LessonPastInput, LessonPast>.getLesson.operation.name == "getLesson" && Call<LessonSetWorkedOnInput, LessonPast>.setLessonSkills.operation.name == "setLessonSkills")
+        #expect(Call<LessonSaveNoteInput, LessonPast>.setLessonNote.operation.name == "setLessonNote" && Call<LessonSetLevelInput, LessonPast>.setLessonLevel.operation.name == "setLessonLevel" && Call<LessonsHistoryInput, LessonsHistory>.listLessons.operation.name == "listLessons")
     }
 
     @Test func historyRowsDecodeOnTheStudentAndTheOldStudentStillDecodes() throws {
@@ -110,7 +110,7 @@ struct LessonDetailTests {
         let screen = Self.source("LessonDetailScreen.swift")
         for token in ["if past.mayEdit {", "AgendaFlow(spacing: 6) {", "if LessonDetail.showsLevels(past), let levels = past.levels {", "Text(LessonDetail.sharedNoteCaption)", "Text(LessonDetail.learnerNoteCaption)", "            if past.mayEdit {\n                Section(header: SageHeader(\"NOTES\")) {", "Section(header: SageHeader(\"NOTES\")) {\n                    ZStack(alignment: .topLeading) {", ".task(id: draft) { await autosave() }",
                       "guard past.mayEdit, LessonDetail.noteIsSavable(draft, original: past.note) else { return }", "Text(note).font(.subheadline).accessibilityIdentifier(\"lesson.note.readonly\")", "Text(LessonDetail.notesCaption)",
-                      "try await session.api.run(.lessonsSetWorkedOn", "try await session.api.run(.lessonsSetLevel", "try await session.api.run(.lessonsSaveNote", "}, reloadsOnDataChange: false)", "if LessonDetail.showsRoster(past) {", "SageHeader(\"PLAYERS\")"] {
+                      "try await session.api.run(.setLessonSkills", "try await session.api.run(.setLessonLevel", "try await session.api.run(.setLessonNote", "}, reloadsOnDataChange: false)", "if LessonDetail.showsRoster(past) {", "SageHeader(\"PLAYERS\")"] {
             #expect(screen.contains(token), "\(token)")
         }
         #expect(!screen.contains("private note") && !screen.contains("StudentNotesEditor"), "profile Private notes never appear in the lesson detail")

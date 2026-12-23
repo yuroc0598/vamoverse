@@ -1,145 +1,143 @@
 {
-  "data": {
-    "order": null,
-    "registration": {
-      "id": "reg_099c7ab6690e4a2684483a47f34c6fcc",
-      "eventId": "evt_ac876cd6ab2143378c6e0bd143c24b6d",
-      "optionId": "eop_39309c184f2148099e0ce4987110f1bc",
-      "optionLabel": "Mon–Wed",
-      "playerId": "ply_ce602067663c4f27842dd8065154dd2d",
-      "playerName": "Mia Kim",
-      "status": "cancelled",
-      "payMethod": "venmo",
-      "priceCents": 27000,
-      "processingFeeCents": 0,
-      "paymentStatus": "none",
-      "holdExpiresAt": null,
-      "offerExpiresAt": null,
-      "waitlistedAt": null,
-      "waiverVersion": 1,
-      "photoConsent": true,
-      "createdAt": "2026-12-02T21:30:04.903Z"
-    },
-    "event": {
-      "id": "evt_ac876cd6ab2143378c6e0bd143c24b6d",
-      "kind": "camp",
-      "status": "published",
-      "title": "Junior Camp",
-      "description": "Five mornings of technique, footwork and match play. Bring water and a hat.",
-      "audience": "juniors",
-      "timezone": "America/Los_Angeles",
-      "courtId": "crt_a285d2d96a984ebd8d2d47e45debda9f",
-      "locationName": "Fremont Tennis Center",
-      "locationAddress": "1801 Stevenson Blvd, Fremont, CA 94538",
-      "locationNote": null,
-      "methods": [
-        "card",
-        "venmo"
-      ],
-      "capacity": 12,
-      "ageMin": 8,
-      "ageMax": 14,
-      "level": {
-        "system": null,
-        "min": null,
-        "max": null,
-        "tiers": [
-          "orange_ball",
-          "green_ball",
-          "beginner",
-          "intermediate"
-        ],
-        "requireLinkedRating": false
-      },
-      "signupDeadline": null,
-      "refund": {
-        "fullRefundDaysBefore": 7,
-        "lateRefundPct": 50
-      },
-      "refundSummary": "Full refund until 7 days before the first day, then 50% back; no refunds once it starts.",
-      "listed": true,
-      "cancelReason": null,
-      "startDate": "2026-12-28",
-      "endDate": "2027-01-01"
-    },
-    "hosts": [
-      {
-        "name": "Alex Rivera",
-        "slug": "alex-rivera"
-      },
-      {
-        "name": "Sam Okafor",
-        "slug": "sam-okafor"
-      }
-    ],
-    "days": [
-      {
-        "id": "evd_079ff050488e43828eb2ada2447ec401",
-        "date": "2026-12-28",
-        "startsAt": "2026-12-28T17:00:00.000Z",
-        "endsAt": "2026-12-28T20:00:00.000Z",
-        "status": "scheduled",
-        "cancelReason": null,
-        "canCancel": true,
-        "skills": [],
-        "seatsTaken": 4
-      },
-      {
-        "id": "evd_b43e941718404bcd803c48c18fe89903",
-        "date": "2026-12-29",
-        "startsAt": "2026-12-29T17:00:00.000Z",
-        "endsAt": "2026-12-29T20:00:00.000Z",
-        "status": "scheduled",
-        "cancelReason": null,
-        "canCancel": true,
-        "skills": [],
-        "seatsTaken": 4
-      },
-      {
-        "id": "evd_936dc222a7a045819236ed6197b3ffee",
-        "date": "2026-12-30",
-        "startsAt": "2026-12-30T17:00:00.000Z",
-        "endsAt": "2026-12-30T20:00:00.000Z",
-        "status": "scheduled",
-        "cancelReason": null,
-        "canCancel": true,
-        "skills": [],
-        "seatsTaken": 4
-      }
-    ],
+  "order": null,
+  "registration": {
+    "id": "reg_099c7ab6690e4a2684483a47f34c6fcc",
+    "eventId": "evt_ac876cd6ab2143378c6e0bd143c24b6d",
+    "optionId": "eop_39309c184f2148099e0ce4987110f1bc",
+    "optionLabel": "Mon–Wed",
+    "playerId": "ply_ce602067663c4f27842dd8065154dd2d",
+    "playerName": "Mia Kim",
+    "status": "cancelled",
+    "payMethod": "venmo",
+    "priceCents": 27000,
+    "processingFeeCents": 0,
+    "paymentStatus": "none",
+    "holdExpiresAt": null,
+    "offerExpiresAt": null,
+    "waitlistedAt": null,
+    "waiverVersion": 1,
     "photoConsent": true,
-    "access": "owner",
-    "hold": null,
-    "pendingPayment": false,
-    "refundedCents": 0,
-    "balanceDueCents": 0,
-    "canPayBalance": false,
-    "refundDirect": null,
-    "refundSent": {
-      "amountCents": 27000,
-      "method": "venmo",
-      "payeeName": "Alex Rivera",
-      "at": "2026-12-02T21:30:34.147Z",
-      "text": "Alex Rivera sent your $270 back by Venmo · Dec 2"
+    "createdAt": "2026-12-02T21:30:04.903Z"
+  },
+  "event": {
+    "id": "evt_ac876cd6ab2143378c6e0bd143c24b6d",
+    "kind": "camp",
+    "status": "published",
+    "title": "Junior Camp",
+    "description": "Five mornings of technique, footwork and match play. Bring water and a hat.",
+    "audience": "juniors",
+    "timezone": "America/Los_Angeles",
+    "courtId": "crt_a285d2d96a984ebd8d2d47e45debda9f",
+    "locationName": "Fremont Tennis Center",
+    "locationAddress": "1801 Stevenson Blvd, Fremont, CA 94538",
+    "locationNote": null,
+    "methods": [
+      "card",
+      "venmo"
+    ],
+    "capacity": 12,
+    "ageMin": 8,
+    "ageMax": 14,
+    "level": {
+      "system": null,
+      "min": null,
+      "max": null,
+      "tiers": [
+        "orange_ball",
+        "green_ball",
+        "beginner",
+        "intermediate"
+      ],
+      "requireLinkedRating": false
     },
-    "paidCents": 0,
-    "payByCard": null,
-    "howToPay": null,
-    "cancelTerms": null,
-    "movedTo": {
-      "registrationId": "reg_53789ae662ea4d1d95905fb9a5edc785",
-      "optionLabel": "Whole week"
+    "signupDeadline": null,
+    "refund": {
+      "fullRefundDaysBefore": 7,
+      "lateRefundPct": 50
     },
-    "headline": {
-      "title": "Cancelled",
-      "tone": "muted"
+    "refundSummary": "Full refund until 7 days before the first day, then 50% back; no refunds once it starts.",
+    "listed": true,
+    "cancelReason": null,
+    "startDate": "2026-12-28",
+    "endDate": "2027-01-01"
+  },
+  "hosts": [
+    {
+      "name": "Alex Rivera",
+      "slug": "alex-rivera"
     },
-    "groupLine": "Junior Camp · Mon–Wed · Dec 28–30",
-    "claimState": null,
-    "calendarUrl": null,
-    "notice": null,
-    "partnerLink": null,
-    "partnerName": null,
-    "lookingForPartner": false
-  }
+    {
+      "name": "Sam Okafor",
+      "slug": "sam-okafor"
+    }
+  ],
+  "days": [
+    {
+      "id": "evd_079ff050488e43828eb2ada2447ec401",
+      "date": "2026-12-28",
+      "startsAt": "2026-12-28T17:00:00.000Z",
+      "endsAt": "2026-12-28T20:00:00.000Z",
+      "status": "scheduled",
+      "cancelReason": null,
+      "canCancel": true,
+      "skills": [],
+      "seatsTaken": 4
+    },
+    {
+      "id": "evd_b43e941718404bcd803c48c18fe89903",
+      "date": "2026-12-29",
+      "startsAt": "2026-12-29T17:00:00.000Z",
+      "endsAt": "2026-12-29T20:00:00.000Z",
+      "status": "scheduled",
+      "cancelReason": null,
+      "canCancel": true,
+      "skills": [],
+      "seatsTaken": 4
+    },
+    {
+      "id": "evd_936dc222a7a045819236ed6197b3ffee",
+      "date": "2026-12-30",
+      "startsAt": "2026-12-30T17:00:00.000Z",
+      "endsAt": "2026-12-30T20:00:00.000Z",
+      "status": "scheduled",
+      "cancelReason": null,
+      "canCancel": true,
+      "skills": [],
+      "seatsTaken": 4
+    }
+  ],
+  "photoConsent": true,
+  "access": "owner",
+  "hold": null,
+  "pendingPayment": false,
+  "refundedCents": 0,
+  "balanceDueCents": 0,
+  "canPayBalance": false,
+  "refundDirect": null,
+  "refundSent": {
+    "amountCents": 27000,
+    "method": "venmo",
+    "payeeName": "Alex Rivera",
+    "at": "2026-12-02T21:30:34.147Z",
+    "text": "Alex Rivera sent your $270 back by Venmo · Dec 2"
+  },
+  "paidCents": 0,
+  "payByCard": null,
+  "howToPay": null,
+  "cancelTerms": null,
+  "movedTo": {
+    "registrationId": "reg_53789ae662ea4d1d95905fb9a5edc785",
+    "optionLabel": "Whole week"
+  },
+  "headline": {
+    "title": "Cancelled",
+    "tone": "muted"
+  },
+  "groupLine": "Junior Camp · Mon–Wed · Dec 28–30",
+  "claimState": null,
+  "calendarUrl": null,
+  "notice": null,
+  "partnerLink": null,
+  "partnerName": null,
+  "lookingForPartner": false
 }

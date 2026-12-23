@@ -23,6 +23,20 @@ struct CourtRenameTests {
         #expect(CourtRename.renameInput(court: Self.court(name: "Old"), name: "   ") == nil)
     }
 
+    @Test func courtEditSendsClearedFieldsAsNull() throws {
+        func json(_ input: CourtInput) throws -> [String: Any] {
+            try JSONSerialization.jsonObject(with: VamoJSON.encoder().encode(input)) as! [String: Any]
+        }
+        let edit = try json(CourtInput(name: "Center", address: nil, notes: nil, bookingUrl: nil, bookingNote: nil, id: "crt_1", active: true))
+        for key in ["address", "notes", "bookingUrl", "bookingNote"] {
+            #expect(edit[key] is NSNull, "\(key) is sent as null so the server clears it")
+        }
+        #expect(edit["courtId"] as? String == "crt_1")
+        #expect(edit["active"] as? Bool == true)
+        let add = try json(CourtInput(name: "Center", address: nil, notes: nil, bookingUrl: nil, bookingNote: nil))
+        #expect(add["courtId"] == nil && add["address"] == nil && add["active"] == nil)
+    }
+
     @Test func renameTrimsAndKeepsEveryOtherField() {
         let input = CourtRename.renameInput(court: Self.court(name: "Old"), name: "  New  ")
         #expect(input?.name == "New")

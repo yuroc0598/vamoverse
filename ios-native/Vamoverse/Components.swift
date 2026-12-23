@@ -606,16 +606,16 @@ func paidFixActions(_ fix: PaidFix, session: SessionStore, toasts: Toasts, reloa
     let api = session.api
     let booking = fix.target.bookingId, registration = fix.target.registrationId
     func change(_ method: PayMethod) async throws(APIError) -> PaidFixResult {
-        if let booking { return try await api.run(.bookingsChangePaid, ChangePaidInput(bookingId: booking, method: method)) }
-        return try await api.run(.eventsChangePaid, ChangePaidInput(registrationId: registration, method: method))
+        if let booking { return try await api.run(.changeBookingPaid, BookingChangePaidInput(bookingId: booking, method: method)) }
+        return try await api.run(.changeRegistrationPaid, ChangePaidInput(registrationId: registration, method: method))
     }
     func notPaid() async throws(APIError) -> PaidFixResult {
-        if let booking { return try await api.run(.bookingsMarkNotPaid, NotPaidInput(bookingId: booking)) }
-        return try await api.run(.eventsMarkNotPaid, NotPaidInput(registrationId: registration))
+        if let booking { return try await api.run(.markBookingNotPaid, BookingNotPaidInput(bookingId: booking)) }
+        return try await api.run(.markRegistrationNotPaid, NotPaidInput(registrationId: registration))
     }
     func markPaid(_ method: PayMethod) async throws(APIError) {
-        if let booking { _ = try await api.run(.bookingsMarkPaid, MarkPaidInput(bookingId: booking, method: method)) }
-        else if let registration { _ = try await api.run(.eventsMarkPaid, MarkPaidInput(registrationId: registration, method: method)) }
+        if let booking { _ = try await api.run(.markBookingPaid, BookingMarkPaidInput(bookingId: booking, method: method)) }
+        else if let registration { _ = try await api.run(.markRegistrationPaid, MarkPaidInput(registrationId: registration, method: method)) }
     }
     func undo(_ run: @escaping @MainActor () async throws(APIError) -> Void) -> @MainActor () async -> Void {
         { if await performAction(session, toasts, { () async throws(APIError) in try await run() }) != nil { await reload() } }

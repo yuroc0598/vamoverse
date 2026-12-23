@@ -8,14 +8,14 @@ import { classifyFailure, createMobileChangeFlow, type MobileChangeProblemKind }
 
 const DIR = process.env.CHANGE_MOBILE_FIXTURES ?? 'ios-native/VamoKit/Tests/VamoKitTests/Fixtures'
 const have = existsSync(join(DIR, 'account.changePhoneStart.player.json'))
-const load = (name: string) => JSON.parse(readFileSync(join(DIR, `account.changePhone${name}.json`), 'utf8')) as { data?: Record<string, unknown>; error?: { code: string; message: string; details?: Record<string, unknown> } }
+const load = (name: string) => JSON.parse(readFileSync(join(DIR, `account.changePhone${name}.json`), 'utf8')) as Record<string, unknown> & { error?: { code: string; message: string; details?: Record<string, unknown> } }
 const STATUS: Record<string, number> = { bad_request: 400, unauthorized: 401, forbidden: 403, conflict: 409, rate_limited: 429, unavailable: 503 }
 const failure = (name: string): ApiError => {
   const e = load(name).error
   if (!e) throw new Error(`${name} is not an error fixture`)
   return new ApiError(e.message, STATUS[e.code], e.code, e.details)
 }
-const replies = (name: string): Post => (async () => { const f = load(name); if (f.error) throw failure(name); return f.data }) as unknown as Post
+const replies = (name: string): Post => (async () => { const f = load(name); if (f.error) throw failure(name); return f }) as unknown as Post
 
 describe.skipIf(!have)('the recorded Change mobile fixtures drive the real parsers and classifier', () => {
   it('Start and Resend successes parse as the same code shape and drive the code step', async () => {
@@ -33,14 +33,14 @@ describe.skipIf(!have)('the recorded Change mobile fixtures drive the real parse
 
   it('Verify success returns the number, its text and the actor id the flow checks', async () => {
     const out = await createMobileChangeIo(replies('Verify.coach')).verify({ phone: '+14155550143', code: '000000' })
-    const actor = load('Verify.coach').data?.actor as { userId: string; phone: string }
+    const actor = load('Verify.coach').actor as { userId: string; phone: string }
     expect(out).toEqual({ phone: actor.phone, phoneText: '(415) 555-0143', userId: actor.userId, actorPhone: actor.phone })
   })
 
   it('a recorded Verify success finishes the flow for the same number and account, and not for another account', async () => {
-    const actor = load('Verify.coach').data?.actor as { userId: string }
+    const actor = load('Verify.coach').actor as { userId: string }
     const run = async (accountId: string) => {
-      const flow = createMobileChangeFlow(createMobileChangeIo((async (name: unknown) => (name === startPhoneChange ? load('Start.coach').data : name === finishPhoneChange ? load('Verify.coach').data : { phone: null })) as unknown as Post), { accountId, originalPhone: '+14155550101', now: () => Date.parse('2026-12-08T01:58:00.000Z') })
+      const flow = createMobileChangeFlow(createMobileChangeIo((async (name: unknown) => (name === startPhoneChange ? load('Start.coach') : name === finishPhoneChange ? load('Verify.coach') : { phone: null })) as unknown as Post), { accountId, originalPhone: '+14155550101', now: () => Date.parse('2026-12-08T01:58:00.000Z') })
       flow.setDraft('(415) 555-0143')
       await flow.start(null)
       flow.setCode('000000')

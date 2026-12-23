@@ -10,7 +10,7 @@ describe('coach-moved banner with OK / Can\'t go (256.2)', () => {
     expect(kit).toContain('public struct MoveAsk: Decodable, Sendable, Equatable')
   })
   it('OK answers through bookings.moveAnswer with the booking id', () => {
-    expect(kit).toContain('public static var bookingsMoveAnswer: Self { .init("bookings.moveAnswer") }')
+    expect(kit).toContain('public static var answerBookingMove: Self { .init(.answerBookingMove) }')
     expect(screen).toContain('guard let result: UpdateAnswerResult = await perform(session, toasts,')
     expect(screen).toContain('MoveAnswerInput(bookingId: booking.id, token: token)')
     expect(screen).toContain('.accessibilityIdentifier("booking.moveOk")')

@@ -1,23 +1,21 @@
 {
-  "data": {
-    "displayName": "Maya Chen",
-    "email": "maya@demo.vamoverse.app",
-    "phone": "+14155550103",
-    "phoneVerified": true,
-    "phoneVerifiedAt": "2026-12-02T21:30:04.154Z",
-    "notifyEmail": true,
-    "notifySms": true,
-    "notifyPush": true,
-    "timezone": null,
-    "username": "mayachen",
-    "findVisibility": "everyone",
-    "city": "Palo Alto",
-    "photoUrl": null,
-    "phoneText": "(415) 555-0103",
-    "emailNotifications": {
-      "available": true,
-      "on": true,
-      "hint": null
-    }
+  "displayName": "Maya Chen",
+  "email": "maya@demo.vamoverse.app",
+  "phone": "+14155550103",
+  "phoneVerified": true,
+  "phoneVerifiedAt": "2026-12-02T21:30:04.154Z",
+  "notifyEmail": true,
+  "notifySms": true,
+  "notifyPush": true,
+  "timezone": null,
+  "username": "mayachen",
+  "findVisibility": "everyone",
+  "city": "Palo Alto",
+  "photoUrl": null,
+  "phoneText": "(415) 555-0103",
+  "emailNotifications": {
+    "available": true,
+    "on": true,
+    "hint": null
   }
 }

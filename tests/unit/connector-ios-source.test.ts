@@ -34,7 +34,7 @@ describe('Connector v4 client C1–C18', () => {
     expect(screens).toContain('ConnectorAllowView')
     expect(screens).toContain('agent.map(ConnectorCopy.allowTitle)')
     expect(screens).toContain('Connecting as \\(accountName) · \\(role.title)')
-    expect(screens).toContain('.connectAllow, ConnectAllowInput(clientKey: key, scopes: scopes)')
+    expect(screens).toContain('.allowAgent, ConnectAllowInput(clientKey: key, scopes: scopes)')
     expect(screens).toContain('.navigationDestination(isPresented: $showingAllow)')
     expect(screens).toContain('if next == .readWrite, error.reason == "needs_consent" { widening = true }')
     expect(screens).toContain('.navigationDestination(isPresented: $widening)')
@@ -53,8 +53,8 @@ describe('Connector v4 client C1–C18', () => {
   })
 
   it('manages levels and disconnect with toasts', () => {
-    expect(screens).toContain('.connectUpdateScopes, ConnectorScopesInput(clientId: grant.clientId, scopes: scopes)')
-    expect(screens).toContain('.connectRevoke, ConnectorRevokeInput(clientId: grant.clientId)')
+    expect(screens).toContain('.updateAgent, ConnectorScopesInput(clientId: grant.clientId, scopes: scopes)')
+    expect(screens).toContain('.disconnectAgent, ConnectorRevokeInput(clientId: grant.clientId)')
     expect(screens).toContain('disconnectedToast')
   })
 
@@ -89,16 +89,16 @@ describe('Connector v4 client C1–C18', () => {
 
   it('re-allows pre-approvals with new scopes while real grants keep updateScopes', () => {
     expect(screens).toContain('if preApproved {')
-    expect(screens).toContain('.connectAllow, ConnectAllowInput(clientKey: grant.clientId, scopes: scopes)')
+    expect(screens).toContain('.allowAgent, ConnectAllowInput(clientKey: grant.clientId, scopes: scopes)')
     expect(screens).toContain('preApproved: grant.isPreApproved')
-    expect(screens).toContain('.connectUpdateScopes, ConnectorScopesInput(clientId: grant.clientId, scopes: scopes)')
+    expect(screens).toContain('.updateAgent, ConnectorScopesInput(clientId: grant.clientId, scopes: scopes)')
     expect(screens).not.toContain('preApprovals[')
   })
 
   it('sends connect.allow and inserts the grant with no silent path', () => {
-    expect(kit('ConnectorModels.swift')).toContain('public static var connectAllow: Self { .init("connect.allow") }')
+    expect(kit('ConnectorModels.swift')).toContain('public static var allowAgent: Self { .init(.allowAgent) }')
     expect(kit('ConnectorModels.swift')).toContain('public let clientKey: String')
-    expect(screens).toContain('.connectAllow, ConnectAllowInput(clientKey: key, scopes: scopes)')
+    expect(screens).toContain('.allowAgent, ConnectAllowInput(clientKey: key, scopes: scopes)')
     expect(screens).toContain('guard result.preApproved else')
     expect(screens).toContain('allowed(ConnectorGrant(clientId: result.clientId')
     expect(screens).toContain('grants[i] = grant')

@@ -5,7 +5,7 @@ const read = (name: string) => readFileSync(`ios-native/Vamoverse/${name}`, 'utf
 const readKit = (name: string) => readFileSync(`ios-native/VamoKit/Sources/VamoKit/${name}`, 'utf8')
 const inbox = read('InboxScreens.swift')
 const rows = readKit('ChatRows.swift')
-const actions = readKit('DirectActions.swift')
+const actions = readKit('DirectActions.swift') + readKit('ProviderModels.swift')
 
 describe('Inline update answer buttons (Got it / Remind, OK / Can\'t make it)', () => {
   it('treats an explicit null path as the write-command marker, keeping garbage paths dropped', () => {
@@ -15,10 +15,10 @@ describe('Inline update answer buttons (Got it / Remind, OK / Can\'t make it)', 
   })
 
   it('wires Got it to markPaid and Remind to money.remind with the update bookingId', () => {
-    expect(actions).toContain('public static var bookingsMarkPaid: Self { .init("bookings.markPaid") }')
-    expect(actions).toContain('public static var moneyRemind: Self { .init("money.remind") }')
-    expect(actions).toContain('public static var bookingsMoveAnswer: Self { .init("bookings.moveAnswer") }')
-    expect(actions).toContain('public static var bookingsCancel: Self { .init("bookings.cancel") }')
+    expect(actions).toContain('public static var markBookingPaid: Self { .init(.markBookingPaid) }')
+    expect(actions).toContain('public static var remindToPay: Self { .init(.remindToPay) }')
+    expect(actions).toContain('public static var answerBookingMove: Self { .init(.answerBookingMove) }')
+    expect(actions).toContain('public static var cancelBooking: Self { .init(.cancelBooking) }')
     expect(inbox).toContain('case (ChatRowCopy.paymentSentKind, false):')
     expect(inbox).toContain('case (ChatRowCopy.bookingMovedKind, true):')
     expect(inbox).toContain('bookingId: message.updateBookingId')

@@ -101,7 +101,7 @@ struct ContactUsScreen: View {
         defer { sending = false }
         let generation = session.signInGeneration
         do throws(APIError) {
-            _ = try await session.api.run(.supportSend, SupportSendInput(message: message))
+            _ = try await session.api.run(.sendSupportMessage, SupportSendInput(message: message))
             guard generation == session.signInGeneration else { return }
             text = ""
             focused = false

@@ -16,7 +16,7 @@ describe('edit page find-a-court (277a)', () => {
     const picker = app('CourtPicker.swift')
     expect(picker).toContain('struct FindCourtSheet: View {')
     expect(picker).not.toContain('private struct FindCourtSheet')
-    expect(picker).toContain('.courtsSave')
+    expect(picker).toContain('.addCourt')
   })
   it('per-court row is name-only tap-to-rename with swipe remove (item 7)', () => {
     const screen = app('MyPageEditScreen.swift')

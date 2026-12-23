@@ -180,7 +180,7 @@ struct EventSignUpSheet: View {
             }
             .task(id: quoteInput) {
                 guard let quoteInput else { quote = nil; return }
-                quote = try? await session.api.run(.ordersQuote, quoteInput)
+                quote = try? await session.api.run(.quoteOrder, quoteInput)
             }
         }
     }
@@ -273,7 +273,7 @@ struct EventSignUpSheet: View {
     }
 
     private func refresh() async {
-        if let fresh = try? await session.api.run(.eventsView, EventIdInput(eventId: page.event.id)) { family = fresh.family }
+        if let fresh = try? await session.api.run(.getEvent, EventIdInput(eventId: page.event.id)) { family = fresh.family }
     }
 
     private func submit() {
@@ -292,7 +292,7 @@ struct EventSignUpSheet: View {
         Task {
             defer { saving = false }
             do throws(APIError) {
-                let result = try await session.api.run(.eventsRegister, input)
+                let result = try await session.api.run(.registerForEvent, input)
                 requestId = UUID().uuidString
                 done(result)
             } catch {
@@ -325,7 +325,7 @@ struct RegistrationScreen: View {
     @Environment(Navigator.self) private var navigator
 
     var body: some View {
-        Loaded(load: { () async throws(APIError) in try await session.api.run(.eventsRegistration, RegistrationInput(registrationId: registrationId, token: token)) },
+        Loaded(load: { () async throws(APIError) in try await session.api.run(.getRegistration, RegistrationInput(registrationId: registrationId, token: token)) },
                otherAccountTitle: "This sign-up is on another account") { d, reload in
             ScrollViewReader { proxy in
             List {
@@ -375,7 +375,7 @@ if let partner = d.partnerName {
                     if d.registration.paymentStatus == "charging" {
                         Text("Charging your card…").font(.subheadline).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("registration.charging")
                     } else if d.access == "owner" && ["held", "offered"].contains(d.registration.status) {
-                        Button { Task { await pay(.eventsCheckout, title: d.event.title, subtitle: balancePaySubtitle(d)) } } label: { Text(d.registration.status == "offered" ? "Take the spot and pay" : "Pay to confirm").frame(maxWidth: .infinity) }
+                        Button { Task { await pay(.eventCheckout, title: d.event.title, subtitle: balancePaySubtitle(d)) } } label: { Text(d.registration.status == "offered" ? "Take the spot and pay" : "Pay to confirm").frame(maxWidth: .infinity) }
                             .buttonStyle(.borderedProminent).accessibilityIdentifier("registration.pay")
                     }
                     if d.registration.paymentStatus == "charging" {
@@ -384,7 +384,7 @@ if let partner = d.partnerName {
                             Text("\(order.playersText) · \(order.totalText)").font(.subheadline.weight(.medium)).accessibilityIdentifier("registration.order")
                         }
                         if how.payNow {
-                            Button { Task { await pay(.eventsPayBalance, title: d.event.title, subtitle: balancePaySubtitle(d)) } } label: { Text("Pay \(VamoFormat.money(d.balanceDueCents > 0 ? d.balanceDueCents : how.amountCents))").frame(maxWidth: .infinity) }
+                            Button { Task { await pay(.eventBalance, title: d.event.title, subtitle: balancePaySubtitle(d)) } } label: { Text("Pay \(VamoFormat.money(d.balanceDueCents > 0 ? d.balanceDueCents : how.amountCents))").frame(maxWidth: .infinity) }
                                 .buttonStyle(.borderedProminent)
                                 .accessibilityIdentifier("registration.payBalance")
                         } else {
@@ -394,7 +394,7 @@ if let partner = d.partnerName {
                         }
                     } else if d.balanceDueCents > 0 {
                         if let quote = d.payByCard {
-                            PayByCardButton(quote: quote, id: "registration.payBalance") { Task { await pay(.eventsPayBalance, title: d.event.title, subtitle: balancePaySubtitle(d)) } }
+                            PayByCardButton(quote: quote, id: "registration.payBalance") { Task { await pay(.eventBalance, title: d.event.title, subtitle: balancePaySubtitle(d)) } }
                         } else {
                             Text("\(VamoFormat.money(d.balanceDueCents)) left to pay. Please pay by cash, Venmo or Zelle.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                         }
@@ -504,7 +504,7 @@ if let partner = d.partnerName {
     }
 
     private func messageCoach(_ providerId: String) async {
-        if let started = await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.messagesStart, StartThreadInput(providerId: providerId)) }) {
+        if let started = await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.startThread, StartThreadInput(providerId: providerId)) }) {
             navigator.open(.conversation(id: started.threadId), isProvider: session.account?.isProvider ?? false)
         }
     }
@@ -512,11 +512,10 @@ if let partner = d.partnerName {
     private func signUpAnother(eventId: String) async {
         busy = true
         defer { busy = false }
-        another = await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.eventsView, EventIdInput(eventId: eventId)) })
+        another = await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.getEvent, EventIdInput(eventId: eventId)) })
     }
 
-    private func pay(_ command: Command<RegistrationInput, CheckoutLink>, title: String, subtitle: String) async {
-        let kind: BalancePay.Kind = command.name == "events.checkout" ? .eventCheckout : .eventBalance
+    private func pay(_ kind: BalancePay.Kind, title: String, subtitle: String) async {
         paySheet = .balance(BalancePay(title: title, subtitle: subtitle, kind: kind, ref: registrationId, token: token))
     }
 
@@ -534,7 +533,7 @@ if let partner = d.partnerName {
         busy = true
         defer { busy = false }
         if let preview = await perform(session, toasts, { () async throws(APIError) in
-            try await session.api.run(.eventsCancelSignupDayPreview, SignupDayCancelInput(registrationId: registrationId, dayId: day.id, token: token))
+            try await session.api.run(.previewCancelRegistrationDay, SignupDayCancelInput(registrationId: registrationId, dayId: day.id, token: token))
         }) {
             dayPreview = preview
         }
@@ -544,7 +543,7 @@ if let partner = d.partnerName {
         busy = true
         defer { busy = false }
         if await perform(session, toasts, { () async throws(APIError) in
-            try await session.api.run(.eventsCancelSignupDay, SignupDayCancelInput(registrationId: registrationId, dayId: preview.dayId, token: token))
+            try await session.api.run(.cancelRegistrationDay, SignupDayCancelInput(registrationId: registrationId, dayId: preview.dayId, token: token))
         }) != nil {
             dayPreview = nil
             toasts.success(SessionCancelCopy.campDayCancelToast(hostName: hostName))
@@ -555,23 +554,27 @@ if let partner = d.partnerName {
     private func markSent(_ method: PayMethod, order: OrderSummary?, detail: RegistrationDetail, _ reload: @escaping @MainActor () async -> Void) async {
         busy = true
         defer { busy = false }
+        let payee = detail.howToPay?.payeeName ?? detail.hosts.first?.name ?? ""
+        let first = payee.split(separator: " ").first.map(String.init) ?? payee
+        let cents = detail.howToPay?.amountCents ?? detail.balanceDueCents
+        if let ack = PackPay.cashAckMessage(method: method, scope: order != nil ? .order : .registration, coachFirst: first, amountCents: cents) {
+            toasts.success(ack)
+            await reload()
+            return
+        }
         if let order {
-            if let sent = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.ordersMarkSent, OrderMarkSentInput(orderId: order.id, method: method)) }) {
+            if let sent = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.markOrderSent, OrderMarkSentInput(orderId: order.id, method: method)) }) {
                 if let message = sent.message { toasts.success(message) }
                 else {
-                    let payee = detail.howToPay?.payeeName ?? detail.hosts.first?.name ?? ""
-                    let first = payee.split(separator: " ").first.map(String.init) ?? payee
-                    toasts.success(PackPay.doneMessage(method: method, coachFirst: first, amountCents: detail.howToPay?.amountCents ?? detail.balanceDueCents, serverMessage: nil))
+                    toasts.success(PackPay.doneMessage(method: method, coachFirst: first, amountCents: cents, serverMessage: nil))
                 }
                 await reload()
             }
             return
         }
         let input = EventMarkSentInput(registrationId: registrationId, token: token, method: method)
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsMarkSent, input) }) != nil {
-            let payee = detail.howToPay?.payeeName ?? detail.hosts.first?.name ?? ""
-            let first = payee.split(separator: " ").first.map(String.init) ?? payee
-            toasts.success(PackPay.doneMessage(method: method, coachFirst: first, amountCents: detail.howToPay?.amountCents ?? detail.balanceDueCents, serverMessage: nil))
+        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.markRegistrationSent, input) }) != nil {
+            toasts.success(PackPay.doneMessage(method: method, coachFirst: first, amountCents: cents, serverMessage: nil))
             await reload()
         }
     }
@@ -579,7 +582,7 @@ if let partner = d.partnerName {
     private func cancel(_ reload: @escaping @MainActor () async -> Void) async {
         busy = true
         defer { busy = false }
-        if let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsCancelRegistration, RegistrationInput(registrationId: registrationId, token: token)) }) {
+        if let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.cancelRegistration, RegistrationInput(registrationId: registrationId, token: token)) }) {
             toasts.success(result.summary)
             await reload()
         }
@@ -602,7 +605,7 @@ struct EventSignupsScreen: View {
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
-            Data(detail: try await session.api.run(.eventsGet, EventIdInput(eventId: eventId)), rows: try await session.api.run(.eventsRegistrations, RegistrationsInput(eventId: eventId)))
+            Data(detail: try await session.api.run(.getHostedEvent, EventIdInput(eventId: eventId)), rows: try await session.api.allPages(.listEventRegistrations, RegistrationsInput(eventId: eventId)))
         }) { data, reload in
             let closed = data.rows.filter(\.closed)
             List {
@@ -656,19 +659,19 @@ struct EventSignupsScreen: View {
     }
 
     private func pair(_ row: RegistrationRow, _ other: RegistrationRow, _ reload: @escaping @MainActor () async -> Void) async {
-        if await perform(session, toasts, { () async throws(APIError) in _ = try await session.api.run(.eventsPair, PairInput(registrationId: row.registrationId, partnerRegistrationId: other.registrationId)) }) != nil {
+        if await perform(session, toasts, { () async throws(APIError) in _ = try await session.api.run(.pairRegistration, PairInput(registrationId: row.registrationId, partnerRegistrationId: other.registrationId)) }) != nil {
             toasts.success("Paired \(row.playerName) and \(other.playerName)")
             await reload()
         }
     }
 
     private func export() async {
-        guard let file = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsRegistrationsCsv, EventIdInput(eventId: eventId)) }) else { return }
+        guard let file = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.exportEventRegistrations, EventIdInput(eventId: eventId)) }) else { return }
         if let url = writeShareFile(file) { csv = SharedFile(url: url) }
     }
 
     private func remove(_ row: RegistrationRow, _ refund: String, _ reload: @escaping @MainActor () async -> Void) async {
-        if let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsRemoveRegistration, RemoveRegistrationInput(registrationId: row.registrationId, refund: refund)) }) {
+        if let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.removeRegistration, RemoveRegistrationInput(registrationId: row.registrationId, refund: refund)) }) {
             toasts.success(result.message ?? ("Removed" + ((result.refundedCents ?? 0) > 0 ? " and refunded \(VamoFormat.money(result.refundedCents ?? 0))" : "")))
             await reload()
         }
@@ -720,44 +723,44 @@ private struct SignupRow: View {
         if row.actions.refundSent, let refund = row.refundDirect {
             list.append(RowAction(id: "refundSent", label: Labels.shared.pay("refundSentButton"),
                                   confirm: .init(title: refund.confirm ?? VamoFormat.refundDirect(refund), yes: Labels.shared.pay("refundSentYes"))) {
-                await act(Labels.shared.pay("refundSentButton")) { () async throws(APIError) in _ = try await api.run(.eventsRefundSent, RegistrationIdInput(registrationId: id)) }
+                await act(Labels.shared.pay("refundSentButton")) { () async throws(APIError) in _ = try await api.run(.markRegistrationRefundSent, RegistrationIdInput(registrationId: id)) }
             })
         }
         if row.actions.markPaid {
             list.append(.markPaid(row.markPaidConfirm ?? "Mark \(row.playerName) paid?", label: row.markPaidLabel, methods: row.markPaidMethods, preferred: row.markPaidMethod) { method in
-                if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.eventsMarkPaid, MarkPaidInput(registrationId: id, method: method)) }) {
-                    toasts.markedPaid(result, session: session) { () async throws(APIError) in try await api.run(.eventsUnmarkPaid, RegistrationIdInput(registrationId: id)) }
+                if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.markRegistrationPaid, MarkPaidInput(registrationId: id, method: method)) }) {
+                    toasts.markedPaid(result, session: session) { () async throws(APIError) in try await api.run(.undoMarkRegistrationPaid, RegistrationIdInput(registrationId: id)) }
                 }
                 await reload()
             })
         }
         if row.actions.admit == true, let label = row.admitLabel {
             list.append(RowAction(id: "admit", label: label, confirm: row.admitConfirm.map { .init(title: $0, yes: label) }) {
-                if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.eventsAdmit, RegistrationIdInput(registrationId: id)) }) { toasts.success(result.message) }
+                if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.admitRegistration, RegistrationIdInput(registrationId: id)) }) { toasts.success(result.message) }
                 await reload()
             })
         }
         if row.owedCents > 0 && (row.actions.remind || row.remindedText != nil) {
             list.append(RowAction(id: "signup.remind", label: row.actions.remind ? Labels.shared.paymentReminderCopy("sendReminder") : row.remindedText ?? "",
                                   disabled: !row.actions.remind) {
-                await act("Reminder sent") { () async throws(APIError) in _ = try await api.run(.moneyRemind, RemindInput(registrationId: id)) }
+                await act("Reminder sent") { () async throws(APIError) in _ = try await api.run(.remindToPay, RemindInput(registrationId: id)) }
             })
         }
         if row.actions.message { list.append(RowAction(id: "Message family", label: "Message family") { await message() }) }
         if row.actions.move { list.append(RowAction(id: "Move…", label: "Move…") { move() }) }
         if row.actions.waive {
             list.append(RowAction(id: "Don’t charge", label: "Don’t charge") {
-                await act("No charge") { () async throws(APIError) in _ = try await api.run(.eventsWaive, RegistrationIdInput(registrationId: id)) }
+                await act("No charge") { () async throws(APIError) in _ = try await api.run(.waiveRegistrationFee, RegistrationIdInput(registrationId: id)) }
             })
         }
         if row.actions.unpair == true {
             list.append(RowAction(id: "Unpair", label: "Unpair") {
-                await act("Unpaired") { () async throws(APIError) in _ = try await api.run(.eventsUnpair, RegistrationIdInput(registrationId: id)) }
+                await act("Unpaired") { () async throws(APIError) in _ = try await api.run(.unpairRegistration, RegistrationIdInput(registrationId: id)) }
             })
         }
         if row.actions.withdraw {
             list.append(RowAction(id: "Remove", label: "Remove", role: .destructive) {
-                await act("Removed") { () async throws(APIError) in _ = try await api.run(.eventsWithdraw, RegistrationIdInput(registrationId: id)) }
+                await act("Removed") { () async throws(APIError) in _ = try await api.run(.withdrawRegistration, RegistrationIdInput(registrationId: id)) }
             })
         }
         if row.actions.remove { list.append(RowAction(id: "Remove", label: "Remove", role: .destructive) { remove() }) }
@@ -773,7 +776,7 @@ private struct SignupRow: View {
     }
 
     private func message() async {
-        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesStart, StartThreadInput(registrationId: row.registrationId)) }) {
+        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.startThread, StartThreadInput(registrationId: row.registrationId)) }) {
             navigator.open(.conversation(id: started.threadId), isProvider: session.account?.isProvider ?? false)
         }
     }
@@ -789,7 +792,7 @@ private struct MoveSheet: View {
 
     var body: some View {
         NavigationStack {
-            Loaded(load: { () async throws(APIError) in try await session.api.run(.eventsMoveTargets, RegistrationIdInput(registrationId: row.registrationId)).targets }) { targets, _ in
+            Loaded(load: { () async throws(APIError) in try await session.api.run(.listRegistrationMoveTargets, RegistrationIdInput(registrationId: row.registrationId)).targets }) { targets, _ in
                 List(targets) { target in
                     Button { choosing = target } label: {
                         VStack(alignment: .leading, spacing: 2) {
@@ -828,7 +831,7 @@ private struct MoveSheet: View {
         Task {
             defer { moving = false }
             if let result = await perform(session, toasts, { () async throws(APIError) in
-                try await session.api.run(.eventsMoveRegistration, MoveRegistrationInput(registrationId: row.registrationId, toOptionId: target.optionId, refund: refund))
+                try await session.api.run(.moveRegistration, MoveRegistrationInput(registrationId: row.registrationId, toOptionId: target.optionId, refund: refund))
             }) {
                 toasts.success(result.message ?? result.summary)
                 done()
@@ -844,7 +847,7 @@ struct EventAttendanceScreen: View {
     @Environment(Toasts.self) private var toasts
 
     var body: some View {
-        Loaded(load: { () async throws(APIError) in try await session.api.run(.eventsAttendance, AttendanceDayInput(eventId: eventId, dayId: dayId)) }) { data, reload in
+        Loaded(load: { () async throws(APIError) in try await session.api.run(.getEventAttendance, AttendanceDayInput(eventId: eventId, dayId: dayId)) }) { data, reload in
             List {
                 Section(header: SageHeader(VamoFormat.dayHeading(data.day.startsAt, timeZone: data.timezone))) {
                     if data.rows.isEmpty { Text("No one is signed up for this day.").font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
@@ -874,7 +877,7 @@ struct EventAttendanceScreen: View {
     }
 
     private func mark(_ row: AttendanceRow, _ status: String?, _ reload: @escaping @MainActor () async -> Void) async {
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsMarkAttendance, MarkAttendanceInput(registrationId: row.registrationId, dayId: dayId, status: status)) }) != nil {
+        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.setEventAttendance, MarkAttendanceInput(registrationId: row.registrationId, dayId: dayId, status: status)) }) != nil {
             await reload()
         }
     }

@@ -20,13 +20,13 @@ describe('delete pack (278)', () => {
   })
   it('delete calls packages.delete with the draft id and dismisses', () => {
     const screen = app('PacksScreens.swift')
-    expect(screen).toContain('.packagesDelete, PackageIdInput(packageId: draft.id)')
+    expect(screen).toContain('.removePackage, PackageIdInput(packageId: draft.id)')
     expect(screen).toContain('PackText.deletedToast')
-    expect(kit('ProviderCommands.swift')).toContain('packagesDelete: Self { .init("packages.delete") }')
+    expect(kit('ProviderCommands.swift')).toContain('removePackage: Self { .init(.removePackage) }')
   })
   it('client mutates no credits (server rule: purchases untouched)', () => {
     const screen = app('PacksScreens.swift')
-    expect(screen).not.toContain('credit')
+    expect(screen).not.toMatch(/credits\s*(=[^=]|[-+]=)/)
   })
 })
 

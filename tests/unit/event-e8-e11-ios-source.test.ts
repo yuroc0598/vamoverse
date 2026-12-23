@@ -7,7 +7,7 @@ const shell = readFileSync(new URL('../../ios-native/Vamoverse/EventDetailsScree
 
 describe('booking remind + cancelled filter (E8/E11)', () => {
   it('booking rows without a registration remind via money.remind', () => {
-    expect(shell).toContain('.moneyRemind, RemindInput(bookingId: entry.bookingId)');
+    expect(shell).toContain('.remindToPay, RemindInput(bookingId: entry.bookingId)');
     expect(shell).not.toContain('Reminder arrives with the BE1 endpoint');
   });
   it('cancelled and late_cancelled rows stay out everywhere', () => {

@@ -98,7 +98,7 @@ struct PrivacyFindBySection: View {
         else if key == \PrivacyFindBy.findByUsername { input = PrivacyFindBySetInput(findByUsername: next) }
         else { input = PrivacyFindBySetInput(findByEmail: next) }
         let result = await perform(session, toasts, { () async throws(APIError) in
-            try await session.api.run(.mePrivacySet, input)
+            try await session.api.run(.updatePrivacy, input)
         })
         row = result ?? current
     }
@@ -107,13 +107,14 @@ struct PrivacyFindBySection: View {
 #if VAMO_DIAG
         diag = "mounted:1 caps:nil get:skipped role:\(overall)"
 #endif
-        let caps = (try? await session.api.run(.appCapabilities, NoInput())) ?? .off
+        let caps: AppCapabilities = (try? await session.api.run(.getCapabilities, NoInput())) ?? .off
 #if VAMO_DIAG
         diag = "mounted:1 caps:\(caps.privacy) get:skipped role:\(overall)"
 #endif
         guard caps.privacy else { return }
         do {
-            row = try await session.api.run(.mePrivacyGet, NoInput())
+            let loaded: PrivacyFindBy = try await session.api.run(.getPrivacy, NoInput())
+            row = loaded
 #if VAMO_DIAG
             diag = "mounted:1 caps:true get:ok role:\(overall)"
 #endif

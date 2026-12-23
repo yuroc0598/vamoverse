@@ -4,7 +4,7 @@ import Testing
 
 struct SupportSendTests {
     @Test func theCommandAndCopyAreTheApprovedOnes() throws {
-        #expect(Command<SupportSendInput, SupportSent>.supportSend.name == "support.send")
+        #expect(Call.sendSupportMessage.operation == .sendSupportMessage)
         #expect(ContactUsCopy.rowTitle == "Contact us")
         #expect(ContactUsCopy.title == "Send a message")
         #expect(ContactUsCopy.fieldLabel == "Message")
@@ -67,7 +67,7 @@ struct SupportSendTests {
         #expect(help.contains("EPRowLabel(title: ContactUsCopy.rowTitle, symbol: \"envelope\", iconStyle: .plain)"))
         #expect(help.components(separatedBy: "AppLink.contactUs").count - 1 == 1)
         #expect(help.contains(".accessibilityIdentifier(\"help.contactUs\")"))
-        #expect(help.contains("session.api.run(.supportSend, SupportSendInput(message: message))"))
+        #expect(help.contains("session.api.run(.sendSupportMessage, SupportSendInput(message: message))"))
         #expect(help.contains("ContactUsCopy.prepared(text)"))
         #expect(help.contains("text = ContactUsCopy.clamped($0)") || help.contains("ContactUsCopy.clamped(value)"))
         #expect(!help.contains("mailto") && !help.contains("MFMailCompose") && !help.contains("openURL"))

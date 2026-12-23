@@ -99,7 +99,7 @@ struct GroupSettingsLookTests {
                       ".accessibilityAddTraits(option.selected ? .isSelected : [])", "GroupChoiceLightLabel(title: option.label, selected: option.selected, hasChoice: option.choice != nil)",
                       ".buttonStyle(.plain)", ".modifier(GroupChoiceRowLook(selected: option.selected))",
                       "guard let choice = option.choice else {", "choosingMute.toggle()", "guard !option.selected, !pending else { return }", ".onAppear { choosingMute = notify.value?.tier == .mute }",
-                      "GroupSettingsShell(title: NotifyCopy.title, groupTitle: nil) { listBody }", "let result = try await session.api.run(.messagesNotify, NotifyInput(threadId: threadId, choice: choice))"] {
+                      "GroupSettingsShell(title: NotifyCopy.title, groupTitle: nil) { listBody }", "let result = try await session.api.run(.updateThreadNotifications, NotifyInput(threadId: threadId, choice: choice))"] {
             #expect(notifications.contains(token), "\(token)")
         }
         #expect(!notifications.contains("Subtitle") && !notifications.contains("GroupContext.live(") && !notifications.contains("navigationTitle") && !notifications.contains("scheme == .light"))

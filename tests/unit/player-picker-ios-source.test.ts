@@ -55,7 +55,7 @@ describe('unified player picker (mock overlay-pk.js)', () => {
   it('orders the pre-typing list by recent chat titles and typed results students-first', () => {
     expect(model).toContain('orderedBeforeTyping(students:')
     expect(model).toContain('mergedTyping(students:')
-    expect(picker).toContain('.messagesThreads')
+    expect(picker).toContain('.listThreads')
     expect(model).toContain('if $0.isStudent != $1.isStudent { return $0.isStudent }')
   })
 
@@ -82,7 +82,7 @@ describe('unified player picker call sites (payload contract kept)', () => {
   it('lesson For keeps playerId/forPhone/forName on the same offering input', () => {
     expect(lesson).toContain('PlayerPickerField(title: "For", placeholder: "Search a player"')
     expect(lesson).toContain('identifier: "lessonForm.for"')
-    expect(lesson).toContain('input.playerId = !isGroup && !playerId.isEmpty ? playerId : nil')
+    expect(lesson).toContain('input.forPlayerId = !isGroup && !playerId.isEmpty ? playerId : nil')
     expect(lesson).toContain('input.forPhone = invitePhone')
     expect(lesson).toContain('input.forName = inviteName')
     expect(lesson).toContain('PlayerPickerField(title: "For", placeholder: "Search players"')
@@ -108,13 +108,13 @@ describe('unified player picker call sites (payload contract kept)', () => {
   it('group lessons multi-select and add the picked players after creation', () => {
     expect(lesson).toContain('multi: true')
     expect(lesson).toContain('groupPlayers')
-    expect(lesson).toContain('.bookingsAddPlayer, AddPlayerInput(sessionId: sessionId, playerId: pid, allFuture: false)')
+    expect(lesson).toContain('.addPlayerToSession, AddPlayerInput(sessionId: sessionId, playerId: pid, allFuture: false)')
   })
 
   it('session roster adds go through the same picker and the same addPlayer command', () => {
     expect(manage).toContain('PlayerPicker(students: clients.map(PickedPlayer.init(student:))')
     expect(manage).toContain('onPick: { pick in\n                add(pick)\n            }')
-    expect(manage).toContain('.bookingsAddPlayer, input)')
+    expect(manage).toContain('.addPlayerToSession, input)')
   })
 
   it('picker subtitles join area, NTRP, UTR and role from decoded server keys', () => {

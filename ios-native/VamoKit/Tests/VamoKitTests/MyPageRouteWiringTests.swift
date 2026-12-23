@@ -73,7 +73,7 @@ struct MyPageRouteWiringTests {
         #expect(!screen.contains("struct PlayerProgressScreen: View {"), "the destination lives in the navigator, not the page")
         let progress = Self.source("PlayerProgressScreen.swift")
         #expect(progress.contains("struct PlayerProgressScreen: View {") && progress.contains("EPPageHeader(title: \"Progress\", back: { playerId == nil ? navigator.pop() : dismiss() })"), "the destination is its own F15 screen without avatar")
-        #expect(progress.contains("session.api.run(.progressGet, ProgressInput(playerId: pid))") && progress.contains("session.api.run(.lessonsHistory, LessonsHistoryInput(playerId: pid))"), "radar and history come from the user-scoped reads")
+        #expect(progress.contains("session.api.run(.getProgress, ProgressInput(playerId: pid))") && progress.contains("session.api.run(.listLessons, LessonsHistoryInput(playerId: pid))"), "radar and history come from the user-scoped reads")
         #expect(progress.contains("ProgressRadarView(axes: axes)") && progress.contains("LessonHistorySection(rows: rows, person:"), "radar and history reuse the learner components")
         let link = Self.source("Navigator.swift")
         #expect(link.contains("case .myProgress: PlayerProgressScreen()"), "the value resolves where myPage does")

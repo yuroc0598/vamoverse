@@ -458,7 +458,7 @@ private struct SignInPage: View {
         watch(ticket)
         let generation = session.signInGeneration
         let result: Result<AuthSignedIn, APIError>
-        do throws(APIError) { result = .success(try await session.api.run(.authSignIn, AuthSignInInput(phone: ticket.phone, password: password))) } catch { result = .failure(error) }
+        do throws(APIError) { result = .success(try await session.api.run(.signIn, AuthSignInInput(phone: ticket.phone, password: password))) } catch { result = .failure(error) }
         guard let signedIn = flow.finishLogin(ticket, result), applies(generation) else { return }
         password = ""
         await session.signedIn(signedIn)
@@ -608,7 +608,7 @@ struct SetPasswordScreen: View {
             return
         }
         do throws(APIError) {
-            _ = try await session.api.run(.accountSetPassword, SetPasswordInput(password: password))
+            _ = try await session.api.run(.setPassword, SetPasswordInput(password: password))
             await session.passwordSaved()
         } catch {
             guard generation == session.signInGeneration else { return }

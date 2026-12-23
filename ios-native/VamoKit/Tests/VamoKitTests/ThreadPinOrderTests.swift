@@ -39,7 +39,7 @@ struct ThreadPinOrderTests {
     @Test func theCopyMatchesTheMock() {
         #expect(ThreadPinOrderCopy.moveUp == "Move up" && ThreadPinOrderCopy.moveDown == "Move down")
         #expect(ThreadPinOrderCopy.handle == "Reorder")
-        #expect(Command<NoInput, [ThreadPinRow]>.messagesThreadsPinned.name == "messages.threads")
-        #expect(Command<MoveThreadPinInput, MoveThreadPinResult>.messagesMoveThreadPin.name == "messages.moveThreadPin")
+        #expect(Call<NoInput, [ThreadPinRow]>.listThreads.operation.name == "listThreads")
+        #expect(Call<MoveThreadPinInput, MoveThreadPinResult>.moveThreadPin.operation.name == "moveThreadPin")
     }
 }

@@ -8,7 +8,7 @@ const app = (name: string) => readFileSync(`ios-native/Vamoverse/${name}`, 'utf8
 describe('capabilities store', () => {
   it('reads app.capabilities with fail-closed decode', () => {
     const caps = kit('Capabilities.swift')
-    expect(caps).toContain('public static var appCapabilities: Self { .init("app.capabilities") }')
+    expect(caps).toContain('public static var getCapabilities: Self { .init(.getCapabilities) }')
     expect(caps).toContain('connector = (try? c?.decodeIfPresent(Bool.self, forKey: .connector)) ?? false')
     expect(caps).toContain('eventDetails = (try? c?.decodeIfPresent(Bool.self, forKey: .eventDetails)) ?? false')
   })
@@ -16,7 +16,7 @@ describe('capabilities store', () => {
   it('refreshes at launch, foreground and sign-in, failing closed on error', () => {
     const store = app('CapabilitiesStore.swift')
     expect(store).toContain('current = AppCapabilities.off')
-    expect(store).toContain('try await api.run(.appCapabilities)')
+    expect(store).toContain('try await api.run(.getCapabilities, NoInput())')
     const entry = app('VamoverseApp.swift')
     expect(entry).toContain('.environment(capabilities)')
     expect(entry).toContain('await capabilities.refresh(api: session.api)')

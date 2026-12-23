@@ -28,9 +28,9 @@ describe('sessions unified screen (81)', () => {
     expect(s).toContain('row.hasIncome')
     expect(s).toContain('Text("$")')
     expect(s).not.toMatch(/priceText|amountCents|orderStatus/)
-    expect(s).toContain('bookingsMine')
-    expect(s).not.toContain('offeringsAll')
-    expect(s).toContain('sessionsOffered')
+    expect(s).toContain('listBookings')
+    expect(s).not.toContain('listOfferings')
+    expect(s).toContain('listOfferedSessions')
     expect(s).toContain('.booking(id:')
     expect(s).toContain('.manageSession(id:')
     expect(s).toContain('LessonsPacksHost')
@@ -59,7 +59,7 @@ describe('sessions unified screen (81)', () => {
   })
   it('provider-scoped I-offer: sessions.offered for providers only, bookings.mine stays I-play', () => {
     const s = readFileSync(screen, 'utf8')
-    expect(s).toContain('sessionsOffered')
+    expect(s).toContain('listOfferedSessions')
     expect(s).toContain('guard isProvider else { return [] }')
     expect(s).toContain('error.code == "not_found"')
     expect(s).toContain('SessionsOfferedInput(scope:')
@@ -79,7 +79,7 @@ describe('sessions unified screen (81)', () => {
 
   it('manage-session detail shows approved You-earn total (1:1 booking amount, group ledger)', () => {
     const e = readFileSync('ios-native/Vamoverse/EventDetailsScreen.swift', 'utf8')
-    expect(e).toContain('sessionsOffered')
+    expect(e).toContain('listOfferedSessions')
     expect(e).toContain('bookingAmountCents')
     expect(e).toContain('factRow("You earn"')
     expect(e).not.toContain('paidCents -')

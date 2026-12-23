@@ -13,12 +13,9 @@ struct NotifyTierTests {
 
     private static func membersFixture(edit: (inout [String: Any]) -> Void = { _ in }) throws -> GroupMembership {
         let fixture = try #require(FixtureTests.fixtures.first { $0.file == "messages.members.player.group.json" })
-        var root = try #require(try JSONSerialization.jsonObject(with: fixture.data) as? [String: Any])
-        var data = try #require(root["data"] as? [String: Any])
+        var data = try #require(try JSONSerialization.jsonObject(with: fixture.data) as? [String: Any])
         edit(&data)
-        root["data"] = data
-        struct Envelope: Decodable { let data: GroupMembership }
-        return try VamoJSON.decoder().decode(Envelope.self, from: JSONSerialization.data(withJSONObject: root)).data
+        return try VamoJSON.decoder().decode(GroupMembership.self, from: JSONSerialization.data(withJSONObject: data))
     }
 
     @Test func everyServerTierDecodesWithItsMutedFlagAndTheMuteExpiry() throws {
@@ -69,7 +66,7 @@ struct NotifyTierTests {
             #expect(Set(body.keys) == ["threadId", "mute"] && body["mute"] as? String == raw)
         }
         #expect(MuteFor.allCases.count == 4 && NotifyLevel.allCases.map(\.rawValue) == ["all", "mentions", "updates"])
-        #expect(Command<NotifyInput, NotifySetting>.messagesNotify.name == "messages.notify")
+        #expect(Call<NotifyInput, NotifySetting>.updateThreadNotifications.operation.name == "updateThreadNotifications")
     }
 
     @Test func theTierRowsUseTheFrozenR4LabelsAndMarkTheCurrentTierIncludingMute() {

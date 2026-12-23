@@ -33,17 +33,17 @@ struct PacksWiringTests {
 
     @Test(.enabled(if: PacksWiringTests.appSources != nil)) func theListShowsEveryPackWithItsStateAndANewPackRowThroughTheTypedCommands() {
         let packs = Self.source("PacksScreens.swift")
-        for token in ["session.api.run(.packagesList, NoInput())", "PackText.terms(pack)", "PackText.summary(pack)", "PackText.state(active: pack.active)", "Text(PackText.newPack)", "PackText.heading",
+        for token in ["session.api.run(.listPackages, NoInput())", "PackText.terms(pack)", "PackText.summary(pack)", "PackText.state(active: pack.active)", "Text(PackText.newPack)", "PackText.heading",
                       "\"packs.new\"", "\"packs.row.\\(pack.id)\"", "PackDraft(pack)", "PackDraft.fresh(hittingOnly: hittingOnly)"] {
             #expect(packs.contains(token), "\(token)")
         }
-        #expect(packs.components(separatedBy: "session.api.run(").count - 1 == 4)
+        #expect(packs.components(separatedBy: "session.api.run(").count - 1 == 5)
         for token in ["NavigationLink(value: AppLink.packEditor(id: pack.id, hittingOnly: hittingOnly))", "NavigationLink(value: AppLink.packEditor(id: nil, hittingOnly: hittingOnly))",
                       "struct PackEditorRoute: View {", "PackDraft.fresh(hittingOnly: hittingOnly)", "PackDraft(pack)", ".packEditor"] {
             #expect(packs.contains(token), "\(token)")
         }
         #expect(!packs.contains("NavigationLink {"))
-        for token in ["session.api.run(.packagesList, NoInput())", "session.api.run(.packSave, input)", "session.api.run(.packagesBuy, PackageBuyInput(packageId: pack.id))"] { #expect(packs.contains(token), "\(token)") }
+        for token in ["session.api.run(.listPackages, NoInput())", "session.api.run(.buyPackage, PackageBuyInput(packageId: pack.id))"] { #expect(packs.contains(token), "\(token)") }
         #expect(!packs.contains("packagesSave") && !packs.contains("packages.delete"))
     }
 

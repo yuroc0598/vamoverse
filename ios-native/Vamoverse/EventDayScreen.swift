@@ -16,7 +16,7 @@ struct EventDayScreen: View {
     static let textMax = 160
 
     var body: some View {
-        Loaded(load: { () async throws(APIError) in try await session.api.run(.eventsView, EventIdInput(eventId: eventId)) }) { page, _ in
+        Loaded(load: { () async throws(APIError) in try await session.api.run(.getEvent, EventIdInput(eventId: eventId)) }) { page, _ in
             if let day = page.days.first(where: { $0.id == dayId }) {
                 dayBody(page: page, day: day)
                     .task(id: day.id) {
@@ -111,7 +111,7 @@ struct EventDayScreen: View {
         dirty = true
         let clean = note.trimmingCharacters(in: .whitespacesAndNewlines)
         guard await perform(session, toasts, { () async throws(APIError) in
-            try await session.api.run(.eventsPostDayPlan, PostDayPlanInput(eventId: eventId, dayId: day.id, skills: skills, note: clean.isEmpty ? nil : clean))
+            try await session.api.run(.postDayPlan, PostDayPlanInput(eventId: eventId, dayId: day.id, skills: skills, note: clean.isEmpty ? nil : clean))
         }) != nil else { return }
         if !told { told = true; toasts.success("Saved. Families see it on this day.") }
     }

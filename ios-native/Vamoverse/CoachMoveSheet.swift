@@ -159,7 +159,7 @@ struct CoachMoveSheet: View {
         var input = singleInput
         if overlap { input.allowOverlap = true }
         do throws(APIError) {
-            let result: Notified = try await store.api.run(.sessionsMove, input)
+            let result: Notified = try await store.api.run(.moveSession, input)
             store.dataChanged()
             toasts.success(movedText(result.notified, result.message))
             dismiss()
@@ -177,7 +177,7 @@ struct CoachMoveSheet: View {
 
     private func previewSeries() async {
         do throws(APIError) {
-            let preview = try await store.api.run(.offeringsMoveDatesPreview, seriesInput)
+            let preview = try await store.api.run(.previewMoveOffering, seriesInput)
             if !preview.text.isEmpty {
                 movePrompt = preview.text
                 saving = false
@@ -202,7 +202,7 @@ struct CoachMoveSheet: View {
         var input = seriesInput
         if overlap { input.allowOverlap = true }
         do throws(APIError) {
-            let result: Notified = try await store.api.run(.offeringsMoveDates, input)
+            let result: Notified = try await store.api.run(.moveOffering, input)
             store.dataChanged()
             toasts.success(movedText(result.notified, result.message))
             dismiss()

@@ -1,68 +1,66 @@
 {
-  "data": {
-    "id": "pro_25d13acff3094a4692ed7ec575f59c92",
-    "userId": "usr_ca4f02c263ed467cb909978f8d24e695",
-    "slug": "alex-rivera",
-    "displayName": "Alex Rivera",
-    "offersCoaching": true,
-    "offersHitting": false,
-    "headline": "USPTA pro · adult doubles and junior development",
-    "bio": "I’ve coached in Fremont and San Jose for twelve years: adult doubles, junior development and match play. Lessons are relaxed, focused and fun.",
-    "homeArea": "Fremont & San Jose",
-    "timezone": "America/Los_Angeles",
-    "ratePrivateCents": 9000,
-    "rateSemiPrivateCents": 6000,
-    "rateGroupCents": 4000,
-    "rateHittingCents": null,
-    "privateMinutes": 60,
-    "hittingMinutes": null,
-    "cancelWindowHours": 24,
-    "lateCancelFeePct": 50,
-    "noShowFeePct": 100,
-    "listed": true,
-    "plan": "free",
-    "planStatus": null,
-    "chargesEnabled": true,
-    "payoutsEnabled": true,
-    "stripeAccountId": "acct_dev_7ec575f59c92",
-    "safetyStatus": "verified",
-    "payHow": {
-      "venmoHandle": "alex-rivera-tennis",
-      "venmoQr": "https://venmo.com/code?user_id=3141592653589793238&created=1732500000",
-      "zelleQr": "https://enroll.zellepay.com/qr-codes?data=eyJuYW1lIjoiQWxleCBSaXZlcmEiLCJ0b2tlbiI6ImFsZXhAZGVtby52YW1vdmVyc2UuYXBwIiwiYWN0aW9uIjoicGF5bWVudCJ9",
-      "zelleContact": "alex@demo.vamoverse.app",
-      "takesCash": true,
-      "methodChoices": [
-        {
-          "value": "card",
-          "allowed": true,
-          "reason": null,
-          "message": null
-        },
-        {
-          "value": "venmo",
-          "allowed": true,
-          "reason": null,
-          "message": null
-        },
-        {
-          "value": "zelle",
-          "allowed": true,
-          "reason": null,
-          "message": null
-        },
-        {
-          "value": "cash",
-          "allowed": true,
-          "reason": null,
-          "message": null
-        }
-      ]
-    },
-    "defaultStart": {
-      "date": "2026-12-02",
-      "time": "17:00"
-    },
-    "weeklyCardText": "Card · charged the day before each lesson (when free cancelling ends)"
-  }
+  "id": "pro_25d13acff3094a4692ed7ec575f59c92",
+  "userId": "usr_ca4f02c263ed467cb909978f8d24e695",
+  "slug": "alex-rivera",
+  "displayName": "Alex Rivera",
+  "offersCoaching": true,
+  "offersHitting": false,
+  "headline": "USPTA pro · adult doubles and junior development",
+  "bio": "I’ve coached in Fremont and San Jose for twelve years: adult doubles, junior development and match play. Lessons are relaxed, focused and fun.",
+  "homeArea": "Fremont & San Jose",
+  "timezone": "America/Los_Angeles",
+  "ratePrivateCents": 9000,
+  "rateSemiPrivateCents": 6000,
+  "rateGroupCents": 4000,
+  "rateHittingCents": null,
+  "privateMinutes": 60,
+  "hittingMinutes": null,
+  "cancelWindowHours": 24,
+  "lateCancelFeePct": 50,
+  "noShowFeePct": 100,
+  "listed": true,
+  "plan": "free",
+  "planStatus": null,
+  "chargesEnabled": true,
+  "payoutsEnabled": true,
+  "stripeAccountId": "acct_dev_7ec575f59c92",
+  "safetyStatus": "verified",
+  "payHow": {
+    "venmoHandle": "alex-rivera-tennis",
+    "venmoQr": "https://venmo.com/code?user_id=3141592653589793238&created=1732500000",
+    "zelleQr": "https://enroll.zellepay.com/qr-codes?data=eyJuYW1lIjoiQWxleCBSaXZlcmEiLCJ0b2tlbiI6ImFsZXhAZGVtby52YW1vdmVyc2UuYXBwIiwiYWN0aW9uIjoicGF5bWVudCJ9",
+    "zelleContact": "alex@demo.vamoverse.app",
+    "takesCash": true,
+    "methodChoices": [
+      {
+        "value": "card",
+        "allowed": true,
+        "reason": null,
+        "message": null
+      },
+      {
+        "value": "venmo",
+        "allowed": true,
+        "reason": null,
+        "message": null
+      },
+      {
+        "value": "zelle",
+        "allowed": true,
+        "reason": null,
+        "message": null
+      },
+      {
+        "value": "cash",
+        "allowed": true,
+        "reason": null,
+        "message": null
+      }
+    ]
+  },
+  "defaultStart": {
+    "date": "2026-12-02",
+    "time": "17:00"
+  },
+  "weeklyCardText": "Card · charged the day before each lesson (when free cancelling ends)"
 }

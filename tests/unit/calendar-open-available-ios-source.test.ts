@@ -17,8 +17,8 @@ describe('open Available block sheet (271)', () => {
     expect(coach).toContain('.accessibilityIdentifier("calendar.openAvailable.edit")')
     expect(coach).toContain('.accessibilityIdentifier("calendar.openAvailable.remove")')
     expect(coach).toContain('EPModalTitleBand(title: "Edit time", close: { editing = false })')
-    expect(coach).toContain('try await session.api.run(.sessionsUpdate, input)')
-    expect(coach).toContain('try await session.api.run(.sessionsCancel, CancelSessionInput(sessionId: sid, reason: nil))')
+    expect(coach).toContain('try await session.api.run(.updateSession, input)')
+    expect(coach).toContain('try await session.api.run(.cancelSession, CancelSessionInput(sessionId: sid, reason: nil))')
   })
 })
   it('repeating sessions confirm removal with Just this time', () => {
@@ -31,6 +31,6 @@ describe('open Available block sheet (271)', () => {
     expect(coach).toContain('.accessibilityIdentifier("calendar.openAvailable.court")')
     expect(coach).toContain('.accessibilityIdentifier("calendar.openAvailable.repeat")')
     expect(coach).toContain('input.repeatChoice = repeatWeekly ? "every_week" : "once"')
-    expect(coach).toContain('try await session.api.run(.sessionsRemoveSeries, RemoveSeriesInput(sessionId: sid))')
+    expect(coach).toContain('try await session.api.run(.removeSessionSeries, RemoveSeriesInput(sessionId: sid))')
     expect(coach).toContain('Button("Every week", role: .destructive)')
   })

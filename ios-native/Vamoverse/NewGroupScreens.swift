@@ -197,7 +197,7 @@ struct NewGroupScreen: View {
         let stillCurrent = bound()
         let result: Result<NewGroupResult, APIError>
         do throws(APIError) {
-            result = .success(try await session.api.runBound(.messagesNewGroup, payload, stillCurrent: stillCurrent))
+            result = .success(try await session.api.run(.createChatGroup, payload, stillCurrent: stillCurrent))
         } catch {
             result = .failure(error)
         }
@@ -218,7 +218,7 @@ struct NewGroupScreen: View {
         let stillCurrent = bound()
         let result: Result<[AdultGroupPerson], APIError>
         do throws(APIError) {
-            result = .success(try await session.api.runBound(.messagesNewGroupPeople, NoInput(), stillCurrent: stillCurrent).people)
+            result = .success(try await session.api.run(.listChatGroupPeople, NoInput(), stillCurrent: stillCurrent).people)
         } catch {
             result = .failure(error)
         }

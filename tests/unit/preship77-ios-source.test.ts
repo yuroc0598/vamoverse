@@ -7,8 +7,8 @@ const kit = readFileSync('ios-native/VamoKit/Sources/VamoKit/CalendarAgenda.swif
 
 describe('Pre-ship pair (rc77c)', () => {
   it('renders the pending-pack coach buttons (exact server keys)', () => {
-    expect(ledger).toContain('("gotIt", "packages.markPaid"): "Got it"')
-    expect(ledger).toContain('("notReceived", "packages.markNotReceived"): "Not received"')
+    expect(ledger).toContain('case "gotIt": return "Got it"')
+    expect(ledger).toContain('case "notReceived": return "Not received"')
   })
 
   it('extends the List display window with every Show-later tap', () => {

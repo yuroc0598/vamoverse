@@ -436,7 +436,7 @@ struct SeriesCard: View {
         answering = true
         defer { answering = false }
         do throws(APIError) {
-            let accepted = try await session.api.run(.bookingsAcceptInvite, AcceptInviteInput(bookingId: series.firstBookingId, token: nil, allInSeries: true))
+            let accepted = try await session.api.run(.acceptInvite, AcceptInviteInput(bookingId: series.firstBookingId, token: nil, allInSeries: true))
             session.dataChanged()
             if let url = accepted.checkoutUrl {
                 checkoutPage = HostedPage(url: url)
@@ -457,7 +457,7 @@ struct SeriesCard: View {
     }
 
     private func showFilled(bookingId: String, position: Int?) async {
-        let detail = try? await session.api.run(.bookingsGet, BookingInput(bookingId: bookingId))
+        let detail: BookingDetail? = try? await session.api.run(.getBooking, BookingInput(bookingId: bookingId))
         let refunded = detail?.booking.paymentStatus == "refunded"
         session.dataChanged()
         filledInfo = FilledUpInfo(position: position, count: 0, refunded: refunded)
@@ -467,8 +467,8 @@ struct SeriesCard: View {
     private func declineSeries() async {
         answering = true
         defer { answering = false }
-        let declined: Ignored? = await perform(session, toasts, refresh: true) { () async throws(APIError) in
-            try await session.api.run(.bookingsDeclineInvite, BookingInput(bookingId: series.firstBookingId, allInSeries: true)) }
+        let declined = await perform(session, toasts, refresh: true) { () async throws(APIError) -> Booking in
+            try await session.api.run(.declineInvite, BookingInput(bookingId: series.firstBookingId, allInSeries: true)) }
         if declined != nil {
             toasts.success("Done.")
         }
@@ -560,7 +560,7 @@ struct SingleInviteCard: View {
         answering = true
         defer { answering = false }
         do throws(APIError) {
-            let accepted = try await session.api.run(.bookingsAcceptInvite, AcceptInviteInput(bookingId: bookingId, token: nil, allInSeries: false))
+            let accepted = try await session.api.run(.acceptInvite, AcceptInviteInput(bookingId: bookingId, token: nil, allInSeries: false))
             session.dataChanged()
             if let url = accepted.checkoutUrl {
                 checkoutPage = HostedPage(url: url)
@@ -581,7 +581,7 @@ struct SingleInviteCard: View {
     }
 
     private func showFilled(bookingId: String, position: Int?) async {
-        let detail = try? await session.api.run(.bookingsGet, BookingInput(bookingId: bookingId))
+        let detail: BookingDetail? = try? await session.api.run(.getBooking, BookingInput(bookingId: bookingId))
         let refunded = detail?.booking.paymentStatus == "refunded"
         session.dataChanged()
         filledInfo = FilledUpInfo(position: position, count: 0, refunded: refunded)
@@ -591,8 +591,8 @@ struct SingleInviteCard: View {
     private func declineSingle() async {
         answering = true
         defer { answering = false }
-        let declined: Ignored? = await perform(session, toasts, refresh: true) { () async throws(APIError) in
-            try await session.api.run(.bookingsDeclineInvite, BookingInput(bookingId: bookingId)) }
+        let declined = await perform(session, toasts, refresh: true) { () async throws(APIError) -> Booking in
+            try await session.api.run(.declineInvite, BookingInput(bookingId: bookingId)) }
         if declined != nil {
             toasts.success("Done.")
         }
@@ -690,7 +690,8 @@ struct SeriesPaySheet: View {
 
     private func load() async {
         guard detail == nil else { return }
-        detail = try? await session.api.run(.bookingsGet, BookingInput(bookingId: bookingId))
+        let fetched: BookingDetail? = try? await session.api.run(.getBooking, BookingInput(bookingId: bookingId))
+        detail = fetched
         if method == nil {
             method = detail?.invite?.preferredMethod.flatMap { m in options.contains { $0.method == m } ? m : nil }
         }
@@ -702,7 +703,7 @@ struct SeriesPaySheet: View {
         defer { answering = false }
         let captured = checkoutScope(session)
         do throws(APIError) {
-            let accepted = try await session.api.run(.bookingsAcceptInvite, AcceptInviteInput(bookingId: bookingId, token: nil, allInSeries: true, method: chosen?.method))
+            let accepted = try await session.api.run(.acceptInvite, AcceptInviteInput(bookingId: bookingId, token: nil, allInSeries: true, method: chosen?.method))
             session.dataChanged()
             if let url = accepted.checkoutUrl {
                 checkoutPage = HostedPage.booking(url: url, bookingId: bookingId, capturedViewer: captured, session: session)
@@ -724,7 +725,7 @@ struct SeriesPaySheet: View {
     }
 
     private func showFilled(bookingId: String, position: Int?) async {
-        let detail = try? await session.api.run(.bookingsGet, BookingInput(bookingId: bookingId))
+        let detail: BookingDetail? = try? await session.api.run(.getBooking, BookingInput(bookingId: bookingId))
         let refunded = detail?.booking.paymentStatus == "refunded"
         session.dataChanged()
         filledInfo = FilledUpInfo(position: position, count: 0, refunded: refunded)
@@ -1198,7 +1199,7 @@ struct CoachAgendaHost: View {
         loadError = nil
         do throws(APIError) {
             let day = CalendarDates.phoneToday
-            let proof = try await session.api.run(.calendarDays, DateRangeInput(from: day, to: day))
+            let proof = try await session.api.run(.getCoachDays, DateRangeInput(from: day, to: day))
             let anchor = key.month ?? proof.today
             let input: CalendarListInput?
             switch key.mode {
@@ -1206,7 +1207,7 @@ struct CoachAgendaHost: View {
             case .month: input = CalendarAgenda.monthInput(date: anchor, zone: proof.timezone)
             }
             guard let input else { throw APIError(code: "client", message: "Can’t read this calendar’s dates.", status: 0) }
-            let result = try await session.api.run(.calendarList, input)
+            let result = try await session.api.run(.getCalendar, input)
             read.finish(ticket, with: Snapshot(mode: key.mode, month: CalendarAgenda.monthStart(anchor), zone: proof.timezone, through: input.to, result: result), startedFor: key.viewer, current: checkoutScope(session))
         } catch {
             if Task.isCancelled { return }

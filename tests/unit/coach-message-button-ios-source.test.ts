@@ -11,7 +11,7 @@ describe('coach booking message button fails audibly', () => {
     expect(screen).toContain('.accessibilityIdentifier("compact.message")')
     expect(screen).toContain('Button { Task { await messagePlayers() } }')
     expect(screen).toContain('MessageStartTarget.input(kind: s.kind, offeringId: s.offeringId, bookedPlayerIds: players)')
-    expect(screen).toContain('try await store.api.run(.messagesStart, target)')
+    expect(screen).toContain('try await store.api.run(.startThread, target)')
     expect(screen).toContain('navigator.open(.conversation(id: started.threadId), isProvider: true)')
     expect(screen).toContain('navigator.open(.conversation(id: started.threadId), isProvider: true)')
   })

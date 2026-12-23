@@ -24,7 +24,7 @@ describe("Session move clash asks You're busy then with Move anyway / Back (rele
 
   it('routes a clash from the save capacity preview into the same dialog instead of a bare toast', () => {
     const save = manage.slice(manage.indexOf('private func save()'), manage.indexOf('private func commit('))
-    expect(save).toContain('let preview = try await store.api.run(.sessionsUpdatePreview, input)')
+    expect(save).toContain('let preview = try await store.api.run(.previewSessionUpdate, input)')
     expect(save).toContain('if SessionMoveClash.isClash(reason: error.reason) {')
     expect(save).toContain('clashInput = input')
     expect(save).toContain('clashMove = false')
@@ -34,7 +34,7 @@ describe("Session move clash asks You're busy then with Move anyway / Back (rele
   it('routes a clash from the series move preview into the same dialog, retrying the series with overlap', () => {
     const move = readFileSync('ios-native/Vamoverse/CoachMoveSheet.swift', 'utf8')
     const preview = move.slice(move.indexOf('private func previewSeries()'), move.indexOf('private func commitSeries('))
-    expect(preview).toContain('let preview = try await store.api.run(.offeringsMoveDatesPreview, seriesInput)')
+    expect(preview).toContain('let preview = try await store.api.run(.previewMoveOffering, seriesInput)')
     expect(preview).toContain('if SessionMoveClash.isClash(reason: error.reason) {')
     expect(preview).toContain('clashSeries = true')
     expect(preview).toContain('clashMessage = SessionMoveClash.message(for: error)')

@@ -8,7 +8,11 @@ struct NewOfferingScreen: View {
     @Environment(SessionStore.self) private var session
 
     var body: some View {
-        Loaded(load: { () async throws(APIError) in (try await session.api.run(.providerSettings), try await session.api.run(.courtsList)) }, reloadsOnDataChange: false) { data, _ in
+        Loaded(load: { () async throws(APIError) in
+            let settings: ProviderSettings = try await session.api.run(.getCoachSettings, NoInput())
+            let courts: [Court] = try await session.api.allPages(.listCourts, NoInput())
+            return (settings, courts)
+        }, reloadsOnDataChange: false) { data, _ in
             OfferingForm(settings: data.0, courts: data.1, offering: nil, initialKind: kind, initialDate: date, initialTime: time, saved: { _ in }) {
                 Section { } footer: { SageCopy { Text("Weekly group lessons, open times for private lessons, or a one-off.") } }
             }
@@ -124,27 +128,27 @@ struct OfferingScreen: View {
     }
 
     private func load() async throws(APIError) -> Data {
-        let offering = try await session.api.run(.offeringsGet, OfferingIdInput(offeringId: offeringId))
-        let sessions = try await session.api.run(.sessionsList, SessionsListInput(days: 60))
-        return Data(offering: offering, settings: try await session.api.run(.providerSettings), courts: try await session.api.run(.courtsList),
+        let offering = try await session.api.run(.getOffering, OfferingIdInput(offeringId: offeringId))
+        let sessions = try await session.api.run(.listCoachSessions, SessionsListInput(days: 60))
+        return Data(offering: offering, settings: try await session.api.run(.getCoachSettings, NoInput()), courts: try await session.api.allPages(.listCourts, NoInput()) as [Court],
                     upcoming: offering.upcoming ?? Array(sessions.filter { $0.offeringId == offering.id }.prefix(8)))
     }
 
     private func addBack(_ date: String, _ reload: @MainActor () async -> Void) async {
-        guard let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.offeringsAddDate, AddDateInput(offeringId: offeringId, date: date)) }) else { return }
+        guard let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.addOfferingDate, AddDateInput(offeringId: offeringId, date: date)) }) else { return }
         if let message = result.message { toasts.success(message) }
         await reload()
     }
 
     private func removeEmpty(_ reload: @MainActor () async -> Void) async {
-        guard let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.offeringsRemoveEmptyDates, OfferingIdInput(offeringId: offeringId)) }) else { return }
+        guard let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.removeEmptyDates, OfferingIdInput(offeringId: offeringId)) }) else { return }
         if let message = result.message { toasts.success(message) }
         await reload()
     }
 
     private func previewStop() async {
         do throws(APIError) {
-            stopPreview = try await session.api.run(.offeringsStopPreview, OfferingIdInput(offeringId: offeringId))
+            stopPreview = try await session.api.run(.previewStopOffering, OfferingIdInput(offeringId: offeringId))
             confirmStop = true
         } catch {
             session.handle(error)
@@ -153,7 +157,7 @@ struct OfferingScreen: View {
     }
 
     private func stop(cancelBooked: Bool, kind: String) async {
-        guard let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.offeringsArchive, ArchiveInput(offeringId: offeringId, cancelBooked: cancelBooked)) }) else { return }
+        guard let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.stopOffering, ArchiveInput(offeringId: offeringId, cancelBooked: cancelBooked)) }) else { return }
         if let message = result.message {
             toasts.success(message)
         } else if result.keptWithBookings > 0 {
@@ -359,8 +363,8 @@ struct OfferingForm<Header: View>: View {
             Button(overlapChoices?.cancel ?? "Cancel", role: .cancel) {}
         }
         .task {
-            tiers = (try? await session.api.run(.profileTierOptions, TierOptionsInput(junior: true)).tiers) ?? []
-            if offering == nil { students = (try? await session.api.run(.clientsList, ClientsListInput())) ?? [] }
+            tiers = (try? await session.api.run(.listLevels, TierOptionsInput(junior: true)).tiers) ?? []
+            if offering == nil { students = (try? await session.api.allPages(.listClients, ClientsListInput())) ?? [] }
         }
     }
 
@@ -637,8 +641,7 @@ struct OfferingForm<Header: View>: View {
             endDate: form.repeatMode != "once" && form.hasEnd ? Zoned.strings(form.endDate, timeZone: tz).date : nil,
             ageMin: form.ageMin, ageMax: form.ageMax)
         var request = input
-        request.playerId = canPickStudent && !form.playerId.isEmpty ? form.playerId : nil
-        request.forPlayerId = forHitting && !form.playerId.isEmpty ? form.playerId : nil
+        request.forPlayerId = (canPickStudent || forHitting) && !form.playerId.isEmpty ? form.playerId : nil
         if forHitting, !form.invitePhone.isEmpty {
             guard !form.inviteName.trimmingCharacters(in: .whitespaces).isEmpty else { form.inviteNameMissing = true; return }
             form.inviteNameMissing = false
@@ -676,12 +679,12 @@ struct OfferingForm<Header: View>: View {
             let isNew = offering == nil
             let result: OfferingSaved
             do throws(APIError) {
-                result = isNew ? try await api.run(.offeringsCreate, request) : try await api.run(move ? .offeringsMove : .offeringsUpdate, request)
+                result = isNew ? try await api.run(.createOffering, request) : try await api.run(move ? .moveOffering : .updateOffering, request)
                 session.dataChanged()
             } catch {
                 if error.reason == "move_needed" {
                     do throws(APIError) {
-                        let text = try await api.run(.offeringsMovePreview, request).text
+                        let text = try await api.run(.previewMoveOffering, request).text
                         moveRequest = request
                         movePrompt = text
                         return

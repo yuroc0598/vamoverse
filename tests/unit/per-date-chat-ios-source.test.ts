@@ -39,11 +39,11 @@ describe('per-date chat list rows (78-2 F1)', () => {
   it('day entries take the 91/9 type mix fill (mock VVTYPE)', () => {
     expect(coach).toContain('static func typeFillMixed(_ kind: String) -> Color?')
     expect(grid).toContain('KindStyle.typeFillMixed($0)')
-    expect(grid).toContain('.background(isAvailable ? EP.white : fill, in: shape)')
+    expect(grid).toContain('.background((isAvailable || openPrivate) ? EP.white : fill, in: shape)')
   })
 
   it('chat Details opens that date page, not the next occurrence', () => {
-    expect(inbox).toContain('if let perDate = listed?.sessionId?.trimmingCharacters(in: .whitespacesAndNewlines), !perDate.isEmpty { sid = perDate }')
+    expect(inbox).toContain('if let perDate = match?.sessionId?.trimmingCharacters(in: .whitespacesAndNewlines), !perDate.isEmpty { sid = perDate }')
   })
 
   it('lesson date pages resolve the chat by session', () => {
@@ -69,7 +69,7 @@ describe('per-date chat list rows (78-2 F1)', () => {
   })
 
   it('series screen renders header, upcoming dates with mine, and the signed-out note', () => {
-    expect(seriesScreen).toContain('try await session.api.run(.seriesView, SeriesViewInput(offeringId: offeringId))')
+    expect(seriesScreen).toContain('try await session.api.run(.getSeries, SeriesViewInput(offeringId: offeringId))')
     expect(seriesScreen).toContain('.accessibilityIdentifier("series.coach")')
     expect(seriesScreen).toContain('.accessibilityIdentifier("series.session.\\(item.id)")')
     expect(seriesScreen).toContain('.accessibilityIdentifier("series.signedOutNote")')

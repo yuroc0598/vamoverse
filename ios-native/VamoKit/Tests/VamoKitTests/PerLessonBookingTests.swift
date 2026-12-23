@@ -5,8 +5,7 @@ import Testing
 struct PerLessonBookingTests {
     private func page(kind: String, seats: Int = 0, bookings: [[String: String]] = []) throws -> SessionPage {
         let fixture = try #require(FixtureTests.fixtures.first { $0.file == "sessions.view.parent.json" })
-        var envelope = try #require(JSONSerialization.jsonObject(with: fixture.data) as? [String: Any])
-        var data = try #require(envelope["data"] as? [String: Any])
+        var data = try #require(JSONSerialization.jsonObject(with: fixture.data) as? [String: Any])
         var session = try #require(data["session"] as? [String: Any])
         session["kind"] = kind
         session["capacity"] = kind == "private" ? 1 : 3
@@ -19,8 +18,7 @@ struct PerLessonBookingTests {
             ["id": "noah", "displayName": "Noah", "guardianUserId": "parent", "eligibility": ["eligible": true]],
             ["id": "leo", "displayName": "Leo", "guardianUserId": "parent", "eligibility": ["eligible": true]],
         ]
-        envelope["data"] = data
-        return try FixtureTests.decode(JSONSerialization.data(withJSONObject: envelope), as: SessionPage.self)
+        return try FixtureTests.decode(JSONSerialization.data(withJSONObject: data), as: SessionPage.self)
     }
 
     @Test func privateAndHittingRequireOneExplicitPlayerButGroupsKeepBoth() throws {

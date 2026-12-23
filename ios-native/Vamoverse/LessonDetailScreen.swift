@@ -7,7 +7,7 @@ struct LessonDetailScreen: View {
     @Environment(SessionStore.self) private var session
 
     var body: some View {
-        Loaded(load: { () async throws(APIError) in try await session.api.run(.lessonsPast, LessonPastInput(sessionId: sessionId, playerId: playerId)) }, reloadsOnDataChange: false) { past, _ in
+        Loaded(load: { () async throws(APIError) in try await session.api.run(.getLesson, LessonPastInput(sessionId: sessionId, playerId: playerId)) }, reloadsOnDataChange: false) { past, _ in
             LessonDetailBody(initial: past)
         }
         .navigationBarTitleDisplayMode(.inline)
@@ -249,7 +249,7 @@ private struct LessonDetailBody: View {
         busy = true
         defer { busy = false }
         if let next = await perform(session, toasts, refresh: true, { () async throws(APIError) in
-            try await session.api.run(.lessonsSetWorkedOn, LessonSetWorkedOnInput(sessionId: past.session.id, playerId: past.participant.playerId, skills: skills))
+            try await session.api.run(.setLessonSkills, LessonSetWorkedOnInput(sessionId: past.session.id, playerId: past.participant.playerId, skills: skills))
         }) { past = next }
     }
 
@@ -257,7 +257,7 @@ private struct LessonDetailBody: View {
         busy = true
         defer { busy = false }
         if let next = await perform(session, toasts, refresh: true, { () async throws(APIError) in
-            try await session.api.run(.lessonsSetLevel, LessonSetLevelInput(sessionId: past.session.id, playerId: past.participant.playerId, skill: skill, tier: tier))
+            try await session.api.run(.setLessonLevel, LessonSetLevelInput(sessionId: past.session.id, playerId: past.participant.playerId, skill: skill, tier: tier))
         }) { past = next }
     }
 
@@ -267,7 +267,7 @@ private struct LessonDetailBody: View {
         guard !Task.isCancelled else { return }
         let text = LessonDetail.clamp(draft)
         if let next = await perform(session, toasts, refresh: false, { () async throws(APIError) in
-            try await session.api.run(.lessonsSaveNote, LessonSaveNoteInput(sessionId: past.session.id, playerId: past.participant.playerId, note: text))
+            try await session.api.run(.setLessonNote, LessonSaveNoteInput(sessionId: past.session.id, playerId: past.participant.playerId, note: text))
         }) {
             let current = draft
             past = next
@@ -278,7 +278,7 @@ private struct LessonDetailBody: View {
     private func saveNow(_ text: String) async {
         guard past.mayEdit else { return }
         do {
-            let next = try await session.api.run(.lessonsSaveNote, LessonSaveNoteInput(sessionId: past.session.id, playerId: past.participant.playerId, note: text))
+            let next = try await session.api.run(.setLessonNote, LessonSaveNoteInput(sessionId: past.session.id, playerId: past.participant.playerId, note: text))
             let current = draft
             past = next
             if current == text { draft = next.note ?? "" }
@@ -290,21 +290,21 @@ private struct LessonDetailBody: View {
     }
 
     private func message() async {
-        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesStart, StartThreadInput(playerId: past.participant.playerId)) }) {
+        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.startThread, StartThreadInput(playerId: past.participant.playerId)) }) {
             navigator.open(.conversation(id: started.threadId), isProvider: true)
         }
     }
 
     private func messageGroup() async {
         guard let offeringId = past.session.offeringId else { return }
-        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesStart, StartThreadInput(offeringId: offeringId)) }) {
+        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.startThread, StartThreadInput(offeringId: offeringId)) }) {
             navigator.open(.conversation(id: started.threadId), isProvider: true)
         }
     }
 
     private func reload() async {
         if let next = await perform(session, toasts, refresh: true, { () async throws(APIError) in
-            try await session.api.run(.lessonsPast, LessonPastInput(sessionId: past.session.id, playerId: past.participant.playerId))
+            try await session.api.run(.getLesson, LessonPastInput(sessionId: past.session.id, playerId: past.participant.playerId))
         }) { past = next }
     }
 }
@@ -333,7 +333,7 @@ private struct LessonAddStudentScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .alert(alert ?? "", isPresented: Binding { alert != nil } set: { if !$0 { alert = nil } }) { Button("OK") {} }
         .task {
-            clients = (try? await session.api.run(.clientsList, ClientsListInput())) ?? []
+            clients = (try? await session.api.allPages(.listClients, ClientsListInput())) ?? []
         }
     }
 }
@@ -418,7 +418,7 @@ struct PlayerProgressSection: View {
         }
         .task(id: "\(playerId)#\(tick + retry)") {
             failed = false
-            let result = await attempt { () async throws(APIError) in try await session.api.run(.progressGet, ProgressInput(playerId: playerId)) }
+            let result = await attempt { () async throws(APIError) in try await session.api.run(.getProgress, ProgressInput(playerId: playerId)) }
             if let value = try? result.get() { progress = value } else { failed = true }
         }
     }
@@ -473,8 +473,8 @@ struct LearnerHistorySection: View {
             rows = nil
             failed = false
             let api = session.api
-            let result = await attempt { () async throws(APIError) in try await api.run(.lessonsHistory, LessonsHistoryInput(playerId: playerId)) }
-            if let value = try? result.get() { rows = value.history } else { failed = true }
+            let result: Result<[LessonHistoryRow], APIError> = await attempt { () async throws(APIError) in try await api.allPages(.listLessons, LessonsHistoryInput(playerId: playerId)) }
+            if let value = try? result.get() { rows = value } else { failed = true }
         }
     }
 }

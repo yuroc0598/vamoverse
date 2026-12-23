@@ -7,7 +7,7 @@ struct BookingPayLineTests {
 
     private func row(status: String = "confirmed", method: String? = "card", timing: String? = "after_session", payment: String = "due", price: Int = 9000, priceText: String? = "$90 · Card", endsInSeconds: Double = 3600, flag: Any? = true) throws -> MyBooking {
         let base = try #require(FixtureTests.fixtures.first { $0.file == "bookings.mine.parent.json" })
-        let rows = try JSONSerialization.jsonObject(with: JSONSerialization.data(withJSONObject: (try JSONSerialization.jsonObject(with: base.data) as? [String: Any] ?? [:])["data"] ?? [])) as? [[String: Any]] ?? []
+        let rows = (try JSONSerialization.jsonObject(with: base.data) as? [[String: Any]] ?? [])
         var first = try #require(rows.first)
         first["status"] = status
         first["payMethod"] = method ?? NSNull()
@@ -218,7 +218,7 @@ struct BookingPayLineTests {
             #expect(BookingPayLine.text(broken, now: now) == "$90 · Card", "\(bad)")
         }
         let base = try #require(FixtureTests.fixtures.first { $0.file == "bookings.mine.parent.json" })
-        var rows = try JSONSerialization.jsonObject(with: JSONSerialization.data(withJSONObject: (try JSONSerialization.jsonObject(with: base.data) as? [String: Any] ?? [:])["data"] ?? [])) as? [[String: Any]] ?? []
+        var rows = (try JSONSerialization.jsonObject(with: base.data) as? [[String: Any]] ?? [])
         #expect(rows.count >= 3)
         rows[0]["canShowPayerCardStatus"] = "yes"
         rows[1]["canShowPayerCardStatus"] = true

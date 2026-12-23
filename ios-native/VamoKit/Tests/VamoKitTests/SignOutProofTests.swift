@@ -18,9 +18,9 @@ struct SignOutProofTests {
     }
 
     @Test func theCommandNamesAreTheServersOnes() {
-        #expect(Command<AuthSignOutProofInput, SignOutProofReply>.authSignOutProof.name == "auth.signOutProof")
-        #expect(Command<SignOutWithProofInput, Ignored>.authSignOutWithProof.name == "auth.signOutWithProof")
-        #expect(Command<RegisterDeviceInput, DeviceRegistered>.devicesRegister.name == "devices.register")
+        #expect(Call.getSignOutProof.operation == .getSignOutProof)
+        #expect(Call.signOutWithProof.operation == .signOutWithProof)
+        #expect(Call.registerDevice.operation == .registerDevice)
     }
 
     @Test func theRetryRequestCarriesTheProofAndNothingElse() throws {

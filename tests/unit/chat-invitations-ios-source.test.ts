@@ -71,9 +71,9 @@ describe('iOS chat invitations (6.3): the Requests card is gone, invitations liv
 
   it('the hide command is a per-user delete that toasts and reloads, leaving answer behavior intact', () => {
     expect(inbox).toContain('func hide(_ id: String, session: SessionStore, toasts: Toasts)')
-    expect(inbox).toContain('api.run(.connectionsHideInvitation, ConnectionRequestInput(requestId: id))')
+    expect(inbox).toContain('api.run(.hideConnectionRequest, ConnectionRequestInput(requestId: id))')
     expect(inbox).toContain('toasts.success(InvitationsCopy.deleted)')
-    expect(connections).toContain('public static var connectionsHideInvitation: Self { .init("connections.hideInvitation") }')
+    expect(connections).toContain('public static var hideConnectionRequest: Self { .init(.hideConnectionRequest) }')
     expect(connections).toContain('public static let deleted = "Deleted."')
     expect(connections).toContain('public mutating func removeInvitation(_ id: String)')
     expect(chatList).toContain('case invitations')

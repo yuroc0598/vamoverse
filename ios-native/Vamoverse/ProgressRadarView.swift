@@ -125,7 +125,7 @@ struct SetLevelsScreen: View {
         busy = true
         defer { busy = false }
         if let next = await perform(session, toasts, refresh: false, { () async throws(APIError) in
-            try await session.api.run(.progressSetLevel, ProgressSetLevelInput(playerId: playerId, skill: skill, tier: tier))
+            try await session.api.run(.setProgressLevel, ProgressSetLevelInput(playerId: playerId, skill: skill, tier: tier))
         }) {
             progress = next
             changed(next)

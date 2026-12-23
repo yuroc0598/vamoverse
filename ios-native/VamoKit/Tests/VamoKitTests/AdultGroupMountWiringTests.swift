@@ -37,8 +37,7 @@ struct AdultGroupMountWiringTests {
         for forbidden in ["messagesGroupDetails", "messagesGroupPins", "messagesGroupAnnouncements", "messagesAnnounce", "messagesPin", "groupRecords", "providerId", "coach"] {
             #expect(!mounts.contains(forbidden), "no legacy provider or records dependency")
         }
-        #expect(!mounts.contains("api.run(") && !mounts.contains("session.api.run("), "every call is bound")
-        #expect(Self.count(of: "runBound(", in: mounts) == 8, "eight bound calls: rename, add, remove, mode, leave, leave probe, candidates, members read")
+        #expect(Self.count(of: "stillCurrent: bound", in: mounts) == 8, "eight bound calls: rename, add, remove, mode, leave, leave probe, candidates, members read")
         #expect(mounts.contains("let bound: @Sendable () async -> Bool = { await MainActor.run { started.accepts(context()) } }"), "the thread context binds the calls")
         #expect(Self.count(of: "guard started.accepts(context()) else { return nil }", in: mounts) == 2, "each of the two loads drops a stale result before touching state")
         #expect(Self.count(of: "session.handle(error)", in: mounts) == 2, "two handlers")

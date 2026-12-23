@@ -8,7 +8,10 @@ struct FamilyScreen: View {
     @Environment(Navigator.self) private var navigator
 
     var body: some View {
-        Loaded(load: { () async throws(APIError) in try await session.api.run(.familyList).filter(\.isJunior) }) { juniors, reload in
+        Loaded(load: { () async throws(APIError) in
+            let players: [Player] = try await session.api.allPages(.listPlayers, NoInput())
+            return players.filter(\.isJunior)
+        }) { juniors, reload in
             FamilyHub(welcome: welcome, kid: kid, startsOnAdd: welcome || navigator.resume?.backAfterAddingChild == true, juniors: juniors, reload: reload)
         }
         .id(meScope(session) ?? "")
@@ -233,7 +236,7 @@ private struct JuniorSection: View {
 
     @MainActor
     private func loadKid() async {
-        let progressResult = await attempt { () async throws(APIError) in try await session.api.run(.progressGet, ProgressInput(playerId: junior.id)) }
+        let progressResult = await attempt { () async throws(APIError) -> PlayerProgress in try await session.api.run(.getProgress, ProgressInput(playerId: junior.id)) }
         guard !Task.isCancelled else { return }
         if case .success(let fetched) = progressResult { progress = fetched }
     }
@@ -242,7 +245,7 @@ private struct JuniorSection: View {
         removing = true
         defer { removing = false }
         do throws(APIError) {
-            _ = try await session.api.run(.familyRemoveJunior, PlayerIdInput(playerId: junior.id))
+            let _: Ignored = try await session.api.run(.removeJunior, PlayerIdInput(playerId: junior.id))
             PhotoCache.shared.clear()
             session.dataChanged()
             toasts.success("\(first) removed.")
@@ -306,7 +309,7 @@ private struct AddJuniorSection: View {
         Task {
             defer { adding = false }
             let input = AddJuniorInput(name: name.trimmingCharacters(in: .whitespaces), birthYear: birthYear, guardianConsent: consent)
-            if let newJunior = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.familyAddJunior, input) }) {
+            if let newJunior: Player = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.addJunior, input) }) {
                 toasts.success("Junior added")
                 name = ""; year = ""; consent = false
                 if navigator.resume?.backAfterAddingChild == true {
@@ -389,7 +392,7 @@ struct PlayerProfileForm: View {
         }
         .onChange(of: player) { _, fresh in adopt(fresh) }
         .onDisappear(perform: flush)
-        .task { tiers = (try? await session.api.run(.profileTierOptions, TierOptionsInput(playerId: player.id)).tiers) ?? [] }
+        .task { tiers = (try? await session.api.allPages(.listLevels, TierOptionsInput(playerId: player.id)) as [TierOptions.Option]) ?? [] }
     }
 
     private var needsLevel: Bool {
@@ -427,7 +430,8 @@ struct PlayerProfileForm: View {
                 playerId: player.id, displayName: showName ? name : nil, birthDate: player.isJunior ? calendarDate(birthDate) : nil,
                 gender: gender.isEmpty ? nil : gender, ntrp: ntrp, utrSingles: utrSingles, utrDoubles: utrDoubles, wtn: wtn,
                 utrProfileId: utrProfileId.trimmingCharacters(in: .whitespaces).isEmpty ? nil : utrProfileId.trimmingCharacters(in: .whitespaces), tier: tier)
-            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.playersUpdate, input) }) != nil {
+            let update: Call<UpdatePlayerInput, Player> = .updatePlayer
+            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(update, input) }) != nil {
                 toasts.success("Profile saved")
                 await saved()
             }
@@ -494,7 +498,7 @@ struct PlayerProfileForm: View {
         var changed = false
         while let write = autosaveState?.begin(draft: currentValues(), current: live()) {
             do throws(APIError) {
-                let result = try await api.runBound(.playersPatch, write.patch, stillCurrent: stillCurrent)
+                let result: Player = try await api.run(.patchPlayer, write.patch, stillCurrent: stillCurrent)
                 if let update = autosaveState?.succeeded(write, authoritative: PlayerProfileValues(player: result), current: currentValues(), scope: live()) { apply(update) }
                 changed = true
             } catch {
@@ -509,7 +513,7 @@ struct PlayerProfileForm: View {
                     if let update { apply(update) }
                     changed = true
                 case .reconcile?:
-                    let fresh = try? await api.runBound(.familyList, NoInput(), stillCurrent: stillCurrent)
+                    let fresh: [Player]? = try? await api.allPages(.listPlayers, NoInput(), stillCurrent: stillCurrent)
                     let authoritative = fresh?.first { $0.id == playerId }.map { PlayerProfileValues(player: $0) }
                     let outcome = autosaveState?.reconciled(write, authoritative: authoritative, current: currentValues(), scope: live())
                     if let update = outcome?.update { apply(update) }

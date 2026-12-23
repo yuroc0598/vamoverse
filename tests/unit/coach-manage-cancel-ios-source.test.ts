@@ -14,7 +14,7 @@ describe('coach session cancel (build #11, mock single-cancel dialog)', () => {
 
   it('sends day cancels to the cancel-day screen instead of cancelling inline', () => {
     expect(manage).toContain('navigator.open(.cancelDay(date: day), isProvider: true)')
-    expect(manage).not.toContain('.sessionsCancelDay')
+    expect(manage).not.toContain('.cancelLessonsOnDay')
   })
 
   it('the shared dialog is Cancel (red) / Back with no reason field', () => {

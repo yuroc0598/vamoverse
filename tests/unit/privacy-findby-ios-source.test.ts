@@ -35,8 +35,8 @@ describe('privacy find-by switches', () => {
     expect(sec).toContain('hasJunior');
   });
   it('command shapes', () => {
-    expect(models).toContain('.init("me.privacy.get")');
-    expect(models).toContain('.init("me.privacy.set")');
+    expect(models).toContain('.init(.getPrivacy)');
+    expect(models).toContain('.init(.updatePrivacy)');
     expect(models).toContain('case everyone');
     expect(models).toContain('case connections');
     expect(models).toContain('case none');

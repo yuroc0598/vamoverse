@@ -1,155 +1,153 @@
 {
-  "data": {
-    "upcoming": [
-      {
-        "date": "2026-12-03",
-        "title": "Tomorrow · Thu, Dec 3",
-        "items": [
-          {
-            "id": "session:ses_4b014972195f45f68434699df1a1e66d",
-            "kind": "lesson",
-            "kindLabel": "Lesson",
-            "title": "Private lesson",
-            "startsAt": "2026-12-03T18:00:00.000Z",
-            "endsAt": "2026-12-03T19:00:00.000Z",
-            "timeText": "10:00 – 11:00 AM",
-            "place": "Fremont Tennis Center",
-            "who": "Noah Kim",
-            "dayText": null,
-            "notPaid": null,
-            "alerts": [],
-            "open": false,
-            "cancelled": false,
-            "statusLabel": null,
-            "link": {
-              "sessionId": "ses_4b014972195f45f68434699df1a1e66d",
-              "eventId": null,
-              "dayId": null,
-              "bookingId": null,
-              "registrationId": null
-            }
+  "upcoming": [
+    {
+      "date": "2026-12-03",
+      "title": "Tomorrow · Thu, Dec 3",
+      "items": [
+        {
+          "id": "session:ses_4b014972195f45f68434699df1a1e66d",
+          "kind": "lesson",
+          "kindLabel": "Lesson",
+          "title": "Private lesson",
+          "startsAt": "2026-12-03T18:00:00.000Z",
+          "endsAt": "2026-12-03T19:00:00.000Z",
+          "timeText": "10:00 – 11:00 AM",
+          "place": "Fremont Tennis Center",
+          "who": "Noah Kim",
+          "dayText": null,
+          "notPaid": null,
+          "alerts": [],
+          "open": false,
+          "cancelled": false,
+          "statusLabel": null,
+          "link": {
+            "sessionId": "ses_4b014972195f45f68434699df1a1e66d",
+            "eventId": null,
+            "dayId": null,
+            "bookingId": null,
+            "registrationId": null
           }
-        ]
-      },
-      {
-        "date": "2026-12-05",
-        "title": "Sat, Dec 5",
-        "items": [
-          {
-            "id": "session:ses_e8c9df7781ea4950a478bb59226df967",
-            "kind": "lesson",
-            "kindLabel": "Lesson",
-            "title": "Private lesson",
-            "startsAt": "2026-12-06T02:00:00.000Z",
-            "endsAt": "2026-12-06T03:00:00.000Z",
-            "timeText": "6:00 – 7:00 PM",
-            "place": "Fremont Tennis Center",
-            "who": "Mia Kim",
-            "dayText": null,
-            "notPaid": null,
-            "alerts": [],
-            "open": false,
-            "cancelled": false,
-            "statusLabel": null,
-            "link": {
-              "sessionId": "ses_e8c9df7781ea4950a478bb59226df967",
-              "eventId": null,
-              "dayId": null,
-              "bookingId": null,
-              "registrationId": null
-            }
+        }
+      ]
+    },
+    {
+      "date": "2026-12-05",
+      "title": "Sat, Dec 5",
+      "items": [
+        {
+          "id": "session:ses_e8c9df7781ea4950a478bb59226df967",
+          "kind": "lesson",
+          "kindLabel": "Lesson",
+          "title": "Private lesson",
+          "startsAt": "2026-12-06T02:00:00.000Z",
+          "endsAt": "2026-12-06T03:00:00.000Z",
+          "timeText": "6:00 – 7:00 PM",
+          "place": "Fremont Tennis Center",
+          "who": "Mia Kim",
+          "dayText": null,
+          "notPaid": null,
+          "alerts": [],
+          "open": false,
+          "cancelled": false,
+          "statusLabel": null,
+          "link": {
+            "sessionId": "ses_e8c9df7781ea4950a478bb59226df967",
+            "eventId": null,
+            "dayId": null,
+            "bookingId": null,
+            "registrationId": null
           }
-        ]
-      },
-      {
-        "date": "2026-12-06",
-        "title": "Sun, Dec 6",
-        "items": [
-          {
-            "id": "session:ses_7dcb5e24ac6541f18b5e8a592be4fa14",
-            "kind": "lesson",
-            "kindLabel": "Lesson",
-            "title": "Small group lesson",
-            "startsAt": "2026-12-06T17:00:00.000Z",
-            "endsAt": "2026-12-06T18:00:00.000Z",
-            "timeText": "9:00 – 10:00 AM",
-            "place": "Fremont Tennis Center",
-            "who": "Maya Chen, Sarah Patel",
-            "dayText": null,
-            "notPaid": null,
-            "alerts": [],
-            "open": false,
-            "cancelled": false,
-            "statusLabel": null,
-            "link": {
-              "sessionId": "ses_7dcb5e24ac6541f18b5e8a592be4fa14",
-              "eventId": null,
-              "dayId": null,
-              "bookingId": null,
-              "registrationId": null
-            }
-          },
-          {
-            "id": "session:ses_6a646c2f24bd4a2ea9ba12b728b6b51d",
-            "kind": "lesson",
-            "kindLabel": "Lesson",
-            "title": "Junior small group",
-            "startsAt": "2026-12-06T18:30:00.000Z",
-            "endsAt": "2026-12-06T19:30:00.000Z",
-            "timeText": "10:30 – 11:30 AM",
-            "place": "Fremont Tennis Center",
-            "who": "Kai Ito, Ren Ito",
-            "dayText": null,
-            "notPaid": null,
-            "alerts": [],
-            "open": false,
-            "cancelled": false,
-            "statusLabel": null,
-            "link": {
-              "sessionId": "ses_6a646c2f24bd4a2ea9ba12b728b6b51d",
-              "eventId": null,
-              "dayId": null,
-              "bookingId": null,
-              "registrationId": null
-            }
+        }
+      ]
+    },
+    {
+      "date": "2026-12-06",
+      "title": "Sun, Dec 6",
+      "items": [
+        {
+          "id": "session:ses_7dcb5e24ac6541f18b5e8a592be4fa14",
+          "kind": "lesson",
+          "kindLabel": "Lesson",
+          "title": "Small group lesson",
+          "startsAt": "2026-12-06T17:00:00.000Z",
+          "endsAt": "2026-12-06T18:00:00.000Z",
+          "timeText": "9:00 – 10:00 AM",
+          "place": "Fremont Tennis Center",
+          "who": "Maya Chen, Sarah Patel",
+          "dayText": null,
+          "notPaid": null,
+          "alerts": [],
+          "open": false,
+          "cancelled": false,
+          "statusLabel": null,
+          "link": {
+            "sessionId": "ses_7dcb5e24ac6541f18b5e8a592be4fa14",
+            "eventId": null,
+            "dayId": null,
+            "bookingId": null,
+            "registrationId": null
           }
-        ]
-      },
-      {
-        "date": "2026-12-12",
-        "title": "Sat, Dec 12",
-        "items": [
-          {
-            "id": "session:ses_33011d24dd834f63b86597ca86356924",
-            "kind": "lesson",
-            "kindLabel": "Lesson",
-            "title": "Private lesson",
-            "startsAt": "2026-12-12T21:00:00.000Z",
-            "endsAt": "2026-12-12T22:00:00.000Z",
-            "timeText": "1:00 – 2:00 PM",
-            "place": "Fremont Tennis Center",
-            "who": "Maya Chen · invited · not confirmed yet",
-            "dayText": null,
-            "notPaid": null,
-            "alerts": [],
-            "open": false,
-            "cancelled": false,
-            "statusLabel": null,
-            "link": {
-              "sessionId": "ses_33011d24dd834f63b86597ca86356924",
-              "eventId": null,
-              "dayId": null,
-              "bookingId": null,
-              "registrationId": null
-            }
+        },
+        {
+          "id": "session:ses_6a646c2f24bd4a2ea9ba12b728b6b51d",
+          "kind": "lesson",
+          "kindLabel": "Lesson",
+          "title": "Junior small group",
+          "startsAt": "2026-12-06T18:30:00.000Z",
+          "endsAt": "2026-12-06T19:30:00.000Z",
+          "timeText": "10:30 – 11:30 AM",
+          "place": "Fremont Tennis Center",
+          "who": "Kai Ito, Ren Ito",
+          "dayText": null,
+          "notPaid": null,
+          "alerts": [],
+          "open": false,
+          "cancelled": false,
+          "statusLabel": null,
+          "link": {
+            "sessionId": "ses_6a646c2f24bd4a2ea9ba12b728b6b51d",
+            "eventId": null,
+            "dayId": null,
+            "bookingId": null,
+            "registrationId": null
           }
-        ]
-      }
-    ],
-    "offerings": [],
-    "upcomingEmpty": "Nothing coming up.",
-    "offeringsEmpty": null,
-    "emptyText": null,
-    "addLabel": "Add a lesson"
-  }
+        }
+      ]
+    },
+    {
+      "date": "2026-12-12",
+      "title": "Sat, Dec 12",
+      "items": [
+        {
+          "id": "session:ses_33011d24dd834f63b86597ca86356924",
+          "kind": "lesson",
+          "kindLabel": "Lesson",
+          "title": "Private lesson",
+          "startsAt": "2026-12-12T21:00:00.000Z",
+          "endsAt": "2026-12-12T22:00:00.000Z",
+          "timeText": "1:00 – 2:00 PM",
+          "place": "Fremont Tennis Center",
+          "who": "Maya Chen · invited · not confirmed yet",
+          "dayText": null,
+          "notPaid": null,
+          "alerts": [],
+          "open": false,
+          "cancelled": false,
+          "statusLabel": null,
+          "link": {
+            "sessionId": "ses_33011d24dd834f63b86597ca86356924",
+            "eventId": null,
+            "dayId": null,
+            "bookingId": null,
+            "registrationId": null
+          }
+        }
+      ]
+    }
+  ],
+  "offerings": [],
+  "upcomingEmpty": "Nothing coming up.",
+  "offeringsEmpty": null,
+  "emptyText": null,
+  "addLabel": "Add a lesson"
 }

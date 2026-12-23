@@ -34,8 +34,8 @@ struct GroupReportFixtureTests {
             #expect(loaded.canReportGroup == nil && !GroupReport.canReport(loaded), "\(file)")
         }
         for file in ["messages.members.player.group-reportable.json", "messages.members.player.adult-group-reportable.json", "messages.members.player.adult-group-owner.json", "messages.members.coach.group-not-reportable.json", "messages.members.player.direct-not-reportable.json"] {
-            let envelope = try JSONDecoder().decode([String: JSONValue].self, from: try Self.fixture(file))
-            guard case .object(let data)? = envelope["data"], case .array(let members)? = data["members"] else { Issue.record("shape \(file)"); continue }
+            let root = try JSONDecoder().decode(JSONValue.self, from: try Self.fixture(file))
+            guard case .object(let data) = root, case .array(let members)? = data["members"] else { Issue.record("shape \(file)"); continue }
             #expect(data["canReportGroup"] != nil, "\(file) carries the caller flag at the top level")
             for member in members { if case .object(let entry) = member { #expect(entry["canReportGroup"] == nil, "\(file) roster entry") } }
         }
@@ -87,7 +87,7 @@ extension APIClientTests {
         StubProtocol.reset { _ in (503, Data("<html>unavailable</html>".utf8)) }
         let down = await submitRecorded()
         #expect(down.outcome == .unknown && StubProtocol.requests.count == 1)
-        StubProtocol.reset { _ in (200, Data(#"{"data":{"unexpected":true}}"#.utf8)) }
+        StubProtocol.reset { _ in (200, Data(#"{"unexpected":true}"#.utf8)) }
         let malformed = await submitRecorded()
         #expect(malformed.outcome == .unknown && StubProtocol.requests.count == 1)
     }

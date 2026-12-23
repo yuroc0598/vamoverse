@@ -128,11 +128,11 @@ struct ChatListTests {
 
     @Test func searchAndRequestsDecodeAndPeopleMapToTheRightStartTarget() throws {
         let search = #"{"threads":[{"id":"c1","kind":"direct","title":"Dave Kim","username":"davekim","photoUrl":null,"subtitle":null,"providerId":"pr1","mode":null,"muted":false,"past":false,"lastMessageAt":null,"lastMessage":null,"unread":0,"swipeLeft":"delete"}],"people":[{"name":"Alex Rivera","username":"alexrivera","playerId":null,"target":{"providerId":"pr1"}},{"name":"Maya Chen","username":"mayachen","playerId":"ply_1","target":{"playerId":"ply_1"}},{"name":"Other","username":"other","playerId":null,"target":{"userId":"usr_1"}}]}"#
-        let result = try FixtureTests.decode(Data(#"{"data":\#(search)}"#.utf8), as: ChatSearchResult.self)
+        let result = try FixtureTests.decode(Data(#"\#(search)"#.utf8), as: ChatSearchResult.self)
         #expect(result.threads.map(\.id) == ["c1"] && result.people.count == 3)
         #expect(result.people[0].start?.providerId == "pr1" && result.people[1].start?.playerId == "ply_1" && result.people[2].start?.userId == "usr_1")
         let requests = #"{"incoming":[{"requestId":"r1","person":{"userId":"u1","name":"Priya Shah","username":"priya","photoUrl":null,"roleLabel":"Player","city":"Fremont"},"note":"Want to hit?","sentAt":"2026-12-02T18:00:00.000Z"}],"outgoing":[{"requestId":"r2","person":{"userId":"u2","name":"Sam Okafor","username":"sam","photoUrl":null,"roleLabel":"Hitting partner","city":null},"sentAt":"2026-12-02T17:00:00.000Z"}]}"#
-        let parsed = try FixtureTests.decode(Data(#"{"data":\#(requests)}"#.utf8), as: ConnectionRequests.self)
+        let parsed = try FixtureTests.decode(Data(#"\#(requests)"#.utf8), as: ConnectionRequests.self)
         #expect(parsed.incoming.first?.note == "Want to hit?" && parsed.incoming.first?.person.roleLabel == "Player" && parsed.outgoing.first?.person.city == nil)
     }
 
@@ -217,9 +217,9 @@ struct ChatListTests {
 
     @Test func theThreadWireCarriesTheMineMarkerAndTheCappedPhotoTilesAndOlderPayloadsStillDecode() throws {
         let json = """
-        {"data":[{"id":"g1","kind":"offering","title":"Clinic","muted":true,"past":false,"lastMessage":"Hi","lastMessageMine":true,"unread":2,
+        [{"id":"g1","kind":"offering","title":"Clinic","muted":true,"past":false,"lastMessage":"Hi","lastMessageMine":true,"unread":2,
           "photoTiles":[{"photoUrl":"/api/photos/pho_00000000000000000000000000000001"},{"photoUrl":null}]},
-         {"id":"d1","kind":"direct","title":"Dave","muted":false,"past":false,"unread":0}]}
+         {"id":"d1","kind":"direct","title":"Dave","muted":false,"past":false,"unread":0}]
         """
         let threads = try FixtureTests.decode(Data(json.utf8), as: [MessageThread].self)
         #expect(threads[0].lastMessageMine && threads[0].photoTiles == [ThreadPhotoTile(photoUrl: "/api/photos/pho_00000000000000000000000000000001"), ThreadPhotoTile(photoUrl: nil)])
@@ -288,16 +288,16 @@ struct ChatListTests {
     }
 
     @Test func withPreservesSessionTimes() throws {
-        let t = try FixtureTests.decode(#"{"data":{"id":"c","kind":"offering","title":"JD","sessionStartsAt":"2026-12-01T16:30:00-08:00","sessionEndsAt":"2026-12-01T18:00:00-08:00","sessionTimezone":"America/Los_Angeles"}}"#.data(using: .utf8)!, as: MessageThread.self)
+        let t = try FixtureTests.decode(#"{"id":"c","kind":"offering","title":"JD","sessionStartsAt":"2026-12-01T16:30:00-08:00","sessionEndsAt":"2026-12-01T18:00:00-08:00","sessionTimezone":"America/Los_Angeles"}"#.data(using: .utf8)!, as: MessageThread.self)
         let copy = t.with(unread: 3)
         #expect(copy.unread == 3)
         #expect(copy.sessionStartsAt == t.sessionStartsAt && copy.sessionEndsAt == t.sessionEndsAt && copy.sessionTimezone == "America/Los_Angeles")
     }
 
     @Test func threadSessionTimesAreOptionalOldPayloadsOmitThem() throws {
-        let with = try FixtureTests.decode(#"{"data":{"id":"c","kind":"offering","title":"JD","sessionStartsAt":"2026-12-01T16:30:00-08:00","sessionEndsAt":"2026-12-01T18:00:00-08:00","sessionTimezone":"America/Los_Angeles"}}"#.data(using: .utf8)!, as: MessageThread.self)
+        let with = try FixtureTests.decode(#"{"id":"c","kind":"offering","title":"JD","sessionStartsAt":"2026-12-01T16:30:00-08:00","sessionEndsAt":"2026-12-01T18:00:00-08:00","sessionTimezone":"America/Los_Angeles"}"#.data(using: .utf8)!, as: MessageThread.self)
         #expect(with.sessionStartsAt != nil && with.sessionEndsAt != nil && with.sessionTimezone == "America/Los_Angeles")
-        let legacy = try FixtureTests.decode(#"{"data":{"id":"c","kind":"offering","title":"JD"}}"#.data(using: .utf8)!, as: MessageThread.self)
+        let legacy = try FixtureTests.decode(#"{"id":"c","kind":"offering","title":"JD"}"#.data(using: .utf8)!, as: MessageThread.self)
         #expect(legacy.sessionStartsAt == nil && legacy.sessionEndsAt == nil && legacy.sessionTimezone == nil)
     }
 

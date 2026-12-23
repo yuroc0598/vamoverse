@@ -14,15 +14,15 @@ struct BookingScreen: View {
             let scope = checkoutReadScope(session)
             let ticket = reads.order.begin(scope: scope, returnEpoch: navigator.returnEpoch(bookingId: bookingId, viewer: scope.viewer))
             let afterReturn = navigator.readsTokenless(bookingId: bookingId, viewer: scope.viewer)
-            let result = await attempt { () async throws(APIError) in
-                try await session.api.run(.bookingsGet, PaidReadback.renderInput(bookingId: bookingId, token: token, afterAcceptedReturn: afterReturn))
+            let result = await attempt { () async throws(APIError) -> BookingDetail in
+                try await session.api.run(.getBooking, PaidReadback.renderInput(bookingId: bookingId, token: token, afterAcceptedReturn: afterReturn))
             }
             let now = checkoutReadScope(session)
             let accepted = reads.order.accepts(ticket, current: now, currentEpoch: navigator.returnEpoch(bookingId: bookingId, viewer: now.viewer))
             switch BookingReadGate.settle(result, accepted: accepted) {
             case .value(let detail):
                 reloadsCompleted += 1
-                let change = (try? await session.api.run(.bookingsGetChange, BookingInput(bookingId: bookingId, token: token)))?.change ?? BookingChange()
+                let change = (try? await session.api.run(.getBooking, BookingInput(bookingId: bookingId, token: token)))?.change ?? BookingChange()
                 return BookingPayload(detail: detail, change: change)
             case .failure(let error): throw error
             case .dropped: throw APIError.superseded
@@ -288,7 +288,7 @@ private struct BookingContent: View {
             planFocus = focus
             return
         }
-        guard let page = try? await session.api.run(.sessionsView, SessionIdInput(sessionId: detail.session.id)) else { return }
+        guard let page = try? await session.api.run(.getSession, SessionIdInput(sessionId: detail.session.id)) else { return }
         planFocus = page.focus
     }
 
@@ -521,7 +521,7 @@ private struct BookingContent: View {
 
     private func usePrepaid() async {
         let captured = checkoutScope(session)
-        let outcome = await run({ () async throws(APIError) in try await session.api.run(.bookingsUsePrepaid, BookingInput(bookingId: booking.id, token: token)) })
+        let outcome = await run({ () async throws(APIError) in try await session.api.run(.usePrepaidLesson, BookingInput(bookingId: booking.id, token: token)) })
         guard captured != nil, checkoutScope(session) == captured else { return }
         if outcome == nil { await reload() } else { session.dataChanged() }
     }
@@ -564,22 +564,26 @@ private struct BookingContent: View {
     }
 
     private func markSent(_ method: PayMethod, order: OrderSummary?) async {
+        let payee = detail.howToPay?.payeeName ?? detail.session.providerName
+        let first = payee.split(separator: " ").first.map(String.init) ?? payee
+        let cents = detail.howToPay?.amountCents ?? detail.balanceDueCents ?? 0
+        if let ack = PackPay.cashAckMessage(method: method, scope: order != nil ? .order : .booking, coachFirst: first, amountCents: cents) {
+            toasts.success(ack)
+            await reload()
+            return
+        }
         if let order {
-            if let sent = await recordClaim({ () async throws(APIError) in try await session.api.run(.ordersMarkSent, OrderMarkSentInput(orderId: order.id, method: method)) }) {
+            if let sent = await recordClaim({ () async throws(APIError) in try await session.api.run(.markOrderSent, OrderMarkSentInput(orderId: order.id, method: method)) }) {
                 if let message = sent.message { toasts.success(message) }
                 else {
-                    let payee = detail.howToPay?.payeeName ?? detail.session.providerName
-                    let first = payee.split(separator: " ").first.map(String.init) ?? payee
-                    toasts.success(PackPay.doneMessage(method: method, coachFirst: first, amountCents: detail.howToPay?.amountCents ?? detail.balanceDueCents ?? 0, serverMessage: nil))
+                    toasts.success(PackPay.doneMessage(method: method, coachFirst: first, amountCents: cents, serverMessage: nil))
                 }
                 await reload()
             }
             return
         }
-        if await recordClaim({ () async throws(APIError) in try await session.api.run(.bookingsMarkSent, MarkSentInput(bookingId: booking.id, token: token, method: method)) }) != nil {
-            let payee = detail.howToPay?.payeeName ?? detail.session.providerName
-            let first = payee.split(separator: " ").first.map(String.init) ?? payee
-            toasts.success(PackPay.doneMessage(method: method, coachFirst: first, amountCents: detail.howToPay?.amountCents ?? detail.balanceDueCents ?? 0, serverMessage: nil))
+        if await recordClaim({ () async throws(APIError) in try await session.api.run(.markBookingSent, MarkSentInput(bookingId: booking.id, token: token, method: method)) }) != nil {
+            toasts.success(PackPay.doneMessage(method: method, coachFirst: first, amountCents: cents, serverMessage: nil))
             await reload()
         }
     }
@@ -592,7 +596,7 @@ private struct BookingContent: View {
         let captured = checkoutScope(session)
         let coach = detail.session.providerName
         guard let result = await run({ () async throws(APIError) in
-            try await session.api.run(.bookingsAcceptInvite, AcceptInviteInput(bookingId: booking.id, token: token, allInSeries: allInSeries, method: chosen?.method))
+            try await session.api.run(.acceptInvite, AcceptInviteInput(bookingId: booking.id, token: token, allInSeries: allInSeries, method: chosen?.method))
         }, resolveError: { PackPay.bookingRefusal($0, coach: coach) }) else { await reload(); return }
         if let url = result.checkoutUrl { checkout = HostedPage.booking(url: url, bookingId: booking.id, capturedViewer: captured, session: session) } else { await reload(); await openCoachChat() }
     }
@@ -601,7 +605,7 @@ private struct BookingContent: View {
 
     private func changeMethod() async {
         guard let method = newMethod else { return }
-        if let result = await run({ () async throws(APIError) in try await session.api.run(.bookingsChangeMethod, ChangeMethodInput(bookingId: booking.id, token: token, method: method)) }) {
+        if let result = await run({ () async throws(APIError) in try await session.api.run(.changePayMethod, ChangeMethodInput(bookingId: booking.id, token: token, method: method)) }) {
             if let message = result.message { toasts.success(message) }
             newMethod = nil
             await reload()
@@ -609,27 +613,27 @@ private struct BookingContent: View {
     }
 
     private func message(_ providerId: String) async {
-        if let started = await run({ () async throws(APIError) in try await session.api.run(.messagesStart, StartThreadInput(providerId: providerId)) }) {
+        if let started = await run({ () async throws(APIError) in try await session.api.run(.startThread, StartThreadInput(providerId: providerId)) }) {
             navigator.open(.conversation(id: started.threadId), isProvider: session.account?.isProvider ?? false)
         }
     }
 
     private func messageGroup() async {
         let input = detail.session.eventId.map { StartThreadInput(eventId: $0) } ?? StartThreadInput(sessionId: detail.session.id)
-        if let started = await run({ () async throws(APIError) in try await session.api.run(.messagesStart, input) }) {
+        if let started = await run({ () async throws(APIError) in try await session.api.run(.startThread, input) }) {
             navigator.open(.conversation(id: started.threadId), isProvider: session.account?.isProvider ?? false)
         }
     }
 
     private func decline() async {
-        if await run({ () async throws(APIError) in try await session.api.run(.bookingsDeclineInvite, BookingInput(bookingId: booking.id, token: token)) }) != nil {
+        if await run({ () async throws(APIError) in try await session.api.run(.declineInvite, BookingInput(bookingId: booking.id, token: token)) }) != nil {
             toasts.success("Declined")
             await reload()
         }
     }
 
     private func cancel(allInSeries: Bool = false) async {
-        if let result = await run({ () async throws(APIError) in try await session.api.run(.bookingsCancel, CancelBookingInput(bookingId: booking.id, token: token, allInSeries: allInSeries ? true : nil)) }) {
+        if let result = await run({ () async throws(APIError) in try await session.api.run(.cancelBooking, CancelBookingInput(bookingId: booking.id, token: token, allInSeries: allInSeries ? true : nil)) }) {
             toasts.success(result.message ?? result.summary)
             await reload()
         }
@@ -647,7 +651,7 @@ private struct BookingContent: View {
 
     private func answerMove() async {
         guard let result: UpdateAnswerResult = await perform(session, toasts, { () async throws(APIError) in
-            try await session.api.run(.bookingsMoveAnswer, MoveAnswerInput(bookingId: booking.id, token: token))
+            try await session.api.run(.answerBookingMove, MoveAnswerInput(bookingId: booking.id, token: token))
         }) else { return }
         toasts.success(result.message ?? "Thanks. See you then.")
         await reload()
@@ -656,7 +660,7 @@ private struct BookingContent: View {
     // Build 83 slice C: per-booking answer of the latest coach move/edit.
     private func acceptChange() async {
         guard let result: AcceptChangeResult = await perform(session, toasts, { () async throws(APIError) in
-            try await session.api.run(.bookingsAcceptChange, ChangeAnswerInput(bookingId: booking.id, token: token))
+            try await session.api.run(.acceptLessonChange, ChangeAnswerInput(bookingId: booking.id, token: token))
         }) else { return }
         _ = result.rev
         toasts.success(BookingChangeCopy.acceptedToast)
@@ -665,7 +669,7 @@ private struct BookingContent: View {
 
     private func declineChange() async {
         guard let result: DeclineChangeResult = await perform(session, toasts, { () async throws(APIError) in
-            try await session.api.run(.bookingsDeclineChange, ChangeAnswerInput(bookingId: booking.id, token: token))
+            try await session.api.run(.declineLessonChange, ChangeAnswerInput(bookingId: booking.id, token: token))
         }) else { return }
         justDeclined = true
         toasts.success(result.message ?? "Done.")
@@ -676,14 +680,14 @@ private struct BookingContent: View {
         showReschedule = true
         loadingTargets = true
         defer { loadingTargets = false }
-        if let result = await run({ () async throws(APIError) in try await session.api.run(.bookingsMoveTargets, BookingInput(bookingId: booking.id, token: token)) }) {
+        if let result = await run({ () async throws(APIError) in try await session.api.run(.listBookingMoveTargets, BookingInput(bookingId: booking.id, token: token)) }) {
             targets = result
         }
     }
 
     private func move() async {
         guard let target = selectedTarget else { return }
-        if await run({ () async throws(APIError) in try await session.api.run(.bookingsMove, MoveBookingInput(bookingId: booking.id, sessionId: target.sessionId, token: token)) }) != nil {
+        if await run({ () async throws(APIError) in try await session.api.run(.moveBooking, MoveBookingInput(bookingId: booking.id, sessionId: target.sessionId, token: token)) }) != nil {
             showReschedule = false
             confirmMove = false
             selectedTarget = nil
@@ -699,7 +703,7 @@ private struct BookingContent: View {
         defer { checkingPayment = false }
         await reload()
         for _ in 0..<3 {
-            let fresh = try? await session.api.run(.bookingsGet, PaidReadback.input(bookingId: booking.id))
+            let fresh: BookingDetail? = try? await session.api.run(.getBooking, PaidReadback.input(bookingId: booking.id))
             if let fresh, PaidReadback.state(fresh) != .pending { break }
             try? await Task.sleep(for: .seconds(2))
         }

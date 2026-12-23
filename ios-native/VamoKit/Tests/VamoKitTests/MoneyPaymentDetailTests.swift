@@ -77,6 +77,27 @@ struct MoneyPaymentDetailTests {
         #expect(MoneyPaymentDetail(row: try row(method: "cash"), methodLabel: label).facts[1].value == "Cash at court")
     }
 
+    @Test func rowButtonsCarryTheirOwnRequest() throws {
+        let json = """
+        {"key":"gotIt","command":"orders.markPaid","input":{"orderId":"ord_1"},"methods":null,"defaultMethod":null,"confirm":null,
+         "request":{"method":"POST","path":"/v1/orders/ord_1/mark-paid","body":{"ledgerSnapshot":"abc"}}}
+        """
+        let action = try VamoJSON.decoder().decode(MoneyLedgerAction.self, from: Data(json.utf8))
+        #expect(action.request?.method == "POST")
+        #expect(action.request?.path == "/v1/orders/ord_1/mark-paid")
+        #expect(action.request?.body == .object(["ledgerSnapshot": .string("abc")]))
+        let legacy = try VamoJSON.decoder().decode(
+            MoneyLedgerAction.self,
+            from: Data(#"{"key":"gotIt","command":"orders.markPaid","input":{"orderId":"ord_1"}}"#.utf8))
+        #expect(legacy.request == nil)
+        #expect(legacy.command == "orders.markPaid")
+        let current = try VamoJSON.decoder().decode(
+            MoneyLedgerAction.self,
+            from: Data(#"{"key":"pay","methods":["card"],"request":{"method":"POST","path":"/v1/orders/ord_1/pay-by-card","body":{}}}"#.utf8))
+        #expect(current.command == nil && current.input == nil)
+        #expect(current.request?.path == "/v1/orders/ord_1/pay-by-card")
+    }
+
     private static let appSources: URL? = {
         var directory = URL(fileURLWithPath: #filePath)
         for _ in 0..<4 { directory.deleteLastPathComponent() }
@@ -101,8 +122,10 @@ struct MoneyPaymentDetailTests {
         #expect(detail.contains("MoneyRowActionBar(row: row, reload: reload, includeMessage: true)"))
         #expect(detail.contains("MoneyPaymentDetail(row: row, methodLabel: moneyMethodLabel)"))
         #expect(detail.contains("navigator.open(AppLink.parse(path)"))
-        for key in ["orders.markPaid", "bookings.markPaid", "events.markPaid", "money.remind", "orders.markSent", "orders.payByCard", "money.refundGotIt", "bookings.refundSent"] {
+        #expect(actions.contains("runAction(request.method, request.path"))
+        for key in ["pay", "checkout", "iPaid", "gotIt", "iRefunded", "remind", "letGo", "changePaid", "markNotPaid", "notReceived"] {
             #expect(actions.contains("\"\(key)\""), "\(key)")
         }
+        #expect(!actions.contains("request.path.hasPrefix") && !actions.contains(".hasSuffix"))
     }
 }

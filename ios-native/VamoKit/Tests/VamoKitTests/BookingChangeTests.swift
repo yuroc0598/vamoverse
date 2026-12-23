@@ -7,20 +7,26 @@ struct BookingChangeTests {
         try VamoJSON.decoder().decode(type, from: Data(text.utf8))
     }
 
-    @Test func theChangeEnvelopeDecodesPendingAcceptedAndLegacyPayloads() throws {
-        let pending = try decode(BookingChangeEnvelope.self, #"{"change":{"rev":"2026-12-10T15:00:00Z","state":"pending"}}"#)
-        #expect(pending.change.isPending && !pending.change.isAccepted && pending.change.rev == "2026-12-10T15:00:00Z")
-        let accepted = try decode(BookingChangeEnvelope.self, #"{"change":{"rev":"2026-12-10T15:00:00Z","state":"accepted"}}"#)
-        #expect(accepted.change.isAccepted && !accepted.change.isPending)
-        let legacy = try decode(BookingChangeEnvelope.self, #"{"booking":{"id":"bkg_1"}}"#)
-        #expect(!legacy.change.isPending && !legacy.change.isAccepted && legacy.change.rev == nil, "payloads without the key read as none")
+    @Test func aMissingChangeReadsAsNone() throws {
+        let missing = try decode(BookingChange.self, #"{"rev":null}"#)
+        #expect(!missing.isPending && !missing.isAccepted && missing.rev == nil)
     }
 
-    @Test func theCountsEnvelopeDefaultsToZeroAndDecodesEveryBucket() throws {
-        let full = try decode(SessionChangeEnvelope.self, #"{"changeCounts":{"rev":"2026-12-10T15:00:00Z","pending":1,"accepted":1,"declined":1}}"#)
-        #expect(full.changeCounts.total == 3 && full.changeCounts.hasMove)
-        let legacy = try decode(SessionChangeEnvelope.self, #"{"id":"ses_1"}"#)
-        #expect(!legacy.changeCounts.hasMove && legacy.changeCounts.total == 0, "sessions without a move stay silent")
+    @Test func theChangeShapeDecodesPendingAndAccepted() throws {
+        let pending = try decode(BookingChange.self, #"{"rev":"2026-12-10T15:00:00Z","state":"pending"}"#)
+        #expect(pending.isPending && !pending.isAccepted && pending.rev == "2026-12-10T15:00:00Z")
+        let accepted = try decode(BookingChange.self, #"{"rev":"2026-12-10T15:00:00Z","state":"accepted"}"#)
+        #expect(accepted.isAccepted && !accepted.isPending)
+    }
+
+    @Test func missingCountsStaySilent() throws {
+        let missing = try decode(ChangeCounts.self, #"{}"#)
+        #expect(!missing.hasMove && missing.total == 0)
+    }
+
+    @Test func theCountsShapeDecodesEveryBucket() throws {
+        let full = try decode(ChangeCounts.self, #"{"rev":"2026-12-10T15:00:00Z","pending":1,"accepted":1,"declined":1}"#)
+        #expect(full.total == 3 && full.hasMove)
     }
 
     @Test func theRosterRowsJoinByBookingIdAndIgnoreTheRest() throws {
@@ -59,10 +65,10 @@ struct BookingChangeTests {
     }
 
     @Test func theNewCommandsHitTheFrozenRoutes() {
-        #expect(Command<BookingInput, BookingChangeEnvelope>.bookingsGetChange.name == "bookings.get")
-        #expect(Command<ChangeAnswerInput, AcceptChangeResult>.bookingsAcceptChange.name == "bookings.acceptChange")
-        #expect(Command<ChangeAnswerInput, DeclineChangeResult>.bookingsDeclineChange.name == "bookings.declineChange")
-        #expect(Command<SessionIdInput, SessionChangeEnvelope>.sessionsGetChange.name == "sessions.get")
-        #expect(Command<SessionIdInput, [RosterChangeRow]>.sessionsRosterChanges.name == "sessions.roster")
+        #expect(Call<BookingInput, BookingDetail>.getBooking.operation.name == "getBooking")
+        #expect(Call<ChangeAnswerInput, AcceptChangeResult>.acceptLessonChange.operation.name == "acceptLessonChange")
+        #expect(Call<ChangeAnswerInput, DeclineChangeResult>.declineLessonChange.operation.name == "declineLessonChange")
+        #expect(Call<SessionIdInput, SessionView>.getCoachSession.operation.name == "getCoachSession")
+        #expect(Call<SessionIdInput, [RosterEntry]>.getRoster.operation.name == "getRoster")
     }
 }

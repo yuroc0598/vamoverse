@@ -5,24 +5,11 @@ import Testing
 struct StudentsFixtureTests {
     private static let coachFiles = ["clients.list.coach.json", "clients.list.coach.booked.json"]
 
-    private static let fixtures: [String: Data] = {
-        let dir: URL
-        if let override = ProcessInfo.processInfo.environment["VAMO_FIXTURES_DIR"] {
-            dir = URL(fileURLWithPath: override)
-        } else {
-            dir = Bundle.module.url(forResource: "Fixtures", withExtension: nil)!
-        }
-        return Dictionary(uniqueKeysWithValues: coachFiles.map { ($0, try! Data(contentsOf: dir.appending(path: $0))) })
-    }()
-
     private func data(_ file: String) throws -> Data {
-        guard let value = Self.fixtures[file] else { throw CocoaError(.fileNoSuchFile) }
-        return value
+        try #require(FixtureTests.fixtures.first { $0.file == file }, "missing \(file)").data
     }
 
-    private struct Envelope: Decodable { let data: [Client] }
-
-    private func decode(_ data: Data) throws -> [Client] { try VamoJSON.decoder().decode(Envelope.self, from: data).data }
+    private func decode(_ data: Data) throws -> [Client] { try VamoJSON.decoder().decode([Client].self, from: data) }
 
     private static let businessNow = VamoJSON.parseDate("2026-12-01T00:00:00.000Z")!
 
@@ -83,14 +70,13 @@ struct StudentsFixtureTests {
 
     @Test func theSameRecordedRowsWithoutTheKeyStillDecodeAsAnOlderServerWould() throws {
         for file in Self.coachFiles {
-            let object = try #require(try JSONSerialization.jsonObject(with: try data(file)) as? [String: Any])
-            let rows = try #require(object["data"] as? [[String: Any]])
+            let rows = try #require(try JSONSerialization.jsonObject(with: try data(file)) as? [[String: Any]])
             let stripped = rows.map { row -> [String: Any] in
                 var copy = row
                 copy.removeValue(forKey: "nextSessionAt")
                 return copy
             }
-            let older = try JSONSerialization.data(withJSONObject: ["data": stripped])
+            let older = try JSONSerialization.data(withJSONObject: stripped)
             let decoded = try decode(older)
             #expect(decoded.count == rows.count && decoded.allSatisfy { $0.nextSession == .notSent })
             let sorted = StudentOrder.sorted(decoded, now: Self.businessNow)

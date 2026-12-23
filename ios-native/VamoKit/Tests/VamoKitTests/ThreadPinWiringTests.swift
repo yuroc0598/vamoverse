@@ -28,14 +28,12 @@ struct ThreadPinWiringTests {
     @Test func thePinCommandsAreUsedOnlyByTheChatSurfaces() {
         guard Self.appSources != nil else { return }
         var users: [String: [String]] = [:]
-        for token in ["messagesPinThread", "messagesUnpinThread", "messagesReadPinned", "messagesThreadsPinned", "messagesMoveThreadPin"] {
+        for token in ["pinThread", "unpinThread", "moveThreadPin"] {
             for (name, text) in Self.allSources() where text.contains(".\(token)") { users[token, default: []].append(name) }
         }
-        #expect(users["messagesPinThread"] == ["InboxScreens.swift"])
-        #expect(users["messagesUnpinThread"] == ["InboxScreens.swift"])
-        #expect(users["messagesReadPinned"] == ["InboxScreens.swift"])
-        #expect(users["messagesThreadsPinned"] == ["InboxScreens.swift"])
-        #expect(users["messagesMoveThreadPin"] == ["InboxScreens.swift"])
+        #expect(users["pinThread"] == ["InboxScreens.swift"])
+        #expect(users["unpinThread"] == ["InboxScreens.swift"])
+        #expect(users["moveThreadPin"] == ["InboxScreens.swift"])
     }
 
     @Test func theListHandleMenuAndDragRideTheSameMove() {

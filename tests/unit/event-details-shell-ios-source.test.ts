@@ -25,7 +25,7 @@ describe('event details shell (E1-E7, E17-E18)', () => {
   });
   it('rosters by the resolved session id and prices from options when zero', () => {
     expect(shell).toContain('let rosterSessionId = view.id.isEmpty ? sessionId : view.id')
-    expect(shell).toContain('.sessionsRoster, SessionIdInput(sessionId: rosterSessionId)')
+    expect(shell).toContain('.getRoster, SessionIdInput(sessionId: rosterSessionId)')
     const kit = readFileSync(new URL('../../ios-native/VamoKit/Sources/VamoKit/PlayerModels.swift', import.meta.url), 'utf8');
     expect(kit).toContain('public let priceFromCents: Int?')
     expect(shell).toContain('price = view.priceFromCents ?? view.priceCents')
@@ -46,14 +46,14 @@ describe('event details shell (E1-E7, E17-E18)', () => {
   it('spots copy matches the mock', () => {
     expect(shell).toContain('spots taken"');
     expect(shell).not.toContain('coachSeatsLabel');
-    expect(shell).toContain('eventsRosterSummary');
+    expect(shell).toContain('getRosterSummary');
   });
   it('invites resolve the option from the day when the view lacks one', () => {
     expect(shell).toContain('private func campScope() async')
     expect(shell).toContain('optionIdForSessionDay(eventId: eventId)')
     expect(shell).toContain('detail.options.first(where: { $0.dayIds.contains(day.id) })')
     expect(shell).toContain('guard let scope = await campScope() else')
-    expect(shell).toContain('.eventsInviteToOption,')
+    expect(shell).toContain('.inviteToEvent,')
     expect(shell).toContain('EventInviteToOptionInput(eventId: scope.eventId, optionId: scope.optionId, playerId: client.playerId)')
     expect(shell).toContain('"Invite sent to \\(EventPlayerStatus.firstName(payer))."')
     const kit = readFileSync(new URL('../../ios-native/VamoKit/Sources/VamoKit/EventDetailsCommands.swift', import.meta.url), 'utf8');
@@ -63,14 +63,14 @@ describe('event details shell (E1-E7, E17-E18)', () => {
   });
 
   it('mark-paid and remove ride the events commands', () => {
-    expect(shell).toContain('eventsMarkPaid');
-    expect(shell).toContain('eventsRemoveRegistration');
+    expect(shell).toContain('markRegistrationPaid');
+    expect(shell).toContain('removeRegistration');
   });
   it('plan and announcements render from the group thread', () => {
     expect(shell).toContain('EventPlanChips(focus:');
-    expect(shell).toContain('sessionsSetFocus');
+    expect(shell).toContain('setSessionSkills');
     expect(shell).toContain('"eventDetails.announcement"');
-    expect(shell).toContain('messagesGroupDetails');
+    expect(shell).toContain('getThreadDetails');
   });
   it('route gate is runtime capability with fail-closed 6.5 routing', () => {
     expect(nav).toContain('capabilities.enabled(.eventDetails)');

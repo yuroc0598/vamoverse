@@ -1,7 +1,5 @@
 {
-  "data": {
-    "invited": 1,
-    "texted": 1,
-    "message": "Invite sent by text."
-  }
+  "invited": 1,
+  "texted": 1,
+  "message": "Invite sent by text."
 }

@@ -14,8 +14,8 @@ describe('Camp signup sent-report (H6)', () => {
   })
 
   it('reports via orders.markSent (several) or events.markSent per registration (one)', () => {
-    expect(sheet).toContain('.ordersMarkSent, OrderMarkSentInput(orderId: order.id, method: method)')
-    expect(sheet).toContain('.eventsMarkSent, EventMarkSentInput(registrationId: registration.id, token: nil, method: method)')
+    expect(sheet).toContain('.markOrderSent, OrderMarkSentInput(orderId: order.id, method: method)')
+    expect(sheet).toContain('.markRegistrationSent, EventMarkSentInput(registrationId: registration.id, token: nil, method: method)')
   })
 
   it('uses the specified copy (Yes/Not yet, signed-up + told-Alex)', () => {

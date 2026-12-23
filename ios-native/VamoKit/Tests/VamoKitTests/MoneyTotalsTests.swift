@@ -30,10 +30,6 @@ struct MoneyTotalsTests {
         let cases: [Case]
     }
 
-    private struct Envelope: Decodable {
-        let data: Fixtures
-    }
-
     private func cases() throws -> [Case] {
         let directory: URL
         if let override = ProcessInfo.processInfo.environment["VAMO_FIXTURES_DIR"] {
@@ -41,7 +37,7 @@ struct MoneyTotalsTests {
         } else {
             directory = try #require(Bundle.module.url(forResource: "Fixtures", withExtension: nil))
         }
-        return try VamoJSON.decoder().decode(Envelope.self, from: Data(contentsOf: directory.appending(path: "money.ledger.totals.json"))).data.cases
+        return try VamoJSON.decoder().decode(Fixtures.self, from: Data(contentsOf: directory.appending(path: "money.ledger.totals.json"))).cases
     }
 
     private func apply(_ ledger: inout MoneyLedgerRead, _ step: Step) throws {

@@ -4,9 +4,9 @@ import Testing
 
 extension APIClientTests {
     private static let t0 = ChangeMobileTests.fixedDate("2027-01-15T08:00:00.000Z")
-    private static let proofJSON = #"{"data":{"proof":"pwp_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOP","expiresAt":"2027-01-15T08:10:00.000Z"}}"#
-    private static let sentJSON = #"{"data":{"phoneText":"(415) 555-0111","expiresAt":"2027-01-15T08:10:00.000Z","resendAt":"2027-01-15T08:00:30.000Z","attemptsLeft":5}}"#
-    private static let changedJSON = #"{"data":{"changed":true,"signedOutOtherDevices":2}}"#
+    private static let proofJSON = #"{"proof":"pwp_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOP","expiresAt":"2027-01-15T08:10:00.000Z"}"#
+    private static let sentJSON = #"{"phoneText":"(415) 555-0111","expiresAt":"2027-01-15T08:10:00.000Z","resendAt":"2027-01-15T08:00:30.000Z","attemptsLeft":5}"#
+    private static let changedJSON = #"{"changed":true,"signedOutOtherDevices":2}"#
     private static func refusal(_ status: Int, _ code: String, _ reason: String, _ extra: String = "") -> (Int, String) {
         (status, #"{"error":{"code":"\#(code)","message":"server words","details":{"reason":"\#(reason)"\#(extra)}}}"#)
     }
@@ -34,7 +34,7 @@ extension APIClientTests {
     private func body(_ index: Int) -> String { String(decoding: StubProtocol.requests[index].httpBody ?? Data(), as: UTF8.self) }
 
     @Test @MainActor func aCorrectCurrentPasswordGrantsTheProofAndOpensNewPasswordWithoutAnySmsCode() async throws {
-        StubProtocol.reset(Self.routeStep(["account.passwordProof": (200, Self.proofJSON)]))
+        StubProtocol.reset(Self.routeStep(["proof": (200, Self.proofJSON)]))
         let (engine, _) = stepEngine(client())
         #expect(!engine.canVerifyPassword)
         engine.currentPassword = "old-password"
@@ -42,12 +42,12 @@ extension APIClientTests {
         let event = await engine.verifyPassword()
         #expect(event == nil && engine.step == .newPassword && engine.currentPassword.isEmpty && engine.failure == nil)
         #expect(StubProtocol.requests.count == 1 && body(0).contains(#""currentPassword":"old-password""#))
-        #expect(StubProtocol.requests[0].url?.lastPathComponent == "account.passwordProof")
+        #expect(StubProtocol.requests[0].url?.lastPathComponent == "proof")
     }
 
     @Test @MainActor func aWrongPasswordStaysOnVerifyShowsTheApprovedLineAndNeverOpensNewPassword() async throws {
         let (status, json) = Self.refusal(400, "bad_request", "wrong_password", #","field":"currentPassword","attemptsLeft":4"#)
-        StubProtocol.reset(Self.routeStep(["account.passwordProof": (status, json)]))
+        StubProtocol.reset(Self.routeStep(["proof": (status, json)]))
         let (engine, _) = stepEngine(client())
         engine.currentPassword = "bad"
         _ = await engine.verifyPassword()
@@ -61,7 +61,7 @@ extension APIClientTests {
     }
 
     @Test @MainActor func theTextMeACodeFallbackSendsCodesCountsDownToTheServerResendTimeAndEnablesResendAtZero() async throws {
-        StubProtocol.reset(Self.routeStep(["account.passwordCodeSend": (200, Self.sentJSON)]))
+        StubProtocol.reset(Self.routeStep(["codes": (200, Self.sentJSON)]))
         let clock = StepClock(Self.t0)
         let (engine, _) = stepEngine(client(), clock: clock)
         #expect(engine.canSendCode && engine.resendWait == 0)
@@ -74,11 +74,11 @@ extension APIClientTests {
         let count = StubProtocol.requests.count
         _ = await engine.sendCode()
         #expect(StubProtocol.requests.count == count + 1)
-        #expect(body(0) == "{}")
+        #expect(body(0) == "")
     }
 
     @Test @MainActor func aCorrectCodeGrantsTheProofAndAWrongOrExpiredCodeKeepsTheCodePage() async throws {
-        StubProtocol.reset(Self.routeStep(["account.passwordCodeSend": (200, Self.sentJSON), "account.passwordCodeVerify": Self.refusal(400, "bad_request", "code_wrong", #","field":"code","attemptsLeft":4"#)]))
+        StubProtocol.reset(Self.routeStep(["codes": (200, Self.sentJSON), "verify": Self.refusal(400, "bad_request", "code_wrong", #","field":"code","attemptsLeft":4"#)]))
         let (engine, _) = stepEngine(client(), hasPassword: false)
         _ = await engine.sendCode()
         engine.code = "123456"
@@ -86,18 +86,18 @@ extension APIClientTests {
         _ = await engine.verifyCode()
         #expect(engine.step == .code && engine.code.isEmpty && engine.failure == .codeWrong(attemptsLeft: 4) && engine.failureLine == "That code didn’t match. Check it and try again.")
         #expect(body(1).contains(#""code":"123456""#))
-        StubProtocol.reset(Self.routeStep(["account.passwordCodeVerify": Self.refusal(400, "bad_request", "code_expired")]))
+        StubProtocol.reset(Self.routeStep(["verify": Self.refusal(400, "bad_request", "code_expired")]))
         engine.code = "654321"
         _ = await engine.verifyCode()
         #expect(engine.step == .code && engine.failureLine == "That code expired. Request a new code.")
-        StubProtocol.reset(Self.routeStep(["account.passwordCodeVerify": (200, Self.proofJSON)]))
+        StubProtocol.reset(Self.routeStep(["verify": (200, Self.proofJSON)]))
         engine.code = "111111"
         _ = await engine.verifyCode()
         #expect(engine.step == .newPassword && engine.code.isEmpty && engine.sent == nil)
     }
 
     @Test @MainActor func savingSendsTheProofAndTheNewPasswordOnlyAndCompletesOnce() async throws {
-        StubProtocol.reset(Self.routeStep(["account.passwordProof": (200, Self.proofJSON), "account.changePassword": (200, Self.changedJSON)]))
+        StubProtocol.reset(Self.routeStep(["proof": (200, Self.proofJSON), "change": (200, Self.changedJSON)]))
         let (engine, _) = stepEngine(client())
         engine.currentPassword = "old"
         _ = await engine.verifyPassword()
@@ -106,7 +106,7 @@ extension APIClientTests {
         let event = await engine.save()
         #expect(event == .completed(PasswordChanged(changed: true, signedOutOtherDevices: 2)) && engine.finished)
         let sent = body(1)
-        #expect(StubProtocol.requests[1].url?.lastPathComponent == "account.changePassword" && sent.contains(#""proof":"pwp_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOP""#) && sent.contains(#""password":"a-long-password""#) && !sent.contains("currentPassword"))
+        #expect(StubProtocol.requests[1].url?.lastPathComponent == "change" && sent.contains(#""proof":"pwp_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOP""#) && sent.contains(#""password":"a-long-password""#) && !sent.contains("currentPassword"))
         #expect(engine.currentPassword.isEmpty && engine.newPassword.isEmpty && engine.confirmPassword.isEmpty)
         let count = StubProtocol.requests.count
         let again = await engine.save()
@@ -114,8 +114,8 @@ extension APIClientTests {
     }
 
     @Test @MainActor func aWeakOrMismatchedPasswordSendsNothingAndAServerWeakRefusalKeepsTheProof() async throws {
-        let (status, json) = Self.refusal(400, "bad_request", "weak_password", #","field":"password""#)
-        StubProtocol.reset(Self.routeStep(["account.passwordProof": (200, Self.proofJSON), "account.changePassword": (status, json)]))
+        let (status, json) = Self.refusal(422, "invalid_input", "weak_password", #","field":"password""#)
+        StubProtocol.reset(Self.routeStep(["proof": (200, Self.proofJSON), "change": (status, json)]))
         let (engine, _) = stepEngine(client())
         engine.currentPassword = "old"
         _ = await engine.verifyPassword()
@@ -134,7 +134,7 @@ extension APIClientTests {
 
     @Test @MainActor func anExpiredOrUsedProofSendsTheUserBackToVerifyAndAnUncertainSaveIsNeverReplayed() async throws {
         let (status, json) = Self.refusal(403, "forbidden", "proof_expired")
-        StubProtocol.reset(Self.routeStep(["account.passwordProof": (200, Self.proofJSON), "account.changePassword": (status, json)]))
+        StubProtocol.reset(Self.routeStep(["proof": (200, Self.proofJSON), "change": (status, json)]))
         let (engine, _) = stepEngine(client())
         engine.currentPassword = "old"
         _ = await engine.verifyPassword()
@@ -142,7 +142,7 @@ extension APIClientTests {
         engine.confirmPassword = "longenough"
         _ = await engine.save()
         #expect(engine.step == .verify && engine.failure == .proofExpired && engine.failureLine == "Verify it’s you again to continue." && engine.newPassword.isEmpty)
-        StubProtocol.reset(Self.routeStep(["account.passwordProof": (200, Self.proofJSON), "account.changePassword": (500, #"{"error":{"code":"internal","message":"m"}}"#)]))
+        StubProtocol.reset(Self.routeStep(["proof": (200, Self.proofJSON), "change": (500, #"{"error":{"code":"internal","message":"m"}}"#)]))
         engine.currentPassword = "old"
         _ = await engine.verifyPassword()
         engine.newPassword = "longenough"
@@ -159,7 +159,7 @@ extension APIClientTests {
         nonisolated(unsafe) var saves = 0
         StubProtocol.reset { request in
             let name = request.url?.lastPathComponent ?? ""
-            if name == "account.changePassword" {
+            if name == "change" {
                 let n = lock.withLock { saves += 1; return saves }
                 return n == 1 ? (500, Data(#"{"error":{"code":"internal","message":"m"}}"#.utf8)) : (200, Data(Self.changedJSON.utf8))
             }
@@ -172,14 +172,14 @@ extension APIClientTests {
         engine.confirmPassword = "longenough"
         let event = await engine.save()
         #expect(event == nil && engine.step == .verify && engine.failure == .unconfirmed && !engine.finished)
-        #expect(StubProtocol.requests.map { $0.url?.lastPathComponent ?? "" } == ["account.passwordProof", "account.changePassword"], "one proof and exactly one submit")
+        #expect(StubProtocol.requests.map { $0.url?.lastPathComponent ?? "" } == ["proof", "change"], "one proof and exactly one submit")
         _ = await engine.save()
         #expect(StubProtocol.requests.count == 2 && !engine.canSave, "the proof is discarded and nothing is resent")
     }
 
     @Test @MainActor func theSetupGateIsATypedRefusalOnAllFourCommandsAndNeverOpensAnotherStep() async throws {
         let gate = Self.refusal(403, "forbidden", "setup_required")
-        StubProtocol.reset(Self.routeStep(["account.passwordProof": gate, "account.passwordCodeSend": gate]))
+        StubProtocol.reset(Self.routeStep(["proof": gate, "codes": gate]))
         let (engine, _) = stepEngine(client())
         engine.currentPassword = "old"
         _ = await engine.verifyPassword()
@@ -192,7 +192,7 @@ extension APIClientTests {
     }
 
     @Test @MainActor func aProofThatExpiredOnTheClockIsNeverSent() async throws {
-        StubProtocol.reset(Self.routeStep(["account.passwordProof": (200, Self.proofJSON), "account.changePassword": (200, Self.changedJSON)]))
+        StubProtocol.reset(Self.routeStep(["proof": (200, Self.proofJSON), "change": (200, Self.changedJSON)]))
         let clock = StepClock(Self.t0)
         let (engine, _) = stepEngine(client(), clock: clock)
         engine.currentPassword = "old"
@@ -205,7 +205,7 @@ extension APIClientTests {
     }
 
     @Test @MainActor func backFromNewPasswordDiscardsTheProofAndBackFromCodeKeepsTheCooldown() async throws {
-        StubProtocol.reset(Self.routeStep(["account.passwordProof": (200, Self.proofJSON), "account.passwordCodeSend": (200, Self.sentJSON)]))
+        StubProtocol.reset(Self.routeStep(["proof": (200, Self.proofJSON), "codes": (200, Self.sentJSON)]))
         let clock = StepClock(Self.t0)
         let (engine, _) = stepEngine(client(), clock: clock)
         _ = await engine.sendCode()
@@ -223,14 +223,14 @@ extension APIClientTests {
     }
 
     @Test @MainActor func aRateLimitCountsDownAndAnUnauthorizedAnswerIsHandedToTheCaller() async throws {
-        StubProtocol.reset(Self.routeStep(["account.passwordCodeSend": Self.refusal(429, "rate_limited", "rate_limited", #","retryAt":"2027-01-15T08:00:45.000Z""#)]))
+        StubProtocol.reset(Self.routeStep(["codes": Self.refusal(429, "rate_limited", "rate_limited", #","retryAt":"2027-01-15T08:00:45.000Z""#)]))
         let clock = StepClock(Self.t0)
         let (engine, _) = stepEngine(client(), clock: clock)
         _ = await engine.sendCode()
         #expect(engine.failureLine == "Try again later · 0:45" && engine.resendWait == 45 && !engine.canSendCode)
         clock.set(Self.t0.addingTimeInterval(45))
         #expect(engine.failureLine == nil && engine.canSendCode)
-        StubProtocol.reset(Self.routeStep(["account.passwordProof": (401, #"{"error":{"code":"unauthorized","message":"Please sign in."}}"#)]))
+        StubProtocol.reset(Self.routeStep(["proof": (401, #"{"error":{"code":"unauthorized","message":"Please sign in."}}"#)]))
         engine.currentPassword = "old"
         let event = await engine.verifyPassword()
         if case .unauthorized? = event {} else { Issue.record("a 401 must be handed to the caller") }
@@ -239,7 +239,7 @@ extension APIClientTests {
     @Test @MainActor func aViewerChangeStopsTheRequestAndScrubsEverything() async throws {
         final class Viewer: @unchecked Sendable { nonisolated(unsafe) var current = true }
         let viewer = Viewer()
-        StubProtocol.reset(Self.routeStep(["account.passwordProof": (200, Self.proofJSON)]))
+        StubProtocol.reset(Self.routeStep(["proof": (200, Self.proofJSON)]))
         let (engine, _) = stepEngine(client(), same: { viewer.current })
         engine.currentPassword = "old"
         viewer.current = false
@@ -255,9 +255,11 @@ extension APIClientTests {
         #expect(PasswordStepUp.failure(of: APIError(code: "internal", message: "m", status: 500)) == .unknown)
         #expect(PasswordStepUp.failure(of: error(400, "forbidden", "wrong_password")) == .unknown, "a reason is honoured only with its contract status and code")
         #expect(PasswordStepUp.failure(of: error(400, "bad_request", "wrong_password")) == .wrongPassword(attemptsLeft: nil))
+        #expect(PasswordStepUp.failure(of: error(422, "invalid_input", "wrong_password")) == .wrongPassword(attemptsLeft: nil))
         #expect(PasswordStepUp.failure(of: error(403, "forbidden", "proof_invalid")) == .proofInvalid && PasswordStepUp.failure(of: error(403, "forbidden", "proof_expired")) == .proofExpired)
         #expect(PasswordStepUp.failure(of: error(429, "rate_limited", "code_locked")) == .locked(retryAt: nil) && PasswordStepUp.failure(of: error(503, "unavailable", "auth_unavailable")) == .unavailable(retryAt: nil))
         #expect(PasswordStepUp.failure(of: error(400, "bad_request", "common_password")) == .commonPassword && PasswordStepUp.failure(of: error(400, "bad_request", "made_up")) == .unknown)
+        #expect(PasswordStepUp.failure(of: error(422, "invalid_input", "common_password")) == .commonPassword && PasswordStepUp.failure(of: error(422, "invalid_input", "weak_password")) == .weakPassword)
         #expect(PasswordStepUp.waitSeconds(until: nil, now: Self.t0) == 0 && PasswordStepUp.clock(75) == "1:15" && PasswordStepUp.clock(9) == "0:09")
     }
 
@@ -271,8 +273,8 @@ extension APIClientTests {
 
     @Test(.enabled(if: APIClientTests.recordedPasswordFixturesPresent)) @MainActor func theEngineHandlesTheRecordedAnswersEndToEnd() async throws {
         let table: [String: (Int, String)] = [
-            "account.passwordProof": (200, String(decoding: try #require(APIClientTests.recordedPasswordFixture("account.passwordProof.player.json")), as: UTF8.self)),
-            "account.changePassword": (200, String(decoding: try #require(APIClientTests.recordedPasswordFixture("account.changePassword.player.json")), as: UTF8.self)),
+            "proof": (200, String(decoding: try #require(APIClientTests.recordedPasswordFixture("account.passwordProof.player.json")), as: UTF8.self)),
+            "change": (200, String(decoding: try #require(APIClientTests.recordedPasswordFixture("account.changePassword.player.json")), as: UTF8.self)),
         ]
         StubProtocol.reset { request in
             let name = request.url?.lastPathComponent ?? ""
@@ -297,11 +299,11 @@ extension APIClientTests {
     @Test @MainActor func aCommonPasswordRefusalThenAViewerDriftStillCompletesTheRetry() async throws {
         final class Flow: @unchecked Sendable { nonisolated(unsafe) var saves = 0; nonisolated(unsafe) var viewing = true }
         let flow = Flow()
-        let (status, json) = Self.refusal(400, "bad_request", "common_password", #","field":"password""#)
+        let (status, json) = Self.refusal(422, "invalid_input", "common_password", #","field":"password""#)
         StubProtocol.reset { request in
             let name = request.url?.lastPathComponent ?? ""
-            if name == "account.passwordProof" { return (200, Data(Self.proofJSON.utf8)) }
-            if name == "account.changePassword" {
+            if name == "proof" { return (200, Data(Self.proofJSON.utf8)) }
+            if name == "change" {
                 flow.saves += 1
                 if flow.saves == 1 { return (status, Data(json.utf8)) }
                 return (200, Data(Self.changedJSON.utf8))

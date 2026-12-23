@@ -20,7 +20,7 @@ final class PaidSummaryStore {
         let scope = sessionScope(session)
         let ticket = read.begin(for: scope)
         do throws(APIError) {
-            let fresh = try await session.api.run(.payHowGet)
+            let fresh = try await session.api.run(.getPayMethods, NoInput())
             guard !Task.isCancelled else { return }
             read.finish(ticket, with: fresh, startedFor: scope, current: sessionScope(session))
         } catch {

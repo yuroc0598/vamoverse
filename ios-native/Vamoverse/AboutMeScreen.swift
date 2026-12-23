@@ -65,7 +65,7 @@ struct AboutMeScreen: View {
         guard AboutMe.shouldSave(draft: text, saved: saved) else { return }
         let wire = AboutMe.wire(text)
         let done: Ignored? = await perform(session, toasts, refresh: false, { () async throws(APIError) in
-            try await session.api.run(.accountAboutMe, AboutMeInput(aboutMe: wire))
+            try await session.api.run(.updateAccount, AboutMeInput(aboutMe: wire))
         })
         guard done != nil else { return }
         saved = wire

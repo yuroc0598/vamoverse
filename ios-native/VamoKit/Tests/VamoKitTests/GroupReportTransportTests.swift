@@ -3,7 +3,7 @@ import Testing
 @testable import VamoKit
 
 extension APIClientTests {
-    private static let saved = Data(#"{"data":{"reported":true,"alreadyReported":false}}"#.utf8)
+    private static let saved = Data(#"{"reported":true,"alreadyReported":false}"#.utf8)
     private actor Switch {
         private var current = true
         func isCurrent() -> Bool { current }
@@ -20,13 +20,13 @@ extension APIClientTests {
         #expect(result == GroupReportSubmission(outcome: .saved, error: nil))
         #expect(StubProtocol.requests.count == 1)
         let request = try #require(StubProtocol.requests.first)
-        #expect(request.httpMethod == "POST" && request.url?.path() == "/api/commands/messages.reportGroup")
-        #expect(request.httpBody.map { String(decoding: $0, as: UTF8.self) }.map { $0.contains(#""threadId":"thr_1""#) && $0.contains(#""reason":"other""#) } == true)
+        #expect(request.httpMethod == "POST" && request.url?.path() == "/v1/threads/thr_1/group-report")
+        #expect(request.httpBody.map { String(decoding: $0, as: UTF8.self) }.map { $0.contains(#""reason":"other""#) && !$0.contains("threadId") } == true)
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer tok_123")
     }
 
     @Test func aRepeatReportThatTheServerAlreadyHasStillSaves() async throws {
-        StubProtocol.reset { _ in (200, Data(#"{"data":{"reported":true,"alreadyReported":true}}"#.utf8)) }
+        StubProtocol.reset { _ in (200, Data(#"{"reported":true,"alreadyReported":true}"#.utf8)) }
         let result = await submit(client())
         #expect(result.outcome == .saved && StubProtocol.requests.count == 1)
     }
@@ -174,7 +174,7 @@ extension APIClientTests {
             (503, #"{"error":{"code":"unavailable","message":"Try later."}}"#, .unknown),
             (500, #"{"error":{"code":"internal","message":"Oops."}}"#, .unknown),
             (502, "<html>bad gateway</html>", .unknown),
-            (200, #"{"data":{"ok":true}}"#, .unknown),
+            (200, #"{"ok":true}"#, .unknown),
             (200, "not json", .unknown),
         ]
         for (status, body, expected) in cases {

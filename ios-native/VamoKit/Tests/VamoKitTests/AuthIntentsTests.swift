@@ -17,10 +17,10 @@ struct AuthIntentsTests {
     private let tokenJSON = #"{"completionToken":"abc.def","expiresAt":"2026-12-07T00:10:00Z"}"#
 
     @Test func theFourCommandsUseTheReviewedServerNames() {
-        #expect(Command.authSendIntentCode.name == "auth.sendIntentCode")
-        #expect(Command.authVerifyIntentCode.name == "auth.verifyIntentCode")
-        #expect(Command.authCompleteSignUp.name == "auth.completeSignUp")
-        #expect(Command.authCompleteReset.name == "auth.completeReset")
+        #expect(Call.sendCode.operation == .sendCode)
+        #expect(Call.verifyCode.operation == .verifyCode)
+        #expect(Call.completeSignUp.operation == .completeSignUp)
+        #expect(Call.completePasswordReset.operation == .completePasswordReset)
     }
 
     @Test func theInputsCarryExactlyTheReviewedFieldsAndAnExplicitIntentOnEverySendAndVerify() throws {

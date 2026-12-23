@@ -1,16 +1,14 @@
 {
-  "data": {
-    "history": [
-      {
-        "sessionId": "ses_a48cf0e4dd9242c6b21440cb30eb5673",
-        "playerId": "ply_07ddfc48645d47b08a4ea7dcb5aa3d83",
-        "title": "Little Aces",
-        "kind": "group",
-        "dateText": "Tue, Dec 8",
-        "timeText": "10:12 AM – 11:12 AM",
-        "paymentText": "",
-        "hasRecap": false
-      }
-    ]
-  }
+  "history": [
+    {
+      "sessionId": "ses_a48cf0e4dd9242c6b21440cb30eb5673",
+      "playerId": "ply_07ddfc48645d47b08a4ea7dcb5aa3d83",
+      "title": "Little Aces",
+      "kind": "group",
+      "dateText": "Tue, Dec 8",
+      "timeText": "10:12 AM – 11:12 AM",
+      "paymentText": "",
+      "hasRecap": false
+    }
+  ]
 }

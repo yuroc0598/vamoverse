@@ -83,7 +83,7 @@ private struct CalendarGapContent: View {
     private func read() async {
         guard let token = machine.beginRead(current: live()) else { return }
         do throws(APIError) {
-            let result = try await session.api.run(.availabilityDays, AvailabilityInput(from: date, to: date, role: nil))
+            let result = try await session.api.run(.listAvailability, AvailabilityInput(from: date, to: date, role: nil))
             machine.applyRead(result, token: token, current: live())
         } catch {
             let effect = machine.readFailed(token: token, current: live())
@@ -105,7 +105,7 @@ private struct CalendarGapContent: View {
         }
         let result: Result<AvailabilityGapResult, APIError>
         do throws(APIError) {
-            result = .success(try await session.api.run(.availabilitySetGap, AvailabilitySetGapInput(gapMinutes: dispatch.gapMinutes, revision: dispatch.revision, range: AvailabilityRange(from: date, to: date))))
+            result = .success(try await session.api.run(.setLessonGap, AvailabilitySetGapInput(gapMinutes: dispatch.gapMinutes, revision: dispatch.revision, range: AvailabilityRange(from: date, to: date))))
         } catch {
             result = .failure(error)
         }

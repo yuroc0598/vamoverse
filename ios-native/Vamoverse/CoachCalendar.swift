@@ -326,13 +326,13 @@ struct AvailableSessionSheet: View {
 
     private func load() async {
         guard let sid = item.link.sessionId else { return }
-        if let got = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.sessionsGet, SessionIdInput(sessionId: sid)) }) {
+        if let got: SessionView = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.getCoachSession, SessionIdInput(sessionId: sid)) }) {
             view = got
             start = got.startsAt
             end = got.endsAt
             repeatWeekly = got.oneTime != true
         }
-        if let list = await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.courtsList) }) {
+        if let list: [Court] = await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.allPages(.listCourts, NoInput()) }) {
             courts = list
         }
     }
@@ -347,7 +347,7 @@ struct AvailableSessionSheet: View {
                                        note: v.note, courtStatus: v.courtStatus ?? "unknown", courtConfirmation: v.courtConfirmation)
         input.courtId = courtId.isEmpty ? nil : courtId
         input.repeatChoice = repeatWeekly ? "every_week" : "once"
-        guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.sessionsUpdate, input) }) != nil else { return }
+        guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.updateSession, input) }) != nil else { return }
         session.dataChanged()
         editing = false
         done()
@@ -355,14 +355,14 @@ struct AvailableSessionSheet: View {
 
     private func remove() async {
         guard let sid = item.link.sessionId else { return }
-        guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.sessionsCancel, CancelSessionInput(sessionId: sid, reason: nil)) }) != nil else { return }
+        guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.cancelSession, CancelSessionInput(sessionId: sid, reason: nil)) }) != nil else { return }
         session.dataChanged()
         done()
     }
 
     private func removeSeries() async {
         guard let sid = item.link.sessionId else { return }
-        guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.sessionsRemoveSeries, RemoveSeriesInput(sessionId: sid)) }) != nil else { return }
+        guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.removeSessionSeries, RemoveSeriesInput(sessionId: sid)) }) != nil else { return }
         session.dataChanged()
         done()
     }
@@ -626,7 +626,7 @@ struct CalendarWeekScreen: View {
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
-            try await session.api.run(.calendarDays, DateRangeInput(from: week, to: CalendarDates.add(6, to: week)))
+            try await session.api.run(.getCoachDays, DateRangeInput(from: week, to: CalendarDates.add(6, to: week)))
         }) { data, reload in
             EPScreen(controls: {
                 HStack {

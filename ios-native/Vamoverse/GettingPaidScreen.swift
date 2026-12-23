@@ -18,7 +18,7 @@ struct GettingPaidList: View {
     @Environment(SessionStore.self) private var session
 
     var body: some View {
-        Loaded(load: { () async throws(APIError) in try await session.api.run(.providerSettings) }) { settings, reload in
+        Loaded(load: { () async throws(APIError) in try await session.api.run(.getCoachSettings, NoInput()) }) { settings, reload in
             GettingPaidForm(payHow: settings.payHow, chargesEnabled: settings.chargesEnabled) {
                 Section {
                     NavigationLink(value: AppLink.payouts(returned: false)) { Label(Features.proPlan ? "Card payments & plan" : "Card payments", systemImage: "creditcard") }
@@ -98,7 +98,7 @@ private struct GettingPaidForm<Extra: View>: View {
         saving = true
         defer { saving = false }
         let input = PayHowUpdateInput(venmoHandle: trimmed(venmoHandle), zelleContact: trimmed(zelleContact))
-        if let updated = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.payHowUpdate, input) }) {
+        if let updated = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.updatePayMethods, input) }) {
             payHow = updated
             venmoHandle = updated.venmoHandle.map { "@\($0)" } ?? ""
             zelleContact = updated.zelleContact ?? ""
@@ -114,14 +114,14 @@ private struct GettingPaidForm<Extra: View>: View {
             return
         }
         let input = UploadQrInput(kind: kind, contentType: "image/jpeg", data: base64)
-        if let updated = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.payHowUploadQr, input) }) {
+        if let updated = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.setPayQr, input) }) {
             payHow = updated
             toasts.success(Labels.shared.payHow("qrSaved"))
         }
     }
 
     private func remove(_ kind: String) async {
-        if let updated = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.payHowRemoveQr, QrKindInput(kind: kind)) }) {
+        if let updated = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.removePayQr, QrKindInput(kind: kind)) }) {
             payHow = updated
         }
     }

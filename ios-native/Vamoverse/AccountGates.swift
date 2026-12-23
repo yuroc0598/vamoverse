@@ -85,7 +85,7 @@ struct LevelGateScreen: View {
     var body: some View {
         NavigationStack {
             Loaded(load: { () async throws(APIError) in
-                try await session.api.run(.profileTierOptions, TierOptionsInput(playerId: account.playerId)).tiers
+                try await session.api.run(.listLevels, TierOptionsInput(playerId: account.playerId)).tiers
             }) { tiers, _ in
                 Form {
                     Section {
@@ -120,7 +120,7 @@ struct LevelGateScreen: View {
         saving = true
         defer { saving = false }
         let input = SetLevelInput(playsTennis: playsTennis, level: playsTennis ? draft.input : nil)
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.accountSetLevel, input) }) != nil {
+        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.setMyLevel, input) }) != nil {
             await session.reload()
         }
     }

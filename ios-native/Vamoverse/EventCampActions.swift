@@ -64,8 +64,8 @@ struct EventAnnounceSheet: View {
         guard !busy else { return }
         busy = true
         defer { busy = false }
-        do {
-            _ = try await session.api.run(.messagesAnnounce, AnnounceInput(threadId: threadId, body: body))
+        do throws(APIError) {
+            _ = try await session.api.run(.announce, AnnounceInput(threadId: threadId, body: body))
             session.dataChanged()
             toasts.success(GroupAnnounceCopy.success)
             onPosted()

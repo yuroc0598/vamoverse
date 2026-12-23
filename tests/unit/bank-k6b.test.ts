@@ -6,7 +6,7 @@ const inbox = readFileSync(new URL('../../ios-native/Vamoverse/InboxScreens.swif
 describe('cancel names the booking player (invitee kid), fetched at tap time', () => {
   it('cancel pill fetches the booking before confirming', () => {
     expect(inbox).toContain('Button { Task { await prepareCancel(bookingId: bookingId) } }')
-    expect(inbox).toContain('let detail = try? await session.api.run(.bookingsGet, BookingInput(bookingId: bookingId))')
+    expect(inbox).toContain('let detail: BookingDetail? = try? await session.api.run(.getBooking, BookingInput(bookingId: bookingId))')
   })
 
   it('confirm copy prefers the booking player first name', () => {

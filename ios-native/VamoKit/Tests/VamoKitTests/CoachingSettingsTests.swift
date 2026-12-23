@@ -69,8 +69,8 @@ struct CoachingSettingsTests {
     }
 
     @Test func theReorderCommandSendsEveryIdOnce() {
-        let command: Command<CourtsReorderInput, [Court]> = .courtsReorder
-        #expect(command.name == "courts.reorder")
+        let command: Call<CourtsReorderInput, [Court]> = .orderCourts
+        #expect(command.operation.name == "orderCourts")
         #expect(CourtsReorderInput(courtIds: ["c1", "c2"]) == CourtsReorderInput(courtIds: ["c1", "c2"]))
     }
 

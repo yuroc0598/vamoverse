@@ -1,6 +1,4 @@
 {
-  "data": {
-    "filename": "vamoverse-2026-11.csv",
-    "csv": "Date,Type,Description,Payer,Purpose,Price,Processing fee,Platform fee,Net,Payment ID\r\n"
-  }
+  "filename": "vamoverse-2026-11.csv",
+  "csv": "Date,Type,Description,Payer,Purpose,Price,Processing fee,Platform fee,Net,Payment ID\r\n"
 }

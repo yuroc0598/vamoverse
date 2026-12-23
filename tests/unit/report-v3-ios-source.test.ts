@@ -80,7 +80,7 @@ describe('report v3 settled states', () => {
 
 describe('report sent toast fires only on success', () => {
   it('toasts after the awaited messagesReport result, errors otherwise', () => {
-    const send = inbox.indexOf('session.api.run(.messagesReport');
+    const send = inbox.indexOf('session.api.run(.reportThread');
     const toast = inbox.indexOf('toasts.success(DirectActionCopy.done(dispatch.action))');
     expect(send).toBeGreaterThan(-1)
     expect(toast).toBeGreaterThan(send)

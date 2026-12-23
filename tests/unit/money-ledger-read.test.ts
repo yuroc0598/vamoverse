@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { beginMoneyLedgerRead, finishMoneyLedgerRead, initialMoneyLedgerRead, moneyLedgerStatus, type MoneyLedgerRead } from '@/lib/money-ledger-read'
-import envelope from '../../ios-native/VamoKit/Tests/VamoKitTests/Fixtures/money.ledger.read-states.json'
-
-const fixtures = envelope.data
+import fixtures from '../../ios-native/VamoKit/Tests/VamoKitTests/Fixtures/money.ledger.read-states.json'
 
 const begin = (state: MoneyLedgerRead, before: string | null = null) => beginMoneyLedgerRead(state, before)!
 const first = (page: unknown) => {

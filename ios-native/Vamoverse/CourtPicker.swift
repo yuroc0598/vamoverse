@@ -401,7 +401,7 @@ struct FindCourtSheet: View {
         Task { @MainActor in
             defer { saving = false }
             let input = CourtInput(name: picked.name, address: picked.address.isEmpty ? nil : picked.address, notes: nil, bookingUrl: nil, bookingNote: nil, latitude: picked.latitude, longitude: picked.longitude, placeId: picked.placeId)
-            if let saved: Court = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.courtsSave, input) }) {
+            if let saved: Court = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.addCourt, input) }) {
                 toasts.success("Added to your home courts.")
                 useSaved(CourtOption(saved))
                 dismiss()

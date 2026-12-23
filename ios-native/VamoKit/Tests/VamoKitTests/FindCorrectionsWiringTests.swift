@@ -141,7 +141,7 @@ struct FindCorrectionsWiringTests {
     @Test(.enabled(if: FindCorrectionsWiringTests.present)) func everyReadIsFencedBeforeItsTicketBeginsAndBeforeItDispatchesSoAStaleTaskCannotSubmitAnOldQueryOrChild() {
         let find = Self.app("FindScreen.swift")
         let guardText = "FindBoundary.mayDispatch(ticket: scope, current: readScope, signedIn: signedIn)"
-        let reads: [(String, String, String)] = [("private func fetchSessions(", "sessionsLoad.begin(scope: scope)", "session.api.run(.findSearch"), ("private func fetchPlayers(", "playersLoad.begin(scope: scope)", "session.api.run(.playersSearch"),
+        let reads: [(String, String, String)] = [("private func fetchSessions(", "sessionsLoad.begin(scope: scope)", "session.api.run(.search"), ("private func fetchPlayers(", "playersLoad.begin(scope: scope)", "session.api.run(.playersSearch"),
                                                  ("private func loadFamily(", "family.begin(scope: scope)", "session.api.run(.familyList")]
         for (function, begin, run) in reads {
             let body = find.components(separatedBy: function).last?.components(separatedBy: "\n    private func").first ?? ""

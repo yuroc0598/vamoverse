@@ -11,7 +11,7 @@ struct MoneyMessageRowTests {
     }
 
     @Test func theCommandAndTheOptInAreTheServerOnes() throws {
-        #expect(Command<MoneyMessageRowInput, ThreadStarted>.moneyMessageRow.name == "money.messageRow")
+        #expect(Call<MoneyMessageRowInput, ThreadStarted>.messageAboutMoney.operation.name == "messageAboutMoney")
         let body = try JSONEncoder().encode(MoneyMessageRowInput(messageRef: "abc.def"))
         #expect(String(decoding: body, as: UTF8.self) == #"{"messageRef":"abc.def"}"#)
         let plain = try JSONSerialization.jsonObject(with: JSONEncoder().encode(MoneyLedgerInput(timezone: "America/Los_Angeles"))) as? [String: Any]
@@ -52,10 +52,10 @@ struct MoneyMessageRowTests {
         let bar = Self.source("Components.swift")
         #expect(actions.contains("guard includeMessage, let ref = row.messageRef, !ref.isEmpty else { return nil }"))
         #expect(actions.contains("label: \"Message \\(row.person)\""))
-        #expect(actions.contains("session.api.run(.moneyMessageRow, MoneyMessageRowInput(messageRef: ref))"))
+        #expect(actions.contains("session.api.run(.messageAboutMoney, MoneyMessageRowInput(messageRef: ref))"))
         #expect(actions.contains("navigator.open(.conversation(id: started.threadId)"))
         #expect(actions.contains("if error.reason == \"message_ref_expired\" { Task { await reload() } }"))
-        #expect(actions.components(separatedBy: ".moneyMessageRow").count - 1 == 1)
+        #expect(actions.components(separatedBy: ".messageAboutMoney").count - 1 == 1)
         #expect(detail.contains("MoneyRowActionBar(row: row, reload: reload, includeMessage: true)"))
         #expect(row.contains("MoneyRowActionBar(row: row, reload: reload)") && !row.contains("includeMessage"))
         #expect(screen.contains("MoneyLedgerInput(timezone: timezone, before: before, messageRefs: true)"))

@@ -113,7 +113,7 @@ struct TodoThreadScreen: View {
 
     private func load() async {
         while let ticket = gate.begin(current: scope) {
-            let fetched = try? await session.api.run(.todoThread)
+            let fetched = try? await session.api.run(.getTodoThread, NoInput())
             if !gate.finish(ticket, result: fetched, current: scope) { break }
             if fetched == nil { break }
         }
@@ -253,10 +253,10 @@ struct TodoThreadActionLine: View {
     }
 
     private func run(_ action: TodoList.Action) async {
-        guard !busy, case .run(let name, let input) = TodoActionPlan.plan(action, confirmed: true) else { return }
+        guard !busy, case .run(let request) = TodoActionPlan.plan(action, confirmed: true) else { return }
         busy = true
         defer { busy = false }
-        if let output = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(Command<JSONValue, JSONValue>(name), input) }) {
+        if let output = await perform(session, toasts, { () async throws(APIError) in try await session.api.runAction(request.method, request.path, request.body, as: JSONValue.self) }) {
             confirming = nil
             if case .object(let fields) = output, case .string(let message)? = fields["message"], !message.isEmpty { toasts.success(message) }
             await reload()

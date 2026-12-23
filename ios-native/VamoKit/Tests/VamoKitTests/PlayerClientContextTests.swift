@@ -37,7 +37,7 @@ struct PlayerClientContextTests {
     }
 
     @Test func theInputAndCommandUseTheContractNames() throws {
-        #expect(Command<PlayerClientContextInput, PlayerClientContext>.playersClientContext.name == "players.clientContext")
+        #expect(Call<PlayerClientContextInput, PlayerClientContext>.getClientContext.operation.name == "getClientContext")
         let keys = Set((try JSONSerialization.jsonObject(with: JSONEncoder().encode(PlayerClientContextInput(userId: "usr_1"))) as? [String: Any] ?? [:]).keys)
         #expect(keys == ["userId"])
         #expect(PlayerClientContextRules.inviteLabel == "Invite" && PlayerClientContextRules.messageLabel == "Message")
@@ -74,7 +74,7 @@ struct PlayerClientContextTests {
 
     @Test(.enabled(if: !PlayerClientContextTests.source("PrepaidRowsView.swift").isEmpty)) func theProfileMountsTheCoachActionsInFrame57OrderAndFailsClosed() {
         let host = Self.source("CoachProfileContext.swift")
-        for token in ["guard PlayerClientContextRules.mayRead(isProvider: account.isProvider, signedIn: session.account != nil) else { store.clear(); return }", "try await api.run(.playersClientContext, PlayerClientContextInput(userId: userId))",
+        for token in ["guard PlayerClientContextRules.mayRead(isProvider: account.isProvider, signedIn: session.account != nil) else { store.clear(); return }", "try await api.run(.getClientContext, PlayerClientContextInput(userId: userId))",
                       "if let client = store.current(for: userId)?.client {", "Button { Task { await openInvite() } }", "private func openInvite() async {", "if store.settings != nil { store.inviting = true }", "if let settings = store.settings {\n                    InviteSheet(playerId: client.playerId, settings: settings, finished: { store.tick += 1 })", "InviteSheet(playerId: client.playerId, settings: settings, finished: { store.tick += 1 })", "try await session.api.run(.messagesStart, StartThreadInput(playerId: playerId))",
                       ".onChange(of: scenePhase) { _, phase in if phase == .active { store.tick += 1 } }", ".onChange(of: userId) { _, _ in store.clear() }", "} catch {\n            if Task.isCancelled { return }\n            store.clear()\n        }", "PrepaidRowsView(prepaid: prepaid, showUseBy: false)"] {
             #expect(host.contains(token), "\(token)")

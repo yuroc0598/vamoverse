@@ -114,7 +114,7 @@ struct CertificationsSection: View {
             let proof = draft.proofUrl.trimmingCharacters(in: .whitespaces)
             let input = CertificationInput(id: draft.id, name: draft.name, level: level.isEmpty ? nil : level, yearEarned: year,
                                            expiresOn: draft.hasExpiry ? calendarDate(draft.expiresOn) : nil, proofUrl: proof.isEmpty ? nil : proof)
-            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.certificationsSave, input) }) != nil {
+            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(draft.id == nil ? .addCertification : .changeCertification, input) }) != nil {
                 toasts.success("Certification saved")
                 draft = Draft()
                 adding = false
@@ -126,7 +126,7 @@ struct CertificationsSection: View {
     private func remove(_ c: Certification) async {
         saving = true
         defer { saving = false }
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.certificationsDelete, CertificationIdInput(id: c.id)) }) != nil {
+        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.removeCertification, CertificationIdInput(id: c.id)) }) != nil {
             if draft.id == c.id { draft = Draft() }
             await reload()
         }

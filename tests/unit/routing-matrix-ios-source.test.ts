@@ -16,12 +16,12 @@ describe('Update-action routing matrix (#13)', () => {
   it('answers lesson invites inline: derived Accept plus null-path Decline', () => {
     expect(inbox).toContain('case (ChatRowCopy.inviteKind, true): return true')
     expect(inbox).toContain('kind == ChatRowCopy.inviteKind && bookingId != nil && second?.path == nil')
-    expect(inbox).toContain('try await session.api.run(.bookingsAcceptInvite, AcceptInviteInput(bookingId: bookingId, token: nil, allInSeries: false))')
+    expect(inbox).toContain('try await session.api.run(.acceptInvite, AcceptInviteInput(bookingId: bookingId, token: nil, allInSeries: false))')
     expect(inbox).toContain('checkoutPage = HostedPage(url: url)')
     expect(inbox).toContain('if error.reason == "method_required"')
     expect(inbox).toContain('navigator.open(.booking(id: bookingId, token: nil)')
     expect(inbox).toContain('.confirmationDialog("Decline this invite?", isPresented: $declining')
-    expect(inbox).toContain('try await session.api.run(.bookingsDeclineInvite, BookingInput(bookingId: bookingId))')
+    expect(inbox).toContain('try await session.api.run(.declineInvite, BookingInput(bookingId: bookingId))')
     expect(inbox).toContain('toasts.success("You declined.")')
   })
 

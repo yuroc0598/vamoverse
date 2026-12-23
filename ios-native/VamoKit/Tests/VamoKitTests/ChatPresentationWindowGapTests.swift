@@ -6,8 +6,7 @@ import Testing
 struct ChatPresentationWindowGapTests {
     private func conversation(_ file: String, extra: [[String: Any]] = []) throws -> Conversation {
         let fixture = try #require(FixtureTests.fixtures.first { $0.file == file }, "missing \(file)")
-        let envelope = try #require(try JSONSerialization.jsonObject(with: fixture.data) as? [String: Any])
-        var data = try #require(envelope["data"] as? [String: Any])
+        var data = try #require(try JSONSerialization.jsonObject(with: fixture.data) as? [String: Any])
         var messages = try #require(data["messages"] as? [[String: Any]])
         messages.append(contentsOf: extra)
         data["messages"] = messages

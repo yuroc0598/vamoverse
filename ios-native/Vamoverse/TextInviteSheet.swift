@@ -46,7 +46,7 @@ struct TextInviteSheet: View {
         phoneError = nil
         defer { sending = false }
         do throws(APIError) {
-            let sent = try await session.api.run(.invitesText, TextInvitesInput(people: [.init(phone: phone.trimmingCharacters(in: .whitespaces))]))
+            let sent = try await session.api.run(.textInvites, TextInvitesInput(people: [.init(phone: phone.trimmingCharacters(in: .whitespaces))]))
             session.dataChanged()
             toasts.success(sent.message)
             dismiss()

@@ -65,8 +65,8 @@ describe('Native Profile index and one-field leaves (r6)', () => {
     expect(editor).toContain('text: draft(.email)')
     for (const field of ['name', 'username', 'city', 'email']) expect(editor).toContain(`onEnd: { commit(.${field}) }`)
     expect(profile.match(/@State private var drafts/g)).toHaveLength(1)
-    expect(profile.match(/session\.api\.run\(\.accountPatch/g)).toHaveLength(1)
-    expect(profile.match(/session\.api\.run\(\.accountGet\)/g)).toHaveLength(1)
+    expect(profile.match(/session\.api\.run\(\.updateAccount/g)).toHaveLength(1)
+    expect(profile.match(/session\.api\.run\(\.getAccount,/g)).toHaveLength(1)
     expect(profile).not.toMatch(/struct ProfileField\w*: View/)
   })
 

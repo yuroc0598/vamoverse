@@ -1,9 +1,7 @@
 {
-  "data": {
-    "phone": "+14155550103",
-    "phoneText": "(415) 555-0103",
-    "expiresAt": "2026-12-02T21:40:30.179Z",
-    "resendAt": "2026-12-02T21:31:00.179Z",
-    "attemptsLeft": 5
-  }
+  "phone": "+14155550103",
+  "phoneText": "(415) 555-0103",
+  "expiresAt": "2026-12-02T21:40:30.179Z",
+  "resendAt": "2026-12-02T21:31:00.179Z",
+  "attemptsLeft": 5
 }

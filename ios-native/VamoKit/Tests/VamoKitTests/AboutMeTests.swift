@@ -10,7 +10,7 @@ struct AboutMeTests {
         #expect(AboutMe.wire("  Hello\r\nthere \n") == "Hello\nthere")
         let sent = try JSONSerialization.jsonObject(with: JSONEncoder().encode(AboutMeInput(aboutMe: "Hi"))) as? [String: Any]
         #expect(sent?["aboutMe"] as? String == "Hi" && sent?.count == 1)
-        #expect(Command<AboutMeInput, Ignored>.accountAboutMe.name == "account.update")
+        #expect(Call<AboutMeInput, Ignored>.updateAccount.operation.name == "updateAccount")
     }
 
     @Test func theLimitCountsUnicodeCharactersSoAnEmojiIsOne() {
@@ -55,7 +55,7 @@ struct AboutMeTests {
         #expect(!profile.contains("profile.addChild") && !profile.contains("family#add") && !profile.contains("\"Add a child\""), "the duplicate Profile Add a child link is removed")
         #expect(profile.contains(".navigationDestination(isPresented: $aboutShown) { AboutMeScreen(initial: details.aboutMe, reload: reload) }") && profile.contains(".accessibilityIdentifier(\"profile.row.aboutMe\")"))
         let screen = Self.source("AboutMeScreen.swift")
-        for token in ["try await session.api.run(.accountAboutMe, AboutMeInput(aboutMe: wire))", "await reload()", ".task(id: draft) {", "AboutMe.counter(draft)", "AboutMe.caption", "let clamped = AboutMe.clamp(text)"] {
+        for token in ["try await session.api.run(.updateAccount, AboutMeInput(aboutMe: wire))", "await reload()", ".task(id: draft) {", "AboutMe.counter(draft)", "AboutMe.caption", "let clamped = AboutMe.clamp(text)"] {
             #expect(screen.contains(token), "\(token)")
         }
         #expect(Self.source("ProviderScreen.swift").contains("AboutMe.shown(provider.aboutMe)") && Self.source("PlayerProfileScreen.swift").contains("AboutMe.shown(profile.aboutMe)"))

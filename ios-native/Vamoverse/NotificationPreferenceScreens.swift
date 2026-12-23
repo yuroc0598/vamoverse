@@ -12,7 +12,7 @@ final class NotificationPreferencesStore {
         let signIn = session.signInGeneration
         let seen = version
         do throws(APIError) {
-            let loaded = try await session.api.run(.notificationsPreferences, NoInput())
+            let loaded: NotificationPreferences = try await session.api.run(.getNotificationPreferences, NoInput())
             guard signIn == session.signInGeneration, seen == version else { return }
             if pending == 0 { preferences = loaded }
             loadFailed = false
@@ -31,7 +31,7 @@ final class NotificationPreferencesStore {
         Task { @MainActor in
             var saved: NotificationPreferences?
             var failure: APIError?
-            do throws(APIError) { saved = try await session.api.run(.notificationsSetPreferences, patch) } catch { failure = error }
+            do throws(APIError) { let done: NotificationPreferences = try await session.api.run(.updateNotificationPreferences, patch); saved = done } catch { failure = error }
             pending -= 1
             guard signIn == session.signInGeneration else { return }
             if let saved {

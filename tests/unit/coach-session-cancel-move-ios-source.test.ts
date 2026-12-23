@@ -25,7 +25,7 @@ describe('coach session cancel + move (build #11, mock details order)', () => {
 
   it('sends day cancels to the cancel-day screen instead of cancelling inline', () => {
     expect(manage).toContain('navigator.open(.cancelDay(date: day), isProvider: true)')
-    expect(manage).not.toContain('.sessionsCancelDay')
+    expect(manage).not.toContain('.cancelLessonsOnDay')
   })
 
   it('the shared dialog is Cancel (red) / Back with no reason field', () => {
@@ -43,8 +43,8 @@ describe('coach session cancel + move (build #11, mock details order)', () => {
       'addingTimeInterval(86400)',
       'SessionMoveClash.isClash(reason: error.reason)',
       'Button(SessionMoveClash.moveAnyway)',
-      'api.run(.sessionsMove, input)',
-      'api.run(.offeringsMoveDates, input)',
+      'api.run(.moveSession, input)',
+      'api.run(.moveOffering, input)',
       '"Moved."',
       'families are told',
       'people are told',

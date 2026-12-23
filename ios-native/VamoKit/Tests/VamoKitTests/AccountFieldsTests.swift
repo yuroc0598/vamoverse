@@ -53,8 +53,8 @@ struct AccountFieldsTests {
     }
 
     @Test func accountUpdateInputIsUntouchedAndBothCommandsAreStillAccountUpdate() throws {
-        #expect(Command<AccountPatchInput, Ignored>.accountPatch.name == "account.update")
-        #expect(Command<AccountUpdateInput, Ignored>.accountUpdate.name == "account.update")
+        #expect(Call<AccountPatchInput, Ignored>.updateAccount.operation.name == "updateAccount")
+        #expect(Call<AccountUpdateInput, Ignored>.updateAccount.operation.name == "updateAccount")
         let data = try JSONEncoder().encode(AccountUpdateInput(displayName: "Dave", notifyEmail: true, notifySms: false, notifyPush: true))
         #expect(try #require(try JSONSerialization.jsonObject(with: data) as? NSDictionary) == ["displayName": "Dave", "notifyEmail": true, "notifySms": false, "notifyPush": true] as NSDictionary)
     }

@@ -1,53 +1,51 @@
 {
-  "data": {
-    "userId": "usr_8fc7c3bced154e35823abd9a40fc757e",
-    "email": "sam@demo.vamoverse.app",
-    "phone": "+14155550102",
-    "displayName": "Sam Okafor",
-    "username": "samokafor",
-    "isAdmin": false,
-    "adultConfirmed": true,
-    "onboarded": true,
-    "playerId": "ply_3d11c166e7754fa1a8172c2938402ed8",
-    "providerId": "pro_23a5c5c36d074947b172eefe99019641",
-    "phoneVerified": true,
-    "next": "done",
-    "hasPassword": true,
-    "needsRatingOrTier": false,
-    "canSkipLevel": false,
-    "phoneText": "(415) 555-0102",
-    "tabs": [
-      {
-        "key": "calendar",
-        "label": "Calendar",
-        "path": "/calendar",
-        "badge": null
-      },
-      {
-        "key": "chat",
-        "label": "Chat",
-        "path": "/messages",
-        "badge": null
-      },
-      {
-        "key": "find",
-        "label": "Find",
-        "path": "/find",
-        "badge": null
-      },
-      {
-        "key": "me",
-        "label": "Me",
-        "path": "/me",
-        "badge": null
-      }
-    ],
-    "add": [
-      {
-        "key": "lesson",
-        "label": "Lesson",
-        "path": "/offerings/new?kind=hitting"
-      }
-    ]
-  }
+  "userId": "usr_8fc7c3bced154e35823abd9a40fc757e",
+  "email": "sam@demo.vamoverse.app",
+  "phone": "+14155550102",
+  "displayName": "Sam Okafor",
+  "username": "samokafor",
+  "isAdmin": false,
+  "adultConfirmed": true,
+  "onboarded": true,
+  "playerId": "ply_3d11c166e7754fa1a8172c2938402ed8",
+  "providerId": "pro_23a5c5c36d074947b172eefe99019641",
+  "phoneVerified": true,
+  "next": "done",
+  "hasPassword": true,
+  "needsRatingOrTier": false,
+  "canSkipLevel": false,
+  "phoneText": "(415) 555-0102",
+  "tabs": [
+    {
+      "key": "calendar",
+      "label": "Calendar",
+      "path": "/calendar",
+      "badge": null
+    },
+    {
+      "key": "chat",
+      "label": "Chat",
+      "path": "/messages",
+      "badge": null
+    },
+    {
+      "key": "find",
+      "label": "Find",
+      "path": "/find",
+      "badge": null
+    },
+    {
+      "key": "me",
+      "label": "Me",
+      "path": "/me",
+      "badge": null
+    }
+  ],
+  "add": [
+    {
+      "key": "lesson",
+      "label": "Lesson",
+      "path": "/offerings/new?kind=hitting"
+    }
+  ]
 }

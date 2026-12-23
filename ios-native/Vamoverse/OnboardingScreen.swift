@@ -185,7 +185,7 @@ struct OnboardingScreen: View {
             guard !usernameEdited, trimmed.count >= 2 else { return }
             try? await Task.sleep(for: .milliseconds(350))
             guard !Task.isCancelled, !usernameEdited,
-                  let suggested = try? await session.api.run(.accountSuggestUsername, SuggestUsernameInput(name: trimmed)) else { return }
+                  let suggested = try? await session.api.run(.suggestUsername, SuggestUsernameInput(name: trimmed)) else { return }
             if !usernameEdited { username = suggested.username }
         }
         .onChange(of: adult) { _, _ in clearError(matching: "adult") }
@@ -197,8 +197,8 @@ struct OnboardingScreen: View {
         .onChange(of: coaching) { _, _ in clearError(matching: "picks") }
         .onChange(of: hitting) { _, _ in clearError(matching: "picks") }
         .task {
-            tiers = (try? await session.api.run(.profileTierOptions, TierOptionsInput(playerId: account.playerId)).tiers) ?? []
-            juniorTiers = (try? await session.api.run(.profileTierOptions, TierOptionsInput(junior: true)).tiers) ?? []
+            tiers = (try? await session.api.run(.listLevels, TierOptionsInput(playerId: account.playerId)).tiers) ?? []
+            juniorTiers = (try? await session.api.run(.listLevels, TierOptionsInput(junior: true)).tiers) ?? []
         }
     }
 
@@ -317,7 +317,7 @@ struct OnboardingScreen: View {
             Task {
                 defer { saving = false }
                 do throws(APIError) {
-                    let done = try await session.api.run(.onboardingComplete, input)
+                    let done = try await session.api.run(.completeOnboarding, input)
                     if navigator.resume != nil, !done.kids.isEmpty { navigator.resume?.playerIds = done.kids.map(\.id) }
                     if done.next == "business" { navigator.pending = .business(welcome: true) }
                     else if plays || parent { navigator.pending = .find }

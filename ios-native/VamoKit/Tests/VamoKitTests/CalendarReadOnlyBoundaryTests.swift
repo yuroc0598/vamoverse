@@ -36,7 +36,7 @@ struct CalendarReadOnlyBoundaryTests {
         #expect(!host.isEmpty && !views.isEmpty)
         for (name, text) in [("CalendarReadOnlyHost.swift", host), ("CalendarReadOnlyViews.swift", views)] {
             for token in ["CalendarDayGridScreen", "CalendarDayGrid", "CalendarAvailabilitySheet", "AvailabilityRead", "GridSelection", "CalendarDaySession", "CalendarDayModel", "CalendarScope", "AnchoredMenu", "GridFocus", "GridCopy",
-                          ".calendarDays", ".calendarWeeks", "availability", "Availability", ".sheet(", ".presentationDetents", "Menu", "onTapGesture", "DragGesture", "LongPressGesture", "perform(", "Toasts", "toasts", "confirm", "Command<", "UserDefaults"] {
+                          ".calendarDays", ".calendarWeeks", "availability", "Availability", ".sheet(", ".presentationDetents", "Menu", "onTapGesture", "DragGesture", "LongPressGesture", "perform(", "Toasts", "toasts", "confirm", "Call<", "UserDefaults"] {
                 #expect(!text.contains(token), "\(name) \(token)")
             }
         }

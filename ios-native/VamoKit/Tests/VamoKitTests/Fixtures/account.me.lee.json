@@ -1,47 +1,45 @@
 {
-  "data": {
-    "userId": "usr_6f957c76bf7d49968b9b10a8715e4eb9",
-    "email": "lee@demo.vamoverse.app",
-    "phone": "+14155550106",
-    "displayName": "Lee Park",
-    "username": "leepark",
-    "isAdmin": false,
-    "adultConfirmed": true,
-    "onboarded": true,
-    "playerId": "ply_02e763e36fc5422abf971ebe10e86d09",
-    "providerId": null,
-    "phoneVerified": true,
-    "next": "done",
-    "hasPassword": true,
-    "needsRatingOrTier": true,
-    "canSkipLevel": true,
-    "phoneText": "(415) 555-0106",
-    "tabs": [
-      {
-        "key": "calendar",
-        "label": "Calendar",
-        "path": "/calendar",
-        "badge": null
-      },
-      {
-        "key": "chat",
-        "label": "Chat",
-        "path": "/messages",
-        "badge": null
-      },
-      {
-        "key": "find",
-        "label": "Find",
-        "path": "/find",
-        "badge": null
-      },
-      {
-        "key": "me",
-        "label": "Me",
-        "path": "/me",
-        "badge": null
-      }
-    ],
-    "add": []
-  }
+  "userId": "usr_6f957c76bf7d49968b9b10a8715e4eb9",
+  "email": "lee@demo.vamoverse.app",
+  "phone": "+14155550106",
+  "displayName": "Lee Park",
+  "username": "leepark",
+  "isAdmin": false,
+  "adultConfirmed": true,
+  "onboarded": true,
+  "playerId": "ply_02e763e36fc5422abf971ebe10e86d09",
+  "providerId": null,
+  "phoneVerified": true,
+  "next": "done",
+  "hasPassword": true,
+  "needsRatingOrTier": true,
+  "canSkipLevel": true,
+  "phoneText": "(415) 555-0106",
+  "tabs": [
+    {
+      "key": "calendar",
+      "label": "Calendar",
+      "path": "/calendar",
+      "badge": null
+    },
+    {
+      "key": "chat",
+      "label": "Chat",
+      "path": "/messages",
+      "badge": null
+    },
+    {
+      "key": "find",
+      "label": "Find",
+      "path": "/find",
+      "badge": null
+    },
+    {
+      "key": "me",
+      "label": "Me",
+      "path": "/me",
+      "badge": null
+    }
+  ],
+  "add": []
 }

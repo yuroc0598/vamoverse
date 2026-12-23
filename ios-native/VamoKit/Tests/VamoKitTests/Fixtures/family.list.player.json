@@ -1,29 +1,27 @@
-{
-  "data": [
-    {
-      "id": "ply_46371185b406447ab1c71691d1b2a558",
-      "userId": "usr_cb845041f14a4d6c83cf60714353c737",
-      "guardianUserId": null,
-      "displayName": "Maya Chen",
-      "birthDate": null,
-      "gender": "female",
-      "utrSingles": null,
-      "utrDoubles": null,
-      "ntrp": 3.5,
-      "wtn": null,
-      "utrProfileId": null,
-      "tier": null,
-      "photoUrl": null,
-      "ratings": [
-        {
-          "system": "ntrp",
-          "value": 3.5,
-          "source": "self_reported"
-        }
-      ],
-      "needsRatingOrTier": false,
-      "upcomingCount": 5,
-      "settling": false
-    }
-  ]
-}
+[
+  {
+    "id": "ply_46371185b406447ab1c71691d1b2a558",
+    "userId": "usr_cb845041f14a4d6c83cf60714353c737",
+    "guardianUserId": null,
+    "displayName": "Maya Chen",
+    "birthDate": null,
+    "gender": "female",
+    "utrSingles": null,
+    "utrDoubles": null,
+    "ntrp": 3.5,
+    "wtn": null,
+    "utrProfileId": null,
+    "tier": null,
+    "photoUrl": null,
+    "ratings": [
+      {
+        "system": "ntrp",
+        "value": 3.5,
+        "source": "self_reported"
+      }
+    ],
+    "needsRatingOrTier": false,
+    "upcomingCount": 5,
+    "settling": false
+  }
+]

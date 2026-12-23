@@ -30,12 +30,12 @@ struct TodoAttendanceScreen: View {
     }
 
     private func load() async throws(APIError) -> Data {
-        let view = try await session.api.run(.sessionsGet, SessionIdInput(sessionId: sessionId))
-        let roster = try await session.api.run(.sessionsRoster, SessionIdInput(sessionId: sessionId))
+        let view = try await session.api.run(Call<SessionIdInput, SessionView>.getCoachSession, SessionIdInput(sessionId: sessionId))
+        let roster: [RosterEntry] = try await session.api.allPages(.getRoster, SessionIdInput(sessionId: sessionId))
         var notes: [String: String] = [:]
         var focus: LessonPast?
         for playerId in roster.compactMap(\.playerId) {
-            if let past = try? await session.api.run(.lessonsPast, LessonPastInput(sessionId: sessionId, playerId: playerId)) {
+            if let past = try? await session.api.run(.getLesson, LessonPastInput(sessionId: sessionId, playerId: playerId)) {
                 if focus == nil { focus = past }
                 notes[playerId] = past.note ?? ""
             }
@@ -239,11 +239,7 @@ struct TodoAttendanceScreen: View {
     }
 
     private func save(_ data: Data, reload: @MainActor () async -> Void) async {
-        var writes: [(bookingId: String, outcome: String)] = []
-        for entry in data.roster where entry.actions?.attendance ?? false {
-            let wanted = present.contains(entry.bookingId) ? "attended" : "no_show"
-            if entry.status != wanted { writes.append((entry.bookingId, wanted)) }
-        }
+        let writes = SessionAttendancePlan.writes(roster: data.roster, present: present)
         guard !writes.isEmpty else { return }
         if !confirmingNoShow, writes.contains(where: { $0.outcome == "no_show" }) {
             confirmingNoShow = true
@@ -255,7 +251,7 @@ struct TodoAttendanceScreen: View {
         var failed = false
         for write in writes {
             let ok = await perform(session, toasts, { () async throws(APIError) in
-                try await session.api.run(.bookingsAttendance, AttendanceInput(bookingId: write.bookingId, outcome: write.outcome))
+                try await session.api.run(.setAttendance, AttendanceInput(bookingId: write.bookingId, outcome: write.outcome))
             }) != nil
             if !ok { failed = true; break }
         }
@@ -263,8 +259,8 @@ struct TodoAttendanceScreen: View {
     }
 
     private func runEveryone(_ action: TodoList.Action, reload: @MainActor () async -> Void) async {
-        guard case .run(let name, let input) = TodoActionPlan.plan(action, confirmed: true) else { return }
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(Command<JSONValue, JSONValue>(name), input) }) != nil {
+        guard case .run(let request) = TodoActionPlan.plan(action, confirmed: true) else { return }
+        if await perform(session, toasts, { () async throws(APIError) in try await session.api.runAction(request.method, request.path, request.body, as: JSONValue.self) }) != nil {
             await reload()
         }
     }
@@ -287,7 +283,7 @@ struct TodoAttendanceScreen: View {
     private func setWorkedOn(_ skills: [String], focus: LessonPast, reload: @MainActor () async -> Void) async {        busySkill = true
         defer { busySkill = false }
         if await perform(session, toasts, refresh: true, { () async throws(APIError) in
-            try await session.api.run(.lessonsSetWorkedOn, LessonSetWorkedOnInput(sessionId: sessionId, playerId: focus.participant.playerId, skills: skills))
+            try await session.api.run(.setLessonSkills, LessonSetWorkedOnInput(sessionId: sessionId, playerId: focus.participant.playerId, skills: skills))
         }) != nil { await reload() }
     }
 
@@ -297,11 +293,9 @@ struct TodoAttendanceScreen: View {
         try? await Task.sleep(for: .milliseconds(LessonDetail.autosaveDelayMilliseconds))
         guard !Task.isCancelled else { return }
         var wrote = false
-        for entry in data.roster {
-            guard let playerId = entry.playerId, present.contains(entry.bookingId) else { continue }
-            guard let current = notes[playerId], current.isEmpty || current == lastSaved, current != text else { continue }
+        for playerId in LessonNotePlan.recipients(roster: data.roster, present: present, notes: notes, text: text, lastSaved: lastSaved) {
             if await perform(session, toasts, refresh: false, { () async throws(APIError) in
-                try await session.api.run(.lessonsSaveNote, LessonSaveNoteInput(sessionId: sessionId, playerId: playerId, note: text))
+                try await session.api.run(.setLessonNote, LessonSaveNoteInput(sessionId: sessionId, playerId: playerId, note: text))
             }) != nil { notes[playerId] = text; wrote = true }
         }
         if wrote { lastSaved = text }
@@ -309,11 +303,9 @@ struct TodoAttendanceScreen: View {
 
     private func saveNotesNow(_ data: Data, text: String) async {
         var wrote = false
-        for entry in data.roster {
-            guard let playerId = entry.playerId, present.contains(entry.bookingId) else { continue }
-            guard let current = notes[playerId], current.isEmpty || current == lastSaved, current != text else { continue }
+        for playerId in LessonNotePlan.recipients(roster: data.roster, present: present, notes: notes, text: text, lastSaved: lastSaved) {
             do {
-                _ = try await session.api.run(.lessonsSaveNote, LessonSaveNoteInput(sessionId: sessionId, playerId: playerId, note: text))
+                _ = try await session.api.run(.setLessonNote, LessonSaveNoteInput(sessionId: sessionId, playerId: playerId, note: text))
                 notes[playerId] = text; wrote = true
             } catch {
                 guard !Task.isCancelled else { return }

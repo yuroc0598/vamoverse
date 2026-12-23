@@ -1,29 +1,27 @@
-{
-  "data": [
-    {
-      "id": "ply_3d11c166e7754fa1a8172c2938402ed8",
-      "userId": "usr_8fc7c3bced154e35823abd9a40fc757e",
-      "guardianUserId": null,
-      "displayName": "Sam Okafor",
-      "birthDate": null,
-      "gender": null,
-      "utrSingles": null,
-      "utrDoubles": null,
-      "ntrp": 4.5,
-      "wtn": null,
-      "utrProfileId": "2547893",
-      "tier": null,
-      "photoUrl": null,
-      "ratings": [
-        {
-          "system": "ntrp",
-          "value": 4.5,
-          "source": "self_reported"
-        }
-      ],
-      "needsRatingOrTier": false,
-      "upcomingCount": 3,
-      "settling": false
-    }
-  ]
-}
+[
+  {
+    "id": "ply_3d11c166e7754fa1a8172c2938402ed8",
+    "userId": "usr_8fc7c3bced154e35823abd9a40fc757e",
+    "guardianUserId": null,
+    "displayName": "Sam Okafor",
+    "birthDate": null,
+    "gender": null,
+    "utrSingles": null,
+    "utrDoubles": null,
+    "ntrp": 4.5,
+    "wtn": null,
+    "utrProfileId": "2547893",
+    "tier": null,
+    "photoUrl": null,
+    "ratings": [
+      {
+        "system": "ntrp",
+        "value": 4.5,
+        "source": "self_reported"
+      }
+    ],
+    "needsRatingOrTier": false,
+    "upcomingCount": 3,
+    "settling": false
+  }
+]

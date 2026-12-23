@@ -63,9 +63,9 @@ struct ChatSearchTests {
         #expect(Set(more.keys) == ["threadId", "q", "after", "limit"])
         let openInput = try object(OpenSearchHitInput(threadId: "cnv_1", messageId: "msg_9"))
         #expect(Set(openInput.keys) == ["threadId", "messageId"])
-        let search: Command<ChatThreadSearchInput, ChatSearchPage> = .messagesSearchThread
-        let open: Command<OpenSearchHitInput, AnchoredWindow> = .messagesOpenSearchHit
-        #expect(search.name == "messages.searchThread" && open.name == "messages.openSearchHit")
+        let search: Call<ChatThreadSearchInput, ChatSearchPage> = .searchMessages
+        let open: Call<OpenSearchHitInput, AnchoredWindow> = .openSearchHit
+        #expect(search.operation.name == "searchMessages" && open.operation.name == "openSearchHit")
     }
 
     @Test func aBlankOrTooLongQueryIsNeverSent() {
@@ -118,11 +118,11 @@ struct ChatSearchTests {
     }
 
     @Test(.enabled(if: ChatSearchTests.appSources != nil)) func theSearchCommandsAreUsedOnlyByTheSearchScreenAndEveryResponseIsAppliedOnlyForTheContextThatAskedForIt() {
-        for token in [".messagesSearchThread", ".messagesOpenSearchHit"] {
+        for token in [".searchMessages", ".openSearchHit"] {
             #expect(Self.allSources().filter { $0.text.contains(token) }.map(\.name) == ["ChatSearchScreen.swift"], "\(token)")
         }
         let screen = Self.source("ChatSearchScreen.swift")
-        #expect(!screen.contains(".messagesSearch,") && !screen.contains(".messagesReadAround") && !screen.contains(".messagesRead,") && !screen.contains(".messagesMarkUnread"))
+        #expect(!screen.contains(".messagesSearch,") && !screen.contains(".listMessagesAround") && !screen.contains(".messagesRead,") && !screen.contains(".messagesMarkUnread"))
         for load in ["private func search() async {", "private func loadMore() async {"] {
             let body = Self.section(of: screen, from: load, to: "\n    }\n")
             #expect(body.contains("started.accepts(context())") && body.contains("gate.isNewest(sequence)"), "\(load)")

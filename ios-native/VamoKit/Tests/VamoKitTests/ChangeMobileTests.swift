@@ -30,10 +30,10 @@ struct ChangeMobileTests {
     // MARK: wire
 
     @Test func theCommandsAreTheFinalNamesNotTheSignedOutIntents() {
-        #expect(Command.accountChangePhoneStart.name == "account.changePhoneStart")
-        #expect(Command.accountChangePhoneResend.name == "account.changePhoneResend")
-        #expect(Command.accountChangePhoneVerify.name == "account.changePhoneVerify")
-        for name in [Command.accountChangePhoneStart.name, Command.accountChangePhoneResend.name, Command.accountChangePhoneVerify.name] {
+        #expect(Call<ChangeMobileStartInput, PhoneCodeSent>.startPhoneChange.operation.name == "startPhoneChange")
+        #expect(Call<ChangeMobileResendInput, PhoneCodeSent>.resendPhoneChangeCode.operation.name == "resendPhoneChangeCode")
+        #expect(Call<ChangeMobileVerifyInput, ChangeMobileVerified>.finishPhoneChange.operation.name == "finishPhoneChange")
+        for name in [Call<ChangeMobileStartInput, PhoneCodeSent>.startPhoneChange.operation.name, Call<ChangeMobileResendInput, PhoneCodeSent>.resendPhoneChangeCode.operation.name, Call<ChangeMobileVerifyInput, ChangeMobileVerified>.finishPhoneChange.operation.name] {
             #expect(!name.hasPrefix("auth."))
         }
     }
@@ -61,6 +61,12 @@ struct ChangeMobileTests {
     private static let table: [(Int, String, String, String, ChangeMobileCommand, ChangeMobileFailure)] = [
         (400, "bad_request", #"{"reason":"invalid_phone","field":"phone"}"#, "invalid_phone", .start, .invalidPhone),
         (400, "bad_request", #"{"reason":"invalid_phone","field":"phone"}"#, "invalid_phone", .verify, .invalidPhone),
+        (422, "invalid_input", #"{"reason":"invalid_phone","field":"phone"}"#, "invalid_phone", .start, .invalidPhone),
+        (422, "invalid_input", #"{"reason":"phone_not_supported","field":"phone"}"#, "phone_not_supported", .resend, .phoneNotSupported),
+        (422, "invalid_input", #"{"reason":"current_password_required","field":"currentPassword"}"#, "current_password_required", .start, .currentPasswordRequired),
+        (422, "invalid_input", #"{"reason":"wrong_password","attemptsLeft":3,"field":"currentPassword"}"#, "wrong_password", .start, .wrongPassword(attemptsLeft: 3)),
+        (422, "invalid_input", #"{"reason":"code_wrong","attemptsLeft":4,"field":"code"}"#, "code_wrong", .verify, .codeWrong(attemptsLeft: 4)),
+        (422, "invalid_input", #"{"reason":"too_many_attempts","attemptsLeft":0,"field":"code"}"#, "too_many_attempts", .verify, .tooManyAttempts),
         (400, "bad_request", #"{"reason":"phone_not_supported","field":"phone"}"#, "phone_not_supported", .resend, .phoneNotSupported),
         (400, "bad_request", #"{"reason":"current_password_required","field":"currentPassword"}"#, "current_password_required", .start, .currentPasswordRequired),
         (400, "bad_request", #"{"reason":"wrong_password","attemptsLeft":3,"field":"currentPassword"}"#, "wrong_password", .start, .wrongPassword(attemptsLeft: 3)),
@@ -84,7 +90,7 @@ struct ChangeMobileTests {
         (409, "conflict", #"{"reason":"phone_changed"}"#, "phone_changed", .verify, .phoneChanged),
     ]
 
-    @Test(arguments: 0..<23) func everyContractRowIsClassifiedExactly(_ index: Int) {
+    @Test(arguments: 0..<29) func everyContractRowIsClassifiedExactly(_ index: Int) {
         let row = Self.table[index]
         let failure = ChangeMobile.failure(of: Self.error(row.0, row.1, row.2), for: row.4)
         #expect(failure == row.5, "\(row.3)")

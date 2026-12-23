@@ -39,7 +39,7 @@ struct AvailabilityWriteTests {
                                           range: AvailabilityRange(from: "2027-11-08", to: "2027-11-14"))
         #expect(try json(weekly) == ["date": "2027-11-08", "startsAt": "2027-11-08T17:00:00.000Z", "endsAt": "2027-11-08T19:00:00.000Z", "recurrence": "weekly", "court": ["mode": "explicit", "courtId": "crt_2"],
                                       "revision": 9, "role": "hitting", "range": ["from": "2027-11-08", "to": "2027-11-14"]])
-        #expect(Command<AvailabilityAddInput, AvailabilityWriteResult>.availabilityAdd.name == "availability.add")
+        #expect(Call<AvailabilityAddInput, AvailabilityWriteResult>.addAvailability.operation.name == "addAvailability")
     }
 
     @Test func theEditAndRemoveBodiesCarryTheOpaqueRefTheExactVisibleSpanAndTheScope() throws {
@@ -50,7 +50,7 @@ struct AvailabilityWriteTests {
                                     "next": ["startsAt": "2027-11-07T09:30:00.000Z", "endsAt": "2027-11-07T10:00:00.000Z"], "court": ["mode": "default"], "revision": 3, "role": "private"])
         let remove = AvailabilityRemoveInput(occurrenceRef: "o:avo_1@2027-11-07", scope: .everyWeek, visible: visible, revision: 4, role: nil)
         #expect(try json(remove) == ["occurrenceRef": "o:avo_1@2027-11-07", "scope": "every_week", "visible": ["startsAt": "2027-11-07T09:10:00.000Z", "endsAt": "2027-11-07T10:00:00.000Z"], "revision": 4])
-        #expect(Command<AvailabilityEditInput, AvailabilityWriteResult>.availabilityEdit.name == "availability.edit" && Command<AvailabilityRemoveInput, AvailabilityWriteResult>.availabilityRemove.name == "availability.remove")
+        #expect(Call<AvailabilityEditInput, AvailabilityWriteResult>.editAvailability.operation.name == "editAvailability" && Call<AvailabilityRemoveInput, AvailabilityWriteResult>.removeAvailability.operation.name == "removeAvailability")
         let text = String(decoding: try JSONEncoder().encode(edit), as: UTF8.self)
         #expect(!text.contains("fragmentId") && !text.contains("wall") && !text.contains("Offset"))
     }

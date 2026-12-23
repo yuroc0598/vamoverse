@@ -54,6 +54,6 @@ struct SettingsPrivacyWireTests {
     }
 
     @Test func theCommandIsTheExistingAccountUpdate() {
-        #expect(Command<AccountPatchInput, Ignored>.accountPatch.name == "account.update")
+        #expect(Call<AccountPatchInput, Ignored>.updateAccount.operation.name == "updateAccount")
     }
 }

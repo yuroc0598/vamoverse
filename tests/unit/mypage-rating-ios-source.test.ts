@@ -21,15 +21,15 @@ describe("177 Rating · area sheet (build #10)", () => {
     expect(screen).toContain('FormField(MyPageEditCopy.ratingField, text: $rating, identifier: "mypageEdit.rating")')
     expect(screen).toContain('func savePlayerRating(session: SessionStore, toasts: Toasts, player: Player, text: String) async -> Bool')
     expect(screen).toContain('RatingScreen.parse(text, fallback: shown.kind)')
-    expect(screen).toContain('try await session.api.run(.playersUpdate, input)')
+    expect(screen).toContain('try await session.api.run(.updatePlayer, input)')
     expect(settings).toContain('static func parse(_ raw: String, fallback: RatingKind) -> (RatingKind, Double?)?')
   })
 
   it('titles the sheets per the mock and keeps Area on its existing commands', () => {
     expect(screen).toContain('Text(MyPageEditCopy.roleRatingAreaTitle)')
     expect(screen).toContain('Text(MyPageEditCopy.ratingAreaTitle)')
-    expect(screen).toContain('try await session.api.run(.providerUpdate, input)')
-    expect(screen).toContain('try await session.api.run(.accountPatch, patch)')
+    expect(screen).toContain('try await session.api.run(.updateCoachSettings, input)')
+    expect(screen).toContain('try await session.api.run(.updateAccount, patch)')
   })
 
   it('shows ratings without the source suffix on the page summaries', () => {

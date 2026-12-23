@@ -66,7 +66,7 @@ struct BlockWriteTests {
         let request = try #require(maybe)
         guard case .block(let block) = request else { Issue.record("expected a block request"); return }
         #expect(try json(block) == ["date": date, "startsAt": "2027-03-10T18:00:00.000Z", "endsAt": "2027-03-10T19:00:00.000Z", "recurrence": "once", "revision": 0, "role": "private"])
-        #expect(Command<AvailabilityBlockInput, AvailabilityWriteResult>.availabilityBlock.name == "availability.block")
+        #expect(Call<AvailabilityBlockInput, AvailabilityWriteResult>.blockTime.operation.name == "blockTime")
     }
 
     @Test func theWeeklyBodyCarriesUntilAndTheTrimmedNoteAndNothingElse() throws {

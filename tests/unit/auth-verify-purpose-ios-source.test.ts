@@ -11,11 +11,11 @@ describe('OTP verify purpose (build 83 blocker)', () => {
     expect(auth).toContain('public init(phone: String, code: String, purpose: String)');
   });
   it('sign-in and reset verify payloads are both sampled', () => {
-    expect(samples).toContain('Sample(.authVerifyCode, AuthVerifyCodeInput(phone: "+14155550199", code: "000000", purpose: "signIn"))');
-    expect(samples).toContain('Sample(.authVerifyCode, AuthVerifyCodeInput(phone: "+14155550199", code: "000000", purpose: "resetPassword"))');
+    expect(samples).toContain('Sample(.verifySignInCode, AuthVerifyCodeInput(phone: "+14155550199", code: "000000", purpose: "signIn"))');
+    expect(samples).toContain('Sample(.verifySignInCode, AuthVerifyCodeInput(phone: "+14155550199", code: "000000", purpose: "resetPassword"))');
   });
   it('verify purposes match the send-side purposes', () => {
-    expect(samples).toContain('Sample(.authSendCode, AuthSendCodeInput(phone: "+14155550199", purpose: "signIn"))');
-    expect(samples).toContain('Sample(.authSendCode, AuthSendCodeInput(phone: "+14155550199", purpose: "resetPassword"))');
+    expect(samples).toContain('Sample(.sendSignInCode, AuthSendCodeInput(phone: "+14155550199", purpose: "signIn"))');
+    expect(samples).toContain('Sample(.sendSignInCode, AuthSendCodeInput(phone: "+14155550199", purpose: "resetPassword"))');
   });
 });

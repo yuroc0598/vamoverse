@@ -199,7 +199,7 @@ struct PackPaySheet: View {
         do throws(APIError) {
             switch source {
             case .pack(let pack, let coachFirst):
-                let fresh = try await session.api.run(.packagesQuote, PackageQuoteInput(packageId: pack.id))
+                let fresh = try await session.api.run(.quotePackage, PackageQuoteInput(packageId: pack.id))
                 quote = PackPayQuote.map(packName: pack.name, coachFirst: coachFirst, summary: PackText.publicSummary(pack), priceCents: pack.priceCents, quote: fresh)
                 method = fresh.suggestedMethod ?? fresh.payOptions.first?.method
             case .balance(let pay):
@@ -210,7 +210,7 @@ struct PackPaySheet: View {
                 }
             case .signup(let pay):
                 guard let optionId = pay.optionId, !pay.playerIds.isEmpty else { failed = true; return }
-                let fresh = try await session.api.run(.eventsQuote, EventsQuoteInput(eventId: pay.input.eventId, optionId: optionId, playerIds: pay.playerIds))
+                let fresh = try await session.api.run(.quoteEvent, EventsQuoteInput(eventId: pay.input.eventId, optionId: optionId, playerIds: pay.playerIds))
                 quote = PackPayQuote.mapSignup(title: pay.title, subtitle: pay.subtitle, payeeFirst: pay.payeeFirst, quote: fresh)
                 method = fresh.suggestedMethod ?? fresh.payOptions.first?.method
                 if quote?.payOptions.isEmpty == true { failed = true }
@@ -232,12 +232,12 @@ struct PackPaySheet: View {
     private func balanceQuote(_ pay: BalancePay) async throws(APIError) -> PaySheetQuote? {
         switch pay.kind {
         case .bookingBalance, .bookingCheckout:
-            let detail = try await session.api.run(.bookingsGet, BookingInput(bookingId: pay.ref, token: pay.token))
+            let detail: BookingDetail = try await session.api.run(.getBooking, BookingInput(bookingId: pay.ref, token: pay.token))
             return BalancePayQuote.make(title: pay.title, subtitle: pay.subtitle, amountCents: detail.balanceDueCents ?? 0, payeeName: detail.howToPay?.payeeName ?? detail.session.providerName, payByCard: detail.payByCard, how: detail.howToPay)
         case .eventBalance, .eventCheckout:
-            let detail = try await session.api.run(.eventsRegistration, RegistrationInput(registrationId: pay.ref, token: pay.token))
+            let detail = try await session.api.run(.getRegistration, RegistrationInput(registrationId: pay.ref, token: pay.token))
             if pay.kind == .eventCheckout, let playerId = detail.registration.playerId,
-               let quoted = try? await session.api.run(.eventsQuote, EventsQuoteInput(eventId: detail.registration.eventId, optionId: detail.registration.optionId, playerIds: [playerId])) {
+               let quoted = try? await session.api.run(.quoteEvent, EventsQuoteInput(eventId: detail.registration.eventId, optionId: detail.registration.optionId, playerIds: [playerId])) {
                 let payee = detail.howToPay?.payeeName.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 return PackPayQuote.mapSignup(title: pay.title, subtitle: pay.subtitle, payeeFirst: payee.split(separator: " ").first.map(String.init) ?? payee, quote: quoted)
             }
@@ -250,9 +250,9 @@ struct PackPaySheet: View {
             let url: URL
             switch pay.kind {
             case .bookingCheckout:
-                url = try await session.api.run(.bookingsCheckout, BookingInput(bookingId: pay.ref, token: pay.token)).checkoutUrl
+                url = try await session.api.run(.openBookingCheckout, BookingInput(bookingId: pay.ref, token: pay.token)).checkoutUrl
             case .eventCheckout:
-                url = try await session.api.run(.eventsCheckout, RegistrationInput(registrationId: pay.ref, token: pay.token)).checkoutUrl
+                url = try await session.api.run(.openRegistrationCheckout, RegistrationInput(registrationId: pay.ref, token: pay.token)).checkoutUrl
             default:
                 failed = true
                 return
@@ -288,10 +288,10 @@ struct PackPaySheet: View {
         defer { busy = false }
         do throws(APIError) {
             if let order = pending.order {
-                _ = try await session.api.run(.ordersMarkSent, OrderMarkSentInput(orderId: order.id, method: method))
+                _ = try await session.api.run(.markOrderSent, OrderMarkSentInput(orderId: order.id, method: method))
             } else {
                 for registration in pending.registrations {
-                    _ = try await session.api.run(.eventsMarkSent, EventMarkSentInput(registrationId: registration.id, token: nil, method: method))
+                    _ = try await session.api.run(.markRegistrationSent, EventMarkSentInput(registrationId: registration.id, token: nil, method: method))
                 }
             }
             pendingSignup = nil
@@ -324,7 +324,7 @@ struct PackPaySheet: View {
         do throws(APIError) {
             switch source {
             case .pack(let pack, _):
-                let result = try await session.api.run(.packagesBuy, PackageBuyInput(packageId: pack.id, method: method))
+                let result = try await session.api.run(.buyPackage, PackageBuyInput(packageId: pack.id, method: method))
                 if let url = result.checkoutUrl {
                     dismiss()
                     checkout(url)
@@ -336,26 +336,34 @@ struct PackPaySheet: View {
                     let url: URL
                     switch pay.kind {
                     case .bookingBalance:
-                        url = try await session.api.run(.bookingsPayBalance, BookingInput(bookingId: pay.ref, token: pay.token)).checkoutUrl
+                        url = try await session.api.run(.payBookingBalance, BookingInput(bookingId: pay.ref, token: pay.token)).checkoutUrl
                     case .bookingCheckout:
-                        url = try await session.api.run(.bookingsCheckout, BookingInput(bookingId: pay.ref, token: pay.token)).checkoutUrl
+                        url = try await session.api.run(.openBookingCheckout, BookingInput(bookingId: pay.ref, token: pay.token)).checkoutUrl
                     case .eventBalance:
-                        url = try await session.api.run(.eventsPayBalance, RegistrationInput(registrationId: pay.ref, token: pay.token)).checkoutUrl
+                        url = try await session.api.run(.payRegistrationBalance, RegistrationInput(registrationId: pay.ref, token: pay.token)).checkoutUrl
                     case .eventCheckout:
-                        url = try await session.api.run(.eventsCheckout, RegistrationInput(registrationId: pay.ref, token: pay.token)).checkoutUrl
+                        url = try await session.api.run(.openRegistrationCheckout, RegistrationInput(registrationId: pay.ref, token: pay.token)).checkoutUrl
                     }
                     dismiss()
                     checkout(url)
                 } else if pay.kind == .bookingBalance || pay.kind == .bookingCheckout {
-                    _ = try await session.api.run(.bookingsMarkSent, MarkSentInput(bookingId: pay.ref, token: pay.token, method: method))
-                    await success(PackPay.doneMessage(method: method, coachFirst: quote?.payeeFirst ?? "", amountCents: chosen?.priceCents ?? quote?.amountCents ?? 0, serverMessage: nil))
+                    if let ack = PackPay.cashAckMessage(method: method, scope: .booking, coachFirst: quote?.payeeFirst ?? "", amountCents: chosen?.priceCents ?? quote?.amountCents ?? 0) {
+                        await success(ack)
+                    } else {
+                        _ = try await session.api.run(.markBookingSent, MarkSentInput(bookingId: pay.ref, token: pay.token, method: method))
+                        await success(PackPay.doneMessage(method: method, coachFirst: quote?.payeeFirst ?? "", amountCents: chosen?.priceCents ?? quote?.amountCents ?? 0, serverMessage: nil))
+                    }
                 } else {
-                    _ = try await session.api.run(.eventsMarkSent, EventMarkSentInput(registrationId: pay.ref, token: pay.token, method: method))
-                    await success(PackPay.doneMessage(method: method, coachFirst: quote?.payeeFirst ?? "", amountCents: chosen?.priceCents ?? quote?.amountCents ?? 0, serverMessage: nil))
+                    if let ack = PackPay.cashAckMessage(method: method, scope: .registration, coachFirst: quote?.payeeFirst ?? "", amountCents: chosen?.priceCents ?? quote?.amountCents ?? 0) {
+                        await success(ack)
+                    } else {
+                        _ = try await session.api.run(.markRegistrationSent, EventMarkSentInput(registrationId: pay.ref, token: pay.token, method: method))
+                        await success(PackPay.doneMessage(method: method, coachFirst: quote?.payeeFirst ?? "", amountCents: chosen?.priceCents ?? quote?.amountCents ?? 0, serverMessage: nil))
+                    }
                 }
             case .signup(let pay):
                 let base = pay.input
-                let result = try await session.api.run(.eventsRegister, RegisterInput(eventId: base.eventId, requestId: base.requestId, method: method, photoConsent: base.photoConsent, waiver: base.waiver, entries: base.entries))
+                let result = try await session.api.run(.registerForEvent, RegisterInput(eventId: base.eventId, requestId: base.requestId, method: method, photoConsent: base.photoConsent, waiver: base.waiver, entries: base.entries))
                 if signupNeedsSentConfirm {
                     pendingSignup = result
                     confirmingSent = true

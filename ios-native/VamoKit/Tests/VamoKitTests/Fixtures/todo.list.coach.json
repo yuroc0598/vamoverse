@@ -1,123 +1,121 @@
 {
-  "data": {
-    "badge": 4,
-    "cards": [
-      {
-        "id": "claim:bkg_75c6341fa36441d3b2eacfa8db1289eb",
-        "kind": "claim",
-        "badge": true,
-        "path": "/money",
-        "text": "Sarah Patel says they sent $30 by Venmo for Saturday Match Play",
-        "actions": [
-          {
-            "key": "yes",
-            "label": "Got it",
-            "style": "primary",
-            "command": "bookings.markPaid",
-            "input": {
-              "bookingId": "bkg_75c6341fa36441d3b2eacfa8db1289eb",
-              "method": "venmo"
-            },
-            "path": null,
-            "confirm": null
-          }
-        ]
-      },
-      {
-        "id": "request:bkg_70da54467e444c45bafb5d0f7bf57e81",
-        "kind": "join_request",
-        "badge": true,
-        "path": "/sessions/ses_19b486767441440382c0f2166c782689",
-        "text": "Sam Okafor asked to join 3.5 Doubles Clinic on Thu, Dec 10, 6:30 PM.",
-        "actions": [
-          {
-            "key": "approve",
-            "label": "Let in",
-            "style": "primary",
-            "command": "bookings.approve",
-            "input": {
-              "bookingId": "bkg_70da54467e444c45bafb5d0f7bf57e81"
-            },
-            "path": null,
-            "confirm": null
+  "badge": 4,
+  "cards": [
+    {
+      "id": "claim:bkg_75c6341fa36441d3b2eacfa8db1289eb",
+      "kind": "claim",
+      "badge": true,
+      "path": "/money",
+      "text": "Sarah Patel says they sent $30 by Venmo for Saturday Match Play",
+      "actions": [
+        {
+          "key": "yes",
+          "label": "Got it",
+          "style": "primary",
+          "command": "bookings.markPaid",
+          "input": {
+            "bookingId": "bkg_75c6341fa36441d3b2eacfa8db1289eb",
+            "method": "venmo"
           },
-          {
-            "key": "decline",
-            "label": "Decline",
-            "style": "secondary",
-            "command": "bookings.decline",
-            "input": {
-              "bookingId": "bkg_70da54467e444c45bafb5d0f7bf57e81"
-            },
-            "path": null,
-            "confirm": {
-              "text": "Turn down Sam?",
-              "confirmLabel": "Decline"
-            }
-          }
-        ]
-      },
-      {
-        "id": "waiting:bkg_1ff339a487494828a9be24b700779ab0",
-        "kind": "waiting",
-        "badge": true,
-        "path": "/sessions/ses_f20cc763a892445ba89748fe254d19d3",
-        "text": "Sam Okafor is waiting for a spot in Saturday Match Play on Sat, Dec 12, 10:00 AM.",
-        "actions": [
-          {
-            "key": "admit",
-            "label": "Admit",
-            "style": "primary",
-            "command": "bookings.admit",
-            "input": {
-              "bookingId": "bkg_1ff339a487494828a9be24b700779ab0"
-            },
-            "path": null,
-            "confirm": {
-              "text": "Saturday Match Play is full (2 of 2). Admit Sam anyway? That makes 3 players, and Sam Okafor will be asked to pay $30 (Venmo or cash).",
-              "confirmLabel": "Admit"
-            }
+          "path": null,
+          "confirm": null
+        }
+      ]
+    },
+    {
+      "id": "request:bkg_70da54467e444c45bafb5d0f7bf57e81",
+      "kind": "join_request",
+      "badge": true,
+      "path": "/sessions/ses_19b486767441440382c0f2166c782689",
+      "text": "Sam Okafor asked to join 3.5 Doubles Clinic on Thu, Dec 10, 6:30 PM.",
+      "actions": [
+        {
+          "key": "approve",
+          "label": "Let in",
+          "style": "primary",
+          "command": "bookings.approve",
+          "input": {
+            "bookingId": "bkg_70da54467e444c45bafb5d0f7bf57e81"
           },
-          {
-            "key": "open",
-            "label": "Open",
-            "style": "secondary",
-            "command": null,
-            "input": null,
-            "path": "/sessions/ses_f20cc763a892445ba89748fe254d19d3",
-            "confirm": null
-          }
-        ]
-      },
-      {
-        "id": "attendance:ses_15c127b1b09b42e1bbc12590f69c3b11",
-        "kind": "attendance",
-        "badge": true,
-        "path": "/sessions/ses_15c127b1b09b42e1bbc12590f69c3b11",
-        "text": "Who came to Junior Development (10–14), Sun, Nov 29?",
-        "actions": [
-          {
-            "key": "all",
-            "label": "All came",
-            "style": "primary",
-            "command": "attendance.everyoneCame",
-            "input": {
-              "sessionId": "ses_15c127b1b09b42e1bbc12590f69c3b11"
-            },
-            "path": null,
-            "confirm": null
+          "path": null,
+          "confirm": null
+        },
+        {
+          "key": "decline",
+          "label": "Decline",
+          "style": "secondary",
+          "command": "bookings.decline",
+          "input": {
+            "bookingId": "bkg_70da54467e444c45bafb5d0f7bf57e81"
           },
-          {
-            "key": "mark",
-            "label": "Attendance",
-            "style": "secondary",
-            "command": null,
-            "input": null,
-            "path": "/sessions/ses_15c127b1b09b42e1bbc12590f69c3b11",
-            "confirm": null
+          "path": null,
+          "confirm": {
+            "text": "Turn down Sam?",
+            "confirmLabel": "Decline"
           }
-        ]
-      }
-    ]
-  }
+        }
+      ]
+    },
+    {
+      "id": "waiting:bkg_1ff339a487494828a9be24b700779ab0",
+      "kind": "waiting",
+      "badge": true,
+      "path": "/sessions/ses_f20cc763a892445ba89748fe254d19d3",
+      "text": "Sam Okafor is waiting for a spot in Saturday Match Play on Sat, Dec 12, 10:00 AM.",
+      "actions": [
+        {
+          "key": "admit",
+          "label": "Admit",
+          "style": "primary",
+          "command": "bookings.admit",
+          "input": {
+            "bookingId": "bkg_1ff339a487494828a9be24b700779ab0"
+          },
+          "path": null,
+          "confirm": {
+            "text": "Saturday Match Play is full (2 of 2). Admit Sam anyway? That makes 3 players, and Sam Okafor will be asked to pay $30 (Venmo or cash).",
+            "confirmLabel": "Admit"
+          }
+        },
+        {
+          "key": "open",
+          "label": "Open",
+          "style": "secondary",
+          "command": null,
+          "input": null,
+          "path": "/sessions/ses_f20cc763a892445ba89748fe254d19d3",
+          "confirm": null
+        }
+      ]
+    },
+    {
+      "id": "attendance:ses_15c127b1b09b42e1bbc12590f69c3b11",
+      "kind": "attendance",
+      "badge": true,
+      "path": "/sessions/ses_15c127b1b09b42e1bbc12590f69c3b11",
+      "text": "Who came to Junior Development (10–14), Sun, Nov 29?",
+      "actions": [
+        {
+          "key": "all",
+          "label": "All came",
+          "style": "primary",
+          "command": "attendance.everyoneCame",
+          "input": {
+            "sessionId": "ses_15c127b1b09b42e1bbc12590f69c3b11"
+          },
+          "path": null,
+          "confirm": null
+        },
+        {
+          "key": "mark",
+          "label": "Attendance",
+          "style": "secondary",
+          "command": null,
+          "input": null,
+          "path": "/sessions/ses_15c127b1b09b42e1bbc12590f69c3b11",
+          "confirm": null
+        }
+      ]
+    }
+  ]
 }

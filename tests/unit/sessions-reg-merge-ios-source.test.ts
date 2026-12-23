@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 const screen = readFileSync('ios-native/Vamoverse/SessionsScreen.swift', 'utf8')
 describe('player Sessions lists tournament registrations (#84/#57/#100)', () => {
   it('fetches the viewer registrations alongside bookings', () => {
-    expect(screen).toContain('session.api.run(.eventsMine, MineInput(scope: scope))')
+    expect(screen).toContain('session.api.allPages(.listRegistrations, MineInput(scope: scope))')
     expect(screen).toContain('regsOrEmpty("upcoming")')
     expect(screen).toContain('regsOrEmpty("past")')
   })

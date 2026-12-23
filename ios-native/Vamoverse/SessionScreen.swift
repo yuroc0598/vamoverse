@@ -17,7 +17,7 @@ struct SessionScreen: View {
         EPPageScreen(title: nil, header: {
             EPPageHeader(title: "Session details", back: { dismiss() })
         }) {
-        Loaded(load: { () async throws(APIError) in try await session.api.run(.sessionsView, SessionIdInput(sessionId: sessionId)) }) { page, reload in
+        Loaded(load: { () async throws(APIError) in try await session.api.run(.getSession, SessionIdInput(sessionId: sessionId)) }) { page, reload in
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if entry == .find {
@@ -220,7 +220,7 @@ private struct BookPanel: View {
         .onChange(of: family.map(\.id)) { _, _ in resumeAfterAddingChild() }
         .task(id: quoteInput) {
             guard !full, visitor || !playerIds.isEmpty else { quote = nil; return }
-            quote = try? await session.api.run(.ordersQuote, quoteInput)
+            quote = try? await session.api.run(.quoteOrder, quoteInput)
         }
         .sheet(item: $addingLevel) { player in
             NavigationStack {
@@ -356,7 +356,7 @@ private struct BookPanel: View {
                                            method: creditPays ? nil : chosen?.method, requestId: requestId)
             let result: BookingCreated
             do throws(APIError) {
-                result = try await session.api.run(.bookingsCreate, input)
+                result = try await session.api.run(.createBooking, input)
             } catch {
                 session.handle(error)
                 toasts.error(error)

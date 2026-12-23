@@ -82,7 +82,7 @@ struct TodoDetailScreen: View {
         let started = scope
         guard started.userId != nil else { return }
         do throws(APIError) {
-            let fresh = try await session.api.run(.todoItem, TodoItemInput(itemId: itemId))
+            let fresh = try await session.api.run(.getTodoItem, TodoItemInput(itemId: itemId))
             guard started == scope else { return }
             item = fresh
             loadedFor = started

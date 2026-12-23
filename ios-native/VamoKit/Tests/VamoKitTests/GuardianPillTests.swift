@@ -5,14 +5,10 @@ import Testing
 struct GuardianPillTests {
     private static func schedule(_ file: String, edit: (inout [String: Any]) -> Void = { _ in }) throws -> PublicSchedule {
         let fixture = try #require(FixtureTests.fixtures.first { $0.file == file })
-        var root = try #require(try JSONSerialization.jsonObject(with: fixture.data) as? [String: Any])
-        var data = try #require(root["data"] as? [String: Any])
+        var data = try #require(try JSONSerialization.jsonObject(with: fixture.data) as? [String: Any])
         edit(&data)
-        root["data"] = data
-        return try VamoJSON.decoder().decode(Envelope.self, from: JSONSerialization.data(withJSONObject: root)).data
+        return try VamoJSON.decoder().decode(PublicSchedule.self, from: JSONSerialization.data(withJSONObject: data))
     }
-
-    private struct Envelope: Decodable { let data: PublicSchedule }
 
     private static func withFirstBooked(_ file: String, mineChild: Any?, mine: String? = "booked") throws -> SessionView {
         let result = try schedule(file) { data in
@@ -86,8 +82,7 @@ struct GuardianPillTests {
 
     @Test func theOtherSessionDecodersCarryNoChildFieldAndStillDecodeTheRecordedSessions() throws {
         let fixture = try #require(FixtureTests.fixtures.first { $0.file.hasPrefix("find.sessions") })
-        let root = try #require(try JSONSerialization.jsonObject(with: fixture.data) as? [String: Any])
-        let data = try JSONSerialization.data(withJSONObject: try #require(root["data"]))
+        let data = fixture.data
         let sessions = try VamoJSON.decoder().decode([SessionView].self, from: data)
         #expect(!sessions.isEmpty && sessions.allSatisfy { $0.mineChild == nil && $0.guardianPillText == nil })
     }

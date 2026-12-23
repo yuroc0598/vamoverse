@@ -1,129 +1,127 @@
 {
-  "data": {
-    "order": null,
-    "registration": {
-      "id": "reg_965baec87a0247f99a3eaef674f21d74",
-      "eventId": "evt_cac2c1ae10714a018a78fa783fdf197e",
-      "optionId": "eop_ae0f0b46c35b493cb98ff809d9718485",
-      "optionLabel": "Boys 14U singles",
-      "playerId": "ply_7a34335603494baf88ec0dd82504a5a4",
-      "playerName": "Leo Kim",
-      "status": "confirmed",
-      "payMethod": "cash",
-      "priceCents": 4500,
-      "processingFeeCents": 0,
-      "paymentStatus": "due",
-      "holdExpiresAt": null,
-      "offerExpiresAt": null,
-      "waitlistedAt": null,
-      "waiverVersion": null,
-      "photoConsent": false,
-      "createdAt": "2026-12-02T21:30:05.006Z"
-    },
-    "event": {
-      "id": "evt_cac2c1ae10714a018a78fa783fdf197e",
-      "kind": "match",
-      "status": "published",
-      "title": "Fremont Open",
-      "description": "Boys 14U singles and open doubles. Check in 20 minutes before your match.",
-      "audience": "all",
-      "timezone": "America/Los_Angeles",
-      "courtId": "crt_a285d2d96a984ebd8d2d47e45debda9f",
-      "locationName": "Fremont Tennis Center",
-      "locationAddress": "1801 Stevenson Blvd, Fremont, CA 94538",
-      "locationNote": null,
-      "methods": [
-        "cash"
-      ],
-      "capacity": 48,
-      "ageMin": null,
-      "ageMax": null,
-      "level": null,
-      "signupDeadline": null,
-      "refund": {
-        "fullRefundDaysBefore": 7,
-        "lateRefundPct": 0
-      },
-      "refundSummary": "Full refund until 7 days before the first day, then no refund; no refunds once it starts.",
-      "listed": true,
-      "cancelReason": null,
-      "startDate": "2027-01-02",
-      "endDate": "2027-01-03"
-    },
-    "hosts": [
-      {
-        "name": "Alex Rivera",
-        "slug": "alex-rivera"
-      }
-    ],
-    "days": [
-      {
-        "id": "evd_1018aab9c3cc4c48b50664237ee250e3",
-        "date": "2027-01-02",
-        "startsAt": "2027-01-02T16:00:00.000Z",
-        "endsAt": "2027-01-03T02:00:00.000Z",
-        "status": "scheduled",
-        "cancelReason": null,
-        "canCancel": true,
-        "skills": [],
-        "seatsTaken": 7
-      },
-      {
-        "id": "evd_0be7b4bdd5be45e7a27959bc50bc159f",
-        "date": "2027-01-03",
-        "startsAt": "2027-01-03T16:00:00.000Z",
-        "endsAt": "2027-01-04T02:00:00.000Z",
-        "status": "scheduled",
-        "cancelReason": null,
-        "canCancel": true,
-        "skills": [],
-        "seatsTaken": 7
-      }
-    ],
+  "order": null,
+  "registration": {
+    "id": "reg_965baec87a0247f99a3eaef674f21d74",
+    "eventId": "evt_cac2c1ae10714a018a78fa783fdf197e",
+    "optionId": "eop_ae0f0b46c35b493cb98ff809d9718485",
+    "optionLabel": "Boys 14U singles",
+    "playerId": "ply_7a34335603494baf88ec0dd82504a5a4",
+    "playerName": "Leo Kim",
+    "status": "confirmed",
+    "payMethod": "cash",
+    "priceCents": 4500,
+    "processingFeeCents": 0,
+    "paymentStatus": "due",
+    "holdExpiresAt": null,
+    "offerExpiresAt": null,
+    "waitlistedAt": null,
+    "waiverVersion": null,
     "photoConsent": false,
-    "access": "owner",
-    "hold": null,
-    "pendingPayment": false,
-    "refundedCents": 0,
-    "balanceDueCents": 4500,
-    "canPayBalance": false,
-    "refundDirect": null,
-    "refundSent": null,
-    "paidCents": 0,
-    "payByCard": null,
-    "howToPay": {
-      "method": "cash",
-      "amountCents": 4500,
-      "amountText": "45.00",
-      "note": "Fremont Open Jan 2 – Leo",
-      "payeeName": "Alex Rivera",
-      "venmo": null,
-      "zelle": null,
-      "cash": true,
-      "sent": null,
-      "notReceivedAt": null,
-      "canMarkSent": false,
-      "sentLabel": "I’ve sent it",
-      "payNow": true
+    "createdAt": "2026-12-02T21:30:05.006Z"
+  },
+  "event": {
+    "id": "evt_cac2c1ae10714a018a78fa783fdf197e",
+    "kind": "match",
+    "status": "published",
+    "title": "Fremont Open",
+    "description": "Boys 14U singles and open doubles. Check in 20 minutes before your match.",
+    "audience": "all",
+    "timezone": "America/Los_Angeles",
+    "courtId": "crt_a285d2d96a984ebd8d2d47e45debda9f",
+    "locationName": "Fremont Tennis Center",
+    "locationAddress": "1801 Stevenson Blvd, Fremont, CA 94538",
+    "locationNote": null,
+    "methods": [
+      "cash"
+    ],
+    "capacity": 48,
+    "ageMin": null,
+    "ageMax": null,
+    "level": null,
+    "signupDeadline": null,
+    "refund": {
+      "fullRefundDaysBefore": 7,
+      "lateRefundPct": 0
     },
-    "cancelTerms": {
-      "refundCents": 0,
-      "outsideBackCents": 0,
-      "summary": "Cancel for free.",
-      "claimBackCents": 0
+    "refundSummary": "Full refund until 7 days before the first day, then no refund; no refunds once it starts.",
+    "listed": true,
+    "cancelReason": null,
+    "startDate": "2027-01-02",
+    "endDate": "2027-01-03"
+  },
+  "hosts": [
+    {
+      "name": "Alex Rivera",
+      "slug": "alex-rivera"
+    }
+  ],
+  "days": [
+    {
+      "id": "evd_1018aab9c3cc4c48b50664237ee250e3",
+      "date": "2027-01-02",
+      "startsAt": "2027-01-02T16:00:00.000Z",
+      "endsAt": "2027-01-03T02:00:00.000Z",
+      "status": "scheduled",
+      "cancelReason": null,
+      "canCancel": true,
+      "skills": [],
+      "seatsTaken": 7
     },
-    "movedTo": null,
-    "headline": {
-      "body": "Bring $45 cash on Jan 2",
-      "title": "Signed up · pay Alex Rivera",
-      "tone": "warning"
-    },
-    "groupLine": "Fremont Open · Boys 14U singles · Jan 2–3",
-    "claimState": null,
-    "calendarUrl": "/api/registrations/reg_965baec87a0247f99a3eaef674f21d74/calendar",
-    "notice": null,
-    "partnerLink": null,
-    "partnerName": null,
-    "lookingForPartner": false
-  }
+    {
+      "id": "evd_0be7b4bdd5be45e7a27959bc50bc159f",
+      "date": "2027-01-03",
+      "startsAt": "2027-01-03T16:00:00.000Z",
+      "endsAt": "2027-01-04T02:00:00.000Z",
+      "status": "scheduled",
+      "cancelReason": null,
+      "canCancel": true,
+      "skills": [],
+      "seatsTaken": 7
+    }
+  ],
+  "photoConsent": false,
+  "access": "owner",
+  "hold": null,
+  "pendingPayment": false,
+  "refundedCents": 0,
+  "balanceDueCents": 4500,
+  "canPayBalance": false,
+  "refundDirect": null,
+  "refundSent": null,
+  "paidCents": 0,
+  "payByCard": null,
+  "howToPay": {
+    "method": "cash",
+    "amountCents": 4500,
+    "amountText": "45.00",
+    "note": "Fremont Open Jan 2 – Leo",
+    "payeeName": "Alex Rivera",
+    "venmo": null,
+    "zelle": null,
+    "cash": true,
+    "sent": null,
+    "notReceivedAt": null,
+    "canMarkSent": false,
+    "sentLabel": "I’ve sent it",
+    "payNow": true
+  },
+  "cancelTerms": {
+    "refundCents": 0,
+    "outsideBackCents": 0,
+    "summary": "Cancel for free.",
+    "claimBackCents": 0
+  },
+  "movedTo": null,
+  "headline": {
+    "body": "Bring $45 cash on Jan 2",
+    "title": "Signed up · pay Alex Rivera",
+    "tone": "warning"
+  },
+  "groupLine": "Fremont Open · Boys 14U singles · Jan 2–3",
+  "claimState": null,
+  "calendarUrl": "/api/registrations/reg_965baec87a0247f99a3eaef674f21d74/calendar",
+  "notice": null,
+  "partnerLink": null,
+  "partnerName": null,
+  "lookingForPartner": false
 }

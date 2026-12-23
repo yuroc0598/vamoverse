@@ -22,8 +22,8 @@ describe('Share-my-page Text invite (frame 250)', () => {
   it('sends the sheet through the existing Invite-by-phone call with no new backend path', () => {
     expect(sheet).toContain('.navigationTitle("Text invite")')
     expect(sheet).toContain('FormField("Phone", text: $phone, keyboard: .phonePad, contentType: .telephoneNumber')
-    expect(sheet).toContain('session.api.run(.invitesText, TextInvitesInput(people: [.init(phone:')
+    expect(sheet).toContain('session.api.run(.textInvites, TextInvitesInput(people: [.init(phone:')
     expect(sheet).toContain('.disabled(sending || digits < 10)')
-    expect(sheet).not.toContain('invitesPage')
+    expect(sheet).not.toContain('getInvitePage')
   })
 })

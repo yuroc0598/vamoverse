@@ -14,8 +14,8 @@ struct MyPageEditTests {
         #expect(hide?.count == 1 && hide?["hideSessionId"] as? String == "ses_1")
         let unhide = try JSONSerialization.jsonObject(with: JSONEncoder().encode(MyPageUpdateInput(unhideSessionId: "ses_1")), options: [.fragmentsAllowed]) as? [String: Any]
         #expect(unhide?.count == 1 && unhide?["unhideSessionId"] as? String == "ses_1")
-        #expect(Command<NoInput, MyPageState>.mypageGet.name == "mypage.get")
-        #expect(Command<MyPageUpdateInput, MyPageState>.mypageUpdate.name == "mypage.update")
+        #expect(Call<NoInput, MyPageState>.getCoachPage.operation.name == "getCoachPage")
+        #expect(Call<MyPageUpdateInput, MyPageState>.updateCoachPage.operation.name == "updateCoachPage")
     }
 
     @Test func stateDecodesVisibilityHiddenIdsAndUpcomingWithHiddenDefaultingOff() throws {

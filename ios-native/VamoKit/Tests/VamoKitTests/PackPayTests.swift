@@ -20,6 +20,17 @@ struct PackPayTests {
         #expect(PackPay.confirmLabel(method: "zelle", totalCents: 80000) == "I’ve sent it")
     }
 
+    @Test func cashAcknowledgesLocallyAndNeverCallsMarkSent() {
+        for scope in [PackPay.MarkSentScope.booking, .registration, .order] {
+            #expect(PackPay.cashAckMessage(method: "cash", scope: scope, coachFirst: "Alex", amountCents: 3500) == "Done. Pay Alex $35 at the court.")
+        }
+        for method in ["venmo", "zelle", "card"] {
+            #expect(PackPay.cashAckMessage(method: method, scope: .booking, coachFirst: "Alex", amountCents: 3500) == nil)
+            #expect(PackPay.cashAckMessage(method: method, scope: .registration, coachFirst: "Alex", amountCents: 3500) == nil)
+            #expect(PackPay.cashAckMessage(method: method, scope: .order, coachFirst: "Alex", amountCents: 3500) == nil)
+        }
+    }
+
     @Test func theDoneMessagePrefersTheServerConfirmation() {
         #expect(PackPay.doneMessage(method: "venmo", coachFirst: "Alex", amountCents: 80000, serverMessage: "Paid.") == "Paid.")
         #expect(PackPay.doneMessage(method: "cash", coachFirst: "Alex", amountCents: 80000, serverMessage: nil) == "Done. Pay Alex $800 at the court.")

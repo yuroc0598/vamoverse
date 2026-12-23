@@ -9,9 +9,9 @@ describe('location list consumes threadLocations: pin first, rows, caller courts
   it('reads BE1 threadLocations with the exact 7-key shape and fetches it concurrently with courts', () => {
     expect(commands).toContain('public struct ThreadLocation: Decodable, Sendable, Equatable, Identifiable')
     expect(commands).toContain('public let timezone: String')
-    expect(commands).toContain('extension Command where Input == ThreadEventsInput, Output == ThreadLocations { public static var messagesThreadLocations')
-    expect(tray).toContain('async let locationsRead = session.api.run(.messagesThreadLocations, ThreadEventsInput(threadId: threadId))')
-    expect(tray).toContain('async let courtsRead = session.api.run(.courtsList)')
+    expect(commands).toContain('extension Call where Input == ThreadEventsInput, Output == ThreadLocations { public static var listThreadLocations')
+    expect(tray).toContain('async let locationsRead = session.api.run(.listThreadLocations, ThreadEventsInput(threadId: threadId))')
+    expect(tray).toContain('async let courtsRead = session.api.run(.listCourts, NoInput())')
   })
 
   it('assigns the location delegate and proves the usage key in both plists', () => {

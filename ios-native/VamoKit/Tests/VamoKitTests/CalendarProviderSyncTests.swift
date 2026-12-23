@@ -24,9 +24,9 @@ struct CalendarProviderSyncTests {
     }
 
     @Test func theCommandsUseTheServerContractNames() throws {
-        #expect(Command<NoInput, ProviderFeedStatus>.calendarProviderFeedStatus.name == "calendar.providerFeedStatus")
-        #expect(Command<ProviderFeedInput, ProviderFeedLink>.calendarConnectProviderFeed.name == "calendar.connectProviderFeed")
-        #expect(Command<ProviderFeedInput, ProviderFeedLink>.calendarDisconnectProviderFeed.name == "calendar.disconnectProviderFeed")
+        #expect(Call<NoInput, ProviderFeedStatus>.getCalendarFeeds.operation.name == "getCalendarFeeds")
+        #expect(Call<ProviderFeedInput, ProviderFeedLink>.connectCalendarFeed.operation.name == "connectCalendarFeed")
+        #expect(Call<ProviderFeedInput, DisconnectedFeed>.disconnectCalendarFeed.operation.name == "disconnectCalendarFeed")
         let keys = Set((try JSONSerialization.jsonObject(with: JSONEncoder().encode(ProviderFeedInput(provider: .google))) as? [String: Any] ?? [:]).keys)
         #expect(keys == ["provider"])
     }
@@ -55,9 +55,9 @@ struct CalendarProviderSyncTests {
                       ".accessibilityIdentifier(\"calendar.\\(provider.rawValue).connect\")",
                       ".accessibilityIdentifier(\"calendar.\\(provider.rawValue).switch\")",
                       ".accessibilityIdentifier(\"calendar.\\(provider.rawValue).disconnect\")",
-                      "session.api.run(.calendarProviderFeedStatus)",
-                      "session.api.run(.calendarConnectProviderFeed, ProviderFeedInput(provider: provider))",
-                      "session.api.run(.calendarDisconnectProviderFeed, ProviderFeedInput(provider: provider))",
+                      "session.api.run(.getCalendarFeeds)",
+                      "session.api.run(.connectCalendarFeed, ProviderFeedInput(provider: provider))",
+                      "session.api.run(.disconnectCalendarFeed, ProviderFeedInput(provider: provider))",
                       "CalendarChooseScreen(provider: provider", "CalendarSubscribeSheet(provider:",
                       "UIPasteboard.general.string = link.httpsUrl.absoluteString",
                       "CalendarSyncCopy.disconnectTitle", "CalendarSyncCopy.disconnectedToast", "CalendarSyncCopy.connectedToast",

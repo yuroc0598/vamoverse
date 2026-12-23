@@ -159,17 +159,17 @@ struct YouGetPaidList: View {
 
     private func load() async throws(APIError) -> Data {
         let api = session.api
-        let settings = try await api.run(.providerSettings)
+        let settings = try await api.run(.getCoachSettings, NoInput())
         let current = VamoFormat.currentMonth(timeZone: settings.timezone)
-        return Data(money: try await api.run(.moneySummary, MoneyInput()), settings: settings, plan: try await api.run(.planGet),
-                    sold: try await api.run(.creditsSold), report: try await api.run(.moneyMonth, MonthInput(month: month ?? current)), currentMonth: current)
+        return Data(money: try await api.run(.getMoneySummary, MoneyInput()), settings: settings, plan: try await api.run(.getPlan, NoInput()),
+                    sold: try await api.run(.listSoldCredits, NoInput()), report: try await api.run(.getMoneyMonth, MonthInput(month: month ?? current)), currentMonth: current)
     }
 
     private func export(_ month: String) {
         exporting = true
         Task {
             defer { exporting = false }
-            guard let file = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.moneyMonthCsv, MonthInput(month: month)) }) else { return }
+            guard let file = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.exportMoneyMonth, MonthInput(month: month)) }) else { return }
             if let url = writeShareFile(file) { csv = SharedFile(url: url) }
         }
     }
@@ -217,7 +217,7 @@ struct ClaimCheckRow: View {
         Task {
             defer { busy = false }
             let id = row.id
-            if let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.moneyClaimAnswer, ClaimAnswerInput(checkId: id, got: true)) }) {
+            if let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.answerPaymentCheck, ClaimAnswerInput(checkId: id, got: true)) }) {
                 toasts.success(result.message)
                 await reload()
             }

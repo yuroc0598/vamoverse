@@ -68,9 +68,9 @@ struct ThreadDatesTests {
     }
 
     @Test func theNewCommandsHitTheFrozenRoutes() {
-        #expect(Command<ThreadIdInput, ThreadDatesResult>.messagesThreadDates.name == "messages.threadDates")
-        #expect(Command<ThreadDateInput, HideThreadDateResult>.messagesHideThreadDate.name == "messages.hideThreadDate")
-        #expect(Command<ThreadDateInput, RestoreThreadDateResult>.messagesRestoreThreadDate.name == "messages.restoreThreadDate")
+        #expect(Call<ThreadIdInput, ThreadDatesResult>.listThreadDates.operation.name == "listThreadDates")
+        #expect(Call<ThreadDateInput, Ignored>.hideThreadDate.operation.name == "hideThreadDate")
+        #expect(Call<ThreadDateInput, RestoreThreadDateResult>.restoreThreadDate.operation.name == "restoreThreadDate")
     }
 
     @Test func thePinStepperStopsAtBothEnds() {

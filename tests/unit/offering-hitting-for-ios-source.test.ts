@@ -17,7 +17,7 @@ describe('hitting form For field (270)', () => {
     expect(offering).toContain('toasts.success("Invite text ready for \\(PickedPlayer.formatInvitePhone(digits)).")')
   })
   it('submit sends playerId or forPhone/forName for hitting; kind switch clears For', () => {
-    expect(offering).toContain('request.forPlayerId = forHitting && !form.playerId.isEmpty ? form.playerId : nil')
+    expect(offering).toContain('request.forPlayerId = (canPickStudent || forHitting) && !form.playerId.isEmpty ? form.playerId : nil')
     expect(offering).toContain('request.forPhone = form.invitePhone')
     expect(offering).toContain('request.forName = form.inviteName.trimmingCharacters(in: .whitespaces)')
   })

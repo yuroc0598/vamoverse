@@ -15,11 +15,13 @@ struct ManageSessionScreen: View {
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
-            Data(session: try await session.api.run(.sessionsGet, SessionIdInput(sessionId: sessionId)),
-                 roster: try await session.api.run(.sessionsRoster, SessionIdInput(sessionId: sessionId)),
-                 clients: try await session.api.run(.clientsList, ClientsListInput()),
-                 changeCounts: (try? await session.api.run(.sessionsGetChange, SessionIdInput(sessionId: sessionId)))?.changeCounts ?? ChangeCounts(),
-                 rosterChanges: (try? await session.api.run(.sessionsRosterChanges, SessionIdInput(sessionId: sessionId))) ?? [])
+            let view = try await session.api.run(.getCoachSession, SessionIdInput(sessionId: sessionId))
+            let rows = try await session.api.allPages(.getRoster, SessionIdInput(sessionId: sessionId)) as [RosterEntry]
+            return Data(session: view,
+                 roster: rows,
+                 clients: try await session.api.allPages(.listClients, ClientsListInput()) as [Client],
+                 changeCounts: view.changeCounts ?? ChangeCounts(),
+                 rosterChanges: rows.map { RosterChangeRow(bookingId: $0.bookingId, change: $0.change) })
         }) { data, reload in
             ManageSessionContent(data: data, reload: reload)
         }
@@ -179,7 +181,7 @@ private struct ManageSessionContent: View {
     private func messagePlayers() async {
         let players = data.roster.filter { !["cancelled", "late_cancelled", "declined"].contains($0.status) }.compactMap(\.playerId)
         let target = MessageStartTarget.input(kind: s.kind, offeringId: s.offeringId, bookedPlayerIds: players)
-        if let started = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.messagesStart, target) }) {
+        if let started = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.startThread, target) }) {
             navigator.open(.conversation(id: started.threadId), isProvider: true)
         }
     }
@@ -195,9 +197,9 @@ private struct ManageSessionContent: View {
 
     private func cancelInvite() async {
         if let bookingId = s.invitees?.compactMap(\.bookingId).first {
-            guard await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.bookingsCancel, CancelBookingInput(bookingId: bookingId)) }) != nil else { return }
+            guard await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.cancelBooking, CancelBookingInput(bookingId: bookingId)) }) != nil else { return }
         } else if let inviteId = s.invitees?.compactMap(\.inviteId).first {
-            guard await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.clientsRemoveInvite, InviteIdInput(inviteId: inviteId)) }) != nil else { return }
+            guard await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.removeClientInvite, InviteIdInput(inviteId: inviteId)) }) != nil else { return }
         } else {
             return
         }
@@ -313,14 +315,14 @@ private struct RosterList: View {
 
     private func markPaid(_ bookingId: String, _ method: PayMethod) async {
         let api = store.api
-        if let result = await perform(store, toasts, { () async throws(APIError) in try await api.run(.bookingsMarkPaid, MarkPaidInput(bookingId: bookingId, method: method)) }) {
-            toasts.markedPaid(result, session: store) { () async throws(APIError) in try await api.run(.bookingsUnmarkPaid, BookingInput(bookingId: bookingId)) }
+        if let result = await perform(store, toasts, { () async throws(APIError) in try await api.run(.markBookingPaid, BookingMarkPaidInput(bookingId: bookingId, method: method)) }) {
+            toasts.markedPaid(result, session: store) { () async throws(APIError) in try await api.run(.undoMarkBookingPaid, BookingInput(bookingId: bookingId)) }
         }
         await reload()
     }
 
     private func admit(_ e: RosterEntry) async {
-        if let result = await perform(store, toasts, resolveError: { PackPay.bookingRefusal($0) }, { () async throws(APIError) in try await store.api.run(.bookingsAdmit, BookingInput(bookingId: e.bookingId)) }) {
+        if let result = await perform(store, toasts, resolveError: { PackPay.bookingRefusal($0) }, { () async throws(APIError) in try await store.api.run(.admitBooking, BookingInput(bookingId: e.bookingId)) }) {
             toasts.success(result.message)
         }
         await reload()
@@ -335,15 +337,15 @@ private struct RosterList: View {
         let api = store.api
         let done = await perform(store, toasts) { () async throws(APIError) -> String? in
             switch action {
-            case .approve(let id): return try await api.run(.bookingsApprove, BookingInput(bookingId: id)).message
-            case .decline(let id): return try await api.run(.bookingsDecline, BookingInput(bookingId: id)).message
-            case .attendance(let id, let outcome): _ = try await api.run(.bookingsAttendance, AttendanceInput(bookingId: id, outcome: outcome))
-            case .markPaid(let id, let method): _ = try await api.run(.bookingsMarkPaid, MarkPaidInput(bookingId: id, method: method))
-            case .refundSent(let id): _ = try await api.run(.bookingsRefundSent, BookingInput(bookingId: id))
-            case .waive(let id): _ = try await api.run(.bookingsWaiveFee, BookingInput(bookingId: id))
-            case .remind(let id): _ = try await api.run(.moneyRemind, RemindInput(bookingId: id)); return success
+            case .approve(let id): return try await api.run(.approveBooking, BookingInput(bookingId: id)).message
+            case .decline(let id): return try await api.run(.declineBooking, BookingInput(bookingId: id)).message
+            case .attendance(let id, let outcome): _ = try await api.run(.setAttendance, AttendanceInput(bookingId: id, outcome: outcome))
+            case .markPaid(let id, let method): _ = try await api.run(.markBookingPaid, BookingMarkPaidInput(bookingId: id, method: method))
+            case .refundSent(let id): _ = try await api.run(.markBookingRefundSent, BookingRefundSentInput(bookingId: id))
+            case .waive(let id): _ = try await api.run(.waiveBookingFee, BookingInput(bookingId: id))
+            case .remind(let id): _ = try await api.run(.remindToPay, RemindInput(bookingId: id)); return success
             case .bookingsCancelByCoach(let id):
-                let result = try await api.run(.bookingsCancel, CancelBookingInput(bookingId: id))
+                let result = try await api.run(.cancelBooking, CancelBookingInput(bookingId: id))
                 return result.message ?? result.summary
             }
             return nil
@@ -355,7 +357,7 @@ private struct RosterList: View {
     }
 
     private func message(_ playerId: String) async {
-        if let started = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.messagesStart, StartThreadInput(playerId: playerId)) }) {
+        if let started = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.startThread, StartThreadInput(playerId: playerId)) }) {
             navigator.open(.conversation(id: started.threadId), isProvider: true)
         }
     }
@@ -389,7 +391,7 @@ struct AddStudent: View {
         Task {
             defer { addingId = "" }
             let input = AddPlayerInput(sessionId: sessionId, playerId: pid, allFuture: !oneTime && allFuture)
-            guard let result = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.bookingsAddPlayer, input) }) else { return }
+            guard let result = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.addPlayerToSession, input) }) else { return }
             let skipped = result.results.filter { $0.status == "skipped" }.count
             if let message = result.message {
                 toasts.success(message)
@@ -512,7 +514,7 @@ private struct CompactSessionContent: View {
     private func messagePlayers() async {
         let players = data.roster.filter { !["cancelled", "late_cancelled", "declined"].contains($0.status) }.compactMap(\.playerId)
         let target = MessageStartTarget.input(kind: s.kind, offeringId: s.offeringId, bookedPlayerIds: players)
-        if let started = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.messagesStart, target) }) {
+        if let started = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.startThread, target) }) {
             navigator.open(.conversation(id: started.threadId), isProvider: true)
         }
     }
@@ -627,7 +629,7 @@ private struct EditSessionSection: View {
             let input = self.input
             if capacity > session.capacity {
                 do throws(APIError) {
-                    let preview = try await store.api.run(.sessionsUpdatePreview, input)
+                    let preview = try await store.api.run(.previewSessionUpdate, input)
                     if let text = preview.text {
                         moveIn = text
                         saving = false
@@ -655,12 +657,12 @@ private struct EditSessionSection: View {
         defer { saving = false }
         let result: Notified
         do throws(APIError) {
-            result = try await store.api.run(move ? .sessionsMove : .sessionsUpdate, input)
+            result = try await store.api.run(move ? .moveSession : .updateSession, input)
             store.dataChanged()
         } catch {
             if error.reason == "move_needed" {
                 do throws(APIError) {
-                    let text = try await store.api.run(.sessionsMovePreview, input).text
+                    let text = try await store.api.run(.previewMoveSession, input).text
                     pendingMove = input
                     movePrompt = text
                 } catch {
@@ -769,7 +771,7 @@ private struct CancelSessionSection: View {
     private func cancelOne() async {
         busy = true
         defer { busy = false }
-        guard let result = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.sessionsCancel, CancelSessionInput(sessionId: session.id, reason: nil)) }) else { return }
+        guard let result = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.cancelSession, CancelSessionInput(sessionId: session.id, reason: nil)) }) else { return }
         alert(result.message ?? "Cancelled. \(result.notified) notified.")
         await reload()
     }

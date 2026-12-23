@@ -70,7 +70,7 @@ struct CoachCalendarMoreTests {
         #expect(!coach.contains("CoachCalendarMoreMenu().fixedSize()"), "the ⋯ button is retired with its menu")
         let settings = Self.source("CoachingSettings.swift")
         #expect(settings.contains("struct CoachingCourtsScreen: View {") && settings.contains("struct CoachingGapScreen: View {"))
-        #expect(settings.contains(".courtsReorder") && settings.contains(".courtsDelete") && settings.contains(".availabilitySetGap"))
+        #expect(settings.contains(".orderCourts") && settings.contains(".courtsDelete") && settings.contains(".setLessonGap"))
         #expect(!coach.contains("CalendarPalette."))
     }
 

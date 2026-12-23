@@ -12,7 +12,7 @@ struct LearnerHistoryTests {
         #expect(ProgressRadar.showsProgress(axes: leveled, hasHistory: false, hasComingUp: false))
     }
     @Test func theCommandAndInputUseTheContractNames() throws {
-        #expect(Command<LessonsHistoryInput, LessonsHistory>.lessonsHistory.name == "lessons.history")
+        #expect(Call<LessonsHistoryInput, LessonsHistory>.listLessons.operation.name == "listLessons")
         let keys = Set((try JSONSerialization.jsonObject(with: JSONEncoder().encode(LessonsHistoryInput(playerId: "pl"))) as? [String: Any] ?? [:]).keys)
         #expect(keys == ["playerId"])
     }
@@ -27,7 +27,7 @@ struct LearnerHistoryTests {
 
     @Test(.enabled(if: !LearnerHistoryTests.source("LessonDetailScreen.swift").isEmpty)) func theLearnerSectionReadsOnlyItsOwnPlayerShowsLoadingUntilRowsArriveAndReusesTheSharedRows() {
         let lesson = Self.source("LessonDetailScreen.swift")
-        for token in ["struct MyPageHistorySection: View {", "if let playerId = session.account?.playerId {\n            LearnerHistorySection(playerId: playerId, person: session.account?.displayName ?? \"\")", "struct PlayerProgressSection: View {", "try await session.api.run(.progressGet, ProgressInput(playerId: playerId))", "ProgressRadarView(axes: progress.axes)", "struct LearnerHistorySection: View {", "try await api.run(.lessonsHistory, LessonsHistoryInput(playerId: playerId))", "if let rows {", "if rows.isEmpty {", "Text(\"No past lessons yet.\")",
+        for token in ["struct MyPageHistorySection: View {", "if let playerId = session.account?.playerId {\n            LearnerHistorySection(playerId: playerId, person: session.account?.displayName ?? \"\")", "struct PlayerProgressSection: View {", "try await session.api.run(.getProgress, ProgressInput(playerId: playerId))", "ProgressRadarView(axes: progress.axes)", "struct LearnerHistorySection: View {", "try await api.run(.listLessons, LessonsHistoryInput(playerId: playerId))", "if let rows {", "if rows.isEmpty {", "Text(\"No past lessons yet.\")",
                       "LessonHistoryRowView(row: row, person: person)", "LessonHistoryListScreen(rows: rows ?? [], person: person).sagePush()", "LessonDetailScreen(sessionId: row.sessionId, playerId: row.playerId).sagePush()",
                       "KindStyle(LessonGlyph.styleKey(kind: row.kind, isEvent: false)).icon",
                       ".navigationDestination(item: $selected)", ".navigationDestination(isPresented: $showAll)", ".task(id: \"\\(playerId)#\\(tick + retry)\") {", "history.retry", "progress.retry", "history.loading", "progress.loading"] {
@@ -46,7 +46,7 @@ struct LearnerHistoryTests {
         #expect(my.contains("if hasLearner {") && my.contains("navigator.open(.myProgress"), "frame 42 reaches the Progress screen for learners only")
         let progress = Self.source("PlayerProgressScreen.swift")
         #expect(progress.contains("ProgressRadarView(axes: axes)") && progress.contains("LessonHistorySection(rows:"), "frame 42 Progress screen shows radar then history")
-        #expect(progress.contains("try await session.api.run(.progressGet, ProgressInput(playerId:") && progress.contains("try await session.api.run(.lessonsHistory, LessonsHistoryInput(playerId:"), "frame 42 Progress screen loads its own player only")
+        #expect(progress.contains("try await session.api.run(.getProgress, ProgressInput(playerId:") && progress.contains("try await session.api.run(.listLessons, LessonsHistoryInput(playerId:"), "frame 42 Progress screen loads its own player only")
         let lesson = Self.source("LessonDetailScreen.swift")
         #expect(lesson.contains("if let playerId = session.account?.playerId {\n            LearnerHistorySection(playerId: playerId, person: session.account?.displayName ?? \"\")"), "frame 42 history gates only on the account playerId, never on provider")
         let family = Self.source("FamilyScreen.swift")
