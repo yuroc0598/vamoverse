@@ -1,20 +1,20 @@
 import { COACH_CALENDAR_COPY } from '@/lib/calendar-format'
 import { calendarReturnHref, snapshotOf } from '@/lib/calendar-gap'
 import { mustRethrow } from '@/lib/calendar-status'
-import { chatBoundaryOf } from '@/server/auth/chat-boundary'
-import { requireProviderPage } from '@/server/auth/guards'
-import { resolveAuth } from '@/server/auth/session'
-import { runAs } from '@/server/commands/run'
+import { chatBoundaryOf } from '@/web/boundaries'
+import { requireProviderPage } from '@/web/guards'
+import { resolveAuth } from '@/web/session'
+import { ask } from '@/web/ask'
+import { getCoachNav, listAvailability } from '@/api/sdk.gen'
 import { GapChoice } from './gap-choice'
 import { GapHeader } from './gap-header'
 
 type Params = { view?: string | string[]; date?: string | string[] }
 
 export default async function CalendarGapPage({ searchParams }: { searchParams: Promise<Params> }) {
-  const actor = await requireProviderPage()
-  const run = runAs(actor)
-  const [nav, params, auth] = await Promise.all([run('coach.nav', {}), searchParams, resolveAuth()])
-  const read = await run('availability.days', { from: nav.today, to: nav.today }).catch((error: unknown) => {
+  await requireProviderPage()
+  const [nav, params, auth] = await Promise.all([ask(getCoachNav), searchParams, resolveAuth()])
+  const read = await ask(listAvailability, { query: { from: nav.today, to: nav.today } }).catch((error: unknown) => {
     if (mustRethrow(error)) throw error
     return null
   })

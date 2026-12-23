@@ -1,5 +1,5 @@
-import type { AvailabilityDay, AvailabilityRead, CourtResolution } from '@/server/modules/availability/derive'
-import { buildDay, detailBlockers, type BlockLike, type DayModel, type GridItem, type ItemLike } from './model'
+import type { AvailabilityDay, AvailabilityRead, CourtResolution } from '@/api/types.gen'
+import { buildDay, detailBlockers, iso, type BlockLike, type DayModel, type GridItem, type ItemLike } from './model'
 import { itemModeOf } from './mode'
 import { parseInstant } from './instant'
 
@@ -64,10 +64,10 @@ const sameInstant = (a: unknown, b: unknown): boolean => {
 }
 
 function blocksOf(day: AvailabilityDay, items: SourceItem[]): BlockLike[] {
-  const busy = day.busy.map((b) => ({ id: b.id, startsAt: b.startsAt, endsAt: b.endsAt }))
+  const busy = day.busy.map((b) => ({ id: b.id, startsAt: iso(b.startsAt), endsAt: iso(b.endsAt) }))
   const loose = day.occupied
     .filter((o) => !items.some((i) => sameInstant(i.startsAt, o.startsAt) && sameInstant(i.endsAt, o.endsAt)))
-    .map((o) => ({ id: `occupied:${o.startsAt}`, startsAt: o.startsAt, endsAt: o.endsAt }))
+    .map((o) => ({ id: `occupied:${iso(o.startsAt)}`, startsAt: iso(o.startsAt), endsAt: iso(o.endsAt) }))
   return [...busy, ...loose]
 }
 
@@ -77,10 +77,10 @@ function availabilityOf(day: AvailabilityDay): { availability: unknown; fragment
   const list: { key: string; startsAt: string; endsAt: string }[] = []
   for (const occurrence of day.occurrences) {
     for (const f of occurrence.fragments) {
-      list.push({ key: f.fragmentId, startsAt: f.startsAt, endsAt: f.endsAt })
+      list.push({ key: f.fragmentId, startsAt: iso(f.startsAt), endsAt: iso(f.endsAt) })
       fragments[f.fragmentId] = {
         key: f.fragmentId, occurrenceKey: occurrence.key, recurrence: occurrence.recurrence, court: occurrence.court,
-        startsAt: f.startsAt, endsAt: f.endsAt, startTime: f.startTime, endTime: f.endTime, bookable: f.bookable,
+        startsAt: iso(f.startsAt), endsAt: iso(f.endsAt), startTime: f.startTime, endTime: f.endTime, bookable: f.bookable,
       }
     }
   }
@@ -98,22 +98,24 @@ export function gridFrom(input: { read: AvailabilityRead | null; days: SourceDay
     const a = byDate.get(day.date)!
     const { availability, fragments } = availabilityOf(a)
     const model = buildDay({
-      date: day.date, timeZone: read.timezone, bounds: { startsAt: a.startsAt, endsAt: a.endsAt },
+      date: day.date, timeZone: read.timezone, bounds: { startsAt: iso(a.startsAt), endsAt: iso(a.endsAt) },
       items: day.items, blocks: blocksOf(a, day.items), availability,
       hrefOf: (item) => day.items.find((i) => i.id === item.id)?.href ?? null,
     })
     if (model.status !== 'ok' || detailBlockers(model, (item: GridItem) => itemModeOf(model, item)).length > 0) unusable.push(day.date)
-    out.push({ date: day.date, title: day.title, isToday: day.isToday, model, fragments, unknownBecause: a.unknownBecause, past: a.past, blockable: (a as unknown as { blockable?: unknown }).blockable === true })
+    out.push({ date: day.date, title: day.title, isToday: day.isToday, model, fragments, unknownBecause: a.unknownBecause, past: a.past, blockable: a.blockable === true })
   }
   if (unusable.length) return { ok: false, reason: 'day_unusable', dates: unusable }
   const minutes = read.minimum.minutes
   return {
     ok: true,
-    meta: { timezone: read.timezone, asOf: read.asOf, role: read.role, minimumMinutes: minutes, gapMinutes: read.gapMinutes, courts: read.courts, prerequisite: read.prerequisite, capabilities: read.capabilities, blockAllowed: capabilityAllowed(read, 'block') },
+    meta: { timezone: read.timezone, asOf: iso(read.asOf), role: read.role, minimumMinutes: minutes, gapMinutes: read.gapMinutes, courts: read.courts, prerequisite: read.prerequisite, capabilities: read.capabilities, blockAllowed: capabilityAllowed(read, 'block') },
     days: out,
   }
 }
 
-const capabilityAllowed = (read: AvailabilityRead, key: string): boolean =>
-  (read.capabilities as unknown as Record<string, { allowed?: unknown } | undefined>)[key]?.allowed === true
+const capabilityAllowed = (read: AvailabilityRead, key: keyof AvailabilityRead['capabilities']): boolean => {
+  const raw = read.capabilities[key]
+  return !!raw && raw.allowed === true
+}
 

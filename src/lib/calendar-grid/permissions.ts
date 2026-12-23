@@ -18,8 +18,9 @@ type Capabilities = GridMeta['capabilities']
 type Gate = { allowed: boolean; blockedBy: string[] }
 
 const gate = (capabilities: Capabilities, key: 'create' | 'edit' | 'remove'): Gate => {
-  const raw = (capabilities as unknown as Record<string, Partial<Gate> | undefined>)[key]
-  return { allowed: raw?.allowed === true, blockedBy: Array.isArray(raw?.blockedBy) ? (raw!.blockedBy as string[]) : [] }
+  const raw = capabilities[key]
+  if (!raw || typeof raw.allowed !== 'boolean') return { allowed: false, blockedBy: [] }
+  return { allowed: raw.allowed, blockedBy: Array.isArray(raw.blockedBy) ? raw.blockedBy : [] }
 }
 
 export function gridPermissions(meta: Pick<GridMeta, 'capabilities' | 'prerequisite' | 'courts' | 'blockAllowed'>): GridPermissions {

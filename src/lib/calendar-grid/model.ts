@@ -61,7 +61,7 @@ function place(frame: DayFrame, startsAt: unknown, endsAt: unknown): Placed {
   return { kind: 'inside', startMin, endMin, clipped }
 }
 
-const iso = (value: unknown): string => new Date(parseInstant(value) as number).toISOString()
+export const iso = (value: unknown): string => new Date(parseInstant(value) as number).toISOString()
 
 const busyKey = (block: BlockLike, startsAtIso: string): string => (block.occurrenceId ? `busy:${block.id}#${block.occurrenceId}` : `busy:${block.id}@${startsAtIso}`)
 

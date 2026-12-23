@@ -1,4 +1,4 @@
-import type { AvailabilityDay, AvailabilityRead } from '@/server/modules/availability/derive'
+import type { AvailabilityDay, AvailabilityRead } from '@/api/types.gen'
 import { RESELECT_REASONS, STALE_REASONS, type AddInput, type BlockInput, type EditInput, type RemoveInput, type WriteOutcome } from './availability-client'
 import { CALENDAR_DRAFT_COPY } from './copy'
 import { checkBlock, checkDraft, courtChoice, type BlockDraft, type Draft, type FieldIssue } from './form'
@@ -48,7 +48,7 @@ export function planRemove(input: {
   return { revision: input.revision, role: input.role, occurrenceRef: input.target.occurrenceKey, scope: input.scope, visible: { startsAt: input.target.startsAt, endsAt: input.target.endsAt } }
 }
 
-export function applyDays(read: LiveRead, outcome: { days: AvailabilityDay[] | null; revision: number | null; asOf: string | null }): LiveRead {
+export function applyDays(read: LiveRead, outcome: { days: AvailabilityDay[] | null; revision: number | null; asOf: Date | null }): LiveRead {
   if (!outcome.days) return read
   const fresh = outcome.days
   return { ...read, revision: outcome.revision ?? read.revision, asOf: outcome.asOf ?? read.asOf, days: read.days.map((d) => fresh.find((x) => x.date === d.date) ?? d) }

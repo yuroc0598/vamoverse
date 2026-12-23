@@ -3,7 +3,9 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-import { call } from '@/lib/client/api'
+import { send } from '@/lib/client/actions'
+import { acceptInvite, declineInvite } from '@/api/sdk.gen'
+import type { InviteAccepted } from '@/api/types.gen'
 import { Avatar } from '@/components/avatar'
 import { useRef, useState, type ReactNode } from 'react'
 import { EmeraldPage } from '@/components/emerald/page'
@@ -157,15 +159,15 @@ function InviteRowActions({ bookingId }: { bookingId: string }) {
     }
   }
   const accept = () => act(
-    () => call('bookings.acceptInvite', { bookingId, token: null, allInSeries: false }),
+    () => send(acceptInvite, { path: { bookingId }, body: { allInSeries: false } }),
     (r) => {
-      const url = (r as { checkoutUrl?: string | null })?.checkoutUrl
+      const url = (r as InviteAccepted).checkoutUrl
       if (url) window.location.assign(url)
       else router.refresh()
     },
   )
   const decline = () => act(
-    () => call('bookings.declineInvite', { bookingId, token: null, allInSeries: false }),
+    () => send(declineInvite, { path: { bookingId }, body: { allInSeries: false } }),
     () => router.refresh(),
   )
   return (
