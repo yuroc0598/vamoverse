@@ -1,3 +1,6 @@
+const missing = ['API_URL', 'INTERNAL_SECRET'].filter((name) => !(process.env[name] || '').trim())
+if (process.env.VERCEL && missing.length) throw new Error(`Set ${missing.join(' and ')} in this project's settings, then deploy again.`)
+
 const nextConfig = {
   poweredByHeader: false,
   devIndicators: false,
@@ -20,6 +23,18 @@ const nextConfig = {
   },
   images: {
     unoptimized: false,
+  },
+  async rewrites() {
+    const api = (process.env.API_URL || '').replace(/\/$/, '')
+    if (!api) return []
+    return {
+      beforeFiles: [
+        { source: '/api/:path*', destination: `${api}/api/:path*` },
+        { source: '/v1/:path*', destination: `${api}/v1/:path*` },
+        { source: '/.well-known/apple-app-site-association', destination: `${api}/.well-known/apple-app-site-association` },
+        { source: '/.well-known/oauth-protected-resource/:path*', destination: `${api}/.well-known/oauth-protected-resource/:path*` },
+      ],
+    }
   },
   async headers() {
     return [

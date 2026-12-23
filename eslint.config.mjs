@@ -22,5 +22,6 @@ export default defineConfig([
     'ios-native/**/.build/**',
     'node_modules/**',
     'next-env.d.ts',
+    'src/api/**',
   ]),
 ])
