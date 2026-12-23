@@ -5,7 +5,7 @@ from pydantic import BeforeValidator, ConfigDict, Field, StringConstraints, mode
 
 from app.core.bodies import Body
 from app.core.fields import BLANK_IS_NONE as BlankNone
-from app.core.fields import DATE, EMAIL, NEVER_NULL, TIME, ClockTime, Day, LeftOut, Price, Refusal, says
+from app.core.fields import DATE, EMAIL, NEVER_NULL, TIME, ClockTime, Day, LeftOut, Price, Refusal, is_in_reach, says
 from app.shared.types import PayMethod
 from app.shared.wording import SKILLS
 
@@ -42,7 +42,11 @@ def _skill_order(values: object) -> object:
     return [skill for skill in SKILLS if skill in values] if isinstance(values, list) else values
 
 
-InstantText = Annotated[str, says(re.compile(rf"\A{DATE}T{TIME}(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)\Z").fullmatch, "Check this field.")]
+def _is_instant(value: str) -> bool:
+    return re.fullmatch(rf"{DATE}T{TIME}(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)", value) is not None and is_in_reach(value)
+
+
+InstantText = Annotated[str, says(_is_instant, "Check this field.")]
 
 
 class EventLevel(Body):

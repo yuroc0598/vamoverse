@@ -3,6 +3,7 @@ import { openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { PGlite } from '@electric-sql/pglite'
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket'
+import { startApi, stopGroup } from '../api-server'
 
 const ROOT = resolve(__dirname, '../..')
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -50,9 +51,12 @@ export async function startStack({ port, dbPort, logDir, warm = [] }: Options): 
       const contents = readFileSync(path, 'utf8')
       stops.push(() => writeFileSync(path, contents))
     }
+    const site = { ...env, APP_URL: baseUrl, NEXT_PUBLIC_APP_URL: baseUrl }
+    const api = await startApi(port + 5000, site, ['ignore', serverLog, serverLog])
+    stops.push(() => stopGroup(api))
     const child: ChildProcess = spawn('npx', ['next', 'dev', '-p', String(port), '-H', '127.0.0.1'], {
       cwd: ROOT, detached: true, stdio: ['ignore', serverLog, serverLog],
-      env: { ...env, APP_URL: baseUrl, NEXT_PUBLIC_APP_URL: baseUrl, NEXT_DIST_DIR: '.next-e2e', PORT: String(port) },
+      env: { ...site, API_URL: `http://127.0.0.1:${port + 5000}`, NEXT_DIST_DIR: '.next-e2e', PORT: String(port) },
     })
     stops.push(() => {
       if (child.pid) process.kill(-child.pid, 'SIGTERM')

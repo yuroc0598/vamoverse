@@ -1,6 +1,3 @@
-const missing = ['API_URL', 'INTERNAL_SECRET'].filter((name) => !(process.env[name] || '').trim())
-if (process.env.VERCEL && missing.length) throw new Error(`Set ${missing.join(' and ')} in this project's settings, then deploy again.`)
-
 const nextConfig = {
   poweredByHeader: false,
   devIndicators: false,
