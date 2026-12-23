@@ -1,0 +1,5 @@
+*
+!backend/pyproject.toml
+!backend/app
+!db/migrations
+**/__pycache__
