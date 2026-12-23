@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { isCivilDate, threadDateLabel, threadDateTimeRange, threadSessionCivilDate } from '@/lib/thread-dates'
 
 describe('thread dates (build 83 F)', () => {
@@ -21,7 +22,7 @@ describe('thread dates (build 83 F)', () => {
     expect(threadDateTimeRange('nope', '2026-12-02T19:30:00-08:00', 'America/Los_Angeles')).toBe(null)
   })
   test('rows render time and preview when present, date plus empty line otherwise', () => {
-    const source = require('node:fs').readFileSync('src/components/chat/thread-date-rows.tsx', 'utf8') as string
+    const source = readFileSync('src/components/chat/thread-date-rows.tsx', 'utf8') as string
     expect(source).toContain('threadDateTimeRange(')
     expect(source).toContain("d.preview?.trim() ? d.preview : THREAD_COPY.noMessages")
     expect(source).toContain('${label} · ${range}')

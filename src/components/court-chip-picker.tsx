@@ -1,5 +1,5 @@
 import { cn } from '@/lib/utils'
-import type { Court } from '@/server/modules/providers/courts'
+import type { Court } from '@/api/types.gen'
 
 export function CourtChipPicker({ courts, courtId, onChange }: {
   courts: Court[]; courtId: string; onChange: (id: string) => void

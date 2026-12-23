@@ -194,9 +194,9 @@ describe('source pins: server-only derivation, never accepted back, never a URL 
     }
     walk('src')
     const users = (needle: RegExp) => files.filter((f) => needle.test(readFileSync(f, 'utf8'))).sort()
-    expect(users(/payScopeOf/)).toEqual(['src/app/(public)/b/[id]/page.tsx', 'src/server/auth/pay-scope.ts'])
+    expect(users(/payScopeOf/)).toEqual(['src/app/(public)/b/[id]/page.tsx', 'src/server/auth/pay-scope.ts', 'src/web/boundaries.ts'])
     expect(users(/pay-scope/).filter((f) => f.startsWith('src/server') || f.startsWith('src/app/api'))).toEqual(['src/server/auth/pay-scope.ts'])
-    expect(users(/payScope/)).toEqual(['src/app/(public)/b/[id]/page.tsx', 'src/components/how-to-pay.tsx', 'src/server/auth/pay-scope.ts'])
+    expect(users(/payScope/)).toEqual(['src/app/(public)/b/[id]/page.tsx', 'src/components/how-to-pay.tsx', 'src/server/auth/pay-scope.ts', 'src/web/boundaries.ts'])
     const page = readFileSync('src/app/(public)/b/[id]/page.tsx', 'utf8')
     expect(page).toContain("auth?.kind === 'web' ? payScopeOf(auth.authSessionKey, auth.actor.userId, booking.id) : null")
     expect(page).not.toMatch(/href=\{[^}]*payScope|data-[a-z-]*=\{payScope|searchParams.*payScope/)
@@ -219,6 +219,7 @@ describe('source pins: server-only derivation, never accepted back, never a URL 
     expect(uses.map((u) => u.file).sort()).toEqual([
       'src/server/auth/calendar-scope.ts', 'src/server/auth/chat-boundary.ts', 'src/server/auth/find-boundary.ts', 'src/server/auth/pay-scope.ts',
       'src/server/modules/bookings/links.ts', 'src/server/modules/events/links.ts', 'src/server/modules/messaging/adult-group-ref.ts', 'src/server/modules/messaging/mentions.ts',
+      'src/web/boundaries.ts', 'src/web/boundaries.ts', 'src/web/boundaries.ts', 'src/web/boundaries.ts', 'src/web/links.ts', 'src/web/links.ts',
     ])
     const pay = JSON.stringify(['pay-card', 1, 'k', 'u', 'b'])
     const calendar = JSON.stringify(['calendar-scope', 1, 'k', 'u', []])

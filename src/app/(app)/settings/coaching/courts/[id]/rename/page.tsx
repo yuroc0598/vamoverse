@@ -1,13 +1,14 @@
 import { notFound } from 'next/navigation'
 import { BackLink } from '@/components/back-to-me'
-import { requireProviderPage } from '@/server/auth/guards'
-import { runAs } from '@/server/commands/run'
+import { requireProviderPage } from '@/web/guards'
+import { ask } from '@/web/ask'
+import { listCourts } from '@/api/sdk.gen'
 import { RenameCourtForm } from './rename-form'
 
 export default async function RenameCourtPage({ params }: { params: Promise<{ id: string }> }) {
-  const actor = await requireProviderPage()
+  await requireProviderPage()
   const { id } = await params
-  const courts = await runAs(actor)('courts.list', {})
+  const courts = (await ask(listCourts)).items
   const court = courts.find((c) => c.id === id)
   if (!court) notFound()
   return (

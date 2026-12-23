@@ -4,7 +4,8 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { EP, epButton } from '@/components/emerald/styles'
-import { call } from '@/lib/client/api'
+import { send } from '@/lib/client/actions'
+import { reportThreadGroup } from '@/api/sdk.gen'
 import { GROUP_REPORT_COPY as C } from '@/lib/format'
 import {
   canSendGroupReport,
@@ -87,7 +88,7 @@ export function ReportReasons({ viewer, threadId, settingsHref, verifiedBy }: { 
     inFlight.current = true
     const current = gate.capture()
     dispatch({ type: 'send' })
-    await settleGroupReport((input) => call('messages.reportGroup', input), threadId, state.reason, current, {
+    await settleGroupReport((input) => send(reportThreadGroup, { path: { threadId: input.threadId }, body: { reason: input.reason } }), threadId, state.reason, current, {
       result: (outcome) => dispatch({ type: 'result', outcome }),
       toast: () => toast.success(C.saved),
       push: () => router.push(settingsHref),

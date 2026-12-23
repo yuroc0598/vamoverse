@@ -2,7 +2,7 @@
 import { CheckboxField, SelectField } from '@/components/ui/field'
 import { CARD_TIMING_LABELS, PAY_METHOD_LABELS } from '@/lib/format'
 import { CARD_TIMINGS, PAY_METHODS, type OfferingCardTiming as CardTiming, type PayMethod } from '@/lib/pay-methods'
-import type { PayHow } from '@/server/modules/payments/payhow'
+import type { PayHow } from '@/api/types.gen'
 
 export function PayMethodsField({ choices, methods, onMethods, cardTiming, onCardTiming, atBookingLabel }: {
   choices: PayHow['methodChoices']; methods: PayMethod[]; onMethods: (m: PayMethod[]) => void

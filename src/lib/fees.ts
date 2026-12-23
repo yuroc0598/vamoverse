@@ -7,7 +7,9 @@ export function cardFeeNow(amountCents: number, booking: { priceCents: number; f
   return booking && booking.feeShareCents != null && amountCents === booking.priceCents ? booking.feeShareCents : processingFeeCents(amountCents)
 }
 
-export interface CardQuote { amountCents: number; processingFeeCents: number; totalCents: number }
+import type { CardQuote } from '@/api/types.gen'
+
+export type { CardQuote }
 
 export function cardQuote(amountCents: number): CardQuote {
   const fee = processingFeeCents(amountCents)

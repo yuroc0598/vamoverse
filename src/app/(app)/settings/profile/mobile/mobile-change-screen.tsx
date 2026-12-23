@@ -2,7 +2,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-import { apiUrl } from '@/lib/client/api'
+import { send } from '@/lib/client/actions'
+import { signOut } from '@/api/sdk.gen'
 import { createMobileChangeIo } from '@/lib/client/mobile-change-io'
 import { MOBILE_CHANGE_COPY as C } from '@/lib/format'
 import { createViewGate } from '@/lib/group-report'
@@ -67,8 +68,7 @@ export function MobileChangeScreen({ hasPassword, currentPhoneText, profileHref,
         signing.current = true
         const current = gate.capture()
         try {
-          const out = await fetch(apiUrl('/api/auth/signout'), { method: 'POST', headers: { 'x-vamo-session-boundary': boundary } })
-          if (!out.ok) { signing.current = false; return }
+          await send(signOut, { headers: { 'X-Page-Session': boundary } })
         } catch { signing.current = false; return }
         if (!current()) return
         router.replace(`/login?next=${encodeURIComponent(profileHref)}`)

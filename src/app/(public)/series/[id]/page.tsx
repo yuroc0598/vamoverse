@@ -3,34 +3,18 @@ import Link from 'next/link'
 import { ChevronLeft } from 'lucide-react'
 import { SessionRow } from '@/components/session-row'
 import { PageHeader, Section } from '@/components/page'
-import { weeklyText } from '@/server/modules/messaging/subtitles'
+import { weeklyText } from '@/web/messaging'
 import { formatDateTime } from '@/lib/time'
 import { OFFERING_NOUNS } from '@/lib/format'
-import { orNotFound, currentVisitor } from '@/server/auth/guards'
+import { orNotFound, currentVisitor } from '@/web/guards'
 import { seriesDenied } from '@/lib/session-scope'
-import { runAs } from '@/server/commands/run'
-import type { SessionView } from '@/server/modules/schedule/sessions'
+import { ask } from '@/web/ask'
+import { getSeries } from '@/api/sdk.gen'
 
-interface SeriesHeader {
-  title: string
-  providerName: string
-  providerSlug: string
-  kind: string
-  description: string | null
-  repeatWeekdays: number[] | null
-  startTime: string
-  timezone: string
-}
-
-interface SeriesSession extends SessionView {
-  mine: string | null
-}
-
-// series.view lands with BE1's server bank; the call stays cast until the registry carries it.
 async function load(id: string) {
-  const actor = await currentVisitor()
+  await currentVisitor()
   try {
-    const view = await orNotFound(runAs(actor)('series.view' as 'sessions.view', { offeringId: id } as never) as unknown as Promise<{ series: SeriesHeader; sessions: SeriesSession[] }>)
+    const view = await orNotFound(ask(getSeries, { path: { offeringId: id } }))
     return { view, denied: null as string | null }
   } catch (error) {
     const denied = seriesDenied(error)

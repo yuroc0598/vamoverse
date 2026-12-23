@@ -1,12 +1,13 @@
 import { BackLink } from '@/components/back-to-me'
 import { ME_COPY } from '@/lib/format'
-import { requireProviderPage } from '@/server/auth/guards'
-import { runAs } from '@/server/commands/run'
+import { requireProviderPage } from '@/web/guards'
+import { ask } from '@/web/ask'
+import { listCourts } from '@/api/sdk.gen'
 import { CourtsManager } from '../../business/business-forms'
 
 export default async function CoachingCourtsPage() {
-  const actor = await requireProviderPage()
-  const courts = await runAs(actor)('courts.list', {})
+  await requireProviderPage()
+  const courts = (await ask(listCourts)).items
   return (
     <div className="mx-auto max-w-md space-y-3 md:space-y-5">
       <BackLink href="/settings" label={ME_COPY.settings} />

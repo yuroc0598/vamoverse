@@ -4,8 +4,9 @@ import { EpBackLink } from '@/components/me-settings/ep-parts'
 import { PROFILE_COPY, SETTINGS_PAGE_COPY } from '@/lib/format'
 import { MY_PAGE_ORIGIN } from '@/lib/my-page'
 import { PROFILE_PATH, profileLeafOf, type ProfileLeaf } from '@/lib/profile-leaves'
-import { requireOnboarded } from '@/server/auth/guards'
-import { runAs } from '@/server/commands/run'
+import { requireOnboarded } from '@/web/guards'
+import { ask } from '@/web/ask'
+import { getAccount } from '@/api/sdk.gen'
 import { settingsBoundary } from '../../boundary'
 import { AutosaveText } from '../autosave-text'
 
@@ -18,7 +19,7 @@ export default async function ProfileLeafPage({ params, searchParams }: { params
   const { from } = await searchParams
   const origin = from === MY_PAGE_ORIGIN ? MY_PAGE_ORIGIN : null
   const boundary = await settingsBoundary()
-  const account = await runAs(actor)('account.get', {})
+  const account = await ask(getAccount, {})
   const fields: Record<ProfileLeaf, { label: string; initial: string; type?: 'text' | 'email'; prefix?: string; autoComplete: string; hint?: string }> = {
     name: { label: C.name, initial: account.displayName || actor.displayName, autoComplete: 'name' },
     username: { label: C.usernameLabel, initial: account.username ?? '', prefix: '@', autoComplete: 'username' },

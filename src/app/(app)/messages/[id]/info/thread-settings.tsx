@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation'
 import { Ban, BellOff, ChevronRight, Flag, Pin } from 'lucide-react'
 import { toast } from 'sonner'
 import { EP, epButton } from '@/components/emerald/styles'
-import { call } from '@/lib/client/api'
+import { send } from '@/lib/client/actions'
+import { blockThread, leaveThread, muteThread, pinThread, reportThread, setThreadShowName, unblockThread, unpinThread } from '@/api/sdk.gen'
 import { ask } from '@/lib/client/ask'
 import { CHAT_LABELS as L, CHAT_LIST_COPY, GROUP_NOTIFY_COPY as N, GROUP_REPORT_COPY as R, THREAD_INFO_COPY as C } from '@/lib/format'
 import { isGroupMode } from '@/lib/group-mode'
@@ -36,10 +37,11 @@ function Switch({ label, on, onChange, disabled, log, icon }: { label: string; o
 
 export interface AdultSettings { scope: AdultScope; controls: AdultControls; members: { ref: string; label: string }[] }
 
-export function ThreadSettings({ threadId, name, group, coach, muted, notify, muteChoice, showName, mode, pinned, canLeave, leaveReason, canBlock, iBlocked, canReport = false, adult = null, details = false }: {
+export function ThreadSettings({ threadId, name, group, coach, muted, notify, muteChoice, showName, mode, pinned, canLeave, leaveReason, canBlock, iBlocked, canReport = false, adult = null, details = false, boundary }: {
   threadId: string; name: string; group: boolean; coach: boolean; muted: boolean; notify: NotifyState; muteChoice: MuteChoice | null; showName: boolean; mode: 'chat' | 'announcement' | null; pinned: boolean
-  canLeave: boolean; leaveReason: string | null; canBlock: boolean; iBlocked: boolean; canReport?: boolean; adult?: AdultSettings | null; details?: boolean
+  canLeave: boolean; leaveReason: string | null; canBlock: boolean; iBlocked: boolean; canReport?: boolean; adult?: AdultSettings | null; details?: boolean; boundary: string | null
 }) {
+  const session = { 'X-Page-Session': boundary }
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const run = async (job: () => Promise<unknown>, done: string | null, after?: () => void) => {
@@ -61,25 +63,25 @@ export function ThreadSettings({ threadId, name, group, coach, muted, notify, mu
   if (adult) {
     if (adult.controls.leave) actions.push(<li key="leave"><AdultLeave scope={adult.scope} /></li>)
   } else if (group && canLeave) actions.push(<li key="leave"><button type="button" className={destructive} disabled={pending} data-log="chatInfo.leave"
-    onClick={async () => { if (await ask(C.leaveConfirm, L.leave)) await run(() => call('messages.leave', { threadId }), C.left, () => { router.push('/messages'); router.refresh() }) }}>{L.leave}</button></li>)
+    onClick={async () => { if (await ask(C.leaveConfirm, L.leave)) await run(() => send(leaveThread, { path: { threadId }, headers: session }), C.left, () => { router.push('/messages'); router.refresh() }) }}>{L.leave}</button></li>)
   else if (group && leaveReason) actions.push(<li key="leave" className={cn('py-3 text-sm', EP.text.secondary)}>{leaveReason}</li>)
   if (!group && canBlock) actions.push(iBlocked
-    ? <li key="block"><button type="button" className={cn(epButton({ surface: 'sheet', variant: 'secondary' }), 'w-full gap-3')} disabled={pending} data-log="chatInfo.unblock" onClick={() => run(() => call('messages.unblock', { threadId }), C.unblocked)}><Ban className="h-5 w-5" aria-hidden />{L.unblock}</button></li>
+    ? <li key="block"><button type="button" className={cn(epButton({ surface: 'sheet', variant: 'secondary' }), 'w-full gap-3')} disabled={pending} data-log="chatInfo.unblock" onClick={() => run(() => send(unblockThread, { path: { threadId }, headers: session }), C.unblocked)}><Ban className="h-5 w-5" aria-hidden />{L.unblock}</button></li>
     : <li key="block"><button type="button" className={cn(destructive, 'gap-3')} disabled={pending} data-log="chatInfo.block"
-        onClick={async () => { if (await ask(C.blockConfirm.replace('{name}', name), L.block)) await run(() => call('messages.block', { threadId }), CHAT_LIST_COPY.blocked) }}><Ban className="h-5 w-5" aria-hidden />{L.block}</button></li>)
+        onClick={async () => { if (await ask(C.blockConfirm.replace('{name}', name), L.block)) await run(() => send(blockThread, { path: { threadId }, headers: session }), CHAT_LIST_COPY.blocked) }}><Ban className="h-5 w-5" aria-hidden />{L.block}</button></li>)
   if (!group) actions.push(<li key="report"><button type="button" className={cn(destructive, 'gap-3')} disabled={pending} data-log="chatInfo.report"
-    onClick={async () => { if (await ask(C.reportConfirm.replace('{name}', name), L.report)) await run(() => call('messages.report', { threadId }), CHAT_LIST_COPY.reported) }}><Flag className="h-5 w-5" aria-hidden />{L.report}</button></li>)
+    onClick={async () => { if (await ask(C.reportConfirm.replace('{name}', name), L.report)) await run(() => send(reportThread, { path: { threadId }, body: {}, headers: session }), CHAT_LIST_COPY.reported) }}><Flag className="h-5 w-5" aria-hidden />{L.report}</button></li>)
   const adminRows = adult && (adult.controls.posting || adult.controls.add || adult.controls.remove)
   const link = cn(rowBody, summaryRow, EP.text.title)
   return (
     <div>
       <ul>
-        {!details && <li className={item}><Switch label={L.pinTop} icon={<Pin className="h-5 w-5" aria-hidden />} on={pinned} disabled={pending} log="chatInfo.pinTop" onChange={(v) => run(() => call(v ? 'messages.pinThread' : 'messages.unpinThread', { threadId }), v ? C.pinnedDone : C.unpinnedDone)} /></li>}
+        {!details && <li className={item}><Switch label={L.pinTop} icon={<Pin className="h-5 w-5" aria-hidden />} on={pinned} disabled={pending} log="chatInfo.pinTop" onChange={(v) => run(() => send(v ? pinThread : unpinThread, { path: { threadId }, headers: session }), v ? C.pinnedDone : C.unpinnedDone)} /></li>}
         {group
           ? (!details && <li className={item}><Link href={`/messages/${threadId}/info/notifications`} data-log="chatInfo.notifications" className={link}><span className={summaryLabel}>{N.title}</span><span className="contents"><span className={summaryValue}>{stateLabel(notify, muteChoice)}</span><ChevronRight className={cn('h-4 w-4', summaryChevron)} aria-hidden /></span></Link></li>)
-          : <li className={item}><Switch label={L.mute} icon={<BellOff className="h-5 w-5" aria-hidden />} on={muted} disabled={pending} log="chatInfo.mute" onChange={(v) => run(() => call('messages.mute', { threadId, muted: v }), v ? CHAT_LIST_COPY.muted : CHAT_LIST_COPY.unmuted)} /></li>}
+          : <li className={item}><Switch label={L.mute} icon={<BellOff className="h-5 w-5" aria-hidden />} on={muted} disabled={pending} log="chatInfo.mute" onChange={(v) => run(() => send(muteThread, { path: { threadId }, body: { muted: v }, headers: session }), v ? CHAT_LIST_COPY.muted : CHAT_LIST_COPY.unmuted)} /></li>}
         {!details && group && coach && isGroupMode(mode) && <li className={item}><Link href={`/messages/${threadId}/info/posting`} prefetch={false} data-log="chatInfo.posting" className={link}><span className={summaryLabel}>{C.mode}</span><span className="contents"><span className={summaryValue}>{mode === 'announcement' ? C.modeOnlyMe : C.modeEveryone}</span><ChevronRight className={cn('h-4 w-4', summaryChevron)} aria-hidden /></span></Link></li>}
-        {!details && group && !coach && <li className={item}><Switch label={L.showName} on={showName} disabled={pending} log="chatInfo.showName" onChange={(v) => run(() => call('messages.setShowName', { threadId, show: v }), C.saved)} /></li>}
+        {!details && group && !coach && <li className={item}><Switch label={L.showName} on={showName} disabled={pending} log="chatInfo.showName" onChange={(v) => run(() => send(setThreadShowName, { path: { threadId }, body: { show: v }, headers: session }), C.saved)} /></li>}
       </ul>
       {adult && adminRows && (
         <div className="divide-y divide-emerald-pearl-jade-mint/30 border-t border-emerald-pearl-jade-mint/30">

@@ -217,7 +217,7 @@ describe('money.ledger: one list from the viewer’s side', () => {
     expect(await as(coach)('events.refundSent', { ...a, refundId: b.refundId })).toEqual({ sent: false })
     expect(await as(coach)('events.refundSent', a)).toEqual({ sent: true })
     expect((await ledger(coach)).pending).toEqual([expect.objectContaining({ ref: b.registrationId })])
-    const [evd] = await db.query<{ id: string }>(
+    await db.query<{ id: string }>(
       `SELECT id FROM event_days WHERE event_id = $1 ORDER BY starts_at LIMIT 1`, [made.event.id])
     expect((await ledger(dave)).pending).toEqual([expect.objectContaining({ ref: a.registrationId, amountCents: 24000, destination: { kind: 'event', path: `/r/${a.registrationId}` } })])
     expect(await as(dave)('money.refundGotIt', { refundId: a.refundId })).toEqual({ acknowledged: true })

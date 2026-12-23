@@ -3,7 +3,7 @@ import { CenteredPage } from '@/components/brand'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { LEVEL_GATE_COPY } from '@/lib/format'
 import { safeNext } from '@/lib/navigation'
-import { requireSignedIn } from '@/server/auth/guards'
+import { requireSignedIn } from '@/web/guards'
 import { LevelStep } from './level-step'
 
 export const metadata = { title: 'Your level · Vamoverse' }

@@ -4,11 +4,9 @@ import { EP } from '@/components/emerald/styles'
 import { TodoActions } from '@/components/todo/todo-actions'
 import { TODO_WEB_COPY as C } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import type { CommandOutput } from '@/server/commands/registry'
+import type { TodoItem } from '@/api/types.gen'
 
-type Item = CommandOutput<'todo.item'>
-
-export function TodoDetail({ item }: { item: Item }) {
+export function TodoDetail({ item }: { item: TodoItem }) {
   const done = item.state === 'done'
   return (
     <section aria-label={C.detailsTitle} className="mx-auto w-full max-w-[660px] space-y-3 px-1 py-2">

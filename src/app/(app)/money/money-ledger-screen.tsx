@@ -4,7 +4,8 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { EmeraldPage } from '@/components/emerald/page'
 import { EpChip } from '@/components/emerald/controls'
 import { EP } from '@/components/emerald/styles'
-import { call } from '@/lib/client/api'
+import { getMoneySummary, listLedger } from '@/api/sdk.gen'
+import { send } from '@/lib/client/actions'
 import { MONEY_PAGE_COPY } from '@/lib/format'
 import { moneyTotalsView } from '@/lib/money-totals'
 import { moneyOrigin, type MoneyView } from '@/lib/return-origin'
@@ -36,7 +37,7 @@ export function MoneyLedgerScreen({ timeZone, isProvider, back, howIGetPaid, ini
     update(next)
     let result: unknown
     try {
-      result = await call('money.ledger', { timezone: before === null ? timeZone : next.snapshot!.timezone, before })
+      result = await send(listLedger, { query: { timezone: before === null ? timeZone : next.snapshot!.timezone, before: before ?? undefined } })
     } catch {
       result = undefined
     }
@@ -52,7 +53,7 @@ export function MoneyLedgerScreen({ timeZone, isProvider, back, howIGetPaid, ini
     if (!isProvider) return
     const request = ++claimsRequest.current
     try {
-      const summary = await call('money.summary', {})
+      const summary = await send(getMoneySummary, {})
       if (request === claimsRequest.current) setChecks(summary.claimChecks)
     } catch {
       return

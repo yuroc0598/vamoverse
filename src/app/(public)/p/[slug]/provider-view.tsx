@@ -6,38 +6,40 @@ import { EmptyState } from '@/components/page'
 import { Badge } from '@/components/ui/badge'
 import { EVENT_MINE_COPY, SESSION_MINE_COPY, CERTIFICATION_COPY, certificationLabel, formatMoney, policyLabel, PUBLIC_EDIT_COPY } from '@/lib/format'
 import { buttonVariants } from '@/components/ui/button'
-import { orNotFound, currentVisitor } from '@/server/auth/guards'
-import { runAs } from '@/server/commands/run'
+import { orNotFound, currentVisitor } from '@/web/guards'
+import { ask } from '@/web/ask'
+import { getCoachSchedule, listCoachPackages, listMyCoaches } from '@/api/sdk.gen'
+import type { CoachEvent, PublicSession } from '@/api/types.gen'
 import { ShareButton } from '@/components/share-button'
 import { StartThreadButton } from '@/components/start-thread-button'
 import { childBookedLabel } from '@/lib/session-child'
 import { JoinCrewButton, PackageList } from './provider-actions'
-import { BookByDate, type BookableSession } from './book-by-date'
+import { BookByDate } from './book-by-date'
 
 type Visitor = Awaited<ReturnType<typeof currentVisitor>>
 
 async function viewer(actor: Visitor, providerId: string) {
   if (!actor) return { signedIn: false, joined: false, isSelf: false }
-  const coaches = await runAs(actor)('coaches.mine', {})
+  const coaches = await ask(listMyCoaches).then((answer) => answer.items)
   const isSelf = actor.providerId === providerId
   return { signedIn: true, joined: isSelf || coaches.some((c) => c.providerId === providerId), isSelf }
 }
 
 type Mine = keyof typeof SESSION_MINE_COPY
-function mineBadge(s: object) {
-  const mine = 'mine' in s ? (s.mine as Mine | null) : null
+function mineBadge(s: PublicSession) {
+  const mine: Mine | null = s.mine ?? null
   if (!mine) return undefined
-  const child = mine === 'booked' && 'mineChild' in s ? childBookedLabel(s.mineChild) : null
+  const child = mine === 'booked' ? childBookedLabel(s.mineChild) : null
   return <Badge variant={mine === 'booked' ? 'success' : 'muted'}>{child ?? SESSION_MINE_COPY[mine]}</Badge>
 }
 
 type EventMine = keyof typeof EVENT_MINE_COPY
-const eventMine = (e: object): EventMine | null => ('mine' in e ? (e.mine as EventMine | null) : null)
+const eventMine = (e: CoachEvent): EventMine | null => e.mine ?? null
 
 export async function ProviderView({ slug, invite, owner = false }: { slug: string; invite: string | null; owner?: boolean }) {
   const actor = await currentVisitor()
-  const { provider, sessions, events, courts } = await orNotFound(runAs(actor)('schedule.public', { slug }))
-  const [me, packages] = await Promise.all([viewer(actor, provider.id), runAs(actor)('packages.public', { slug })])
+  const { provider, sessions, events, courts } = await orNotFound(ask(getCoachSchedule, { path: { slug } }))
+  const [me, packages] = await Promise.all([viewer(actor, provider.id), ask(listCoachPackages, { path: { slug } }).then((answer) => answer.items)])
   const roles = [provider.offersCoaching && 'Tennis coach', provider.offersHitting && 'Paid hitting partner'].filter(Boolean).join(' · ')
   const rates = [
     provider.ratePrivateCents != null ? { label: 'Private', cents: provider.ratePrivateCents, perPlayer: false } : null,
@@ -135,7 +137,7 @@ export async function ProviderView({ slug, invite, owner = false }: { slug: stri
         {sessions.length === 0 ? (
           <EmptyState title="No open lessons right now" description="Check back soon, or message the coach after signing in." />
         ) : (
-          <BookByDate sessions={sessions.map((s) => ({ ...s, aside: mineBadge(s) })) as BookableSession[]} />
+          <BookByDate sessions={sessions.map((s) => ({ ...s, aside: mineBadge(s) }))} />
         )}
       </section>
     </div>

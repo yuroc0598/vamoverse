@@ -68,8 +68,8 @@ describe('chat + tray (79-7)', () => {
   it('wires the exact send shapes (location/contact beside body, invites per picked players)', () => {
     const source = readFileSync('src/components/chat/composer-tray.tsx', 'utf8')
     expect(source).toContain('location: { lat: court.latitude, lng: court.longitude, label:')
-    expect(source).toContain('contact: target, chatBoundary')
-    expect(source).toContain("call('invites.send', { playerIds, ...t.target })")
+    expect(source).toContain('body: { body, contact: target }')
+    expect(source).toContain('send(sendInvitesOp, { body: { playerIds, ...t.target } })')
     expect(source).toContain('disabled={pickedPeople.size === 0}')
     expect(source).toContain('c.latitude != null && c.longitude != null')
     expect(source).toContain('c.target.playerId || c.target.providerId) && !c.junior')

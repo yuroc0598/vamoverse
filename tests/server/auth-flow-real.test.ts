@@ -5,7 +5,7 @@ import { actorForToken } from '@/server/auth/token-actor'
 import { runCommand } from '@/server/commands/run'
 import { DEV_PHONE_CODE } from '@/server/modules/users/auth'
 import { AUTH_FLOW_COPY as C } from '@/lib/format'
-import { CommandError } from '@/lib/client/api'
+import { ApiError } from '@/lib/api'
 import { createAuthFlow, type AuthIo, type CodeIntent } from '@/lib/auth-flow'
 import { resetDb } from '../helpers/db'
 import { makeUser } from '../helpers/factories'
@@ -24,7 +24,7 @@ const wrap = async <T,>(run: () => Promise<T>): Promise<T> => {
     return await run()
   } catch (error) {
     const e = error as { message: string; code: string; status: number; details?: { reason?: string } }
-    throw new CommandError(e.message, e.code, e.status, e.details)
+    throw new ApiError(e.message, e.status, e.code, e.details)
   }
 }
 

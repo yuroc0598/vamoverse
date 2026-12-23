@@ -4,7 +4,6 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }) }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
-vi.mock('@/lib/client/api', () => ({ call: vi.fn(), callConfirmingOverlap: vi.fn(), useCommand: () => ({ run: vi.fn(), pending: false }) }))
 
 const { ChatList } = await import('@/components/chat/chat-list')
 const { StartThreadButton } = await import('@/components/start-thread-button')
@@ -21,7 +20,7 @@ describe('per-date chats render (78-2)', () => {
   it('lists a per-date chat as one unified title line with its preview and no Past box', () => {
     const m = renderToStaticMarkup(createElement(ChatList, {
       threads: [thread()] as never, requests: { incoming: [], outgoing: [] } as never,
-      timeZone: 'America/Los_Angeles', view: 'chat',
+      timeZone: 'America/Los_Angeles', view: 'chat', chatBoundary: null,
     }))
     expect(m).toContain('3.5 Doubles Clinic · Wed Dec 16')
     expect(m).toContain('Dec 16 crew, the fee is due Tuesday night.')

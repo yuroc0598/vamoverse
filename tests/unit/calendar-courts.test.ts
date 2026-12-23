@@ -47,7 +47,7 @@ describe('the Calendar → Courts link and its way back', () => {
     expect(settings).toContain('/me/cancel-rules')
     const page = readFileSync('src/app/(app)/calendar/courts/page.tsx', 'utf8')
     expect(page).toContain('await requireProviderPage()')
-    expect(page).toContain("run('courts.list', {})")
+    expect(page).toContain('ask(listCourts)')
     expect(page).toContain("import { CourtsManager } from '../../settings/business/business-forms'")
     expect(page).toContain('calendarCourtsReturnHref({ view: params.view, date: params.date, who: params.who }, nav.today)')
     expect(page).not.toContain('public-page')

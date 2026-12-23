@@ -1,12 +1,19 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/lib/api'
+import type { AppError } from '@/web/errors'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { db } from '@/server/db'
-import { AppError } from '@/server/errors'
+import { randomUUID } from 'crypto'
+import { createSession } from '@/server/auth/sessions'
+import { webCookieName } from '@/server/auth/web-session'
+import { ask } from '@/web/ask'
+import { addAvailability, blockTime, editAvailability, listAvailability, removeAvailability } from '@/api/sdk.gen'
+import type { AvailabilityWrite } from '@/api/types.gen'
 import { addDays, daysFromToday, zonedToUtc } from '@/lib/time'
 import type { ProviderActor } from '@/server/commands/define'
 import { CalendarGrid } from '@/components/calendar-grid/calendar-grid'
-import { outcomeFrom, type WriteOutcome, type Writer } from '@/lib/calendar-grid/availability-client'
+import { outcomeOf, type AddInput, type BlockInput, type EditInput, type RemoveInput, type WriteOutcome, type Writer } from '@/lib/calendar-grid/availability-client'
 import { planRemove, planWrite, seedFromHeld, settleWrite, type LiveRead, type Settle } from '@/lib/calendar-grid/controller'
 import { draftForFragment, draftForSlot, resolvedCourtId, type Draft } from '@/lib/calendar-grid/form'
 import { gridFrom, type GridDay, type GridResult, type SourceDay } from '@/lib/calendar-grid/read'
@@ -17,6 +24,16 @@ import { sourcesFor } from '../helpers/calendar-sources'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
+const request = vi.hoisted(() => ({ headers: new Headers() }))
+vi.mock('next/headers', () => ({
+  headers: async () => request.headers,
+  cookies: async () => {
+    const pairs = (request.headers.get('cookie') ?? '').split(';').map((c) => c.trim().split('=')).filter(([k]) => k)
+    const jar = new Map(pairs.map(([k, ...v]) => [k, v.join('=')]))
+    return { get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined), getAll: () => [...jar].map(([name, value]) => ({ name, value })) }
+  },
+}))
+
 
 const LA = 'America/Los_Angeles'
 const D = daysFromToday(3)
@@ -29,30 +46,35 @@ async function coach(opts: { minutes?: number | null } = {}) {
   return { c, court }
 }
 
-function writerFor(c: ProviderActor, spy: { name: string; input: unknown }[] = []): Writer {
-  const call = async (name: string, input: unknown): Promise<WriteOutcome> => {
-    spy.push({ name, input })
+async function writerFor(c: ProviderActor, spy: { operation: unknown; wish: unknown }[] = []): Promise<Writer> {
+  const s = await createSession(db, c.userId, 'web')
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const call = async (operation: Parameters<typeof ask>[0], wish: never): Promise<WriteOutcome> => {
+    const keyed = { ...(wish as object), headers: { 'Idempotency-Key': randomUUID() } }
+    spy.push({ operation, wish: keyed })
     try {
-      return outcomeFrom(200, { data: await as(c)(name as never, input as never) as never })
+      return { ok: true, ...((await ask(operation, keyed as never)) as unknown as AvailabilityWrite) }
     } catch (error) {
-      const e = error as AppError
-      return outcomeFrom(e.status, { error: { message: e.message, code: e.code, details: e.details as Record<string, unknown> } })
+      const { message, status, code, details } = error as AppError
+      return outcomeOf(new ApiError(message, status, code, details as Record<string, unknown>))
     }
   }
+  const bodyOf = (input: { role: 'private' | 'hitting' | null; occurrenceRef?: string }) =>
+    ({ ...input, role: input.role ?? undefined, occurrenceRef: undefined })
   return {
-    read: async (range, role) => ({ ok: true, read: (await as(c)('availability.days', { from: range.from, to: range.to, ...(role ? { role } : {}) })) as LiveRead }),
-    add: (input) => call('availability.add', input),
-    edit: (input) => call('availability.edit', input),
-    remove: (input) => call('availability.remove', input),
-    block: (input) => call('availability.block', input),
+    read: async (range, role) => ({ ok: true, read: await ask(listAvailability, { query: { from: range.from, to: range.to, ...(role ? { role } : {}) } }) }),
+    add: (input: AddInput) => call(addAvailability, { body: bodyOf(input) } as never),
+    edit: (input: EditInput) => call(editAvailability, { path: { occurrenceRef: input.occurrenceRef }, body: bodyOf(input) } as never),
+    remove: (input: RemoveInput) => call(removeAvailability, { path: { occurrenceRef: input.occurrenceRef }, body: bodyOf(input) } as never),
+    block: (input: BlockInput) => call(blockTime, { body: bodyOf(input) } as never),
   }
 }
 
 type Ui = Awaited<ReturnType<typeof session>>
 
 async function session(c: ProviderActor, dates: string[] = [D]) {
-  const spy: { name: string; input: unknown }[] = []
-  const writer = writerFor(c, spy)
+  const spy: { operation: unknown; wish: unknown }[] = []
+  const writer = await writerFor(c, spy)
   const range = { from: dates[0], to: dates[dates.length - 1] }
   let read = ((await writer.read(range, null)) as { read: LiveRead }).read
   const view = async (): Promise<Extract<GridResult, { ok: true }>> => {
@@ -147,7 +169,7 @@ describe('make available, end to end', () => {
     expect(d.model.availability.status).toBe('known')
     expect(Object.values(d.fragments)[0]).toMatchObject({ recurrence: 'once', court: { intent: 'default', state: 'resolved', id: court!.id } })
     expect(emptySlots(d.model, { today: daysFromToday(0), nowMs: Date.now(), range: { fromMin: 480, toMin: 720 } }).map((s) => s.startMin / 60)).toEqual([8, 10, 11])
-    expect(ui.spy.map((s) => s.name)).toEqual(['availability.add'])
+    expect(ui.spy.map((s) => s.operation)).toEqual([addAvailability])
     expect(JSON.stringify(ui.spy)).not.toMatch(/fragmentId|"range"/)
   })
 
@@ -158,7 +180,7 @@ describe('make available, end to end', () => {
     const draft = await ui.slotDraft(week[3], 13, { recurrence: 'weekly' })
     const { settled } = await ui.submit(draft)
     expect(settled?.toast).toBe('Saved.')
-    expect(ui.spy[0].input).not.toHaveProperty('range')
+    expect(ui.spy[0].wish).not.toHaveProperty('range')
     expect(ui.spans(week[3])).toEqual(['13:00-14:00'])
     expect(week.filter((d) => ui.spans(d).length).length).toBe(1)
     const next = Array.from({ length: 7 }, (_, i) => addDays(week[0], 7 + i))
@@ -188,11 +210,11 @@ describe('edit and remove, end to end', () => {
     const second = await ui.fragmentDraft(weeks[1], 0, { endWall: '11:00', recurrence: 'once' })
     const r = await ui.submit(second.draft, second.fragment.court)
     expect(r.settled?.toast).toBe('Saved.')
-    expect(ui.spy.at(-1)).toMatchObject({ name: 'availability.edit', input: { scope: 'once', occurrenceRef: second.fragment.occurrenceKey, visible: { startsAt: second.fragment.startsAt, endsAt: second.fragment.endsAt } } })
+    expect(ui.spy.at(-1)).toMatchObject({ operation: editAvailability, wish: { path: { occurrenceRef: second.fragment.occurrenceKey }, body: { scope: 'once', visible: { startsAt: second.fragment.startsAt, endsAt: second.fragment.endsAt } } } })
     expect(weeks.map((d) => ui.spans(d))).toEqual([['09:00-10:00'], ['09:00-11:00'], ['09:00-10:00']])
     const third = await ui.fragmentDraft(weeks[2], 0, { startWall: '10:00', endWall: '12:00', recurrence: 'weekly' })
     await ui.submit(third.draft, third.fragment.court)
-    expect(ui.spy.at(-1)).toMatchObject({ input: { scope: 'every_week' } })
+    expect(ui.spy.at(-1)).toMatchObject({ wish: { body: { scope: 'every_week' } } })
     expect(weeks.map((d) => ui.spans(d))).toEqual([['10:00-12:00'], ['09:00-11:00'], ['10:00-12:00']])
   })
 
@@ -210,7 +232,7 @@ describe('edit and remove, end to end', () => {
     expect(ui.spans(D)).toEqual(['15:00-16:00'])
     await ui.remove(D, 'once')
     expect(ui.spans(D)).toEqual([])
-    expect(ui.spy.filter((s) => s.name === 'availability.remove').every((s) => !JSON.stringify(s).includes('fragmentId'))).toBe(true)
+    expect(ui.spy.filter((s) => s.operation === removeAvailability).every((s) => !JSON.stringify(s).includes('fragmentId'))).toBe(true)
   })
 })
 

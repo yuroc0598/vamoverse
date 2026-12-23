@@ -1,5 +1,5 @@
-import { chatBoundaryOf } from '@/server/auth/chat-boundary'
-import { resolveAuth } from '@/server/auth/session'
+import { chatBoundaryOf } from '@/web/boundaries'
+import { resolveAuth } from '@/web/session'
 
 export async function settingsBoundary(): Promise<string | null> {
   const auth = await resolveAuth()

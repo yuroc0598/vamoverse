@@ -7,11 +7,12 @@ import { BackLink } from '@/components/back-to-me'
 import { validCalendarOrigin } from '@/lib/calendar-origin'
 import { validMoneyOrigin } from '@/lib/return-origin'
 import { formatSessionRange } from '@/lib/time'
-import { orNotFound, requireOnboarded } from '@/server/auth/guards'
-import { runAs } from '@/server/commands/run'
-import { AppError } from '@/server/errors'
+import { orNotFound, requireOnboarded } from '@/web/guards'
+import { ask } from '@/web/ask'
+import { getRegistration } from '@/api/sdk.gen'
+import { AppError } from '@/web/errors'
 import { HowToPayCard } from '@/components/how-to-pay'
-import { qrSvg } from '@/server/qr-svg'
+import { qrSvg } from '@/web/qr'
 import { RegistrationActions, RegistrationPayByCard } from './registration-actions'
 import { HoldNotice } from '@/components/hold-notice'
 import { CopyButton } from '@/components/copy-button'
@@ -23,10 +24,10 @@ export default async function RegistrationPage({ params, searchParams }: { param
   const [{ id }, { t: token, paid, checkout, from }] = await Promise.all([params, searchParams])
   const calendar = validCalendarOrigin(from)
   const back = calendar ? { href: calendar, label: ME_TABS_COPY.calendar } : { href: validMoneyOrigin(from) ?? '/money', label: ME_COPY.money }
-  const actor = await requireOnboarded()
+  await requireOnboarded()
   let d
   try {
-    d = await orNotFound(runAs(actor)('events.registration', { registrationId: id, token }))
+    d = await orNotFound(ask(getRegistration, { path: { registrationId: id }, headers: { 'X-Link-Token': token } }))
   } catch (error) {
     if (error instanceof AppError && (error.details as { reason?: string } | undefined)?.reason === 'booking_other_account') {
       return <section className="mx-auto max-w-xl rounded-2xl border bg-white p-6"><h1 className="text-lg font-semibold">This sign-up is on another account</h1><p className="mt-2 text-sm text-muted-foreground">{error.message}</p></section>

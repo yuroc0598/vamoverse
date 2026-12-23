@@ -6,22 +6,23 @@ import { THREAD_COPY } from '@/lib/format'
 import { adultControls, adultMember, isAdultGroup, viewerIsAdmin } from '@/lib/adult-group-details'
 import { cn } from '@/lib/utils'
 import { choiceOf, stateOf } from '@/lib/group-notify'
-import { orNotFound, requireOnboarded } from '@/server/auth/guards'
-import { chatBoundaryOf } from '@/server/auth/chat-boundary'
-import { resolveAuth } from '@/server/auth/session'
-import { runAs } from '@/server/commands/run'
+import { orNotFound, requireOnboarded } from '@/web/guards'
+import { chatBoundaryOf } from '@/web/boundaries'
+import { resolveAuth } from '@/web/session'
+import { ask } from '@/web/ask'
+import { listMessages, listThreadMembers } from '@/api/sdk.gen'
 import { ThreadSettings } from '../info/thread-settings'
 
 export default async function ThreadSettingsPage({ params }: { params: Promise<{ id: string }> }) {
   const actor = await requireOnboarded()
-  const run = runAs(actor)
   const { id } = await params
-  const [{ thread }, info] = await Promise.all([orNotFound(run('messages.read', { threadId: id })), orNotFound(run('messages.members', { threadId: id }))])
+  const auth = await resolveAuth()
+  const boundary = auth?.kind === 'web' ? chatBoundaryOf(auth.authSessionKey) : null
+  const session = { 'X-Page-Session': boundary }
+  const [{ thread }, info] = await Promise.all([orNotFound(ask(listMessages, { path: { threadId: id }, headers: session })), orNotFound(ask(listThreadMembers, { path: { threadId: id }, headers: session }))])
   const group = thread.kind !== 'direct' && thread.kind !== 'pair'
   const adultThread = isAdultGroup(thread.kind)
   const coach = !adultThread && Boolean(actor.providerId) && thread.coach
-  const auth = adultThread ? await resolveAuth() : null
-  const boundary = auth?.kind === 'web' && auth.via === 'cookie' ? chatBoundaryOf(auth.authSessionKey) : null
   const admin = adultThread && viewerIsAdmin(thread)
   const adult = adultThread
     ? {
@@ -46,7 +47,7 @@ export default async function ThreadSettingsPage({ params }: { params: Promise<{
     ) : title} size="default" titleSize="default"
       back={<EpBack href={`/messages/${thread.id}`} label={thread.title} data-log={direct ? 'settings.back' : undefined} />}>
       <ThreadSettings threadId={thread.id} name={thread.title} group={group} coach={coach} muted={info.muted} notify={stateOf(info.notifyTier)} muteChoice={choiceOf(info.muteChoice)} showName={info.showName} mode={thread.mode} pinned={thread.pinned}
-        canLeave={info.canLeave} leaveReason={info.leaveReason} canBlock={thread.canBlock} iBlocked={thread.iBlocked} canReport={info.canReportGroup} adult={adult} />
+        canLeave={info.canLeave} leaveReason={info.leaveReason} canBlock={thread.canBlock} iBlocked={thread.iBlocked} canReport={info.canReportGroup} adult={adult} boundary={boundary} />
     </EmeraldPage>
   )
 }

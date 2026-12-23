@@ -27,15 +27,16 @@ import { CALENDAR_VIEW_COOKIE, CALENDAR_VIEW_LABELS, WEEK_START, calendarHref, c
 import { addDays, nowMinutesIn, todayIn } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
-import { calendarScopeMarker } from '@/server/auth/calendar-scope'
-import { businessNow } from '@/server/business-clock'
-import { requireOnboarded, requireProviderPage } from '@/server/auth/guards'
-import { resolveAuth } from '@/server/auth/session'
-import { runAs } from '@/server/commands/run'
-import { AppError } from '@/server/errors'
-import type { AvailabilityRead } from '@/server/modules/availability/derive'
-import type { calendarList } from '@/server/modules/calendar/list'
-import { weekRangeText, weekStartOf } from '@/server/modules/calendar/coach'
+import { calendarScopeMarker } from '@/web/boundaries'
+import { businessNow } from '@/web/config'
+import { requireOnboarded, requireProviderPage } from '@/web/guards'
+import { resolveAuth } from '@/web/session'
+import { ask } from '@/web/ask'
+import { getCalendar, getCoachDays, getCoachNav, getCoachSetup, listAvailability } from '@/api/sdk.gen'
+import type { Answer } from '@/lib/api'
+import { AppError } from '@/web/errors'
+import type { AvailabilityRead } from '@/api/types.gen'
+import { weekRangeText, weekStartOf } from '@/web/schedule'
 import { RememberView } from './remember-view'
 
 const PLAYER_VIEWS: readonly CalendarView[] = ['list', 'day', 'week', 'month']
@@ -52,7 +53,7 @@ const laterOf = (params: Params): number => {
 const laterRange = (today: string, later: number) =>
   later > 0 ? { from: addDays(today, AGENDA_SPAN), to: addDays(today, AGENDA_SPAN + later * LATER_WEEKS * 7 - 1) } : null
 
-async function scopeFor(userId: string, list: Awaited<ReturnType<typeof calendarList>>) {
+async function scopeFor(userId: string, list: Answer<typeof getCalendar>) {
   const auth = await resolveAuth()
   return scopeOf(list, auth ? calendarScopeMarker(auth.authSessionKey, userId, list.chips) : 'none')
 }
@@ -67,16 +68,12 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const nowMin = params.now === '1' ? nowMinutesIn(zone) : null
   const weekNowMin = nowMinutesIn(zone, businessNow())
   const state = calendarState(params, { today, saved, fallback: 'list', available: PLAYER_VIEWS })
-  const run = runAs(actor)
   const week = weekDatesOf(state.date)
   const range = state.view === 'list' ? { from: today, to: addDays(today, AGENDA_SPAN - 1) }
     : state.view === 'month' ? { from: monthStart(state.date), to: monthEnd(state.date) } : { from: week[0], to: week[6] }
   const later = state.view === 'list' ? laterOf(params) : 0
-  const list = await run('calendar.list', { ...range, timezone: zone })
   const extra = state.view === 'list' ? laterRange(today, later) : null
-  const full = extra
-    ? { ...list, items: [...list.items, ...(await run('calendar.list', { ...extra, timezone: zone })).items] }
-    : list
+  const full = await ask(getCalendar, { query: { from: range.from, to: extra?.to ?? range.to, timezone: zone } })
   const origin = calendarOrigin({ view: state.view, date: state.date, who: null })
   const scope = (state.view === 'list' ? listOriginScope : originScope)(await scopeFor(actor.userId, full), origin)
   const tabs = <Segments light full options={PLAYER_VIEWS.map((v) => ({ href: calendarHref({ view: v, date: v === 'list' ? undefined : state.date }), label: CALENDAR_VIEW_LABELS[v], active: v === state.view }))} />
@@ -90,8 +87,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
 
 async function CoachCalendar({ params, saved }: { params: Params; saved: string | undefined }) {
   const actor = await requireProviderPage()
-  const run = runAs(actor)
-  const [nav, setup, requestHeaders] = await Promise.all([run('coach.nav', {}), run('coach.setup', {}), headers()])
+  const [nav, setup, requestHeaders] = await Promise.all([ask(getCoachNav), ask(getCoachSetup), headers()])
   const fallback = userAgent({ headers: requestHeaders }).device.type === 'mobile' ? 'day' : 'week'
   const state = calendarState(params, { today: nav.today, saved, fallback, available: COACH_VIEWS })
   const nowMin = params.now === '1' ? nowMinutesIn(await viewerTimeZone()) : null
@@ -109,11 +105,8 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
     const zone = await viewerTimeZone()
     const today = todayIn(zone)
     const later = laterOf(params)
-    const base = await run('calendar.list', { from: today, to: addDays(today, AGENDA_SPAN - 1), timezone: zone })
     const extra = laterRange(today, later)
-    const full = extra
-      ? { ...base, items: [...base.items, ...(await run('calendar.list', { ...extra, timezone: zone })).items] }
-      : base
+    const full = await ask(getCalendar, { query: { from: today, to: extra?.to ?? addDays(today, AGENDA_SPAN - 1), timezone: zone } })
     const scope = listOriginScope(await scopeFor(actor.userId, full), calendarOrigin(state))
     return (
       <>
@@ -124,7 +117,7 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
   }
   if (state.view === 'month') {
     const zone = await viewerTimeZone()
-    const scope = originScope(await scopeFor(actor.userId, await run('calendar.list', { from: monthStart(state.date), to: monthEnd(state.date), timezone: zone })), calendarOrigin(state))
+    const scope = originScope(await scopeFor(actor.userId, await ask(getCalendar, { query: { from: monthStart(state.date), to: monthEnd(state.date), timezone: zone } })), calendarOrigin(state))
     return (
       <>
         <RememberView view={state.view} />
@@ -134,7 +127,7 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
   }
   const week = state.view === 'week'
   const from = week ? weekStartOf(state.date, WEEK_START) : state.date
-  const range = await run('calendar.days', { from, to: week ? addDays(from, 6) : from }).catch((error: unknown) => {
+  const range = await ask(getCoachDays, { query: { from, to: week ? addDays(from, 6) : from } }).catch((error: unknown) => {
     if (mustRethrow(error)) throw error
     return null
   })
@@ -155,7 +148,7 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
   }
   const { days, title, scopes } = range
   const dates = Array.from({ length: week ? 7 : 1 }, (_, i) => addDays(from, i))
-  const read = await readAvailability(run, from, dates[dates.length - 1])
+  const read = await readAvailability(from, dates[dates.length - 1])
   const sources: SourceDay[] = days.map((d) => ({
     date: d.date, title: d.title, isToday: d.isToday,
     items: d.items.map((i) => ({ id: i.id, kind: i.kind, title: i.title, startsAt: i.startsAt, endsAt: i.endsAt, cancelled: i.cancelled, statusLabel: i.statusLabel, side: i.side, state: i.state, href: originPath(calendarItemHref(i), calendarOrigin(state)) })),
@@ -214,16 +207,14 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
   )
 }
 
-type Run = ReturnType<typeof runAs>
-
-async function readAvailability(run: Run, from: string, to: string): Promise<(AvailabilityRead & { revision?: number }) | null> {
+async function readAvailability(from: string, to: string): Promise<AvailabilityRead | null> {
   try {
-    return await run('availability.days', { from, to, role: 'private' })
+    return await ask(listAvailability, { query: { from, to, role: 'private' } })
   } catch (error) {
     if (!(error instanceof AppError) || (error.details as { reason?: string } | undefined)?.reason !== 'role_not_offered') return null
   }
   try {
-    return await run('availability.days', { from, to })
+    return await ask(listAvailability, { query: { from, to } })
   } catch {
     return null
   }

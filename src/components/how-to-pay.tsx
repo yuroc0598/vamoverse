@@ -3,11 +3,12 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { useCommand } from '@/lib/client/api'
+import { useAction } from '@/lib/client/actions'
 import { FEE_COPY, INVITE_COPY, PAY_COPY, PAY_METHOD_LABELS, formatMoney } from '@/lib/format'
 import type { DirectMethod, SentMethod } from '@/lib/pay-methods'
 import { validPayScope } from '@/lib/pay-scope'
-import type { HowToPay } from '@/server/modules/payments/direct'
+import type { HowToPay } from '@/api/types.gen'
+import { markBookingSent, markOrderSent, markRegistrationSent } from '@/api/sdk.gen'
 
 type Target = ({ bookingId: string; registrationId?: never } | { registrationId: string; bookingId?: never }) & { orderId?: string | null }
 
@@ -85,6 +86,8 @@ export function HowToPayCard({ howToPay: h, target, token, qr, otherWays = null,
 }) {
   const router = useRouter()
   const marker = target.bookingId && validPayScope(payScope) ? payScope : null
+  const venmo = h.venmo?.handle ? h.venmo : null
+  const zelle = h.zelle
   const scope = cardScope(h, target, marker)
   const [notice, setNotice] = useState<string | null>(null)
   const current = useRef(scope)
@@ -97,9 +100,9 @@ export function HowToPayCard({ howToPay: h, target, token, qr, otherWays = null,
   }, [scope])
   const cardPending = notice === scope
   const quiet = marker ? { reason: CARD_PENDING_REASON, status: CARD_PENDING_STATUS, code: CARD_PENDING_CODE } : undefined
-  const markBooking = useCommand('bookings.markSent', { quiet })
-  const markEvent = useCommand('events.markSent')
-  const markOrder = useCommand('orders.markSent', { quiet })
+  const markBooking = useAction(markBookingSent, { quiet })
+  const markEvent = useAction(markRegistrationSent)
+  const markOrder = useAction(markOrderSent, { quiet })
   const pending = markBooking.pending || markEvent.pending || markOrder.pending
   const markSent = async (method: SentMethod) => {
     if (target.bookingId) {
@@ -113,15 +116,15 @@ export function HowToPayCard({ howToPay: h, target, token, qr, otherWays = null,
       if (refusalApplies(dispatched, { generation: generation.current, scope: current.current })) setNotice(dispatched.scope)
     } : undefined
     try {
-      const done = target.orderId ? await markOrder.run({ orderId: target.orderId, method }, { onRefused }) : target.bookingId
-        ? await markBooking.run({ bookingId: target.bookingId, token, method }, { onRefused })
-        : await markEvent.run({ registrationId: target.registrationId!, token, method })
+      const done = target.orderId ? await markOrder.run({ path: { orderId: target.orderId }, body: { method } }, { onRefused }) : target.bookingId
+        ? await markBooking.run({ path: { bookingId: target.bookingId }, body: { method }, headers: { 'X-Link-Token': token } }, { onRefused })
+        : await markEvent.run({ path: { registrationId: target.registrationId! }, body: { method }, headers: { 'X-Link-Token': token } })
       if (done) router.refresh()
     } finally {
       if (target.bookingId) busy.current = false
     }
   }
-  const available: DirectMethod[] = [...(h.venmo ? ['venmo' as const] : []), ...(h.zelle ? ['zelle' as const] : []), ...(h.cash ? ['cash' as const] : [])]
+  const available: DirectMethod[] = [...(venmo ? ['venmo' as const] : []), ...(zelle ? ['zelle' as const] : []), ...(h.cash ? ['cash' as const] : [])]
   const order = h.method ? [h.method, ...available.filter((m) => m !== h.method)] : available
   const sendable = available.filter((m): m is SentMethod => m !== 'cash')
   const [others, setOthers] = useState(false)
@@ -147,8 +150,7 @@ export function HowToPayCard({ howToPay: h, target, token, qr, otherWays = null,
         <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{PAY_COPY.notReceived.replace('{coach}', h.payeeName)}</p>
       )}
       {h.payNow && shown.map((m) => {
-        if (m === 'venmo' && h.venmo) {
-          const venmo = h.venmo
+        if (m === 'venmo' && venmo) {
           return (
             <div key="venmo" className="space-y-2 rounded-xl border p-4">
               <Button className="w-full" onClick={() => openVenmo(venmo.appUrl, venmo.webUrl)}>{PAY_COPY.payWithVenmo}</Button>
@@ -157,8 +159,7 @@ export function HowToPayCard({ howToPay: h, target, token, qr, otherWays = null,
             </div>
           )
         }
-        if (m === 'zelle' && h.zelle) {
-          const zelle = h.zelle
+        if (m === 'zelle' && zelle) {
           return (
             <div key="zelle" className="space-y-2 rounded-xl border p-4">
               <div className="font-medium">{PAY_COPY.payWithZelle}</div>

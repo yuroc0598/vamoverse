@@ -1,4 +1,4 @@
-import { closeDb } from '../src/server/db'
+import { closeDb } from '@/server/db'
 import { seedCalendarFixture } from './calendar-fixture'
 process.env.VAMO_SEED_SILENT = '1'
 

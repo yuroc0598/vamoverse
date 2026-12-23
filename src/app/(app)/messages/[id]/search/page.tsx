@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
-import { requireOnboarded } from '@/server/auth/guards'
-import { chatBoundaryOf } from '@/server/auth/chat-boundary'
-import { resolveAuth } from '@/server/auth/session'
+import { requireOnboarded } from '@/web/guards'
+import { chatBoundaryOf } from '@/web/boundaries'
+import { resolveAuth } from '@/web/session'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
 import { SearchScreen } from './search-screen'
 

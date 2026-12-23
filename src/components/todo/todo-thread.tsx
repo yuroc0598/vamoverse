@@ -7,10 +7,7 @@ import { TodoActions } from '@/components/todo/todo-actions'
 import { TODO_WEB_COPY as C } from '@/lib/format'
 import { chatTime } from '@/lib/time'
 import { cn } from '@/lib/utils'
-import type { CommandOutput } from '@/server/commands/registry'
-
-type Thread = CommandOutput<'todo.thread'>
-type Item = Thread['open'][number]
+import type { TodoItem, TodoThread } from '@/api/types.gen'
 
 const TODO_KIND_LABEL: Record<string, string> = {
   invite: 'Invite', invite_series: 'Invite', event_invite: 'Invite',
@@ -29,7 +26,7 @@ export function TodoCircle({ done }: { done: boolean }) {
   )
 }
 
-export function TodoRow({ item, timeZone }: { item: Item; timeZone: string }) {
+export function TodoRow({ item, timeZone }: { item: TodoItem; timeZone: string }) {
   const done = item.state === 'done'
   const line = done ? item.outcome : item.pending ?? item.context
   return (
@@ -38,7 +35,7 @@ export function TodoRow({ item, timeZone }: { item: Item; timeZone: string }) {
       <div className="min-w-0 flex-1">
         <div className={cn('flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide', EP.text.secondary)}>
           <span data-todo-kind={item.kind} className="text-emerald-pearl-emerald-green">{todoKindLabel(item.kind)}</span>
-          <time dateTime={item.at} className="ml-auto whitespace-nowrap">{chatTime(item.at, timeZone)}</time>
+          <time dateTime={item.at.toISOString()} className="ml-auto whitespace-nowrap">{chatTime(item.at, timeZone)}</time>
         </div>
         <Link href={`/messages/todo/${encodeURIComponent(item.id)}`} aria-label={item.title} data-log="todo.open" className="block min-h-11 rounded-[8px] py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-pearl-emerald-green">
           <strong title={item.title} className={cn('block truncate text-[15px] font-semibold leading-snug', EP.text.title)}>{item.title}</strong>
@@ -52,7 +49,7 @@ export function TodoRow({ item, timeZone }: { item: Item; timeZone: string }) {
   )
 }
 
-export function TodoThreadView({ thread, timeZone }: { thread: Thread; timeZone: string }) {
+export function TodoThreadView({ thread, timeZone }: { thread: TodoThread; timeZone: string }) {
   const [doneOpen, setDoneOpen] = useState(false)
   return (
     <section aria-label={C.title} className="mx-auto w-full max-w-[660px]">

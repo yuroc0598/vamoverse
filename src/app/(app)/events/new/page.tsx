@@ -2,14 +2,15 @@ import { redirect } from 'next/navigation'
 import { PageHeader } from '@/components/page'
 import { EventForm } from '@/components/events/event-form'
 import { addDays, laterDate, todayIn } from '@/lib/time'
-import { requireOnboarded } from '@/server/auth/guards'
-import { runAs } from '@/server/commands/run'
+import { requireOnboarded } from '@/web/guards'
+import { ask } from '@/web/ask'
+import { getEventDefaults } from '@/api/sdk.gen'
 
 export default async function NewEventPage({ searchParams }: { searchParams: Promise<{ kind?: string; date?: string }> }) {
   const query = await searchParams
   const kind = query.kind === 'match' ? 'match' : 'camp'
-  const actor = await requireOnboarded()
-  const defaults = await runAs(actor)('events.newDefaults', {})
+  await requireOnboarded()
+  const defaults = await ask(getEventDefaults)
   if (!defaults.canCreate) redirect('/events')
   return (
     <div className="mx-auto max-w-3xl space-y-6">

@@ -2,7 +2,8 @@
 import { useRouter } from 'next/navigation'
 import { MessageCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { useCommand } from '@/lib/client/api'
+import { useAction } from '@/lib/client/actions'
+import { startThread } from '@/api/sdk.gen'
 
 export function StartThreadButton({ target, label = 'Message', variant = 'outline' }: {
   // sessionId opens a repeating series' per-date chat (server gated); cast at the call until the registry carries it.
@@ -11,10 +12,10 @@ export function StartThreadButton({ target, label = 'Message', variant = 'outlin
   variant?: 'outline' | 'ghost' | 'default'
 }) {
   const router = useRouter()
-  const start = useCommand('messages.start')
+  const start = useAction(startThread)
   return (
     <Button size="sm" className="h-11" variant={variant} disabled={start.pending} onClick={async () => {
-      const result = await start.run(target as { playerId: string })
+      const result = await start.run({ body: target })
       if (result) router.push(`/messages/${result.threadId}`)
     }}>
       <MessageCircle className="mr-1.5 h-4 w-4" aria-hidden />{label}

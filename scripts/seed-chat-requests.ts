@@ -1,4 +1,4 @@
-import { closeDb } from '../src/server/db'
+import { closeDb } from '@/server/db'
 import { chatRequestsReport, seedChatRequestsFixture } from './seed-data'
 process.env.VAMO_SEED_SILENT = '1'
 

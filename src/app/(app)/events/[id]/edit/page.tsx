@@ -2,14 +2,14 @@ import { redirect } from 'next/navigation'
 import { PageHeader } from '@/components/page'
 import { EventForm } from '@/components/events/event-form'
 import { todayIn } from '@/lib/time'
-import { orNotFound, requireOnboarded } from '@/server/auth/guards'
-import { runAs } from '@/server/commands/run'
+import { orNotFound, requireOnboarded } from '@/web/guards'
+import { ask } from '@/web/ask'
+import { getEventDefaults, getHostedEvent } from '@/api/sdk.gen'
 
 export default async function EditEventPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const actor = await requireOnboarded()
-  const run = runAs(actor)
-  const [detail, defaults] = await Promise.all([orNotFound(run('events.get', { eventId: id })), run('events.newDefaults', {})])
+  await requireOnboarded()
+  const [detail, defaults] = await Promise.all([orNotFound(ask(getHostedEvent, { path: { eventId: id } })), ask(getEventDefaults)])
   if (!detail.permissions.canEditEvent) redirect(`/events/${id}`)
   const { event, days, options } = detail
   const dateOf = new Map(days.map((d) => [d.id, d.date]))

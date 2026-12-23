@@ -3,7 +3,9 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { call, CommandError } from '@/lib/client/api'
+import { ApiError } from '@/lib/api'
+import { send } from '@/lib/client/actions'
+import { textInvites } from '@/api/sdk.gen'
 import { INVITE_PAGE_COPY as C } from '@/lib/format'
 
 const MAX = 10
@@ -20,20 +22,20 @@ export function InviteByPhone() {
     setRows(rows.map((r, j) => (j === i ? phone : r)))
   }
 
-  async function send(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault()
     if (!filled.length) return
     const sent = rows.map((phone, i) => ({ phone: phone.trim(), i })).filter((r) => r.phone)
     setPending(true)
     try {
-      const result = await call('invites.text', { people: sent.map((r) => ({ phone: r.phone })) })
+      const result = await send(textInvites, { body: { people: sent.map((r) => ({ phone: r.phone })) } })
       toast.success(result.message)
       setRows([''])
       setErrors({})
       router.refresh()
     } catch (error) {
       const message = error instanceof Error ? error.message.replace(/^[\w.]+: /, '') : 'Something went wrong.'
-      const field = error instanceof CommandError ? String(error.details?.field ?? '') : ''
+      const field = error instanceof ApiError ? String(error.details?.field ?? '') : ''
       const at = field.match(/^people\.(\d+)\./)
       if (at) setErrors({ [sent[Number(at[1])]?.i ?? 0]: message })
       else toast.error(message)
@@ -43,7 +45,7 @@ export function InviteByPhone() {
   }
 
   return (
-    <form onSubmit={send} className="space-y-3" noValidate>
+    <form onSubmit={submit} className="space-y-3" noValidate>
       <h2 className="text-sm font-semibold">{C.byPhone}</h2>
       {rows.map((r, i) => (
         <div key={i} className="space-y-1">

@@ -7,6 +7,9 @@ import { isQrContinuation, qrAdult, qrCodeAt, qrLoginPath, qrOutcome, qrShareUrl
 import { familyHref } from '@/lib/client/here'
 import nextConfig from '../../next.config.js'
 import { screenOf } from '@/lib/activity'
+import { ApiError } from '@/lib/api'
+import { connectByQr, getMyQr, resolveQr } from '@/api/sdk.gen'
+import { send } from '@/lib/client/actions'
 import { qrCommand } from '@/lib/client/adult-qr'
 import { safeNext, withPlayers } from '@/lib/navigation'
 import { proxy } from '@/proxy'
@@ -16,11 +19,12 @@ const code = 'abc_Synthetic-QR'
 const path = `/q/${code}`
 const origin = 'https://vamoverse.app'
 const photo = `/api/photos/pho_${'a'.repeat(32)}`
-const mockResponse = (data: unknown, status = 200) => new Response(JSON.stringify({ data }), { status })
 const withNext = (page: string, next: string) => `${page}${page.includes('?') ? '&' : '?'}next=${encodeURIComponent(next)}`
 const business = withNext('/settings/business?welcome=1', path)
 const family = familyHref(path, 'add')
 const privateSetup = [business, family, withNext('/login', business), withNext('/onboarding', withNext('/level', business)), withNext('/login', family)]
+
+vi.mock('@/lib/client/actions', () => ({ send: vi.fn() }))
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
@@ -72,19 +76,23 @@ describe('adult QR clients', () => {
   })
 
   it('uses the exact private wire and never propagates server error descriptions', async () => {
-    const fetch = vi.fn().mockImplementationOnce(() => mockResponse({ available: true })).mockImplementationOnce(() => mockResponse({ name: 'Hidden' }, 401))
-      .mockImplementationOnce(() => mockResponse({ eligible: false })).mockRejectedValueOnce(new Error(code))
-    vi.stubGlobal('fetch', fetch)
+    vi.mocked(send).mockResolvedValueOnce({ available: true } as never)
+      .mockRejectedValueOnce(new ApiError('Hidden', 401, 'unauthorized', {}))
+      .mockResolvedValueOnce({ eligible: false } as never)
+      .mockRejectedValueOnce(new Error(code))
     const signal = new AbortController().signal
+    const page = { headers: { 'X-Page-Session': 'viewer-proof' }, signal, cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer' }
     expect(await qrCommand('qr.resolve', code, 'viewer-proof', signal)).toEqual({ kind: 'data', value: { available: true } })
     expect(await qrCommand('qr.connect', code, 'viewer-proof', signal)).toEqual({ kind: 'signIn' })
     expect(await qrCommand('qr.mine', null, 'viewer-proof', signal)).toEqual({ kind: 'data', value: { eligible: false } })
     expect(await qrCommand('qr.resolve', code, 'viewer-proof', signal)).toEqual({ kind: 'unavailable' })
     expect(await qrCommand('qr.connect', 'not/a/code', 'viewer-proof', signal)).toEqual({ kind: 'unavailable' })
-    expect(fetch.mock.calls.map(([url, options]) => [url, JSON.parse(options.body)])).toEqual([
-      ['/api/commands/qr.resolve', { code }], ['/api/commands/qr.connect', { code }], ['/api/commands/qr.mine', {}], ['/api/commands/qr.resolve', { code }],
+    expect(vi.mocked(send).mock.calls).toEqual([
+      [resolveQr, { body: { code }, ...page }],
+      [connectByQr, { body: { code }, ...page }],
+      [getMyQr, page],
+      [resolveQr, { body: { code }, ...page }],
     ])
-    for (const [, options] of fetch.mock.calls) expect(options).toMatchObject({ method: 'POST', cache: 'no-store', referrerPolicy: 'no-referrer', redirect: 'error', signal, headers: { 'Content-Type': 'application/json', 'x-vamo-qr-session': 'viewer-proof' } })
   })
 
   it('protects the exact QR return through Business, a supplied Family return, and nested auth gates', async () => {

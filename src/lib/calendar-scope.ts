@@ -1,7 +1,6 @@
-import type { calendarList } from '@/server/modules/calendar/list'
-import type { SeriesInfo } from '@/server/modules/calendar/list'
+import type { CalendarList, ListItem, SeriesInfo } from '@/api/types.gen'
 
-type CalendarListRead = Awaited<ReturnType<typeof calendarList>>
+type CalendarListRead = CalendarList
 
 interface ScopeChip { key: string; label: string; color: number | null; photoUrl?: string | null }
 export interface ScopeItem {
@@ -46,20 +45,21 @@ export function scopeOf(list: CalendarListRead, marker: string): CalendarScope {
     if (key === SCOPE_ALL || keys.has(key)) continue
     keys.set(key, ROLE_KEYS.has(key) ? key : `kid${kids++}`)
   }
-  const chips = list.chips.map((c) => ({ key: c.key === SCOPE_ALL ? SCOPE_ALL : keys.get(c.key)!, label: c.label, color: c.color, ...(c.key === 'me' ? { photoUrl: (c as { photoUrl?: string | null }).photoUrl ?? null } : {}) }))
+  const chips = list.chips.map((c) => ({ key: c.key === SCOPE_ALL ? SCOPE_ALL : keys.get(c.key)!, label: c.label, color: c.color, ...(c.key === 'me' ? { photoUrl: c.photoUrl ?? null } : {}) }))
   const items = list.items.map((i) => ({
     id: i.id, kind: i.kind, date: i.date, startsAt: new Date(i.startsAt).toISOString(), endsAt: new Date(i.endsAt).toISOString(), title: i.title, place: i.place, who: i.who, zoneNote: i.zoneNote,
-    pay: i.pay, kindDetail: kindDetailOf(i), priceCents: priceOf(i), bookingId: (i as { link?: { bookingId?: string | null } }).link?.bookingId ?? null, series: seriesOf(i), photoUrl: (i as { photoUrl?: string | null }).photoUrl ?? null, whoPhotos: (i as { whoPhotos?: string[] | null }).whoPhotos ?? null, whoTotal: (i as { whoTotal?: number | null }).whoTotal ?? null, status: i.status, clash: i.clash, path: i.path, whose: { key: keys.get(i.whose.key)!, label: i.whose.label, color: i.whose.color },
+    pay: i.pay, kindDetail: kindDetailOf(i), priceCents: priceOf(i), bookingId: i.link.bookingId ?? null, series: seriesOf(i), photoUrl: i.photoUrl ?? null, whoPhotos: whoPhotosOf(i), whoTotal: whoTotalOf(i), status: i.status, clash: i.clash, path: i.path, whose: { key: keys.get(i.whose.key)!, label: i.whose.label, color: i.whose.color },
   }))
   const signature = `${marker}|${chips.map((c) => `${c.key}:${c.label}`).join('|')}`
   return { today: list.today, signature, chips: chips.length > 1 ? chips : [], items, empty: list.empty }
 }
 
-// Item-5 server extras (BE1 bank): read defensively so web compiles with or without them.
-type ServerExtras = { kindDetail?: string | null; priceCents?: number | null; series?: SeriesInfo | null }
-const kindDetailOf = (i: object): string | null => (i as ServerExtras).kindDetail ?? null
-const priceOf = (i: object): number | null => (i as ServerExtras).priceCents ?? null
-const seriesOf = (i: object): SeriesInfo | null => (i as ServerExtras).series ?? null
+// The three item kinds carry different extras; read them with `in` so the union narrows.
+const kindDetailOf = (i: ListItem): string | null => ('kindDetail' in i ? i.kindDetail : null)
+const priceOf = (i: ListItem): number | null => ('priceCents' in i ? i.priceCents : null)
+const seriesOf = (i: ListItem): SeriesInfo | null => ('series' in i ? (i.series ?? null) : null)
+const whoPhotosOf = (i: ListItem): string[] | null => ('whoPhotos' in i ? i.whoPhotos : null)
+const whoTotalOf = (i: ListItem): number | null => ('whoTotal' in i ? i.whoTotal : null)
 
 export type CalendarTypeKey = 'all' | 'private' | 'group' | 'hitting' | 'camp' | 'tournament'
 

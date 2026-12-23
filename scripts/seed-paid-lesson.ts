@@ -1,4 +1,4 @@
-import { closeDb } from '../src/server/db'
+import { closeDb } from '@/server/db'
 import { seedPaidLessonFixture } from './seed-data'
 
 process.env.LOG_SINK = 'off'

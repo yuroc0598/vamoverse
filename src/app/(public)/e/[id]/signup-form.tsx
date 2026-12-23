@@ -5,27 +5,27 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { CheckboxField, ChoiceGroup, SelectField, TextField } from '@/components/ui/field'
-import { call, useCommand } from '@/lib/client/api'
+import { send, useAction } from '@/lib/client/actions'
+import { quoteOrder, registerForEvent } from '@/api/sdk.gen'
+import type { PublicOption, PublicWaiver, Quote, SignupPlayer } from '@/api/types.gen'
 import { EVENT_COPY, FAMILY_LINK_COPY, formatMoney, PAY_COPY } from '@/lib/format'
 import { familyHref, useHere } from '@/lib/client/here'
 import type { PayMethod } from '@/lib/pay-methods'
-import type { PayOption } from '@/server/modules/payments/payhow'
 import { PayOptionPicker, feeText } from '@/components/pay-option-picker'
 import { StickyActions } from '@/components/sticky-actions'
 
-interface Option { id: string; label: string; currentPriceCents: number; full: boolean; division: { format: 'singles' | 'doubles' } | null; payOptions: PayOption[] }
-interface Member { id: string; displayName: string; guardianUserId: string | null; lastPhotoConsent: boolean | null; attend: 'pick' | 'signed_up' | 'hidden'; state: 'pick' | 'signed_up' | 'held' | 'not_eligible'; attendText: string | null; path: string | null; options: { optionId: string; eligible: boolean; waitlist: boolean; message: string | null }[] }
-type Quote = { lines: { label: string; amountText: string }[]; feeText: string | null; totalText: string }
+type Option = PublicOption
+type Member = SignupPlayer
 
 export function SignupForm({ eventId, free, options, family, waiver, partner, optionNoun, picked = [] }: {
   optionNoun: string
-  eventId: string; free: boolean; options: Option[]; family: Member[]; waiver: { id: string; version: number; body: string } | null
+  eventId: string; free: boolean; options: Option[]; family: Member[]; waiver: PublicWaiver | null
   partner: { optionId: string; code: string; name: string } | null
   picked?: string[]
 }) {
   const here = useHere()
   const router = useRouter()
-  const register = useCommand('events.register')
+  const register = useAction(registerForEvent)
   const [leaving, setLeavingState] = useState(false)
   const leavingRef = useRef(false)
   const setLeaving = useCallback((on: boolean) => { leavingRef.current = on; setLeavingState(on) }, [])
@@ -45,7 +45,6 @@ export function SignupForm({ eventId, free, options, family, waiver, partner, op
   const [agree, setAgree] = useState(false)
   const [signature, setSignature] = useState('')
   const [method, setMethod] = useState<PayMethod | null>(null)
-  const [requestId] = useState(() => crypto.randomUUID())
   const [quote, setQuote] = useState<Quote | null>(null)
   const entries = ticked.map((m) => ({ playerId: m.id, optionId: choice[m.id] }))
   const several = entries.length > 1
@@ -62,7 +61,7 @@ export function SignupForm({ eventId, free, options, family, waiver, partner, op
     const list = JSON.parse(key) as { playerId: string; optionId: string }[]
     if (list.length < 2 || free || list.some((e) => !e.optionId)) return
     let live = true
-    call('orders.quote', { eventId, entries: list, method: payWith }).then((q) => { if (live) setQuote(q) }).catch(() => undefined)
+    send(quoteOrder, { body: { eventId, entries: list, method: payWith } }).then((q) => { if (live) setQuote(q) }).catch(() => undefined)
     return () => { live = false }
   }, [free, eventId, key, payWith])
 
@@ -92,9 +91,12 @@ export function SignupForm({ eventId, free, options, family, waiver, partner, op
       if (busy) return
       setLeaving(true)
       const result = await register.run({
-        eventId, entries: entries.map((en) => ({ ...en, partnerCode: !several && withLink ? partner!.code : null, lookingForPartner: !several && doubles && pairing === 'find' ? true : null })),
-        photoConsent: consent === 'yes', waiver: waiver ? { waiverId: waiver.id, signatureName: signature, agree: agree as true } : null,
-        method: payWith, requestId,
+        path: { eventId },
+        body: {
+          entries: entries.map((en) => ({ ...en, partnerCode: !several && withLink ? partner!.code : null, lookingForPartner: !several && doubles && pairing === 'find' ? true : null })),
+          photoConsent: consent === 'yes', waiver: waiver ? { waiverId: waiver.id, signatureName: signature, agree } : null,
+          method: payWith,
+        },
       })
       if (!result) return setLeaving(false)
       if (result.checkoutUrl) window.location.assign(result.checkoutUrl)

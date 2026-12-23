@@ -1,5 +1,5 @@
-import { closeDb } from '../src/server/db'
-import { migrate } from '../src/server/migrate'
+import { closeDb } from '@/server/db'
+import { migrate } from '@/server/migrate'
 
 migrate()
   .then((applied) => console.log(applied.length ? `Applied ${applied.join(', ')}` : 'Database is up to date'))

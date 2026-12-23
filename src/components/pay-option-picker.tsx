@@ -1,7 +1,7 @@
 "use client"
 import { CARD_TIMING_LABELS, FEE_COPY, PAY_METHOD_LABELS, formatMoney } from '@/lib/format'
 import type { PayMethod } from '@/lib/pay-methods'
-import type { PayOption } from '@/server/modules/payments/payhow'
+import type { PayOption } from '@/api/types.gen'
 
 export function feeText(o: Pick<PayOption, 'processingFeeCents'>): string {
   return o.processingFeeCents ? FEE_COPY.feeLine.replace('{fee}', formatMoney(o.processingFeeCents)) : FEE_COPY.noFee

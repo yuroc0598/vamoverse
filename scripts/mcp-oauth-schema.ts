@@ -11,9 +11,9 @@ async function main(): Promise<void> {
   await server.start()
   const { port } = (server as unknown as { server: { address(): AddressInfo } }).server.address()
   process.env.DATABASE_URL = `postgres://postgres@127.0.0.1:${port}/postgres`
-  const { migrate } = await import('../src/server/migrate')
+  const { migrate } = await import('@/server/migrate')
   await migrate()
-  const { buildOAuthOptionsForMigration } = await import('../src/server/mcp/oauth/instance')
+  const { buildOAuthOptionsForMigration } = await import('@/server/mcp/oauth/instance')
   const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 })
   const kysely = new Kysely<Record<string, Record<string, unknown>>>({ dialect: new PostgresDialect({ pool }) })
   try {
@@ -25,10 +25,9 @@ async function main(): Promise<void> {
       process.exitCode = 1
     }
   } finally {
-    const { closeDb } = await import('../src/server/db')
+    const { closeDb } = await import('@/server/db')
     await closeDb()
     await kysely.destroy()
-    await pool.end()
     await server.stop()
     await pglite.close()
   }

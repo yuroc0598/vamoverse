@@ -4,14 +4,15 @@ import { StartThreadButton } from '@/components/start-thread-button'
 import { formatMoney, ME_LISTS_COPY, STUDENT_COPY } from '@/lib/format'
 import { BackLink } from '@/components/back-to-me'
 import { Avatar } from '@/components/avatar'
-import { orNotFound, requireProviderPage } from '@/server/auth/guards'
-import { runAs } from '@/server/commands/run'
+import { orNotFound, requireProviderPage } from '@/web/guards'
+import { ask } from '@/web/ask'
+import { getClient, getCoachSettings } from '@/api/sdk.gen'
 import { FixPaidButton, MarkPaidButton } from '../../money/remind-button'
 
 export default async function StudentPage({ params }: { params: Promise<{ id: string }> }) {
-  const actor = await requireProviderPage()
+  await requireProviderPage()
   const { id } = await params
-  const [s, settings] = await Promise.all([orNotFound(runAs(actor)('clients.get', { playerId: id })), runAs(actor)('provider.settings', {})])
+  const [s, settings] = await Promise.all([orNotFound(ask(getClient, { path: { playerId: id } })), ask(getCoachSettings)])
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <BackLink href="/students" label={settings.offersCoaching ? ME_LISTS_COPY.students : ME_LISTS_COPY.players} />

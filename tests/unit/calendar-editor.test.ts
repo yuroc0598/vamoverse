@@ -2,7 +2,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { applyDays, planRemove, planWrite, seedFromHeld, settleWrite, type LiveRead } from '@/lib/calendar-grid/controller'
+import { ApiError } from '@/lib/api'
+import { addAvailability, editAvailability, removeAvailability } from '@/api/sdk.gen'
 import { messageFor, httpWriter, STALE_REASONS, type WriteOutcome } from '@/lib/calendar-grid/availability-client'
+
+const sentWrites = vi.hoisted(() => [] as { operation: unknown; wish: unknown; key: unknown }[])
+const writeAnswers = vi.hoisted(() => ({ queue: [] as (() => Promise<unknown>)[] }))
+vi.mock('@/lib/client/actions', async (original) => ({
+  ...(await original<typeof import('@/lib/client/actions')>()),
+  send: async (operation: unknown, wish: unknown, key?: unknown) => {
+    sentWrites.push({ operation, wish, key })
+    return writeAnswers.queue.shift()!()
+  },
+}))
 import { candidates, checkDraft, courtChoice, draftForFragment, draftForSlot, instantOf, offsetChoices, resolveWall, resolvedCourtId, type Draft } from '@/lib/calendar-grid/form'
 import { mayMoveFocus, targetAfterRemoval } from '@/lib/calendar-grid/focus'
 import { dayFrame } from '@/lib/calendar-grid/frame'
@@ -182,14 +194,14 @@ describe('controller: settling outcomes', () => {
   const read = { revision: 1, asOf: 'a0', days: [{ date: DAY, tag: 'old' }, { date: '2030-06-13', tag: 'keep' }] } as unknown as LiveRead
   const draft = draftForSlot(frame, 9 * 60, 60)
   const edit = { ...draft, mode: 'edit' as const }
-  const ok = (over: Partial<Extract<WriteOutcome, { ok: true }>> = {}): WriteOutcome => ({ ok: true, unchanged: false, revision: 2, asOf: 'a1', days: [{ date: DAY, tag: 'new' } as never], ...over })
-  const no = (reason: string, over: Partial<Extract<WriteOutcome, { ok: false }>> = {}): WriteOutcome => ({ ok: false, reason, field: 'none', message: `server says ${reason}`, status: 409, revision: 5, asOf: 'a5', days: [{ date: DAY, tag: 'fresh' } as never], details: {}, ...over })
+  const ok = (over: Partial<Extract<WriteOutcome, { ok: true }>> = {}): WriteOutcome => ({ ok: true, unchanged: false, revision: 2, asOf: new Date('2030-06-12T16:00:00.000Z'), days: [{ date: DAY, tag: 'new' } as never], ...over })
+  const no = (reason: string, over: Partial<Extract<WriteOutcome, { ok: false }>> = {}): WriteOutcome => ({ ok: false, reason, field: 'none', message: `server says ${reason}`, status: 409, revision: 5, asOf: new Date('2030-06-12T16:00:00.000Z'), days: [{ date: DAY, tag: 'fresh' } as never], details: {}, ...over })
 
   it('merges only the returned dates and the new revision into the read', () => {
-    const next = applyDays(read, { days: [{ date: DAY, tag: 'new' } as never], revision: 9, asOf: 'z' })
+    const next = applyDays(read, { days: [{ date: DAY, tag: 'new' } as never], revision: 9, asOf: new Date('2030-06-12T16:00:00.000Z') })
     expect((next.days as unknown as { tag: string }[]).map((d) => d.tag)).toEqual(['new', 'keep'])
-    expect([next.revision, next.asOf]).toEqual([9, 'z'])
-    expect(applyDays(read, { days: null, revision: 9, asOf: 'z' })).toBe(read)
+    expect([next.revision, next.asOf]).toEqual([9, new Date('2030-06-12T16:00:00.000Z')])
+    expect(applyDays(read, { days: null, revision: 9, asOf: new Date('2030-06-12T16:00:00.000Z') })).toBe(read)
   })
 
   it('success closes everything, toasts and refocuses the saved span (add, edit) or restores focus (remove)', () => {
@@ -246,43 +258,42 @@ describe('controller: settling outcomes', () => {
 })
 
 describe('write adapter', () => {
-  afterEach(() => { vi.unstubAllGlobals() })
-  const stub = (status: number, payload: unknown) => {
-    const calls: { url: string; body: unknown }[] = []
-    vi.stubGlobal('fetch', vi.fn(async (url: unknown, init?: RequestInit) => {
-      calls.push({ url: String(url), body: JSON.parse(String(init?.body)) })
-      return new Response(JSON.stringify(payload), { status })
-    }))
-    return calls
-  }
+  const sent = sentWrites
+  const answers = writeAnswers
+  afterEach(() => { sent.length = 0; answers.queue.length = 0 })
+  const ok = (write: object) => async () => write
+  const no = (status: number, code: string, message: string, details: Record<string, unknown> = {}) => async () => { throw new ApiError(message, status, code, details) }
   const common = { revision: 4, role: 'private' as const }
 
-  it('posts each command with the revision and the role (never a range), omits a null role and never sends a fragment id', async () => {
-    const calls = stub(200, { data: { unchanged: false, revision: 5, asOf: 'a', days: [] } })
+  it('posts each operation with the revision and the role (never a range), omits a null role and never sends a fragment id', async () => {
+    answers.queue.push(
+      ok({ unchanged: false, revision: 5, asOf: new Date('2030-06-12T16:00:00.000Z'), days: [] }),
+      ok({ unchanged: false, revision: 5, asOf: new Date('2030-06-12T16:00:00.000Z'), days: [] }),
+      ok({ unchanged: false, revision: 5, asOf: new Date('2030-06-12T16:00:00.000Z'), days: [] }),
+    )
     await httpWriter.add({ ...common, date: DAY, startsAt: 's', endsAt: 'e', recurrence: 'once', court: { mode: 'default' } })
     await httpWriter.edit({ ...common, role: null, occurrenceRef: 'r', scope: 'once', visible: { startsAt: 'a', endsAt: 'b' }, next: { startsAt: 'c', endsAt: 'd' }, court: { mode: 'explicit', courtId: 'c1' } })
     await httpWriter.remove({ ...common, occurrenceRef: 'r', scope: 'every_week', visible: { startsAt: 'a', endsAt: 'b' } })
-    expect(calls.map((c) => c.url)).toEqual(['/api/commands/availability.add', '/api/commands/availability.edit', '/api/commands/availability.remove'])
-    expect(calls[0].body).toEqual({ date: DAY, startsAt: 's', endsAt: 'e', recurrence: 'once', court: { mode: 'default' }, revision: 4, role: 'private' })
-    expect(calls[1].body).not.toHaveProperty('role')
-    expect(JSON.stringify(calls)).not.toMatch(/fragmentId/)
+    expect(sent.map((c) => c.operation)).toEqual([addAvailability, editAvailability, removeAvailability])
+    expect(sent[0].wish).toEqual({ body: { date: DAY, startsAt: 's', endsAt: 'e', recurrence: 'once', court: { mode: 'default' }, revision: 4, role: 'private' } })
+    expect(sent[1].wish).toEqual({ path: { occurrenceRef: 'r' }, body: { scope: 'once', visible: { startsAt: 'a', endsAt: 'b' }, next: { startsAt: 'c', endsAt: 'd' }, court: { mode: 'explicit', courtId: 'c1' }, revision: 4 } })
+    expect(sent[2].wish).toEqual({ path: { occurrenceRef: 'r' }, body: { scope: 'every_week', visible: { startsAt: 'a', endsAt: 'b' }, revision: 4, role: 'private' } })
+    expect(JSON.stringify(sent)).not.toMatch(/fragmentId/)
   })
 
   it('maps a success and a refusal with its typed field, and r4 sentences for the minimum and the passed start', async () => {
-    stub(200, { data: { unchanged: true, revision: 6, asOf: 'z', days: [{ date: DAY }] } })
-    expect(await httpWriter.remove({ ...common, occurrenceRef: 'r', scope: 'once', visible: { startsAt: 'a', endsAt: 'b' } })).toEqual({ ok: true, unchanged: true, revision: 6, asOf: 'z', days: [{ date: DAY }] })
-    stub(400, { error: { message: 'raw', code: 'bad_request', details: { reason: 'below_minimum', field: 'end', minutes: 75, revision: 8, asOf: 'q', days: [{ date: DAY }] } } })
-    expect(await httpWriter.add({ ...common, date: DAY, startsAt: 's', endsAt: 'e', recurrence: 'once', court: { mode: 'default' } })).toMatchObject({ ok: false, reason: 'below_minimum', field: 'end', message: 'Pick at least 75 minutes.', status: 400, revision: 8, asOf: 'q', days: [{ date: DAY }] })
+    answers.queue.push(ok({ unchanged: true, revision: 6, asOf: new Date('2030-06-12T16:00:00.000Z'), days: [{ date: DAY }] }))
+    expect(await httpWriter.remove({ ...common, occurrenceRef: 'r', scope: 'once', visible: { startsAt: 'a', endsAt: 'b' } })).toEqual({ ok: true, unchanged: true, revision: 6, asOf: new Date('2030-06-12T16:00:00.000Z'), days: [{ date: DAY }] })
+    answers.queue.push(no(400, 'bad_request', 'raw', { reason: 'below_minimum', field: 'end', minutes: 75, revision: 8, asOf: '2030-06-12T16:00:00.000Z', days: [{ date: DAY }] }))
+    expect(await httpWriter.add({ ...common, date: DAY, startsAt: 's', endsAt: 'e', recurrence: 'once', court: { mode: 'default' } })).toMatchObject({ ok: false, reason: 'below_minimum', field: 'end', message: 'Pick at least 75 minutes.', status: 400, revision: 8, asOf: new Date('2030-06-12T16:00:00.000Z'), days: [{ date: DAY }] })
     expect(messageFor('start_passed', 'raw', {})).toBe('Pick a time that hasn’t passed.')
     expect(messageFor('overlaps_busy', 'This overlaps Busy at 9:00 AM.', {})).toBe('This overlaps Busy at 9:00 AM.')
   })
 
-  it('treats a gate refusal without days, an unknown field, a malformed success and a network failure as non-success with no days', async () => {
-    stub(400, { error: { message: 'bad', code: 'bad_request', details: { reason: 'not_minute_aligned', field: 'weird' } } })
+  it('treats a gate refusal without days, an unknown field and a network failure as non-success with no days', async () => {
+    answers.queue.push(no(400, 'bad_request', 'bad', { reason: 'not_minute_aligned', field: 'weird' }))
     expect(await httpWriter.add({ ...common, date: DAY, startsAt: 's', endsAt: 'e', recurrence: 'once', court: { mode: 'default' } })).toMatchObject({ ok: false, reason: 'not_minute_aligned', field: 'none', days: null, revision: null })
-    stub(200, { data: { revision: 'x' } })
-    expect(await httpWriter.add({ ...common, date: DAY, startsAt: 's', endsAt: 'e', recurrence: 'once', court: { mode: 'default' } })).toMatchObject({ ok: false, reason: 'bad_response', days: null })
-    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline') }))
+    answers.queue.push(async () => { throw new TypeError('offline') })
     expect(await httpWriter.remove({ ...common, occurrenceRef: 'r', scope: 'once', visible: { startsAt: 'a', endsAt: 'b' } })).toMatchObject({ ok: false, reason: 'network', status: 0, days: null })
   })
 })

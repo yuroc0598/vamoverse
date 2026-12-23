@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation'
 import { formatPhone } from '@/lib/phone'
 import { MY_PAGE_ORIGIN } from '@/lib/my-page'
 import { PROFILE_PATH } from '@/lib/profile-leaves'
-import { requireOnboarded } from '@/server/auth/guards'
+import { requireOnboarded } from '@/web/guards'
 import { settingsBoundary } from '../../boundary'
 import { MobileChangeScreen } from './mobile-change-screen'
 

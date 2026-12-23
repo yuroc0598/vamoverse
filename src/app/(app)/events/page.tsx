@@ -2,17 +2,17 @@ import Link from 'next/link'
 import { EmptyState, PageHeader } from '@/components/page'
 import { buttonVariants } from '@/components/ui/button'
 import { EVENT_STATUS_LABELS, eventDateRange } from '@/lib/events-format'
-import { requireOnboarded } from '@/server/auth/guards'
-import { runAs } from '@/server/commands/run'
+import { requireOnboarded } from '@/web/guards'
+import { ask, everything } from '@/web/ask'
+import { getEventDefaults, listHostedEvents } from '@/api/sdk.gen'
 import { Segments } from '@/components/calendar-card'
 
 export default async function HostingPage({ searchParams }: { searchParams: Promise<{ scope?: string; kind?: string }> }) {
-  const actor = await requireOnboarded()
+  await requireOnboarded()
   const params = await searchParams
   const scope = (['upcoming', 'past', 'drafts'].includes(params.scope ?? '') ? params.scope : 'upcoming') as 'upcoming' | 'past' | 'drafts'
   const kind = params.kind === 'match' ? 'match' : 'camp'
-  const run = runAs(actor)
-  const [{ events }, defaults] = await Promise.all([run('events.hosting', { scope, kind }), run('events.newDefaults', {})])
+  const [events, defaults] = await Promise.all([everything(listHostedEvents, { query: { scope, kind } }), ask(getEventDefaults)])
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader title="Camps & tournaments" description="Your camps and tournaments."

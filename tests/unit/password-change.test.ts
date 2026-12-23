@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { CommandError } from '@/lib/client/api'
+import { ApiError } from '@/lib/api'
 import { ACCOUNT_COPY } from '@/lib/format'
 import { SingleFlight } from '@/lib/group-mode'
 import { changePassword, type PasswordIo } from '@/lib/password-change'
@@ -55,7 +55,7 @@ describe('the signed-in password change goes out once, bound to the page’s ses
     const flight = new SingleFlight()
     const x = io()
     await changePassword(flight, x, form, 'b')
-    x.setPassword.mockRejectedValueOnce(new CommandError('Wrong password.', 'bad_request', 400, { reason: 'wrong_password', field: 'currentPassword' }))
+    x.setPassword.mockRejectedValueOnce(new ApiError('Wrong password.', 400, 'bad_request', { reason: 'wrong_password', field: 'currentPassword' }))
     expect((await changePassword(flight, x, form, 'b')).kind).toBe('refused')
     expect((await changePassword(flight, x, { ...form, confirm: 'different' }, 'b')).kind).toBe('invalid')
     expect((await changePassword(flight, x, form, 'b')).kind).toBe('done')
@@ -70,7 +70,7 @@ describe('the signed-in password change goes out once, bound to the page’s ses
   })
 
   it('a changed session (401 session_changed, session_expired or any 401) says to reload, keeps no replay, and sends once', async () => {
-    for (const error of [new CommandError('x', 'unauthorized', 401, { reason: 'session_changed' }), new CommandError('x', 'unauthorized', 401, { reason: 'session_expired' }), new CommandError('x', 'unauthorized', 401), new CommandError('x', 'forbidden', 403, { reason: 'session_changed' })]) {
+    for (const error of [new ApiError('x', 401, 'unauthorized', { reason: 'session_changed' }), new ApiError('x', 401, 'unauthorized', { reason: 'session_expired' }), new ApiError('x', 401, 'unauthorized', {}), new ApiError('x', 403, 'forbidden', { reason: 'session_changed' })]) {
       const x = io(async () => { throw error })
       expect(await changePassword(new SingleFlight(), x, form, 'b')).toEqual({ kind: 'session', message: PROFILE_FIELD_COPY.session })
       expect(x.setPassword).toHaveBeenCalledTimes(1)
@@ -78,11 +78,11 @@ describe('the signed-in password change goes out once, bound to the page’s ses
   })
 
   it('a weak, common or wrong-current password stays on its field with the server wording', async () => {
-    const weak = io(async () => { throw new CommandError('That password is too easy to guess.', 'bad_request', 400, { reason: 'common_password', field: 'password' }) })
+    const weak = io(async () => { throw new ApiError('That password is too easy to guess.', 400, 'bad_request', { reason: 'common_password', field: 'password' }) })
     expect(await changePassword(new SingleFlight(), weak, form, 'b')).toEqual({ kind: 'refused', field: 'password', message: 'That password is too easy to guess.' })
-    const wrong = io(async () => { throw new CommandError('That password isn’t right.', 'bad_request', 400, { reason: 'wrong_password', field: 'currentPassword' }) })
+    const wrong = io(async () => { throw new ApiError('That password isn’t right.', 400, 'bad_request', { reason: 'wrong_password', field: 'currentPassword' }) })
     expect(await changePassword(new SingleFlight(), wrong, form, 'b')).toEqual({ kind: 'refused', field: 'currentPassword', message: 'That password isn’t right.' })
-    const named = io(async () => { throw new CommandError('Too short.', 'bad_request', 400, { reason: 'weak_password' }) })
+    const named = io(async () => { throw new ApiError('Too short.', 400, 'bad_request', { reason: 'weak_password' }) })
     expect(await changePassword(new SingleFlight(), named, form, 'b')).toMatchObject({ kind: 'refused', field: 'password' })
   })
 

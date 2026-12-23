@@ -4,17 +4,19 @@ import { useRouter } from 'next/navigation'
 import { CheckCircle2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CheckboxField, TextField } from '@/components/ui/field'
-import { call, useCommand } from '@/lib/client/api'
+import { send, useAction } from '@/lib/client/actions'
+import { removePayQr, setPayQr, updatePayMethods } from '@/api/sdk.gen'
 import { PAY_HOW_COPY } from '@/lib/format'
 
 export function PayHowForm({ field, label, placeholder, value }: { field: 'venmoHandle' | 'zelleContact'; label: string; placeholder: string; value: string }) {
   const router = useRouter()
-  const save = useCommand('payHow.update', { success: PAY_HOW_COPY.saved })
+  const save = useAction(updatePayMethods, { success: PAY_HOW_COPY.saved })
   const [text, setText] = useState(value)
   return (
     <form className="flex items-end gap-2" onSubmit={async (e) => {
       e.preventDefault()
-      if (await save.run({ [field]: text.trim() || null })) router.refresh()
+      const body = field === 'venmoHandle' ? { venmoHandle: text.trim() || null } : { zelleContact: text.trim() || null }
+      if (await save.run({ body })) router.refresh()
     }}>
       <TextField className="flex-1" label={label} placeholder={placeholder} value={text} onChange={(e) => setText(e.target.value)} />
       <Button variant="outline" disabled={save.pending}>{PAY_HOW_COPY.save}</Button>
@@ -37,8 +39,8 @@ async function toBase64Jpeg(file: File): Promise<string> {
 
 export function QrUpload({ kind, label, help, saved }: { kind: 'venmo' | 'zelle'; label: string; help: string; saved: boolean }) {
   const router = useRouter()
-  const upload = useCommand('payHow.uploadQr', { success: PAY_HOW_COPY.qrSaved })
-  const remove = useCommand('payHow.removeQr')
+  const upload = useAction(setPayQr, { success: PAY_HOW_COPY.qrSaved })
+  const remove = useAction(removePayQr)
   const inputId = `qr-${kind}`
   return (
     <div className="space-y-2">
@@ -53,9 +55,9 @@ export function QrUpload({ kind, label, help, saved }: { kind: 'venmo' | 'zelle'
           const file = e.target.files?.[0]
           e.target.value = ''
           if (!file) return
-          if (await upload.run({ kind, contentType: 'image/jpeg', data: await toBase64Jpeg(file) })) router.refresh()
+          if (await upload.run({ path: { kind }, body: { contentType: 'image/jpeg', data: await toBase64Jpeg(file) } })) router.refresh()
         }} />
-        {saved && <Button type="button" variant="ghost" size="sm" disabled={remove.pending} onClick={async () => { if (await remove.run({ kind })) router.refresh() }}>{PAY_HOW_COPY.removeQr}</Button>}
+        {saved && <Button type="button" variant="ghost" size="sm" disabled={remove.pending} onClick={async () => { if (await remove.run({ path: { kind } })) router.refresh() }}>{PAY_HOW_COPY.removeQr}</Button>}
       </div>
     </div>
   )
@@ -73,7 +75,7 @@ export function CashSwitch({ on, label }: { on: boolean; label: string }) {
         setPending(true)
         setError(null)
         try {
-          await call('payHow.update', { takesCash: next })
+          await send(updatePayMethods, { body: { takesCash: next } })
           setChecked(next)
           router.refresh()
         } catch (failure) {

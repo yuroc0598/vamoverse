@@ -4,12 +4,13 @@ import { useRouter } from 'next/navigation'
 import { Check, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ShareButton } from '@/components/share-button'
-import { useCommand } from '@/lib/client/api'
-import type { CoachSetup } from '@/server/modules/providers/setup'
+import { useAction } from '@/lib/client/actions'
+import { dismissCoachSetup } from '@/api/sdk.gen'
+import type { CoachSetup } from '@/api/types.gen'
 
 export function CoachSetupCard({ setup }: { setup: CoachSetup }) {
   const router = useRouter()
-  const dismiss = useCommand('coach.dismissSetup')
+  const dismiss = useAction(dismissCoachSetup)
   return (
     <section className="space-y-3 rounded-2xl border bg-white p-5">
       <div className="flex items-start justify-between gap-3">

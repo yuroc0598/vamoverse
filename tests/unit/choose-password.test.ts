@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { CommandError } from '@/lib/client/api'
+import { ApiError } from '@/lib/api'
 import { AUTH_FLOW_COPY as C } from '@/lib/format'
 import { SingleFlight } from '@/lib/group-mode'
 import { choosePassword, type ChooseIo } from '@/lib/choose-password'
@@ -54,13 +54,13 @@ describe('choosing a password for a signed-in account that has none', () => {
   })
 
   it('a weak or common password is shown on the form with the server wording and is not an uncertain outcome', async () => {
-    const x = io({ set: vi.fn(async () => { throw new CommandError('auth: That password is too easy to guess.', 'bad_request', 400, { reason: 'common_password', field: 'password' }) }) })
+    const x = io({ set: vi.fn(async () => { throw new ApiError('auth: That password is too easy to guess.', 400, 'bad_request', { reason: 'common_password', field: 'password' }) }) })
     expect(await choosePassword(new SingleFlight(), x, 'password123', 'b', ME)).toEqual({ kind: 'refused', message: 'That password is too easy to guess.' })
     expect(x.reread).not.toHaveBeenCalled()
   })
 
   it('a 401, session_changed or session_expired goes to Sign in without replay or re-read', async () => {
-    for (const error of [new CommandError('x', 'unauthorized', 401), new CommandError('x', 'unauthorized', 401, { reason: 'session_changed' }), new CommandError('x', 'forbidden', 403, { reason: 'session_expired' })]) {
+    for (const error of [new ApiError('x', 401, 'unauthorized', {}), new ApiError('x', 401, 'unauthorized', { reason: 'session_changed' }), new ApiError('x', 403, 'forbidden', { reason: 'session_expired' })]) {
       const x = io({ set: vi.fn(async () => { throw error }) })
       expect(await choosePassword(new SingleFlight(), x, PASS, 'b', ME)).toEqual({ kind: 'signin' })
       expect(x.set).toHaveBeenCalledTimes(1)
@@ -70,8 +70,8 @@ describe('choosing a password for a signed-in account that has none', () => {
 
   it.each([
     ['no response', () => new TypeError('Failed to fetch')],
-    ['a server error', () => new CommandError('boom', 'internal', 503)],
-    ['a timeout', () => new CommandError('slow', 'timeout', 408)],
+    ['a server error', () => new ApiError('boom', 503, 'internal', {})],
+    ['a timeout', () => new ApiError('slow', 408, 'timeout', {})],
   ])('%s: re-reads the actor instead of replaying; if the password applied it continues as success', async (_name, make) => {
     const x = io({ set: vi.fn(async () => { throw make() }), reread: vi.fn(async () => ({ userId: ME, next: 'done' as const })) })
     expect(await choosePassword(new SingleFlight(), x, PASS, 'b', ME)).toEqual({ kind: 'done', next: 'done' })
@@ -99,21 +99,21 @@ describe('choosing a password for a signed-in account that has none', () => {
   })
 
   it('a re-read that finds the session ended, or no account, goes to Sign in', async () => {
-    const ended = io({ set: vi.fn(async () => { throw new TypeError('x') }), reread: vi.fn(async () => { throw new CommandError('x', 'unauthorized', 401) }) })
+    const ended = io({ set: vi.fn(async () => { throw new TypeError('x') }), reread: vi.fn(async () => { throw new ApiError('x', 401, 'unauthorized', {}) }) })
     expect(await choosePassword(new SingleFlight(), ended, PASS, 'b', ME)).toEqual({ kind: 'signin' })
     const none = io({ set: vi.fn(async () => { throw new TypeError('x') }), reread: vi.fn(async () => null) })
     expect(await choosePassword(new SingleFlight(), none, PASS, 'b', ME)).toEqual({ kind: 'signin' })
   })
 
   it('a retry that the server answers with current_password_required means the first call applied, so it re-reads and continues instead of showing that message', async () => {
-    const x = io({ set: vi.fn(async () => { throw new CommandError('Enter your current password.', 'bad_request', 400, { reason: 'current_password_required', field: 'currentPassword' }) }), reread: vi.fn(async () => ({ userId: ME, next: 'done' as const })) })
+    const x = io({ set: vi.fn(async () => { throw new ApiError('Enter your current password.', 400, 'bad_request', { reason: 'current_password_required', field: 'currentPassword' }) }), reread: vi.fn(async () => ({ userId: ME, next: 'done' as const })) })
     expect(await choosePassword(new SingleFlight(), x, PASS, 'b', ME)).toEqual({ kind: 'done', next: 'done' })
     expect(x.reread).toHaveBeenCalledTimes(1)
   })
 
   it('a re-read that returns a different account never counts as success, whatever its next step: it goes to Sign in', async () => {
     for (const next of ['done', 'setup', 'setPassword'] as const) {
-      for (const failure of [() => new TypeError('Failed to fetch'), () => new CommandError('boom', 'internal', 502)]) {
+      for (const failure of [() => new TypeError('Failed to fetch'), () => new ApiError('boom', 502, 'internal', {})]) {
         const x = io({ set: vi.fn(async () => { throw failure() }), reread: vi.fn(async () => ({ userId: OTHER, next })) })
         expect(await choosePassword(new SingleFlight(), x, PASS, 'b', ME), `${next}`).toEqual({ kind: 'signin' })
         expect(x.set).toHaveBeenCalledTimes(1)

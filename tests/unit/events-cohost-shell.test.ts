@@ -4,9 +4,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }) }))
 
+import type { CoHostRow } from '@/app/(app)/events/cohost-shell'
 const { CoHostList, CoHostSearch } = await import('@/app/(app)/events/cohost-shell')
 
-const row = (over: Record<string, unknown> = {}) => ({
+const row = (over: Partial<CoHostRow> = {}): CoHostRow => ({
   hostId: 'h1', userId: 'u1', name: 'Ava', slug: 'ava', role: 'cohost', status: 'accepted', ...over,
 })
 
@@ -25,7 +26,7 @@ describe('co-host manage shell (77-3)', () => {
 
   it('renders unknown statuses as invited with Remove, and hides every action from non-managers and the organizer row', () => {
     const hosts = [
-      row({ status: 'something_new', name: 'Masked', slug: null }),
+      { ...row({ name: 'Masked', slug: null }), status: 'something_new' } as unknown as CoHostRow,
       row({ hostId: 'h0', role: 'creator', status: 'accepted', name: 'Owen' }),
     ]
     const m = renderToStaticMarkup(createElement(CoHostList, { eventId: 'e1', canManage: true, hosts }))

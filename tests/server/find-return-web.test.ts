@@ -1,11 +1,21 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { Actor } from '@/server/modules/users/accounts'
+import { createSession } from '@/server/auth/sessions'
+import { webCookieName } from '@/server/auth/web-session'
+import { db } from '@/server/db'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
 
-const request = vi.hoisted(() => ({ actor: null as Actor | null }))
-vi.mock('@/server/auth/guards', async (original) => ({ ...(await original<typeof import('@/server/auth/guards')>()), currentVisitor: async () => request.actor }))
+const request = vi.hoisted(() => ({ headers: new Headers() }))
+vi.mock('next/headers', () => ({
+  headers: async () => request.headers,
+  cookies: async () => {
+    const pairs = (request.headers.get('cookie') ?? '').split(';').map((c) => c.trim().split('=')).filter(([k]) => k)
+    const jar = new Map(pairs.map(([k, ...v]) => [k, v.join('=')]))
+    return { get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined), getAll: () => [...jar].map(([name, value]) => ({ name, value })) }
+  },
+}))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => '/s/lesson', useSearchParams: () => new URLSearchParams() }))
 
 const { default: SessionPage } = await import('@/app/(public)/s/[id]/page')
@@ -22,7 +32,9 @@ async function fixture() {
 }
 
 async function html(actor: Actor | null, id: string, from?: From) {
-  request.actor = actor
+  request.headers = actor
+    ? new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${(await createSession(db, actor.userId, 'web')).token}` })
+    : new Headers({ host: 'localhost:3000' })
   return renderToStaticMarkup(await SessionPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve(from === undefined ? {} : { from }) }))
 }
 

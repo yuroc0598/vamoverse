@@ -1,6 +1,6 @@
 import { PAY_COPY, PAY_METHOD_LABELS, formatMoney } from '@/lib/format'
 import { formatDateTime } from '@/lib/time'
-import type { SentClaim } from '@/server/modules/payments/direct'
+import type { SentClaim } from '@/api/types.gen'
 
 function sentClaimText(claim: SentClaim, timeZone: string): string {
   return PAY_COPY.sentClaim

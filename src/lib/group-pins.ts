@@ -1,17 +1,7 @@
-export interface PinAuthor { label: string; photoUrl: string | null; coach: boolean; shownAs: unknown }
+import type { PinItem, PinsPage } from '@/api/types.gen'
 
-export interface PinItem {
-  id: string
-  kind: 'announcement' | 'message'
-  label: string
-  text: string
-  sentAt: string
-  author: PinAuthor
-  jump: { messageId: string } | null
-  mentionSpans?: unknown
-}
-
-export interface PinPage { items: PinItem[]; next: string | null }
+export type { PinItem }
+export type PinPage = PinsPage
 
 export function pinIdByMessage(items: readonly PinItem[]): Map<string, string> {
   const map = new Map<string, string>()

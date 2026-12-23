@@ -1,10 +1,10 @@
 import Link from 'next/link'
 import { CircleUser, Info, Tent, Trophy, User, Users, CircleDot } from 'lucide-react'
 import type { CalendarKind } from '@/lib/calendar-format'
-import type { CalendarItem } from '@/server/modules/calendar/coach'
+import type { CalendarItem, CoachNav } from '@/api/types.gen'
 import { cn } from '@/lib/utils'
 import { EP, epButton, epChip } from '@/components/emerald/styles'
-import { bookingPath } from '@/server/modules/bookings/links'
+import { bookingPath } from '@/web/links'
 import { originPath, withCalendarOrigin } from '@/lib/calendar-origin'
 
 const KIND_ICON: Record<CalendarKind, typeof User> = { lesson: User, group_lesson: Users, hitting: CircleDot, camp: Tent, tournament: Trophy, booking: CircleUser }
@@ -62,7 +62,7 @@ const addHref = (key: keyof typeof ADD_HREFS, start?: { date: string; time: stri
   return `${ADD_HREFS[key]}${ADD_HREFS[key].includes('?') ? '&' : '?'}${query}`
 }
 
-export function CalendarActions({ today, addItems, addOrigin, moreItems, moreLook }: { today: string | null; addItems: { key: keyof typeof ADD_HREFS; label: string }[]; addOrigin?: string; moreItems: { href: string; label: string }[]; moreLook?: 'coach' }) {
+export function CalendarActions({ today, addItems, addOrigin, moreItems, moreLook }: { today: string | null; addItems: AddItem[]; addOrigin?: string; moreItems: { href: string; label: string }[]; moreLook?: 'coach' }) {
   return (
     <>
       {today && <Link href={today} className={cn(epButton({ surface: 'green', variant: 'secondary' }), 'px-3 text-sm')}>Today</Link>}
@@ -98,7 +98,9 @@ export function MoreMenu({ items, look }: { items: { href: string; label: string
   )
 }
 
-export function AddMenu({ items, start, origin, small, tone }: { items: { key: keyof typeof ADD_HREFS; label: string }[]; start?: { date: string; time: string }; origin?: string; small?: boolean; tone?: 'light' }) {
+export type AddItem = CoachNav['add'][number]
+
+export function AddMenu({ items, start, origin, small, tone }: { items: AddItem[]; start?: { date: string; time: string }; origin?: string; small?: boolean; tone?: 'light' }) {
   if (!items.length) return null
   return (
     <details className="relative">

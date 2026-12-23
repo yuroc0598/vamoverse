@@ -757,7 +757,7 @@ describe('source pins: foundation only, off the real route, no writes, no invent
       if (name !== 'availability-client.ts') expect(src, name).not.toMatch(/fetch\(|apiUrl|\/api\/commands/)
     }
     const wire = files.find((f) => f.name.endsWith('availability-client.ts'))!.src
-    expect([...wire.matchAll(/'(availability\.[a-z]+)'/g)].map((m) => m[1]).filter((v, i, all) => all.indexOf(v) === i).sort()).toEqual(['availability.add', 'availability.block', 'availability.days', 'availability.edit', 'availability.remove'])
+    expect([...wire.matchAll(/\b(addAvailability|blockTime|editAvailability|listAvailability|removeAvailability)\b/g)].map((m) => m[1]).filter((v, i, all) => all.indexOf(v) === i).sort()).toEqual(['addAvailability', 'blockTime', 'editAvailability', 'listAvailability', 'removeAvailability'])
   })
 
   it('the model never reads provider hours, time off or Find results to decide availability: it only draws fragments it is given', async () => {

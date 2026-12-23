@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import wire from '../fixtures/auth-intent-wire.json'
 import { AUTH_FLOW_COPY as C } from '@/lib/format'
 import { createAuthFlow, resendAvailableAt, type AuthFlow } from '@/lib/auth-flow'
-import { authIo } from '@/lib/client/auth-io'
+
+vi.stubEnv('NEXT_PUBLIC_API_BASE_URL', 'http://wire.test')
+const { authIo } = await import('@/lib/client/auth-io')
 
 type Scenario = keyof typeof wire
 type Step = Scenario | 'network' | { status: number; body: unknown }
@@ -10,13 +12,19 @@ type Step = Scenario | 'network' | { status: number; body: unknown }
 function transport(steps: Step[]) {
   const calls: { url: string; body: unknown }[] = []
   const queue = [...steps]
-  vi.stubGlobal('fetch', vi.fn(async (url: string, init: { body?: string }) => {
-    calls.push({ url: String(url).replace(/^.*\/api\/commands\//, ''), body: init.body ? JSON.parse(init.body) : null })
+  vi.stubGlobal('fetch', vi.fn(async (input: string | Request, init?: { body?: string }) => {
+    const request = input instanceof Request ? input : null
+    const text = request ? await request.text() : init?.body
+    calls.push({ url: String(request?.url ?? input).replace(/^.*(\/v1\/.*)$/, '$1'), body: text ? JSON.parse(text) : null })
     const next = queue.shift()
     if (next === undefined) throw new Error('unexpected request')
     if (next === 'network') throw new TypeError('Failed to fetch')
     const recorded = typeof next === 'string' ? wire[next] : { httpStatus: next.status, body: next.body }
-    return new Response(JSON.stringify(recorded.body), { status: recorded.httpStatus })
+    const raw = recorded.body as { data?: unknown; error?: unknown } | unknown
+    const answer = typeof raw === 'object' && raw !== null && 'data' in (raw as object) && !('error' in (raw as object))
+      ? (raw as { data: unknown }).data
+      : raw
+    return new Response(JSON.stringify(answer), { status: recorded.httpStatus })
   }))
   return calls
 }
@@ -35,7 +43,7 @@ describe('recorded server answers drive the Sign in controller through the real 
     const calls = transport(['send_ok'])
     const f = start('signup')
     await f.submit()
-    expect(calls[0]).toEqual({ url: 'auth.sendIntentCode', body: { phone: '+14155550142', intent: 'signUp' } })
+    expect(calls[0]).toEqual({ url: '/v1/auth/codes', body: { phone: '+14155550142', intent: 'signUp' } })
     expect(f.view()).toMatchObject({ step: 'code', number: '+14155550142', phoneText: '(415) 555-0142', focus: 'code' })
     expect(f.view().resendAt).toBe(new Date(wire.send_ok.body.data!.resendAt).getTime())
   })
@@ -88,7 +96,7 @@ describe('recorded server answers drive the Sign in controller through the real 
     f.set('code', '000000')
     await f.submit()
     expect(f.view()).toMatchObject({ step: 'code', message: line, focus: 'resend' })
-    expect(calls.map((c) => c.url)).toEqual(['auth.sendIntentCode', 'auth.verifyIntentCode'])
+    expect(calls.map((c) => c.url)).toEqual(['/v1/auth/codes', '/v1/auth/codes/verify'])
     expect(calls[1].body).toEqual({ phone: '+14155550001', code: '000000', intent: 'signIn' })
   })
 
@@ -110,11 +118,11 @@ describe('recorded sign-up answers', () => {
     f.set('code', '000000')
     await f.submit()
     expect(f.view()).toMatchObject({ step: 'details', focus: 'name', done: null })
-    expect(calls.map((c) => c.url)).toEqual(['auth.sendIntentCode', 'auth.verifyIntentCode'])
+    expect(calls.map((c) => c.url)).toEqual(['/v1/auth/codes', '/v1/auth/codes/verify'])
     f.set('name', 'Pat Newcomer')
     f.set('newPassword', 'a-brand-new-pass-1')
     expect(await f.submit()).toBe(true)
-    expect(calls[2].url).toBe('auth.completeSignUp')
+    expect(calls[2].url).toBe('/v1/auth/sign-up')
     expect(calls[2].body).toMatchObject({ displayName: 'Pat Newcomer', password: 'a-brand-new-pass-1' })
     expect(typeof (calls[2].body as { completionToken: string }).completionToken).toBe('string')
     expect(f.view().done).toEqual({ next: 'setup', reload: false })
@@ -168,7 +176,7 @@ describe('recorded sign-up answers', () => {
       f.set('newPassword', 'a-brand-new-pass-1')
       await f.submit()
       expect(f.view(), JSON.stringify(unanswered)).toMatchObject({ intent: 'login', step: 'phone', message: C.maybeDone })
-      expect(calls.filter((c) => c.url === 'auth.completeSignUp')).toHaveLength(1)
+      expect(calls.filter((c) => c.url === '/v1/auth/sign-up')).toHaveLength(1)
     }
   })
 })
@@ -238,7 +246,7 @@ describe('recorded Forgot password answers', () => {
     const calls = transport(['network'])
     await finish(f)
     expect(f.view()).toMatchObject({ intent: 'login', phone: '(415) 555-0001', message: C.maybeDone })
-    expect(calls.filter((c) => c.url === 'auth.completeReset')).toHaveLength(1)
+    expect(calls.filter((c) => c.url === '/v1/auth/password-reset')).toHaveLength(1)
   })
 })
 

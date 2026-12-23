@@ -90,11 +90,11 @@ describe('the adult profile page', () => {
 })
 
 describe('source pins for the profile route', () => {
-  it('the page is dynamic, reads only players.profile, and is registered as a Web page', async () => {
+  it('the page is dynamic, reads only getPerson, and is registered as a Web page', async () => {
     const { readFileSync } = await import('fs')
     const page = readFileSync('src/app/(app)/players/[userId]/page.tsx', 'utf8')
     expect(page).toContain("dynamic = 'force-dynamic'")
-    expect(page).toContain("'players.profile'")
+    expect(page).toContain('ask(getPerson, { path: { userId } })')
     expect(page).not.toMatch(/playerId|connections\.|messages\.|can\./)
     expect(readFileSync('src/lib/app-routes.ts', 'utf8')).toContain("'/players/:userId'")
   })

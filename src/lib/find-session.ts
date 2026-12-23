@@ -1,12 +1,12 @@
-import type { CommandInput, CommandOutput } from '@/server/commands/registry'
+import type { FamilyPlayer, FindResult, PeoplePage, PeopleQuery } from '@/api/types.gen'
 import {
   createFence, EMPTY_PLAYER_FILTERS, EMPTY_SESSION_FILTERS, firstName, playersInput, reconcileChild, sessionsInput,
-  type Child, type FindSide, type PlayerFilters, type SessionFilters,
+  type Child, type FindSide, type PlayerFilters, type SearchInput, type SessionFilters,
 } from './find-r4'
 
-export type SessionsData = CommandOutput<'find.search'>
-export type PlayersData = CommandOutput<'players.search'>
-export type FamilyRows = CommandOutput<'family.list'>
+export type SessionsData = FindResult
+export type PlayersData = PeoplePage
+export type FamilyRows = FamilyPlayer[]
 
 export type Load<T> = { status: 'loading'; data: T | null } | { status: 'ready'; data: T } | { status: 'failed' }
 
@@ -22,8 +22,8 @@ export interface FindState {
 
 export interface FindApi {
   familyList(): Promise<FamilyRows>
-  findSearch(input: CommandInput<'find.search'>): Promise<SessionsData>
-  playersSearch(input: CommandInput<'players.search'>): Promise<PlayersData>
+  findSearch(input: SearchInput): Promise<SessionsData>
+  playersSearch(input: PeopleQuery): Promise<PlayersData>
 }
 
 export type Scheduler = (run: () => void, ms: number) => () => void

@@ -3,6 +3,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { MoneyLedgerRowView } from '@/app/(app)/money/money-ledger-row'
+import type { ActionRequest } from '@/api/types.gen'
 import { compactLedgerLabel, ledgerActionIsPrimary, ledgerActionRequest, type MoneyRowData } from '@/app/(app)/money/money-ledger-row-data'
 
 const row: MoneyRowData = {
@@ -50,21 +51,23 @@ describe('Money ledger row', () => {
   })
 
   it('renders a refund acknowledgment only when supplied and preserves its exact input', () => {
-    const descriptor = { key: 'gotIt', command: 'money.refundGotIt', input: { refundId: 'ref_a' } }
+    const request: ActionRequest = { method: 'POST', path: '/v1/money/refunds/ref_a/got-it', body: {} }
+    const descriptor = { key: 'gotIt', request }
     const html = render({ actions: [descriptor], amountText: '+$12', label: 'Alex refunded $12' }, true)
     expect(html).toContain('Got it')
     expect(html).not.toContain('I refunded')
-    expect(ledgerActionRequest(descriptor)).toEqual({ command: 'money.refundGotIt', input: { refundId: 'ref_a' } })
-    expect(ledgerActionRequest({ ...descriptor, key: 'iRefunded' })).toBeNull()
+    expect(ledgerActionRequest(descriptor)).toEqual(request)
+    expect(ledgerActionRequest({ ...descriptor, key: 'unknown' })).toBeNull()
     expect(ledgerActionRequest(descriptor, 'cash')).toBeNull()
   })
 
   it('requires an offered method and preserves the server-supplied subject', () => {
-    const descriptor = { key: 'iPaid', command: 'orders.markSent', input: { orderId: 'ord_1' }, methods: ['venmo'] }
+    const request: ActionRequest = { method: 'POST', path: '/v1/orders/ord_1/mark-sent', body: {} }
+    const descriptor = { key: 'iPaid', methods: ['venmo'], request }
     expect(ledgerActionRequest(descriptor)).toBeNull()
     expect(ledgerActionRequest(descriptor, 'cash')).toBeNull()
-    expect(ledgerActionRequest(descriptor, 'venmo')).toEqual({ command: 'orders.markSent', input: { orderId: 'ord_1', method: 'venmo' } })
-    expect(descriptor.input).toEqual({ orderId: 'ord_1' })
+    expect(ledgerActionRequest(descriptor, 'venmo')).toEqual({ method: 'POST', path: '/v1/orders/ord_1/mark-sent', body: { method: 'venmo' } })
+    expect(descriptor.request.body).toEqual({})
   })
 
   it('keeps a flat hairline row on the white sheet, never a boxed card', () => {
@@ -75,14 +78,15 @@ describe('Money ledger row', () => {
   })
 
   it('draws Got it, Pay and I refunded as the one primary and Remind or I paid as the quiet secondary', () => {
-    const action = (key: string, command: string, extra: object = {}) => ({ key, command, input: {}, ...extra })
-    expect(ledgerActionIsPrimary(action('gotIt', 'money.refundGotIt'))).toBe(true)
-    expect(ledgerActionIsPrimary(action('pay', 'orders.payByCard'))).toBe(true)
-    expect(ledgerActionIsPrimary(action('iRefunded', 'bookings.refundSent'))).toBe(true)
-    expect(ledgerActionIsPrimary(action('remind', 'money.remind'))).toBe(false)
-    expect(ledgerActionIsPrimary(action('iPaid', 'orders.markSent'))).toBe(false)
-    expect(ledgerActionIsPrimary(action('gotIt', 'unknown.command'))).toBe(false)
-    const both = render({ side: 'receive', amountText: '+$60', actions: [action('gotIt', 'orders.markPaid'), action('remind', 'money.remind')] }, true)
+    const request: ActionRequest = { method: 'POST', path: '/v1/x', body: {} }
+    const action = (key: string, extra: object = {}) => ({ key, request, ...extra })
+    expect(ledgerActionIsPrimary(action('gotIt'))).toBe(true)
+    expect(ledgerActionIsPrimary(action('pay'))).toBe(true)
+    expect(ledgerActionIsPrimary(action('iRefunded'))).toBe(true)
+    expect(ledgerActionIsPrimary(action('remind'))).toBe(false)
+    expect(ledgerActionIsPrimary(action('iPaid'))).toBe(false)
+    expect(ledgerActionIsPrimary(action('unknown'))).toBe(false)
+    const both = render({ side: 'receive', amountText: '+$60', actions: [action('gotIt'), action('remind')] }, true)
     expect(both.indexOf('Got it')).toBeGreaterThan(-1)
     expect(both).toMatch(/bg-emerald-pearl-emerald-green text-white[^>]*>Got it/)
     expect(both).toMatch(/bg-emerald-pearl-pearl-white text-emerald-pearl-text-on-white[^>]*>Remind/)

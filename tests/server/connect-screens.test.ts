@@ -20,8 +20,8 @@ vi.mock('next/navigation', () => ({
   notFound: () => { throw Object.assign(new Error('NEXT_NOT_FOUND'), { digest: 'NEXT_HTTP_ERROR_FALLBACK;404' }) },
   redirect: (to: string) => { throw Object.assign(new Error('NEXT_REDIRECT'), { digest: `NEXT_REDIRECT;replace;${to};307;`, target: to }) },
 }))
-vi.mock('next/server', async (load) => ({ ...(await load<typeof import('next/server')>()) , after: () => undefined }))
 
+vi.mock('next/server', async (load) => ({ ...(await load<typeof import('next/server')>()) , after: () => undefined }))
 const { default: ConnectionsPage } = await import('@/app/(app)/settings/connections/page')
 const { default: ConsentPage } = await import('@/app/oauth/consent/page')
 const { default: SettingsPage } = await import('@/app/(app)/settings/page')

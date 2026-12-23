@@ -1,7 +1,8 @@
 "use client"
 import { useRouter } from 'next/navigation'
 import { CheckboxField } from '@/components/ui/field'
-import { call } from '@/lib/client/api'
+import { send } from '@/lib/client/actions'
+import { getAccount, updateAccount } from '@/api/sdk.gen'
 import { classifyWrite } from '@/lib/client/autosave-failure'
 import { ACCOUNT_COPY } from '@/lib/format'
 import { AutosaveStatus, useAutosave } from '../autosave'
@@ -15,10 +16,10 @@ function NotificationToggle({ channel, label, checked, disabled, hint, boundary 
     restoreOnReject: true,
     classify: classifyWrite,
     persist: async (next) => {
-      await call('account.update', { [channel]: next, chatBoundary: boundary })
+      await send(updateAccount, { body: channel === 'notifyEmail' ? { notifyEmail: next } : channel === 'notifySms' ? { notifySms: next } : { notifyPush: next }, headers: { 'X-Page-Session': boundary } })
       router.refresh()
     },
-    reconcile: async () => Boolean((await call('account.get', { chatBoundary: boundary }))[channel]),
+    reconcile: async () => Boolean((await send(getAccount, { headers: { 'X-Page-Session': boundary } }))[channel]),
   })
   return (
     <div data-log={`notifications.${channel}`}>

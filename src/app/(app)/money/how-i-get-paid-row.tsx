@@ -4,11 +4,11 @@ import { EP } from '@/components/emerald/styles'
 import { HOW_I_GET_PAID_COPY as H } from '@/lib/format'
 import { paidSubtitle } from '@/lib/how-i-get-paid'
 import { cn } from '@/lib/utils'
-import type { ProviderActor } from '@/server/commands/define'
-import { runAs } from '@/server/commands/run'
+import { ask } from '@/web/ask'
+import { getPayMethods } from '@/api/sdk.gen'
 
-export async function HowIGetPaidRow({ actor }: { actor: ProviderActor }) {
-  const paid = await runAs(actor)('payHow.get', {}).catch(() => null)
+export async function HowIGetPaidRow() {
+  const paid = await ask(getPayMethods).catch(() => null)
   const subtitle = paidSubtitle(paid, H.none)
   return (
     <Link href="/money/how-i-get-paid" data-log="money.howIGetPaid" className={cn(EP.row, 'flex min-h-[55px] items-center justify-between gap-3 py-2')}>

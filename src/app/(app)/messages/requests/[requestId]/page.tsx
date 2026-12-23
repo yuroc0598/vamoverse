@@ -1,14 +1,15 @@
 import { Avatar } from '@/components/avatar'
 import { BackLink } from '@/components/back-to-me'
 import { ME_TABS_COPY, REQUEST_COPY as C } from '@/lib/format'
-import { requireOnboarded } from '@/server/auth/guards'
-import { runAs } from '@/server/commands/run'
+import { requireOnboarded } from '@/web/guards'
+import { ask } from '@/web/ask'
+import { listConnectionRequests } from '@/api/sdk.gen'
 import { RequestActions } from './request-actions'
 
 export default async function RequestPage({ params }: { params: Promise<{ requestId: string }> }) {
-  const actor = await requireOnboarded()
+  await requireOnboarded()
   const { requestId } = await params
-  const { incoming } = await runAs(actor)('connections.requests', {})
+  const { incoming } = await ask(listConnectionRequests)
   const r = incoming.find((x) => x.requestId === requestId)
   return (
     <div className="mx-auto max-w-md space-y-5">

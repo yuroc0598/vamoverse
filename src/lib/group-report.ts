@@ -1,4 +1,4 @@
-import { CommandError } from '@/lib/client/api'
+import { ApiError } from '@/lib/api'
 
 export const GROUP_REPORT_REASONS = ['spam', 'harassment', 'other'] as const
 export type GroupReportReason = (typeof GROUP_REPORT_REASONS)[number]
@@ -7,10 +7,10 @@ export type GroupReportOutcome = 'saved' | 'retryable' | 'signIn' | 'refused' | 
 
 export type GroupReportSend = (input: { threadId: string; reason: GroupReportReason }) => Promise<unknown>
 
-const DEFINITE: Record<string, number> = { bad_request: 400, unauthorized: 401, forbidden: 403, not_found: 404, rate_limited: 429 }
+const DEFINITE: Record<string, number> = { bad_request: 400, invalid_input: 422, unauthorized: 401, forbidden: 403, not_found: 404, rate_limited: 429 }
 
 export function classifyGroupReportError(error: unknown): GroupReportOutcome {
-  if (!(error instanceof CommandError)) return 'unknown'
+  if (!(error instanceof ApiError)) return 'unknown'
   if (DEFINITE[error.code] !== error.status) return 'unknown'
   if (error.status === 429) return 'retryable'
   if (error.status === 401) return 'signIn'
@@ -18,6 +18,7 @@ export function classifyGroupReportError(error: unknown): GroupReportOutcome {
 }
 
 export function groupReportSaved(data: unknown): boolean {
+  if (data === undefined) return true
   if (typeof data !== 'object' || data === null) return false
   const body = data as Record<string, unknown>
   return body.reported === true && typeof body.alreadyReported === 'boolean'

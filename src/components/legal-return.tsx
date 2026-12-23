@@ -1,7 +1,7 @@
 import { BackLink } from '@/components/back-to-me'
 import { SETTINGS_PAGE_COPY } from '@/lib/format'
 import { legalReturnHref } from '@/lib/legal-return'
-import { currentActor } from '@/server/auth/session'
+import { currentActor } from '@/web/session'
 
 export async function LegalReturn({ from }: { from: string | string[] | undefined }) {
   const href = legalReturnHref(from)

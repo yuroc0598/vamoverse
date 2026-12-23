@@ -6,7 +6,7 @@ import { EmeraldPage } from '@/components/emerald/page'
 import { EpBack } from '@/components/emerald/controls'
 import { EP } from '@/components/emerald/styles'
 import { legalDocumentHref } from '@/lib/legal-return'
-import { requireOnboarded } from '@/server/auth/guards'
+import { requireOnboarded } from '@/web/guards'
 
 const LEGAL_ROW = cn(EP.row, EP.settingsRow, 'w-full text-[15px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-pearl-emerald-green')
 

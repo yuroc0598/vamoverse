@@ -109,7 +109,7 @@ describe('group Settings → Notifications', () => {
     const lib = readFileSync('src/lib/group-notify.ts', 'utf8')
     expect(lib).toContain("'tier' in pick ? { threadId, tier: pick.tier } : { threadId, mute: pick.mute }")
     const form = readFileSync('src/app/(app)/messages/[id]/info/notifications/notifications-form.tsx', 'utf8')
-    expect(form).toContain("call('messages.notify', notifyInput(threadId, pick))")
+    expect(form).toContain("send(updateThreadNotifications, { path: { threadId }, body: 'tier' in pick ? { tier: pick.tier } : { mute: pick.mute }")
     expect(form).not.toContain('messages.mute')
     expect(form).not.toMatch(/muteUntil|until|remaining/i)
     expect(form).not.toMatch(/ disabled=\{/)

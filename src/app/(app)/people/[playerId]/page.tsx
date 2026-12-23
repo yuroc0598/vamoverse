@@ -8,17 +8,17 @@ import { buttonVariants } from '@/components/ui/button'
 import { backTo, withFrom } from '@/lib/back'
 import { ME_LISTS_COPY, PERSON_COPY as C, STUDENT_LABELS, THREAD_INFO_COPY } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { orNotFound, requireProviderPage } from '@/server/auth/guards'
-import { inviteTargets } from '@/server/chat-targets'
-import { runAs } from '@/server/commands/run'
+import { orNotFound, requireProviderPage } from '@/web/guards'
+import { inviteTargets } from '@/web/links'
+import { ask } from '@/web/ask'
+import { getCoachPlayer, getCoachSettings } from '@/api/sdk.gen'
 import { MessageButton } from './message-button'
 import { NotesForm } from './notes-form'
 
 export default async function PersonPage({ params, searchParams }: { params: Promise<{ playerId: string }>; searchParams: Promise<{ from?: string }> }) {
-  const actor = await requireProviderPage()
+  await requireProviderPage()
   const [{ playerId }, { from }] = await Promise.all([params, searchParams])
-  const run = runAs(actor)
-  const [p, targets, settings] = await Promise.all([orNotFound(run('people.get', { playerId })), inviteTargets(actor), run('provider.settings', {})])
+  const [p, targets, settings] = await Promise.all([orNotFound(ask(getCoachPlayer, { path: { playerId } })), inviteTargets([playerId]), ask(getCoachSettings)])
   const rosterLabel = settings.offersCoaching ? ME_LISTS_COPY.students : ME_LISTS_COPY.players
   const back = backTo(from, { href: '/students', label: rosterLabel }, { '/students': rosterLabel })
   const here = `/people/${playerId}${from ? `?from=${encodeURIComponent(from)}` : ''}`

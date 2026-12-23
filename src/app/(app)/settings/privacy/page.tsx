@@ -1,17 +1,17 @@
 import { HubBlock, HubItem, SubHeader } from '@/components/hub-rows'
 import { SETTINGS_PAGE_COPY as C } from '@/lib/format'
 import { privacyItems, settingsOptional } from '@/lib/settings-layout'
-import { requireOnboarded } from '@/server/auth/guards'
-import { chatBoundaryOf } from '@/server/auth/chat-boundary'
-import { resolveAuth } from '@/server/auth/session'
-import { runAs } from '@/server/commands/run'
+import { requireOnboarded } from '@/web/guards'
+import { chatBoundaryOf } from '@/web/boundaries'
+import { resolveAuth } from '@/web/session'
+import { ask } from '@/web/ask'
+import { getAccount } from '@/api/sdk.gen'
 import { FindMeRow } from '../../me/find-me-row'
 import { NewGroupNameRow } from '../new-group-name-row'
 
 export default async function PrivacyPage() {
   const actor = await requireOnboarded()
-  const run = runAs(actor)
-  const [read, auth] = await Promise.all([settingsOptional({ me: async () => ({ groups: [] }), account: () => run('account.get', {}) }), resolveAuth()])
+  const [read, auth] = await Promise.all([settingsOptional({ me: async () => ({ groups: [] }), account: () => ask(getAccount, {}) }), resolveAuth()])
   const boundary = auth?.kind === 'web' && auth.via === 'cookie' ? chatBoundaryOf(auth.authSessionKey) : null
   const items = privacyItems({ ...read, showNameInNewGroups: boundary ? read.showNameInNewGroups : null })
   return (

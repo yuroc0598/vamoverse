@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
 
 const hooks = vi.hoisted(() => ({ store: [] as unknown[], at: 0, memo: [] as { fn: unknown; deps: unknown[] }[], refs: [] as { current: unknown }[], effects: [] as unknown[][], queue: [] as (() => void)[] }))
-const ui = vi.hoisted(() => ({ refresh: vi.fn(), toastError: vi.fn(), toastSuccess: vi.fn(), posts: [] as { url: string; body: unknown }[] }))
+const ui = vi.hoisted(() => ({ refresh: vi.fn(), toastError: vi.fn(), toastSuccess: vi.fn(), posts: [] as { url: string; token: string | null; body: unknown }[] }))
+vi.hoisted(() => { process.env.NEXT_PUBLIC_API_BASE_URL = 'http://localhost:3000' })
 
 vi.mock('react', async (load) => ({
   ...(await load<typeof import('react')>()),
@@ -17,6 +18,7 @@ vi.mock('react', async (load) => ({
     if (!(i in hooks.refs)) hooks.refs[i] = { current: initial }
     return hooks.refs[i] as { current: T }
   },
+  useEffect: (fn: () => void) => { fn() },
   useLayoutEffect: (fn: () => void, deps: unknown[]) => {
     const i = hooks.at++
     const prev = hooks.effects[i]
@@ -37,7 +39,8 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: ui.refresh, pus
 vi.mock('sonner', () => ({ toast: { error: ui.toastError, success: ui.toastSuccess } }))
 
 const { HowToPayCard, CARD_PENDING_REASON, cardScope, refusalApplies } = await import('@/components/how-to-pay')
-const { useCommand } = await import('@/lib/client/api')
+const { useAction } = await import('@/lib/client/actions')
+const { cancelBooking, markBookingSent } = await import('@/api/sdk.gen')
 const { PAY_COPY } = await import('@/lib/format')
 
 const LINE = 'Your card payment is still processing.'
@@ -82,36 +85,44 @@ const markup = (tree: ReactElement) => renderToStaticMarkup(tree)
 const regions = (tree: ReactElement) => (markup(tree).match(/<p[^>]*role="status"[^>]*>[^<]*<\/p>|<p[^>]*role="status"[^>]*\/>/g) ?? [])
 const lines = (tree: ReactElement) => regions(tree).filter((r) => r.includes('>') && /<p[^>]*>[^<]+<\/p>/.test(r))
 
+async function noted(sent: Request) {
+  ui.posts.push({ url: new URL(sent.url).pathname, token: sent.headers.get('x-link-token'), body: await sent.json() })
+}
+
 function answer(status: number, error?: { message?: string; code?: string; details?: Record<string, unknown> }) {
-  vi.stubGlobal('fetch', vi.fn(async (url: unknown, init?: RequestInit) => {
-    ui.posts.push({ url: String(url), body: JSON.parse(String(init?.body)) })
-    return new Response(JSON.stringify(status >= 400 ? { error } : { data: { ok: true } }), { status })
+  vi.stubGlobal('fetch', vi.fn(async (sent: Request) => {
+    await noted(sent)
+    return new Response(JSON.stringify(status >= 400 ? { error } : DONE), { status })
   }))
+}
+
+const DONE = { booking: {}, session: {}, registration: {}, event: {}, days: [], hosts: [] }
+const refused = (reason: string, status: number, code: string) => new Response(JSON.stringify({ error: { message: 'Server says no.', code, details: { reason } } }), { status })
+
+function queued() {
+  const answers = Array.from({ length: 4 }, () => {
+    let resolve!: (response: Response) => void
+    const response = new Promise<Response>((done) => { resolve = done })
+    return { resolve, response }
+  })
+  let next = 0
+  vi.stubGlobal('fetch', vi.fn(async (sent: Request) => {
+    const answered = answers[next++]
+    await noted(sent)
+    return answered.response
+  }))
+  return {
+    refuse: (i: number, reason = 'card_checkout_pending', status = 409, code = 'conflict') => answers[i].resolve(refused(reason, status, code)),
+    succeed: (i: number) => answers[i].resolve(new Response(JSON.stringify(DONE), { status: 200 })),
+  }
 }
 
 function deferred() {
-  let resolve!: (response: Response) => void
-  vi.stubGlobal('fetch', vi.fn(async (url: unknown, init?: RequestInit) => {
-    ui.posts.push({ url: String(url), body: JSON.parse(String(init?.body)) })
-    return new Promise<Response>((done) => { resolve = done })
-  }))
-  return {
-    refuse: (reason = 'card_checkout_pending', status = 409, code = 'conflict') => resolve(new Response(JSON.stringify({ error: { message: 'Server says no.', code, details: { reason } } }), { status })),
-    succeed: () => resolve(new Response(JSON.stringify({ data: { ok: true } }), { status: 200 })),
-  }
+  const q = queued()
+  return { refuse: (reason?: string, status?: number, code?: string) => q.refuse(0, reason, status, code), succeed: () => q.succeed(0) }
 }
 
-function queued() {
-  const resolvers: ((response: Response) => void)[] = []
-  vi.stubGlobal('fetch', vi.fn(async (url: unknown, init?: RequestInit) => {
-    ui.posts.push({ url: String(url), body: JSON.parse(String(init?.body)) })
-    return new Promise<Response>((done) => { resolvers.push(done) })
-  }))
-  return {
-    refuse: (i: number, reason = 'card_checkout_pending', status = 409, code = 'conflict') => resolvers[i](new Response(JSON.stringify({ error: { message: 'Server says no.', code, details: { reason } } }), { status })),
-    succeed: (i: number) => resolvers[i](new Response(JSON.stringify({ data: { ok: true } }), { status: 200 })),
-  }
-}
+const posted = (times: number) => vi.waitFor(() => expect(ui.posts).toHaveLength(times))
 
 const withState = (patch: Record<string, unknown>, p: Props): Props => ({ ...p, howToPay: { ...(howToPay as object), ...patch } as never })
 const clone = (p: Props): Props => ({ ...p, howToPay: JSON.parse(JSON.stringify(p.howToPay)) as never, target: { ...(p.target as object) } as never, qr: { ...p.qr } })
@@ -141,8 +152,8 @@ describe('F1: the typed card_checkout_pending refusal at the booking I-paid acti
   })
 
   for (const [label, target, url] of [
-    ['direct booking', { bookingId: 'bkg_1' }, '/api/commands/bookings.markSent'],
-    ['booking order', { bookingId: 'bkg_1', orderId: 'ord_1' }, '/api/commands/orders.markSent'],
+    ['direct booking', { bookingId: 'bkg_1' }, '/v1/bookings/bkg_1/mark-sent'],
+    ['booking order', { bookingId: 'bkg_1', orderId: 'ord_1' }, '/v1/orders/ord_1/mark-sent'],
   ] as const) {
     it(`${label}: the refusal shows exactly one inline status line, with no toast, refresh, retry or other change`, async () => {
       refusal('card_checkout_pending')
@@ -152,7 +163,7 @@ describe('F1: the typed card_checkout_pending refusal at the booking I-paid acti
       const beforeButtons = buttons(before).map(textOf)
       expect(lines(before)).toEqual([])
       const after = await click(p)
-      expect(ui.posts).toHaveLength(1)
+      await posted(1)
       expect(ui.posts[0].url).toBe(url)
       expect(lines(after)).toHaveLength(1)
       expect(lines(after)[0]).toContain(`>${LINE}<`)
@@ -180,7 +191,7 @@ describe('F1: the typed card_checkout_pending refusal at the booking I-paid acti
     const p = props({ bookingId: 'bkg_1' })
     await click(p)
     const again = await click(p)
-    expect(ui.posts).toHaveLength(2)
+    await posted(2)
     expect(lines(again)).toHaveLength(1)
     expect(ui.refresh).not.toHaveBeenCalled()
     expect(ui.toastError).not.toHaveBeenCalled()
@@ -200,10 +211,10 @@ describe('F1: the typed card_checkout_pending refusal at the booking I-paid acti
   it('sends the same request body as before: no extra field is added for the refusal handling', async () => {
     refusal('card_checkout_pending')
     await click(props({ bookingId: 'bkg_1' }))
-    expect(ui.posts[0].body).toEqual({ bookingId: 'bkg_1', token: 'tok', method: 'venmo' })
+    expect(ui.posts[0]).toEqual({ url: '/v1/bookings/bkg_1/mark-sent', token: 'tok', body: { method: 'venmo' } })
     ui.posts.length = 0
     await click(props({ bookingId: 'bkg_1', orderId: 'ord_1' }))
-    expect(ui.posts[0].body).toEqual({ orderId: 'ord_1', method: 'venmo' })
+    expect(ui.posts[0]).toEqual({ url: '/v1/orders/ord_1/mark-sent', token: null, body: { method: 'venmo' } })
   })
 })
 
@@ -308,7 +319,7 @@ describe('everything else keeps its existing behavior', () => {
   it('a network failure still toasts and shows no line', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
     const after = await click(props({ bookingId: 'bkg_1' }))
-    expect(ui.toastError).toHaveBeenCalledWith('Failed to fetch')
+    expect(ui.toastError).toHaveBeenCalledWith('Something went wrong. Please try again.')
     expect(lines(after)).toEqual([])
   })
 
@@ -323,8 +334,8 @@ describe('everything else keeps its existing behavior', () => {
 
 describe('registrations, Camp and Money are unchanged', () => {
   for (const [label, target, url] of [
-    ['a registration', { registrationId: 'reg_1' }, '/api/commands/events.markSent'],
-    ['a registration order (Camp)', { registrationId: 'reg_1', orderId: 'ord_1' }, '/api/commands/orders.markSent'],
+    ['a registration', { registrationId: 'reg_1' }, '/v1/registrations/reg_1/mark-sent'],
+    ['a registration order (Camp)', { registrationId: 'reg_1', orderId: 'ord_1' }, '/v1/orders/ord_1/mark-sent'],
   ] as const) {
     it(`${label}: the same refusal still toasts the server message and shows no line`, async () => {
       refusal('card_checkout_pending')
@@ -345,24 +356,24 @@ describe('registrations, Camp and Money are unchanged', () => {
     })
   }
 
-  it('useCommand without the opt-in toasts every error exactly as before, including this reason', async () => {
+  it('useAction without the opt-in toasts every error exactly as before, including this reason', async () => {
     refusal('card_checkout_pending')
     hooks.at = 0
-    const plain = useCommand('bookings.cancel')
-    expect(await plain.run({ bookingId: 'bkg_1' } as never)).toBeUndefined()
+    const plain = useAction(cancelBooking)
+    expect(await plain.run({ path: { bookingId: 'bkg_1' }, body: {} })).toBeUndefined()
     expect(ui.toastError).toHaveBeenCalledWith('Server says no.')
   })
 
-  it('useCommand with the opt-in for a different reason still toasts, and only the named reason is quiet', async () => {
+  it('useAction with the opt-in for a different reason still toasts, and only the named reason is quiet', async () => {
     const refused = vi.fn()
     hooks.at = 0
-    const cmd = useCommand('bookings.markSent', { quiet: { reason: 'card_checkout_pending', onRefused: refused } })
+    const cmd = useAction(markBookingSent, { quiet: { reason: 'card_checkout_pending', onRefused: refused } })
     refusal('other_reason')
-    await cmd.run({ bookingId: 'bkg_1', token: null, method: 'venmo' })
+    await cmd.run({ path: { bookingId: 'bkg_1' }, body: { method: 'venmo' } })
     expect(ui.toastError).toHaveBeenCalledTimes(1)
     expect(refused).not.toHaveBeenCalled()
     refusal('card_checkout_pending')
-    await cmd.run({ bookingId: 'bkg_1', token: null, method: 'venmo' })
+    await cmd.run({ path: { bookingId: 'bkg_1' }, body: { method: 'venmo' } })
     expect(ui.toastError).toHaveBeenCalledTimes(1)
     expect(refused).toHaveBeenCalledTimes(1)
   })
@@ -381,13 +392,13 @@ describe('source pins', () => {
       }
     }
     walk2('src')
-    const optIns = files.filter((f) => /useCommand\([^)]*quiet/.test(readFileSync(f, 'utf8')))
+    const optIns = files.filter((f) => /useAction\([^)]*quiet/.test(readFileSync(f, 'utf8')))
     expect(optIns).toEqual(['src/components/how-to-pay.tsx'])
     const card = readFileSync('src/components/how-to-pay.tsx', 'utf8')
     expect(card).toContain("const quiet = marker ? {")
-    expect(card).toContain("useCommand('events.markSent')")
-    expect(card).toContain("useCommand('bookings.markSent', { quiet })")
-    expect(card).toContain("useCommand('orders.markSent', { quiet })")
+    expect(card).toContain('useAction(markRegistrationSent)')
+    expect(card).toContain('useAction(markBookingSent, { quiet })')
+    expect(card).toContain('useAction(markOrderSent, { quiet })')
     expect(files.filter((f) => readFileSync(f, 'utf8').includes(LINE))).toEqual(['src/lib/format.ts'])
     expect(files.filter((f) => !f.startsWith('src/server/') && /card_checkout_pending/.test(readFileSync(f, 'utf8'))).sort()).toEqual(['src/components/how-to-pay.tsx'])
   })
@@ -540,17 +551,17 @@ describe('parity with the app: HTTP 409 plus the conflict code plus the exact re
     }
   }
 
-  it('useCommand requires every supplied matcher: a wrong status or code with the right reason is not quiet', async () => {
+  it('useAction requires every supplied matcher: a wrong status or code with the right reason is not quiet', async () => {
     const refused = vi.fn()
     hooks.at = 0
-    const cmd = useCommand('bookings.markSent', { quiet: { reason: 'card_checkout_pending', status: 409, code: 'conflict', onRefused: refused } })
+    const cmd = useAction(markBookingSent, { quiet: { reason: 'card_checkout_pending', status: 409, code: 'conflict', onRefused: refused } })
     answer(409, { message: 'no', code: 'conflict', details: { reason: 'card_checkout_pending' } })
-    await cmd.run({ bookingId: 'b', token: null, method: 'venmo' })
+    await cmd.run({ path: { bookingId: 'b' }, body: { method: 'venmo' } })
     expect([refused.mock.calls.length, ui.toastError.mock.calls.length]).toEqual([1, 0])
     answer(400, { message: 'no', code: 'conflict', details: { reason: 'card_checkout_pending' } })
-    await cmd.run({ bookingId: 'b', token: null, method: 'venmo' })
+    await cmd.run({ path: { bookingId: 'b' }, body: { method: 'venmo' } })
     answer(409, { message: 'no', code: 'forbidden', details: { reason: 'card_checkout_pending' } })
-    await cmd.run({ bookingId: 'b', token: null, method: 'venmo' })
+    await cmd.run({ path: { bookingId: 'b' }, body: { method: 'venmo' } })
     expect([refused.mock.calls.length, ui.toastError.mock.calls.length]).toEqual([1, 2])
   })
 
@@ -584,7 +595,7 @@ describe('the opaque viewer marker: a replaced session invalidates, a missing or
         expect(markup(after)).not.toContain('role="status"')
         expect(markup(after)).not.toContain(LINE)
         expect(ui.refresh).not.toHaveBeenCalled()
-        expect(ui.posts).toHaveLength(1)
+        await posted(1)
       })
     }
 
@@ -624,7 +635,7 @@ describe('the opaque viewer marker: a replaced session invalidates, a missing or
       expect(lines(await click(pa))).toHaveLength(1)
       expect(JSON.stringify([hooks.store, hooks.refs.map((r) => r.current), hooks.effects])).not.toContain(secret)
       expect(lines(render({ ...pa, token: 'another-token' }))).toHaveLength(1)
-      expect(JSON.stringify(ui.posts[0].body).includes(secret)).toBe('orderId' in target ? false : true)
+      expect(ui.posts[0].token).toBe('orderId' in target ? null : secret)
     })
 
     it(`${label}: the marker never appears in the markup and is never sent to the server`, async () => {
@@ -655,7 +666,7 @@ describe('per-request binding: a refusal belongs to the request that dispatched 
       const click1 = paidButton(render(props(target(A)))).props.onClick!
       const first = click1()
       const second = click1()
-      expect(ui.posts).toHaveLength(1)
+      await posted(1)
       q.refuse(0)
       await Promise.all([first, second])
       expect(lines(render(props(target(A))))).toHaveLength(1)
@@ -669,7 +680,7 @@ describe('per-request binding: a refusal belongs to the request that dispatched 
       const h2 = paidButton(render(clone(props(target(A))))).props.onClick!
       const first = h1()
       const second = h2()
-      expect(ui.posts).toHaveLength(1)
+      await posted(1)
       q.succeed(0)
       await Promise.all([first, second])
       expect(ui.refresh).toHaveBeenCalledTimes(1)
@@ -688,7 +699,7 @@ describe('per-request binding: a refusal belongs to the request that dispatched 
         settle(q)
         await first
         const second = paidButton(render(p)).props.onClick!()
-        expect(ui.posts).toHaveLength(2)
+        await posted(2)
         q.succeed(1)
         await second
       })
@@ -700,15 +711,15 @@ describe('per-request binding: a refusal belongs to the request that dispatched 
       const treeB = render(props(target(Bt)))
       expect(paidButton(treeB).props.disabled).toBe(true)
       await paidButton(treeB).props.onClick!()
-      expect(ui.posts).toHaveLength(1)
-      expect(ui.posts[0].body).toMatchObject({ [('orderId' in target(A)) ? 'orderId' : 'bookingId']: ('orderId' in target(A)) ? 'ord_bkg_A' : 'bkg_A' })
+      await posted(1)
+      expect(ui.posts[0].url).toBe('orderId' in target(A) ? '/v1/orders/ord_bkg_A/mark-sent' : '/v1/bookings/bkg_A/mark-sent')
       q.refuse(0)
       await inflightA
       expect(regions(render(props(target(Bt))))).toEqual([EMPTY])
       expect(ui.toastError).not.toHaveBeenCalled()
       expect(ui.refresh).not.toHaveBeenCalled()
       const inflightB = paidButton(render(props(target(Bt)))).props.onClick!()
-      expect(ui.posts).toHaveLength(2)
+      await posted(2)
       q.refuse(1)
       await inflightB
       expect(lines(render(props(target(Bt))))).toHaveLength(1)
@@ -721,7 +732,7 @@ describe('per-request binding: a refusal belongs to the request that dispatched 
       render(props(target(Bt)))
       busyRef().current = false
       const inflightB = paidButton(render(props(target(Bt)))).props.onClick!()
-      expect(ui.posts).toHaveLength(2)
+      await posted(2)
       q.refuse(0)
       await inflightA
       expect(regions(render(props(target(Bt))))).toEqual([EMPTY])
@@ -753,7 +764,7 @@ describe('per-request binding: a refusal belongs to the request that dispatched 
       const first = paidButton(render(p)).props.onClick!()
       busyRef().current = false
       const second = paidButton(render(p)).props.onClick!()
-      expect(ui.posts).toHaveLength(2)
+      await posted(2)
       q.refuse(0)
       await first
       expect(regions(render(p))).toEqual([EMPTY])
@@ -770,7 +781,7 @@ describe('per-request binding: a refusal belongs to the request that dispatched 
       const click1 = paidButton(render(props(target))).props.onClick!
       const first = click1()
       const second = click1()
-      expect(ui.posts).toHaveLength(2)
+      await posted(2)
       q.succeed(0)
       q.succeed(1)
       await Promise.all([first, second])
@@ -801,8 +812,8 @@ describe('per-request binding: a refusal belongs to the request that dispatched 
   })
 })
 
-describe('useCommand: a per-call refusal handler takes precedence and defaults are unchanged', () => {
-  const body = { bookingId: 'b', token: null, method: 'venmo' } as never
+describe('useAction: a per-call refusal handler takes precedence and defaults are unchanged', () => {
+  const body = { path: { bookingId: 'b' }, body: { method: 'venmo' as const } }
   const exact = { message: 'no', code: 'conflict', details: { reason: 'card_checkout_pending' } }
 
   it('uses the per-call handler, falls back to the option handler, and toasts when neither exists', async () => {
@@ -810,12 +821,12 @@ describe('useCommand: a per-call refusal handler takes precedence and defaults a
     const option = vi.fn()
     answer(409, exact)
     hooks.at = 0
-    const both = useCommand('bookings.markSent', { quiet: { reason: 'card_checkout_pending', status: 409, code: 'conflict', onRefused: option } })
+    const both = useAction(markBookingSent, { quiet: { reason: 'card_checkout_pending', status: 409, code: 'conflict', onRefused: option } })
     await both.run(body, { onRefused: perCall })
     expect([perCall.mock.calls.length, option.mock.calls.length, ui.toastError.mock.calls.length]).toEqual([1, 0, 0])
     await both.run(body)
     expect([perCall.mock.calls.length, option.mock.calls.length, ui.toastError.mock.calls.length]).toEqual([1, 1, 0])
-    const neither = useCommand('bookings.markSent', { quiet: { reason: 'card_checkout_pending', status: 409, code: 'conflict' } })
+    const neither = useAction(markBookingSent, { quiet: { reason: 'card_checkout_pending', status: 409, code: 'conflict' } })
     await neither.run(body)
     expect([perCall.mock.calls.length, option.mock.calls.length, ui.toastError.mock.calls.length]).toEqual([1, 1, 1])
   })
@@ -823,14 +834,14 @@ describe('useCommand: a per-call refusal handler takes precedence and defaults a
   it('a per-call handler never fires for a non-matching error or for a command with no quiet option, and plain callers are unchanged', async () => {
     const perCall = vi.fn()
     hooks.at = 0
-    const quiet = useCommand('bookings.markSent', { quiet: { reason: 'card_checkout_pending', status: 409, code: 'conflict' } })
+    const quiet = useAction(markBookingSent, { quiet: { reason: 'card_checkout_pending', status: 409, code: 'conflict' } })
     answer(409, { message: 'no', code: 'conflict', details: { reason: 'something_else' } })
     await quiet.run(body, { onRefused: perCall })
     answer(400, exact)
     await quiet.run(body, { onRefused: perCall })
     expect(perCall).not.toHaveBeenCalled()
     expect(ui.toastError).toHaveBeenCalledTimes(2)
-    const plain = useCommand('bookings.markSent')
+    const plain = useAction(markBookingSent)
     answer(409, exact)
     await plain.run(body, { onRefused: perCall })
     expect(perCall).not.toHaveBeenCalled()

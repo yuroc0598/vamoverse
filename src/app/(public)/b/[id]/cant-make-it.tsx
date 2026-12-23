@@ -3,36 +3,37 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { useCommand } from '@/lib/client/api'
-import type { CommandOutput } from '@/server/commands/registry'
+import { useAction } from '@/lib/client/actions'
 import { CANT_MAKE_IT_COPY, MOVE_COPY } from '@/lib/format'
-import type { CancelAll } from '@/server/modules/bookings/invite-texts'
+import type { CancelAll } from '@/api/types.gen'
 import { ConfirmCancel } from '@/components/confirm-cancel'
+import { acceptLessonChange, cancelBooking, declineLessonChange, listBookingMoveTargets, moveBooking, startThread } from '@/api/sdk.gen'
+import type { ListBookingMoveTargetsResponse } from '@/api/types.gen'
 
-type Targets = CommandOutput<'bookings.moveTargets'>
+type Targets = ListBookingMoveTargetsResponse
 type Time = Targets['times'][number]
 
 export interface CancelProps { cancelRule: string | null; cancelSummary: string | null; cancelLabel: string | null; cancelConfirm: string | null; cancelAll: CancelAll | null }
 
 export function CantMakeIt({ bookingId, token, cancel: terms }: { bookingId: string; token: string | null; cancel: CancelProps }) {
   const router = useRouter()
-  const load = useCommand('bookings.moveTargets')
-  const move = useCommand('bookings.move')
-  const start = useCommand('messages.start')
-  const cancel = useCommand('bookings.cancel')
+  const load = useAction(listBookingMoveTargets)
+  const move = useAction(moveBooking)
+  const start = useAction(startThread)
+  const cancel = useAction(cancelBooking)
   const [targets, setTargets] = useState<Targets | null>(null)
   const [step, setStep] = useState<'menu' | 'pick' | Time | null>(null)
   const [confirming, setConfirming] = useState(false)
 
   async function open() {
-    const result = await load.run({ bookingId, token })
+    const result = await load.run({ path: { bookingId }, headers: { 'X-Link-Token': token } })
     if (!result) return
     setTargets(result)
     setStep('menu')
   }
 
   async function askCoach(t: Targets) {
-    const thread = await start.run(t.askCoach.target)
+    const thread = await start.run({ body: t.askCoach.target })
     if (thread) router.push(`/messages/${thread.threadId}?draft=${encodeURIComponent(t.askCoach.draft)}`)
   }
 
@@ -80,7 +81,7 @@ export function CantMakeIt({ bookingId, token, cancel: terms }: { bookingId: str
         {step.place && <p className="text-sm text-muted-foreground">{step.place}</p>}
         <div className="grid gap-2 sm:grid-cols-2">
           <Button disabled={move.pending} onClick={async () => {
-            const result = await move.run({ bookingId, sessionId: step.sessionId, token })
+            const result = await move.run({ path: { bookingId }, body: { sessionId: step.sessionId }, headers: { 'X-Link-Token': token } })
             if (!result) return
             toast.success(result.message)
             setStep(null)
@@ -97,9 +98,9 @@ export function CantMakeIt({ bookingId, token, cancel: terms }: { bookingId: str
       {targets.allowed ? <Button className="w-full" onClick={() => setStep('pick')}>{CANT_MAKE_IT_COPY.reschedule}</Button> : targets.reason && <p className="text-sm">{targets.reason}</p>}
       {ask}
       <div className="space-y-2 border-t pt-3">
-        <ConfirmCancel onAsking={setConfirming} sentence={terms.cancelRule ?? terms.cancelConfirm ?? terms.cancelSummary} pending={cancel.pending} onConfirm={async () => { if (await cancel.run({ bookingId, token })) { toast.success(terms.cancelSummary ?? CANT_MAKE_IT_COPY.cancelled); router.refresh() } }} />
+        <ConfirmCancel onAsking={setConfirming} sentence={terms.cancelRule ?? terms.cancelConfirm ?? terms.cancelSummary} pending={cancel.pending} onConfirm={async () => { if (await cancel.run({ path: { bookingId }, body: {}, headers: { 'X-Link-Token': token } })) { toast.success(terms.cancelSummary ?? CANT_MAKE_IT_COPY.cancelled); router.refresh() } }} />
         {terms.cancelAll && <ConfirmCancel onAsking={setConfirming} variant="ghost" label={terms.cancelAll.label} sentence={terms.cancelAll.confirm} pending={cancel.pending}
-          onConfirm={async () => { if (await cancel.run({ bookingId, token, allInSeries: true })) { toast.success(CANT_MAKE_IT_COPY.cancelled); router.refresh() } }} />}
+          onConfirm={async () => { if (await cancel.run({ path: { bookingId }, body: { allInSeries: true }, headers: { 'X-Link-Token': token } })) { toast.success(CANT_MAKE_IT_COPY.cancelled); router.refresh() } }} />}
       </div>
       {!confirming && <Button variant="ghost" className="w-full" onClick={() => setStep(null)}>{CANT_MAKE_IT_COPY.back}</Button>}
     </div>
@@ -108,19 +109,19 @@ export function CantMakeIt({ bookingId, token, cancel: terms }: { bookingId: str
 
 export function MoveAskCard({ bookingId, token, ask, cancelConfirm }: { bookingId: string; token: string | null; ask: { text: string; okLabel: string; cantLabel: string }; cancelConfirm: string | null }) {
   const router = useRouter()
-  const accept = useCommand('bookings.acceptChange')
-  const decline = useCommand('bookings.declineChange')
+  const accept = useAction(acceptLessonChange)
+  const decline = useAction(declineLessonChange)
   return (
     <section className="space-y-3 rounded-2xl bg-blue-50 p-5 text-blue-900">
       <p className="text-sm font-medium">{ask.text}</p>
       <div className="grid gap-2 sm:grid-cols-2">
         <Button disabled={accept.pending || decline.pending} onClick={async () => {
-          const result = await accept.run({ bookingId, token })
+          const result = await accept.run({ path: { bookingId }, headers: { 'X-Link-Token': token } })
           if (!result) return
           toast.success(MOVE_COPY.okDone)
           router.refresh()
         }}>{ask.okLabel}</Button>
-        <ConfirmCancel label={ask.cantLabel} sentence={cancelConfirm} pending={accept.pending || decline.pending} onConfirm={async () => { const result = await decline.run({ bookingId, token }); if (!result) return; toast.success(result.message); router.refresh() }} />
+        <ConfirmCancel label={ask.cantLabel} sentence={cancelConfirm} pending={accept.pending || decline.pending} onConfirm={async () => { const result = await decline.run({ path: { bookingId }, headers: { 'X-Link-Token': token } }); if (!result) return; toast.success(result.message); router.refresh() }} />
       </div>
     </section>
   )

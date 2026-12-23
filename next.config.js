@@ -21,6 +21,18 @@ const nextConfig = {
   images: {
     unoptimized: false,
   },
+  async rewrites() {
+    const api = (process.env.API_URL || '').replace(/\/$/, '')
+    if (!api) return []
+    return {
+      beforeFiles: [
+        { source: '/api/:path*', destination: `${api}/api/:path*` },
+        { source: '/v1/:path*', destination: `${api}/v1/:path*` },
+        { source: '/.well-known/apple-app-site-association', destination: `${api}/.well-known/apple-app-site-association` },
+        { source: '/.well-known/oauth-protected-resource/:path*', destination: `${api}/.well-known/oauth-protected-resource/:path*` },
+      ],
+    }
+  },
   async headers() {
     return [
       { source: '/p/:slug', headers: [{ key: 'Cache-Control', value: 'private, no-store' }] },

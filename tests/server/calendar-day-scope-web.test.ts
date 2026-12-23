@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { createSession } from '@/server/auth/sessions'
 import { webCookieName } from '@/server/auth/web-session'
 import { db } from '@/server/db'
-import { AppError } from '@/server/errors'
+import { AppError } from '@/web/errors'
 import { daysFromToday, todayIn } from '@/lib/time'
 import { holdScope } from '@/lib/calendar-day-scope'
 import { resetDb } from '../helpers/db'
@@ -28,20 +28,21 @@ vi.mock('next/navigation', () => ({
   redirect: (to: string) => { throw Object.assign(new Error('NEXT_REDIRECT'), { digest: `NEXT_REDIRECT;replace;${to};307;`, target: to }) },
 }))
 vi.mock('next/server', async (load) => ({ ...(await load<typeof import('next/server')>()), after: () => undefined }))
-vi.mock('@/server/modules/calendar/coach', async (load) => {
-  const real = await load<typeof import('@/server/modules/calendar/coach')>()
+vi.mock('@/api/sdk.gen', async (load) => {
+  const real = await load<typeof import('@/api/sdk.gen')>()
+  const days = real.getCoachDays
+  const avail = real.listAvailability
   return {
     ...real,
-    calendarDays: (...args: Parameters<typeof real.calendarDays>) => {
+    getCoachDays: ((options: unknown) => {
       if (fail.days === 'boom') return Promise.reject(new Error('read failed'))
       if (fail.days === 'forbidden') return Promise.reject(new AppError('forbidden', 'No.'))
-      return real.calendarDays(...args)
-    },
+      return (days as unknown as (o: unknown) => unknown)(options)
+    }) as unknown as typeof days,
+    listAvailability: ((options: unknown) => (fail.availability
+      ? Promise.reject(new Error('availability failed'))
+      : (avail as unknown as (o: unknown) => unknown)(options))) as unknown as typeof avail,
   }
-})
-vi.mock('@/server/modules/availability/derive', async (load) => {
-  const real = await load<typeof import('@/server/modules/availability/derive')>()
-  return { ...real, readAvailabilitySnapshot: (...args: Parameters<typeof real.readAvailabilitySnapshot>) => (fail.availability ? Promise.reject(new Error('availability failed')) : real.readAvailabilitySnapshot(...args)) }
 })
 
 const { default: CalendarPage } = await import('@/app/(app)/calendar/page')
@@ -175,21 +176,20 @@ describe('the real Day grid with the coach’s three scopes', () => {
     expect(count(play, 'data-available-key=')).toBe(0)
     expect(play).toContain('Casey clinic')
     expect(play).not.toContain('Confirmed clinic')
-    expect(count(all, 'bg-[#dcefe3]')).toBe(1)
-    expect(count(play, 'bg-[#dcefe3]')).toBe(0)
+    expect(count(all, 'shadow-[inset_3px_0_0_#6B3FA0]')).toBe(1)
+    expect(count(play, 'shadow-[inset_3px_0_0_#6B3FA0]')).toBe(0)
   })
 
   it('green is only a confirmed teaching row: one in All, one in I teach, none in I play, and never the unbooked, play or family rows', async () => {
     const { alex } = await world()
     const tree = await page(alex.userId, { view: 'day', date: D })
-    expect(count(rendered(tree, 'all'), 'bg-[#dcefe3]')).toBe(1)
-    expect(count(rendered(tree, 'teach'), 'bg-[#dcefe3]')).toBe(1)
-    expect(count(rendered(tree, 'play'), 'bg-[#dcefe3]')).toBe(0)
+    expect(count(rendered(tree, 'all'), 'shadow-[inset_3px_0_0_#6B3FA0]')).toBe(1)
+    expect(count(rendered(tree, 'teach'), 'shadow-[inset_3px_0_0_#6B3FA0]')).toBe(1)
+    expect(count(rendered(tree, 'play'), 'shadow-[inset_3px_0_0_#6B3FA0]')).toBe(0)
     const all = rendered(tree, 'all')
-    const green = all.slice(all.lastIndexOf('<li', all.indexOf('bg-[#dcefe3]')), all.indexOf('</li>', all.indexOf('bg-[#dcefe3]')))
+    const green = all.slice(all.lastIndexOf('<li', all.indexOf('shadow-[inset_3px_0_0_#6B3FA0]')), all.indexOf('</li>', all.indexOf('shadow-[inset_3px_0_0_#6B3FA0]')))
     expect(green).toContain('Confirmed clinic')
-    expect(green).toContain('text-[#14532d]')
-    expect(green).toContain('border-[#14532d]')
+    expect(green).toContain('bg-[#F0EAFA]')
   })
 
   it('the chips are real buttons, All by default, I teach and I play on request, in the accent tokens, and a bad choice is All', async () => {

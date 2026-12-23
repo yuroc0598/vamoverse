@@ -9,13 +9,14 @@ import { SeriesLinks } from '@/components/series-links'
 import { BackLink } from '@/components/back-to-me'
 import { originBack } from '@/lib/return-origin'
 import { collectionOf } from '@/lib/pay-methods'
-import { orNotFound, requireOnboarded } from '@/server/auth/guards'
-import { payScopeOf } from '@/server/auth/pay-scope'
-import { resolveAuth } from '@/server/auth/session'
-import { AppError } from '@/server/errors'
-import { runAs } from '@/server/commands/run'
+import { orNotFound, requireOnboarded } from '@/web/guards'
+import { payScopeOf } from '@/web/boundaries'
+import { resolveAuth } from '@/web/session'
+import { AppError } from '@/web/errors'
+import { ask } from '@/web/ask'
+import { getBooking } from '@/api/sdk.gen'
 import { HowToPayCard } from '@/components/how-to-pay'
-import { qrSvg } from '@/server/qr-svg'
+import { qrSvg } from '@/web/qr'
 import { BookingActions, PayByCardButton, ChangeMethod, BookingPaymentChoices } from './booking-actions'
 import { MoveAskCard } from './cant-make-it'
 import { HoldNotice } from '@/components/hold-notice'
@@ -32,10 +33,10 @@ const TONE = { good: 'bg-green-50 text-green-900', wait: 'bg-amber-50 text-amber
 export default async function BookingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ t?: string; paid?: string; saved?: string; checkout?: string; from?: string }> }) {
   const [{ id }, { t: token, paid, saved, checkout, from }] = await Promise.all([params, searchParams])
   const back = originBack(from, { href: '/money', label: ME_COPY.money })
-  const actor = await requireOnboarded()
+  await requireOnboarded()
   let detail
   try {
-    detail = await orNotFound(runAs(actor)('bookings.get', { bookingId: id, token }))
+    detail = await orNotFound(ask(getBooking, { path: { bookingId: id }, headers: { 'X-Link-Token': token } }))
   } catch (error) {
     if (error instanceof AppError && (error.details as { reason?: string } | undefined)?.reason === 'booking_other_account') {
       return (
@@ -59,7 +60,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
   const payScope = auth?.kind === 'web' ? payScopeOf(auth.authSessionKey, auth.actor.userId, booking.id) : null
   const howToPay = detail.howToPay
     ? <HowToPayCard payScope={payScope} howToPay={detail.howToPay} sentShownAbove={claimInHeadline || Boolean(claimLabel)} target={{ bookingId: booking.id, orderId: detail.order?.id ?? null }} token={token ?? null}
-        qr={{ venmo: await qrSvg(detail.howToPay.venmo?.qr), zelle: await qrSvg(detail.howToPay.zelle?.qr) }}
+        qr={{ venmo: await qrSvg(detail.howToPay.venmo?.qr ?? null), zelle: await qrSvg(detail.howToPay.zelle?.qr ?? null) }}
         otherWays={detail.howToPay.method && detail.payByCard ? <PayByCardButton bookingId={booking.id} token={token ?? null} quote={detail.payByCard} /> : null} />
     : null
   return (

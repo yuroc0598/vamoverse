@@ -1,12 +1,13 @@
 "use client"
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
-import { useCommand } from '@/lib/client/api'
+import { useAction } from '@/lib/client/actions'
+import { reviewSafetyCheck } from '@/api/sdk.gen'
 
 export function ReviewButtons({ providerId }: { providerId: string }) {
   const router = useRouter()
-  const review = useCommand('admin.reviewSafety')
-  const decide = async (approve: boolean) => { if (await review.run({ providerId, approve })) router.refresh() }
+  const review = useAction(reviewSafetyCheck)
+  const decide = async (approve: boolean) => { if (await review.run({ path: { providerId }, body: { approve } })) router.refresh() }
   return (
     <div className="flex gap-2">
       <Button size="sm" disabled={review.pending} onClick={() => decide(true)}>Approve</Button>

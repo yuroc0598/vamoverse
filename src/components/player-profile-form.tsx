@@ -3,15 +3,16 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { SelectField, TextField } from '@/components/ui/field'
-import { useCommand } from '@/lib/client/api'
+import { useAction } from '@/lib/client/actions'
+import { updatePlayer } from '@/api/sdk.gen'
 import { LevelFields, emptyLevel, levelPayload } from './level-fields'
-import type { Player } from '@/server/modules/users/players'
+import type { Player } from '@/api/types.gen'
 import { withPlayers } from '@/lib/navigation'
 import { R4_PRIMARY } from '@/components/r4-buttons'
 
 export function PlayerProfileForm({ player, showName = false, next = null }: { player: Player; showName?: boolean; next?: string | null }) {
   const router = useRouter()
-  const save = useCommand('players.update', { success: 'Profile saved' })
+  const save = useAction(updatePlayer, { success: 'Profile saved' })
   const [form, setForm] = useState({
     displayName: player.displayName,
     birthDate: player.birthDate ?? '',
@@ -25,11 +26,13 @@ export function PlayerProfileForm({ player, showName = false, next = null }: { p
     <form className="space-y-4" onSubmit={async (e) => {
       e.preventDefault()
       const result = await save.run({
-        playerId: player.id,
-        displayName: showName ? form.displayName : undefined,
-        birthDate: isJunior ? form.birthDate : undefined,
-        gender: (form.gender || null) as Player['gender'],
-        ...levelPayload(level),
+        path: { playerId: player.id },
+        body: {
+          displayName: showName ? form.displayName : undefined,
+          birthDate: isJunior ? form.birthDate : undefined,
+          gender: (form.gender || null) as Player['gender'],
+          ...levelPayload(level),
+        },
       })
       if (!result) return
       if (next) router.push(withPlayers(next, [player.id]))

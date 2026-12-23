@@ -8,11 +8,12 @@ import { CHAT_SEARCH_COPY as S } from '@/lib/chat-search'
 import { EP } from '@/components/emerald/styles'
 import { THREAD_COPY as C } from '@/lib/format'
 import { ask } from '@/lib/client/ask'
-import { call } from '@/lib/client/api'
+import { send } from '@/lib/client/actions'
+import { hideThreadDate } from '@/api/sdk.gen'
 import { threadDateLabel } from '@/lib/thread-dates'
 import { cn } from '@/lib/utils'
 
-export function ThreadMenu({ searchHref, detailsHref, detailsLabel = C.details, settingsHref, dateRemove, plain = false, tone = 'default' }: { searchHref: string; detailsHref?: string; detailsLabel?: string; settingsHref: string; dateRemove?: { threadId: string; date: string }; plain?: boolean; tone?: 'default' | 'emerald' }) {
+export function ThreadMenu({ searchHref, detailsHref, detailsLabel = C.details, settingsHref, dateRemove, plain = false, tone = 'default', chatBoundary }: { searchHref: string; detailsHref?: string; detailsLabel?: string; settingsHref: string; dateRemove?: { threadId: string; date: string }; plain?: boolean; tone?: 'default' | 'emerald'; chatBoundary?: string | null }) {
   const emerald = tone === 'emerald'
   const router = useRouter()
   const [open, setOpen] = useState(false)
@@ -32,7 +33,7 @@ export function ThreadMenu({ searchHref, detailsHref, detailsLabel = C.details, 
     if (!(await ask(C.removeDateConfirm.replace('{date}', label)))) return
     setRemoving(true)
     try {
-      await (call as unknown as (name: string, input: { threadId: string; date: string }) => Promise<unknown>)('messages.hideThreadDate', { threadId: dateRemove.threadId, date: dateRemove.date })
+      await send(hideThreadDate, { path: { threadId: dateRemove.threadId, date: dateRemove.date }, headers: { 'X-Page-Session': chatBoundary } })
       toast.success(C.dateRemoved)
       setOpen(false)
       router.push('/messages')

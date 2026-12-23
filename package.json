@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -p 3000 -H 127.0.0.1",
+    "dev": "tsx scripts/dev.ts",
     "build": "next build",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit --pretty false",
@@ -27,7 +27,9 @@
     "ios:push": "tsx scripts/ios-push.ts",
     "ios:wording": "tsx scripts/check-native-wording.ts",
     "api:catalog": "tsx scripts/api-catalog.ts",
-    "db:dev": "tsx scripts/dev-db.ts"
+    "db:dev": "tsx scripts/dev-db.ts",
+    "api:client": "openapi-ts && tsx scripts/once-operations.ts",
+    "test:browser": "tsx scripts/e2e-web/run.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.13.0",
@@ -47,6 +49,7 @@
     "mcp-handler": "2.5.0",
     "next": "^16.2.12",
     "pg": "^8.22.0",
+    "playwright-core": "^1.66.1",
     "qrcode": "1.5.4",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
@@ -59,6 +62,7 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.0",
     "@electric-sql/pglite-socket": "^0.3.0",
+    "@hey-api/openapi-ts": "^0.99.0",
     "@types/node": "^22.0.0",
     "@types/pg": "^8.20.0",
     "@types/qrcode": "1.5.5",

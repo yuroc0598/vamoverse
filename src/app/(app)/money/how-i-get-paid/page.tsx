@@ -3,9 +3,8 @@ import { Section } from '@/components/page'
 import { Badge } from '@/components/ui/badge'
 import { HOW_I_GET_PAID_COPY as H, MONEY_PAGE_COPY, PAY_HOW_COPY } from '@/lib/format'
 import { paidRows } from '@/lib/how-i-get-paid'
-import { requireProviderPage } from '@/server/auth/guards'
-import { runAs } from '@/server/commands/run'
-import { qrSvg } from '@/server/qr-svg'
+import { requireProviderPage } from '@/web/guards'
+import { qrSvg } from '@/web/qr'
 import { loadHowIGetPaid } from './load'
 import { CashSwitch, PayHowForm, QrUpload } from '../../settings/getting-paid/pay-how-forms'
 import { PayoutsButton } from '../../settings/payouts/payouts-forms'
@@ -15,10 +14,9 @@ function QrImage({ svg, label }: { svg: string; label: string }) {
 }
 
 export default async function HowIGetPaidPage({ searchParams }: { searchParams: Promise<{ returned?: string }> }) {
-  const actor = await requireProviderPage()
+  await requireProviderPage()
   const { returned } = await searchParams
-  const run = runAs(actor)
-  const { settings, paid } = await loadHowIGetPaid(run, Boolean(returned))
+  const { settings, paid } = await loadHowIGetPaid(Boolean(returned))
   const rows = paidRows(paid)
   const qr = { venmo: await qrSvg(rows.find((r) => r.id === 'venmo')?.qr), zelle: await qrSvg(rows.find((r) => r.id === 'zelle')?.qr) }
   const cardState = settings.chargesEnabled ? (settings.payoutsEnabled ? MONEY_PAGE_COPY.cardOn : MONEY_PAGE_COPY.cardBankMissing) : settings.stripeAccountId ? MONEY_PAGE_COPY.cardUnfinished : MONEY_PAGE_COPY.cardOff

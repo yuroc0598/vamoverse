@@ -1,7 +1,7 @@
 import { SubHeader } from '@/components/hub-rows'
 import { Section } from '@/components/page'
 import { ACCOUNT_COPY, SETTINGS_PAGE_COPY } from '@/lib/format'
-import { requireOnboarded } from '@/server/auth/guards'
+import { requireOnboarded } from '@/web/guards'
 import { settingsBoundary } from '../boundary'
 import { ChangePasswordForm } from './password-form'
 

@@ -1,7 +1,8 @@
 "use client"
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
-import { call } from '@/lib/client/api'
+import { exportMoneyMonth } from '@/api/sdk.gen'
+import { send } from '@/lib/client/actions'
 import { MONEY_LINE_LABELS, monthLabel } from '@/lib/format'
 import { toast } from 'sonner'
 
@@ -17,7 +18,7 @@ export function MonthControls({ months, selected }: { months: string[]; selected
       {selected && (
         <Button variant="outline" size="sm" onClick={async () => {
           try {
-            const { filename, csv } = await call('money.monthCsv', { month: selected })
+            const { filename, csv } = await send(exportMoneyMonth, { path: { month: selected } })
             const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
             const link = Object.assign(document.createElement('a'), { href: url, download: filename })
             link.click()

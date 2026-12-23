@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { NextRequest } from 'next/server'
 import type { ReactElement, ReactNode } from 'react'
 import { chatBoundaryOf } from '@/server/auth/chat-boundary'
 import { createSession, sessionForToken } from '@/server/auth/sessions'
@@ -7,6 +6,7 @@ import { webCookieName } from '@/server/auth/web-session'
 import { db } from '@/server/db'
 import { addDays, todayIn, weekdayOf } from '@/lib/time'
 import { resetDb } from '../helpers/db'
+vi.stubEnv('NEXT_PUBLIC_API_BASE_URL', process.env.API_URL ?? 'http://127.0.0.1:1')
 import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
 
@@ -28,9 +28,12 @@ vi.mock('next/server', async (load) => ({ ...(await load<typeof import('next/ser
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const { default: AnnouncePage } = await import('@/app/(app)/messages/[id]/info/announce/page')
-const { AnnounceForm, announceInput } = await import('@/app/(app)/messages/[id]/info/announce/announce-form')
-const { call, CommandError } = await import('@/lib/client/api')
-const { POST } = await import('@/app/api/commands/[name]/route')
+const { AnnounceForm } = await import('@/app/(app)/messages/[id]/info/announce/announce-form')
+const { send } = await import('@/lib/client/actions')
+const { announce } = await import('@/api/sdk.gen')
+const { ApiError } = await import('@/lib/api')
+const liveFetch = globalThis.fetch
+
 
 beforeEach(async () => {
   await resetDb()
@@ -58,15 +61,19 @@ async function webSession(userId: string) {
 }
 
 function browser(cookie: string) {
-  const headers = new Headers({ host: 'localhost:3000', origin: 'http://localhost:3000', cookie: `${webCookieName()}=${cookie}` })
-  request.headers = headers
-  vi.stubGlobal('fetch', (url: string, init: { method: string; headers: Record<string, string>; body: string }) => {
-    const sent = new Headers({ ...init.headers, host: 'localhost:3000', origin: 'http://localhost:3000', cookie: `${webCookieName()}=${cookie}` })
-    const name = url.split('/').pop()!
-    return POST(new NextRequest(`http://localhost:3000${url}`, { method: init.method, headers: sent, body: init.body }), { params: Promise.resolve({ name }) })
+  request.headers = new Headers({ host: 'localhost:3000', origin: 'http://localhost:3000', cookie: `${webCookieName()}=${cookie}` })
+  vi.stubGlobal('fetch', async (input: unknown, init?: { body?: unknown }) => {
+    const req = input instanceof Request ? input : new Request(String(input), init as never)
+    const url = new URL(req.url, 'http://localhost:3000')
+    const sent = new Headers(req.headers)
+    sent.set('cookie', `${webCookieName()}=${cookie}`)
+    sent.set('host', 'localhost:3000')
+    sent.set('sec-fetch-site', 'same-origin')
+    return liveFetch(`${process.env.API_URL}${url.pathname}${url.search}`, {
+      method: req.method, headers: sent, body: req.method === 'GET' || req.method === 'HEAD' ? undefined : await req.text(),
+    })
   })
 }
-
 function findForm(node: ReactNode): ReactElement<{ threadId: string; chatBoundary: string | null }> | null {
   if (!node || typeof node !== 'object') return null
   if (Array.isArray(node)) return node.map(findForm).find(Boolean) ?? null
@@ -97,7 +104,7 @@ describe('the Web Announce form', () => {
     const coachSession = await webSession(w.coach.userId)
     const props = await openAnnounce(coachSession.cookie, w.threadId)
     expect(props.chatBoundary).toBe(coachSession.boundary)
-    const result = await call('messages.announce', announceInput(props.threadId, 'Bring a water bottle.', props.chatBoundary))
+    const result = await send(announce, { path: { threadId: props.threadId }, body: { body: 'Bring a water bottle.' }, headers: { 'X-Page-Session': props.chatBoundary } })
     expect(result).toMatchObject({ unchanged: false, pinId: expect.any(String), announcementId: expect.any(String), messageId: expect.any(String) })
     expect(await writes(w.threadId)).toEqual({ messages: 1, announcements: 1, pins: 1, notices: 1 })
     expect(await db.query(`SELECT user_id FROM notifications WHERE kind = 'message.broadcast'`)).toEqual([{ user_id: w.maya.userId }])
@@ -109,8 +116,8 @@ describe('the Web Announce form', () => {
     const second = await webSession(w.coach.userId)
     browser(second.cookie)
     for (const chatBoundary of [first.boundary, null]) {
-      const error = await call('messages.announce', announceInput(w.threadId, 'Stale post', chatBoundary)).catch((e: unknown) => e)
-      expect(error).toBeInstanceOf(CommandError)
+      const error = await send(announce, { path: { threadId: w.threadId }, body: { body: 'Stale post' }, headers: { 'X-Page-Session': chatBoundary } }).catch((e: unknown) => e)
+      expect(error).toBeInstanceOf(ApiError)
       expect(error).toMatchObject({ status: 401, details: { reason: 'session_changed' } })
     }
     expect(await writes(w.threadId)).toEqual({ messages: 0, announcements: 0, pins: 0, notices: 0 })
@@ -120,7 +127,7 @@ describe('the Web Announce form', () => {
     const w = await world()
     const member = await webSession(w.maya.userId)
     browser(member.cookie)
-    await expect(call('messages.announce', announceInput(w.threadId, 'Not mine', member.boundary))).rejects.toMatchObject({ status: 403 })
+    await expect(send(announce, { path: { threadId: w.threadId }, body: { body: 'Not mine' }, headers: { 'X-Page-Session': member.boundary } })).rejects.toMatchObject({ status: 403 })
     expect(await writes(w.threadId)).toEqual({ messages: 0, announcements: 0, pins: 0, notices: 0 })
   })
 })

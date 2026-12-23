@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util'
-import { closeDb, db } from '../src/server/db'
-import { findUserId, formatTimeline, loadTimeline, parseSince } from '../src/server/activity/timeline'
+import { closeDb, db } from '@/server/db'
+import { findUserId, formatTimeline, loadTimeline, parseSince } from '@/server/activity/timeline'
 
 async function main(): Promise<void> {
   const { values } = parseArgs({ options: { user: { type: 'string' }, session: { type: 'string' }, since: { type: 'string' }, limit: { type: 'string' }, tz: { type: 'string' } } })

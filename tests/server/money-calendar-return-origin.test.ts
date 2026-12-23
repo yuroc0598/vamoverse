@@ -100,7 +100,7 @@ describe('Money rows carry the Money view into each detail they open', () => {
     const mayaPaths = mayaRows.flatMap((r) => (r.destination ? [r.destination.path] : []))
     expect(mayaPaths).toContain(`/b/${w.bookingId}`)
     expect(mayaPaths).toContain(`/r/${w.registrationId}`)
-    const view = (row: (typeof coachRows)[number], origin?: string) => renderToStaticMarkup(createElement(MoneyLedgerRowView, { row: { ...row, at: new Date(row.at).toISOString() }, isPending: true, reload: vi.fn(), ...(origin ? { origin } : {}) }))
+    const view = (row: (typeof coachRows)[number], origin?: string) => renderToStaticMarkup(createElement(MoneyLedgerRowView, { row: { ...row, at: new Date(row.at).toISOString(), actions: [] }, isPending: true, reload: vi.fn(), ...(origin ? { origin } : {}) }))
     for (const row of [...coachRows, ...mayaRows].filter((r) => r.destination)) {
       const path = row.destination!.path
       expect(view(row, '/money?view=pending')).toContain(`href="${path}?from=%2Fmoney%3Fview%3Dpending"`)

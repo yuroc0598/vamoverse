@@ -12,9 +12,11 @@ import { MentionText } from '@/components/chat/mention-text'
 import { usePins } from '@/components/chat/pins-context'
 import { Sheet } from '@/components/sheet'
 import { useThreadSurface } from '@/components/chat/thread-surface'
-import { call, CommandError } from '@/lib/client/api'
+import { ApiError } from '@/lib/api'
+import { send } from '@/lib/client/actions'
+import { listMessages, listThreadMembers, pinMessage, sendMessage, startThread, unpinMessage } from '@/api/sdk.gen'
 import { GROUP_DETAILS_COPY as PIN_COPY, MESSAGE_COPY, THREAD_COPY as C } from '@/lib/format'
-import { pinnable, type PinPage } from '@/lib/group-pins'
+import { pinnable } from '@/lib/group-pins'
 import { activeMention, editBindings, insertMention, matchMembers, mentionPayload, MENTION_MAX, type Binding, type DraftEdit, type Mentionable } from '@/lib/mentions'
 import { civilDay, messageTime } from '@/lib/message-time'
 import { addDays, todayIn } from '@/lib/time'
@@ -84,7 +86,7 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
       threadId,
       chatBoundary,
       intervalMs: POLL_MS,
-      read: (id, boundary) => call('messages.read', { threadId: id, chatBoundary: boundary }),
+      read: (id, boundary) => send(listMessages, { path: { threadId: id }, query: { limit: 200 }, headers: { 'X-Page-Session': boundary } }),
       isHidden: () => Boolean(jump) || document.hidden,
       onMessages: (latest) => setMessages(latest.map(toItem)),
       onDenied: () => {
@@ -109,7 +111,7 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
     sendingNow.current = true
     setSending(true)
     try {
-      const sent = await call('messages.send', { threadId, ...payload, chatBoundary })
+      const sent = await send(sendMessage, { path: { threadId }, body: payload, headers: { 'X-Page-Session': chatBoundary } })
       if (!current()) return
       setDraft('')
       setBindings([])
@@ -119,7 +121,7 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
     } catch (error) {
       if (isSessionChanged(error)) return handle.invalidate()
       if (!current()) return
-      if (error instanceof CommandError && (error.reason === 'mention_invalid' || error.code === 'mention_invalid')) {
+      if (error instanceof ApiError && error.reason === 'mention_invalid') {
         setMentionInvalid(true)
         return
       }
@@ -168,7 +170,7 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
     if (!handle) return
     let pending = true
     const live = () => pending && poll.current === handle && handle.live()
-    void call('messages.members', { ...rosterRequest, mentionPicker: true }).then(({ members }) => {
+    void send(listThreadMembers, { path: { threadId: rosterRequest.threadId }, query: { mentionPicker: true }, headers: { 'X-Page-Session': rosterRequest.chatBoundary } }).then(({ members }) => {
       if (live()) setLoaded({ request: rosterRequest, members: members.flatMap((m) => m.mention ? [{ ref: m.mention, label: m.label, photoUrl: m.photoUrl }] : []) })
     }, (error: unknown) => {
       if (!live()) return
@@ -240,8 +242,8 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
     const pinId = pins.pinIdFor(messageId)
     setPinning(true)
     try {
-      const result = pinId ? await call('messages.unpin', { threadId, pinId }) : await call('messages.pin', { threadId, messageId })
-      pins.apply(result.pins as unknown as PinPage)
+      const result = pinId ? await send(unpinMessage, { path: { threadId, pinId }, headers: { 'X-Page-Session': chatBoundary } }) : await send(pinMessage, { path: { threadId }, body: { messageId }, headers: { 'X-Page-Session': chatBoundary } })
+      pins.apply(result.pins)
       toast.success(pinId ? PIN_COPY.unpinnedDone : PIN_COPY.pinnedDone)
       closeMenu()
     } catch (error) {
@@ -277,7 +279,7 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
 
   async function replyToCoach() {
     if (!replyPrivately) return
-    await runWhileLive(surface.live, () => call('messages.start', { providerId: replyPrivately.providerId }), {
+    await runWhileLive(surface.live, () => send(startThread, { body: { providerId: replyPrivately.providerId }, headers: { 'X-Page-Session': chatBoundary } }), {
       onSuccess: ({ threadId: direct }) => router.push(`/messages/${direct}`),
       onError: (error) => toast.error(error instanceof Error ? error.message : 'Something went wrong.'),
     })

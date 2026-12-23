@@ -1,7 +1,7 @@
-import { db } from '../src/server/db'
-import { runAs } from '../src/server/commands/run'
-import type { ProviderActor } from '../src/server/commands/define'
-import { loadActor } from '../src/server/modules/users/accounts'
+import { db } from '@/server/db'
+import { runAs } from '@/server/commands/run'
+import type { ProviderActor } from '@/server/commands/define'
+import { loadActor } from '@/server/modules/users/accounts'
 import { assertCalendarFixtureEnv, seedWinterJuniorCamp } from './calendar-fixture'
 
 // 6.6 event-details (E-frame) seed states: paid/unpaid rosters on the Dec 1 JD

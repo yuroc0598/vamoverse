@@ -1,5 +1,5 @@
 import { FEE_COPY, formatMoney } from '@/lib/format'
-import type { CardQuote } from '@/lib/fees'
+import type { CardQuote } from '@/api/types.gen'
 
 export function FeeNote({ quote }: { quote: Pick<CardQuote, 'amountCents' | 'processingFeeCents'> }) {
   if (!quote.processingFeeCents) return null

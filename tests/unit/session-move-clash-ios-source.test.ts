@@ -43,10 +43,8 @@ describe("Session move clash asks You're busy then with Move anyway / Back (rele
   })
 
   it('asks You’re busy then with Move anyway / Back on the web booked clash instead of a bare toast', () => {
-    const api = readFileSync('src/lib/client/api.ts', 'utf8')
-    expect(api).toContain("} else if (error.reason === 'overlap_booked') {")
-    expect(api).toContain("await choose(error.message, { move: 'Move anyway', cancel: 'Back' }, ['move', 'cancel'], 'You’re busy then')")
-    expect(api).toContain("next = { ...next, allowOverlap: true }")
+    const actions = readFileSync('src/lib/client/actions.ts', 'utf8')
+    expect(actions).toContain("overlap_booked: { picks: ['move', 'cancel'], labels: { move: 'Move anyway', cancel: 'Back' }, title: 'You’re busy then'")
   })
 
   it('keeps the mock copy for the clash dialog in a tested VamoKit helper', () => {

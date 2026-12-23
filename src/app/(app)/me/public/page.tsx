@@ -3,13 +3,14 @@ import { cn } from '@/lib/utils'
 import { BackToMe } from '@/components/back-to-me'
 import { buttonVariants } from '@/components/ui/button'
 import { PUBLIC_EDIT_COPY } from '@/lib/format'
-import { requireProviderPage } from '@/server/auth/guards'
-import { runAs } from '@/server/commands/run'
+import { requireProviderPage } from '@/web/guards'
+import { ask } from '@/web/ask'
+import { getCoachSettings } from '@/api/sdk.gen'
 import { ProviderView } from '../../../(public)/p/[slug]/provider-view'
 
 export default async function MyPublicPage() {
-  const actor = await requireProviderPage()
-  const { slug } = await runAs(actor)('provider.settings', {})
+  await requireProviderPage()
+  const { slug } = await ask(getCoachSettings)
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <div className="flex items-center justify-between gap-3">

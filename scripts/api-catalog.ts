@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import { apiDocs } from '../src/server/api-catalog'
+import { apiDocs } from '@/server/api-catalog'
 
 const root = resolve(__dirname, '..')
 for (const [file, contents] of Object.entries(apiDocs())) {

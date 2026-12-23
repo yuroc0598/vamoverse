@@ -5,7 +5,8 @@ import { Sheet } from '@/components/sheet'
 import { useThreadSurface } from '@/components/chat/thread-surface'
 import { Button } from '@/components/ui/button'
 import { epButton } from '@/components/emerald/styles'
-import { call } from '@/lib/client/api'
+import { send as apiSend } from '@/lib/client/actions'
+import { sendInvites } from '@/api/sdk.gen'
 import { INVITE_TO_SHEET_COPY as C } from '@/lib/format'
 import { runWhileLive } from '@/lib/surface-life'
 import { cn } from '@/lib/utils'
@@ -23,7 +24,7 @@ export function InviteToButton({ playerIds, targets, className, tone = 'default'
     const t = targets.find((x) => x.key === picked)
     if (!t) return
     setPending(true)
-    await runWhileLive(surface.live, () => call('invites.send', { playerIds, ...t.target }), {
+    await runWhileLive(surface.live, () => apiSend(sendInvites, { body: { playerIds, ...t.target } }), {
       onSuccess: (r) => {
         if (r.sent) toast.success(r.sent === 1 ? C.sentOne : C.sentMany.replace('{n}', String(r.sent)))
         for (const s of r.skipped) toast(C.skipped.replace('{name}', s.name).replace('{reason}', s.reason))

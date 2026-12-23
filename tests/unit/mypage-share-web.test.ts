@@ -13,7 +13,7 @@ describe('my page share + courts (83 E-web)', () => {
     expect(trigger).toContain('href="/me/share"')
     expect(trigger).not.toContain('Sheet')
     expect(trigger).not.toContain('ShareButton')
-    expect(sharePage).toContain("run('me.get', {})")
+    expect(sharePage).toContain('ask(getMePage)')
     expect(sharePage).toContain('qrSvg(share.url)')
   })
   it('the share page shows QR, Copy link and Text invite together on first tap — no menu, no QR-only view', () => {
@@ -30,8 +30,8 @@ describe('my page share + courts (83 E-web)', () => {
     expect(shareView).not.toContain('navigator.share')
     expect(shareView).not.toContain('aria-label={C.link}')
   })
-  it('text invite sends one phone number through invites.text', () => {
-    expect(textInvite).toContain("call('invites.text', { people: [{ phone:")
+  it('text invite sends one phone number through textInvites', () => {
+    expect(textInvite).toContain('send(textInvites, { body: { people: [{ phone:')
     expect(textInvite).toContain('textInviteFootnote')
   })
   it('the provider page shows Where-teach court rows with a pin for self and visitors', () => {

@@ -2,12 +2,15 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { call } from '@/lib/client/api'
+import { resetCalendarFeed } from '@/api/sdk.gen'
+import type { CalendarFeed } from '@/api/types.gen'
+import { useAction } from '@/lib/client/actions'
 import { CALENDAR_COPY } from '@/lib/format'
 import { ask } from '@/lib/client/ask'
 
-export function CalendarLinks({ feed: initial }: { feed: { httpsUrl: string; webcalUrl: string; googleUrl: string } }) {
+export function CalendarLinks({ feed: initial }: { feed: CalendarFeed }) {
   const [feed, setFeed] = useState(initial)
+  const reset = useAction(resetCalendarFeed, { success: 'New link ready' })
   return (
     <div className="space-y-4 text-sm">
       <div className="flex flex-wrap gap-2">
@@ -17,9 +20,10 @@ export function CalendarLinks({ feed: initial }: { feed: { httpsUrl: string; web
       </div>
       <p className="text-muted-foreground">{CALENDAR_COPY.googleDelay}</p>
       <p className="text-muted-foreground">{CALENDAR_COPY.private}</p>
-      <Button variant="ghost" onClick={async () => {
+      <Button variant="ghost" disabled={reset.pending} onClick={async () => {
         if (!await ask(CALENDAR_COPY.resetConfirm)) return
-        try { setFeed(await call('calendar.resetFeed', {})); toast.success('New link ready') } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not reset.') }
+        const made = await reset.run({})
+        if (made) setFeed(made)
       }}>{CALENDAR_COPY.reset}</Button>
     </div>
   )

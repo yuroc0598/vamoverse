@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { CommandError } from '@/lib/client/api'
+import { ApiError } from '@/lib/api'
 import { ADULT_GROUP_SELECTION_MAX, classifyAdultGroupError, validGroupName, type AdultGroupPerson, type NewGroupInput } from '@/lib/adult-group'
 import { createNewGroupSession, type NewGroupSession } from '@/lib/new-group-session'
 
 const person = (id: string, name = id): AdultGroupPerson => ({ userId: id, name, username: null, photoUrl: null })
-const error = (status: number, reason?: string) => new CommandError('x', 'err', status, reason ? { reason } : undefined)
+const error = (status: number, reason?: string) => new ApiError('x', status, 'err', reason ? { reason } : undefined)
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -46,6 +46,7 @@ describe('classifying a failed group write', () => {
     expect(classifyAdultGroupError(error(503, 'deletion_busy'))).toBe('busy_rollback')
     for (const bad of [error(503), error(503, 'other'), error(500), error(502), error(504), new TypeError('network'), new Error('x'), 'boom', null]) expect(classifyAdultGroupError(bad), String(bad)).toBe('uncertain')
     expect(classifyAdultGroupError(error(409, 'request_closed'))).toBe('closed')
+    for (const reason of ['still_running', 'outcome_unknown', 'key_reused']) expect(classifyAdultGroupError(error(409, reason))).toBe('uncertain')
     expect(classifyAdultGroupError(error(404, 'not_found'))).toBe('selection_gone')
     expect(classifyAdultGroupError(error(403, 'adult_groups_unavailable'))).toBe('unavailable')
     for (const status of [400, 403, 409, 429]) expect(classifyAdultGroupError(error(status, status === 409 ? 'request_reused' : undefined))).toBe('refused')

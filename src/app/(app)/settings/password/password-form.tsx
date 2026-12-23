@@ -2,7 +2,8 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
-import { call } from '@/lib/client/api'
+import { send } from '@/lib/client/actions'
+import { setPassword as setAccountPassword } from '@/api/sdk.gen'
 import { ACCOUNT_COPY } from '@/lib/format'
 import { SingleFlight } from '@/lib/group-mode'
 import { changePassword, type PasswordField, type PasswordIo } from '@/lib/password-change'
@@ -12,7 +13,9 @@ const EMPTY = { currentPassword: '', password: '', confirm: '' }
 
 export function ChangePasswordForm({ username, boundary }: { username: string; boundary: string | null }) {
   const [flight] = useState(() => new SingleFlight())
-  const [io] = useState<PasswordIo>(() => ({ setPassword: (input) => call('account.setPassword', input) }))
+  const [io] = useState<PasswordIo>(() => ({
+    setPassword: (input) => send(setAccountPassword, { body: { password: input.password, currentPassword: input.currentPassword }, headers: { 'X-Page-Session': input.chatBoundary } }),
+  }))
   const [form, setForm] = useState(EMPTY)
   const [error, setError] = useState<{ field: PasswordField | null; message: string } | null>(null)
   const [done, setDone] = useState(false)

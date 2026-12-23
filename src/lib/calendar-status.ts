@@ -1,4 +1,4 @@
-import { AppError } from '@/server/errors'
+import { AppError } from '@/web/errors'
 
 export const CALENDAR_STATUS_COPY = {
   loading: 'Loading calendar…',

@@ -5,7 +5,8 @@ import { Camera } from 'lucide-react'
 import { toast } from 'sonner'
 import { Avatar } from '@/components/avatar'
 import { Sheet } from '@/components/sheet'
-import { call } from '@/lib/client/api'
+import { send } from '@/lib/client/actions'
+import { getAccount, removeMyPhoto, removePlayerPhoto, setMyPhoto, setPlayerPhoto } from '@/api/sdk.gen'
 import { ask } from '@/lib/client/ask'
 import { classifyWrite } from '@/lib/client/autosave-failure'
 import { PHOTO_SHEET_COPY as C, PROFILE_COPY } from '@/lib/format'
@@ -38,7 +39,7 @@ export function PhotoButton({ name, photoUrl, playerId, size = 64, shape = 'roun
     if (problem) return toast.error(problem)
     setPending(true)
     try {
-      await call('photos.set', { image: await readAsDataUrl(file), playerId })
+      await send(setPlayerPhoto, { path: { playerId }, body: { image: await readAsDataUrl(file) } })
       setOpen(false)
       toast.success(C.saved)
       router.refresh()
@@ -53,7 +54,7 @@ export function PhotoButton({ name, photoUrl, playerId, size = 64, shape = 'roun
     if (!(await ask(C.removeKid.replace('{name}', first), C.remove))) return
     setPending(true)
     try {
-      await call('photos.remove', { playerId })
+      await send(removePlayerPhoto, { path: { playerId } })
       setOpen(false)
       toast.success(C.removed)
       router.refresh()
@@ -96,9 +97,9 @@ export function AccountPhoto({ name, photoUrl, boundary }: { name: string; photo
   const router = useRouter()
   const [error, setError] = useState<string | null>(null)
   const [flow] = useState(() => createPhotoWrite({
-    set: async (image) => { await call('photos.set', { image, chatBoundary: boundary }); router.refresh() },
-    remove: async () => { await call('photos.remove', { chatBoundary: boundary }); router.refresh() },
-    read: async () => (await call('account.get', { chatBoundary: boundary })).photoUrl ?? null,
+    set: async (image) => { await send(setMyPhoto, { body: { image }, ...(boundary ? { headers: { 'X-Page-Session': boundary } } : {}) }); router.refresh() },
+    remove: async () => { await send(removeMyPhoto, { ...(boundary ? { headers: { 'X-Page-Session': boundary } } : {}) }); router.refresh() },
+    read: async () => (await send(getAccount, { ...(boundary ? { headers: { 'X-Page-Session': boundary } } : {}) })).photoUrl ?? null,
   }, photoUrl, { saved: C.saved, removed: C.removed, failed: PROFILE_FIELD_COPY.failed }, classifyWrite))
   const view = useSyncExternalStore(flow.subscribe, flow.view, flow.view)
   useEffect(() => { flow.rebase(photoUrl) }, [flow, photoUrl])

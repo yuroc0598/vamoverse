@@ -153,9 +153,8 @@ describe('the coach-profile session pill names only an authorized child', () => 
   it('source: only the profile session pill reads mineChild, through the one helper, and never from a payer or Family selection', async () => {
     const { readFileSync } = await import('fs')
     const view = readFileSync('src/app/(public)/p/[slug]/provider-view.tsx', 'utf8')
-    expect(view).toContain('childBookedLabel(s.mineChild)')
-    expect(view).toContain("mine === 'booked' && 'mineChild' in s")
-    expect(view.match(/mineChild/g)).toHaveLength(2)
+    expect(view).toContain("mine === 'booked' ? childBookedLabel(s.mineChild) : null")
+    expect(view.match(/mineChild/g)).toHaveLength(1)
     const helper = readFileSync('src/lib/session-child.ts', 'utf8')
     expect(helper).not.toMatch(/payer|family|selected|bookedBy/i)
   })

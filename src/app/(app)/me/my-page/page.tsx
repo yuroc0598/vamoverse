@@ -7,8 +7,9 @@ import { ME_COPY, ME_TABS_COPY, MY_PAGE_COPY as C } from '@/lib/format'
 import { MY_PAGE_ORIGIN, myRole, ownRating, START_COACHING_FROM_MY_PAGE, startCoachingEligible } from '@/lib/my-page'
 import { canAddFirstChild } from '@/lib/settings-layout'
 import { cn } from '@/lib/utils'
-import { requireOnboarded } from '@/server/auth/guards'
-import { runAs } from '@/server/commands/run'
+import { requireOnboarded } from '@/web/guards'
+import { ask } from '@/web/ask'
+import { getAccount, getMePage } from '@/api/sdk.gen'
 
 const outlined = cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'flex h-11 w-full items-center justify-center rounded-lg border-clay-500 bg-white text-clay-500 shadow-none hover:bg-clay-50 active:bg-clay-50')
 
@@ -17,8 +18,7 @@ const compactTitle = 'max-md:[&_h1]:text-[17px] max-md:[&_h1]:font-bold max-md:[
 export default async function MyPage() {
   const actor = await requireOnboarded()
   if (actor.providerId) redirect('/me/public')
-  const run = runAs(actor)
-  const [me, account] = await Promise.all([run('me.get', {}).catch(() => null), run('account.get', {})])
+  const [me, account] = await Promise.all([ask(getMePage).catch(() => null), ask(getAccount)])
   const rating = ownRating(me?.groups.find((g) => g.key === 'you')?.rows.find((r) => r.key === 'profile')?.detail, ME_COPY.addRating)
   const noChildren = me ? await canAddFirstChild(async () => me) : false
   const role = me ? myRole(noChildren, me.groups.some((g) => g.key === 'family')) : null

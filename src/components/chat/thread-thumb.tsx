@@ -2,9 +2,7 @@ import Image from 'next/image'
 import { Avatar } from '@/components/avatar'
 import { photoSrc } from '@/lib/photo-src'
 import { cn } from '@/lib/utils'
-import type { CommandOutput } from '@/server/commands/registry'
-
-type Thread = CommandOutput<'messages.threads'>[number]
+import type { Thread } from '@/api/types.gen'
 
 const SIZE = 48
 

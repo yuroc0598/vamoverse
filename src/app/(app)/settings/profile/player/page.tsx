@@ -2,14 +2,15 @@ import { SubHeader } from '@/components/hub-rows'
 import { Section } from '@/components/page'
 import { SETTINGS_PAGE_COPY } from '@/lib/format'
 import { MY_PAGE_ORIGIN } from '@/lib/my-page'
-import { requireOnboarded } from '@/server/auth/guards'
-import { runAs } from '@/server/commands/run'
+import { requireOnboarded } from '@/web/guards'
+import { ask } from '@/web/ask'
+import { listPlayers } from '@/api/sdk.gen'
 import { PlayerProfileAutosave } from './player-profile-autosave'
 
 export default async function PlayerProfilePage({ searchParams }: { searchParams: Promise<{ from?: string | string[] }> }) {
   const actor = await requireOnboarded()
   const { from } = await searchParams
-  const family = await runAs(actor)('family.list', {})
+  const family = (await ask(listPlayers, {})).items
   const me = family.find((p) => p.id === actor.playerId)
   return (
     <div className="space-y-3">

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { CalendarContent } from '@/components/calendar-list/calendar-content'
@@ -8,9 +8,11 @@ import { inScope, scopeOf as scopeOfList, selectedKey, type CalendarScope, type 
 import { calendarScopeMarker } from '@/server/auth/calendar-scope'
 import { coachSeatsLabel, seatsLabel } from '@/lib/format'
 import { COACH_CALENDAR_COPY } from '@/lib/calendar-format'
-import type { calendarList, ListItem } from '@/server/modules/calendar/list'
+import type { CalendarList, ListItem } from '@/api/types.gen'
 
-type CalendarListRead = Awaited<ReturnType<typeof calendarList>>
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }) }))
+
+type CalendarListRead = CalendarList
 
 const TODAY = '2026-12-04'
 const NY = 'America/New_York'
@@ -23,7 +25,7 @@ let n = 0
 const listItem = (date: string, over: Partial<ListItem> = {}): ListItem => ({
   id: `i${++n}`, kind: 'lesson', startsAt: new Date(`${date}T22:00:00Z`), endsAt: new Date(`${date}T23:00:00Z`), timezone: NY, zoneNote: null, date, timeText: '5:00 – 6:00 PM',
   title: 'Private lesson', place: 'Fremont Tennis Center', who: 'Alex Rivera', whose: who.me, pay: null, payTag: null, photoUrl: null, notPaid: null, status: null, alerts: [], clash: null, path: `/b/${n}`,
-  link: { sessionId: null, eventId: null, dayId: null, bookingId: `b${n}`, registrationId: null }, ...over,
+  link: { sessionId: null, eventId: null, dayId: null, bookingId: `b${n}`, registrationId: null }, invitees: [], isInvite: false, ...over,
 }) as ListItem
 
 const read = (items: ListItem[], chips: unknown[] = [], over: Record<string, unknown> = {}) => ({ today: TODAY, chips, items, empty: null, nextDate: null, ...over }) as CalendarListRead

@@ -1,25 +1,26 @@
 import { SubHeader } from '@/components/hub-rows'
 import { CONNECTOR_COPY } from '@/lib/format'
-import { requireOnboarded } from '@/server/auth/guards'
-import { runAs } from '@/server/commands/run'
+import { requireOnboarded } from '@/web/guards'
+import { ask } from '@/web/ask'
 import { notFound } from 'next/navigation'
-import { connectorEnabled } from '@/server/modules/connect/flag'
+import { connectorEnabled } from '@/web/config'
 import { ConnectionsList } from './connections-list'
-import { getOAuthClient } from '@/server/mcp/oauth/grants'
-import { clientDisplayFor } from '@/server/modules/connect/display'
-import { PREAPPROVAL_FAMILIES } from '@/server/modules/connect/preapprovals'
-import { db } from '@/server/db'
+import { clientDisplayFor } from '@/web/links'
+import { PREAPPROVAL_FAMILIES } from '@/web/links'
+import { clients as lookupClients } from '@/web/session'
+import { listAgents, listAvailableAgents } from '@/api/sdk.gen'
 
 export default async function ConnectionsPage() {
   if (!connectorEnabled()) notFound()
-  const actor = await requireOnboarded()
-  const [{ grants }, { clients }] = await Promise.all([
-    runAs(actor)('connect.list', {}),
-    runAs(actor)('connect.clients', {}),
+  await requireOnboarded()
+  const [{ items: grants }, { items: clients }] = await Promise.all([
+    ask(listAgents, {}),
+    ask(listAvailableAgents, {}),
   ])
+  const views = await lookupClients(grants.map((grant) => grant.clientId))
   const display: Record<string, { name: string; verified: boolean }> = {}
   for (const grant of grants) {
-    const client = await getOAuthClient(db, grant.clientId)
+    const client = views[grant.clientId]
     if (client) {
       const shown = clientDisplayFor(client.clientName || grant.clientName, client.redirectUris)
       display[grant.clientId] = { name: shown.name, verified: shown.verified }

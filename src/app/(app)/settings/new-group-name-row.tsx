@@ -3,12 +3,12 @@ import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { HUB_ROW } from '@/components/hub-rows'
-import { call } from '@/lib/client/api'
+import { send } from '@/lib/client/actions'
+import { getAccount, updateAccount } from '@/api/sdk.gen'
 import { SETTINGS_PAGE_COPY as C } from '@/lib/format'
 import { SingleFlight } from '@/lib/group-mode'
 import { mayApply, saveNewGroupName } from '@/lib/new-group-name'
 import { cn } from '@/lib/utils'
-import type { CommandInput } from '@/server/commands/registry'
 
 const GENERIC = 'Something went wrong.'
 
@@ -34,8 +34,8 @@ export function NewGroupNameRow({ value, viewer, chatBoundary }: { value: boolea
     setPending(true)
     try {
       const outcome = await saveNewGroupName(!confirmed, chatBoundary, {
-        write: (input) => call('account.update', input as CommandInput<'account.update'>),
-        read: (input) => call('account.get', input as never),
+        write: (input) => send(updateAccount, { body: { showNameInNewGroups: input.showNameInNewGroups }, headers: { 'X-Page-Session': input.chatBoundary } }),
+        read: (input) => send(getAccount, { headers: { 'X-Page-Session': input.chatBoundary } }),
       })
       if (!mayApply(started, scope.current)) return
       if (outcome.kind === 'confirmed') {

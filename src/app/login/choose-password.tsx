@@ -1,6 +1,8 @@
 "use client"
 import { useState } from 'react'
-import { apiUrl, call } from '@/lib/client/api'
+import { send } from '@/lib/client/actions'
+import { getSignedIn } from '@/api/sdk.gen'
+import { setPassword as setAccountPassword, signOut as signOutSession } from '@/api/sdk.gen'
 import { AUTH_COPY, AUTH_FLOW_COPY as C } from '@/lib/format'
 import { SingleFlight } from '@/lib/group-mode'
 import { choosePassword, type ChooseIo } from '@/lib/choose-password'
@@ -12,8 +14,8 @@ import { AuthFrame, AuthLink, authStyles, PasswordField } from './auth-screen'
 export function ChoosePassword({ userId, phoneText, boundary, next }: { userId: string; phoneText: string; boundary: string | null; next: string }) {
   const [flight] = useState(() => new SingleFlight())
   const [io] = useState<ChooseIo>(() => ({
-    set: (input) => call('account.setPassword', input),
-    reread: async () => (await call('account.me', {})) as { userId?: string; next: 'setup' | 'done' | 'setPassword' } | null,
+    set: (input) => send(setAccountPassword, { body: { password: input.password }, headers: { 'X-Page-Session': input.chatBoundary } }),
+    reread: async () => send(getSignedIn, {}),
   }))
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -21,7 +23,7 @@ export function ChoosePassword({ userId, phoneText, boundary, next }: { userId: 
 
   const leave = (to: string) => window.location.assign(to)
   async function signOut() {
-    await fetch(apiUrl('/api/auth/signout'), { method: 'POST' }).catch(() => undefined)
+    await send(signOutSession, {}).catch(() => undefined)
     leave('/login')
   }
 

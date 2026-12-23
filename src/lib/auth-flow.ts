@@ -1,4 +1,4 @@
-import { CommandError } from '@/lib/client/api'
+import { ApiError } from '@/lib/api'
 import { AUTH_FLOW_COPY as C } from '@/lib/format'
 import { phoneForServer } from '@/lib/phone-input'
 
@@ -49,8 +49,11 @@ const toMs = (value: unknown): number | null => {
   return Number.isFinite(at) ? at : null
 }
 
+const refused = (error: unknown): error is ApiError => error instanceof ApiError
+
 export function reasonOf(error: unknown): string | null {
-  return error instanceof CommandError && typeof error.reason === 'string' ? error.reason : null
+  if (refused(error) && typeof error.reason === 'string') return error.reason
+  return null
 }
 
 export function secondsLeft(at: number | null, now: number): number {
@@ -91,7 +94,7 @@ export function createAuthFlow(io: AuthIo, options: { phone?: string } = {}): Au
   function codeFailure(error: unknown, step: Step): { message: string | null; field: Field; patch: Partial<AuthView> } {
     const reason = reasonOf(error)
     if (!reason || !REASONS.has(reason)) return { message: C.fallback, field: 'error', patch: {} }
-    const details = error instanceof CommandError ? error.details ?? {} : {}
+    const details = refused(error) ? error.details ?? {} : {}
     const resendAt = toMs(details.resendAt)
     const retryAt = toMs(details.retryAt)
     const patch: Partial<AuthView> = {}
@@ -196,20 +199,21 @@ export function createAuthFlow(io: AuthIo, options: { phone?: string } = {}): Au
     } catch (error) {
       if (mine !== epoch) return false
       const reason = reasonOf(error)
-      const field = error instanceof CommandError ? error.details?.field : null
-      const unanswered = !(error instanceof CommandError) || error.status === 408 || error.status >= 500
+      const field = refused(error) ? error.details?.field : null
+      const unanswered = !refused(error) || error.status === 0 || error.status === 408 || error.status >= 500
       if (unanswered) {
         toSignIn(C.maybeDone)
         return false
       }
-      const message = error instanceof CommandError && error.status === 400 ? error.message.replace(/^[\w.]+: /, '') : C.fallback
+      const invalid = refused(error) && (error.status === 400 || error.status === 422)
+      const message = invalid ? error.message.replace(/^[\w.]+: /, '') : C.fallback
       if (reason === 'code_expired') {
         token = null
         set({ step: 'phone', busy: false, code: '', newPassword: '', resendAt: null, retryAt: null }, 'phone')
         reject(C.reasons.code_expired, 'phone')
-      } else if (error instanceof CommandError && error.status === 400 && (reason === 'weak_password' || reason === 'common_password' || field === 'password')) reject(message, 'new')
-      else if (error instanceof CommandError && error.status === 400 && field === 'displayName') reject(message, 'name')
-      else if (reason === 'sign_up_unavailable' || reason === 'reset_required' || (error instanceof CommandError && (error.status === 401 || error.status === 403))) toSignIn(C.fallback)
+      } else if (invalid && (reason === 'weak_password' || reason === 'common_password' || field === 'password')) reject(message, 'new')
+      else if (invalid && field === 'displayName') reject(message, 'name')
+      else if (reason === 'sign_up_unavailable' || reason === 'reset_required' || (refused(error) && (error.status === 401 || error.status === 403))) toSignIn(C.fallback)
       else reject(C.fallback, 'error')
       return false
     }

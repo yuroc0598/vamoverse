@@ -17,8 +17,8 @@ describe('account deletion warns of juniors data only for guardians with childre
   })
 
   it('loads the family on the server page and passes hasJuniors down', () => {
-    expect(page).toContain("runAs(actor)('family.list', {})")
-    expect(page).toContain('guardianUserId')
+    expect(page).toContain('ask(listPlayers, {})')
+    expect(page).toContain('.items.some((p) => p.guardianUserId')
     expect(page).toContain('<DeleteAccount hasJuniors={hasJuniors} />')
   })
 })

@@ -2,27 +2,29 @@
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { useCommand } from '@/lib/client/api'
+import { useAction } from '@/lib/client/actions'
 import { HOLD_COPY } from '@/lib/format'
+import { openBookingCheckout, openRegistrationCheckout, releaseBookingCheckout, releaseRegistrationCheckout } from '@/api/sdk.gen'
 
 type Target = { bookingId: string } | { registrationId: string }
 
 export function HoldNotice({ hold, target, token }: { hold: { text: string; payLabel: string; letGoLabel: string }; target: Target; token: string | null }) {
   const router = useRouter()
-  const payBooking = useCommand('bookings.checkout')
-  const payRegistration = useCommand('events.checkout')
-  const letGo = useCommand('checkout.letGo')
-  const pending = payBooking.pending || payRegistration.pending || letGo.pending
+  const payBooking = useAction(openBookingCheckout)
+  const payRegistration = useAction(openRegistrationCheckout)
+  const letGoBooking = useAction(releaseBookingCheckout)
+  const letGoEvent = useAction(releaseRegistrationCheckout)
+  const pending = payBooking.pending || payRegistration.pending || letGoBooking.pending || letGoEvent.pending
   return (
     <section className="space-y-3 rounded-2xl bg-amber-50 p-5 text-amber-900">
       <p className="text-sm font-medium">{hold.text}</p>
       <div className="grid gap-2 sm:grid-cols-2">
         <Button disabled={pending} onClick={async () => {
-          const result = 'bookingId' in target ? await payBooking.run({ bookingId: target.bookingId, token }) : await payRegistration.run({ registrationId: target.registrationId, token })
+          const result = 'bookingId' in target ? await payBooking.run({ path: { bookingId: target.bookingId }, headers: { 'X-Link-Token': token } }) : await payRegistration.run({ path: { registrationId: target.registrationId }, headers: { 'X-Link-Token': token } })
           if (result) window.location.assign(result.checkoutUrl)
         }}>{hold.payLabel}</Button>
         <Button variant="outline" disabled={pending} onClick={async () => {
-          if (!(await letGo.run(target))) return
+          if (!(await ('bookingId' in target ? letGoBooking.run({ path: { bookingId: target.bookingId } }) : letGoEvent.run({ path: { registrationId: target.registrationId } })))) return
           toast.success(HOLD_COPY.letGoDone)
           router.refresh()
         }}>{hold.letGoLabel}</Button>

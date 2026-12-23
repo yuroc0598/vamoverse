@@ -1,8 +1,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { ApiError } from '@/lib/api'
+import { blockTime } from '@/api/sdk.gen'
 import { planBlock, settleBlock, type LiveRead } from '@/lib/calendar-grid/controller'
-import { httpWriter, outcomeFrom, type WriteOutcome } from '@/lib/calendar-grid/availability-client'
+import { httpWriter, outcomeOf, type WriteOutcome } from '@/lib/calendar-grid/availability-client'
+
+const blockSent = vi.hoisted(() => [] as { operation: unknown; wish: unknown; key: unknown }[])
+const blockAnswers = vi.hoisted(() => ({ queue: [] as (() => Promise<unknown>)[] }))
+vi.mock('@/lib/client/actions', async (original) => ({
+  ...(await original<typeof import('@/lib/client/actions')>()),
+  send: async (operation: unknown, wish: unknown, key?: unknown) => {
+    blockSent.push({ operation, wish, key })
+    return blockAnswers.queue.shift()!()
+  },
+}))
 import { blockedMessage, checkBlock, draftForBlock, earliestUntil, repeatSummary, type BlockDraft } from '@/lib/calendar-grid/form'
 import { dayFrame } from '@/lib/calendar-grid/frame'
 import { gridFrom } from '@/lib/calendar-grid/read'
@@ -87,8 +99,8 @@ describe('Block this time: planning and settling', () => {
   })
 
   const read = { revision: 1, asOf: 'a0', days: [{ date: DAY, tag: 'old' }, { date: '2030-06-13', tag: 'keep' }] } as unknown as LiveRead
-  const ok: WriteOutcome = { ok: true, unchanged: false, revision: 1, asOf: 'a1', days: [{ date: DAY, tag: 'busy-now' } as never] }
-  const no = (reason: string, field: 'start' | 'end' | 'until' | 'recurrence' | 'none', over: Partial<Extract<WriteOutcome, { ok: false }>> = {}): WriteOutcome => ({ ok: false, reason, field, message: `server says ${reason}`, status: 409, revision: 4, asOf: 'a4', days: [{ date: DAY, tag: 'fresh' } as never], details: {}, ...over })
+  const ok: WriteOutcome = { ok: true, unchanged: false, revision: 1, asOf: new Date('2030-06-12T16:00:00.000Z'), days: [{ date: DAY, tag: 'busy-now' } as never] }
+  const no = (reason: string, field: 'start' | 'end' | 'until' | 'recurrence' | 'none', over: Partial<Extract<WriteOutcome, { ok: false }>> = {}): WriteOutcome => ({ ok: false, reason, field, message: `server says ${reason}`, status: 409, revision: 4, asOf: new Date('2030-06-12T16:00:00.000Z'), days: [{ date: DAY, tag: 'fresh' } as never], details: {}, ...over })
 
   it('success closes the sheet with the success message and merges only the returned days', () => {
     const s = settleBlock({ outcome: ok, read, message: 'Blocked. Your page skips it.' })
@@ -113,25 +125,20 @@ describe('Block this time: planning and settling', () => {
 })
 
 describe('Block this time: the adapter', () => {
-  afterEach(() => { vi.unstubAllGlobals() })
+  afterEach(() => { blockSent.length = 0; blockAnswers.queue.length = 0 })
 
-  it('posts availability.block with the instants and the revision, never a range or a fragment id', async () => {
-    const calls: { url: string; body: unknown }[] = []
-    vi.stubGlobal('fetch', vi.fn(async (url: unknown, init?: RequestInit) => {
-      calls.push({ url: String(url), body: JSON.parse(String(init?.body)) })
-      return new Response(JSON.stringify({ data: { unchanged: false, revision: 3, asOf: 'z', days: [] } }), { status: 200 })
-    }))
+  it('posts blockTime with the instants and the revision, never a range or a fragment id', async () => {
+    blockAnswers.queue.push(async () => ({ unchanged: false, revision: 3, asOf: new Date('2030-06-12T16:00:00.000Z'), days: [] }))
     const out = await httpWriter.block({ revision: 2, role: 'private', date: DAY, startsAt: 's', endsAt: 'e', recurrence: 'weekly', until: '2030-07-03', note: 'Dentist' })
     expect(out).toMatchObject({ ok: true, revision: 3 })
-    expect(calls[0].url).toBe('/api/commands/availability.block')
-    expect(calls[0].body).toEqual({ revision: 2, role: 'private', date: DAY, startsAt: 's', endsAt: 'e', recurrence: 'weekly', until: '2030-07-03', note: 'Dentist' })
-    expect(JSON.stringify(calls)).not.toMatch(/fragmentId|range/)
+    expect(blockSent).toEqual([{ operation: blockTime, wish: { body: { revision: 2, role: 'private', date: DAY, startsAt: 's', endsAt: 'e', recurrence: 'weekly', until: '2030-07-03', note: 'Dentist' } }, key: undefined }])
+    expect(JSON.stringify(blockSent)).not.toMatch(/fragmentId|range/)
   })
 
   it('maps the overlap refusal with its typed field and keeps the server wording (no note, safe title)', () => {
-    const out = outcomeFrom(409, { error: { message: 'This overlaps Busy at 9:00 AM.', code: 'conflict', details: { reason: 'overlaps_busy', field: 'end', kind: 'busy', title: 'Busy', startsAt: 'a', endsAt: 'b', date: DAY, revision: 5, asOf: 'q', days: [{ date: DAY }] } } })
+    const out = outcomeOf(new ApiError('This overlaps Busy at 9:00 AM.', 409, 'conflict', { reason: 'overlaps_busy', field: 'end', kind: 'busy', title: 'Busy', startsAt: 'a', endsAt: 'b', date: DAY, revision: 5, asOf: 'q', days: [{ date: DAY }] }))
     expect(out).toMatchObject({ ok: false, reason: 'overlaps_busy', field: 'end', message: 'This overlaps Busy at 9:00 AM.', revision: 5, days: [{ date: DAY }] })
-    expect(outcomeFrom(400, { error: { message: 'Pick a date at least one week after the first block.', code: 'bad_request', details: { reason: 'until_too_early', field: 'until' } } })).toMatchObject({ field: 'until', days: null, revision: null })
+    expect(outcomeOf(new ApiError('Pick a date at least one week after the first block.', 400, 'bad_request', { reason: 'until_too_early', field: 'until' }))).toMatchObject({ field: 'until', days: null, revision: null })
   })
 })
 
@@ -197,7 +204,7 @@ describe('Block this time: the server capability gate', () => {
   const read = (capabilities: Record<string, unknown>) => {
     const f = dayFrame(DAY, TZ)
     return {
-      timezone: TZ, asOf: 'a', role: 'private', revision: 1, prerequisite: null, minimum: { role: 'private', minutes: 60, privateMinutes: 60, hittingMinutes: null }, gapMinutes: 0,
+      timezone: TZ, asOf: '2030-06-12T16:00:00.000Z', role: 'private', revision: 1, prerequisite: null, minimum: { role: 'private', minutes: 60, privateMinutes: 60, hittingMinutes: null }, gapMinutes: 0,
       courts: { state: 'known', orderedBy: 'name', list: [{ id: 'c1', name: 'Ace' }] }, capabilities,
       days: [{ date: DAY, weekday: 3, past: false, blockable: true, state: 'known', unknownBecause: null, startsAt: new Date(f.startMs).toISOString(), endsAt: new Date(f.endMs).toISOString(), occurrences: [], busy: [], occupied: [] }],
     } as never

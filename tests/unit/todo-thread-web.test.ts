@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import type { CommandOutput } from '@/server/commands/registry'
+import type { TodoItem as Item, TodoThread as Thread } from '@/api/types.gen'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
@@ -11,19 +11,17 @@ const { TodoDetail } = await import('@/components/todo/todo-detail')
 const { TodoPin } = await import('@/components/todo/todo-pin')
 const { performTodoAction } = await import('@/components/todo/todo-actions')
 
-type Thread = CommandOutput<'todo.thread'>
-type Item = Thread['open'][number]
 const TZ = 'America/Los_Angeles'
 
 const item = (id: string, over: Partial<Item> = {}): Item => ({
-  id, kind: 'invite', title: `Title ${id}`, context: `Context ${id}`, detail: `Detail ${id}`, at: '2026-12-01T18:00:00.000Z', state: 'open', outcome: null, completedAt: null,
+  id, kind: 'invite', title: `Title ${id}`, context: `Context ${id}`, detail: `Detail ${id}`, at: new Date('2026-12-01T18:00:00.000Z'), state: 'open', outcome: null, completedAt: null,
   pending: null, manual: false, path: `/b/${id}`,
   actions: [
-    { key: 'accept', label: 'Accept', style: 'primary', command: null, input: null, path: `/b/${id}`, confirm: null },
-    { key: 'decline', label: 'Decline', style: 'secondary', command: 'bookings.declineInvite', input: { bookingId: id }, path: null, confirm: { text: 'Decline this invite?', confirmLabel: 'Decline' } },
+    { key: 'accept', label: 'Accept', style: 'primary', command: null, input: null, request: null, path: `/b/${id}`, confirm: null },
+    { key: 'decline', label: 'Decline', style: 'secondary', command: 'bookings.declineInvite', input: { bookingId: id }, request: { method: 'POST', path: `/v1/bookings/${id}/decline-invite`, body: {} }, path: null, confirm: { text: 'Decline this invite?', confirmLabel: 'Decline' } },
   ], ...over,
 } as Item)
-const doneItem = (id: string): Item => item(id, { state: 'done', outcome: `Outcome ${id}`, completedAt: '2026-12-02T18:00:00.000Z', actions: [] })
+const doneItem = (id: string): Item => item(id, { state: 'done', outcome: `Outcome ${id}`, completedAt: new Date('2026-12-02T18:00:00.000Z'), actions: [] })
 const thread = (open: Item[], done: Item[]): Thread => ({ count: open.length, pinned: { title: 'To do', count: open.length, preview: open.at(-1)?.title ?? 'No tasks yet', at: null }, open, done, history: { days: 30, limit: 50 } })
 const html = (t: Thread) => renderToStaticMarkup(createElement(TodoThreadView, { thread: t, timeZone: TZ }))
 
@@ -98,7 +96,7 @@ describe('the details screen', () => {
 
 describe('the pinned To do entry in Chat', () => {
   it('links to the thread and shows only the title and accessible count, even for a single task', () => {
-    const m = renderToStaticMarkup(createElement(TodoPin, { pinned: { title: 'To do', count: 3, preview: 'Done · Confirmed $35 from Sarah', at: '2026-12-01T18:00:00.000Z' }}))
+    const m = renderToStaticMarkup(createElement(TodoPin, { pinned: { title: 'To do', count: 3, preview: 'Done · Confirmed $35 from Sarah', at: new Date('2026-12-01T18:00:00.000Z') }}))
     expect(m).toContain('href="/messages/todo"')
     expect(m).toContain('aria-label="3 open to-dos"')
     expect(m).not.toContain('Done · Confirmed $35 from Sarah')
@@ -127,18 +125,18 @@ describe('the pinned To do entry in Chat', () => {
 describe('running an item’s own action', () => {
   const deps = () => ({ push: vi.fn(), invoke: vi.fn().mockResolvedValue({ message: 'Declined.' }), success: vi.fn(), failure: vi.fn() })
 
-  it('opens a path action without calling any command', async () => {
+  it('opens a path action without sending anything', async () => {
     const d = deps()
     expect(await performTodoAction(item('a').actions[0], d)).toBe('navigated')
     expect(d.push).toHaveBeenCalledWith('/b/a')
     expect(d.invoke).not.toHaveBeenCalled()
   })
 
-  it('runs a command action with exactly its command and input and shows the server message', async () => {
+  it('sends exactly the request of the action and shows the server message', async () => {
     const d = deps()
     expect(await performTodoAction(item('a').actions[1], d)).toBe('done')
     expect(d.invoke).toHaveBeenCalledTimes(1)
-    expect(d.invoke).toHaveBeenCalledWith('bookings.declineInvite', { bookingId: 'a' })
+    expect(d.invoke).toHaveBeenCalledWith({ method: 'POST', path: '/v1/bookings/a/decline-invite', body: {} })
     expect(d.success).toHaveBeenCalledWith('Declined.')
   })
 
@@ -151,6 +149,6 @@ describe('running an item’s own action', () => {
     expect(await performTodoAction(item('a').actions[1], d)).toBe('failed')
     expect(d.failure).toHaveBeenCalledWith('That spot is gone.')
     expect(d.success).toHaveBeenCalledTimes(1)
-    expect(await performTodoAction({ key: 'x', label: 'x', style: 'secondary', command: null, input: null, path: null, confirm: null }, d)).toBe('skipped')
+    expect(await performTodoAction({ key: 'x', label: 'x', style: 'secondary', command: null, input: null, request: null, path: null, confirm: null }, d)).toBe('skipped')
   })
 })

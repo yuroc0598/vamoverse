@@ -4,22 +4,22 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { CheckboxField, MoneyField, SelectField, TextField } from '@/components/ui/field'
-import { useCommand } from '@/lib/client/api'
+import { useAction } from '@/lib/client/actions'
+import { addCourt, orderCourts, removeCourt, setUpCoaching, updateCoachSettings } from '@/api/sdk.gen'
 import { CANCEL_WINDOW_OPTIONS, FEE_PCT_OPTIONS } from '@/lib/cancel-options'
 import { RATE_LABELS } from '@/lib/format'
 import { US_TIME_ZONES } from '@/lib/time'
-import type { Court } from '@/server/modules/providers/courts'
-import type { ProviderSettings } from '@/server/modules/providers/profile'
+import type { CoachSettings, Court } from '@/api/types.gen'
 
 export function ProviderSetupForm() {
   const router = useRouter()
-  const setup = useCommand('provider.setup', { success: 'You’re set up' })
+  const setup = useAction(setUpCoaching, { success: 'You’re set up' })
   const [coaching, setCoaching] = useState(true)
   const [hitting, setHitting] = useState(false)
   return (
     <form className="space-y-4" onSubmit={async (e) => {
       e.preventDefault()
-      if (await setup.run({ offersCoaching: coaching, offersHitting: hitting })) router.refresh()
+      if (await setup.run({ body: { offersCoaching: coaching, offersHitting: hitting } })) router.refresh()
     }}>
       <CheckboxField label="I coach tennis" checked={coaching} onChange={(e) => setCoaching(e.target.checked)} />
       <CheckboxField label="I’m a paid hitting partner" checked={hitting} onChange={(e) => setHitting(e.target.checked)} />
@@ -31,9 +31,9 @@ export function ProviderSetupForm() {
 const pctOptions = FEE_PCT_OPTIONS
 const windowOptions = CANCEL_WINDOW_OPTIONS
 
-export function BusinessForm({ settings, back }: { settings: ProviderSettings; back?: string | null }) {
+export function BusinessForm({ settings, back }: { settings: CoachSettings; back?: string | null }) {
   const router = useRouter()
-  const save = useCommand('provider.update', { success: 'Saved' })
+  const save = useAction(updateCoachSettings, { success: 'Saved' })
   const [form, setForm] = useState({
     slug: settings.slug, headline: settings.headline ?? '', homeArea: settings.homeArea ?? '',
     timezone: settings.timezone, offersCoaching: settings.offersCoaching, offersHitting: settings.offersHitting,
@@ -47,7 +47,7 @@ export function BusinessForm({ settings, back }: { settings: ProviderSettings; b
   return (
     <form className="space-y-6" onSubmit={async (e) => {
       e.preventDefault()
-      if (!(await save.run(form))) return
+      if (!(await save.run({ body: form }))) return
       if (back) router.push(back)
       else router.refresh()
     }}>
@@ -90,9 +90,9 @@ const EMPTY_COURT = { name: '', address: '', notes: '', bookingUrl: '', bookingN
 
 export function CourtsManager({ courts }: { courts: Court[] }) {
   const router = useRouter()
-  const save = useCommand('courts.save', { success: 'Court saved' })
-  const remove = useCommand('courts.delete')
-  const reorder = useCommand('courts.reorder')
+  const save = useAction(addCourt, { success: 'Court saved' })
+  const remove = useAction(removeCourt)
+  const reorder = useAction(orderCourts)
   const [form, setForm] = useState(EMPTY_COURT)
   const set = (key: keyof typeof EMPTY_COURT) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: e.target.value })
   const move = async (index: number, delta: -1 | 1) => {
@@ -101,7 +101,7 @@ export function CourtsManager({ courts }: { courts: Court[] }) {
     if (j < 0 || j >= ids.length) return
     const [id] = ids.splice(index, 1)
     ids.splice(j, 0, id)
-    if (await reorder.run({ courtIds: ids })) router.refresh()
+    if (await reorder.run({ body: { courtIds: ids } })) router.refresh()
   }
   return (
     <div className="space-y-4">
@@ -122,14 +122,14 @@ export function CourtsManager({ courts }: { courts: Court[] }) {
                 </div>
               </div>
               <Button variant="ghost" size="sm" disabled={remove.pending}
-                onClick={async () => { if (await remove.run({ courtId: court.id })) router.refresh() }}>Remove</Button>
+                onClick={async () => { if (await remove.run({ path: { courtId: court.id } })) router.refresh() }}>Remove</Button>
             </li>
           ))}
         </ul>
       )}
       <form className="grid gap-3 sm:grid-cols-2" onSubmit={async (e) => {
         e.preventDefault()
-        if (!(await save.run(form))) return
+        if (!(await save.run({ body: form }))) return
         setForm(EMPTY_COURT)
         router.refresh()
       }}>

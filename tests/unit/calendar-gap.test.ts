@@ -126,7 +126,7 @@ describe('the Time between lessons wiring', () => {
   const controller = readFileSync('src/lib/calendar-gap.ts', 'utf8')
 
   it('wires the controller, with controlled radios and no retry, auto-pop or optimistic state in the component', () => {
-    expect(choice).toContain('new GapController(initial, today, chatBoundary, send, setView)')
+    expect(choice).toContain('new GapController(initial, today, chatBoundary, sendGap, setView)')
     expect(choice).toContain('const selected = snapshot.gapMinutes === minutes')
     expect(choice).toContain('checked={selected}')
     expect(choice).toContain('<fieldset disabled={locked}')
@@ -137,8 +137,8 @@ describe('the Time between lessons wiring', () => {
 
   it('reads the pair from one availability.days day for the signed-in provider and returns by a validated Calendar link', () => {
     expect(page).toContain('await requireProviderPage()')
-    expect(page.match(/'availability\.days'/g)).toHaveLength(1)
-    expect(page).toContain("run('availability.days', { from: nav.today, to: nav.today })")
+    expect(page.match(/listAvailability/g)).toHaveLength(2)
+    expect(page).toContain('ask(listAvailability, { query: { from: nav.today, to: nav.today } })')
     expect(page).toContain('calendarReturnHref({ view: params.view, date: params.date }, nav.today)')
     expect(page).not.toContain('role:')
     expect(page).not.toContain('searchParams.then')

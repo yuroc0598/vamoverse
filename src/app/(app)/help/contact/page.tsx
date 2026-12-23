@@ -1,6 +1,6 @@
 import { BackLink } from '@/components/back-to-me'
 import { HELP_COPY as C } from '@/lib/format'
-import { requireOnboarded } from '@/server/auth/guards'
+import { requireOnboarded } from '@/web/guards'
 
 export default async function ContactUsPage() {
   await requireOnboarded()

@@ -3,9 +3,10 @@ import type { ReactNode } from 'react'
 import { BackLink, BackToMe } from '@/components/back-to-me'
 import { CoachSetupCard } from '@/components/coach-setup-card'
 import { Section } from '@/components/page'
-import { requireOnboarded } from '@/server/auth/guards'
-import { runAs } from '@/server/commands/run'
-import { appUrl } from '@/server/config'
+import { requireOnboarded } from '@/web/guards'
+import { ask } from '@/web/ask'
+import { getCoachSettings, getCoachSetup } from '@/api/sdk.gen'
+import { appUrl } from '@/web/config'
 import { MY_PAGE_COPY } from '@/lib/format'
 import { MY_PAGE_PATH, setupFromMyPage, startCoachingEligible } from '@/lib/my-page'
 import { safeNext } from '@/lib/navigation'
@@ -28,8 +29,7 @@ export default async function BusinessSettingsPage({ searchParams }: { searchPar
       </Section>
     ))
   }
-  const run = runAs(actor)
-  const [settings, setup] = await Promise.all([run('provider.settings', {}), run('coach.setup', {})])
+  const [settings, setup] = await Promise.all([ask(getCoachSettings), ask(getCoachSetup)])
   const publicUrl = `${appUrl()}/p/${settings.slug}`
   return framed(<BackToMe />, (
     <>

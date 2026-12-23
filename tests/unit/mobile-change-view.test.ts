@@ -276,7 +276,7 @@ describe('wiring pins', () => {
   it('never retries or resends by itself: no timers call into the flow and sign-in is an explicit action', () => {
     expect(screen).not.toMatch(/set(Interval|Timeout)\([\s\S]{0,120}flow\.(start|verify|resend|retryVerify|recheck)/)
     expect(screen).toContain('flow.expire()')
-    expect(screen).toContain("fetch(apiUrl('/api/auth/signout')")
+    expect(screen).toContain("await send(signOut, { headers: { 'X-Page-Session': boundary } })")
   })
 })
 
@@ -358,10 +358,7 @@ describe('session binding and unresolved results in the container', () => {
   })
   it('signs out once, only after checking the response, and a password account never reaches it', () => {
     expect(screen).toMatch(/if \(signing\.current\) return\s*signing\.current = true/)
-    expect(screen).toContain('if (!out.ok) { signing.current = false; return }')
-    expect(screen).toContain("headers: { 'x-vamo-session-boundary': boundary }")
-    expect(screen).toMatch(/const current = gate\.capture\(\)\s*try \{\s*const out = await fetch/)
+    expect(screen).toMatch(/const current = gate\.capture\(\)\s*try \{\s*await send\(signOut, \{ headers: \{ 'X-Page-Session': boundary \} \}\)/)
     expect(screen).toMatch(/\} catch \{ signing\.current = false; return \}\s*if \(!current\(\)\) return\s*router\.replace/)
-    expect(screen.match(/api\/auth\/signout/g)?.length).toBe(1)
   })
 })

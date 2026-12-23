@@ -11,6 +11,13 @@ export default defineConfig([
       'react-hooks/set-state-in-effect': 'off',
     },
   },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/server/**', 'src/app/api/**', 'src/app/.well-known/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [{ group: ['@/server/*', '**/server/*'], message: 'The website asks the Python server: use @/web/ask or @/lib/client/actions.' }] }],
+    },
+  },
   globalIgnores([
     '.next/**',
     '.next-e2e/**',
@@ -22,5 +29,6 @@ export default defineConfig([
     'ios-native/**/.build/**',
     'node_modules/**',
     'next-env.d.ts',
+    'src/api/**',
   ]),
 ])

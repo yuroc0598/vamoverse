@@ -97,8 +97,7 @@ describe('Money: r6 Emerald header and white sheet', () => {
   })
 
   it('the provider entry is a flat 55px row with a hairline, linking to the existing How you get paid page', async () => {
-    const coach = await makeProvider('Alex Rivera')
-    const html = renderToStaticMarkup((await HowIGetPaidRow({ actor: coach })) as ReactElement)
+    const html = renderToStaticMarkup((await HowIGetPaidRow()) as ReactElement)
     expect(html).toContain('href="/money/how-i-get-paid"')
     expect(html).toContain('min-h-[55px]')
     expect(html).toContain('border-b')

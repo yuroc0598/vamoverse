@@ -3,19 +3,15 @@ import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { EpButton } from '@/components/emerald/controls'
-import { call } from '@/lib/client/api'
+import { sendRequest } from '@/lib/client/actions'
 import { CONFIRM_COPY } from '@/lib/format'
-import type { CommandName } from '@/server/commands/registry'
-import type { CommandOutput } from '@/server/commands/registry'
-
-type Item = CommandOutput<'todo.thread'>['open'][number]
-type Action = Item['actions'][number]
+import type { Action, ActionRequest, TodoItem } from '@/api/types.gen'
 
 const DESTRUCTIVE = new Set(['decline', 'cant'])
 
 export interface ActionDeps {
   push: (path: string) => void
-  invoke: (name: CommandName, input: never) => Promise<unknown>
+  invoke: (request: ActionRequest) => Promise<unknown>
   success: (text: string) => void
   failure: (text: string) => void
 }
@@ -25,9 +21,9 @@ export async function performTodoAction(action: Action, deps: ActionDeps): Promi
     deps.push(action.path)
     return 'navigated'
   }
-  if (!action.command) return 'skipped'
+  if (!action.request) return 'skipped'
   try {
-    const result = await deps.invoke(action.command as CommandName, (action.input ?? {}) as never) as { message?: unknown } | null
+    const result = await deps.invoke(action.request) as { message?: unknown } | null
     deps.success(result && typeof result.message === 'string' ? result.message : CONFIRM_COPY.done)
     return 'done'
   } catch (failure) {
@@ -36,7 +32,7 @@ export async function performTodoAction(action: Action, deps: ActionDeps): Promi
   }
 }
 
-export function TodoActions({ item, onDone }: { item: Item; onDone?: () => void }) {
+export function TodoActions({ item, onDone }: { item: TodoItem; onDone?: () => void }) {
   const router = useRouter()
   const inFlight = useRef(false)
   const [asking, setAsking] = useState<Action | null>(null)
@@ -48,7 +44,7 @@ export function TodoActions({ item, onDone }: { item: Item; onDone?: () => void 
     setPending(true)
     try {
       const outcome = await performTodoAction(action, {
-        push: (path) => router.push(path), invoke: (name, input) => call(name, input), success: (text) => toast.success(text), failure: (text) => toast.error(text),
+        push: (path) => router.push(path), invoke: sendRequest, success: (text) => toast.success(text), failure: (text) => toast.error(text),
       })
       if (outcome === 'done') {
         setAsking(null)

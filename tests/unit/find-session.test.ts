@@ -68,7 +68,7 @@ describe('a signed-in session', () => {
     h.time.advance(0)
     expect(h.session.getState().children.map((c) => c.name)).toEqual(['Noah', 'Leo'])
     expect(h.calls.find).toHaveLength(1)
-    expect(h.calls.find[0].input).toEqual({ matchLevel: false, forPlayerId: null })
+    expect(h.calls.find[0].input).toEqual({ matchLevel: false, forPlayerId: 'none' })
   })
 
   it('a child pick sends that child, and the level default follows', async () => {
@@ -157,7 +157,7 @@ describe('a signed-in session', () => {
     await flush()
     h.time.advance(0)
     expect(h.session.getState().sf).toMatchObject({ childId: null, anyLevel: false })
-    expect(h.calls.find.at(-1)!.input).toEqual({ matchLevel: false, forPlayerId: null })
+    expect(h.calls.find.at(-1)!.input).toEqual({ matchLevel: false, forPlayerId: 'none' })
   })
 
   it('Players need a signed-in viewer, send the near radius by default and a filter instead of it once one is set', async () => {
@@ -216,7 +216,7 @@ describe('a session that comes back from a profile', () => {
     await flush()
     gone.time.advance(0)
     expect(gone.session.getState().sf.childId).toBeNull()
-    expect(gone.calls.find.at(-1)!.input).toMatchObject({ forPlayerId: null })
+    expect(gone.calls.find.at(-1)!.input).toMatchObject({ forPlayerId: 'none' })
   })
 
   it('a guardian who chose Noah, Any level and Camps gets that exact search back after the real event page', async () => {
@@ -273,7 +273,7 @@ describe('a session boundary: nothing crosses from one viewer to the next', () =
     b.calls.family[0].resolve(family('Ava'))
     await flush()
     b.time.advance(0)
-    expect(b.calls.find.at(-1)!.input).toEqual({ matchLevel: false, forPlayerId: null })
+    expect(b.calls.find.at(-1)!.input).toEqual({ matchLevel: false, forPlayerId: 'none' })
 
     aSearch.d.resolve(sessionsOf('A private result'))
     aFamilyLate.resolve(family('Noah', 'Leo'))

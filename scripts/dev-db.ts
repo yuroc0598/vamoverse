@@ -9,8 +9,8 @@ async function main() {
   const server = new PGLiteSocketServer({ db: pglite, port, host: '127.0.0.1', maxConnections: 20 })
   await server.start()
   process.env.DATABASE_URL = `postgres://postgres@127.0.0.1:${port}/postgres`
-  const { migrate } = await import('../src/server/migrate')
-  const { closeDb } = await import('../src/server/db')
+  const { migrate } = await import('@/server/migrate')
+  const { closeDb } = await import('@/server/db')
   const applied = await migrate()
   await closeDb()
   console.log(`Dev database ready at ${process.env.DATABASE_URL}${applied.length ? ` (applied ${applied.join(', ')})` : ''}`)

@@ -4,11 +4,9 @@ import { EpBadge } from '@/components/emerald/controls'
 import { EP } from '@/components/emerald/styles'
 import { TODO_WEB_COPY as C } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import type { CommandOutput } from '@/server/commands/registry'
+import type { TodoPinned } from '@/api/types.gen'
 
-type Pinned = CommandOutput<'todo.thread'>['pinned']
-
-export function TodoPin({ pinned }: { pinned: Pinned }) {
+export function TodoPin({ pinned }: { pinned: TodoPinned }) {
   const count = pinned.count > 99 ? '99+' : String(pinned.count)
   return (
     <Link href="/messages/todo" id="todo-pin" data-log="chat.todo" className={cn(EP.row, 'flex min-h-[74px] items-center gap-3 px-1 py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-pearl-emerald-green')}>

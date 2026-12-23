@@ -3,11 +3,12 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { SelectField, TextField } from '@/components/ui/field'
-import { useCommand } from '@/lib/client/api'
+import { useAction } from '@/lib/client/actions'
+import { submitSafetyCheck } from '@/api/sdk.gen'
 
 export function SafetyForm({ status }: { status: 'none' | 'pending' | 'verified' | 'rejected' }) {
   const router = useRouter()
-  const submit = useCommand('safety.submit', { success: 'Submitted for review' })
+  const submit = useAction(submitSafetyCheck, { success: 'Submitted for review' })
   const [method, setMethod] = useState<'usta_safe_play' | 'background_check'>('usta_safe_play')
   const [reference, setReference] = useState('')
   if (status === 'verified') return <p className="text-sm text-green-800">Approved. You can offer lessons for juniors.</p>
@@ -15,7 +16,7 @@ export function SafetyForm({ status }: { status: 'none' | 'pending' | 'verified'
   return (
     <form className="space-y-3" onSubmit={async (e) => {
       e.preventDefault()
-      if (await submit.run({ method, reference })) router.refresh()
+      if (await submit.run({ body: { method, reference } })) router.refresh()
     }}>
       {status === 'rejected' && <p className="text-sm text-red-700">We couldn’t verify the last submission. Check the details and try again.</p>}
       <div className="grid gap-3 sm:grid-cols-2">

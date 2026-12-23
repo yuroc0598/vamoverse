@@ -4,8 +4,9 @@ import Link from 'next/link'
 import { BackLink } from '@/components/back-to-me'
 import { MentionText } from '@/components/chat/mention-text'
 import { Button } from '@/components/ui/button'
-import { call } from '@/lib/client/api'
-import { appendHits, failurePhase, moreFailed, type Hit, type Phase } from '@/lib/chat-search-state'
+import { send } from '@/lib/client/actions'
+import { searchMessages } from '@/api/sdk.gen'
+import { appendHits, failurePhase, moreFailed, type Phase } from '@/lib/chat-search-state'
 import { CHAT_SEARCH_COPY as C, searchHitHref } from '@/lib/chat-search'
 import { ME_TABS_COPY } from '@/lib/format'
 import { formatDateTime } from '@/lib/time'
@@ -24,8 +25,8 @@ export function SearchScreen({ threadId, chatBoundary, zone }: { threadId: strin
     submitted.current = q
     setPhase({ kind: 'loading' })
     try {
-      const page = await call('messages.searchThread', { threadId, q, chatBoundary })
-      if (run.current === mine) setPhase({ kind: 'results', hits: page.items as unknown as Hit[], next: page.next, more: 'idle' })
+      const page = await send(searchMessages, { path: { threadId }, body: { q, after: null }, headers: { 'X-Page-Session': chatBoundary } })
+      if (run.current === mine) setPhase({ kind: 'results', hits: page.items, next: page.next, more: 'idle' })
     } catch (error) {
       if (run.current === mine) setPhase(failurePhase(error))
     }
@@ -37,9 +38,9 @@ export function SearchScreen({ threadId, chatBoundary, zone }: { threadId: strin
     const { next, hits } = phase
     setPhase({ ...phase, more: 'loading' })
     try {
-      const page = await call('messages.searchThread', { threadId, q: submitted.current, after: next, chatBoundary })
+      const page = await send(searchMessages, { path: { threadId }, body: { q: submitted.current, after: next }, headers: { 'X-Page-Session': chatBoundary } })
       if (run.current !== mine) return
-      setPhase({ kind: 'results', hits: appendHits(hits, page.items as unknown as Hit[]), next: page.next, more: 'idle' })
+      setPhase({ kind: 'results', hits: appendHits(hits, page.items), next: page.next, more: 'idle' })
     } catch (error) {
       if (run.current !== mine) return
       setPhase(moreFailed(hits, next, error))

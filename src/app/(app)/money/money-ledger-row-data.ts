@@ -1,37 +1,33 @@
-import type { LedgerRow } from '@/server/modules/payments/ledger'
-import type { CommandName } from '@/server/commands/registry'
+import type { ActionRequest, LedgerRow, StatusAction } from '@/api/types.gen'
 
-const actions = {
-  pay: ['Pay by card', 'orders.payByCard', 'bookings.payBalance', 'events.payBalance'],
-  iPaid: ['I paid', 'orders.markSent', 'bookings.markSent', 'events.markSent'],
-  gotIt: ['Got it', 'orders.markPaid', 'bookings.markPaid', 'events.markPaid', 'money.refundGotIt'],
-  iRefunded: ['I refunded', 'bookings.refundSent', 'events.refundSent'],
-  remind: ['Remind', 'money.remind'],
-  checkout: ['Pay by card', 'bookings.checkout', 'events.checkout'],
-  letGo: ['Let go', 'checkout.letGo'],
-  changeMethod: ['Change method', 'bookings.changeMethod'],
-  changePaid: ['Change method', 'bookings.changePaid', 'events.changePaid'],
-  markNotPaid: ['Mark not paid', 'bookings.markNotPaid', 'events.markNotPaid'],
-} as const
+const labels: Record<string, string> = {
+  pay: 'Pay by card',
+  iPaid: 'I paid',
+  gotIt: 'Got it',
+  iRefunded: 'I refunded',
+  remind: 'Remind',
+  checkout: 'Pay by card',
+  letGo: 'Let go',
+  changeMethod: 'Change method',
+  changePaid: 'Change method',
+  markNotPaid: 'Mark not paid',
+}
 
-type LedgerAction = Omit<LedgerRow['actions'][number], 'key'> & { key: string }
+type LedgerAction = Omit<StatusAction, 'key'> & { key: string }
 export type MoneyRowData = Omit<LedgerRow, 'at' | 'actions'> & { at: string; actions: LedgerAction[] }
 
 export function ledgerActionLabel(action: LedgerAction): string | undefined {
-  const entry = Object.hasOwn(actions, action.key) ? actions[action.key as keyof typeof actions] : undefined
-  if (!entry) return undefined
-  const [label, ...commands] = entry
-  return commands.some((command) => command === action.command) ? label : undefined
+  return labels[action.key]
 }
 
 export function ledgerActionIsPrimary(action: LedgerAction): boolean {
   return ledgerActionLabel(action) !== undefined && ['gotIt', 'pay', 'checkout', 'iRefunded'].includes(action.key)
 }
 
-export function ledgerActionRequest(action: LedgerAction, method?: string) {
+export function ledgerActionRequest(action: LedgerAction, method?: string): ActionRequest | null {
   if (!ledgerActionLabel(action)) return null
   if (action.methods !== undefined ? !method || !action.methods.includes(method) : method !== undefined) return null
-  return { command: action.command as CommandName, input: method === undefined ? action.input : { ...action.input, method } }
+  return method === undefined ? action.request : { ...action.request, body: { ...action.request.body, method } }
 }
 
 export function compactLedgerLabel(label: string): string {

@@ -4,12 +4,13 @@ import { useRouter } from 'next/navigation'
 import { Check } from 'lucide-react'
 import { toast } from 'sonner'
 import { EP } from '@/components/emerald/styles'
-import { call } from '@/lib/client/api'
+import { send } from '@/lib/client/actions'
+import { updateThreadNotifications } from '@/api/sdk.gen'
 import { GROUP_NOTIFY_COPY as N } from '@/lib/format'
-import { choiceOf, MUTE_CHOICES, notifyInput, stateOf, TIER_CHOICES, type MuteChoice, type NotifyState, type NotifyTier } from '@/lib/group-notify'
+import { choiceOf, MUTE_CHOICES, stateOf, TIER_CHOICES, type MuteChoice, type NotifyState, type NotifyTier } from '@/lib/group-notify'
 import { cn } from '@/lib/utils'
 
-export function NotificationsForm({ threadId, state: initial, choice: initialChoice }: { threadId: string; state: NotifyState; choice: MuteChoice | null }) {
+export function NotificationsForm({ threadId, state: initial, choice: initialChoice, chatBoundary }: { threadId: string; state: NotifyState; choice: MuteChoice | null; chatBoundary: string | null }) {
   const router = useRouter()
   const [state, setState] = useState<NotifyState>(initial)
   const [choice, setChoice] = useState<MuteChoice | null>(initialChoice)
@@ -20,7 +21,7 @@ export function NotificationsForm({ threadId, state: initial, choice: initialCho
     if (pending) return
     setPending(true)
     try {
-      const result = await call('messages.notify', notifyInput(threadId, pick))
+      const result = await send(updateThreadNotifications, { path: { threadId }, body: 'tier' in pick ? { tier: pick.tier } : { mute: pick.mute }, headers: { 'X-Page-Session': chatBoundary } })
       setState(stateOf(result.notifyTier))
       setChoice(choiceOf(result.muteChoice))
       setChoosing(stateOf(result.notifyTier) === 'mute')
