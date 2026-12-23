@@ -7,12 +7,13 @@ import { SessionDetails } from '@/components/session-details'
 import { ShareButton } from '@/components/share-button'
 import { Badge } from '@/components/ui/badge'
 import { formatDateTime } from '@/lib/time'
-import { bookingPath } from '@/server/modules/bookings/links'
-import { OPEN_STATUSES, type BookingStatus } from '@/server/modules/bookings/status'
-import { isPerLesson } from '@/server/modules/bookings/payment-scope'
-import { orNotFound, currentVisitor } from '@/server/auth/guards'
-import { runAs } from '@/server/commands/run'
-import { AppError } from '@/server/errors'
+import { bookingPath } from '@/web/links'
+import { OPEN_STATUSES } from '@/web/money'
+import { isPerLesson } from '@/web/money'
+import { orNotFound, currentVisitor } from '@/web/guards'
+import { ask } from '@/web/ask'
+import { getSession } from '@/api/sdk.gen'
+import { AppError } from '@/web/errors'
 import { BookPanel } from './book-panel'
 import { cameFromFind, FIND_ORIGIN } from '@/lib/find-r4'
 import { OFFERING_NOUNS, ERROR_REASONS, ME_TABS_COPY } from '@/lib/format'
@@ -20,7 +21,7 @@ import { OFFERING_NOUNS, ERROR_REASONS, ME_TABS_COPY } from '@/lib/format'
 async function load(id: string) {
   const actor = await currentVisitor()
   try {
-    return { actor, view: await orNotFound(runAs(actor)('sessions.view', { sessionId: id })), blocked: null as string | null }
+    return { actor, view: await orNotFound(ask(getSession, { path: { sessionId: id } })), blocked: null }
   } catch (error) {
     if (error instanceof AppError && error.code === 'forbidden') return { actor, view: null, blocked: error.message }
     throw error
@@ -53,7 +54,7 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
     )
   }
   const { session } = view
-  const openBookings = view.bookings.filter((b) => OPEN_STATUSES.includes(b.status as BookingStatus))
+  const openBookings = view.bookings.filter((b) => OPEN_STATUSES.some((s) => s === b.status))
   const hitting = session.kind === 'hitting'
   const full = session.seatsTaken >= session.capacity
   const family = hitting ? view.family.filter((p) => !openBookings.some((b) => b.playerId === p.id)) : view.family

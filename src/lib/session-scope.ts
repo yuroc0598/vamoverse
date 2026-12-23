@@ -1,4 +1,6 @@
-import type { Offering } from '@/server/modules/schedule/offerings'
+import type { moveOffering } from '@/api/sdk.gen'
+import type { Wish } from '@/lib/api'
+import type { GetOfferingResponse } from '@/api/types.gen'
 import { AppError } from '@/server/errors'
 
 // Series deny passthrough: a forbidden series.view renders its message as a
@@ -33,37 +35,39 @@ export interface ScopeMove {
 // dates": every series field rides along unchanged except the new start,
 // plus the session the future starts from.
 export function offeringMoveInputOf(
-  offering: Pick<Offering, 'id' | 'title' | 'description' | 'discipline' | 'audience' | 'ageMin' | 'ageMax' | 'capacity' | 'priceCents' | 'methods' | 'cardTiming' | 'acceptsCredits' | 'levelSystem' | 'levelMin' | 'levelMax' | 'levelTiers' | 'visibility' | 'courtId' | 'locationName' | 'locationNote' | 'startDate' | 'startTime' | 'durationMinutes' | 'slotsPerDay' | 'repeatWeekdays' | 'repeatEveryWeeks' | 'endDate'>,
+  offering: Pick<GetOfferingResponse, 'id' | 'title' | 'description' | 'discipline' | 'audience' | 'ageMin' | 'ageMax' | 'capacity' | 'priceCents' | 'methods' | 'cardTiming' | 'acceptsCredits' | 'levelSystem' | 'levelMin' | 'levelMax' | 'levelTiers' | 'visibility' | 'courtId' | 'locationName' | 'locationNote' | 'startDate' | 'startTime' | 'durationMinutes' | 'slotsPerDay' | 'repeatWeekdays' | 'repeatEveryWeeks' | 'endDate'>,
   move: ScopeMove & { fromSessionId: string },
-): Record<string, unknown> {
+): Wish<typeof moveOffering> {
   return {
-    offeringId: offering.id,
-    title: offering.title,
-    description: offering.description,
-    discipline: offering.discipline,
-    audience: offering.audience,
-    ageMin: offering.ageMin,
-    ageMax: offering.ageMax,
-    capacity: offering.capacity,
-    priceCents: offering.priceCents,
-    methods: offering.methods,
-    cardTiming: offering.cardTiming,
-    acceptsCredits: offering.acceptsCredits,
-    levelSystem: offering.levelSystem,
-    levelMin: offering.levelMin,
-    levelMax: offering.levelMax,
-    levelTiers: offering.levelTiers,
-    visibility: offering.visibility,
-    courtId: offering.courtId,
-    locationName: offering.locationName,
-    locationNote: offering.locationNote,
-    startDate: move.startDate,
-    startTime: move.startTime,
-    durationMinutes: move.durationMinutes,
-    slotsPerDay: offering.slotsPerDay,
-    repeatWeekdays: offering.repeatWeekdays,
-    repeatEveryWeeks: offering.repeatEveryWeeks,
-    endDate: offering.endDate,
-    fromSessionId: move.fromSessionId,
+    path: { offeringId: offering.id },
+    body: {
+      title: offering.title,
+      description: offering.description,
+      discipline: offering.discipline,
+      audience: offering.audience,
+      ageMin: offering.ageMin,
+      ageMax: offering.ageMax,
+      capacity: offering.capacity,
+      priceCents: offering.priceCents,
+      methods: offering.methods,
+      cardTiming: offering.cardTiming,
+      acceptsCredits: offering.acceptsCredits,
+      levelSystem: offering.levelSystem,
+      levelMin: offering.levelMin,
+      levelMax: offering.levelMax,
+      levelTiers: offering.levelTiers,
+      visibility: offering.visibility,
+      courtId: offering.courtId,
+      locationName: offering.locationName,
+      locationNote: offering.locationNote,
+      startDate: move.startDate,
+      startTime: move.startTime,
+      durationMinutes: move.durationMinutes,
+      slotsPerDay: offering.slotsPerDay,
+      repeatWeekdays: offering.repeatWeekdays,
+      repeatEveryWeeks: offering.repeatEveryWeeks,
+      endDate: offering.endDate,
+      fromSessionId: move.fromSessionId,
+    },
   }
 }

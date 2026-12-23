@@ -5,13 +5,14 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { CheckboxField } from '@/components/ui/field'
-import { call, useCommand } from '@/lib/client/api'
+import { send, useAction } from '@/lib/client/actions'
 import { BOOKING_COPY, FAMILY_LINK_COPY, LEVEL_GATE_COPY, PAY_COPY } from '@/lib/format'
 import { familyHref, useHere } from '@/lib/client/here'
 import type { PayMethod } from '@/lib/pay-methods'
-import type { PayOption } from '@/server/modules/payments/payhow'
+import type { PayOption } from '@/api/types.gen'
 import { PayOptionPicker, feeText } from '@/components/pay-option-picker'
 import { StickyActions } from '@/components/sticky-actions'
+import { createBooking, quoteOrder } from '@/api/sdk.gen'
 
 interface Props {
   sessionId: string
@@ -31,7 +32,7 @@ type Quote = { playersText: string; lines: { label: string; amountText: string }
 export function BookPanel({ sessionId, signedIn, family, picked, credits, full, payOptions, suggestedMethod, noun, perLesson }: Props) {
   const here = useHere()
   const router = useRouter()
-  const book = useCommand('bookings.create')
+  const book = useAction(createBooking)
   const open = family.filter((p) => !p.blocked)
   const start = [...new Set(picked.filter((id) => open.some((p) => p.id === id)))]
   const initial = perLesson && start.length > 1 ? [] : start
@@ -39,7 +40,6 @@ export function BookPanel({ sessionId, signedIn, family, picked, credits, full, 
   const [prepaidChoice, setPrepaidChoice] = useState<boolean | null>(null)
   const suggested = payOptions.find((o) => o.method === suggestedMethod)?.method ?? null
   const [method, setMethod] = useState<PayMethod | null>(payOptions.length === 1 ? payOptions[0].method : suggested)
-  const [requestId] = useState(() => crypto.randomUUID())
   const [quote, setQuote] = useState<Quote | null>(null)
   const several = playerIds.length > 1
   const selected = family.find((p) => p.id === playerIds[0])
@@ -53,7 +53,7 @@ export function BookPanel({ sessionId, signedIn, family, picked, credits, full, 
   useEffect(() => {
     if (!signedIn || !several || full) return
     let live = true
-    call('orders.quote', { sessionId, playerIds, method }).then((q) => { if (live) setQuote(q) }).catch(() => undefined)
+    send(quoteOrder, { body: { sessionId, playerIds, method } }).then((q) => { if (live) setQuote(q) }).catch(() => undefined)
     return () => { live = false }
   }, [signedIn, several, full, sessionId, playerIds, method])
 
@@ -69,7 +69,7 @@ export function BookPanel({ sessionId, signedIn, family, picked, credits, full, 
     if (busy || leavingRef.current || (useCredit && !creditPays)) return
     setLeaving(true)
     if (creditPays) setPrepaidChoice(true)
-    const result = await book.run({ sessionId, playerIds, useCredit: creditPays, ...(creditPays ? {} : { method }), requestId })
+    const result = await book.run({ body: { sessionId, playerIds, useCredit: creditPays, ...(creditPays ? {} : { method }) } })
     if (!result) {
       setLeaving(false)
       if (creditPays) router.refresh()

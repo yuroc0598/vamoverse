@@ -10,25 +10,25 @@ import { BackLink } from '@/components/back-to-me'
 import { hideMessageGroup } from '@/lib/event-message-origin'
 import { originBack } from '@/lib/return-origin'
 import { zonedParts } from '@/lib/time'
-import { orNotFound, requireProviderPage } from '@/server/auth/guards'
-import { runAs } from '@/server/commands/run'
-import { appUrl } from '@/server/config'
+import { orNotFound, requireProviderPage } from '@/web/guards'
+import { ask, everything } from '@/web/ask'
+import { appUrl } from '@/web/config'
 import { AddStudent, CancelSession, EditSession, MoveSession, Roster, SessionChangeCounts } from './session-manage'
 import { AllCameButton } from '@/components/all-came-button'
 import { studentOptions } from '@/lib/student-label'
+import { getCoachSession, getOffering, getRoster, searchClients } from '@/api/sdk.gen'
 
 export default async function ManageSessionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string }> }) {
   const { from } = await searchParams
   const back = originBack(from, { href: '/calendar', label: ME_TABS_COPY.calendar })
-  const actor = await requireProviderPage()
+  await requireProviderPage()
   const { id } = await params
-  const run = runAs(actor)
-  const session = await orNotFound(run('sessions.get', { sessionId: id }))
+  const session = await orNotFound(ask(getCoachSession, { path: { sessionId: id } }))
   if (id.startsWith('evd_')) redirect(`/events/${session.offeringId}/days/${id}`)
-  const [roster, clients] = await Promise.all([orNotFound(run('sessions.roster', { sessionId: id })), run('clients.list', {})])
+  const [{ items: roster }, clients] = await Promise.all([orNotFound(ask(getRoster, { path: { sessionId: id } })), everything(searchClients, { body: {} })])
   // Scope sheet needs to know the last date (there "this and future" == "this date only").
   const upcoming = !session.oneTime && session.actions.change
-    ? (await run('offerings.get', { offeringId: session.offeringId }).catch(() => null))?.upcoming ?? []
+    ? (await ask(getOffering, { path: { offeringId: session.offeringId } }).catch(() => null))?.upcoming ?? []
     : []
   const lastDate = session.oneTime || !upcoming.some((u) => new Date(u.startsAt).getTime() > new Date(session.startsAt).getTime() && u.status === 'scheduled')
   const local = zonedParts(new Date(session.startsAt), session.timezone)

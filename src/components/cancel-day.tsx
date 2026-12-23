@@ -4,21 +4,22 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
-import { useCommand } from '@/lib/client/api'
+import { useAction } from '@/lib/client/actions'
 import { useKeepInView } from '@/lib/client/keep-in-view'
 import { calendarHref } from '@/lib/calendar-view'
 import { COACH_LESSON_COPY, PAY_METHOD_LABELS } from '@/lib/format'
-import type { CommandOutput } from '@/server/commands/registry'
+import type { DayCancelPreview } from '@/api/types.gen'
+import { cancelDay, previewCancelDay } from '@/api/sdk.gen'
 
 export function CancelDay({ date, size = 'default', reason: sharedReason }: { date: string; size?: 'default' | 'sm'; reason?: string }) {
   const router = useRouter()
-  const preview = useCommand('day.cancelPreview')
-  const cancel = useCommand('day.cancel')
-  const [shown, setShown] = useState<CommandOutput<'day.cancelPreview'> | null>(null)
+  const preview = useAction(previewCancelDay)
+  const cancel = useAction(cancelDay)
+  const [shown, setShown] = useState<DayCancelPreview | null>(null)
   const [reason, setReason] = useState('')
   const panel = useKeepInView<HTMLDivElement>(Boolean(shown), 'end')
   if (!shown) {
-    return <Button variant="outline" size={size} disabled={preview.pending} onClick={async () => { const p = await preview.run({ date }); if (p) setShown(p) }}>{COACH_LESSON_COPY.cancelDay}</Button>
+    return <Button variant="outline" size={size} disabled={preview.pending} onClick={async () => { const p = await preview.run({ path: { date } }); if (p) setShown(p) }}>{COACH_LESSON_COPY.cancelDay}</Button>
   }
   return (
     <div ref={panel} className="w-full space-y-3 rounded-xl border bg-white p-4">
@@ -33,7 +34,7 @@ export function CancelDay({ date, size = 'default', reason: sharedReason }: { da
       {sharedReason === undefined && <TextField label={COACH_LESSON_COPY.reason} placeholder={COACH_LESSON_COPY.reasonPlaceholder} value={reason} onChange={(e) => setReason(e.target.value)} />}
       <div className="grid gap-2 sm:grid-cols-2">
         <Button variant="destructive" disabled={cancel.pending || shown.lessons + shown.campDays === 0} onClick={async () => {
-          const result = await cancel.run({ date, reason: (sharedReason ?? reason) || null })
+          const result = await cancel.run({ path: { date }, body: { reason: (sharedReason ?? reason) || null } })
           if (!result) return
           toast.success(result.message)
           setShown(null)

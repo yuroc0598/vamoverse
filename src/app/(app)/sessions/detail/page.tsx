@@ -6,11 +6,11 @@ import { cn } from '@/lib/utils'
 import { SESSIONS_COPY as C, PAY_COPY, formatMoney } from '@/lib/format'
 import { formatDateTime } from '@/lib/time'
 import { hubWhen } from '@/lib/sessions-hub'
-import { orNotFound, requireOnboarded } from '@/server/auth/guards'
-import { businessNow } from '@/server/business-clock'
-import { runAs } from '@/server/commands/run'
+import { orNotFound, requireOnboarded } from '@/web/guards'
+import { businessNow } from '@/web/config'
+import { ask, everything } from '@/web/ask'
+import { getBooking, getSession, listOfferedSessions } from '@/api/sdk.gen'
 import { notFound } from 'next/navigation'
-type OfferedRow = { id: string; title: string; kind: string; startsAt: Date; endsAt: Date; timezone: string; totalCents: number; counterpart: string | null; bookingAmountCents: number | null }
 
 type Params = { side?: string; session?: string; booking?: string; filter?: string }
 
@@ -26,8 +26,7 @@ function Fact({ label, value, strong = false }: { label: string; value: string; 
 }
 
 export default async function SessionDetailPage({ searchParams }: { searchParams: Promise<Params> }) {
-  const actor = await requireOnboarded()
-  const run = runAs(actor)
+  await requireOnboarded()
   const params = await searchParams
   const side = params.side === 'play' ? 'play' : 'offer'
   const filter = params.filter === 'offer' || params.filter === 'play' ? params.filter : 'all'
@@ -36,12 +35,12 @@ export default async function SessionDetailPage({ searchParams }: { searchParams
   if (side === 'offer') {
     const sessionId = params.session ?? ''
     const [view, offeredUp, offeredPast] = await Promise.all([
-      orNotFound(run('sessions.view', { sessionId })),
-      run('sessions.offered', { scope: 'upcoming' }).catch(() => []),
-      run('sessions.offered', { scope: 'past' }).catch(() => []),
+      orNotFound(ask(getSession, { path: { sessionId } })),
+      everything(listOfferedSessions, { query: { scope: 'upcoming' } }).catch(() => []),
+      everything(listOfferedSessions, { query: { scope: 'past' } }).catch(() => []),
     ])
-    const session = (view as { session: { startsAt: Date; endsAt: Date; timezone: string; locationName: string | null } }).session
-    const row = [...(offeredUp as OfferedRow[]), ...(offeredPast as OfferedRow[])].find((r) => r.id === sessionId)
+    const session = view.session
+    const row = [...offeredUp, ...offeredPast].find((r) => r.id === sessionId)
     if (!row) notFound()
     const current = new Date(row.endsAt).getTime() > businessNow().getTime()
     const day = formatDateTime(row.startsAt, row.timezone, { weekday: 'short', month: 'short', day: 'numeric', hour: undefined, minute: undefined })
@@ -62,10 +61,7 @@ export default async function SessionDetailPage({ searchParams }: { searchParams
     )
   }
 
-  const detail = await orNotFound(run('bookings.get', { bookingId: params.booking ?? '' })) as unknown as {
-    booking: { priceCents: number; paymentStatus: string; payMethod: string | null }; session: { providerName: string; startsAt: Date; endsAt: Date; timezone: string; locationName: string | null }
-    paymentReview?: { status: 'pending' | 'resolved'; transferred?: boolean } | null
-  }
+  const detail = await orNotFound(ask(getBooking, { path: { bookingId: params.booking ?? '' } }))
   const playCurrent = new Date(detail.session.endsAt).getTime() > businessNow().getTime()
   const reviewHeld = detail.paymentReview?.status === 'pending'
   const moved = detail.paymentReview?.transferred === true || detail.booking.paymentStatus === 'paid_external'
