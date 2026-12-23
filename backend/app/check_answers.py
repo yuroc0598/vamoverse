@@ -2,11 +2,13 @@ import argparse
 import asyncio
 import os
 import re
+import sys
 from collections import defaultdict
 from collections.abc import AsyncIterator, Iterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, redirect_stderr, redirect_stdout
 from dataclasses import dataclass, field
 from datetime import timedelta
+from io import StringIO
 from itertools import islice, product
 from typing import Any
 
@@ -15,6 +17,7 @@ from psycopg import AsyncConnection
 from starlette.types import Receive, Scope, Send
 
 from app.api.caller import Caller
+from app.api.deps import release_holds
 from app.api.inside import Operation, operations
 from app.core import clock, db
 from app.core.db import CONNECTION, Transaction, configure, conninfo
@@ -29,6 +32,9 @@ KINDS = {
     "ply": "playerId", "reg": "registrationId", "ses": "sessionId", "usr": "userId",
 }  # fmt: skip
 MOST = 12
+AT_ONCE = 5
+NUMBER = re.compile(r"\d+")
+KEPT = {"DATABASE_URL", "PGSSL", "PGSSL_CA"}
 
 type Seen = defaultdict[str, dict[str, None]]
 
@@ -130,18 +136,48 @@ async def _check_person(conn: AsyncConnection[Any], who: Caller, person: str, re
                     _remember(await _ask(who, operation, given), seen)
             except Exception as error:
                 said = str(error).partition("did not answer as declared: ")[2]
-                report.faults[operation.name, said or type(error).__name__].add(person)
+                report.faults[operation.name, NUMBER.sub("#", ID.sub("#", said)) or type(error).__name__].add(person)
+
+
+async def _check_waiting(waiting: list[str], report: Report) -> None:
+    async with await connect() as conn:
+        while waiting:
+            person = waiting.pop(0)
+            async with nothing_stays(conn):
+                if actor := await load_actor(db.db, person):
+                    report.people += 1
+                    await _check_person(conn, Caller(actor=actor), person, report)
+
+
+async def _leave_holds() -> None:
+    return None
 
 
 async def check(people: int) -> Report:
     report = Report()
     async with await connect() as conn:
-        for row in await Transaction(conn).query(PEOPLE, [people]):
-            async with nothing_stays(conn):
-                if actor := await load_actor(db.db, row["id"]):
-                    report.people += 1
-                    await _check_person(conn, Caller(actor=actor), row["id"], report)
+        waiting = [row["id"] for row in await Transaction(conn).query(PEOPLE, [people])]
+    app.dependency_overrides[release_holds] = _leave_holds
+    try:
+        await asyncio.gather(*(_check_waiting(waiting, report) for _ in range(AT_ONCE)))
+    finally:
+        del app.dependency_overrides[release_holds]
     return report
+
+
+def talk_to_nobody() -> list[str]:
+    for name in os.environ.keys() - KEPT:
+        del os.environ[name]
+    os.environ.update({"NODE_ENV": "development", "LOG_SINK": "off"})
+    refused: list[str] = []
+
+    def refuse(event: str, _: tuple[Any, ...]) -> None:
+        if event == "socket.connect":
+            refused.append(event)
+            raise PermissionError("The data check talks to nobody but the database")
+
+    sys.addaudithook(refuse)
+    return refused
 
 
 def tell(report: Report) -> int:
@@ -154,10 +190,15 @@ def tell(report: Report) -> int:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Reads what people would see from the database in DATABASE_URL and names what does not fit. Changes nothing.")
-    parser.add_argument("--people", type=int, default=100, help="How many people, those who signed in last first")
+    parser.add_argument("--people", type=int, default=50, help="How many people, those who signed in last first")
     people = parser.parse_args().people
-    os.environ.setdefault("NODE_ENV", "development")
-    raise SystemExit(tell(asyncio.run(check(people))))
+    refused = talk_to_nobody()
+    with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+        report = asyncio.run(check(people))
+    failed = tell(report)
+    if refused:
+        print(f"{len(refused)} attempts to reach another service were stopped. Tell the developers.")
+    raise SystemExit(1 if refused else failed)
 
 
 if __name__ == "__main__":

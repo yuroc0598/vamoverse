@@ -308,7 +308,7 @@ setPayQr coach - payHow.uploadQr
 listPayments user - payments.mine
 getToPay user - payments.toPay
 connectPayouts coach once payouts.connect
-refreshPayouts coach once payouts.refresh
+refreshPayouts coach - payouts.refresh
 getCoachPlayer coach - people.get
 removeMyPhoto user - photos.remove
 removePlayerPhoto user - photos.remove

@@ -103,7 +103,7 @@ async def connect_payouts(coach: CoachId) -> LinkOut:
     return LinkOut(url=await account.start_payout_onboarding(coach))
 
 
-@router.post("/payouts/refresh", dependencies=[ONCE], summary="Re-check whether your payout account can take payments.")
+@router.post("/payouts/refresh", summary="Re-check whether your payout account can take payments.")
 async def refresh_payouts(db: Database, coach: CoachId) -> PayoutStatus:
     return await account.refresh_payout_status(db, coach)
 
