@@ -4,10 +4,11 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { CheckboxField, MoneyField, SelectField, TextAreaField, TextField } from '@/components/ui/field'
-import { useCommand } from '@/lib/client/api'
+import { useAction } from '@/lib/client/actions'
 import { DIVISION_FORMAT_LABELS, DIVISION_GENDER_LABELS } from '@/lib/events-format'
+import { createEvent, previewEventUpdate, updateEvent } from '@/api/sdk.gen'
+import type { NewEvent, NewEventDefaults } from '@/api/types.gen'
 import type { PayMethod } from '@/lib/pay-methods'
-import type { PayHow } from '@/server/modules/payments/payhow'
 import { PayMethodsField } from '@/components/pay-methods-field'
 import { StickyActions } from '@/components/sticky-actions'
 import { TIERS, TIER_LABELS, WEEKDAY_LABELS, type Tier } from '@/lib/format'
@@ -15,11 +16,6 @@ import { addDays, weekdayOf } from '@/lib/time'
 import { optionDates } from '@/lib/event-option-dates'
 import { ask } from '@/lib/client/ask'
 
-interface Choice { value: string; allowed: boolean; message: string | null }
-export interface EventFormDefaults {
-  audiences: Choice[]; methodChoices: PayHow['methodChoices']; courts: { id: string; name: string }[]; defaultCourtId?: string | null; lastWaiverBody: string | null; timezone: string
-  timezoneText?: string; camp?: { startDate: string; endDate: string }
-}
 interface DivisionDraft { format: 'singles' | 'doubles'; gender: keyof typeof DIVISION_GENDER_LABELS; ageMin: string; ageMax: string; levelSystem: string; levelMin: string; levelMax: string }
 interface OptionDraft { id?: string; label: string; priceCents: number | null; earlyPriceCents: number | null; earlyUntil: string; from: string; to: string; loaded?: { from: string; to: string }; capacity: string; division: DivisionDraft | null }
 interface DivisionInitial {
@@ -38,13 +34,13 @@ const num = (v: string) => (v.trim() === '' ? null : Number(v))
 const newDivision = (): DivisionDraft => ({ format: 'singles', gender: 'open', ageMin: '', ageMax: '', levelSystem: '', levelMin: '', levelMax: '' })
 const str = (v: number | null | undefined) => (v === null || v === undefined ? '' : String(v))
 
-export function EventForm({ defaults, initial, today, kind: newKind = 'camp', startOn }: { defaults: EventFormDefaults; initial?: EventFormInitial; today: string; kind?: 'camp' | 'match'; startOn?: string }) {
+export function EventForm({ defaults, initial, today, kind: newKind = 'camp', startOn }: { defaults: NewEventDefaults; initial?: EventFormInitial; today: string; kind?: 'camp' | 'match'; startOn?: string }) {
   const kind = initial?.kind ?? newKind
   const isMatch = kind === 'match'
   const router = useRouter()
-  const create = useCommand('events.create', { success: 'Draft saved' })
-  const update = useCommand('events.update', { success: 'Saved' })
-  const preview = useCommand('events.updatePreview')
+  const create = useAction(createEvent, { success: 'Draft saved' })
+  const update = useAction(updateEvent, { success: 'Saved' })
+  const preview = useAction(previewEventUpdate)
   const pending = create.pending || update.pending || preview.pending
   const [f, setF] = useState({
     title: initial?.title ?? '', description: initial?.description ?? '', audience: initial?.audience ?? 'adults',
@@ -83,31 +79,31 @@ export function EventForm({ defaults, initial, today, kind: newKind = 'camp', st
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     const payload = {
-      title: f.title, description: f.description || null, audience: f.audience as 'adults', courtId: f.courtId || null,
+      title: f.title, description: f.description || null, audience: f.audience as NewEvent['audience'], courtId: f.courtId || null,
       locationName: f.courtId ? null : f.locationName || null, locationNote: f.locationNote || null, methods: f.free ? [] : f.methods,
       capacity: Number(f.capacity), ageMin: num(f.ageMin), ageMax: num(f.ageMax),
-      level: f.levelSystem || f.levelTiers.length ? { system: (f.levelSystem || null) as 'ntrp' | null, min: f.levelSystem ? num(f.levelMin) : null, max: f.levelSystem ? num(f.levelMax) : null, tiers: f.levelTiers.length ? f.levelTiers : null } : null,
+      level: f.levelSystem || f.levelTiers.length ? { system: (f.levelSystem || null) as NonNullable<NewEvent['level']>['system'], min: f.levelSystem ? num(f.levelMin) : null, max: f.levelSystem ? num(f.levelMax) : null, tiers: f.levelTiers.length ? f.levelTiers : null } : null,
       signupDeadline: f.deadline ? new Date(f.deadline).toISOString() : null,
       refund: { fullRefundDaysBefore: Number(f.fullRefundDaysBefore), lateRefundPct: Number(f.lateRefundPct) }, listed: f.listed,
       options: options.map((o) => ({
-        id: o.id, label: o.label, priceCents: free ? 0 : o.priceCents ?? 0, earlyPriceCents: free ? null : o.earlyPriceCents,
+        ...(o.id ? { id: o.id } : {}),
+        label: o.label, priceCents: free ? 0 : o.priceCents ?? 0, earlyPriceCents: free ? null : o.earlyPriceCents,
         earlyUntil: !free && o.earlyPriceCents ? o.earlyUntil || null : null,
         dates: optionDates(o, days),
         capacity: num(o.capacity),
         division: o.division ? {
           format: o.division.format, gender: o.division.gender, ageMin: num(o.division.ageMin), ageMax: num(o.division.ageMax),
-          level: o.division.levelSystem ? { system: o.division.levelSystem as 'utr', min: num(o.division.levelMin), max: num(o.division.levelMax) } : null,
+          level: o.division.levelSystem ? { system: o.division.levelSystem as NonNullable<NonNullable<NewEvent['level']>>['system'], min: num(o.division.levelMin), max: num(o.division.levelMax) } : null,
         } : null,
       })),
     }
     if (initial) {
-      const input = { eventId: initial.eventId, ...payload }
-      const moving = await preview.run(input)
+      const moving = await preview.run({ path: { eventId: initial.eventId }, body: payload })
       if (!moving) return
       if (moving.text && !await ask(moving.text)) return
-      if (await update.run(input)) router.push(`/events/${initial.eventId}`)
+      if (await update.run({ path: { eventId: initial.eventId }, body: payload })) router.push(`/events/${initial.eventId}`)
     } else {
-      const created = await create.run({ kind, ...payload, schedule: { startDate: f.startDate, endDate: f.endDate, weekdays: f.weekdays, startTime: f.startTime, endTime: f.endTime }, waiverBody: f.waiverBody || null })
+      const created = await create.run({ body: { kind, ...payload, schedule: { startDate: f.startDate, endDate: f.endDate, weekdays: f.weekdays, startTime: f.startTime, endTime: f.endTime }, waiverBody: f.waiverBody || null } })
       if (created) router.push(`/events/${created.event.id}`)
     }
   }

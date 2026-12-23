@@ -3,19 +3,20 @@ import Link from 'next/link'
 import { DIVISION_FORMAT_LABELS, DIVISION_GENDER_LABELS, EVENT_KIND_LABELS, EVENT_OPTION_NOUNS, ageRangeLabel, eventDateRange } from '@/lib/events-format'
 import { EVENT_COPY, PAY_METHOD_LABELS, levelLimitLabel } from '@/lib/format'
 import { formatSessionRange } from '@/lib/time'
-import { currentVisitor, orNotFound } from '@/server/auth/guards'
-import { runAs } from '@/server/commands/run'
+import { orNotFound } from '@/web/guards'
+import { ask } from '@/web/ask'
+import { getEvent } from '@/api/sdk.gen'
 import { SignupForm } from './signup-form'
 import { ShareButton } from '@/components/share-button'
 import { buttonVariants } from '@/components/ui/button'
-import { appUrl } from '@/server/config'
+import { appUrl } from '@/web/config'
 
 async function load(id: string, partner: string | null) {
-  return orNotFound(runAs(await currentVisitor())('events.view', { eventId: id, partner }))
+  return orNotFound(ask(getEvent, { path: { eventId: id }, query: { partner } }))
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  const page = await orNotFound(runAs(null)('events.view', { eventId: (await params).id })).catch(() => null)
+  const page = await orNotFound(ask(getEvent, { path: { eventId: (await params).id }, query: {} })).catch(() => null)
   return page ? { title: `${page.event.title} · Vamoverse`, description: page.event.description ?? undefined } : {}
 }
 

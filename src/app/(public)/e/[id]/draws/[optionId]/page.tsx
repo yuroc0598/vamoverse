@@ -3,23 +3,24 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { DRAW_COPY, DRAW_FORMAT_LABELS, MATCH_STATUS_LABELS } from '@/lib/events-format'
 import { formatDateTime } from '@/lib/time'
-import { currentVisitor, orNotFound } from '@/server/auth/guards'
-import { runAs } from '@/server/commands/run'
-import type { DrawEntry, MatchView } from '@/server/modules/events/draws'
+import { currentVisitor, orNotFound } from '@/web/guards'
+import { ask } from '@/web/ask'
+import { getDraw, getEvent, getHostedEvent } from '@/api/sdk.gen'
+import type { DrawEntry, DrawMatch } from '@/api/types.gen'
 import { DrawControls, MatchControls } from './draw-controls'
 
 export const metadata: Metadata = { title: 'Draw · Vamoverse' }
 
 const names = (e: DrawEntry | null) => (e ? e.names.join(' / ') : 'To be decided')
+type MatchView = DrawMatch
 
 export default async function DrawPage({ params }: { params: Promise<{ id: string; optionId: string }> }) {
   const { id, optionId } = await params
   const visitor = await currentVisitor()
-  const run = runAs(visitor)
-  const page = await orNotFound(run('events.view', { eventId: id }))
-  const draw = await run('draws.view', { eventId: id, optionId }).catch(() => null)
+  const page = await orNotFound(ask(getEvent, { path: { eventId: id }, query: {} }))
+  const draw = await ask(getDraw, { path: { eventId: id, optionId } }).catch(() => null)
   if (!draw) {
-    const host = visitor ? await run('events.get', { eventId: id }).catch(() => null) : null
+    const host = visitor ? await ask(getHostedEvent, { path: { eventId: id } }).catch(() => null) : null
     const option = host?.options.find((o) => o.id === optionId && o.division)
     if (!host?.permissions.canRunDraw || !option) notFound()
     return (

@@ -13,18 +13,18 @@ import { BackLink } from '@/components/back-to-me'
 import { lessonsBack, validLessonsOrigin } from '@/lib/lesson-filters'
 import { knownOriginBack } from '@/lib/return-origin'
 import { formatSessionRange } from '@/lib/time'
-import { orNotFound, requireOnboarded } from '@/server/auth/guards'
-import { runAs } from '@/server/commands/run'
+import { orNotFound, requireOnboarded } from '@/web/guards'
+import { ask, everything } from '@/web/ask'
+import { getHostedEvent, listEventRegistrations } from '@/api/sdk.gen'
 import { CancelControls, Signups } from './signups'
 import { DeleteEventButton, PublishButton, WaiverEditor } from '../event-actions'
 
 export default async function ManageEventPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string }> }) {
   const [{ id }, { from }] = await Promise.all([params, searchParams])
   const back = validLessonsOrigin(from) ? lessonsBack(from) : knownOriginBack(from) ?? lessonsBack(undefined)
-  const actor = await requireOnboarded()
-  const run = runAs(actor)
-  const d = await orNotFound(run('events.get', { eventId: id }))
-  const signups = d.permissions.canViewSignups ? await run('events.registrations', { eventId: id }) : []
+  await requireOnboarded()
+  const d = await orNotFound(ask(getHostedEvent, { path: { eventId: id } }))
+  const signups = d.permissions.canViewSignups ? await everything(listEventRegistrations, { path: { eventId: id }, query: {} }) : []
   const now = new Date()
   const upcomingDays = d.days.filter((day) => day.status === 'scheduled' && new Date(day.startsAt) > now)
   const { event: e, permissions: can } = d

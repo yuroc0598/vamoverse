@@ -4,23 +4,14 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
-import { call } from '@/lib/client/api'
+import { send, useAction } from '@/lib/client/actions'
+import { allowHost, denyHost, inviteHost, removeHost as removeHostOp, searchPeople } from '@/api/sdk.gen'
+import type { EventHostView, SearchedPerson } from '@/api/types.gen'
 import { HOST_STATUS_LABELS, HOSTS_COPY, hostStatusOf } from '@/lib/events-format'
 
-export interface CoHostRow {
-  hostId: string
-  userId: string | null
-  name: string
-  slug: string | null
-  role: string
-  status: string
-}
+export type CoHostRow = EventHostView
 
-interface PlayerResult {
-  userId: string
-  name: string
-  username: string
-}
+type PlayerResult = Pick<SearchedPerson, 'userId' | 'name' | 'username'>
 
 const isEmail = (text: string): boolean => text.includes('@') && !text.startsWith('@')
 
@@ -45,7 +36,7 @@ export function CoHostSearch({ eventId }: { eventId: string }) {
     setBusy(true)
     setNotice(null)
     try {
-      const out = await call('players.search', { query: text, adultOnly: true }) as unknown as { results: PlayerResult[]; phone: string | null }
+      const out = await send(searchPeople, { body: { query: text, adultOnly: true } })
       setResults(out.results ?? [])
       setPhone(out.phone ?? null)
     } catch (error) {
@@ -58,7 +49,7 @@ export function CoHostSearch({ eventId }: { eventId: string }) {
   const invite = async (input: { userId?: string; phone?: string }) => {
     setNotice(null)
     try {
-      await call('events.inviteHost', { eventId, ...input })
+      await send(inviteHost, { path: { eventId }, body: input })
       setNotice(HOSTS_COPY.inviteSent)
       setResults(null)
       setQuery('')
@@ -97,22 +88,13 @@ export function CoHostSearch({ eventId }: { eventId: string }) {
 
 function PendingActions({ eventId, hostId }: { eventId: string; hostId: string }) {
   const router = useRouter()
-  const [busy, setBusy] = useState(false)
-  // events.allowHost / events.denyHost land with Dev's server half; call stays untyped until then.
-  const decide = async (command: 'events.allowHost' | 'events.denyHost') => {
-    setBusy(true)
-    try {
-      await call(command as 'events.removeHost', { eventId, hostId } as never)
-      router.refresh()
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Something went wrong. Try again.')
-      setBusy(false)
-    }
-  }
+  const allow = useAction(allowHost)
+  const deny = useAction(denyHost)
+  const busy = allow.pending || deny.pending
   return (
     <span className="flex gap-2">
-      <Button size="sm" disabled={busy} onClick={() => void decide('events.allowHost')}>{HOSTS_COPY.allow}</Button>
-      <Button size="sm" variant="ghost" disabled={busy} onClick={() => void decide('events.denyHost')}>{HOSTS_COPY.deny}</Button>
+      <Button size="sm" disabled={busy} onClick={async () => { if (await allow.run({ path: { eventId, hostId } })) router.refresh() }}>{HOSTS_COPY.allow}</Button>
+      <Button size="sm" variant="ghost" disabled={busy} onClick={async () => { if (await deny.run({ path: { eventId, hostId } })) router.refresh() }}>{HOSTS_COPY.deny}</Button>
     </span>
   )
 }
@@ -123,7 +105,7 @@ export function CoHostList({ eventId, hosts, canManage }: { eventId: string; hos
   const removeHost = async (hostId: string) => {
     setRemoving(true)
     try {
-      await call('events.removeHost', { eventId, hostId })
+      await send(removeHostOp, { path: { eventId, hostId } })
       router.refresh()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Something went wrong. Try again.')
