@@ -3,8 +3,9 @@ import { ChevronLeft } from 'lucide-react'
 import { EmeraldPage } from '@/components/emerald/page'
 import { EP, epButton } from '@/components/emerald/styles'
 import { ME_COPY, ME_LISTS_COPY, ME_WHEN_WHERE_COPY } from '@/lib/format'
-import type { ProviderActor } from '@/server/commands/define'
-import { runAs } from '@/server/commands/run'
+import { ask } from '@/web/ask'
+import { getCoachSettings, listOfferings } from '@/api/sdk.gen'
+import type { OfferingsAll } from '@/api/types.gen'
 import { wrapLine } from '@/lib/detail-lines'
 import { CurrentLessons, LessonTypeChips, PastLessons } from '@/components/lesson-filter-lists'
 import { cn } from '@/lib/utils'
@@ -13,9 +14,8 @@ import { withFrom } from '@/lib/back'
 import { lessonsHref, parseTypeFilter, parseYearFilter, pastYears } from '@/lib/lesson-filters'
 import { hubToolHref, type HubOrigin } from '@/lib/hub-return'
 import { PriceSheetRow } from './price-sheet-row'
-import type { CommandOutput } from '@/server/commands/registry'
 
-type Item = CommandOutput<'offerings.all'>['current'][number]
+type Item = OfferingsAll['current'][number]
 
 const SHEET_KINDS = new Set(['private', 'semi_private', 'hitting'])
 
@@ -27,9 +27,8 @@ function Row({ item, cancelWindowHours, origin }: { item: Item; cancelWindowHour
   return <EpListRow href={origin ? withFrom(href, origin) : href} title={title} lines={lines} bold />
 }
 
-export async function OfferingsListPage({ actor, kind, params }: { actor: ProviderActor; kind: 'lessons' | 'hitting'; params?: { type?: unknown; year?: unknown } }) {
-  const run = runAs(actor)
-  const [{ current, past }, settings] = await Promise.all([run('offerings.all', { kind }), run('provider.settings', {})])
+export async function OfferingsListPage({ kind, params }: { kind: 'lessons' | 'hitting'; params?: { type?: unknown; year?: unknown } }) {
+  const [{ current, past }, settings] = await Promise.all([ask(listOfferings, { query: { kind } }), ask(getCoachSettings)])
   const hitting = kind === 'hitting'
   const type = parseTypeFilter(params?.type)
   const year = parseYearFilter(params?.year, pastYears(past))

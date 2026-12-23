@@ -2,20 +2,21 @@ import { OfferingForm } from '@/components/offering-form'
 import { PageHeader, Section } from '@/components/page'
 import { SessionRow } from '@/components/session-row'
 import { todayIn } from '@/lib/time'
-import { orNotFound, requireProviderPage } from '@/server/auth/guards'
-import { runAs } from '@/server/commands/run'
+import { orNotFound, requireProviderPage } from '@/web/guards'
+import { ask } from '@/web/ask'
+import { getCoachSettings, getOffering, listCourts } from '@/api/sdk.gen'
 import { AddDateBackButton, ArchiveOfferingButton, RemoveEmptyDatesButton } from './archive-button'
 import { ME_COPY, OFFERING_NOUNS } from '@/lib/format'
 import { BackLink } from '@/components/back-to-me'
 import { lessonsBack } from '@/lib/lesson-filters'
 
 export default async function OfferingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string }> }) {
-  const actor = await requireProviderPage()
+  await requireProviderPage()
   const [{ id }, { from }] = await Promise.all([params, searchParams])
   const back = lessonsBack(from)
-  const run = runAs(actor)
-  const offering = await orNotFound(run('offerings.get', { offeringId: id }))
-  const [settings, courts] = await Promise.all([run('provider.settings', {}), run('courts.list', {})])
+  const offering = await orNotFound(ask(getOffering, { path: { offeringId: id } }))
+  const [settings, courtList] = await Promise.all([ask(getCoachSettings), ask(listCourts)])
+  const courts = courtList.items
   const upcoming = offering.upcoming
   const noun = OFFERING_NOUNS[offering.kind]
   const oneTime = !offering.repeatWeekdays && offering.slotsPerDay === 1

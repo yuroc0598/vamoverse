@@ -3,19 +3,20 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
-import { useCommand } from '@/lib/client/api'
-import type { Court } from '@/server/modules/providers/courts'
+import { useAction } from '@/lib/client/actions'
+import { changeCourt } from '@/api/sdk.gen'
+import type { Court } from '@/api/types.gen'
 
 export function RenameCourtForm({ court }: { court: Court }) {
   const router = useRouter()
-  const save = useCommand('courts.save', { success: 'Court renamed.' })
+  const save = useAction(changeCourt, { success: 'Court renamed.' })
   const [name, setName] = useState(court.name)
   return (
     <form className="space-y-4" onSubmit={async (e) => {
       e.preventDefault()
       const trimmed = name.trim()
       if (!trimmed) return
-      if (await save.run({ id: court.id, name: trimmed, address: court.address, notes: court.notes, bookingUrl: court.bookingUrl, bookingNote: court.bookingNote })) {
+      if (await save.run({ path: { courtId: court.id }, body: { name: trimmed } })) {
         router.push('/settings/coaching/courts')
         router.refresh()
       }

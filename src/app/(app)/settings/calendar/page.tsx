@@ -1,12 +1,13 @@
 import { Section } from '@/components/page'
 import { CALENDAR_COPY } from '@/lib/format'
-import { requireOnboarded } from '@/server/auth/guards'
-import { runAs } from '@/server/commands/run'
+import { requireOnboarded } from '@/web/guards'
+import { ask } from '@/web/ask'
+import { createCalendarFeed } from '@/api/sdk.gen'
 import { CalendarLinks } from './calendar-links'
 
 export default async function CalendarSettingsPage() {
-  const actor = await requireOnboarded()
-  const feed = await runAs(actor)('calendar.feed', {})
+  await requireOnboarded()
+  const feed = await ask(createCalendarFeed)
   return (
     <Section title={CALENDAR_COPY.title} description={CALENDAR_COPY.why}>
       <CalendarLinks feed={feed} />

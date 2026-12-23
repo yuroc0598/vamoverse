@@ -9,7 +9,8 @@ import { EP } from '@/components/emerald/styles'
 import { Sheet } from '@/components/sheet'
 import { MoneyField, SelectField } from '@/components/ui/field'
 import { withFrom } from '@/lib/back'
-import { call, callConfirmingOverlap } from '@/lib/client/api'
+import { send, sendWithQuestions } from '@/lib/client/actions'
+import { getOffering, updateCoachSettings, updateOffering } from '@/api/sdk.gen'
 import { CANCEL_WINDOW_OPTIONS } from '@/lib/cancel-options'
 import type { DetailLine } from '@/lib/detail-lines'
 import { PRICE_SHEET_COPY as C } from '@/lib/format'
@@ -31,7 +32,7 @@ export function PriceSheetRow({ offeringId, title, lines, cancelWindowHours, ori
     setHours(cancelWindowHours)
     setOpen(true)
     try {
-      const o = await call('offerings.get', { offeringId })
+      const o = await send(getOffering, { path: { offeringId } })
       setLoaded({ priceCents: o.priceCents, durationMinutes: o.durationMinutes })
       setPriceCents(o.priceCents)
     } catch (error) {
@@ -46,9 +47,9 @@ export function PriceSheetRow({ offeringId, title, lines, cancelWindowHours, ori
     setPending(true)
     try {
       if (priceCents !== null && priceCents !== loaded.priceCents) {
-        if (!(await callConfirmingOverlap('offerings.update', { offeringId, priceCents }))) return
+        if (!(await sendWithQuestions(updateOffering, { path: { offeringId }, body: { priceCents } }))) return
       }
-      if (hours !== cancelWindowHours) await call('provider.update', { cancelWindowHours: hours })
+      if (hours !== cancelWindowHours) await send(updateCoachSettings, { body: { cancelWindowHours: hours } })
       setOpen(false)
       toast.success(C.saved)
       router.refresh()
