@@ -5,12 +5,13 @@ import { EmeraldPage } from '@/components/emerald/page'
 import Link from 'next/link'
 import { EP } from '@/components/emerald/styles'
 import { cn } from '@/lib/utils'
-import { requireOnboarded } from '@/server/auth/guards'
-import { runAs } from '@/server/commands/run'
-import { resolveAuth } from '@/server/auth/session'
-import { chatBoundaryOf } from '@/server/auth/chat-boundary'
-import { appUrl } from '@/server/config'
-import { qrSvg } from '@/server/qr-svg'
+import { requireOnboarded } from '@/web/guards'
+import { ask } from '@/web/ask'
+import { getAccount, getMePage } from '@/api/sdk.gen'
+import { resolveAuth } from '@/web/session'
+import { chatBoundaryOf } from '@/web/boundaries'
+import { appUrl } from '@/web/config'
+import { qrSvg } from '@/web/qr'
 import { MeProfile } from './me-profile'
 
 const COACHING_ICONS: Record<string, React.ComponentType<{ className?: string }>> = { sessions: CalendarDays, students: Users }
@@ -18,8 +19,7 @@ const MAIN_ROWS = ['students', 'sessions']
 
 export default async function MePage() {
   const actor = await requireOnboarded()
-  const run = runAs(actor)
-  const [{ groups }, account] = await Promise.all([run('me.get', {}), run('account.get', {})])
+  const [{ groups }, account] = await Promise.all([ask(getMePage), ask(getAccount)])
   const rowsOf = (key: string) => meGroupRows(key, groups.find((g) => g.key === key)?.rows ?? [])
   const you = rowsOf('you')
   const profile = you.find((r) => r.key === 'profile')

@@ -1,8 +1,8 @@
 import { FindScreen } from '@/components/find/find-screen'
 import { FIND_R4_COPY } from '@/lib/find-r4'
-import { findBoundaryOf, GUEST_FIND_BOUNDARY } from '@/server/auth/find-boundary'
-import { currentVisitor } from '@/server/auth/guards'
-import { resolveAuth } from '@/server/auth/session'
+import { findBoundaryOf, GUEST_FIND_BOUNDARY } from '@/web/boundaries'
+import { currentVisitor } from '@/web/guards'
+import { resolveAuth } from '@/web/session'
 
 export const metadata = { title: `${FIND_R4_COPY.title} · Vamoverse` }
 export const dynamic = 'force-dynamic'

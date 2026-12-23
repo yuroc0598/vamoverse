@@ -4,16 +4,20 @@ import { ShareButton } from '@/components/share-button'
 import { StartThreadButton } from '@/components/start-thread-button'
 import { notPaidAmount } from '@/lib/format'
 import { formatDateTime } from '@/lib/time'
-import { requireProviderPage } from '@/server/auth/guards'
-import { runAs } from '@/server/commands/run'
-import { appUrl } from '@/server/config'
+import { requireProviderPage } from '@/web/guards'
+import { ask, everything } from '@/web/ask'
+import { getCoachSettings, listClientInvites, listClients, searchClients } from '@/api/sdk.gen'
+import { appUrl } from '@/web/config'
 import { ClientNotes, ImportContacts, InviteRow } from './crew-forms'
 
 export default async function CrewPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const actor = await requireProviderPage()
+  await requireProviderPage()
   const q = (await searchParams).q
-  const run = runAs(actor)
-  const [clients, invites, settings] = await Promise.all([run('clients.list', { search: q }), run('clients.invites', {}), run('provider.settings', {})])
+  const [clients, invites, settings] = await Promise.all([
+    q ? everything(searchClients, { body: { search: q } }) : everything(listClients, {}),
+    ask(listClientInvites).then((answer) => answer.items),
+    ask(getCoachSettings),
+  ])
   const joinUrl = `${appUrl()}/p/${settings.slug}`
   return (
     <div className="mx-auto max-w-3xl space-y-6">

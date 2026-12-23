@@ -3,7 +3,9 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/sheet'
-import { call, CommandError } from '@/lib/client/api'
+import { ApiError } from '@/lib/api'
+import { send } from '@/lib/client/actions'
+import { textInvites } from '@/api/sdk.gen'
 import { INVITE_PAGE_COPY as C } from '@/lib/format'
 
 // Build 83 E-web (mirror E-iOS TextInviteSheet): one phone number in, your
@@ -14,19 +16,19 @@ export function TextInviteShare({ trigger }: { trigger?: (open: () => void) => R
   const [error, setError] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
   const digits = phone.replace(/\D/g, '').length
-  async function send(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault()
     if (!phone.trim() || sending) return
     setSending(true)
     setError(null)
     try {
-      const result = await call('invites.text', { people: [{ phone: phone.trim() }] })
+      const result = await send(textInvites, { body: { people: [{ phone: phone.trim() }] } })
       toast.success(result.message)
       setPhone('')
       setOpen(false)
     } catch (err) {
       setError(err instanceof Error ? err.message.replace(/^[\w.]+: /, '') : 'Something went wrong.')
-      if (!(err instanceof CommandError)) toast.error('Something went wrong.')
+      if (!(err instanceof ApiError)) toast.error('Something went wrong.')
     } finally {
       setSending(false)
     }
@@ -37,7 +39,7 @@ export function TextInviteShare({ trigger }: { trigger?: (open: () => void) => R
         <Button type="button" className="w-full" data-log="share.textInvite" onClick={() => setOpen(true)}>{C.textInvite}</Button>
       )}
       <Sheet title={C.textInvite} open={open} onClose={() => setOpen(false)}>
-        <form onSubmit={send} className="space-y-3" noValidate>
+        <form onSubmit={submit} className="space-y-3" noValidate>
           <div className="space-y-1">
             <label className="text-sm font-medium" htmlFor="share-invite-phone">{C.phone}</label>
             <input id="share-invite-phone" value={phone} placeholder={C.phone} type="tel" inputMode="tel" autoComplete="tel" aria-invalid={Boolean(error)}

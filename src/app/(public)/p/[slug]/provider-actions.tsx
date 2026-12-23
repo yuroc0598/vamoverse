@@ -2,26 +2,27 @@
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
-import { useCommand } from '@/lib/client/api'
+import { useAction } from '@/lib/client/actions'
+import { buyPackage, joinCoach } from '@/api/sdk.gen'
 import { FEE_COPY, formatMoney, MY_COACHES_COPY } from '@/lib/format'
-import type { Package } from '@/server/modules/packages/packages'
+import type { PublicPackage as Package } from '@/api/types.gen'
 
 export function JoinCrewButton({ coachName, slug, inviteCode, signedIn, joined, isSelf }: { coachName: string; slug: string; inviteCode: string | null; signedIn: boolean; joined: boolean; isSelf: boolean }) {
   const router = useRouter()
   const first = coachName.trim().split(/\s+/)[0] || coachName
-  const join = useCommand('clients.join', { success: MY_COACHES_COPY.joined.replace('{coach}', first) })
+  const join = useAction(joinCoach, { success: MY_COACHES_COPY.joined.replace('{coach}', first) })
   if (isSelf || joined || !inviteCode) return null
   return (
     <Button variant="outline" size="sm" className="h-11" disabled={join.pending} data-log="coachPage.join" onClick={async () => {
       if (!signedIn) return router.push(`/login?next=${encodeURIComponent(`/p/${slug}?invite=${inviteCode}`)}`)
-      if (await join.run({ code: inviteCode })) router.refresh()
+      if (await join.run({ body: { code: inviteCode } })) router.refresh()
     }}>{MY_COACHES_COPY.join.replace('{coach}', first)}</Button>
   )
 }
 
 export function PackageList({ packages, signedIn, slug }: { packages: Package[]; signedIn: boolean; slug: string }) {
   const router = useRouter()
-  const buy = useCommand('packages.buy')
+  const buy = useAction(buyPackage)
   return (
     <ul className="space-y-2">
       {packages.map((p) => p.durationMinutes === null || p.kinds.length !== 1 || p.kinds[0] !== 'private' ? null : (
@@ -33,7 +34,7 @@ export function PackageList({ packages, signedIn, slug }: { packages: Package[];
           </div>
           <Button size="sm" className="h-11" disabled={buy.pending} onClick={async () => {
             if (!signedIn) return router.push(`/login?next=/p/${slug}`)
-            const result = await buy.run({ packageId: p.id })
+            const result = await buy.run({ path: { packageId: p.id }, body: {} })
             if (!result) return
             if (result.checkoutUrl) window.location.assign(result.checkoutUrl)
             else if (result.message) toast.success(result.message)

@@ -3,9 +3,10 @@ import { ListSection } from '@/components/me-list'
 import { ShareButton } from '@/components/share-button'
 import { INVITE_PAGE_COPY as C, ME_TABS_COPY } from '@/lib/format'
 import { BackLink } from '@/components/back-to-me'
-import { requireProviderPage } from '@/server/auth/guards'
-import { runAs } from '@/server/commands/run'
-import { qrSvg } from '@/server/qr-svg'
+import { requireProviderPage } from '@/web/guards'
+import { ask } from '@/web/ask'
+import { getInvitePage } from '@/api/sdk.gen'
+import { qrSvg } from '@/web/qr'
 import { InviteByPhone } from './invite-by-phone'
 import { NotJoinedRow } from './not-joined-row'
 import { formatDateTime, todayIn } from '@/lib/time'
@@ -13,9 +14,8 @@ import { viewerTimeZone } from '@/lib/viewer-time-zone'
 
 export default async function InvitePage() {
   const actor = await requireProviderPage()
-  const page = await runAs(actor)('invites.page', {})
+  const [page, timeZone] = await Promise.all([ask(getInvitePage), viewerTimeZone()])
   const qr = await qrSvg(page.inviteUrl)
-  const timeZone = await viewerTimeZone()
   const today = todayIn(timeZone)
   const dayOf = (at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(at))
   return (

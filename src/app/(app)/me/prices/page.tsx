@@ -1,14 +1,15 @@
 import { BackLink } from '@/components/back-to-me'
 import { ME_COPY } from '@/lib/format'
 import { hubBack } from '@/lib/hub-return'
-import { requireProviderPage } from '@/server/auth/guards'
-import { runAs } from '@/server/commands/run'
+import { requireProviderPage } from '@/web/guards'
+import { ask } from '@/web/ask'
+import { getCoachSettings } from '@/api/sdk.gen'
 import { PricesForm } from './prices-form'
 
 export default async function PricesPage({ searchParams }: { searchParams: Promise<{ from?: string | string[] }> }) {
-  const actor = await requireProviderPage()
+  await requireProviderPage()
   const back = hubBack((await searchParams).from)
-  const s = await runAs(actor)('provider.settings', {})
+  const s = await ask(getCoachSettings)
   return (
     <div className="mx-auto max-w-md space-y-5">
       <BackLink href={back.href} label={back.label} />

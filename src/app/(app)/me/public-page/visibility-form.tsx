@@ -3,18 +3,19 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { CheckboxField } from '@/components/ui/field'
-import { useCommand } from '@/lib/client/api'
+import { useAction } from '@/lib/client/actions'
+import { updateCoachPage } from '@/api/sdk.gen'
 import { PUBLIC_EDIT_COPY as C } from '@/lib/format'
 
 export function VisibilityForm({ showCredentials, showUpcoming }: { showCredentials: boolean; showUpcoming: boolean }) {
   const router = useRouter()
-  const save = useCommand('mypage.update', { success: C.saved })
+  const save = useAction(updateCoachPage, { success: C.saved })
   const [creds, setCreds] = useState(showCredentials)
   const [upcoming, setUpcoming] = useState(showUpcoming)
   const toggle = async (next: { showCredentials?: boolean; showUpcoming?: boolean }) => {
     if (next.showCredentials !== undefined) setCreds(next.showCredentials)
     if (next.showUpcoming !== undefined) setUpcoming(next.showUpcoming)
-    const updated = await save.run(next)
+    const updated = await save.run({ body: next })
     if (updated) {
       if (updated.showCredentials !== undefined) setCreds(updated.showCredentials)
       if (updated.showUpcoming !== undefined) setUpcoming(updated.showUpcoming)
@@ -46,7 +47,7 @@ export function VisibilityForm({ showCredentials, showUpcoming }: { showCredenti
 
 export function HiddenSessions({ sessions }: { sessions: { id: string; title: string }[] }) {
   const router = useRouter()
-  const save = useCommand('mypage.update', { success: C.saved })
+  const save = useAction(updateCoachPage, { success: C.saved })
   if (!sessions.length) return <p className="text-sm text-muted-foreground">{C.noHidden}</p>
   return (
     <div className="space-y-2">
@@ -59,7 +60,7 @@ export function HiddenSessions({ sessions }: { sessions: { id: string; title: st
             size="sm"
             disabled={save.pending}
             onClick={async () => {
-              if (await save.run({ unhideSessionId: s.id })) router.refresh()
+              if (await save.run({ body: { unhideSessionId: s.id } })) router.refresh()
             }}
           >
             {C.unhide}

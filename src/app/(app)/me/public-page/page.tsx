@@ -1,17 +1,22 @@
 import { Section } from '@/components/page'
 import { BackToMe } from '@/components/back-to-me'
 import { PUBLIC_EDIT_COPY as C } from '@/lib/format'
-import { requireProviderPage } from '@/server/auth/guards'
-import { runAs } from '@/server/commands/run'
+import { requireProviderPage } from '@/web/guards'
+import { ask } from '@/web/ask'
+import { getCoachPage, getCoachSettings, listCertifications, listCourts } from '@/api/sdk.gen'
 import { CourtsManager } from '../../settings/business/business-forms'
 import { CertificationsManager } from '../../settings/business/certifications-form'
 import { BioForm } from './bio-form'
 import { HiddenSessions, VisibilityForm } from './visibility-form'
 
 export default async function PublicPageEdit() {
-  const actor = await requireProviderPage()
-  const run = runAs(actor)
-  const [settings, courts, certifications, page] = await Promise.all([run('provider.settings', {}), run('courts.list', {}), run('certifications.list', {}), run('mypage.get', {})])
+  await requireProviderPage()
+  const [settings, courts, certifications, page] = await Promise.all([
+    ask(getCoachSettings),
+    ask(listCourts).then((answer) => answer.items),
+    ask(listCertifications).then((answer) => answer.items),
+    ask(getCoachPage),
+  ])
   const hittingOnly = settings.offersHitting && !settings.offersCoaching
   return (
     <div className="mx-auto max-w-2xl space-y-5">

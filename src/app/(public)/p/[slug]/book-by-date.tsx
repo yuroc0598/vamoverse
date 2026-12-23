@@ -2,11 +2,9 @@
 
 import { useMemo, useState, type ReactNode } from 'react'
 import { SessionRow, groupByDay } from '@/components/session-row'
-import type { SessionView } from '@/server/modules/schedule/sessions'
+import type { PublicSession } from '@/api/types.gen'
 
-export type BookableSession = SessionView & {
-  mine: string | null
-  mineChild: { firstName: string } | null
+export type BookableSession = PublicSession & {
   aside?: ReactNode
 }
 

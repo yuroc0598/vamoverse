@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { SelectField } from '@/components/ui/field'
-import { useCommand } from '@/lib/client/api'
+import { useAction } from '@/lib/client/actions'
+import { updateCoachSettings } from '@/api/sdk.gen'
 import { CANCEL_WINDOW_OPTIONS, FEE_PCT_OPTIONS } from '@/lib/cancel-options'
 import { PRICE_SHEET_COPY as C } from '@/lib/format'
 
@@ -11,12 +12,12 @@ type Rules = { cancelWindowHours: number; lateCancelFeePct: number; noShowFeePct
 
 export function CancelRulesForm({ rules }: { rules: Rules }) {
   const router = useRouter()
-  const save = useCommand('provider.update', { success: C.saved })
+  const save = useAction(updateCoachSettings, { success: C.saved })
   const [form, setForm] = useState(rules)
   return (
     <form className="space-y-4" onSubmit={async (e) => {
       e.preventDefault()
-      if (await save.run(form)) router.refresh()
+      if (await save.run({ body: form })) router.refresh()
     }}>
       <SelectField label={C.freeCancel} value={String(form.cancelWindowHours)} options={CANCEL_WINDOW_OPTIONS} onChange={(e) => setForm({ ...form, cancelWindowHours: Number(e.target.value) })} />
       <SelectField label={C.lateCancel} value={String(form.lateCancelFeePct)} options={FEE_PCT_OPTIONS} onChange={(e) => setForm({ ...form, lateCancelFeePct: Number(e.target.value) })} />

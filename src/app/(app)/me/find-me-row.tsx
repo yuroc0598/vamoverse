@@ -5,7 +5,8 @@ import { Check, ChevronRight, Eye } from 'lucide-react'
 import { toast } from 'sonner'
 import { Sheet } from '@/components/sheet'
 import { HUB_ICON, HUB_ROW } from '@/components/hub-rows'
-import { call } from '@/lib/client/api'
+import { send } from '@/lib/client/actions'
+import { updateAccount } from '@/api/sdk.gen'
 import { ME_EDIT_COPY, PLAYERS_COPY } from '@/lib/format'
 
 type Level = 'everyone' | 'connections' | 'none'
@@ -22,7 +23,7 @@ export function FindMeRow({ value }: { value: Level }) {
     if (level === current) return setOpen(false)
     setPending(true)
     try {
-      await call('account.update', { findVisibility: level })
+      await send(updateAccount, { body: { findVisibility: level } })
       setCurrent(level)
       setOpen(false)
       toast.success(ME_EDIT_COPY.findMeDone[level])
