@@ -144,7 +144,7 @@ final class SessionStore {
             PhotoCache.shared.clear()
             clearLetIn()
         }
-        api.keepWishes(of: account.userId)
+        api.keepWishes(of: account.userId, signIn: generation)
         phase = .signedIn(account)
         confirmedGeneration = generation
         syncIconBadge(generation: generation)

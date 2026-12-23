@@ -16,7 +16,7 @@ final class Toasts {
     var alert: String?
     private var dismissal: Task<Void, Never>?
 
-    func error(_ error: APIError) { if !error.isSuperseded { show(.init(kind: .error, message: error.plainMessage)) } }
+    func error(_ error: APIError) { show(.init(kind: .error, message: error.plainMessage)) }
     func warn(_ message: String, seconds: Int = 30) { show(.init(kind: .error, message: message), seconds: seconds) }
     func success(_ message: String) { show(.init(kind: .success, message: message)) }
 
@@ -51,6 +51,7 @@ final class Toasts {
     }
 
     private func show(_ toast: Toast, action: (@MainActor () async -> Void)? = nil, seconds: Int? = nil) {
+        guard toast.message != APIError.superseded.message else { return }
         current = toast
         self.action = action
         AccessibilityNotification.Announcement(toast.kind == .error ? "Error: \(toast.message)" : toast.message).post()

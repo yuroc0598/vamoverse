@@ -136,10 +136,10 @@ extension APIClientTests {
         #expect(StubProtocol.requests.last?.httpBody.map { String(decoding: $0, as: UTF8.self) } == #"{"unread":false}"#)
     }
 
-    @Test func aChatIsNotMarkedReadForSomebodyElse() async throws {
+    @Test func aChatThatArrivesForSomebodyElseIsNeitherShownNorMarkedRead() async throws {
         let window = Self.window(3)
         StubProtocol.reset { request in request.httpMethod == "GET" ? (200, window) : (204, Data()) }
-        _ = try await phoneWithSomebodyElseAfterTheFirstRequest().readConversation(threadId: "cnv_1")
+        await #expect(throws: APIError.superseded) { _ = try await phoneWithSomebodyElseAfterTheFirstRequest().readConversation(threadId: "cnv_1") }
         try await Task.sleep(for: .milliseconds(300))
         #expect(StubProtocol.requests.map(\.httpMethod) == ["GET"])
     }
@@ -157,8 +157,11 @@ extension APIClientTests {
         private let lock = NSLock()
         private var person = 1
         private var renewals = 0
+        private var questions = 0
         var number: Int { lock.withLock { person } }
         var renewed: Int { lock.withLock { renewals } }
+        var asked: Int { lock.withLock { questions } }
+        func answerYes() -> Bool { lock.withLock { questions += 1 }; return true }
         func somebodyElse() { lock.withLock { person += 1 } }
         func renew() { lock.withLock { renewals += 1 } }
     }
@@ -173,7 +176,7 @@ extension APIClientTests {
             signedIn.renew()
             if moment == .whileRefreshing { signedIn.somebodyElse() }
             return "second"
-        }, signIn: { signedIn.number })
+        }, askAgain: { _ in signedIn.answerYes() }, signIn: { signedIn.number })
     }
 
     private func expireTheFirstToken(_ signedIn: SignedIn, switching moment: Moment, then answer: Data) {
@@ -227,20 +230,97 @@ extension APIClientTests {
         #expect(StubProtocol.requests.count == 1)
     }
 
-    @Test func anUnclearActionIsNeverAskedOfTheNextPerson() async throws {
+    @Test func anUnclearActionIsOnlyAskedOfThePersonWhoDidIt() async throws {
         StubProtocol.reset { _ in (500, Self.unclear) }
         let person = Person()
         let api = phone(person)
-        let input = CancelBookingInput(bookingId: "bkg_1")
-        api.keepWishes(of: "usr_1")
-        for asked in [0, 1] {
-            do { _ = try await api.run(.cancelBooking, input); Issue.record("expected an unclear answer") } catch { #expect(error.reason == "outcome_unknown") }
-            #expect(await person.asked == asked)
-            api.keepWishes(of: "usr_1")
+        for (user, asked) in [("usr_1", 0), ("usr_1", 1), ("usr_2", 1), ("usr_1", 2)] {
+            await person.next()
+            api.keepWishes(of: user, signIn: await person.number)
+            do { _ = try await api.run(.cancelBooking, CancelBookingInput(bookingId: "bkg_1")); Issue.record("expected an unclear answer") } catch { #expect(error.reason == "outcome_unknown") }
+            #expect(await person.asked == asked, "\(user)")
         }
-        api.keepWishes(of: "usr_2")
-        do { _ = try await api.run(.cancelBooking, input); Issue.record("expected an unclear answer") } catch { #expect(error.reason == "outcome_unknown") }
-        #expect(await person.asked == 1)
-        #expect(Set(StubProtocol.requests.compactMap { $0.value(forHTTPHeaderField: "Idempotency-Key") }).count == 3)
+        #expect(Set(StubProtocol.requests.compactMap { $0.value(forHTTPHeaderField: "Idempotency-Key") }).count == 4)
+    }
+
+    enum Late: CaseIterable, Sendable { case saved, refused, unclear, lost, limited }
+    enum Way: CaseIterable, Sendable {
+        case call, callAfterARefresh, action, actionAfterARefresh
+        var refreshes: Bool { self == .callAfterARefresh || self == .actionAfterARefresh }
+        var isAction: Bool { self == .action || self == .actionAfterARefresh }
+    }
+
+    private static let saved = Data(#"{"summary":"ok","message":null}"#.utf8)
+    private static let signInAgain = Data(#"{"error":{"code":"unauthorized","message":"Please sign in."}}"#.utf8)
+    private static let slowDown = Data(#"{"error":{"code":"rate_limited","message":"Slow down."}}"#.utf8)
+
+    @Test(arguments: Late.allCases, Way.allCases) func aLateAnswerReachesNobodyElseAndIsKeptForItsOwner(late: Late, way: Way) async throws {
+        let signedIn = SignedIn()
+        let api = phone(signedIn, switching: .never)
+        let last = way.refreshes ? 2 : 1
+        api.keepWishes(of: "usr_1", signIn: 1)
+        StubProtocol.reset { _ in
+            let turn = StubProtocol.requests.count
+            if turn < last { return (401, Self.signInAgain) }
+            guard turn == last else { return (200, Self.saved) }
+            signedIn.somebodyElse()
+            api.keepWishes(of: "usr_2", signIn: signedIn.number)
+            switch late {
+            case .saved: return (200, Self.saved)
+            case .refused: return (401, Self.signInAgain)
+            case .unclear: return (500, Self.unclear)
+            case .lost: throw URLError(.networkConnectionLost)
+            case .limited: return (429, Self.slowDown)
+            }
+        }
+        func press() async throws(APIError) {
+            if way.isAction {
+                _ = try await api.runAction("POST", "/v1/bookings/bkg_1/cancel", .object(["allInSeries": .bool(false)]), as: JSONValue.self)
+            } else {
+                _ = try await api.run(.cancelBooking, CancelBookingInput(bookingId: "bkg_1"))
+            }
+        }
+        await #expect(throws: APIError.superseded) { try await press() }
+        #expect(StubProtocol.requests.count == last && signedIn.renewed == last - 1)
+
+        try await press()
+        #expect(signedIn.asked == 0, "the next person is not asked about it")
+
+        signedIn.somebodyElse()
+        api.keepWishes(of: "usr_1", signIn: signedIn.number)
+        try await press()
+        #expect(signedIn.asked == (late == .unclear ? 1 : 0), "its owner is")
+
+        let keys = StubProtocol.requests.map { $0.value(forHTTPHeaderField: "Idempotency-Key") ?? "" }
+        #expect(keys.count == last + 2 && Set(keys.prefix(last)).count == 1 && !keys.contains(""))
+        #expect(keys[last] != keys[0], "the next person has a key of their own")
+        #expect((keys[last + 1] == keys[0]) == [.refused, .lost, .limited].contains(late), "a retry keeps the key, a new wish does not")
+    }
+
+    @Test func aListThatArrivesForSomebodyElseIsNotShown() async throws {
+        let signedIn = SignedIn()
+        StubProtocol.reset { _ in
+            signedIn.somebodyElse()
+            return (200, Data(#"{"items":[],"nextCursor":null}"#.utf8))
+        }
+        await #expect(throws: APIError.superseded) { let _: [FindPersonCard] = try await phone(signedIn, switching: .never).allPages(.listCoaches, NoInput()) }
+        #expect(StubProtocol.requests.count == 1)
+    }
+
+    @Test func aLateAnswerOnlySettlesItsOwnKey() {
+        let mine = Wishes()
+        let first = mine.key("cancel")
+        mine.forget("cancel", key: first)
+        let second = mine.key("cancel")
+        mine.forget("cancel", key: first)
+        mine.markUnsure("cancel", key: first, error: .superseded)
+        #expect(first != second && mine.key("cancel") == second && mine.unsureError("cancel") == nil)
+        mine.markUnsure("cancel", key: second, error: .superseded)
+        #expect(mine.unsureError("cancel") != nil)
+        let third = mine.renew("cancel")
+        mine.forget("cancel", key: second)
+        #expect(mine.key("cancel") == third && mine.unsureError("cancel") == nil && mine.count == 1)
+        mine.forget("cancel", key: third)
+        #expect(mine.count == 0)
     }
 }
