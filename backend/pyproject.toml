@@ -32,6 +32,12 @@ dev = ["coverage==7.18.0", "pgserver==0.1.4", "pyright==1.1.414", "pytest==9.2.0
 [tool.setuptools.packages.find]
 include = ["app*"]
 
+[tool.setuptools.package-data]
+"*" = ["*.json"]
+
+[tool.vercel]
+entrypoint = "app.main:app"
+
 [tool.ruff]
 line-length = 160
 target-version = "py312"

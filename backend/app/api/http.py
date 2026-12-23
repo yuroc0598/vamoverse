@@ -35,7 +35,7 @@ class Visitor(NamedTuple):
     host: str
 
 
-def _visitor_of_website(request: Request) -> Visitor | None:
+def visitor_of_website(request: Request) -> Visitor | None:
     visitor, _, proof = request.headers.get("x-vamo-visitor", "").rpartition(" ")
     if not visitor:
         return None
@@ -47,7 +47,7 @@ def _visitor_of_website(request: Request) -> Visitor | None:
 
 
 def request_ip(request: Request) -> str | None:
-    if visitor := _visitor_of_website(request):
+    if visitor := visitor_of_website(request):
         return visitor.ip
     forwarded = request.headers.get("x-forwarded-for")
     return request.headers.get("x-real-ip") or (trim(forwarded.split(",")[-1]) if forwarded else None) or None
@@ -57,9 +57,9 @@ def is_same_origin(request: Request) -> bool:
     origin = request.headers.get("origin")
     if not origin:
         return True
-    visitor = _visitor_of_website(request)
-    ours = visitor.host if visitor else request.headers.get("x-forwarded-host") or request.headers.get("host")
-    return ours is not None and ours == urlsplit(origin).netloc
+    visitor = visitor_of_website(request)
+    here = visitor.host if visitor else request.headers.get("x-forwarded-host") or request.headers.get("host")
+    return urlsplit(origin).netloc in (here, urlsplit(settings.app_url()).netloc)
 
 
 def require_same_site(request: Request, *, json: bool = False) -> None:

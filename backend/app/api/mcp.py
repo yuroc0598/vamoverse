@@ -1,10 +1,8 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
-from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Request, Response
-from starlette.datastructures import Headers
 
 from app.api.methods import MethodsRoute
 from app.core import json as codec
@@ -39,37 +37,8 @@ def _deps() -> McpToolDeps:
 register_all_tools(server_registry)
 
 
-def _origin_of(url: str) -> str:
-    parts = urlsplit(url)
-    host = parts.hostname or ""
-    port = parts.port
-    default = (parts.scheme == "https" and port == 443) or (parts.scheme == "http" and port == 80)
-    suffix = "" if port is None or default else f":{port}"
-    return f"{parts.scheme}://{host}{suffix}"
-
-
-def _public_origin(headers: Headers, url: str) -> str:
-    forwarded_host = headers.get("x-forwarded-host")
-    if forwarded_host:
-        host = forwarded_host.split(",")[0].strip()
-        proto = (headers.get("x-forwarded-proto") or "").split(",")[0].strip() or "https"
-        return f"{proto}://{host}"
-    forwarded = headers.get("forwarded")
-    if forwarded:
-        found: dict[str, str] = {}
-        for pair in forwarded.split(",")[0].split(";"):
-            halves = pair.split("=")
-            key = halves[0].strip().lower()
-            value = halves[1].strip().lower() if len(halves) > 1 else ""
-            if key in ("host", "proto") and value:
-                found[key] = value.strip('"')
-        if found.get("host"):
-            return f"{found.get('proto') or 'https'}://{found['host']}"
-    return _origin_of(url)
-
-
-def _auth_failed(request: Request, error: str, description: str, status: int) -> Response:
-    metadata_url = f"{_public_origin(request.headers, str(request.url))}{MCP_RESOURCE_METADATA_PATH}"
+def _auth_failed(error: str, description: str, status: int) -> Response:
+    metadata_url = f"{settings.app_url()}{MCP_RESOURCE_METADATA_PATH}"
     challenge = f'Bearer error="{error}", error_description="{description}", scope="read", resource_metadata="{metadata_url}"'
     return Response(
         codec.dumps({"error": error, "error_description": description}),
@@ -93,9 +62,9 @@ async def _verified_or_401(request: Request) -> VerifiedToken | Response:
     token = _bearer_of(request)
     verified = await mcp_auth.verify_token(db, token, oauth_token_source(db)) if token else None
     if verified is None:
-        return _auth_failed(request, "invalid_token", "No authorization provided", 401)
+        return _auth_failed("invalid_token", "No authorization provided", 401)
     if "read" not in verified["scopes"]:
-        return _auth_failed(request, "insufficient_scope", "Insufficient scope", 403)
+        return _auth_failed("insufficient_scope", "Insufficient scope", 403)
     return verified
 
 
@@ -154,20 +123,11 @@ def _protected_headers() -> dict[str, str]:
 
 
 @router.get("/.well-known/oauth-protected-resource/api/mcp")
-async def protected_resource(request: Request) -> Response:
+async def protected_resource() -> Response:
     if connector_off_response() is not None:
         return Response(codec.dumps({"error": "connector_off"}), 404, media_type="application/json")
-    parts = urlsplit(str(request.url))
-    path = parts.path
-    if path.startswith("/.well-known/"):
-        rest = path[len("/.well-known/") :]
-        slash = rest.find("/")
-        path = rest[slash:] if slash >= 0 else "/"
-    resource = _public_origin(request.headers, str(request.url)) + path
-    if parts.query:
-        resource += f"?{parts.query}"
     return Response(
-        codec.dumps({"resource": resource, "authorization_servers": [config.oauth_issuer()]}),
+        codec.dumps({"resource": config.mcp_resource_url(), "authorization_servers": [config.oauth_issuer()]}),
         200,
         headers=_protected_headers(),
         media_type="application/json",
