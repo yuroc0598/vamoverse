@@ -155,7 +155,9 @@ def tell(report: Report) -> int:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Reads what people would see from the database in DATABASE_URL and names what does not fit. Changes nothing.")
     parser.add_argument("--people", type=int, default=100, help="How many people, those who signed in last first")
-    raise SystemExit(tell(asyncio.run(check(parser.parse_args().people))))
+    people = parser.parse_args().people
+    os.environ.setdefault("NODE_ENV", "development")
+    raise SystemExit(tell(asyncio.run(check(people))))
 
 
 if __name__ == "__main__":
