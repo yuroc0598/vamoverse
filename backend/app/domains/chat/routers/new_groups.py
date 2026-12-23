@@ -1,6 +1,6 @@
 from fastapi import APIRouter, status
 
-from app.api.deps import SAME_PAGE, CurrentUser, Database
+from app.api.deps import QUEUES_NOTHING, SAME_PAGE, CurrentUser, Database
 from app.api.once import Once
 from app.api.route import ApiRoute
 from app.domains.chat.group_schemas import NewChatGroup
@@ -16,7 +16,7 @@ async def list_chat_contacts(db: Database, actor: CurrentUser) -> ContactList:
     return await list_contacts(db, actor)
 
 
-@router.post("/groups", status_code=status.HTTP_201_CREATED, dependencies=[SAME_PAGE], summary="Create a group of people you know.")
+@router.post("/groups", status_code=status.HTTP_201_CREATED, dependencies=[SAME_PAGE, QUEUES_NOTHING], summary="Create a group of people you know.")
 async def create_chat_group(actor: CurrentUser, group: NewChatGroup, key: Once) -> NewGroupResult:
     return await groups.new_group(actor, {"requestId": key, "name": group.name, "userIds": group.user_ids})
 

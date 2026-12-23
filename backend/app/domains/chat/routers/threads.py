@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Path, Query, status
 
 from app.api.caller import CallerDep
-from app.api.deps import SAME_PAGE, CurrentUser, Database
+from app.api.deps import QUEUES_NOTHING, SAME_PAGE, CurrentUser, Database
 from app.api.once import ONCE
 from app.api.paging import PageOf
 from app.api.route import ONLY_READS, ApiRoute
@@ -57,7 +57,7 @@ async def list_messages(db: Database, actor: CurrentUser, who: CallerDep, thread
 
 @router.put(
     "/{threadId}/read-position",
-    dependencies=[SAME_PAGE],
+    dependencies=[SAME_PAGE, QUEUES_NOTHING],
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Remember how far you have read: everything up to one message. Never moves backwards.",
 )

@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Request, status
 
 from app.api.caller import CallerDep, forget_caller
-from app.api.deps import SAME_PAGE_IF_SENT, Account, AccountDuringReset, CurrentUser, Database, PageSession, VerifiedAccount
+from app.api.deps import QUEUES_NOTHING, SAME_PAGE_IF_SENT, Account, AccountDuringReset, CurrentUser, Database, PageSession, VerifiedAccount
 from app.api.route import ONLY_READS, ApiRoute
 from app.core.activity.record import safely_forget, safely_who_to_forget
 from app.domains.accounts.routers import service_call
@@ -78,6 +78,7 @@ async def set_password(db: Database, who: CallerDep, actor: AccountDuringReset, 
 @router.post(
     "/password/proof",
     status_code=status.HTTP_201_CREATED,
+    dependencies=[QUEUES_NOTHING],
     summary="Prove it is you with your current password, for changing it. Returns a proof to send with the new password.",
 )
 async def prove_password(db: Database, who: CallerDep, actor: CurrentUser, form: PasswordProofBody) -> ProofIssued:
@@ -87,6 +88,7 @@ async def prove_password(db: Database, who: CallerDep, actor: CurrentUser, form:
 
 @router.post(
     "/password/codes",
+    dependencies=[QUEUES_NOTHING],
     summary="Text a 6-digit code to your current verified mobile number, to prove it is you before changing your password.",
 )
 async def send_password_code(db: Database, who: CallerDep, actor: CurrentUser) -> PasswordCodeSent:
@@ -94,19 +96,24 @@ async def send_password_code(db: Database, who: CallerDep, actor: CurrentUser) -
     return {"phoneText": sent["phoneText"], "expiresAt": sent["expiresAt"], "resendAt": sent["resendAt"], "attemptsLeft": sent["attemptsLeft"]}
 
 
-@router.post("/password/codes/verify", summary="Enter the 6-digit code. Returns a proof to send with the new password.")
+@router.post("/password/codes/verify", dependencies=[QUEUES_NOTHING], summary="Enter the 6-digit code. Returns a proof to send with the new password.")
 async def verify_password_code(db: Database, who: CallerDep, actor: CurrentUser, form: PasswordCodeBody) -> ProofIssued:
     proven = await service_call(password_step_up.password_code_verify(db, actor["userId"], who.auth_session_key, form.code))
     return {"proof": proven["proof"], "expiresAt": proven["expiresAt"]}
 
 
-@router.post("/password/change", summary="Signed in with a step-up proof: set a new password and sign out every other device.")
+@router.post("/password/change", dependencies=[QUEUES_NOTHING], summary="Signed in with a step-up proof: set a new password and sign out every other device.")
 async def change_password(db: Database, who: CallerDep, actor: CurrentUser, form: ChangePasswordBody) -> PasswordChanged:
     changed = await service_call(password_step_up.change_password(db, actor["userId"], who.auth_session_key, form.proof, form.password))
     return {"changed": changed["changed"], "signedOutOtherDevices": changed["signedOutOtherDevices"]}
 
 
-@router.post("/phone-change", status_code=status.HTTP_201_CREATED, summary="Start changing your verified mobile number: send a code to the new number.")
+@router.post(
+    "/phone-change",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[QUEUES_NOTHING],
+    summary="Start changing your verified mobile number: send a code to the new number.",
+)
 async def start_phone_change(db: Database, who: CallerDep, actor: CurrentUser, form: StartPhoneChangeBody) -> CodeSent:
     sent = await service_call(phone_change.change_phone_start(db, actor["userId"], who.auth_session_key, who.ip, form.phone, form.current_password))
     return {
@@ -118,7 +125,7 @@ async def start_phone_change(db: Database, who: CallerDep, actor: CurrentUser, f
     }
 
 
-@router.post("/phone-change/resend", summary="Send a new code to the same new number for the change you started on this device.")
+@router.post("/phone-change/resend", dependencies=[QUEUES_NOTHING], summary="Send a new code to the same new number for the change you started on this device.")
 async def resend_phone_change_code(db: Database, who: CallerDep, actor: CurrentUser, form: PhoneBody) -> CodeSent:
     sent = await service_call(phone_change.change_phone_resend(db, actor["userId"], who.auth_session_key, who.ip, form.phone))
     return {

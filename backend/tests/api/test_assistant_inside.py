@@ -72,3 +72,15 @@ async def test_confirmed_mutation_runs_inside_with_key(api: httpx.AsyncClient, d
         assert (done.json()["outcomes"][0]["ok"], done.json()["outcomes"][0]["message"]) == (False, "Booking not found.")
     finally:
         set_model_client(None)
+
+
+async def test_the_assistant_of_the_website_may_read_and_answer_chats(database: db.Db) -> None:
+    coach, player = await world.coach(), await world.player()
+    api, of_coach = (OwnApi(app, Caller(actor=person, auth_kind="web", auth_session_key="the-sign-in-of-the-page")) for person in (player, coach))
+    asked = await api.run("requestConnection", {"userId": coach["userId"]}, key="wish-one")
+    await of_coach.run("acceptConnection", {"requestId": asked["requestId"]}, key="wish-two")
+    thread = await api.run("startThread", {"providerId": coach["providerId"]}, key="wish-three")
+    sent = await api.run("sendMessage", {"threadId": thread["threadId"], "body": "See you Friday"}, key="wish-four")
+    assert sent["body"] == "See you Friday"
+    read = await api.run("listMessages", {"threadId": thread["threadId"]})
+    assert "See you Friday" in [message["body"] for message in read["messages"]]

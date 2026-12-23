@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Path, status
 
-from app.api.deps import CurrentUser, Database, tracks
+from app.api.deps import QUEUES_NOTHING, CurrentUser, Database, tracks
 from app.api.once import ONCE
 from app.api.route import ApiRoute
 from app.domains.chat.group_schemas import GroupReportForm, PersonReport
@@ -30,6 +30,6 @@ async def report_thread(db: Database, actor: CurrentUser, thread_id: ThreadId, r
     await reporting.report_person(db, actor, thread_id, report.reason, report.evidence_message_ids)
 
 
-@router.post("/{threadId}/group-report", status_code=status.HTTP_204_NO_CONTENT, dependencies=[ONCE], summary="Report a group chat you are in.")
+@router.post("/{threadId}/group-report", status_code=status.HTTP_204_NO_CONTENT, dependencies=[ONCE, QUEUES_NOTHING], summary="Report a group chat you are in.")
 async def report_thread_group(db: Database, actor: CurrentUser, thread_id: ThreadId, report: GroupReportForm) -> None:
     await reporting.report_group_conversation(db, actor, thread_id, report.reason)

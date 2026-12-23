@@ -1,7 +1,7 @@
 import hashlib
 import hmac
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from typing import Any, NamedTuple
 from urllib.parse import urlsplit
 from uuid import uuid4
@@ -78,11 +78,11 @@ def require_website(request: Request) -> None:
         raise fail.not_found("Page")
 
 
-def error_reply(error: BaseException, rid: str, event: str) -> Response:
+def error_reply(error: BaseException, rid: str, event: str, failure: Mapping[str, Any] = INTERNAL) -> Response:
     if isinstance(error, AppError):
         return reply(error.body(), error.status)
     logger.error(event, {"requestId": rid, "error": error})
-    return reply(INTERNAL, 500)
+    return reply(failure, 500)
 
 
 def _host_name(host: str) -> str:

@@ -1,7 +1,13 @@
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+from fastapi import APIRouter
+from fastapi.routing import APIRoute
+
+from app.api.route import operation_name
+from app.api.v1 import areas
 from app.openapi import document
 
 Refused = tuple[int, str, str | None]
@@ -36,6 +42,18 @@ class Operation:
     @property
     def placeholders(self) -> list[str]:
         return re.findall(r"\{(\w+)\}", self.path)
+
+
+def _routes_of(within: APIRouter) -> Iterator[APIRoute]:
+    for route in within.routes:
+        if isinstance(route, APIRoute):
+            yield route
+        elif isinstance(inner := getattr(route, "original_router", None), APIRouter):
+            yield from _routes_of(inner)
+
+
+def all_routes() -> dict[str, APIRoute]:
+    return {operation_name(route): route for area in areas() for route in _routes_of(area)}
 
 
 def _read() -> list[Operation]:

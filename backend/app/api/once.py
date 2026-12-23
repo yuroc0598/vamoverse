@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import Depends, Header, Request, Response
 
 from app.api.caller import CallerDep
-from app.core.db import db
+from app.core.db import db, watch_writes
 from app.core.errors import AppError, fail
 from app.core.idempotency import Answer, Claim, claim, give_back, keep_answer
 from app.core.log import logger
@@ -18,7 +18,8 @@ REPEATED = {
 }
 
 
-UNKNOWN = Answer(409, json.dumps(fail.conflict(*REPEATED["outcome_unknown"]).body(), ensure_ascii=False))
+UNKNOWN = fail.conflict(*REPEATED["outcome_unknown"]).body()
+UNSURE = {"error": {**UNKNOWN["error"], "code": "internal"}}
 
 
 class Repeated(Exception):
@@ -55,6 +56,7 @@ async def once(
         message, details = REPEATED[earlier]
         raise fail.conflict(message, details)
     request.state.claim = wanted
+    request.state.written = watch_writes()
     return key
 
 
@@ -65,10 +67,11 @@ async def settle_claim(request: Request, *, response: Response | None = None, er
     try:
         if response is not None:
             await keep_answer(db, claimed, Answer(response.status_code, bytes(response.body).decode()))
-        elif isinstance(error, AppError):
+        elif isinstance(error, AppError) or not request.state.written.anything:
             await give_back(db, claimed)
         else:
-            await keep_answer(db, claimed, UNKNOWN)
+            request.state.failure = UNSURE
+            await keep_answer(db, claimed, Answer(409, json.dumps(UNKNOWN, ensure_ascii=False)))
     except Exception as trouble:
         logger.error("idempotency.failed", {"error": trouble})
 
