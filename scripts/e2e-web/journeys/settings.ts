@@ -26,7 +26,7 @@ export const settingsJourney: Journey = {
     await driver.fillLabel(/new password/i, 'e2e-new-pass-1')
     await driver.fillLabel(/confirm/i, 'e2e-new-pass-1')
     await driver.clickText('button', /save|change|update/i)
-    await driver.page.waitForLoadState('networkidle', { timeout: 30_000 }).catch(() => undefined)
+    await driver.waitText(/Password changed/, { timeout: 30_000 })
     await driver.page.context().clearCookies()
     await driver.goto(`${world.baseUrl}/login`)
     await driver.fillLabel('Phone number', phone)

@@ -1,3 +1,3 @@
-import { adultGroupsEnabled } from '@/server/config'
+import { adultGroupsEnabled } from '@/web/config'
 
 export const adultGroupsCreationEnabled = (): boolean => adultGroupsEnabled()

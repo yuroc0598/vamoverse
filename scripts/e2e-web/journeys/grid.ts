@@ -52,8 +52,10 @@ export const gridJourney: Journey = {
     const group = driver.page.getByRole('group', { name: /calendar for/i }).first()
     await group.waitFor({ timeout: 30_000 })
     await driver.page.getByRole('link', { name: 'Day' }).first().click()
-    const today = driver.page.getByRole('link', { name: 'Today' }).first()
-    if (await today.isVisible().catch(() => false)) await today.click()
+    const later = new Date(Date.now() + 24 * 3600_000)
+    const tomorrow = `${later.getFullYear()}-${String(later.getMonth() + 1).padStart(2, '0')}-${String(later.getDate()).padStart(2, '0')}`
+    await driver.page.locator(`a[data-date="${tomorrow}"]`).first().click()
+    await driver.page.waitForFunction((date) => location.search.includes(date), tomorrow, { timeout: 30_000 })
     const day = driver.page.getByRole('group', { name: /calendar for/i }).first()
     await day.waitFor({ timeout: 30_000 })
     await driver.page.waitForLoadState('networkidle', { timeout: 30_000 }).catch(() => undefined)
@@ -98,9 +100,7 @@ export const gridJourney: Journey = {
     await driver.waitText('Edit time')
     await driver.page.getByRole('button', { name: 'Edit time' }).click()
     await driver.waitText('Start')
-    const bg = await driver.page.evaluate(async ({ baseUrl }) => {
-      const t = new Date()
-      const ymd = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`
+    const bg = await driver.page.evaluate(async ({ baseUrl, ymd }) => {
       const read = await (await fetch(`${baseUrl}/v1/coach/availability?from=${ymd}&to=${ymd}&timezone=America%2FLos_Angeles`)).json()
       const day = (read.data?.days ?? read.days ?? []).find((d: { occurrences: unknown[] }) => (d.occurrences ?? []).length > 0)
       const occ = day?.occurrences[0] as { key: string; recurrence: string; court: { id: string }; fragments: { startsAt: string; endsAt: string }[] } | undefined
@@ -113,7 +113,7 @@ export const gridJourney: Journey = {
         body: JSON.stringify({ revision: read.data?.revision ?? read.revision, scope: occ.recurrence, visible: { startsAt: f.startsAt, endsAt: f.endsAt }, next: { startsAt: f.startsAt, endsAt: end }, court: { mode: 'explicit', courtId: occ.court.id }, role: 'private' }),
       })
       return { status: res.status, body: (await res.text()).slice(0, 160) }
-    }, { baseUrl: world.baseUrl })
+    }, { baseUrl: world.baseUrl, ymd: tomorrow })
     if (bg.status !== 200) throw new Error(`background edit failed: ${bg.status} ${bg.body}`)
     await fillNative(driver.page, 'End', '12:00')
     await driver.waitGone('Saved.')

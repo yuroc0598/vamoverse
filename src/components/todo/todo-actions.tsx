@@ -3,7 +3,6 @@ import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { EpButton } from '@/components/emerald/controls'
-import { newId } from '@/lib/client/activity'
 import { sendRequest } from '@/lib/client/actions'
 import { CONFIRM_COPY } from '@/lib/format'
 import type { Action, ActionRequest, TodoItem } from '@/api/types.gen'
@@ -36,7 +35,6 @@ export async function performTodoAction(action: Action, deps: ActionDeps): Promi
 export function TodoActions({ item, onDone }: { item: TodoItem; onDone?: () => void }) {
   const router = useRouter()
   const inFlight = useRef(false)
-  const wish = useRef<{ key: string; id: string } | null>(null)
   const [asking, setAsking] = useState<Action | null>(null)
   const [pending, setPending] = useState(false)
 
@@ -44,11 +42,9 @@ export function TodoActions({ item, onDone }: { item: TodoItem; onDone?: () => v
     if (inFlight.current) return
     inFlight.current = true
     setPending(true)
-    if (wish.current?.key !== action.key) wish.current = { key: action.key, id: newId() }
-    const { id } = wish.current
     try {
       const outcome = await performTodoAction(action, {
-        push: (path) => router.push(path), invoke: (request) => sendRequest(request, id), success: (text) => toast.success(text), failure: (text) => toast.error(text),
+        push: (path) => router.push(path), invoke: sendRequest, success: (text) => toast.success(text), failure: (text) => toast.error(text),
       })
       if (outcome === 'done') {
         setAsking(null)

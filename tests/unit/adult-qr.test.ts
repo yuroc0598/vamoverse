@@ -76,12 +76,12 @@ describe('adult QR clients', () => {
   })
 
   it('uses the exact private wire and never propagates server error descriptions', async () => {
-    const page = { headers: { 'X-Page-Session': 'viewer-proof' } }
     vi.mocked(send).mockResolvedValueOnce({ available: true } as never)
       .mockRejectedValueOnce(new ApiError('Hidden', 401, 'unauthorized', {}))
       .mockResolvedValueOnce({ eligible: false } as never)
       .mockRejectedValueOnce(new Error(code))
     const signal = new AbortController().signal
+    const page = { headers: { 'X-Page-Session': 'viewer-proof' }, signal, cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer' }
     expect(await qrCommand('qr.resolve', code, 'viewer-proof', signal)).toEqual({ kind: 'data', value: { available: true } })
     expect(await qrCommand('qr.connect', code, 'viewer-proof', signal)).toEqual({ kind: 'signIn' })
     expect(await qrCommand('qr.mine', null, 'viewer-proof', signal)).toEqual({ kind: 'data', value: { eligible: false } })

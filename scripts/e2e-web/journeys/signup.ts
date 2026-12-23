@@ -2,10 +2,15 @@ import { AUTH_FLOW_COPY as C, ONBOARDING_COPY as O } from '@/lib/format'
 import type { Driver } from '../browser'
 import type { Journey, World } from './types'
 
+async function forget(driver: Driver): Promise<void> {
+  await driver.page.goto('about:blank')
+  await driver.page.context().clearCookies()
+}
+
 export async function signup(driver: Driver, world: World, phone: string, name: string, role: 'play' | 'coach' | 'parent', kids: string[] = []): Promise<void> {
   const tag = phone.slice(-4)
   const unique = `${name} ${tag}`
-  await driver.page.context().clearCookies()
+  await forget(driver)
   await driver.goto(`${world.baseUrl}/login`)
   await driver.clickText('button', C.signUp)
   await driver.fillLabel(C.phoneLabel, phone)
@@ -49,7 +54,7 @@ export async function signup(driver: Driver, world: World, phone: string, name: 
 }
 
 export async function signin(driver: Driver, world: World, phone: string): Promise<void> {
-  await driver.page.context().clearCookies()
+  await forget(driver)
   await driver.goto(`${world.baseUrl}/login`)
   await driver.fillLabel(C.phoneLabel, phone)
   await driver.fillLabel(C.passwordLabel, 'e2e-test-pass')
@@ -61,12 +66,12 @@ export const signupJourney: Journey = {
   name: 'sign up with a phone code, onboarding and level',
   run: async (driver, world) => {
     await driver.goto(`${world.baseUrl}/login`)
-    const health = await driver.page.evaluate(async ({ baseUrl }) => {
-      const res = await fetch(`${baseUrl}/api/health`)
-      return { status: res.status, json: await res.json().catch(() => null) as { ok?: boolean; throughWebsite?: boolean } | null }
+    const ready = await driver.page.evaluate(async ({ baseUrl }) => {
+      const res = await fetch(`${baseUrl}/api/ready`)
+      return { status: res.status, json: await res.json().catch(() => null) as { ready?: boolean; throughWebsite?: boolean } | null }
     }, { baseUrl: world.baseUrl })
-    if (health.status !== 200 || health.json?.ok !== true || health.json?.throughWebsite !== true) throw new Error(`website health failed: ${health.status} ${JSON.stringify(health.json)}`)
+    if (ready.status !== 200 || ready.json?.ready !== true || ready.json?.throughWebsite !== true) throw new Error(`website is not ready: ${ready.status} ${JSON.stringify(ready.json)}`)
     await signup(driver, world, process.env.E2E_PHONE_A ?? '4155550101', 'E2E Player', 'play')
-    return `signed up, landed on ${driver.page.url()} (website health throughWebsite:true)`
+    return `signed up, landed on ${driver.page.url()} (the website reaches a ready server)`
   },
 }

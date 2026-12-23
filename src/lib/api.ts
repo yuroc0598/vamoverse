@@ -7,7 +7,7 @@ type Said<F extends Operation> = Exclude<Awaited<ReturnType<F>>, undefined>
 
 export type Wish<F extends Operation> = Pick<Options<F>, Extract<keyof Options<F>, 'path' | 'query' | 'body'>> & {
   headers?: { 'X-Link-Token'?: string | null; 'X-Page-Session'?: string | null }
-}
+} & Pick<RequestInit, 'signal' | 'cache' | 'redirect' | 'referrerPolicy'>
 export type Answer<F extends Operation> = [Said<F>] extends [void] ? Record<string, never> : Said<F>
 export type Wished<F extends Operation> = Record<string, never> extends Wish<F> ? [wish?: Wish<F>] : [wish: Wish<F>]
 

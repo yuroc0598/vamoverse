@@ -205,13 +205,14 @@ export function createAuthFlow(io: AuthIo, options: { phone?: string } = {}): Au
         toSignIn(C.maybeDone)
         return false
       }
-      const message = refused(error) && error.status === 400 ? error.message.replace(/^[\w.]+: /, '') : C.fallback
+      const invalid = refused(error) && (error.status === 400 || error.status === 422)
+      const message = invalid ? error.message.replace(/^[\w.]+: /, '') : C.fallback
       if (reason === 'code_expired') {
         token = null
         set({ step: 'phone', busy: false, code: '', newPassword: '', resendAt: null, retryAt: null }, 'phone')
         reject(C.reasons.code_expired, 'phone')
-      } else if (refused(error) && error.status === 400 && (reason === 'weak_password' || reason === 'common_password' || field === 'password')) reject(message, 'new')
-      else if (refused(error) && error.status === 400 && field === 'displayName') reject(message, 'name')
+      } else if (invalid && (reason === 'weak_password' || reason === 'common_password' || field === 'password')) reject(message, 'new')
+      else if (invalid && field === 'displayName') reject(message, 'name')
       else if (reason === 'sign_up_unavailable' || reason === 'reset_required' || (refused(error) && (error.status === 401 || error.status === 403))) toSignIn(C.fallback)
       else reject(C.fallback, 'error')
       return false

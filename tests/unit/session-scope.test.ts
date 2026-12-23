@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { SESSION_SCOPE_COPY, offeringMoveInputOf, scopeDateLabel, seriesDenied } from '@/lib/session-scope'
-import { AppError } from '@/server/errors'
+import { AppError } from '@/web/errors'
 import type { Offering } from '@/server/modules/schedule/offerings'
 
 type OfferingSchedule = Pick<Offering, 'id' | 'title' | 'description' | 'discipline' | 'audience' | 'ageMin' | 'ageMax' | 'capacity' | 'priceCents' | 'methods' | 'cardTiming' | 'acceptsCredits' | 'levelSystem' | 'levelMin' | 'levelMax' | 'levelTiers' | 'visibility' | 'courtId' | 'locationName' | 'locationNote' | 'startDate' | 'startTime' | 'durationMinutes' | 'slotsPerDay' | 'repeatWeekdays' | 'repeatEveryWeeks' | 'endDate'>

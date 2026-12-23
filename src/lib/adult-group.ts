@@ -20,6 +20,7 @@ export function classifyAdultGroupError(error: unknown): AdultGroupOutcome {
   if (status === 503) return reason !== undefined && BUSY_REASONS.has(reason) ? 'busy_rollback' : 'uncertain'
   if (status === 403 && reason === 'adult_groups_unavailable') return 'unavailable'
   if (status === 404) return 'selection_gone'
+  if (status === 409 && (reason === 'still_running' || reason === 'outcome_unknown')) return 'uncertain'
   if (status === 409) return reason === 'request_closed' ? 'closed' : 'refused'
   if (status >= 400 && status < 500) return 'refused'
   return 'uncertain'

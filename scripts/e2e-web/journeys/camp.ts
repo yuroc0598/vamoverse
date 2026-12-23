@@ -1,6 +1,6 @@
 import { TODO_LIST_COPY } from '@/lib/format'
 import { sql } from '../browser'
-import type { Journey } from './types'
+import { pressToSave, type Journey } from './types'
 import { signin, signup } from './signup'
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -32,8 +32,7 @@ export const campJourney: Journey = {
     const eventId = driver.page.url().match(/evt_[A-Za-z0-9]+/)?.[0] ?? ''
     if (!eventId) throw new Error('no event id after save')
     world.store.campId = eventId
-    await driver.clickText('button', 'Publish')
-    await driver.waitText('Published', 30_000)
+    await pressToSave(driver, 'Publish', '/publish')
     await signup(driver, world, parentPhone, 'E2E Parent', 'parent', ['Ava Rios', 'Leo Rios'])
     await driver.goto(`${world.baseUrl}/e/${eventId}`)
     await driver.waitText('E2E Day Camp')

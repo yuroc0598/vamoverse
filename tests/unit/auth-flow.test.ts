@@ -5,7 +5,7 @@ import { createAuthFlow, resendAvailableAt, resendLabel, secondsLeft, type AuthI
 
 const at = (ms: number) => new Date(1_000_000 + ms).toISOString()
 const sent = (over: Partial<CodeSent> = {}): CodeSent => ({ phone: '+14155550101', phoneText: '(415) 555-0101', expiresAt: at(600_000), resendAt: at(30_000), attemptsLeft: 5, ...over })
-const err = (reason: string, status = 400, details: Record<string, unknown> = {}, message = 'x') => new ApiError(message, status, 'bad_request', { reason, ...details })
+const err = (reason: string, status = 400, details: Record<string, unknown> = {}, message = 'x') => new ApiError(message, status, status === 422 ? 'invalid_input' : 'bad_request', { reason, ...details })
 const gate = <T,>() => {
   let release: (value: T) => void = () => undefined
   let fail: (error: unknown) => void = () => undefined
@@ -172,7 +172,7 @@ describe('Reset password', () => {
   })
 
   it('a weak or common password keeps the person on the field with the server’s reason, and the window is still open to retry', async () => {
-    const x = io({ completeReset: vi.fn(async () => { throw err('weak_password', 400, { field: 'password' }, 'auth.completeReset: Use at least 8 characters.') }) })
+    const x = io({ completeReset: vi.fn(async () => { throw err('weak_password', 422, { field: 'password' }, 'auth.completeReset: Use at least 8 characters.') }) })
     const f = createAuthFlow(x)
     f.go('recover')
     f.set('phone', '(415) 555-0101')
@@ -292,7 +292,7 @@ describe('Sign up', () => {
     await b.submit()
     expect(b.view()).toMatchObject({ intent: 'login', step: 'phone', message: C.fallback })
     expect(gone.completeSignUp).toHaveBeenCalledTimes(1)
-    const weak = io({ completeSignUp: vi.fn(async () => { throw err('common_password', 400, { field: 'password' }, 'auth.completeSignUp: Pick a less common password.') }) })
+    const weak = io({ completeSignUp: vi.fn(async () => { throw err('common_password', 422, { field: 'password' }, 'auth.completeSignUp: Pick a less common password.') }) })
     const c = createAuthFlow(weak)
     c.go('signup')
     c.set('phone', '(415) 555-0101')

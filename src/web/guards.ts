@@ -1,7 +1,7 @@
 import { headers } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { currentActor } from './session'
-import { AppError } from './errors'
+import { AppError, type ErrorCode } from './errors'
 import type { SessionAccount } from '@/api/types.gen'
 
 export type ProviderActor = SessionAccount & { providerId: string }
@@ -48,11 +48,13 @@ export async function requireProviderPage(): Promise<ProviderActor> {
   return actor as ProviderActor
 }
 
+const NOT_THERE = new Set<ErrorCode>(['not_found', 'bad_request', 'invalid_input'])
+
 export async function orNotFound<T>(promise: Promise<T>): Promise<T> {
   try {
     return await promise
   } catch (error) {
-    if (error instanceof AppError && (error.code === 'not_found' || error.code === 'bad_request')) notFound()
+    if (error instanceof AppError && NOT_THERE.has(error.code)) notFound()
     throw error
   }
 }

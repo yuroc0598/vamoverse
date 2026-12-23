@@ -7,7 +7,7 @@ export type GroupReportOutcome = 'saved' | 'retryable' | 'signIn' | 'refused' | 
 
 export type GroupReportSend = (input: { threadId: string; reason: GroupReportReason }) => Promise<unknown>
 
-const DEFINITE: Record<string, number> = { bad_request: 400, unauthorized: 401, forbidden: 403, not_found: 404, rate_limited: 429 }
+const DEFINITE: Record<string, number> = { bad_request: 400, invalid_input: 422, unauthorized: 401, forbidden: 403, not_found: 404, rate_limited: 429 }
 
 export function classifyGroupReportError(error: unknown): GroupReportOutcome {
   if (!(error instanceof ApiError)) return 'unknown'

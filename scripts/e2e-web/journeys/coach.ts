@@ -1,5 +1,5 @@
 import { sql } from '../browser'
-import type { Journey } from './types'
+import { pressToSave, type Journey } from './types'
 import { signin, signup } from './signup'
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -82,7 +82,7 @@ export const coachJourney: Journey = {
     const threadId = threadUrl.match(/\/messages\/([^?/]+)/)?.[1] ?? ''
     const box = driver.page.getByRole('textbox').last()
     await box.fill('First lesson is Thursday, bring water.')
-    await driver.page.getByRole('button', { name: /send/i }).first().click()
+    await pressToSave(driver, /send/i, '/messages')
     await driver.waitText('First lesson is Thursday, bring water.', { timeout: 30_000 })
     await signin(driver, world, playerPhone)
     await driver.goto(threadUrl)

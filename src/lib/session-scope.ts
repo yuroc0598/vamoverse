@@ -1,7 +1,7 @@
 import type { moveOffering } from '@/api/sdk.gen'
 import type { Wish } from '@/lib/api'
 import type { GetOfferingResponse } from '@/api/types.gen'
-import { AppError } from '@/server/errors'
+import { AppError } from '@/web/errors'
 
 // Series deny passthrough: a forbidden series.view renders its message as a
 // deny page — it must never escape to the error boundary.

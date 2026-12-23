@@ -1,5 +1,7 @@
 import type { Driver } from '../browser'
 
+export const GATEWAY_DOWN = '500 Internal Server Error'
+
 export interface World {
   baseUrl: string
   apiUrl: string
@@ -11,6 +13,13 @@ export interface Journey {
   run(driver: Driver, world: World): Promise<string>
   needsApiDown?: boolean
   expectsOutage?: boolean
+}
+
+export async function pressToSave(driver: Driver, button: string | RegExp, path: string): Promise<void> {
+  const answered = driver.page.waitForResponse((response) => response.url().endsWith(path) && response.request().method() !== 'GET', { timeout: 30_000 })
+  await driver.clickText('button', button)
+  const status = (await answered).status()
+  if (status >= 300) throw new Error(`${button} was answered with ${status}`)
 }
 
 export async function devSignIn(driver: Driver, baseUrl: string, email: string): Promise<void> {

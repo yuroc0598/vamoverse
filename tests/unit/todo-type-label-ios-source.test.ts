@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 const summary = readFileSync('ios-native/Vamoverse/TodoThreadScreen.swift', 'utf8')
 const web = readFileSync('src/components/todo/todo-thread.tsx', 'utf8')
+const webActions = readFileSync('src/components/todo/todo-actions.tsx', 'utf8')
 
 describe('To-do cards match the final mock card, both clients (Build 87 #2)', () => {
   it('renders individual rounded bordered white cards about 13 apart', () => {
@@ -34,6 +35,6 @@ describe('To-do cards match the final mock card, both clients (Build 87 #2)', ()
   it('centers readable actions at min 44pt', () => {
     expect(summary).toContain('.frame(maxWidth: .infinity, alignment: .center)')
     expect(summary).toContain('.frame(minHeight: 44)')
-    expect(web).toContain('flex flex-wrap justify-center gap-2')
+    expect(webActions).toContain('flex flex-wrap justify-center gap-2')
   })
 })

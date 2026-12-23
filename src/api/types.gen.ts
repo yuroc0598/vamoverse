@@ -8607,6 +8607,12 @@ export type VerifySignInCodeResponse = VerifySignInCodeResponses[keyof VerifySig
 
 export type SignOutData = {
     body?: SignOut | null;
+    headers?: {
+        /**
+         * The website sends the sign-in its page was drawn for.
+         */
+        'X-Page-Session'?: string | null;
+    };
     path?: never;
     query?: never;
     url: '/v1/auth/sign-out';
@@ -22319,6 +22325,12 @@ export type GetProgressResponse = GetProgressResponses[keyof GetProgressResponse
 
 export type GetMyQrData = {
     body?: never;
+    headers?: {
+        /**
+         * The website sends the sign-in its page was drawn for.
+         */
+        'X-Page-Session'?: string | null;
+    };
     path?: never;
     query?: never;
     url: '/v1/qr';
@@ -22365,6 +22377,10 @@ export type GetMyQrResponse = GetMyQrResponses[keyof GetMyQrResponses];
 export type ConnectByQrData = {
     body: QrCode;
     headers: {
+        /**
+         * The website sends the sign-in its page was drawn for.
+         */
+        'X-Page-Session'?: string | null;
         /**
          * One new key per wish. Send the same key again to repeat a lost request safely.
          */
@@ -22415,6 +22431,12 @@ export type ConnectByQrResponse = ConnectByQrResponses[keyof ConnectByQrResponse
 
 export type ResolveQrData = {
     body: QrCode;
+    headers?: {
+        /**
+         * The website sends the sign-in its page was drawn for.
+         */
+        'X-Page-Session'?: string | null;
+    };
     path?: never;
     query?: never;
     url: '/v1/qr/resolve';

@@ -95,7 +95,7 @@ describe('the shared group seam', () => {
       if (previous === undefined) delete process.env.ADULT_GROUPS_ENABLED
       else process.env.ADULT_GROUPS_ENABLED = previous
     }
-    expect(readFileSync('src/lib/adult-groups-ui.ts', 'utf8')).toContain("import { adultGroupsEnabled } from '@/server/config'")
+    expect(readFileSync('src/lib/adult-groups-ui.ts', 'utf8')).toContain("import { adultGroupsEnabled } from '@/web/config'")
     const users = ['src/app/(app)/messages/new-group/page.tsx', 'src/app/(app)/messages/page.tsx']
     for (const file of users) expect(readFileSync(file, 'utf8')).toContain('adultGroupsCreationEnabled()')
     for (const file of ['src/components/chat/thread-menu.tsx', 'src/app/(app)/messages/[id]/info/page.tsx', 'src/app/(app)/messages/[id]/settings/page.tsx', 'src/app/(app)/messages/[id]/info/thread-settings.tsx']) {

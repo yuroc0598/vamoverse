@@ -43,7 +43,8 @@ export async function launch(urlIgnores: RegExp[] = [], notFoundIgnores: RegExp[
     if (BROWSER_PATH) throw error
     throw new Error(`no Chrome found: install Google Chrome or set E2E_BROWSER to a Chromium executable (${error instanceof Error ? error.message.slice(0, 120) : String(error)})`)
   }
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  const page = await context.newPage()
   const issues: Issue[] = []
   const allowed: { urlPart: string; status: number }[] = []
   const ignored = (url: string) => urlIgnores.some((re) => re.test(url))

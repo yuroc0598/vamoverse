@@ -1,5 +1,5 @@
 import { sql } from '../browser'
-import type { Journey } from './types'
+import { pressToSave, type Journey } from './types'
 import { signin, signup } from './signup'
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -28,8 +28,7 @@ export const moneyJourney: Journey = {
     await driver.page.waitForURL(/\/events\/evt_/, { timeout: 30_000 })
     const eventId = driver.page.url().match(/evt_[A-Za-z0-9]+/)?.[0] ?? ''
     if (!eventId) throw new Error('no event id after save')
-    await driver.clickText('button', 'Publish')
-    await driver.waitText('Published', 30_000)
+    await pressToSave(driver, 'Publish', '/publish')
     await signup(driver, world, parentPhone, 'E2E Parent', 'parent', ['Zoe Rios', 'Kim Rios'])
     await driver.goto(`${world.baseUrl}/e/${eventId}`)
     await driver.waitText('E2E Paid Camp')
@@ -60,8 +59,7 @@ export const moneyJourney: Journey = {
     await driver.clickText('button', 'Save draft')
     await driver.page.waitForURL(/\/events\/evt_/, { timeout: 30_000 })
     const eventId2 = driver.page.url().match(/evt_[A-Za-z0-9]+/)?.[0] ?? ''
-    await driver.clickText('button', 'Publish')
-    await driver.waitText('Published', 30_000)
+    await pressToSave(driver, 'Publish', '/publish')
     await signin(driver, world, parentPhone)
     await driver.goto(`${world.baseUrl}/e/${eventId2}`)
     await driver.waitText('E2E Solo Camp')

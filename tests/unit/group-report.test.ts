@@ -48,6 +48,7 @@ describe('classifying a failed report', () => {
     expect(classifyGroupReportError(fail('rate_limited', 429))).toBe('retryable')
     expect(classifyGroupReportError(fail('unauthorized', 401))).toBe('signIn')
     expect(classifyGroupReportError(fail('bad_request', 400))).toBe('refused')
+    expect(classifyGroupReportError(fail('invalid_input', 422))).toBe('refused')
     expect(classifyGroupReportError(fail('bad_request', 400, 'not_group'))).toBe('refused')
     expect(classifyGroupReportError(fail('forbidden', 403, 'group_admin'))).toBe('refused')
     expect(classifyGroupReportError(fail('not_found', 404))).toBe('refused')

@@ -6,9 +6,9 @@ import { ApiError, call, connect, type Answer, type Operation, type Wish } from 
 import type { ActionRequest } from '@/api/types.gen'
 import { activityHeaders, newId, track } from './activity'
 import { choose } from './choose'
+import { sendOnce } from './wishes'
 
 const browser = connect(process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '') ?? '')
-const NOT_FINAL = ['still_running']
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : 'Something went wrong.')
 
@@ -23,12 +23,13 @@ async function reported<T>(answer: Promise<T>): Promise<T> {
   }
 }
 
-export function send<F extends Operation>(operation: F, wish: Wish<F>, key = newId()): Promise<Answer<F>> {
-  return reported(call(operation, wish, browser, headersFor(key)))
+export function send<F extends Operation>(operation: F, wish: Wish<F>, key?: string): Promise<Answer<F>> {
+  const ask = (given: string) => reported(call(operation, wish, browser, headersFor(given)))
+  return key ? ask(key) : sendOnce(operation, wish, ask)
 }
 
-export function sendRequest({ method, path, body }: ActionRequest, key = newId()): Promise<unknown> {
-  return reported(browser.request({ method, url: path, body, headers: { 'Content-Type': 'application/json', ...headersFor(key) }, responseStyle: 'data' }))
+export function sendRequest({ method, path, body }: ActionRequest): Promise<unknown> {
+  return sendOnce(`${method} ${path}`, body, (key) => reported(browser.request({ method, url: path, body, headers: { 'Content-Type': 'application/json', ...headersFor(key) }, responseStyle: 'data' })))
 }
 
 export interface QuietRefusal {
@@ -46,21 +47,16 @@ function isQuiet(error: unknown, quiet: QuietRefusal | undefined): boolean {
 export function useAction<F extends Operation>(operation: F, options: { success?: string; quiet?: QuietRefusal } = {}) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
-  const last = useRef<{ wish: string; key: string } | null>(null)
   const latest = useRef(options)
   useEffect(() => { latest.current = options })
   const run = useCallback(async (wish: Wish<F>, perCall: { onRefused?: () => void } = {}): Promise<Answer<F> | undefined> => {
     const { success, quiet } = latest.current
-    const words = JSON.stringify(wish)
-    if (last.current?.wish !== words) last.current = { wish: words, key: newId() }
     setPending(true)
     try {
-      const answer = await send(operation, wish, last.current.key)
-      last.current = null
+      const answer = await send(operation, wish)
       if (success) toast.success(success)
       return answer
     } catch (error) {
-      if (error instanceof ApiError && error.status && !NOT_FINAL.includes(error.reason ?? '')) last.current = null
       const refused = perCall.onRefused ?? quiet?.onRefused
       if (refused && isQuiet(error, quiet)) refused()
       else toast.error(messageOf(error))

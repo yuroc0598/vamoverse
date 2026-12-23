@@ -68,7 +68,7 @@ export function MobileChangeScreen({ hasPassword, currentPhoneText, profileHref,
         signing.current = true
         const current = gate.capture()
         try {
-          await send(signOut, {})
+          await send(signOut, { headers: { 'X-Page-Session': boundary } })
         } catch { signing.current = false; return }
         if (!current()) return
         router.replace(`/login?next=${encodeURIComponent(profileHref)}`)
