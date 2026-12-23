@@ -23,7 +23,7 @@ class Computer:
         self.programs.mkdir()
         for name in ("run.sh", "pyproject.toml"):
             shutil.copy(BACKEND / name, self.backend / name)
-        for name in ("bash", "basename", "dirname", "cmp", "cp", "mkdir"):
+        for name in ("bash", "basename", "dirname", "cmp", "cp", "mkdir", "rm"):
             found = shutil.which(name)
             assert found
             (self.programs / name).symlink_to(found)
@@ -47,6 +47,15 @@ def test_a_computer_without_a_suitable_python_is_told_what_to_install(tmp_path: 
     code, said, started = Computer(tmp_path, {"python3": TOO_OLD}).run("api")
     assert (code, started) == (1, [])
     assert "brew install python@3.12" in said
+
+
+def test_packages_are_installed_again_when_their_python_is_gone(tmp_path: Path) -> None:
+    computer = Computer(tmp_path, {"python3.12": SUITABLE})
+    computer.run("install")
+    (computer.backend / ".venv/bin/python").unlink()
+    (computer.backend / ".venv/bin/python").symlink_to(tmp_path / "removed")
+    (computer.programs / "python3.12").write_text(SUITABLE.format(log=computer.log).replace("mkdir -p", "rm -rf .venv; mkdir -p"))
+    assert INSTALL in computer.run("install")[2]
 
 
 def test_packages_are_installed_once_and_again_when_they_change(tmp_path: Path) -> None:
