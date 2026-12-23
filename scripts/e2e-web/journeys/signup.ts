@@ -60,7 +60,13 @@ export async function signin(driver: Driver, world: World, phone: string): Promi
 export const signupJourney: Journey = {
   name: 'sign up with a phone code, onboarding and level',
   run: async (driver, world) => {
+    await driver.goto(`${world.baseUrl}/login`)
+    const health = await driver.page.evaluate(async ({ baseUrl }) => {
+      const res = await fetch(`${baseUrl}/api/health`)
+      return { status: res.status, json: await res.json().catch(() => null) as { ok?: boolean; throughWebsite?: boolean } | null }
+    }, { baseUrl: world.baseUrl })
+    if (health.status !== 200 || health.json?.ok !== true || health.json?.throughWebsite !== true) throw new Error(`website health failed: ${health.status} ${JSON.stringify(health.json)}`)
     await signup(driver, world, process.env.E2E_PHONE_A ?? '4155550101', 'E2E Player', 'play')
-    return `signed up, landed on ${driver.page.url()}`
+    return `signed up, landed on ${driver.page.url()} (website health throughWebsite:true)`
   },
 }
