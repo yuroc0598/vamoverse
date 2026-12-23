@@ -47,19 +47,23 @@ final class SessionStore {
         PhotoCache.shared.configure(token: { await refresher.current() })
         let relay = RefusalRelay()
         api = APIClient(baseURL: baseURL, token: { await refresher.current() }, refresh: { () async throws(APIError) in try await refresher.refresh() },
-                        refused: { await relay.refused($0) }, askAgain: SessionStore.confirmResend)
+                        refused: { await relay.refused($0) }, askAgain: SessionStore.confirmResend, signIn: { await relay.signIn() })
         relay.store = self
     }
 
     nonisolated static func confirmResend(_ message: String) async -> Bool {
         await withCheckedContinuation { resume in
             Task { @MainActor in
-                guard let top = topViewController() else { resume.resume(returning: false); return }
+                let question = ResendQuestion(resume)
+                guard let top = topViewController() else { question.answer(false); return }
                 let alert = UIAlertController(title: "Send it again?", message: message, preferredStyle: .alert)
-                alert.addAction(UIAlertAction(title: "Back", style: .cancel) { _ in resume.resume(returning: false) })
-                alert.addAction(UIAlertAction(title: "Send again", style: .default) { _ in resume.resume(returning: true) })
+                alert.addAction(UIAlertAction(title: "Back", style: .cancel) { _ in question.answer(false) })
+                alert.addAction(UIAlertAction(title: "Send again", style: .default) { _ in question.answer(true) })
                 top.present(alert, animated: true)
-                if alert.presentingViewController == nil { resume.resume(returning: false) }
+                guard alert.presentingViewController != nil else { question.answer(false); return }
+                while alert.presentingViewController != nil { try? await Task.sleep(for: .milliseconds(500)) }
+                try? await Task.sleep(for: .seconds(1))
+                question.answer(false)
             }
         }
     }
@@ -362,9 +366,21 @@ final class SessionStore {
 }
 
 @MainActor
+private final class ResendQuestion {
+    private var resume: CheckedContinuation<Bool, Never>?
+    init(_ resume: CheckedContinuation<Bool, Never>) { self.resume = resume }
+
+    func answer(_ again: Bool) {
+        resume?.resume(returning: again)
+        resume = nil
+    }
+}
+
+@MainActor
 private final class RefusalRelay {
     weak var store: SessionStore?
     func refused(_ error: APIError) { store?.refused(error) }
+    func signIn() -> Int { store?.signInGeneration ?? 0 }
 }
 
 actor TokenRefresher {

@@ -79,8 +79,6 @@ public struct RemoveGroupMemberInput: Encodable, Sendable, Equatable {
     public init(threadId: String, memberRef: String) { self.threadId = threadId; self.memberRef = memberRef }
 }
 
-public struct RemoveGroupMemberResult: Decodable, Sendable, Equatable { public let removed: Bool }
-
 public struct RenameGroupInput: Encodable, Sendable, Equatable {
     public let threadId: String
     public let name: String
@@ -153,7 +151,7 @@ public struct AdultGroupMembers: Decodable, Sendable, Equatable {
 extension Call where Input == NoInput, Output == AdultGroupPeople { public static var listChatGroupPeople: Self { .init(.listChatGroupPeople) } }
 extension Call where Input == NewGroupInput, Output == NewGroupResult { public static var createChatGroup: Self { .init(.createChatGroup) } }
 extension Call where Input == AddGroupMembersInput, Output == AddGroupMembersResult { public static var addThreadMembers: Self { .init(.addThreadMembers) } }
-extension Call where Input == RemoveGroupMemberInput, Output == RemoveGroupMemberResult { public static var removeThreadMember: Self { .init(.removeThreadMember) } }
+extension Call where Input == RemoveGroupMemberInput, Output == Ignored { public static var removeThreadMember: Self { .init(.removeThreadMember) } }
 extension Call where Input == RenameGroupInput, Output == RenameGroupResult { public static var renameThread: Self { .init(.renameThread) } }
 extension Call where Input == ThreadIdInput, Output == AdultGroupMembers { public static var listThreadMembers: Self { .init(.listThreadMembers) } }
 

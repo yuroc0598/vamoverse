@@ -3,7 +3,6 @@ import Testing
 @testable import VamoKit
 
 extension APIClientTests {
-    private static let saved = Data(#"{"reported":true,"alreadyReported":false}"#.utf8)
     private actor Switch {
         private var current = true
         func isCurrent() -> Bool { current }
@@ -15,7 +14,7 @@ extension APIClientTests {
     }
 
     @Test func aReportPostsOneBodyToTheGroupCommandAndSaves() async throws {
-        StubProtocol.reset { _ in (200, Self.saved) }
+        StubProtocol.reset { _ in (204, Data()) }
         let result = await submit(client(), reason: .other)
         #expect(result == GroupReportSubmission(outcome: .saved, error: nil))
         #expect(StubProtocol.requests.count == 1)
@@ -26,7 +25,7 @@ extension APIClientTests {
     }
 
     @Test func aRepeatReportThatTheServerAlreadyHasStillSaves() async throws {
-        StubProtocol.reset { _ in (200, Data(#"{"reported":true,"alreadyReported":true}"#.utf8)) }
+        StubProtocol.reset { _ in (204, Data()) }
         let result = await submit(client())
         #expect(result.outcome == .saved && StubProtocol.requests.count == 1)
     }
@@ -87,20 +86,20 @@ extension APIClientTests {
     private static let opened = GroupContext(userId: "usr_1", threadId: "thr_1", signInGeneration: 1)
 
     @Test func aContextThatAlreadyChangedBeforeDispatchSendsNothingAndShowsNothing() async throws {
-        StubProtocol.reset { _ in (200, Self.saved) }
+        StubProtocol.reset { _ in (204, Data()) }
         let result = await submit(client(), stillCurrent: { false })
         #expect(result.outcome == .superseded && result.outcome.message == nil && !result.outcome.isFailure && StubProtocol.requests.isEmpty)
     }
 
     @Test func aPredicateThatTurnsFalseAfterTheBearerReadSendsNothing() async throws {
-        StubProtocol.reset { _ in (200, Self.saved) }
+        StubProtocol.reset { _ in (204, Data()) }
         let counter = CheckCounter(staysCurrentFor: 1)
         let result = await submit(client(), stillCurrent: { await counter.isCurrent() })
         #expect(result.outcome == .superseded && StubProtocol.requests.isEmpty)
     }
 
     @Test func aTicketInvalidatedWhileTheBearerIsStillBeingReadSendsNothingEvenWithTheSameContext() async throws {
-        StubProtocol.reset { _ in (200, Self.saved) }
+        StubProtocol.reset { _ in (204, Data()) }
         let gate = TokenGate()
         let live = GroupReportLive()
         live.start(7)
@@ -117,7 +116,7 @@ extension APIClientTests {
     }
 
     @Test func aContextChangedWhileTheBearerIsStillBeingReadSendsNothing() async throws {
-        StubProtocol.reset { _ in (200, Self.saved) }
+        StubProtocol.reset { _ in (204, Data()) }
         let gate = TokenGate()
         let live = GroupReportLive()
         live.start(7)
@@ -133,7 +132,7 @@ extension APIClientTests {
     }
 
     @Test func aLiveTicketAndAnUnchangedContextStillSendExactlyOnePostAfterASlowBearer() async throws {
-        StubProtocol.reset { _ in (200, Self.saved) }
+        StubProtocol.reset { _ in (204, Data()) }
         let gate = TokenGate()
         let live = GroupReportLive()
         live.start(7)
@@ -148,13 +147,13 @@ extension APIClientTests {
     }
 
     @Test func aMissingBearerIsADefiniteUnauthorizedWithNoRequest() async throws {
-        StubProtocol.reset { _ in (200, Self.saved) }
+        StubProtocol.reset { _ in (204, Data()) }
         let result = await submit(client(token: nil))
         #expect(result.outcome == .unauthorized && StubProtocol.requests.isEmpty)
     }
 
     @Test func cancelAndDismissDispatchNothing() async throws {
-        StubProtocol.reset { _ in (200, Self.saved) }
+        StubProtocol.reset { _ in (204, Data()) }
         var flow = GroupReportFlow()
         _ = flow.choose(.spam)
         flow.back()

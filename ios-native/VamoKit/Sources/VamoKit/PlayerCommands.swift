@@ -2,8 +2,8 @@ import Foundation
 
 public struct ListMessagesInput: Encodable, Sendable {
     public let threadId: String
-    public let cursor: String?
-    public init(threadId: String, cursor: String? = nil) { self.threadId = threadId; self.cursor = cursor }
+    public let limit: Int
+    public init(threadId: String, limit: Int = 200) { self.threadId = threadId; self.limit = limit }
 }
 
 public struct SetReadPositionInput: Encodable, Sendable {

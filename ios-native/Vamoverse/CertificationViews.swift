@@ -126,7 +126,7 @@ struct CertificationsSection: View {
     private func remove(_ c: Certification) async {
         saving = true
         defer { saving = false }
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.removeCertification, CertificationIdInput(id: c.id)) }) != nil {
+        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.removeCertification, CertificationIdInput(certificationId: c.id)) }) != nil {
             if draft.id == c.id { draft = Draft() }
             await reload()
         }

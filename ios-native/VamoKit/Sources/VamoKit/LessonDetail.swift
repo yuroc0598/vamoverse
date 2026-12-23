@@ -187,7 +187,7 @@ extension Call where Input == LessonSaveNoteInput, Output == LessonPast { public
 
 extension Call where Input == LessonSetLevelInput, Output == LessonPast { public static var setLessonLevel: Self { .init(.setLessonLevel) } }
 
-extension Call where Input == LessonsHistoryInput, Output == LessonsHistory { public static var listLessons: Self { .init(.listLessons) } }
+extension Call where Input == LessonsHistoryInput, Output == Page<LessonHistoryRow> { public static var listLessons: Self { .init(.listLessons) } }
 
 public enum LessonHistoryFilter: String, CaseIterable, Sendable, Identifiable {
     case all, privateLessons, group, camps

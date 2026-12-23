@@ -12,7 +12,7 @@ struct LearnerHistoryTests {
         #expect(ProgressRadar.showsProgress(axes: leveled, hasHistory: false, hasComingUp: false))
     }
     @Test func theCommandAndInputUseTheContractNames() throws {
-        #expect(Call<LessonsHistoryInput, LessonsHistory>.listLessons.operation.name == "listLessons")
+        #expect(Call<LessonsHistoryInput, Page<LessonHistoryRow>>.listLessons.operation.name == "listLessons")
         let keys = Set((try JSONSerialization.jsonObject(with: JSONEncoder().encode(LessonsHistoryInput(playerId: "pl"))) as? [String: Any] ?? [:]).keys)
         #expect(keys == ["playerId"])
     }

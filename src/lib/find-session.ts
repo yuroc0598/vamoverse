@@ -1,7 +1,7 @@
-import type { FamilyPlayer, FindResult, PeoplePage, PeopleQuery, SearchData } from '@/api/types.gen'
+import type { FamilyPlayer, FindResult, PeoplePage, PeopleQuery } from '@/api/types.gen'
 import {
   createFence, EMPTY_PLAYER_FILTERS, EMPTY_SESSION_FILTERS, firstName, playersInput, reconcileChild, sessionsInput,
-  type Child, type FindSide, type PlayerFilters, type SessionFilters,
+  type Child, type FindSide, type PlayerFilters, type SearchInput, type SessionFilters,
 } from './find-r4'
 
 export type SessionsData = FindResult
@@ -22,7 +22,7 @@ export interface FindState {
 
 export interface FindApi {
   familyList(): Promise<FamilyRows>
-  findSearch(input: NonNullable<SearchData['query']>): Promise<SessionsData>
+  findSearch(input: SearchInput): Promise<SessionsData>
   playersSearch(input: PeopleQuery): Promise<PlayersData>
 }
 

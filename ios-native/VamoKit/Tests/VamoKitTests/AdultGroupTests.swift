@@ -25,7 +25,7 @@ struct AdultGroupTests {
         #expect(Call<NoInput, AdultGroupPeople>.listChatGroupPeople.operation.name == "listChatGroupPeople", "newGroupPeople")
         #expect(Call<NewGroupInput, NewGroupResult>.createChatGroup.operation.name == "createChatGroup", "newGroup")
         #expect(Call<AddGroupMembersInput, AddGroupMembersResult>.addThreadMembers.operation.name == "addThreadMembers", "addGroupMembers")
-        #expect(Call<RemoveGroupMemberInput, RemoveGroupMemberResult>.removeThreadMember.operation.name == "removeThreadMember", "removeGroupMember")
+        #expect(Call<RemoveGroupMemberInput, Ignored>.removeThreadMember.operation.name == "removeThreadMember", "removeGroupMember")
         #expect(Call<RenameGroupInput, RenameGroupResult>.renameThread.operation.name == "renameThread", "renameGroup")
         #expect(Call<ThreadIdInput, AdultGroupMembers>.listThreadMembers.operation.name == "listThreadMembers", "members")
     }

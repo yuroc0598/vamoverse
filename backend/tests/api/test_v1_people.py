@@ -253,6 +253,24 @@ async def test_search_and_coach_lists_every_filter(api: httpx.AsyncClient) -> No
     assert (await api.get(f"/v1/coaches/{coaches['items'][0]['slug']}")).status_code == 200
 
 
+async def test_a_parent_can_look_at_every_opening_and_not_only_at_their_own(api: httpx.AsyncClient) -> None:
+    teacher = await world.coach("Faye Filtercoach")
+    await db.db.query("UPDATE providers SET safety_status = 'verified' WHERE id = $1", [teacher["providerId"]])
+    await world.lesson(teacher, title="Kids Clinic", audience="juniors")
+    parent = await world.player("Pat Parent")
+    kid = await world.junior(parent, "Kim Kid", 2015)
+    mine = await on_the_phone(parent)
+
+    async def titles(**asked: str) -> list[str]:
+        found = await api.get("/v1/search", headers=mine, params={"matchLevel": "false", **asked})
+        assert found.status_code == 200
+        return [session["title"] for session in found.json()["sessions"]]
+
+    assert await titles(forPlayerId="none") == ["Kids Clinic"]
+    assert await titles(forPlayerId=kid["id"]) == ["Kids Clinic"]
+    assert await titles() == []
+
+
 async def test_coach_client_context(api: httpx.AsyncClient) -> None:
     from app.core import db
     from app.domains.students.service.joining import add_client

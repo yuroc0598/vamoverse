@@ -12,7 +12,7 @@ import { buttonVariants } from '@/components/ui/button'
 import { appUrl } from '@/web/config'
 
 async function load(id: string, partner: string | null) {
-  return orNotFound(ask(getEvent, { path: { eventId: id }, query: { partner } }))
+  return orNotFound(ask(getEvent, { path: { eventId: id }, query: { partner: partner ?? undefined } }))
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {

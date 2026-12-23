@@ -117,9 +117,8 @@ struct V1RobustnessTests {
     }
 
     @Test func lostConnectionKeepsTheWishKeyForTheRetry() async throws {
-        var up = false
         V1RobustStubProtocol.reset { _ in
-            if !up { up = true; throw URLError(.notConnectedToInternet) }
+            if V1RobustStubProtocol.takeRequests().count == 1 { throw URLError(.notConnectedToInternet) }
             return (200, Data(#"{"ok":true}"#.utf8))
         }
         let body = JSONValue.object(["id": .string("1")])

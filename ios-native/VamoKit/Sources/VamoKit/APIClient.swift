@@ -7,17 +7,19 @@ public final class APIClient: Sendable {
     let refresh: (@Sendable () async throws(APIError) -> String?)?
     let refused: (@Sendable (APIError) async -> Void)?
     let askAgain: (@Sendable (String) async -> Bool)?
+    let signIn: (@Sendable () async -> Int)?
     let wishes = Wishes()
 
     public init(baseURL: URL, session: URLSession = APIClient.makeSession(), token: @escaping @Sendable () async -> String?,
                 refresh: (@Sendable () async throws(APIError) -> String?)? = nil, refused: (@Sendable (APIError) async -> Void)? = nil,
-                askAgain: (@Sendable (String) async -> Bool)? = nil) {
+                askAgain: (@Sendable (String) async -> Bool)? = nil, signIn: (@Sendable () async -> Int)? = nil) {
         self.baseURL = baseURL
         self.session = session
         self.token = token
         self.refresh = refresh
         self.refused = refused
         self.askAgain = askAgain
+        self.signIn = signIn
     }
 
     public static func makeSession(configuration: URLSessionConfiguration = .ephemeral) -> URLSession {
@@ -77,18 +79,17 @@ public final class APIClient: Sendable {
         guard upper != "GET" else {
             return try await sendAction(method: method, path: path, data: data, bearer: bearer, outgoing: [:], activity: activity)
         }
-        return try await once(wish, first: nil) { sendKey in
+        return try await once(wish, first: nil, bound: nil) { sendKey in
             try await sendAction(method: method, path: path, data: data, bearer: bearer, outgoing: ["Idempotency-Key": sendKey], activity: activity)
         }
     }
 
-    public func runPrivate<Input, Output>(_ call: Call<Input, Output>, _ input: Input, stillCurrent: (@Sendable () async -> Bool)? = nil) async throws(APIError) -> Output {
-        if let stillCurrent {
-            guard !Task.isCancelled, await stillCurrent(), !Task.isCancelled else { throw .superseded }
-        }
-        do {
-            return try await sendOperation(operation: call.operation, payload: try operationPayload(input, operation: call.operation), key: nil, headers: [:], allowsRefresh: false, activity: false)
+    public func runPrivate<Input, Output>(_ call: Call<Input, Output>, _ input: Input, stillCurrent: @escaping @Sendable () async -> Bool) async throws(APIError) -> Output {
+        guard !Task.isCancelled, await stillCurrent(), !Task.isCancelled else { throw .superseded }
+        do throws(APIError) {
+            return try await sendOperation(operation: call.operation, payload: try operationPayload(input, operation: call.operation), key: nil, headers: [:], allowsRefresh: false, activity: false, bound: stillCurrent)
         } catch {
+            if error.isSuperseded { throw error }
             throw APIError(code: error.isUnauthorized ? "unauthorized" : "unavailable", message: APIError.fallbackMessage, status: error.status)
         }
     }
@@ -183,15 +184,16 @@ extension APIClient {
         guard operation.idempotent else {
             return try await requestAttempt(operation: operation, payload: payload, key: nil, headers: headers, allowsRefresh: allowsRefresh, activity: activity, bound: bound)
         }
-        let given = key ?? payload["requestId"] as? String
+        let given = key ?? (operation.headerFields.contains("requestId") ? payload["requestId"] as? String : nil)
         let wish = given.map { "given\n\($0)" } ?? "\(operation.name)\n\(Wishes.fingerprint(payload))"
-        return try await once(wish, first: given) { sendKey in
+        return try await once(wish, first: given, bound: bound) { sendKey in
             try await requestAttempt(operation: operation, payload: payload, key: sendKey, headers: headers, allowsRefresh: allowsRefresh, activity: activity, bound: bound)
         }
     }
 
     private func requestAttempt<Output: Decodable>(operation: Operation, payload: [String: Any], key: String?, headers: [String: String], allowsRefresh: Bool, activity: Bool, bound: (@Sendable () async -> Bool)?) async throws(APIError) -> Output {
         var attempts = 0
+        let person = await signIn?()
         while true {
             do {
                 if operation.paged {
@@ -205,6 +207,7 @@ extension APIClient {
                     attempts += 1
                     let wait = error.detailNumber("retryAfterSeconds") ?? 1
                     try? await Task.sleep(nanoseconds: UInt64(max(wait, 0)) * 1_000_000_000)
+                    guard await signIn?() == person else { throw .superseded }
                     continue
                 }
                 throw error
@@ -262,9 +265,12 @@ extension APIClient {
         }
     }
 
-    private func once<Output>(_ wish: String, first: String?, send: (String) async throws -> Output) async throws(APIError) -> Output {
+    private func once<Output>(_ wish: String, first: String?, bound: (@Sendable () async -> Bool)?, send: (String) async throws -> Output) async throws(APIError) -> Output {
         if let unsure = wishes.unsureError(fingerprint: wish) {
-            guard await askAgain?(unsure.message) ?? false else { throw unsure }
+            let person = await signIn?()
+            let again = await askAgain?(unsure.message) ?? false
+            guard await signIn?() == person, await bound?() ?? true else { throw .superseded }
+            guard again else { throw unsure }
             wishes.renew(fingerprint: wish)
         }
         let key = wishes.key(fingerprint: wish, first: first)

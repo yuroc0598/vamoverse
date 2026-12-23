@@ -71,15 +71,9 @@ public enum DirectReportReason: String, Sendable, CaseIterable {
 }
 
 public struct ThreadBlockResult: Decodable, Sendable, Equatable { public let blocked: Bool }
-public struct ThreadReportResult: Decodable, Sendable, Equatable {
-    public let reported: Bool
-    public let alreadyReported: Bool?
-    public let blocked: Bool?
-}
-
 extension Call where Input == ThreadActionInput, Output == Ignored { public static var blockThread: Self { .init(.blockThread) } }
 extension Call where Input == ThreadIdInput, Output == Ignored { public static var unblockThread: Self { .init(.unblockThread) } }
-extension Call where Input == ThreadActionInput, Output == ThreadReportResult { public static var reportThread: Self { .init(.reportThread) } }
+extension Call where Input == ThreadActionInput, Output == Ignored { public static var reportThread: Self { .init(.reportThread) } }
 
 public struct UpdateAnswerInput: Encodable, Sendable, Equatable {
     public let bookingId: String

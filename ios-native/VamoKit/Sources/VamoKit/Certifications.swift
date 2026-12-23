@@ -53,8 +53,8 @@ public struct CertificationInput: Encodable, Sendable {
 }
 
 public struct CertificationIdInput: Encodable, Sendable {
-    public let id: String
-    public init(id: String) { self.id = id }
+    public let certificationId: String
+    public init(certificationId: String) { self.certificationId = certificationId }
 }
 
 extension Call where Input == NoInput, Output == [Certification] { public static var listCertifications: Self { .init(.listCertifications) } }

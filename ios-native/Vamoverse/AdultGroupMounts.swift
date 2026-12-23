@@ -22,7 +22,7 @@ enum AdultGroupLive {
                 return outcome
             },
             remove: { ref in
-                await AdultGroupRunner.removeMember(ref: ref, { () async throws(APIError) -> RemoveGroupMemberResult in
+                await AdultGroupRunner.removeMember(ref: ref, { () async throws(APIError) -> Ignored in
                     try await api.run(.removeThreadMember, RemoveGroupMemberInput(threadId: threadId, memberRef: ref), stillCurrent: bound)
                 }, reload: { await reload() })
             },

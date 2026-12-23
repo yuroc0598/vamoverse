@@ -29,7 +29,6 @@ public struct EventCancelInviteResult: Decodable, Sendable, Equatable {
 extension Call where Input == RegistrationIdInput, Output == EventRemindResult { public static var remindEventInvite: Self { .init(.remindEventInvite) } }
 extension Call where Input == RegistrationIdInput, Output == EventRemindResult { public static var remindRegistration: Self { .init(.remindRegistration) } }
 
-extension Call where Input == RegistrationIdInput, Output == EventCancelInviteResult { public static var cancelEventInvite: Self { .init(.cancelEventInvite) } }
 extension Call where Input == RegistrationIdInput, Output == EventCancelInviteResult { public static var cancelRegistrationInvite: Self { .init(.cancelRegistrationInvite) } }
 
 extension Call where Input == EventInviteToOptionInput, Output == EventInviteToOptionResult { public static var inviteToEvent: Self { .init(.inviteToEvent) } }

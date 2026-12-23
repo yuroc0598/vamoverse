@@ -6,6 +6,7 @@ from typing import Any
 import httpx
 
 OUT = os.environ.get("COVERAGE_OUT")
+ANSWERS = os.environ.get("COVERAGE_ANSWERS") == "1"
 
 
 class RecordingTransport(httpx.AsyncBaseTransport):
@@ -16,7 +17,11 @@ class RecordingTransport(httpx.AsyncBaseTransport):
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         answer = await self.inner.handle_async_request(request)
         if request.url.path.startswith("/v1/"):
-            os.write(self.calls, (json.dumps({"method": request.method, "path": request.url.path, "status": answer.status_code}) + "\n").encode())
+            call: dict[str, Any] = {"method": request.method, "path": request.url.path, "status": answer.status_code}
+            body = await answer.aread() if ANSWERS and answer.is_success else b""
+            if body and "json" in answer.headers.get("content-type", ""):
+                call["answer"] = json.loads(body)
+            os.write(self.calls, (json.dumps(call) + "\n").encode())
         return answer
 
 

@@ -774,6 +774,13 @@ public struct Ignored: Decodable, Sendable, Equatable {
     public init(from decoder: Decoder) throws {}
 }
 
+public struct NoAnswer: Decodable, Sendable, Equatable {
+    public init(from decoder: Decoder) throws {
+        let answer = try decoder.singleValueContainer()
+        guard answer.decodeNil() else { throw DecodingError.dataCorruptedError(in: answer, debugDescription: "expected no answer") }
+    }
+}
+
 public struct CheckoutLink: Decodable, Sendable, Equatable {
     public let checkoutUrl: URL
 }

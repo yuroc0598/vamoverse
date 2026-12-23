@@ -829,7 +829,6 @@ extension Call where Input == NoInput, Output == PlanInfo { public static var ge
 extension Call where Input == NoInput, Output == [SoldPackage] { public static var listSoldCredits: Self { .init(.listSoldCredits) } }
 extension Call where Input == NoInput, Output == [OwnPackage] { public static var listPackages: Self { .init(.listPackages) } }
 extension Call where Input == PackageInput, Output == Ignored { public static var addPackage: Self { .init(.addPackage) } }
-extension Call where Input == PackageInput, Output == Ignored { public static var changePackage: Self { .init(.changePackage) } }
 extension Call where Input == PackageIdInput, Output == Ignored { public static var removePackage: Self { .init(.removePackage) } }
 extension Call where Input == NoInput, Output == MyPayments { public static var listPayments: Self { .init(.listPayments) } }
 extension Call where Input == NoInput, Output == AccountDetails { public static var getAccount: Self { .init(.getAccount) } }

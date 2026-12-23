@@ -80,22 +80,9 @@ public struct HideThreadDateResult: Decodable, Sendable, Equatable {
     }
 }
 
-public struct RestoreThreadDateResult: Decodable, Sendable, Equatable {
-    public let restored: Bool
-
-    public init(restored: Bool) { self.restored = restored }
-
-    private enum Keys: String, CodingKey { case restored }
-
-    public init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: Keys.self)
-        restored = (try? c.decodeIfPresent(Bool.self, forKey: .restored)) ?? false
-    }
-}
-
 extension Call where Input == ThreadIdInput, Output == ThreadDatesResult { public static var listThreadDates: Self { .init(.listThreadDates) } }
 extension Call where Input == ThreadDateInput, Output == Ignored { public static var hideThreadDate: Self { .init(.hideThreadDate) } }
-extension Call where Input == ThreadDateInput, Output == RestoreThreadDateResult { public static var restoreThreadDate: Self { .init(.restoreThreadDate) } }
+extension Call where Input == ThreadDateInput, Output == Ignored { public static var restoreThreadDate: Self { .init(.restoreThreadDate) } }
 
 public enum ThreadDateCopy {
     public static let allDates = "All dates"

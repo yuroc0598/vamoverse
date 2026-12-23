@@ -179,7 +179,7 @@ public struct ToPay: Decodable, Sendable, Equatable {
     public let items: [Item]
 }
 
-extension Call where Input == NoInput, Output == ToPay { public static var getToPay: Self { .init(.getToPay) } }
+extension Call where Input == NoInput, Output == ToPay? { public static var getToPay: Self { .init(.getToPay) } }
 
 public struct PaidFix: Decodable, Sendable, Equatable {
     public struct Target: Decodable, Sendable, Equatable {

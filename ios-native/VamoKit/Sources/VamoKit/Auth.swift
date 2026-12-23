@@ -24,13 +24,6 @@ public struct AuthSendCodeInput: Encodable, Sendable {
     public init(phone: String, purpose: String) { self.phone = phone; self.purpose = purpose }
 }
 
-public struct AuthVerifyCodeInput: Encodable, Sendable {
-    public let phone: String
-    public let code: String
-    public let purpose: String
-    public init(phone: String, code: String, purpose: String) { self.phone = phone; self.code = code; self.purpose = purpose }
-}
-
 public struct AuthSignInInput: Encodable, Sendable {
     public let phone: String
     public let password: String
@@ -63,7 +56,6 @@ public struct PasswordSet: Decodable, Sendable, Equatable {
 
 extension Call where Input == AuthPhoneInput, Output == AuthStart { public static var startSignIn: Self { .init(.startSignIn) } }
 extension Call where Input == AuthSendCodeInput, Output == PhoneCodeSent { public static var sendSignInCode: Self { .init(.sendSignInCode) } }
-extension Call where Input == AuthVerifyCodeInput, Output == AuthSignedIn { public static var verifySignInCode: Self { .init(.verifySignInCode) } }
 extension Call where Input == AuthSignInInput, Output == AuthSignedIn { public static var signIn: Self { .init(.signIn) } }
 extension Call where Input == AuthRefreshInput, Output == AuthRefreshed { public static var refreshSession: Self { .init(.refreshSession) } }
 public struct AuthSignOutInput: Encodable, Sendable, Equatable {

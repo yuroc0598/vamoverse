@@ -76,7 +76,7 @@ function sample(schema: Schema, name = '', path = '', open: string[] = []): unkn
   if (p.format === 'date-time' || /(At|Time)$/.test(name) || name === 'at' || name === 'asOf') return '2026-12-01T00:25:00.000Z'
   if (p.format === 'date' || /(Date|Day)$/.test(name)) return '2026-12-01'
   if (p.format === 'uuid') return '00000000-0000-4000-8000-000000000000'
-  if (p.format === 'uri' || p.format === 'url' || /(Url|URL|Href|href)$/.test(name)) return 'https://example.invalid/x'
+  if (p.format === 'uri' || p.format === 'url' || /(^url|Url|URL|Href|href)$/.test(name)) return 'https://example.invalid/x'
   if (p.format === 'email') return 'a@example.invalid'
   return ''
 }
@@ -115,7 +115,7 @@ for (const [path, ops] of Object.entries<any>(spec.paths)) {
     const idempotent = headerParams.some((p) => p.name === 'Idempotency-Key')
     const linkHeader = headerParams.some((p) => p.name === 'X-Link-Token')
     const tokenHeader = linkHeader
-    const keyHeader = idempotent
+    const keyHeader = idempotent && !pathParams.some((p) => p.name === 'requestId')
     const fields: Field[] = [
       ...pathParams.map((p) => ({ name: p.name, in: 'path' as const, required: true })),
       ...queryParams.map((p) => ({ name: p.name, in: 'query' as const, required: p.required === true })),

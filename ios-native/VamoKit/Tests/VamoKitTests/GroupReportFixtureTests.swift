@@ -58,11 +58,11 @@ extension APIClientTests {
         await GroupReport.submit(client(), threadId: "thr_1", reason: .spam, stillCurrent: { true })
     }
 
-    @Test func theRecordedSuccessAndDuplicateBothSaveThroughOneRealShapedPost() async throws {
-        for file in ["messages.reportGroup.player.json", "messages.reportGroup.player.already-reported.json"] {
-            try Self.serveFixture(file, status: 200)
+    @Test func theFirstReportAndARepeatedOneBothSaveThroughOnePost() async throws {
+        for attempt in ["first", "repeated"] {
+            StubProtocol.reset { _ in (204, Data()) }
             let result = await submitRecorded()
-            #expect(result.outcome == .saved && result.error == nil && StubProtocol.requests.count == 1, "\(file)")
+            #expect(result.outcome == .saved && result.error == nil && StubProtocol.requests.count == 1, "\(attempt)")
         }
     }
 

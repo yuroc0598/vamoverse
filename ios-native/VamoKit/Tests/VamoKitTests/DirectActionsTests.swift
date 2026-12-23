@@ -146,11 +146,9 @@ struct DirectActionsTests {
     @Test func theCommandsAreTheThreadScopedOnesAndSendOnlyTheThreadId() throws {
         #expect(Call<ThreadActionInput, Ignored>.blockThread.operation.name == "blockThread")
         #expect(Call<ThreadIdInput, Ignored>.unblockThread.operation.name == "unblockThread")
-        #expect(Call<ThreadActionInput, ThreadReportResult>.reportThread.operation.name == "reportThread")
+        #expect(Call<ThreadActionInput, Ignored>.reportThread.operation.name == "reportThread")
         let body = try JSONSerialization.jsonObject(with: VamoJSON.encoder().encode(ThreadActionInput(threadId: "cnv_1"))) as? [String: String]
         #expect(body == ["threadId": "cnv_1"])
-        let report = try VamoJSON.decoder().decode(ThreadReportResult.self, from: Data(#"{"reported":true,"blocked":true}"#.utf8))
-        #expect(report.reported && report.blocked == true)
         #expect(try VamoJSON.decoder().decode(ThreadBlockResult.self, from: Data(#"{"blocked":false}"#.utf8)).blocked == false)
     }
 

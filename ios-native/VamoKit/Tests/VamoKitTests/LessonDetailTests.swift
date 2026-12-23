@@ -89,7 +89,7 @@ struct LessonDetailTests {
         let level = try keys(LessonSetLevelInput(sessionId: "s", playerId: "p", skill: "serve", tier: 3))
         #expect(past == ["sessionId", "playerId"] && worked == ["sessionId", "playerId", "skills"] && note == ["sessionId", "playerId", "note"] && level == ["sessionId", "playerId", "skill", "tier"])
         #expect(Call<LessonPastInput, LessonPast>.getLesson.operation.name == "getLesson" && Call<LessonSetWorkedOnInput, LessonPast>.setLessonSkills.operation.name == "setLessonSkills")
-        #expect(Call<LessonSaveNoteInput, LessonPast>.setLessonNote.operation.name == "setLessonNote" && Call<LessonSetLevelInput, LessonPast>.setLessonLevel.operation.name == "setLessonLevel" && Call<LessonsHistoryInput, LessonsHistory>.listLessons.operation.name == "listLessons")
+        #expect(Call<LessonSaveNoteInput, LessonPast>.setLessonNote.operation.name == "setLessonNote" && Call<LessonSetLevelInput, LessonPast>.setLessonLevel.operation.name == "setLessonLevel" && Call<LessonsHistoryInput, Page<LessonHistoryRow>>.listLessons.operation.name == "listLessons")
     }
 
     @Test func historyRowsDecodeOnTheStudentAndTheOldStudentStillDecodes() throws {

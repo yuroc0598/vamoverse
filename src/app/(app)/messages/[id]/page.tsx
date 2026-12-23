@@ -22,7 +22,7 @@ import { EP_THREAD_FRAME, EP_THREAD_SHEET } from '@/lib/thread-frame'
 import { chatBoundaryOf } from '@/web/boundaries'
 import { resolveAuth } from '@/web/session'
 import { ask, everything } from '@/web/ask'
-import { getBooking, getThreadDetails, listClients, listMessages, listMessagesAround, openSearchHit, setReadPosition } from '@/api/sdk.gen'
+import { getBooking, getThreadDetails, listClients, listMessages, listMessagesAround, markThreadUnread, openSearchHit, setReadPosition } from '@/api/sdk.gen'
 import type { Client } from '@/api/types.gen'
 import { Conversation } from './conversation'
 import { HitUnavailable } from './hit-unavailable'
@@ -38,7 +38,11 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
     : around ? await ask(listMessagesAround, { path: { threadId: id, messageId: around }, headers: { 'X-Page-Session': chatBoundary } }).catch(() => null) : null
   if (hit && !jumped) return <HitUnavailable threadId={id} />
   const { thread, messages } = jumped ? { thread: jumped.thread, messages: jumped.messages } : await orNotFound(ask(listMessages, { path: { threadId: id }, query: { limit: 200 }, headers: { 'X-Page-Session': chatBoundary } }))
-  if (!jumped && messages.length > 0) await ask(setReadPosition, { path: { threadId: id }, body: { throughMessageId: messages[messages.length - 1].id }, headers: { 'X-Page-Session': chatBoundary } }).catch(() => null)
+  if (!jumped) {
+    const mine = { path: { threadId: id }, headers: { 'X-Page-Session': chatBoundary } }
+    const newest = messages.at(-1)
+    await (newest ? ask(setReadPosition, { ...mine, body: { throughMessageId: newest.id } }) : ask(markThreadUnread, { ...mine, body: { unread: false } })).catch(() => null)
+  }
   const group = thread.kind !== 'direct' && thread.kind !== 'pair'
   const details = group && !hit ? await ask(getThreadDetails, { path: { threadId: id }, headers: { 'X-Page-Session': chatBoundary } }).catch(() => null) : null
   const pinPage: PinPage | null = details ? details.pins : null

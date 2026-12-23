@@ -24,7 +24,6 @@ describe('report v3 evidence model', () => {
   it('sends wire reason values with 1..20 evidence ids', () => {
     expect(kit('DirectActions.swift')).toContain('public let evidenceMessageIds: [String]?')
     expect(kit('DirectActions.swift')).toContain('case .other: return "other"')
-    expect(kit('DirectActions.swift')).toContain('public let alreadyReported: Bool?')
     expect(inbox).toContain('reason: reportReason?.wireValue, evidenceMessageIds:')
     expect(inbox).toContain('Array(reportEvidence.prefix(20))')
   });

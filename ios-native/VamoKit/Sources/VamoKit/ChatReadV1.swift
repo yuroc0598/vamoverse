@@ -2,20 +2,17 @@ import Foundation
 
 extension APIClient {
     public func readConversation(threadId: String) async throws(APIError) -> Conversation {
-        var thread: Conversation.Thread?
-        var messages: [ChatMessage] = []
-        var cursor: String? = nil
-        repeat {
-            let page: Conversation = try await run(.listMessages, ListMessagesInput(threadId: threadId, cursor: cursor))
-            if thread == nil { thread = page.thread }
-            messages.append(contentsOf: page.messages)
-            cursor = page.nextCursor
-        } while cursor != nil
-        guard let thread else { throw APIError(code: "internal", message: APIError.fallbackMessage, status: 200) }
-        let fresh = Conversation(thread: thread, messages: messages)
-        if let last = messages.last {
-            Task { try? await self.run(.setReadPosition, SetReadPositionInput(threadId: threadId, throughMessageId: last.id)) }
+        let person = await signIn?()
+        let read = try await run(.listMessages, ListMessagesInput(threadId: threadId))
+        let samePerson: @Sendable () async -> Bool = { await self.signIn?() == person }
+        let newest = read.messages.last
+        Task {
+            if let newest {
+                _ = try? await self.run(.setReadPosition, SetReadPositionInput(threadId: threadId, throughMessageId: newest.id), stillCurrent: samePerson)
+            } else {
+                _ = try? await self.run(.markThreadUnread, ThreadUnreadInput(threadId: threadId, unread: false), stillCurrent: samePerson)
+            }
         }
-        return fresh
+        return Conversation(thread: read.thread, messages: read.messages)
     }
 }

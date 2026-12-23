@@ -36,12 +36,7 @@ public struct GroupReportInput: Encodable, Sendable, Equatable {
     public init(threadId: String, reason: GroupReportReason) { self.threadId = threadId; self.reason = reason }
 }
 
-public struct GroupReportResult: Decodable, Sendable, Equatable {
-    public let reported: Bool
-    public let alreadyReported: Bool
-}
-
-extension Call where Input == GroupReportInput, Output == GroupReportResult { public static var reportThreadGroup: Self { .init(.reportThreadGroup) } }
+extension Call where Input == GroupReportInput, Output == NoAnswer { public static var reportThreadGroup: Self { .init(.reportThreadGroup) } }
 
 public enum GroupReportOutcome: Sendable, Equatable {
     case saved
@@ -84,8 +79,6 @@ public struct GroupReportSubmission: Sendable, Equatable {
 public enum GroupReport {
     public static func canReport(_ membership: GroupMembership?) -> Bool { membership?.canReportGroup == true }
 
-    public static func outcome(of result: GroupReportResult) -> GroupReportOutcome { result.reported ? .saved : .unknown }
-
     public static func outcome(of error: APIError) -> GroupReportOutcome {
         if error.isSuperseded { return .superseded }
         return switch (error.status, error.code) {
@@ -102,8 +95,8 @@ public enum GroupReport {
 
     public static func submit(_ api: APIClient, threadId: String, reason: GroupReportReason, stillCurrent: @Sendable @escaping () async -> Bool) async -> GroupReportSubmission {
         do throws(APIError) {
-            let result = try await api.run(.reportThreadGroup, GroupReportInput(threadId: threadId, reason: reason), stillCurrent: stillCurrent)
-            return GroupReportSubmission(outcome: outcome(of: result), error: nil)
+            _ = try await api.run(.reportThreadGroup, GroupReportInput(threadId: threadId, reason: reason), stillCurrent: stillCurrent)
+            return GroupReportSubmission(outcome: .saved, error: nil)
         } catch {
             return GroupReportSubmission(outcome: outcome(of: error), error: error)
         }

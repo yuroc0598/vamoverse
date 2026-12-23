@@ -27,9 +27,6 @@ struct ConnectionsTests {
     @Test func actionAnswersDecode() throws {
         #expect(try fixture("connections.accept.player.json", as: ConnectionAccepted.self).threadId.hasPrefix("cnv_"))
         #expect(try fixture("connections.decline.player.json", as: ConnectionDeclined.self).declined)
-        #expect(try fixture("connections.block.player.json", as: ConnectionBlocked.self).blocked)
-        let report = try fixture("connections.report.coach.json", as: ConnectionReported.self)
-        #expect(report.reported && report.blocked)
     }
 
     @Test func errorAnswersBecomeUsableAPIErrors() throws {

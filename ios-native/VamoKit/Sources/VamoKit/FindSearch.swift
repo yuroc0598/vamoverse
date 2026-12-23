@@ -119,7 +119,7 @@ public struct FindSearchInput: Encodable, Sendable, Equatable {
         try c.encodeIfPresent(what, forKey: .what)
         switch forPlayer {
         case .selfFit: break
-        case .browse: try c.encodeNil(forKey: .forPlayerId)
+        case .browse: try c.encode("none", forKey: .forPlayerId)
         case .player(let id): try c.encode(id, forKey: .forPlayerId)
         }
         try c.encode(matchLevel, forKey: .matchLevel)

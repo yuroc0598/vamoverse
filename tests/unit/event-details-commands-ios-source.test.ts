@@ -7,7 +7,7 @@ const cmds = readFileSync(new URL('../../ios-native/VamoKit/Sources/VamoKit/Even
 
 describe('event details compose-4 command coverage (E8–E16)', () => {
   it('remind/cancel/invite defs present', () => {
-    for (const name of ['remindRegistration', 'remindEventInvite', 'cancelEventInvite', 'inviteToEvent', 'invitePhoneToEvent']) {
+    for (const name of ['remindRegistration', 'remindEventInvite', 'inviteToEvent', 'invitePhoneToEvent']) {
       expect(cmds).toContain(`.init(.${name})`);
     }
   });

@@ -36,19 +36,12 @@ struct GroupReportTests {
         #expect(!GroupReportCopy.definite.contains("Try again") && !GroupReportCopy.unknown.lowercased().contains("failed"))
     }
 
-    @Test func theResultDecodesStrictlyAndTheCommandIsTheGroupCommand() throws {
-        let ok = try JSONDecoder().decode(GroupReportResult.self, from: Data(#"{"reported":true,"alreadyReported":true}"#.utf8))
-        #expect(ok == GroupReportResult(reported: true, alreadyReported: true))
-        #expect(throws: Error.self) { try JSONDecoder().decode(GroupReportResult.self, from: Data(#"{"reported":true}"#.utf8)) }
-        #expect(throws: Error.self) { try JSONDecoder().decode(GroupReportResult.self, from: Data(#"{"alreadyReported":false}"#.utf8)) }
-        #expect(Call<GroupReportInput, GroupReportResult>.reportThreadGroup.operation.name == "reportThreadGroup")
-        #expect(Call<ThreadActionInput, ThreadReportResult>.reportThread.operation.name == "reportThread")
+    @Test func theReportsAreOneCallEachAndHaveNoAnswer() {
+        #expect(Call<GroupReportInput, NoAnswer>.reportThreadGroup.operation.name == "reportThreadGroup")
+        #expect(Call<ThreadActionInput, Ignored>.reportThread.operation.name == "reportThread")
     }
 
     @Test func theOutcomeClassifierMapsOnlyTheDefiniteEnvelopesAndEverythingElseIsUnknown() {
-        #expect(GroupReport.outcome(of: GroupReportResult(reported: true, alreadyReported: false)) == .saved)
-        #expect(GroupReport.outcome(of: GroupReportResult(reported: true, alreadyReported: true)) == .saved)
-        #expect(GroupReport.outcome(of: GroupReportResult(reported: false, alreadyReported: false)) == .unknown)
         #expect(GroupReport.outcome(of: Self.error(429, "rate_limited")) == .retryable)
         for (status, code) in [(400, "bad_request"), (422, "invalid_input"), (403, "forbidden"), (404, "not_found")] { #expect(GroupReport.outcome(of: Self.error(status, code)) == .definite, "\\(status)") }
         #expect(GroupReport.outcome(of: Self.error(401, "unauthorized")) == .unauthorized)
