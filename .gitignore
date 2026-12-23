@@ -55,3 +55,8 @@ coverage
 .next-e2e
 e2e-results
 /.activity
+__pycache__
+.venv
+.ruff_cache
+.pytest_cache
+*.egg-info

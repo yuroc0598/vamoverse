@@ -1,0 +1,1842 @@
+{
+  "renderUpdate": [
+    {
+      "args": [
+        "booking_confirmed",
+        "coach",
+        {
+          "family": "X",
+          "item": "X",
+          "coach": "X",
+          "when": "X"
+        }
+      ],
+      "want": {
+        "title": "Booking confirmed",
+        "coach": "X booked X for X.",
+        "others": "X with X is booked for X."
+      }
+    },
+    {
+      "args": [
+        "booking_confirmed",
+        "family",
+        {
+          "family": "X",
+          "item": "X",
+          "coach": "X",
+          "when": "X"
+        }
+      ],
+      "want": {
+        "title": "Booking confirmed",
+        "coach": "X booked X for X.",
+        "others": "You booked X with X for X."
+      }
+    },
+    {
+      "args": [
+        "booking_confirmed",
+        "system",
+        {
+          "family": "X",
+          "item": "X",
+          "coach": "X",
+          "when": "X"
+        }
+      ],
+      "want": {
+        "title": "Booking confirmed",
+        "coach": "X booked X for X.",
+        "others": "X with X is booked for X."
+      }
+    },
+    {
+      "args": [
+        "booking_confirmed",
+        {
+          "$undef": true
+        },
+        {
+          "family": "X",
+          "item": "X",
+          "coach": "X",
+          "when": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "booking_confirmed",
+        "coach",
+        {
+          "item": "X",
+          "coach": "X",
+          "when": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "booking_confirmed",
+        "coach",
+        {
+          "family": "X",
+          "item": "X",
+          "coach": "X",
+          "when": "X",
+          "nope": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "booking_confirmed",
+        "coach",
+        {
+          "family": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "item": "X",
+          "coach": "X",
+          "when": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "booking_confirmed",
+        "coach",
+        {
+          "family": "a\u0001b",
+          "item": "X",
+          "coach": "X",
+          "when": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "booking_confirmed",
+        "coach",
+        {
+          "family": "   ",
+          "item": "X",
+          "coach": "X",
+          "when": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "booking_moved",
+        "coach",
+        {
+          "item": "X",
+          "coach": "X",
+          "from": "X",
+          "to": "X",
+          "day": "X",
+          "mine": "X"
+        }
+      ],
+      "want": {
+        "title": "Lesson moved",
+        "coach": "You moved X from X to X on X.",
+        "others": "X moved X from X to X."
+      }
+    },
+    {
+      "args": [
+        "booking_moved",
+        "family",
+        {
+          "item": "X",
+          "coach": "X",
+          "from": "X",
+          "to": "X",
+          "day": "X",
+          "mine": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "booking_moved",
+        "coach",
+        {
+          "coach": "X",
+          "from": "X",
+          "to": "X",
+          "day": "X",
+          "mine": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "booking_moved",
+        "coach",
+        {
+          "item": "X",
+          "coach": "X",
+          "from": "X",
+          "to": "X",
+          "day": "X",
+          "mine": "X",
+          "nope": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "booking_moved",
+        "coach",
+        {
+          "item": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "coach": "X",
+          "from": "X",
+          "to": "X",
+          "day": "X",
+          "mine": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "booking_moved",
+        "coach",
+        {
+          "item": "a\u0001b",
+          "coach": "X",
+          "from": "X",
+          "to": "X",
+          "day": "X",
+          "mine": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "booking_moved",
+        "coach",
+        {
+          "item": "   ",
+          "coach": "X",
+          "from": "X",
+          "to": "X",
+          "day": "X",
+          "mine": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "booking_cancelled",
+        "coach",
+        {
+          "item": "X",
+          "coach": "X",
+          "when": "X",
+          "mine": "X"
+        }
+      ],
+      "want": {
+        "title": "Lesson cancelled",
+        "coach": "You cancelled X on X.",
+        "others": "X cancelled X on X."
+      }
+    },
+    {
+      "args": [
+        "booking_cancelled",
+        "family",
+        {
+          "item": "X",
+          "coach": "X",
+          "when": "X",
+          "mine": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "booking_cancelled",
+        "coach",
+        {
+          "coach": "X",
+          "when": "X",
+          "mine": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "booking_cancelled",
+        "coach",
+        {
+          "item": "X",
+          "coach": "X",
+          "when": "X",
+          "mine": "X",
+          "nope": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "booking_cancelled",
+        "coach",
+        {
+          "item": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "coach": "X",
+          "when": "X",
+          "mine": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "booking_cancelled",
+        "coach",
+        {
+          "item": "a\u0001b",
+          "coach": "X",
+          "when": "X",
+          "mine": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "booking_cancelled",
+        "coach",
+        {
+          "item": "   ",
+          "coach": "X",
+          "when": "X",
+          "mine": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "invite",
+        "coach",
+        {
+          "family": "X",
+          "item": "X",
+          "coach": "X",
+          "who": "X"
+        }
+      ],
+      "want": {
+        "title": "Invite",
+        "coach": "You invited X to X.",
+        "others": "X invited X to X."
+      }
+    },
+    {
+      "args": [
+        "invite",
+        "family",
+        {
+          "family": "X",
+          "item": "X",
+          "coach": "X",
+          "who": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "invite",
+        "coach",
+        {
+          "item": "X",
+          "coach": "X",
+          "who": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "invite",
+        "coach",
+        {
+          "family": "X",
+          "item": "X",
+          "coach": "X",
+          "who": "X",
+          "nope": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "invite",
+        "coach",
+        {
+          "family": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "item": "X",
+          "coach": "X",
+          "who": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "invite",
+        "coach",
+        {
+          "family": "a\u0001b",
+          "item": "X",
+          "coach": "X",
+          "who": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "invite",
+        "coach",
+        {
+          "family": "   ",
+          "item": "X",
+          "coach": "X",
+          "who": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "invite",
+        "coach",
+        {
+          "family": "X",
+          "item": "X",
+          "coach": "X",
+          "who": "X",
+          "state": "cancelled"
+        }
+      ],
+      "want": {
+        "title": "Invite",
+        "coach": "You cancelled the invite.",
+        "others": "X cancelled the invite."
+      }
+    },
+    {
+      "args": [
+        "payment_remind",
+        "coach",
+        {
+          "family": "X",
+          "item": "X",
+          "coach": "X",
+          "amount": "X"
+        }
+      ],
+      "want": {
+        "title": "Payment",
+        "coach": "You reminded X to pay X for X.",
+        "others": "X reminded you to pay X for X."
+      }
+    },
+    {
+      "args": [
+        "payment_remind",
+        "family",
+        {
+          "family": "X",
+          "item": "X",
+          "coach": "X",
+          "amount": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "payment_remind",
+        "coach",
+        {
+          "item": "X",
+          "coach": "X",
+          "amount": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "payment_remind",
+        "coach",
+        {
+          "family": "X",
+          "item": "X",
+          "coach": "X",
+          "amount": "X",
+          "nope": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "payment_remind",
+        "coach",
+        {
+          "family": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "item": "X",
+          "coach": "X",
+          "amount": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "payment_remind",
+        "coach",
+        {
+          "family": "a\u0001b",
+          "item": "X",
+          "coach": "X",
+          "amount": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "payment_remind",
+        "coach",
+        {
+          "family": "   ",
+          "item": "X",
+          "coach": "X",
+          "amount": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "payment_sent",
+        "family",
+        {
+          "family": "X",
+          "item": "X",
+          "amount": "X",
+          "method": "X",
+          "coach": "X"
+        }
+      ],
+      "want": {
+        "title": "Payment",
+        "coach": "X says they sent X by X for X.",
+        "others": "You sent X · waiting for X."
+      }
+    },
+    {
+      "args": [
+        "payment_sent",
+        "coach",
+        {
+          "family": "X",
+          "item": "X",
+          "amount": "X",
+          "method": "X",
+          "coach": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "payment_sent",
+        "family",
+        {
+          "item": "X",
+          "amount": "X",
+          "method": "X",
+          "coach": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "payment_sent",
+        "family",
+        {
+          "family": "X",
+          "item": "X",
+          "amount": "X",
+          "method": "X",
+          "coach": "X",
+          "nope": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "payment_sent",
+        "family",
+        {
+          "family": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "item": "X",
+          "amount": "X",
+          "method": "X",
+          "coach": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "payment_sent",
+        "family",
+        {
+          "family": "a\u0001b",
+          "item": "X",
+          "amount": "X",
+          "method": "X",
+          "coach": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "payment_sent",
+        "family",
+        {
+          "family": "   ",
+          "item": "X",
+          "amount": "X",
+          "method": "X",
+          "coach": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "payment_received",
+        "coach",
+        {
+          "family": "X",
+          "item": "X",
+          "amount": "X",
+          "coach": "X"
+        }
+      ],
+      "want": {
+        "title": "Payment",
+        "coach": "You marked it received.",
+        "others": null
+      }
+    },
+    {
+      "args": [
+        "payment_received",
+        "family",
+        {
+          "family": "X",
+          "item": "X",
+          "amount": "X",
+          "coach": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "payment_received",
+        "coach",
+        {
+          "item": "X",
+          "amount": "X",
+          "coach": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "payment_received",
+        "coach",
+        {
+          "family": "X",
+          "item": "X",
+          "amount": "X",
+          "coach": "X",
+          "nope": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "payment_received",
+        "coach",
+        {
+          "family": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "item": "X",
+          "amount": "X",
+          "coach": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "payment_received",
+        "coach",
+        {
+          "family": "a\u0001b",
+          "item": "X",
+          "amount": "X",
+          "coach": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "payment_received",
+        "coach",
+        {
+          "family": "   ",
+          "item": "X",
+          "amount": "X",
+          "coach": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "dispute",
+        "coach",
+        {
+          "family": "X",
+          "item": "X",
+          "coach": "X",
+          "amount": "X"
+        }
+      ],
+      "want": {
+        "title": "Payment",
+        "coach": "You haven’t received X for X.",
+        "others": null
+      }
+    },
+    {
+      "args": [
+        "dispute",
+        "family",
+        {
+          "family": "X",
+          "item": "X",
+          "coach": "X",
+          "amount": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "dispute",
+        "coach",
+        {
+          "item": "X",
+          "coach": "X",
+          "amount": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "dispute",
+        "coach",
+        {
+          "family": "X",
+          "item": "X",
+          "coach": "X",
+          "amount": "X",
+          "nope": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "dispute",
+        "coach",
+        {
+          "family": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "item": "X",
+          "coach": "X",
+          "amount": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "dispute",
+        "coach",
+        {
+          "family": "a\u0001b",
+          "item": "X",
+          "coach": "X",
+          "amount": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "dispute",
+        "coach",
+        {
+          "family": "   ",
+          "item": "X",
+          "coach": "X",
+          "amount": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "refund",
+        "coach",
+        {
+          "family": "X",
+          "item": "X",
+          "amount": "X",
+          "coach": "X"
+        }
+      ],
+      "want": {
+        "title": "Refund sent",
+        "coach": "You sent X a X refund for X.",
+        "others": "X sent you a X refund for X."
+      }
+    },
+    {
+      "args": [
+        "refund",
+        "family",
+        {
+          "family": "X",
+          "item": "X",
+          "amount": "X",
+          "coach": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "refund",
+        "coach",
+        {
+          "item": "X",
+          "amount": "X",
+          "coach": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "refund",
+        "coach",
+        {
+          "family": "X",
+          "item": "X",
+          "amount": "X",
+          "coach": "X",
+          "nope": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "refund",
+        "coach",
+        {
+          "family": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "item": "X",
+          "amount": "X",
+          "coach": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "refund",
+        "coach",
+        {
+          "family": "a\u0001b",
+          "item": "X",
+          "amount": "X",
+          "coach": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "refund",
+        "coach",
+        {
+          "family": "   ",
+          "item": "X",
+          "amount": "X",
+          "coach": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "waitlist",
+        "system",
+        {
+          "family": "X",
+          "position": "X",
+          "item": "X"
+        }
+      ],
+      "want": {
+        "title": "Waitlist",
+        "coach": "X is #X on the waitlist for X.",
+        "others": "You’re #X on the waitlist for X."
+      }
+    },
+    {
+      "args": [
+        "waitlist",
+        "coach",
+        {
+          "family": "X",
+          "position": "X",
+          "item": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "waitlist",
+        "system",
+        {
+          "position": "X",
+          "item": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "waitlist",
+        "system",
+        {
+          "family": "X",
+          "position": "X",
+          "item": "X",
+          "nope": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "waitlist",
+        "system",
+        {
+          "family": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "position": "X",
+          "item": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "waitlist",
+        "system",
+        {
+          "family": "a\u0001b",
+          "position": "X",
+          "item": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "waitlist",
+        "system",
+        {
+          "family": "   ",
+          "position": "X",
+          "item": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "lesson_moved",
+        "coach",
+        {
+          "coach": "X",
+          "title": "X",
+          "day": "X",
+          "from": "X",
+          "to": "X"
+        }
+      ],
+      "want": {
+        "title": "Lesson moved",
+        "coach": "You moved X’s X from X to X.",
+        "others": "X moved X’s X from X to X."
+      }
+    },
+    {
+      "args": [
+        "lesson_moved",
+        "family",
+        {
+          "coach": "X",
+          "title": "X",
+          "day": "X",
+          "from": "X",
+          "to": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "lesson_moved",
+        "coach",
+        {
+          "title": "X",
+          "day": "X",
+          "from": "X",
+          "to": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "lesson_moved",
+        "coach",
+        {
+          "coach": "X",
+          "title": "X",
+          "day": "X",
+          "from": "X",
+          "to": "X",
+          "nope": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "lesson_moved",
+        "coach",
+        {
+          "coach": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "title": "X",
+          "day": "X",
+          "from": "X",
+          "to": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "lesson_moved",
+        "coach",
+        {
+          "coach": "a\u0001b",
+          "title": "X",
+          "day": "X",
+          "from": "X",
+          "to": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "lesson_moved",
+        "coach",
+        {
+          "coach": "   ",
+          "title": "X",
+          "day": "X",
+          "from": "X",
+          "to": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "lesson_moved",
+        "coach",
+        {
+          "coach": "$5 due",
+          "title": "X",
+          "day": "X",
+          "from": "X",
+          "to": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "lesson_moved",
+        "coach",
+        {
+          "coach": "X",
+          "title": "X",
+          "day": "X",
+          "from": "X",
+          "to": "X",
+          "kid": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "court_changed",
+        "coach",
+        {
+          "coach": "X",
+          "title": "X",
+          "day": "X",
+          "court": "X",
+          "place": "X"
+        }
+      ],
+      "want": {
+        "title": "Court changed",
+        "coach": "You moved X’s X to X at X.",
+        "others": "X moved X’s X to X at X."
+      }
+    },
+    {
+      "args": [
+        "court_changed",
+        "family",
+        {
+          "coach": "X",
+          "title": "X",
+          "day": "X",
+          "court": "X",
+          "place": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "court_changed",
+        "coach",
+        {
+          "title": "X",
+          "day": "X",
+          "court": "X",
+          "place": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "court_changed",
+        "coach",
+        {
+          "coach": "X",
+          "title": "X",
+          "day": "X",
+          "court": "X",
+          "place": "X",
+          "nope": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "court_changed",
+        "coach",
+        {
+          "coach": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "title": "X",
+          "day": "X",
+          "court": "X",
+          "place": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "court_changed",
+        "coach",
+        {
+          "coach": "a\u0001b",
+          "title": "X",
+          "day": "X",
+          "court": "X",
+          "place": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "court_changed",
+        "coach",
+        {
+          "coach": "   ",
+          "title": "X",
+          "day": "X",
+          "court": "X",
+          "place": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "court_changed",
+        "coach",
+        {
+          "coach": "$5 due",
+          "title": "X",
+          "day": "X",
+          "court": "X",
+          "place": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "court_changed",
+        "coach",
+        {
+          "coach": "X",
+          "title": "X",
+          "day": "X",
+          "court": "X",
+          "place": "X",
+          "kid": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "lesson_cancelled",
+        "coach",
+        {
+          "coach": "X",
+          "title": "X",
+          "day": "X"
+        }
+      ],
+      "want": {
+        "title": "Lesson cancelled",
+        "coach": "You cancelled X’s X.",
+        "others": "X cancelled X’s X."
+      }
+    },
+    {
+      "args": [
+        "lesson_cancelled",
+        "family",
+        {
+          "coach": "X",
+          "title": "X",
+          "day": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "lesson_cancelled",
+        "coach",
+        {
+          "title": "X",
+          "day": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "lesson_cancelled",
+        "coach",
+        {
+          "coach": "X",
+          "title": "X",
+          "day": "X",
+          "nope": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "lesson_cancelled",
+        "coach",
+        {
+          "coach": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "title": "X",
+          "day": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "lesson_cancelled",
+        "coach",
+        {
+          "coach": "a\u0001b",
+          "title": "X",
+          "day": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "lesson_cancelled",
+        "coach",
+        {
+          "coach": "   ",
+          "title": "X",
+          "day": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "lesson_cancelled",
+        "coach",
+        {
+          "coach": "$5 due",
+          "title": "X",
+          "day": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "lesson_cancelled",
+        "coach",
+        {
+          "coach": "X",
+          "title": "X",
+          "day": "X",
+          "kid": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "camp_day_cancelled",
+        "coach",
+        {
+          "coach": "X",
+          "title": "X",
+          "day": "X"
+        }
+      ],
+      "want": {
+        "title": "Camp cancelled",
+        "coach": "You cancelled X’s X. Refunds go out as shown.",
+        "others": "X cancelled X’s X. Refunds go out as shown."
+      }
+    },
+    {
+      "args": [
+        "camp_day_cancelled",
+        "family",
+        {
+          "coach": "X",
+          "title": "X",
+          "day": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "camp_day_cancelled",
+        "coach",
+        {
+          "title": "X",
+          "day": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "camp_day_cancelled",
+        "coach",
+        {
+          "coach": "X",
+          "title": "X",
+          "day": "X",
+          "nope": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "camp_day_cancelled",
+        "coach",
+        {
+          "coach": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "title": "X",
+          "day": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "camp_day_cancelled",
+        "coach",
+        {
+          "coach": "a\u0001b",
+          "title": "X",
+          "day": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "camp_day_cancelled",
+        "coach",
+        {
+          "coach": "   ",
+          "title": "X",
+          "day": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "camp_day_cancelled",
+        "coach",
+        {
+          "coach": "$5 due",
+          "title": "X",
+          "day": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "camp_day_cancelled",
+        "coach",
+        {
+          "coach": "X",
+          "title": "X",
+          "day": "X",
+          "kid": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "camp_day_plan",
+        "coach",
+        {
+          "coach": "X",
+          "title": "X",
+          "day": "X",
+          "text": "X"
+        }
+      ],
+      "want": {
+        "title": "Day plan",
+        "coach": "You posted X’s plan: X.",
+        "others": "X posted X’s plan: X."
+      }
+    },
+    {
+      "args": [
+        "camp_day_plan",
+        "family",
+        {
+          "coach": "X",
+          "title": "X",
+          "day": "X",
+          "text": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "camp_day_plan",
+        "coach",
+        {
+          "title": "X",
+          "day": "X",
+          "text": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "camp_day_plan",
+        "coach",
+        {
+          "coach": "X",
+          "title": "X",
+          "day": "X",
+          "text": "X",
+          "nope": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "camp_day_plan",
+        "coach",
+        {
+          "coach": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "title": "X",
+          "day": "X",
+          "text": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "camp_day_plan",
+        "coach",
+        {
+          "coach": "a\u0001b",
+          "title": "X",
+          "day": "X",
+          "text": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "camp_day_plan",
+        "coach",
+        {
+          "coach": "   ",
+          "title": "X",
+          "day": "X",
+          "text": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "camp_day_plan",
+        "coach",
+        {
+          "coach": "$5 due",
+          "title": "X",
+          "day": "X",
+          "text": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "camp_day_plan",
+        "coach",
+        {
+          "coach": "X",
+          "title": "X",
+          "day": "X",
+          "text": "X",
+          "kid": "X"
+        }
+      ],
+      "want": {
+        "$throw": true
+      }
+    },
+    {
+      "args": [
+        "nope",
+        "coach",
+        {}
+      ],
+      "want": {
+        "$throw": true
+      }
+    }
+  ]
+}

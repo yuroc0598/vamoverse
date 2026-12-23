@@ -1,0 +1,94 @@
+{
+  "perDateTitle": [
+    {
+      "args": [
+        "Clinic",
+        {
+          "$date": "2026-03-08T09:30:00.000Z"
+        },
+        "America/Los_Angeles"
+      ],
+      "want": "Clinic · Sun Mar 8"
+    },
+    {
+      "args": [
+        "Clinic",
+        {
+          "$date": "2026-03-08T09:30:00.000Z"
+        },
+        "America/New_York"
+      ],
+      "want": "Clinic · Sun Mar 8"
+    },
+    {
+      "args": [
+        "Clinic",
+        {
+          "$date": "2026-03-08T09:30:00.000Z"
+        },
+        "UTC"
+      ],
+      "want": "Clinic · Sun Mar 8"
+    },
+    {
+      "args": [
+        "Clinic",
+        {
+          "$date": "2026-11-01T08:30:00.000Z"
+        },
+        "America/Los_Angeles"
+      ],
+      "want": "Clinic · Sun Nov 1"
+    },
+    {
+      "args": [
+        "Clinic",
+        {
+          "$date": "2026-11-01T08:30:00.000Z"
+        },
+        "America/New_York"
+      ],
+      "want": "Clinic · Sun Nov 1"
+    },
+    {
+      "args": [
+        "Clinic",
+        {
+          "$date": "2026-11-01T08:30:00.000Z"
+        },
+        "UTC"
+      ],
+      "want": "Clinic · Sun Nov 1"
+    },
+    {
+      "args": [
+        "Clinic",
+        {
+          "$date": "2026-12-22T17:00:00.000Z"
+        },
+        "America/Los_Angeles"
+      ],
+      "want": "Clinic · Tue Dec 22"
+    },
+    {
+      "args": [
+        "Clinic",
+        {
+          "$date": "2026-12-22T17:00:00.000Z"
+        },
+        "America/New_York"
+      ],
+      "want": "Clinic · Tue Dec 22"
+    },
+    {
+      "args": [
+        "Clinic",
+        {
+          "$date": "2026-12-22T17:00:00.000Z"
+        },
+        "UTC"
+      ],
+      "want": "Clinic · Tue Dec 22"
+    }
+  ]
+}
