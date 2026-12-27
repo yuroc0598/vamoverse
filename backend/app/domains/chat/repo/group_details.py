@@ -19,14 +19,24 @@ def offering_facts_sql(has_at: bool) -> str:
     first_at = "now()" if not has_at else "COALESCE($2::timestamptz, now())"
     return f"""SELECT o.repeat_weekdays AS weekdays, o.repeat_every_weeks AS every, to_char(o.start_time, 'HH24:MI') AS "startTime", o.timezone,
          (SELECT min(s.starts_at) FROM sessions s WHERE s.offering_id = o.id AND s.status = 'scheduled' AND s.starts_at > {first_at}) AS "firstAt",
-         COALESCE(ct.name, o.location_name) AS "placeName", o.location_note AS "placeNote", o.description
+         COALESCE(ct.name, o.location_name) AS "placeName", o.location_note AS "placeNote", o.description, o.audience
        FROM conversations c JOIN offerings o ON o.id = c.offering_id LEFT JOIN courts ct ON ct.id = o.court_id WHERE c.id = $1"""
 
 
 EVENT_FACTS = """SELECT (SELECT min(d.date)::text FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled') AS "startDate",
          (SELECT max(d.date)::text FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled') AS "endDate",
-         COALESCE(ct.name, e.location_name) AS "placeName", e.location_note AS "placeNote", e.description
+         COALESCE(ct.name, e.location_name) AS "placeName", e.location_note AS "placeNote", e.description, e.audience
        FROM conversations c JOIN events e ON e.id = c.event_id LEFT JOIN courts ct ON ct.id = e.court_id WHERE c.id = $1"""
+
+
+FAMILIES_OFFERING = """SELECT COUNT(DISTINCT COALESCE(p.guardian_user_id, b.booked_by_user_id)) AS n
+       FROM bookings b JOIN sessions s ON s.id = b.session_id LEFT JOIN players p ON p.id = b.player_id
+       WHERE s.offering_id = (SELECT offering_id FROM conversations WHERE id = $1) AND b.status = 'confirmed'"""
+
+
+FAMILIES_EVENT = """SELECT COUNT(DISTINCT COALESCE(p.guardian_user_id, r.booked_by_user_id)) AS n
+       FROM event_registrations r LEFT JOIN players p ON p.id = r.player_id
+       WHERE r.event_id = (SELECT event_id FROM conversations WHERE id = $1) AND r.status = 'confirmed'"""
 
 
 def stamp(column: str) -> str:

@@ -14,6 +14,8 @@ _HEADER = re.compile(r"^name\b", re.IGNORECASE)
 _SPLIT = re.compile(r"\r?\n")
 _FIELD_SPLIT = re.compile(r"[,;\t]")
 _STRIP_CHARS = re.compile(r'["<>]')
+_NON_DIGITS = re.compile(r"[^0-9]")
+_TEN_DIGITS = re.compile(r"1?[0-9]{10}")
 
 
 class ContactRow(TypedDict):
@@ -38,7 +40,8 @@ def parse_contacts(text: str) -> ParsedContacts:
         email = email_match.group(0) if email_match else None
         without_email = _EMAIL.sub(" ", line, count=1)
         phone_match = _PHONE.search(without_email)
-        phone = phone_match.group(0).strip(SPACE) if phone_match else None
+        found = phone_match.group(0).strip(SPACE) if phone_match else None
+        phone = found if found and _TEN_DIGITS.fullmatch(_NON_DIGITS.sub("", found)) else None
         cleaned = _PHONE.sub(" ", without_email, count=1)
         parts = [_STRIP_CHARS.sub("", part).strip(SPACE) for part in _FIELD_SPLIT.split(cleaned)]
         name = " ".join(part for part in parts if part).strip(SPACE)

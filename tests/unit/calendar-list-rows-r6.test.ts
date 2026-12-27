@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { CalendarContent } from '@/components/calendar-list/calendar-content'
 import type { CalendarScope, ScopeItem } from '@/lib/calendar-scope'
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }) }))
 
 const TODAY = '2026-12-04'
 const NY = 'America/New_York'
@@ -15,15 +17,21 @@ const item = (date: string, over: Partial<ScopeItem> = {}): ScopeItem => ({
 })
 const scope = (items: ScopeItem[]): CalendarScope => ({ today: TODAY, signature: 's', chips: [], items, empty: null })
 const html = (items: ScopeItem[]) => renderToStaticMarkup(createElement(CalendarContent, { frame: { tabs: null }, scope: scope(items), mode: 'list', zone: NY, date: TODAY }))
-const rowOf = (out: string, title: string) => out.split('<a ').find((a) => a.includes(`>${title}</b>`)) ?? ''
+const rowOf = (out: string, title: string) => out.split('<a ').find((a) => a.includes(`${title}</b>`)) ?? ''
 
 describe('Calendar List rows, approved r6 p. 1', () => {
-  it('strikes a cancelled row through at full strength and still says Cancelled', () => {
-    const row = rowOf(html([item('2026-12-05', { title: 'Cancelled clinic', status: { key: 'cancelled', label: 'Cancelled' }, pay: { key: 'paid', label: 'Paid' } })]), 'Cancelled clinic')
-    expect(row).toMatch(/^[^>]*class="[^"]*\bline-through\b/)
+  it('crosses only a cancelled title in grey and says Cancelled with the reason in red, without pay', () => {
+    const row = rowOf(html([item('2026-12-05', { title: 'Cancelled clinic', status: { key: 'cancelled', label: 'Cancelled' }, cancelReason: 'Sick', pay: { key: 'paid', label: 'Paid' } })]), 'Cancelled clinic')
+    expect(row).not.toMatch(/^[^>]*class="[^"]*\bline-through\b/)
+    expect(row).toContain('<b class="flex-1 break-words text-sm font-semibold text-[#61686B] line-through">')
     expect(row).not.toMatch(/^[^>]*class="[^"]*opacity-/)
-    expect(row).toContain('>Cancelled</div>')
-    expect(row).toContain('>Paid</span>')
+    expect(row).toContain('>Cancelled</span>')
+    expect(row).toContain('>Sick</span>')
+    expect(row.match(/text-\[13px\] font-\[650\] text-\[#A7202D\]/g)).toHaveLength(2)
+    expect(row).not.toContain('>Paid</span>')
+    const bare = rowOf(html([item('2026-12-05', { title: 'No reason clinic', status: { key: 'cancelled', label: 'Cancelled' } })]), 'No reason clinic')
+    expect(bare).toContain('>Cancelled</span>')
+    expect(bare.match(/text-\[13px\] font-\[650\] text-\[#A7202D\]/g)).toHaveLength(1)
   })
 
   it('does not strike or dim a live row', () => {

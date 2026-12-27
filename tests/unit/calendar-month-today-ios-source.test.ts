@@ -14,7 +14,8 @@ describe('Month Today selects today (79-5)', () => {
   })
 
   it('player: Today keeps the current view on the today anchor', () => {
-    expect(home).toContain('onToday: { anchor = CalendarAgenda.today(zone: data.zone) ?? anchor }')
+    expect(home).toContain('EPTodayPill(action: { todayToken += 1 })')
+    expect(home).toContain('todayToken: todayToken')
     expect(home).not.toContain('tab = .day } })')
   })
 })

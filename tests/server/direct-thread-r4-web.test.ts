@@ -59,11 +59,11 @@ async function render(userId: string, page: (p: never) => Promise<unknown>, id: 
 const thread = (userId: string, id: string) => render(userId, ThreadPage as never, id)
 const info = (userId: string, id: string) => render(userId, InfoPage as never, id)
 const settings = (userId: string, id: string) => render(userId, SettingsPage as never, id)
-const headerOf = (html: string) => html.slice(0, html.indexOf('data-log="thread.more"'))
+const headerOf = (html: string) => html.slice(html.lastIndexOf('<div data-ep-page'), html.indexOf('data-log="thread.more"'))
 const rows = (html: string) => html.split('<li ').filter((r) => r.includes('data-msg='))
 
 describe('1:1 header', () => {
-  it('is Back, portrait, name over @handle and More only, with no Book or Invite', async () => {
+  it('is Back, portrait, name over @handle and More, with Book only for a bookable peer and no Invite', async () => {
     const w = await world()
     const html = await thread(w.coach.userId, w.direct)
     const header = headerOf(html)
@@ -71,24 +71,24 @@ describe('1:1 header', () => {
     expect(header).toContain('Maya Chen')
     expect(header).toContain(`@${w.handle}`)
     expect(header.indexOf('Maya Chen')).toBeLessThan(header.indexOf(`@${w.handle}`))
-    expect(html).not.toContain('data-log="chat.book"')
+    expect(header).not.toContain('data-log="chat.book"')
     expect(html).not.toContain('Invite to')
     expect(html).toContain('data-log="thread.more"')
   })
 
-  it('omits the handle and the portrait link for a blocked peer', async () => {
+  it('keeps the handle and omits the portrait link for a blocked peer', async () => {
     const w = await world()
     await as(w.coach)('messages.block', { threadId: w.direct })
     const header = headerOf(await thread(w.maya.userId, w.direct))
     expect(header).toContain('Alex Rivera')
-    expect(header).not.toMatch(/@[a-z0-9-]{3,}/)
+    expect(header).toMatch(/@[a-z0-9-]{3,}/)
     expect(header).not.toMatch(/href="\/p\//)
     expect(header).not.toContain(ALEX)
   })
 })
 
 describe('1:1 messages', () => {
-  it('shows each real message with its face, the sender name only on incoming rows, and the real time under the bubble, on an unboxed surface', async () => {
+  it('shows incoming messages with face and name, own rows bare, and the real time under the bubble, on an unboxed surface', async () => {
     const w = await world()
     const html = await thread(w.maya.userId, w.direct)
     const list = rows(html)
@@ -97,7 +97,7 @@ describe('1:1 messages', () => {
     expect(mine).toContain('See you Saturday')
     expect(mine).not.toContain('data-log="chat.author"')
     expect(mine).not.toMatch(/>Me</)
-    expect(mine).toContain(MAYA)
+    expect(mine).not.toContain(MAYA)
     expect(mine).not.toMatch(/<a [^>]*href=/)
     expect(theirs).toContain('Great, bring water')
     expect(theirs).toMatch(/data-log="chat\.author"[^>]*>Alex Rivera</)
@@ -122,14 +122,14 @@ describe('1:1 messages', () => {
     const w = await world()
     await as(w.coach)('messages.block', { threadId: w.direct })
     const [mine, theirs] = rows(await thread(w.maya.userId, w.direct))
-    expect(mine).toContain(MAYA)
+    expect(mine).not.toContain(MAYA)
     expect(theirs).toContain('Alex Rivera')
     expect(theirs).not.toContain(ALEX)
     expect(theirs).not.toMatch(/<a [^>]*href=/)
     expect(theirs).toMatch(/<time /)
   })
 
-  it('gives the group thread the same quiet full-width surface as 1:1, shows each message’s real time, and still keeps the 1:1 author label to direct rows only', async () => {
+  it('gives the group thread the same quiet full-width surface as 1:1, shows each message’s real time, and names the sender in-bubble on group rows', async () => {
     const w = await world()
     const html = await thread(w.maya.userId, w.group)
     expect(html).not.toContain('rounded-lg border bg-muted p-4')
@@ -137,7 +137,7 @@ describe('1:1 messages', () => {
     const groupRows = rows(html)
     expect(groupRows.length).toBeGreaterThan(0)
     for (const row of groupRows) expect(row).toMatch(/<time /)
-    expect(html).not.toContain('data-log="chat.author"')
+    expect(groupRows.some((r) => r.includes('data-log="chat.author"'))).toBe(true)
     const direct = await thread(w.maya.userId, w.direct)
     expect(direct).toContain('<ol class="flex-1 space-y-3 overflow-y-auto px-1 py-3"')
     expect(rows(direct).some((r) => r.includes('data-log="chat.author"'))).toBe(true)
@@ -145,7 +145,7 @@ describe('1:1 messages', () => {
 })
 
 describe('own messages carry no author label', () => {
-  it('drops Me above own 1:1 and group bubbles while keeping the time, the own face and other authors', async () => {
+  it('drops Me above own 1:1 and group bubbles while keeping the time, other authors, and the group portrait only', async () => {
     const w = await world()
     await as(w.maya)('messages.send', { threadId: w.group, body: 'Count me in' })
     const direct = rows(await thread(w.maya.userId, w.direct))
@@ -153,12 +153,12 @@ describe('own messages carry no author label', () => {
     expect(ownDirect).not.toMatch(/>Me</)
     expect(ownDirect).not.toContain('data-log="chat.author"')
     expect(ownDirect).toMatch(/<time /)
-    expect(ownDirect).toContain(MAYA)
+    expect(ownDirect).not.toContain(MAYA)
     const incoming = direct.find((r) => r.includes('Great, bring water'))!
     expect(incoming).toMatch(/data-log="chat\.author"[^>]*>Alex Rivera</)
     const group = rows(await thread(w.maya.userId, w.group))
     const ownGroup = group.find((r) => r.includes('Count me in'))!
-    expect(ownGroup).toContain('data-own-portrait')
+    expect(ownGroup).not.toContain('data-own-portrait')
     expect(ownGroup).toMatch(/<time /)
     expect(ownGroup).not.toMatch(/>Me</)
     expect(ownGroup).not.toContain('data-log="chat.author"')
@@ -168,21 +168,21 @@ describe('own messages carry no author label', () => {
   })
 })
 
-describe('Book and Invite on Info', () => {
-  it('moves to the coach’s Info page under the same gates and is absent for the client, for a blocked client and for groups', async () => {
+describe('Book at the top of the 1:1 chat', () => {
+  it('opens the peer’s open times for a client of a coach, and stays away otherwise', async () => {
     const w = await world()
-    const asCoach = await info(w.coach.userId, w.direct)
-    expect(asCoach).toMatch(/data-log="chat\.book"[^>]*>Book</)
-    expect(asCoach).toMatch(new RegExp(`href="/offerings/new\\?for=${w.maya.playerId}`))
-    expect(asCoach).toContain('Invite to')
-    const asMaya = await info(w.maya.userId, w.direct)
-    expect(asMaya).not.toContain('data-log="chat.book"')
-    expect(asMaya).not.toContain('Invite to')
+    const asMaya = await thread(w.maya.userId, w.direct)
+    expect(asMaya).toMatch(/data-log="chat\.book"[^>]*>Book</)
+    expect(asMaya).toMatch(/href="\/p\/[^"]+\/book"/)
+    const asCoach = await thread(w.coach.userId, w.direct)
+    expect(asCoach).not.toContain('data-log="chat.book"')
+    const coachInfo = await info(w.coach.userId, w.direct)
+    expect(coachInfo).not.toContain('data-log="chat.book"')
+    expect(coachInfo).not.toContain('Invite to')
     await as(w.coach)('messages.block', { threadId: w.direct })
-    const blocked = await info(w.coach.userId, w.direct)
+    const blocked = await thread(w.maya.userId, w.direct)
     expect(blocked).not.toContain('data-log="chat.book"')
-    expect(blocked).not.toContain('Invite to')
-    const group = await info(w.coach.userId, w.group)
+    const group = await thread(w.coach.userId, w.group)
     expect(group).not.toContain('data-log="chat.book"')
   })
 })
@@ -193,12 +193,12 @@ describe('Settings header', () => {
     const direct = await settings(w.maya.userId, w.direct)
     expect(direct).toContain('data-log="settings.back"')
     expect(direct).toContain(`href="/messages/${w.direct}"`)
-    expect(direct).toMatch(/<h1[^>]*>.*?Chat settings<\/span>/)
+    expect(direct).toMatch(/<h1[^>]*>.*?Settings<\/span>/)
     expect(direct).toContain('data-ep-page')
     expect(direct).toContain('Alex Rivera')
     expect(direct).toContain(ALEX)
     expect(direct).not.toContain('text-3xl')
-    expect(direct).toMatch(/<h1[^>]*>.*?<img[^>]*>.*?Chat settings<\/span>/)
+    expect(direct).toMatch(/<h1[^>]*>.*?<img[^>]*>.*?Settings<\/span>/)
     expect(direct).toContain('data-log="chatInfo.mute"')
     const group = await settings(w.maya.userId, w.group)
     expect(group).toContain('data-ep-page')
@@ -224,9 +224,9 @@ describe('1:1 visual polish', () => {
     const header = headerOf(html)
     const more = tag(html, 'data-log="thread.more"')
     expect(more).toContain('h-11 w-11')
-    expect(more).toContain('rounded-[10px]')
-    expect(more).toContain('border-white/45')
-    expect(more).toContain('text-white')
+    expect(more).toContain('rounded-full')
+    expect(more).toContain('bg-white')
+    expect(more).toContain('text-emerald-pearl-fir')
     expect(more).not.toContain('bg-clay-50 ')
     expect(more).not.toContain('bg-clay-100')
     expect(more).toContain('focus-visible:outline-2')
@@ -243,9 +243,9 @@ describe('1:1 visual polish', () => {
     const w = await world()
     const html = await thread(w.maya.userId, w.group)
     const more = tag(html, 'data-log="thread.more"')
-    expect(more).toContain('rounded-[10px]')
-    expect(more).toContain('text-white')
-    expect(more).toContain('border-white/45')
+    expect(more).toContain('rounded-full')
+    expect(more).toContain('bg-white')
+    expect(more).toContain('text-emerald-pearl-fir')
     expect(more).not.toContain('bg-clay-50 text-clay-500')
     expect(more).not.toContain('rounded-xl')
     expect(more).not.toContain('hover:bg-clay-100')
@@ -258,11 +258,12 @@ describe('1:1 visual polish', () => {
     expect(direct).toContain('data-ep-header')
   })
 
-  it('draws incoming 1:1 bubbles white with a thin neutral border and leaves the group bubbles to their own styling', async () => {
+  it('draws incoming 1:1 bubbles flat grey and leaves the group bubbles to their own styling', async () => {
     const w = await world()
     const [mine, theirs] = rows(await thread(w.maya.userId, w.direct))
     const bubble = (row: string) => row.slice(row.indexOf('whitespace-pre-wrap') - 40, row.indexOf('>', row.indexOf('whitespace-pre-wrap')))
-    expect(bubble(theirs)).toContain('border border-emerald-pearl-jade-mint/30 bg-emerald-pearl-pearl-white text-emerald-pearl-text-on-white')
+    expect(bubble(theirs)).toContain('bg-[#F2F4F3] text-emerald-pearl-text-on-white')
+    expect(bubble(theirs)).not.toContain('border')
     expect(bubble(theirs)).not.toContain('bg-gray-100')
     expect(bubble(theirs)).toContain('rounded-[18px] px-3 py-2 text-[15px]')
     expect(theirs).toContain('max-w-[78%]')
@@ -281,15 +282,16 @@ describe('1:1 visual polish', () => {
 })
 
 describe('1:1 mobile composer-to-tabs geometry (rendered route)', () => {
-  const frame = (html: string) => /^<div data-ep-page="true" class="([^"]*)"/.exec(html)![1]
-  const form = (html: string) => /<form class="([^"]*)"/.exec(html)![1]
+  const pane = (html: string) => html.slice(html.lastIndexOf('<div data-ep-page'))
+  const frame = (html: string) => /^<div data-ep-page="true" class="([^"]*)"/.exec(pane(html))![1]
+  const form = (html: string) => /<form class="([^"]*)"/.exec(pane(html))![1]
 
   it('renders the 1:1 frame and composer with the measured-bar frame, the 8px mobile padding and the 12px desktop padding, never the 13rem height', async () => {
     const w = await world()
     for (const user of [w.maya, w.coach]) {
       const html = await thread(user.userId, w.direct)
       const classes = frame(html).split(' ')
-      for (const token of ['h-[calc(100dvh-var(--tab-bar-height,62px))]', 'flex-col', 'bg-emerald-pearl-emerald-green', 'md:h-screen']) expect(classes, token).toContain(token)
+      for (const token of ['h-[calc(100dvh-var(--tab-bar-height,62px))]', 'flex-col', 'bg-ep-hero', 'md:h-screen']) expect(classes, token).toContain(token)
       expect(frame(html)).not.toMatch(/13rem|safe-area-inset-bottom/)
       expect(form(html).split(' ')).toEqual(['-mx-4', 'flex', 'gap-2', 'border-t', 'border-emerald-pearl-jade-mint/30', 'px-3', 'pb-2', 'pt-2', 'md:pb-3'])
       expect(html).toContain('id="composer"')
@@ -304,6 +306,6 @@ describe('1:1 mobile composer-to-tabs geometry (rendered route)', () => {
     expect(frame(group)).toBe(frame(direct))
     expect(form(group)).toBe(form(direct))
     expect((direct.match(/<form /g) ?? []).length).toBe(1)
-    expect((direct.match(/data-ep-header/g) ?? []).length).toBe(1)
+    expect((direct.match(/data-ep-header/g) ?? []).length).toBe(2)
   })
 })

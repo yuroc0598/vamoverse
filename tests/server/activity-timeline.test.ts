@@ -7,10 +7,11 @@ import { findUserId, formatTimeline, loadTimeline, parseSince } from '@/server/a
 import { resetDb } from '../helpers/db'
 import { makeUser } from '../helpers/factories'
 
+const PREV_LOG_SINK = process.env.LOG_SINK
 beforeAll(() => { process.env.LOG_SINK = 'table' })
 afterAll(async () => {
   await flushActivity()
-  delete process.env.LOG_SINK
+  if (PREV_LOG_SINK === undefined) delete process.env.LOG_SINK; else process.env.LOG_SINK = PREV_LOG_SINK
 })
 const fresh = async () => {
   await flushActivity()

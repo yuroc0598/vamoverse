@@ -39,7 +39,7 @@ public enum InviteGroupFit {
         groups.first { isSemiPrivate($0) && $0.eligible && $0.nextSessionId != nil }
     }
 
-    public static let semiPrivateTitle = "Semi-private lesson"
+    public static var semiPrivateTitle: String { Labels.shared.offeringRate("semi_private") }
 
     public static func semiPrivateRow(sessionId: String, subtitle: String) -> InviteOptions.Row {
         InviteOptions.Row(id: "semi-private", kind: .group(sessionId: sessionId), title: semiPrivateTitle, subtitle: subtitle)

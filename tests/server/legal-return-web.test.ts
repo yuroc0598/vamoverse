@@ -50,12 +50,16 @@ describe('Terms and Privacy opened from the legal hub', () => {
     const user = await makeUser('Maya Chen')
     await signedIn(user.userId)
     for (const [Page, heading] of [[TermsPage, 'Terms of Service'], [PrivacyPage, 'Privacy Policy']] as const) {
-      const m = await page(Page, { from: 'settings' })
+      const m = await page(Page, { from: 'legal' })
       expect(m.match(/href="\/settings\/legal"/g), heading).toHaveLength(1)
       expect(m).toContain('Terms &amp; privacy')
       expect(m).toContain(`<h1 class="text-2xl font-bold">${heading}</h1>`)
       expect(m.indexOf('href="/settings/legal"')).toBeLessThan(m.indexOf(`>${heading}<`))
-      expect(m).toContain('Draft for legal review before launch.')
+      expect(m).not.toContain('Draft for legal review before launch.')
+      expect(m).toContain('Effective November 1, 2026')
+      const direct = await page(Page, { from: 'settings' })
+      expect(direct.match(/href="\/settings"/g), heading).toHaveLength(1)
+      expect(direct).not.toContain('/settings/legal')
     }
   })
 
@@ -83,7 +87,8 @@ describe('Terms and Privacy opened from the legal hub', () => {
       expect(withReturn).toBe(without)
       expect(without.length).toBeGreaterThan(500)
     }
-    expect(await html(LegalReturn({ from: 'settings' }))).toContain('href="/settings/legal"')
+    expect(await html(LegalReturn({ from: 'legal' }))).toContain('href="/settings/legal"')
+    expect(await html(LegalReturn({ from: 'settings' }))).toContain('href="/settings"')
   })
 })
 

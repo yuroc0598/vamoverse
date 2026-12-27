@@ -136,3 +136,66 @@ def test_plain_hours_default_to_daytime() -> None:
     assert parse_day_time("sat 7", "2026-12-01") == {"date": "2026-12-05", "startTime": "07:00"}
     assert parse_day_time("sat 12", "2026-12-01") == {"date": "2026-12-05", "startTime": "12:00"}
     assert parse_day_time("sat 5", "2026-12-01") == {"date": "2026-12-05", "startTime": "17:00"}
+
+
+async def test_cancelled_lesson_names_reason_in_detail(database: db.Db) -> None:
+    from app.core.db import tx
+    from app.core.paging import PageRequest
+    from app.domains.chat.service.reading import list_messages
+    from app.domains.chat.service.threads import offering_thread
+
+    teacher = await world.coach("Alex Cancel")
+    parent = await world.player("Maya Cancel")
+    lesson = await world.lesson(teacher, title="Saturday Match Play", kind="group", audience="adults", capacity=8, startTime="18:00")
+    [session] = await db.db.query("SELECT id, starts_at FROM sessions WHERE offering_id = $1 ORDER BY starts_at, id LIMIT 1", [lesson["offering"]["id"]])
+    [mine] = await db.db.query("SELECT id FROM players WHERE user_id = $1 AND removed_at IS NULL", [parent["userId"]])
+    await world.booked(parent, session["id"], playerIds=[mine["id"]], method="cash")
+    thread_id = await offering_thread(database, teacher["providerId"], lesson["offering"]["id"])
+    await db.db.query("UPDATE sessions SET cancel_reason_key = 'weather', cancel_note = 'Rain all morning' WHERE id = $1", [session["id"]])
+    async with tx() as t:
+        out = await group_events.post_group_lesson_cancelled(
+            t,
+            {
+                "id": session["id"],
+                "offeringId": lesson["offering"]["id"],
+                "title": "Saturday Match Play",
+                "providerName": "Alex Rivera",
+                "timezone": "America/Los_Angeles",
+                "startsAt": session["starts_at"],
+            },
+            [parent["userId"]],
+        )
+    assert out["status"] == "posted"
+    seen = await list_messages(database, parent, thread_id, PageRequest(20, "", None))
+    [line] = [m for m in seen["messages"] if m["update"] is not None]
+    assert line["body"].startswith("Alex cancelled Saturday Match Play on ") and line["body"].endswith(".")
+    assert line["update"]["detail"] == "Weather · Rain all morning"
+    assert line["update"]["action"] == {"label": "View class", "path": f"/s/{session['id']}"}
+
+
+async def test_cancelled_camp_day_names_reason_in_detail(database: db.Db) -> None:
+    from app.core.db import tx
+    from app.core.paging import PageRequest
+    from app.domains.chat.service.reading import list_messages
+    from app.domains.chat.service.threads import event_thread
+
+    teacher = await world.coach("Alex Campday")
+    parent = await world.player("Maya Campday")
+    made = await world.camp(teacher, title="Winter Junior Camp")
+    mine = await world.registered(parent, made)
+    [day] = await db.db.query("SELECT id, starts_at FROM event_days WHERE event_id = $1 ORDER BY starts_at, id LIMIT 1", [made["event"]["id"]])
+    thread_id = await event_thread(database, made["event"]["id"])
+    await db.db.query("UPDATE event_days SET cancel_reason = 'Weather' WHERE id = $1", [day["id"]])
+    async with tx() as t:
+        out = await group_events.post_group_camp_day_cancelled(
+            t,
+            {"id": made["event"]["id"], "kind": "camp", "title": "Winter Junior Camp", "timezone": "America/Los_Angeles", "creatorName": "Alex Rivera"},
+            {"id": day["id"], "startsAt": day["starts_at"]},
+            [parent["userId"]],
+        )
+    assert out["status"] == "posted"
+    seen = await list_messages(database, parent, thread_id, PageRequest(20, "", None))
+    [line] = [m for m in seen["messages"] if m["update"] is not None]
+    assert line["body"].startswith("Alex cancelled Winter Junior Camp on ") and "Refunds" not in line["body"]
+    assert line["update"]["detail"] == "Weather"
+    assert line["update"]["action"] == {"label": "View day", "path": f"/r/{mine['registration']['id']}?day={day['id']}"}

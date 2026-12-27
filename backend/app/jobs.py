@@ -8,12 +8,14 @@ from app.core.isolate import isolated_step
 from app.core.log import logger
 from app.core.ratelimit import prune_rate_limits
 from app.domains.accounts.service.sessions import prune_sessions
-from app.domains.bookings.service.allocation import expire_holds
+from app.domains.bookings.service.allocation_holds import expire_holds
 from app.domains.bookings.service.attendance import complete_sessions
 from app.domains.bookings.service.invites import remind_unconfirmed_invites
+from app.domains.bookings.service.move_sweep import expire_open_moves
 from app.domains.bookings.service.moves import remind_moved
 from app.domains.bookings.service.owed import enqueue_payment_reminders
 from app.domains.bookings.service.settling import charge_day_before
+from app.domains.calendar_sync.service import sync as calendar_sync
 from app.domains.chat.service.threads import archive_past_session_chats
 from app.domains.coaches.service.certifications import enqueue_certification_reminders
 from app.domains.events.service.reminders import enqueue_event_starting_reminders, enqueue_registration_reminders
@@ -39,6 +41,7 @@ async def _complete_sessions() -> Any:
 async def _frequent() -> dict[str, Any]:
     return {
         "expiredHolds": await isolated_step("frequent", "expireHolds", lambda: expire_holds(db)),
+        "expiredMoves": await isolated_step("frequent", "expireMoves", lambda: expire_open_moves(db)),
         "expiredEventHolds": await isolated_step("frequent", "expireEventHolds", lambda: expire_registration_holds(db)),
         "dayBefore": await isolated_step("frequent", "chargeDayBefore", _charge_day_before),
         "payments": await isolated_step("frequent", "payments", lambda: run_payment_jobs(db)),
@@ -66,7 +69,7 @@ async def _hourly() -> dict[str, Any]:
     }
 
 
-JOBS = {"frequent": _frequent, "hourly": _hourly}
+JOBS = {"frequent": _frequent, "hourly": _hourly, "calendarSync": calendar_sync.sweep_job}
 
 
 async def run_job(name: str) -> dict[str, Any]:

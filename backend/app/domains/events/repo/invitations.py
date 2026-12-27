@@ -54,7 +54,7 @@ CANCEL_LINK_EVENT = 'SELECT event_id AS "eventId" FROM event_phone_invites WHERE
 
 CANCEL_DELETE_LINKS = "DELETE FROM event_phone_invites WHERE invite_id = $1"
 
-CANCEL_LEFTOVER = "SELECT 1 AS y FROM event_phone_invites WHERE invite_id = $1 UNION ALL SELECT 1 AS y FROM offering_phone_invites WHERE invite_id = $1 AND delivered_at IS NULL LIMIT 1"
+CANCEL_LEFTOVER = "SELECT 1 AS y FROM event_phone_invites WHERE invite_id = $1 UNION ALL SELECT 1 AS y FROM offering_phone_invites WHERE invite_id = $1 AND delivered_at IS NULL UNION ALL SELECT 1 AS y FROM session_phone_invites WHERE invite_id = $1 AND delivered_at IS NULL LIMIT 1"
 
 CANCEL_WITHDRAW = "UPDATE event_registrations SET status = 'withdrawn', cancelled_at = now(), cancelled_by_user_id = $2, offer_expires_at = NULL, updated_at = now() WHERE id = $1"
 

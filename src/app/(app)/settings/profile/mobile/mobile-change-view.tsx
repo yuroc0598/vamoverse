@@ -61,22 +61,17 @@ export function waitSeconds(state: MobileChangeState, now: number): number {
   return Math.max(0, ...[state.lockAt, state.holdAt, cooldown].map((at) => left(at, now)))
 }
 
-export function isExpired(state: MobileChangeState, now: number): boolean {
-  return state.step === 'code' && state.expiresAt !== null && now >= state.expiresAt
-}
-
 export function gates(state: MobileChangeState, now: number): { number: boolean; verify: boolean; resend: boolean } {
   const busy = state.busy !== null
   const waiting = (at: number | null): boolean => left(at, now) > 0
   const locked = waiting(state.lockAt)
   const held = waiting(state.holdAt)
   const sameNumber = waiting(gateFor(state, phoneForServer(state.draft)))
-  const expired = isExpired(state, now)
   const settled = state.uncertain === 'verify' || state.done !== null
   return {
     number: busy || held || locked || sameNumber,
-    verify: busy || locked || settled || expired,
-    resend: busy || held || locked || waiting(gateFor(state, state.phone)) || settled || expired,
+    verify: busy || locked || settled,
+    resend: busy || held || locked || waiting(gateFor(state, state.phone)) || settled,
   }
 }
 

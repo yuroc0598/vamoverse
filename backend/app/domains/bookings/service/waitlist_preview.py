@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Literal
 from app.core.db import Db
 from app.core.text import fill
 from app.domains.bookings.repo import waitlist_preview as repo
-from app.shared.format import name_list
+from app.shared.format import format_money, name_list
 from app.shared.wording import WAITLIST_COPY
 
 if TYPE_CHECKING:
@@ -20,4 +20,9 @@ async def moving_in(t: Db, table: Literal["bookings", "event_registrations"], be
     if not names:
         return {"names": names, "text": None}
     template = WAITLIST_COPY["movingInOne"] if len(names) == 1 else WAITLIST_COPY["movingInMany"]
-    return {"names": names, "text": fill(template, names=name_list(names))}
+    text = fill(template, names=name_list(names))
+    if table == "bookings":
+        [prow] = await t.query(repo.moved_price_sql(), [[b["id"] for b in before if b["id"] in moved]])
+        if prow["price"] and prow["price"] > 0:
+            text = text[:-1] + f" for {format_money(prow['price'])}."
+    return {"names": names, "text": text}

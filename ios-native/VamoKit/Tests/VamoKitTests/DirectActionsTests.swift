@@ -10,13 +10,13 @@ struct DirectActionsTests {
         return FileManager.default.fileExists(atPath: candidate.appendingPathComponent("InboxScreens.swift").path) ? candidate : nil
     }()
 
-    private static func appSource(_ name: String) -> String {
-        guard let root = appSources else { return "" }
-        return (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
+    private static func appSource(_ name: String) throws -> String {
+        let root = try #require(appSources)
+        return try String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)
     }
 
-    @Test(.enabled(if: DirectActionsTests.appSources != nil)) func theBlockRowAlwaysReachesItsHandlerAndEveryDeadTapSaysSo() {
-        let inbox = Self.appSource("InboxScreens.swift")
+    @Test(.enabled(if: DirectActionsTests.appSources != nil)) func theBlockRowAlwaysReachesItsHandlerAndEveryDeadTapSaysSo() throws {
+        let inbox = try Self.appSource("InboxScreens.swift")
         #expect(inbox.contains("ForEach(available, id: \\.self) { action in"))
         #expect(inbox.contains(".buttonStyle(.borderless)\n                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))\n                .accessibilityIdentifier(\"direct.settings.\\(action.rawValue)\")"))
         #expect(!inbox.contains(".disabled(machine.activeID"))
@@ -93,9 +93,9 @@ struct DirectActionsTests {
     }
 
     @Test func personMessagesAreTheSharedCopyAndReportStatesNoBlock() {
-        #expect(DirectActionCopy.message(.block, name: "Maya Chen", role: .person) == "Neither of you can message, book or invite the other. Payments for upcoming confirmed lessons may go into review. Unblocking in Chat settings won't end a review.")
-        #expect(DirectActionCopy.message(.report, name: "Maya Chen", role: .person) == "We’ll take a look.")
-        #expect(DirectActionCopy.message(.unblock, name: "Maya Chen", role: .person) == "You’ll be able to message, book and invite each other again.")
+        #expect(DirectActionCopy.message(.block, name: "Maya Chen", role: .person) == "You can\u{2019}t message, remind, book or invite each other.\n\nBooked lessons stay, and what\u{2019}s owed can still be paid. Open requests, invites and waitlist places end.")
+        #expect(DirectActionCopy.message(.report, name: "Maya Chen", role: .person) == "You and Maya won\u{2019}t be able to message, book or invite each other. We\u{2019}ll review your report.")
+        #expect(DirectActionCopy.message(.unblock, name: "Maya Chen", role: .person) == "You\u{2019}ll be able to message, book and invite each other again. Requests and invites that ended stay closed.")
     }
 
     @Test func aTapWithoutAConfirmedUserIdIssuesNothingAndLeavesTheMachineIdle() {
@@ -113,9 +113,9 @@ struct DirectActionsTests {
     }
 
     @Test func coachToFamilyMessagesUseTheSharedCopyAndReportStatesNoBlock() {
-        #expect(DirectActionCopy.message(.block, name: "Dana Cruz", role: .coachToFamily) == "Neither of you can message, book or invite the other. Payments for upcoming confirmed lessons may go into review. Unblocking in Chat settings won't end a review.")
-        #expect(DirectActionCopy.message(.report, name: "Dana Cruz", role: .coachToFamily) == "We’ll take a look.")
-        #expect(DirectActionCopy.message(.unblock, name: "Dana Cruz", role: .coachToFamily) == "You’ll be able to message, book and invite each other again.")
+        #expect(DirectActionCopy.message(.block, name: "Dana Cruz", role: .coachToFamily) == "You can\u{2019}t message, remind, book or invite each other.\n\nBooked lessons stay, and what\u{2019}s owed can still be paid. Open requests, invites and waitlist places end.")
+        #expect(DirectActionCopy.message(.report, name: "Dana Cruz", role: .coachToFamily) == "You and Dana won\u{2019}t be able to message, book or invite each other. We\u{2019}ll review your report.")
+        #expect(DirectActionCopy.message(.unblock, name: "Dana Cruz", role: .coachToFamily) == "You\u{2019}ll be able to message, book and invite each other again. Requests and invites that ended stay closed.")
     }
 
     @Test func noMessageUsesTheOldClientListWordingAndNoReportMessageImpliesBlock() {
@@ -322,41 +322,44 @@ struct DirectActionsTests {
         return String(text[from.lowerBound..<to.lowerBound])
     }
 
-    @Test(.enabled(if: DirectActionsTests.appSources != nil)) func theSettingsScreenKeepsTheMuteSwitchAddsOnlyTheThreeRowsAndNothingElseCallsThem() {
-        let inbox = Self.appSource("InboxScreens.swift")
+    @Test(.enabled(if: DirectActionsTests.appSources != nil)) func theSettingsScreenKeepsTheMuteSwitchAddsOnlyTheThreeRowsAndNothingElseCallsThem() throws {
+        let inbox = try Self.appSource("InboxScreens.swift")
         let direct = Self.section(of: inbox, from: "private struct DirectSettingsScreen: View {", to: "private struct GroupTitleView: View {")
-        for token in ["Toggle(\"Mute\", isOn: Binding(get: { muted }, set: { tap($0) }))", ".accessibilityIdentifier(\"direct.settings.mute\")", "@State private var actions = DirectActionMachine()", "private var available: [DirectAction] { DirectChat.actions(thread) }",
+        for token in ["SwitchButton(on: muteFlip.shown, action: { setMute(!muteFlip.shown) }, label: \"Mute\")", ".accessibilityIdentifier(\"direct.settings.mute\")", "@State private var actions = DirectActionMachine()", "private var available: [DirectAction] { DirectChat.actions(thread) }",
                       "ForEach(available, id: \\.self) { action in", "Button(role: action == .unblock ? nil : .destructive) { startAction(action) } label: {", ".frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)",
-                      ".accessibilityIdentifier(\"direct.settings.\\(action.rawValue)\")", ".disabled(machine.activeID != nil || actions.busy)", "Button(DirectActionCopy.cancel, role: .cancel) { answer(false) }", ".onDisappear { actions.reset(); asking = nil }",
-                      "let actionTaskID = actions.activeID", ".task(id: actionTaskID) { await runAction(actionTaskID) }", ".task(id: DirectChat.role(thread) == nil) { if DirectChat.role(thread) == nil { await reconcile(liveContext()) } }", "guard machine.activeID == nil, !actions.busy || (actions.confirming != nil && asking == nil) else { return }", "muteBusy: machine.activeID != nil", "private func tap(_ wanted: Bool) {\n        guard !actions.busy else { return }", ".alert(asking.flatMap { DirectActionCopy.title($0, name: confirmName) } ?? \"\"", "} message: {\n            if let asking, let role = DirectChat.role(thread), let text = DirectActionCopy.message(asking, name: confirmName, role: role) { Text(text) }", "private var confirmName: String { DirectChat.settingsSubtitle(thread) ?? thread.title }", "actions.begin(id: id, available: available, current: liveContext(), cancelled: Task.isCancelled)",
+                      ".accessibilityIdentifier(\"direct.settings.\\(action.rawValue)\")", "switch actions.tap(action, available: available, context: liveContext(), muteBusy: muteFlip.busy)", "backId: \"direct.confirm.back\"", ".onDisappear { actions.reset(); asking = nil }",
+                      "let actionTaskID = actions.activeID", ".task(id: actionTaskID) { await runAction(actionTaskID) }", ".task(id: DirectChat.role(thread) == nil) { if DirectChat.role(thread) == nil { await reconcile(liveContext()) } }", "guard !muteFlip.busy, !actions.busy || (actions.confirming != nil && asking == nil) else { return }", "muteBusy: muteFlip.busy", "private func setMute(_ wanted: Bool) {", "EPConfirmCard(", "message: DirectChat.role(thread).flatMap { DirectActionCopy.message(asking, name: confirmName, role: $0) },", "private var confirmName: String { DirectChat.settingsSubtitle(thread) ?? thread.title }", "actions.begin(id: id, available: available, current: liveContext(), cancelled: Task.isCancelled)",
                       "guard started.accepts(liveContext(), cancelled: Task.isCancelled) else { actions.cancelled(id: id); return }", "_ = actions.confirm(accepted, available: available, current: liveContext())",
-                      "try await session.api.run(.blockThread, ThreadActionInput(threadId: threadId))", "try await session.api.run(.unblockThread, ThreadActionInput(threadId: threadId))", "try await session.api.run(.reportThread, ThreadActionInput(threadId: threadId))"] {
+                      "try await session.api.run(.blockThread, ThreadActionInput(threadId: threadId))", "try await session.api.run(.unblockThread, ThreadIdInput(threadId: threadId))", "try await session.api.run(.reportThread, ThreadActionInput(threadId: threadId, reason: reportReason?.wireValue"] {
             #expect(direct.contains(token), "\(token)")
         }
         #expect(direct.components(separatedBy: "toasts.success(DirectActionCopy.done(dispatch.action))").count - 1 == 1)
-        let failure = Self.section(of: direct, from: "} catch {", to: "private func tap(_ wanted: Bool) {")
-        let outcome25 = (failure.contains("_ = actions.failed(id: id)") && failure.contains("await reconcile(started)\n            actions.refreshed(id: id)"))
+        let failure = Self.section(of: direct, from: "_ = actions.failed(id: id)", to: "private struct ReportReasonScreen")
+        let outcome25 = (!failure.isEmpty && failure.contains("await reconcile(started)\n            actions.refreshed(id: id)"))
         #expect(outcome25)
         let outcome26 = (!failure.contains("actions.reset()") && !failure.contains("actions.cancelled(id: id)\n            session.handle"))
         #expect(outcome26)
         #expect(!direct.contains("DirectActionCopy.confirm(") && !direct.contains("client list"))
         #expect(!direct.contains("optimistic") && !direct.contains("retry") && !direct.contains("Task.sleep"))
-        for command in [".blockThread", ".unblockThread", ".reportThread,"] {
-            #expect(inbox.components(separatedBy: command).count - 1 == 1, "\(command) is used once, in Direct Settings")
-        }
+        #expect(inbox.components(separatedBy: ".blockThread").count - 1 == 1, ".blockThread is used once, in Direct Settings")
+        #expect(inbox.components(separatedBy: ".unblockThread").count - 1 == 2, ".unblockThread in Direct Settings and runUnblock")
+        #expect(inbox.components(separatedBy: ".reportThread").count - 1 == 3, ".reportThread in Direct Settings twice and runReport")
+        #expect(inbox.contains("private func runReport(_ reason: DirectReportReason, _ ids: [String])"), "reporting inside the conversation")
+        #expect(inbox.contains("private func runUnblock() async"), "unblocking where writing is closed")
         for name in ["GroupDetailsScreen.swift", "ChatSearchScreen.swift", "MainTabs.swift", "FamilyScreen.swift"] {
-            let text = Self.appSource(name)
+            let text = try Self.appSource(name)
             for command in [".blockThread", ".unblockThread", ".reportThread", "DirectAction"] { #expect(!text.contains(command), "\(name) \(command)") }
         }
         let requests = Self.section(of: inbox, from: "struct RequestsListScreen: View {", to: "struct NewMessageScreen: View {")
-        #expect(!requests.contains("DirectAction") && !requests.contains("messagesBlock") && !requests.contains("messagesReport"))
+        #expect(!requests.contains("messagesBlock") && !requests.contains("messagesReport") && !requests.contains(".blockThread") && !requests.contains(".unblockThread") && !requests.contains(".reportThread") && !requests.contains("DirectActionMachine"), "requests dispatch no direct command themselves")
+        #expect(requests.contains("Button { reportPush = true }") && requests.contains("\"request.report\""), "requests enter the shared report flow")
         let group = Self.section(of: inbox, from: "private struct GroupSettingsScreen: View {", to: "private struct DirectSettingsScreen: View {")
         #expect(!group.isEmpty && !group.contains("DirectAction") && !group.contains("messagesBlock"))
     }
 
-    @Test(.enabled(if: DirectActionsTests.appSources != nil)) func moreIsOfferedForAnyEligibleSettingsRowNotOnlyMute() {
-        let inbox = Self.appSource("InboxScreens.swift")
-        #expect(inbox.contains("if DirectChat.isOneToOne(conversation.thread), !DirectChat.menu(conversation.thread, muted: muteState.value).isEmpty {"))
+    @Test(.enabled(if: DirectActionsTests.appSources != nil)) func moreIsOfferedForAnyEligibleSettingsRowNotOnlyMute() throws {
+        let inbox = try Self.appSource("InboxScreens.swift")
+        #expect(inbox.contains("if DirectChat.isOneToOne(conversation.thread), !DirectChat.menu(conversation.thread, muted: muteState.value).isEmpty || viewedDate != nil {"))
         #expect(!inbox.contains("DirectChat.hasMuteRow(conversation.thread, muted: muteState.value)"))
     }
 }

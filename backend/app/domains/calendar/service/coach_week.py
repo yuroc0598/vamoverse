@@ -1,4 +1,3 @@
-import math
 from datetime import datetime
 
 from app.core import clock, text
@@ -17,6 +16,7 @@ from app.domains.calendar.service.calendar_text import (
     week_start_of,
     week_summary,
 )
+from app.domains.calendar.service.pending import attach_pending_entries
 from app.domains.calendar.service.scopes import day_scopes
 from app.domains.calendar.types import (
     BlockRow,
@@ -44,14 +44,9 @@ from app.domains.payments.service.direct import sent_claim_of, unclaimed
 from app.domains.schedule.service.series_status import session_invitees
 from app.domains.schedule.service.start_times import start_on, usual_start
 from app.shared import time as time_
-from app.shared.wording import CALENDAR_KIND_LABELS, COACH_CALENDAR_COPY, HOURS_COPY
+from app.shared.wording import CALENDAR_KIND_LABELS, CANCEL_REASON_LABELS, COACH_CALENDAR_COPY, HOURS_COPY
 
 MAX_DAYS = 42
-
-
-def daily_slots(start_time: str, duration_minutes: int, slots_per_day: int) -> int:
-    h, m = (int(v) for v in start_time.split(":")[:2])
-    return max(1, min(slots_per_day, math.ceil((1440 - (h * 60 + m)) / duration_minutes)))
 
 
 async def unpaid_by(db: Db, provider_id: str, at: datetime | None = None) -> UnpaidBy:
@@ -70,7 +65,9 @@ async def unpaid_by(db: Db, provider_id: str, at: datetime | None = None) -> Unp
     return {"sessions": sessions, "events": events}
 
 
-def pay_tag_of(s: CoachSessionRow, unpaid: UnpaidBy, settled: dict[str, SettledMarks]) -> PayTagInfo | None:
+def pay_tag_of(s: CoachSessionRow, unpaid: UnpaidBy, settled: dict[str, SettledMarks], reported: set[str]) -> PayTagInfo | None:
+    if s["id"] in reported:
+        return {"kind": "check", "text": COACH_CALENDAR_COPY["checkTag"]}
     if s["kind"] == "group" or s["capacity"] != 1:
         return None
     if s["id"] in unpaid["sessions"]:
@@ -128,6 +125,11 @@ def session_entry(s: CoachSessionRow, entry_ctx: EntryCtx) -> Entry:
     ]
     player_id = entry_ctx["solo"].get(s["id"])
     photo_url = entry_ctx["photos"].get(player_id) if player_id else None
+    reason_key = s["cancelReasonKey"] if cancelled else (s["bookingCancelReasonKey"] if s["seats"] == 0 else None)
+    dropped_who = fill(COACH_CALENDAR_COPY["cancelledLateBy"], name=s["lateNames"]) if s["lateNames"] else None
+    if dropped_who is None and s["droppedNames"]:
+        dropped_who = fill(COACH_CALENDAR_COPY["cancelledBy"], name=s["droppedNames"])
+    was_cancelled = is_open and dropped_who is not None
     item: CalendarItem = {
         "id": f"session:{s['id']}",
         "kind": kind,
@@ -142,12 +144,15 @@ def session_entry(s: CoachSessionRow, entry_ctx: EntryCtx) -> Entry:
         "notPaid": None if cancelled else not_paid_text(unpaid["sessions"].get(s["id"])),
         "invitees": invite_map.get(s["id"]) or [],
         "isInvite": len(invite_map.get(s["id"]) or []) > 0,
-        "payTag": None if cancelled else pay_tag_of(s, unpaid, settled),
+        "payTag": None if cancelled else pay_tag_of(s, unpaid, settled, entry_ctx["reported"]),
         "photoUrl": None if cancelled else photo_url,
         "alerts": alerts,
         "open": is_open,
         "cancelled": cancelled,
+        "wasCancelled": was_cancelled,
+        "droppedWho": dropped_who if was_cancelled else None,
         "statusLabel": session_status_label(s, cancelled),
+        "cancelReason": {"key": reason_key, "label": CANCEL_REASON_LABELS[reason_key]} if reason_key and reason_key in CANCEL_REASON_LABELS else None,
         "link": {"sessionId": s["id"], "eventId": None, "dayId": None, "bookingId": None, "registrationId": None},
     }
     if is_open and s["kind"] == "private":
@@ -204,6 +209,7 @@ def event_entry(d: CoachEventDayRow, entry_ctx: EntryCtx) -> Entry:
             "open": False,
             "cancelled": cancelled,
             "statusLabel": COACH_CALENDAR_COPY["cancelled"] if cancelled else None,
+            "cancelReason": None,
             "link": {"sessionId": None, "eventId": d["eventId"], "dayId": d["id"], "bookingId": None, "registrationId": None},
         },
     }
@@ -212,6 +218,7 @@ def event_entry(d: CoachEventDayRow, entry_ctx: EntryCtx) -> Entry:
 def own_entry(b: CoachOwnRow, time_zone: str) -> Entry:
     booking_id = b["id"]
     registration_id = booking_id.split(":")[0] if b["kind"] == "signup" else None
+    settled = b["payStatus"] in ("paid", "paid_external", "credit", "refunded", "waived")
     return {
         "date": time_.zoned_parts(b["startsAt"], time_zone)["date"],
         "side": "play" if b["self"] else "family" if b["guardian"] else "other",
@@ -236,13 +243,14 @@ def own_entry(b: CoachOwnRow, time_zone: str) -> Entry:
             "place": b["place"],
             "who": b["player"],
             "dayText": None,
-            "notPaid": None,
+            "notPaid": None if b["cancelled"] or settled else not_paid_text({b["player"] or ""}),
             "payTag": None,
             "photoUrl": None,
             "alerts": [],
             "open": False,
             "cancelled": b["cancelled"],
             "statusLabel": COACH_CALENDAR_COPY["cancelled"] if b["cancelled"] else None,
+            "cancelReason": None,
             "link": {
                 "sessionId": None,
                 "eventId": None,
@@ -252,6 +260,10 @@ def own_entry(b: CoachOwnRow, time_zone: str) -> Entry:
             },
         },
     }
+
+
+async def reported_by(db: Db, provider_id: str, start: datetime, end: datetime) -> set[str]:
+    return {r["sessionId"] for r in await db.query(repo.REPORTED, [provider_id, start, end])}
 
 
 async def load_entries(db: Db, provider_id: str, user_id: str, from_: str, to_inclusive: str, time_zone: str) -> list[Entry]:
@@ -272,7 +284,16 @@ async def load_entries(db: Db, provider_id: str, user_id: str, from_: str, to_in
     if solo:
         for r in await db.query(repo.solo_photos_sql(), [provider_id, list(solo.values())]):
             photos[r["id"]] = r["photoUrl"]
-    entry_ctx: EntryCtx = {"unpaid": unpaid, "settled": settled, "invite_map": invite_map, "solo": solo, "photos": photos, "time_zone": time_zone, "now": now}
+    entry_ctx: EntryCtx = {
+        "unpaid": unpaid,
+        "settled": settled,
+        "reported": await reported_by(db, provider_id, start, end),
+        "invite_map": invite_map,
+        "solo": solo,
+        "photos": photos,
+        "time_zone": time_zone,
+        "now": now,
+    }
     entries: list[Entry] = []
     for s in sessions:
         entries.append(session_entry(s, entry_ctx))
@@ -280,6 +301,7 @@ async def load_entries(db: Db, provider_id: str, user_id: str, from_: str, to_in
         entries.append(event_entry(d, entry_ctx))
     for b in await db.query(repo.OWN, [user_id, start, end]):
         entries.append(own_entry(b, time_zone))
+    await attach_pending_entries(db, user_id, entries, time_zone)
     entries.sort(key=lambda e: clock.ms(e["item"]["startsAt"]))
     return entries
 

@@ -1,19 +1,18 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-const edit = readFileSync('ios-native/Vamoverse/MyPageEditScreen.swift', 'utf8')
-const screen = readFileSync('ios-native/Vamoverse/MyPageScreen.swift', 'utf8')
+const edit = readFileSync('ios-native/Vamoverse/EditProfileScreen.swift', 'utf8')
+const me = readFileSync('ios-native/Vamoverse/MeProfile.swift', 'utf8')
 
-describe('editor identity mirrors the page handle rule for player and parent (UX-1 #102)', () => {
-  it('gates the username row on the player-or-parent role, not player-only', () => {
-    const player = edit.slice(edit.indexOf('private struct PlayerMyPageEdit'))
-    expect(player).toContain('let showHandle = roleName == MyPageRole.player.rawValue || roleName == MyPageRole.parent.rawValue')
-    expect(player).toContain('if showHandle {')
-    expect(player).toContain('identifier: "mypageEdit.username"')
+describe('editor identity always shows the handle (UX-1 #102 follow-up)', () => {
+  it('shows the username row for every account without a role gate', () => {
+    expect(edit).toContain('EditProfileLeafRow(title: "Username", value: "@\\(details.username)"')
+    expect(edit).not.toContain('showHandle')
+    expect(edit).not.toContain('MyPageRole')
   })
 
-  it('uses the same role source and rule as My Page', () => {
-    expect(edit).toContain('let roleName = MyPage.role(data.2)?.rawValue')
-    expect(screen).toContain('let showHandle = roleName == MyPageRole.player.rawValue || roleName == MyPageRole.parent.rawValue')
+  it('shows the same handle on Me', () => {
+    expect(me).toContain('"@\\(liveUsername)"')
+    expect(me).toContain('.accessibilityIdentifier("me.username")')
   })
 })

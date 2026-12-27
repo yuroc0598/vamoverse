@@ -40,7 +40,7 @@ async def test_a_page_of_another_sign_in_cannot_use_qr(api: httpx.AsyncClient, d
     nobody = {name: value for name, value in second.items() if name != "X-Page-Session"}
     for wrong in (stale, nobody):
         assert [refusal(answer) for answer in await _ask(api, wrong, code, "first-wish")] == [(401, "unauthorized", "session_changed")] * 3
-    assert len(await db.db.query("SELECT 1 FROM connection_requests")) == 1
+    assert len(await db.db.query("SELECT 1 FROM follows")) == 1
     assert deliveries == ["deliver"]
 
 
@@ -49,9 +49,22 @@ async def test_qr_starts_a_delivery_only_when_a_request_was_sent(api: httpx.Asyn
     code = (await api.get("/v1/qr", headers=await on_the_phone(owner))).json()["code"]
     assert [answer.json().get("available") for answer in await _ask(api, scanner, "bogus")][1:] == [False, False]
     assert deliveries == []
-    assert (await _ask(api, scanner, code))[2].json() == {"state": "sent"}
+    joined = (await _ask(api, scanner, code))[2].json()
+    assert (joined["state"], joined["following"], joined["connected"]) == ("sent", True, False)
+    assert joined["userId"] == owner["userId"]
     assert deliveries == ["deliver"]
-    assert (await _ask(api, scanner, code))[2].json() == {"state": "sent"}
+    assert (await _ask(api, scanner, code))[2].json()["state"] == "sent"
+
+
+async def test_qr_resolve_shows_user_and_follow_state(api: httpx.AsyncClient) -> None:
+    owner = await world.player("Olga Owner")
+    scanner = await on_the_phone(await world.player("Ana Scanner"))
+    code = (await api.get("/v1/qr", headers=await on_the_phone(owner))).json()["code"]
+    seen = (await api.post("/v1/qr/resolve", headers=scanner, json={"code": code})).json()
+    assert seen["available"] is True
+    assert seen["userId"] == owner["userId"]
+    assert seen["follow"] == {"following": False, "followedBy": False, "connected": False}
+    assert (await api.post("/v1/qr/resolve", headers=scanner, json={"code": "bogus"})).json() == {"available": False}
 
 
 async def test_a_failure_of_qr_or_a_calendar_link_is_not_described_in_the_log(

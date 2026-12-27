@@ -75,18 +75,24 @@ describe('the real server wire the pages read', () => {
 })
 
 describe('Details and Settings on the real server', () => {
-  it('Details shows exactly one Admin marker for every member, no raw id, and Rename for the admin only', async () => {
+  it('Details shows exactly one Admin marker for every member, an id only in the link of a photo shown by name, and Rename for the admin only', async () => {
     const w = await world()
-    const ids = [w.admin, w.maya, w.noah, w.extra].map((a) => a.userId)
+    const linked = (view: string) => [...view.matchAll(/href="\/players\/(usr_[0-9a-f]{32})\?from=/g)].map((m) => m[1])
+    const bare = (view: string) => view.replace(/href="\/players\/usr_[0-9a-f]{32}\?from=[^"]*"/g, '')
+    const all = [w.admin, w.maya, w.noah, w.extra]
     const adminView = await info(w.admin, w.threadId)
     expect(occurrences(adminView, ` · ${A.admin}<`)).toBe(1)
     expect(adminView).toContain(`>${A.rename}<`)
-    for (const id of ids) expect(adminView).not.toContain(id)
+    expect(linked(adminView).sort()).toEqual([w.maya.userId, w.noah.userId].sort())
+    for (const { userId } of all) expect(bare(adminView)).not.toContain(userId)
     const memberView = await info(w.maya, w.threadId)
     expect(occurrences(memberView, ` · ${A.admin}<`)).toBe(1)
     expect(memberView).not.toContain(`>${A.rename}<`)
     expect(memberView).not.toContain('>Announcements<')
-    for (const id of ids) expect(memberView).not.toContain(id)
+    expect(linked(memberView)).toEqual([w.admin.userId])
+    expect(memberView).toContain('Alex Rivera')
+    expect(memberView).not.toContain('Noah Park')
+    for (const { userId } of all) expect(bare(memberView)).not.toContain(userId)
   })
 
   it('Settings gives a member the existing controls and Leave, and the admin posting, Remove for the others, and Leave', async () => {

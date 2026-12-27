@@ -53,15 +53,19 @@ async def test_cancelled_member_closes_the_order_checkout(api: httpx.AsyncClient
     mine = await on_the_phone(person)
     checkout = await api.post(f"/v1/orders/{oid}/pay-by-card", headers=mine)
     assert checkout.status_code == 200, checkout.text[:200]
-    [bid] = await _db.db.query("SELECT id FROM bookings WHERE order_id = $1 LIMIT 1", [oid])
-    gone = await api.post(f"/v1/bookings/{bid['id']}/cancel", headers=mine, json={})
+    booked = {row["player_id"]: row["id"] for row in await _db.db.query("SELECT id, player_id FROM bookings WHERE order_id = $1", [oid])}
+    left, kept = booked[mine_id["id"]], booked[junior["id"]]
+    gone = await api.post(f"/v1/bookings/{left}/cancel", headers=mine, json={})
     assert gone.status_code == 200, gone.text[:200]
     [open] = await _db.db.query("SELECT count(*)::int AS n FROM payments WHERE order_id = $1 AND status = 'pending'", [oid])
     assert open["n"] == 0
     sent = await api.post(f"/v1/orders/{oid}/mark-sent", headers=mine, json={"method": "venmo"})
     assert sent.status_code == 200, sent.text[:200]
-    [state] = await _db.db.query("SELECT sent_at IS NOT NULL AS sent FROM bookings WHERE order_id = $1 LIMIT 1", [oid])
-    assert state["sent"] is True
+    rows = await _db.db.query("SELECT id, status, sent_at IS NOT NULL AS sent, sent_cents AS cents FROM bookings WHERE order_id = $1", [oid])
+    after = {row["id"]: (row["status"], row["sent"], row["cents"]) for row in rows}
+    assert after == {left: ("cancelled", False, None), kept: ("confirmed", True, 5000)}
+    [open] = await _db.db.query("SELECT count(*)::int AS n FROM payments WHERE order_id = $1 AND status = 'pending'", [oid])
+    assert open["n"] == 0
 
 
 async def test_stranger_cannot_release_or_claim(api: httpx.AsyncClient) -> None:

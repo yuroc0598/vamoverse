@@ -18,12 +18,12 @@ describe('open Available block sheet (271)', () => {
     expect(coach).toContain('.accessibilityIdentifier("calendar.openAvailable.remove")')
     expect(coach).toContain('EPModalTitleBand(title: "Edit time", close: { editing = false })')
     expect(coach).toContain('try await session.api.run(.updateSession, input)')
-    expect(coach).toContain('try await session.api.run(.cancelSession, CancelSessionInput(sessionId: sid, reason: nil))')
+    expect(coach).toContain('SessionCancelSheet(sessionId: sid, title: view?.title ?? line, dayLabel: item.dayText ?? "", timeLabel: item.timeText,')
   })
 })
   it('repeating sessions confirm removal with Just this time', () => {
-    expect(coach).toContain('.confirmationDialog("Remove available time?", isPresented: $confirmingRemove')
-    expect(coach).toContain('Button("Just this time", role: .destructive)')
+    expect(coach).toContain('EPConfirmCard.choices(')
+    expect(coach).toContain('EPConfirmAction(id: "once", title: "Just this time")')
   })
 
   it('the Edit sheet carries court, Once/Every week and Remove Every week', () => {
@@ -32,5 +32,5 @@ describe('open Available block sheet (271)', () => {
     expect(coach).toContain('.accessibilityIdentifier("calendar.openAvailable.repeat")')
     expect(coach).toContain('input.repeatChoice = repeatWeekly ? "every_week" : "once"')
     expect(coach).toContain('try await session.api.run(.removeSessionSeries, RemoveSeriesInput(sessionId: sid))')
-    expect(coach).toContain('Button("Every week", role: .destructive)')
+    expect(coach).toContain('EPConfirmAction(id: "weekly", title: "Every week")')
   })

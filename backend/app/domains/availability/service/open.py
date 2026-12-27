@@ -4,7 +4,7 @@ from typing import Literal
 from app.core import clock
 from app.core.db import Db
 from app.core.errors import fail
-from app.domains.accounts.service.players import require_managed_player
+from app.domains.accounts.service.players import junior_for_price, require_managed_player
 from app.domains.accounts.types import Actor
 from app.domains.availability.repo import open as repo
 from app.domains.availability.schemas import Role
@@ -25,9 +25,10 @@ async def provider_terms(db: Db, provider_id: str) -> ProviderTerms:
     return row
 
 
-def terms_for(terms: ProviderTerms, role: Literal["private", "hitting"]) -> TermsChoice:
+def terms_for(terms: ProviderTerms, role: Literal["private", "hitting"], *, junior: bool) -> TermsChoice:
     if role == "private":
-        return {"minutes": terms["privateMinutes"], "priceCents": terms["ratePrivate"], "offered": terms["offersCoaching"]}
+        price = terms["rateJuniorPrivate"] if junior and terms["rateJuniorPrivate"] is not None else terms["ratePrivate"]
+        return {"minutes": terms["privateMinutes"], "priceCents": price, "offered": terms["offersCoaching"]}
     return {"minutes": terms["hittingMinutes"], "priceCents": terms["rateHitting"], "offered": terms["offersHitting"]}
 
 
@@ -119,7 +120,7 @@ async def open_availability(
     now: datetime | None = None,
 ) -> OpenTimes:
     at = clock.business_now() if now is None else now
-    provider = await require_public_provider(db, slug)
+    provider = await require_public_provider(db, slug, actor["userId"] if actor else "")
     zone = provider["timezone"]
     today = today_in(zone, at)
     total_days = days if days is not None else 42
@@ -147,10 +148,10 @@ async def open_availability(
     own = actor is not None and actor.get("providerId") is not None and actor["providerId"] == provider["id"]
     if not own and actor is not None and await either_blocked(db, actor["userId"], terms["userId"]):
         return neutral_days(head, dates, "unavailable")
-    t = terms_for(terms, role)
+    child = player is not None and player.get("guardianUserId") is not None
+    t = terms_for(terms, role, junior=player is not None and junior_for_price(player, today))
     if not t["offered"] or t["minutes"] is None or t["priceCents"] is None:
         return neutral_days(head, dates, "unavailable")
-    child = player is not None and player.get("guardianUserId") is not None
     if not own and child and terms["safety"] != "verified":
         return neutral_days(head, dates, "unavailable")
     minutes: int = t["minutes"]

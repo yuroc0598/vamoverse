@@ -20,9 +20,10 @@ struct ThreadPinTopTests {
     }
 
     @Test func theCopyMatchesTheMock() {
-        #expect(ThreadPinTopCopy.pin == "Pin to top" && ThreadPinTopCopy.unpin == "Unpin")
-        #expect(ThreadPinTop.label(pinned: true) == "Unpin" && ThreadPinTop.label(pinned: false) == "Pin to top")
-        #expect(ThreadPinTop.label(pinned: nil) == "Pin to top")
+        #expect(ThreadPinTopCopy.pin == "Pin chat to top" && ThreadPinTopCopy.unpin == "Unpin")
+        #expect(ThreadPinTopCopy.chatTop == "Pin chat to top")
+        #expect(ThreadPinTop.label(pinned: true) == "Unpin" && ThreadPinTop.label(pinned: false) == "Pin chat to top")
+        #expect(ThreadPinTop.label(pinned: nil) == "Pin chat to top")
     }
 
     @Test func theNewCommandsHitTheFrozenRoutes() {

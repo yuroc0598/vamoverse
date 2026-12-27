@@ -232,12 +232,20 @@ describe('student page', () => {
   })
 })
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const dates = (from: string, to: string) => {
+  const [a, b] = [from, to].map((iso) => ({ day: Number(iso.slice(8)), month: MONTHS[Number(iso.slice(5, 7)) - 1], year: iso.slice(0, 4) }))
+  if (a.year !== b.year) return `${a.month} ${a.day}, ${a.year} – ${b.month} ${b.day}, ${b.year}`
+  return a.month === b.month ? `${a.month} ${a.day}–${b.day}` : `${a.month} ${a.day} – ${b.month} ${b.day}`
+}
+
 describe('week cards', () => {
   it('a camp with no sign-ups waits under Not booked yet; once someone signs up its hours count', async () => {
     const coach = await makeProvider()
+    const [first, last] = [daysFromToday(1), daysFromToday(3)]
     const created = await as(coach)('events.create', {
       title: 'Holiday Mini Camp', audience: 'adults', methods: ['cash'], capacity: 10,
-      schedule: { startDate: daysFromToday(1), endDate: daysFromToday(3), startTime: '09:00', endTime: '12:00' },
+      schedule: { startDate: first, endDate: last, startTime: '09:00', endTime: '12:00' },
       refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'All days', priceCents: 30000 }],
     } as never)
     await as(coach)('events.publish', { eventId: created.event.id })
@@ -246,7 +254,7 @@ describe('week cards', () => {
     const ann = await makeUser('Ann Ray')
     const view = await as(coach)('events.get', { eventId: created.event.id })
     await as(ann)('events.register', { eventId: created.event.id, optionId: view.options[0].id, playerId: ann.playerId!, photoConsent: true, method: 'cash' } as never)
-    expect(await week()).toMatchObject({ hours: '9 h on court', events: expect.stringMatching(/^Holiday Mini Camp · [A-Z][a-z]{2} [0-9]{1,2}(–[0-9]{1,2}| – [A-Z][a-z]{2} [0-9]{1,2})$/), notBooked: null })
+    expect(await week()).toMatchObject({ hours: '9 h on court', events: `Holiday Mini Camp · ${dates(first, last)}`, notBooked: null })
   })
 })
 

@@ -116,9 +116,9 @@ describe('Build 82 Bank D sessions gaps', () => {
 
   it('#15 booking detail keeps its price, suppressing the generic session price', () => {
     const booking = readFileSync('ios-native/Vamoverse/BookingScreen.swift', 'utf8')
-    expect(booking).toContain('SessionDetails(session: detail.session, showSeats: false, showPrice: false)')
-    expect(booking).toContain('booking.price')
-    expect(booking).toContain('detail.priceText')
+    expect(booking).toContain('priceText: familyPriceText')
+    expect(booking).toContain('private var familyPriceText: String?')
+    expect(booking).toContain('if isCancelled { return nil }')
     const components = readFileSync('ios-native/Vamoverse/Components.swift', 'utf8')
     const start = components.indexOf('struct SessionDetails: View {')
     const details = components.slice(start, components.indexOf('struct HostedPage', start))

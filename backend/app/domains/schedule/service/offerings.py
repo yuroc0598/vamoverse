@@ -12,6 +12,7 @@ from app.core.ids import new_id
 from app.core.isolate import for_each_isolated
 from app.core.text import fill
 from app.domains.bookings.repo.status import OPEN_SQL
+from app.domains.chat.service import class_mode as chat_mode
 from app.domains.coaches.service.courts import get_court
 from app.domains.coaches.service.profile import require_provider
 from app.domains.payments.service.payhow import check_methods
@@ -127,8 +128,11 @@ async def get_coach_offering(db: Db, provider_id: str, offering_id: str) -> Coac
 
 
 async def validate(db: Db, provider: ProviderSettings, o: OfferingFields) -> None:
-    if (o["kind"] == "hitting" and not provider["offersHitting"]) or (o["kind"] != "hitting" and not provider["offersCoaching"]):
-        raise fail.forbidden("Turn on paid hitting in your settings first." if o["kind"] == "hitting" else "Turn on coaching in your settings first.")
+    if o["kind"] == "hitting":
+        if not provider["offersHitting"] and not provider["offersCoaching"]:
+            raise fail.forbidden("Turn on paid hitting in your settings first.")
+    elif not provider["offersCoaching"]:
+        raise fail.forbidden("Turn on coaching in your settings first.")
     if o["priceCents"] > 0 and o["priceCents"] < 100:
         raise fail.bad_request("Set a price of at least $1, or make it free.")
     if o["acceptsCredits"] and o["priceCents"] == 0:
@@ -350,6 +354,15 @@ async def create_offering[T](
         sessions_created = await generate_sessions(t, offering, today, ttime.add_days(today, GENERATION_HORIZON_DAYS))
         if sessions_created == 0:
             raise fail.bad_request("That schedule has no upcoming dates. Check the start date, days, and end date.")
+        await chat_mode.handle_offering_published(
+            t,
+            {
+                "kind": "offering.published",
+                "offeringId": id,
+                "chatMode": given.get("chat", "one"),
+                "archiveAfterWeeks": given.get("archiveAfterWeeks", 2),
+            },
+        )
         extra = await in_same_tx(t, offering)
         return {"offering": offering, "sessionsCreated": sessions_created, "eventOverlaps": await event_overlaps(t, provider_id, id), "extra": extra}
 

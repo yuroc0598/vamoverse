@@ -23,19 +23,22 @@ from app.domains.payments.repo.account import (
     PLAYER_LINKS_SQL,
     PROVIDER_ROW_SQL,
     RECENT_PAYMENTS_SQL,
+    RELINK_PROVIDER_ACCOUNT_SQL,
     SET_PROVIDER_ACCOUNT_SQL,
+    UNLINK_PROVIDER_ACCOUNT_SQL,
 )
 from app.domains.payments.service.claim_checks import open_claim_checks
 from app.domains.payments.service.claims_list import open_claims
 from app.domains.payments.service.core import customer_for, default_payment_method
-from app.domains.payments.service.direct import sent_claim_of, unclaimed
+from app.domains.payments.service.direct import confirm_cents, sent_claim_of, unclaimed
 from app.domains.payments.service.family_receipts import family_receipts
 from app.domains.payments.service.month import money_rows, money_totals
-from app.domains.payments.service.paid_fix import mark_paid_ways_for
+from app.domains.payments.service.paid_fix import mark_paid_ways_for, reported_way
 from app.domains.payments.service.plans import PLANS, effective_plan, fee_label
 from app.domains.payments.service.processor import get_processor
 from app.domains.payments.service.refunds_due import list_to_refund
 from app.domains.payments.types import (
+    CardManageAnswer,
     ClaimChecksGroup,
     ClaimRow,
     ClaimsGroup,
@@ -96,16 +99,34 @@ async def start_payout_onboarding(provider_id: str) -> str:
         if not account_id:
             account_id = await processor.create_connected_account({"id": provider_id, "email": row["email"]})
             await t.query(SET_PROVIDER_ACCOUNT_SQL, [provider_id, account_id])
+        elif row.get("payoutsDisconnected"):
+            await t.query(RELINK_PROVIDER_ACCOUNT_SQL, [provider_id])
     return await processor.onboarding_link(account_id, provider_id)
 
 
 async def refresh_payout_status(db: Db, provider_id: str) -> PayoutStatus:
     row = await _provider_row(db, provider_id)
-    if not row["accountId"]:
-        return PayoutStatus(chargesEnabled=False, payoutsEnabled=False)
-    status = await (await get_processor()).account_status(row["accountId"])
+    if not row["accountId"] or row.get("payoutsDisconnected"):
+        return PayoutStatus(chargesEnabled=False, payoutsEnabled=False, bankLast4=None, bankName=None)
+    processor = await get_processor()
+    status = await processor.account_status(row["accountId"])
     await apply_account_status(db, row["accountId"], status["chargesEnabled"], status["payoutsEnabled"])
-    return PayoutStatus(chargesEnabled=status["chargesEnabled"], payoutsEnabled=status["payoutsEnabled"])
+    bank = await processor.bank_account(row["accountId"])
+    return PayoutStatus(
+        chargesEnabled=status["chargesEnabled"],
+        payoutsEnabled=status["payoutsEnabled"],
+        bankLast4=bank["last4"] if bank else None,
+        bankName=bank["bankName"] if bank else None,
+    )
+
+
+async def disconnect_payouts(provider_id: str) -> PayoutStatus:
+    async with tx() as t:
+        await t.query(LOCK_PROVIDER_SQL, [provider_id])
+        row = await _provider_row(t, provider_id)
+        if row["accountId"] and not row.get("payoutsDisconnected"):
+            await t.query(UNLINK_PROVIDER_ACCOUNT_SQL, [provider_id])
+    return PayoutStatus(chargesEnabled=False, payoutsEnabled=False, bankLast4=None, bankName=None)
 
 
 async def _provider_customer(db: Db, provider_id: str) -> str:
@@ -118,6 +139,12 @@ async def start_pro_subscription(db: Db, provider_id: str) -> str:
 
 async def billing_portal(db: Db, provider_id: str) -> str:
     return await (await get_processor()).billing_portal(await _provider_customer(db, provider_id), provider_id)
+
+
+async def manage_card_url(db: Db, user_id: str) -> CardManageAnswer:
+    customer = await customer_for(db, user_id)
+    saved = await default_payment_method(db, user_id) is not None
+    return {"url": await (await get_processor()).billing_portal(customer, "", "/settings"), "saved": saved}
 
 
 def _card_trouble(o: OwedBooking) -> bool:
@@ -139,7 +166,7 @@ def _summary_owed_rows(owed_rows: list[OwedBooking], time_zone: str) -> list[Owe
         if o["playerOwes"] and sent_claim and unclaimed(o["amountCents"], sent_claim) == 0:
             continue
         amount = unclaimed(o["amountCents"], sent_claim)
-        ways = mark_paid_ways_for(o["acceptedMethods"], _card_trouble(o))
+        ways = mark_paid_ways_for(o["acceptedMethods"], _card_trouble(o), reported_way(o))
         owed.append(
             OwedBase(
                 bookingId=o["bookingId"],
@@ -153,11 +180,13 @@ def _summary_owed_rows(owed_rows: list[OwedBooking], time_zone: str) -> list[Owe
                 paymentStatus=o["paymentStatus"],
                 lastRemindedAt=o["lastRemindedAt"],
                 remindersSent=o["remindersSent"],
-                remindedText=reminded_text(o["lastRemindedAt"], time_zone),
+                remindedText=reminded_text(o["lastManualAt"], time_zone),
                 canRemind=can_remind(dict(o)),
                 canPayByCard=o["canPayByCard"],
                 sentClaim=sent_claim,
-                markPaidConfirm=mark_paid_confirm(o["playerName"], amount or o["amountCents"], lesson_what(o["sessionTitle"], o["startsAt"], time_zone)),
+                markPaidConfirm=mark_paid_confirm(
+                    o["playerName"], confirm_cents(o["amountCents"], sent_claim), lesson_what(o["sessionTitle"], o["startsAt"], time_zone)
+                ),
                 markPaidMethods=ways,
                 markPaidMethod=next((m for m in ways if m == (o["sentMethod"] if o["sentMethod"] is not None else o["payMethod"])), None),
                 actions=MarkPaidOffer(markPaid=True),
@@ -182,7 +211,7 @@ def _summary_upcoming_rows(upcoming_rows: list[OwedBooking], time_zone: str) -> 
             method_text = PAY_METHOD_LABELS.get(o["payMethod"])
         else:
             method_text = None
-        ways = mark_paid_ways_for(o["acceptedMethods"], _card_trouble(o))
+        ways = mark_paid_ways_for(o["acceptedMethods"], _card_trouble(o), reported_way(o))
         upcoming.append(
             UpcomingBase(
                 bookingId=o["bookingId"],
@@ -193,7 +222,11 @@ def _summary_upcoming_rows(upcoming_rows: list[OwedBooking], time_zone: str) -> 
                 amountCents=amount,
                 payMethod=o["payMethod"],
                 methodText=method_text,
-                markPaidConfirm=mark_paid_confirm(o["playerName"], amount or o["amountCents"], lesson_what(o["sessionTitle"], o["startsAt"], time_zone)),
+                markPaidConfirm=mark_paid_confirm(
+                    o["playerName"],
+                    confirm_cents(o["amountCents"], sent_claim_of(o) if o["playerOwes"] else None),
+                    lesson_what(o["sessionTitle"], o["startsAt"], time_zone),
+                ),
                 actions={"markPaid": not (o["paymentStatus"] == "charging" or (o["payMethod"] == "card" and o["cardTiming"] == "day_before"))},
                 markPaidMethods=ways,
                 markPaidMethod=next((m for m in ways if m == o["payMethod"]), None),
@@ -334,7 +367,7 @@ async def payment_lists(db: Db, actor: Actor) -> PaymentLists:
     return {
         "receipts": await family_receipts(db, actor["userId"]),
         "payments": await list_my_payments(db, actor),
-        "card": await default_payment_method(db, actor["userId"]),
+        "cardSaved": await default_payment_method(db, actor["userId"]) is not None,
     }
 
 
@@ -357,5 +390,5 @@ async def plan_answer(db: Db, provider_id: str) -> PlanAnswer:
 
 
 async def _claim_checks_group(db: Db, provider_id: str) -> ClaimChecksGroup | None:
-    rows = await open_claim_checks(db, provider_id)
+    rows = await open_claim_checks(db, provider_id, to_answer=True)
     return ClaimChecksGroup(title=CLAIMS_COPY["checksTitle"], rows=rows) if rows else None

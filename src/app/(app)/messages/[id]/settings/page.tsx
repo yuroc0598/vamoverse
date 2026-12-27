@@ -11,6 +11,8 @@ import { chatBoundaryOf } from '@/web/boundaries'
 import { resolveAuth } from '@/web/session'
 import { ask } from '@/web/ask'
 import { listMessages, listThreadMembers } from '@/api/sdk.gen'
+import { listThreadDatesFull, type ThreadDateFull } from '@/lib/chat-actions'
+import { threadDateLabel, threadDateTimeRange } from '@/lib/thread-dates'
 import { ThreadSettings } from '../info/thread-settings'
 
 export default async function ThreadSettingsPage({ params }: { params: Promise<{ id: string }> }) {
@@ -32,10 +34,30 @@ export default async function ThreadSettingsPage({ params }: { params: Promise<{
       }
     : null
   const direct = !group
+  let chatMode: { chat: 'one' | 'dates'; archiveAfterWeeks: 0 | 1 | 2 | 4 | 8 | null; offeringId: string } | null = null
+  let archivedCount = 0
+  let selfDate: ThreadDateFull | null = null
+  if (group && thread.offeringId) {
+    const [def, arch] = await Promise.all([
+      ask(listThreadDatesFull, { path: { threadId: id }, headers: session }).catch(() => null),
+      ask(listThreadDatesFull, { path: { threadId: id }, query: { archived: true }, headers: session }).catch(() => null),
+    ])
+    if (def?.chat) chatMode = { chat: def.chat, archiveAfterWeeks: def.archiveAfterWeeks ?? null, offeringId: thread.offeringId }
+    archivedCount = arch?.dates.length ?? 0
+    selfDate = (def?.dates ?? []).find((d) => d.threadId === thread.id) ?? null
+  }
+  const selfLabel = selfDate ? threadDateLabel(selfDate.date) : null
+  const selfRange = selfDate ? threadDateTimeRange(selfDate.startsAt, selfDate.endsAt, selfDate.timezone) : null
+  const bareTitle = thread.title.split(' · ')[0]
+  const sub = selfDate && selfLabel
+    ? `${bareTitle} · ${selfLabel}${selfRange ? ` · ${selfRange}` : ''}`
+    : thread.offeringId && group
+      ? `${thread.title} · General chat`
+      : thread.title
   const title = (
     <>
       <span className="block">{THREAD_COPY.settings}</span>
-      <span className={cn('block truncate text-[13px] font-normal leading-tight tracking-normal', EP.text.onGreenSub)}>{thread.title}</span>
+      <span className={cn('block truncate text-[13px] font-normal leading-tight tracking-normal', EP.text.secondary)}>{sub}</span>
     </>
   )
   return (
@@ -47,7 +69,8 @@ export default async function ThreadSettingsPage({ params }: { params: Promise<{
     ) : title} size="default" titleSize="default"
       back={<EpBack href={`/messages/${thread.id}`} label={thread.title} data-log={direct ? 'settings.back' : undefined} />}>
       <ThreadSettings threadId={thread.id} name={thread.title} group={group} coach={coach} muted={info.muted} notify={stateOf(info.notifyTier)} muteChoice={choiceOf(info.muteChoice)} showName={info.showName} mode={thread.mode} pinned={thread.pinned}
-        canLeave={info.canLeave} leaveReason={info.leaveReason} canBlock={thread.canBlock} iBlocked={thread.iBlocked} canReport={info.canReportGroup} adult={adult} boundary={boundary} />
+        canBlock={thread.canBlock} iBlocked={thread.iBlocked} canReport={info.canReportGroup} adult={adult} boundary={boundary}
+        chatMode={chatMode} archivedCount={archivedCount} series={Boolean(thread.offeringId)} membersEditable={group && coach && Boolean(thread.offeringId || thread.eventId)} />
     </EmeraldPage>
   )
 }

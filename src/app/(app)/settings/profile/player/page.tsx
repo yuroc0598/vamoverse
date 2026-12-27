@@ -1,6 +1,6 @@
 import { SubHeader } from '@/components/hub-rows'
 import { Section } from '@/components/page'
-import { SETTINGS_PAGE_COPY } from '@/lib/format'
+import { PROFILE_COPY, SETTINGS_PAGE_COPY } from '@/lib/format'
 import { MY_PAGE_ORIGIN } from '@/lib/my-page'
 import { requireOnboarded } from '@/web/guards'
 import { ask } from '@/web/ask'
@@ -18,6 +18,7 @@ export default async function PlayerProfilePage({ searchParams }: { searchParams
       <Section title="Your player profile" description="Helps coaches place you in the right group. Everything here is optional.">
         {me ? <PlayerProfileAutosave player={me} /> : null}
       </Section>
+      <p className="px-1 text-xs text-muted-foreground">{PROFILE_COPY.autosave}</p>
     </div>
   )
 }

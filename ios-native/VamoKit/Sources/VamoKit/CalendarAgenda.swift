@@ -64,6 +64,68 @@ public struct CalendarListLink: Decodable, Sendable, Equatable {
     public let registrationId: String?
 }
 
+extension CalendarListLink {
+    /// List routing for a coach's event day: Event details through the day id.
+    public func agendaDayRoute() -> AppLink? {
+        guard eventId != nil, let id = dayId ?? sessionId else { return nil }
+        return .manageSession(id: id)
+    }
+}
+
+public struct PendingMoveCounts: Decodable, Sendable, Equatable, Hashable {
+    public var accepted: Int? = nil
+    public var declined: Int? = nil
+    public var pending: Int? = nil
+    public var total: Int? = nil
+}
+
+public struct CalendarPendingMove: Decodable, Sendable, Equatable, Hashable {
+    public var changeId: String? = nil
+    public var version: String? = nil
+    public var which: String? = nil
+    public var changes: [String]? = nil
+    public var newStartsAt: Date? = nil
+    public var newEndsAt: Date? = nil
+    public var newPlace: String? = nil
+    public var answerBy: Date? = nil
+    public var yourTurn: Bool? = nil
+    public var waitingFor: String? = nil
+    public var counts: PendingMoveCounts? = nil
+
+    public var hasTimeChange: Bool { changes?.contains("time") ?? false }
+    public var isNewTime: Bool { which == "new" }
+}
+
+public enum PendingMoveCopy {
+    public static func whichLabel(_ which: String?) -> String { which == "new" ? "New time" : "Current time" }
+    public static func whichWord(_ which: String?) -> String { which == "new" ? "new time" : "current" }
+
+    public static func answerWord(_ move: CalendarPendingMove) -> String? {
+        if move.yourTurn == true { return "Answer needed" }
+        if let name = move.waitingFor, !name.isEmpty { return "Waiting for \(name)" }
+        if let counts = move.counts, let accepted = counts.accepted, let total = counts.total, total > 0 {
+            return "\(accepted) of \(total) accepted"
+        }
+        return nil
+    }
+
+    public static func hourLabel(_ date: Date, zone: String) -> String {
+        guard let timeZone = TimeZone(identifier: zone) else { return "" }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        let raw = parts.hour ?? 0
+        let hour = raw % 12 == 0 ? 12 : raw % 12
+        let minute = parts.minute ?? 0
+        if minute == 0 { return "\(hour)" }
+        return String(format: "%d:%02d", hour, minute)
+    }
+
+    public static func weekMerge(short: String, oldStart: Date, newStart: Date, zone: String) -> String {
+        "\(short) \(hourLabel(oldStart, zone: zone))→\(hourLabel(newStart, zone: zone))"
+    }
+}
+
 public struct CalendarListItem: Decodable, Sendable, Equatable, Identifiable {
     public let id: String
     public let kind: String
@@ -84,9 +146,10 @@ public struct CalendarListItem: Decodable, Sendable, Equatable, Identifiable {
     public let link: CalendarListLink
     public let invitees: [SessionInvitee]?
     public let series: CalendarListSeries?
+    public let pendingMove: CalendarPendingMove?
 
     private enum Keys: String, CodingKey {
-        case id, kind, startsAt, endsAt, timezone, zoneNote, date, title, place, who, whose, pay, payTag, kindDetail, priceCents, status, clash, link, invitees, series
+        case id, kind, startsAt, endsAt, timezone, zoneNote, date, title, place, who, whose, pay, payTag, kindDetail, priceCents, status, clash, link, invitees, series, pendingMove
     }
 
     public init(from decoder: Decoder) throws {
@@ -111,10 +174,11 @@ public struct CalendarListItem: Decodable, Sendable, Equatable, Identifiable {
         link = try c.decode(CalendarListLink.self, forKey: .link)
         invitees = try c.decodeIfPresent([SessionInvitee].self, forKey: .invitees)
         series = try c.decodeIfPresent(CalendarListSeries.self, forKey: .series)
+        pendingMove = try c.decodeIfPresent(CalendarPendingMove.self, forKey: .pendingMove)
     }
 
     public init(id: String, kind: String, startsAt: Date, endsAt: Date, timezone: String, zoneNote: String? = nil, date: String, title: String, place: String? = nil,
-                who: String? = nil, whose: CalendarWhose, pay: CalendarTag? = nil, kindDetail: String? = nil, priceCents: Int? = nil, status: CalendarTag? = nil, clash: String? = nil, link: CalendarListLink, invitees: [SessionInvitee]? = nil, series: CalendarListSeries? = nil) {
+                who: String? = nil, whose: CalendarWhose, pay: CalendarTag? = nil, kindDetail: String? = nil, priceCents: Int? = nil, status: CalendarTag? = nil, clash: String? = nil, link: CalendarListLink, invitees: [SessionInvitee]? = nil, series: CalendarListSeries? = nil, pendingMove: CalendarPendingMove? = nil) {
         self.id = id
         self.kind = kind
         self.startsAt = startsAt
@@ -134,6 +198,7 @@ public struct CalendarListItem: Decodable, Sendable, Equatable, Identifiable {
         self.link = link
         self.invitees = invitees
         self.series = series
+        self.pendingMove = pendingMove
     }
 
     public var isCancelled: Bool { status?.key == "cancelled" }
@@ -184,9 +249,10 @@ public struct CalendarAgendaScope: Sendable, Equatable {
     public let chips: [CalendarChip]
     public let items: [CalendarListItem]
     public let empty: CalendarListEmpty?
+    private var rawKeys: [String: String] = [:]
 
     private struct LocalKeys {
-        private var assigned: [String: String] = [:]
+        var assigned: [String: String] = [:]
         private var kids = 0
 
         mutating func local(_ raw: String) -> String {
@@ -213,14 +279,17 @@ public struct CalendarAgendaScope: Sendable, Equatable {
         for item in list.items {
             let whose = CalendarWhose(key: keys.local(item.whose.key), label: item.whose.label, color: item.whose.color)
             shown.append(CalendarListItem(id: item.id, kind: item.kind, startsAt: item.startsAt, endsAt: item.endsAt, timezone: item.timezone, zoneNote: item.zoneNote, date: item.date,
-                                          title: item.title, place: item.place, who: item.who, whose: whose, pay: item.pay, kindDetail: item.kindDetail, priceCents: item.priceCents, status: item.status, clash: item.clash, link: item.link, series: item.series))
+                                          title: item.title, place: item.place, who: item.who, whose: whose, pay: item.pay, kindDetail: item.kindDetail, priceCents: item.priceCents, status: item.status, clash: item.clash, link: item.link, series: item.series, pendingMove: item.pendingMove))
         }
         today = list.today
         chips = mapped.count > 1 ? mapped : []
         items = shown
         empty = list.empty
+        rawKeys = keys.assigned
         signature = "\(CalendarAgenda.fingerprint(viewer))|\(identity.joined(separator: "|"))"
     }
+
+    public func localKey(for raw: String) -> String? { rawKeys[raw] }
 
     public func selected(_ picked: String?) -> String {
         guard let picked, picked != Self.all, chips.contains(where: { $0.key == picked }) else { return Self.all }
@@ -328,6 +397,17 @@ public struct CalendarMonthCell: Equatable, Sendable {
     public let marks: [Int]
     public let markKinds: [String]
     public let itemCount: Int
+    public let pendingMarks: [Bool]
+
+    public init(date: String, day: Int, isToday: Bool, marks: [Int], markKinds: [String], itemCount: Int, pendingMarks: [Bool] = []) {
+        self.date = date
+        self.day = day
+        self.isToday = isToday
+        self.marks = marks
+        self.markKinds = markKinds
+        self.itemCount = itemCount
+        self.pendingMarks = pendingMarks
+    }
 }
 
 public struct CalendarMonthModel: Equatable, Sendable {
@@ -375,15 +455,16 @@ public enum CalendarAgenda {
         return label(date)
     }
 
-    public static func agenda(_ items: [CalendarListItem], today: String, extraDays: Int = 0, through: String? = nil) -> [CalendarAgendaDay] {
+    public static func agenda(_ items: [CalendarListItem], today: String, extraDays: Int = 0, through: String? = nil, earlierDays: Int = 0) -> [CalendarAgendaDay] {
         var result: [CalendarAgendaDay] = []
         let end = through ?? CivilDate.add(today, days: days - 1 + extraDays)
-        guard let end, let start = CivilDate.parse(today), let stop = CivilDate.parse(end) else { return result }
+        let from = earlierStart(today: today, earlierDays: earlierDays) ?? today
+        guard let end, let start = CivilDate.parse(from), let stop = CivilDate.parse(end) else { return result }
         let horizon = min(max(StrictInstant.daysFromCivil(year: stop.year, month: stop.month, day: stop.day) - StrictInstant.daysFromCivil(year: start.year, month: start.month, day: start.day), 0), rangeDays)
         for offset in 0...horizon {
-            guard let date = CivilDate.add(today, days: offset) else { continue }
+            guard let date = CivilDate.add(from, days: offset) else { continue }
             let day = items.filter { $0.date == date }
-            if day.isEmpty && offset > 0 { continue }
+            if day.isEmpty && date != today { continue }
             result.append(CalendarAgendaDay(date: date, title: title(date, today: today), items: day, emptyToday: day.isEmpty))
         }
         for item in items.filter({ $0.date > end && !$0.isCancelled }).prefix(later) {
@@ -397,7 +478,8 @@ public enum CalendarAgenda {
     }
 
     public static func isDashed(_ item: CalendarListItem) -> Bool {
-        ["invited", "requested", "waitlisted", "offered", "held"].contains(item.status?.key ?? "")
+        if item.pendingMove?.hasTimeChange == true { return true }
+        return ["invited", "requested", "waitlisted", "offered", "held"].contains(item.status?.key ?? "")
     }
 
     public static func isSingleInvite(_ item: CalendarListItem) -> Bool {
@@ -429,10 +511,26 @@ public enum CalendarAgenda {
     }
 
     public static let laterSpan = 21
+    public static let earlierSpan = 7
 
     public static func canShowLater(through: String, today: String) -> Bool {
         guard let cap = CivilDate.add(today, days: rangeDays - 1) else { return true }
         return through < cap
+    }
+
+    public static func earlierStart(today: String, earlierDays: Int) -> String? {
+        guard earlierDays > 0 else { return today }
+        return CivilDate.add(today, days: -earlierDays)
+    }
+
+    public static func widenEarlier(_ input: CalendarListInput, today: String, earlierDays: Int) -> CalendarListInput {
+        guard let from = earlierStart(today: today, earlierDays: earlierDays), from != today else { return input }
+        return CalendarListInput(from: from, to: input.to, timezone: input.timezone)
+    }
+
+    public static func canShowEarlier(from: String, today: String) -> Bool {
+        guard let floor = CivilDate.add(today, days: -(rangeDays - 1)) else { return true }
+        return from > floor
     }
 
     public static func monthStart(_ date: String) -> String { "\(date.prefix(7))-01" }
@@ -473,7 +571,7 @@ public enum CalendarAgenda {
         var cursor = first
         while cursor <= last {
             let day = (byDate[cursor] ?? []).sorted { $0.startsAt < $1.startsAt || ($0.startsAt == $1.startsAt && $0.id < $1.id) }
-            cells.append(CalendarMonthCell(date: cursor, day: Int(cursor.suffix(2)) ?? 0, isToday: cursor == today, marks: day.prefix(maxMarks).map { slot($0.whose.color) }, markKinds: day.prefix(maxMarks).map { $0.kind }, itemCount: day.count))
+            cells.append(CalendarMonthCell(date: cursor, day: Int(cursor.suffix(2)) ?? 0, isToday: cursor == today, marks: day.prefix(maxMarks).map { slot($0.whose.color) }, markKinds: day.prefix(maxMarks).map { $0.kind }, itemCount: day.count, pendingMarks: day.prefix(maxMarks).map { $0.pendingMove?.hasTimeChange == true }))
             guard let next = CivilDate.add(cursor, days: 1) else { break }
             cursor = next
         }

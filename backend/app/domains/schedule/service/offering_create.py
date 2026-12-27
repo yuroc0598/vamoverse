@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from app.core.db import Db
-from app.core.errors import fail
+from app.core.errors import AppError, fail
 from app.core.text import fill
 from app.domains.accounts.service.contact import normalize_phone
 from app.domains.accounts.service.players import get_player
@@ -12,11 +12,12 @@ from app.domains.connections.service.connections import is_connected, require_co
 from app.domains.schedule.repo import commands as command_repo
 from app.domains.schedule.service.offerings import create_offering
 from app.domains.schedule.service.overlap import check_holidays, check_overlaps
-from app.domains.schedule.service.phone_invites import hold_for_phone, invite_to_lessons, player_with_phone, text_invite
+from app.domains.schedule.service.phone_invites import hold_for_phone, invite_to_lessons, player_with_phone, refuse_own_number, text_invite
 from app.domains.schedule.service.series_notice import names_of
 from app.domains.students.service.blocks import either_blocked, is_blocked, require_can_reach
 from app.shared.phone import format_phone
-from app.shared.wording import OFFERING_COPY, OFFERING_NOUNS, PHONE_INVITE_COPY, TOLD_COPY
+from app.shared.time_display import clock_range
+from app.shared.wording import ERROR_REASONS, OFFERING_COPY, OFFERING_NOUNS, OVERLAP_COPY, PHONE_INVITE_COPY, TOLD_COPY
 
 if TYPE_CHECKING:
     from app.domains.schedule.schemas import NewOffering
@@ -30,11 +31,20 @@ async def load_invitee(db: Db, provider_id: str, user_id: str, data: NewOffering
     phone = normalize_phone(data.for_phone) if data.for_phone else None
     if phone and not data.for_name:
         raise fail.bad_request("Add their name for the text.", {"reason": "name_required", "field": "forName"})
+    if phone:
+        await refuse_own_number(db, user_id, phone)
     player = await get_player(db, player_id) if player_id else None
     if player_id and not player:
         raise fail.not_found("Student")
+    if player and user_id in (player["userId"], player["guardianUserId"]):
+        raise fail.forbidden(ERROR_REASONS["own_session"], {"reason": "own_session"})
     if player:
-        await require_connected_player(db, provider_id, player["id"])
+        if data.lesson_request_id:
+            from app.domains.bookings.service.lesson_requests import require_open_request
+
+            await require_open_request(db, data.lesson_request_id, provider_id, player["id"])
+        else:
+            await require_connected_player(db, provider_id, player["id"])
         await require_can_reach(db, provider_id, str(player["userId"] if player["userId"] is not None else player["guardianUserId"]))
     account = await player_with_phone(db, phone) if phone else None
     blocked = False
@@ -56,16 +66,60 @@ async def load_invitee(db: Db, provider_id: str, user_id: str, data: NewOffering
     }
 
 
+async def _check_first_window_midnight(t: Db, provider_id: str, session_id: str) -> None:
+    from app.domains.bookings.service.request_offers import check_midnight
+    from app.domains.coaches.service.profile import provider_time_zone
+
+    [first] = await t.query(command_repo.FIRST_SESSION_WINDOW_SQL, [session_id])
+    check_midnight(first["startsAt"], first["endsAt"], await provider_time_zone(t, provider_id))
+
+
+async def _clash_message(t: Db, provider_id: str, clash: dict[str, Any]) -> str:
+    from app.domains.coaches.service.profile import provider_time_zone
+
+    title, starts, ends = clash.get("title"), clash.get("startsAt"), clash.get("endsAt")
+    if not title or not starts or not ends:
+        return "You’re busy then."
+    zone = clash.get("timezone") or await provider_time_zone(t, provider_id)
+    return fill(OVERLAP_COPY["clashBusy"], title=title, range=clock_range(starts, ends, zone))
+
+
 async def _create_sessions(t: Db, provider_id: str, data: NewOffering, offering: Offering, invitee: Invitee) -> CreatedSessions:
     generated = [r["id"] for r in await t.query(command_repo.GENERATED_SQL, [offering["id"]])]
     holiday_skipped = await check_holidays(t, generated, {"holidays": data.holidays}) if data.repeat_weekdays else []
     kept = [sid for sid in generated if sid not in holiday_skipped]
-    skipped = await check_overlaps(
-        t,
-        provider_id,
-        kept,
-        {"allowOverlap": data.allow_overlap, "removeEmpty": data.remove_empty, "skipEventDays": data.skip_event_days, "events": True},
-    )
+    if data.lesson_request_id and kept:
+        from app.domains.bookings.service.request_offers import validate_pick_time
+
+        [first] = await t.query(command_repo.FIRST_SESSION_WINDOW_SQL, [kept[0]])
+        await validate_pick_time(t, provider_id, first["startsAt"], first["endsAt"], data.allow_overlap)
+    elif kept:
+        await _check_first_window_midnight(t, provider_id, kept[0])
+    try:
+        skipped = await check_overlaps(
+            t,
+            provider_id,
+            kept,
+            {
+                "allowOverlap": data.allow_overlap,
+                "allowBookedOverlap": data.allow_overlap,
+                "removeEmpty": data.remove_empty,
+                "skipEventDays": data.skip_event_days,
+                "events": True,
+            },
+        )
+    except AppError as error:
+        if (error.details or {}).get("reason") != "overlap_booked":
+            raise
+        clash = (error.details or {}).get("clash") or {}
+        message = await _clash_message(t, provider_id, clash)
+        raise fail.conflict(
+            message,
+            {
+                "reason": "clash",
+                "other": {"title": clash.get("title"), "startsAt": clash.get("startsAt"), "endsAt": clash.get("endsAt")},
+            },
+        ) from error
     ids = [sid for sid in kept if sid not in skipped]
     session_id = ids[0] if invitee["one_time"] and ids else None
     phone = invitee["phone"]
@@ -76,7 +130,7 @@ async def _create_sessions(t: Db, provider_id: str, data: NewOffering, offering:
             assert account is not None
             name = data.for_name
             assert name is not None
-            await invite_to_lessons(t, offering, {**account, "displayName": name}, ids, invitee["one_time"])
+            await invite_to_lessons(t, offering, {**account, "displayName": name}, ids, invitee["one_time"], data.allow_overlap)
         return {
             "sessionId": session_id,
             "booking": None,
@@ -86,9 +140,18 @@ async def _create_sessions(t: Db, provider_id: str, data: NewOffering, offering:
     player = invitee["player"]
     if not player:
         return {"sessionId": session_id, "booking": None, "booked": 0, "textInviteId": None}
+    placed = await invite_to_lessons(t, offering, player, ids, invitee["one_time"], data.allow_overlap)
+    if data.lesson_request_id and placed:
+        from app.domains.bookings.service.lesson_requests import link_invite
+
+        await link_invite(t, data.lesson_request_id, placed["id"])
+    elif placed:
+        from app.domains.bookings.service.lesson_requests import answer_on_invite
+
+        await answer_on_invite(t, provider_id, player["id"], placed["id"])
     return {
         "sessionId": session_id,
-        "booking": await invite_to_lessons(t, offering, player, ids, invitee["one_time"]),
+        "booking": placed,
         "booked": len(ids),
         "textInviteId": None,
     }
@@ -153,7 +216,9 @@ async def _answer_create(db: Db, data: NewOffering, created: CreatedResult[Creat
 
 async def create_offering_flow(db: Db, provider_id: str, user_id: str, data: NewOffering) -> CreatedOffering:
     invitee = await load_invitee(db, provider_id, user_id, data)
-    given = data.model_dump(by_alias=True, exclude={"for_player_id", "for_phone", "for_name", "allow_overlap", "remove_empty", "skip_event_days", "holidays"})
+    given = data.model_dump(
+        by_alias=True, exclude={"for_player_id", "for_phone", "for_name", "lesson_request_id", "allow_overlap", "remove_empty", "skip_event_days", "holidays"}
+    )
     if invitee["for_someone"]:
         player = invitee["player"]
         given = {

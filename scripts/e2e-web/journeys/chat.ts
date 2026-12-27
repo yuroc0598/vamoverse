@@ -1,5 +1,6 @@
-import { sql } from '../browser'
-import type { Journey } from './types'
+import { sql, type Driver } from '../browser'
+import { formatDateTime, formatTime } from '@/lib/time'
+import { waitShown, type Journey } from './types'
 import { signin, signup } from './signup'
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -11,6 +12,20 @@ async function passwordSignin(page: import('playwright-core').Page, baseUrl: str
   await page.getByLabel('Password').first().fill('e2e-test-pass')
   await page.getByRole('button', { name: 'Sign in' }).first().click()
   await page.waitForFunction(() => !location.pathname.startsWith('/login'), { timeout: 30_000 })
+}
+
+async function backToList(driver: Driver, way: 'arrow' | 'browser', words: string): Promise<void> {
+  if (way === 'arrow') await driver.page.locator('[data-log="thread.back"]').first().click()
+  else await driver.page.goBack()
+  await driver.page.waitForURL(/\/messages$/, { timeout: 30_000 })
+  const first = driver.page.locator('main a[data-log="chat.open"]').first()
+  let seen = ''
+  for (let i = 0; i < 50; i++) {
+    seen = (await first.innerText()).replace(/\s+/g, ' ').trim()
+    if (seen.includes(words) && await first.getByText(/^\d+$/).count() === 0) return
+    await driver.page.waitForTimeout(100)
+  }
+  throw new Error(`after going back by the ${way} the first chat says "${seen}", its last message is "${words}" and it was read`)
 }
 
 export const chatJourney: Journey = {
@@ -53,21 +68,21 @@ export const chatJourney: Journey = {
     if (booked.status !== 200 && booked.status !== 201) throw new Error(`book via API failed: ${booked.status} ${booked.body.slice(0, 120)}`)
     await signin(driver, world, coachPhone)
     await driver.goto(`${world.baseUrl}/sessions/${sessionId}`)
-    await driver.clickText('button', /message players/i)
+    await driver.clickText('button', /message group/i)
     await driver.page.waitForFunction(() => /\/messages\//.test(location.pathname), { timeout: 30_000 })
     const threadUrl = driver.page.url()
     const threadId = threadUrl.match(/\/messages\/([^?/]+)/)?.[1] ?? ''
     const box = driver.page.getByRole('textbox').last()
     await box.fill('Coach here, welcome.')
     await driver.page.getByRole('button', { name: /send/i }).first().click()
-    await driver.waitText('Coach here, welcome.', { timeout: 30_000 })
+    await waitShown(driver, 'Coach here, welcome.')
     const browser = driver.page.context().browser()
     if (!browser) throw new Error('no browser handle for a second context')
     const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 } })
     const p2 = await ctx2.newPage()
     await passwordSignin(p2, world.baseUrl, playerPhone)
     await p2.goto(threadUrl, { waitUntil: 'domcontentloaded' })
-    await p2.getByText('Coach here, welcome.').first().waitFor({ timeout: 30_000 })
+    await p2.waitForFunction((t) => document.body.innerText.includes(t as string), 'Coach here, welcome.', { timeout: 30_000 })
     await p2.getByRole('textbox').last().fill('Player here, thanks!')
     await p2.getByRole('button', { name: /send/i }).first().click()
     await p2.getByText('Player here, thanks!').first().waitFor({ timeout: 30_000 })
@@ -106,9 +121,12 @@ export const chatJourney: Journey = {
       return { status: res.status, body: await res.text() }
     }, { baseUrl: world.baseUrl, soloId })
     if (soloBooked.status !== 200 && soloBooked.status !== 201) throw new Error(`solo book failed: ${soloBooked.status} ${soloBooked.body.slice(0, 120)}`)
+    const solo = (await sql<{ startsAt: string; timezone: string }>(`SELECT s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = $1`, [soloId]))[0]
+    const when = `${formatDateTime(solo.startsAt, solo.timezone, { hour: undefined, minute: undefined })} at ${formatTime(solo.startsAt, solo.timezone).replace(/[\u202f\u00a0]/g, ' ').replace(':00 ', ' ')}`
+    const bookedLine = `E2E booked a private lesson for ${when}.`
     await signin(driver, world, coachPhone)
     await driver.goto(`${world.baseUrl}/messages`)
-    await driver.page.getByText(/booked a private lesson/i).first().click()
+    await driver.page.getByText(bookedLine).first().click()
     await driver.page.waitForFunction(() => /\/messages\//.test(location.pathname), { timeout: 30_000 })
     const directUrl = driver.page.url()
     const directId = directUrl.match(/\/messages\/([^?/]+)/)?.[1] ?? ''
@@ -133,7 +151,18 @@ export const chatJourney: Journey = {
     await driver.page.reload()
     const threadRow = driver.page.locator('li', { hasText: 'One more thing' }).first()
     await threadRow.waitFor({ timeout: 30_000 })
+    await threadRow.getByText(/^\d+$/).first().waitFor({ timeout: 30_000 })
     await ctx2.close()
-    return `class thread ${threadId}: coach+player messages live both ways, ${pinNote}, booking thread muted and persisted, unread arrived on list, ${rows[0]?.n ?? '?'} messages in db`
+    for (const [way, words] of [['arrow', 'One more thing'], ['arrow', 'Read and answered'], ['browser', 'Answered once more']] as const) {
+      await driver.page.locator('main a[data-log="chat.open"]', { hasText: 'E2E Lesson' }).first().click()
+      await driver.page.waitForURL(/\/messages\/cnv/, { timeout: 30_000 })
+      if (words !== 'One more thing') {
+        await driver.page.getByRole('textbox').last().fill(words)
+        await driver.page.getByRole('button', { name: /send/i }).first().click()
+      }
+      await waitShown(driver, words)
+      await backToList(driver, way, words)
+    }
+    return `class thread ${threadId}: coach+player messages live both ways, ${pinNote}, booking thread muted and persisted, unread arrived on list, the list is up to date after going back, ${rows[0]?.n ?? '?'} messages in db`
   },
 }

@@ -4,7 +4,9 @@ from urllib.parse import urlsplit
 import httpx
 
 from app.core import db, settings
-from tests.api.people import HERE
+from app.domains.accounts.service import me
+from tests import world
+from tests.api.people import HERE, on_the_phone
 
 AUTH = "/v1/auth"
 WEB = {"origin": HERE}
@@ -100,6 +102,13 @@ async def _finish_setup(api: httpx.AsyncClient, database: db.Db, phone: str, tok
     setup = await api.put(f"{ME}/level", headers=_bearer(token), json={"playsTennis": True, "level": {"ntrp": 3.5}})
     assert setup.status_code == 200
     await database.query("UPDATE users SET onboarded_at = now() WHERE phone = $1", [phone])
+
+
+async def test_account_shows_coach_bio_as_about_me(api: httpx.AsyncClient, database: db.Db) -> None:
+    coach = await world.coach("Ivy Intro")
+    await database.query("UPDATE providers SET bio = 'Coach of ten years.' WHERE id = $1", [coach["providerId"]])
+    account = (await api.get(f"{ME}/account", headers=await on_the_phone(coach))).json()
+    assert account["aboutMe"] == "Coach of ten years."
 
 
 async def test_me_session_account_level_and_suggestions(api: httpx.AsyncClient, database: db.Db) -> None:
@@ -210,7 +219,9 @@ async def test_me_set_password_during_reset_and_delete(api: httpx.AsyncClient, d
         token = (await api.post(f"{AUTH}/sign-in", json={"phone": phone, "password": "reset-set-pass-phrase-9"})).json()["session"]["token"]
         bad_delete = await api.post(f"{ME}/account/delete", headers=_bearer(token), json={"confirm": "no"})
         assert bad_delete.status_code == 422
-        deleted = await api.post(f"{ME}/account/delete", headers=_bearer(token), json={"confirm": "DELETE"})
+        await api.post(f"{ME}/account/delete/codes", headers=_bearer(token))
+        proof = (await api.post(f"{ME}/account/delete/codes/verify", headers=_bearer(token), json={"code": "000000"})).json()["proof"]
+        deleted = await api.post(f"{ME}/account/delete", headers=_bearer(token), json={"confirm": "DELETE", "proof": proof})
         assert (deleted.status_code, deleted.json()) == (200, {"deleted": True})
         assert (await api.post(f"{AUTH}/sign-in", json={"phone": phone, "password": "reset-set-pass-phrase-9"})).status_code == 400
     finally:
@@ -228,6 +239,121 @@ async def test_me_over_browser_cookie(api: httpx.AsyncClient, database: db.Db) -
         settings.override(None)
 
 
+async def test_me_coach_gap_row_has_no_detail_without_a_gap(api: httpx.AsyncClient, database: db.Db) -> None:
+    coach = await world.coach("Gus Gap")
+    headers = await on_the_phone(coach)
+    await database.query("UPDATE providers SET gap_minutes = 0 WHERE user_id = $1", [coach["userId"]])
+    page = (await api.get(ME, headers=headers)).json()
+    settings_group = next(group for group in page["groups"] if group["key"] == "settings")
+    gap = next(row for row in settings_group["rows"] if row["key"] == "coachGap")
+    assert gap["detail"] is None
+    await database.query("UPDATE providers SET gap_minutes = 30 WHERE user_id = $1", [coach["userId"]])
+    page = (await api.get(ME, headers=headers)).json()
+    settings_group = next(group for group in page["groups"] if group["key"] == "settings")
+    gap = next(row for row in settings_group["rows"] if row["key"] == "coachGap")
+    assert gap["detail"] == "30 min"
+
+
+def test_gap_detail_spells_hours_and_minutes() -> None:
+    assert [me._gap_detail(gap) for gap in (None, 0, 45, 60, 75, 175)] == [None, None, "45 min", "1 h", "1 h 15 min", "2 h 55 min"]
+
+
+async def test_delete_blockers_finished_rows(api: httpx.AsyncClient, database: db.Db) -> None:
+    coach = await world.coach("Alex Rivera")
+    player = await world.player("Maya Chen")
+    lesson = await world.lesson(coach, kind="private", capacity=1, priceCents=0, audience="adults")
+    [session] = await database.query("SELECT id FROM sessions WHERE offering_id = $1", [lesson["offering"]["id"]])
+    placed = await world.booked(player, session["id"])
+    camp = await world.camp(coach)
+    await world.registered(player, camp)
+    [event] = await database.query("SELECT id FROM events WHERE id = $1", [camp["event"]["id"]])
+    blocked = (await api.get(f"{ME}/account/delete/blockers", headers=await on_the_phone(player))).json()
+    assert blocked["canDelete"] is False
+    [lesson_row, camp_row] = blocked["toCancel"]
+    assert lesson_row["title"].endswith(" · Private lesson") and lesson_row["detail"] == ""
+    assert lesson_row["path"] == f"/sessions/detail?side=play&session={session['id']}&booking={placed['booking']['id']}"
+    assert camp_row["title"].endswith(" · Summer Camp") and camp_row["detail"] == ""
+    assert camp_row["path"] == f"/events/{event['id']}"
+    assert blocked["toSettle"] == []
+    assert blocked["children"] == []
+    teaching = (await api.get(f"{ME}/account/delete/blockers", headers=await on_the_phone(coach))).json()
+    assert teaching["canDelete"] is False
+    assert teaching["toCancel"][0]["title"].endswith(" · Private lesson")
+    assert teaching["toCancel"][0]["detail"] == "1 player"
+    assert teaching["toCancel"][1]["title"].endswith(" · Summer Camp")
+    assert teaching["toCancel"][1]["detail"] == "1 player"
+    assert teaching["toCancel"][1]["path"] == f"/events/{event['id']}"
+    stranger = (await api.get(f"{ME}/account/delete/blockers", headers=await on_the_phone(await world.player("Zoe Bell")))).json()
+    assert stranger == {"toCancel": [], "toSettle": [], "canDelete": True, "children": []}
+
+
+async def test_delete_blockers_settle_rows(api: httpx.AsyncClient, database: db.Db) -> None:
+    coach = await world.coach("Alf Owed")
+    parent = await world.player("Pam Payer")
+    await world.junior(parent, "Leo Payer", 2016)
+    lesson = await world.lesson(coach, kind="private", capacity=1, priceCents=6000, audience="adults", methods=["cash"])
+    [session] = await database.query("SELECT id FROM sessions WHERE offering_id = $1", [lesson["offering"]["id"]])
+    placed = await world.booked(parent, session["id"], method="cash")
+    await database.query("UPDATE bookings SET payment_status = 'due', balance_due_cents = 6000 WHERE id = $1", [placed["booking"]["id"]])
+    blocked = (await api.get(f"{ME}/account/delete/blockers", headers=await on_the_phone(parent))).json()
+    assert blocked["canDelete"] is False
+    assert [(r["title"], r["detail"], r["path"]) for r in blocked["toSettle"]] == [("Alf · private lesson", "$60 due", "/money")]
+    assert blocked["toCancel"] == []
+    assert blocked["children"] == ["Leo Payer"]
+    await database.query("UPDATE bookings SET sent_method = 'venmo', sent_at = now(), sent_cents = 3500 WHERE id = $1", [placed["booking"]["id"]])
+    reported = (await api.get(f"{ME}/account/delete/blockers", headers=await on_the_phone(parent))).json()
+    assert [r["detail"] for r in reported["toSettle"]] == ["$35 reported · waiting for Alf"]
+    teaching = (await api.get(f"{ME}/account/delete/blockers", headers=await on_the_phone(coach))).json()
+    assert [(r["title"], r["detail"]) for r in teaching["toSettle"]] == [("Pam · private lesson", "$35 reported · waiting for you")]
+
+
+async def test_delete_refuses_cancelled_camp_with_open_amount(api: httpx.AsyncClient, database: db.Db) -> None:
+    coach = await world.coach("Cam Camp")
+    player = await world.player("Rita Reg")
+    camp = await world.camp(coach)
+    reg = await world.registered(player, camp)
+    reg_id = reg["registration"]["id"] if reg["registration"] else reg["registrations"][0]["id"]
+    await database.query("UPDATE event_registrations SET status = 'cancelled', payment_status = 'due', balance_due_cents = 3000 WHERE id = $1", [reg_id])
+    blocked = (await api.get(f"{ME}/account/delete/blockers", headers=await on_the_phone(player))).json()
+    assert blocked["canDelete"] is False
+    assert [(r["title"], r["detail"]) for r in blocked["toSettle"]] == [("Cam · Summer Camp", "$30 due")]
+    refused = await api.post(f"{ME}/account/delete", headers=await on_the_phone(player), json={"confirm": "DELETE", "proof": "X"})
+    assert refused.status_code == 409
+
+
+async def test_delete_ignores_lessons_that_are_over(api: httpx.AsyncClient, database: db.Db) -> None:
+    coach = await world.coach("Olive Over")
+    player = await world.player("Pete Past")
+    lesson = await world.lesson(coach, kind="private", capacity=1, priceCents=0, audience="adults")
+    [session] = await database.query("SELECT id FROM sessions WHERE offering_id = $1", [lesson["offering"]["id"]])
+    placed = await world.booked(player, session["id"])
+    await database.query(
+        "UPDATE sessions SET starts_at = now() - interval '70 minutes', ends_at = now() - interval '10 minutes' WHERE id = $1", [session["id"]]
+    )
+    blocked = (await api.get(f"{ME}/account/delete/blockers", headers=await on_the_phone(player))).json()
+    assert blocked == {"toCancel": [], "toSettle": [], "canDelete": True, "children": []}
+    await database.query("UPDATE bookings SET payment_status = 'due', balance_due_cents = 3500 WHERE id = $1", [placed["booking"]["id"]])
+    billed = (await api.get(f"{ME}/account/delete/blockers", headers=await on_the_phone(player))).json()
+    assert billed["canDelete"] is False
+    assert [r["detail"] for r in billed["toSettle"]] == ["$35 due"]
+    assert billed["toCancel"] == []
+
+
+async def test_delete_groups_coach_rows_by_lesson(api: httpx.AsyncClient, database: db.Db) -> None:
+    coach = await world.coach("Gus Group")
+    first = await world.player("Amy Aron")
+    second = await world.player("Zed Zane")
+    lesson = await world.lesson(coach)
+    [session] = await database.query("SELECT id FROM sessions WHERE offering_id = $1", [lesson["offering"]["id"]])
+    await world.booked(first, session["id"])
+    await world.booked(second, session["id"])
+    teaching = (await api.get(f"{ME}/account/delete/blockers", headers=await on_the_phone(coach))).json()
+    assert teaching["canDelete"] is False
+    [row] = teaching["toCancel"]
+    assert row["title"].endswith(" · Clinic") and row["detail"] == "2 players"
+    assert row["path"] == f"/sessions/detail?side=offer&session={session['id']}"
+
+
 async def test_delete_forgets_idempotency_answers(api: httpx.AsyncClient, database: db.Db) -> None:
     settings.override(_fixture_env())
     try:
@@ -240,7 +366,11 @@ async def test_delete_forgets_idempotency_answers(api: httpx.AsyncClient, databa
             [user_id],
         )
         await database.query("INSERT INTO api_requests (user_id, key, fingerprint) VALUES ($1, 'key-in-flight', 'fp')", [user_id])
-        deleted = await api.post(f"{ME}/account/delete", headers={**_bearer(token), "Idempotency-Key": "delete-once"}, json={"confirm": "DELETE"})
+        await api.post(f"{ME}/account/delete/codes", headers=_bearer(token))
+        proof = (await api.post(f"{ME}/account/delete/codes/verify", headers=_bearer(token), json={"code": "000000"})).json()["proof"]
+        deleted = await api.post(
+            f"{ME}/account/delete", headers={**_bearer(token), "Idempotency-Key": "delete-once"}, json={"confirm": "DELETE", "proof": proof}
+        )
         assert (deleted.status_code, deleted.json()) == (200, {"deleted": True})
         assert await database.query("SELECT key FROM api_requests WHERE user_id = $1", [user_id]) == []
         await database.query("UPDATE api_requests SET status = 200, answer = '{}' WHERE user_id = $1 AND key = 'key-in-flight'", [user_id])
@@ -274,5 +404,241 @@ async def test_sign_in_theft_and_reuse(api: httpx.AsyncClient, database: db.Db) 
         assert (await api.get(f"{ME}/account", headers=_bearer(reset["session"]["token"]))).status_code == 403
         unknown = await api.post(f"{AUTH}/sign-in-codes", json={"phone": "+14155559999", "purpose": "signIn"})
         assert unknown.status_code == 422
+    finally:
+        settings.override(None)
+
+
+async def test_delete_ignores_ended_holds_but_keeps_real_debt(api: httpx.AsyncClient, database: db.Db) -> None:
+    from tests.busy_world import bulk
+
+    settings.override(_fixture_env())
+    try:
+        coach = await world.coach("Hank Hold")
+        lesson = await world.lesson(coach, kind="private", capacity=1, priceCents=9000, audience="adults", methods=["cash"])
+
+        async def _seed(user_id: str, player_id: str, tag: str, rows: list[dict]) -> None:
+            day0 = 1 if tag == "a" else 11
+            sessions = [
+                {
+                    "id": f"ses_{tag}{n}",
+                    "offering_id": lesson["offering"]["id"],
+                    "provider_id": coach["providerId"],
+                    "starts_at": f"2026-11-{day0 + n:02d}T10:00:00+00:00",
+                    "ends_at": f"2026-11-{day0 + n:02d}T11:00:00+00:00",
+                    "capacity": 1,
+                    "price_cents": 9000,
+                    "status": "scheduled",
+                }
+                for n in range(len(rows))
+            ]
+            await bulk(database, "sessions", sessions)
+            await bulk(
+                database,
+                "bookings",
+                [
+                    {
+                        "id": f"bkn_{tag}{n}",
+                        "session_id": f"ses_{tag}{n}",
+                        "offering_id": lesson["offering"]["id"],
+                        "provider_id": coach["providerId"],
+                        "player_id": player_id,
+                        "player_name": "Holly Hold",
+                        "booked_by_user_id": user_id,
+                        "payment_rule": "pay_now",
+                        "price_cents": 9000,
+                        **row,
+                    }
+                    for n, row in enumerate(rows)
+                ],
+            )
+
+        async def _delete(phone: dict[str, str]) -> httpx.Response:
+            await api.post(f"{ME}/account/delete/codes", headers=phone)
+            proof = (await api.post(f"{ME}/account/delete/codes/verify", headers=phone, json={"code": "000000"})).json()["proof"]
+            return await api.post(f"{ME}/account/delete", headers=phone, json={"confirm": "DELETE", "proof": proof})
+
+        player = await world.player("Holly Hold")
+        [mine] = await database.query("SELECT id FROM players WHERE user_id = $1", [player["userId"]])
+        await _seed(
+            player["userId"],
+            mine["id"],
+            "a",
+            [
+                {"status": "expired", "payment_status": "due"},
+                {"status": "expired", "payment_status": "due"},
+                {"status": "cancelled", "payment_status": "due", "balance_due_cents": 2500},
+                {"status": "confirmed", "payment_status": "due", "pay_method": "card", "card_timing": "after_session", "price_cents": 5000},
+                {"status": "confirmed", "payment_status": "charging", "pay_method": "card", "card_timing": "day_before", "price_cents": 5000},
+                {
+                    "status": "confirmed",
+                    "payment_status": "due",
+                    "pay_method": "venmo",
+                    "sent_method": "venmo",
+                    "sent_cents": 5000,
+                    "sent_at": "2026-12-20T10:00:00+00:00",
+                    "price_cents": 5000,
+                },
+            ],
+        )
+        phone = await on_the_phone(player)
+        blocked = (await api.get(f"{ME}/account/delete/blockers", headers=phone)).json()
+        assert blocked["toCancel"] == []
+        details = [r["detail"] for r in blocked["toSettle"]]
+        assert len(details) == 4
+        assert "$25 due" in details and "$50 due" in details
+        assert not [d for d in details if "$90" in d]
+        assert blocked["canDelete"] is False
+        assert (await _delete(phone)).status_code == 409
+
+        clean = await world.player("Cora Clean")
+        [theirs] = await database.query("SELECT id FROM players WHERE user_id = $1", [clean["userId"]])
+        await _seed(
+            clean["userId"],
+            theirs["id"],
+            "b",
+            [
+                {"status": "expired", "payment_status": "due"},
+                {"status": "expired", "payment_status": "due"},
+            ],
+        )
+        clean_phone = await on_the_phone(clean)
+        free = (await api.get(f"{ME}/account/delete/blockers", headers=clean_phone)).json()
+        assert (free["toCancel"], free["toSettle"], free["canDelete"]) == ([], [], True)
+        assert (await _delete(clean_phone)).status_code == 200
+    finally:
+        settings.override(None)
+
+
+async def test_delete_forgets_connected_calendar(api: httpx.AsyncClient, database: db.Db, monkeypatch) -> None:
+    from app.domains.accounts.service import delete_rows as delete_rows_service
+    from app.domains.calendar_sync.service import forget as real_forget
+
+    settings.override(_fixture_env())
+    try:
+        phone = "+14155550155"
+        await _sign_up(api, phone)
+        [user] = await database.query("SELECT id FROM users WHERE phone = $1", [phone])
+        await database.query(
+            "INSERT INTO calendar_sync_connections (user_id, provider, state, access_token, refresh_token)"
+            " VALUES ($1, 'google', 'connected', 'bogus', 'bogus')",
+            [user["id"]],
+        )
+        token = (await api.post(f"{AUTH}/sign-in", json={"phone": phone, "password": "a-long-pass-phrase-9"})).json()["session"]["token"]
+        calls = []
+        real = real_forget
+
+        async def _counting(user_id: str) -> None:
+            calls.append(user_id)
+            await real(user_id)
+
+        monkeypatch.setattr(delete_rows_service, "forget_calendar_sync", _counting)
+        await api.post(f"{ME}/account/delete/codes", headers=_bearer(token))
+        proof = (await api.post(f"{ME}/account/delete/codes/verify", headers=_bearer(token), json={"code": "000000"})).json()["proof"]
+        deleted = await api.post(f"{ME}/account/delete", headers=_bearer(token), json={"confirm": "DELETE", "proof": proof})
+        assert (deleted.status_code, deleted.json()) == (200, {"deleted": True})
+        assert calls == [user["id"]]
+        assert await database.query("SELECT 1 FROM calendar_sync_connections WHERE user_id = $1", [user["id"]]) == []
+
+        async def _failing(user_id: str) -> None:
+            raise RuntimeError("calendar down")
+
+        phone2 = "+14155550156"
+        await _sign_up(api, phone2)
+        token2 = (await api.post(f"{AUTH}/sign-in", json={"phone": phone2, "password": "a-long-pass-phrase-9"})).json()["session"]["token"]
+        monkeypatch.setattr(delete_rows_service, "forget_calendar_sync", _failing)
+        await api.post(f"{ME}/account/delete/codes", headers=_bearer(token2))
+        proof2 = (await api.post(f"{ME}/account/delete/codes/verify", headers=_bearer(token2), json={"code": "000000"})).json()["proof"]
+        failed = await api.post(f"{ME}/account/delete", headers=_bearer(token2), json={"confirm": "DELETE", "proof": proof2})
+        assert (failed.status_code, failed.json()) == (200, {"deleted": True})
+    finally:
+        settings.override(None)
+
+
+async def test_delete_refused_keeps_calendar_connections(api: httpx.AsyncClient, database: db.Db) -> None:
+    from tests.busy_world import bulk
+
+    settings.override(_fixture_env())
+    try:
+        coach = await world.coach("Hank Hold")
+        lesson = await world.lesson(coach, kind="private", capacity=1, priceCents=9000, audience="adults", methods=["cash"])
+        player = await world.player("Holly Hold")
+        [mine] = await database.query("SELECT id FROM players WHERE user_id = $1", [player["userId"]])
+        await bulk(
+            database,
+            "sessions",
+            [
+                {
+                    "id": "ses_ref0",
+                    "offering_id": lesson["offering"]["id"],
+                    "provider_id": coach["providerId"],
+                    "starts_at": "2026-11-20T10:00:00+00:00",
+                    "ends_at": "2026-11-20T11:00:00+00:00",
+                    "capacity": 1,
+                    "price_cents": 9000,
+                    "status": "scheduled",
+                }
+            ],
+        )
+        await bulk(
+            database,
+            "bookings",
+            [
+                {
+                    "id": "bkn_ref0",
+                    "session_id": "ses_ref0",
+                    "offering_id": lesson["offering"]["id"],
+                    "provider_id": coach["providerId"],
+                    "player_id": mine["id"],
+                    "player_name": "Holly Hold",
+                    "booked_by_user_id": player["userId"],
+                    "payment_rule": "pay_now",
+                    "price_cents": 9000,
+                    "status": "confirmed",
+                    "payment_status": "charging",
+                }
+            ],
+        )
+        await database.query(
+            "INSERT INTO calendar_sync_connections (user_id, provider, state, access_token, refresh_token)"
+            " VALUES ($1, 'google', 'connected', 'bogus', 'bogus')",
+            [player["userId"]],
+        )
+        phone = await on_the_phone(player)
+        await api.post(f"{ME}/account/delete/codes", headers=phone)
+        proof = (await api.post(f"{ME}/account/delete/codes/verify", headers=phone, json={"code": "000000"})).json()["proof"]
+        refused = await api.post(f"{ME}/account/delete", headers=phone, json={"confirm": "DELETE", "proof": proof})
+        assert refused.status_code == 409
+        assert await database.query("SELECT 1 FROM calendar_sync_connections WHERE user_id = $1", [player["userId"]]) != []
+    finally:
+        settings.override(None)
+
+
+async def test_delete_removes_calendars_when_provider_unreachable(api: httpx.AsyncClient, database: db.Db, monkeypatch) -> None:
+    from app.domains.calendar_sync.service import oauth as oauth_service
+
+    settings.override(_fixture_env())
+    try:
+        phone = "+14155550157"
+        await _sign_up(api, phone)
+        [user] = await database.query("SELECT id FROM users WHERE phone = $1", [phone])
+        await database.query(
+            "INSERT INTO calendar_sync_connections (user_id, provider, state, access_token, refresh_token)"
+            " VALUES ($1, 'google', 'connected', 'bogus', 'bogus')",
+            [user["id"]],
+        )
+
+        async def _unreachable(provider, access, refresh) -> None:
+            calls.append(provider)
+            raise RuntimeError("provider down")
+
+        calls: list = []
+        monkeypatch.setattr(oauth_service, "revoke_saved", _unreachable)
+        token = (await api.post(f"{AUTH}/sign-in", json={"phone": phone, "password": "a-long-pass-phrase-9"})).json()["session"]["token"]
+        await api.post(f"{ME}/account/delete/codes", headers=_bearer(token))
+        proof = (await api.post(f"{ME}/account/delete/codes/verify", headers=_bearer(token), json={"code": "000000"})).json()["proof"]
+        deleted = await api.post(f"{ME}/account/delete", headers=_bearer(token), json={"confirm": "DELETE", "proof": proof})
+        assert (deleted.status_code, deleted.json()) == (200, {"deleted": True})
+        assert await database.query("SELECT 1 FROM calendar_sync_connections WHERE user_id = $1", [user["id"]]) == []
+        assert calls == ["google"]
     finally:
         settings.override(None)

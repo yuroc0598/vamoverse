@@ -6,12 +6,14 @@ public enum GroupMemberTap {
         case player(userId: String)
         case provider(slug: String)
         case aliasCard(name: String)
+        case me
         case inert
     }
 
     public static func action(for member: GroupDetailsMember) -> Action {
         let name = member.label.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !member.me, !name.isEmpty else { return .inert }
+        guard !name.isEmpty else { return .inert }
+        if member.me { return .me }
         if let tap = member.tap, let kind = tap.kind?.trimmingCharacters(in: .whitespacesAndNewlines), !kind.isEmpty {
             switch kind {
             case "student":

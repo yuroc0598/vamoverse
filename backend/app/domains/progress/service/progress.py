@@ -8,7 +8,10 @@ from app.core.errors import fail
 from app.core.ids import new_id
 from app.core.text import fill
 from app.domains.accounts.service.players import get_player
+from app.domains.coaches.repo.blocks import blocks_any
+from app.domains.coaches.repo.profile import get_provider
 from app.domains.events.types import EventRow
+from app.domains.progress.copy import COUNT_TEXT
 from app.domains.progress.repo import progress as repo
 from app.domains.progress.repo.progress import LIVE_BOOKING_SQL
 from app.domains.progress.types import DayPlan, OfferingFocus, SavedDayPlan, Skill
@@ -19,11 +22,22 @@ if TYPE_CHECKING:
     from app.domains.accounts.types import Actor
     from app.domains.bookings.types import Booking
     from app.domains.events.types import EventRow
-    from app.domains.progress.types import EditableFocus, FocusView, Progress, ProgressAxis
+    from app.domains.progress.types import EditableFocus, FocusView, Progress, ProgressAxis, ProgressSummary
 
 
 def focus_view(skills: list[Skill]) -> FocusView:
     return {"skills": skills, "text": ", ".join(PROGRESS_COPY["skills"][s] for s in skills) if skills else None}
+
+
+def progress_summary(axes: list[ProgressAxis]) -> ProgressSummary | None:
+    leveled = [(axis["label"], axis["tier"]) for axis in axes if axis["tier"] is not None]
+    if len(leveled) < 2 or len({tier for _, tier in leveled}) == 1:
+        return None
+    top = max(tier for _, tier in leveled)
+    bottom = min(tier for _, tier in leveled)
+    strongest = next(label for label, tier in leveled if tier == top)
+    needs_work = next(label for label, tier in reversed(leveled) if tier == bottom)
+    return {"strongest": f"{strongest} {top}", "needsWork": f"{needs_work} {bottom}"}
 
 
 def _sorted(skills: list[str]) -> list[Skill]:
@@ -136,19 +150,20 @@ async def on_client_list(db: Db, provider_id: str | None, player_id: str) -> boo
     return await repo.client_active(db, provider_id, player_id)
 
 
-async def progress_for(db: Db, player_id: str, can_set_level: bool) -> Progress:
+async def progress_for(db: Db, player_id: str, can_set_level: bool, use_sessions: bool = False) -> Progress:
     levels = {row["skill"]: row for row in await repo.skill_levels(db, player_id)}
-    counts = await repo.skill_counts(db, player_id)
+    counts = await repo.skill_counts(db, player_id, use_sessions)
+    words = COUNT_TEXT["sessions" if use_sessions else "lessons"]
     axes: list[ProgressAxis] = []
     for skill in SKILLS:
         level = levels.get(skill)
         lessons = counts.get(skill, 0)
         if lessons == 0:
-            lessons_text = PROGRESS_COPY["countNone"]
+            lessons_text = words["none"]
         elif lessons == 1:
-            lessons_text = PROGRESS_COPY["countOne"]
+            lessons_text = words["one"]
         else:
-            lessons_text = fill(PROGRESS_COPY["countMany"], n=lessons)
+            lessons_text = fill(words["many"], n=lessons)
         axes.append(
             {
                 "skill": skill,
@@ -174,10 +189,18 @@ async def progress_for(db: Db, player_id: str, can_set_level: bool) -> Progress:
         )
     return {
         "title": PROGRESS_COPY["title"],
+        "summary": progress_summary(axes),
         "axes": axes,
         "tiers": [{"tier": i + 1, "label": label} for i, label in enumerate(PROGRESS_COPY["tiers"])],
         "canSetLevel": can_set_level and not await repo.player_removed(db, player_id),
     }
+
+
+async def sessions_word(db: Db, provider_id: str | None) -> bool:
+    if not provider_id:
+        return False
+    provider = await get_provider(db, provider_id)
+    return bool(provider and provider["offersHitting"] and not provider["offersCoaching"])
 
 
 async def set_level(db: Db, provider_id: str, player_id: str, skill: Skill, tier: int) -> Progress:
@@ -187,7 +210,7 @@ async def set_level(db: Db, provider_id: str, player_id: str, skill: Skill, tier
     if await repo.current_tier(db, player_id, skill) != tier:
         name = await repo.provider_user_name(db, provider_id)
         await repo.insert_level(db, new_id("lvl"), player_id, skill, tier, provider_id, name)
-    return await progress_for(db, player_id, True)
+    return await progress_for(db, player_id, True, await sessions_word(db, provider_id))
 
 
 async def read_progress(db: Db, actor: Actor, player_id: str) -> Progress:
@@ -197,6 +220,8 @@ async def read_progress(db: Db, actor: Actor, player_id: str) -> Progress:
     coach = await on_client_list(db, actor["providerId"], player_id)
     if not coach and player["userId"] != actor["userId"] and player["guardianUserId"] != actor["userId"]:
         raise fail.not_found("Player")
+    if coach and actor["providerId"] and await blocks_any(db, actor["providerId"], [x for x in (player["userId"], player["guardianUserId"]) if x]):
+        raise fail.not_found("Player")
     if not coach:
         await refuse_removed(db, player_id)
-    return await progress_for(db, player_id, coach)
+    return await progress_for(db, player_id, coach, await sessions_word(db, actor["providerId"]) if coach else False)

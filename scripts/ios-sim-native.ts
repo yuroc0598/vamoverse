@@ -11,28 +11,23 @@ const run = promisify(execFile)
 
 async function main(): Promise<void> {
   console.log(`✓ ${chooseXcode()}`)
-  const simReady = Simulator.ready()
-  await ensureDevServer()
-
-  const sim = await simReady
+  const [sim] = await Promise.all([Simulator.ready(), ensureDevServer()])
   console.log(`✓ simulator: ${sim.name}`)
-  if (process.argv.includes('--build') || !(await sim.appPath(NATIVE_APP_ID))) {
-    console.log('▶ building and installing the native app (xcodebuild, a minute or two the first time)')
-    await sim.install(await buildNativeApp(sim.udid, join(ROOT, 'ios-native/build/sim')))
-  }
+  console.log('▶ building the app from this folder and installing it (xcodebuild only rebuilds what changed, a few minutes the first time)')
+  const app = await buildNativeApp(sim.udid, join(ROOT, 'ios-native/build/sim'))
   await sim.terminate(NATIVE_APP_ID)
+  await sim.install(app)
   const as = process.argv.includes('--as') ? process.argv[process.argv.indexOf('--as') + 1] : null
   await run('xcrun', ['simctl', 'launch', sim.udid, NATIVE_APP_ID, '-VamoBaseURL', DEV_SERVER_URL, ...(as ? ['-VamoSignInAs', as] : [])])
 
   console.log(`\n✓ Vamoverse Dev (native) is open in the simulator, using ${DEV_SERVER_URL}`)
   console.log('  Sign in with any seeded email, e.g. maya@demo.vamoverse.app (player), alex@demo.vamoverse.app (coach), dave@demo.vamoverse.app (parent).')
-  console.log('  After Swift changes: npm run ios:sim:native -- --build (or run the Vamoverse scheme from ios-native/Vamoverse.xcodeproj in Xcode).')
+  console.log('  After Swift changes: run this again (or the Vamoverse scheme from ios-native/Vamoverse.xcodeproj in Xcode).')
   if (startedAnything()) console.log('  Servers keep running here; press Ctrl-C to stop them.\n')
   else process.exit(0)
 }
 
 main().catch((error) => {
   console.error(`\n✗ ${error instanceof Error ? error.message : error}`)
-  stopStarted()
-  process.exit(1)
+  void stopStarted().then(() => process.exit(1))
 })

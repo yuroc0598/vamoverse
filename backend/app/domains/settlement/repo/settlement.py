@@ -10,6 +10,12 @@ STALE_CHECKOUTS = """SELECT lead.id AS "leadId", lead.checkout_session_id AS "se
 
 SETTLE_GROUP = "SELECT id FROM payments WHERE checkout_lead_id = $1"
 
+BLOCK_BOOKING_STATUS = "SELECT status FROM bookings WHERE id = $1"
+
+BLOCK_REGISTRATION_STATUS = "SELECT status FROM event_registrations WHERE id = $1"
+
+BLOCK_PURCHASE_STATUS = "SELECT status FROM package_purchases WHERE id = $1"
+
 SETTLE_TARGET = """SELECT b.session_id AS "sessionId", r.event_id AS "eventId" FROM payments p LEFT JOIN bookings b ON b.id = p.booking_id LEFT JOIN event_registrations r ON r.id = p.registration_id WHERE p.id = $1"""
 
 LOCK_EVENT_ROW = "SELECT 1 FROM events WHERE id = $1 FOR UPDATE"
@@ -54,7 +60,9 @@ def clear_booking_disputed_sql(clear_claim: str) -> str:
 DISPUTED_PAYMENTS = """UPDATE payments p SET status = 'disputed', disputed_at = COALESCE(p.disputed_at, now()), updated_at = now() FROM providers pr
      WHERE p.payment_intent_id = $1 AND pr.id = p.provider_id RETURNING pr.user_id AS "providerUserId", p.amount_cents AS amount"""
 
-APPLY_ACCOUNT_STATUS = "UPDATE providers SET charges_enabled = $2, payouts_enabled = $3, updated_at = now() WHERE stripe_account_id = $1"
+APPLY_ACCOUNT_STATUS = (
+    "UPDATE providers SET charges_enabled = $2, payouts_enabled = $3, updated_at = now() WHERE stripe_account_id = $1 AND payouts_disconnected = false"
+)
 
 APPLY_SUBSCRIPTION = """UPDATE providers SET plan = CASE WHEN $3 = 'canceled' THEN 'free' ELSE 'pro' END, plan_status = $3,
        stripe_subscription_id = $2, plan_period_end = $4, updated_at = now() WHERE id = $1"""

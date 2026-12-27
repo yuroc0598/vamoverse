@@ -3,6 +3,7 @@ import VamoKit
 
 struct ProgressRadarView: View {
     let axes: [PlayerProgress.Axis]
+    var hitting = false
     private let size: CGFloat = 220
     /// Axis labels sit outside the web at this fraction of the radius; their
     /// centers clear the canvas edge by (fraction − 1) × size / 2.
@@ -55,13 +56,19 @@ struct ProgressRadarView: View {
                     dot.addArc(center: CGPoint(x: p.x, y: p.y), radius: 3, startAngle: .zero, endAngle: .degrees(360), clockwise: true)
                     context.fill(dot, with: .color(EP.green))
                 }
+                for ring in 1...ProgressRadar.rings {
+                    let top = ProgressRadar.point(index: 0, count: axes.count, fraction: Double(ring) / Double(ProgressRadar.rings), radius: radius, centerX: cx, centerY: cy)
+                    context.draw(Text("\(ring)").font(.system(size: 10)).foregroundStyle(SagePaint.secondaryText), at: CGPoint(x: top.x + 7, y: top.y + 5))
+                }
             }
             .frame(width: size, height: size)
             ForEach(Array(axes.enumerated()), id: \.element.id) { index, axis in
                 let p = ProgressRadar.point(index: index, count: axes.count, fraction: labelFraction, radius: Double(size) / 2, centerX: 0, centerY: 0)
                 VStack(spacing: 0) {
                     Text(ProgressRadar.heading(axis)).font(.caption2.weight(.bold)).foregroundStyle(EP.ink)
-                    Text(axis.lessonsText).font(.system(size: 10)).foregroundStyle(SagePaint.secondaryText)
+                    if let line = ProgressRadar.lessonsLine(axis, hitting: hitting) {
+                        Text(line).font(.system(size: 10)).foregroundStyle(SagePaint.secondaryText)
+                    }
                 }
                 .fixedSize()
                 .offset(x: p.x, y: p.y)
@@ -69,7 +76,7 @@ struct ProgressRadarView: View {
         }
         .frame(maxWidth: .infinity, minHeight: frameHeight)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(ProgressRadar.accessibilitySummary(axes))
+        .accessibilityLabel(ProgressRadar.accessibilitySummary(axes, hitting: hitting))
         .accessibilityIdentifier("student.radar")
     }
 }
@@ -82,13 +89,13 @@ struct SetLevelsScreen: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @State private var busy = false
-    @Environment(Navigator.self) private var navigator
+    @Environment(\.dismiss) private var dismiss
 
     private var first: String { String(name.split(separator: " ").first ?? Substring(name)) }
 
     var body: some View {
         EPPageScreen(title: nil, header: {
-            EPPageHeader(title: "Levels · \(first)", back: { navigator.pop() })
+            EPPageHeader(title: "Levels · \(first)", back: { dismiss() })
         }) {
         List {
             ForEach(progress.axes) { axis in

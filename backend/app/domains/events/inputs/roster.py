@@ -31,6 +31,8 @@ class RemoveRegistrationInput(Input):
 class MarkPaidInput(Input):
     registration_id: str
     method: Literal["cash", "venmo", "zelle"] | None = None
+    seen_cents: int | None = None
+    shown: list[str] | None = None
 
 
 class ChangePaidInput(Input):

@@ -5,6 +5,10 @@ private func attempt<T>(_ work: () async throws -> T) async -> T? {
     try? await work()
 }
 
+private func attempting<T>(_ work: () async throws(APIError) -> T) async -> Result<T, APIError> {
+    do { return .success(try await work()) } catch { return .failure(error) }
+}
+
 private enum ConnectorDates {
     static func day(_ date: Date, now: Date = Date(), calendar: Calendar = Calendar.current) -> String {
         let fmt = DateFormatter()
@@ -45,6 +49,7 @@ struct ConnectorPage: View {
     @State private var managing: ConnectorGrant?
     @State private var knownIds: Set<String> = []
     @State private var loaded = false
+    @State private var loadError: APIError?
     @State private var notices: [DisconnectBanner] = []
 
     private struct DisconnectBanner: Identifiable, Equatable {
@@ -102,16 +107,22 @@ struct ConnectorPage: View {
 
     private func load() async {
         let api = session.api
-        async let fetchedClients = attempt { try await api.run(.listAvailableAgents, NoInput()) }
-        async let fetchedGrants = attempt { try await api.run(.listAgents, NoInput()) }
+        async let fetchedClients = attempting { () throws(APIError) in try await api.run(.listAvailableAgents, NoInput()) }
+        async let fetchedGrants = attempting { () throws(APIError) in try await api.run(.listAgents, NoInput()) }
         async let settings = attempt { try await api.run(.getCoachSettings, NoInput()) }
         async let family = attempt { try await api.run(.listPlayers, NoInput()) }
         let builtin: [ConnectorClientEntry] = ConnectorAgent.allCases.map {
             ConnectorClientEntry(key: $0.rawValue, name: $0.name)
         }
-        let gotClients = (await fetchedClients)?.clients ?? []
-        clients = gotClients.isEmpty ? builtin : gotClients
-        grants = (await fetchedGrants)?.grants ?? []
+        loadError = nil
+        switch await fetchedClients {
+        case .success(let list): clients = list.clients.isEmpty ? builtin : list.clients
+        case .failure(let error): clients = []; loadError = error
+        }
+        switch await fetchedGrants {
+        case .success(let list): grants = list.grants
+        case .failure(let error): grants = []; loadError = error
+        }
         let gotFamily = (await family) ?? []
         let hasJunior: Bool = {
             let me = session.account?.userId
@@ -163,6 +174,18 @@ struct ConnectorPage: View {
                     Text(ConnectorCopy.intro)
                         .font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                         .padding(.horizontal, 17).padding(.top, 12)
+                    if let loadFailure = loadError {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(loadFailure.plainMessage)
+                                .font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                            Button("Try again") { Task { await refresh() } }
+                                .buttonStyle(.borderless).font(.subheadline.weight(.semibold))
+                                .accessibilityIdentifier("connect.retry")
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 17).padding(.top, 12)
+                        .accessibilityIdentifier("connect.loadError")
+                    } else {
                     ForEach(notices) { notice in
                         VStack(alignment: .leading, spacing: 4) {
                             Text(notice.title).font(.subheadline.weight(.semibold)).foregroundStyle(CalendarInkStyle())
@@ -177,15 +200,10 @@ struct ConnectorPage: View {
                         .padding(.horizontal, 17).padding(.top, 12)
                         .accessibilityIdentifier("connect.disconnectNotice")
                     }
-                    Text(ConnectorCopy.connectedSection.uppercased())
-                        .font(.system(size: 12.5)).foregroundStyle(SagePaint.secondaryText)
-                        .padding(.horizontal, 17).padding(.top, 20)
-                    if grants.isEmpty {
-                        Text(ConnectorCopy.emptyConnected)
-                            .font(.subheadline).foregroundStyle(SagePaint.secondaryText)
-                            .padding(.horizontal, 17).padding(.top, 8)
-                            .accessibilityIdentifier("connect.empty")
-                    } else {
+                    if !grants.isEmpty {
+                        Text(ConnectorCopy.connectedSection.uppercased())
+                            .font(.system(size: 12.5)).foregroundStyle(SagePaint.secondaryText)
+                            .padding(.horizontal, 17).padding(.top, 20)
                         ConnectorCard {
                             ForEach(Array(displayGrants.enumerated()), id: \.element.clientId) { index, grant in
                                 if index > 0 { Divider().padding(.leading, 14) }
@@ -219,6 +237,7 @@ struct ConnectorPage: View {
                                 }
                             }
                         }
+                    }
                     }
                 }
                 .padding(.bottom, 24)
@@ -341,7 +360,7 @@ private struct ConnectorStepsView: View {
                     Text(agent.hint).font(.footnote).foregroundStyle(SagePaint.secondaryText)
                         .padding(.horizontal, 17).padding(.top, 10)
                     Button(ConnectorCopy.nextAllow) { showingAllow = true }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(EPProminent())
                         .frame(maxWidth: .infinity)
                         .padding(.horizontal, 17).padding(.top, 18)
                         .accessibilityIdentifier("connect.next")
@@ -368,7 +387,7 @@ private struct ConnectorAllowView: View {
     @Environment(Toasts.self) private var toasts
     @Environment(CapabilitiesStore.self) private var capabilities
     @Environment(\.dismiss) private var dismiss
-    @State private var level: ConnectorAccess = .readWrite
+    @State private var level: ConnectorAccess = .readOnly
     @State private var busy = false
 
     private var steps: [String] { agent?.steps ?? ConnectorAgent.other.steps }
@@ -388,7 +407,7 @@ private struct ConnectorAllowView: View {
         }
         busy = true
         defer { busy = false }
-        let scopes = level == .readWrite ? ["read", "write"] : ["read"]
+        let scopes = level.scopes
         guard let result: ConnectAllowResult = await perform(session, toasts, { () async throws(APIError) in
             try await session.api.run(.allowAgent, ConnectAllowInput(clientKey: key, scopes: scopes))
         }) else { return }
@@ -435,7 +454,7 @@ private struct ConnectorAllowView: View {
                     Text(ConnectorCopy.viaHint).font(.footnote).foregroundStyle(SagePaint.secondaryText)
                         .padding(.horizontal, 17).padding(.top, 10)
                     Button(ConnectorCopy.allow) { Task { await allow() } }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(EPProminent())
                         .frame(maxWidth: .infinity)
                         .padding(.horizontal, 17).padding(.top, 18)
                         .disabled(busy)

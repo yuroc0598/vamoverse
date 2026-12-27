@@ -20,9 +20,13 @@ public struct ProviderSettings: Decodable, Sendable, Equatable {
     public let homeArea: String?
     public let timezone: String
     public let ratePrivateCents: Int?
+    public let rateJuniorPrivateCents: Int?
     public let rateSemiPrivateCents: Int?
     public let rateGroupCents: Int?
     public let rateHittingCents: Int?
+    public let groupCapacity: Int?
+    public let privateMinutes: Int?
+    public let hittingMinutes: Int?
     public let cancelWindowHours: Int
     public let lateCancelFeePct: Int
     public let noShowFeePct: Int
@@ -38,6 +42,7 @@ public struct ProviderSettings: Decodable, Sendable, Equatable {
     public func rate(for kind: String) -> Int? {
         switch kind {
         case "private": ratePrivateCents
+        case "junior_private": rateJuniorPrivateCents
         case "semi_private": rateSemiPrivateCents
         case "group": rateGroupCents
         case "hitting": rateHittingCents
@@ -65,6 +70,9 @@ public struct RosterEntry: Decodable, Sendable, Equatable, Identifiable {
     public let paymentStatus: String
     public let priceCents: Int
     public let owedCents: Int?
+    public let gotItCents: Int?
+    public let seenCents: Int?
+    public let reported: Bool?
     public let lastRemindedAt: Date?
     public let remindedText: String?
     public let canRemind: Bool?
@@ -81,7 +89,22 @@ public struct RosterEntry: Decodable, Sendable, Equatable, Identifiable {
     public let sentClaim: SentClaim?
     public let refundDirect: RefundDirect?
     public let refundSent: RefundSent?
+    public let state: String?
+    public let paid: String?
+    public let position: Int?
+    public let heldUntil: Date?
+    public let spotOffered: Bool?
+    public let admitPreview: WaitlistClassPlayer.AdmitPreview?
+    public let version: String?
+    public let ifAbsent: RosterIfAbsent?
+    public let allowed: [String]?
     public var id: String { bookingId }
+    public var pastOpenText: String { VamoFormat.pastOpen(reported: sentClaim != nil || reported == true, cents: gotItCents) }
+}
+
+public struct RosterIfAbsent: Decodable, Sendable, Equatable {
+    public let text: String
+    public let back: JSONValue?
 }
 
 public struct RosterActions: Decodable, Sendable, Equatable {
@@ -116,6 +139,9 @@ extension RosterEntry {
         self.paymentStatus = row.paymentStatus
         self.priceCents = row.priceCents
         self.owedCents = row.owedCents
+        self.gotItCents = row.gotItCents
+        self.seenCents = row.seenCents
+        self.reported = row.sentClaim != nil
         self.lastRemindedAt = row.lastRemindedAt
         self.remindedText = row.remindedText
         self.canRemind = nil
@@ -123,15 +149,24 @@ extension RosterEntry {
         self.actions = RosterActions(admit: row.actions.admit, markPaid: row.actions.markPaid, waive: row.actions.waive, remind: row.actions.remind, remove: row.actions.remove, approve: false, decline: false, attendance: row.actions.attendance, refundSent: row.actions.refundSent)
         self.paymentText = row.paymentText
         self.markPaidConfirm = row.markPaidConfirm
-        self.markPaidMethods = nil
-        self.markPaidMethod = nil
+        self.markPaidMethods = row.markPaidMethods
+        self.markPaidMethod = row.markPaidMethod
         self.markPaidLabel = nil
-        self.paidFix = nil
+        self.paidFix = row.paidFix
         self.admitLabel = row.admitLabel
         self.admitConfirm = row.admitConfirm
         self.sentClaim = nil
         self.refundDirect = nil
         self.refundSent = nil
+        self.state = nil
+        self.paid = nil
+        self.position = nil
+        self.heldUntil = nil
+        self.spotOffered = row.status == "invited" && row.waitlistedAt != nil
+        self.admitPreview = nil
+        self.version = nil
+        self.ifAbsent = nil
+        self.allowed = nil
     }
 }
 
@@ -467,11 +502,6 @@ public struct PaymentRecord: Decodable, Sendable, Equatable, Identifiable {
 }
 
 public struct MyPayments: Decodable, Sendable, Equatable {
-    public struct Card: Decodable, Sendable, Equatable {
-        public let brand: String?
-        public let last4: String
-    }
-
     public struct Receipt: Decodable, Sendable, Equatable, Identifiable {
         public let id: String
         public let paidAt: Date
@@ -485,7 +515,6 @@ public struct MyPayments: Decodable, Sendable, Equatable {
 
     public let receipts: [Receipt]?
     public let payments: [PaymentRecord]
-    public let card: Card?
 }
 
 public struct PaymentsQuery: Encodable, Sendable {
@@ -494,13 +523,27 @@ public struct PaymentsQuery: Encodable, Sendable {
 }
 
 public struct PaymentsPage: Decodable, Sendable {
-    public let card: MyPayments.Card?
     public let receipts: [MyPayments.Receipt]?
     public let payments: [PaymentRecord]
     public let nextCursor: String?
+    public let cardSaved: Bool?
 }
 
+public struct PaymentMethodsManageReply: Decodable, Sendable, Equatable {
+    public let url: String
+    public let saved: Bool
+}
+
+extension Call where Input == NoInput, Output == PaymentMethodsManageReply { public static var managePaymentMethods: Self { .init(.managePaymentMethods) } }
+
 extension Call where Input == PaymentsQuery, Output == PaymentsPage { public static var listPayments: Self { .init(.listPayments) } }
+
+public struct PayoutStatus: Decodable, Sendable, Equatable {
+    public let chargesEnabled: Bool
+    public let payoutsEnabled: Bool
+    public let bankLast4: String?
+    public let bankName: String?
+}
 
 public struct PlanInfo: Decodable, Sendable, Equatable {
     public struct Plan: Decodable, Sendable, Equatable {
@@ -603,15 +646,19 @@ public struct DayCancelPreview: Decodable, Sendable, Equatable {
     public let cardCount: Int?
     public let directCount: Int?
     public let unpaidNames: [String]?
+    public let version: String?
+    public let question: CoachCancelPreview?
+    public let sessionsText: String?
 
     private enum Keys: String, CodingKey {
         case dayText, lessons, campDays, items, directRefunds, text, dateShort, dayLessons,
-             told, toldNames, names, cardRefunds, cardCount, directCount, unpaidNames
+             told, toldNames, names, cardRefunds, cardCount, directCount, unpaidNames, version, question, sessionsText
     }
 
     public init(dayText: String, lessons: Int, campDays: Int, items: [Item], directRefunds: [DirectRefund], text: String,
                 dateShort: String?, dayLessons: [Lesson]?, told: Int?, toldNames: [String]?, names: [String]?,
-                cardRefunds: CardRefunds?, cardCount: Int?, directCount: Int?, unpaidNames: [String]?) {
+                cardRefunds: CardRefunds?, cardCount: Int?, directCount: Int?, unpaidNames: [String]?, version: String? = nil,
+                question: CoachCancelPreview? = nil, sessionsText: String? = nil) {
         self.dayText = dayText
         self.lessons = lessons
         self.campDays = campDays
@@ -627,6 +674,9 @@ public struct DayCancelPreview: Decodable, Sendable, Equatable {
         self.cardCount = cardCount
         self.directCount = directCount
         self.unpaidNames = unpaidNames
+        self.version = version
+        self.question = question
+        self.sessionsText = sessionsText
     }
 
     public init(from decoder: Decoder) throws {
@@ -649,6 +699,9 @@ public struct DayCancelPreview: Decodable, Sendable, Equatable {
         cardCount = (try? c.decodeIfPresent(Int.self, forKey: .cardCount)) ?? nil
         directCount = (try? c.decodeIfPresent(Int.self, forKey: .directCount)) ?? nil
         unpaidNames = (try? c.decodeIfPresent([String].self, forKey: .unpaidNames)) ?? nil
+        version = (try? c.decodeIfPresent(String.self, forKey: .version)) ?? nil
+        question = try? c.decodeIfPresent(CoachCancelPreview.self, forKey: .question)
+        sessionsText = (try? c.decodeIfPresent(String.self, forKey: .sessionsText)) ?? nil
     }
 }
 
@@ -668,6 +721,7 @@ public struct MovePreview: Decodable, Sendable, Equatable {
 public struct Notified: Decodable, Sendable, Equatable {
     public let notified: Int?
     public let message: String?
+    public let limitSave: CapacitySaved?
 }
 
 public struct DayCancelled: Decodable, Sendable, Equatable {
@@ -683,8 +737,10 @@ public struct PlayersAdded: Decodable, Sendable, Equatable {
         public let bookingId: String?
         public let startsAt: String?
         public let priceCents: Int?
+        public let reason: String?
+        public let message: String?
 
-        private enum Keys: String, CodingKey { case sessionId, status, bookingId, startsAt, priceCents }
+        private enum Keys: String, CodingKey { case sessionId, status, bookingId, startsAt, priceCents, reason, message }
 
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: Keys.self)
@@ -693,6 +749,8 @@ public struct PlayersAdded: Decodable, Sendable, Equatable {
             bookingId = (try? c.decodeIfPresent(String.self, forKey: .bookingId)) ?? nil
             startsAt = (try? c.decodeIfPresent(String.self, forKey: .startsAt)) ?? nil
             priceCents = (try? c.decodeIfPresent(Int.self, forKey: .priceCents)) ?? nil
+            reason = (try? c.decodeIfPresent(String.self, forKey: .reason)) ?? nil
+            message = (try? c.decodeIfPresent(String.self, forKey: .message)) ?? nil
         }
     }
 
@@ -745,7 +803,27 @@ public struct RemindInput: Encodable, Sendable {
 
 public struct Reminded: Decodable, Sendable, Equatable {
     public let remindedAt: Date
-    public let nextAllowedAt: Date
+    public let nextAllowedAt: Date?
 }
+
+public struct RemovePreviewRefund: Decodable, Sendable, Equatable {
+    public let way: String
+    public let method: PayMethod?
+    public let priceCents: Int
+    public let cardFeeCents: Int
+    public let totalCents: Int
+}
+
+public struct RemovePreview: Decodable, Sendable, Equatable {
+    public let version: String
+    public let reasonNeeded: Bool
+    public let playerName: String
+    public let sessionTitle: String
+    public let startsAt: Date
+    public let refund: RemovePreviewRefund
+    public let offeredName: String?
+}
+
+extension Call where Input == BookingCardInput, Output == RemovePreview { public static var removeBookingPreview: Self { .init(.removeBookingPreview) } }
 
 extension Call where Input == RemindInput, Output == Reminded { public static var remindToPay: Self { .init(.remindToPay) } }

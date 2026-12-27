@@ -34,7 +34,7 @@ async function emitted() {
 const find = (rules: Awaited<ReturnType<typeof emitted>>, cls: string) => rules.filter((r) => r.selector === `.${escape(cls)}` || r.selector.startsWith(`.${escape(cls)} `) || r.selector.startsWith(`.${escape(cls)}:`) || r.selector.startsWith(`.${escape(cls)}>`))
 
 describe('small-phone calendar controls compact below md only, leaving wider screens untouched (23)', () => {
-  const COMPACT = ['max-md:gap-1.5', 'max-md:w-10', 'max-md:text-base', 'max-md:min-h-10', 'max-md:text-sm', 'max-md:hidden']
+  const COMPACT = ['max-md:gap-1.5', 'max-md:text-base', 'max-md:min-h-10', 'max-md:hidden']
 
   it('emits every compact class only below md', async () => {
     const rules = await emitted()
@@ -49,8 +49,15 @@ describe('small-phone calendar controls compact below md only, leaving wider scr
     const rules = await emitted()
     const decl = (cls: string, prop: string) => find(rules, cls).find((r) => r.decls[prop] !== undefined)?.decls[prop]
     expect(decl('max-md:min-h-10', 'min-height')).toBe('2.5rem')
-    expect(decl('max-md:w-10', 'width')).toBe('2.5rem')
     expect(decl('max-md:gap-1.5', 'gap')).toBe('0.375rem')
+    expect(decl('max-md:text-base', 'font-size')).toBe('1rem')
+  })
+
+  it('the nav arrows stay 44 px circles and the strip words stay 11 px on every screen', () => {
+    expect(CONTENT).toContain('h-11 w-11')
+    expect(CONTENT).not.toContain('max-md:w-')
+    expect(CONTENT).toContain('text-[11px]')
+    expect(CONTENT).not.toContain('max-md:text-sm')
   })
 
   it('collapses the secondary controls on scroll while the date nav stays outside the collapsed wrapper', () => {
@@ -58,7 +65,9 @@ describe('small-phone calendar controls compact below md only, leaving wider scr
     expect(COLLAPSE).toContain("{ passive: true }")
     expect(COLLAPSE).toContain('removeEventListener')
     expect(COLLAPSE).toContain("scrolled && 'max-md:hidden'")
-    expect(CONTENT).toContain('<CollapseSecondary>{frame.tabs}{chips}</CollapseSecondary>{nav}')
+    expect(CONTENT).toContain("<CollapseSecondary>{frame.tabs}{chips}</CollapseSecondary>")
+    expect(CONTENT).toContain('<>{frame.tabs}<CollapseSecondary>{chips}</CollapseSecondary></>')
+    expect(CONTENT).toContain('{nav}</>')
     expect(CONTENT).toContain('>Today</Link>')
   })
 })

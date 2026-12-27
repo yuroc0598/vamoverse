@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
+import { daysFromToday } from '@/lib/time'
 import { directThread } from '@/server/modules/messaging/messages'
 import { postUpdate } from '@/server/modules/messaging/updates'
 import { resetDb } from '../helpers/db'
@@ -14,7 +15,7 @@ async function world() {
   const family = await makeUser('Thread Fan')
   const threadId = await directThread(db, coach.providerId, family.userId)
   const created = await as(coach)('offerings.create', { kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000,
-    methods: ['cash'], audience: 'adults', startDate: '2027-01-10', startTime: '10:00', durationMinutes: 60 } as never)
+    methods: ['cash'], audience: 'adults', startDate: daysFromToday(15), startTime: '10:00', durationMinutes: 60 } as never)
   const offeringId = (created.offering as { id: string }).id
   const [session] = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1`, [offeringId])
   const made = await as(family)('bookings.create', { sessionId: session.id, method: 'cash' }) as unknown as { booking: { id: string } }

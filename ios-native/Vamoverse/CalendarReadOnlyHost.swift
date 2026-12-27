@@ -58,7 +58,7 @@ struct PlayerRangeHost: View {
     @Binding var choice: CalendarChipChoice
     let onAnchor: (String) -> Void
     let onDay: (String) -> Void
-    var onToday: (() -> Void)? = nil
+    var todayToken: Int = 0
 
     @Environment(SessionStore.self) private var session
     @Environment(\.scenePhase) private var scenePhase
@@ -109,23 +109,37 @@ struct PlayerRangeHost: View {
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await load(loadKey) } } }
         .onChange(of: tab) { _, _ in monthDay = nil; roCollapsed = false }
         .onChange(of: anchor) { _, _ in roCollapsed = false }
+        .onChange(of: todayToken) { _, _ in goToday() }
+    }
+
+    private func goToday() {
+        let today = read.value?.result.today ?? anchor
+        onAnchor(today)
+        if tab == .month { monthDay = today }
+        scrollNow += 1
     }
 
     @ViewBuilder private func content(_ snapshot: Snapshot, viewer: String) -> some View {
         let scope = CalendarAgendaScope(snapshot.result, viewer: viewer)
         let selected = choice.selected(in: scope)
         let month = CalendarAgenda.month(CalendarAgenda.monthStart(anchor), today: scope.today, items: scope.visibleItems(selected), zone: snapshot.zone)
+        let shownMonth = CalendarAgenda.monthStart(anchor)
+        let shownDay: String = {
+            if let day = monthDay, CalendarAgenda.monthStart(day) == shownMonth { return day }
+            if shownMonth == CalendarAgenda.monthStart(scope.today) { return scope.today }
+            return shownMonth
+        }()
         VStack(spacing: 0) {
             EPGreenRegion {
                 VStack(alignment: .leading, spacing: 8) {
                     AgendaChipBar(scope: scope, choice: $choice)
                     switch tab {
                     case .month:
-                        AgendaMonthView(model: month, today: scope.today, anchor: CalendarAgenda.monthStart(anchor), onMove: { monthDay = nil; onAnchor($0) }, onDate: { tapped in monthDay = tapped }, onToday: { onToday?(); monthDay = scope.today; scrollNow += 1 }, selectedDay: monthDay, onClearDay: { monthDay = nil }, part: .header)
+                        AgendaMonthView(model: month, today: scope.today, anchor: CalendarAgenda.monthStart(anchor), onMove: { monthDay = nil; onAnchor($0) }, onDate: { tapped in monthDay = tapped }, selectedDay: shownDay, part: .header)
                     case .week:
-                        ReadOnlyWeekView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, onDay: onDay, part: .header, onToday: { onAnchor(scope.today); scrollNow += 1 }, todayTick: scrollNow)
+                        ReadOnlyWeekView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, onDay: onDay, part: .header, todayTick: scrollNow)
                     case .day, .list:
-                        ReadOnlyDayView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, part: .header, onToday: { onAnchor(scope.today); scrollNow += 1 }, hideStrip: roCollapsed)
+                        ReadOnlyDayView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, part: .header, hideStrip: roCollapsed)
                     }
                 }
                 .animation(.easeInOut(duration: 0.2), value: roCollapsed)
@@ -136,10 +150,8 @@ struct PlayerRangeHost: View {
                     VStack(spacing: 0) {
                         switch tab {
                         case .month:
-                            AgendaMonthView(model: month, today: scope.today, anchor: CalendarAgenda.monthStart(anchor), onMove: { monthDay = nil; onAnchor($0) }, onDate: { tapped in monthDay = tapped }, onToday: { onToday?(); monthDay = scope.today; scrollNow += 1 }, selectedDay: monthDay, onClearDay: { monthDay = nil }, part: .grid)
-                            if let day = monthDay {
-                                MonthDayDetails(date: day, items: scope.visibleItems(selected).filter { $0.date == day }, zone: snapshot.zone, today: scope.today)
-                            }
+                            AgendaMonthView(model: month, today: scope.today, anchor: CalendarAgenda.monthStart(anchor), onMove: { monthDay = nil; onAnchor($0) }, onDate: { tapped in monthDay = tapped }, selectedDay: shownDay, part: .grid)
+                            MonthDayDetails(date: shownDay, items: scope.visibleItems(selected).filter { $0.date == shownDay }, zone: snapshot.zone, today: scope.today)
                         case .week:
                             ReadOnlyWeekView(scope: scope, selected: selected, zone: snapshot.zone, date: anchor, onDate: onAnchor, onDay: onDay, part: .sheet, todayTick: scrollNow)
                         case .day, .list:

@@ -53,7 +53,7 @@ describe('offerings age range', () => {
     const coach = await makeProvider()
     await verifySafety(coach)
     await expect(as(coach)('offerings.create', lesson({ ageMin: 12, ageMax: 8 }))).rejects.toThrow('Minimum age')
-    await expect(as(coach)('offerings.create', lesson({ ageMin: 4, ageMax: 8 }))).rejects.toThrow()
+    await expect(as(coach)('offerings.create', lesson({ ageMin: 0, ageMax: 8 }))).rejects.toThrow()
     await expect(as(coach)('offerings.create', lesson({ ageMin: 8, ageMax: 19 }))).rejects.toThrow()
   })
 

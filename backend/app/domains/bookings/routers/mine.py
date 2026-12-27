@@ -1,16 +1,28 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Path, status
+from fastapi import APIRouter, Path, Query, Response, status
 
 from app.api.deps import FRESH_SPOTS, Booker, CurrentUser, Database, LinkToken, tracks
 from app.api.once import ONCE, Once
 from app.api.paging import PageOf
 from app.api.route import ApiRoute
-from app.core.bodies import Page
-from app.domains.bookings.schemas import AcceptInvite, BookingScope, Cancellation, DeclineInvite, MoveAnswer, MoveBooking, NewBooking, PayMethodChange
+from app.core.bodies import Page, PastPage
+from app.core.fields import Day
+from app.domains.bookings.schemas import (
+    AcceptInvite,
+    BookingScope,
+    Cancellation,
+    DeclineInvite,
+    FamilyMoveAsk,
+    MoveAnswer,
+    MoveBooking,
+    NewBooking,
+    PayMethodChange,
+)
 from app.domains.bookings.service import booking, cancel_request, checkout, queries
 from app.domains.bookings.service import invite_answers as invite_answers_svc
 from app.domains.bookings.service import move_answers as move_answers_svc
+from app.domains.bookings.service import move_ask as move_ask_svc
 from app.domains.bookings.service import move_time as move_time_svc
 from app.domains.bookings.service import pay_method as pay_method_svc
 from app.domains.bookings.service import use_prepaid as use_prepaid_svc
@@ -24,6 +36,8 @@ from app.domains.bookings.types import (
     FamilyBooked,
     InviteAccepted,
     MoveAnswered,
+    MoveCard,
+    MoveConflict,
     MovedBooking,
     MoveTargets,
     MyBooking,
@@ -35,9 +49,19 @@ router = APIRouter(prefix="/bookings", tags=["bookings"], route_class=ApiRoute)
 BookingId = Annotated[str, Path(alias="bookingId")]
 
 
-@router.get("", dependencies=[FRESH_SPOTS], summary="Your bookings and your juniors’, upcoming or past.")
-async def list_bookings(db: Database, actor: CurrentUser, page: PageOf, scope: BookingScope = "upcoming") -> Page[MyBooking]:
-    return page.of(await queries.list_my_bookings(db, actor["userId"], scope), lambda row: row["id"])
+@router.get("", dependencies=[FRESH_SPOTS], summary="Your bookings and your juniors’, upcoming or past. Past takes from/to and names its months.")
+async def list_bookings(
+    db: Database,
+    actor: CurrentUser,
+    page: PageOf,
+    scope: BookingScope = "upcoming",
+    from_: Annotated[Day | None, Query(alias="from", description="Past only: the first day, like 2026-12-31.")] = None,
+    to: Annotated[Day | None, Query(alias="to", description="Past only: the last day, like 2026-12-31.")] = None,
+) -> Page[MyBooking] | PastPage[MyBooking]:
+    rows = await queries.list_my_bookings(db, actor["userId"], scope, from_, to)
+    if scope != "past":
+        return page.of(rows, lambda row: row["id"])
+    return {**page.of(rows, lambda row: row["id"]), "months": await queries.past_months(db, actor["userId"])}
 
 
 @router.post(
@@ -113,6 +137,19 @@ async def list_booking_move_targets(db: Database, actor: CurrentUser, booking_id
 
 
 @router.post(
+    "/{bookingId}/move-requests",
+    dependencies=[ONCE],
+    responses={409: {"model": MoveConflict}},
+    summary="Ask the coach to move a one-on-one lesson to another time or place.",
+)
+async def create_booking_move_request(db: Database, actor: CurrentUser, booking_id: BookingId, body: FamilyMoveAsk, response: Response) -> MoveCard:
+    outcome = await move_ask_svc.create_family_request(db, actor, booking_id, body)
+    assert outcome["card"] is not None
+    response.status_code = 201
+    return outcome["card"]
+
+
+@router.post(
     "/{bookingId}/move",
     dependencies=[ONCE, tracks("booking.moved")],
     summary="Move a booked lesson to another open time. Money paid stays with the booking.",
@@ -138,7 +175,9 @@ async def answer_booking_move(db: Database, actor: CurrentUser, booking_id: Book
     summary="Accept your lesson being moved, newest change only.",
 )
 async def accept_lesson_change(db: Database, actor: CurrentUser, booking_id: BookingId, link: LinkToken = None) -> ChangeAccepted:
-    return await move_answers_svc.accept_lesson_change(db, actor, booking_id, link)
+    return await finishing_todo(
+        "moves.answer", actor, {"bookingId": booking_id, "choice": "yes"}, lambda: move_answers_svc.accept_lesson_change(db, actor, booking_id, link)
+    )
 
 
 @router.post(
@@ -147,20 +186,22 @@ async def accept_lesson_change(db: Database, actor: CurrentUser, booking_id: Boo
     summary="Decline your lesson being moved: this occurrence is cancelled free.",
 )
 async def decline_lesson_change(db: Database, actor: CurrentUser, booking_id: BookingId, link: LinkToken = None) -> ChangeDeclined:
-    return await move_answers_svc.decline_lesson_change(db, actor, booking_id, link)
+    return await finishing_todo(
+        "moves.answer", actor, {"bookingId": booking_id, "choice": "no"}, lambda: move_answers_svc.decline_lesson_change(db, actor, booking_id, link)
+    )
 
 
 @router.post(
     "/{bookingId}/accept-invite",
     dependencies=[ONCE, tracks("invite.accepted", keep=["allInSeries", "method"])],
-    summary="Accept a coach’s invitation, choosing how you will pay when there is a choice.",
+    summary="Accept a coach’s invitation and say how you will pay, if it costs something.",
 )
 async def accept_invite(db: Database, actor: CurrentUser, booking_id: BookingId, wish: AcceptInvite, link: LinkToken = None) -> InviteAccepted:
     return await finishing_todo(
         "bookings.acceptInvite",
         actor,
         {**wish.given(), "bookingId": booking_id},
-        lambda: invite_answers_svc.accept_invites(db, actor, booking_id, link, wish.all_in_series, wish.method),
+        lambda: invite_answers_svc.accept_invites(db, actor, booking_id, link, wish.all_in_series, wish.method, wish.sent, wish.use_credit),
     )
 
 

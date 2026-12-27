@@ -6,13 +6,13 @@ const picker = readFileSync('ios-native/Vamoverse/PlayerPicker.swift', 'utf8')
 
 describe("interim 'Add a student' section (build #9)", () => {
   it('renders AddStudent in its own section outside the Players section', () => {
-    expect(manage).toContain('Section(header: SageHeader("Add a student"))')
-    const playersAt = manage.indexOf('RosterList(entries: data.roster')
-    const sectionAt = manage.indexOf('Section(header: SageHeader("Add a student"))')
+    expect(manage).toContain('Section(header: SageHeader(s.kind == "hitting" ? "Add a player" : "Add a student"))')
+    const playersAt = manage.indexOf('playersHeader')
+    const sectionAt = manage.indexOf('Section(header: SageHeader(s.kind == "hitting" ? "Add a player" : "Add a student"))')
     expect(playersAt).toBeGreaterThan(-1)
     expect(sectionAt).toBeGreaterThan(playersAt)
-    expect(manage).toContain('Text(s.seatsTaken > s.capacity ? "Players (\\(s.seatsTaken) booked · limit \\(s.capacity))" : "Players (\\(s.seatsTaken) of \\(s.capacity) spots taken)")')
-    expect(manage).not.toContain('Players (\\(s.seatsTaken)/\\(s.capacity))')
+    expect(manage).toContain('Text("\\(s.bookedCount) of \\(s.capacity) booked")')
+    expect(manage).not.toContain('spots taken')
   })
 
   it('reveals the picker rows only on search focus', () => {

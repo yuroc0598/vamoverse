@@ -7,8 +7,11 @@ from typing import TYPE_CHECKING
 from app.core.db import Db, update_row
 from app.core.errors import fail, is_unique_violation
 from app.core.ids import new_id
+from app.core.text import cut
 from app.core.unset import UNSET
 from app.domains.accounts.service.players import player_ratings
+from app.domains.accounts.service.setup_state import maybe_close_provider_setup
+from app.domains.accounts.service.visibility import readable_lines
 from app.domains.coaches.repo import profile as repo
 from app.domains.coaches.service.certifications import list_public_certifications
 from app.domains.coaches.types import ProviderSettings, PublicProvider
@@ -86,8 +89,10 @@ async def update_provider(db: Db, provider_id: str, data: CoachSettingsChanges) 
                 "home_area": value("home_area"),
                 "timezone": value("timezone"),
                 "rate_private_cents": value("rate_private_cents"),
+                "rate_junior_private_cents": value("rate_junior_private_cents"),
                 "rate_semi_private_cents": value("rate_semi_private_cents"),
                 "rate_group_cents": value("rate_group_cents"),
+                "group_capacity": value("group_capacity"),
                 "rate_hitting_cents": value("rate_hitting_cents"),
                 "private_minutes": value("private_minutes"),
                 "hitting_minutes": value("hitting_minutes"),
@@ -101,6 +106,9 @@ async def update_provider(db: Db, provider_id: str, data: CoachSettingsChanges) 
         if is_unique_violation(error, "providers_slug_key"):
             raise fail.conflict("That profile link is taken.") from error
         raise
+    if "bio" in sent:
+        await db.query(repo.MIRROR_ABOUT_ME, [provider_id, cut(data.bio, 0, 500) if data.bio is not None else None])
+    await maybe_close_provider_setup(db, provider_id)
     return await require_provider(db, provider_id)
 
 
@@ -112,11 +120,14 @@ def default_provider_role_label(offers_coaching: bool, offers_hitting: bool) -> 
     return FIND_CARD_COPY["hitter"]
 
 
-async def require_public_provider(db: Db, slug: str) -> PublicProvider:
+async def require_public_provider(db: Db, slug: str, reader_id: str = "") -> PublicProvider:
     row = await repo.public_row(db, slug)
     if row is None:
         raise fail.not_found("Coach")
-    ratings = player_ratings(row)
+    lines = await readable_lines(db, reader_id, row["ownerId"])
+    ratings = player_ratings(row) if lines["rating"] else []
+    intro = (row["bio"] or row["aboutMe"]) if lines["aboutMe"] else None
+    prices = lines["prices"]
     return {
         "id": row["id"],
         "slug": row["slug"],
@@ -126,21 +137,24 @@ async def require_public_provider(db: Db, slug: str) -> PublicProvider:
         "offersCoaching": row["offersCoaching"],
         "offersHitting": row["offersHitting"],
         "headline": row["headline"],
-        "bio": row["bio"],
+        "bio": intro,
         "roleLabel": row["roleLabel"] if row["roleLabel"] is not None else default_provider_role_label(row["offersCoaching"], row["offersHitting"]),
-        "homeArea": row["homeArea"],
-        "aboutMe": row["aboutMe"],
+        "homeArea": row["homeArea"] if lines["city"] else None,
+        "aboutMe": intro,
         "timezone": row["timezone"],
-        "ratePrivateCents": row["ratePrivateCents"],
-        "rateSemiPrivateCents": row["rateSemiPrivateCents"],
-        "rateGroupCents": row["rateGroupCents"],
-        "rateHittingCents": row["rateHittingCents"],
+        "ratePrivateCents": row["ratePrivateCents"] if prices else None,
+        "rateJuniorPrivateCents": row["rateJuniorPrivateCents"] if prices else None,
+        "rateSemiPrivateCents": row["rateSemiPrivateCents"] if prices else None,
+        "rateGroupCents": row["rateGroupCents"] if prices else None,
+        "rateHittingCents": row["rateHittingCents"] if prices else None,
+        "privateMinutes": row["privateMinutes"] if prices else None,
+        "hittingMinutes": row["hittingMinutes"] if prices else None,
         "cancelWindowHours": row["cancelWindowHours"],
         "lateCancelFeePct": row["lateCancelFeePct"],
         "noShowFeePct": row["noShowFeePct"],
         "safetyVerified": row["safetyVerified"],
         "acceptsPayments": row["acceptsPayments"],
-        "certifications": await list_public_certifications(db, row["id"]),
+        "certifications": await list_public_certifications(db, row["id"]) if lines["credentials"] else [],
         "ratings": ratings,
-        "tier": row["tier"],
+        "tier": row["tier"] if lines["rating"] else None,
     }

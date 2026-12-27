@@ -1,13 +1,17 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
+from app.core import clock
 from app.core.db import Db, maybe_one, update_row
 from app.core.errors import fail
+from app.core.text import fill, split_words
 from app.core.unset import UNSET
+from app.domains.accounts.family_copy import FAMILY_COPY
 from app.domains.accounts.family_schemas import PlayerChanges
 from app.domains.accounts.repo import players as repo
-from app.shared.wording import JUNIOR_TIERS, TIER_LABELS, TIERS
+from app.shared.time import today_in
+from app.shared.wording import DEFAULT_TIME_ZONE, JUNIOR_TIERS, TIER_LABELS, TIERS
 
 if TYPE_CHECKING:
     from app.domains.accounts.types import (
@@ -88,6 +92,8 @@ def resolve_level(current: Player | LevelPatch | None, data: LevelPatch, opts: R
         raise fail.bad_request("Red, orange and green ball are for juniors.", {"reason": "tier_juniors_only"})
     after = rated or nxt["tier"] is not None
     if not after and current and has_level(current):
+        if opts.get("junior"):
+            return {"utrSingles": None, "utrDoubles": None, "ntrp": None, "wtn": None, "utrProfileId": None, "tier": "beginner"}
         raise fail.bad_request("A player needs a rating or a level. Add another before removing this one.", {"reason": "rating_or_tier_required"})
     if not after and opts.get("required"):
         raise fail.bad_request("Add a rating or a level.", {"reason": "rating_or_tier_missing"})
@@ -113,7 +119,18 @@ async def lock_live_player(t: Db, player_id: str) -> None:
 
 
 async def list_family(db: Db, actor: Actor) -> list[FamilyPlayer]:
-    rows = await db.query(repo.FAMILY_LIST, [actor["userId"]])
+    now = clock.business_now()
+    rows = await db.query(repo.FAMILY_LIST, [actor["userId"], now])
+    today = now.date().isoformat()
+    ids = [row["id"] for row in rows]
+    open_requests = await db.query(repo.OPEN_REQUESTS, [ids]) if ids else []
+    coaches = await db.query(repo.CHILD_COACHES, [ids, actor["userId"]]) if ids else []
+    by_player: dict[str, list] = {}
+    for request in open_requests:
+        by_player.setdefault(request["playerId"], []).append({"coachName": request["coachName"], "providerId": request["providerId"]})
+    coach_by_player: dict[str, list] = {}
+    for coach in coaches:
+        coach_by_player.setdefault(coach["playerId"], []).append({"providerId": coach["providerId"], "name": coach["name"]})
     return [
         {
             "id": row["id"],
@@ -122,6 +139,7 @@ async def list_family(db: Db, actor: Actor) -> list[FamilyPlayer]:
             "displayName": row["displayName"],
             "birthDate": row["birthDate"],
             "birthYear": row["birthYear"],
+            "age": display_age(row, today),
             "gender": row["gender"],
             "utrSingles": row["utrSingles"],
             "utrDoubles": row["utrDoubles"],
@@ -134,6 +152,8 @@ async def list_family(db: Db, actor: Actor) -> list[FamilyPlayer]:
             "photoUrl": row["photoUrl"],
             "upcomingCount": row["upcomingCount"],
             "settling": row["settling"],
+            "openRequests": by_player.get(row["id"], []),
+            "coaches": coach_by_player.get(row["id"], []),
         }
         for row in rows
     ]
@@ -162,10 +182,72 @@ def effective_birth_date(p: BirthDateSource) -> str | None:
     return None
 
 
+def display_age(p: BirthDateSource, on_date: str) -> int | None:
+    birth_year = p.get("birthYear")
+    if birth_year is None and p.get("birthDate"):
+        birth_year = int(str(p["birthDate"])[:4])
+    if birth_year is None:
+        return None
+    return int(on_date[:4]) - birth_year
+
+
+def junior_for_price(p: Player, on_date: str) -> bool:
+    if p.get("guardianUserId") is None:
+        return False
+    age = display_age(p, on_date)
+    return age is None or age < 18
+
+
+async def ensure_first_name_free(db: Db, guardian_user_id: str, display_name: str, exclude_id: str | None = None) -> None:
+    first = (split_words(display_name) or [""])[0]
+    for sibling in await db.query(repo.SIBLING_NAMES, [guardian_user_id]):
+        if sibling["id"] != exclude_id and (split_words(sibling["name"]) or [""])[0].lower() == first.lower():
+            raise fail.conflict(fill(FAMILY_COPY["duplicateName"], first=first), {"reason": "junior_duplicate_name", "field": "displayName"})
+
+
+def check_junior_birth(birth_date: str | None, birth_year: int | None, field: str | None = None) -> None:
+    extra = {"field": field} if field else {}
+    if birth_year is not None:
+        age = int(today_in(DEFAULT_TIME_ZONE)[:4]) - birth_year
+        if age < 1:
+            raise fail.bad_request(FAMILY_COPY["birthYearTooYoung"], {"reason": "birth_year_too_young", **extra})
+        if age > 17:
+            raise fail.bad_request("Players 18 and older should make their own account.", {"reason": "birth_date_adult", **extra})
+        return
+    assert birth_date is not None
+    age = int(today_in(DEFAULT_TIME_ZONE)[:4]) - int(birth_date[:4])
+    if age < 0:
+        raise fail.bad_request("Birth date is in the future.", {"reason": "birth_date_invalid", **extra})
+    if age < 1:
+        raise fail.bad_request(FAMILY_COPY["birthYearTooYoung"], {"reason": "birth_year_too_young", **extra})
+    if age >= 18:
+        raise fail.bad_request("Players 18 and older should make their own account.", {"reason": "birth_date_adult", **extra})
+
+
 async def update_player(db: Db, actor: Actor, player_id: str, data: PlayerChanges) -> Player:
     player = await require_managed_player(db, actor, player_id)
-    if player["guardianUserId"] and "birth_date" in data.model_fields_set and data.birth_date is None:
-        raise fail.bad_request("Juniors need a birth date.")
+    date_set = "birth_date" in data.model_fields_set
+    year_set = "birth_year" in data.model_fields_set
+    if date_set and year_set and data.birth_date is not None and data.birth_year is not None:
+        raise fail.bad_request("Give either a birth date or a birth year.", {"reason": "birth_required"})
+    birth_date: Any = UNSET
+    birth_year: Any = UNSET
+    if date_set:
+        birth_date = data.birth_date
+        if data.birth_date is not None:
+            birth_year = None
+    if year_set:
+        birth_year = data.birth_year
+        if data.birth_year is not None:
+            birth_date = None
+    if player["guardianUserId"] and (date_set or year_set):
+        after_date = player["birthDate"] if birth_date is UNSET else birth_date
+        after_year = player["birthYear"] if birth_year is UNSET else birth_year
+        if after_date is None and after_year is None:
+            raise fail.bad_request("Juniors need a birth date.")
+        check_junior_birth(after_date, after_year)
+    elif year_set and data.birth_year is not None and data.birth_year > int(today_in(DEFAULT_TIME_ZONE)[:4]):
+        raise fail.bad_request(FAMILY_COPY["birthYearFuture"], {"reason": "birth_date_invalid"})
     level_in: LevelPatch = {}
     for camel, snake in LEVEL_SNAKE.items():
         if snake in data.model_fields_set:
@@ -176,7 +258,8 @@ async def update_player(db: Db, actor: Actor, player_id: str, data: PlayerChange
         "players",
         player["id"],
         {
-            "birth_date": data.birth_date if "birth_date" in data.model_fields_set else UNSET,
+            "birth_date": birth_date,
+            "birth_year": birth_year,
             "gender": data.gender if "gender" in data.model_fields_set else UNSET,
             "utr_singles": level["utrSingles"],
             "utr_doubles": level["utrDoubles"],
@@ -189,10 +272,28 @@ async def update_player(db: Db, actor: Actor, player_id: str, data: PlayerChange
     if player["userId"] and has_level(level):
         await db.query(repo.PLAYS_TENNIS, [player["userId"]])
     if data.display_name:
-        await rename_player(db, player["id"], data.display_name)
+        if player["guardianUserId"]:
+            await rename_junior(db, player, data.display_name)
+        else:
+            await rename_player(db, player["id"], data.display_name)
     fresh = await get_player(db, player["id"])
     assert fresh is not None
     return fresh
+
+
+async def rename_junior(db: Db, player: Player, display_name: str) -> None:
+    assert player["guardianUserId"] is not None
+    words = split_words(display_name)
+    if len(words) == 1:
+        [guardian] = await db.query(repo.GUARDIAN_NAME, [player["guardianUserId"]])
+        parent_words = split_words(guardian["name"])
+        if len(parent_words) > 1:
+            display_name = f"{words[0]} {parent_words[-1]}"
+    old_first = (split_words(player["displayName"]) or [""])[0]
+    new_first = (split_words(display_name) or [""])[0]
+    if new_first.lower() != old_first.lower():
+        await ensure_first_name_free(db, player["guardianUserId"], display_name, player["id"])
+    await rename_player(db, player["id"], display_name)
 
 
 async def rename_player(db: Db, player_id: str, name: str) -> None:

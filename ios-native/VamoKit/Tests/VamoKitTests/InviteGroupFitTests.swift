@@ -56,7 +56,7 @@ struct InviteGroupFitTests {
 
     @Test func semiPrivateRowAndCopiesAreExact() {
         let row = InviteGroupFit.semiPrivateRow(sessionId: "ses_9", subtitle: "Next · Sat, Dec 5 · 10 AM")
-        #expect(row.id == "semi-private" && row.title == "Semi-private lesson" && row.kind == .group(sessionId: "ses_9"))
+        #expect(row.id == "semi-private" && row.title == "Group lesson, up to 4 players" && row.kind == .group(sessionId: "ses_9"))
         #expect(InviteGroupFit.multiEmpty == "Nothing to invite them all to yet.")
         #expect(InviteGroupFit.inviteFailure(firstName: "Leo", lessonTitle: "Cardio Tennis").message == "Couldn't invite Leo to Cardio Tennis.")
     }

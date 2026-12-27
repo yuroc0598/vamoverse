@@ -19,7 +19,7 @@ const past = (over: Record<string, unknown> = {}) => ({
   ...over,
 })
 const list = (req: unknown) =>
-  renderToStaticMarkup(createElement(ChatList, { threads: [], requests: req as never, timeZone: 'America/Los_Angeles', view: 'requests', chatBoundary: null }))
+  renderToStaticMarkup(createElement(ChatList, { threads: [], requests: req as never, timeZone: 'America/Los_Angeles', now: new Date('2026-12-24T16:00:00.000Z'), view: 'requests', chatBoundary: null }))
 const menu = (props: Record<string, unknown> = {}) =>
   renderToStaticMarkup(createElement(NewMenu, props as never))
 
@@ -27,7 +27,7 @@ describe('Chat invitations (6.3)', () => {
   it('the chat list has no Requests card even with pending invitations', () => {
     const m = renderToStaticMarkup(createElement(ChatList, {
       threads: [], requests: { incoming: [person()], outgoing: [], past: [] } as never,
-      timeZone: 'America/Los_Angeles', view: 'chat', chatBoundary: null,
+      timeZone: 'America/Los_Angeles', now: new Date('2026-12-24T16:00:00.000Z'), view: 'chat', chatBoundary: null,
     }))
     expect(m).not.toContain('/messages?view=requests')
     expect(m).not.toContain('Requests (1)')
@@ -62,7 +62,7 @@ describe('Chat invitations (6.3)', () => {
   })
 
   it('past invitations show status and date with a delete swipe, and pending-empty shows its line', () => {
-    const m = list({ incoming: [], outgoing: [], past: [past(), past({ requestId: 'rq_d', status: 'declined', decidedAt: new Date().toISOString() })] })
+    const m = list({ incoming: [], outgoing: [], past: [past(), past({ requestId: 'rq_d', status: 'declined', decidedAt: '2026-12-24T10:00:00.000Z' })] })
     expect(m).toContain('>Past</')
     expect(m).toContain('Ken Ito')
     expect(m).toContain('Accepted')

@@ -82,8 +82,9 @@ struct StudentFamiliesTests {
     @Test func theTwoFactLinesAreProfileThenNextAndLast() {
         let noah = Self.roster[0]
         #expect(StudentFamilies.profileLine(noah) == "13 · UTR 4.5" && StudentFamilies.profileLine(Self.roster[5]) == "NTRP 3.5")
-        #expect(StudentFamilies.scheduleLine(noah, timeZone: "America/Los_Angeles", now: Self.businessNow) == "Next: Tue Dec 1, 4:30 PM · Last: Nov 28")
-        #expect(StudentFamilies.scheduleLine(Self.roster[5], timeZone: "America/Los_Angeles", now: Self.businessNow) == "Nothing booked · Last: Nov 23")
+        #expect(StudentFamilies.scheduleLine(noah, timeZone: "America/Los_Angeles", now: Self.businessNow) == "Next: Tue Dec 1, 4:30 PM")
+        #expect(StudentFamilies.scheduleLine(Self.roster[5], timeZone: "America/Los_Angeles", now: Self.businessNow) == "Last lesson: Nov 23")
+        #expect(StudentFamilies.scheduleLine(Self.roster[5], timeZone: "America/Los_Angeles", hitting: true, now: Self.businessNow) == "Last session: Nov 23")
     }
 
     @Test func theRosterSubtitleShowsNextAndLastWithNoneYetFallbacks() {
@@ -91,17 +92,29 @@ struct StudentFamiliesTests {
         let now = Self.businessNow
         let ken = Self.client("ken", "Ken Ito", junior: false, age: nil, contact: "Ken Ito", handle: nil, rating: nil, next: "2026-12-10T02:00:00.000Z", last: "2026-11-20T20:00:00.000Z", lastEnded: "2026-11-26T04:00:00.000Z")
         #expect(ken.lastEndedAt != nil, "the server field decodes when present")
-        #expect(StudentFamilies.scheduleLine(ken, timeZone: tz, now: now) == "Next: Wed Dec 9, 6:00 PM · Last: Nov 25", "lastEndedAt wins over lastSessionAt")
+        #expect(StudentFamilies.scheduleLine(ken, timeZone: tz, now: now) == "Next: Wed Dec 9, 6:00 PM", "lastEndedAt wins over lastSessionAt")
         let sarah = Self.client("sarah", "Sarah Lin", junior: false, age: nil, contact: "Sarah Lin", handle: nil, rating: nil, next: "2026-12-10T02:00:00.000Z", last: nil)
         #expect(sarah.lastEndedAt == nil, "the field tolerates an absent key")
-        #expect(StudentFamilies.scheduleLine(sarah, timeZone: tz, now: now) == "Next: Wed Dec 9, 6:00 PM · Last: none yet")
+        #expect(StudentFamilies.scheduleLine(sarah, timeZone: tz, now: now) == "Next: Wed Dec 9, 6:00 PM")
         let quinn = Self.client("quinn", "Quinn Park", junior: false, age: nil, contact: "Quinn Park", handle: nil, rating: nil, next: "2026-12-11T02:00:00.000Z", last: nil)
         let robin = Self.client("robin", "Robin Diaz", junior: false, age: nil, contact: "Robin Diaz", handle: nil, rating: nil, next: "2026-12-11T02:00:00.000Z", last: nil)
-        #expect(StudentFamilies.scheduleLine(quinn, timeZone: tz, now: now) == "Next: Thu Dec 10, 6:00 PM · Last: none yet")
-        #expect(StudentFamilies.scheduleLine(robin, timeZone: tz, now: now) == "Next: Thu Dec 10, 6:00 PM · Last: none yet")
+        #expect(StudentFamilies.scheduleLine(quinn, timeZone: tz, now: now) == "Next: Thu Dec 10, 6:00 PM")
+        #expect(StudentFamilies.scheduleLine(robin, timeZone: tz, now: now) == "Next: Thu Dec 10, 6:00 PM")
         let nobody = Self.client("pat", "Pat Fox", junior: false, age: nil, contact: "Pat Fox", handle: nil, rating: nil, next: nil, last: nil)
-        #expect(StudentFamilies.scheduleLine(nobody, timeZone: tz, now: now) == "Nothing booked · Last: none yet")
+        #expect(StudentFamilies.scheduleLine(nobody, timeZone: tz, now: now) == nil)
         #expect(StudentFact.text(ken, timeZone: tz, now: now) == "Next: Wed Dec 9, 6:00 PM")
+    }
+
+    @Test func theImportCountLineReadsReadyRepeatedAlreadyAndMissing() throws {
+        #expect(ImportCountLine.line(ready: 1, repeated: 1, already: 0, missing: 1) == "1 ready · 1 repeated · 1 missing a name, or a valid number or email")
+        #expect(ImportCountLine.line(ready: 0, repeated: 0, already: 1, missing: 0) == "0 ready · 1 already invited")
+        #expect(ImportCountLine.line(ready: 3, repeated: 0, already: 0, missing: 0) == "3 ready")
+        #expect(ImportCountLine.saveLabel(ready: 3) == "Save 3 invites" && ImportCountLine.saveLabel(ready: 1) == "Save 1 invite" && ImportCountLine.saveLabel(ready: 0) == "Save invites")
+        #expect(ImportCountLine.savedToast(added: 3) == "Saved 3 invites. Send them when you’re ready.")
+        #expect(ImportCountLine.savedToast(added: 1) == "Saved 1 invite. Send them when you’re ready.")
+        let preview = try VamoJSON.decoder().decode(ImportPreview.self, from: Data(#"{"rows":[{"name":"Kate","email":null,"phone":"1"},{"name":"Kate","email":null,"phone":"1"}],"skipped":["no-number"],"ready":1,"repeated":1,"already":0}"#.utf8))
+        #expect(preview.ready == 1 && preview.rows.count == 2)
+        #expect(ImportCountLine.line(ready: preview.ready, repeated: preview.repeated, already: preview.already, missing: preview.skipped.count) == "1 ready · 1 repeated · 1 missing a name, or a valid number or email")
     }
 
     @Test func lapsedMeansNoUpcomingAndALastSessionOlderThan30Days() {
@@ -112,7 +125,7 @@ struct StudentFamiliesTests {
         #expect(!StudentFamilies.isLapsed(Self.roster[0], now: now), "Noah has a next lesson")
         let never = Self.client("new", "New Kid", junior: true, age: 8, contact: "Ann Fox", handle: nil, rating: nil, next: nil, last: nil)
         #expect(!StudentFamilies.isLapsed(never, now: now), "no last session means not lapsed")
-        #expect(StudentFamilies.scheduleLine(olivia, timeZone: "America/Los_Angeles", now: now) == "Nothing booked · Last: Oct 14")
+        #expect(StudentFamilies.scheduleLine(olivia, timeZone: "America/Los_Angeles", now: now) == "Last lesson: Oct 14")
         #expect(StudentFamilies.shown(Self.roster + [olivia], filter: .lapsed, query: "", now: now).flatMap(\.clients).map(\.playerId) == ["olivia"])
     }
 
@@ -138,7 +151,7 @@ struct StudentFamiliesTests {
 
     @Test(.enabled(if: !((try? String(contentsOf: StudentFamiliesTests.directory.appendingPathComponent("CrewScreen.swift"), encoding: .utf8)) ?? "").isEmpty)) func theStudentsScreenUsesTheGroupsFiltersAndTwoLines() {
         let screen = (try? String(contentsOf: Self.directory.appendingPathComponent("CrewScreen.swift"), encoding: .utf8)) ?? ""
-        for token in ["let groups = StudentFamilies.shown(data.clients, filter: filter, groupId: groupId, query: search, kind: kindFilter)", "chip(\"All\", id: \"students.filter.all\"", "chip(StudentFamilies.kindLabel(kind), id: \"students.filter.\\(kind)\"", "let kinds = StudentFamilies.offeredKinds(data.clients)", ".accessibilityIdentifier(\"students.more\")", "} header: { SageCopy {\n                        if let header = group.header {", ".accessibilityIdentifier(\"students.family\")", "if let line = StudentFamilies.profileLine(client) {", "StudentFamilies.scheduleLine(client, timeZone: timeZone) ?? StudentFact.text(client, timeZone: timeZone)"] {
+        for token in ["let groups = StudentFamilies.shown(data.clients, filter: filter, groupId: groupId, query: search, kind: kindFilter)", "chip(\"All\", id: \"students.filter.all\"", "chip(StudentFamilies.kindLabel(kind), id: \"students.filter.\\(kind)\"", "let kinds = StudentFamilies.offeredKinds(data.clients)", ".accessibilityIdentifier(\"students.more\")", "} header: { SageCopy {\n                        if let header = group.header {", ".accessibilityIdentifier(\"students.family\")", "StudentFamilies.scheduleLine(client, timeZone: timeZone, hitting: hitting) ?? StudentFact.text(client, timeZone: timeZone)"] {
             #expect(screen.contains(token), "\(token)")
         }
         #expect(screen.contains("Text(header).font(.subheadline.weight(.bold))"), "frame 34 family headers read bold, not section-caption gray")

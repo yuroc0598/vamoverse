@@ -70,7 +70,7 @@
       "expect": {
         "pending": {
           "receiveCents": 11500,
-          "payCents": 3500
+          "payCents": 0
         },
         "completed": {
           "receiveCents": 0,
@@ -296,7 +296,7 @@
       }
     },
     {
-      "name": "a completed refund never inflates Received",
+      "name": "a completed refund received counts in Received",
       "pages": [
         {
           "before": null,
@@ -357,7 +357,7 @@
           "payCents": 0
         },
         "completed": {
-          "receiveCents": 0,
+          "receiveCents": 10000,
           "payCents": 10000
         }
       }

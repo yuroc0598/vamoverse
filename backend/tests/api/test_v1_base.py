@@ -93,6 +93,9 @@ def test_the_description_is_complete() -> None:
     for path, security in asked.items():
         if path.startswith("/v1/auth/"):
             continue
+        if path == "/v1/public/people/{code}":
+            assert not security, path
+            continue
         assert isinstance(security, list) and len(security) == 2, path
         assert set(security[0]) == {"app"} and set(security[1]) == {"website"} and security[0]["app"] == security[1]["website"], path
     for operation in operations:

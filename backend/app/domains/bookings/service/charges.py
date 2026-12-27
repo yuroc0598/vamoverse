@@ -14,7 +14,7 @@ from app.domains.payments.service.paid_fix import outside_methods
 from app.domains.payments.service.receipts import cancel_open_payments, change_receipt_method, fix_check, reverse_all_receipts, undo_check
 from app.shared.format import format_money
 from app.shared.names import first_name
-from app.shared.wording import BOOKING_COPY
+from app.shared.wording import BOOKING_COPY, MARK_PAID_COPY
 
 if TYPE_CHECKING:
     from app.domains.bookings.types import Booking, ChangeBookingMethod
@@ -40,6 +40,8 @@ async def unmark_paid_externally(t: Db, provider_id: str, booking_id: str) -> Bo
     booking: Booking = locked["booking"]
     row = await maybe_one(t, repo.UNMARK_SELECT, [booking_id])
     assert row is not None
+    if row["undo"] and row["undo"].get("part") and row["sentAt"]:
+        raise fail.conflict(MARK_PAID_COPY["blocked"], {"reason": "undo_blocked"})
     undo = await undo_check(
         t,
         "booking_id",

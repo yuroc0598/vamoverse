@@ -4,13 +4,10 @@ from typing import TYPE_CHECKING
 
 from app.core.db import Db, maybe_one, tx
 from app.core.ratelimit import enforce_rate_limit
+from app.domains.accounts.service.share import resolve_share_target
 from app.domains.connections.repo import connections as repo
-from app.domains.connections.service.connections import (
-    connection_states,
-    enforce_connection_request_limit,
-    insert_connection_request,
-)
-from app.domains.connections.service.qr_code import open_adult_qr, seal_adult_qr
+from app.domains.connections.service.connections import connection_states, enforce_connection_request_limit
+from app.domains.connections.service.follows import follow_in_tx, lock_pair, pair_state
 from app.domains.students.service.blocks import either_blocked, lock_block_pair
 
 if TYPE_CHECKING:
@@ -19,12 +16,10 @@ if TYPE_CHECKING:
 
 
 async def mine_qr(db: Db, actor: Actor) -> Mine:
-    if not await maybe_one(db, repo.ADULT_SELF_SQL, [actor["userId"]]):
+    row = await maybe_one(db, repo.ADULT_SELF_SQL, [actor["userId"]])
+    if row is None:
         return {"eligible": False}
-    code = seal_adult_qr(actor["userId"])
-    if not code:
-        return {"eligible": False}
-    return {"eligible": True, "code": code, "path": f"/q/{code}"}
+    return {"eligible": True, "code": row["code"], "path": f"/q/{row['code']}"}
 
 
 def _scanner_can_connect(actor: Actor) -> bool:
@@ -48,33 +43,40 @@ async def resolve_qr(db: Db, actor: Actor, code: str) -> Preview:
     await enforce_rate_limit(db, f"qr.resolve:{actor['userId']}", 60, 60)
     if not _scanner_can_connect(actor):
         return {"available": False}
-    target = open_adult_qr(code)
+    target = await resolve_share_target(db, code)
     if target is None or target == actor["userId"]:
         return {"available": False}
     profile = await _available_target(db, actor["userId"], target)
     if profile is None:
         return {"available": False}
     state = await _state_between(db, actor["userId"], target)
-    return {"available": True, "name": profile["name"], "photoUrl": profile["photoUrl"], "state": state if state is not None else "none"}
+    pair = await pair_state(db, actor["userId"], target)
+    return {
+        "available": True,
+        "name": profile["name"],
+        "photoUrl": profile["photoUrl"],
+        "state": state if state is not None else "none",
+        "userId": target,
+        "follow": {"following": pair["following"], "followedBy": pair["followedBy"], "connected": pair["connected"]},
+    }
 
 
 async def connect_by_qr(actor: Actor, code: str) -> Submit:
     if not _scanner_can_connect(actor):
         return {"available": False}
-    target = open_adult_qr(code)
-    if target is None or target == actor["userId"]:
-        return {"available": False}
     async with tx() as t:
+        target = await resolve_share_target(t, code)
+        if target is None or target == actor["userId"]:
+            return {"available": False}
         await lock_block_pair(t, actor["userId"], target)
         await t.query(repo.LOCK_USERS_SQL, [actor["userId"], target])
         if await _available_target(t, actor["userId"], target) is None:
             return {"available": False}
+        await lock_pair(t, actor["userId"], target)
         state = await _state_between(t, actor["userId"], target)
         if state is not None:
-            return {"state": state}
+            return {"state": state, "following": state in ("sent", "connected"), "connected": state == "connected", "userId": target}
         await enforce_connection_request_limit(t, actor["userId"])
-        request_id = await insert_connection_request(t, actor, target, None)
-        if request_id is not None:
-            return {"state": "sent"}
-        current = await _state_between(t, actor["userId"], target)
-        return {"state": current} if current is not None else {"available": False}
+        done = await follow_in_tx(t, actor["userId"], target, "qr", actor["displayName"])
+        connected = done["connected"]
+        return {"state": "connected" if connected else "sent", "following": True, "connected": connected, "userId": target}

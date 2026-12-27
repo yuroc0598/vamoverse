@@ -7,9 +7,8 @@ struct TodoAttendanceScreen: View {
     let item: TodoThread.Item
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
-    @State private var present: Set<String> = []
+    @State private var absent: Set<String> = []
     @State private var saving = false
-    @State private var confirmingNoShow = false
     @State private var busySkill = false
     @State private var draft = ""
     @State private var lastSaved = ""
@@ -176,16 +175,13 @@ struct TodoAttendanceScreen: View {
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { seed(from: data) }
         .onChange(of: data.roster) { _, _ in seed(from: data) }
-        .confirmationDialog(TodoAttendanceCopy.noShowTitle, isPresented: $confirmingNoShow, titleVisibility: .visible) {
-            Button(TodoAttendanceCopy.noShowConfirm, role: .destructive) { Task { await save(data, reload: reload) } }
-        }
     }
 
     private func seed(from data: Data) {
-        present = Set(data.roster.filter { $0.status == "attended" }.map(\.bookingId))
+        absent = Set(data.roster.filter { $0.status == "no_show" }.map(\.bookingId))
         notes = data.notes
         if draft.isEmpty {
-            let texts = data.roster.filter { present.contains($0.bookingId) }.compactMap(\.playerId).compactMap { data.notes[$0] }.filter { !$0.isEmpty }
+            let texts = data.roster.filter { !absent.contains($0.bookingId) }.compactMap(\.playerId).compactMap { data.notes[$0] }.filter { !$0.isEmpty }
             if !texts.isEmpty, Set(texts).count == 1 {
                 draft = texts[0]
                 lastSaved = texts[0]
@@ -194,7 +190,7 @@ struct TodoAttendanceScreen: View {
     }
 
     private func attendanceRow(_ entry: RosterEntry) -> some View {
-        let checked = present.contains(entry.bookingId)
+        let checked = absent.contains(entry.bookingId)
         return Button { toggle(entry) } label: {
             HStack(spacing: 12) {
                 Image(systemName: checked ? "checkmark.square.fill" : "square")
@@ -211,7 +207,12 @@ struct TodoAttendanceScreen: View {
                     .frame(width: 22, height: 22)
                     .accessibilityHidden(true)
                 }
-                Text(entry.playerName).lineLimit(1)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(entry.playerName).lineLimit(1)
+                    if checked, let text = ifAbsentText(entry), !text.isEmpty {
+                        Text(text).font(.system(size: 14, weight: .semibold)).foregroundStyle(Color(hex: 0x1D2124))
+                    }
+                }
                 Spacer(minLength: 0)
             }
             .frame(minHeight: 44).contentShape(Rectangle())
@@ -222,9 +223,18 @@ struct TodoAttendanceScreen: View {
         .accessibilityIdentifier("todo.attendance.\(entry.bookingId)")
     }
 
+    private func ifAbsentText(_ entry: RosterEntry) -> String? {
+        guard let playerId = entry.playerId else { return nil }
+        return item.attendance?.players.first(where: { $0.playerId == playerId })?.ifAbsent?.text
+    }
+
     private func toggle(_ entry: RosterEntry) {
-        if present.contains(entry.bookingId) { present.remove(entry.bookingId) }
-        else { present.insert(entry.bookingId) }
+        if absent.contains(entry.bookingId) { absent.remove(entry.bookingId) }
+        else { absent.insert(entry.bookingId) }
+    }
+
+    private func presentIds(_ roster: [RosterEntry]) -> Set<String> {
+        Set(roster.filter { $0.actions?.attendance ?? false }.map(\.bookingId)).subtracting(absent)
     }
 
     private func parentLine(_ entry: RosterEntry) -> String? {
@@ -239,13 +249,8 @@ struct TodoAttendanceScreen: View {
     }
 
     private func save(_ data: Data, reload: @MainActor () async -> Void) async {
-        let writes = SessionAttendancePlan.writes(roster: data.roster, present: present)
+        let writes = SessionAttendancePlan.writes(roster: data.roster, present: presentIds(data.roster))
         guard !writes.isEmpty else { return }
-        if !confirmingNoShow, writes.contains(where: { $0.outcome == "no_show" }) {
-            confirmingNoShow = true
-            return
-        }
-        confirmingNoShow = false
         saving = true
         defer { saving = false }
         var failed = false
@@ -293,7 +298,7 @@ struct TodoAttendanceScreen: View {
         try? await Task.sleep(for: .milliseconds(LessonDetail.autosaveDelayMilliseconds))
         guard !Task.isCancelled else { return }
         var wrote = false
-        for playerId in LessonNotePlan.recipients(roster: data.roster, present: present, notes: notes, text: text, lastSaved: lastSaved) {
+        for playerId in LessonNotePlan.recipients(roster: data.roster, present: presentIds(data.roster), notes: notes, text: text, lastSaved: lastSaved) {
             if await perform(session, toasts, refresh: false, { () async throws(APIError) in
                 try await session.api.run(.setLessonNote, LessonSaveNoteInput(sessionId: sessionId, playerId: playerId, note: text))
             }) != nil { notes[playerId] = text; wrote = true }
@@ -303,7 +308,7 @@ struct TodoAttendanceScreen: View {
 
     private func saveNotesNow(_ data: Data, text: String) async {
         var wrote = false
-        for playerId in LessonNotePlan.recipients(roster: data.roster, present: present, notes: notes, text: text, lastSaved: lastSaved) {
+        for playerId in LessonNotePlan.recipients(roster: data.roster, present: presentIds(data.roster), notes: notes, text: text, lastSaved: lastSaved) {
             do {
                 _ = try await session.api.run(.setLessonNote, LessonSaveNoteInput(sessionId: sessionId, playerId: playerId, note: text))
                 notes[playerId] = text; wrote = true
@@ -324,6 +329,11 @@ enum TodoAttendanceCopy {
     static let notes = "NOTES"
     static let players = "PLAYERS"
     static let save = "Save attendance"
+    static let missing = "Attendance isn’t recorded yet."
+
+    static func saved(came: Int, total: Int) -> String {
+        "Saved attendance · \(came) of \(total) came"
+    }
     static let notePlaceholder = "Add a note about this lesson"
     static let noteHelper = "Shared with everyone who came and their parents or guardians."
     static let noShowTitle = "Mark the unchecked players as no-shows?"

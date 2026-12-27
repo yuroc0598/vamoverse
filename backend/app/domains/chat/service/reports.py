@@ -7,13 +7,17 @@ from app.core.db import Db, maybe_one, tx
 from app.core.errors import fail
 from app.core.ids import new_id
 from app.domains.app_info.flags import report_v3_enabled
+from app.domains.bookings.service.blocks import end_everything_between
+from app.domains.bookings.service.records import add_effects, no_effects
 from app.domains.chat.repo import reports as repo
 from app.domains.chat.service.threads import group_report_access, load_convo, require_coach_thread, user_block_target
+from app.domains.settlement.service.settlement import run_effects
 from app.domains.students.service.blocks import block_user, lock_block_pair
 from app.shared.wording import MESSAGE_COPY
 
 if TYPE_CHECKING:
     from app.domains.accounts.types import Actor
+    from app.domains.bookings.types import PairClosed
     from app.domains.chat.types import Convo, GroupReport, GroupReportAccess, ReportPersonResult, ThreadReportResult
 
 REPORT_REASONS = ("spam", "harassment", "other")
@@ -55,7 +59,10 @@ async def _report_v3(
             if existing is None:
                 await t.query(repo.LEGACY_V3_REPORT, [report_id, provider_id, thread_id, actor["userId"], reported, reason or None])
             await block_user(t, actor["userId"], reported)
-            return {"reported": True, "alreadyReported": existing is not None, "blocked": True}
+            ended = await end_everything_between(t, actor["userId"], reported)
+            already = existing is not None
+        await _run_block_effects(db, ended)
+        return {"reported": True, "alreadyReported": already, "blocked": True}
     if not reason or reason not in REPORT_REASONS:
         raise fail.bad_request("Pick a reason for the report.", {"reason": "reason_required"})
     if len(ids) > 20:
@@ -65,6 +72,7 @@ async def _report_v3(
         raise fail.bad_request("Evidence must come from this conversation.", {"reason": "evidence_foreign"})
     if not any(row["sender"] == reported for row in rows):
         raise fail.bad_request("Evidence must include a message from the reported person.", {"reason": "evidence_reported_missing"})
+    bodies = {row["id"]: row["body"] for row in rows}
     async with tx() as t:
         await lock_block_pair(t, actor["userId"], reported)
         existing = await maybe_one(t, repo.EXISTING_REPORT, [thread_id, actor["userId"], reported])
@@ -72,9 +80,18 @@ async def _report_v3(
         if existing is None:
             await t.query(repo.V3_REPORT, [report_id, provider_id, thread_id, actor["userId"], reported, reason])
         for message_id in ids:
-            await t.query(repo.ADD_EVIDENCE, [report_id, message_id])
+            await t.query(repo.ADD_EVIDENCE, [report_id, message_id, bodies[message_id]])
         await block_user(t, actor["userId"], reported)
-        return {"reported": True, "alreadyReported": existing is not None, "blocked": True}
+        ended = await end_everything_between(t, actor["userId"], reported)
+        already = existing is not None
+    await _run_block_effects(db, ended)
+    return {"reported": True, "alreadyReported": already, "blocked": True}
+
+
+async def _run_block_effects(db: Db, ended: PairClosed) -> None:
+    effects = add_effects(no_effects(), ended["effects"])
+    effects["checkouts"] = [*(effects.get("checkouts") or []), *ended["pages"]]
+    await run_effects(db, effects)
 
 
 async def group_report_standing(db: Db, actor: Actor, convo: Convo | None) -> Literal["duplicate", "eligible", "ineligible"]:

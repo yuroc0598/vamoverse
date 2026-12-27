@@ -88,7 +88,10 @@ async def search_thread(db: Db, actor: Actor, conversation_id: str, q: str, afte
     presented = await present_messages(db, actor, convo, page)
     await require_read_entitlement(db, actor, conversation_id)
     items: list[ThreadSearchHit] = []
+    folded = needle.lower()
     for message in presented:
+        if folded not in message["body"].lower():
+            continue
         snippet = snippet_window(message["body"], needle)
         spans = spans_in_snippet(message.get("mentionSpans"), snippet)
         sender: SearchSender = {

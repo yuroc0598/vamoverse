@@ -6,7 +6,7 @@ from pydantic import BeforeValidator, ValidationError
 
 from app.commands.registry import Context, NoInput, command
 from app.core.db import tx
-from app.core.schemas import Input, Num, Opt, StrictInput, Text, Yes, maximum, minimum, pattern, refuse, whole
+from app.core.schemas import Input, Num, Opt, StrictInput, Text, maximum, minimum, pattern, refuse, whole
 from app.core.unset import UNSET
 from app.domains.payments import order_commands
 from app.domains.payments.service.account import (
@@ -18,7 +18,7 @@ from app.domains.payments.service.account import (
     start_payout_onboarding,
     start_pro_subscription,
 )
-from app.domains.payments.service.claim_checks import answer_claim_check
+from app.domains.payments.service.claim_checks import answer_claim
 from app.domains.payments.service.ledger import money_ledger, open_row_conversation
 from app.domains.payments.service.month import money_month, money_month_csv
 from app.domains.payments.service.order_reminder import remind_to_pay
@@ -73,8 +73,12 @@ class RemindRegistrationInput(StrictInput):
 
 
 class ClaimAnswerInput(Input):
-    check_id: str
-    got: Yes
+    check_id: str | None = None
+    order_id: str | None = None
+    booking_id: str | None = None
+    registration_id: str | None = None
+    got: bool
+    shown: list[str] | None = None
 
 
 def _pick_remind(value: Any) -> Any:
@@ -216,11 +220,11 @@ async def money_remind(ctx: Context, data: RemindAny) -> Any:
     "money.claimAnswer",
     access="provider",
     mutates=True,
-    summary="Confirm that a payment a family said they sent (Venmo/Zelle) arrived, for a cancelled lesson or sign-up (got is always true). It records the payment and sets up any money to send back; there is no negative answer.",
+    summary="Confirm that a payment a family said they sent (Venmo/Zelle) arrived, for a cancelled lesson or sign-up. It records the payment and sets up any money to send back; got false records that it never arrived and nothing goes back.",
 )
 async def money_claim_answer(ctx: Context, data: ClaimAnswerInput) -> Any:
     async with tx() as t:
-        return await answer_claim_check(t, ctx.provider_id, data.check_id)
+        return await answer_claim(t, ctx.provider_id, data.check_id, data.order_id, data.booking_id, data.registration_id, data.got, data.shown)
 
 
 @command(

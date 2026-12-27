@@ -50,5 +50,21 @@ export function threadDateTimeRange(startsAt: Date | string | null | undefined, 
   const s = parts(start)
   const e = parts(end)
   const startText = s.minute === '00' ? s.hour : `${s.hour}:${s.minute}`
-  return `${startText}–${e.hour}:${e.minute} ${e.dayPeriod}`
+  const endText = e.minute === '00' ? e.hour : `${e.hour}:${e.minute}`
+  return `${startText}–${endText} ${e.dayPeriod}`
+}
+
+export function stripDateCount(subtitle: string | null): string | null {
+  if (!subtitle) return null
+  const bare = subtitle.replace(/\s*·\s*\d+ (players?|kids?|families|family)/g, '').trim()
+  return bare || null
+}
+
+export function threadDateTimeStart(startsAt: Date | string | null | undefined, timezone: string | null | undefined): string | null {
+  if (!startsAt || !timezone) return null
+  const start = new Date(startsAt)
+  if (Number.isNaN(start.getTime())) return null
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: timezone, hour: 'numeric', minute: '2-digit', hour12: true }).formatToParts(start).map((x) => [x.type, String(x.value)]))
+  const text = parts.minute === '00' ? parts.hour : `${parts.hour}:${parts.minute}`
+  return `${text} ${parts.dayPeriod}`
 }

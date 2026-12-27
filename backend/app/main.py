@@ -1,5 +1,6 @@
+import asyncio
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from typing import Any
 
 from fastapi import FastAPI, Request, Response
@@ -11,7 +12,8 @@ from app.api.load import load_routers
 from app.api.methods import MethodsRoute
 from app.commands.load import load_commands
 from app.core import background, db, settings
-from app.migrate import NEWEST, is_ready
+from app.domains.calendar_sync.service import sync as calendar_sync
+from app.migrate import first_missing
 
 
 @asynccontextmanager
@@ -21,7 +23,11 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         raise RuntimeError(f"Missing settings: {', '.join(missing)}")
     load_commands()
     async with db.opened(settings.pool_size()):
+        ticking = asyncio.create_task(calendar_sync.tick_forever())
         yield
+        ticking.cancel()
+        with suppress(asyncio.CancelledError):
+            await ticking
         await background.settle()
 
 
@@ -52,7 +58,8 @@ async def health() -> dict[str, bool]:
 
 @app.get("/api/ready", include_in_schema=False)
 async def ready(request: Request, response: Response) -> dict[str, Any]:
-    if not await is_ready():
+    missing = await first_missing()
+    if missing:
         response.status_code = 503
-        return {"ready": False, "missing": NEWEST}
+        return {"ready": False, "missing": missing}
     return {"ready": True, "throughWebsite": visitor_of_website(request) is not None}

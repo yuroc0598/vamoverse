@@ -6,31 +6,37 @@ from typing import TYPE_CHECKING
 from app.core import clock
 from app.core.db import Db, maybe_one
 from app.core.errors import AppError, fail
+from app.core.numbers import round_half_up
 from app.domains.accounts.service import players as players_svc
 from app.domains.availability.service import derive as derive_svc
 from app.domains.availability.service import open as open_svc
 from app.domains.availability.service import slot_token as slot_svc
 from app.domains.bookings.repo import book_time as repo
 from app.domains.bookings.service import checkout as checkout_svc
-from app.domains.bookings.service import links, records
+from app.domains.bookings.service import links, move_views, records
 from app.domains.bookings.service import placing as placing_svc
 from app.domains.bookings.service import prepaid as prepaid_svc
 from app.domains.bookings.service.access import require_level
+from app.domains.bookings.service.quote_terms import shown_slot_terms, slot_terms_version
 from app.domains.bookings.types import SeatAsk
 from app.domains.coaches.service import courts as courts_svc
 from app.domains.coaches.service import setup as setup_svc
 from app.domains.payments.service import payhow as payhow_svc
+from app.domains.payments.service.quote_lines import booking_rule_lines
 from app.domains.schedule.service import offerings as offerings_svc
+from app.domains.schedule.service import sessions as sessions_svc
 from app.domains.schedule.service import virtual as virtual_svc
 from app.domains.students.service import blocks as blocks_svc
 from app.shared import time
+from app.shared.names import first_name
+from app.shared.time import today_in
 from app.shared.wording import ERROR_REASONS
 
 if TYPE_CHECKING:
     from app.domains.accounts.types import Actor, Player
     from app.domains.availability.types import DayRange
     from app.domains.bookings.schemas import OpenTimeBooking
-    from app.domains.bookings.types import Booking, FamilyBooked, OfferingSpec, PlaceResult, SlotClaims
+    from app.domains.bookings.types import BookedSession, Booking, FamilyBooked, OfferingSpec, PendingMoveAsk, PlaceResult, SlotClaims
     from app.domains.coaches.types import Court
     from app.domains.schedule.types import Offering
     from app.shared.types import PayMethod
@@ -81,12 +87,22 @@ async def _next_open(db: Db, actor: Actor, claims: SlotClaims, now: datetime) ->
         return None
 
 
-def _output(booking: Booking, checkout_url: str | None, message: str) -> FamilyBooked:
+async def _booked_sessions(db: Db, bookings: list[Booking]) -> list[BookedSession]:
+    out: list[BookedSession] = []
+    for booking in bookings:
+        out.append(records.booked_session_row(await sessions_svc.require_session(db, booking["sessionId"])))
+    return out
+
+
+def _output(booking: Booking, checkout_url: str | None, message: str, pending: PendingMoveAsk | None, sessions: list[BookedSession]) -> FamilyBooked:
     status = booking.get("status")
     return {
+        "reported": None,
+        "pendingMoveAsk": pending,
         "order": None,
         "booking": booking,
         "bookings": [booking],
+        "sessions": sessions,
         "checkoutBookingIds": [booking["id"]] if checkout_url else [],
         "waitlisted": [booking] if status == "waitlisted" else [],
         "requested": [booking] if status == "requested" else [],
@@ -103,6 +119,7 @@ def _offering_spec(claims: SlotClaims, methods: list[str], court_id: str, player
         "capacity": 1,
         "priceCents": claims["$"],
         "methods": methods if claims["$"] > 0 else [],
+        "cardTiming": "day_before" if claims["$"] > 0 and "card" in methods else None,
         "acceptsCredits": claims["$"] > 0,
         "audience": "juniors" if player.get("guardianUserId") else "adults",
         "visibility": "invite",
@@ -153,13 +170,41 @@ async def _check_slot(t: Db, claims: SlotClaims, player: Player, court_id: str, 
         raise _ReplayError(again["id"])
     await virtual_svc.release_empty_virtual(t, claims["p"])
     live = await open_svc.provider_terms(t, claims["p"])
-    role = open_svc.terms_for(live, claims["r"])
+    role = open_svc.terms_for(live, claims["r"], junior=players_svc.junior_for_price(player, today_in(live["timezone"], now)))
     if not role.get("offered") or role.get("minutes") != claims["m"] or role.get("priceCents") != claims["$"]:
         raise _UnavailableError()
     if clock.ms(start) <= clock.ms(now) or part_time[3:5] != "00":
         raise _UnavailableError()
     if not await _slot_covered(t, claims, part_date, court_id, start, _parse_instant(claims["e"]), now):
         raise _UnavailableError()
+
+
+async def _refuse_changed_terms(t: Db, claims: SlotClaims, terms_version: str | None) -> None:
+    if terms_version is None:
+        return
+    live = await open_svc.provider_terms(t, claims["p"])
+    paid = await payhow_svc.get_paid(t, claims["p"])
+    timing = "day_before" if "card" in [m["method"] for m in paid.get("methods", []) if m.get("on")] else None
+    now_version = slot_terms_version(live["cancelWindowHours"], live["lateCancelFeePct"], claims["$"], claims["m"], timing)
+    if terms_version == now_version:
+        return
+    price = claims["$"]
+    now_terms = {
+        "windowHours": live["cancelWindowHours"],
+        "feePct": live["lateCancelFeePct"],
+        "feeCents": round_half_up(price * live["lateCancelFeePct"] / 100),
+    }
+    coach = first_name(await blocks_svc.provider_display_name(t, claims["p"]))
+    shown = shown_slot_terms(terms_version)
+    if shown is None:
+        lines = ["The cancellation terms changed. Check them again.", "Nothing was booked or charged."]
+        raise fail.conflict(lines[0], {"reason": "terms_changed", "was": None, "now": now_terms, "lines": lines, "termsVersion": now_version})
+    was = {"windowHours": shown["windowHours"], "feePct": shown["feePct"], "feeCents": round_half_up(price * shown["feePct"] / 100)}
+    old = {"windowHours": shown["windowHours"], "feePct": shown["feePct"], "price": price}
+    new = {"windowHours": live["cancelWindowHours"], "feePct": live["lateCancelFeePct"], "price": price}
+    changed = booking_rule_lines(old, new, coach) or ["The cancellation terms changed. Check them again."]
+    lines = [*changed, "Nothing was booked or charged."]
+    raise fail.conflict(lines[0], {"reason": "terms_changed", "was": was, "now": now_terms, "lines": lines, "termsVersion": now_version})
 
 
 async def book_open_time(db: Db, actor: Actor, wish: OpenTimeBooking) -> FamilyBooked:
@@ -178,6 +223,9 @@ async def book_open_time(db: Db, actor: Actor, wish: OpenTimeBooking) -> FamilyB
     terms = await open_svc.provider_terms(db, claims["p"])
     if await blocks_svc.either_blocked(db, actor.get("userId", ""), terms["userId"]):
         raise fail.forbidden()
+    if player.get("guardianUserId") and terms["safety"] != "verified":
+        coach = first_name(await blocks_svc.provider_display_name(db, claims["p"]))
+        raise fail.forbidden(f"{coach} can’t teach players under 18 yet.", {"reason": "safety_required"})
     await setup_svc.require_can_take_bookings(db, claims["p"], claims["$"])
     paid = await payhow_svc.get_paid(db, claims["p"])
     methods = [m["method"] for m in paid.get("methods", []) if m.get("on")]
@@ -205,19 +253,30 @@ async def book_open_time(db: Db, actor: Actor, wish: OpenTimeBooking) -> FamilyB
         nonlocal locked
         locked = True
         await _check_slot(t, claims, player, court_id, start, part_date, part_time, now)
+        await _refuse_changed_terms(t, claims, wish.terms_version)
 
     try:
         made = await offerings_svc.create_offering(db, claims["p"], spec, make, check)
         placed = made["extra"]
         checkout_url = await checkout_svc.booking_checkout_url(db, placed["booking"]["id"]) if placed["paymentId"] else None
-        return _output(placed["booking"], checkout_url, placed["message"])
+        asked = await move_views.open_change_for_booking(db, placed["booking"].get("sessionId", ""))
+        return _output(
+            placed["booking"],
+            checkout_url,
+            placed["message"],
+            {"changeId": asked["id"]} if asked else None,
+            await _booked_sessions(db, [placed["booking"]]),
+        )
     except _ReplayError as error:
         booking = await records.require_booking(db, error.booking_id)
         pending = await maybe_one(db, repo.PENDING_CHECKOUT, [booking["id"]])
+        asked = await move_views.open_change_for_booking(db, booking.get("sessionId", ""))
         return _output(
             booking,
             await checkout_svc.booking_checkout_url(db, booking["id"]) if pending else None,
             "Already booked.",
+            {"changeId": asked["id"]} if asked else None,
+            await _booked_sessions(db, [booking]),
         )
     except _UnavailableError:
         raise _unavailable(await _next_open(db, actor, claims, now)) from None

@@ -13,6 +13,7 @@ struct PrivacyFindBySection: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @State private var row: PrivacyFindBy? = nil
+    @State private var attempted = false
 #if VAMO_DIAG
     @State private var diag = "mounted:1 caps:nil get:skipped"
 #endif
@@ -32,37 +33,23 @@ struct PrivacyFindBySection: View {
     var body: some View {
         Group {
             if let row {
-            Section {
-                findRow(title: "Name", sub: account?.displayName,
-                        on: row.findByName == .everyone, id: "me.privacy.name", axLabel: "Who can find you by name", save: { on in
-                    await set(\.findByName, to: on)
-                })
-                findRow(title: "Phone number", sub: account?.phone ?? account?.phoneText,
-                        on: row.findByPhone == .everyone, id: "me.privacy.phone", axLabel: "Who can find you by phone number", save: { on in
-                    await set(\.findByPhone, to: on)
-                })
-                if let handle = account?.username, !handle.isEmpty {
-                    findRow(title: "Username", sub: "@\(handle)",
-                            on: row.findByUsername == .everyone, id: "me.privacy.username", axLabel: "Who can find you by username", save: { on in
-                        await set(\.findByUsername, to: on)
-                    })
-                }
-                if account?.email != nil {
-                    findRow(title: "Verified email", sub: account?.email,
-                            on: row.findByEmail == .everyone, id: "me.privacy.email", axLabel: "Who can find you by verified email", save: { on in
-                        await set(\.findByEmail, to: on)
-                    })
-                }
-            } header: {
-                SageHeader("How people can find you")
-            } footer: {
-                Text("When a switch is off, searching for that detail won’t find you. People you already chat with or book with can still reach you.")
-                    .font(.footnote).foregroundStyle(SagePaint.secondaryText)
-                if row.hasJunior == true {
-                    Text("Kids are never searchable. This always applies to \(firstNames(row.juniorNames ?? [])).")
+            VStack(alignment: .leading, spacing: 8) {
+                AccountSectionTitle(text: "How people can find you")
+                WhiteCard(rows: findRows(row), dividerLeading: 16)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("When a switch is off, searching for that detail won’t find you. People you already chat with or book with can still reach you.")
                         .font(.footnote).foregroundStyle(SagePaint.secondaryText)
+                    if row.hasJunior == true {
+                        Text("Kids are never searchable. This always applies to \(firstNames(row.juniorNames ?? [])).")
+                            .font(.footnote).foregroundStyle(SagePaint.secondaryText)
+                    }
                 }
+                .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
             }
+            } else if !attempted {
+                ProgressView()
+                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .accessibilityIdentifier("me.privacy.loading")
             }
 #if VAMO_DIAG
             Text(diag).font(.system(size: 8)).foregroundStyle(SagePaint.secondaryText)
@@ -72,10 +59,36 @@ struct PrivacyFindBySection: View {
         .task { await load() }
     }
 
+    private func findRows(_ row: PrivacyFindBy) -> [AnyView] {
+        var rows = [
+            AnyView(findRow(title: "Phone number", sub: account?.phone ?? account?.phoneText,
+                    on: row.findByPhone == .everyone, id: "me.privacy.phone", axLabel: "Who can find you by phone number", save: { on in
+                        await set(\.findByPhone, to: on)
+                    })),
+            AnyView(findRow(title: "Name", sub: account?.displayName,
+                    on: row.findByName == .everyone, id: "me.privacy.name", axLabel: "Who can find you by name", save: { on in
+                        await set(\.findByName, to: on)
+                    })),
+        ]
+        if let handle = account?.username, !handle.isEmpty {
+            rows.append(AnyView(findRow(title: "Username", sub: "@\(handle)",
+                    on: row.findByUsername == .everyone, id: "me.privacy.username", axLabel: "Who can find you by username", save: { on in
+                        await set(\.findByUsername, to: on)
+                    })))
+        }
+        if account?.email != nil {
+            rows.append(AnyView(findRow(title: "Email", sub: account?.email,
+                    on: row.findByEmail == .everyone, id: "me.privacy.email", axLabel: "Who can find you by email", save: { on in
+                        await set(\.findByEmail, to: on)
+                    })))
+        }
+        return rows
+    }
+
     private func findRow(title: String, sub: String?, on: Bool, id: String, axLabel: String? = nil, save: @escaping (Bool) async -> Void) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.subheadline)
+                Text(title).font(.body)
                 if let sub, !sub.isEmpty {
                     Text(sub).font(.footnote).foregroundStyle(SagePaint.secondaryText)
                 }
@@ -83,6 +96,7 @@ struct PrivacyFindBySection: View {
             Spacer(minLength: 8)
             SwitchButton(on: on, action: { Task { await save(!on) } }, label: axLabel ?? title)
         }
+        .frame(minHeight: 56, alignment: .leading)
         .accessibilityIdentifier(id)
     }
 
@@ -104,10 +118,17 @@ struct PrivacyFindBySection: View {
     }
 
     private func load() async {
+        defer { attempted = true }
 #if VAMO_DIAG
         diag = "mounted:1 caps:nil get:skipped role:\(overall)"
 #endif
-        let caps: AppCapabilities = (try? await session.api.run(.getCapabilities, NoInput())) ?? .off
+        let caps: AppCapabilities
+        do {
+            caps = try await session.api.run(.getCapabilities, NoInput())
+        } catch {
+            if error.isUnauthorized { session.handle(error) }
+            return
+        }
 #if VAMO_DIAG
         diag = "mounted:1 caps:\(caps.privacy) get:skipped role:\(overall)"
 #endif
@@ -122,6 +143,7 @@ struct PrivacyFindBySection: View {
 #if VAMO_DIAG
             diag = "mounted:1 caps:true get:err:\(e.code) role:\(overall)"
 #endif
+            if e.isUnauthorized { session.handle(e); return }
             row = nil
         }
     }

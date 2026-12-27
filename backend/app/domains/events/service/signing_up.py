@@ -1,29 +1,33 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from app.core import clock, text
 from app.core.db import Db, maybe_one
 from app.core.errors import AppError, fail
-from app.core.fields import MAX_SAFE
 from app.core.ids import new_id
 from app.domains.accounts.service.first_join import record_registration_first_join
 from app.domains.accounts.service.guardians import assert_junior_bookable
 from app.domains.accounts.service.players import require_managed_player
 from app.domains.events.repo import signing_up as repo
+from app.domains.events.service.capacity import room_for_reg
 from app.domains.events.service.eligibility import INELIGIBLE_MESSAGES
-from app.domains.events.service.events import event_span, refuse_unfinished_pricing, require_event_row
-from app.domains.events.service.pairing import entry_for_code, new_partner_code, pair_registrations
+from app.domains.events.service.events import event_span, require_event_row
+from app.domains.events.service.pairing import entry_for_code, new_partner_code, pair_registrations, pair_waiting_partner
+from app.domains.events.service.quote import check_order_signup_versions, check_signup_version
 from app.domains.events.service.registration_records import (
     HOLD_MS,
     add_event_student,
     announce_confirmed,
+    get_registration,
     notify_hosts,
     require_registration,
     tell_signed_up,
 )
-from app.domains.events.service.views import current_waiver, eligibility_for, limits_for, list_days, list_options, signup_state
+from app.domains.events.service.signups import claim as claim_svc
+from app.domains.events.service.spot_terms import card_only
+from app.domains.events.service.views import closed_message, current_waiver, eligibility_for, limits_for, list_days, list_options, signup_state
 from app.domains.events.signup_schemas import PartnerInviteCode, PartnerLooking
 from app.domains.payments.service.core import create_checkout_payment
 from app.domains.payments.service.orders import create_order, fee_shares, find_order
@@ -80,29 +84,35 @@ async def register(t: Db, actor: Actor, event_id: str, signup: NewRegistration, 
     option_id = signup.option_id or ""
     player_id = signup.player_id or ""
     event = await require_event_row(t, event_id, for_update=True)
-    refuse_unfinished_pricing(event)
     span = await event_span(t, event["id"])
     state = signup_state(event, span["firstStartsAt"] if span else None)
     if not state["open"]:
         reason = state["reason"]
         assert reason is not None
-        raise fail.forbidden(INELIGIBLE_MESSAGES[reason], {"reason": reason})
+        if reason not in ("deadline_passed", "started") or not await claim_svc.live_invite(t, actor, event, option_id, player_id, reason):
+            booked = " Nothing was booked or charged." if reason == "cancelled" else ""
+            raise fail.forbidden(f"{closed_message(event, reason)}{booked}", {"reason": reason})
     options = await list_options(t, event)
     option = next((o for o in options if o["id"] == option_id), None)
     if option is None:
         raise fail.not_found("Option")
     player = await require_managed_player(t, actor, player_id)
     existing = await maybe_one(t, repo.EXISTING_REG, [option["id"], player["id"]])
+    offer_live = claim_svc.offer_live(event, existing)
     claim_id = (
         existing["id"]
-        if existing and existing["status"] == "invited" and (existing["bookedBy"] == actor["userId"] or player["userId"] == actor["userId"])
+        if existing and existing["status"] == "invited" and (existing["bookedBy"] == actor["userId"] or player["userId"] == actor["userId"]) and offer_live
         else None
     )
     if existing and existing["status"] == "invited" and not claim_id:
+        if (existing["bookedBy"] == actor["userId"] or player["userId"] == actor["userId"]) and not offer_live:
+            raise fail.forbidden("This invite is no longer open.", {"reason": "invite_closed"})
         raise fail.forbidden("This invite was sent to another family member.", {"reason": "invite_not_yours"})
     if existing and not claim_id:
         pending = await maybe_one(t, repo.PENDING_PAYMENT, [existing["id"]])
         return {"registrationId": existing["id"], "paymentId": pending["id"] if pending else None, "message": "Already signed up.", "status": "existing"}
+    if order is None and signup.version is not None:
+        await check_signup_version(t, actor, event, options, [option_id], [player_id], signup.version)
     checked = await _check_signup(t, signup, event, span, option, player, claim_id)
     stored = StoredSignup(actor, signup, event, option, player, checked, order)
     reg_id = await _write_signup(t, stored, ip)
@@ -147,14 +157,8 @@ async def _check_signup(
         )
     filled_up = False
     if claim_id:
-        taken_row = await maybe_one(t, repo.TAKEN_EX_SELF, [option["id"], claim_id])
-        taken = taken_row["n"] if taken_row else 0
-        option_room = option["capacity"] - taken if option["capacity"] is not None else MAX_SAFE
-        days = await list_days(t, event["id"])
-        event_cap = event["capacity"] if event["capacity"] is not None else MAX_SAFE
-        covered = [d for d in days if d["id"] in option["dayIds"] and d["status"] == "scheduled"]
-        day_room = min([event_cap - d["seatsTaken"] + 1 for d in covered]) if covered else 0
-        filled_up = min(option_room, day_room) <= 0
+        claimed = await get_registration(t, claim_id)
+        filled_up = claimed is None or not await room_for_reg(t, claimed)
     waitlist = eligibility["waitlist"] or filled_up
     division = option.get("division")
     doubles = division["format"] == "doubles" if division else False
@@ -170,7 +174,11 @@ async def _check_signup(
         if waiver_input.waiver_id != waiver["id"]:
             raise fail.conflict("The waiver was updated while you were signing up. Please read the new version.", {"reason": "waiver_outdated"})
     price = option["currentPriceCents"]
-    choice = choose_pay_method(signup.method, price_cents=price, methods=event["methods"], takes_cards=event["takesCards"])
+    choice: PayChoice = (
+        {"payMethod": None, "cardTiming": None}
+        if waitlist and not card_only(event, price)
+        else choose_pay_method("card" if waitlist else signup.method, price_cents=price, methods=event["methods"], takes_cards=event["takesCards"])
+    )
     status: Literal["held", "confirmed", "waitlisted"] = "waitlisted" if waitlist else ("held" if choice["payMethod"] == "card" else "confirmed")
     payment_status: Literal["due", "none"] = "due" if choice["payMethod"] else "none"
     return CheckedSignup(
@@ -197,27 +205,13 @@ async def _write_signup(t: Db, stored: StoredSignup, ip: str | None) -> str:
     partner_of = checked.partner_of
     looking = isinstance(checked.partner, PartnerLooking)
     reg_id = claim_id or new_id("reg")
+    days = await list_days(t, event["id"])
+    covered = set(option["dayIds"])
+    frozen_days = list(option["dayIds"] or []) or [d["id"] for d in days if d["status"] == "scheduled"] or None
+    first_day_id = next((d["id"] for d in days if d["id"] in covered and d["status"] == "scheduled"), None)
+    per_day = event["pricePerDayCents"] if event["pricingMode"] == "per_day" else None
     if claim_id:
-        claimed = await t.query(
-            repo.CLAIM_UPDATE,
-            [
-                claim_id,
-                status,
-                choice["payMethod"],
-                price,
-                payment_status,
-                clock.from_ms(clock.ms(clock.business_now()) + HOLD_MS) if status == "held" else None,
-                clock.business_now() if waitlist else None,
-                signup.photo_consent,
-                waiver["id"] if waiver else None,
-                waiver_input.signature_name if waiver and waiver_input else None,
-                actor["userId"] if waiver else None,
-                clock.business_now() if waiver else None,
-                ip if waiver else None,
-            ],
-        )
-        if not claimed:
-            raise fail.conflict("This invite is no longer open.", {"reason": "invite_closed"})
+        await claim_svc.claim_invite(t, stored, ip, first_day_id, per_day, frozen_days)
     else:
         await t.query(
             repo.REGISTER_INSERT,
@@ -247,6 +241,11 @@ async def _write_signup(t: Db, stored: StoredSignup, ip: str | None) -> str:
                 order.id if order else None,
                 order.fee_share_cents if order else None,
                 order.position if order else None,
+                event["refundFullDaysBefore"],
+                event["lateRefundPct"],
+                first_day_id,
+                per_day,
+                frozen_days,
             ],
         )
     if status == "confirmed":
@@ -255,6 +254,8 @@ async def _write_signup(t: Db, stored: StoredSignup, ip: str | None) -> str:
         await record_registration_first_join(t, reg_id, None)
     if partner_of and status != "waitlisted":
         await pair_registrations(t, partner_of, reg_id, "link")
+    elif claim_id and status == "confirmed":
+        await pair_waiting_partner(t, reg_id)
     return reg_id
 
 
@@ -307,19 +308,44 @@ def _signup_message(player: Player, checked: CheckedSignup, paired: bool) -> str
     return f"{player['displayName']} is signed up.{' Partner confirmed.' if paired else ''}"
 
 
+async def _placing_day_shares(
+    t: Db, event: EventRow, event_id: str, options: list[EventOptionView], entries: list[Any], prices: list[int], shares: list[int]
+) -> list[int]:
+    from app.domains.events.service import spot_fees as spot_fees_svc
+
+    per_day = event["pricePerDayCents"] if event["pricingMode"] == "per_day" else None
+    by_option = {o["id"]: o for o in options}
+    rows = [
+        {"id": str(i), "eventId": event_id, "price": price, "perDay": per_day, "dayIds": (by_option.get(entry.option_id) or {}).get("dayIds") or None}
+        for i, (entry, price) in enumerate(zip(entries, prices, strict=True))
+    ]
+    splits = await spot_fees_svc.split_day_fees(t, rows)
+    if not splits:
+        return shares
+    sums: dict[str, int] = {}
+    for key, _, share in splits:
+        sums[key] = sums.get(key, 0) + share
+    return [sums.get(str(i), share) for i, share in enumerate(shares)]
+
+
 async def register_order(t: Db, actor: Actor, event_id: str, signup: NewRegistration, request_id: str, ip: str | None) -> PlacedSignupOrder:
     entries = signup.entries or []
     event = await require_event_row(t, event_id, for_update=True)
-    refuse_unfinished_pricing(event)
     existing = await find_order(t, actor["userId"], request_id)
     if existing:
         regs = await t.query(repo.ORDER_EXISTING_REGS, [existing["id"]])
         pending = await t.query(repo.ORDER_PENDING, [existing["id"]])
         return {"orderId": existing["id"], "registrationIds": [r["id"] for r in regs], "paymentIds": [p["id"] for p in pending]}
     options = await list_options(t, event)
+    for entry in entries:
+        await require_managed_player(t, actor, entry.player_id)
+    if signup.version is not None or any(e.version is not None for e in entries):
+        await check_order_signup_versions(t, actor, event, options, entries, signup.version)
     prices = [next((o["currentPriceCents"] for o in options if o["id"] == entry.option_id), 0) for entry in entries]
     card = signup.method == "card" and any(p > 0 for p in prices)
     shares = fee_shares(prices) if card else [0 for _ in prices]
+    if card:
+        shares = await _placing_day_shares(t, event, event_id, options, entries, prices, shares)
     order_id = await create_order(
         t,
         {
@@ -340,7 +366,7 @@ async def register_order(t: Db, actor: Actor, event_id: str, signup: NewRegistra
                 t,
                 actor,
                 event_id,
-                signup.model_copy(update={"entries": None, "option_id": entry.option_id, "player_id": entry.player_id, "partner": None}),
+                signup.model_copy(update={"entries": None, "option_id": entry.option_id, "player_id": entry.player_id, "partner": None, "version": None}),
                 ip,
                 order=SignupOrder(id=order_id, fee_share_cents=shares[i], position=i),
             )

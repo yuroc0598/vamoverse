@@ -81,7 +81,7 @@ class AddJuniorInput(Input):
     name: Opt[PersonName] = None
     interests: Annotated[list[JuniorInterests], Items(maximum(6)), Always()] = Field(default_factory=list)
     birth_date: Opt[IsoDate] = None
-    birth_year: Opt[Annotated[int, Num(whole, minimum(date.today().year - 18))]] = None
+    birth_year: Opt[Annotated[int, Num(whole, minimum(date.today().year - 17), maximum(date.today().year - 1))]] = None
     gender: Literal["male", "female", "nonbinary"] | None = None
     guardian_consent: Annotated[Yes, OnError("Confirm you’re their parent or legal guardian.")]
 
@@ -100,7 +100,7 @@ class OnboardingKid(Input):
     name: Opt[PersonName] = None
     interests: Annotated[list[JuniorInterests], Items(maximum(6)), Always()] = Field(default_factory=list)
     birth_date: Opt[IsoDate] = None
-    birth_year: Opt[Annotated[int, Num(whole, minimum(date.today().year - 18))]] = None
+    birth_year: Opt[Annotated[int, Num(whole, minimum(date.today().year - 17), maximum(date.today().year - 1))]] = None
     gender: Literal["male", "female", "nonbinary"] | None = None
     level: Opt[LevelInput] = None
     guardian_consent: bool

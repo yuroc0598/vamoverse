@@ -2,14 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { AGE_RANGE_MAX, AGE_RANGE_MIN, ageRangeLabel, audienceForAgeRange } from '@/lib/age-range'
 
 describe('age range', () => {
-  it('spans 5 to 18+', () => {
-    expect(AGE_RANGE_MIN).toBe(5)
+  it('spans 1 to 18+', () => {
+    expect(AGE_RANGE_MIN).toBe(1)
     expect(AGE_RANGE_MAX).toBe(18)
   })
 
   it('labels the range like the mock', () => {
     expect(ageRangeLabel(null, null)).toBe('All ages')
-    expect(ageRangeLabel(5, 18)).toBe('All ages')
+    expect(ageRangeLabel(1, 18)).toBe('All ages')
+    expect(ageRangeLabel(5, 18)).toBe('5–18+')
     expect(ageRangeLabel(18, 18)).toBe('18+')
     expect(ageRangeLabel(9, 9)).toBe('9')
     expect(ageRangeLabel(6, 18)).toBe('6–18+')

@@ -64,8 +64,9 @@ extension Call where Input == PinThreadInput, Output == Ignored { public static 
 extension Call where Input == PinThreadInput, Output == Ignored { public static var unpinThread: Self { .init(.unpinThread) } }
 
 public enum ThreadPinTopCopy {
-    public static let pin = "Pin to top"
+    public static let pin = "Pin chat to top"
     public static let unpin = "Unpin"
+    public static let chatTop = "Pin chat to top"
     public static let notReady = "Chat is still loading — try again in a moment."
 
     public static func label(pinned: Bool) -> String { pinned ? unpin : pin }

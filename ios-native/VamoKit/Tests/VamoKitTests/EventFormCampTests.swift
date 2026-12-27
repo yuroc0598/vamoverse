@@ -41,4 +41,41 @@ struct EventFormCampTests {
         let spots = try json(EventInput.Option(label: "Whole camp", priceCents: 8500, capacity: .spots(12)))
         #expect(spots["capacity"] as? Int == 12)
     }
+
+    @Test func bringGoesOutAndClearsOnEdit() throws {
+        let create = EventInput(title: "Winter Camp", description: nil, audience: "juniors", courtId: nil, locationName: nil,
+                                locationNote: nil, bring: "Racquet, water, snack", schedule: nil, methods: [], capacity: 20,
+                                ageMin: nil, ageMax: nil, level: nil, signupDeadline: nil,
+                                refund: .init(fullRefundDaysBefore: 7, lateRefundPct: 50), listed: true, options: [], waiverBody: nil)
+        #expect(try json(create)["bring"] as? String == "Racquet, water, snack")
+        let edit = EventInput(eventId: "evt_1", title: "Winter Camp", description: nil, audience: "juniors", courtId: nil, locationName: nil,
+                              locationNote: nil, bring: nil, schedule: nil, methods: [], capacity: 20,
+                              ageMin: nil, ageMax: nil, level: nil, signupDeadline: nil,
+                              refund: .init(fullRefundDaysBefore: 7, lateRefundPct: 50), listed: true, options: [], waiverBody: nil)
+        #expect(try json(edit)["bring"] is NSNull)
+    }
+
+    @Test func aSavedCampAlwaysSendsTheWholeGroupPrice() {
+        #expect(EventInput.Option.savedCampPrice(typedCents: 25500, priceFull: true, groupDays: 3) == 25500)
+        #expect(EventInput.Option.savedCampPrice(typedCents: 8500, priceFull: false, groupDays: 3) == 25500)
+        #expect(EventInput.Option.savedCampPrice(typedCents: 9000, priceFull: false, groupDays: 3) == 27000)
+        #expect(EventInput.Option.savedCampPrice(typedCents: 7500, priceFull: true, groupDays: 1) == 7500)
+        #expect(EventInput.Option.savedCampPrice(typedCents: 7500, priceFull: false, groupDays: 1) == 7500)
+        #expect(EventInput.Option.savedCampPrice(typedCents: 9000, priceFull: false, groupDays: 0) == 9000)
+    }
+
+    @Test func anUntouchedPriceSendsExactlyWhatWasSaved() {
+        #expect(EventInput.Option.effectiveCampPrice(typedCents: 3333, priceFull: false, groupDays: 3, savedCents: 10000, edited: false) == 10000)
+        #expect(EventInput.Option.effectiveCampPrice(typedCents: 3333, priceFull: false, groupDays: 3, savedCents: 10000, edited: true) == 9999)
+        #expect(EventInput.Option.effectiveCampPrice(typedCents: 25500, priceFull: true, groupDays: 3, savedCents: 25500, edited: false) == 25500)
+        #expect(EventInput.Option.effectiveCampPrice(typedCents: 9000, priceFull: false, groupDays: 3, savedCents: nil, edited: false) == 27000)
+    }
+
+    @Test func anOldAnswerWithoutBringStillReads() throws {
+        let base = #"{"id":"evt_1","kind":"camp","status":"draft","title":"C","audience":"juniors","timezone":"America/Los_Angeles","methods":[],"refund":{"fullRefundDaysBefore":7,"lateRefundPct":50},"refundSummary":"","listed":true}"#
+        let old = try VamoJSON.decoder().decode(EventView.self, from: Data(base.utf8))
+        #expect(old.bring == nil)
+        let withBring = try VamoJSON.decoder().decode(EventView.self, from: Data(base.replacingOccurrences(of: #""listed":true}"#, with: #""listed":true,"bring":"Racquet"}"#).utf8))
+        #expect(withBring.bring == "Racquet")
+    }
 }

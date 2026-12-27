@@ -24,7 +24,7 @@ export function PayHowForm({ field, label, placeholder, value }: { field: 'venmo
   )
 }
 
-async function toBase64Jpeg(file: File): Promise<string> {
+export async function toBase64Jpeg(file: File): Promise<string> {
   const bitmap = await createImageBitmap(file)
   const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height))
   const canvas = document.createElement('canvas')

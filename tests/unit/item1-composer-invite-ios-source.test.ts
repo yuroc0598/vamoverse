@@ -18,8 +18,8 @@ describe('item 1 composer invite (coach-only +)', () => {
     expect(inbox).toContain('onInvitePlayers: { inviteTrayPlayers($0) }')
   })
 
-  it('InviteSheet keeps the lesson title on single, groupTitle on multi', () => {
-    expect(sheet).toContain('isMulti ? (pickedNames.map(InviteKidPickerCopy.groupTitle) ?? "Invite") : "Invite to a lesson"')
+  it('InviteSheet keeps the named session title on single, groupTitle on multi', () => {
+    expect(sheet).toContain('isMulti ? (pickedNames.map(InviteKidPickerCopy.groupTitle) ?? "Invite") : singleTitle')
   })
 })
 

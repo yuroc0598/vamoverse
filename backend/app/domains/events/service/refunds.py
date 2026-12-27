@@ -1,31 +1,39 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Literal
 
-from app.core import clock
+from app.core import clock, text
 from app.core.db import Db, maybe_one
 from app.core.numbers import round_half_up
-from app.domains.events.repo.refunds import MONEY_BACK_PAYER, REFUNDABLE_PAYMENTS, SETTLE_PRICE, close_refund_update
+from app.domains.events.repo import parts as parts_repo
+from app.domains.events.repo.refunds import (
+    REFUND_FIRST_DAY,
+    REFUND_FIRST_UPDATE,
+    REFUNDABLE_PAYMENTS,
+    REG_SCHEDULED_DAY_STARTS,
+    SETTLE_PRICE,
+    close_refund_update,
+)
+from app.domains.events.repo.withdrawals import DAY_SENT_BACK_BUMP
+from app.domains.events.service import spot_fees as spot_fees_svc
 from app.domains.events.service.events import event_span, get_event_row
+from app.domains.events.service.money_back import ask_back, goes_back, money_back_on_close, owes_back, question_at_closing
 from app.domains.events.service.pairing import on_entry_closing
 from app.domains.events.service.registration_records import cancel_pending_checkouts, get_registration
 from app.domains.notifications.service.outbox import enqueue
 from app.domains.payments.service.core import request_refund
 from app.domains.payments.service.direct import (
-    CLEAR_CLAIM,
-    ask_back_text,
-    claim_coach_text,
-    claim_left,
+    claim_frees,
     claim_preview_text,
     clear_claim_if_settled,
     paid_by_card_too_text,
     sent_claim_of,
 )
-from app.domains.payments.service.refunds_due import add_refund_due, paid_you_text
+from app.domains.payments.service.orders import reshare_order
 from app.shared.format import format_money
-from app.shared.names import first_name
-from app.shared.pay_methods import direct_method_or_cash
+from app.shared.time import format_date_time
+from app.shared.wording import CANCEL_RULE_COPY
 
 if TYPE_CHECKING:
     from app.domains.events.types import (
@@ -38,30 +46,44 @@ if TYPE_CHECKING:
         MoneyState,
         Refund,
         RefundBasis,
+        RefundFirstDay,
         RefundMade,
         RefundOptions,
         RegistrationClosing,
         RegistrationRow,
         Settled,
     )
-    from app.domains.payments.types import RefundTarget, SentClaim
+    from app.domains.payments.types import CountedClaim, SentClaim
+    from app.domains.payments.types import RefundOptions as PaymentRefundOptions
     from app.domains.settlement.types import Effects
-    from app.shared.types import DirectMethod
 
 
-async def refund_up_to(t: Db, reg_id: str, cents: int, effects: Effects, with_fee: bool) -> RefundMade:
+async def refund_up_to(
+    t: Db, reg_id: str, cents: int, effects: Effects, with_fee: bool, fee_cents: int | None = None, *, day_id: str | None = None
+) -> RefundMade:
     if cents <= 0:
         return {"cents": 0, "backCents": 0}
     payments = await t.query(REFUNDABLE_PAYMENTS, [reg_id])
     left = cents
+    fee_left = fee_cents
     back_cents = 0
     for payment in payments:
         if left <= 0:
             break
-        amount = min(left, payment["refundable"])
-        back_cents += await request_refund(t, payment["id"], amount, {"withFee": with_fee})
+        take = min(left, payment["refundable"])
+        amount = payment["amountCents"] if with_fee and take >= payment["refundable"] else take
+        fee = None
+        if fee_left is not None:
+            fee = max(0, min(fee_left, payment["feeLeft"]))
+            fee_left = max(0, fee_left - fee)
+        opts: PaymentRefundOptions = {"withFee": with_fee}
+        if fee is not None:
+            opts["feeCents"] = fee
+        if day_id is not None:
+            opts["dayId"] = day_id
+        back_cents += await request_refund(t, payment["id"], amount, opts)
         effects["refunds"].append(payment["id"])
-        left -= amount
+        left -= take
     return {"cents": cents - left, "backCents": back_cents}
 
 
@@ -91,48 +113,30 @@ def money_state(reg: RefundBasis, price: int, refunded: int = 0, *, payment_stat
     return {"paymentStatus": "waived" if price == 0 else status, "balance": 0}
 
 
-def direct_method_of(reg: RegistrationRow, claim: SentClaim | None) -> DirectMethod:
-    if claim is not None:
-        return direct_method_or_cash(claim["method"])
-    pay_method = reg["payMethod"]
-    return pay_method if pay_method in ("venmo", "zelle") else "cash"
-
-
-async def owes_back(t: Db, reg: RegistrationRow, outside_cents: int, claim: SentClaim | None, claim_cents: int, reason: str) -> None:
-    target: RefundTarget = {"registrationId": reg["id"]}
-    await add_refund_due(t, provider_id=reg["providerId"], target=target, cents=outside_cents, method=direct_method_of(reg, None), reason=reason)
-    if claim:
-        await add_refund_due(
-            t,
-            provider_id=reg["providerId"],
-            target=target,
-            cents=claim_cents,
-            method=direct_method_or_cash(claim["method"]),
-            reason=reason,
-            from_claim=True,
-            claim=claim,
-        )
-
-
-async def settle_to_price(t: Db, reg: RegistrationRow, new_price: int, effects: Effects) -> Settled:
-    excess = 0 if reg["paymentStatus"] == "waived" else reg["paidCents"] + reg["paidExternalCents"] - new_price
-    refund = await refund_up_to(t, reg["id"], min(excess, reg["paidCents"]), effects, True)
-    refunded_cents = refund["backCents"]
-    outside_back_cents = max(0, min(reg["paidExternalCents"], excess - refund["cents"]))
+async def settle_to_price(
+    t: Db, reg: RegistrationRow, new_price: int, effects: Effects, *, with_fee: bool = True, fee_cents: int | None = None, day_id: str | None = None
+) -> Settled:
+    excess = 0 if reg["paymentStatus"] == "waived" else reg["paidCents"] + reg["inHandCents"] - new_price
+    refund = await refund_up_to(t, reg["id"], min(excess, reg["paidCents"]), effects, with_fee, fee_cents, day_id=day_id)
+    outside_back_cents = max(0, min(reg["inHandCents"], excess - refund["cents"]))
     state = money_state(reg, new_price, refund["cents"], paid_external_cents=reg["paidExternalCents"] - outside_back_cents)
     owed = state["balance"] if reg["status"] == "confirmed" else 0
     effects["checkouts"] = [*(effects.get("checkouts") or []), *await cancel_pending_checkouts(t, reg["id"])]
     await t.query(SETTLE_PRICE, [reg["id"], new_price, state["paymentStatus"], owed if owed > 0 else None, outside_back_cents])
-    await reconcile_registration_claim(t, reg["id"])
-    return {"refundedCents": refunded_cents, "balanceDueCents": owed, "outsideBackCents": outside_back_cents}
+    if reg["status"] == "held":
+        await reshare_order(t, reg.get("orderId"))
+    return {"refundedCents": refund["backCents"], "balanceDueCents": owed, "outsideBackCents": outside_back_cents}
 
 
-def ask_back(event: EventRow, cents: int, method: str | None = None) -> str:
-    return ask_back_text(event["creatorName"], cents, method)
+async def day_share_cents(t: Db, reg: RegistrationRow, active_days: int) -> int:
+    if reg["perDayCents"] is not None:
+        return reg["perDayCents"]
+    kept = sum(row["kept"] for row in await t.query(parts_repo.KEPT_FOR_REG, [reg["id"]]))
+    return round_half_up(max(0, reg["priceCents"] - kept) / max(1, active_days))
 
 
 def registration_owed(reg: RefundBasis) -> int:
-    if reg["status"] == "confirmed" and reg["paymentStatus"] in ("due", "failed"):
+    if reg["status"] in ("confirmed", "late_cancelled") and reg["paymentStatus"] in ("due", "failed"):
         balance = reg["balanceDueCents"]
         return balance if balance is not None else reg["priceCents"]
     return 0
@@ -166,121 +170,175 @@ async def reconcile_registration_claim(t: Db, registration_id: str, *, by_card: 
         await clear_claim_if_settled(t, "event_registrations", registration_id, owed)
 
 
-def refund_pct_for(event: EventRow, first_starts_at: datetime | None, now: int | None = None) -> int:
+async def refund_first_day(t: Db, reg: RegistrationRow, moving: tuple[str, datetime] | None = None) -> RefundFirstDay | None:
+    day_id, to = moving or (None, None)
+    return await maybe_one(t, REFUND_FIRST_DAY, [reg["id"], reg.get("refundFirstDayId"), reg["dayIds"] or [], day_id, to])
+
+
+async def refund_first_starts_at(t: Db, event: EventRow, reg: RegistrationRow, moving: tuple[str, datetime] | None = None) -> datetime | None:
+    first = await refund_first_day(t, reg, moving)
+    if first is not None:
+        return first["startsAt"]
+    span = await event_span(t, event["id"])
+    return span["firstStartsAt"] if span else None
+
+
+async def advance_refund_first_day(t: Db, event_id: str, reg_id: str, off_day_id: str) -> str | None:
+    reg = await get_registration(t, reg_id)
+    if reg is None:
+        return None
+    days = await t.query(REG_SCHEDULED_DAY_STARTS, [event_id, reg["dayIds"]])
+    current = reg.get("refundFirstDayId") or (days[0]["id"] if days else None)
+    if current != off_day_id:
+        return current
+    following = next((d["id"] for d in days if d["id"] != off_day_id), None)
+    await t.query(REFUND_FIRST_UPDATE, [reg_id, following])
+    return following
+
+
+def refund_settings_for(event: EventRow, reg: RefundBasis | None) -> tuple[int, int]:
+    if reg is not None:
+        full = reg.get("refundFullDaysBefore")
+        pct = reg.get("refundLatePct")
+        if isinstance(full, int) and isinstance(pct, int):
+            return (full, pct)
+    return (event["refundFullDaysBefore"], event["lateRefundPct"])
+
+
+def refund_pct_for(event: EventRow, first_starts_at: datetime | None, now: int | None = None, *, reg: RefundBasis | None = None) -> int:
     if now is None:
         now = clock.ms(clock.business_now())
     if first_starts_at is None:
         return 100
-    return 100 if (clock.ms(first_starts_at) - now) / 86400000 >= event["refundFullDaysBefore"] else event["lateRefundPct"]
+    if clock.ms(first_starts_at) <= now:
+        return 0
+    full_days, late_pct = refund_settings_for(event, reg)
+    return 100 if (clock.ms(first_starts_at) - now) / 86400000 >= full_days else late_pct
 
 
-def claim_back_for(claim: SentClaim | None, pct_back: int) -> int:
-    return round_half_up(claim_left(claim) * pct_back / 100) if claim else 0
+def claim_back_for(claim: CountedClaim | None, pct_back: int) -> int:
+    return claim_frees(claim, 0, pct_back)
 
 
-def claim_back_at(claim: SentClaim | None, pct_back: int, rule: Literal["none", "policy"] = "policy") -> ClaimBack:
+def claim_back_at(claim: CountedClaim | None, pct_back: int, rule: Literal["none", "policy"] = "policy") -> ClaimBack:
     return {"claim": claim, "backCents": claim_back_for(claim, pct_back), "rule": rule}
 
 
-async def money_back_on_close(
-    t: Db, event: EventRow, reg: RegistrationRow, outside: int, c: ClaimBack, why: str, dedupe: str, skip_claim_notice: bool = False
-) -> str:
-    await tell_organizer_to_pay_back(t, event, reg, outside, why, f"event.money_back:{dedupe}")
-    if c["claim"] and not skip_claim_notice:
-        payer_row = await maybe_one(t, MONEY_BACK_PAYER, [reg["id"]])
-        payer = payer_row["name"] if payer_row and payer_row["name"] is not None else reg["playerName"]
-        await enqueue(
-            t,
-            {
-                "userId": event["creatorUserId"],
-                "kind": "payment.claim_check",
-                "title": f"{payer} says they paid you",
-                "body": f"{event['title']}: {why}{claim_coach_text(first_name(payer), c['claim'], c['backCents'], c['rule'])}",
-                "link": "/money#claim-checks",
-                "dedupeKey": f"payment.claim_check:{dedupe}",
-            },
-        )
-    return f"{ask_back(event, outside, reg.get('payMethod'))}{' ' + claim_preview_text(event['creatorName'], c['claim'], c['backCents']) if c['claim'] else ''}"
-
-
-async def tell_organizer_to_pay_back(t: Db, event: EventRow, reg: RegistrationRow, cents: int, why: str, dedupe: str) -> None:
-    if cents <= 0:
-        return
-    await enqueue(
-        t,
-        {
-            "userId": event["creatorUserId"],
-            "kind": "event.money_back",
-            "title": f"Send {reg['playerName']} {format_money(cents)} back",
-            "body": f"{event['title']}: {why} {paid_you_text(reg['playerName'], reg.get('payMethod'))}. Send them {format_money(cents)} back.",
-            "link": f"/events/{event['id']}?tab=signups",
-            "dedupeKey": dedupe,
-        },
-    )
-
-
 def cancel_terms_for(
-    reg: RefundBasis, event: EventRow, first_starts_at: datetime | None, now: int | None = None, *, as_confirmed: bool = False
+    reg: RefundBasis,
+    event: EventRow,
+    first_starts_at: datetime | None,
+    now: int | None = None,
+    *,
+    as_confirmed: bool = False,
+    late_fee: int | None = None,
 ) -> CancelTermsFull | None:
     if now is None:
         now = clock.ms(clock.business_now())
-    base = base_cancel_terms(reg, event, first_starts_at, now, as_confirmed=as_confirmed)
+    base = base_cancel_terms(reg, event, first_starts_at, now, as_confirmed=as_confirmed, late_fee=late_fee)
     if base is None:
         return None
     status = "confirmed" if as_confirmed else reg["status"]
     claim = sent_claim_of(reg) if status == "confirmed" and reg["sentAt"] else None
+    full_days, late_pct = refund_settings_for(event, reg)
+    free_until = first_starts_at - timedelta(days=full_days) if first_starts_at is not None and late_pct < 100 else None
     if claim is None:
-        return {"outsideBackCents": base["outsideBackCents"], "claimBackCents": 0, "refundCents": base["refundCents"], "summary": base["summary"]}
-    back = claim_back_for(claim, refund_pct_for(event, first_starts_at, now))
+        return {
+            "outsideBackCents": base["outsideBackCents"],
+            "claimBackCents": 0,
+            "refundCents": base["refundCents"],
+            "summary": base["summary"],
+            "rule": base["rule"],
+            "freeUntil": free_until,
+            "lateRefundPct": late_pct,
+        }
+    back = goes_back(reg, refund_pct_for(event, first_starts_at, now, reg=reg), late_fee)[2]
     line = claim_preview_text(event["creatorName"], claim, back)
     summary = line if base["summary"] == "Cancel for free." else f"{base['summary']} {line}"
-    return {"outsideBackCents": base["outsideBackCents"], "claimBackCents": back, "refundCents": base["refundCents"], "summary": summary}
+    return {
+        "outsideBackCents": base["outsideBackCents"],
+        "claimBackCents": back,
+        "refundCents": base["refundCents"],
+        "summary": summary,
+        "rule": base["rule"],
+        "freeUntil": free_until,
+        "lateRefundPct": late_pct,
+    }
 
 
-def base_cancel_terms(reg: RefundBasis, event: EventRow, first_starts_at: datetime | None, now: int, *, as_confirmed: bool = False) -> CancelTerms | None:
+def base_cancel_terms(
+    reg: RefundBasis, event: EventRow, first_starts_at: datetime | None, now: int, *, as_confirmed: bool = False, late_fee: int | None = None
+) -> CancelTerms | None:
     status = "confirmed" if as_confirmed else reg["status"]
     if status not in ("held", "confirmed", "waitlisted", "offered"):
         return None
-    if first_starts_at is None or clock.ms(first_starts_at) <= now:
+    if first_starts_at is None:
         return None
-    outside = reg["paidExternalCents"]
+    if clock.ms(first_starts_at) <= now and (late_fee is None or not any(goes_back(reg, 0, late_fee))):
+        return {
+            "refundCents": 0,
+            "outsideBackCents": 0,
+            "summary": "The first day has started: nothing comes back.",
+            "rule": CANCEL_RULE_COPY["nothingDue"],
+        }
+    outside = reg["inHandCents"]
     if status != "confirmed" or reg["paidCents"] + outside <= 0:
-        return {"refundCents": 0, "outsideBackCents": 0, "summary": "Leave the waitlist, free." if reg.get("status") == "waitlisted" else "Cancel for free."}
+        return {
+            "refundCents": 0,
+            "outsideBackCents": 0,
+            "summary": "Leave the waitlist, free." if reg.get("status") == "waitlisted" else "Cancel for free.",
+            "rule": CANCEL_RULE_COPY["withdrawFree"] if reg.get("status") == "waitlisted" else CANCEL_RULE_COPY["free"],
+        }
     days_before = (clock.ms(first_starts_at) - now) / 86400000
     kept_fee = "" if reg["paidCents"] <= 0 else " The card fee isn’t given back."
-    if days_before >= event["refundFullDaysBefore"] or event["lateRefundPct"] >= 100:
+    full_days, late_pct = refund_settings_for(event, reg)
+    if (days_before >= full_days or late_pct >= 100) and not (late_fee or reg.get("keptFeeCents")):
         card = f"Full refund: {format_money(reg['paidCents'] + (reg.get('feeLeftCents') or 0))} back to your card." if reg["paidCents"] > 0 else "Full refund."
-        return {"refundCents": reg["paidCents"], "outsideBackCents": outside, "summary": f"{card}{ask_back(event, outside, reg.get('payMethod'))}"}
-    refund = round_half_up(reg["paidCents"] * event["lateRefundPct"] / 100)
-    outside_back = round_half_up(outside * event["lateRefundPct"] / 100)
+        if late_pct >= 100:
+            rule = CANCEL_RULE_COPY["free"]
+        else:
+            when = format_date_time(first_starts_at - timedelta(days=full_days), event["timezone"])
+            rule = text.fill(CANCEL_RULE_COPY["freeUntil"], when=when)
+        return {
+            "refundCents": reg["paidCents"],
+            "outsideBackCents": outside,
+            "summary": f"{card}{ask_back(event, outside, reg.get('payMethod'))}",
+            "rule": rule,
+        }
+    refund, outside_back, _ = goes_back(reg, refund_pct_for(event, first_starts_at, now, reg=reg), late_fee)
+    share = f" ({late_pct}%)" if reg["paidCents"] and refund == round_half_up(reg["paidCents"] * late_pct / 100) else ""
+    part = f" {late_pct}% back." if not reg["paidCents"] and outside_back == round_half_up(outside * late_pct / 100) else ""
+    kept = max(0, reg["paidCents"] - refund) + max(0, outside - outside_back)
+    late_rule = f"Cancelling now keeps {format_money(kept)}." if kept else CANCEL_RULE_COPY["nothingDue"]
     if not refund and not outside_back:
-        return {"refundCents": 0, "outsideBackCents": 0, "summary": "Late cancellation: no refund."}
-    card = f" {format_money(refund)} back ({event['lateRefundPct']}%).{kept_fee}" if refund else f" {event['lateRefundPct']}% back."
+        return {"refundCents": 0, "outsideBackCents": 0, "summary": "Late cancellation: no refund.", "rule": late_rule}
+    card = f" {format_money(refund)} back{share}.{kept_fee}" if refund else part
+    how = "Late cancellation:" if kept > (reg.get("keptFeeCents") or 0) else "Free cancellation:"
     return {
         "refundCents": refund,
         "outsideBackCents": outside_back,
-        "summary": f"Late cancellation:{card}{ask_back(event, outside_back, reg.get('payMethod'))}",
+        "summary": f"{how}{card}{ask_back(event, outside_back, reg.get('payMethod'))}",
+        "rule": late_rule,
     }
 
 
 async def close_with_refund(t: Db, closing: RegistrationClosing, refund: Refund, why: str, dedupe: str, effects: Effects, reason: str) -> ClosedRefund:
     event, reg, by_user_id = closing.event, closing.reg, closing.by_user_id
-    span = await event_span(t, event["id"])
-    first = span["firstStartsAt"] if span else None
+    first = await refund_first_starts_at(t, event, reg)
     policy_terms = cancel_terms_for(reg, event, first, as_confirmed=True)
-    if refund == "policy" and refund_pct_for(event, first) >= 100:
-        refund = "full"
+    asked, pct = refund, refund_pct_for(event, first, reg=reg)
+    refund = "full" if asked == "policy" and pct >= 100 else asked
     if refund == "full":
         amount = reg["paidCents"]
-        outside = reg["paidExternalCents"]
+        outside = reg["inHandCents"]
     elif refund == "policy" and policy_terms:
         amount = policy_terms["refundCents"]
         outside = policy_terms["outsideBackCents"]
     else:
-        amount = 0
-        outside = 0
+        amount = outside = 0
     claim = sent_claim_of(reg)
-    refunded = await refund_up_to(t, reg["id"], amount, effects, refund == "full")
+    whole_fee = await spot_fees_svc.whole_fee_left(t, reg["id"]) if refund == "full" else None
+    refunded = await refund_up_to(t, reg["id"], amount, effects, refund == "full", whole_fee)
     payment_status = status_after_closing(reg, refunded["cents"])
     effects["checkouts"] = [*(effects.get("checkouts") or []), *await cancel_pending_checkouts(t, reg["id"])]
     if refund == "full":
@@ -290,7 +348,10 @@ async def close_with_refund(t: Db, closing: RegistrationClosing, refund: Refund,
     else:
         claim_back = claim_back_at(claim, 0, "none")
     await owes_back(t, reg, outside, claim, claim_back["backCents"], reason)
-    await t.query(close_refund_update(CLEAR_CLAIM), [reg["id"], payment_status, by_user_id])
+    await question_at_closing(t, reg, {"full": 100, "policy": pct}.get(refund, 0), asked == "full")
+    await t.query(close_refund_update(), [reg["id"], payment_status, by_user_id])
+    if claim and claim_back["backCents"]:
+        await t.query(DAY_SENT_BACK_BUMP, [reg["id"], claim_back["backCents"]])
     await on_entry_closing(t, reg["id"])
     ask = await money_back_on_close(t, event, reg, outside, claim_back, why, dedupe)
     return {"refundedCents": refunded["backCents"], "baseCents": refunded["cents"], "directBackCents": outside + claim_back["backCents"], "askBack": ask}
@@ -324,14 +385,14 @@ def back_words(card_cents: int, direct_cents: int, method: str) -> str:
 
 def refund_options_for(reg: RefundBasis, event: EventRow, first_starts_at: datetime | None) -> RefundOptions | None:
     claim = sent_claim_of(reg)
-    full_direct = reg["paidExternalCents"] + claim_back_for(claim, 100)
+    full_direct = reg["inHandCents"] + claim_back_for(claim, 100)
     if reg["paidCents"] + full_direct <= 0:
         return None
     pay_method = reg["payMethod"]
     method = claim["method"] if claim else (pay_method if pay_method in ("venmo", "zelle") else "cash")
     terms = cancel_terms_for(reg, event, first_starts_at, as_confirmed=True)
     policy_direct = (terms["outsideBackCents"] if terms else 0) + (terms["claimBackCents"] if terms else 0)
-    pct = refund_pct_for(event, first_starts_at)
+    pct = refund_pct_for(event, first_starts_at, reg=reg)
     return {
         "full": f"Full refund: {back_words(reg['paidCents'] + reg['feeLeftCents'], full_direct, method)}",
         "policy": None if pct >= 100 else f"Per policy ({pct}%): {back_words(terms['refundCents'] if terms else 0, policy_direct, method)}",

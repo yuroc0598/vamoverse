@@ -71,6 +71,26 @@ class AdmitConfirm:
     methods: Sequence[str] | None = None
 
 
+@dataclass
+class AdmitAsk:
+    group: str
+    capacity: int
+    taken: int
+    name: str
+    count: int
+    price_cents: int
+    offered: str | None = None
+
+
+def admit_ask_text(ask: AdmitAsk) -> str:
+    pay = fill(ADMIT_COPY["askPay"], name=ask.name, price=format_money(ask.price_cents)) if ask.price_cents > 0 else ""
+    if ask.taken >= ask.capacity:
+        return fill(ADMIT_COPY["askFull"], group=ask.group, taken=ask.taken, capacity=ask.capacity, count=ask.count, pay=pay)
+    if ask.offered:
+        return fill(ADMIT_COPY["askOffer"], taken=ask.taken, capacity=ask.capacity, offered=ask.offered, count=ask.count, pay=pay)
+    return fill(ADMIT_COPY["askRoom"], count=ask.count, pay=pay)
+
+
 def admit_confirm_text(ask: AdmitConfirm) -> str:
     group, capacity, taken, name, count, kids, daily = ask.group, ask.capacity, ask.taken, ask.name, ask.count, ask.kids, ask.daily
     payer, amount_cents, method, methods = ask.payer, ask.amount_cents, ask.method, ask.methods
@@ -128,6 +148,11 @@ def name_list(names: list[str], word: str = "and") -> str:
     if len(names) <= 1:
         return "".join(names)
     return ", ".join(names[:-1]) + " " + word + " " + names[-1]
+
+
+def birth_first(first: str, rest: list[str], rank: dict[str, int] | None = None) -> str:
+    order = rank or {}
+    return name_list(sorted(dict.fromkeys([first, *rest]), key=lambda n: (order.get(n, 999), n)))
 
 
 def refund_result_text(o: RefundResult) -> str:

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
+import { daysFromToday } from '@/lib/time'
 import { directThread } from '@/server/modules/messaging/messages'
 import { postUpdate } from '@/server/modules/messaging/updates'
 import { threadEvents } from '@/server/modules/messaging/thread-events'
@@ -10,13 +11,18 @@ import { makeProvider, makeUser } from '../helpers/factories'
 beforeEach(resetDb)
 afterEach(() => { vi.unstubAllEnvs() })
 
+const DAY = daysFromToday(15)
+const named = (options: Intl.DateTimeFormatOptions) => new Date(`${DAY}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', ...options })
+const DATE = named({ month: 'short', day: 'numeric' })
+const DETAIL = `${named({ weekday: 'short' })}, ${DATE}, 10 AM`
+
 async function world() {
   const coach = await makeProvider('Thread Coach')
   await db.query(`UPDATE providers SET timezone = 'America/Los_Angeles' WHERE id = $1`, [coach.providerId])
   const family = await makeUser('Thread Fan')
   const threadId = await directThread(db, coach.providerId, family.userId)
   const created = await as(coach)('offerings.create', { kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000,
-    methods: ['cash'], audience: 'adults', startDate: '2027-01-10', startTime: '10:00', durationMinutes: 60 } as never)
+    methods: ['cash'], audience: 'adults', startDate: DAY, startTime: '10:00', durationMinutes: 60 } as never)
   const offeringId = (created.offering as { id: string }).id
   const [session] = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1`, [offeringId])
   const made = await as(family)('bookings.create', { sessionId: session.id, method: 'cash' }) as unknown as { booking: { id: string } }
@@ -44,13 +50,13 @@ describe('messages.threadEvents', () => {
     expect(seen.labels).toHaveLength(seen.todayCount)
     expect(seen.recap).toHaveLength(5)
     expect(seen.recap[0]).toMatchObject({
-      title: 'You booked a private lesson with Thread Coach', detail: 'Sun, Jan 10, 10 AM', date: 'Jan 10',
+      title: 'You booked a private lesson with Thread Coach', detail: DETAIL, date: DATE,
     })
     const coachSeen = await as(coach)('messages.threadEvents', { threadId }) as unknown as typeof seen
     expect(coachSeen.todayCount).toBe(5)
     expect(coachSeen.labels).toEqual(seen.labels)
     expect(coachSeen.recap).toHaveLength(5)
-    expect(coachSeen.recap[0]).toMatchObject({ title: 'Thread Fan booked a private lesson', detail: 'Sun, Jan 10, 10 AM', date: 'Jan 10' })
+    expect(coachSeen.recap[0]).toMatchObject({ title: 'Thread Fan booked a private lesson', detail: DETAIL, date: DATE })
   })
 
   it('sees nothing on other business dates and refuses outsiders', async () => {

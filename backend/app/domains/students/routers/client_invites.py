@@ -32,9 +32,8 @@ async def add_client_invites(db: Database, coach: CoachId, wish: NewClientInvite
 @router.post(
     "/preview", openapi_extra=ONLY_READS, summary="Preview pasted contacts before saving them: who is ready to add and which lines need an email or phone."
 )
-async def preview_client_invites(coach: CoachId, wish: PreviewInvites) -> ImportPreview:
-    _ = coach
-    return importing.preview_invite_text(wish.text)
+async def preview_client_invites(db: Database, coach: CoachId, wish: PreviewInvites) -> ImportPreview:
+    return await importing.preview_invite_counts(db, coach, wish.text)
 
 
 @router.delete("/{inviteId}", status_code=status.HTTP_204_NO_CONTENT, summary="Remove a pending invite.")

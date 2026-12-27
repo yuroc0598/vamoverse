@@ -4,6 +4,7 @@ public enum ChatProfileTap {
     public enum Action: Sendable, Equatable {
         case aliasCard(name: String)
         case provider(slug: String)
+        case account(userId: String)
         case inert
     }
 
@@ -41,9 +42,15 @@ public enum ChatProfileTap {
             let name = message.senderName.trimmingCharacters(in: .whitespacesAndNewlines)
             return name.isEmpty ? .inert : .aliasCard(name: name)
         case .real:
-            guard case .provider(let slug)? = message.senderProfile, isSafeSlug(slug) else { return .inert }
-            if ChatList.oneToOneKinds.contains(threadKind), message.senderName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .inert }
-            return .provider(slug: slug)
+            if case .provider(let slug)? = message.senderProfile, isSafeSlug(slug) {
+                if ChatList.oneToOneKinds.contains(threadKind), message.senderName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .inert }
+                return .provider(slug: slug)
+            }
+            if case .account(let userId)? = message.senderProfile, !userId.isEmpty {
+                if ChatList.oneToOneKinds.contains(threadKind), message.senderName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .inert }
+                return .account(userId: userId)
+            }
+            return .inert
         }
     }
 
@@ -51,7 +58,7 @@ public enum ChatProfileTap {
         switch action(message, threadKind: threadKind, loaded: loaded, current: current, actionable: actionable) {
         case .inert: return nil
         case .aliasCard: return message.senderName
-        case .provider:
+        case .provider, .account:
             guard ChatList.oneToOneKinds.contains(threadKind) else { return message.senderName }
             return "Open profile for \(message.senderName.trimmingCharacters(in: .whitespacesAndNewlines))"
         }

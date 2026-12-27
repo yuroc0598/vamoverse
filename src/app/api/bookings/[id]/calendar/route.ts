@@ -12,8 +12,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const { id } = await params
     const token = req.nextUrl.searchParams.get('t')
     const detail = await ask(getBooking, { path: { bookingId: id }, ...(token ? { headers: { 'X-Link-Token': token } } : {}) })
-    const cancelled = ['cancelled', 'late_cancelled', 'declined', 'expired'].includes(detail.booking.status)
-    const items = cancelled ? [] : await seriesCalendar(detail.booking)
+    const cancelled = ['cancelled', 'late_cancelled', 'declined', 'expired', 'withdrawn', 'superseded'].includes(detail.booking.status)
+    const items = cancelled ? [] : await seriesCalendar(detail.booking as Parameters<typeof seriesCalendar>[0])
     const ics = sessionsInvite(items.length ? items : [{ session: detail.session, uid: detail.booking.id, url: bookingUrl(detail.booking.id), cancelled }], cancelled)
     return new NextResponse(ics, {
       headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': `attachment; filename="vamoverse-${id.slice(-8)}.ics"` },

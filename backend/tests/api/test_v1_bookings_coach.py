@@ -1,9 +1,8 @@
-from datetime import timedelta
 from uuid import uuid4
 
 import httpx
 
-from app.core import clock, db
+from app.core import db
 from tests import world
 from tests.api.people import on_the_phone, refusal
 
@@ -77,8 +76,7 @@ async def test_coach_runs_sessions(api: httpx.AsyncClient) -> None:
     coach = await on_the_phone(teacher)
     roster = await api.get(f"/v1/coach/sessions/{sid}/roster", headers=coach)
     assert [row["bookingId"] for row in roster.json()["items"]] == [made["id"]]
-    started = (clock.now() - timedelta(minutes=30)).strftime("%H:%M")
-    live = await world.lesson(teacher, startDate=clock.now().date().isoformat(), startTime=started)
+    live = await world.lesson(teacher, startDate=world.in_days(3), startTime="12:00")
     live_sid = await _session_id(live["offering"]["id"])
     live_made = await _book(api, await world.player("Lee Fox"), live_sid)
     live_second = await _book(api, await world.player("Kim Fox"), live_sid)
@@ -88,11 +86,14 @@ async def test_coach_runs_sessions(api: httpx.AsyncClient) -> None:
     assert (present.status_code, present.json()["status"]) == (200, "attended")
     everyone = await api.post(f"/v1/coach/sessions/{live_sid}/everyone-came", headers=_new(coach), json={})
     assert (everyone.status_code, everyone.json()["marked"]) == (200, 1)
-    invite = await api.post(f"/v1/coach/sessions/{sid}/phone-invites", headers=_new(coach), json={"phone": "+14155550100"})
-    assert (invite.status_code, invite.json()["seriesScoped"]) == (201, False)
+    invite = await api.post(f"/v1/coach/sessions/{sid}/phone-invites", headers=_new(coach), json={"phone": "+12025550143"})
+    assert invite.status_code == 201, invite.text[:300]
+    assert invite.json()["seriesScoped"] is False
     gone = await api.post(f"/v1/coach/sessions/{sid}/cancel", headers=_new(coach), json={"reason": "Rain"})
     assert (gone.status_code, gone.json()["cancelled"]) == (200, 1)
-    day = await api.post(f"/v1/coach/days/{world.in_days(2)}/cancel-lessons", headers=_new(coach), json={})
+    preview = await api.get(f"/v1/coach/days/{world.in_days(2)}/cancel-lessons-preview", headers=_new(coach))
+    assert preview.is_success, preview.text[:300]
+    day = await api.post(f"/v1/coach/days/{world.in_days(2)}/cancel-lessons", headers=_new(coach), json={"version": preview.json()["version"]})
     assert day.json()["message"]
 
 
@@ -106,3 +107,35 @@ async def test_who_may_not(api: httpx.AsyncClient) -> None:
     refused = await api.post("/v1/coach/bookings/x/approve", headers=_new(other), json={})
     assert (refused.status_code, refused.json()["error"]["code"]) == (404, "not_found")
     assert refusal(await api.post("/v1/coach/bookings/x/mark-paid", headers=_new(coach), json={"method": "bitcoin"}))[1] == "invalid_input"
+
+
+async def test_coach_reads_session_attendance(api: httpx.AsyncClient) -> None:
+    teacher = await world.coach()
+    lesson = await world.lesson(teacher)
+    sid = await _session_id(lesson["offering"]["id"])
+    payer = await world.player("Rosa Diaz")
+    made = await _book(api, payer, sid)
+    await db.db.query(
+        "UPDATE bookings SET price_cents = 3000, payment_status = 'due', pay_method = 'venmo', card_timing = NULL, no_show_fee_pct = 0 WHERE id = $1",
+        [made["id"]],
+    )
+    await db.db.query("UPDATE sessions SET starts_at = now() - interval '30 minutes', ends_at = now() + interval '30 minutes' WHERE id = $1", [sid])
+    coach = await on_the_phone(teacher)
+    seen = await api.get(f"/v1/coach/sessions/{sid}/attendance", headers=coach)
+    assert seen.status_code == 200
+    body = seen.json()
+    assert body["version"] != ""
+    [player] = body["players"]
+    assert (player["came"], player["ifAbsent"]["text"]) == (None, "$30 comes off Rosa’s bill.")
+    family = await api.get(f"/v1/coach/sessions/{sid}/attendance", headers=_new(await on_the_phone(payer)))
+    assert family.status_code != 200
+
+
+async def test_coach_approves_without_a_body(api: httpx.AsyncClient) -> None:
+    teacher = await world.coach()
+    lesson = await world.lesson(teacher, levelTiers=["advanced"])
+    sid = await _session_id(lesson["offering"]["id"])
+    asked = await _book(api, await world.player("Nia Rao"), sid)
+    assert asked["status"] == "requested"
+    approved = await api.post(f"/v1/coach/bookings/{asked['id']}/approve", headers=_new(await on_the_phone(teacher)))
+    assert (approved.status_code, approved.json()["outcome"]) == (200, "confirmed")

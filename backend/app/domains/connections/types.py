@@ -1,8 +1,13 @@
-from typing import Literal, NotRequired, TypedDict
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Literal, NotRequired, TypedDict
 
 from app.core.clock import Instant
 
-type Source = Literal["invite", "request", "booking", "phone_invite"]
+if TYPE_CHECKING:
+    from app.domains.students.types import PairBlockState
+
+type Source = Literal["invite", "request", "booking", "phone_invite", "follow"]
 
 type ConnectionState = Literal["sent", "received", "connected"] | None
 
@@ -92,13 +97,69 @@ class Mine(TypedDict):
     path: NotRequired[str]
 
 
+class PreviewFollow(TypedDict):
+    following: bool
+    followedBy: bool
+    connected: bool
+
+
 class Preview(TypedDict):
     available: bool
     name: NotRequired[str]
     photoUrl: NotRequired[str | None]
     state: NotRequired[str]
+    userId: NotRequired[str]
+    follow: NotRequired[PreviewFollow]
 
 
 class Submit(TypedDict):
     available: NotRequired[bool]
     state: NotRequired[ConnectionState]
+    following: NotRequired[bool]
+    connected: NotRequired[bool]
+    userId: NotRequired[str]
+
+
+type FollowSource = Literal["tap", "request", "booking", "qr"]
+
+
+class FollowPair(TypedDict):
+    following: bool
+    followedBy: bool
+    connected: bool
+    comingBooking: bool
+    blocked: PairBlockState
+    leftA: int | None
+    leftB: int | None
+
+
+class FollowResult(TypedDict):
+    following: bool
+    connected: bool
+    created: bool
+
+
+class FollowedPerson(TypedDict):
+    userId: str
+    name: str
+    username: str | None
+    showUsername: bool
+    photoUrl: str | None
+    city: str | None
+    roleLabel: str
+    following: bool
+    followedBy: bool
+    connected: bool
+    isNew: NotRequired[bool]
+
+
+class FollowPage(TypedDict):
+    items: list[FollowedPerson]
+    nextCursor: str | None
+
+
+class FollowCounts(TypedDict):
+    following: int
+    followers: int
+    connected: int
+    newFollowers: int

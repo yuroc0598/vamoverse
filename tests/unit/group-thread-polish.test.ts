@@ -10,6 +10,7 @@ const inbox = read('ios-native/Vamoverse/InboxScreens.swift')
 const details = read('ios-native/Vamoverse/GroupDetailsScreen.swift')
 const rows = read('ios-native/VamoKit/Sources/VamoKit/ChatRows.swift')
 const records = read('ios-native/VamoKit/Sources/VamoKit/GroupRecords.swift')
+const actionMenu = read('ios-native/Vamoverse/MessageActionMenu.swift')
 
 const headerAt = page.indexOf('const header = group ? (')
 const group = page.slice(headerAt, page.indexOf(') : (', headerAt))
@@ -20,31 +21,30 @@ const directRow = conversation.slice(conversation.indexOf(') : !group ? ('), con
 describe('Web Group thread header and surface match the accepted 1:1 treatment, Group only', () => {
   it('uses the plain accent menu button and a thin header divider, with the menu items and gates unchanged', () => {
     expect(group).toContain('data-ep-header')
-    expect(group).toContain('<EpBack href="/messages" label={ME_TABS_COPY.chat} data-log="thread.back" />')
-    expect(group).toContain('<ThreadMenu tone="emerald" searchHref={`/messages/${thread.id}/search`} detailsHref={`/messages/${thread.id}/info`} detailsLabel={threadDetailsLabel(thread.eventId)} settingsHref={`/messages/${thread.id}/settings`} dateRemove={threadDate ? { threadId: thread.id, date: threadDate } : undefined} plain chatBoundary={chatBoundary} />')
-    expect(group).toContain('{coachTools && <InviteToButton')
+    expect(group).toContain('<EpBack href={back.href} label={back.label} data-log="thread.back" />')
+    expect(group).toContain('<ThreadMenu tone="emerald" searchHref={`/messages/${thread.id}/search`} detailsHref={detailsHref} detailsLabel={isDatedChatView(threadDate, thread.title) ? THREAD_COPY.details : threadDetailsLabel(thread.eventId)} settingsHref={`/messages/${thread.id}/settings`} dateRemove={threadDate ? { threadId: thread.id, date: threadDate } : undefined} leave={leave ? { threadId: thread.id, canLeave: leave.canLeave } : undefined} plain chatBoundary={chatBoundary} />')
+    expect(group).toContain('<ThreadThumb thread={{ title: thread.title, kind: thread.kind, photoUrl: null')
+    expect(group).toContain('{groupSub && <p')
+    expect(group).not.toContain('InviteToButton')
     expect(direct).toContain('plain chatBoundary={chatBoundary} />')
     expect(menu).toContain("plain ? cn('rounded-lg text-clay-500 hover:bg-gray-50 active:bg-clay-50', open && 'bg-clay-50')")
   })
 })
 
-describe('Web Group rows show the own portrait and the real time, no own label, with announcement styling and fences intact', () => {
-  it('puts a trailing inert own portrait from the projected real photo only, and no author label inside the bubble, for own text including announcements', () => {
+describe('Web Group rows show no own portrait and the real time, no own label, with announcement styling and fences intact', () => {
+  it('shows no photo beside own messages, and no author label inside the bubble, for own text including announcements', () => {
     expect(groupRow).toContain("m.mine ? 'items-start justify-end' : 'items-end justify-start'")
-    expect(groupRow).toContain('{m.mine && <span aria-hidden="true" data-own-portrait><Avatar name={m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} /></span>}')
-    expect(groupRow.indexOf('</span>\n              {m.mine && <span aria-hidden="true" data-own-portrait>')).toBeGreaterThan(-1)
+    expect(groupRow).not.toContain('data-own-portrait')
     expect(groupRow).not.toContain('{C.me}')
-    expect(groupRow).not.toContain('data-log="chat.author"')
+    expect(groupRow).toContain('{group && !m.mine && <small className="mb-0.5 block text-[11px] text-emerald-pearl-readable" data-log="chat.author">')
     expect(groupRow.indexOf('data-announcement')).toBeLessThan(groupRow.indexOf('<MentionText'))
-    const own = groupRow.slice(groupRow.indexOf('data-own-portrait'), groupRow.indexOf('</li>', groupRow.indexOf('data-own-portrait')))
-    expect(own).not.toMatch(/AvatarTap|Link|onClick|resolveTap/)
   })
 
   it('keeps the peer avatar tap, alias label and announcement styling, and adds the genuine time under every group text message', () => {
     expect(groupRow).toContain('{group && !m.mine && <AvatarTap action={resolveTap({ shownAs: m.senderShownAs, profile: m.senderProfile, mine: m.mine, row: m.kind, name: m.senderName, from: `/messages/${threadId}` })} name={m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} />}')
-    expect(groupRow).toContain('{group && !m.mine && <span className="text-xs text-emerald-pearl-readable">{m.senderName}</span>}')
+    expect(groupRow).toContain('{group && !m.mine && <small className="mb-0.5 block text-[11px] text-emerald-pearl-readable" data-log="chat.author"><b className="font-bold">{m.senderName}</b>{m.parentLine ? ` · ${m.parentLine}` : null}</small>}')
     expect(groupRow).toContain("m.isAnnouncement ? 'border border-l-4 border-[#e2b579] border-l-[#a65013] bg-[#fff3df] text-[#422006]'")
-    expect(groupRow).toContain('<time dateTime={m.createdAt} className="mt-0.5 text-xs text-emerald-pearl-readable" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>')
+    expect(groupRow).toContain('<time dateTime={m.createdAt} className="mt-0.5 text-xs text-emerald-pearl-readable" data-log="chat.time">{messageTime(m.createdAt, zone)}{m.broadcast && m.mine ? broadcastChatTag(broadcastWord, m.broadcast.current === false, m.broadcast.deleted) : null}</time>')
     expect(groupRow).toContain('mine={m.mine && !m.isAnnouncement}')
     expect(groupRow).toContain('{...(pinnable(pins.canPin, m.kind, group) ? pinHandlers(m.id)')
   })
@@ -77,30 +77,27 @@ describe('the Web pin strip is author face, text and the exact counter, with no 
 })
 
 describe('iOS Group thread wires only the Group gaps', () => {
-  it('shows no Me label, the real time and a trailing inert own portrait for own group text, announcements included, through a Group-only guarded face', () => {
+  it('shows no Me label, the real time and no own portrait for own group text, announcements included', () => {
     const bubble = inbox.slice(inbox.indexOf('private func bubble(_ message: ChatMessage, threadKind: String)'), inbox.indexOf('private func directRows('))
     expect(bubble).toContain('if ChatProfileTap.showsAvatar(message, threadKind: threadKind) { avatar(message, threadKind: threadKind) }')
-    expect(bubble).toContain('if !message.mine { Text(message.senderName)')
-    expect(bubble).toContain('if message.mine { groupOwnFace(message, threadKind: threadKind) }')
-    expect(bubble).toContain('.contextMenu { pinMenu(message) }\n                Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(EP.ink)\n                sentViaLabel(message)\n            }\n            if message.mine { groupOwnFace(message, threadKind: threadKind) }')
+    expect(bubble).toContain('if !message.mine { Text(ClassChats.authorWithParents(name: message.senderName, parents: message.parentOf))')
+    expect(bubble).not.toContain('groupOwnFace')
+    expect(bubble).toContain('.contextMenu { pinMenu(message) }\n                    .onLongPressGesture { openMenu(message) }\n                Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar()) + (BroadcastLine.suffix(message: message, hitter: viewerHitter) ?? "")).font(.caption2).foregroundStyle(EP.ink)\n                sentViaLabel(message)\n            }')
     expect(bubble).not.toContain('if message.kind == "text" {\n                    Text(ChatMessageTime')
     expect(bubble).not.toContain('ChatRowCopy.me')
     expect(bubble).toContain('private func groupBubbleBody(_ message: ChatMessage) -> some View {\n        bubbleContent(message)\n    }')
-    expect(bubble).toContain('ChatProfileTap.groupOwnFace(message, threadKind: threadKind, loaded: loadedContext, current: currentContext())')
-    expect(bubble).toContain('.accessibilityHidden(true)')
-    expect(bubble).toContain('.chatBubbleOrAnnouncementLook(mine: message.mine, announcement: message.isAnnouncement)')
-    expect(rows).toContain('guard ChatList.isGroup(threadKind), message.mine, message.kind == "text", let loaded, loaded.accepts(current) else { return .none }')
+    expect(bubble).toContain('.modifier(ChatBubbleOrEditingLook(mine: message.mine, announcement: message.isAnnouncement, editing: editingId == message.id))')
     expect(rows).toContain('guard ChatList.oneToOneKinds.contains(threadKind), message.mine, message.kind == "text" else { return .none }')
   })
 
-  it('removes only the strip pin glyph, keeping the author face, the counter text and accessible prev/next pins with position', () => {
-    const strip = details.slice(details.indexOf('struct PinBarView'))
+  it('removes only the strip pin glyph, keeping the author face, the counter text and accessible prev/next pins with position', () => {    const strip = details.slice(details.indexOf('struct PinBarView'))
     expect(strip).not.toContain('GroupDetailsCopy.pinIcon')
     expect(strip).toContain('RecordAvatar(author: pin.author, size: GroupLookSpec.pinAvatarSize)')
     expect(strip).toContain('.accessibilityLabel(GroupDetailsCopy.prevPinLabel)')
     expect(strip).toContain('.accessibilityIdentifier("pinbar.prev")')
     expect(strip).toContain('.disabled(shown <= 0)')
-    expect(strip).toContain('Button(GroupDetailsCopy.nextPin(index: shown, count: count))')
+    expect(strip).toContain('Text(GroupDetailsCopy.pinCounter(index: shown, count: count))')
+    expect(strip).toContain('.accessibilityIdentifier("pinbar.counter")')
     expect(strip).toContain('.accessibilityLabel(GroupDetailsCopy.nextPinLabel)')
     expect(strip).toContain('.accessibilityValue(GroupDetailsCopy.pinPosition(index: shown, count: count))')
     expect(strip).toContain('.disabled(shown >= count - 1)')
@@ -109,6 +106,8 @@ describe('iOS Group thread wires only the Group gaps', () => {
     expect(records).toContain('public static let nextPinLabel = "Next pin"')
     expect(records).toContain('public static let prevPinLabel = "Previous pin"')
     expect(records).toContain('public static func pinPosition(index: Int, count: Int) -> String { "\\(index + 1) of \\(count)" }')
+    expect(records).toContain('public static func pinCounter(index: Int, count: Int) -> String { "Pin \\(index + 1) of \\(count)" }')
+    expect(records).not.toContain('nextPin(index:')
   })
 })
 
@@ -127,5 +126,36 @@ describe('native Group thread uses the r6 sheet without a doubled strip border',
     const composer = look.slice(look.indexOf('struct ChatComposerBarLook'), look.indexOf('struct ChatSendTint'))
     expect(composer).toContain('.overlay(alignment: .top) { Rectangle().fill(scheme == .light ? (ep ? EP.line : CalendarPalette.line) : Color.clear).frame(height: 1) }')
     for (const other of ['GroupDetailsScreen.swift', 'ChatSearchScreen.swift', 'ChatThumb.swift', 'MainTabs.swift']) expect(read(`ios-native/Vamoverse/${other}`)).not.toContain('ChatHeaderDivider')
+  })
+})
+
+describe('iOS message menu is an anchored popover with readable quote, edit and deleted states', () => {
+  it('anchors the menu at the message with a dim dismiss, a tip and a green frame, never a sheet', () => {
+    expect(inbox).toContain('.overlayPreferenceValue(MenuAnchorKey.self) { anchors in menuLayer(anchors) }')
+    expect(inbox).toContain('.anchorPreference(key: MenuAnchorKey.self, value: .bounds) { menuMessage?.id == message.id ? [$0] : [] }')
+    expect(inbox).toContain('MessageActionMenu(message: message, pinned: menuPinned(message), onReact: { runReact(message, emoji: $0) }, onCard: { runCard($0, message) })')
+    expect(inbox).not.toContain('.sheet(item: $menuMessage)')
+    expect(actionMenu).toContain('LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8)')
+    expect(actionMenu).toContain('.foregroundStyle(card == .delete ? SagePaint.destructive : EP.ink)')
+    expect(actionMenu).toContain('.background(EP.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))')
+  })
+  it('keeps the quote tappable without swallowing the long press, white on own green', () => {
+    expect(inbox).toContain('MessageQuotedLine(quote: quote, mine: message.mine) { jumpToMessage(quote.id) }')
+    expect(actionMenu).toContain('.onTapGesture(perform: onJump)')
+    expect(actionMenu).toContain('.foregroundStyle(mine ? EP.white : EP.ink)')
+    expect(actionMenu).toContain('Rectangle().fill(mine ? EP.white : EP.sage)')
+  })
+  it('edits white on white-proof ink with a green frame, and shows deleted italic and lighter', () => {
+    expect(actionMenu).toContain('.foregroundStyle(EP.ink)')
+    expect(actionMenu).toContain('.overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(EP.green, lineWidth: 2))')
+    expect(actionMenu).toContain('content.modifier(ChatBubbleOrAnnouncementLook(mine: mine, announcement: true))')
+    expect(inbox).toContain('Text(message.displayText).italic().foregroundStyle(message.mine ? EP.white.opacity(0.8) : SagePaint.secondaryText)')
+    expect(inbox).toContain('Text("Edited").font(.caption2).foregroundStyle(message.mine ? EP.white.opacity(0.85) : SagePaint.secondaryText)')
+  })
+  it('sits the reaction badge on the lower edge and routes report reasons through a navigation stack', () => {
+    expect(inbox).toContain('.overlay(alignment: message.mine ? .bottomTrailing : .bottomLeading) {')
+    expect(inbox).toContain('MessageReactionBadge(reactions: message.reactions).offset(y: 14)')
+    expect(inbox).toContain('NavigationStack {')
+    expect(inbox).toContain('ReportReasonScreen(messages: conversation.messages, peerFirst: peerFirstName ?? "", peerName: conversation.thread.title, initial: [message.id])')
   })
 })

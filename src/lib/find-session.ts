@@ -1,6 +1,6 @@
 import type { FamilyPlayer, FindResult, PeoplePage, PeopleQuery } from '@/api/types.gen'
 import {
-  createFence, EMPTY_PLAYER_FILTERS, EMPTY_SESSION_FILTERS, firstName, playersInput, reconcileChild, sessionsInput,
+  childLevel, createFence, EMPTY_PLAYER_FILTERS, EMPTY_SESSION_FILTERS, firstName, pickWho, playersInput, reconcileChild, sessionsInput,
   type Child, type FindSide, type PlayerFilters, type SearchInput, type SessionFilters,
 } from './find-r4'
 
@@ -58,8 +58,9 @@ export interface FindSession {
   dispose(): void
 }
 
-export function createFindSession(deps: { signedIn: boolean; api: FindApi; schedule?: Scheduler; restore?: Pick<FindState, 'side' | 'sf' | 'pf'> | null }): FindSession {
+export function createFindSession(deps: { signedIn: boolean; api: FindApi; schedule?: Scheduler; restore?: Pick<FindState, 'side' | 'sf' | 'pf'> | null; onlyChild?: boolean }): FindSession {
   const schedule = deps.schedule ?? defaultSchedule
+  let picksOnlyChild = deps.onlyChild === true
   let state = initialFindState(deps.signedIn, deps.restore)
   let disposed = false
   const listeners = new Set<() => void>()
@@ -117,8 +118,11 @@ export function createFindSession(deps: { signedIn: boolean; api: FindApi; sched
     const live = () => !disposed && fences.family.current(token)
     deps.api.familyList().then((rows) => {
       if (!live()) return
-      const kids = rows.filter((r) => r.guardianUserId).map((r) => ({ id: r.id, name: firstName(r.displayName) }))
-      publish({ ...state, family: 'ready', children: sameChildren(state.children, kids) ? state.children : kids, sf: reconcileChild(state.sf, kids) })
+      const kids = rows.filter((r) => r.guardianUserId).map((r) => ({ id: r.id, name: firstName(r.displayName), level: childLevel(r), photoUrl: r.photoUrl }))
+      const known = reconcileChild(state.sf, kids)
+      const sf = picksOnlyChild && kids.length === 1 && known.childId === null ? pickWho(known, kids, kids[0].id) : known
+      picksOnlyChild = false
+      publish({ ...state, family: 'ready', children: sameChildren(state.children, kids) ? state.children : kids, sf })
       sync()
     }, () => { if (live() && state.family !== 'ready') publish({ ...state, family: 'failed' }) })
   }

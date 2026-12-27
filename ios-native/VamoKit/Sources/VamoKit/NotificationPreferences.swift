@@ -35,6 +35,11 @@ public struct NotificationPreferences: Codable, Equatable, Sendable {
         quietHours ? "\(Self.displayTime(quietFrom)) – \(Self.displayTime(quietTo))" : NotificationPreferenceCopy.off
     }
 
+    public var remindersSummary: String {
+        let on = [reminder24h ? "24 hours" : nil, reminder2h ? "2 hours" : nil].compactMap { $0 }
+        return on.isEmpty ? NotificationPreferenceCopy.off : on.joined(separator: " and ") + " before"
+    }
+
     public static func minutes(_ clock: String) -> Int? {
         let parts = clock.split(separator: ":", omittingEmptySubsequences: false)
         guard parts.count == 2, parts[0].count == 2, parts[1].count == 2, let hour = Int(parts[0]), let minute = Int(parts[1]), (0..<24).contains(hour), (0..<60).contains(minute) else { return nil }
@@ -114,6 +119,7 @@ public enum NotificationActivity: Int, CaseIterable, Sendable {
 public enum NotificationPreferenceCopy {
     public static let deliveryHeading = "Delivery"
     public static let activityHeading = "Activity"
+    public static let timingHeading = "Timing"
     public static let remindersTitle = "Reminders"
     public static let reminder24hTitle = "24 hours before"
     public static let reminder2hTitle = "2 hours before"

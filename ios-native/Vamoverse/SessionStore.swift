@@ -15,6 +15,7 @@ final class SessionStore {
 
     private(set) var phase: Phase = .loading
     private(set) var signedOutNotice: String?
+    private(set) var signedOutExpired = false
     private(set) var choosingPassword = false
     private(set) var resettingPassword = false
     private(set) var retainedPhone: String?
@@ -122,18 +123,23 @@ final class SessionStore {
 
     func reload() async {
         let generation = signInGeneration
+        let wasSignedIn = hasCredentials
         do {
             let fetched = try await api.run(.getSignedIn, NoInput())
             guard generation == signInGeneration else { return }
             if let account = fetched {
                 enter(account, generation: generation)
                 await afterSignIn()
+            } else if wasSignedIn {
+                signOut()
+                signedOutExpired = true
+                signedOutNotice = SignInCopy.sessionEnded
             } else {
                 signOut()
             }
         } catch {
             guard generation == signInGeneration else { return }
-            if error.reason == "identity_conflict" || error.isUnauthorized { signOut(notice: error.message); return }
+            if error.reason == "identity_conflict" || error.isUnauthorized { signOut(notice: error.message); signedOutExpired = true; return }
             if case .signedIn = phase { return }
             phase = .unavailable(error)
         }
@@ -143,6 +149,7 @@ final class SessionStore {
         if case .signedIn(let previous) = phase, previous.userId != account.userId {
             PhotoCache.shared.clear()
             clearLetIn()
+            Task { await AppleCalendarStore().noteSignedOut(userId: previous.userId) }
         }
         api.keepWishes(of: account.userId, signIn: generation)
         phase = .signedIn(account)
@@ -186,6 +193,7 @@ final class SessionStore {
 
     func settleSignedOut(notice: String, phone: String?) {
         if phase != .signedOut { signOut() }
+        signedOutExpired = false
         signedOutNotice = notice
         retainedPhone = phone
     }
@@ -196,6 +204,7 @@ final class SessionStore {
         signInGeneration += 1
         tokens.save(result.session)
         signedOutNotice = nil
+        signedOutExpired = false
         retainedPhone = nil
         wantsPhoneStep = false
         choosingPassword = result.next == "setPassword"
@@ -314,7 +323,9 @@ final class SessionStore {
     func signOut() {
         signInGeneration += 1
         let generation = signInGeneration
+        let retiredUser = account?.userId
         retainedPhone = nil
+        signedOutExpired = false
         PhotoCache.shared.clear()
         clearLetIn()
         let device = account != nil ? UserDefaults.standard.string(forKey: Self.deviceTokenKey) : nil
@@ -355,6 +366,7 @@ final class SessionStore {
         unread = 0
         assistantEnabled = false
         phase = .signedOut
+        if let retiredUser { Task { await AppleCalendarStore().noteSignedOut(userId: retiredUser) } }
         if !awaitsSignOut { setIconBadge(0) }
     }
 
@@ -365,7 +377,10 @@ final class SessionStore {
     }
 
     func handle(_ error: APIError) {
-        if error.isUnauthorized, account != nil { signOut() }
+        guard error.isUnauthorized, account != nil, error.person == signInGeneration else { return }
+        signOut()
+        signedOutExpired = true
+        signedOutNotice = SignInCopy.sessionEnded
     }
 }
 

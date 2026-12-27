@@ -51,6 +51,6 @@ struct GroupHeaderOnGreenTests {
         for view in [direct, group] {
             #expect(view.contains("EP.text(.primary, on: .green)") && view.contains("EP.text(.secondary, on: .green)"))
         }
-        #expect(inbox.components(separatedBy: "GroupContext.live(").count - 1 == 6)
+        #expect(inbox.components(separatedBy: "GroupContext.live(").count - 1 == 2)
     }
 }

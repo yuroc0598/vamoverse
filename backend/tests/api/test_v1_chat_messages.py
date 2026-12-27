@@ -111,3 +111,57 @@ async def test_dates_events_locations_and_day_visibility(api: httpx.AsyncClient)
     assert (await api.put(f"{THREADS}/{thread_id}/hidden-dates/not-a-date", headers=phone)).status_code == 400
     restored = await api.delete(f"{THREADS}/{thread_id}/hidden-dates/2030-01-01", headers=phone)
     assert restored.status_code == 204
+
+
+async def test_move_card_in_chat_shows_each_family_only_its_own(api: httpx.AsyncClient) -> None:
+    from app.domains.chat.service.moves import post_change
+
+    teacher = await world.coach("Alex Scope")
+    await db.db.query("UPDATE providers SET safety_status = 'verified' WHERE id = $1", [teacher["providerId"]])
+    dave = await world.player("Dave Scope")
+    amy = await world.player("Amy Scope")
+    noah = await world.junior(dave, "Noah Scope", 2015)
+    leo = await world.junior(dave, "Leo Scope", 2017)
+    max = await world.junior(amy, "Max Scope", 2016)
+    await db.db.query("UPDATE players SET tier = 'intermediate' WHERE id = ANY($1)", [[noah["id"], leo["id"], max["id"]]])
+    group = await world.lesson(teacher, audience="all", capacity=8, title="Clinic eight", priceCents=2500, methods=["cash"])
+    [srow] = await db.db.query("SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at, id LIMIT 1", [group["offering"]["id"]])
+    await world.booked(dave, srow["id"], playerIds=[noah["id"], leo["id"]])
+    await world.booked(amy, srow["id"], playerIds=[max["id"]])
+    [row] = await db.db.query(
+        "INSERT INTO move_changes (id, kind, asked_by, asked_by_user_id, provider_id, answer_by)"
+        " VALUES ('chg_scope_chat', 'class', 'coach', $1, $2, now() + interval '1 day') RETURNING id",
+        [teacher["userId"], teacher["providerId"]],
+    )
+    await db.db.query(
+        "INSERT INTO move_dates (id, change_id, session_id, changes, old_starts_at, old_ends_at, new_starts_at, new_ends_at)"
+        " VALUES ('mdt_scope_chat', $1, $2, '{time}', now() + interval '2 days', now() + interval '2 days 1 hour',"
+        " now() + interval '3 days', now() + interval '3 days 1 hour')",
+        [row["id"], srow["id"]],
+    )
+    for kid, parent in ((noah, dave), (leo, dave), (max, amy)):
+        await db.db.query("INSERT INTO move_answers (change_id, player_id, family_user_id) VALUES ($1, $2, $3)", [row["id"], kid["id"], parent["userId"]])
+    out = await post_change(db.db, row["id"])
+    assert len(out["chats"]) == 3, out
+
+    async def _card(reader: dict, thread_id: str) -> dict:
+        seen = await api.get(f"{THREADS}/{thread_id}/messages", headers=await on_the_phone(reader))
+        assert seen.status_code == 200, seen.text[:300]
+        cards = [m["update"]["change"] for m in seen.json()["messages"] if (m.get("update") or {}).get("change")]
+        assert len(cards) == 1, seen.text[:500]
+        return cards[0]
+
+    threads = out["chats"]
+    kinds = {t["id"]: t["kind"] for t in await db.db.query("SELECT id, kind FROM conversations WHERE id = ANY($1)", [threads])}
+    series_id = next(t for t in threads if kinds[t] != "direct")
+    privates = [t for t in threads if kinds[t] == "direct"]
+    assert len(privates) == 2
+    scoped = [await _card(teacher, t) for t in privates]
+    kids = sorted(p["name"] for c in scoped for p in c["players"])
+    assert kids == ["Leo Scope", "Max Scope", "Noah Scope"], kids
+    assert sorted(len(c["players"]) for c in scoped) == [1, 2]
+    amy_card = await _card(amy, series_id)
+    assert [p["name"] for p in amy_card["players"]] == ["Max Scope"], amy_card["players"]
+    assert "Noah Scope" not in str(amy_card) and "Leo Scope" not in str(amy_card)
+    coach_class = await _card(teacher, series_id)
+    assert len(coach_class["players"]) == 3

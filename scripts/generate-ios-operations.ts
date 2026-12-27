@@ -3,7 +3,26 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
-type Schema = Record<string, any>
+type Schema = {
+  $ref?: string
+  type?: string
+  format?: string
+  const?: unknown
+  enum?: unknown[]
+  properties?: Record<string, Schema>
+  required?: string[]
+  items?: Schema
+  allOf?: Schema[]
+  anyOf?: Schema[]
+  oneOf?: Schema[]
+}
+type OpenApiParam = { name: string; in: string; required?: boolean }
+type OpenApiOp = {
+  operationId?: string
+  parameters?: OpenApiParam[]
+  requestBody?: { content?: Record<string, { schema?: Schema }> }
+  responses?: Record<string, { content?: Record<string, { schema?: Schema }> }>
+}
 type Field = { name: string; in: 'path' | 'query' | 'header' | 'body'; required: boolean }
 type Entry = { name: string; fields: Field[]; sample: unknown; openPaths: string[] }
 
@@ -81,7 +100,7 @@ function sample(schema: Schema, name = '', path = '', open: string[] = []): unkn
   return ''
 }
 
-function response200(op: any): Schema | undefined {
+function response200(op: OpenApiOp): Schema | undefined {
   const responses = op.responses ?? {}
   for (const code of ['200', '201']) {
     const content = responses[code]?.content?.['application/json']?.schema
@@ -96,13 +115,14 @@ const entries: Entry[] = []
 const swiftDecls: string[] = []
 const seen = new Set<string>()
 
-for (const [path, ops] of Object.entries<any>(spec.paths)) {
-  for (const [method, op] of Object.entries<any>(ops)) {
+const paths = spec.paths as Record<string, Record<string, OpenApiOp>>
+for (const [path, ops] of Object.entries(paths)) {
+  for (const [method, op] of Object.entries(ops)) {
     const name = op.operationId as string
     if (!name || seen.has(name)) throw new Error(`duplicate operationId ${name}`)
     if (!swiftId.test(name) || swiftKeywords.has(name)) throw new Error(`bad Swift name ${name}`)
     seen.add(name)
-    const params: any[] = op.parameters ?? []
+    const params: OpenApiParam[] = op.parameters ?? []
     const pathParams = params.filter((p) => p.in === 'path')
     for (const m of path.match(/\{(\w+)\}/g) ?? []) {
       const field = m.slice(1, -1)

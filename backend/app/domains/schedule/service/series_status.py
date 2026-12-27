@@ -1,20 +1,22 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from app.core import clock
-from app.core.db import Db
+from app.core.db import Db, maybe_one
 from app.core.text import fill
-from app.domains.bookings.repo.status import OPEN_SQL
+from app.domains.bookings.repo.status import OPEN_SQL, OPEN_STATUSES
 from app.domains.schedule.repo import series_status as repo
 from app.domains.schedule.repo import session_edit as edit_repo
+from app.domains.schedule.repo import sessions as session_repo
 from app.shared import format as fmt
+from app.shared import time as ttime
 from app.shared.names import first_name
 from app.shared.phone import format_phone
 from app.shared.wording import COACH_CALENDAR_COPY, SERIES_STATUS_COPY
 
 if TYPE_CHECKING:
-    from app.domains.schedule.types import SessionInvitee
+    from app.domains.schedule.types import ChangeCounts, SessionInvitee, SessionView
 
 
 def _student_text(s: dict[str, object], repeating: bool) -> str:
@@ -25,6 +27,11 @@ def _student_text(s: dict[str, object], repeating: bool) -> str:
     if repeating:
         return fill(SERIES_STATUS_COPY["allConfirmed"], name=s["name"], total=s["total"])
     return fill(SERIES_STATUS_COPY["booked"], name=s["name"])
+
+
+def with_started(row: SessionView) -> SessionView:
+    row["started"] = clock.ms(row["startsAt"]) <= clock.ms(clock.business_now())
+    return row
 
 
 async def series_statuses(db: Db, offering_ids: list[str]) -> dict[str, str]:
@@ -80,6 +87,11 @@ async def session_invitees(db: Db, session_ids: list[str]) -> dict[str, list[Ses
     phones: dict[str, dict[str, str]] = {}
     first_session: dict[str, str] = {}
     for r in rows:
+        if r["sessionScoped"]:
+            out.setdefault(r["sessionId"], []).append(
+                {"bookingId": None, "inviteId": r["inviteId"], "name": "", "kid": None, "phone": format_phone(r["phone"])}
+            )
+            continue
         phones.setdefault(r["offeringId"], {})[r["phone"]] = r["inviteId"]
         if r["offeringId"] not in first_session and clock.ms(r["startsAt"]) > now:
             first_session[r["offeringId"]] = r["sessionId"]
@@ -91,3 +103,61 @@ async def session_invitees(db: Db, session_ids: list[str]) -> dict[str, list[Ses
         for phone, invite_id in by_phone.items():
             lst.append({"bookingId": None, "inviteId": invite_id, "name": "", "kid": None, "phone": format_phone(phone)})
     return out
+
+
+async def change_counts(db: Db, session_id: str) -> ChangeCounts:
+    changes = await db.query(edit_repo.CHANGE_COUNTS_SQL, [session_id, list(OPEN_STATUSES)])
+    first = changes[0] if changes else None
+    rev = first["rev"] if first else None
+    return {
+        "rev": clock.iso(rev) if rev else None,
+        "pending": first["pending"] if first else 0,
+        "accepted": first["accepted"] if first else 0,
+        "declined": first["declined"] if first else 0,
+    }
+
+
+_PLAY_NOUNS = {
+    "private": "private lesson",
+    "semi_private": "semi-private lesson",
+    "group": "group lesson",
+    "hitting": "paid hitting session",
+    "camp": "camp",
+    "tournament": "tournament",
+}
+
+
+def _clash_range(starts_at: Any, ends_at: Any, tz: str) -> str:
+    def part(t: str) -> tuple[int, str, str]:
+        h, m = (int(v) for v in t.split(":"))
+        return h % 12 or 12, f":{m:02d}" if m else "", "AM" if h < 12 else "PM"
+
+    a = part(ttime.zoned_parts(starts_at, tz)["time"])
+    b = part(ttime.zoned_parts(ends_at, tz)["time"])
+    if a[2] == b[2]:
+        return f"{a[0]}{a[1]}–{b[0]}{b[1]} {b[2]}"
+    return f"{a[0]}{a[1]} {a[2]}–{b[0]}{b[1]} {b[2]}"
+
+
+async def session_clash(db: Db, provider_id: str, coach_user_id: str, self_id: str, starts_at: Any, ends_at: Any, tz: str, live: bool) -> str | None:
+    if not live:
+        return None
+    rows = await db.query(session_repo.CLASH_SQL, [provider_id, self_id, ends_at, starts_at, coach_user_id])
+    if not rows:
+        return None
+    out = []
+    for row in rows:
+        span = _clash_range(row["startsAt"], row["endsAt"], tz)
+        if row["side"] == "teach":
+            out.append(f"Clashes with your {row['title']}, {span}")
+        else:
+            out.append(f"Clashes with your {_PLAY_NOUNS[row['kind']]} with {first_name(row['coach'])}, {span}")
+    return " · ".join(out)
+
+
+async def event_day_clash(db: Db, provider_id: str, row: dict[str, Any]) -> str | None:
+    if row["dayStatus"] != "scheduled":
+        return None
+    tz_row = await maybe_one(db, edit_repo.PROVIDER_TZ_SQL, [provider_id])
+    assert tz_row is not None
+    return await session_clash(db, provider_id, row["providerUserId"], row["dayId"], row["startsAt"], row["endsAt"], str(tz_row["tz"]), True)

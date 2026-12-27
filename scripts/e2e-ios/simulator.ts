@@ -50,10 +50,6 @@ export class Simulator {
     await simctl('io', this.udid, 'screenshot', path).catch(() => undefined)
   }
 
-  async appPath(bundleId: string): Promise<string | null> {
-    return simctl('get_app_container', this.udid, bundleId, 'app').catch(() => null)
-  }
-
   async install(appPath: string): Promise<void> {
     await simctl('install', this.udid, appPath)
   }

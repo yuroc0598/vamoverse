@@ -18,7 +18,7 @@ struct UX61CalendarLessonsTests {
 
     @Test(.enabled(if: UX61CalendarLessonsTests.present)) func gridGuttersAndHourHeightsMatchTheApprovedReference() {
         let grid = Self.source("CalendarDayGrid.swift")
-        #expect(grid.contains("static let dayGutter: CGFloat = 44") && grid.contains("static let weekGutter: CGFloat = 45") && grid.contains("static let weekHourHeight: CGFloat = 34") && grid.contains("static let weekHeader: CGFloat = 44"))
+        #expect(grid.contains("static let dayGutter: CGFloat = 44") && grid.contains("static let weekGutter: CGFloat = 30") && grid.contains("static let weekHourHeight: CGFloat = 34") && grid.contains("static let weekHeader: CGFloat = 38"))
         let readOnly = Self.source("CalendarReadOnlyViews.swift")
         #expect(readOnly.contains("static let gutter: CGFloat = 44") && readOnly.contains("static let weekGutter: CGFloat = 30") && readOnly.contains("static let weekHourHeight: CGFloat = 34"))
         #expect(!grid.contains("GridConstants.gutter") && !grid.contains("GridConstants.hourHeight") && !readOnly.contains("ReadOnlyGrid.hourHeight"))
@@ -27,8 +27,8 @@ struct UX61CalendarLessonsTests {
 
     @Test(.enabled(if: UX61CalendarLessonsTests.present)) func dayEntryRowsMatchTheApprovedReference() {
         let grid = Self.source("CalendarDayGrid.swift")
-        #expect(grid.contains("RoundedRectangle(cornerRadius: 2).fill(EP.sage).frame(width: 4)"), "event blocks carry the sage leading strip")
-        #expect(grid.contains(".accessibilityIdentifier(\"calendar.gridWho\")") && !grid.contains("heightMinutes >= 60"), "the who avatar keeps its non-visual identifier; no separate attendee line")
+        #expect(grid.contains("RoundedRectangle(cornerRadius: 2).fill(item.flatMap { KindStyle.typeColor($0.kind) } ?? EP.sage).frame(width: 3)"), "event blocks carry the kind strip, sage when unknown")
+        #expect(grid.contains(".accessibilityIdentifier(\"calendar.gridWho\")") && grid.components(separatedBy: "heightMinutes >=").count - 1 == 2 && grid.contains("entry.heightMinutes >= (compact ? 45 : 60)") && grid.contains("if clash, !compact, entry.heightMinutes >= 60"), "the who avatar keeps its non-visual identifier; short blocks hide time, they gain no attendee line")
         #expect(grid.contains("if let tag = item?.payTag { PayTagView(tag: tag) }"), "the pay tag is kept and rides trailing")
     }
 
@@ -36,7 +36,7 @@ struct UX61CalendarLessonsTests {
         let coach = Self.source("CoachCalendar.swift")
         let add = coach.components(separatedBy: "struct CoachAddMenu: View {").last?.components(separatedBy: "struct CoachCalendarMoreMenu: View {").first ?? ""
         for token in ["SingleActionChoice.resolve(count: items.count)", "case .hidden:\n            EmptyView()", "case .direct:\n            Button { navigator.open(items[0].link, isProvider: true) } label: { plusFace }",
-                      "(navigator.coachNav?.add ?? []).compactMap { item in Self.link(item.key, date: date, time: time).map { (item.key, item.label, $0) } }", "case .menu:\n            Button { onMenuRequest(date, time) } label: { plusFace }", ".accessibilityHint(items[0].label)"] {
+                      "(navigator.coachNav?.add ?? []).compactMap { item in Self.link(item.key, date: date, time: time).map { (item.key, item.label, $0) } }", "case .menu:\n            Button { onMenuRequest((date, time)) } label: { plusFace }", ".accessibilityHint(items[0].label)"] {
             #expect(add.contains(token), "\(token)")
         }
         #expect(add.components(separatedBy: "navigator.open(").count - 1 == 1, "the direct button opens its link here; the menu rows open theirs from the root card")
@@ -46,7 +46,7 @@ struct UX61CalendarLessonsTests {
         let offering = Self.source("OfferingScreens.swift")
         #expect(offering.contains("Button(role: .destructive) { Task { await previewStop() } } label: { Text(\"Stop series\").foregroundStyle(SagePaint.destructive) }\n                            .accessibilityIdentifier(\"offering.stopSeries\")"))
         #expect(!offering.contains("\"offering.menu\"") && !offering.contains("Series options"))
-        #expect(offering.contains("if data.offering.status == \"active\" && !once {") && offering.contains(".alert(stopPreview?.title ?? \"Stop this series?\", isPresented: $confirmStop) {"))
+        #expect(offering.contains("if data.offering.status == \"active\" && !once {") && offering.contains("StopSeriesCard(preview: preview, cardId: \"offering.stop.card\""))
         let direct = offering.components(separatedBy: "Button(role: .destructive) { Task { await previewStop() } }").count - 1
         #expect(direct == 1 && !offering.contains("Task { await stop(") || offering.contains("Task { await stop(cancelBooked:"), "the first tap only previews; stop runs from the alert buttons")
     }
@@ -60,16 +60,16 @@ struct UX61CalendarLessonsTests {
 
     @Test(.enabled(if: UX61CalendarLessonsTests.present)) func theAddMenuLessonRouteOpensTheSingleLessonScreen() {
         let navigator = Self.source("Navigator.swift")
-        #expect(navigator.contains("case .newLesson(let date, let time): SingleLessonScreen(initialDate: date, initialTime: time)"), "the + menu Lesson entry opens the single-lesson flow; series/group stay on OfferingForm")
+        #expect(navigator.contains("case .newLesson(let date, let time, let player, let kind, let request): SingleLessonScreen(initialDate: date, initialTime: time, initialPlayerId: player, initialKind: kind, lessonRequestId: request)"), "the + menu Lesson entry opens the single-lesson flow; series/group stay on OfferingForm")
     }
 
     @Test(.enabled(if: UX61CalendarLessonsTests.present)) func theLengthRowIsAPillThatOpensSixtyNinetyOneTwenty() {
         let row = Self.source("FormLengthRow.swift")
         #expect(row.contains("Text(\"Length\")") && row.contains("private var valueText: String { \"\\(selection) min\" }"))
-        #expect(row.contains("var options = [60, 90, 120]") && row.contains("Image(systemName: \"checkmark\")") && row.contains("EPCardDivider()"))
-        #expect(row.contains(".background(EP.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))") && row.contains(".strokeBorder(EP.hairline, lineWidth: 1)"))
+        #expect(row.contains("var options = [60, 90, 120]") && row.contains("Image(systemName: \"checkmark\")") && row.contains("Rectangle().fill(EP.hairline)"))
+        #expect(row.contains(".background(expanded ? EP.tintMint : Color(hex: 0xEEF1F0), in: RoundedRectangle(cornerRadius: 8, style: .continuous))"))
         let screen = Self.source("SingleLessonScreen.swift")
-        #expect(screen.contains("FormLengthRow(selection: $length, identifier: \"lessonForm.length\", labelWeight: .regular)"))
+        #expect(screen.contains("FormLengthRow(selection: $length, identifier: \"lessonForm.length\", labelWeight: .regular, inCard: true)"))
         #expect(!screen.contains("EPSegmented(selection: $length"))
     }
 

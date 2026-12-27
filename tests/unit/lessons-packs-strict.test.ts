@@ -26,7 +26,7 @@ describe('Lessons/Packs strict frames', () => {
   })
 
   it('keeps the pack editor labels free of leading padding (they share the boxes inset)', () => {
-    for (const label of ['Text("Name")', 'Text("Lesson type")', 'Text("Price")', 'Text("Valid for")', 'Text(PackText.showOnProfile)']) {
+    for (const label of ['Text("Name")', 'Text("Lesson type")', 'Text(draft.priceLabel)', 'Text("Valid for")', 'Text(PackText.showOnProfile)']) {
       const line = packs.split('\n').find((l) => l.includes(label))
       expect(line).toBeDefined()
       expect(line).not.toContain('padding')

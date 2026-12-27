@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import datetime
-from typing import Literal, TypedDict
+from typing import Literal, NotRequired, TypedDict
 
 from app.core.clock import Instant, IsoInstant
 from app.domains.payments.types import MarkPaidWays, PaidFix
@@ -16,9 +16,25 @@ type PairBlockState = Literal["none", "byMe", "byThem"]
 type OwedKind = Literal["private", "hitting", "semi_private", "group"]
 
 
+class StudentHeader(TypedDict):
+    ageText: str | None
+
+
+class StudentChat(TypedDict):
+    threadId: str
+    title: str
+    kind: str
+
+
+class StudentAddableChat(TypedDict):
+    threadId: str
+    title: str
+
+
 class ClientGroup(TypedDict):
     offeringId: str
     title: str
+    kind: Literal["group"]
 
 
 class Client(TypedDict):
@@ -33,7 +49,6 @@ class Client(TypedDict):
     area: str | None
     ntrp: float | None
     utr: float | None
-    familyKids: list[str]
     roleLabel: PickerRoleLabel
     photoUrl: str | None
     status: Literal["active", "archived"]
@@ -81,23 +96,6 @@ class GoneLesson(TypedDict):
     booker: str
 
 
-class OwedLessonRow(TypedDict):
-    bookingId: str
-    title: str
-    startsAt: datetime
-    endsAt: datetime
-    timezone: str
-    amountCents: int
-
-
-class OwedCampRow(TypedDict):
-    registrationId: str
-    title: str
-    startDate: str
-    endDate: str
-    amountCents: int
-
-
 class PaidDbRow(TypedDict):
     bookingId: str | None
     registrationId: str | None
@@ -122,8 +120,12 @@ class CampDbRow(TypedDict):
     eventId: str
     registrationId: str
     title: str
+    kind: str
     startDate: str
     endDate: str
+    schedEndDate: str | None
+    timezone: str
+    eventStatus: str
     status: str
 
 
@@ -136,9 +138,22 @@ class PrepaidDbRow(TypedDict):
     expiresAt: Instant | None
 
 
+class CampDayRow(TypedDict):
+    dayId: str
+    eventId: str
+    title: str
+    kind: str
+    startsAt: Instant
+    endsAt: Instant
+    timezone: str
+    status: str
+
+
 class ComingLesson(TypedDict):
     sessionId: str
+    eventId: str | None
     title: str
+    kind: Literal["private", "group", "hitting", "camp", "tournament"]
     whenText: str
     statusLabel: str
 
@@ -147,20 +162,24 @@ class ComingCamp(TypedDict):
     eventId: str
     registrationId: str
     title: str
+    kind: Literal["camp", "tournament"]
     dateText: str
+    over: bool
     statusLabel: str
 
 
 class ComingRow(TypedDict):
     sessionId: str
-    bookingId: str
-    kind: OwedKind
+    eventId: str | None
+    bookingId: str | None
+    kind: OwedKind | Literal["camp", "tournament"]
     title: str
     whenText: str
     statusLabel: str
     paymentText: str | None
     amountCents: int
     markPaidConfirm: str | None
+    markPaidLabel: NotRequired[str]
 
 
 class ComingUpRow(ComingRow, MarkPaidWays):
@@ -180,6 +199,12 @@ class OwedRow(TypedDict):
     whenText: str
     amountCents: int
     markPaidConfirm: str
+    path: str | None
+    reportedText: str | None
+    receivedConfirm: NotRequired[str | None]
+    sentMethod: NotRequired[str | None]
+    markPaidLabel: NotRequired[str]
+    playerName: str
 
 
 class NotPaidRow(OwedRow, MarkPaidWays):
@@ -249,6 +274,7 @@ class StudentPage(TypedDict):
     playerName: str
     junior: bool
     age: int | None
+    ageText: str | None
     contactUserId: str
     contactName: str
     contactUsername: str
@@ -256,13 +282,14 @@ class StudentPage(TypedDict):
     area: str | None
     ntrp: float | None
     utr: float | None
-    familyKids: list[str]
     roleLabel: PickerRoleLabel
     photoUrl: str | None
     status: Literal["active", "archived"]
     source: str
     notes: str | None
     groups: list[ClientGroup]
+    groupChats: list[StudentChat]
+    addableGroupChats: list[StudentAddableChat]
     kinds: list[Literal["private", "group", "hitting", "camp"]]
     upcoming: int
     upcomingText: str
@@ -299,15 +326,42 @@ class ImportResult(TypedDict):
 class ImportPreview(TypedDict):
     rows: list[ContactRow]
     skipped: list[str]
+    ready: int
+    repeated: int
+    already: int
+
+
+class CoachNextLesson(TypedDict):
+    id: str
+    ref: Literal["session", "day"]
+    kind: str
+    title: str
+    startsAt: Instant
+    childName: str | None
+
+
+class MyCoachPack(TypedDict):
+    id: str
+    label: str
+    left: int
+    of: int
+    expiresAt: Instant | None
 
 
 class MyCoach(TypedDict):
     providerId: str
     slug: str
     name: str
+    photoUrl: str | None
     headline: str | None
     offersCoaching: bool
     offersHitting: bool
+    roleLabel: str
+    nextLesson: CoachNextLesson | None
+    prepaidLeft: int
+    packs: list[MyCoachPack]
+    bookPath: str
+    messagePath: str | None
 
 
 class GroupCreated(TypedDict):
@@ -355,6 +409,8 @@ class PrivateTarget(TypedDict):
     reason: Literal["unavailable", "not_offered", "setup_incomplete"] | None
     lengthMinutes: int | None
     priceText: str | None
+    place: str | None
+    whenText: str | None
 
 
 class GroupTarget(TypedDict):
@@ -362,6 +418,9 @@ class GroupTarget(TypedDict):
     title: str
     kind: Literal["semi_private", "group"]
     subtitle: str
+    place: str | None
+    priceText: str
+    whenText: str
     nextSessionId: str
     nextStartsAt: IsoInstant
     eligible: bool
@@ -371,6 +430,10 @@ class EventTarget(TypedDict):
     eventId: str
     title: str
     dateText: str
+    place: str | None
+    priceText: str | None
+    whenText: str
+    optionId: str | None
     eligible: bool
 
 
@@ -552,7 +615,7 @@ class Level(TypedDict):
     tier: Literal["red_ball", "orange_ball", "green_ball", "new", "beginner", "advanced_beginner", "intermediate", "advanced"] | None
 
 
-type PickerRoleLabel = Literal["Parent", "Coach", "Player", "Student"]
+type PickerRoleLabel = Literal["Parent", "Coach", "Player", "Student", "Paid hitter"]
 
 
 class ContextClient(TypedDict):

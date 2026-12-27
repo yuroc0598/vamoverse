@@ -62,7 +62,6 @@ export type MobileChangeAction =
   | { type: 'begin'; op: 'start' | 'verify' | 'check' }
   | { type: 'started'; sent: CodeSent; acknowledged?: boolean }
   | { type: 'failed'; problem: MobileChangeProblem; forPhone?: string | null }
-  | { type: 'expired' }
   | { type: 'unconfirmed'; op: 'start' | 'verify'; fromResend?: boolean }
   | { type: 'readback'; result: 'matched' | 'different' | 'unreadable'; changed: Changed | null }
   | { type: 'verified'; changed: Changed }
@@ -135,7 +134,6 @@ export function mobileChangeReducer(state: MobileChangeState, action: MobileChan
       if (p.kind === 'code_gone' || p.kind === 'changed' || p.kind === 'restart' || p.kind === 'reauth') return { ...base, step: 'number', code: '', phone: null, phoneText: null, expiresAt: null, attemptsLeft: null }
       return base
     }
-    case 'expired': return { ...state, step: 'number', code: '', phone: null, phoneText: null, expiresAt: null, attemptsLeft: null, busy: null, uncertain: null, readback: null, problem: problem('code_gone', { reason: 'code_expired' }) }
     case 'unconfirmed':
       if (action.fromResend) return { ...state, step: 'number', code: '', phone: null, phoneText: null, expiresAt: null, attemptsLeft: null, busy: null, problem: problem('unconfirmed'), uncertain: 'start', readback: null, acknowledged: false }
       return { ...state, busy: null, problem: problem('unconfirmed'), uncertain: action.op, readback: null }
@@ -158,7 +156,6 @@ export interface MobileChangeFlow {
   recheck: () => Promise<boolean>
   resend: () => Promise<boolean>
   editNumber: () => void
-  expire: () => boolean
   cancel: () => void
   dispose: () => void
 }
@@ -181,13 +178,6 @@ export function createMobileChangeFlow(io: MobileChangeIo, options: MobileChange
   const left = (at: number | null): boolean => at !== null && at > now()
 
   const sendBlocked = (phone: string): boolean => left(current.holdAt) || left(current.lockAt) || left(current.resendGates[phone] ?? null)
-
-  const expire = (): boolean => {
-    if (current.step !== 'code' || current.expiresAt === null || now() < current.expiresAt || current.busy !== null || current.done !== null || current.uncertain !== null) return false
-    epoch += 1
-    dispatch({ type: 'expired' })
-    return true
-  }
 
   async function send(phone: string, call: () => Promise<CodeSent>, resend = false): Promise<boolean> {
     const mine = ++epoch
@@ -267,7 +257,6 @@ export function createMobileChangeFlow(io: MobileChangeIo, options: MobileChange
       return send(phone, () => io.start(password ? { phone, currentPassword: password } : { phone }))
     },
     verify: async () => {
-      if (expire()) return false
       if (current.busy !== null || current.step !== 'code' || current.done !== null || current.uncertain === 'verify' || left(current.lockAt)) return false
       return sendVerify()
     },
@@ -276,7 +265,6 @@ export function createMobileChangeFlow(io: MobileChangeIo, options: MobileChange
       return check(++epoch)
     },
     resend: async () => {
-      if (expire()) return false
       if (current.busy !== null || current.step !== 'code' || current.phone === null || current.done !== null || current.uncertain === 'verify') return false
       const phone = current.phone
       if (left(current.holdAt) || left(current.lockAt) || left(current.resendGates[phone] ?? null)) return false
@@ -286,7 +274,6 @@ export function createMobileChangeFlow(io: MobileChangeIo, options: MobileChange
       return false
     },
     editNumber: () => { if (current.busy === null) { epoch += 1; dispatch({ type: 'editNumber' }) } },
-    expire,
     cancel: () => { epoch += 1; dispatch({ type: 'cancel' }) },
     dispose: () => { disposed = true; epoch += 1; listeners.clear() },
   }

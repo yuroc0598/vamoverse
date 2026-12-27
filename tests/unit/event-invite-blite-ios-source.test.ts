@@ -14,7 +14,7 @@ describe('B-lite invite wiring', () => {
   });
   it('session phone invite calls bookings.invitePhone only on one-time sessions', () => {
     expect(kit).toContain('public static var invitePhoneToSession: Self { .init(.invitePhoneToSession) }');
-    expect(screen).toContain('guard data.view.oneTime == true else { return }');
+    expect(screen).toContain('guard phoneInviteEnabled else { return }');
     expect(screen).toContain('phoneInviteEnabled');
     expect(search).toContain('if isPhone, phoneEnabled {');
   });

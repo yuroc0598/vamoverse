@@ -8,7 +8,8 @@ from app.core.text import fill
 from app.domains.schedule.service.series_notice import days_text, lessons_noun
 from app.shared.events_format import event_date_range
 from app.shared.format import format_money, window_text
-from app.shared.time import today_in
+from app.shared.time import format_date_time, today_in
+from app.shared.time_display import format_time
 from app.shared.wording import INVITE_COPY
 
 if TYPE_CHECKING:
@@ -30,6 +31,17 @@ def span_text(starts: Sequence[Mapping[str, Any]], time_zone: str, plural: bool 
     dates = sorted(today_in(time_zone, _as_dt(s["startsAt"])) for s in starts)
     weekdays = sorted({_weekday(today_in(time_zone, _as_dt(s["startsAt"]))) for s in starts})
     return {"days": days_text(weekdays, plural), "range": event_date_range(dates[0], dates[-1])}
+
+
+def dates_list_text(starts: Sequence[Mapping[str, Any]], time_zone: str) -> str:
+    days: dict[str, list[str]] = {}
+    for s in sorted(starts, key=lambda s: _as_dt(s["startsAt"])):
+        day = format_date_time(s["startsAt"], time_zone, {"weekday": None, "hour": None, "minute": None})
+        days.setdefault(day, []).append(format_time(s["startsAt"], time_zone))
+    parts = [f"{day} at {' and '.join(times)}" for day, times in days.items()]
+    if len(parts) < 2:
+        return parts[0] if parts else ""
+    return f"{', '.join(parts[:-1])}, and {parts[-1]}"
 
 
 def cancelled_many_text(name: str, kind: Literal["private", "semi_private", "group", "hitting"], sessions: Sequence[Mapping[str, Any]], time_zone: str) -> str:

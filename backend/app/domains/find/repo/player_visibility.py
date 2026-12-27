@@ -33,6 +33,7 @@ def blocks_sql(viewer: str, target: str) -> str:
 
 ADULT_VISIBLE_WHERE = (
     "u.id = $2 AND u.id <> $1 AND u.onboarded_at IS NOT NULL AND u.deleted_at IS NULL AND u.adult_confirmed_at IS NOT NULL\n"
+    "       AND (NOT u.setup_open OR (pr.id IS NOT NULL AND u.display_name <> 'Player'))\n"
     "       AND ($3::boolean OR pr.id IS NOT NULL OR u.plays_tennis)\n"
     f"       AND {visible_sql('$1', 'u.id')}"
 )
@@ -44,6 +45,7 @@ PHONE_CONNECTED_SQL = f"SELECT 1 WHERE {connected_sql('$1', '$2')}"
 ADULT_VISIBLE_USERS_SQL = (
     'SELECT u.id AS "userId" FROM users u LEFT JOIN providers pr ON pr.user_id = u.id\n'
     "     WHERE u.id = ANY($2::text[]) AND u.id <> $1 AND u.onboarded_at IS NOT NULL AND u.deleted_at IS NULL AND u.adult_confirmed_at IS NOT NULL\n"
+    "       AND (NOT u.setup_open OR (pr.id IS NOT NULL AND u.display_name <> 'Player'))\n"
     "       AND ($3::boolean OR pr.id IS NOT NULL OR u.plays_tennis)\n"
     f"       AND {visible_sql('$1', 'u.id')}"
 )

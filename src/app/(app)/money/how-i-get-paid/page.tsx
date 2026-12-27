@@ -1,71 +1,46 @@
-import { BackLink } from '@/components/back-to-me'
-import { Section } from '@/components/page'
-import { Badge } from '@/components/ui/badge'
-import { HOW_I_GET_PAID_COPY as H, MONEY_PAGE_COPY, PAY_HOW_COPY } from '@/lib/format'
-import { paidRows } from '@/lib/how-i-get-paid'
+import Link from 'next/link'
+import { EmeraldPage, EpBarBack } from '@/components/emerald/page'
+import { CARD_PAYOUTS_COPY, HOW_I_GET_PAID_COPY as H, MONEY_PAGE_COPY } from '@/lib/format'
+import { paidRows, venmoSecondLine, type PaidRow } from '@/lib/how-i-get-paid'
 import { requireProviderPage } from '@/web/guards'
-import { qrSvg } from '@/web/qr'
 import { loadHowIGetPaid } from './load'
-import { CashSwitch, PayHowForm, QrUpload } from '../../settings/getting-paid/pay-how-forms'
-import { PayoutsButton } from '../../settings/payouts/payouts-forms'
+import { CashRowSwitch } from './cash-switch'
 
-function QrImage({ svg, label }: { svg: string; label: string }) {
-  return <div role="img" aria-label={label} className="mt-2 w-[9rem] max-w-full rounded-xl border bg-white p-2 [&>svg]:h-auto [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />
-}
+const EDIT_HREF = { venmo: '/money/how-i-get-paid/venmo', zelle: '/money/how-i-get-paid/zelle', card: '/money/how-i-get-paid/card' } as const
 
 export default async function HowIGetPaidPage({ searchParams }: { searchParams: Promise<{ returned?: string }> }) {
   await requireProviderPage()
   const { returned } = await searchParams
   const { settings, paid } = await loadHowIGetPaid(Boolean(returned))
   const rows = paidRows(paid)
-  const qr = { venmo: await qrSvg(rows.find((r) => r.id === 'venmo')?.qr), zelle: await qrSvg(rows.find((r) => r.id === 'zelle')?.qr) }
-  const cardState = settings.chargesEnabled ? (settings.payoutsEnabled ? MONEY_PAGE_COPY.cardOn : MONEY_PAGE_COPY.cardBankMissing) : settings.stripeAccountId ? MONEY_PAGE_COPY.cardUnfinished : MONEY_PAGE_COPY.cardOff
   const { payHow } = settings
+  const title = (r: PaidRow): string => r.id === 'cash' ? MONEY_PAGE_COPY.cashTitle : r.title
+  const second = (r: PaidRow): string => r.id === 'venmo'
+    ? venmoSecondLine(r.summary, payHow.venmoHandle, payHow.venmoQr)
+    : r.id === 'cash'
+      ? H.cashAtCourt
+      : r.summary
   return (
-    <div id="how" className="mx-auto max-w-3xl scroll-mt-20 space-y-6">
-      <BackLink href="/money" label={H.back} />
-      <div>
-        <h1 className="text-3xl font-bold">{H.title}</h1>
-        <p className="text-sm text-muted-foreground">{PAY_HOW_COPY.intro}</p>
+    <EmeraldPage title={H.title} tone="bar" back={<EpBarBack href="/money" label={H.back} />}>
+      <div className="mx-auto max-w-md">
+        <ul className="divide-y divide-[#E4E8E6] overflow-hidden rounded-2xl bg-white">
+          {rows.map((r) => (
+            <li key={r.id} id={r.id} className="flex min-h-[64px] scroll-mt-20 items-center justify-between gap-3 px-4 py-2">
+              <span className="min-w-0">
+                <span className="block truncate text-[16px] font-medium text-[#1D2124]">{title(r)}</span>
+                <span className="block truncate text-[13px] text-[#61686B]">{second(r)}</span>
+              </span>
+              {r.id === 'cash'
+                ? <CashRowSwitch on={payHow.takesCash} />
+                : (
+                  <Link href={EDIT_HREF[r.id]} aria-label={`${CARD_PAYOUTS_COPY.edit} ${title(r)}`} className="flex min-h-11 shrink-0 items-center">
+                    <span className="flex h-9 items-center rounded-full bg-clay-50 px-4 text-[15px] font-semibold text-clay-700">{CARD_PAYOUTS_COPY.edit}</span>
+                  </Link>
+                )}
+            </li>
+          ))}
+        </ul>
       </div>
-      <ul className="divide-y overflow-hidden rounded-2xl border bg-white">
-        {rows.map((r) => (
-          <li key={r.id} id={r.id === 'card' || r.id === 'cash' ? r.id : undefined} className="scroll-mt-20 space-y-2 px-4 py-3">
-            <div>
-              <div className="text-sm font-semibold">{r.title}</div>
-              <div className="text-sm text-muted-foreground">{r.summary}</div>
-              {(r.id === 'venmo' || r.id === 'zelle') && qr[r.id] && <QrImage svg={qr[r.id]!} label={`${r.title} QR code`} />}
-            </div>
-            {r.id === 'card' && (
-              <div className="space-y-2">
-                <p className="text-xs text-muted-foreground">{MONEY_PAGE_COPY.cardHelp}</p>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <Badge variant={settings.chargesEnabled ? 'success' : 'warning'}>{cardState}</Badge>
-                  <PayoutsButton connected={settings.chargesEnabled && settings.payoutsEnabled} />
-                </div>
-              </div>
-            )}
-            {r.id === 'cash' && (
-              <div className="space-y-1">
-                <CashSwitch on={payHow.takesCash} label={MONEY_PAGE_COPY.takesCash} />
-                {payHow.takesCash && <p className="text-sm text-muted-foreground">{PAY_HOW_COPY.cashNote}</p>}
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
-      <Section id="venmo" className="scroll-mt-20" title={PAY_HOW_COPY.venmoTitle}>
-        <div className="space-y-4">
-          <PayHowForm field="venmoHandle" label={PAY_HOW_COPY.venmoHandleLabel} placeholder={PAY_HOW_COPY.venmoHandlePlaceholder} value={payHow.venmoHandle ? `@${payHow.venmoHandle}` : ''} />
-          <QrUpload kind="venmo" label={PAY_HOW_COPY.venmoQrLabel} help={PAY_HOW_COPY.venmoQrHelp} saved={Boolean(payHow.venmoQr)} />
-        </div>
-      </Section>
-      <Section id="zelle" className="scroll-mt-20" title={PAY_HOW_COPY.zelleTitle}>
-        <div className="space-y-4">
-          <QrUpload kind="zelle" label={PAY_HOW_COPY.zelleQrLabel} help={PAY_HOW_COPY.zelleQrHelp} saved={Boolean(payHow.zelleQr)} />
-          <PayHowForm field="zelleContact" label={PAY_HOW_COPY.zelleContactLabel} placeholder="" value={payHow.zelleContact ?? ''} />
-        </div>
-      </Section>
-    </div>
+    </EmeraldPage>
   )
 }

@@ -62,3 +62,5 @@ class BuyAsk(Body):
         PayMethod | None,
         Field(description="How you pay: card pays now through checkout, anything else waits for the coach to confirm. Leave it out to decide later."),
     ] = None
+    seen_cents: Annotated[int | None, Field(description="The price the sheet showed, without a card fee. A changed price stops the purchase.")] = None
+    version: Annotated[str | None, Field(max_length=64, description="The version from the quote you showed. A changed pack stops the purchase.")] = None

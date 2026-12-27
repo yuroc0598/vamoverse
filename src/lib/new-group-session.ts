@@ -10,7 +10,7 @@ export type PeopleLoad =
   | { status: 'failed'; unavailable: boolean }
 
 export type NewGroupPhase = 'editing' | 'sending' | 'refused' | 'unavailable' | 'uncertain'
-export type NewGroupNotice = 'selection_gone' | null
+export type NewGroupNotice = 'selection_gone' | 'name_missing' | null
 
 export interface NewGroupState {
   step: 'pick' | 'name'
@@ -144,12 +144,12 @@ export function createNewGroupSession(deps: NewGroupDeps): NewGroupSession {
     },
     setName(text) {
       if (!editable()) return
-      set({ name: text.slice(0, ADULT_GROUP_NAME_MAX) })
+      set({ name: text.slice(0, ADULT_GROUP_NAME_MAX), notice: state.notice === 'name_missing' ? null : state.notice })
     },
     create() {
       if (state.step !== 'name' || !editable() || state.phase === 'unavailable' || state.selected.length === 0) return
       const name = validGroupName(state.name)
-      if (name === null) return
+      if (name === null) { set({ notice: 'name_missing' }); return }
       let payload: NewGroupInput = { requestId: state.requestId, name, userIds: [...state.selected] }
       if (freshKeyNeeded && !samePayload(attempt, payload)) {
         payload = { ...payload, requestId: deps.mintId() }

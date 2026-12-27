@@ -1,3 +1,5 @@
+from itertools import count
+from time import time_ns
 from typing import Literal
 from uuid import uuid4
 
@@ -15,7 +17,6 @@ type IdPrefix = Literal[
     "csn",
     "inv",
     "cnv",
-    "msg",
     "ntf",
     "asm",
     "act",
@@ -49,8 +50,22 @@ type IdPrefix = Literal[
     "sop",
     "pcn",
     "spm",
+    "chg",
+    "mdt",
+    "pur",
+    "lrq",
+    "bc",
+    "sti",
+    "tdp",
 ]
+
+
+_written = count(time_ns())
 
 
 def new_id(prefix: IdPrefix) -> str:
     return f"{prefix}_{uuid4().hex}"
+
+
+def next_message_id() -> str:
+    return f"msg_{next(_written):016x}{uuid4().hex[:16]}"

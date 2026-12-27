@@ -191,17 +191,17 @@ extension APIClientTests {
         #expect(PasswordStepUp.failure(of: APIError(code: "bad_request", message: "m", status: 400, details: .object(["reason": .string("setup_required")]))) == .unknown)
     }
 
-    @Test @MainActor func aProofThatExpiredOnTheClockIsNeverSent() async throws {
+    @Test @MainActor func aFastClockStillSendsTheProofAndSaves() async throws {
         StubProtocol.reset(Self.routeStep(["proof": (200, Self.proofJSON), "change": (200, Self.changedJSON)]))
-        let clock = StepClock(Self.t0)
+        let clock = StepClock(Self.t0.addingTimeInterval(21 * 24 * 3600))
         let (engine, _) = stepEngine(client(), clock: clock)
         engine.currentPassword = "old"
         _ = await engine.verifyPassword()
-        clock.set(Self.t0.addingTimeInterval(601))
         engine.newPassword = "longenough"
         engine.confirmPassword = "longenough"
-        _ = await engine.save()
-        #expect(engine.step == .verify && engine.failure == .proofExpired && StubProtocol.requests.count == 1)
+        let event = await engine.save()
+        #expect(event == .completed(PasswordChanged(changed: true, signedOutOtherDevices: 2)) && engine.finished)
+        #expect(StubProtocol.requests.count == 2 && StubProtocol.requests[1].url?.lastPathComponent == "change", "the server judges the proof's age, never the phone clock")
     }
 
     @Test @MainActor func backFromNewPasswordDiscardsTheProofAndBackFromCodeKeepsTheCooldown() async throws {

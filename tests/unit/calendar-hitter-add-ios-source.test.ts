@@ -14,7 +14,7 @@ describe("Hitter calendar + opens the paid-hitting form directly (release 6.5 #2
   it('labels the hitting row Paid hitting per the approved mock', () => {
     const menu = calendar.slice(calendar.indexOf('struct AddMenuCopy'), calendar.indexOf('struct KindStyle'))
     expect(menu).toContain('case "hitting": return "Paid hitting"')
-    expect(menu).toContain('case "lesson": return "Lesson"')
+    expect(menu).toContain('case "lesson": return "Private lessons"')
   })
 
   it('opens a sole add action directly instead of rendering a one-option menu', () => {
@@ -26,7 +26,7 @@ describe("Hitter calendar + opens the paid-hitting form directly (release 6.5 #2
   it('routes hitting to the paid-hitting offering form, which carries Find a court', () => {
     expect(links).toContain('case "hitting": .newOffering(kind: "hitting", date: date, time: time)')
     expect(calendar).toContain('CoachAddLink.route(key, date: date, time: time)')
-    expect(navigator).toContain('case .newOffering(let kind, let date, let time): NewOfferingScreen(kind: kind, date: date, time: time)')
+    expect(navigator).toContain('case .newOffering(let kind, let date, let time, let forPlayer, let request): NewOfferingScreen(kind: kind, date: date, time: time, forPlayer: forPlayer, request: request)')
     expect(readFileSync('ios-native/Vamoverse/CourtPicker.swift', 'utf8')).toContain('Find a court')
   })
 })

@@ -15,19 +15,11 @@ struct MeRootWiringTests {
         return (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
     }
 
-    @Test(.enabled(if: MeRootWiringTests.appSources != nil)) func theMeRootLeavesPublicPagePackagesPricesAndCancelRulesOffAndTheProviderHeaderOpensThePublicPage() {
-        let me = Self.source("MeScreen.swift")
-        #expect(me.contains("private static let leftOffRoot: Set<String> = [\"publicPage\", \"packages\", \"prices\", \"cancelRules\"]"))
-        #expect(me.contains("let rows = block.rows.filter { !Self.leftOffRoot.contains($0.key) }") && me.contains("for block in layout.rootBlocks {"))
-        #expect(me.contains("NavigationLink(value: link) { nameBlock }") && me.contains(".accessibilityHint(\"Open your public page\")"))
-        #expect(me.contains("case .myPublicPage: return .myPublicPage") && me.contains("case .provider(let slug, _): return .provider(slug: slug)"), "the server's /me/public resolves to the owner page, not a provider slug")
-        #expect(!me.contains("providerSlug"))
-        #expect(me.contains("NavigationLink(value: AppLink.account) { nameBlock }") && me.contains("guard account.isProvider,"))
-        #expect(me.contains("NavigationLink(value: AppLink.myPage) { nameBlock }") && me.contains(".accessibilityHint(\"Open My page\")"))
-        let header = me.range(of: "if !account.isProvider {")
-        let slug = me.range(of: "} else if let link = providerPublicLink {")
-        let fallback = me.range(of: "NavigationLink(value: AppLink.account) { nameBlock }")
-        #expect(header != nil && slug != nil && fallback != nil && header!.lowerBound < slug!.lowerBound && slug!.lowerBound < fallback!.lowerBound)
+    @Test(.enabled(if: MeRootWiringTests.appSources != nil)) func theMeProfileShowsNoPublicPagePackagesPricesOrCancelRulesRowsAndNoProviderHeaderLink() {
+        let profile = Self.source("MeProfile.swift")
+        #expect(!profile.contains("publicPage") && !profile.contains("\"packages\"") && !profile.contains("cancelRules"))
+        #expect(!profile.contains("providerPublicLink") && !profile.contains("providerSlug"))
+        #expect(!profile.contains("Open your public page") && !profile.contains("Open My page"))
     }
 
     @Test(.enabled(if: MeRootWiringTests.appSources != nil)) func lessonsAndPaidHittingOpenOnCurrentWithoutTheAvailabilityShortcutAndKeepPackagesOnly() {
@@ -51,12 +43,12 @@ struct MeRootWiringTests {
         #expect(me.contains(".accessibilityIdentifier(\"settings.version\")") && me.contains(".textSelection(.enabled)"), "footer is selectable")
     }
 
-    @Test(.enabled(if: MeRootWiringTests.appSources != nil)) func theMeTabOffersProgressToPlayersAndJuniors() {
-        let me = Self.source("MeScreen.swift")
-        #expect(me.contains("case progress") && me.contains("case .progress: \"progress\""))
-        #expect(me.contains("if !account.isProvider {") && me.contains("out.append(.progress)"))
-        #expect(me.contains("NavigationLink(value: AppLink.myProgress) { MeHubLabel(title: \"Progress\", symbol: HubSymbol.progress) }"))
-        #expect(me.contains(".accessibilityIdentifier(\"me.progress\")"))
+    @Test(.enabled(if: MeRootWiringTests.appSources != nil)) func theMeTabOffersProgressToPlayersWithChildren() {
+        let profile = Self.source("MeProfile.swift")
+        #expect(profile.contains("if extras?.familyOn == true, !(extras?.juniors.isEmpty ?? true) {"))
+        #expect(profile.contains("NavigationLink(value: AppLink.myProgress)"))
+        #expect(profile.contains(".accessibilityIdentifier(\"me.progress\")"))
+        #expect(profile.contains(".accessibilityIdentifier(\"me.tile.progress\")"))
         let look = Self.source("MeLook.swift")
         #expect(look.contains("static let progress = \"chart.bar\""))
     }
@@ -75,11 +67,13 @@ struct MeRootPolishWiringTests {
         return (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
     }
 
-    @Test(.enabled(if: MeRootPolishWiringTests.appSources != nil)) func lessonsCarriesTheRacketAndThePortraitIsPlainWithPhotoEditingInProfile() {
+    @Test(.enabled(if: MeRootPolishWiringTests.appSources != nil)) func lessonsCarriesTheRacketAndThePortraitIsPlainWithPhotoEditingInEditProfile() {
         let look = Self.source("MeLook.swift")
         #expect(look.contains("case \"lessons\": \"tennis.racket\"") && !look.contains("case \"lessons\": \"calendar\""))
-        let me = Self.source("MeScreen.swift")
-        #expect(me.contains("PhotoButton(playerId: nil, name: data.details.displayName, photoUrl: data.details.photoUrl, size: EmeraldPearl.Geometry.avatarColumn, saved: reload)"))
+        let profile = Self.source("MeProfile.swift")
+        #expect(profile.contains("Avatar(name: liveName, photoUrl: details.photoUrl, size: MeProfileLook.photo, light: true)") && !profile.contains("PhotoButton("))
+        let edit = Self.source("EditProfileScreen.swift")
+        #expect(edit.contains("PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 96, badge: true, badgeLight: true, saved: reload)"))
         let settings = Self.source("SettingsScreens.swift")
         #expect(settings.contains("PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 96, badge: false, saved: reload)"))
     }

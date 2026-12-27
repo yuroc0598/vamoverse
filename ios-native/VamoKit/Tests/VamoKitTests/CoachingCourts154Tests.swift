@@ -16,22 +16,25 @@ struct CoachingCourts154Tests {
     @Test(.enabled(if: !CoachingCourts154Tests.source("CoachingSettings.swift").isEmpty)) func theCourtRowsAreFreeRowsWithTextActions() {
         let screen = Self.source("CoachingSettings.swift")
         #expect(!screen.isEmpty)
-        let rows = screen.components(separatedBy: "private struct CoachingCourtsSection: View {").last?.components(separatedBy: "struct RenameCourtScreen: View {").first ?? ""
-        #expect(!rows.contains("EPGroupedCard") && screen.contains("Divider().padding(.leading, 16)"))
-        #expect(screen.contains("Button(\"Down\") { move(index, 1) }"))
-        #expect(!screen.contains("Button(\"Down\") { move(index, 1) }\n                                .buttonStyle(EPButtonStyle(role: .outlined, fillsWidth: false))"))
-        #expect(screen.contains(".foregroundStyle(index == 0 ? SagePaint.secondaryText : EP.ink)"))
-        #expect(screen.contains(".background(EP.white, in: Capsule())"))
-        #expect(screen.contains(".strokeBorder(index == 0 ? Color.clear : EP.green, lineWidth: 1)"))
-        #expect(screen.contains("Text(\"Rename\")") && screen.contains("Button(\"Remove\")"))
-        #expect(!screen.contains(".foregroundStyle(EP.green)") && !screen.contains(".foregroundStyle(.red)"))
+        let rows = screen.components(separatedBy: "private struct CourtRow: View {").last?.components(separatedBy: "struct RenameCourtScreen: View {").first ?? ""
+        #expect(screen.contains("WhiteCard(rows:") && screen.contains("dividerLeading: 16"))
+        #expect(rows.contains("Image(systemName: \"chevron.up\")") && rows.contains("Image(systemName: \"chevron.down\")"))
+        #expect(rows.contains(".frame(width: 44, height: 44)"))
+        #expect(rows.contains(".foregroundStyle(index == 0 ? EP.hairline : EP.ink)"))
+        #expect(rows.contains("First choice"))
+        #expect(rows.contains("DragGesture(minimumDistance: 8)"))
+        #expect(screen.contains("Tap a name to rename it") && screen.contains("RenameCourtScreen"))
+        let swipe = Self.source("CourtSwipeRow.swift")
+        #expect(swipe.contains("actionLabel: \"Remove\"") && swipe.contains("backLabel: \"Keep\""))
+        #expect(swipe.contains("removeMessage: String = \"It comes off"))
+        #expect(!screen.contains("Button(\"Up\")") && !screen.contains("Button(\"Down\")"))
     }
 
     @Test(.enabled(if: !CoachingCourts154Tests.source("CoachingSettings.swift").isEmpty)) func theAddCourtControlStartsAsATextButton() {
         let screen = Self.source("CoachingSettings.swift")
-        #expect(screen.contains("Button(\"+ Add a court\") { adding = true }"))
-        #expect(screen.contains("if adding {"))
-        #expect(screen.contains("FormField(\"Add a court\""))
-        #expect(screen.contains(".accessibilityIdentifier(\"coaching.courts.add\")"))
+        #expect(screen.contains("Button(\"+ Add a court\") { finding = true }"))
+        #expect(screen.contains(".buttonStyle(EPButtonStyle(role: .primary))"))
+        #expect(screen.contains("FindCourtSheet(scope: \"coaching\""))
+        #expect(screen.contains(".accessibilityIdentifier(\"coaching.courts.find\")"))
     }
 }

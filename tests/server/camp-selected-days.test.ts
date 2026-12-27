@@ -75,13 +75,14 @@ describe('every day-dependent read follows the registration’s own day list whe
     const regId = signed.registrations[0].id
     await db.query(`UPDATE event_registrations SET day_ids = $2 WHERE id = $1`, [regId, [dayIds[1], dayIds[2]]])
     const row = (await as(dave)('money.ledger', { timezone: 'America/Los_Angeles', before: null })).pending[0]
-    expect(row.whenText).toBe(`Dec ${Number(dates[1].slice(8))}–${Number(dates[2].slice(8))}`)
+    const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(dates[1].slice(5, 7)) - 1]
+    expect(row.whenText).toBe(`${mon} ${Number(dates[1].slice(8))}–${Number(dates[2].slice(8))}`)
     await as(dave)('events.markSent', { registrationId: regId, method: 'venmo' })
     const claims = (await as(coach)('money.summary', { days: 30 })).claims!.rows
-    expect(claims[0].whenText).toBe(`Dec ${Number(dates[1].slice(8))}–${Number(dates[2].slice(8))}`)
+    expect(claims[0].whenText).toBe(`${mon} ${Number(dates[1].slice(8))}–${Number(dates[2].slice(8))}`)
     const student = await as(coach)('clients.get', { playerId: noah })
-    expect(student.camps[0].dateText).toBe(`Dec ${Number(dates[1].slice(8))}–${Number(dates[2].slice(8))}`)
-    expect((await as(dave)('payments.toPay', {}))!.items[0].whenText).toBe(`Dec ${Number(dates[1].slice(8))}–${Number(dates[2].slice(8))}`)
+    expect(student.camps[0].dateText).toBe(`${mon} ${Number(dates[1].slice(8))}–${Number(dates[2].slice(8))}`)
+    expect((await as(dave)('payments.toPay', {}))!.items[0].whenText).toBe(`${mon} ${Number(dates[1].slice(8))}–${Number(dates[2].slice(8))}`)
   })
 
   it('the daily capacity check counts each person only on their own days', async () => {
@@ -99,7 +100,8 @@ describe('every day-dependent read follows the registration’s own day list whe
     const { coach, noah, dayIds, register } = await setup()
     const regId = (await register(noah, 'req-days-5')).registrations[0].id
     await db.query(`UPDATE event_registrations SET day_ids = $2 WHERE id = $1`, [regId, [dayIds[1], dayIds[2]]])
-    await db.query(`UPDATE event_days SET starts_at = now() - interval '3 hours', ends_at = now() - interval '1 hour' WHERE id = ANY($1)`, [[dayIds[0], dayIds[1]]])
+    await db.query(`UPDATE event_days SET starts_at = now() - interval '3 hours', ends_at = now() - interval '1 hour' WHERE id = $1`, [dayIds[0]])
+    await db.query(`UPDATE event_days SET starts_at = now() - interval '3 hours' + interval '1 minute', ends_at = now() - interval '1 hour' + interval '1 minute' WHERE id = $1`, [dayIds[1]])
     const eventId = (await db.query<{ event_id: string }>(`SELECT event_id FROM event_days WHERE id = $1`, [dayIds[0]]))[0].event_id
     const marked = async (i: number) => {
       await as(coach)('attendance.everyoneCame', { eventId, dayId: dayIds[i] })

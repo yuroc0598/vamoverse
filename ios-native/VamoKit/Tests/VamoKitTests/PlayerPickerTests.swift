@@ -35,6 +35,34 @@ struct PlayerPickerTests {
         #expect(dupUser.map(\.name) == ["Zed Z"])
     }
 
+    private func client(_ name: String, playerId: String) throws -> Client {
+        try JSONDecoder().decode(Client.self, from: Data(#"{"playerId":"\#(playerId)","playerName":"\#(name)","junior":false,"contactName":"\#(name)","status":"active","upcoming":0,"owedCents":0}"#.utf8))
+    }
+
+    @Test func thePersonTheLessonIsForKeepsTheirNameWithoutBeingAStudent() throws {
+        let students = [try client("Maya Chen", playerId: "p1")]
+        let lena = PickedPlayer(key: "player:p9", playerId: "p9", userId: "u9", name: "Lena Linked", subtitle: nil, isStudent: false)
+        #expect(PlayerPickerModel.chosen(playerId: "p1", students: students, picked: lena)?.name == "Maya Chen")
+        #expect(PlayerPickerModel.chosen(playerId: "p9", students: students, picked: lena)?.name == "Lena Linked")
+        #expect(PlayerPickerModel.chosen(playerId: "p8", students: students, picked: lena) == nil)
+        #expect(PlayerPickerModel.chosen(playerId: "", students: students, picked: lena) == nil)
+    }
+
+    @Test func aRequestNamesTheChildItIsFor() throws {
+        let text = LessonCardTests.maya291
+            .replacingOccurrences(of: #""askedBy":{"userId":"usr_maya","name":"Maya Chen"}"#, with: #""askedBy":{"userId":"usr_dave","name":"Dave Kim"}"#)
+            .replacingOccurrences(of: #""playerId":"ply_maya","name":"Maya Chen""#, with: #""playerId":"ply_noah","name":"Noah Kim""#)
+        let asked = PickedPlayer(request: try VamoJSON.decoder().decode(LessonCard.self, from: Data(text.utf8)))
+        #expect((asked.playerId, asked.name, asked.userId) == ("ply_noah", "Noah Kim", "usr_dave"))
+        #expect(PlayerPickerModel.chosen(playerId: "ply_noah", students: [], picked: asked)?.name == "Noah Kim")
+    }
+
+    @Test func nobodyIsOfferedTheirOwnRow() {
+        let rows = [stranger("Alex Rivera", userId: "u1"), stranger("Lena Linked", userId: "u2")]
+        #expect(PlayerPickerModel.withoutOwn(rows, userId: "u1").map(\.name) == ["Lena Linked"])
+        #expect(PlayerPickerModel.withoutOwn(rows, userId: nil).count == 2)
+    }
+
     @Test func inviteRowNeedsTenDigitsAndNoRows() {
         #expect(PlayerPickerModel.inviteRow(query: "(510) 555-0199", rows: [])?.isPhoneInvite == true)
         #expect(PlayerPickerModel.inviteRow(query: "(510) 555-0199", rows: [])?.name == "(510) 555-0199")

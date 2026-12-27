@@ -27,8 +27,8 @@ export default async function LegalPage() {
   return (
     <EmeraldPage title={C.termsPrivacy} size="default" titleSize="default" back={<EpBack href="/settings" label={C.title} data-log="me.subBack" />}>
       <ul>
-        <LegalRow href={legalDocumentHref('/terms')} icon={FileText} title={C.terms} dataLog="settings.terms" />
-        <LegalRow href={legalDocumentHref('/privacy')} icon={Lock} title={C.privacy} dataLog="settings.privacy" />
+        <LegalRow href={legalDocumentHref('/terms', 'legal')} icon={FileText} title={C.terms} dataLog="settings.terms" />
+        <LegalRow href={legalDocumentHref('/privacy', 'legal')} icon={Lock} title={C.privacy} dataLog="settings.privacy" />
       </ul>
     </EmeraldPage>
   )

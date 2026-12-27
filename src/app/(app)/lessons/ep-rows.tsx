@@ -30,16 +30,23 @@ export function EpDetailLines({ lines }: { lines: DetailLine[] }) {
 
 export const EP_ROW_LINK = 'flex w-full min-h-11 items-center justify-between gap-3 py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-pearl-emerald-green'
 
-export function EpListRow({ href, title, lines, bold = false }: { href: string; title: string; lines: DetailLine[]; bold?: boolean }) {
+export function EpListRowLink({ href, title, lines, bold = false, icon }: { href: string; title: string; lines: DetailLine[]; bold?: boolean; icon?: React.ReactNode }) {
+  return (
+    <Link href={href} className={EP_ROW_LINK}>
+      {icon}
+      <span className="min-w-0 flex-1">
+        <span className={cn('block text-sm', bold ? 'font-bold' : 'font-medium', EP.text.title)}>{title}</span>
+        <EpDetailLines lines={lines} />
+      </span>
+      <ChevronRight className={cn('h-4 w-4 shrink-0', EP.text.link)} aria-hidden />
+    </Link>
+  )
+}
+
+export function EpListRow({ href, title, lines, bold = false, icon }: { href: string; title: string; lines: DetailLine[]; bold?: boolean; icon?: React.ReactNode }) {
   return (
     <li className={EP.row}>
-      <Link href={href} className={EP_ROW_LINK}>
-        <span className="min-w-0 flex-1">
-          <span className={cn('block text-sm', bold ? 'font-bold' : 'font-medium', EP.text.title)}>{title}</span>
-          <EpDetailLines lines={lines} />
-        </span>
-        <ChevronRight className={cn('h-4 w-4 shrink-0', EP.text.link)} aria-hidden />
-      </Link>
+      <EpListRowLink href={href} title={title} lines={lines} bold={bold} icon={icon} />
     </li>
   )
 }

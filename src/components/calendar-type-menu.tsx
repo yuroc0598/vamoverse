@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useRef, useState, type ComponentType, type KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { Check, CircleDot, Tent, Trophy, User, Users } from 'lucide-react'
+import { Check, Tent, Trophy, Users } from 'lucide-react'
+import { BallGlyph, RacketGlyph } from '@/components/session-kind-icon'
 import { cn } from '@/lib/utils'
 import { epChip, EP } from '@/components/emerald/styles'
 import { TYPE_DOT, TYPE_FILL, TYPE_HOVER, TYPE_TEXT } from '@/lib/calendar-type-color'
@@ -12,9 +13,9 @@ import { TYPE_OPTIONS, type CalendarTypeKey } from '@/lib/calendar-scope'
 // creation: consume TYPE_GLYPH / TypeFilterMenu directly.
 
 export const TYPE_GLYPH: Record<Exclude<CalendarTypeKey, 'all'>, ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>> = {
-  private: User,
+  private: RacketGlyph,
   group: Users,
-  hitting: CircleDot,
+  hitting: BallGlyph,
   camp: Tent,
   tournament: Trophy,
 }
@@ -112,7 +113,7 @@ export function TypeFilterMenu({ value, onChange }: { value: CalendarTypeKey; on
     <div ref={ref} className="relative">
       <button type="button" aria-haspopup="menu" aria-expanded={open} aria-label={`Show: ${current.label}`} onClick={() => setOpen((o) => !o)}
         className={cn(epChip({ surface: 'green', selected: value !== 'all' }), 'min-h-11', value !== 'all' && FILL_OF[value], value !== 'all' && TEXT_OF[value])}>
-        {value === 'all' ? 'All types ▾' : current.short}
+        {value === 'all' ? 'All types ▾' : `${current.short} ▾`}
       </button>
       {open && (
         <div className="absolute left-0 z-30 mt-2 w-56 max-w-[calc(100vw-2rem)]">

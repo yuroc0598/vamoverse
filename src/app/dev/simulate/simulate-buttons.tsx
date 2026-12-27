@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 
-export function SimulateButtons({ action, id }: { action: string; id: string }) {
+export function SimulateButtons({ action, id, cancelUrl }: { action: string; id: string; cancelUrl: string | null }) {
   const [pending, setPending] = useState(false)
   return (
     <div className="flex gap-3">
@@ -19,7 +19,7 @@ export function SimulateButtons({ action, id }: { action: string; id: string }) 
         }
         window.location.assign(payload.data.redirect)
       }}>{pending ? 'Working…' : 'Complete'}</Button>
-      <Button variant="outline" onClick={() => window.history.back()}>Go back</Button>
+      <Button variant="outline" onClick={() => { if (cancelUrl) window.location.assign(cancelUrl); else window.history.back() }}>Go back</Button>
     </div>
   )
 }

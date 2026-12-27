@@ -68,6 +68,8 @@ class AcceptInvite(Input):
     token: Annotated[str | None, Text(maximum(64))] = None
     all_in_series: Opt[bool] = False
     method: Literal["card", "venmo", "zelle", "cash"] | None = None
+    sent: bool | None = None
+    use_credit: bool = False
 
 
 class CancelBooking(Input):
@@ -109,6 +111,8 @@ class AttendanceInput(Input):
 class MarkPaid(Input):
     booking_id: str
     method: Literal["cash", "venmo", "zelle"] | None = None
+    seen_cents: int | None = None
+    shown: list[str] | None = None
 
 
 class ChangePaidInput(Input):
@@ -135,3 +139,4 @@ class CancelSession(Input):
 class CancelDay(Input):
     date: IsoDate
     reason: Annotated[str | None, Text(trim, maximum(300), blank_to_none)] = None
+    version: Annotated[str | None, Text(trim, blank_to_none)] = None

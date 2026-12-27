@@ -293,7 +293,7 @@ describe('groups', () => {
     await as(dave)('bookings.create', { sessionId, playerIds: [(await addKid(dave, 'Leo')).id] })
     const { threadId } = await as(coach)('messages.start', { sessionId: sessionId })
     expect((await as(dave)('messages.read', { threadId })).thread).toMatchObject({
-      subtitle: expect.stringMatching(/^6 PM · 1 kid$/), mode: 'announcement', cantSend: 'Only Alex Rivera can post here. Your reply goes to them privately.', replyPrivately: { providerId: coach.providerId },
+      subtitle: expect.stringMatching(/^6 PM · 1 kid$/), mode: 'announcement', cantSend: 'Only Alex Rivera posts here.', replyPrivately: { providerId: coach.providerId },
     })
     for (let i = 0; i < 10; i++) {
       const parent = await makeUser(`Parent ${i}`)

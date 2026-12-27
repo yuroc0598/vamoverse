@@ -21,7 +21,8 @@ struct LessonsScreenFilterWiringTests {
         #expect(screen.contains("if !hitting && !data.current.isEmpty {") && screen.contains("LessonChips(label: LessonFilters.currentGroup, options: LessonTypeFilter.allCases.map { ($0, $0.label) }, selection: $typeFilter, identifier: \"lessons.type\")"))
         #expect(screen.contains("let currentRows = hitting ? data.current : LessonFilters.current(data.current, type: typeFilter)"))
         #expect(screen.contains("if !data.current.isEmpty && currentRows.isEmpty {") && screen.contains("Text(LessonFilters.noCurrent)") && screen.contains("\"lessons.current.empty\""))
-        #expect(screen.contains("ForEach(currentRows) { row($0).epRow() }") && screen.contains("ForEach(pastRows) { row($0).epRow() }"))
+        #expect(screen.contains("ForEach(currentRows) { row($0).epRow().listRowSeparator(.hidden).overlay"))
+        #expect(screen.contains("ForEach(pastRows) { row($0).epRow().listRowSeparator(.hidden).overlay"))
         #expect(screen.contains("LessonChips(label: LessonFilters.pastGroup, options: [(LessonYearFilter.all, LessonFilters.allYears)] + LessonFilters.years(data.past).map { (LessonYearFilter.year($0), String($0)) }, selection: $yearFilter, identifier: \"lessons.year\")"))
         #expect(screen.contains("let pastRows = hitting ? data.past : LessonFilters.past(data.past, year: yearFilter)") && screen.contains("Text(LessonFilters.noPast)") && screen.contains("\"lessons.past.empty\""))
         #expect(screen.contains("EPChip(title: option.1, selected: on) { selection = option.0 }") && screen.contains(".accessibilityLabel(label)") && screen.contains("minHeight: 44"))
@@ -47,7 +48,7 @@ struct LessonsScreenFilterWiringTests {
         #expect(screen.contains(".navigationBarBackButtonHidden(true)") && screen.contains("Button { dismiss() } label: {") && screen.contains("Text(title).font(.headline)") && screen.contains(".accessibilityIdentifier(\"lessons.back\")"))
         #expect(screen.contains("private var title: String { hitting ? \"Paid hitting\" : \"Lessons\" }") && !screen.contains("addLink") && !screen.contains("addLabel"))
         for title in ["Current", "Past"] {
-            #expect(screen.contains("Text(\"\(title)\").font(.footnote.weight(.bold)).tracking(0.5).textCase(.uppercase).foregroundStyle(SagePaint.secondaryText).accessibilityAddTraits(.isHeader)"), "\(title) is the compact uppercase section label of frames 48/110")
+            #expect(screen.contains("Text(\"\(title)\").font(.footnote.weight(.bold)).tracking(0.5).textCase(.uppercase).foregroundStyle(SagePaint.secondaryText).padding(.leading, -9.5).accessibilityAddTraits(.isHeader)"), "\(title) is the compact uppercase section label of frames 48/110")
         }
         for banned in [".foregroundStyle(.secondary)", ".foregroundStyle(Color.", ".buttonStyle(.bordered)", "preferredColorScheme", "Color(hex:", "Color.accentColor", "Label(addLabel"] {
             #expect(!screen.contains(banned), "\(banned)")

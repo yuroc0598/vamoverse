@@ -29,7 +29,7 @@ async function post(name: string, token: string | null, body: object = {}) {
   const all: Record<string, string> = { host: 'localhost:3000', 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }
   request.headers = new Headers(all)
   const res = await command(new NextRequest(`http://localhost:3000/api/commands/${name}`, { method: 'POST', headers: all, body: JSON.stringify(body) }), { params: Promise.resolve({ name }) })
-  return { status: res.status, body: (await res.json()) as { data?: any; error?: { code: string; message: string; details?: any } } }
+  return { status: res.status, body: (await res.json()) as { data?: Record<string, string>; error?: { code: string; message: string; details?: Record<string, string> } } }
 }
 async function account(name: string, opts: { password?: boolean; proof?: boolean } = {}) {
   const user = await makeUser(name)
@@ -56,7 +56,7 @@ describe('Change mobile through the real command route', () => {
     const code = /(\d{6})/.exec(String(sms.mock.calls[0][1]))![1]
     const verify = await post('account.changePhoneVerify', token, { phone: NEW, code })
     expect(verify.status).toBe(200)
-    expect(verify.body.data.phone).toBe('+14155550142')
+    expect(verify.body.data!.phone).toBe('+14155550142')
     expect(request.tasks).toHaveLength(1)
     await flush()
     expect(sms).toHaveBeenCalledTimes(2)

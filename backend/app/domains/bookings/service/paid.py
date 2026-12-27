@@ -9,11 +9,12 @@ from app.core.errors import fail
 from app.domains.accounts.service.first_join import record_booking_first_join
 from app.domains.bookings.repo import paid as repo
 from app.domains.bookings.repo import placing as placing_repo
-from app.domains.bookings.repo.status import OPEN_STATUSES
 from app.domains.bookings.service.allocation import promote_waitlist
+from app.domains.bookings.service.booking_rule import rule_from
 from app.domains.bookings.service.booking_updates import post_confirm_update_or_system, post_payment_received_update
 from app.domains.bookings.service.charges import on_balance_paid
 from app.domains.bookings.service.invites import confirmed_notice, mark_invite_notices_done
+from app.domains.bookings.service.marked import reported_part
 from app.domains.bookings.service.owed import reconcile_booking_claim
 from app.domains.bookings.service.placing import accept_invite, confirm_repeat, tell_booked
 from app.domains.bookings.service.records import (
@@ -26,11 +27,11 @@ from app.domains.bookings.service.records import (
     no_effects,
     notify_booker,
     notify_provider,
-    one_on_one_clash,
-    seat_genders,
     when,
 )
+from app.domains.bookings.service.running_place import ended_places_fit, paid_together_fit, place_kept
 from app.domains.bookings.service.series_span import confirmed_many_text, paying_text
+from app.domains.payments.service.claim_answers import refuse_if_reported_anew
 from app.domains.payments.service.core import request_refund
 from app.domains.payments.service.paid_fix import check_outside_method
 from app.domains.payments.service.receipts import cancel_open_payments, claim_key, record_receipt
@@ -47,26 +48,95 @@ if TYPE_CHECKING:
     from app.domains.settlement.types import Effects
 
 
+async def _report_open_text(t: Db, booking_id: str, sent_cents: int, sent_method: str | None) -> str:
+    payer = await maybe_one(t, repo.MARK_EXTERN_PAYER, [booking_id])
+    name = first_name((payer or {}).get("name") or "")
+    return f"{name} reported {format_money(sent_cents)} by {PAY_METHOD_LABELS[sent_method] if sent_method else sent_method}. Answer that first."
+
+
+async def _notify_marked(t: Db, booking: Booking, session: SessionView, amount_cents: int, how: str, receipt_id: str | None) -> None:
+    await notify_booker(
+        t,
+        dict(booking),
+        "payment.received",
+        f"Payment received: {session['title']}",
+        text.fill(
+            CLAIMS_COPY["gotIt"],
+            coach=first_name(session["providerName"]),
+            amount=format_money(amount_cents),
+            method=PAY_METHOD_LABELS[how],
+            what=f"{first_name(booking['playerName'])}’s {session['title']}" if booking.get("orderId") else session["title"],
+        ),
+        f"payment.got:{receipt_id}",
+    )
+
+
+def _refuse_unless_shown(seen: int | None, total: int, got_it: int | None, recorded: int) -> None:
+    if seen in (None, total) and got_it in (None, recorded):
+        return
+    raise fail.conflict(f"The amount changed to {format_money(recorded)}.", {"reason": "amount_changed", "amountCents": recorded})
+
+
 async def mark_paid_externally(
-    t: Db, provider_id: str, booking_id: str, method: Literal["venmo", "zelle", "cash"] | None = None, quiet: bool = False
-) -> Booking:
+    t: Db,
+    provider_id: str,
+    booking_id: str,
+    method: Literal["venmo", "zelle", "cash"] | None = None,
+    quiet: bool = False,
+    line: bool = True,
+    seen_cents: int | None = None,
+    got_it_cents: int | None = None,
+) -> tuple[Booking, str | None]:
     locked = await lock_booking(t, booking_id, provider_id)
     booking: Booking = locked["booking"]
     session: SessionView = locked["session"]
     if booking["paymentStatus"] not in ("due", "failed", "charging") or booking["status"] not in BALANCE_STATUSES:
         raise fail.conflict("This is already paid.", {"reason": "nothing_owed"})
+    owed = await maybe_one(t, repo.MARK_EXTERN_OWED, [booking_id])
+    assert owed is not None
     check_outside_method(
         session["methods"],
         method,
         booking["paymentStatus"] == "failed"
         or booking["paymentStatus"] == "charging"
         or (booking["payMethod"] == "card" and clock.ms(as_dt(session["startsAt"])) <= clock.ms(clock.business_now())),
+        owed["sentMethod"] if owed["claimAt"] else None,
     )
+    open_cents = owed["cents"]
+    sent, part = reported_part(owed)
+    _refuse_unless_shown(seen_cents, max(open_cents, sent), got_it_cents, sent if part else open_cents)
+    if owed["claimAt"]:
+        await refuse_if_reported_anew(t, booking_id, seen_cents)
+    if seen_cents is None and part:
+        raise fail.conflict(await _report_open_text(t, booking_id, sent, owed["sentMethod"]), {"reason": "report_open", "amountCents": sent})
+    if seen_cents is None and (await t.query(repo.MARK_EXTERN_RECEIVED, [booking_id]))[0]["cents"] > 0:
+        raise fail.conflict(f"The amount changed to {format_money(open_cents)}.", {"reason": "amount_changed", "amountCents": open_cents})
+    if part and method is not None and method != owed["sentMethod"]:
+        raise fail.conflict(await _report_open_text(t, booking_id, sent, owed["sentMethod"]), {"reason": "report_open", "amountCents": sent})
     before = await maybe_one(t, repo.SNAPSHOT, [booking_id])
     assert before is not None
     payments = await cancel_open_payments(t, "booking_id", booking_id)
-    owed = await maybe_one(t, repo.MARK_EXTERN_OWED, [booking_id])
-    assert owed is not None
+    how = method if method is not None else owed["method"]
+    if part:
+        receipt_id = await record_receipt(
+            t,
+            provider_id=provider_id,
+            target={"bookingId": booking_id},
+            amount_cents=sent,
+            method=how,
+            claim_key=claim_key({"bookingId": booking_id}, owed["claimAt"]) if owed["claimAt"] else None,
+        )
+        undo = {**before, "receiptId": receipt_id, "payments": payments, "part": True}
+        await t.query(repo.MARK_EXTERN_PART_CLEARED, [booking_id, owed["cents"] - sent, codec.text(undo)])
+        if method:
+            await t.query(repo.MARK_EXTERN_METHOD, [booking_id, method])
+        if not quiet and how and how != "card":
+            await _notify_marked(t, booking, session, sent, how, receipt_id)
+        if line and receipt_id:
+            await post_payment_received_update(t, booking, dict(session), sent, receipt_id)
+        updated = await get_booking(t, booking_id)
+        assert updated is not None
+        return updated, receipt_id
     receipt_id = await record_receipt(
         t,
         provider_id=provider_id,
@@ -79,26 +149,13 @@ async def mark_paid_externally(
     await t.query(repo.MARK_EXTERN_PAID, [booking_id, codec.text(undo)])
     if method:
         await t.query(repo.MARK_EXTERN_METHOD, [booking_id, method])
-    how = method if method is not None else owed["method"]
     if not quiet and owed["claimAt"] and how and how != "card":
-        await notify_booker(
-            t,
-            dict(booking),
-            "payment.received",
-            f"Payment received: {session['title']}",
-            text.fill(
-                CLAIMS_COPY["gotIt"],
-                coach=first_name(session["providerName"]),
-                amount=format_money(owed["cents"]),
-                method=PAY_METHOD_LABELS[how],
-                what=session["title"],
-            ),
-            f"payment.got:{receipt_id}",
-        )
-    await post_payment_received_update(t, booking, dict(session), owed["cents"])
+        await _notify_marked(t, booking, session, owed["cents"], how, receipt_id)
+    if line and receipt_id:
+        await post_payment_received_update(t, booking, dict(session), owed["cents"], receipt_id)
     updated = await get_booking(t, booking_id)
     assert updated is not None
-    return updated
+    return updated, receipt_id
 
 
 async def _confirm_series(
@@ -146,7 +203,7 @@ async def _notify_paid_provider(t: Db, booking: Booking, session: SessionView, a
     if also_confirmed:
         current = await get_booking(t, booking["id"])
         assert current is not None
-        paying = paying_text(dict(current), session["cancelWindowHours"])
+        paying = paying_text(dict(current), rule_from(booking, session)["cancelWindowHours"])
         await notify_provider(
             t,
             session,
@@ -176,6 +233,8 @@ async def _refund_seatless(t: Db, booking: Booking, session: SessionView, paymen
     await request_refund(t, payment["id"], payment["amountCents"], {"withFee": True})
     effects["refunds"].append(payment["id"])
     await t.query(repo.ON_PAID_REFUND_UPDATE, [booking["id"]])
+    if booking["status"] in ("held", "offered", "invited"):
+        await t.query(placing_repo.WAITLIST_UPDATE, [booking["id"]])
     await notify_booker(
         t,
         dict(booking),
@@ -194,21 +253,12 @@ async def on_booking_paid(t: Db, payment: Payment, kind: Literal["paid", "card_s
     locked = await lock_booking(t, payment["bookingId"])
     session: SessionView = locked["session"]
     booking: Booking = locked["booking"]
-    payment_status = "paid" if kind == "paid" else "due"
-    holding = booking["status"] in ("held", "offered", "invited")
-    if kind == "paid" and not holding and booking["status"] in BALANCE_STATUSES:
+    payment_status = "paid" if kind == "paid" else "due" if booking["priceCents"] > 0 else "none"
+    if kind == "paid" and booking["status"] in BALANCE_STATUSES:
         return await on_balance_paid(t, payment, booking, session)
-    seat_free = len(await seat_genders(t, session["id"])) < session["capacity"]
-    other_open = await maybe_one(t, placing_repo.other_open_sql(), [session["id"], booking["playerId"], booking["id"], list(OPEN_STATUSES)])
-    can_take_seat = holding or (
-        booking["status"] == "expired"
-        and seat_free
-        and not other_open
-        and session["status"] == "scheduled"
-        and clock.ms(as_dt(session["startsAt"])) > clock.ms(clock.business_now())
-        and not await one_on_one_clash(t, session)
-    )
-    if can_take_seat:
+    was_request = booking.get("waitlistedAt") is not None or booking.get("requestEndReason") == "expired"
+    ended_unasked = booking["status"] == "expired" and not was_request
+    if await place_kept(t, session, booking) or (ended_unasked and await ended_places_fit(t, session, [booking], [booking["id"]])):
         await t.query(repo.ON_PAID_UPDATE, [booking["id"], payment_status])
         await record_booking_first_join(t, booking["id"], booking["status"])
         also_confirmed: list[SessionView] = []
@@ -243,7 +293,7 @@ async def _refuse_order(
         if kind == "paid" and p["amountCents"] > 0:
             await request_refund(t, p["id"], p["amountCents"], {"withFee": True})
             effects["refunds"].append(p["id"])
-    await t.query(placing_repo.ON_ORDER_EXPIRE_UPDATE, [[b["id"] for b in remaining], kind == "paid"])
+    await t.query(placing_repo.ON_ORDER_REFUSE_UPDATE, [[b["id"] for b in remaining], kind == "paid"])
     await promote_waitlist(t, session)
     await notify_booker(
         t,
@@ -293,21 +343,7 @@ async def on_booking_order_paid(t: Db, order_payments: list[Payment], kind: Lite
     remaining = [b for b in bookings if b["id"] not in dropped_ids]
     if not remaining:
         return effects
-    lapsed = [b for b in remaining if not holding(b)]
-    ok = True
-    if lapsed:
-        free = session["capacity"] - len(await seat_genders(t, session["id"]))
-        others = await t.query(
-            placing_repo.ON_ORDER_LAPSED, [session["id"], [b["playerId"] for b in lapsed], [b["id"] for b in remaining], list(OPEN_STATUSES)]
-        )
-        ok = (
-            free >= len(lapsed)
-            and not others
-            and session["status"] == "scheduled"
-            and clock.ms(as_dt(session["startsAt"])) > clock.ms(clock.business_now())
-            and not await one_on_one_clash(t, session)
-        )
-    if not ok:
+    if not await paid_together_fit(t, session, remaining):
         return await _refuse_order(t, session, remaining, payments, kind, effects)
     if kind == "paid":
         for p in payments:

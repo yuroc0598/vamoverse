@@ -15,20 +15,19 @@ struct FamilyAddF15Tests {
         return (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
     }
 
-    @Test(.enabled(if: FamilyAddF15Tests.appSources != nil)) func theAddChildPaneUsesTheLeadingTitlePageHeader() {
+    @Test(.enabled(if: FamilyAddF15Tests.appSources != nil)) func theAddChildPaneUsesTheCenteredFamilyHeader() {
         let family = Self.source("FamilyScreen.swift")
-        for token in ["EPPageScreen(title: nil, header: {", "EPPageHeader(title: \"Add your child\", back: { goBack() })",
-                      "AddJuniorSection(reload: reload, added: { addOpener = false; pane = .index })"] {
+        for token in ["FamilyHeader(title: title, back: { goBack() })",
+                      "AddJuniorSection(reload: reload, added: { addOpener = false; pane = .index }, siblings: juniors)"] {
             #expect(family.contains(token), "\(token)")
         }
+        #expect(!family.contains("EPPageHeader(title: \"Add your child\""), "the add pane wears the centered header now")
     }
 
-    @Test(.enabled(if: FamilyAddF15Tests.appSources != nil)) func theJuniorPageUsesTheAvatarPageHeaderWithoutADuplicateNameHeading() {
+    @Test(.enabled(if: FamilyAddF15Tests.appSources != nil)) func theChildPaneTitlesTheFirstNameWithoutAnAvatarHeader() {
         let family = Self.source("FamilyScreen.swift")
-        for token in ["EPPageHeader(title: junior.displayName, back: { pane = .index }",
-                      "Avatar(name: junior.displayName, photoUrl: junior.photoUrl, size: 26)"] {
-            #expect(family.contains(token), "\(token)")
-        }
+        #expect(family.contains("if let name = juniors.first(where: { $0.id == id }).map({ firstWord($0.displayName) }), !name.isEmpty { return name }"))
+        #expect(!family.contains("EPPageHeader(title: junior.displayName") && !family.contains("Avatar(name: junior.displayName, photoUrl: junior.photoUrl, size: 26)"))
         #expect(!family.contains("family.identity"), "the header carries the name, so the gray in-content heading goes")
     }
 }

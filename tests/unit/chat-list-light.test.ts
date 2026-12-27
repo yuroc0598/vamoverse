@@ -15,16 +15,16 @@ const thread = (over: Record<string, unknown> = {}) => ({
 })
 const requests = { incoming: [], outgoing: [] }
 const html = (threads: unknown[], view: 'chat' | 'requests' = 'chat', req: unknown = requests) =>
-  renderToStaticMarkup(createElement(ChatList, { threads: threads as never, requests: req as never, timeZone: 'America/Los_Angeles', view, chatBoundary: null }))
+  renderToStaticMarkup(createElement(ChatList, { threads: threads as never, requests: req as never, timeZone: 'America/Los_Angeles', now: new Date('2026-12-24T16:00:00.000Z'), view, chatBoundary: null }))
 
 describe('Chat list: r4 light rows', () => {
-  it('rows are flat 74px links with a 48px rounded-square thumbnail, no chevron, one-line title and preview', () => {
+  it('rows are flat 74px links with a 48px round thumbnail, no chevron, one-line title and preview', () => {
     const m = html([thread()])
     expect(m).toMatch(/<a [^>]*min-h-\[74px\][^>]*gap-3 py-2[^>]*href="\/messages\/cnv_1"/)
-    expect(m).toContain('width:48px;height:48px;border-radius:7px')
+    expect(m).toContain('width:48px;height:48px')
+    expect(m).toContain('rounded-full')
     expect(m).toContain('text-[15.68px] leading-[1.35]')
     expect(m).toContain('text-[13px] leading-[1.45]')
-    expect(m).not.toContain('rounded-full')
     expect(m).not.toContain('lucide-chevron-right')
     expect(m).toContain('Dave Kim')
     expect(m).toContain('Leo can bring his own racquet')
@@ -41,7 +41,7 @@ describe('Chat list: r4 light rows', () => {
     expect(m).toContain('font-[760]')
     const read = html([thread({ unread: 0 })])
     expect(read).not.toContain('bg-emerald-pearl-alert-red')
-    expect(read).toMatch(/block truncate text-\[15\.68px\] leading-\[1\.35\] text-emerald-pearl-text-on-white font-semibold/)
+    expect(read).toMatch(/text-\[15\.68px\] leading-\[1\.35\] line-clamp-2 text-emerald-pearl-text-on-white font-semibold/)
     expect(read.slice(read.indexOf('href="/messages/cnv_1"'))).not.toContain('font-[760]')
     expect(m.match(/>3</g)).toHaveLength(1)
   })
@@ -54,7 +54,7 @@ describe('Chat list: r4 light rows', () => {
     expect(group).toContain('>JC<')
     const direct = html([thread({ photoUrl: PHOTO })])
     expect(direct).toContain('<img')
-    expect(direct).toContain('border-radius:7px')
+    expect(direct).toContain('rounded-full')
   })
 
   it('a group with tiles shows the capped grid: real photos where the server gave one, anonymous tiles where it gave none', () => {
@@ -105,18 +105,18 @@ describe('Chat list: r4 light rows', () => {
     expect(html([thread({ lastMessageAt: null })])).not.toMatch(/<span>[^<]*(AM|PM)<\/span>/)
   })
 
-  it('puts the scheduled civil range in the trailing cell of dated current and past event rows, even without a message', () => {
+  it('shows the message time on event rows, never the scheduled range (296)', () => {
     const eventDates = { startDate: '2026-12-30', endDate: '2027-01-02' }
     const dated = thread({ id: 'cnv_event', kind: 'event', title: 'Open', eventDates, muted: true, unread: 4 })
     const current = html([dated, thread({ id: 'cnv_direct', eventDates })])
     const eventRow = current.slice(current.indexOf('href="/messages/cnv_event"'), current.indexOf('href="/messages/cnv_direct"'))
-    expect(eventRow).toMatch(/tabular-nums[^>]*><span class="[^"]*whitespace-normal[^"]*">Dec 30, 2026–Jan 2, 2027<\/span>/)
+    expect(eventRow).toMatch(/tabular-nums[^>]*><span>[^<]*PM<\/span>/)
+    expect(eventRow).not.toContain('Dec 30, 2026')
     expect(eventRow).toContain('Leo can bring his own racquet')
     expect(eventRow).toContain('>4</span>')
     expect(eventRow).toContain('aria-label="Muted"')
-    expect(eventRow).not.toMatch(/<span>[^<]*PM<\/span>/)
     expect(current.slice(current.indexOf('href="/messages/cnv_direct"'))).toMatch(/<span>[^<]*PM<\/span>/)
-    expect(html([{ ...dated, past: true, lastMessageAt: null }])).toContain('Dec 30, 2026–Jan 2, 2027')
+    expect(html([{ ...dated, past: true, lastMessageAt: null }])).not.toContain('Dec 30, 2026')
   })
 
   it('keeps existing message time when an event has no valid scheduled dates', () => {
@@ -127,6 +127,15 @@ describe('Chat list: r4 light rows', () => {
     }
   })
 
+  it('a pinned chat keeps its green row with the grip at the right instead of the time', () => {
+    const m = html([thread({ pinned: true })])
+    expect(m).toContain('bg-[#E8F6EF]')
+    expect(m).toContain('data-log="chat.pinHandle"')
+    expect(m.indexOf('data-log="chat.pinHandle"')).toBeGreaterThan(m.indexOf('href="/messages/cnv_1"'))
+    expect(m).not.toMatch(/<span>[^<]*PM<\/span>/)
+    expect(m).not.toContain('>Pinned<')
+  })
+
   it('swipe and menu actions are unchanged: left read/unread, right mute, same labels', () => {
     const unread = html([thread({ unread: 2 })])
     expect(unread).toContain('Read')
@@ -135,11 +144,11 @@ describe('Chat list: r4 light rows', () => {
     expect(html([thread({ swipeLeft: 'delete' })])).toContain('Delete')
   })
 
-  it('the search is the r6 green field with a search icon in the header controls; the Requests card is gone from the chat list', () => {
+  it('the search is the white field with a search icon in the header controls; the Requests card is gone from the chat list', () => {
     const m = html([thread()])
     expect(m).toContain('<div role="search">')
     expect(m).toContain('lucide-search')
-    expect(m).toMatch(/class="min-h-11 w-full rounded-xl border border-white\/\[0\.48\] bg-emerald-pearl-deep-emerald\/30 py-\[7px\] pl-10 pr-2\.5[^"]*"[^>]*id="chat-search"/)
+    expect(m).toMatch(/class="min-h-11 w-full rounded-xl border border-emerald-pearl-line bg-white py-\[7px\] pl-10 pr-2\.5[^"]*"[^>]*id="chat-search"/)
     expect(m).not.toContain('/messages?view=requests')
     expect(m).not.toContain('lucide-chevron-right')
   })
@@ -161,7 +170,7 @@ describe('Chat list: r4 light rows', () => {
   })
 
   it('the pin slot puts the BE1 To do entry first in the sheet, above every thread row, and is absent when not passed', () => {
-    const withPin = renderToStaticMarkup(createElement(ChatList, { threads: [thread()] as never, requests: requests as never, timeZone: 'America/Los_Angeles', view: 'chat', pin: createElement('a', { id: 'todo-pin', href: '/messages/todo' }, 'To do'), chatBoundary: null }))
+    const withPin = renderToStaticMarkup(createElement(ChatList, { threads: [thread()] as never, requests: requests as never, timeZone: 'America/Los_Angeles', now: new Date('2026-12-24T16:00:00.000Z'), view: 'chat', pin: createElement('a', { id: 'todo-pin', href: '/messages/todo' }, 'To do'), chatBoundary: null }))
     const at = (needle: string) => withPin.indexOf(needle)
     expect(at('id="todo-pin"')).toBeGreaterThan(-1)
     expect(at('id="todo-pin"')).toBeLessThan(at('href="/messages/cnv_1"'))
@@ -186,7 +195,8 @@ describe('Chat list: r4 light rows', () => {
     const person = { requestId: 'rq_1', note: null, person: { name: 'Sam Okafor', username: 'sam', roleLabel: 'Player', photoUrl: null } }
     const req = html([], 'requests', { incoming: [person], outgoing: [person] })
     expect((req.match(/<h2 class="pb-1\.5 pt-4 text-\[13px\] font-bold/g) ?? []).length).toBe(2)
-    expect(req).toContain('width:44px;height:44px;border-radius:7px')
+    expect(req).toContain('width:44px;height:44px')
+    expect(req).toContain('rounded-full')
     expect(req).toContain('Accept')
   })
 })
@@ -215,7 +225,7 @@ describe('Avatar shapes', () => {
     expect(html([thread()])).not.toContain('bg-[#D9730D]')
   })
 
-  it('only the Chat list (and its thumbnail), the Me profile band, My page and the Family kid rows opt in; every other screen keeps round avatars', async () => {
+  it('only the Chat list and its thumbnail opt in to square; every other screen keeps round avatars', async () => {
     const { readFileSync, readdirSync, statSync } = await import('fs')
     const { join } = await import('path')
     const files: string[] = []
@@ -227,6 +237,16 @@ describe('Avatar shapes', () => {
       }
     }
     walk('src')
-    expect(files.filter((f) => /shape="square"/.test(readFileSync(f, 'utf8'))).sort()).toEqual(['src/app/(app)/me/me-profile.tsx', 'src/app/(app)/players/[userId]/page.tsx', 'src/app/(app)/settings/family/family-hub.tsx', 'src/components/chat/chat-list.tsx', 'src/components/chat/thread-thumb.tsx', 'src/components/find/find-parts.tsx', 'src/components/photo-sheet.tsx'])
+    expect(files.filter((f) => /shape="square"/.test(readFileSync(f, 'utf8'))).sort()).toEqual([])
+  })
+
+  it('two chats with the same name show @username on both titles, single names stay plain (302)', () => {
+    const a = thread({ id: 'cnv_a', subtitle: null, username: 'davekim', showUsername: true })
+    const b = thread({ id: 'cnv_b', subtitle: null, username: 'davekim2', showUsername: true })
+    const m = html([a, b, thread({ id: 'cnv_c', title: 'Maya Chen', subtitle: null })])
+    expect(m).toContain('Dave Kim · @davekim')
+    expect(m).toContain('Dave Kim · @davekim2')
+    expect(m).toContain('Maya Chen')
+    expect(m).not.toContain('Maya Chen · @')
   })
 })

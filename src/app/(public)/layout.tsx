@@ -2,10 +2,11 @@ import Link from 'next/link'
 import { Logo } from '@/components/brand'
 import { AppFrame } from '@/components/layout/app-frame'
 import { currentActor } from '@/web/session'
+import { appFrameApplies } from '@/web/guards'
 
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
   const actor = await currentActor()
-  if (actor && actor.onboarded && !actor.needsRatingOrTier && actor.phoneVerified && actor.next === 'done') {
+  if (appFrameApplies(actor)) {
     return <AppFrame actor={actor}><div className="mx-auto max-w-3xl has-[[data-ep-page]]:max-w-none">{children}</div></AppFrame>
   }
   return (

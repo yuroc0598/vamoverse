@@ -4,7 +4,7 @@ public struct Certification: Codable, Sendable, Equatable, Identifiable, Hashabl
     public let id: String
     public let name: String
     public let level: String?
-    public let yearEarned: Int
+    public let yearEarned: Int?
     public let expiresOn: String?
     public let proofUrl: String?
     public let expired: Bool
@@ -15,7 +15,7 @@ public struct Certification: Codable, Sendable, Equatable, Identifiable, Hashabl
 public struct PublicCertification: Codable, Sendable, Equatable, Hashable {
     public let name: String
     public let level: String?
-    public let yearEarned: Int
+    public let yearEarned: Int?
     public let expiresOn: String?
     public let proofUrl: String?
 
@@ -26,11 +26,11 @@ public struct CertificationInput: Encodable, Sendable {
     public let id: String?
     public let name: String
     public let level: String?
-    public let yearEarned: Int
+    public let yearEarned: Int?
     public let expiresOn: String?
     public let proofUrl: String?
 
-    public init(id: String?, name: String, level: String?, yearEarned: Int, expiresOn: String?, proofUrl: String?) {
+    public init(id: String?, name: String, level: String?, yearEarned: Int?, expiresOn: String?, proofUrl: String?) {
         self.id = id; self.name = name; self.level = level; self.yearEarned = yearEarned; self.expiresOn = expiresOn; self.proofUrl = proofUrl
     }
     enum CodingKeys: String, CodingKey {
@@ -46,7 +46,7 @@ public struct CertificationInput: Encodable, Sendable {
         try container.encodeIfPresent(id, forKey: .id)
         try container.encode(name, forKey: .name)
         try clearable(level, .level)
-        try container.encode(yearEarned, forKey: .yearEarned)
+        try clearable(yearEarned, .yearEarned)
         try clearable(expiresOn, .expiresOn)
         try clearable(proofUrl, .proofUrl)
     }
@@ -65,8 +65,8 @@ extension Call where Input == CertificationInput, Output == Certification { publ
 extension Call where Input == CertificationIdInput, Output == Ignored { public static var removeCertification: Self { .init(.removeCertification) } }
 
 extension VamoFormat {
-    public static func certificationLabel(name: String, level: String?, yearEarned: Int, expiresOn: String?) -> String {
-        var parts = [name, level, String(yearEarned)].compactMap { $0 }.filter { !$0.isEmpty }
+    public static func certificationLabel(name: String, level: String?, yearEarned: Int?, expiresOn: String?) -> String {
+        var parts = [name, level, yearEarned.map { String($0) }].compactMap { $0 }.filter { !$0.isEmpty }
         if let expiresOn {
             let pieces = expiresOn.split(separator: "-").compactMap { Int($0) }
             if pieces.count >= 2, (1...12).contains(pieces[1]) {
@@ -77,4 +77,27 @@ extension VamoFormat {
     }
 
     private static let monthAbbreviations = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+}
+
+public enum CertNameMatch {
+    public static func normalized(_ name: String) -> String {
+        name.lowercased().filter { !$0.isWhitespace }
+    }
+
+    public static func isRename(from old: String, to new: String) -> Bool {
+        let a = Array(normalized(old)), b = Array(normalized(new))
+        if a == b { return false }
+        if abs(a.count - b.count) > 1 { return false }
+        var i = 0, j = 0, edits = 0
+        while i < a.count && j < b.count {
+            if a[i] == b[j] { i += 1; j += 1; continue }
+            edits += 1
+            if edits > 1 { return false }
+            if a.count == b.count { i += 1; j += 1 }
+            else if a.count > b.count { i += 1 }
+            else { j += 1 }
+        }
+        edits += (a.count - i) + (b.count - j)
+        return edits == 1
+    }
 }

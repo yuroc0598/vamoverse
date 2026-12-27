@@ -90,14 +90,17 @@ def shown(value: object) -> str:
 
 def fill(template: str, **values: object) -> str:
     for name, value in values.items():
-        template = template.replace(f"{{{name}}}", shown(value), 1)
-    return template
-
-
-def fill_all(template: str, **values: object) -> str:
-    for name, value in values.items():
         template = template.replace(f"{{{name}}}", shown(value))
     return template
+
+
+fill_all = fill
+
+
+def count_text(forms: str, n: int) -> str:
+    one, sep, many = forms.partition("|")
+    picked = many if sep and n != 1 else (one if sep else forms)
+    return fill(picked, n=n)
 
 
 def encode_uri_component(s: str) -> str:

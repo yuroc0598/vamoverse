@@ -4,7 +4,7 @@ import { safeNext } from '@/lib/navigation'
 import type { InviteTarget } from '@/components/chat/invite-to'
 import { appUrl, secret } from './config'
 import { ask } from './ask'
-import { getOfferingsOverview, listInviteTargets } from '@/api/sdk.gen'
+import { listInviteTargets } from '@/api/sdk.gen'
 
 function signBooking(bookingId: string): string {
   return createHmac('sha256', secret('LINK_SECRET')).update(`booking:${bookingId}`).digest('base64url').slice(0, 32)
@@ -52,22 +52,19 @@ export function appLinkFor(path: string): string {
 }
 
 export async function inviteTargets(playerIds: readonly string[]): Promise<InviteTarget[]> {
-  const [{ offerings }, events] = await Promise.all([ask(getOfferingsOverview, { query: { kind: 'lessons' } }), eventsFor(playerIds)])
-  return [
-    ...offerings.filter((o) => o.kind === 'group').map((o) => ({ key: `offering:${o.id}`, title: o.title, detail: o.summary, kind: 'group' as const, target: { offeringId: o.id } })),
-    ...events,
-  ]
-}
-
-async function eventsFor(playerIds: readonly string[]): Promise<InviteTarget[]> {
   const seen = new Set<string>()
   const out: InviteTarget[] = []
   await Promise.all([...new Set(playerIds)].map(async (playerId) => {
     const targets = await ask(listInviteTargets, { path: { playerId } }).catch(() => null)
+    for (const g of targets?.groups ?? []) {
+      if (seen.has(g.offeringId)) continue
+      seen.add(g.offeringId)
+      out.push({ key: `offering:${g.offeringId}`, title: g.title, detail: g.whenText || g.subtitle, kind: 'group', place: g.place, priceText: g.priceText, whenText: g.whenText, target: { offeringId: g.offeringId } })
+    }
     for (const e of targets?.events ?? []) {
       if (seen.has(e.eventId)) continue
       seen.add(e.eventId)
-      out.push({ key: `event:${e.eventId}`, title: e.title, detail: e.dateText, target: { eventId: e.eventId } })
+      out.push({ key: `event:${e.eventId}`, title: e.title, detail: e.dateText, place: e.place, priceText: e.priceText, whenText: e.whenText, target: { eventId: e.eventId } })
     }
   }))
   return out
@@ -103,5 +100,5 @@ export function clientDisplayFor(clientName: string, redirectUris: string[]): { 
   const hosts = [...new Set(redirectUris.map(hostOf).filter((h): h is string => Boolean(h)))]
   const families = new Set(redirectUris.map(familyForRedirectUri))
   const verified = hosts.length > 0 && families.size === 1 && !families.has(null) && !families.has('other')
-  return { name: verified ? clientName : hosts.join(', ') || clientName, verified, hosts }
+  return { name: clientName, verified, hosts }
 }

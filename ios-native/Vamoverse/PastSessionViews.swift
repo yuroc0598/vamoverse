@@ -296,6 +296,7 @@ struct PastFlowMark: View {
     let income: Bool
     let expense: Bool
     let pending: Bool
+    var ring = true
 
     var body: some View {
         if income || expense {
@@ -306,10 +307,10 @@ struct PastFlowMark: View {
                     Text("💸").font(.body).accessibilityHidden(true)
                 }
             }
-            .frame(width: 32, height: 32)
+            .frame(width: ring ? 32 : nil, height: ring ? 32 : 22)
             .background(
                 Circle()
-                    .strokeBorder(pending ? EP.readable : Color.clear, style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                    .strokeBorder(pending && ring ? EP.readable : Color.clear, style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
             )
             .accessibilityLabel(Text(verbatim: speech))
         }

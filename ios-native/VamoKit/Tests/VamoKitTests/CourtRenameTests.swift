@@ -48,15 +48,11 @@ struct CourtRenameTests {
         #expect(input?.active == true)
     }
 
-    @Test(.enabled(if: !CourtRenameTests.source("MyPageEditScreen.swift").isEmpty)) func editPageCourtEditOpensTheRenameSheet() {
-        let edit = Self.source("MyPageEditScreen.swift")
-        #expect(edit.contains("onEdit: { renameCourt = court },"))
-        #expect(edit.contains(".sheet(item: $renameCourt) { court in"))
-        #expect(edit.contains("RenameCourtSheet(court: court)"))
-        #expect(edit.contains("FormField(\"Court\", text: $name, prompt: \"Court or park\", identifier: \"mypageEdit.courtName\")"))
-        #expect(edit.contains(".navigationTitle(CoachingChrome.renameTitle)"))
-        #expect(edit.contains("CourtRename.renameInput(court: court, name: name)"))
-        #expect(edit.contains(".accessibilityIdentifier(\"mypageEdit.courtRename.save\")"))
-        #expect(!edit.contains("onEdit: { navigator.open(.calendarCourts, isProvider: true) },"))
+    @Test(.enabled(if: !CourtRenameTests.source("EditProfileScreen.swift").isEmpty)) func editProfileCourtsRowOpensTheSharedCourtsPage() {
+        let edit = Self.source("EditProfileScreen.swift")
+        #expect(edit.contains("EditProfileSwitchRow(title: \"Home courts\""))
+        #expect(edit.contains("navigator.open(.coachingCourts, isProvider: isProvider)"))
+        #expect(!edit.contains("RenameCourtSheet"))
+        #expect(!edit.contains("FindCourtSheet"))
     }
 }

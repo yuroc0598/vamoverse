@@ -19,6 +19,7 @@ const USERNAME_PATTERN = /^[A-Za-z0-9._]{3,20}$/
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export const nameNormalize = (text: string): string => text.trim()
+export const aboutNormalize = (text: string): string => text.trim()
 export const usernameNormalize = (text: string): string => text.trim().replace(/^@/, '')
 export const emailNormalize = (text: string): string => text.trim()
 export const cityNormalize = (text: string): string => text.trim()
@@ -48,6 +49,7 @@ export function emailProblem(text: string): string | null {
 export const accountInput = {
   name: (text: string) => ({ displayName: nameNormalize(text) }),
   username: (text: string) => ({ username: usernameNormalize(text) }),
+  about: (text: string) => ({ aboutMe: aboutNormalize(text) || null }),
   city: (text: string) => ({ city: cityNormalize(text) || null }),
   email: (text: string) => ({ email: emailNormalize(text) || null }),
 } as const
@@ -64,6 +66,7 @@ export interface ProfileField {
 export const PROFILE_FIELDS: Record<ProfileFieldKey, ProfileField> = {
   name: { normalize: nameNormalize, validate: nameProblem, toInput: accountInput.name, read: (a) => String(a.displayName ?? '') },
   username: { normalize: usernameNormalize, validate: usernameProblem, toInput: accountInput.username, read: (a) => String(a.username ?? '') },
+  about: { normalize: aboutNormalize, validate: () => null, toInput: accountInput.about, read: (a) => String(a.aboutMe ?? '') },
   city: { normalize: cityNormalize, validate: cityProblem, toInput: accountInput.city, read: (a) => String(a.city ?? '') },
   email: { normalize: emailNormalize, validate: emailProblem, toInput: accountInput.email, read: (a) => String(a.email ?? '') },
 }

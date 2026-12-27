@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Any, TypedDict
 
 from app.core import text
@@ -8,11 +7,10 @@ from app.core.db import Db, maybe_one
 from app.domains.bookings.repo.status import OPEN_STATUSES
 from app.domains.chat.repo import message_details as repo
 from app.domains.chat.service.members import member_photo
-from app.domains.chat.types import MessageContact, Shown, UpdateButton, UpdateButtons
+from app.domains.chat.types import Shown, UpdateButton, UpdateButtons
 from app.shared.wording import CHAT_UPDATE_ACTIONS, CHAT_UPDATE_SECOND_ACTIONS
 
 if TYPE_CHECKING:
-    from app.domains.accounts.types import Actor
     from app.domains.chat.types import InviteKind, InviteState, MessageRow, ThreadPhotoTile, ViewerThreadIds
 
 THREAD_TILE_CAP = 4
@@ -142,6 +140,75 @@ async def resolve_payment_id(
     return None
 
 
+async def _coach_side(db: Db, message_id: str) -> bool:
+    rows = await db.query(repo.MESSAGE_AUDIENCE, [message_id])
+    row = rows[0] if rows else None
+    return not row or not row["audience"] or row["audience"] == "coach"
+
+
+async def _join_buttons(db: Db, subject_id: str | None, message_id: str, fallback: Any) -> UpdateButtons:
+    found = await db.query(repo.INVITE_BOOKING_SESSION, [subject_id])
+    s = found[0] if found else None
+    rows = await db.query(repo.MESSAGE_AUDIENCE, [message_id])
+    row = rows[0] if rows else None
+    if row and row["audience"] and row["audience"] != "coach" and (not s or s["status"] not in ("confirmed", "offered", "waitlisted")):
+        return UpdateButtons(action=None, secondAction=None)
+    if not s:
+        return UpdateButtons(action=None, secondAction=None)
+    coach_side = await _coach_side(db, message_id)
+    view = UpdateButton(label="View booking", path=f"/sessions/{s['id']}" if coach_side else f"/b/{subject_id}")
+    return UpdateButtons(action=view, secondAction=None)
+
+
+async def _camp_invite_buttons(db: Db, subject_id: str | None, message_id: str, fallback: Any) -> UpdateButtons:
+    found = await db.query(repo.REG_EVENT, [subject_id])
+    r = found[0] if found else None
+    if r is None:
+        return UpdateButtons(action=fallback, secondAction=None)
+    base = f"/events/{r['eventId']}?option={r['optionId']}" if await _coach_side(db, message_id) else f"/e/{r['eventId']}?option={r['optionId']}"
+    return UpdateButtons(action=UpdateButton(label="View invite", path=base), secondAction=None)
+
+
+async def _camp_day_buttons(db: Db, kind: str, subject_id: str | None, message_id: str, fallback: Any) -> UpdateButtons:
+    coach_side = await _coach_side(db, message_id)
+    label = "Day plan" if kind == "camp_day_plan" else "View day"
+    if kind == "camp_day_cancelled" and not coach_side:
+        own = await db.query(repo.OWN_SIGNUP_ON_DAY, [message_id, subject_id])
+        return UpdateButtons(action=UpdateButton(label=label, path=f"/r/{own[0]['id']}?day={subject_id}") if own else None, secondAction=None)
+    found = await db.query(repo.EVENT_OF_DAY, [subject_id])
+    e = found[0] if found else None
+    view = UpdateButton(label=label, path=f"/events/{e['id']}/days/{subject_id}" if coach_side else f"/e/{e['id']}") if e else fallback
+    return UpdateButtons(action=view, secondAction=None)
+
+
+async def _camp_booking_buttons(db: Db, subject_id: str | None, message_id: str, fallback: Any) -> UpdateButtons:
+    found = await db.query(repo.REG_EVENT, [subject_id])
+    r = found[0] if found else None
+    coach_side = await _coach_side(db, message_id)
+    view = UpdateButton(label="View booking", path=f"/events/{r['eventId']}" if coach_side else f"/e/{r['eventId']}") if r else fallback
+    return UpdateButtons(action=view, secondAction=None)
+
+
+async def _change_answer_buttons(db: Db, message_id: str) -> UpdateButtons:
+    refs = await db.query(repo.MESSAGE_REFS, [message_id])
+    booking = (refs[0]["refs"] or {}).get("booking") if refs else None
+    if not booking or not booking.get("id"):
+        return UpdateButtons(action=None, secondAction=None)
+    coach_side = await _coach_side(db, message_id)
+    path = f"/sessions/{booking['sessionId']}" if coach_side and booking.get("sessionId") else f"/b/{booking['id']}"
+    return UpdateButtons(action=UpdateButton(label="View booking", path=path), secondAction=None)
+
+
+async def _session_view_label(db: Db, session_id: str) -> str:
+    found = await db.query(repo.SESSION_KIND, [session_id])
+    offering = found[0]["kind"] if found else None
+    if offering == "hitting":
+        return "View session"
+    if offering in ("group", "semi_private"):
+        return "View class"
+    return "View lesson"
+
+
 async def resolve_update_buttons(
     db: Db,
     kind: str,
@@ -155,14 +222,13 @@ async def resolve_update_buttons(
     def done(action: UpdateButton | None, second: UpdateButton | None = second_action) -> UpdateButtons:
         return UpdateButtons(action=action, secondAction=second)
 
+    if kind == "change_answer" and subject_type == "change":
+        return await _change_answer_buttons(db, message_id)
     if kind == "payment_sent":
         rows = await db.query(repo.MESSAGE_AUDIENCE, [message_id])
         row = rows[0] if rows else None
         if row and row["audience"] == "coach" and subject_id:
-            live = await db.query(
-                repo.CLAIM_LIVE_SQL,
-                [subject_id, list(OPEN_STATUSES)],
-            )
+            live = await db.query(repo.CLAIM_LIVE_SQL, [subject_id, list(OPEN_STATUSES)])
             if live:
                 return UpdateButtons(action=UpdateButton(label="Got it", path=None), secondAction=UpdateButton(label="Remind", path=None))
             return done(UpdateButton(label="View payment", path="/money"), None)
@@ -171,13 +237,15 @@ async def resolve_update_buttons(
         return done(UpdateButton(label="View payment", path="/money"), None)
     if not subject_id:
         return done(fallback)
-    if subject_type == "booking" and kind == "invite" and subject_id:
-        found = await db.query(repo.INVITE_BOOKING_SESSION, [subject_id])
+    if subject_type == "booking" and kind in ("invite", "invite_cancelled", "invite_declined", "invite_reminder") and subject_id:
+        found = await db.query(repo.INVITE_BOOKING_SESSION if kind == "invite" else repo.BOOKING_SESSION, [subject_id])
         s = found[0] if found else None
-        view: Any = {"label": "View booking", "path": f"/sessions/{s['id']}"} if s else fallback
+        coach_side = await _coach_side(db, message_id)
+        label = "View booking" if kind == "invite" else "View invite"
+        view: Any = {"label": label, "path": f"/sessions/{s['id']}" if coach_side else f"/b/{subject_id}"} if s else None
         rows = await db.query(repo.MESSAGE_AUDIENCE, [message_id])
         row = rows[0] if rows else None
-        if row and row["audience"] and row["audience"] != "coach" and s and s["status"] == "invited":
+        if kind == "invite" and row and row["audience"] and row["audience"] != "coach" and s and s["status"] == "invited":
             return UpdateButtons(action=view, secondAction=UpdateButton(label="Decline", path=None))
         return done(view, None)
     if subject_type == "booking" and kind == "booking_moved" and subject_id:
@@ -191,82 +259,35 @@ async def resolve_update_buttons(
             b = found[0] if found else None
             if b and b["unanswered"]:
                 return UpdateButtons(action=UpdateButton(label="OK", path=None), secondAction=UpdateButton(label="Can’t make it", path=None))
-    if subject_type == "booking" and kind in ("booking_confirmed", "booking_moved", "booking_cancelled"):
+    if subject_type == "booking" and kind in ("booking_confirmed", "booking_moved", "booking_cancelled", "booking_cancelled_family", "admitted"):
         found = await db.query(repo.BOOKING_SESSION, [subject_id])
         s = found[0] if found else None
-        return done(UpdateButton(label="View booking", path=f"/sessions/{s['id']}") if s else fallback)
+        coach_side = await _coach_side(db, message_id)
+        return done(UpdateButton(label="View booking", path=f"/sessions/{s['id']}" if coach_side else f"/b/{subject_id}") if s else None)
+    if subject_type == "booking" and kind == "join_request":
+        return await _join_buttons(db, subject_id, message_id, fallback)
+    if subject_type == "registration" and kind in ("booking_cancelled_family", "camp_took_off", "camp_signed_up"):
+        return await _camp_booking_buttons(db, subject_id, message_id, fallback)
     if subject_type == "booking" and kind == "waitlist":
         found = await db.query(repo.BOOKING_SESSION, [subject_id])
         s = found[0] if found else None
-        return done(UpdateButton(label="View lesson", path=f"/s/{s['id']}") if s else fallback)
+        return done(UpdateButton(label="View class", path=f"/s/{s['id']}") if s else fallback)
     if subject_type == "session" and kind in ("lesson_moved", "lesson_cancelled", "court_changed"):
-        return done(UpdateButton(label="View lesson", path=f"/s/{subject_id}"))
+        return done(UpdateButton(label=await _session_view_label(db, subject_id), path=f"/s/{subject_id}"))
+    if subject_type == "session" and kind == "waitlist_left":
+        label = "View class"
+        if await _coach_side(db, message_id):
+            return done(UpdateButton(label=label, path=f"/sessions/{subject_id}"))
+        return done(UpdateButton(label=label, path=f"/s/{subject_id}"))
+    if subject_type == "purchase" and kind in ("pack_bought", "pack_bought_cash"):
+        return done(UpdateButton(label="View payment", path="/money"))
     if subject_type == "registration" and kind == "invite":
-        found = await db.query(repo.REG_EVENT, [subject_id])
-        r = found[0] if found else None
-        return done(UpdateButton(label="View invite", path=f"/events/{r['eventId']}?option={r['optionId']}") if r else fallback)
+        return await _camp_invite_buttons(db, subject_id, message_id, fallback)
+    if subject_type == "registration" and kind in ("invite_cancelled", "invite_declined"):
+        return await _camp_invite_buttons(db, subject_id, message_id, fallback)
     if subject_type == "event_day" and kind in ("camp_day_cancelled", "camp_day_plan"):
-        found = await db.query(repo.EVENT_OF_DAY, [subject_id])
-        e = found[0] if found else None
-        label = "Day plan" if kind == "camp_day_plan" else "View day"
-        return done(UpdateButton(label=label, path=f"/events/{e['id']}/days/{subject_id}") if e else fallback)
+        return await _camp_day_buttons(db, kind, subject_id, message_id, fallback)
     return done(fallback)
-
-
-async def resolve_contacts(db: Db, actor: Actor, rows: Sequence[Mapping[str, Any]]) -> dict[str, MessageContact]:
-    out: dict[str, MessageContact] = {}
-    c_rows = [r for r in rows if r["kind"] == "contact" and (r["contactPlayerId"] or r["contactProviderId"])]
-    if not c_rows:
-        return out
-    player_ids = list(dict.fromkeys(r["contactPlayerId"] for r in c_rows if r["contactPlayerId"]))
-    provider_ids = list(dict.fromkeys(r["contactProviderId"] for r in c_rows if r["contactProviderId"]))
-    players = (
-        await db.query(
-            repo.CONTACT_PLAYERS,
-            [player_ids],
-        )
-        if player_ids
-        else []
-    )
-    by_player = {p["id"]: p for p in players}
-    coached = {r["id"] for r in await db.query(repo.COACHED_PLAYERS, [actor["providerId"], player_ids])} if player_ids and actor["providerId"] else set()
-    providers = (
-        await db.query(
-            repo.CONTACT_PROVIDERS,
-            [provider_ids],
-        )
-        if provider_ids
-        else []
-    )
-    by_provider = {p["id"]: p for p in providers}
-    for r in c_rows:
-        if r["contactProviderId"]:
-            p = by_provider.get(r["contactProviderId"])
-            out[r["id"]] = (
-                MessageContact(playerId=None, providerId=p["id"], name=p["name"], slug=p["slug"], username=p["username"], viewHref=f"/p/{p['slug']}")
-                if p
-                else MessageContact(playerId=None, providerId=None, name=r["body"], slug=None, username=None, viewHref=None)
-            )
-        elif r["contactPlayerId"]:
-            p = by_player.get(r["contactPlayerId"])
-            visible = bool(p) and (
-                r["contactPlayerId"] in coached
-                or (p["userId"] is not None and p["userId"] == actor["userId"])
-                or (p["guardian"] is not None and p["guardian"] == actor["userId"])
-            )
-            out[r["id"]] = (
-                MessageContact(
-                    playerId=p["id"],
-                    providerId=None,
-                    name=p["name"],
-                    slug=None,
-                    username=p["username"],
-                    viewHref=f"/people/{p['id']}" if visible else None,
-                )
-                if p
-                else MessageContact(playerId=None, providerId=None, name=r["body"], slug=None, username=None, viewHref=None)
-            )
-    return out
 
 
 async def update_lookups(

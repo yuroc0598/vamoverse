@@ -36,6 +36,9 @@ public struct InviteTargets: Decodable, Sendable, Equatable {
         public let title: String
         public let dateText: String
         public let eligible: Bool
+        public let placeText: String?
+        public let priceText: String?
+        public let whenText: String?
         public var id: String { eventId }
     }
 
@@ -55,6 +58,7 @@ public enum InviteOptions {
         public let kind: Kind
         public let title: String
         public let subtitle: String
+        public var facts: String? = nil
     }
 
     public static let privateSubtitle = "Pick an available time"
@@ -69,24 +73,46 @@ public enum InviteOptions {
 
     public static func availabilityTitle(_ player: InviteTargets.Player, coach: String) -> String { "Invite \(firstName(player.displayName)) · \(coach)" }
 
-    public static func rows(_ targets: InviteTargets) -> [Row] {
+    public static func rows(_ targets: InviteTargets, hitting: Bool = false) -> [Row] {
         var rows: [Row] = []
         var seen = Set<String>()
         func append(_ row: Row) {
             guard seen.insert(row.id).inserted else { return }
             rows.append(row)
         }
-        if targets.private.available { append(Row(id: "private", kind: .privateTime, title: "Private lesson", subtitle: privateSubtitle)) }
+        if targets.private.available { append(Row(id: "private", kind: .privateTime, title: hitting ? "Paid hitting" : "Private lesson", subtitle: privateSubtitle)) }
         for group in targets.groups where group.eligible {
             guard let sessionId = group.nextSessionId else { continue }
             append(Row(id: group.offeringId, kind: .group(sessionId: sessionId), title: group.title, subtitle: group.subtitle))
         }
+        for event in targets.events where event.eligible {
+            append(Row(id: event.eventId, kind: .event(eventId: event.eventId), title: event.title, subtitle: eventSubtitle(event), facts: event.placeText))
+        }
         return rows
+    }
+
+    public static func eventSubtitle(_ event: InviteTargets.Event) -> String {
+        [event.dateText, event.priceText].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    public static func resolveOptionId(_ options: [EventOptionView]) -> String? {
+        if options.count == 1, let only = options.first { return only.id }
+        return (options.first(where: { $0.seatsLeft > 0 }) ?? options.first)?.id
     }
 
     public static func empty(_ player: InviteTargets.Player) -> String { "Nothing to invite \(firstName(player.displayName)) to yet." }
 
     public static func pending(_ player: InviteTargets.Player) -> String { "Invited \(firstName(player.displayName))." }
+}
+
+public enum AlreadyInvited {
+    public static func isRefusal(_ error: APIError) -> Bool {
+        error.status == 409 && error.reason == "already_invited"
+    }
+
+    public static func text(playerId: String, displayName: String, selfPlayerId: String?) -> String {
+        playerId == selfPlayerId ? "You're invited already." : "\(InviteOptions.firstName(displayName)) is invited already."
+    }
 }
 
 public enum InviteOffering {
@@ -112,11 +138,32 @@ public enum InviteOffering {
     }
 }
 
+public enum InviteConfirmCopy {
+    public static func question(names: [String], title: String) -> String {
+        "Invite \(FindCardText.andList(names)) to \(title)?"
+    }
+
+    public static func payer(player: InviteTargets.Player) -> String {
+        let name = player.isChild ? firstName(player.guardianName ?? player.displayName) : firstName(player.displayName)
+        return "\(name) accepts and pays."
+    }
+
+    public static func payerParents(_ name: String) -> String { "\(firstName(name)) accepts and pays." }
+
+    public static func sendLabel(count: Int) -> String { count == 1 ? "Send invite" : "Send invites" }
+
+    private static func firstName(_ name: String) -> String { String(name.split(separator: " ").first ?? Substring(name)) }
+}
+
 public struct InviteSent: Hashable, Sendable, Identifiable {
     public let heading: String
     public let waiting: String
     public let rows: [Row]
     public var id: String { heading + rows.map(\.value).joined() }
+
+    public init(heading: String, waiting: String, rows: [Row]) {
+        self.heading = heading; self.waiting = waiting; self.rows = rows
+    }
 
     public struct Row: Hashable, Sendable {
         public let label: String
@@ -126,14 +173,21 @@ public struct InviteSent: Hashable, Sendable, Identifiable {
     public static let waitingText = "Waiting for a response."
     public static let done = "Done"
 
-    public static func make(player: InviteTargets.Player, kind: String, slot: OpenAvailability.Slot, zone: String) -> InviteSent {
-        InviteSent(heading: "Invite sent to \(player.displayName)", waiting: waitingText, rows: [
-            Row(label: "Session", value: kind == "hitting" ? "Paid hitting" : "Private lesson"),
-            Row(label: "When", value: whenText(start: slot.startsAt, end: slot.endsAt, zone: zone)),
-            Row(label: "Price", value: slot.priceText)])
+    public static func waiting(firstName: String, answerBy: String? = nil) -> String {
+        if let answerBy, !answerBy.isEmpty { return "Waiting for \(firstName). Answer by \(answerBy)." }
+        return "Waiting for \(firstName)."
     }
 
-    public static func makeGroup(addressee: String, sessionTitle: String, startsAtISO: String?, priceCents: Int?, fallbackWhen: String) -> InviteSent {
+    public static func make(player: InviteTargets.Player, kind: String, slot: OpenAvailability.Slot, zone: String) -> InviteSent {
+        var rows = [
+            Row(label: "Session", value: kind == "hitting" ? "Paid hitting" : "Private lesson"),
+            Row(label: "When", value: whenText(start: slot.startsAt, end: slot.endsAt, zone: zone))]
+        if let court = slot.courtName, !court.isEmpty { rows.append(Row(label: "Where", value: court)) }
+        rows.append(Row(label: "Price", value: slot.priceText))
+        return InviteSent(heading: "Invite sent to \(player.displayName)", waiting: waiting(firstName: InviteOptions.firstName(player.guardianName ?? player.displayName)), rows: rows)
+    }
+
+    public static func makeGroup(addressee: String, sessionTitle: String, startsAtISO: String?, priceCents: Int?, fallbackWhen: String, waiting: String = waitingText) -> InviteSent {
         var rows = [Row(label: "Session", value: sessionTitle)]
         if let iso = startsAtISO, let start = ISO8601DateFormatter().date(from: iso),
            let end = Calendar(identifier: .gregorian).date(byAdding: .hour, value: 1, to: start) {
@@ -144,7 +198,20 @@ public struct InviteSent: Hashable, Sendable, Identifiable {
         if let cents = priceCents {
             rows.append(Row(label: "Price", value: VamoFormat.money(cents)))
         }
-        return InviteSent(heading: "Invite sent to \(addressee)", waiting: waitingText, rows: rows)
+        return InviteSent(heading: "Invite sent to \(addressee)", waiting: waiting, rows: rows)
+    }
+
+    public static func makeGroup(addressee: String, sessionTitle: String, view: SessionView, waiting: String) -> InviteSent {
+        var rows = [
+            Row(label: "Session", value: sessionTitle),
+            Row(label: "When", value: whenText(start: view.startsAt, end: view.endsAt, zone: view.timezone))]
+        if let whereText = view.locationName, !whereText.isEmpty {
+            rows.append(Row(label: "Where", value: whereText))
+        }
+        if view.priceCents > 0 {
+            rows.append(Row(label: "Price", value: VamoFormat.money(view.priceCents)))
+        }
+        return InviteSent(heading: "Invite sent to \(addressee)", waiting: waiting, rows: rows)
     }
 
     public static func whenText(start: Date, end: Date, zone: String) -> String {

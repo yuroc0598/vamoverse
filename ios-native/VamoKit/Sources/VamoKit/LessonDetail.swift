@@ -108,9 +108,15 @@ public struct LessonPast: Decodable, Sendable, Equatable {
     public struct Payment: Decodable, Sendable, Equatable {
         public let status: String
         public let text: String
+        public let paidState: String?
+        public let seenCents: Int?
+        public let gotItCents: Int?
+        public var isOpen: Bool { paidState.map { $0 != "paid" } ?? !status.hasPrefix("paid") }
+        public var openText: String { VamoFormat.pastOpen(reported: paidState == "reported", cents: gotItCents) }
     }
 
     public struct Participant: Decodable, Sendable, Equatable {
+        public let bookingId: String?
         public let playerId: String
         public let name: String
         public let guardianName: String?
@@ -156,6 +162,7 @@ public struct LessonPast: Decodable, Sendable, Equatable {
     }
 
     public struct RosterRow: Decodable, Sendable, Equatable, Identifiable {
+        public let bookingId: String?
         public let playerId: String
         public let name: String
         public let guardianName: String?
@@ -228,6 +235,19 @@ public enum LessonHistoryFilter: String, CaseIterable, Sendable, Identifiable {
         let lines = [worked, row.recapPreview].compactMap { $0 }.filter { !$0.isEmpty }
         if !lines.isEmpty { return lines }
         return [[row.timeText, row.paymentText].compactMap { $0 }.joined(separator: " · ")]
+    }
+}
+
+public enum SessionKindPaint {
+    public static func key(kind: String?) -> String? {
+        switch kind {
+        case "private", "lesson": "lesson"
+        case "semi_private", "semi-private", "group", "group_lesson", "clinic": "group"
+        case "hitting": "hitting"
+        case "camp": "camp"
+        case "tournament", "event", "match": "tournament"
+        default: nil
+        }
     }
 }
 

@@ -185,11 +185,20 @@ struct AdultGroupSettingsAdminSection: View {
         }
         .disabled(flow.isBusy)
         .id(state.threadId)
-        .confirmationDialog(removing.map { "\(AdultGroupAdminCopy.remove) \($0.label)?" } ?? "", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { member in
-            Button(AdultGroupAdminCopy.remove, role: .destructive) { Task { await remove(member) } }
-                .accessibilityIdentifier("group.remove.confirm")
-            Button(AdultGroupAdminCopy.cancel, role: .cancel) {}
-                .accessibilityIdentifier("group.remove.cancel")
+        .overlay {
+            if let member = removing {
+                EPConfirmCard(
+                    title: "\(AdultGroupAdminCopy.remove) \(member.label)?",
+                    message: nil,
+                    actionLabel: AdultGroupAdminCopy.remove,
+                    cardId: "group.remove.card",
+                    goId: "group.remove.confirm",
+                    backId: "group.remove.cancel",
+                    onAction: { Task { await remove(member) } },
+                    onBack: { removing = nil },
+                    backLabel: AdultGroupAdminCopy.cancel
+                )
+            }
         }
     }
 
@@ -249,13 +258,20 @@ struct AdultGroupLeaveSection: View {
         }
         .disabled(flow.isBusy)
         .id(state.threadId)
-        .confirmationDialog(AdultGroupAdminCopy.leaveTitle, isPresented: $confirmingLeave, titleVisibility: .visible) {
-            Button(AdultGroupCopy.leaveGroup, role: .destructive) { Task { await leave() } }
-                .accessibilityIdentifier("group.leave.confirm")
-            Button(AdultGroupAdminCopy.cancel, role: .cancel) {}
-                .accessibilityIdentifier("group.leave.cancel")
-        } message: {
-            Text(AdultGroupAdminCopy.leaveMessage(isAdmin: state.isAdmin))
+        .overlay {
+            if confirmingLeave {
+                EPConfirmCard(
+                    title: AdultGroupAdminCopy.leaveTitle,
+                    message: AdultGroupAdminCopy.leaveMessage(isAdmin: state.isAdmin),
+                    actionLabel: AdultGroupCopy.leaveGroup,
+                    cardId: "group.leave.card",
+                    goId: "group.leave.confirm",
+                    backId: "group.leave.cancel",
+                    onAction: { Task { await leave() } },
+                    onBack: { confirmingLeave = false },
+                    backLabel: AdultGroupAdminCopy.cancel
+                )
+            }
         }
     }
 

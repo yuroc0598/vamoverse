@@ -2,36 +2,32 @@
 import { Fragment, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { BellOff } from 'lucide-react'
 import { toast } from 'sonner'
 import { Avatar } from '@/components/avatar'
 import { EmeraldPage } from '@/components/emerald/page'
 import { EpBack, EpButton, EpSearch, EpSectionHeading } from '@/components/emerald/controls'
 import { EP } from '@/components/emerald/styles'
-import { ThreadThumb } from '@/components/chat/thread-thumb'
-import { ThreadDateRows } from '@/components/chat/thread-date-rows'
+import { ThreadRowBody } from '@/components/chat/thread-row-body'
+import { SeriesThreadRow } from '@/components/chat/series-thread-row'
 import { isCivilDate, threadDateLabel } from '@/lib/thread-dates'
 import { PinnedHandle } from '@/components/chat/pinned-handle'
 import { SwipeRow, type RowAction } from '@/components/chat/swipe-row'
 import { send } from '@/lib/client/actions'
 import { acceptConnection, declineConnection, hideConnectionRequest, hideThread, markThreadUnread, moveThreadPin, muteThread, searchThreads, startThread, unpinThread } from '@/api/sdk.gen'
 import type { ChatSearchPage, RequestsList, Thread } from '@/api/types.gen'
-import { chatEventDates } from '@/lib/chat-event-dates'
 import { CHAT_LABELS, CHAT_LIST_COPY as C, CONNECT_COPY, ME_TABS_COPY } from '@/lib/format'
-import { chatTime } from '@/lib/time'
 import { cn } from '@/lib/utils'
 type Requests = RequestsList
 type PastInvitation = Requests['past'][number]
 type View = 'chat' | 'requests'
 
-const invitationDate = (value: string | Date) => {
+const invitationDate = (value: string | Date, now: Date) => {
   const at = value instanceof Date ? value : new Date(value)
-  const now = new Date()
   if (at.toDateString() === now.toDateString()) return 'Today'
   return at.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 
-export function ChatList({ threads, requests, timeZone, view, title, actions, pin, chatBoundary }: { threads: Thread[]; requests: Requests; timeZone: string; view: View; title?: string; actions?: React.ReactNode; pin?: React.ReactNode; chatBoundary: string | null }) {
+export function ChatList({ threads, requests, timeZone, now, view, title, actions, pin, chatBoundary, activeId = null, titleSize }: { threads: Thread[]; requests: Requests; timeZone: string; now: Date; view: View; title?: string; actions?: React.ReactNode; pin?: React.ReactNode; chatBoundary: string | null; activeId?: string | null; titleSize?: 'large' | 'default' }) {
   const router = useRouter()
   const [q, setQ] = useState('')
   const [found, setFound] = useState<ChatSearchPage | null>(null)
@@ -41,7 +37,7 @@ export function ChatList({ threads, requests, timeZone, view, title, actions, pi
     const query = q.trim()
     if (!query) { setFound(null); return }
     let live = true
-    const wait = setTimeout(() => { send(searchThreads, { body: { q: query }, query: { limit: 200 }, headers: { 'X-Page-Session': chatBoundary } }).then((r) => { if (live) setFound(r) }).catch(() => undefined) }, 250)
+    const wait = setTimeout(() => { send(searchThreads, { body: { q: query }, query: { limit: 200 }, headers: { 'X-Page-Session': chatBoundary } }).then((r) => { if (live) setFound(r) }).catch(() => { if (live) toast.error(C.searchFailed) }) }, 250)
     return () => { live = false; clearTimeout(wait) }
   }, [q, chatBoundary])
 
@@ -82,41 +78,47 @@ export function ChatList({ threads, requests, timeZone, view, title, actions, pi
     const id = e.dataTransfer.getData('text/plain')
     if (id && id !== targetId && pinnedIds.includes(id)) movePin(id, targetId)
   }
-  const threadRow = (t: Thread) => {
-    const line = t.lastMessage ? `${t.lastMessageMine ? C.mePrefix : ''}${t.lastMessage}` : null
-    const eventDates = !found && t.kind === 'event' && t.eventDates ? chatEventDates(t.eventDates) : null
-    const { left, right } = actionsFor(t)
-    const series = t.offeringId ?? t.eventId
+  const titleOf = (t: Thread) => {
     const sessionId = t.sessionId ?? null
     const dateEntry = sessionId ? ((t.dates ?? []).find((d) => d.sessionId === sessionId && isCivilDate(d.date)) ?? null) : null
     const dateLabel = dateEntry ? threadDateLabel(dateEntry.date) : null
-    const title = dateLabel ? `${dateLabel} · ${t.title}` : t.title
+    return dateLabel ? `${dateLabel} · ${t.title}` : t.title
+  }
+  const titleCounts = new Map<string, number>()
+  for (const t of threads) { const k = titleOf(t); titleCounts.set(k, (titleCounts.get(k) ?? 0) + 1) }
+  const threadRow = (t: Thread) => {
+    const writer = (t as unknown as { lastMessageSender?: string | null }).lastMessageSender ?? null
+    const line = t.lastMessage ? `${t.lastMessageMine ? C.mePrefix : ''}${t.lastMessage}` : null
+    const sender = !t.lastMessageMine && writer && t.kind !== 'direct' && t.kind !== 'pair' ? writer : null
+    const { left, right } = actionsFor(t)
+    const series = t.offeringId ?? t.eventId
+    const plain = titleOf(t)
+    const dup = (titleCounts.get(plain) ?? 0) > 1
+    const title = dup && t.showUsername && t.username ? `${plain} · @${t.username}`
+      : dup && t.subtitle?.startsWith('@') ? `${plain} · ${t.subtitle}` : plain
     const pinned = !found && isPinned(t)
+    const linkRow = (
+      <Link href={`/messages/${t.id}`} data-log="chat.open" className={cn('flex min-h-[74px] items-center gap-3 py-2 hover:bg-emerald-pearl-pearl-white focus-visible:bg-emerald-pearl-pearl-white', pinned && 'min-w-0 flex-1 bg-[#E8F6EF]', !pinned && t.id === activeId && 'bg-[#E8F6EF] shadow-[inset_3px_0_0_#4F7463]', busy === t.id && 'opacity-60')}>
+        <ThreadRowBody thread={t} title={title} line={line} timeZone={timeZone} now={now} needsAnswer={needsAnswer(t)} sender={sender} pinned={pinned} chatBoundary={chatBoundary} />
+      </Link>
+    )
     return (
       <Fragment key={t.id}>
+      {!found && series ? (
+        <SeriesThreadRow thread={t} title={title} line={line} timeZone={timeZone} now={now} chatBoundary={chatBoundary}
+          needsAnswer={needsAnswer(t)} busy={busy === t.id} swipe={{ left, right }}
+          pin={pinned ? { pinned, pinnedIds, onMovePin: movePin, onUnpin: unpin, onDropPin: dropPin } : null}
+          sessionStartsAt={t.sessionStartsAt?.toISOString() ?? null} sessionEndsAt={t.sessionEndsAt?.toISOString() ?? null} sessionTimezone={t.sessionTimezone} linkRow={linkRow} active={t.id === activeId} sender={sender} />
+      ) : (
       <SwipeRow left={left} right={right} tone="emerald">
-        <div className={cn(pinned && 'flex items-center gap-1')}
+        <div className={cn(pinned && 'flex items-center gap-1', pinned && t.id === activeId && 'bg-[#E8F6EF] shadow-[inset_3px_0_0_#4F7463]')}
           onDragOver={pinned ? (e) => e.preventDefault() : undefined}
           onDrop={pinned ? (e) => dropPin(e, t.id) : undefined}>
+        {linkRow}
         {pinned && <PinnedHandle title={t.title} threadId={t.id} pinnedIds={pinnedIds} onMove={movePin} onUnpin={unpin} />}
-        <Link href={`/messages/${t.id}`} data-log="chat.open" className={cn('flex min-h-[74px] items-center gap-3 py-2 hover:bg-emerald-pearl-pearl-white focus-visible:bg-emerald-pearl-pearl-white', pinned && 'min-w-0 flex-1', busy === t.id && 'opacity-60')}>
-          <span className="relative shrink-0">
-            <ThreadThumb thread={t} />
-            {t.unread > 0 && <span className="absolute -right-1.5 -top-[5px] grid h-[17px] min-w-[17px] place-items-center rounded-full border border-white bg-emerald-pearl-alert-red px-1 text-[10px] font-bold leading-[15px] text-white">{t.unread}</span>}
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className={cn('block truncate text-[15.68px] leading-[1.35]', EP.text.title, t.unread ? 'font-[760]' : 'font-semibold')}>{title}</span>
-            <span className={cn('block truncate text-[13px] leading-[1.45]', EP.text.secondary)}>{line ?? C.noMessages}</span>
-          </span>
-          <span className={cn('flex shrink-0 flex-col items-end gap-1 self-stretch text-[11px] tabular-nums', EP.text.secondary)}>
-            {eventDates ? <span className="max-w-[8.5rem] whitespace-normal text-right">{eventDates}</span> : t.lastMessageAt && <span>{chatTime(t.lastMessageAt, timeZone)}</span>}
-            {needsAnswer(t) && <span role="img" aria-label="Needs your answer" className="mt-1 block h-[9px] w-[9px] rounded-full bg-[#D9730D]" />}
-            {t.muted && <BellOff className="h-[13px] w-[13px]" aria-label={C.mutedLabel} role="img" />}
-          </span>
-        </Link>
         </div>
       </SwipeRow>
-      {!found && series ? <ThreadDateRows threadId={t.id} chatBoundary={chatBoundary} sessionStartsAt={t.sessionStartsAt?.toISOString() ?? null} sessionEndsAt={t.sessionEndsAt?.toISOString() ?? null} sessionTimezone={t.sessionTimezone} /> : null}
+      )}
       </Fragment>
     )
   }
@@ -126,7 +128,7 @@ export function ChatList({ threads, requests, timeZone, view, title, actions, pi
       right={{ key: 'delete', label: CHAT_LABELS.delete, tone: 'danger', run: () => run(`hide-${r.requestId}`, () => send(hideConnectionRequest, { path: { requestId: r.requestId } }), C.deleted) }}>
       <div className={cn(EP.row, 'flex items-center gap-3 py-3')}>
         <Link href={`/messages/requests/${r.requestId}`} className="flex min-w-0 flex-1 items-center gap-3" data-log="chat.openRequest">
-          <Avatar name={r.person.name} photoUrl={r.person.photoUrl} size={44} shape="square" />
+          <Avatar name={r.person.name} photoUrl={r.person.photoUrl} size={44} shape="round" />
           <span className="min-w-0">
             <span className="block truncate text-sm font-medium">{r.person.name}</span>
             <span className={cn('line-clamp-2 text-xs', EP.text.secondary)}>{r.note ?? `@${r.person.username} · ${r.person.roleLabel}`}</span>
@@ -146,14 +148,14 @@ export function ChatList({ threads, requests, timeZone, view, title, actions, pi
     <SwipeRow key={r.requestId} left={null} tone="emerald"
       right={{ key: 'delete', label: CHAT_LABELS.delete, tone: 'danger', run: () => run(`hide-${r.requestId}`, () => send(hideConnectionRequest, { path: { requestId: r.requestId } }), C.deleted) }}>
       <div className={cn(EP.row, 'flex items-center gap-3 py-3')}>
-        <Avatar name={r.person.name} photoUrl={r.person.photoUrl} size={44} shape="square" />
+        <Avatar name={r.person.name} photoUrl={r.person.photoUrl} size={44} shape="round" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{r.person.name}</span>
           {r.note && <span className={cn('line-clamp-2 text-xs', EP.text.secondary)}>{r.note}</span>}
         </span>
         <span className={cn('flex shrink-0 flex-col items-end gap-0.5 text-xs', EP.text.secondary)}>
           <span className={cn('text-[13px] font-medium', EP.text.title)}>{r.status === 'accepted' ? CONNECT_COPY.accepted : CONNECT_COPY.declined}</span>
-          <span>{invitationDate(r.decidedAt)}</span>
+          <span>{invitationDate(r.decidedAt, now)}</span>
         </span>
       </div>
     </SwipeRow>
@@ -165,6 +167,7 @@ export function ChatList({ threads, requests, timeZone, view, title, actions, pi
   return (
     <EmeraldPage
       title={title ?? (view === 'requests' ? C.requests : ME_TABS_COPY.chat)}
+      titleSize={titleSize}
       actions={actions}
       back={view === 'requests' ? <EpBack href="/messages" label={C.back} data-log="chat.requestsBack" /> : undefined}
       controls={view === 'chat' ? (
@@ -185,9 +188,9 @@ export function ChatList({ threads, requests, timeZone, view, title, actions, pi
                 {found.people.map((p) => (
                   <li key={`${p.name}:${p.username ?? ''}:${p.playerId ?? ''}`} className={EP.row}>
                     <button type="button" data-log="chat.startFromSearch" disabled={busy !== null}
-                      onClick={() => run('start', async () => { const { threadId } = await send(startThread, { body: { playerId: p.playerId ?? undefined, providerId: p.target.providerId, userId: p.target.userId }, headers: { 'X-Page-Session': chatBoundary } }); router.push(`/messages/${threadId}`) })}
+                      onClick={() => run('start', async () => { const { threadId } = await send(startThread, { body: p.target, headers: { 'X-Page-Session': chatBoundary } }); router.push(`/messages/${threadId}`) })}
                       className={cn('flex min-h-14 w-full items-center gap-3 py-2 text-left', EP.focusOnSheet)}>
-                      <Avatar name={p.name} size={44} shape="square" />
+                      <Avatar name={p.name} size={44} shape="round" />
                       <span className="min-w-0"><span className={cn('block truncate text-sm font-medium', EP.text.title)}>{p.name}</span>{p.username && <span className={cn('block text-xs', EP.text.secondary)}>@{p.username}</span>}</span>
                     </button>
                   </li>
@@ -223,7 +226,7 @@ export function ChatList({ threads, requests, timeZone, view, title, actions, pi
               <ul>
                 {requests.outgoing.map((r) => (
                   <li key={r.requestId} className={cn(EP.row, 'flex items-center gap-3 py-3')}>
-                    <Avatar name={r.person.name} photoUrl={r.person.photoUrl} size={44} shape="square" />
+                    <Avatar name={r.person.name} photoUrl={r.person.photoUrl} size={44} shape="round" />
                     <span className={cn('min-w-0 flex-1 truncate text-sm font-medium', EP.text.title)}>{r.person.name}</span>
                     <span className={cn('text-xs', EP.text.secondary)}>{CONNECT_COPY.pending}</span>
                   </li>

@@ -49,13 +49,13 @@ class CertificationInput(RuledInput):
     name: Annotated[str, Text(trim, minimum(1, "Enter the certification name"), maximum(80))]
     level: Annotated[str | None, Text(trim, maximum(80), blank_to_none)] = None
     year_earned: Annotated[
-        int,
+        int | None,
         Num(
             whole,
             minimum(1950, "Enter the year you earned it"),
             Check(test=lambda v: not isinstance(v, bool) and v <= clock.now().year + 1, message="That year is in the future"),
         ),
-    ]
+    ] = None
     expires_on: Annotated[IsoDate | None, Always()] = None
     proof_url: Annotated[str | None, HttpsLink(maximum(500))] = None
 
@@ -132,6 +132,7 @@ class ProviderUpdateInput(Input):
     rate_private_cents: SessionPrice | None = None
     rate_semi_private_cents: SessionPrice | None = None
     rate_group_cents: SessionPrice | None = None
+    group_capacity: Annotated[int | None, Num(whole, minimum(2), maximum(40))] = None
     rate_hitting_cents: SessionPrice | None = None
     private_minutes: Annotated[int | None, Num(whole, minimum(15), maximum(240))] = None
     hitting_minutes: Annotated[int | None, Num(whole, minimum(15), maximum(240))] = None

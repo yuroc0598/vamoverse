@@ -1,7 +1,7 @@
 "use client"
 import { useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
-import { MessageCircle, Plus, Mail, Users } from 'lucide-react'
+import { MessageCircle, Plus, Mail, Sparkles, Users } from 'lucide-react'
 import { EP, epButton } from '@/components/emerald/styles'
 import { ADULT_GROUP_COPY as G, CHAT_LIST_COPY as C } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -46,6 +46,10 @@ export function NewMenu({ groups = false, pendingInvitations = 0 }: { groups?: b
             <Users className="h-4 w-4" aria-hidden />{G.newGroup}
           </Link>
         )}
+        <Link href="/settings/connections" data-log="chat.connectAgent" tabIndex={open ? 0 : -1} onClick={() => setOpen(false)}
+          className={EP.menu.item}>
+          <Sparkles className="h-4 w-4" aria-hidden />{C.connectAgent}
+        </Link>
         <Link href="/messages?view=requests" data-log="chat.invitations" tabIndex={open ? 0 : -1} onClick={() => setOpen(false)}
           className={EP.menu.item}>
           <Mail className="h-4 w-4" aria-hidden />{C.invitations}

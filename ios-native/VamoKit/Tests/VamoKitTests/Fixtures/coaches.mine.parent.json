@@ -5,6 +5,13 @@
     "name": "Alex Rivera",
     "headline": "USPTA pro · adult doubles and junior development",
     "offersCoaching": true,
-    "offersHitting": false
+    "offersHitting": false,
+    "photoUrl": null,
+    "roleLabel": "Coach",
+    "nextLesson": null,
+    "prepaidLeft": 0,
+    "packs": [],
+    "bookPath": "/p/alex-rivera#book",
+    "messagePath": null
   }
 ]

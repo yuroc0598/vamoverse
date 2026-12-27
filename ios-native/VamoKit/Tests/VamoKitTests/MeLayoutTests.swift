@@ -5,11 +5,12 @@ import Testing
 struct MeLayoutTests {
     private func page(_ json: String) throws -> MePage { try VamoJSON.decoder().decode(MePage.self, from: Data(json.utf8)) }
 
-    private func row(_ key: String, _ title: String, path: String? = nil, action: String? = nil, share: String? = nil) -> String {
+    private func row(_ key: String, _ title: String, path: String? = nil, detail: String? = nil, action: String? = nil, share: String? = nil) -> String {
         let shareJSON = share.map { #","share":{"url":"\#($0)","text":"Book me: \#($0)"}"# } ?? ""
         let pathJSON = path.map { #""\#($0)""# } ?? "null"
+        let detailJSON = detail.map { #""\#($0)""# } ?? "null"
         let actionJSON = action.map { #""\#($0)""# } ?? "null"
-        return #"{"key":"\#(key)","title":"\#(title)","detail":null,"path":\#(pathJSON),"action":\#(actionJSON)\#(shareJSON)}"#
+        return #"{"key":"\#(key)","title":"\#(title)","detail":\#(detailJSON),"path":\#(pathJSON),"action":\#(actionJSON)\#(shareJSON)}"#
     }
 
     private func group(_ key: String, _ title: String, heading: String?? = .none, _ rows: [String]) -> String {
@@ -78,11 +79,11 @@ struct MeLayoutTests {
         #expect(player.top.map(\.key) == ["start", "addChild"])
         #expect(player.top.map(\.path) == ["/settings/business?welcome=1", "/settings/family#add"])
         #expect(player.account.isEmpty)
-        #expect(player.addChild == SettingsEntry(id: "me.addChild", title: "Add my child", path: "/settings/family#add"))
+        #expect(player.parentalControls == SettingsEntry(id: "me.parentalControls", title: "Parental controls", path: "/settings/family"))
         #expect(player.general.map { item -> String in if case .link(let entry) = item { return entry.id } else { return "visibility" } } == ["me.notifications", "me.calendarSync"])
     }
 
-    @Test func parentsKeepAddChildInFamilyAndNotInSettings() throws {
+    @Test func parentsKeepFamilyRowsAndGainParentalControlsInSettings() throws {
         let layout = try make([
             group("you", "You", [row("profile", "Dave", path: "/settings/account#profile")]),
             group("family", "Family", heading: "Family", [row("kid:ply_1", "Mia", path: "/settings/family#ply_1"), row("addChild", "Add my child", path: "/settings/family#add")]),
@@ -91,6 +92,22 @@ struct MeLayoutTests {
         #expect(layout.blocks.map(\.heading) == ["Family"])
         #expect(layout.blocks[0].rows.map(\.key) == ["kid:ply_1", "addChild"])
         #expect(layout.settings.top.isEmpty)
+        #expect(layout.settings.parentalControls == SettingsEntry(id: "me.parentalControls", title: "Parental controls", path: "/settings/family"))
+    }
+
+    @Test func parentalControlsWinsOverTheEarlierFamilyAddChildRow() throws {
+        let settings = try make([
+            group("family", "Family", heading: "Family", [row("addChild", "Add my child", path: "/settings/family#add")]),
+            group("settings", "Settings", [
+                row("parentalControls", "Parental controls", path: "/settings/family", detail: "2 children"),
+                row("password", "Password", path: "/settings/account#password"),
+                row("privacy", "Privacy", path: "/settings/account#privacy"),
+                row("terms", "Terms of Service", path: "/terms"),
+                row("privacyPolicy", "Privacy Policy", path: "/privacy"),
+            ]),
+        ]).settings
+        #expect(settings.parentalControls == SettingsEntry(id: "me.parentalControls", title: "Parental controls", path: "/settings/family", detail: "2 children"))
+        #expect(settings.top.map(\.key) == ["parentalControls", "password", "privacy", "terms", "privacyPolicy"])
     }
 
     @Test func unknownSettingsRowsStayReachable() throws {
@@ -103,9 +120,9 @@ struct MeLayoutTests {
         #expect(settings.account.isEmpty)
         #expect(settings.privacy == [.visibility])
         #expect(settings.general == [.link(SettingsEntry(id: "me.calendarSync", title: "Calendar sync", path: "/settings/calendar"))])
-        #expect(settings.signOut == nil && settings.delete == nil && settings.top.isEmpty)
+        #expect(settings.signOut == nil && settings.delete == nil && settings.top.isEmpty && settings.parentalControls == nil)
         let empty = try make([]).settings
-        #expect(empty.account.isEmpty && empty.privacy == [.visibility] && empty.general.isEmpty && empty.signOut == nil && empty.delete == nil && empty.top.isEmpty)
+        #expect(empty.account.isEmpty && empty.privacy == [.visibility] && empty.general.isEmpty && empty.signOut == nil && empty.delete == nil && empty.top.isEmpty && empty.parentalControls == nil)
     }
 
     @Test func rowsWithoutAPathAreNotTurnedIntoLinks() throws {
@@ -228,15 +245,28 @@ struct MeLayoutTests {
         }
     }
 
-    @Test func addChildIsOfferedInSettingsOnlyWhenTheServerListsItThereAndNeverForParents() throws {
+    @Test func parentalControlsFollowsTheFamilyRowWhereverTheServerListsIt() throws {
         let player = try make([group("you", "You", [row("profile", "Dave", path: "/settings/account#profile")]), serverSettings(extra: [row("addChild", "Add my child", path: "/settings/family#add")])]).settings
-        #expect(player.addChild == SettingsEntry(id: "me.addChild", title: "Add my child", path: "/settings/family#add"))
+        #expect(player.parentalControls == SettingsEntry(id: "me.parentalControls", title: "Parental controls", path: "/settings/family"))
         #expect(player.account.map(\.title) == ["Profile"])
         let parent = try make([
             group("you", "You", [row("profile", "Dave", path: "/settings/account#profile")]),
             group("family", "Family", heading: "Family", [row("kid:ply_1", "Mia", path: "/settings/family#ply_1"), row("addChild", "Add my child", path: "/settings/family#add")]),
             serverSettings(),
         ]).settings
-        #expect(parent.addChild == nil)
+        #expect(parent.parentalControls == SettingsEntry(id: "me.parentalControls", title: "Parental controls", path: "/settings/family"))
+        #expect(parent.account.map(\.title) == ["Profile"])
+        let pathless = try make([serverSettings(extra: [row("addChild", "Add my child")])]).settings
+        #expect(pathless.parentalControls == nil)
+    }
+
+    @Test func parentalControlsKeyCarriesTheServerDetailAsTheRowValue() throws {
+        let settings = try make([serverSettings(extra: [row("parentalControls", "Parental controls", path: "/settings/family", detail: "2 children")])]).settings
+        #expect(settings.parentalControls == SettingsEntry(id: "me.parentalControls", title: "Parental controls", path: "/settings/family", detail: "2 children"))
+    }
+
+    @Test func familyListPathDropsOnlyTheAddAnchor() {
+        #expect(SettingsLayout.familyListPath("/settings/family#add") == "/settings/family")
+        #expect(SettingsLayout.familyListPath("/settings/family") == "/settings/family")
     }
 }

@@ -13,10 +13,22 @@ from app.domains.coaches.repo.blocks import blocks_any
 from app.domains.progress.repo import lessons as repo
 from app.domains.progress.service.lesson_clock import lesson_now
 from app.domains.progress.service.progress import booking_tags, focus_view, progress_for, session_focus, set_level, set_session_focus
-from app.domains.progress.types import HistoryLessonRow, HistoryRow, LessonRow, LessonView, LessonWhenTexts, RosterLine, Skill, Viewer
+from app.domains.progress.types import (
+    HistoryLessonRow,
+    HistoryRow,
+    LessonPayment,
+    LessonRow,
+    LessonView,
+    LessonWhenTexts,
+    RosterLine,
+    RosterRow,
+    Skill,
+    Viewer,
+)
 from app.domains.students.service.blocks import lock_block_pair
 from app.shared.format import payment_label
 from app.shared.time import format_date_time, format_time
+from app.shared.time_base import parse, zone_info
 from app.shared.wording import ERROR_REASONS
 
 NOTE_MAX = 2000
@@ -24,6 +36,27 @@ NOTE_MAX = 2000
 RECAP_PREVIEW_MAX = 80
 
 GROUP_KINDS = ["group", "semi_private"]
+
+PAID_STATES = {"paid", "paid_external", "credit", "waived", "none", "refunded"}
+
+
+def paid_state(payment_status: str, sent_method: str | None, sent_at: datetime | None) -> Literal["paid", "reported", "not_paid"]:
+    if sent_method and sent_at and payment_status not in PAID_STATES:
+        return "reported"
+    return "paid" if payment_status in PAID_STATES else "not_paid"
+
+
+def lesson_payment(row: LessonRow | RosterRow, role: str) -> LessonPayment:
+    payment: LessonPayment = {
+        "status": row["paymentStatus"],
+        "text": payment_label(row["paymentStatus"], row["payMethod"]),
+        "paidState": paid_state(row["paymentStatus"], row["sentMethod"], row["sentAt"]),
+    }
+    if role != "coach" or row["paymentStatus"] not in ("due", "failed", "charging"):
+        return payment
+    open_cents, sent = row["openCents"], row["sentCents"]
+    return {**payment, "seenCents": max(open_cents, sent), "gotItCents": sent if 0 < sent < open_cents else open_cents}
+
 
 _CONTROLS = re.compile("[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]")
 
@@ -53,9 +86,15 @@ def normalize_note(raw: str | None) -> str | None:
     return parsed
 
 
-def _when_texts(starts_at: datetime, ends_at: datetime, timezone: str) -> LessonWhenTexts:
+def _when_texts(starts_at: datetime, ends_at: datetime, timezone: str, now: datetime) -> LessonWhenTexts:
+    zone = zone_info(timezone)
+    same_year = parse(starts_at).astimezone(zone).year == now.astimezone(zone).year
+    date_options: dict[str, str | None] = {"weekday": None, "month": "short", "day": "numeric", "hour": None, "minute": None}
+    if not same_year:
+        date_options["year"] = "numeric"
     return {
-        "dateText": format_date_time(starts_at, timezone, {"weekday": "short", "month": "short", "day": "numeric", "hour": None, "minute": None}),
+        "dateText": format_date_time(starts_at, timezone, date_options),
+        "weekdayText": format_date_time(starts_at, timezone, {"weekday": "short", "month": None, "day": None, "hour": None, "minute": None}),
         "timeText": f"{format_time(starts_at, timezone)} – {format_time(ends_at, timezone)}",
     }
 
@@ -84,7 +123,7 @@ async def _blocked_by_coach(db: Db, row: LessonRow, viewer: Viewer) -> bool:
 async def _person_blocked(db: Db, row: LessonRow) -> bool:
     if not row["contactUserId"]:
         return False
-    return await repo.person_blocked(db, row["providerUserId"], row["contactUserId"])
+    return await repo.person_blocked(db, row["providerId"], row["providerUserId"], row["contactUserId"])
 
 
 async def _participant_photo(db: Db, row: LessonRow, role: str) -> str | None:
@@ -97,11 +136,12 @@ async def _roster_of(db: Db, row: LessonRow, viewer: Viewer, role: str) -> list[
     rows = await repo.lesson_roster(db, row["sessionId"], row["providerUserId"], row["providerId"], viewer["userId"], role)
     lines: list[RosterLine] = [
         {
+            "bookingId": r["bookingId"],
             "playerId": r["playerId"],
             "name": r["name"],
             "guardianName": r["guardianName"],
             "attendance": r["attendance"],
-            "payment": {"status": r["paymentStatus"], "text": payment_label(r["paymentStatus"], r["payMethod"])},
+            "payment": lesson_payment(r, role),
             "photoUrl": r["photoUrl"],
         }
         for r in rows
@@ -136,15 +176,16 @@ async def lesson_past(db: Db, viewer: Viewer, session_id: str, player_id: str, n
             "startsAt": row["startsAt"],
             "endsAt": row["endsAt"],
             "timeZone": row["timezone"],
-            **_when_texts(row["startsAt"], row["endsAt"], row["timezone"]),
+            **_when_texts(row["startsAt"], row["endsAt"], row["timezone"], now),
             "court": {"name": row["courtName"], "status": row["courtStatus"]},
         },
         "participant": {
+            "bookingId": row["bookingId"],
             "playerId": row["playerId"],
             "name": row["playerName"],
             "guardianName": row["guardianName"],
             "attendance": row["bookingStatus"],
-            "payment": {"status": row["paymentStatus"], "text": payment_label(row["paymentStatus"], row["payMethod"])},
+            "payment": lesson_payment(row, role),
             "photoUrl": await _participant_photo(db, row, role),
         },
     }
@@ -242,7 +283,7 @@ def recap_preview(note: str | None) -> str | None:
     return f"{''.join(chars[:cut]).rstrip(SPACE)}…"
 
 
-async def _history_rows(db: Db, rows: list[HistoryLessonRow]) -> list[HistoryRow]:
+async def _history_rows(db: Db, rows: list[HistoryLessonRow], now: datetime) -> list[HistoryRow]:
     focus = await session_focus(db, [r["sessionId"] for r in rows if r["kind"] != "hitting"])
     out = []
     for r in rows:
@@ -253,7 +294,7 @@ async def _history_rows(db: Db, rows: list[HistoryLessonRow]) -> list[HistoryRow
                 "playerId": r["playerId"],
                 "title": r["title"],
                 "kind": r["kind"],
-                **_when_texts(r["startsAt"], r["endsAt"], r["timezone"]),
+                **_when_texts(r["startsAt"], r["endsAt"], r["timezone"], now),
                 "paymentText": payment_label(r["paymentStatus"], r["payMethod"]),
                 "hasRecap": teaches and r["hasRecap"],
                 "workedOnText": focus_view(focus.get(r["sessionId"], []))["text"] if teaches else None,
@@ -266,7 +307,7 @@ async def _history_rows(db: Db, rows: list[HistoryLessonRow]) -> list[HistoryRow
 
 async def coach_lesson_history(db: Db, provider_id: str, player_id: str, now: datetime | None = None) -> list[HistoryRow]:
     now = lesson_now() if now is None else now
-    return await _history_rows(db, await repo.history(db, "s.provider_id = $3", player_id, now, [provider_id]))
+    return await _history_rows(db, await repo.history(db, "s.provider_id = $3", player_id, now, [provider_id]), now)
 
 
 async def learner_lesson_history(db: Db, viewer: Viewer, player_id: str, now: datetime | None = None) -> list[HistoryRow]:
@@ -284,4 +325,5 @@ async def learner_lesson_history(db: Db, viewer: Viewer, player_id: str, now: da
             now,
             [ids],
         ),
+        now,
     )

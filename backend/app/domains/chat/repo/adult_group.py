@@ -53,7 +53,7 @@ PRIOR_REQUEST = """SELECT payload_hash AS hash, conversation_id AS "conversation
 OPEN_REQUEST = """SELECT 1 FROM conversation_members m JOIN conversations c ON c.id = m.conversation_id AND c.archived_at IS NULL
          WHERE m.conversation_id = $1 AND m.user_id = $2 AND m.left_at IS NULL"""
 
-NEW_CONVERSATION = """INSERT INTO conversations (id, kind, title, mode, creator_user_id, owner_user_id) VALUES ($1, 'adult_group', $2, 'chat', $3, $3)"""
+NEW_CONVERSATION = """INSERT INTO conversations (id, kind, title, mode, creator_user_id, owner_user_id, last_message_at) VALUES ($1, 'adult_group', $2, 'chat', $3, $3, now())"""
 
 STAMP_REQUEST = """UPDATE chat_group_requests SET conversation_id = $3 WHERE creator_user_id = $1 AND request_id = $2"""
 

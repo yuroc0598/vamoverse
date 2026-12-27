@@ -15,12 +15,17 @@ struct FamilyPaneWiringTests {
         return (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
     }
 
+    private static func section(of text: String, from start: String, to end: String) -> String {
+        guard let from = text.range(of: start), let to = text.range(of: end, range: from.upperBound..<text.endIndex) else { return "" }
+        return String(text[from.lowerBound..<to.lowerBound])
+    }
+
     @Test(.enabled(if: FamilyPaneWiringTests.appSources != nil)) func theFamilyScreenIsAnIndexThatOpensOneOwnedChildOrTheAddFormAndBacksOutLocally() {
         let family = Self.source("FamilyScreen.swift")
         for token in ["private enum Pane: Equatable {", "case child(String)", "Button { pane = .child(junior.id) } label: { kidRow(junior) }", ".accessibilityIdentifier(\"family.kid\")", ".accessibilityIdentifier(\"family.add\")",
-                      ".navigationBarBackButtonHidden(shown != .index)", "Button { goBack() } label: { Label(\"Family\", systemImage: \"chevron.left\") }", ".accessibilityIdentifier(\"family.back\")",
-                      "AddJuniorSection(reload: reload, added: { addOpener = false; pane = .index })", "JuniorSection(junior: junior, tick: sectionTick, reload: reload, removed: { pane = .index })",
-                      "Button { pane = .add } label: { HubLabel(title: \"Add your child\", symbol: \"person.badge.plus\").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }",
+                      "FamilyHeader(title: title, back: { goBack() })", "private struct FamilyHeader: View {", ".accessibilityIdentifier(\"family.back\")",
+                      "AddJuniorSection(reload: reload, added: { addOpener = false; pane = .index }, siblings: juniors)", "JuniorSection(junior: junior, reload: reload, siblings: juniors, removed: { pane = .index })",
+                      "AddChildIcon()",
                       ".toggleStyle(EPToggleStyle())"] {
             #expect(family.contains(token), "\(token)")
         }
@@ -55,12 +60,37 @@ struct FamilyPaneWiringTests {
         #expect(!family.contains("addOpener = true } else if startsOnAdd"), "only the explicit add anchor counts as an opener")
     }
 
+    @Test(.enabled(if: FamilyPaneWiringTests.appSources != nil)) func theChildPaneEditsNameYearLevelAndGenderWithSaveOnlyAndARemoveCard() {
+        let family = Self.source("FamilyScreen.swift")
+        let editor = Self.section(of: family, from: "private struct JuniorSection: View {", to: "struct BirthYearSheet: View {")
+        for token in ["FormField(\"Name\", text: $name, contentType: .name, capitalization: .words, identifier: \"family.editName\")",
+                      "Text(\"Birth year\")", ".accessibilityIdentifier(\"family.birthYear\")",
+                      "Text(\"Level (optional)\")", "RatingScreen(player: junior, reload: reload, close: { ratingShown = false })",
+                      "Text(\"Gender\")", ".accessibilityIdentifier(\"family.gender\")",
+                      "Button(action: save)",
+                      ".buttonStyle(EPButtonStyle(role: .primary))",
+                      ".accessibilityIdentifier(\"family.save\")",
+                      "FamilyField(error: nameError)",
+                      "Text(verbatim: ",
+                      "toasts.success(\"Saved.\")",
+                      "Text(\"Remove \\(first)\").foregroundStyle(SagePaint.destructive)",
+                      ".accessibilityIdentifier(\"family.remove\")",
+                      "FamilyAskCopy.removeMessage(first: first, openRequests: junior.openRequests)",
+                      "Button(\"View \\(first)’s bookings\") { navigator.open(AppLink.parse(\"/calendar?player=\\(junior.id)\"), isProvider: session.account?.isProvider ?? false) }",
+                      "if error.reason == \"kid_has_upcoming\"", "if error.reason == \"kid_payments_settling\"",
+                      "UpdatePlayerInput(playerId: junior.id, displayName: newName, birthDate: newBirthDate, gender: newGender, ntrp: RatingScreen.numberOrEmpty(junior.ntrp), utrSingles: RatingScreen.numberOrEmpty(junior.utrSingles), utrDoubles: RatingScreen.numberOrEmpty(junior.utrDoubles), wtn: RatingScreen.numberOrEmpty(junior.wtn), utrProfileId: junior.utrProfileId, tier: junior.tier, birthYear: newBirthYear"] {
+            #expect(editor.contains(token), "\(token)")
+        }
+        #expect(editor.contains("newBirthDate = \"\\(year)\" + birthDate.dropFirst(4)"), "an exact birth date keeps its month and day")
+        #expect(!editor.contains("LearnerHistorySection(") && !editor.contains("ProgressRadarView("))
+    }
+
     @Test(.enabled(if: FamilyPaneWiringTests.appSources != nil)) func theAddChildResumeStillOpensTheFormAndReturnsToTheCaller() {
         let family = Self.source("FamilyScreen.swift")
         for token in ["if navigator.resume?.backAfterAddingChild == true {", "navigator.resume?.playerIds.append(newJunior.id)", "navigator.resume?.backAfterAddingChild = false", "navigator.pop()"] {
             #expect(family.contains(token), "\(token)")
         }
         #expect(family.contains(".onDisappear { if navigator.resume?.backAfterAddingChild == true { navigator.resume = nil } }"))
-        #expect(family.contains("Avatar(name: junior.displayName, photoUrl: junior.photoUrl, size: 36)"))
+        #expect(family.contains("Avatar(name: junior.displayName, photoUrl: junior.photoUrl, size: 40)"))
     }
 }

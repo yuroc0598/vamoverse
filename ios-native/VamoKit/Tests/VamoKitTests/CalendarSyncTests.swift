@@ -45,12 +45,9 @@ struct CalendarSyncTests {
         #expect(headings == ["Apple Calendar", "Google Calendar", "Outlook"])
     }
 
-    @Test func theExistingCatalogCopyForCopyPrivacyAndResetIsUntouched() {
-        let copied = Labels.shared.calendar("copied")
-        let privacy = Labels.shared.calendar("private")
-        let confirm = Labels.shared.calendar("resetConfirm")
-        #expect(copied == "Link copied")
-        #expect(privacy == "Anyone with this link can see your schedule. Reset it if you shared it by mistake.")
-        #expect(confirm == "Make a new link? The old one stops working in every calendar that uses it.")
+    @Test func theWordsForTheLinkComeFromTheCatalog() {
+        #expect(Labels.shared.calendar("copied") == "Link copied.")
+        #expect(Labels.shared.calendar("privateBlurb") == "Add your schedule to any other calendar app. Anyone with this link can see it.")
+        #expect(Labels.shared.calendar("resetMessage") == "The old one stops working in every calendar that uses it.")
     }
 }

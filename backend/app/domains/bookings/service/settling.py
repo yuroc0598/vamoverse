@@ -7,6 +7,7 @@ from app.core.db import Db, maybe_one, tx
 from app.core.isolate import for_each_isolated
 from app.domains.bookings.repo import charges as repo
 from app.domains.bookings.repo import records as booking_repo
+from app.domains.bookings.service.booking_rule import rule_from
 from app.domains.bookings.service.owed import reconcile_booking_claim
 from app.domains.bookings.service.records import add_effects, get_booking, lock_booking, no_effects, notify_booker, notify_provider, when
 from app.domains.bookings.service.terms import booking_card_cents, card_fee_text
@@ -124,14 +125,14 @@ async def settle_end(
     if booking["paymentStatus"] == "credit" and purchase_id and terms["returnCredit"]:
         await return_credit(t, purchase_id)
         payment_status = "refunded"
-    if booking["paymentStatus"] == "charging" or booking["paymentStatus"] == "failed":
-        await cancel_pending_charges(t, booking["id"])
     if booking["paymentStatus"] == "due" or booking["paymentStatus"] == "charging" or booking["paymentStatus"] == "failed":
+        await cancel_pending_charges(t, booking["id"])
         if booking["paymentStatus"] == "failed":
             await t.query(repo.SET_BALANCE_DUE_ZERO, [booking["id"]])
         payment_status = "none"
         if terms["feeCents"] > 0:
-            payment_status = await charge_later(t, booking, session, fee_purpose, terms["feeCents"], effects)
+            await t.query(repo.SET_BALANCE_DUE, [booking["id"], terms["feeCents"]])
+            payment_status = "failed" if booking["paymentStatus"] == "failed" else "due"
     checkouts = await cancel_pending_checkouts(t, booking["id"])
     if checkouts:
         effects["checkouts"] = checkouts
@@ -144,6 +145,11 @@ async def cancel_pending_charges(t: Db, booking_id: str) -> None:
 
 async def cancel_pending_checkouts(t: Db, booking_id: str) -> list[str]:
     return await cancel_open_checkouts(t, {"bookingId": booking_id})
+
+
+async def close_card_pages(t: Db, booking_id: str) -> list[str]:
+    await lock_booking(t, booking_id)
+    return await cancel_pending_checkouts(t, booking_id)
 
 
 async def charge_day_before(db: Db, booking_ids: list[str] | None = None) -> Effects:
@@ -167,7 +173,7 @@ async def _queue_day_before(t: Db, booking_id: str) -> Effects:
         return effects
     now = clock.business_now()
     if (
-        clock.ms(session["startsAt"]) - clock.ms(now) > session["cancelWindowHours"] * 3_600_000
+        clock.ms(session["startsAt"]) - clock.ms(now) >= rule_from(booking, session)["cancelWindowHours"] * 3_600_000
         or clock.ms(session["endsAt"]) <= clock.ms(now)
         or session["status"] != "scheduled"
     ):

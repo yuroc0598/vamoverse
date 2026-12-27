@@ -1,6 +1,5 @@
 import type { Db } from '../../db'
 import type { Actor } from '../users/accounts'
-import { ratingText, type Level } from '../clients/people'
 import type { Tier } from '@/lib/format'
 import { PICKER_GUARDIAN_SQL, PICKER_PROVIDER_SQL, PICKER_ROLE_SQL, PICKER_SELF_LEVEL_COLS, PICKER_SELF_LEVEL_SQL, pickerRatingNumbers, type PickerRoleLabel } from '../clients/picker-display'
 import { listThreads, type Thread } from './messages'

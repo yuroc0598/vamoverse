@@ -185,7 +185,7 @@ describe('Block this time: the sheet and the menu', () => {
   })
 
   it('marks Block unavailable while a request is in flight without disabling it, so keyboard focus stays on the button when the sheet stays open', () => {
-    expect(html({ busy: true })).toMatch(/<button type="submit" aria-disabled="true"/)
+    expect(html({ busy: true })).toMatch(/<button type="submit"[^>]*aria-disabled="true"/)
     expect(html({ busy: true })).not.toMatch(/<button type="submit"[^>]* disabled=/)
     expect(html()).not.toMatch(/<button type="submit"[^>]* (aria-)?disabled=/)
   })

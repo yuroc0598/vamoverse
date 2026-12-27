@@ -24,5 +24,24 @@ NOTICES_DONE_SERIES = "UPDATE notifications SET body = $3 WHERE user_id = $1 AND
 
 DECLINE_UPDATE = "UPDATE bookings SET status = 'declined', offer_expires_at = NULL, updated_at = now() WHERE id = $1"
 
+INVITE_END_FACTS = 'SELECT invite_withdrawn AS "withdrawn", invite_end_reason AS "endReason" FROM bookings WHERE id = $1'
+
 SERIES_IDS = """SELECT b.id FROM bookings b JOIN sessions s ON s.id = b.session_id
     WHERE b.offering_id = $1 AND b.player_id = $2 AND b.status = 'invited' AND s.status = 'scheduled' AND s.starts_at > $3::timestamptz ORDER BY s.starts_at, s.created_at, s.id"""
+
+GHOST_LIVE_STATUSES = "('held','invited','confirmed','offered','attended','no_show','late_cancelled','waitlisted','requested')"
+
+
+def ghost_exclude_sql(s: str) -> str:
+    return (
+        f"NOT ({s}.status = 'scheduled'"
+        f" AND EXISTS (SELECT 1 FROM offerings o WHERE o.id = {s}.offering_id AND o.visibility = 'invite')"
+        f" AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = {s}.id AND (b.status IN ('declined','expired')"
+        f" OR (b.status = 'cancelled' AND b.invite_withdrawn)))"
+        f" AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = {s}.id AND b.status IN {GHOST_LIVE_STATUSES})"
+        f" AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = {s}.id AND b.status = 'cancelled'"
+        " AND (b.payment_status <> 'none' OR b.paid_external_at IS NOT NULL OR b.sent_at IS NOT NULL))"
+        f" AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = {s}.id AND b.status = 'cancelled' AND NOT b.invite_withdrawn)"
+        f" AND NOT EXISTS (SELECT 1 FROM payments p JOIN bookings b ON b.id = p.booking_id WHERE b.session_id = {s}.id"
+        " AND p.status IN ('succeeded','partially_refunded','refunded')))"
+    )

@@ -36,5 +36,14 @@ describe('79 review batch (H5 lesson notes, M4 comma prices, M6 cold-start push)
     expect(push).toContain('else { pendingLink = pending }')
     expect(app).toContain('appDelegate.pendingLink = nil')
   })
+
+  it('asks the stop-series question with the confirm card', () => {
+    expect(offering).toContain('.accessibilityIdentifier("offering.stopSeries")')
+    expect(offering).toContain('struct StopSeriesCard: View')
+    expect(offering).toContain('EPConfirmCard(')
+    expect(offering).toContain('StopSeriesCard(preview: preview, cardId: "offering.stop.card"')
+    expect(offering).toContain('.accessibilityIdentifier("\\(cardId).keep")')
+    expect(offering).not.toContain('.alert(stopPreview?.title')
+  })
 })
 

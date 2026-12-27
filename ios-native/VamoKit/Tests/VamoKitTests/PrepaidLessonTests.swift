@@ -23,6 +23,14 @@ struct PrepaidLessonTests {
         #expect(PrepaidLesson.tag == "Prepaid")
     }
 
+    @Test func theCancelSentenceNamesTheWindowAndTheLessonComingBack() {
+        #expect(PrepaidLesson.cancelSentence(windowHours: 24) == "Free to cancel until 24 hours before. Cancel by then and you get the prepaid lesson back. If you cancel later, it’s used up.")
+        #expect(PrepaidLesson.cancelSentence(windowHours: 0) == "Free to cancel until it starts. Cancel by then and you get the prepaid lesson back.")
+        #expect(PrepaidLesson.lateSentence(windowHours: 24) == "It’s less than 24 hours away, so it can’t be cancelled for free. It uses one prepaid lesson now. If you cancel, it isn’t given back.")
+        #expect(PrepaidLesson.cancelSentence(windowHours: 168) == "Free to cancel until 7 days before. Cancel by then and you get the prepaid lesson back. If you cancel later, it’s used up.")
+        #expect(PrepaidLesson.lateSentence(windowHours: 168) == "It’s less than 7 days away, so it can’t be cancelled for free. It uses one prepaid lesson now. If you cancel, it isn’t given back.")
+    }
+
     @Test func prepaidIsAvailableOnlyWithCreditsForOnePlayerOnANonFullSession() {
         let normal = PrepaidLesson.available(credits: 3, playerCount: 1, full: false, eligible: true)
         let noPlayerYet = PrepaidLesson.available(credits: 3, playerCount: 0, full: false, eligible: true)
@@ -120,9 +128,9 @@ struct PrepaidLessonTests {
         return FileManager.default.fileExists(atPath: candidate.appendingPathComponent("SessionScreen.swift").path) ? candidate : nil
     }()
 
-    private static func source(_ name: String) -> String {
-        guard let root = appSources else { return "" }
-        return (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
+    private static func source(_ name: String) throws -> String {
+        let root = try #require(appSources)
+        return try String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)
     }
 
     private static func section(of text: String, from start: String, to end: String) -> String {
@@ -137,14 +145,14 @@ struct PrepaidLessonTests {
         #expect(present || !required)
     }
 
-    @Test(.enabled(if: PrepaidLessonTests.appSources != nil)) func theBookPanelOffersPrepaidFirstAndSendsUseCreditOnlyWhenItIsTheChosenWay() {
-        let screen = Self.source("SessionScreen.swift")
+    @Test(.enabled(if: PrepaidLessonTests.appSources != nil)) func theBookPanelOffersPrepaidFirstAndSendsUseCreditOnlyWhenItIsTheChosenWay() throws {
+        let screen = try Self.source("SessionScreen.swift")
         let panel: String = {
             guard let from = screen.range(of: "private struct BookPanel: View {") else { return "" }
             return String(screen[from.lowerBound...])
         }()
         let body = Self.section(of: panel, from: "    private var paySection: some View {", to: "    private func next() {")
-        let book = Self.section(of: panel, from: "    private func book() {", to: "\n    }\n")
+        let book = Self.section(of: panel, from: "    private func book(sent: Bool = false) {", to: "\n    }\n")
         let stateIsPrepaidChosenNotUseCredit = panel.contains("@State private var prepaid = true") && !panel.contains("useCredit &&") && !panel.contains("@State private var useCredit")
         let availabilityFromTheModelRule = panel.contains("PrepaidLesson.available(credits: page.credits, playerCount: playerIds.count, full: full,") && panel.contains("eligible: eligibility?.eligible == true && eligibility?.needsApproval != true)") && panel.contains("PrepaidLesson.pays(available: prepaidAvailable, chosen: prepaid)")
         let prepaidRowComesBeforeTheMoneyOptions = body.contains("PrepaidOptionRow(left: page.credits, selected: creditPays) { prepaid = true }") && body.range(of: "PrepaidOptionRow(")?.lowerBound ?? body.endIndex < body.range(of: "PayOptionPicker(")?.lowerBound ?? body.startIndex
@@ -162,14 +170,14 @@ struct PrepaidLessonTests {
         #expect(noLegacyToggle)
     }
 
-    @Test(.enabled(if: PrepaidLessonTests.appSources != nil)) func aDueBookingShowsUsePrepaidFromTheServersCountAndRunsTheOneCommandWithoutDerivingEligibility() {
-        let screen = Self.source("BookingScreen.swift")
+    @Test(.enabled(if: PrepaidLessonTests.appSources != nil)) func aDueBookingShowsUsePrepaidFromTheServersCountAndRunsTheOneCommandWithoutDerivingEligibility() throws {
+        let screen = try Self.source("BookingScreen.swift")
         let action = Self.section(of: screen, from: "    private func usePrepaid() async {", to: "    private func pay() async {")
         let offer = Self.section(of: screen, from: "if let left = PrepaidLesson.offered(left: detail.prepaidLessonsLeft)", to: "if let change = detail.changeMethod")
-        let gatedByTheServerCountOnly = offer.contains("if let left = PrepaidLesson.offered(left: detail.prepaidLessonsLeft), status != \"invited\", booking.paymentStatus != \"charging\" {") && !offer.contains("credits") && !offer.contains("paidCents")
+        let gatedByTheServerCountOnly = offer.contains("if let left = PrepaidLesson.offered(left: detail.prepaidLessonsLeft), status != \"invited\", booking.paymentStatus != \"charging\", booking.paymentStatus != \"credit\", booking.paymentStatus != \"paid\", booking.paymentStatus != \"paid_external\", booking.payMethod == nil {") && !offer.contains("credits") && !offer.contains("paidCents")
         let labelFromTheModel = offer.contains("Text(PrepaidLesson.optionLabel(left: left))") && offer.contains(".accessibilityIdentifier(\"booking.usePrepaid\")")
         let oneCommandWithTheBookingAndToken = action.contains("session.api.run(.usePrepaidLesson, BookingInput(bookingId: booking.id, token: token))") && Self.count(of: "session.api.run(", in: action) == 1
-        let rereadsOnRefusalAndNeverResubmits = action.contains("if outcome == nil { await reload() } else { session.dataChanged() }") && Self.count(of: "usePrepaid()", in: action) == 1 && !action.contains("while ")
+        let rereadsOnRefusalAndNeverResubmits = action.contains("if outcome == nil { await reload() } else {") && action.contains("session.dataChanged()") && Self.count(of: "usePrepaid()", in: action) == 1 && !action.contains("while ")
         let viewerGuarded = action.contains("guard captured != nil, checkoutScope(session) == captured else { return }")
         #expect(!action.isEmpty && !offer.isEmpty)
         #expect(gatedByTheServerCountOnly)

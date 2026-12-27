@@ -37,7 +37,7 @@ export interface AuthView {
   notice: string | null
   focus: Field | null
   focusToken: number
-  done: { next: Next; reload: boolean } | null
+  done: { next: Next } | null
 }
 
 type Reason = keyof typeof C.reasons
@@ -114,7 +114,7 @@ export function createAuthFlow(io: AuthIo, options: { phone?: string } = {}): Au
     try {
       const out = await io.signIn(phoneForServer(phone), password)
       if (mine !== epoch) return false
-      set({ busy: false, done: { next: out.next, reload: false }, password: '' })
+      set({ busy: false, done: { next: out.next }, password: '' })
       return true
     } catch (error) {
       if (mine !== epoch) return false
@@ -154,7 +154,7 @@ export function createAuthFlow(io: AuthIo, options: { phone?: string } = {}): Au
       if (mine !== epoch) return false
       if (intent === 'alternate') {
         if (out.kind !== 'session') throw new Error('unexpected')
-        set({ busy: false, done: { next: out.next, reload: false }, code: '' })
+        set({ busy: false, done: { next: out.next }, code: '' })
         return true
       }
       if (intent === 'signup') {
@@ -189,11 +189,11 @@ export function createAuthFlow(io: AuthIo, options: { phone?: string } = {}): Au
         const out = await io.completeSignUp({ token, displayName: name.trim(), password: newPassword })
         if (mine !== epoch) return false
         token = null
-        set({ busy: false, done: { next: out.next, reload: false }, newPassword: '' })
+        set({ busy: false, done: { next: out.next }, newPassword: '' })
       } else {
         const out = await io.completeReset({ password: newPassword })
         if (mine !== epoch) return false
-        set({ busy: false, done: { next: out.next, reload: true }, newPassword: '' })
+        set({ busy: false, done: { next: out.next }, newPassword: '' })
       }
       return true
     } catch (error) {

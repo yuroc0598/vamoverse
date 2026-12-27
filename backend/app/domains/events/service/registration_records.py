@@ -2,24 +2,26 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from app.core import text
+from app.core import clock, text
 from app.core.db import Db, maybe_one
 from app.core.errors import fail
+from app.domains.chat.service import camp_signup as chat_signup
+from app.domains.events.repo import registration_payments as pay_repo
 from app.domains.events.repo.registration_records import (
     OPTION_LABEL,
     PAYER_NAME,
-    REFUSE_DAYS,
     REGISTRATION_VIEW,
     hosts_for_event,
     registration_by_id,
 )
 from app.domains.events.repo.signing_up import TELL_ORDER, TELL_PAYER
-from app.domains.events.service.events import require_event_row
+from app.domains.events.service.events import event_span, require_event_row
 from app.domains.events.service.links import registration_path
 from app.domains.notifications.service.outbox import enqueue
 from app.domains.payments.service.core import cancel_open_checkouts
 from app.domains.payments.service.orders import players_text
 from app.domains.students.service.joining import add_client
+from app.domains.todo.repo import todo_completion as done_repo
 from app.shared.wording import ORDER_COPY
 
 if TYPE_CHECKING:
@@ -30,8 +32,6 @@ HOLD_MS = 30 * 60_000
 
 OFFER_MS = 12 * 3_600_000
 
-SELECTED_DAYS_CANCEL_BLOCKED = "This camp has sign-ups for chosen days, so a single day can’t be cancelled yet."
-
 
 def no_effects() -> Effects:
     return {"refunds": [], "charges": []}
@@ -40,6 +40,8 @@ def no_effects() -> Effects:
 def add_effects(into: Effects, more: Effects) -> Effects:
     into["refunds"].extend(more["refunds"])
     into["charges"].extend(more["charges"])
+    if undecided := more.get("undecidedMoves"):
+        into["undecidedMoves"] = [*(into.get("undecidedMoves") or []), *undecided]
     return into
 
 
@@ -107,6 +109,7 @@ async def announce_confirmed(t: Db, event: EventRow, reg: ConfirmedReg, option_l
         f"{option_label}.{' No photos.' if not reg['photoConsent'] else ''}",
         dedupe=f"event.signup:{reg['id']}",
     )
+    await chat_signup.post_camp_signed_up(t, event, [await require_registration(t, reg["id"])])
 
 
 async def option_label(db: Db, option_id: str) -> str:
@@ -118,12 +121,48 @@ async def cancel_pending_checkouts(t: Db, registration_id: str) -> list[str]:
     return await cancel_open_checkouts(t, {"registrationId": registration_id})
 
 
-async def refuse_selected_day_cancellation(t: Db, day_ids: list[str]) -> None:
-    if not day_ids:
-        return
-    chosen = await maybe_one(t, REFUSE_DAYS, [day_ids])
-    if chosen:
-        raise fail.conflict(SELECTED_DAYS_CANCEL_BLOCKED, {"reason": "selected_days_cancel_blocked"})
+def hold_lapsed(reg: RegistrationRow) -> bool:
+    now = clock.ms(clock.business_now())
+    if reg["status"] == "held":
+        ends = [e for e in (reg.get("holdExpiresAt"), reg.get("offerExpiresAt")) if e is not None]
+        return bool(ends) and min(clock.ms(e) for e in ends) <= now
+    if reg["status"] == "offered":
+        exp = reg.get("offerExpiresAt")
+        return exp is not None and clock.ms(exp) <= now
+    return False
+
+
+async def held_invite_started(t: Db, reg: RegistrationRow) -> bool:
+    if reg["status"] not in ("held", "offered") or reg.get("offerExpiresAt") is None:
+        return False
+    span = await event_span(t, reg["eventId"])
+    first = span["firstStartsAt"] if span else None
+    if first is None or clock.ms(first) > clock.ms(clock.business_now()):
+        return False
+    let_in = reg.get("admittedAt")
+    return let_in is None or clock.ms(let_in) < clock.ms(first)
+
+
+async def end_lost_hold(t: Db, reg: RegistrationRow) -> str:
+    started = await held_invite_started(t, reg)
+    offer = reg.get("offerExpiresAt")
+    claimed = reg["status"] == "held" and offer is not None
+    spot_gone = not started and not hold_lapsed(reg)
+    if spot_gone and reg.get("waitlistedAt") is not None:
+        await t.query(pay_repo.BACK_TO_WAITLIST, [reg["id"]])
+        if claimed:
+            await t.query(done_repo.DELETE_DONE_ITEM, [reg["bookedByUserId"], f"event_invite:{reg['id']}"])
+        return "waitlisted"
+    if claimed and offer is not None and not started and clock.ms(offer) > clock.ms(clock.business_now()):
+        await t.query(pay_repo.RESTORE_INVITE, [reg["id"]])
+        await t.query(done_repo.DELETE_DONE_ITEM, [reg["bookedByUserId"], f"event_invite:{reg['id']}"])
+        return "invited"
+    await t.query(pay_repo.EXPIRE_LAPSED, [reg["id"]])
+    if claimed:
+        from app.domains.todo.service.invite_endings import write_invite_ended
+
+        await write_invite_ended(t, "expire", registration_id=reg["id"])
+    return "expired"
 
 
 async def payer_name(t: Db, reg: RegistrationRow) -> str:
@@ -158,3 +197,4 @@ async def tell_signed_up(t: Db, event: EventRow, regs: list[RegistrationRow]) ->
         f"{text.fill(ORDER_COPY['coachSignedUpBody'], payer=payer)}{'' if all(r['photoConsent'] for r in regs) else ' No photos.'}",
         dedupe=f"order.signed_up:{order_key}",
     )
+    await chat_signup.post_camp_signed_up(t, event, regs)

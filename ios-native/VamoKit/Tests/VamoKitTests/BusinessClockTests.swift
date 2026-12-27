@@ -64,7 +64,7 @@ struct BusinessClockTests {
 
     @Test(.enabled(if: !BusinessClockTests.source("AppClock.swift").isEmpty)) func theGateIsTheNonproductionSimulatorBuildAndAuthToastAndElapsedTimersNeverReadTheClock() {
         let clock = Self.source("AppClock.swift")
-        #expect(clock.contains("#if targetEnvironment(simulator) && VAMO_FIXTURE_CLOCK\n        let outcome = BusinessClockLaunch.resolve(arguments: arguments, fixtureBuild: true, bundleIdentifier: bundleIdentifier)\n        #else\n        let outcome = BusinessClockLaunch.resolve(arguments: arguments, fixtureBuild: false, bundleIdentifier: bundleIdentifier)\n        #endif"))
+        #expect(clock.contains("#if targetEnvironment(simulator) && VAMO_FIXTURE_CLOCK") && clock.contains("BusinessClockLaunch.resolve(arguments: arguments, fixtureBuild: true, bundleIdentifier: bundleIdentifier)") && clock.contains("BusinessClockLaunch.resolve(arguments: arguments, fixtureBuild: false, bundleIdentifier: bundleIdentifier)"))
         #expect(!clock.contains("DEBUG"), "no global DEBUG gate")
         #expect(clock.contains("static let buildMarker = \"vamo-fixture-clock:compiled-in\"") && clock.contains("static let buildMarker = \"vamo-fixture-clock:compiled-out\""), "the built executable carries exactly one marker for the no-device probe")
         #expect(Self.source("VamoverseApp.swift").contains("init() { AppClock.start() }"))

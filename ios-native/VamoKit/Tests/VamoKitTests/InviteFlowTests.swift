@@ -33,21 +33,22 @@ struct InviteFlowTests {
         let t = try Self.targets()
         #expect(t.player.displayName == "Maya Chen" && !t.player.isChild && t.private.available && t.groups.count == 3 && t.events.count == 1)
         let rows = InviteOptions.rows(t)
-        #expect(rows.map(\.title) == ["Private lesson", "Adult Advanced Group"], "ineligible and session-less groups are left out, events carry no direct action")
+        #expect(rows.map(\.title) == ["Private lesson", "Adult Advanced Group", "Camp"], "ineligible and session-less groups are left out")
         #expect(rows[0].kind == .privateTime && rows[0].subtitle == "Pick an available time" && rows[1].kind == .group(sessionId: "ses_1") && rows[1].subtitle == "Next · Mon, Nov 30 · 7 PM")
+        #expect(rows[2].kind == .event(eventId: "evt_1") && rows[2].subtitle == "Dec 12")
         #expect(InviteOptions.heading(t.player) == "Invite Maya to..." && InviteOptions.pending(t.player) == "Invited Maya." && InviteOptions.availabilityTitle(t.player, coach: "Alex Rivera") == "Invite Maya · Alex Rivera")
     }
 
     @Test func duplicateGroupOfferingsCollapseToOneRowSoForEachIdsStayUnique() throws {
         let dup = Self.targetsJSON.replacingOccurrences(of: #"{"offeringId":"off_2","title":"Stale Group","subtitle":"No next session","nextSessionId":null,"nextStartsAt":null,"eligible":true}"#, with: #"{"offeringId":"off_1","title":"Adult Advanced Group","subtitle":"Next · Mon, Nov 30 · 7 PM","nextSessionId":"ses_1","nextStartsAt":"2026-12-01T03:00:00.000Z","eligible":true}"#)
         let rows = InviteOptions.rows(try Self.targets(dup))
-        #expect(rows.map(\.id) == ["private", "off_1"])
+        #expect(rows.map(\.id) == ["private", "off_1", "evt_1"])
     }
 
     @Test func aPlayerWithNoPrivateOfferHidesThePrivateRowAndAnEmptyListSaysSo() throws {
         let none = Self.targetsJSON.replacingOccurrences(of: #""available":true,"reason":null,"lengthMinutes":60,"priceText":"$90""#, with: #""available":false,"reason":"not_offered","lengthMinutes":null,"priceText":null"#)
         let t = try Self.targets(none)
-        #expect(InviteOptions.rows(t).map(\.title) == ["Adult Advanced Group"] && t.private.reason == "not_offered")
+        #expect(InviteOptions.rows(t).map(\.title) == ["Adult Advanced Group", "Camp"] && t.private.reason == "not_offered")
         let empty = try Self.targets(none.replacingOccurrences(of: #""eligible":true}"#, with: #""eligible":false}"#))
         #expect(InviteOptions.rows(empty).isEmpty && InviteOptions.empty(empty.player) == "Nothing to invite Maya to yet.")
     }
@@ -56,6 +57,67 @@ struct InviteFlowTests {
         let child = Self.targetsJSON.replacingOccurrences(of: #""displayName":"Maya Chen","isChild":false,"guardianName":null"#, with: #""displayName":"Noah Kim","isChild":true,"guardianName":"Dave Kim""#)
         let t = try Self.targets(child)
         #expect(t.player.isChild && t.player.guardianName == "Dave Kim" && InviteOptions.heading(t.player) == "Invite Noah to...")
+    }
+
+    private static func option(id: String, seatsLeft: Int) -> EventOptionView {
+        EventOptionView(id: id, label: id, daysText: nil, seatsText: nil, summary: nil, line: nil, publicLine: nil, priceCents: 0, earlyPriceCents: nil, earlyUntil: nil, currentPriceCents: 0, priceText: "Free", capacity: 0, groupCapacity: nil, dayIds: [], seatsLeft: seatsLeft, waitlistCount: 0, full: false, division: nil, payOptions: nil)
+    }
+
+    @Test func eventRowsCarryDaysAndPriceAndIneligibleEventsStayOut() throws {
+        let priced = Self.targetsJSON.replacingOccurrences(of: #""eventId":"evt_1","title":"Camp","dateText":"Dec 12","eligible":true}"#, with: #""eventId":"evt_1","title":"Winter Camp","dateText":"Dec 3–5","eligible":true,"placeText":"Main Court","priceText":"$120","whenText":"Dec 3–5 · 9 AM"}"#)
+        let rows = InviteOptions.rows(try Self.targets(priced))
+        let camp = rows.first(where: { $0.id == "evt_1" })
+        #expect(camp?.title == "Winter Camp" && camp?.subtitle == "Dec 3–5 · $120" && camp?.facts == "Main Court" && camp?.kind == .event(eventId: "evt_1"))
+        let out = Self.targetsJSON.replacingOccurrences(of: #""eventId":"evt_1","title":"Camp","dateText":"Dec 12","eligible":true}"#, with: #""eventId":"evt_1","title":"Camp","dateText":"Dec 12","eligible":false}"#)
+        #expect(InviteOptions.rows(try Self.targets(out)).first(where: { $0.id == "evt_1" }) == nil)
+    }
+
+    @Test func eventInviteUsesTheOnlyOptionOrTheFirstWithSeats() throws {
+        #expect(InviteOptions.resolveOptionId([Self.option(id: "op_1", seatsLeft: 0)]) == "op_1")
+        #expect(InviteOptions.resolveOptionId([Self.option(id: "op_1", seatsLeft: 0), Self.option(id: "op_2", seatsLeft: 3)]) == "op_2")
+        #expect(InviteOptions.resolveOptionId([Self.option(id: "op_1", seatsLeft: 0), Self.option(id: "op_2", seatsLeft: 0)]) == "op_1")
+        #expect(InviteOptions.resolveOptionId([]) == nil)
+    }
+
+    @Test func aKidPhotoDecodesAndOldReadsWithoutOneStillDecode() throws {
+        let with = #"{"id":"kid_1","name":"Noah","invitable":true,"photoUrl":"https://img/x.jpg"}"#
+        #expect(try VamoJSON.decoder().decode(PeerChild.self, from: Data(with.utf8)).photoUrl == "https://img/x.jpg")
+        let without = #"{"id":"kid_1","name":"Noah"}"#
+        let kid = try VamoJSON.decoder().decode(PeerChild.self, from: Data(without.utf8))
+        #expect(kid.photoUrl == nil && kid.invitable)
+    }
+
+    @Test func aHitterSeesPaidHittingInsteadOfAPrivateLesson() throws {
+        #expect(InviteOptions.rows(try Self.targets(), hitting: true).map(\.title) == ["Paid hitting", "Adult Advanced Group", "Camp"])
+    }
+
+    @Test func theConfirmQuestionNamesTheChildrenAndTheSession() {
+        #expect(InviteConfirmCopy.question(names: ["Maya"], title: "Cardio Tennis") == "Invite Maya to Cardio Tennis?")
+        #expect(InviteConfirmCopy.question(names: ["Noah", "Leo"], title: "Cardio Tennis") == "Invite Noah and Leo to Cardio Tennis?")
+        #expect(InviteConfirmCopy.sendLabel(count: 1) == "Send invite")
+        #expect(InviteConfirmCopy.sendLabel(count: 2) == "Send invites")
+    }
+
+    @Test func thePayerLineNamesTheGuardianForAChildAndThePlayerForAnAdult() throws {
+        #expect(InviteConfirmCopy.payer(player: try Self.targets().player) == "Maya accepts and pays.")
+        let child = try Self.targets(Self.targetsJSON.replacingOccurrences(of: #""displayName":"Maya Chen","isChild":false,"guardianName":null"#, with: #""displayName":"Noah Kim","isChild":true,"guardianName":"Dave Kim""#))
+        #expect(InviteConfirmCopy.payer(player: child.player) == "Dave accepts and pays.")
+        #expect(InviteConfirmCopy.payerParents("Dave Kim") == "Dave accepts and pays.")
+    }
+
+    private static let sessionJSON = """
+    {"id":"ses_1","offeringId":"off_1","providerId":"prv_1","providerSlug":"alex-rivera","providerName":"Alex Rivera","kind":"group","title":"Cardio Tennis","audience":"adults","startsAt":"2026-12-05T02:00:00.000Z","endsAt":"2026-12-05T03:00:00.000Z","timezone":"America/Los_Angeles","capacity":8,"priceCents":2500,"methods":[],"acceptsCredits":false,"status":"open","locationName":"Fremont Tennis Center","seatsTaken":6,"waitlistCount":0,"cancelWindowHours":24,"lateCancelFeePct":0,"noShowFeePct":0,"change":false,"cancel":false,"rainOut":false}
+    """
+
+    @Test func theSentPageWaitsForTheChildByNameBesideTheSessionFacts() throws {
+        #expect(InviteSent.waiting(firstName: "Maya") == "Waiting for Maya.")
+        #expect(InviteSent.waiting(firstName: "Maya", answerBy: "Thu, Dec 3 at 5 PM") == "Waiting for Maya. Answer by Thu, Dec 3 at 5 PM.")
+        let view = try VamoJSON.decoder().decode(SessionView.self, from: Data(Self.sessionJSON.utf8))
+        let sent = InviteSent.makeGroup(addressee: "Dave Kim", sessionTitle: "Cardio Tennis", view: view, waiting: InviteSent.waiting(firstName: "Noah"))
+        #expect(sent.heading == "Invite sent to Dave Kim")
+        #expect(sent.waiting == "Waiting for Noah.")
+        #expect(sent.rows.map(\.label) == ["Session", "When", "Where", "Price"])
+        #expect(sent.rows.map(\.value) == ["Cardio Tennis", "Fri, Dec 4 · 6–7 PM", "Fremont Tennis Center", "$25"])
     }
 
     @Test func thePrivateInviteIsBuiltFromTheVerySlotTheCoachSawInProviderLocalTime() throws {
@@ -104,21 +166,29 @@ struct InviteFlowTests {
 
     @Test(.enabled(if: !InviteFlowTests.source("InviteSheet.swift").isEmpty)) func theStudentInviteOpensTheSheetAndThePrivateRowReusesTheSharedAvailabilityScreen() {
         let student = Self.source("StudentScreen.swift")
-        #expect(student.contains("StudentFamilies.profileLine(age: student.age, rating: student.ratingText)") && student.contains(".buttonStyle(EPButtonStyle(role: .secondary))") && student.contains(".accessibilityIdentifier(\"student.invite\")") && student.contains("InviteSheet(playerId: student.playerId, settings: data.settings") && student.contains(".buttonStyle(EPButtonStyle(role: .primary))"))
-        #expect(student.contains("HStack(spacing: 8) {"), "Message and Invite sit side by side (frames 35/126)")
+        #expect(student.contains("Text(\"Invite to a session\")") && student.contains(".accessibilityIdentifier(\"student.invite\")") && student.contains("InviteSheet(playerId: student.playerId, isHitter: hitterOnly, finished:"))
+        #expect(student.contains("HStack(spacing: 12) {"), "Message and Invite sit side by side (frames 35/126)")
         #expect(student.contains("Text(\"Edit\").fontWeight(.semibold).frame(minWidth: 88, minHeight: 44)"), "Edit is a 44pt pill beside PROGRESS (sheet 2 P2)")
         let sheet = Self.source("InviteSheet.swift")
-        for token in ["try await session.api.run(.listInviteTargets, InviteTargetsInput(playerId: playerId))", "InviteOptions.rows(targets)", "AvailabilityBookScreen(slug: settings.slug", "invite: InviteContext(player: targets.player", "try await session.api.run(.bookingsAddPlayer, AddPlayerInput(sessionId: sessionId, playerId: player.id, allFuture: false))", ".accessibilityIdentifier(\"invite.private\")", ".accessibilityIdentifier(\"invite.group\")"] {
+        for token in ["try await session.api.run(.listInviteTargets, InviteTargetsInput(playerId: playerId))", "InviteOptions.rows(targets, hitting: isHitter)", "try await session.api.run(.inviteToSession, SessionInviteInput(sessionId: sessionId, playerId: player.id))", ".accessibilityIdentifier(\"invite.private\")", ".accessibilityIdentifier(\"invite.group\")", ".accessibilityIdentifier(\"invite.event\")", "InviteOptions.resolveOptionId", "InviteConfirmView(names:", ".accessibilityIdentifier(\"invite.confirm.send\")"] {
             #expect(sheet.contains(token), "\(token)")
         }
         #expect(sheet.contains("RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1)"), "rows in one bordered card (frames 36/127)")
-        #expect(sheet.contains("EPModalTitleBand(title: targets.map { InviteOptions.heading($0.player) } ?? \"Invite\")") && sheet.contains(".epSheetPresentation(height: 370)") && sheet.contains(".toolbar(.hidden, for: .navigationBar)"), "F9 band + content height (frames 36/127)")
+        #expect(sheet.contains("EPModalTitleBand(title: isMulti ? (pickedNames.map(InviteKidPickerCopy.groupTitle) ?? \"Invite\") : singleTitle)") && sheet.contains(".epSheetPresentation(height: 370)") && !sheet.contains("NavigationStack"), "F9 band + content height, no nav bar in the sheet (frames 36/127)")
         #expect(sheet.contains(".frame(minHeight: 55)"), "row pitch 55 (frames 36/127)")
         #expect(sheet.contains("rowButton(row, targets.player)"), "shared row builder keeps invite.private/group ids")
         let book = Self.source("AvailabilityBookScreen.swift")
-        for token in ["try await session.api.run(.offeringsCreate, request)", "InviteOffering.input(slot: slot, open: open, player: invite.player, methods: invite.methods)", "if invite != nil {\n            confirming = slot\n            return\n        }", "if invite == nil && step == .who {", "InviteOptions.availabilityTitle(invite.player, coach: invite.coachName)"] {
+        for token in ["session.api.run(.createOffering, request)", "InviteOffering.input(slot: slot, open: open, player: invite.player, methods: invite.methods)", "if invite != nil {\n            confirming = slot\n            return\n        }", "if invite == nil && step == .who {", "InviteOptions.availabilityTitle(invite.player, coach: invite.coachName)"] {
             #expect(book.contains(token), "\(token)")
         }
         #expect(!book.contains("bookTime(BookTimeInput(slotToken: slot.slotToken, playerId: playerId, useCredit: nil, method: nil, requestId: requestId))\n                    session.dataChanged"), "Invite never calls bookTime")
+    }
+
+    @Test func anAlreadyInvitedRefusalNamesSelfOrTheChild() throws {
+        let err = APIError(code: "conflict", message: "x", status: 409, details: .object(["reason": .string("already_invited"), "bookingId": .string("bkg_1"), "playerId": .string("pl_noah")]))
+        #expect(AlreadyInvited.isRefusal(err) && err.detail("bookingId") == "bkg_1")
+        #expect(AlreadyInvited.text(playerId: "pl_noah", displayName: "Noah Kim", selfPlayerId: "pl_noah") == "You're invited already.")
+        #expect(AlreadyInvited.text(playerId: "pl_noah", displayName: "Noah Kim", selfPlayerId: "pl_dave") == "Noah is invited already.")
+        #expect(!AlreadyInvited.isRefusal(APIError(code: "conflict", message: "x", status: 409)))
     }
 }

@@ -20,8 +20,8 @@ describe('group pin helpers', () => {
   })
 
   it('formats the counter from the template', () => {
-    expect(pinCounter('{i} of {n} ›', 0, 3)).toBe('1 of 3 ›')
-    expect(pinCounter('{i} of {n} ›', 2, 3)).toBe('3 of 3 ›')
+    expect(pinCounter('Pin {i} of {n} ›', 0, 3)).toBe('Pin 1 of 3 ›')
+    expect(pinCounter('Pin {i} of {n} ›', 2, 3)).toBe('Pin 3 of 3 ›')
   })
 
   it('offers Pin only to a coach on a group text message', () => {

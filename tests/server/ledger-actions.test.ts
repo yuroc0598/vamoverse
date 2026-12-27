@@ -197,7 +197,7 @@ describe('whole orders: one row, the exact order command, payer or manager autho
     await expect(as(foreignCoach)('orders.markPaid', old)).rejects.toMatchObject({ code: 'not_found' })
     expect(await businessSnapshot()).toBe(before)
     const [fresh] = await pending(coach)
-    expect(fresh).toMatchObject({ amountCents: 7300, actions: [expect.objectContaining({ confirm: 'Mark the whole order paid ($73)?' })] })
+    expect(fresh).toMatchObject({ amountCents: 7300, actions: [expect.objectContaining({ confirm: 'Received $73 from Dave for Private lesson · Noah and Leo?' })] })
     expect(fresh.actions[0].input.ledgerSnapshot).not.toBe(old.ledgerSnapshot)
     await as(coach)('orders.markPaid', { ...old, ledgerSnapshot: fresh.actions[0].input.ledgerSnapshot })
     expect(await pending(coach)).toEqual([])
@@ -383,7 +383,7 @@ describe('camps', () => {
     expect(JSON.stringify(listed)).toContain(signed.registrations[0].id)
     expect(JSON.stringify(listed)).toContain(signed.registrations[1].id)
     await as(dave)('orders.markSent', { orderId, method: 'venmo' })
-    expect((await pending(coach))[0].actions).toEqual([expect.objectContaining({ key: 'gotIt', command: 'orders.markPaid', input: { orderId, ledgerSnapshot: expect.stringMatching(/^[a-f0-9]{64}$/) }, confirm: null })])
+    expect((await pending(coach))[0].actions).toEqual([expect.objectContaining({ key: 'gotIt', command: 'orders.markPaid', input: { orderId, ledgerSnapshot: expect.stringMatching(/^[a-f0-9]{64}$/) }, confirm: expect.stringContaining('Received $480 from Dave by Venmo for Winter Junior Camp (Noah and Leo), ') })])
   })
 })
 

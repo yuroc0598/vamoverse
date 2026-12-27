@@ -89,7 +89,7 @@ async def test_cancelled_camp_day_keeps_two_thirds_and_leaves_the_receipt(api: h
     assert (await api.post(f"/v1/host/registrations/{registration['id']}/mark-paid", headers=coach, json={"method": "cash"})).status_code == 200
     [receipt] = await database.query("SELECT amount_cents AS amount FROM outside_receipts")
     [day] = await database.query("SELECT id FROM event_days WHERE event_id = $1 ORDER BY date DESC LIMIT 1", [camp["event"]["id"]])
-    assert (await api.post(f"/v1/host/events/{camp['event']['id']}/days/{day['id']}/cancel", headers=coach, json={"reason": None})).status_code == 200
+    assert (await api.post(f"/v1/host/events/{camp['event']['id']}/days/{day['id']}/cancel", headers=coach, json={"reason": "Rain"})).status_code == 200
     assert (await api.post(f"/v1/host/registrations/{registration['id']}/refund-sent", headers=coach, json={})).status_code == 200
     assert await _kept(api, teacher) == {"collected": 30000, "givenBack": 10000, "kept": 20000}
     [same] = await database.query("SELECT amount_cents AS amount FROM outside_receipts")
@@ -102,7 +102,7 @@ async def test_cancelled_camp_before_paid_collects_only_after_the_answer(api: ht
     coach = await on_the_phone(teacher)
     mine = await api.post(f"/v1/registrations/{registration['id']}/mark-sent", headers=await on_the_phone(leo), json={"method": "venmo"})
     assert mine.status_code == 200, mine.text[:200]
-    assert (await api.post(f"/v1/host/events/{camp['event']['id']}/cancel", headers=coach, json={})).status_code == 200
+    assert (await api.post(f"/v1/host/events/{camp['event']['id']}/cancel", headers=coach, json={"reason": "Rain"})).status_code == 200
     assert (await _kept(api, teacher))["collected"] == 0
     [check] = await _db.db.query("SELECT id FROM claim_checks WHERE registration_id = $1 AND answered_at IS NULL", [registration["id"]])
     answered = await api.post(f"/v1/coach/money/checks/{check['id']}/answer", headers=coach, json={"got": True})
@@ -118,13 +118,15 @@ async def test_not_received_then_cash_paid_leaves_two_hundred(api: httpx.AsyncCl
     mine = await api.post(f"/v1/registrations/{registration['id']}/mark-sent", headers=await on_the_phone(leo), json={"method": "venmo"})
     assert mine.status_code == 200, mine.text[:200]
     [day] = await database.query("SELECT id FROM event_days WHERE event_id = $1 ORDER BY date LIMIT 1", [camp["event"]["id"]])
-    assert (await api.post(f"/v1/host/events/{camp['event']['id']}/days/{day['id']}/cancel", headers=coach, json={"reason": None})).status_code == 200
+    assert (await api.post(f"/v1/host/events/{camp['event']['id']}/days/{day['id']}/cancel", headers=coach, json={"reason": "Rain"})).status_code == 200
     assert (await _kept(api, teacher))["collected"] == 0
     [check] = await database.query("SELECT id FROM claim_checks WHERE registration_id = $1 AND answered_at IS NULL", [registration["id"]])
     assert check["id"]
     assert await _kept(api, teacher) == {"collected": 0, "givenBack": 0, "kept": 0}
     [n] = await database.query("SELECT COALESCE(sum(amount_cents), 0)::int AS n FROM outside_receipts")
     assert n["n"] == 0
+    denied = await api.post("/v1/coach/money/claim-answers", headers=coach, json={"registrationId": registration["id"], "got": False})
+    assert denied.status_code == 200, denied.text[:200]
     assert (await api.post(f"/v1/host/registrations/{registration['id']}/mark-paid", headers=coach, json={"method": "cash"})).status_code == 200
     assert await _kept(api, teacher) == {"collected": 20000, "givenBack": 0, "kept": 20000}
     assert (await api.get("/v1/money/ledger", headers=await on_the_website(teacher))).status_code == 200

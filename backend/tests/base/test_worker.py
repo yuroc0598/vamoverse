@@ -1,6 +1,8 @@
 import asyncio
 from datetime import UTC, datetime
 
+import pytest
+
 from app import jobs, worker
 from app.core import clock, db
 
@@ -15,12 +17,26 @@ async def test_frequent_runs_clean(database: db.Db) -> None:
     assert await worker.run_once("frequent") is True
     result = await jobs.run_job("frequent")
     assert "pruned" not in result
-    assert set(result) == {"expiredHolds", "expiredEventHolds", "dayBefore", "payments", "reminders", "delivered"}
+    assert set(result) == {"expiredHolds", "expiredEventHolds", "expiredMoves", "dayBefore", "payments", "reminders", "delivered"}
 
 
 async def test_two_runners_share_one_job(database: db.Db) -> None:
     first, second = await asyncio.gather(worker.run_once("frequent"), worker.run_once("frequent"))
     assert (first, second) == (True, True)
+
+
+async def test_two_runners_run_the_job_exactly_once(database: db.Db, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = 0
+    real = worker.run_job
+
+    async def counting(name: str) -> dict:
+        nonlocal calls
+        calls += 1
+        return await real(name)
+
+    monkeypatch.setattr(worker, "run_job", counting)
+    first, second = await asyncio.gather(worker.run_once("frequent"), worker.run_once("frequent"))
+    assert (first, second, calls) == (True, True, 1)
 
 
 async def test_unknown_job_fails(database: db.Db) -> None:

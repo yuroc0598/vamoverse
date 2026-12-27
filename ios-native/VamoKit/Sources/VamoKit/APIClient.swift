@@ -9,6 +9,7 @@ public final class APIClient: Sendable {
     let askAgain: (@Sendable (String) async -> Bool)?
     let signIn: (@Sendable () async -> Int)?
     let wishes = WishBooks()
+    private let serverClock = ServerClock()
 
     public init(baseURL: URL, session: URLSession = APIClient.makeSession(), token: @escaping @Sendable () async -> String?,
                 refresh: (@Sendable () async throws(APIError) -> String?)? = nil, refused: (@Sendable (APIError) async -> Void)? = nil,
@@ -23,6 +24,8 @@ public final class APIClient: Sendable {
     }
 
     public func keepWishes(of user: String, signIn: Int) { wishes.belong(to: user, signIn: signIn) }
+
+    public func serverNow() -> Date { serverClock.now() }
 
     public static func makeSession(configuration: URLSessionConfiguration = .ephemeral) -> URLSession {
         configuration.httpCookieStorage = nil
@@ -70,6 +73,26 @@ public final class APIClient: Sendable {
         return items
     }
 
+    public func allPagesWithMonths<Item: Decodable & Sendable, Input: Encodable & Sendable>(_ operation: Operation, _ input: Input, headers: [String: String] = [:], stillCurrent: (@Sendable () async -> Bool)? = nil) async throws(APIError) -> (items: [Item], months: [PastMonth]) {
+        let person = await signIn?()
+        if let stillCurrent {
+            guard !Task.isCancelled, await stillCurrent(), !Task.isCancelled else { throw .superseded }
+        }
+        let base = try operationPayload(input, operation: operation)
+        var items: [Item] = []
+        var months: [PastMonth] = []
+        var cursor: String?
+        repeat {
+            var payload = base
+            if let cursor { payload["cursor"] = cursor }
+            let page: Page<Item> = try await sendOperation(operation: operation, payload: payload, key: nil, headers: headers, person: person, allowsRefresh: stillCurrent == nil, bound: stillCurrent)
+            items.append(contentsOf: page.items)
+            if cursor == nil, let first = page.months { months = first }
+            cursor = page.nextCursor
+        } while cursor != nil
+        return (items, months)
+    }
+
     public func runAction<Response: Decodable & Sendable>(_ method: String, _ path: String, _ body: JSONValue?, as: Response.Type = Response.self, activity: Bool = true) async throws(APIError) -> Response {
         let person = await signIn?()
         let data: Data?
@@ -97,7 +120,7 @@ public final class APIClient: Sendable {
             return try await sendOperation(operation: call.operation, payload: try operationPayload(input, operation: call.operation), key: nil, headers: [:], person: person, allowsRefresh: false, activity: false, bound: stillCurrent)
         } catch {
             if error.isSuperseded { throw error }
-            throw APIError(code: error.isUnauthorized ? "unauthorized" : "unavailable", message: APIError.fallbackMessage, status: error.status)
+            throw APIError(code: error.isUnauthorized ? "unauthorized" : "unavailable", message: APIError.fallbackMessage, status: error.status).stamped(error.person)
         }
     }
 
@@ -131,7 +154,7 @@ public final class APIClient: Sendable {
         try await request(method: "POST", path: path, query: [], body: body, label: label, bearer: bearer, headers: headers, activity: !privateQR)
     }
 
-    func request<T: Decodable>(method: String, path: String, query: [URLQueryItem], body: Data?, label: String, bearer: String?, headers: [String: String] = [:], activity: Bool = true) async throws(APIError) -> T {
+    func request<T: Decodable>(method: String, path: String, query: [URLQueryItem], body: Data?, label: String, bearer: String?, headers: [String: String] = [:], activity: Bool = true, retryLost: Bool = true) async throws(APIError) -> T {
         var address = baseURL.absoluteString
         while address.hasSuffix("/") { address.removeLast() }
         let joined = path.hasPrefix("/") ? address + path : address + "/" + path
@@ -157,11 +180,34 @@ public final class APIClient: Sendable {
 
         let data: Data
         let response: URLResponse
-        do { (data, response) = try await session.data(for: request) } catch {
-            if activity { await ActivityLog.shared.record(kind: "error", name: "command.network", code: "network", props: ["command": label]) }
-            throw .network(error)
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch {
+            guard retryLost, Self.retryReadOnce(method: method, path: path, error: error) else {
+                if activity { await ActivityLog.shared.record(kind: "error", name: "command.network", code: "network", props: ["command": label]) }
+                throw .network(error)
+            }
+            do {
+                (data, response) = try await session.data(for: request)
+            } catch {
+                if activity { await ActivityLog.shared.record(kind: "error", name: "command.network", code: "network", props: ["command": label]) }
+                throw .network(error)
+            }
+        }
+        if let http = response as? HTTPURLResponse, let stamp = http.value(forHTTPHeaderField: "Date") {
+            serverClock.note(header: stamp, receivedAt: Date())
         }
         return try Self.decode(data, status: (response as? HTTPURLResponse)?.statusCode ?? 0, label: label)
+    }
+
+    static func retryReadOnce(method: String, path: String, error: Error) -> Bool {
+        guard (error as? URLError)?.code == .networkConnectionLost else { return false }
+        if method.uppercased() == "GET" { return true }
+        guard method.uppercased() == "POST" else { return false }
+        let last = path.split(separator: "/").last.map(String.init) ?? ""
+        if ["quote", "quotes", "preview", "search"].contains(last) { return true }
+        if last.hasSuffix("-preview") { return true }
+        return path.hasSuffix("/qr/resolve") || path.hasSuffix("/username-suggestions")
     }
 }
 extension APIClient {
@@ -175,7 +221,7 @@ extension APIClient {
 
     private func answer<Output>(for person: Int?, _ work: () async throws(APIError) -> Output) async throws(APIError) -> Output {
         let result: Result<Output, APIError>
-        do throws(APIError) { result = .success(try await work()) } catch let failure { result = .failure(failure) }
+        do throws(APIError) { result = .success(try await work()) } catch let failure { result = .failure(failure.stamped(person)) }
         guard await signIn?() == person else { throw .superseded }
         return try result.get()
     }
@@ -186,6 +232,9 @@ extension APIClient {
             return try await attempt(bearer)
         } catch where error.isUnauthorized {
             guard await signIn?() == person else { throw .superseded }
+            if let latest = await token(), latest != bearer {
+                return try await attempt(latest)
+            }
             guard refreshing, bearer != nil, let refresh else { throw error }
             let renewed: Result<String?, APIError>
             do throws(APIError) { renewed = .success(try await refresh()) } catch let failure { renewed = .failure(failure) }
@@ -283,7 +332,7 @@ extension APIClient {
         }
         if bearer != nil { await ActivityLog.shared.use(token: token) }
         return try await send(as: person, bearer: bearer, refreshing: allowsRefresh) { (token: String?) async throws(APIError) -> Output in
-            try await request(method: operation.method.rawValue.uppercased(), path: path, query: query, body: body, label: operation.name, bearer: token, headers: outgoing, activity: activity)
+            try await request(method: operation.method.rawValue.uppercased(), path: path, query: query, body: body, label: operation.name, bearer: token, headers: outgoing, activity: activity, retryLost: bound == nil)
         }
     }
 
@@ -340,6 +389,28 @@ extension APIClient {
         }
         let body = data.isEmpty ? Data("null".utf8) : data
         do { return try decoder.decode(T.self, from: body) } catch { throw .decoding(label, error, status: status) }
+    }
+}
+
+final class ServerClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var offset: TimeInterval = 0
+
+    func note(header: String, receivedAt: Date) {
+        guard let server = Self.httpDate(header) else { return }
+        lock.withLock { offset = server.timeIntervalSince(receivedAt) }
+    }
+
+    func now() -> Date {
+        Date().addingTimeInterval(lock.withLock { offset })
+    }
+
+    static func httpDate(_ header: String) -> Date? {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.timeZone = TimeZone(identifier: "GMT")
+        format.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
+        return format.date(from: header)
     }
 }
 

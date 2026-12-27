@@ -13,7 +13,7 @@ describe('Details + edit icons (79-4, #4F7463 EP.green)', () => {
       expect(detail).toContain(`case "${label}": symbol = "${symbol}"`)
     }
     expect(detail).toContain('Image(systemName: symbol).font(.subheadline).foregroundStyle(EP.green).accessibilityHidden(true)')
-    expect(detail).toContain('factRow("Price", VamoFormat.money(data.priceCents) + " per player")')
+    expect(detail).toContain('factRow("Price", VamoFormat.money(data.priceCents))')
   })
 
   it('maps every Edit fieldBox label to its symbol in EP.green', () => {

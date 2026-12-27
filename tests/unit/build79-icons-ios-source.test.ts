@@ -18,7 +18,7 @@ describe('79 icon consistency (I5 message, I6 radio)', () => {
   it('uses one place pin across the chat tray panel', () => {
     const tray = readFileSync('ios-native/Vamoverse/ChatPlusTray.swift', 'utf8')
     expect(tray).not.toContain('mappin.circle.fill')
-    expect(tray.match(/"mappin"/g)).toHaveLength(3)
+    expect(tray.match(/"mappin"/g)).toHaveLength(5)
   })
 })
 

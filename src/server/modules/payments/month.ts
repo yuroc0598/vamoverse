@@ -1,5 +1,5 @@
 import { paidFixes, type PaidFix } from './paid-fix'
-import { formatMoney, MONEY_ROW_COPY, PAY_METHOD_LABELS, PAYMENT_PURPOSE_LABELS, MONEY_LINE_LABELS } from '@/lib/format'
+import { countText, formatMoney, MONEY_ROW_COPY, PAY_METHOD_LABELS, PAYMENT_PURPOSE_LABELS, MONEY_LINE_LABELS } from '@/lib/format'
 import { addDays, formatDateTime, zonedParts, zonedToUtc } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
@@ -58,7 +58,7 @@ function monthRange(month: string, timeZone: string): { from: Date; to: Date } {
 const DESCRIPTION_SQL = `COALESCE(
   CASE WHEN p.purpose IN ('late_cancel_fee','no_show_fee') THEN o.title || ' · ' || CASE p.purpose WHEN 'late_cancel_fee' THEN 'late-cancel fee' ELSE 'no-show fee' END
        ELSE o.title END,
-  pk.name, ev.title, initcap(replace(p.purpose, '_', ' ')))`
+  COALESCE(pp.name, pk.name), ev.title, initcap(replace(p.purpose, '_', ' ')))`
 const PAYMENT_JOINS = `JOIN users u ON u.id = p.payer_user_id
   LEFT JOIN bookings b ON b.id = p.booking_id LEFT JOIN offerings o ON o.id = b.offering_id LEFT JOIN sessions s ON s.id = b.session_id
   LEFT JOIN package_purchases pp ON pp.id = p.package_purchase_id LEFT JOIN packages pk ON pk.id = pp.package_id
@@ -155,7 +155,7 @@ export async function moneyMonth(db: Db, providerId: string, month: string): Pro
      FROM providers pr WHERE pr.id = $1`, [providerId])
   return {
     month, timezone: tz, ...moneyTotals(rows), feeLabel: feeLabel(provider.plan),
-    monthText: [MONEY_LINE_LABELS.sessionsTaught.replace('{n}', String(sessions?.n ?? 0)),
+    monthText: [countText(MONEY_LINE_LABELS.sessionsTaught, sessions?.n ?? 0),
       moneyTotals(rows).paidOutsideCount ? MONEY_LINE_LABELS.paidOutsideCount.replace('{n}', String(moneyTotals(rows).paidOutsideCount)).replace('{amount}', formatMoney(moneyTotals(rows).paidOutsideCents)) : null].filter(Boolean).join(' · '),
     sessionsCount: sessions?.n ?? 0,
     eventDaysCount: (await maybeOne<{ n: number }>(db,

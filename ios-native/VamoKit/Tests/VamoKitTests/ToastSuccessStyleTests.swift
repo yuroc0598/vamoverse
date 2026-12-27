@@ -74,6 +74,16 @@ struct ToastSuccessStyleTests {
         #expect(toasts.contains(".transition(.offset(y: 16).combined(with: .opacity))") && toasts.contains(".animation(.snappy, value: toasts.current)"))
     }
 
+    @Test(.enabled(if: !ToastSuccessStyleTests.source("MainTabs.swift").isEmpty)) func everyErrorSheetShowsItsOwnToasts() {
+        let covered = ["EventCampActions.swift", "ClassWaitlistSection.swift", "GroupReportScreen.swift", "AddToGroupSheet.swift", "CoachProfileEdit.swift", "MoveStatusScreen.swift", "InviteSheet.swift", "SessionCancelSheet.swift", "CoachMoveSheet.swift", "EditSessionForm.swift", "FamilyAskSheet.swift"]
+        for name in covered {
+            let text = Self.source(name)
+            #expect(text.contains("toasts.error") || text.contains("toasts.warn"), "\(name) still calls for toasts")
+            #expect(text.contains(".toastLayer(toasts)"), "\(name) shows its own toasts above the sheet")
+        }
+        #expect(Self.source("CoachProfileEdit.swift").components(separatedBy: ".toastLayer(toasts)").count == 3, "both coach sheets show their own toasts")
+    }
+
     @Test(.enabled(if: !ToastSuccessStyleTests.source("MainTabs.swift").isEmpty)) func theTwoSheetHostsAndTheRootHostAreStillTheOnlyToastHosts() {
         #expect(Self.source("MainTabs.swift").contains(".toastLayer(toasts)") && Self.source("LessonsScreen.swift").contains(".toastLayer(toasts)") && Self.source("VamoverseApp.swift").contains(".toastOverlay(toasts)"))
     }

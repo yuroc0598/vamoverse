@@ -9,8 +9,8 @@ const inbox = readFileSync('ios-native/Vamoverse/InboxScreens.swift', 'utf8')
 describe('iOS group Details members open profiles from the photo button', () => {
   it('keeps the server profile target on the decoded member instead of dropping it', () => {
     expect(records).toContain('public let profile: ChatProfileTarget?')
-    expect(records).toContain('case ("provider", let slug?, _): profile = .provider(slug: slug)')
-    expect(records).toContain('case ("person", _, let playerId?): profile = .person(playerId: playerId)')
+    expect(records).toContain('case ("provider", let slug?, _, _): profile = .provider(slug: slug)')
+    expect(records).toContain('case ("person", _, let playerId?, _): profile = .person(playerId: playerId)')
     expect(records).toContain('public let tap: MemberTap?')
     expect(records).toContain('tap = (try? c.decodeIfPresent(MemberTap.self, forKey: .tap)) ?? nil')
   })
@@ -24,7 +24,8 @@ describe('iOS group Details members open profiles from the photo button', () => 
     expect(tap).toContain('if member.shownAs == "alias" { return .aliasCard(name: name) }')
     expect(tap).toContain('guard member.shownAs == "real", case .provider(let slug)? = member.profile, ChatProfileTap.isSafeSlug(slug) else { return .inert }')
     expect(tap).toContain('return .provider(slug: slug)')
-    expect(tap).toContain('guard !member.me, !name.isEmpty else { return .inert }')
+    expect(tap).toContain('guard !name.isEmpty else { return .inert }')
+    expect(tap).toContain('if member.me { return .me }')
     expect(tap).toContain('"Open profile: \\(member.label.trimmingCharacters(in: .whitespacesAndNewlines))"')
   })
 

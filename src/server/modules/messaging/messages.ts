@@ -1568,7 +1568,7 @@ async function locationsForThread(db: Db, actor: Actor, convo: { id: string; kin
          FROM event_days d JOIN events e ON e.id = d.event_id LEFT JOIN courts c ON c.id = e.court_id
          WHERE e.creator_provider_id = $1 AND d.status = 'scheduled' AND d.ends_at > $2::timestamptz
            AND EXISTS (SELECT 1 FROM event_registrations r JOIN event_options o ON o.id = r.option_id LEFT JOIN players p ON p.id = r.player_id
-             WHERE r.event_id = e.id AND r.status = 'confirmed' AND d.id = ANY(COALESCE(r.day_ids, o.day_ids))
+             WHERE r.event_id = e.id AND r.status = 'confirmed' AND d.id = ANY(${regDaysSql()})
                AND (r.booked_by_user_id = $3 OR p.user_id = $3 OR p.guardian_user_id = $3))
          ORDER BY d.starts_at, d.id`, [convo.providerId, now, family])
       for (const r of days) place(r.id, r.title, r.startsAt, r.endsAt, r.timezone, r.lat, r.lng)
@@ -1601,7 +1601,7 @@ async function locationsForThread(db: Db, actor: Actor, convo: { id: string; kin
        FROM event_days d JOIN events e ON e.id = d.event_id LEFT JOIN courts c ON c.id = e.court_id
        WHERE d.event_id = $1 AND d.status = 'scheduled' AND d.ends_at > $2::timestamptz
        ORDER BY d.starts_at, d.id`, [convo.eventId, now])
-    const cover = `d.id = ANY(COALESCE(r.day_ids, o.day_ids))`
+    const cover = `d.id = ANY(${regDaysSql()})`
     const enrolled = new Set(isCoach
       ? (await db.query<{ id: string }>(
         `SELECT DISTINCT d.id FROM event_days d JOIN events e ON e.id = d.event_id JOIN event_registrations r ON r.event_id = e.id JOIN event_options o ON o.id = r.option_id

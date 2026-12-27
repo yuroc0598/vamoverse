@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Literal
 from app.core import clock
 from app.core import text as textmod
 from app.core.db import Db, maybe_one, tx
-from app.domains.bookings.service.allocation import let_go_held_booking
+from app.domains.bookings.service.allocation_holds import let_go_held_booking
 from app.domains.events.service.waitlist import let_go_held_registration
 from app.domains.payments.repo import holds as repo
 from app.domains.settlement.service.settlement import run_effects
@@ -35,7 +35,15 @@ def _held_notice(expires_at: datetime | None, time_zone: str, now: int) -> HeldN
 
 
 async def held_for(
-    db: Db, col: Literal["booking_id", "registration_id"], record_id: str, expires_at: datetime | None, time_zone: str, kid: str | None, now: int | None = None
+    db: Db,
+    col: Literal["booking_id", "registration_id"],
+    record_id: str,
+    expires_at: datetime | None,
+    time_zone: str,
+    kid: str | None,
+    now: int | None = None,
+    *,
+    saves_next: bool = False,
 ) -> HeldNotice | None:
     at_ms = now if now is not None else clock.ms(clock.now())
     base = _held_notice(expires_at, time_zone, at_ms)
@@ -59,7 +67,7 @@ async def held_for(
     def fill(template: str) -> str:
         return textmod.fill(template, whose=whose, time=_clock(expires_at, time_zone))
 
-    if pending is not None and pending["purpose"] == "card_setup":
+    if saves_next if pending is None else pending["purpose"] == "card_setup":
         return {**base, "text": fill(HOLD_COPY["saveToKeep"]), "payLabel": HOLD_COPY["saveCard"]}
     if pending is not None and pending["cents"] > 0:
         return {

@@ -16,9 +16,11 @@ from app.domains.calendar.service.calendar_text import (
     week_start_of,
     weekdays_text,
 )
-from app.domains.calendar.service.coach_week import check_range, daily_slots
+from app.domains.calendar.service.coach_week import check_range
+from app.domains.calendar.service.coach_week_slots import daily_slots
 from app.domains.calendar.service.list import valid_time_zone
-from app.domains.todo.service.todo_completion import changed_by_this_run, same_input
+from app.domains.todo.service.pending_cards import same_input
+from app.domains.todo.service.todo_completion import changed_by_this_run
 
 
 def dt(iso: str) -> datetime:
@@ -142,8 +144,9 @@ def test_same_input() -> None:
 def test_changed_by_this_run() -> None:
     assert changed_by_this_run("money.claimAnswer", {"message": "Already answered."}) is False
     assert changed_by_this_run("money.claimAnswer", {"message": "Recorded."}) is True
-    assert changed_by_this_run("attendance.everyoneCame", {"marked": 2}) is True
-    assert changed_by_this_run("attendance.everyoneCame", {"marked": 0}) is False
+    assert changed_by_this_run("attendance.everyoneCame", {"marked": 2, "message": "Saved attendance · Everyone came. Open it in Done to change it."}) is True
+    assert changed_by_this_run("attendance.everyoneCame", {"marked": 0, "message": "Everyone was already marked."}) is False
+    assert changed_by_this_run("attendance.everyoneCame", {"marked": 0, "message": "No one was booked."}) is False
     assert changed_by_this_run("bookings.approve", {}) is True
     assert changed_by_this_run("bookings.approve", None) is True
 
@@ -160,9 +163,8 @@ def test_same_input_strict() -> None:
     assert same_input({"a": "x"}, {"a": "x", "b": 1}) is True
 
 
-def test_changed_by_this_run_bools() -> None:
-    assert changed_by_this_run("attendance.everyoneCame", {"marked": True}) is False
-    assert changed_by_this_run("attendance.everyoneCame", {"marked": 2.0}) is True
+def test_everybody_absent_is_a_change_too() -> None:
+    assert changed_by_this_run("attendance.everyoneCame", {"marked": 0, "message": "Saved attendance · 0 of 1 came. Open it in Done to change it."}) is True
 
 
 def test_feed_fold_and_stamp() -> None:

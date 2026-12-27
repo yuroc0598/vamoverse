@@ -41,11 +41,11 @@ enum CalendarDates {
 struct AddMenuCopy {
     static func label(for key: String, fallback: String) -> String {
         switch key {
-        case "lesson": return "Lesson"
-        case "group": return "Group lesson"
+        case "lesson": return "Private lessons"
+        case "group": return "Group lessons"
         case "hitting": return "Paid hitting"
-        case "camp": return "Camp"
-        case "tournament": return "Tournament"
+        case "camp": return "Camps"
+        case "tournament": return "Tournaments"
         default: return fallback
         }
     }
@@ -188,19 +188,6 @@ struct KindTag: View {
     }
 }
 
-extension CalendarItem {
-    /// Build-72 item 3 hole: camp day blocks (eventId, no ses_) must reach the camp day page,
-    /// mirroring the E3 list rule — never the live attendance list.
-    func appLink(eventDetails: Bool) -> AppLink? {
-        if let id = link.sessionId { return .manageSession(id: id) }
-        if eventDetails, link.eventId != nil, let dayId = link.dayId { return .manageSession(id: dayId) }
-        if let eventId = link.eventId, let dayId = link.dayId { return .eventAttendance(eventId: eventId, dayId: dayId) }
-        if let id = link.bookingId { return .booking(id: id, token: nil) }
-        if let id = link.registrationId { return .registration(id: id, token: nil) }
-        return nil
-    }
-}
-
 struct CalendarItemCard: View {
     let item: CalendarItem
 
@@ -248,7 +235,7 @@ struct CalendarItemRow: View {
                 .sheet(isPresented: $showOpen) {
                     AvailableSessionSheet(item: item, done: { showOpen = false })
                 }
-        } else if let link = item.appLink(eventDetails: capabilities.enabled(.eventDetails)) {
+        } else if let link = item.link.appLink() {
             NavigationLink(value: link) { CalendarItemCard(item: item) }
         } else {
             CalendarItemCard(item: item)
@@ -261,12 +248,14 @@ struct AvailableSessionSheet: View {
     let done: () -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
+    @Environment(Navigator.self) private var navigator
     @State private var view: SessionView?
     @State private var editing = false
     @State private var start = Date()
     @State private var end = Date()
     @State private var saving = false
     @State private var confirmingRemove = false
+    @State private var cancelling = false
     @State private var courts: [Court] = []
     @State private var courtId = ""
     @State private var courtPlace = ""
@@ -282,11 +271,19 @@ struct AvailableSessionSheet: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text(line).font(.headline).accessibilityIdentifier("calendar.openAvailable.line")
                 if view?.oneTime != true { Text("Every week").foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("calendar.openAvailable.weekly") }
+                if view?.actions?.addStudent == true, let sid = item.link.sessionId {
+                    Button(view?.kind == "hitting" ? "Add player" : "Add student") {
+                        done()
+                        navigator.open(.manageSession(id: sid), isProvider: true)
+                    }
+                    .buttonStyle(EPProminent()).frame(maxWidth: .infinity)
+                    .accessibilityIdentifier("calendar.openAvailable.add")
+                }
                 Button("Edit time") { editing = true }
                     .buttonStyle(.bordered).frame(maxWidth: .infinity)
                     .accessibilityIdentifier("calendar.openAvailable.edit")
                 Button(role: .destructive) {
-                    if view?.oneTime != true { confirmingRemove = true } else { Task { await remove() } }
+                    if view?.oneTime != true { confirmingRemove = true } else { cancelling = true }
                 } label: { Text("Remove").foregroundStyle(SagePaint.destructive) }
                     .buttonStyle(.bordered).frame(maxWidth: .infinity)
                     .accessibilityIdentifier("calendar.openAvailable.remove")
@@ -297,17 +294,35 @@ struct AvailableSessionSheet: View {
         }
         .accessibilityIdentifier("calendar.openAvailableSheet")
         .task { await load() }
-        .confirmationDialog("Remove available time?", isPresented: $confirmingRemove, titleVisibility: .visible) {
-            Button("Just this time", role: .destructive) { Task { await remove() } }
-            Button("Every week", role: .destructive) { Task { await removeSeries() } }
-            Button("Back", role: .cancel) {}
+        .overlay {
+            if confirmingRemove {
+                EPConfirmCard.choices(
+                    title: "Remove available time?",
+                    message: nil,
+                    actions: [
+                        EPConfirmAction(id: "once", title: "Just this time") { confirmingRemove = false; cancelling = true },
+                        EPConfirmAction(id: "weekly", title: "Every week") { Task { await removeSeries() } },
+                    ],
+                    cardId: "calendar.openAvailable.confirm",
+                    backId: "calendar.openAvailable.confirm.back",
+                    onBack: { confirmingRemove = false }
+                )
+            }
+
+        }
+        .sheet(isPresented: $cancelling) {
+            if let sid = item.link.sessionId {
+                SessionCancelSheet(sessionId: sid, title: view?.title ?? line, dayLabel: item.dayText ?? "", timeLabel: item.timeText,
+                                   onDone: { _ in cancelling = false; session.dataChanged(); done() },
+                                   onKeep: { cancelling = false })
+            }
         }
         .sheet(isPresented: $editing) {
             VStack(spacing: 0) {
                 EPModalTitleBand(title: "Edit time", close: { editing = false })
                 Form {
-                    FormDateTimeRow(label: "Start", selection: $start)
-                    FormDateTimeRow(label: "End", selection: $end)
+                    FormDateTimeRow(label: "Start", selection: $start, timeZone: view.flatMap { TimeZone(identifier: $0.timezone) })
+                    FormDateTimeRow(label: "End", selection: $end, timeZone: view.flatMap { TimeZone(identifier: $0.timezone) })
                     CourtPicker(courtId: $courtId, place: $courtPlace,
                                 courts: courts.map(CourtOption.init), scope: "calendar.openAvailable.court", labelCaps: false)
                         .accessibilityIdentifier("calendar.openAvailable.court")
@@ -350,13 +365,6 @@ struct AvailableSessionSheet: View {
         guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.updateSession, input) }) != nil else { return }
         session.dataChanged()
         editing = false
-        done()
-    }
-
-    private func remove() async {
-        guard let sid = item.link.sessionId else { return }
-        guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.cancelSession, CancelSessionInput(sessionId: sid, reason: nil)) }) != nil else { return }
-        session.dataChanged()
         done()
     }
 
@@ -491,6 +499,7 @@ struct CoachCalendarScreen: View {
     @State private var todayStamp = 0
     @State private var menuRequest: CoachMenuRequest?
     @State private var sides = CoachSidesRead.loading
+    @State private var setupFlow: CoachSetupFlow?
     @State private var gridChoice = CalendarChipChoice()
     @Environment(Navigator.self) private var navigator
     @Environment(SessionStore.self) private var session
@@ -524,6 +533,14 @@ struct CoachCalendarScreen: View {
     private var current: String { anchor ?? dayDate ?? today }
 
     private var gridIdentity: String { "\(tab == .week ? "week" : "day:\(dayDate ?? today)"):\(todayStamp)" }
+
+    private func loadSetupFlow() async {
+        guard session.account?.isProvider == true else {
+            setupFlow = nil
+            return
+        }
+        if let flow: CoachSetupFlow = try? await session.api.run(.getCoachSetupSteps, NoInput()) { setupFlow = flow }
+    }
 
     private func goToday() {
         // BUILD 77-14: Today stays in the current view; it never switches views.
@@ -570,11 +587,16 @@ struct CoachCalendarScreen: View {
                     .frame(height: 1)
                     .accessibilityHidden(true)
             }
+            if let flow = setupFlow, !flow.missing.isEmpty {
+                OfferingsSetupCard(flow: flow)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 12)
+            }
             switch tab {
             case .list:
                 CoachAgendaHost(mode: .list, choice: $choice, monthDate: $monthAnchor, onDate: { _ in }, scrollToken: todayStamp, typeFilter: $typeFilter)
             case .month:
-                CoachAgendaHost(mode: .month, choice: $choice, monthDate: $monthAnchor, monthDay: $monthDay, onDate: { _ in }, onToday: goToday)
+                CoachAgendaHost(mode: .month, choice: $choice, monthDate: $monthAnchor, monthDay: $monthDay, onDate: { _ in })
             case .day, .week:
                 CoachScopeHost(sides: sides, choice: $gridChoice) { projection in
                     CalendarDayGridScreen(date: tab == .week ? CalendarDates.startOfWeek(current) : (dayDate ?? today), view: tab == .week ? .week : .day,
@@ -609,6 +631,8 @@ struct CoachCalendarScreen: View {
         }
         .background(EP.hero.ignoresSafeArea())
         .epNavigationBar()
+        .onAppear { Task { await loadSetupFlow() } }
+        .onChange(of: session.dataVersion) { _, _ in Task { await loadSetupFlow() } }
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(CoachCalendarChrome.hidesNavigationBar(tabRoot: tabRoot, assistantEnabled: session.assistantEnabled) ? Visibility.hidden : Visibility.automatic, for: .navigationBar)
@@ -652,7 +676,7 @@ struct CalendarWeekScreen: View {
                             HStack {
                                 Text(day.title).fontWeight(day.isToday ? .bold : .regular).epText(day.isToday ? .accent : .secondary)
                                 Spacer()
-                                if !day.items.isEmpty, day.date >= data.today { CancelDayLink(date: day.date) }
+                                if !day.items.isEmpty, day.date >= data.today, day.items.contains(where: { $0.link.sessionId != nil }) { CancelDayLink(date: day.date) }
                                 if day.canAdd == true, let start = day.addStart { CoachAddMenu(date: start.date, time: start.time) { date, time in menuRequest = CoachMenuRequest(date: date, time: time) }.textCase(nil) }
                             }
                         } }

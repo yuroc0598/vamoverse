@@ -1,6 +1,18 @@
 import Foundation
 
 public enum VamoFormat {
+    public static func zoneShort(_ identifier: String) -> String {
+        switch identifier {
+        case "America/Los_Angeles": return "Pacific"
+        case "America/Denver", "America/Phoenix": return "Mountain"
+        case "America/Chicago": return "Central"
+        case "America/New_York", "America/Detroit": return "Eastern"
+        case "America/Anchorage": return "Alaska"
+        case "Pacific/Honolulu": return "Hawaii"
+        default: return TimeZone(identifier: identifier)?.abbreviation() ?? "local time"
+        }
+    }
+
     public static func money(_ cents: Int) -> String {
         let sign = cents < 0 ? "-" : ""
         let magnitude = cents.magnitude
@@ -42,6 +54,12 @@ public enum VamoFormat {
     }
 
     public static func upperFirst(_ text: String) -> String { text.prefix(1).uppercased() + text.dropFirst() }
+
+    public static func pastOpen(reported: Bool, cents: Int?) -> String {
+        let word = reported ? "Reported paid" : "Not paid"
+        guard let cents, cents > 0 else { return word }
+        return "\(word) · \(money(cents))"
+    }
 
     public static func notPaid(_ cents: Int) -> String {
         Labels.shared.moneyCopy("notPaidAmount").replacingOccurrences(of: "{amount}", with: money(cents))
@@ -93,6 +111,11 @@ public enum VamoFormat {
         return tier.map { Labels.shared.tier($0) }
     }
 
+    public static func levelShortFirst(ratings: [Rating]?, tier: String?) -> String? {
+        if let first = ratings?.first { return ratingShort(first) }
+        return tier.map { Labels.shared.tier($0) }
+    }
+
     public static func number(_ value: Double) -> String {
         value == value.rounded() && abs(value) < 1e15 ? String(Int(value)) : String(value)
     }
@@ -138,6 +161,10 @@ public enum VamoFormat {
         return "\(weekdays[p.weekday]), \(months[p.month]) \(p.day)"
     }
 
+    public static func weekday(_ date: Date, timeZone: String) -> String {
+        weekdays[parts(date, timeZone).weekday]
+    }
+
     public static func weekdayTime(_ date: Date, timeZone: String) -> String {
         "\(weekdays[parts(date, timeZone).weekday]) \(time(date, timeZone: timeZone))"
     }
@@ -156,6 +183,33 @@ public enum VamoFormat {
         let p = parts(date, timeZone)
         let hour12 = p.hour % 12 == 0 ? 12 : p.hour % 12
         return "\(hour12):\(p.minute < 10 ? "0" : "")\(p.minute) \(p.hour < 12 ? "AM" : "PM")"
+    }
+
+    public static func hourTime(_ date: Date, timeZone: String) -> String {
+        let p = parts(date, timeZone)
+        let hour12 = p.hour % 12 == 0 ? 12 : p.hour % 12
+        let clock = p.minute == 0 ? "\(hour12)" : "\(hour12):\(p.minute < 10 ? "0" : "")\(p.minute)"
+        return "\(clock) \(p.hour < 12 ? "AM" : "PM")"
+    }
+
+    public static func hourRange(start: Date, end: Date, timeZone: String) -> String {
+        let a = parts(start, timeZone)
+        let b = parts(end, timeZone)
+        let open12 = a.hour % 12 == 0 ? 12 : a.hour % 12
+        let open = a.minute == 0 ? "\(open12)" : "\(open12):\(a.minute < 10 ? "0" : "")\(a.minute)"
+        let startPeriod = (a.hour < 12) == (b.hour < 12) ? "" : (a.hour < 12 ? " AM" : " PM")
+        return "\(open)\(startPeriod)–\(hourTime(end, timeZone: timeZone))"
+    }
+
+    public static func pluralWeekday(_ date: Date, timeZone: String) -> String {
+        "\(longWeekdays[parts(date, timeZone).weekday])s"
+    }
+
+    public static func dayString(_ date: Date, timeZone: String) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: timeZone) ?? TimeZone(identifier: "America/Los_Angeles")!
+        let c = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 
     private static let longWeekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]

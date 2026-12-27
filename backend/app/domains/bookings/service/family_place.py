@@ -4,7 +4,7 @@ import hashlib
 import re
 from typing import TYPE_CHECKING, Literal
 
-from app.core import text
+from app.core import clock, text
 from app.core.db import Db, maybe_one
 from app.core.errors import AppError, fail
 from app.domains.bookings.repo import family as repo
@@ -21,7 +21,6 @@ if TYPE_CHECKING:
     from app.domains.accounts.types import Player
     from app.domains.bookings.types import Booking, FamilyFit, FamilySeats, PlacedFamily
     from app.domains.schedule.types import SessionView
-    from app.shared.types import PayMethod
 
 
 def names_text(names: list[str]) -> str:
@@ -31,19 +30,19 @@ def names_text(names: list[str]) -> str:
 
 
 async def _spots_left(t: Db, session: SessionView) -> int:
-    rows = await t.query(repo.COUNT_SEATS, [session.get("id")])
+    rows = await t.query(repo.COUNT_SEATS, [session.get("id"), clock.business_now()])
     return max(0, session.get("capacity", 0) - rows[0]["n"])
 
 
 async def family_fits(t: Db, session: SessionView, players: list[Player]) -> list[FamilyFit]:
     left = await _spots_left(t, session)
-    gender_rows = await t.query(repo.SEAT_GENDERS, [session.get("id")])
+    gender_rows = await t.query(repo.SEAT_GENDERS, [session.get("id"), clock.business_now()])
     genders = [r["gender"] for r in gender_rows]
     out: list[FamilyFit] = []
     for player in players:
         booked = await maybe_one(t, repo.BOOKED_EXISTS, [session.get("id"), player.get("id")])
         if booked:
-            out.append({"player": player, "status": "booked", "reason": None})
+            out.append({"player": player, "status": "invited" if booked.get("status") == "invited" else "booked", "reason": None})
             continue
         result = elig_svc.check_eligibility(session, player, len([g for g in genders if g == player.get("gender")]))
         if not result.get("ok"):
@@ -61,6 +60,22 @@ async def family_fits(t: Db, session: SessionView, players: list[Player]) -> lis
     return out
 
 
+def settle_date_fits(fits: list[FamilyFit], weekly: bool) -> dict[str, str]:
+    crowded = weekly and any(f["status"] == "full" for f in fits)
+    out: dict[str, str] = {}
+    for f in fits:
+        pid = f["player"].get("id") or ""
+        if f["status"] == "ok":
+            out[pid] = "wait" if crowded else "book"
+        elif f["status"] == "full":
+            out[pid] = "wait"
+        elif f["status"] == "invited":
+            out[pid] = "booked"
+        else:
+            out[pid] = f["status"]
+    return out
+
+
 def _sort_result(result: PlacedFamily, b: Booking) -> None:
     if b.get("status") == "waitlisted":
         result["waitlisted"].append(b)
@@ -71,8 +86,16 @@ def _sort_result(result: PlacedFamily, b: Booking) -> None:
 
 
 async def _book_ok_players(
-    t: Db, session: SessionView, ok: list[Player], booked_by_user_id: str, method: PayMethod | None, request_id: str, result: PlacedFamily
+    t: Db,
+    session: SessionView,
+    ok: list[Player],
+    seats: FamilySeats,
+    request_id: str,
+    result: PlacedFamily,
+    version: str | None = None,
+    supersedes: str | None = None,
 ) -> None:
+    booked_by_user_id, method = seats.booked_by_user_id, seats.method
     if len(ok) > 1 and not is_per_lesson(session):
         short_id = f"{request_id}:{session.get('id')}"
         ref = short_id if len(request_id) + len(str(session.get("id"))) < 64 else hashlib.sha256(short_id.encode()).hexdigest()[:48]
@@ -84,6 +107,7 @@ async def _book_ok_players(
                 "bookedByUserId": booked_by_user_id,
                 "method": method,
                 "requestId": ref,
+                "weekly": seats.weekly,
             },
         )
         result["orderIds"].append(placed["orderId"])
@@ -93,7 +117,17 @@ async def _book_ok_players(
         return
     for player in ok:
         placed = await placing_svc.place_booking(
-            t, ask=SeatAsk(session=session, player=player, booked_by_user_id=booked_by_user_id, method=method), use_credit=False
+            t,
+            ask=SeatAsk(
+                session=session,
+                player=player,
+                booked_by_user_id=booked_by_user_id,
+                method=method,
+                version=version,
+                supersedes_request_id=supersedes if len(ok) == 1 else None,
+                weekly=seats.weekly,
+            ),
+            use_credit=seats.use_credit,
         )
         payment_id = placed.get("paymentId")
         if payment_id:
@@ -101,8 +135,12 @@ async def _book_ok_players(
         _sort_result(result, placed["booking"])
 
 
-async def _book_rest_players(t: Db, session: SessionView, seats: FamilySeats, fits: list[FamilyFit], result: PlacedFamily) -> None:
+async def _book_rest_players(
+    t: Db, session: SessionView, seats: FamilySeats, fits: list[FamilyFit], result: PlacedFamily, waitlist_only_ids: set[str] | None = None
+) -> None:
     book, waitlist, request, booked_by_user_id, method = seats.book, seats.waitlist, seats.request, seats.booked_by_user_id, seats.method
+    solo = len(book) + len(waitlist) + len(request) == 1
+    version, supersedes = seats.version, seats.supersedes_request_id if solo else None
     for f in [x for x in fits if x["status"] == "booked"]:
         existing = await maybe_one(t, repo.BOOKED_EXISTS, [session.get("id"), f["player"].get("id")])
         if existing:
@@ -116,7 +154,18 @@ async def _book_rest_players(t: Db, session: SessionView, seats: FamilySeats, fi
     for player in rest:
         try:
             placed = await placing_svc.place_booking(
-                t, ask=SeatAsk(session=session, player=player, booked_by_user_id=booked_by_user_id, method=method), use_credit=False
+                t,
+                ask=SeatAsk(
+                    session=session,
+                    player=player,
+                    booked_by_user_id=booked_by_user_id,
+                    method=method,
+                    version=version,
+                    supersedes_request_id=supersedes,
+                    waitlist_only=True if waitlist_only_ids and player.get("id") in waitlist_only_ids else None,
+                    weekly=seats.weekly,
+                ),
+                use_credit=False,
             )
             payment_id = placed.get("paymentId")
             if payment_id:
@@ -130,7 +179,7 @@ async def _book_rest_players(t: Db, session: SessionView, seats: FamilySeats, fi
             ) from error
 
 
-async def place_family(t: Db, *, seats: FamilySeats, request_id: str, day_before: bool, auto_waitlist: bool) -> PlacedFamily:
+async def place_family(t: Db, *, seats: FamilySeats, request_id: str, day_before: bool, auto_waitlist: bool, weekly: bool = False) -> PlacedFamily:
     session: SessionView = seats.session
     if day_before and seats.method == "card":
         session = {**session, "cardTiming": "day_before"}
@@ -163,10 +212,22 @@ async def place_family(t: Db, *, seats: FamilySeats, request_id: str, day_before
         else:
             copy = text.fill(ORDER_COPY["notEnoughSpots"], n=str(left))
         raise fail.conflict(copy, {"reason": "not_enough_spots", "spotsLeft": left})
+    if weekly and any(f["status"] == "full" for f in fits):
+        demoted: list[FamilyFit] = []
+        for f in fits:
+            if f["status"] == "ok":
+                demoted.append({"player": f["player"], "status": "full", "reason": f["reason"]})
+            else:
+                demoted.append(f)
+        fits = demoted
+        forced = {f["player"].get("id") or "" for f in fits if f["status"] == "full"}
+    else:
+        forced = set()
     ok = [f["player"] for f in fits if f["status"] == "ok"]
     result: PlacedFamily = {"booked": [], "waitlisted": [], "requested": [], "orderIds": [], "paymentIds": []}
-    await _book_ok_players(t, session, ok, seats.booked_by_user_id, seats.method, request_id, result)
-    await _book_rest_players(t, session, seats, fits, result)
+    solo = len(seats.book) + len(seats.waitlist) + len(seats.request) == 1
+    await _book_ok_players(t, session, ok, seats, request_id, result, seats.version, seats.supersedes_request_id if solo else None)
+    await _book_rest_players(t, session, seats, fits, result, forced or None)
     return result
 
 
@@ -205,3 +266,19 @@ def family_message(session: SessionView, sessions: int, r: PlacedFamily, payment
 def reason_text(reason: str | None) -> str:
     lowered = re.sub(r"\.$", "", reason or "")
     return lowered[:1].lower() + lowered[1:] if lowered else lowered
+
+
+async def merge_placed(t: Db, current: SessionView, merged: PlacedFamily, r: PlacedFamily) -> None:
+    merged["booked"].extend(r["booked"])
+    merged["waitlisted"].extend(r["waitlisted"])
+    merged["requested"].extend(r["requested"])
+    merged["orderIds"].extend(r["orderIds"])
+    merged["paymentIds"].extend(r["paymentIds"])
+    if current.get("kind") not in ("private", "hitting"):
+        return
+    from app.domains.bookings.service.lesson_requests import answer_on_booking
+
+    for b in r["booked"]:
+        pid = b.get("playerId")
+        if b.get("status") == "confirmed" and pid:
+            await answer_on_booking(t, current.get("providerId", ""), pid, b.get("id", ""))

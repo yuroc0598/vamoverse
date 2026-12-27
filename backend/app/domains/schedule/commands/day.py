@@ -24,4 +24,4 @@ async def day_cancel_preview(ctx: Context, data: DayDate) -> Any:
     summary="Cancel everything you have on a day (rain): every lesson and every camp day you organize, all at once. Everyone is told, card payers are refunded, and the rest of a camp goes on.",
 )
 async def day_cancel(ctx: Context, data: DayCancelInput) -> Any:
-    return await cancel_provider_day(ctx.db, ctx.provider_id, ctx.user_id, data.date, data.reason)
+    return await cancel_provider_day(ctx.db, ctx.provider_id, ctx.user_id, data.date, data.reason, {"version": data.version})

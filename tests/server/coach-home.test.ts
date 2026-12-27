@@ -8,6 +8,7 @@ import { as } from '../helpers/run'
 beforeEach(resetDb)
 
 describe('the coach’s To do list', () => {
+const D3 = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(`${daysFromToday(3)}T00:00:00Z`))
   it('lists claims to check, players waiting, who hasn’t paid, and money to send back; empty means null', async () => {
     const coach = await makeProvider('Alex Rivera')
     await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
@@ -39,7 +40,7 @@ describe('the coach’s To do list', () => {
     const calendar = await as(coach)('todo.list', {})
     expect(calendar.cards.some((c) => c.kind === 'send_back' || c.id.startsWith('sendback:'))).toBe(false)
     expect(calendar.badge).toBe(calendar.cards.length)
-    expect(calendar.cards.find((c) => c.kind === 'claim')).toMatchObject({ text: 'Sarah Patel says they paid $30 by Venmo for Saturday Match Play on Wed, Dec 23.', person: { name: 'Sarah', photoUrl: null } })
+    expect(calendar.cards.find((c) => c.kind === 'claim')).toMatchObject({ text: `Sarah Patel says they paid $30 by Venmo for Saturday Match Play on ${D3}.`, person: { name: 'Sarah', photoUrl: null } })
     expect(calendar.cards.find((c) => c.kind === 'waiting')).toMatchObject({ person: { name: 'Sam', photoUrl: null } })
     expect(calendar.cards.find((c) => c.kind === 'attendance')).toMatchObject({ text: 'Attendance for Junior Development isn\'t marked yet.', person: null })
   })

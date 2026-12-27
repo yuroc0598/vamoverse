@@ -1,0 +1,33 @@
+{
+  "venmoHandle": "sam-okafor-hits",
+  "venmoQr": null,
+  "zelleQr": "https://enroll.zellepay.com/qr-codes?data=alex-rivera-tennis",
+  "zelleContact": null,
+  "takesCash": true,
+  "methodChoices": [
+    {
+      "value": "card",
+      "allowed": true,
+      "reason": null,
+      "message": null
+    },
+    {
+      "value": "venmo",
+      "allowed": true,
+      "reason": null,
+      "message": null
+    },
+    {
+      "value": "zelle",
+      "allowed": true,
+      "reason": null,
+      "message": null
+    },
+    {
+      "value": "cash",
+      "allowed": true,
+      "reason": null,
+      "message": null
+    }
+  ]
+}

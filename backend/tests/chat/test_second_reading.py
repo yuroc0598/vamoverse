@@ -9,9 +9,10 @@ from app.commands.input_errors import invalid_input
 from app.core import db
 from app.core.db import tx
 from app.core.errors import AppError
+from app.core.paging import PageRequest
 from app.domains.chat.inputs import StartInput
 from app.domains.chat.service import mentions, person_spans, updates
-from app.domains.chat.service.reading import thread_locations
+from app.domains.chat.service.reading import list_messages, thread_locations
 from app.domains.chat.service.sending import send_message
 from app.domains.chat.service.starting import provider_start_refusal, start_session_thread, start_with_user
 from app.domains.chat.service.system import post_system_message
@@ -92,6 +93,21 @@ async def test_start_with_self_is_refused(database: db.Db) -> None:
     assert own.value.code == "bad_request"
 
 
+async def test_coach_starts_with_stranger_unless_blocked(database: db.Db) -> None:
+    teacher = await world.coach("Alex Stranger")
+    stranger = await world.player("Sam Stranger")
+    thread_id = await start_with_user(database, teacher, stranger["userId"])
+    [convo] = await database.query("SELECT kind FROM conversations WHERE id = $1", [thread_id])
+    assert convo["kind"] == "direct"
+    await database.query(
+        "INSERT INTO user_blocks (blocker_user_id, blocked_user_id) VALUES ($1, $2)",
+        [stranger["userId"], teacher["userId"]],
+    )
+    with pytest.raises(AppError) as blocked:
+        await start_with_user(database, teacher, stranger["userId"])
+    assert (blocked.value.code, blocked.value.reason) == ("forbidden", "blocked_pair")
+
+
 async def test_post_system_message_without_bookings_writes_nothing(database: db.Db) -> None:
     assert await post_system_message(database, {"bookingIds": []}) is None
     assert await database.query("SELECT count(*) AS n FROM messages") == [{"n": 0}]
@@ -123,23 +139,64 @@ async def test_send_contact_with_unknown_player_and_coach(database: db.Db) -> No
     assert coach.value.code == "not_found"
 
 
+async def test_shared_adult_contact_links_for_everyone_in_chat(database: db.Db) -> None:
+    teacher = await world.coach("Alex Share")
+    dave = await world.player("Dave Share")
+    maya = await world.player("Maya Share")
+    lesson = await world.lesson(teacher, title="Shared", kind="group", audience="adults", capacity=8)
+    [session] = await database.query("SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at, id", [lesson["offering"]["id"]])
+    [dave_player] = await database.query("SELECT id FROM players WHERE user_id = $1 AND removed_at IS NULL", [dave["userId"]])
+    await world.booked(dave, session["id"], playerIds=[dave_player["id"]], method="cash")
+    [contact] = await database.query("SELECT id FROM players WHERE user_id = $1 AND removed_at IS NULL", [maya["userId"]])
+    thread_id = await direct_thread(database, teacher["providerId"], dave["userId"])
+    await send_message(database, teacher, thread_id, "", rich={"contact": {"playerId": contact["id"]}})
+    seen = await list_messages(database, dave, thread_id, PageRequest(20, "", None))
+    [shared] = [m for m in seen["messages"] if m["contact"] is not None]
+    assert shared["contact"]["viewHref"] == f"/players/{maya['userId']}"
+
+
+async def test_shared_child_contact_stays_closed_for_outsiders(database: db.Db) -> None:
+    teacher = await world.coach("Alex Kid")
+    dave = await world.player("Dave Kid")
+    ellen = await world.player("Ellen Kid")
+    lesson = await world.lesson(teacher, title="Shared Kid", kind="group", audience="adults", capacity=8)
+    [session] = await database.query("SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at, id", [lesson["offering"]["id"]])
+    [dave_player] = await database.query("SELECT id FROM players WHERE user_id = $1 AND removed_at IS NULL", [dave["userId"]])
+    await world.booked(dave, session["id"], playerIds=[dave_player["id"]], method="cash")
+    leo = await world.junior(ellen, "Leo Kid", 2015)
+    thread_id = await direct_thread(database, teacher["providerId"], dave["userId"])
+    guardian_thread = await direct_thread(database, teacher["providerId"], ellen["userId"])
+    await database.query(
+        "INSERT INTO messages (id, conversation_id, sender_user_id, kind, body, contact_player_id) VALUES ($1, $2, $3, 'contact', 'Leo Kid', $4)",
+        ["msg_contactkid00000000000000000001", thread_id, teacher["userId"], leo["id"]],
+    )
+    await database.query(
+        "INSERT INTO messages (id, conversation_id, sender_user_id, kind, body, contact_player_id) VALUES ($1, $2, $3, 'contact', 'Leo Kid', $4)",
+        ["msg_contactkid00000000000000000002", guardian_thread, teacher["userId"], leo["id"]],
+    )
+    seen = await list_messages(database, dave, thread_id, PageRequest(20, "", None))
+    [shared] = [m for m in seen["messages"] if m["contact"] is not None]
+    assert shared["contact"]["viewHref"] is None
+    guardian_seen = await list_messages(database, ellen, guardian_thread, PageRequest(20, "", None))
+    [guardian_shared] = [m for m in guardian_seen["messages"] if m["contact"] is not None]
+    assert guardian_shared["contact"]["viewHref"] == f"/people/{leo['id']}"
+
+
 async def test_send_blocked_and_unconnected_direct(database: db.Db) -> None:
     teacher = await world.coach()
     family = await world.player()
     provider_id = teacher["providerId"]
     assert provider_id is not None
     thread_id = await direct_thread(database, provider_id, family["userId"])
-    with pytest.raises(AppError) as unconnected:
-        await send_message(database, family, thread_id, "hi")
-    assert unconnected.value.code == "forbidden"
+    first = await send_message(database, family, thread_id, "hi")
+    assert first["body"] == "hi"
     await database.query(
         "INSERT INTO user_blocks (blocker_user_id, blocked_user_id) VALUES ($1, $2)",
         [family["userId"], teacher["userId"]],
     )
     with pytest.raises(AppError) as blocked:
         await send_message(database, family, thread_id, "hi")
-    assert blocked.value.code == "forbidden"
-    assert blocked.value.message != unconnected.value.message
+    assert (blocked.value.code, blocked.value.reason) == ("forbidden", "blocked_pair")
 
 
 async def test_start_refusals_for_unknown_ids(database: db.Db) -> None:
@@ -198,3 +255,24 @@ async def test_post_update_wrong_target_scope_and_recipients(database: db.Db) ->
             },
         )
     assert direct_id
+
+
+async def test_shared_contact_loses_link_after_block(database: db.Db) -> None:
+    teacher = await world.coach("Alex Gate")
+    dave = await world.player("Dave Gate")
+    maya = await world.player("Maya Gate")
+    lesson = await world.lesson(teacher, title="Gated", kind="group", audience="adults", capacity=8)
+    [session] = await database.query("SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at, id", [lesson["offering"]["id"]])
+    [dave_player] = await database.query("SELECT id FROM players WHERE user_id = $1 AND removed_at IS NULL", [dave["userId"]])
+    await world.booked(dave, session["id"], playerIds=[dave_player["id"]], method="cash")
+    [contact] = await database.query("SELECT id FROM players WHERE user_id = $1 AND removed_at IS NULL", [maya["userId"]])
+    thread_id = await direct_thread(database, teacher["providerId"], dave["userId"])
+    await send_message(database, teacher, thread_id, "", rich={"contact": {"playerId": contact["id"]}})
+    seen = await list_messages(database, dave, thread_id, PageRequest(20, "", None))
+    [shared] = [m for m in seen["messages"] if m["contact"] is not None]
+    assert shared["contact"]["viewHref"] == f"/players/{maya['userId']}"
+    await database.query("INSERT INTO user_blocks (blocker_user_id, blocked_user_id) VALUES ($1, $2)", [dave["userId"], maya["userId"]])
+    gated = await list_messages(database, dave, thread_id, PageRequest(20, "", None))
+    [closed] = [m for m in gated["messages"] if m["contact"] is not None]
+    assert closed["contact"]["viewHref"] is None
+    assert closed["contact"]["name"] == shared["contact"]["name"]

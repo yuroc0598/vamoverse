@@ -26,10 +26,12 @@ async function sessionFor(userId: string): Promise<Sess> {
   const [row] = await db.query<{ id: string }>(`SELECT id FROM auth_sessions WHERE access_hash = $1`, [sha256(s.token)])
   return { token: s.token, id: row.id }
 }
-const call = (actor: Actor, sess: Sess, name: string, input: unknown) =>
-  runCommand(name, input, { actor, ip: '127.0.0.1', requestId: 't', token: sess.token, authSessionKey: sess.id, client: 'app', authKind: 'app', authVia: 'bearer' } as never) as Promise<any>
-const settle = (p: Promise<unknown>) => p.then((v) => ({ ok: v as any }), (e) => ({ err: e as any }))
-const label = (r: { ok?: unknown; err?: any }) => ('ok' in r ? 'ok' : `${r.err.status}:${r.err.details?.reason ?? r.err.message}`)
+type CallFailure = { status?: number; details?: { reason?: string }; message?: string }
+type Settled = { ok: unknown } | { err: CallFailure }
+const call = (actor: Actor, sess: Sess, name: string, input: unknown): Promise<unknown> =>
+  runCommand(name, input, { actor, ip: '127.0.0.1', requestId: 't', token: sess.token, authSessionKey: sess.id, client: 'app', authKind: 'app', authVia: 'bearer' } as never)
+const settle = (p: Promise<unknown>): Promise<Settled> => p.then((v) => ({ ok: v }), (e: CallFailure) => ({ err: e }))
+const label = (r: Settled) => ('ok' in r ? 'ok' : `${r.err?.status}:${r.err?.details?.reason ?? r.err?.message}`)
 async function withPassword(name = 'Pat') {
   const user = await makeUser(name)
   await as(user)('account.setPassword', { password: PASS })

@@ -424,12 +424,20 @@ struct ChatPresentationBoundaryTests {
         #expect(fired.count == 1)
     }
 
+    private static let appFolder: String? = {
+        if let path = ProcessInfo.processInfo.environment["VK_APP_SOURCES"] { return path }
+        var directory = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { directory.deleteLastPathComponent() }
+        let candidate = directory.appendingPathComponent("Vamoverse", isDirectory: true)
+        return FileManager.default.fileExists(atPath: candidate.appendingPathComponent("InboxScreens.swift").path) ? candidate.path : nil
+    }()
+
     private func appSource(_ name: String) throws -> String? {
-        guard let root = ProcessInfo.processInfo.environment["VK_APP_SOURCES"] else { return nil }
+        guard let root = Self.appFolder else { return nil }
         return try String(contentsOfFile: root + "/" + name, encoding: .utf8)
     }
 
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["VK_APP_SOURCES"] != nil))
+    @Test(.enabled(if: ChatPresentationBoundaryTests.appFolder != nil))
     func theRealSessionStoreObservesTheGenerationAtItsThreeExistingIncrementsAndTheRealScreenReadsItInBody() throws {
         let store = try #require(try appSource("SessionStore.swift"))
         let screen = try #require(try appSource("InboxScreens.swift"))
@@ -487,15 +495,21 @@ struct ChatPresentationBoundaryTests {
         let afterDirect = try slice("private struct GroupTitleView: View {", to: nil)
         #expect(live(beforeConversation) == 0 && live(notificationsAndMenu) == 0 && live(afterDirect) == 0, "no other screen builds a group context")
         #expect(live(conversation) == 1 && conversation.contains("private func currentContext() -> GroupContext {\n        GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration)\n    }"), "the thread screen keeps its single original site")
-        #expect(live(groupSettings) == 2 && groupSettings.contains("_ = machine.tap(wanted, context: GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration))") && groupSettings.contains("func current() -> GroupContext { GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration) }"), "Group settings keeps its two original sites")
-        #expect(live(directSettings) == 3 && live(conversation) + live(groupSettings) + live(directSettings) == 6)
-        #expect(directSettings.contains("_ = machine.tap(wanted, context: GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration))") && directSettings.contains("func current() -> GroupContext { GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration) }"), "Direct settings keeps its two original mute sites")
+        #expect(live(groupSettings) == 0 && groupSettings.contains("let context: @MainActor () -> GroupContext") && !groupSettings.contains("session.signInGeneration") && !groupSettings.contains("session.confirmedGeneration"), "Group settings is handed the thread screen's context and builds none")
+        let groupMount = String(conversation[(try #require(conversation.range(of: "GroupSettingsScreen(threadId: threadId, thread: conversation.thread,"))).lowerBound...].prefix(while: { $0 != "\n" }))
+        #expect(groupMount.contains("context: { currentContext() }"), "the context it is handed is the live one")
+        #expect(live(directSettings) == 1 && live(conversation) + live(groupSettings) + live(directSettings) == 2)
+        let mute = String(directSettings[(try #require(directSettings.range(of: "private func setMute(_ wanted: Bool) {"))).upperBound...].prefix(700))
+        let asksFirst = try #require(mute.range(of: "if !contextValid {\n            Task { await session.reload() }\n            return\n        }"))
+        let sends = try #require(mute.range(of: "session.api.run(.muteThread"))
+        #expect(asksFirst.upperBound <= sends.lowerBound && directSettings.contains("private var contextValid: Bool { DirectActionGate.contextValid(userId: liveContext().userId) }"), "Direct settings mutes only in a confirmed context")
         #expect(directSettings.contains("private func liveContext() -> GroupContext {\n        GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration)\n    }") && screen.components(separatedBy: "func liveContext()").count - 1 == 1, "the one new helper is DirectSettingsScreen.liveContext() with the viewer, thread, sign-in generation and confirmed generation")
-        #expect(directSettings.components(separatedBy: "liveContext()").count - 1 == 7 && screen.components(separatedBy: "liveContext()").count - 1 == 8, "the Direct settings helper is defined and used only inside its screen; the one other call is the message composer's own injected closure")
+        let inside = directSettings.components(separatedBy: "liveContext()").count - 1
+        #expect(inside == 13 && screen.components(separatedBy: "liveContext()").count - 1 == inside + 1, "the Direct settings helper is defined and used only inside its screen; the one other call is the message composer's own injected closure")
         #expect(afterDirect.contains("let liveContext: @MainActor () -> GroupContext") && afterDirect.components(separatedBy: "liveContext()").count - 1 == 1 && afterDirect.contains("private var context: GroupContext { liveContext() }") && !afterDirect.contains("func liveContext()"))
-        #expect(directSettings.contains("await reconcile(liveContext())") && directSettings.contains("context: liveContext(), muteBusy: machine.activeID != nil)") && directSettings.contains("_ = actions.confirm(accepted, available: available, current: liveContext())") && directSettings.contains("actions.begin(id: id, available: available, current: liveContext(), cancelled: Task.isCancelled)") && directSettings.components(separatedBy: "started.accepts(liveContext(), cancelled: Task.isCancelled)").count - 1 == 2)
+        #expect(directSettings.contains("await reconcile(liveContext())") && directSettings.contains("context: liveContext(), muteBusy: muteFlip.busy)") && directSettings.contains("_ = actions.confirm(accepted, available: available, current: liveContext())") && directSettings.contains("actions.begin(id: id, available: available, current: liveContext(), cancelled: Task.isCancelled)") && directSettings.components(separatedBy: "started.accepts(liveContext(), cancelled: Task.isCancelled)").count - 1 == 2)
         #expect(!screen.contains("GroupContext(userId: session.account?.userId"))
-        let root = try #require(ProcessInfo.processInfo.environment["VK_APP_SOURCES"])
+        let root = try #require(Self.appFolder)
         let files = try FileManager.default.contentsOfDirectory(atPath: root).filter { $0.hasSuffix(".swift") }
         #expect(files.count > 20)
         var constructions = 0, live = 0
@@ -510,14 +524,14 @@ struct ChatPresentationBoundaryTests {
                 #expect(arguments.contains("confirmedGeneration: session.confirmedGeneration"), "\(file)")
             }
         }
-        #expect(constructions == 0 && live == 6 && liveByFile == ["InboxScreens.swift": 6])
+        #expect(constructions == 0 && live == 2 && liveByFile == ["InboxScreens.swift": 2])
         #expect(screen.contains("let visible = ChatRead.visible(loaded: loadedContext, current: currentContext())"))
         #expect(screen.contains("if let conversation, visible {"))
         #expect(screen.contains(".onChange(of: visible) { _, nowVisible in if !nowVisible { clearConversation() } }"))
         #expect(screen.contains("if let conversation, ChatRead.visible(loaded: loadedContext, current: currentContext()) {"))
     }
 
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["VK_APP_SOURCES"] != nil))
+    @Test(.enabled(if: ChatPresentationBoundaryTests.appFolder != nil))
     func theRealScreensReadHandlingFollowsTheOrderTheHarnessMirrors() throws {
         let screen = try #require(try appSource("InboxScreens.swift"))
         let start = try #require(screen.range(of: "private func refreshResult(initiatedBy initiating: GroupContext? = nil) async -> Bool {"))
@@ -557,7 +571,7 @@ struct ChatPresentationBoundaryTests {
         #expect(wrappers.contains("private func refresh(initiatedBy initiating: GroupContext? = nil) async {\n        _ = await refreshResult(initiatedBy: initiating)\n    }"), "the Void wrapper discards the result")
         #expect(wrappers.components(separatedBy: "await refreshResult(").count - 1 == 2 && screen.components(separatedBy: "refreshResult(").count - 1 == 3)
         #expect(screen.components(separatedBy: "refreshAccepted(").count - 1 == 2 && screen.components(separatedBy: "recover: { await refreshAccepted(initiatedBy: $0) }) { initiating in await refresh(initiatedBy: initiating) }").count - 1 == 1)
-        let directScreen = String(screen[(try #require(screen.range(of: "DirectSettingsScreen(threadId: threadId, thread: conversation.thread, messages: conversation.messages, mute: $muteState) {"))).lowerBound...].prefix(160))
+        let directScreen = String(screen[(try #require(screen.range(of: "DirectSettingsScreen(threadId: threadId, thread: conversation.thread, messages: conversation.messages, mute: $muteState) {"))).lowerBound...].prefix(while: { $0 != "\n" }))
         #expect(directScreen.contains("{ initiating in await refresh(initiatedBy: initiating) }") && !directScreen.contains("refreshAccepted") && !directScreen.contains("recover:"))
         let clear = try #require(screen.range(of: "private func clearConversation() {"))
         let clearBody = String(screen[clear.upperBound...].prefix(400))

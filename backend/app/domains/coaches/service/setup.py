@@ -14,6 +14,7 @@ async def setup_flow(db: Db, provider_id: str) -> SetupFlow:
     if row is None:
         raise fail.not_found("Coach")
     copy = COACH_SETUP_COPY
+    role = "coach" if row["coaching"] else "hitter"
     steps: list[SetupStep] = [
         {
             "key": "offer",
@@ -21,19 +22,40 @@ async def setup_flow(db: Db, provider_id: str) -> SetupFlow:
             "text": copy["offerText"] if row["coaching"] else copy["offerHittingText"],
             "done": row["offer"],
             "required": True,
-            "path": "/me/prices",
+            "path": f"/settings/business?welcome=1&for={role}&step=offer",
         },
-        {"key": "hours", "title": copy["hoursTitle"], "text": copy["hoursText"], "done": row["hours"], "required": True, "path": "/me/hours"},
-        {"key": "pay", "title": copy["payTitle"], "text": copy["payText"], "done": row["pay"], "required": True, "path": "/money#how"},
+        {
+            "key": "hours",
+            "title": copy["hoursTitle"],
+            "text": copy["hoursText"],
+            "done": row["hours"],
+            "required": True,
+            "path": f"/settings/business?welcome=1&for={role}&step=hours",
+        },
+        {
+            "key": "pay",
+            "title": copy["payTitle"],
+            "text": copy["payText"],
+            "done": row["pay"],
+            "required": True,
+            "path": f"/settings/business?welcome=1&for={role}&step=pay",
+        },
         {
             "key": "cancel",
             "title": copy["cancelTitle"],
             "text": fill(copy["cancelText"], hours=row["cancelHours"]),
             "done": True,
             "required": False,
-            "path": "/me/cancel-rules",
+            "path": f"/settings/business?welcome=1&for={role}&step=cancel",
         },
-        {"key": "page", "title": copy["pageTitle"], "text": copy["pageText"], "done": row["page"], "required": False, "path": "/me/public-page"},
+        {
+            "key": "page",
+            "title": copy["pageTitle"],
+            "text": copy["pageText"],
+            "done": row["page"],
+            "required": False,
+            "path": f"/settings/business?welcome=1&for={role}&step=page",
+        },
     ]
     url = f"{settings.app_url()}/p/{row['slug']}"
     flow: SetupFlow = {

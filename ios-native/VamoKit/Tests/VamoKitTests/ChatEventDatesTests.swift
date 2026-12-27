@@ -27,7 +27,7 @@ struct ChatEventDatesTests {
         var directory = URL(fileURLWithPath: #filePath)
         for _ in 0..<2 { directory.deleteLastPathComponent() }
         let file = directory.deletingLastPathComponent().appendingPathComponent("Sources/VamoKit/ChatEventDates.swift")
-        guard let source = try? String(contentsOf: file, encoding: .utf8) else { return }
+        let source = try #require(try? String(contentsOf: file, encoding: .utf8))
         for banned in ["TimeZone.current", "TimeZone.default", "Date()", "DateFormatter", "Calendar.current", "Locale.current", ".autoupdatingCurrent"] { #expect(!source.contains(banned), "\(banned)") }
         #expect(source.contains("calendar.timeZone = TimeZone(identifier: \"UTC\")!"), "the only calendar work is a UTC month-length check")
     }
@@ -110,13 +110,17 @@ struct ChatEventDatesWiringTests {
         return (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
     }
 
-    @Test(.enabled(if: ChatEventDatesWiringTests.appSources != nil)) func theTrailingCellShowsEventDatesInsteadOfTheTimeOnlyWhenTheyExistAndNothingElseMoved() {
+    @Test(.enabled(if: ChatEventDatesWiringTests.appSources != nil)) func theTrailingCellShowsTheTimeOnTopAndEventDatesBelowWhenTheyExistAndNothingElseMoved() {
         let inbox = Self.source("InboxScreens.swift")
-        #expect(inbox.contains("if showsEventDates, let dates = thread.eventDateText { ChatRowEventDates(text: dates, spoken: thread.eventDateSpoken) } else if let at = thread.lastMessageAt { ChatRowTime(at: at) }"))
-        #expect(inbox.contains("private func threadRow(_ thread: MessageThread, showsEventDates: Bool = true) -> some View {"))
-        #expect(inbox.components(separatedBy: "ChatRowEventDates(").count - 1 == 1 && inbox.components(separatedBy: "ChatRowTime(at: at)").count - 1 == 1)
+        #expect(inbox.contains("if showsEventDates, let dates = thread.eventDateText {"))
+        #expect(inbox.contains("if let at = thread.lastMessageAt { ChatRowTime(at: at) }"))
+        #expect(inbox.contains("ChatRowEventDates(text: dates, spoken: thread.eventDateSpoken)"))
+        #expect(inbox.contains("private func threadRow(_ thread: MessageThread, showsEventDates: Bool = true, pins: [String] = [], seriesChild: Bool = false) -> some View {"))
+        let row = inbox.components(separatedBy: "private func threadLink(_ thread: MessageThread, showsEventDates: Bool, seriesChild: Bool = false) -> some View {").dropFirst().first?.components(separatedBy: "private func pinHandle(thread: MessageThread, pins: [String]) -> some View {").first ?? ""
+        #expect(!row.isEmpty)
+        #expect(row.components(separatedBy: "ChatRowEventDates(").count - 1 == 1 && row.components(separatedBy: "ChatRowTime(at: at)").count - 1 == 2)
         #expect(inbox.contains("if thread.muted { Image(systemName: \"bell.slash.fill\")") && inbox.contains("Text(ChatList.preview(thread)).chatRowPreviewFont()"))
-        #expect(inbox.contains("Text(thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).epText(.primary).lineLimit(2)"))
+        #expect(inbox.contains("Text(seriesChild ? ChatList.childRowTitle(title: thread.title, startsAt: thread.sessionStartsAt, endsAt: thread.sessionEndsAt, timeZone: thread.sessionTimezone) : thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread)"))
         let look = Self.source("ChatLook.swift")
         let view = look.components(separatedBy: "struct ChatRowEventDates: View {").dropFirst().first?.components(separatedBy: "struct ChatRowMetrics").first ?? ""
         #expect(view.contains(".multilineTextAlignment(.trailing)") && view.contains(".fixedSize(horizontal: false, vertical: true)") && view.contains(".layoutPriority(1)"))
@@ -131,7 +135,8 @@ struct ChatEventDatesWiringTests {
         let inbox = Self.source("InboxScreens.swift")
         #expect(inbox.components(separatedBy: "eventDateText").count - 1 == 1, "only the Chat-list row reads it")
         #expect(inbox.contains("if !result.threads.isEmpty { Section { ForEach(result.threads) { threadRow($0, showsEventDates: false) } } }"), "search results keep the message time")
-        #expect(inbox.contains("Section { ForEach(sections.threads) { threadRow($0) } }"), "one ordinary list: ended chats stay in it until Delete or Leave")
+        #expect(inbox.contains("ForEach(ChatList.chatThreadRows(sections.threads)) { row in") && inbox.contains("case .thread(let thread): threadRow(thread, pins: pins)"), "one ordinary list: ended chats stay in it until Delete or Leave")
+        #expect(inbox.contains("case .series(let group):") && inbox.contains("seriesRow(group, expanded: true)"))
     }
 
     @Test(.enabled(if: ChatEventDatesWiringTests.appSources != nil)) func chatDetailsOpensTheSameCalendarScreenForTheNextOccurrence() {

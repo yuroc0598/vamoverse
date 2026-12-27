@@ -13,7 +13,7 @@ class Certification(TypedDict):
     id: str
     name: str
     level: str | None
-    yearEarned: int
+    yearEarned: int | None
     expiresOn: str | None
     proofUrl: str | None
     expired: bool
@@ -22,7 +22,7 @@ class Certification(TypedDict):
 class PublicCertification(TypedDict):
     name: str
     level: str | None
-    yearEarned: int
+    yearEarned: int | None
     expiresOn: str | None
     proofUrl: str | None
 
@@ -161,11 +161,15 @@ class MyPageUpcomingSession(TypedDict):
     levelMin: float | None
     levelMax: float | None
     levelTiers: list[Literal["red_ball", "orange_ball", "green_ball", "new", "beginner", "advanced_beginner", "intermediate", "advanced"]] | None
+    ageMin: int | None
+    ageMax: int | None
     status: Literal["cancelled", "completed", "scheduled"]
     oneTime: bool
     offeringStatus: Literal["active", "archived"]
     started: bool
     cancelReason: str | None
+    cancelReasonKey: str | None
+    cancelNote: str | None
     courtStatus: Literal["unknown", "booked", "walk_up", "needs_booking"]
     courtConfirmation: str | None
     courtId: str | None
@@ -179,6 +183,7 @@ class MyPageUpcomingSession(TypedDict):
     waitlistCount: int
     requestedCount: int
     invitedCount: int
+    offeredCount: NotRequired[int]
     eventId: str | None
     optionId: str | None
     eventTitle: str | None
@@ -200,8 +205,10 @@ class ProviderSettings(TypedDict):
     homeArea: str | None
     timezone: str
     ratePrivateCents: int | None
+    rateJuniorPrivateCents: int | None
     rateSemiPrivateCents: int | None
     rateGroupCents: int | None
+    groupCapacity: int | None
     rateHittingCents: int | None
     privateMinutes: int | None
     hittingMinutes: int | None
@@ -245,9 +252,12 @@ class PublicProvider(TypedDict):
     aboutMe: str | None
     timezone: str
     ratePrivateCents: int | None
+    rateJuniorPrivateCents: int | None
     rateSemiPrivateCents: int | None
     rateGroupCents: int | None
     rateHittingCents: int | None
+    privateMinutes: int | None
+    hittingMinutes: int | None
     cancelWindowHours: float
     lateCancelFeePct: int
     noShowFeePct: int
@@ -312,3 +322,8 @@ class CoachSetup(TypedDict):
     title: str
     items: list[SetupItem]
     share: ShareLink
+
+
+class OfferingVisibility(TypedDict):
+    offeringId: str
+    visible: bool

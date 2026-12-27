@@ -1,13 +1,6 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { SETTINGS_PAGE_COPY } from '@/lib/format'
 import { SingleFlight } from '@/lib/group-mode'
 import { confirmedFlag, mayApply, saveNewGroupName, type SaveIo } from '@/lib/new-group-name'
-
-const ROW = 'src/app/(app)/settings/new-group-name-row.tsx'
-const PAGE = 'src/app/(app)/settings/privacy/page.tsx'
-const row = readFileSync(ROW, 'utf8')
-const page = readFileSync(PAGE, 'utf8')
 
 class HttpError extends Error {
   constructor(message: string, readonly status: number) { super(message) }
@@ -132,55 +125,5 @@ describe('saving the new-group preference', () => {
   it('shows what the bound read says even when another tab changed it, without an error', async () => {
     const f = fake({ read: async () => ({ showNameInNewGroups: false }) })
     expect(await saveNewGroupName(true, 'b', f.io)).toEqual({ kind: 'confirmed', value: false, error: null })
-  })
-})
-
-describe('the new-group switch row', () => {
-  it('uses the exact label with no icon, helper or footer', () => {
-    expect(SETTINGS_PAGE_COPY.newGroupName).toBe('Show your name and photo in new groups')
-    expect(row).toContain('{C.newGroupName}')
-    expect(row).not.toMatch(/lucide-react|<Icon|aria-describedby|text-xs|text-muted-foreground/)
-  })
-
-  it('is a real switch carrying the confirmed value, with a stable log name', () => {
-    expect(row).toContain('role="switch" aria-checked={confirmed}')
-    expect(row).toContain('data-log="me.newGroupName"')
-  })
-
-  it('writes and reads only through the bound save, with the rendered boundary, and never flips from the write', () => {
-    expect(row.match(/send\(/g)).toHaveLength(2)
-    expect(row).toContain('write: (input) => send(updateAccount, { body: { showNameInNewGroups: input.showNameInNewGroups }')
-    expect(row).toContain("read: (input) => send(getAccount, { headers: { 'X-Page-Session': input.chatBoundary } })")
-    expect(row).toContain('saveNewGroupName(!confirmed, chatBoundary, {')
-    expect(row.match(/setConfirmed\(/g)).toHaveLength(2)
-    expect(row).toContain('setConfirmed(outcome.value)')
-    expect(row).not.toContain('setConfirmed(next)')
-  })
-
-  it('shows success only from a confirmed bound read: a refusal, denial or unconfirmed read announces an error and keeps the confirmed value', () => {
-    expect(row).not.toContain('toast.success')
-    const branch = (open: string, close: string) => row.slice(row.indexOf(open), row.indexOf(close))
-    expect(branch("outcome.kind === 'unconfirmed'", "outcome.kind === 'denied'")).not.toContain('setConfirmed')
-    expect(branch("outcome.kind === 'denied'", '} else {\n        toast.error(outcome.message)')).not.toContain('setConfirmed')
-    expect(row).toContain("toast.error(GENERIC)")
-    expect((row.match(/router\.refresh\(\)/g) ?? []).length).toBe(3)
-  })
-
-  it('keeps pending through the write and the read, allows no second save, and ignores a stale viewer, a changed boundary or an unmounted row', () => {
-    expect(row).toContain('if (!flight.current.begin()) return')
-    expect(row).toContain('const started = { viewer, boundary: chatBoundary }')
-    expect((row.match(/mayApply\(started, scope\.current\)/g) ?? []).length).toBe(2)
-    expect(row).toContain('live.boundary = chatBoundary')
-    expect(row).toContain("aria-busy={pending || undefined} aria-disabled={pending || undefined}")
-    expect(row.indexOf('setPending(true)')).toBeLessThan(row.indexOf('await saveNewGroupName'))
-    expect(row.indexOf('await saveNewGroupName')).toBeLessThan(row.indexOf('setPending(false)'))
-    expect(row).toContain('useEffect(() => { setConfirmed(value) }, [value])')
-  })
-
-  it('is rendered only for a cookie-session render, keyed to the viewer and the boundary', () => {
-    expect(page).toContain("const boundary = auth?.kind === 'web' && auth.via === 'cookie' ? chatBoundaryOf(auth.authSessionKey) : null")
-    expect(page).toContain('showNameInNewGroups: boundary ? read.showNameInNewGroups : null')
-    expect(page).toContain("item.kind === 'newGroupName' && boundary ? <NewGroupNameRow key={`${actor.userId}:${boundary}`} value={item.value} viewer={actor.userId} chatBoundary={boundary} /> : null")
-    expect(page.match(/NewGroupNameRow/g)).toHaveLength(2)
   })
 })

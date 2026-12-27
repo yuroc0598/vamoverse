@@ -243,8 +243,13 @@ struct GroupSystemEmitWireTests {
         let root = try #require(Self.appSources)
         let inbox = try String(contentsOf: root.appendingPathComponent("InboxScreens.swift"), encoding: .utf8)
         let line = Self.section(of: inbox, from: "    private func groupNeutralLine(", to: "    @ViewBuilder\n    private func groupBubbleBody(")
-        #expect(line.contains("Text(message.displayText)") && line.contains("ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())"))
-        for token in ["updateKind", "updateTitle", "updateAction", "senderName", "Avatar", "Button", "NavigationLink", "contextMenu"] { #expect(!line.contains(token), "\(token)") }
+        #expect(line.components(separatedBy: "Text(viewerLine(message, viewerId: viewerId))").count - 1 == 2 && line.components(separatedBy: "updateTimeNote(message)").count - 1 == 3)
+        #expect(inbox.contains("private func viewerLine(_ message: ChatMessage, viewerId: String?) -> String {\n    ViewerName.text(message.body, spans: message.personSpans, viewerId: viewerId)\n}"), "the row's own body, only the reader's name becomes You")
+        let time = Self.section(of: inbox, from: "private func updateTimeNote(_ message: ChatMessage) -> some View {", to: "\n}\n")
+        #expect(time.contains("ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())"))
+        #expect(line.components(separatedBy: "Button {").count - 1 == 2 && line.contains("Button { activateUpdate(message.id, expecting: link, rendered: rendered) } label: {") && line.contains("Button { activateUpdate(message.id, expecting: secondLink, rendered: rendered) } label: {"), "the only taps are the two links the server sent with the row")
+        #expect(line.contains("let link = ChatRowCopy.actionLink(message, coachSide: coachSide)") && line.contains("message.secondAction.flatMap({ ChatRowCopy.recapLink($0, coachSide: coachSide, focus: ChatRowCopy.focusRef(message)) })"))
+        for token in ["updateTitle", "senderName", "Avatar", "NavigationLink", "contextMenu"] { #expect(!line.contains(token), "\(token)") }
         let names = try FileManager.default.contentsOfDirectory(atPath: root.path).filter { $0.hasSuffix(".swift") }
         #expect(names.count > 20)
         for name in names {

@@ -9,15 +9,16 @@ interface FieldProps {
   label: string
   hint?: string
   className?: string
+  tap44?: boolean
   children: (id: string, describedBy?: string) => React.ReactNode
 }
 
-function Field({ label, hint, className, children }: FieldProps) {
+function Field({ label, hint, className, tap44 = false, children }: FieldProps) {
   const id = React.useId()
   const hintId = hint ? `${id}-hint` : undefined
   return (
     <div className={cn('min-w-0 space-y-1.5', className)}>
-      <label htmlFor={id} className="text-sm font-medium">{label}</label>
+      <label htmlFor={id} className={tap44 ? "relative text-sm font-medium after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-['']" : 'text-sm font-medium'}>{label}</label>
       {children(id, hintId)}
       {hint && <p id={hintId} className="text-xs text-muted-foreground">{hint}</p>}
     </div>
@@ -26,8 +27,8 @@ function Field({ label, hint, className, children }: FieldProps) {
 
 type InputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'id'> & { label: string; hint?: string }
 
-export function TextField({ label, hint, className, ...props }: InputProps) {
-  return <Field label={label} hint={hint} className={className}>{(id, d) => <Input id={id} aria-describedby={d} {...props} />}</Field>
+export function TextField({ label, hint, className, tap44 = false, ...props }: InputProps & { tap44?: boolean }) {
+  return <Field label={label} hint={hint} className={className} tap44={tap44}>{(id, d) => <Input id={id} aria-describedby={d} {...props} />}</Field>
 }
 
 export function TextAreaField({ label, hint, className, ...props }: Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'id'> & { label: string; hint?: string }) {
@@ -38,11 +39,11 @@ export function TextAreaField({ label, hint, className, ...props }: Omit<React.T
   )
 }
 
-export function SelectField({ label, hint, className, options, ...props }: Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'id'> & {
-  label: string; hint?: string; options: { value: string; label: string; disabled?: boolean }[]
+export function SelectField({ label, hint, className, options, tap44 = false, ...props }: Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'id'> & {
+  label: string; hint?: string; tap44?: boolean; options: { value: string; label: string; disabled?: boolean }[]
 }) {
   return (
-    <Field label={label} hint={hint} className={className}>
+    <Field label={label} hint={hint} className={className} tap44={tap44}>
       {(id, d) => (
         <select id={id} aria-describedby={d} className={cn(controlClass, 'h-11')} {...props}>
           {options.map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}
@@ -52,24 +53,51 @@ export function SelectField({ label, hint, className, options, ...props }: Omit<
   )
 }
 
-export function MoneyField({ label, hint, className, cents, onCents, ...props }: Omit<InputProps, 'value' | 'onChange' | 'type'> & {
-  cents: number | null; onCents: (cents: number | null) => void
+export const PRICE_MIN_COPY = 'Enter a price of $0 or more.'
+
+export function priceErrorOfCents(cents: number | null, isFree: boolean): string | null {
+  if (isFree) return null
+  return cents == null || cents < 0 ? PRICE_MIN_COPY : null
+}
+
+export function priceErrorOfDollars(raw: string, isFree: boolean): string | null {
+  if (raw.trim() === '') return isFree ? null : PRICE_MIN_COPY
+  const n = Number(raw)
+  return Number.isFinite(n) && n >= 0 ? null : PRICE_MIN_COPY
+}
+
+export function moneyCleanText(raw: string): string {
+  return raw.replace(/[$,\s]/g, '')
+}
+
+export function moneyTextToCents(value: string): number | null {
+  const n = Number(value)
+  return value === '' || !Number.isFinite(n) || n < 0 ? null : Math.round(n * 100)
+}
+
+export function MoneyField({ label, hint, className, cents, onCents, prefix = true, ...props }: Omit<InputProps, 'value' | 'onChange' | 'type' | 'prefix'> & {
+  cents: number | null; onCents: (cents: number | null) => void; prefix?: boolean
 }) {
   const [text, setText] = React.useState(cents == null ? '' : (cents / 100).toString())
   React.useEffect(() => {
-    setText((current) => (current !== '' && Math.round(Number(current) * 100) === cents ? current : cents == null ? '' : (cents / 100).toString()))
+    setText((current) => {
+      if (current === '') return cents == null ? '' : (cents / 100).toString()
+      const n = Number(current)
+      if (Number.isFinite(n) && n >= 0 && Math.round(n * 100) === cents) return current
+      if (cents == null && (!Number.isFinite(n) || n < 0)) return current
+      return cents == null ? '' : (cents / 100).toString()
+    })
   }, [cents])
   return (
     <Field label={label} hint={hint} className={className}>
       {(id, d) => (
         <div className="relative">
-          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
-          <Input id={id} aria-describedby={d} inputMode="decimal" className="pl-8" value={text} {...props}
+          {prefix && <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>}
+          <Input id={id} aria-describedby={d} inputMode="decimal" className={prefix ? 'pl-8' : undefined} value={text} {...props}
             onChange={(e) => {
-              const value = e.target.value.replace(/[^\d.]/g, '')
+              const value = moneyCleanText(e.target.value)
               setText(value)
-              const n = Number(value)
-              onCents(value === '' || !Number.isFinite(n) ? null : Math.round(n * 100))
+              onCents(moneyTextToCents(value))
             }} />
         </div>
       )}
@@ -77,8 +105,19 @@ export function MoneyField({ label, hint, className, cents, onCents, ...props }:
   )
 }
 
-export function CheckboxField({ label, hint, className, ...props }: Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type' | 'id'> & { label: React.ReactNode; hint?: string }) {
+export function CheckboxField({ label, hint, className, tap44 = false, ...props }: Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type' | 'id'> & { label: React.ReactNode; hint?: string; tap44?: boolean }) {
   const id = React.useId()
+  if (tap44) {
+    return (
+      <label htmlFor={id} className={cn("relative flex items-start gap-3 text-sm after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-['']", className)}>
+        <input id={id} type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-clay-500" {...props} />
+        <span>
+          {label}
+          {hint && <span className="block text-xs text-muted-foreground">{hint}</span>}
+        </span>
+      </label>
+    )
+  }
   return (
     <div className={cn('flex items-start gap-3', className)}>
       <input id={id} type="checkbox" className="mt-1 h-4 w-4 accent-clay-500" {...props} />

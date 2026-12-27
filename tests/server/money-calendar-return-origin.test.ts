@@ -29,7 +29,9 @@ const { default: CalendarPage } = await import('@/app/(app)/calendar/page')
 const { default: MoneyPage } = await import('@/app/(app)/money/page')
 const { default: EventPage } = await import('@/app/(app)/events/[id]/page')
 const { default: SessionPage } = await import('@/app/(app)/sessions/[id]/page')
+const { SessionManageBody } = await import('@/app/(app)/sessions/[id]/session-body')
 const { default: BookingPage } = await import('@/app/(public)/b/[id]/page')
+const { BookingDetails } = await import('@/app/(public)/b/[id]/booking-details')
 const { default: RegistrationPage } = await import('@/app/(app)/r/[id]/page')
 const { MoneyLedgerRowView } = await import('@/app/(app)/money/money-ledger-row')
 const { MoneyLedgerScreen } = await import('@/app/(app)/money/money-ledger-screen')
@@ -55,14 +57,26 @@ const sign = async (userId: string) => {
 }
 async function detail(page: (props: never) => Promise<unknown>, userId: string, id: string, search: Record<string, string>) {
   await sign(userId)
-  return (await page({ params: Promise.resolve({ id }), searchParams: Promise.resolve(search) } as never)) as ReactElement
+  const tree = (await page({ params: Promise.resolve({ id }), searchParams: Promise.resolve(search) } as never)) as ReactElement
+  const [details] = findDeep(tree, BookingDetails)
+  if (!details) return tree
+  return (await BookingDetails(details.props as never)) as ReactElement
 }
 async function calendar(userId: string, params: Record<string, string>) {
   await sign(userId)
   const shell = (await CalendarPage({ searchParams: Promise.resolve(params) })) as ReactElement<Record<string, unknown>>
   return (typeof shell.type === 'function' ? await (shell.type as (p: unknown) => Promise<unknown>)(shell.props) : shell) as ReactElement
 }
-const backOf = (tree: unknown) => (findDeep(tree, BackLink)[0].props as unknown as { href: string; label: string })
+const backOf = (tree: unknown) => {
+  const direct = findDeep(tree, BackLink)[0]
+  const el = direct ?? (() => {
+    const body = findDeep(tree, SessionManageBody)[0]
+    const rendered = (body.type as (props: unknown) => unknown)(body.props)
+    return findDeep(rendered, BackLink)[0]
+  })()
+  const { href, label } = el.props as unknown as { href: string; label: string }
+  return { href, label }
+}
 const scopePaths = (tree: unknown) => (findDeep(tree, CalendarContent)[0].props as unknown as { scope: { items: { path: string }[] } }).scope.items.map((i) => i.path)
 
 async function world() {
@@ -100,9 +114,9 @@ describe('Money rows carry the Money view into each detail they open', () => {
     const mayaPaths = mayaRows.flatMap((r) => (r.destination ? [r.destination.path] : []))
     expect(mayaPaths).toContain(`/b/${w.bookingId}`)
     expect(mayaPaths).toContain(`/r/${w.registrationId}`)
-    const view = (row: (typeof coachRows)[number], origin?: string) => renderToStaticMarkup(createElement(MoneyLedgerRowView, { row: { ...row, at: new Date(row.at).toISOString(), actions: [] }, isPending: true, reload: vi.fn(), ...(origin ? { origin } : {}) }))
+    const view = (row: (typeof coachRows)[number], origin?: string) => renderToStaticMarkup(createElement(MoneyLedgerRowView, { row: { ...row, personFull: row.person, at: new Date(row.at).toISOString(), lessonsLeft: null, useBy: null, chargeAt: null, forText: null, actions: [] }, isPending: true, reload: vi.fn(), ...(origin ? { origin } : {}) }))
     for (const row of [...coachRows, ...mayaRows].filter((r) => r.destination)) {
-      const path = row.destination!.path
+      const path = row.kind === 'booking' || row.kind === 'registration' ? `/money/payment/${row.kind}/${row.ref}` : row.destination!.path
       expect(view(row, '/money?view=pending')).toContain(`href="${path}?from=%2Fmoney%3Fview%3Dpending"`)
       expect(view(row, '/money?view=completed')).toContain(`href="${path}?from=%2Fmoney%3Fview%3Dcompleted"`)
       expect(view(row)).toContain(`href="${path}"`)
@@ -132,8 +146,9 @@ describe('the camp page Back goes to the caller, not Lessons', () => {
     expect(await back({ from: '/money' })).toEqual({ href: '/money', label: 'Money' })
     expect(await back({ from: `/calendar?view=list&evil=1` })).toEqual({ href: '/calendar?view=list', label: 'Calendar' })
     expect(await back({ from: '/lessons?type=camps&year=2025' })).toEqual({ href: '/lessons?type=camps&year=2025', label: 'Lessons' })
+    expect(await back({ from: '/messages/thr_1#msg-msg_1' })).toEqual({ href: '/messages/thr_1#msg-msg_1', label: 'Chat' })
     expect(await back({})).toEqual({ href: '/lessons', label: 'Lessons' })
-    for (const bad of ['//evil.example/money', 'https://evil.example', 'javascript:alert(1)', '/moneyx', '/messages/thr_1', '']) {
+    for (const bad of ['//evil.example/money', 'https://evil.example', 'javascript:alert(1)', '/moneyx', '/nowhere/thr_1', '/messagesx', '']) {
       expect(await back({ from: bad }), bad).toEqual({ href: '/lessons', label: 'Lessons' })
     }
   })
@@ -168,7 +183,7 @@ describe('the payer’s booking and registration pages keep the Money view, and 
 })
 
 describe('Calendar List carries its view into session and camp details, and nothing else changes', () => {
-  it('adds the List origin to the coach’s lesson and camp links, but not in the Month view', async () => {
+  it('adds the List origin to the coach’s lesson and camp links, and the Month origin in the Month view', async () => {
     const w = await world()
     const list = scopePaths(await calendar(w.coach.userId, { view: 'list' }))
     const lesson = list.find((p) => p.startsWith(`/sessions/${w.sessionId}`))
@@ -180,7 +195,7 @@ describe('Calendar List carries its view into session and camp details, and noth
     expect(lesson!.split('?')[0]).toBe(`/sessions/${w.sessionId}`)
     const month = scopePaths(await calendar(w.coach.userId, { view: 'month', date: w.startDate }))
     expect(month.some((p) => p.startsWith('/sessions/') || p.startsWith('/events/'))).toBe(true)
-    expect(month.filter((p) => p.startsWith('/sessions/') || p.startsWith('/events/')).every((p) => !p.includes('from='))).toBe(true)
+    expect(month.filter((p) => p.startsWith('/sessions/') || p.startsWith('/events/')).every((p) => p.includes('from=%2Fcalendar%3Fview%3Dmonth'))).toBe(true)
   })
 
   it('goes Back from that lesson and camp to the same Calendar List', async () => {

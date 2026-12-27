@@ -25,9 +25,10 @@ struct AdultGroupMountWiringTests {
     @Test(.enabled(if: AdultGroupMountWiringTests.appSources != nil)) func theThreadMountsTheAdultViewsAtExactlyThreeHooks() {
         let inbox = Self.source("InboxScreens.swift")
         #expect(inbox.contains("if let conversation, GroupChat.isAdultGroup(conversation.thread), ChatRead.visible(loaded: loadedContext, current: currentContext()) {\n                AdultGroupMemberListScreen(threadId: threadId, thread: conversation.thread, context: { currentContext() })\n            } else if let conversation, GroupChat.isGroup(conversation.thread), ChatRead.visible(loaded: loadedContext, current: currentContext()) {"), "Details routes an adult group to its own member list and every other group to the legacy screen")
-        #expect(inbox.contains("if thread.coach == false { memberRows }\n            if GroupChat.isAdultGroup(thread) { AdultGroupSettingsMount(threadId: threadId, thread: thread, context: context, store: adultStore, openAddPeople: { push = .addPeople }) }"), "Settings gains the admin section for adult groups only")
+        #expect(inbox.contains("if thread.coach == false { memberTail }"), "Settings keeps the member rows for non-hosts")
+        #expect(inbox.contains("if GroupChat.isAdultGroup(thread) { AdultGroupSettingsMount(threadId: threadId, thread: thread, context: context, store: adultStore, openAddPeople: { push = .addPeople }) }"), "Settings gains the admin section for adult groups only")
         #expect(inbox.contains("Text(GroupChat.isAdultGroup(thread) ? AdultGroupCopy.leaveGroup : GroupChatCopy.leave)"), "the Leave row reads Leave group for an adult group")
-        #expect(inbox.contains("Text(GroupChat.isAdultGroup(thread) ? AdultGroupAdminCopy.leaveMessage(isAdmin: thread.admin == true) : GroupChatCopy.leaveConfirmMessage)"), "the admin confirmation names the succession")
+        #expect(inbox.contains("case .leave: return GroupChat.isAdultGroup(thread) ? AdultGroupAdminCopy.leaveMessage(isAdmin: thread.admin == true) : GroupChatCopy.leaveConfirmMessage"), "the admin confirmation names the succession")
         #expect(Self.count(of: "AdultGroupMemberListScreen(", in: inbox) == 1 && Self.count(of: "AdultGroupSettingsMount(", in: inbox) == 1, "one construction each")
         #expect(Self.count(of: "GroupDetailsScreen(", in: inbox) == 1, "the legacy Details push is unchanged and single")
     }

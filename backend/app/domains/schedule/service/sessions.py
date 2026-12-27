@@ -7,13 +7,14 @@ from app.core import clock
 from app.core.db import Db, maybe_one
 from app.core.errors import AppError, fail
 from app.core.text import fill
-from app.domains.bookings.repo.status import OPEN_STATUSES
+from app.domains.bookings.service import session_cancel as session_cancel_svc
 from app.domains.bookings.service.confirm_texts import cancel_confirm_text, rain_out_confirm_text
 from app.domains.payments.service import session_totals
 from app.domains.progress.service.progress import focus_view, session_focus
 from app.domains.schedule.repo import session_edit as edit_repo
 from app.domains.schedule.repo import sessions as repo
-from app.domains.schedule.service.series_status import invite_text, session_invitees, session_who
+from app.domains.schedule.service import series_status
+from app.domains.schedule.service.series_status import invite_text, session_invitees, session_who, with_started
 from app.domains.schedule.types import ManagedSession
 from app.shared import format as fmt
 from app.shared import time as ttime
@@ -21,8 +22,8 @@ from app.shared.names import first_name
 from app.shared.wording import ERROR_REASONS, ROSTER_STATUS_LABELS, SERIES_GAP_COPY, SESSION_STATUS_COPY
 
 if TYPE_CHECKING:
+    from app.core.bodies import PastMonth
     from app.domains.schedule.types import (
-        ChangeCounts,
         EditableFocus,
         MineChild,
         MySessionState,
@@ -37,7 +38,8 @@ STATE_RANK: dict[str, int] = {"booked": 0, "invited": 1, "waitlisted": 2, "reque
 
 
 async def get_session(db: Db, session_id: str) -> SessionView | None:
-    return await maybe_one(db, f"{repo.SESSION_SELECT} WHERE s.id = $1", [session_id])
+    found = await maybe_one(db, f"{repo.SESSION_SELECT} WHERE s.id = $1", [session_id])
+    return with_started(found) if found else None
 
 
 async def require_session(db: Db, session_id: str) -> SessionView:
@@ -55,7 +57,7 @@ async def require_own_session(db: Db, provider_id: str, session_id: str) -> Sess
 
 
 async def list_provider_sessions(db: Db, provider_id: str, from_: datetime, to: datetime) -> list[SessionView]:
-    return await db.query(f"{repo.SESSION_SELECT} {repo.PROVIDER_RANGE_SQL}", [provider_id, from_, to])
+    return [with_started(row) for row in await db.query(f"{repo.SESSION_SELECT} {repo.PROVIDER_RANGE_SQL}", [provider_id, from_, to])]
 
 
 async def list_coach_sessions(db: Db, provider_id: str, from_: str | None, to: str | None, days: int = 14, offset_days: int = 0) -> list[SessionView]:
@@ -130,17 +132,21 @@ async def mine_child_names(db: Db, user_id: str, session_ids: list[str]) -> dict
     for session_id, own in by_session.items():
         only = own[0] if len(own) == 1 else None
         child = first_name(only["name"]) if only and only["name"] else None
-        if only and only["status"] == "confirmed" and only["guardian"] is True and only["removed"] is False and child:
+        if only and only["status"] in ("confirmed", "held") and only["guardian"] is True and only["removed"] is False and child:
             names[session_id] = {"firstName": child}
     return names
 
 
-async def offered_sessions(db: Db, provider_id: str, scope: Literal["upcoming", "past"]) -> list[OfferedSession]:
+async def offered_sessions(
+    db: Db, provider_id: str, scope: Literal["upcoming", "past"], from_: str | None = None, to: str | None = None
+) -> list[OfferedSession]:
+    if scope == "past" and from_ and to and from_ > to:
+        raise AppError("invalid_input", "The first day is after the last day.")
     now = clock.business_now()
     if scope == "upcoming":
-        rows = await db.query(repo.OFFERED_SESSIONS_SQL % ("s.ends_at > $2::timestamptz AND s.status <> 'cancelled'", "ASC", "ASC"), [provider_id, now])
+        rows = await db.query(repo.OFFERED_SESSIONS_SQL % ("s.ends_at > $2::timestamptz", "ASC", "ASC"), [provider_id, now])
     else:
-        rows = await db.query(repo.OFFERED_SESSIONS_SQL % ("s.ends_at <= $2::timestamptz", "DESC", "DESC"), [provider_id, now])
+        rows = await db.query(repo.OFFERED_SESSIONS_SQL % (repo.OFFERED_PAST_SESSIONS, "DESC", "DESC"), [provider_id, now, from_, to])
     totals, owed = await session_totals.session_totals_and_owed(db, provider_id, [r["id"] for r in rows])
     solo = [r for r in rows if r["kind"] in ("private", "hitting")]
     parts = await db.query(repo.SOLO_PARTS_SQL, [[r["id"] for r in solo]]) if solo else []
@@ -158,13 +164,8 @@ async def offered_sessions(db: Db, provider_id: str, scope: Literal["upcoming", 
         )
     else:
         events = await db.query(
-            repo.OFFERED_EVENTS_SQL
-            % (
-                "COALESCE(max(d.ends_at) FILTER (WHERE d.status <> 'cancelled'), max(d.ends_at)) <= $2::timestamptz",
-                "COALESCE(max(d.ends_at) FILTER (WHERE d.status <> 'cancelled'), max(d.ends_at)) DESC",
-                "DESC",
-            ),
-            [provider_id, now],
+            repo.OFFERED_EVENTS_SQL % (repo.OFFERED_PAST_EVENTS, f"{repo.OFFERED_EVENT_END} DESC", "DESC"),
+            [provider_id, now, from_, to],
         )
     event_sums, event_due = await session_totals.event_totals_and_owed(db, provider_id, [e["id"] for e in events])
     out: list[OfferedSession] = []
@@ -182,6 +183,7 @@ async def offered_sessions(db: Db, provider_id: str, scope: Literal["upcoming", 
                 "timezone": r["timezone"],
                 "status": r["status"],
                 "totalCents": totals.get(r["id"], 0),
+                "receivedCents": max(0, totals.get(r["id"], 0) - owed.get(r["id"], 0)),
                 "counterpart": one["name"] if one else None,
                 "bookingAmountCents": amounts.get(one["bookingId"], 0) if one else None,
                 "unsettled": (solo_owed.get(one["bookingId"], 0) > 0) if one else (owed.get(r["id"], 0) > 0),
@@ -200,6 +202,7 @@ async def offered_sessions(db: Db, provider_id: str, scope: Literal["upcoming", 
                 "timezone": e["timezone"],
                 "status": e["status"],
                 "totalCents": event_sums.get(e["id"], 0),
+                "receivedCents": max(0, event_sums.get(e["id"], 0) - event_due.get(e["id"], 0)),
                 "counterpart": None,
                 "bookingAmountCents": None,
                 "unsettled": (event_due.get(e["id"], 0) > 0),
@@ -210,16 +213,16 @@ async def offered_sessions(db: Db, provider_id: str, scope: Literal["upcoming", 
     return out
 
 
-async def _change_counts(db: Db, session_id: str) -> ChangeCounts:
-    changes = await db.query(edit_repo.CHANGE_COUNTS_SQL, [session_id, list(OPEN_STATUSES)])
-    first = changes[0] if changes else None
-    rev = first["rev"] if first else None
-    return {
-        "rev": clock.iso(rev) if rev else None,
-        "pending": first["pending"] if first else 0,
-        "accepted": first["accepted"] if first else 0,
-        "declined": first["declined"] if first else 0,
-    }
+async def offered_past_months(db: Db, provider_id: str) -> list[PastMonth]:
+    now = clock.business_now()
+    counts: dict[tuple[int, int], int] = {}
+    for row in await db.query(repo.OFFERED_SESSION_MONTHS_SQL, [provider_id, now]):
+        key = (row["year"], row["month"])
+        counts[key] = counts.get(key, 0) + row["count"]
+    for row in await db.query(repo.OFFERED_EVENT_MONTHS_SQL, [provider_id, now]):
+        key = (row["year"], row["month"])
+        counts[key] = counts.get(key, 0) + row["count"]
+    return [{"year": year, "month": month, "count": counts[(year, month)]} for year, month in sorted(counts, reverse=True)]
 
 
 def _action_flags(session: SessionView, scheduled: bool, started: bool, ended: bool, later_today: bool, stopped: bool) -> SessionActions:
@@ -270,25 +273,28 @@ async def managed_session(db: Db, provider_id: str, session_id: str) -> ManagedS
         row = await maybe_one(db, edit_repo.STOPPED_NAMES_SQL, [session_id])
         names = row["names"] if row else None
     invitees = (await session_invitees(db, [session_id])).get(session_id, [])
-    counts = await _change_counts(db, session_id)
+    counts = await series_status.change_counts(db, session_id)
     if session["status"] == "cancelled":
-        seats_text = SESSION_STATUS_COPY["cancelled"]
+        label = SESSION_STATUS_COPY["cancelled"]
     elif stopped:
-        seats_text = fill(SERIES_GAP_COPY["stoppedBooked"], names=names) if names else SERIES_GAP_COPY["stoppedSeats"]
+        label = fill(SERIES_GAP_COPY["stoppedBooked"], names=names) if names else SERIES_GAP_COPY["stoppedSeats"]
     else:
-        seats_text = fmt.coach_seats_label(session["seatsTaken"], session["capacity"], session["waitlistCount"], session["invitedCount"])
+        label = fmt.coach_seats_label(session["seatsTaken"], session["capacity"], session["waitlistCount"], session["invitedCount"], session["offeredCount"])
     focus = (
         cast("EditableFocus | None", {**focus_view((await session_focus(db, [session_id])).get(session_id, [])), "canEdit": True})
         if session["kind"] != "hitting"
         else None
     )
+    from app.domains.bookings.service.move_views import move_request_for
+
     answer = ManagedSession(
         **session,
         ended=ended,
+        moveRequest=await move_request_for(db, session_id, {"kind": "coach", "userId": session["providerUserId"]}),
         invitees=invitees,
         isInvite=len(invitees) > 0,
         changeCounts=counts,
-        seatsText=seats_text,
+        seatsText=label,
         queueText=fmt.queue_text(session["waitlistCount"], session["requestedCount"]),
         rainOutConfirm=await rain_out_confirm_text(db, day_ids, day_text, session["started"]) if rain_out else None,
         whoText=(await session_who(db, [session_id])).get(session_id),
@@ -296,8 +302,10 @@ async def managed_session(db: Db, provider_id: str, session_id: str) -> ManagedS
         cancelConfirm=await cancel_confirm_text(db, session) if scheduled and not ended else None,
         focus=focus,
         actions=_action_flags(session, scheduled, started, ended, later_today, stopped),
+        clash=await series_status.session_clash(db, provider_id, session["providerUserId"], session_id, session["startsAt"], session["endsAt"], tz, scheduled),
     )
     answer["started"] = started
+    answer["cancelSummary"] = await session_cancel_svc.cancel_summary(db, session)
     return answer
 
 
@@ -310,6 +318,8 @@ async def managed_event_day(db: Db, provider_id: str, day_id: str) -> ManagedSes
     started = clock.ms(row["startsAt"]) <= clock.ms(at)
     ended = clock.ms(row["endsAt"]) <= clock.ms(at)
     scheduled = row["dayStatus"] == "scheduled"
+    from app.domains.bookings.service.move_views import open_day_request
+
     return {
         "id": row["dayId"],
         "offeringId": row["eventId"],
@@ -336,12 +346,16 @@ async def managed_event_day(db: Db, provider_id: str, day_id: str) -> ManagedSes
         "levelMin": None,
         "levelMax": None,
         "levelTiers": None,
+        "ageMin": None,
+        "ageMax": None,
         "status": "scheduled" if scheduled else "cancelled",
         "oneTime": True,
         "offeringStatus": "active",
         "started": started,
         "ended": ended,
         "cancelReason": row["cancelReason"],
+        "cancelReasonKey": None,
+        "cancelNote": None,
         "courtStatus": "unknown",
         "courtConfirmation": None,
         "courtId": None,
@@ -356,6 +370,7 @@ async def managed_event_day(db: Db, provider_id: str, day_id: str) -> ManagedSes
         "requestedCount": 0,
         "invitedCount": 0,
         "changeCounts": {"rev": None, "pending": 0, "accepted": 0, "declined": 0},
+        "moveRequest": await open_day_request(db, row["dayId"], {"kind": "coach", "userId": row["providerUserId"]}),
         "eventId": row["eventId"],
         "optionId": None,
         "eventTitle": row["title"],
@@ -372,4 +387,5 @@ async def managed_event_day(db: Db, provider_id: str, day_id: str) -> ManagedSes
         "rainOutConfirm": None,
         "focus": None,
         "actions": {"change": False, "cancel": False, "rainOut": False, "addStudent": False, "addEveryWeek": False, "editSeries": False},
+        "clash": await series_status.event_day_clash(db, provider_id, row),
     }

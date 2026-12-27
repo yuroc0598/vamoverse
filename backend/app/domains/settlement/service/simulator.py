@@ -25,11 +25,18 @@ async def describe_payment(db: Db, payment_id: str) -> DescribedPayment | None:
     payment = await get_payment(db, payment_id)
     if payment is None:
         return None
+    cancel_url: str | None = None
+    if payment["bookingId"]:
+        booking = await require_booking(db, payment["bookingId"])
+        if payment["purpose"] in ("late_cancel_fee", "no_show_fee"):
+            cancel_url = return_url(booking_path(booking["id"]), "cancelled")
+        else:
+            cancel_url = return_url(f"/s/{booking['sessionId']}", "cancelled")
     if payment["purpose"] != "card_setup":
-        return {"payment": payment, "group": await maybe_one(db, repo.CHECKOUT_GROUP, [payment["id"]]), "setupText": None}
+        return {"payment": payment, "group": await maybe_one(db, repo.CHECKOUT_GROUP, [payment["id"]]), "setupText": None, "cancelUrl": cancel_url}
     booking = await require_booking(db, payment["bookingId"]) if payment["bookingId"] else None
     text = await card_setup_text(db, booking, await require_session(db, booking["sessionId"])) if booking else None
-    return {"payment": payment, "group": None, "setupText": text}
+    return {"payment": payment, "group": None, "setupText": text, "cancelUrl": cancel_url}
 
 
 async def simulate(db: Db, action: SimulatedAction, target_id: str) -> str:
@@ -48,7 +55,7 @@ async def simulate(db: Db, action: SimulatedAction, target_id: str) -> str:
                 "type": "checkout.completed",
                 "paymentId": target_id,
                 "paymentIntentId": f"pi_dev_{target_id}" if payment["amountCents"] > 0 else None,
-                "card": {"id": f"pm_dev_{payment['payerUserId'][-8:]}4242", "brand": "visa", "last4": "4242"},
+                "card": {"id": f"pm_dev_{payment['payerUserId'][-8:]}"},
             }
         )
         if payment["purpose"] == "card_setup" and payment["bookingId"]:
@@ -77,4 +84,6 @@ async def simulate(db: Db, action: SimulatedAction, target_id: str) -> str:
         if action == "subscribe":
             return return_url("/settings/payouts?subscribed=1", "paid")
         return return_url("/settings/payouts?canceled=1", "done")
+    if action == "manage_card":
+        return return_url("/settings?card=done", "done")
     raise fail.bad_request("Invalid simulation")

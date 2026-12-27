@@ -5,7 +5,8 @@ import { createSession } from '@/server/auth/sessions'
 import { webCookieName } from '@/server/auth/web-session'
 import { db } from '@/server/db'
 import { resetDb } from '../helpers/db'
-import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { inviteCode, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
 vi.mock('next/headers', () => ({
@@ -40,17 +41,16 @@ async function html(actor: Actor | null, id: string, from?: From) {
 
 const findBacks = (m: string) => m.match(/<a [^>]*href="\/find"[^>]*>/g) ?? []
 
-it('shows one visible Find return above the lesson for a visitor who came from Find, and nothing else changes', async () => {
+it('shows one Find return in the header, same with or without the marker', async () => {
   const { sessionId } = await fixture()
   const plain = await html(null, sessionId)
   const fromFind = await html(null, sessionId, '/find')
-  expect(findBacks(plain)).toHaveLength(0)
-  const backs = fromFind.match(/<a [^>]*href="\/find"[^>]*>.*?<\/a>/g) ?? []
+  expect(findBacks(plain)).toHaveLength(1)
+  expect(fromFind).toBe(plain)
+  const backs = plain.match(/<a [^>]*href="\/find"[^>]*>.*?<\/a>/g) ?? []
   expect(backs).toHaveLength(1)
-  const back = backs[0] ?? ''
-  expect(back).toMatch(/<\/svg> Find<\/a>$/)
-  expect(fromFind.indexOf('href="/find"')).toBeLessThan(fromFind.indexOf('href="/p/'))
-  expect(fromFind.replace(back, '')).toBe(plain)
+  expect(backs[0]).toContain('aria-label="Find"')
+  expect(plain.indexOf('href="/find"')).toBeLessThan(plain.indexOf('href="/p/'))
 })
 
 it('keeps the provider link and the booking controls exactly as they were, signed in or not', async () => {
@@ -62,17 +62,22 @@ it('keeps the provider link and the booking controls exactly as they were, signe
     expect(fromFind).toContain('href="/p/')
     expect(fromFind).toContain(`from=%2Fs%2F${sessionId}`)
     expect(fromFind.match(/<form|<button|type="radio"|type="checkbox"/g)).toEqual(plain.match(/<form|<button|type="radio"|type="checkbox"/g))
-    expect((plain.match(/<button/g) ?? []).length).toBeGreaterThan(0)
+    expect(plain).toContain(actor ? 'See booking options' : '/login?next=')
   }
 })
 
-it('rejects every other origin, including repeated values, with no change to the page', async () => {
+it('falls back to Find for unsafe origins and sends safe ones back', async () => {
   const { sessionId } = await fixture()
   const plain = await html(null, sessionId)
-  for (const from of ['/calendar', '/money', '/lessons', '/sessions/ses_1', '/find?x=1', '/find/', '/findx', '/Find', '//evil.example', 'https://evil.example/find', 'find', '', ['/find', '/find'], ['/find', '/money'], ['/money', '/find'], ['/money']] as From[]) {
+  for (const from of ['/find/', '//evil.example', 'https://evil.example/find', 'find', '', ['/find', '/find'], ['/find', '/money'], ['/money', '/find'], ['/money']] as From[]) {
     const m = await html(null, sessionId, from)
-    expect(findBacks(m), JSON.stringify(from)).toHaveLength(0)
+    expect(findBacks(m), JSON.stringify(from)).toHaveLength(1)
     expect(m, JSON.stringify(from)).toBe(plain)
+  }
+  for (const [from, href] of [['/calendar', '/calendar'], ['/money', '/money'], ['/lessons', '/lessons'], ['/sessions/ses_1', '/sessions/ses_1'], ['/find?x=1', '/find?x=1'], ['/findx', '/findx'], ['/Find', '/Find']] as [string, string][]) {
+    const m = await html(null, sessionId, from)
+    expect(m, from).toContain(`href="${href}"`)
+    expect(findBacks(m), from).toHaveLength(0)
   }
 })
 
@@ -81,4 +86,36 @@ it('leaves the owner view and its Manage link alone when opened from Find', asyn
   const owner = await html(coach as unknown as Actor, sessionId, '/find')
   expect(findBacks(owner)).toHaveLength(1)
   expect(owner).toContain(`/sessions/${sessionId}?from=%2Fs%2F${sessionId}`)
+})
+
+it('an invited player sees Review invite on the row to the invite', async () => {
+  const coach = await makeProvider('Alex Rivera', { coaching: true })
+  await verifySafety(coach)
+  const { sessionIds: [sessionId] } = await makeSeries(coach, { capacity: 4, startTime: '09:00', audience: 'all' })
+  const maya = await makeUser('Maya Chen')
+  await as(maya)('clients.join', { code: await inviteCode(coach) })
+  const done = await as(coach)('bookings.invite', { sessionId, playerId: (maya as unknown as { playerId: string }).playerId }) as { bookingId: string }
+  const page = await html(maya, sessionId, '/find')
+  expect(page).toContain('Review invite')
+  expect(page).toContain(`/b/${done.bookingId}`)
+})
+
+it('says which class it is above the card, with its ages, to everybody without a coming booking in it', async () => {
+  const coach = await makeProvider('Alex Rivera', { coaching: true, hitting: true })
+  await verifySafety(coach)
+  const heading = (name: string) => `<h2 className="mb-2 text-sm font-semibold">${name}</h2>`.replace('className', 'class')
+  const clinic = (await makeSeries(coach, { title: '3.5 Doubles Clinic', capacity: 4, priceCents: 4000, startTime: '09:00', audience: 'all', methods: ['cash'] })).sessionIds[0]
+  const juniors = (await makeSeries(coach, { title: 'Junior Development', capacity: 4, priceCents: 3500, startTime: '11:00', audience: 'all', ageMin: 10, ageMax: 14, methods: ['cash'] })).sessionIds[0]
+  const hitting = (await makeSeries(coach, { title: 'Paid hitting', kind: 'hitting', priceCents: 6000, startTime: '13:00', audience: 'adults', capacity: 1, methods: ['cash'] })).sessionIds[0]
+  const priya = await makeUser('Priya')
+  for (const actor of [null, priya]) {
+    expect(await html(actor, clinic)).toContain(heading('3.5 Doubles Clinic'))
+    expect(await html(actor, juniors)).toContain(heading('Junior Development (10–14)'))
+    expect(await html(actor, hitting)).toContain(heading('Paid hitting'))
+  }
+  await as(priya)('clients.join', { code: await inviteCode(coach) })
+  await as(priya)('bookings.create', { sessionId: clinic, method: 'cash' })
+  const booked = await html(priya, clinic)
+  expect(booked).not.toContain(heading('3.5 Doubles Clinic'))
+  expect(booked.match(/>3\.5 Doubles Clinic</g)).toHaveLength(1)
 })

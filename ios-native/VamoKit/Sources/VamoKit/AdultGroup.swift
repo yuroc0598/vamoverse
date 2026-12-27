@@ -205,6 +205,7 @@ public enum AdultGroupCopy {
     public static let nameHeader = "NAME THE GROUP"
     public static let groupNamePrompt = "For example, Saturday hitting"
     public static let groupNameLabel = "Group name"
+    public static let enterName = "Enter a group name."
     public static let continueLabel = "Continue"
     public static let createLabel = "Create group"
     public static let cancel = "Cancel"

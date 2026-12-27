@@ -13,10 +13,10 @@ describe('coach cancel day (build #11, mock cancelDayDlg)', () => {
     expect(screen).not.toContain('Cancel ALL your lessons on')
   })
 
-  it('sends the cancel with no user-entered reason', () => {
-    expect(screen).toContain('CancelDayInput(date: date, reason: nil)')
-    expect(screen).not.toContain('Reason (shared')
-    expect(screen).not.toContain('ReasonSheet')
+  it('sends the cancel with the picked reason, its key and the preview version', () => {
+    expect(screen).toContain('MoveReasonField(reasons: MoveReasonList.ordered, selection: $reasonKey')
+    expect(screen).toContain('CancelDayInput(date: date, reason: reason, reasonKey: reasonKey, note: clean.isEmpty ? nil : clean, version: shown.version)')
+    expect(screen).toContain('.disabled(busy || empty)')
   })
 
   it('decodes the locked preview fields additively', () => {

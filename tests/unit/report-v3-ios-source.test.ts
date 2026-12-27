@@ -14,8 +14,8 @@ describe('report v3 capability gate', () => {
     expect(kit('Capabilities.swift')).toContain("reportV3 = (try? c?.decodeIfPresent(Bool.self, forKey: .reportV3)) ?? false")
   });
   it('keeps the 6.5 flow when the flag is off', () => {
-    expect(inbox).toContain('if capabilities.enabled(.reportV3) { selecting = reason } else { pending = reason }')
-    expect(inbox).toContain('Text("We’ll take a look.")')
+    expect(inbox).toContain('if messages.isEmpty || !capabilities.enabled(.reportV3) { pending = reason } else { selecting = reason }')
+    expect(inbox).toContain('message: DirectActionCopy.message(.report, name: peerFirst, role: .person) ?? "We’ll take a look."')
     expect(inbox).toContain('reason: reportReason?.rawValue')
   });
 });
@@ -35,7 +35,8 @@ describe('report v3 evidence model', () => {
 
 describe('report v3 select-messages screen', () => {
   it('routes reason taps to the select screen under v3', () => {
-    expect(inbox).toContain('ReportSelectMessagesScreen(reason: reason, messages: messages, peerFirst: peerFirst)')
+    expect(inbox).toContain('ReportSelectMessagesScreen(reason: reason, messages: messages, peerFirst: peerFirst, peerName: peerName, initial: initial)')
+    expect(inbox).toContain('subtitle: "\\(peerName) · \\(reason.rawValue)"')
   });
   it('offers any non-system message with a 20 cap and peer-gated Send', () => {
     expect(inbox).toContain('messages.filter { $0.kind != "system" && $0.updateAction == nil && $0.secondAction == nil }')
@@ -86,5 +87,26 @@ describe('report sent toast fires only on success', () => {
     const tail = inbox.slice(toast);
     expect(tail).toContain('} catch {')
     expect(tail).toContain('toasts.error(error)')
+  });
+});
+
+describe('block/unblock in the chat and request reporting (152/79)', () => {
+  it('offers Unblock under the line for the blocker and asks the Settings question', () => {
+    expect(inbox).toContain('if DirectChat.isOneToOne(conversation.thread), conversation.thread.iBlocked == true {')
+    expect(inbox).toContain('.accessibilityIdentifier("conversation.unblock")')
+    expect(inbox).toContain('cardId: "conversation.unblock.card"')
+    expect(inbox).toContain('actionTone: .confirm')
+    expect(inbox).toContain('try await session.api.run(.unblockThread, ThreadIdInput(threadId: threadId))')
+    expect(inbox).toContain('actionTone: asking == .unblock ? .confirm : .destructive')
+  });
+  it('reports a request with reasons only, then opens Chat with Report sent', () => {
+    expect(inbox).toContain('.accessibilityIdentifier("request.report")')
+    expect(inbox).toContain('ReportReasonScreen(messages: [], peerFirst: DirectActionCopy.firstName(request.person.name), peerName: request.person.name)')
+    expect(inbox).toContain('.reportConnection, ConnectionReportInput(requestId: requestId')
+    expect(inbox).toContain('navigator.popToRootTab(.chat)')
+  });
+  it('says Cancel on the report question and Back everywhere else', () => {
+    expect(inbox).toContain('backLabel: DirectActionCopy.cancel')
+    expect(inbox).toContain('var backLabel = "Back"')
   });
 });

@@ -52,7 +52,7 @@ export const REGISTRATION_STATUS_LABELS: Record<string, string> = { confirmed: '
 export const DRAW_STATUS_LABELS = { none: 'No draw yet', draft: 'Draft draw', published: 'Draw published' } as const
 export const DRAW_LINK_LABELS = { none: 'Run the draw', draft: 'Finish the draw', published: 'See the draw' } as const
 export const MATCH_OUTCOME_LABELS = { completed: 'Completed', retired: 'Retired', walkover: 'Walkover', default: 'Default', bye: 'Bye' } as const
-export const MATCH_STATUS_LABELS = { pending: 'Time to be set', scheduled: 'Scheduled', completed: 'Played' } as const
+export const MATCH_STATUS_LABELS = { pending: 'Time and court to be set', scheduled: 'Scheduled', completed: 'Played' } as const
 export const DRAW_COPY = {
   seedingRating: 'By rating',
   seedingRandom: 'Random',
@@ -130,7 +130,18 @@ export function ageRangeLabel(min: number | null, max: number | null): string | 
 
 export const priceFromLabel = (cents: number, methods: readonly string[]) => (cents <= 0 || !methods.length ? 'Free' : `From ${formatMoney(cents)}`)
 
+export function eventYear(startDate: string | null): number | null {
+  const match = startDate ? /^(\d{4})/.exec(startDate) : null
+  return match ? Number(match[1]) : null
+}
+
 export function shortDate(date: string): string {
   const [y, m, d] = date.split('-').map(Number)
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+}
+
+export function eventOptionPrice(methods: unknown[], priceText: string, format: string | undefined, status: string): string | null {
+  if (status === 'cancelled') return null
+  if (!methods.length) return 'Free'
+  return `${priceText}${format === 'doubles' ? ' per player' : ''}`
 }

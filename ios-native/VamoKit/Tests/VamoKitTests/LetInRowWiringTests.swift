@@ -29,19 +29,30 @@ struct LetInRowWiringTests {
 
     @Test(.enabled(if: LetInRowWiringTests.appSources != nil)) func theLetInActionShowsOnlyTheServerConfirmedLineInPlaceAndNeverTheLegacyMessageOrAToast() {
         let todo = Self.source("TodoSection.swift")
-        let run = Self.section(of: todo, from: "private static let letInCommand = ", to: "\n}\n")
+        let run = Self.section(of: todo, from: "    private func run(_ action: TodoList.Action) async {", to: "\n}\n")
         let letIn = Self.section(of: run, from: "if isLetIn {", to: "} else if case .object(let fields)")
         let recordedBeforeAnyRefresh = run.contains("refresh: !isLetIn") && letIn.contains("let result = session.recordLetIn(rowKey: card.id, position: position, output: output)") && letIn.contains("session.dataChanged()")
         let announcedNotToasted = letIn.contains("if let line = result.confirmation { AccessibilityNotification.Announcement(line).post() }") && !letIn.contains("toasts") && !letIn.contains("message")
-        let letInCommandOnly = todo.contains("private static let letInCommand = \"bookings.approve\"") && run.contains("let isLetIn = name == Self.letInCommand")
+        let letInCommandOnly = run.contains("let isLetIn = action.key == \"approve\"") && todo.components(separatedBy: "let isLetIn = ").count - 1 == 1
         let otherActionsKeepTheirGenericPath = run.contains("} else if case .object(let fields) = output, case .string(let message)? = fields[\"message\"], !message.isEmpty {\n                toasts.success(message)")
-        let rereadsAfterwardsWithoutResubmitting = run.contains("await reload()") && run.components(separatedBy: "session.api.run").count - 1 == 1
+        let rereadsAfterwardsWithoutResubmitting = run.contains("await reload()") && run.components(separatedBy: "session.api.run").count - 1 == 1 && run.contains("session.api.runAction(request.method, request.path, request.body, as: JSONValue.self)")
         #expect(!run.isEmpty && !letIn.isEmpty)
         #expect(recordedBeforeAnyRefresh)
         #expect(announcedNotToasted)
         #expect(letInCommandOnly)
         #expect(otherActionsKeepTheirGenericPath)
         #expect(rereadsAfterwardsWithoutResubmitting)
+    }
+
+    @Test(.enabled(if: LetInRowWiringTests.appSources != nil)) func theToDoPageInChatSendsAnAnswerOnceAndSaysOnlyWhatTheServerSays() throws {
+        let page = Self.source("TodoThreadScreen.swift")
+        let run = Self.section(of: page, from: "    private func run(_ action: TodoList.Action, method: String? = nil) async {", to: "\n    }\n")
+        #expect(run.contains("guard !busy, case .run(let request) = TodoActionPlan.plan(action, confirmed: true) else { return }") && run.contains("busy = true\n        defer { busy = false }"), "a second tap sends nothing")
+        #expect(run.components(separatedBy: "session.api.run").count - 1 == 1 && run.contains("session.api.runAction(request.method, request.path, body, as: JSONValue.self)"), "one answer, one call")
+        #expect(run.components(separatedBy: "toasts.").count - 1 == 2 && run.contains("case .string(let message)? = fields[\"message\"], !message.isEmpty {\n            toasts.success(message)\n        } else if action.key == \"iPaid\", let cents = item.amount?.cents {"), "the notice is the server's sentence, only I paid has one of its own")
+        let answered = try #require(run.range(of: "session.dataChanged()")).lowerBound, read = try #require(run.range(of: "await reload()", options: .backwards)).lowerBound
+        #expect(answered < read && run.hasSuffix("        await reload()"), "the list is read again after the answer")
+        #expect(Self.source("TodoLines.swift").contains("Text(item.outcome ?? \"\")") && !page.contains("outcome ="), "the line under Done is the server's")
     }
 
     @Test(.enabled(if: LetInRowWiringTests.appSources != nil)) func theConfirmationReplacesTheActionableRowStaysThroughTheRefreshAndHasNoAction() {

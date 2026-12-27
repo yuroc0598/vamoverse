@@ -1,11 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
 import { LogInit } from "@/components/LogInit";
 import { TimeZoneCookie } from "@/components/time-zone-cookie";
+import { NoticeFromLastPage } from "@/components/notice-from-last-page";
 
-const inter = Inter({ subsets: ["latin"] });
+const inter = localFont({ src: "../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2", weight: "100 900", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Vamoverse · Tennis lessons, camps, tournaments and paid hitting partners",
@@ -36,6 +37,7 @@ export default function RootLayout({
         <TimeZoneCookie />
         {children}
         <Toaster />
+        <NoticeFromLastPage />
       </body>
     </html>
   );

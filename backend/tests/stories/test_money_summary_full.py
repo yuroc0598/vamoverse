@@ -4,6 +4,7 @@ from datetime import date, timedelta
 import httpx
 
 from app.core import db
+from tests import world
 from tests.stories.conftest import business_at, fresh_phone, keyed, onboard_coach, onboard_player, signup
 
 
@@ -82,7 +83,7 @@ async def test_money_summary_holds_every_row_kind(api: httpx.AsyncClient, databa
             "methods": ["card"],
             "courtId": court["id"],
             "startDate": start,
-            "repeatWeekdays": [5],
+            "repeatWeekdays": [date.fromisoformat(start).isoweekday() % 7],
             "startTime": "18:00",
             "durationMinutes": 60,
             "allowOverlap": True,
@@ -142,6 +143,7 @@ async def test_money_summary_holds_every_row_kind(api: httpx.AsyncClient, databa
         headers=keyed(coach_headers),
         json={
             "kind": "camp",
+            "locationName": "Central Park Courts",
             "title": "Camp",
             "capacity": 20,
             "schedule": {"startDate": start2, "endDate": end2, "startTime": "09:00", "endTime": "12:00"},
@@ -172,9 +174,10 @@ async def test_money_summary_holds_every_row_kind(api: httpx.AsyncClient, databa
     assert len(filled["owedEvents"]) >= 1
     assert filled["claimChecks"] is not None and len(filled["claimChecks"]["rows"]) >= 1
 
-    month = await api.get("/v1/coach/money/months/2026-12", headers=coach_headers)
+    now_month = world.in_days(0)[:7]
+    month = await api.get(f"/v1/coach/money/months/{now_month}", headers=coach_headers)
     assert month.status_code == 200, month.text[:300]
     assert len(month.json()["rows"]) >= 1
-    month_csv = await api.get("/v1/coach/money/months/2026-12/csv", headers=coach_headers)
+    month_csv = await api.get(f"/v1/coach/money/months/{now_month}/csv", headers=coach_headers)
     assert month_csv.status_code == 200, month_csv.text[:300]
-    assert month_csv.json()["filename"] == "vamoverse-2026-12.csv"
+    assert month_csv.json()["filename"] == f"vamoverse-{now_month}.csv"

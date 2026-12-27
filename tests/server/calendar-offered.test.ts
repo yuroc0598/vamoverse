@@ -135,7 +135,7 @@ describe('the coach Calendar tells an offered seat from a confirmed one', () => 
 })
 
 describe('what the default-on grid and the session detail actually show', () => {
-  it('the grid card shows only title and time (the offered qualifier is in the spoken label, not the visible text); the session detail row is where Spot offered is visible', async () => {
+  it('the grid card names who with the offered qualifier; the session detail row is where Spot offered is visible', async () => {
     const { coach, book } = await coachWith('private', 1)
     const lee = await book('Lee Park')
     await offer(lee.bookingId)
@@ -161,7 +161,8 @@ describe('what the default-on grid and the session detail actually show', () => 
     const html = renderToStaticMarkup(DayGrid({ model: result.days[0].model }))
     const visible = html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')
     expect(visible).toContain('Open session')
-    expect(visible).not.toContain('Spot offered')
-    expect(html).toMatch(/aria-label="Open session · Spot offered ·/)
+    expect(visible).toContain('Lee Park · Spot offered')
+    expect(html).toMatch(/aria-label="Open session · Lee Park · Spot offered ·/)
+    expect(html.match(/aria-label="[^"]*Spot offered[^"]*"/g)!.every((label) => label.split('Spot offered').length === 2))
   })
 })

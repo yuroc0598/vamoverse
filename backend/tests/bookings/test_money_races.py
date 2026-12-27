@@ -85,6 +85,7 @@ async def test_concurrent_opens_share_one_stripe_session(database: db.Db, monkey
                 success_url="https://app.test/ok",
                 cancel_url="https://app.test/no",
                 expires_at=datetime.now(UTC),
+                quote={"totalCents": 1, "refundCents": 0, "terms": "race", "deadlineMs": None, "version": "v1"},
             )
             for _ in range(3)
         )
@@ -103,7 +104,7 @@ async def test_cancel_message_uses_the_final_pay_method(database: db.Db) -> None
     await booking_svc.book(db.db, payer, NewBooking(session_id=row["id"], method="venmo"), "race-venmo-" + row["id"])
     placed = await coach_sessions_svc.add_player_to_session(db.db, teacher["providerId"], row2["id"], AddPlayer(player_id=payer["playerId"], all_future=False))
     booking_id = placed["results"][0]["bookingId"]
-    await invite_answers_svc.accept_invites(db.db, payer, booking_id, None, False, "venmo")
+    await invite_answers_svc.accept_invites(db.db, payer, booking_id, None, False, "venmo", True)
     await coach_service.mark_booking_sent(db.db, payer, booking_id, MarkSent(method="venmo"), None)
 
     async def _change() -> None:

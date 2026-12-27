@@ -18,8 +18,12 @@ export interface Journey {
 export async function pressToSave(driver: Driver, button: string | RegExp, path: string): Promise<void> {
   const answered = driver.page.waitForResponse((response) => response.url().endsWith(path) && response.request().method() !== 'GET', { timeout: 30_000 })
   await driver.clickText('button', button)
-  const status = (await answered).status()
-  if (status >= 300) throw new Error(`${button} was answered with ${status}`)
+  const response = await answered
+  if (response.status() >= 300) throw new Error(`${button} was answered with ${response.status()}: ${(await response.text().catch(() => '')).slice(0, 300)}`)
+}
+
+export async function waitShown(driver: Driver, text: string, timeout = 30_000): Promise<void> {
+  await driver.page.waitForFunction((t) => document.body.innerText.includes(t as string), text, { timeout })
 }
 
 export async function devSignIn(driver: Driver, baseUrl: string, email: string): Promise<void> {

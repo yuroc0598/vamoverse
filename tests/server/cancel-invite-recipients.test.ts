@@ -15,7 +15,7 @@ afterEach(() => { vi.unstubAllEnvs() })
 const notes = (since: string) => db.query<{ kind: string; name: string }>(
   `SELECT n.kind, u.display_name AS name FROM notifications n JOIN users u ON u.id = n.user_id WHERE n.created_at > $1::timestamptz ORDER BY n.created_at`,
   [since])
-const mark = () => new Date().toISOString()
+const mark = async () => (await db.query<{ now: string }>(`SELECT now()::text AS now`))[0].now
 
 async function campWorld() {
   const coach = await makeProvider('Alex Rivera', { coaching: true })
@@ -39,7 +39,7 @@ describe('cancel-invite recipients', () => {
     const playerId = (await db.query<{ id: string }>(
       `SELECT p.id FROM players p JOIN users u ON u.id = p.user_id WHERE u.display_name = 'Maya Chen' AND p.removed_at IS NULL`))[0].id
     const inv = await as(w.coach)('events.inviteToOption', { eventId: w.eventId, optionId: w.optionId, playerId }) as { registrationId: string }
-    const t0 = mark()
+    const t0 = await mark()
     await as(w.coach)('events.cancelInvite', { registrationId: inv.registrationId })
     expect(await notes(t0)).toEqual([{ kind: 'event.invite_cancelled', name: 'Maya Chen' }])
   })
@@ -51,7 +51,7 @@ describe('cancel-invite recipients', () => {
     const maya = await makeUser('Maya Chen')
     await as(maya)('clients.join', { code: await inviteCode(coach) })
     const done = await as(coach)('bookings.invite', { sessionId, playerId: maya.playerId }) as { bookingId: string }
-    const t0 = mark()
+    const t0 = await mark()
     await as(maya)('bookings.declineInvite', { bookingId: done.bookingId })
     const rows = await notes(t0)
     expect(rows).toHaveLength(1)
@@ -63,7 +63,7 @@ describe('cancel-invite recipients', () => {
     const coach = await makeProvider('Alex Rivera', { coaching: true })
     const { sessionIds: [sessionId] } = await makeSeries(coach, { capacity: 4 })
     const done = await as(coach)('bookings.invitePhone', { sessionId, phone: '(415) 555-0105', name: 'Sam' }) as { inviteId: string }
-    const t0 = mark()
+    const t0 = await mark()
     await as(coach)('clients.removeInvite', { inviteId: done.inviteId })
     expect(await notes(t0)).toEqual([])
   })
@@ -72,7 +72,7 @@ describe('cancel-invite recipients', () => {
     vi.stubEnv('VAMO_SEED_SILENT', '1')
     const coach = await makeProvider('Alex Rivera', { coaching: true })
     const { sessionIds: [sessionId] } = await makeSeries(coach, { capacity: 4 })
-    const t0 = mark()
+    const t0 = await mark()
     await as(coach)('bookings.invitePhone', { sessionId, phone: '(415) 555-0105', name: 'Sam' })
     expect(await notes(t0)).toEqual([])
   })

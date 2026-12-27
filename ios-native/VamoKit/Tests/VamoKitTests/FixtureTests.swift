@@ -26,6 +26,7 @@ struct FixtureTests {
         "account.me": { _ = try decode($0, as: Account?.self) },
         "notifications.list": { _ = try decode($0, as: NotificationsPage.self) },
         "sessions.view": { _ = try decode($0, as: SessionPage.self) },
+        "series.get": { _ = try decode($0, as: SeriesView.self) },
         "bookings.mine": { _ = try decode($0, as: [MyBooking].self) },
         "bookings.get": { _ = try decode($0, as: BookingDetail.self) },
         "bookings.markSent": { _ = try decode($0, as: BookingDetail.self) },
@@ -308,6 +309,9 @@ struct FixtureTests {
         #expect(try detail("clients.get.coach.paid-outside.json", ClientDetail.self).paid?.rows.contains { $0.fix != nil } == true)
         #expect(try detail("money.month.coach.paid-outside.json", MoneyMonth.self).rows.contains { $0.type == "paid_outside" && $0.fix != nil })
         #expect(try detail("events.registrations.coach.paid-outside.json", [RegistrationRow].self).contains { $0.paidFix?.target.registrationId != nil })
+        let campFix = try #require(try detail("events.registrations.coach.paid-outside.json", [RegistrationRow].self).first { $0.paidFix != nil })
+        let campEntry = RosterEntry(eventRegistration: campFix)
+        #expect(campEntry.paidFix?.target.registrationId == campFix.registrationId && campEntry.markPaidMethods == campFix.markPaidMethods)
         #expect(try detail("bookings.changePaid.coach.json", PaidFixResult.self).message == "Changed to Venmo.")
         #expect(try detail("bookings.get.parent.json", BookingDetail.self).cancelConfirm?.hasPrefix("Cancel ") == true)
         #expect(try detail("events.view.parent.json", EventPublic.self).options.allSatisfy { $0.publicLine != nil })
@@ -505,6 +509,11 @@ struct FixtureTests {
     @Test func sessionActionsAndPriceLimit() throws {
         let coach = try Self.decode(try #require(Self.fixtures.first { $0.file == "sessions.get.coach.json" }).data, as: SessionView.self)
         #expect(coach.actions != nil && coach.ended != nil && coach.started != nil)
+        #expect(coach.bookedCount == 2)
+        let coachFile = try #require(Self.fixtures.first { $0.file == "sessions.get.coach.json" })
+        let raw = try #require(String(data: coachFile.data, encoding: .utf8))
+        let offered = try Self.decode(Data(raw.replacingOccurrences(of: "\"invitedCount\": 0", with: "\"invitedCount\": 0,\n  \"offeredCount\": 1").utf8), as: SessionView.self)
+        #expect(offered.offeredCount == 1 && offered.bookedCount == 1)
         let tooHigh = try #require(Self.fixtures.first { $0.file == "sessions.update.coach.error-price-too-high.json" })
         do { let _: JSONValue = try APIClient.decode(tooHigh.data, status: 400, label: "x"); Issue.record("expected an error") } catch {
             #expect(error.reason == "price_too_high" && error.detail("field") == "priceCents" && error.detailNumber("maxCents") == 100000)
@@ -515,6 +524,16 @@ struct FixtureTests {
         let alex = try Self.decode(try #require(Self.fixtures.first { $0.file == "provider.settings.coach.json" }).data, as: ProviderSettings.self).payHow
         #expect(alex.venmoHandle != nil && alex.venmoQr != nil && alex.zelleQr != nil && alex.methodChoices.map(\.value) == ["card", "venmo", "zelle", "cash"])
         _ = try Self.decode(try #require(Self.fixtures.first { $0.file == "payHow.update.hitter.json" }).data, as: PayHow.self)
+        let saved = try Self.decode(try #require(Self.fixtures.first { $0.file == "payHow.uploadQr.hitter.json" }).data, as: PayHow.self)
+        #expect(saved.zelleQr != nil && saved.methodChoices.first { $0.value == "zelle" }?.allowed == true)
+        let notFound = try #require(Self.fixtures.first { $0.file == "payHow.uploadQr.hitter.error-qr-not-found.json" })
+        let serverWords: String? = {
+            guard case .object(let top) = try? Self.decode(notFound.data, as: JSONValue.self),
+                  case .object(let err) = top["error"], case .string(let msg) = err["message"] else { return nil }
+                return msg
+        }()
+        #expect(serverWords != nil && Labels.shared.errorReason("qr_not_found") == serverWords)
+        #expect(Labels.shared.payHow("qrSaved") != "qrSaved")
         for (file, reason) in [("payHow.update.hitter.error-venmo-handle-invalid.json", "venmo_handle_invalid"), ("payHow.uploadQr.hitter.error-qr-not-found.json", "qr_not_found")] {
             let fixture = try #require(Self.fixtures.first { $0.file == file })
             do { let _: JSONValue = try APIClient.decode(fixture.data, status: 400, label: file); Issue.record("expected an error") } catch {

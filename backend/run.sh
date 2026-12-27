@@ -16,6 +16,10 @@ find_python() {
 
 install() {
   cmp -s pyproject.toml .venv/installed.toml && .venv/bin/python -c '' 2> /dev/null && return
+  if [ -L .venv ]; then
+    echo "backend/.venv is a link to another folder, and installing would empty that folder. Remove the link (rm backend/.venv), then run this again." >&2
+    return 1
+  fi
   local python
   python=$(find_python)
   echo "Installing the Python packages. This happens the first time and when they change."

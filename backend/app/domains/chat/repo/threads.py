@@ -2,13 +2,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from app.domains.chat.repo.called_off import readable_sql, reads_sql, stays_history_sql
 from app.domains.chat.repo.notify_tier import mute_choice_sql, mute_until_sql, muted_sql, notify_tier_sql
 from app.domains.chat.repo.visibility import update_visible_sql
 
 if TYPE_CHECKING:
     from app.domains.chat.types import ThreadKind
 
-IN_GROUP = "(b.status IN ('confirmed','attended') OR (b.status = 'cancelled' AND s.status = 'cancelled'))"
+IN_GROUP = "(b.status IN ('confirmed','attended','no_show') OR (b.status = 'cancelled' AND s.status = 'cancelled'))"
 
 OPEN_REG = "(r.status = 'confirmed' OR (r.status = 'cancelled' AND e.status = 'cancelled'))"
 
@@ -26,9 +27,6 @@ def upcoming_reg(now: str) -> str:
         "r.status IN ('held','confirmed','waitlisted','offered')"
         f" AND e.status = 'published' AND (SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id) > {now}"
     )
-
-
-NOT_BLOCKED = "NOT EXISTS (SELECT 1 FROM provider_blocks bl JOIN conversations cb ON cb.provider_id = bl.provider_id WHERE cb.id = $1 AND bl.user_id = q.u)"
 
 
 def past_part_sql(now: str = "now()") -> str:
@@ -49,7 +47,7 @@ def past_part_sql(now: str = "now()") -> str:
 SHOWN_SQL = (
     "(cm.hidden_at IS NULL\n"
     "  OR EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id"
-    f" AND m.created_at > cm.hidden_at AND {update_visible_sql('m', 'cm.user_id', 'c', 'pr')}))"
+    f" AND m.created_at > cm.hidden_at AND {readable_sql('m', 'cm', 'c', 'pr')}))"
 )
 
 
@@ -57,7 +55,8 @@ def host_sql(user: str) -> str:
     return (
         f"COALESCE({user} = pr.user_id OR (c.kind = 'event'"
         f" AND EXISTS (SELECT 1 FROM event_hosts h WHERE h.event_id = c.event_id AND h.user_id = {user}"
-        " AND h.status = 'accepted')), false)"
+        " AND h.status = 'accepted'))"
+        f" OR (c.kind = 'adult_group' AND {user} = c.owner_user_id), false)"
     )
 
 
@@ -130,7 +129,7 @@ def member_current_sql(kind: ThreadKind, now: str = "now()") -> str:
         " JOIN providers pr ON pr.id = c.provider_id WHERE c.id = $1\n"
         f"    UNION ALL {sql}"
     )
-    return f"{active} AND EXISTS (SELECT 1 FROM ({q}) q WHERE q.u = $2 AND {NOT_BLOCKED})"
+    return f"{active} AND EXISTS (SELECT 1 FROM ({q}) q WHERE q.u = $2)"
 
 
 USER_NAME = "SELECT display_name AS name FROM users WHERE id = $1"
@@ -140,6 +139,8 @@ EVENT_HOST = "SELECT 1 FROM event_hosts WHERE event_id = $1 AND user_id = $2 AND
 OFFERING_PROVIDER = 'SELECT provider_id AS "providerId" FROM offerings WHERE id = $1'
 
 DIRECT_FIND = "SELECT id FROM conversations WHERE provider_id = $1 AND direct_user_id = $2 AND kind = 'direct'"
+
+DIRECT_HAS_MESSAGES = "SELECT 1 FROM messages WHERE conversation_id = $1 LIMIT 1"
 
 DIRECT_NAMES = 'SELECT u.display_name AS title, pr.user_id AS "providerUserId" FROM users u, providers pr WHERE u.id = $2 AND pr.id = $1'
 
@@ -201,7 +202,9 @@ def sync_leave_sql(q: str) -> str:
     return (
         "UPDATE conversation_members SET left_at = now(), left_by_sync = true"
         " WHERE conversation_id = $1 AND left_at IS NULL\n"
-        f"       AND user_id NOT IN (SELECT u FROM ({q}) q WHERE u IS NOT NULL AND {NOT_BLOCKED})"
+        f"       AND user_id NOT IN (SELECT u FROM ({q}) q WHERE u IS NOT NULL)"
+        " AND NOT EXISTS (SELECT 1 FROM chat_thread_member_edits e WHERE e.conversation_id = $1"
+        " AND e.user_id = conversation_members.user_id AND e.state = 'added')"
     )
 
 
@@ -220,24 +223,33 @@ def sync_insert_sql(q: str, decided: str) -> str:
     return (
         "INSERT INTO conversation_members (conversation_id, user_id, show_name)\n"
         f"     SELECT $1, fm.u, {decided} FROM (SELECT q.u, min(q.since) AS first_since FROM ({q}) q"
-        f" WHERE q.u IS NOT NULL AND {NOT_BLOCKED} GROUP BY q.u) fm\n"
+        " WHERE q.u IS NOT NULL GROUP BY q.u) fm\n"
+        "     WHERE NOT EXISTS (SELECT 1 FROM chat_thread_member_edits e WHERE e.conversation_id = $1 AND e.user_id = fm.u AND e.state = 'removed')\n"
         "     ON CONFLICT DO NOTHING"
     )
 
 
 def sync_rejoin_sql(q: str) -> str:
     return (
-        f"UPDATE conversation_members m SET left_at = NULL, left_by_sync = false FROM (SELECT u, max(since) AS since FROM ({q}) q WHERE {NOT_BLOCKED}"
+        f"UPDATE conversation_members m SET left_at = NULL, left_by_sync = false FROM (SELECT u, max(since) AS since FROM ({q}) q"
         " GROUP BY u) q\n"
         "     WHERE m.conversation_id = $1 AND m.user_id = q.u AND m.left_at IS NOT NULL AND (m.left_by_sync OR q.since > m.left_at)"
+        " AND NOT EXISTS (SELECT 1 FROM chat_thread_member_edits e WHERE e.conversation_id = $1 AND e.user_id = m.user_id AND e.state = 'removed')"
+        f" AND NOT {stays_history_sql('m')}"
     )
 
 
-MEMBER_STATE_SQL = (
-    f'SELECT {muted_sql("cm")} AS muted, {notify_tier_sql("cm")} AS "notifyTier",'
-    f' {mute_until_sql("cm")} AS "muteUntil", {mute_choice_sql("cm")} AS "muteChoice"\n'
-    "     FROM conversation_members cm WHERE cm.conversation_id = $1 AND cm.user_id = $2 AND cm.left_at IS NULL"
-)
+def member_state_sql(who: str, more: str = "") -> str:
+    return (
+        f'SELECT {muted_sql("cm")} AS muted, {notify_tier_sql("cm")} AS "notifyTier",'
+        f' {mute_until_sql("cm")} AS "muteUntil", {mute_choice_sql("cm")} AS "muteChoice"{more}\n'
+        f"     FROM conversation_members cm WHERE cm.conversation_id = $1 AND cm.user_id = $2 AND {who}"
+    )
+
+
+MEMBER_STATE_SQL = member_state_sql("cm.left_at IS NULL")
+
+READER_STATE_SQL = member_state_sql(reads_sql("cm"), ', cm.left_at AS "endedAt"')
 
 
 def report_ok_sql(mcsql: str) -> str:
@@ -270,13 +282,15 @@ MISSING_THREADS_SQL = (
 
 LOAD_CONVO_SQL = f"{CONVO_SQL} WHERE c.id = $1"
 
+LOAD_CONVOS_SQL = f"{CONVO_SQL} WHERE c.id = ANY($1::text[])"
+
 
 def group_insert_sql(column: str) -> str:
     return f"INSERT INTO conversations (id, provider_id, kind, {column}, title, mode) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING"
 
 
 def group_find_sql(column: str) -> str:
-    return f"SELECT id FROM conversations WHERE {column} = $1 AND kind = $2"
+    return f"SELECT id FROM conversations WHERE {column} = $1 AND kind = $2 AND session_id IS NULL"
 
 
 OFFERING_ROW_SQL = (

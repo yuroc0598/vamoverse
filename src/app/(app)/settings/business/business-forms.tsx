@@ -1,13 +1,19 @@
 "use client"
 import { StickyActions } from '@/components/sticky-actions'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { ChevronDown, ChevronUp, GripVertical } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CheckboxField, MoneyField, SelectField, TextField } from '@/components/ui/field'
+import { EpButton } from '@/components/emerald/controls'
+import { Sheet } from '@/components/sheet'
 import { useAction } from '@/lib/client/actions'
-import { addCourt, orderCourts, removeCourt, setUpCoaching, updateCoachSettings } from '@/api/sdk.gen'
+import { choose } from '@/lib/client/choose'
+import { cn } from '@/lib/utils'
+import { addCourt, changeCourt, orderCourts, removeCourt, setUpCoaching, updateCoachSettings } from '@/api/sdk.gen'
 import { CANCEL_WINDOW_OPTIONS, FEE_PCT_OPTIONS } from '@/lib/cancel-options'
-import { RATE_LABELS } from '@/lib/format'
+import { COURTS_COPY as C, RATE_LABELS } from '@/lib/format'
+import { dropIds } from '@/lib/courts-order'
 import { US_TIME_ZONES } from '@/lib/time'
 import type { CoachSettings, Court } from '@/api/types.gen'
 
@@ -91,55 +97,145 @@ const EMPTY_COURT = { name: '', address: '', notes: '', bookingUrl: '', bookingN
 export function CourtsManager({ courts }: { courts: Court[] }) {
   const router = useRouter()
   const save = useAction(addCourt, { success: 'Court saved' })
-  const remove = useAction(removeCourt)
+  const remove = useAction(removeCourt, { success: C.courtRemoved })
   const reorder = useAction(orderCourts)
+  const rename = useAction(changeCourt, { success: C.courtRenamed })
+  const [order, setOrder] = useState(courts.map((c) => c.id))
+  useEffect(() => { setOrder(courts.map((c) => c.id)) }, [courts])
+  const [dragId, setDragId] = useState<string | null>(null)
+  const [overId, setOverId] = useState<string | null>(null)
+  const [overBelow, setOverBelow] = useState(false)
+  const rowEls = useRef(new Map<string, HTMLLIElement>())
+  const gesture = useRef<{ id: string; startY: number; live: boolean; over: string | null; below: boolean } | null>(null)
+  const [renameId, setRenameId] = useState<string | null>(null)
+  const [renameName, setRenameName] = useState('')
+  const [addOpen, setAddOpen] = useState(false)
   const [form, setForm] = useState(EMPTY_COURT)
   const set = (key: keyof typeof EMPTY_COURT) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: e.target.value })
-  const move = async (index: number, delta: -1 | 1) => {
-    const ids = courts.map((c) => c.id)
+  const byId = new Map(courts.map((c) => [c.id, c]))
+  const rows = order.map((id) => byId.get(id)).filter((c): c is Court => Boolean(c))
+  const commit = async (ids: string[]) => {
+    setOrder(ids)
+    if (!(await reorder.run({ body: { courtIds: ids } }))) setOrder(courts.map((c) => c.id))
+    else router.refresh()
+  }
+  const move = (index: number, delta: -1 | 1) => {
     const j = index + delta
-    if (j < 0 || j >= ids.length) return
+    if (j < 0 || j >= order.length) return
+    const ids = [...order]
     const [id] = ids.splice(index, 1)
     ids.splice(j, 0, id)
-    if (await reorder.run({ body: { courtIds: ids } })) router.refresh()
+    void commit(ids)
   }
+  const drop = (movedId: string, targetId: string, below: boolean) => {
+    const ids = dropIds(order, movedId, targetId, below)
+    if (ids) void commit(ids)
+  }
+  const targetAt = (y: number): { id: string; below: boolean } | null => {
+    for (const [id, el] of rowEls.current) {
+      const rect = el.getBoundingClientRect()
+      if (y >= rect.top && y <= rect.bottom) return { id, below: y - rect.top > rect.height / 2 }
+    }
+    return null
+  }
+  const grip = (id: string) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      e.preventDefault()
+      gesture.current = { id, startY: e.clientY, live: false, over: null, below: false }
+      e.currentTarget.setPointerCapture(e.pointerId)
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const g = gesture.current
+      if (!g || g.id !== id) return
+      if (!g.live) {
+        if (Math.abs(e.clientY - g.startY) < 6) return
+        g.live = true
+        setDragId(id)
+      }
+      const t = targetAt(e.clientY)
+      g.over = t?.id ?? null
+      g.below = t?.below ?? false
+      setOverId(g.over)
+      setOverBelow(g.below)
+    },
+    onPointerUp: () => {
+      const g = gesture.current
+      gesture.current = null
+      setDragId(null)
+      setOverId(null)
+      if (g && g.live && g.over) drop(g.id, g.over, g.below)
+    },
+    onPointerCancel: () => {
+      gesture.current = null
+      setDragId(null)
+      setOverId(null)
+    },
+  })
+  const askRemove = async (court: Court) => {
+    const confirmed = (await choose(C.removeBody, { yes: C.remove, no: C.keep }, ['yes', 'no'], C.removeTitle.replace('{name}', court.name), { tones: { yes: 'danger' } })) === 'yes'
+    if (!confirmed) return
+    if (await remove.run({ path: { courtId: court.id } })) router.refresh()
+  }
+  const renaming = renameId ? byId.get(renameId) : null
+  const arrow = (disabled: boolean): string => cn('grid h-11 w-11 place-items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-pearl-emerald-green', disabled ? 'text-emerald-pearl-line' : 'text-emerald-pearl-text-on-white')
   return (
     <div className="space-y-4">
-      {courts.length > 0 && (
-        <ul className="divide-y rounded-xl border">
-          {courts.map((court, index) => (
-            <li key={court.id} className="flex items-start justify-between gap-3 p-3 text-sm">
-              <div>
-                <div className="font-medium">{court.name}</div>
-                {court.address && <div className="text-muted-foreground">{court.address}</div>}
-                {court.bookingNote && <div className="text-xs text-muted-foreground">Booking: {court.bookingNote}</div>}
-                <div className="mt-1 flex items-center gap-1">
-                  <Button variant="ghost" size="sm" disabled={reorder.pending || index === 0} aria-label={`Move ${court.name} up`}
-                    onClick={() => void move(index, -1)}>Up</Button>
-                  <Button variant="ghost" size="sm" disabled={reorder.pending || index === courts.length - 1} aria-label={`Move ${court.name} down`}
-                    onClick={() => void move(index, 1)}>Down</Button>
-                  <Button variant="ghost" size="sm" asChild><a href={`/settings/coaching/courts/${court.id}/rename`}>Rename</a></Button>
-                </div>
-              </div>
-              <Button variant="ghost" size="sm" disabled={remove.pending}
-                onClick={async () => { if (await remove.run({ path: { courtId: court.id } })) router.refresh() }}>Remove</Button>
+      {rows.length === 0 && <p className="px-1 text-[15px] text-emerald-pearl-text-on-white">{C.noCourts}</p>}
+      {rows.length > 0 && (
+        <ul className="divide-y rounded-2xl bg-white">
+          {rows.map((court, index) => (
+            <li key={court.id} ref={(el) => { if (el) rowEls.current.set(court.id, el); else rowEls.current.delete(court.id) }}
+              className={cn('flex items-center gap-1 p-2', overId === court.id && dragId && (overBelow ? 'border-b-2 border-emerald-pearl-emerald-green' : 'border-t-2 border-emerald-pearl-emerald-green'))}>
+              <span {...grip(court.id)} className="shrink-0 cursor-grab touch-none p-2 active:cursor-grabbing" aria-hidden>
+                <GripVertical className="h-5 w-5 text-emerald-pearl-readable" />
+              </span>
+              <button type="button" onClick={() => { setRenameId(court.id); setRenameName(court.name) }} className="min-w-0 flex-1 px-1 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-pearl-emerald-green">
+                <span className="block text-[17px] leading-snug text-emerald-pearl-text-on-white [overflow-wrap:anywhere]">{court.name}</span>
+                {index === 0 && rows.length > 1 && <span className="block text-[13px] text-emerald-pearl-readable">{C.firstChoice}</span>}
+              </button>
+              <button type="button" disabled={remove.pending} onClick={() => void askRemove(court)} className="shrink-0 px-2 text-[15px] font-semibold text-emerald-pearl-alert-red focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-pearl-emerald-green">{C.remove}</button>
+              <button type="button" disabled={reorder.pending || index === 0} aria-label={`Move ${court.name} up`} onClick={() => move(index, -1)} className={arrow(reorder.pending || index === 0)}>
+                <ChevronUp className="h-5 w-5" aria-hidden />
+              </button>
+              <button type="button" disabled={reorder.pending || index === rows.length - 1} aria-label={`Move ${court.name} down`} onClick={() => move(index, 1)} className={arrow(reorder.pending || index === rows.length - 1)}>
+                <ChevronDown className="h-5 w-5" aria-hidden />
+              </button>
             </li>
           ))}
         </ul>
       )}
-      <form className="grid gap-3 sm:grid-cols-2" onSubmit={async (e) => {
-        e.preventDefault()
-        if (!(await save.run({ body: form }))) return
-        setForm(EMPTY_COURT)
-        router.refresh()
-      }}>
-        <TextField label="Court name" required placeholder="Mitchell Park, courts 1–4" value={form.name} onChange={set('name')} />
-        <TextField label="Address" value={form.address} onChange={set('address')} />
-        <TextField label="Notes for players" placeholder="Park in the back lot" value={form.notes} onChange={set('notes')} />
-        <TextField label="Court booking link (optional)" type="url" placeholder="https://" value={form.bookingUrl} onChange={set('bookingUrl')} />
-        <TextField label="When booking opens (optional)" placeholder="7 days ahead at 8 AM" value={form.bookingNote} onChange={set('bookingNote')} />
-        <div className="flex items-end"><Button variant="outline" disabled={save.pending}>Add court</Button></div>
-      </form>
+      <EpButton surface="sheet" variant="primary" size="auth" className="w-full" onClick={() => setAddOpen(true)}>{C.addCourt}</EpButton>
+      <Sheet title={C.addTitle} open={addOpen} onClose={() => setAddOpen(false)}>
+        <form className="grid gap-3" onSubmit={async (e) => {
+          e.preventDefault()
+          if (!(await save.run({ body: form }))) return
+          setForm(EMPTY_COURT)
+          setAddOpen(false)
+          router.refresh()
+        }}>
+          <TextField label="Court name" required placeholder="Mitchell Park, courts 1–4" value={form.name} onChange={set('name')} />
+          <TextField label="Address" value={form.address} onChange={set('address')} />
+          <TextField label="Notes for players" placeholder="Park in the back lot" value={form.notes} onChange={set('notes')} />
+          <TextField label="Court booking link (optional)" type="url" placeholder="https://" value={form.bookingUrl} onChange={set('bookingUrl')} />
+          <TextField label="When booking opens (optional)" placeholder="7 days ahead at 8 AM" value={form.bookingNote} onChange={set('bookingNote')} />
+          <EpButton type="submit" surface="sheet" variant="primary" size="question" disabled={save.pending || !form.name.trim()}>{save.pending ? 'Saving…' : C.addTitle}</EpButton>
+        </form>
+      </Sheet>
+      <Sheet title={C.renameCourt} open={renaming !== null && renaming !== undefined} onClose={() => setRenameId(null)}>
+        <form className="grid gap-3" onSubmit={async (e) => {
+          e.preventDefault()
+          const trimmed = renameName.trim()
+          if (!trimmed || !renaming) return
+          if (await rename.run({ path: { courtId: renaming.id }, body: { name: trimmed } })) {
+            setRenameId(null)
+            router.refresh()
+          }
+        }}>
+          <TextField label={C.courtName} required maxLength={120} value={renameName} onChange={(e) => setRenameName(e.target.value)} />
+          <EpButton type="submit" surface="sheet" variant="primary" size="question" disabled={rename.pending || !renameName.trim()}>{rename.pending ? 'Saving…' : C.rename}</EpButton>
+          <EpButton type="button" surface="sheet" variant="choice" size="question" onClick={() => setRenameId(null)}>{C.cancel}</EpButton>
+        </form>
+      </Sheet>
     </div>
   )
 }

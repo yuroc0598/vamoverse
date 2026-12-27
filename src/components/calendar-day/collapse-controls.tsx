@@ -11,5 +11,5 @@ export function CollapseSecondary({ children }: { children: ReactNode }) {
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
-  return <div className={cn(scrolled && 'max-md:hidden')}>{children}</div>
+  return <div className={cn('grid gap-2', scrolled && 'max-md:hidden')}>{children}</div>
 }

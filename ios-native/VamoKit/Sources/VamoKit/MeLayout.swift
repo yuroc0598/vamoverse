@@ -23,7 +23,7 @@ public struct SettingsLayout: Sendable, Equatable {
     public let top: [MePage.Row]
     public let account: [SettingsEntry]
     public let coaching: [SettingsEntry]
-    public let addChild: SettingsEntry?
+    public let parentalControls: SettingsEntry?
     public let privacy: [Item]
     public let general: [Item]
     public let signOut: MePage.Row?
@@ -31,6 +31,10 @@ public struct SettingsLayout: Sendable, Equatable {
 
     static let handled: Set<String> = ["profile", "account", "notifications", "calendarSync"]
     static let coachingKeys: Set<String> = ["homeCourts", "coachGap", "cancelRules"]
+
+    static func familyListPath(_ path: String) -> String {
+        path.hasSuffix("#add") ? String(path.dropLast(4)) : path
+    }
 
     init(_ page: MePage, placed: Set<String> = []) {
         let all = page.groups.flatMap(\.rows)
@@ -53,7 +57,8 @@ public struct SettingsLayout: Sendable, Equatable {
             entry("calendarSync", id: "me.calendarSync", title: "Calendar sync").map(Item.link),
         ].compactMap { $0 }
         let settingsRows = page.groups.first { $0.key == "settings" }?.rows ?? []
-        addChild = settingsRows.first { $0.key == "addChild" && $0.path != nil }.flatMap { row in row.path.map { SettingsEntry(id: "me.addChild", title: "Add my child", path: $0) } }
+        let parentalRow = all.first { $0.key == "parentalControls" && $0.path != nil } ?? all.first { $0.key == "addChild" && $0.path != nil }
+        parentalControls = parentalRow.flatMap { row in row.path.map { SettingsEntry(id: "me.parentalControls", title: "Parental controls", path: Self.familyListPath($0), detail: row.detail) } }
         let start = all.first { $0.key == "start" && !placed.contains("start") }
         var seen = placed.union(["start"])
         var rest: [MePage.Row] = []

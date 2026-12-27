@@ -1,5 +1,6 @@
 from app.domains.bookings.repo.status import SEAT_SQL
 from app.domains.coaches.repo.setup import find_provider_sql, listed_session_sql
+from app.domains.find.repo.player_visibility import blocks_sql
 from app.domains.schedule.repo.sessions import COACH_FREE_SQL, SESSION_SELECT
 
 OPEN_SESSION = (
@@ -10,7 +11,7 @@ OPEN_SESSION = (
 )
 
 PROVIDERS_SQL = (
-    'SELECT pl.utr_singles AS "utrSingles", pl.utr_doubles AS "utrDoubles", pl.ntrp, pl.wtn, pl.utr_profile_id AS "utrProfileId", pl.tier, pr.id, pr.slug, u.display_name AS name, pr.headline, pr.home_area AS "homeArea",\n'
+    'SELECT pl.utr_singles AS "utrSingles", pl.utr_doubles AS "utrDoubles", pl.ntrp, pl.wtn, pl.utr_profile_id AS "utrProfileId", pl.tier, pr.id, pr.slug, u.id AS "ownerId", u.display_name AS name, pr.headline, pr.home_area AS "homeArea",\n'
     '       pr.offers_coaching AS "offersCoaching", pr.offers_hitting AS "offersHitting",\n'
     '       pr.rate_private_cents AS "ratePrivateCents", pr.rate_hitting_cents AS "rateHittingCents",\n'
     '       pr.safety_status = \'verified\' AS "safetyVerified", pl.ntrp AS "ownNtrp", COALESCE(pl.utr_singles, pl.utr_doubles) AS "ownUtr",\n'
@@ -23,6 +24,7 @@ PROVIDERS_SQL = (
     "       AND ($2::text IS NULL OR pr.home_area ILIKE '%' || $2 || '%'\n"
     "            OR EXISTS (SELECT 1 FROM courts c WHERE c.provider_id = pr.id AND (c.name ILIKE '%' || $2 || '%' OR c.address ILIKE '%' || $2 || '%')))\n"
     "       AND ($3::text IS NULL OR u.display_name ILIKE '%' || $3 || '%' OR pr.headline ILIKE '%' || $3 || '%' OR pr.bio ILIKE '%' || $3 || '%')\n"
+    f"       AND ($4::text IS NULL OR {blocks_sql('$4', 'pr.user_id')})\n"
     '     ORDER BY "nextOpening" NULLS LAST, name, pr.id LIMIT 50'
 )
 
@@ -32,5 +34,6 @@ SESSIONS_SQL = (
     "       AND ($1 = 'any' OR (o.kind = 'hitting') = ($1 = 'hitting'))\n"
     "       AND ($2::text IS NULL OR pr.home_area ILIKE '%' || $2 || '%' OR c.name ILIKE '%' || $2 || '%' OR c.address ILIKE '%' || $2 || '%' OR o.location_name ILIKE '%' || $2 || '%')\n"
     "       AND ($3::text IS NULL OR o.title ILIKE '%' || $3 || '%' OR u.display_name ILIKE '%' || $3 || '%')\n"
+    f"       AND ($4::text IS NULL OR {blocks_sql('$4', 'pr.user_id')})\n"
     "     ORDER BY s.starts_at, s.id LIMIT 30"
 )

@@ -47,11 +47,13 @@ export function ReportConfirmDialog({ sending, onConfirm, onBack }: { sending: b
   return (
     <div className={EP.confirm.scrim} onKeyDown={keys} onClick={(event) => { if (event.target === event.currentTarget) onBack() }}>
       <div role="dialog" aria-modal="true" aria-labelledby="group-report-title" aria-describedby="group-report-body" className={EP.confirm.surface}>
-        <h2 id="group-report-title" className={cn('text-base font-bold', EP.text.title)}>{C.confirmTitle}</h2>
-        <p id="group-report-body" className={cn('mt-2 text-sm', EP.text.secondary)}>{C.confirmBody}</p>
+        <div className={EP.confirm.top}>
+          <h2 id="group-report-title" className={EP.confirm.title}>{C.confirmTitle}</h2>
+        </div>
+        <p id="group-report-body" className={EP.confirm.body}>{C.confirmBody}</p>
         <div className={EP.confirm.actions}>
-          <button type="button" className={epButton({ surface: 'sheet', variant: 'destructiveFilled' })} disabled={sending} data-log="groupReport.confirm" onClick={onConfirm}>{C.confirm}</button>
-          <button type="button" autoFocus className={epButton({ surface: 'sheet', variant: 'cancel' })} disabled={sending} data-log="groupReport.back" onClick={onBack}>{C.back}</button>
+          <button type="button" className={epButton({ surface: 'sheet', variant: 'choiceRed', size: 'question' })} disabled={sending} data-log="groupReport.confirm" onClick={onConfirm}>{C.confirm}</button>
+          <button type="button" autoFocus className={epButton({ surface: 'sheet', variant: 'choice', size: 'question' })} disabled={sending} data-log="groupReport.back" onClick={onBack}>{C.back}</button>
         </div>
       </div>
     </div>

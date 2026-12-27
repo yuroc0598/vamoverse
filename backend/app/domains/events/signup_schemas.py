@@ -3,7 +3,8 @@ from typing import Annotated, Any, Literal
 from pydantic import ConfigDict, Field, StringConstraints, model_validator
 
 from app.core.bodies import Body
-from app.core.fields import BLANK_IS_NONE, LeftOut, PersonName, Refusal, text_up_to
+from app.core.fields import BLANK_IS_NONE, LeftOut, PersonName, Refusal, ShownQuestions, text_up_to
+from app.domains.bookings.types import CancelReasonKey
 
 PartnerCode = Annotated[str, StringConstraints(min_length=1, max_length=32)]
 
@@ -25,6 +26,9 @@ class WaiverConsent(Body):
 class SignupEntry(Body):
     player_id: str = Field(description="The player signing up: yourself or a junior you manage.")
     option_id: str = Field(description="The week, day, or division they join.")
+    version: Annotated[str | None, StringConstraints(min_length=1, max_length=200)] = Field(
+        default=None, description="The version from that option's quote. Omit to skip the recheck."
+    )
     partner_code: Annotated[str | None, StringConstraints(min_length=1, max_length=32)] = Field(
         default=None, description="Invite code from the partner's link, for doubles."
     )
@@ -52,6 +56,7 @@ class NewRegistration(Body):
     waiver: WaiverConsent | None = Field(default=None, description="The signed waiver, when the event asks for one.")
     partner: PartnerInviteCode | PartnerLooking | None = Field(default=None, description="Doubles partner: their invite code, or ask to be matched later.")
     method: Literal["card", "venmo", "zelle", "cash"] | None = Field(default=None, description="How you will pay, when the event is not free.")
+    version: Annotated[str | None, StringConstraints(min_length=1, max_length=200)] = None
 
     @model_validator(mode="after")
     def _wants_players(self) -> Any:
@@ -73,6 +78,8 @@ class QuotePlayers(Body):
 
 class PaidMethod(Body):
     method: Literal["cash", "venmo", "zelle"] | None = Field(default=None, description="How it was paid. Leave out when unknown.")
+    seen_cents: int | None = None
+    shown: ShownQuestions = None
 
 
 class ChangedPaidMethod(Body):
@@ -96,6 +103,75 @@ class MovedRegistration(Body):
 
 class WithdrawnRegistration(Body):
     reason: Annotated[str | None, text_up_to(300), BLANK_IS_NONE] = Field(default=None, description="Why the entry is withdrawn. The family sees it.")
+
+
+DayRemoveReason = CancelReasonKey
+
+
+class ReasonInput(Body):
+    reason_key: DayRemoveReason | None = Field(default=None, description="Why it is cancelled. The family sees it next to the note.")
+    note: Annotated[str | None, text_up_to(120), BLANK_IS_NONE] = Field(default=None, description="Optional note shown with the reason.")
+    reason: Annotated[str | None, text_up_to(300), BLANK_IS_NONE] = Field(
+        default=None, description="Free-text reason, for older apps. reason_key wins when both are sent."
+    )
+
+
+class DayRemoveInput(ReasonInput):
+    @model_validator(mode="after")
+    def _reasoned(self) -> Any:
+        if self.reason_key is None and not self.reason:
+            raise Refusal("Pick a reason.", "reason_required")
+        return self
+
+
+class DayCancelConfirmInput(Body):
+    version: Annotated[str | None, StringConstraints(min_length=1, max_length=200)] = None
+    reason_key: CancelReasonKey | None = Field(default=None, description="Why; required when cancelling for more than one child.")
+    note: Annotated[str | None, text_up_to(120), BLANK_IS_NONE] = Field(default=None, description="Optional note shown with the reason.")
+
+
+class DayCancelBulkPreviewInput(Body):
+    day_id: str = Field(description="The camp day to cancel.")
+    player_ids: Annotated[
+        LeftOut[list[str]], Field(min_length=1, max_length=6, description="Whose days to cancel. Leave out for every child of yours on this day.")
+    ] = None
+
+
+class DayCancelBulkInput(DayCancelBulkPreviewInput, DayCancelConfirmInput):
+    pass
+
+
+class TakeoffDaysPreviewInput(Body):
+    day_ids: Annotated[list[str], Field(min_length=1, max_length=31, description="The camp days to take the player off.")]
+
+
+class TakeoffDaysInput(TakeoffDaysPreviewInput, ReasonInput):
+    version: Annotated[str | None, StringConstraints(min_length=1, max_length=200)] = None
+
+    @model_validator(mode="after")
+    def _reasoned(self) -> Any:
+        if self.reason_key is None and not self.reason:
+            raise Refusal("Pick a reason.", "reason_required")
+        return self
+
+
+class SignupCancelBulkPreviewInput(Body):
+    event_id: str = Field(description="The camp to cancel sign-ups in.")
+    player_ids: Annotated[
+        LeftOut[list[str]], Field(min_length=1, max_length=6, description="Whose sign-ups to cancel. Leave out for every sign-up of yours in this camp.")
+    ] = None
+
+
+class SignupCancelBulkInput(SignupCancelBulkPreviewInput, DayCancelConfirmInput):
+    pass
+
+
+class DeclineConfirmInput(Body):
+    version: str | None = Field(default=None, description="The version from the decline question. Omit to skip the recheck.")
+
+
+class SignupCancelInput(Body):
+    version: Annotated[str | None, StringConstraints(min_length=1, max_length=200)] = None
 
 
 class SetAttendance(Body):

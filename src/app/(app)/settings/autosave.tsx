@@ -10,7 +10,7 @@ export function useAutosave<T>(options: AutosaveOptions<T>): { view: AutosaveVie
   return { view, edit: controller.edit, commit: controller.commit, check: controller.check }
 }
 
-export function AutosaveStatus({ view, id, onCheck }: { view: AutosaveView<unknown>; id?: string; onCheck?: () => void }) {
+export function AutosaveStatus({ view, id, onCheck, pendingText = 'Saving…', savedText = 'Saved' }: { view: AutosaveView<unknown>; id?: string; onCheck?: () => void; pendingText?: string; savedText?: string }) {
   if (view.status === 'unconfirmed') {
     return (
       <div id={id} className="flex items-center gap-2">
@@ -20,5 +20,5 @@ export function AutosaveStatus({ view, id, onCheck }: { view: AutosaveView<unkno
     )
   }
   if (view.status === 'error') return <p id={id} className="text-sm text-red-700" role="alert">{view.message}</p>
-  return <p id={id} className="min-h-4 text-xs text-muted-foreground" role="status">{view.status === 'pending' ? 'Saving…' : view.status === 'saved' ? 'Saved' : ''}</p>
+  return <p id={id} className="min-h-4 text-xs text-muted-foreground" role="status">{view.status === 'pending' ? pendingText : view.status === 'saved' ? savedText : ''}</p>
 }

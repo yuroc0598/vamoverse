@@ -91,7 +91,7 @@ class AvailabilityBlock(Body):
 
 
 class AvailabilityGap(Body):
-    gap_minutes: Annotated[Literal[0, 15, 30], Field(description="The break you keep between lessons, in minutes.")]
+    gap_minutes: Annotated[int, Field(ge=0, le=175, multiple_of=5, description="The break you keep between lessons, in minutes.")]
     revision: Annotated[int, Field(ge=0, description=REVISION)]
     role: Annotated[LeftOut[Role], Field(description=ROLE)] = None
     range: Annotated[LeftOut[DateRange], Field(description=RANGE)] = None

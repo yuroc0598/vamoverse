@@ -49,7 +49,7 @@ describe('cancel this day (rain)', () => {
     expect(await db.query(`SELECT 1 FROM notifications WHERE kind IN ('session.cancelled','event.day_cancelled')`)).toEqual([])
 
     const done = await as(r.coach)('day.cancel', { date: day, reason: 'Rain' })
-    expect(done).toEqual({ lessons: 2, campDays: 1, notified: 4, message: 'Cancelled 2 lessons and 1 camp day. 4 families were told.' })
+    expect(done).toEqual({ lessons: 2, campDays: 1, notified: 4, message: 'Cancelled. Everyone is told.' })
     expect(await db.query(`SELECT status FROM sessions WHERE id = ANY($1) ORDER BY starts_at`, [[r.card.sessionIds[0], r.venmo.sessionIds[0], r.other.sessionIds[0]]]))
       .toEqual([{ status: 'cancelled' }, { status: 'cancelled' }, { status: 'scheduled' }])
     expect(await db.query(`SELECT date::text AS date, status FROM event_days WHERE event_id = $1 ORDER BY date`, [r.eventId]))

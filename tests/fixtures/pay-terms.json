@@ -1,0 +1,29 @@
+{
+  "startsAt": "2026-12-03T02:00:00Z",
+  "timeZone": "America/Los_Angeles",
+  "freeMs": 1796060700000,
+  "lateMs": 1796184000000,
+  "cases": {
+    "fee50_free": {
+      "card": "Free to cancel until 24 hours before. Your card is charged now. If you cancel later, the late fee is $20, half the price. The $1.51 card fee isn’t given back.",
+      "venmo": "Free to cancel until 24 hours before. Cancel by then and Alex pays you back. If you cancel later, the late fee is $20, half the price.",
+      "zelle": "Free to cancel until 24 hours before. Cancel by then and Alex pays you back. If you cancel later, the late fee is $20, half the price.",
+      "cash": "Free to cancel until 24 hours before. If you cancel later, you still owe $20, half the price.",
+      "prepaid": "Free to cancel until 24 hours before. Cancel by then and you get the prepaid lesson back. If you cancel later, it’s used up."
+    },
+    "fee50_late": {
+      "card": "It’s less than 24 hours away, so it can’t be cancelled for free. Your card is charged now. If you cancel: $20 late fee, $20 back. The $1.51 card fee isn’t given back.",
+      "venmo": "It’s less than 24 hours away, so it can’t be cancelled for free. If you cancel: $20 late fee, Alex sends $20 back.",
+      "zelle": "It’s less than 24 hours away, so it can’t be cancelled for free. If you cancel: $20 late fee, Alex sends $20 back.",
+      "cash": "It’s less than 24 hours away, so it can’t be cancelled for free. If you cancel, you still owe $20.",
+      "prepaid": "It’s less than 24 hours away, so it can’t be cancelled for free. It uses one prepaid lesson now. If you cancel, it isn’t given back."
+    },
+    "fee0_free": {
+      "card": "Free to cancel until it starts. Your card is charged now.",
+      "venmo": "Free to cancel until it starts. Cancel by then and Alex pays you back.",
+      "zelle": "Free to cancel until it starts. Cancel by then and Alex pays you back.",
+      "cash": "Free to cancel until it starts.",
+      "prepaid": "Free to cancel until it starts. Cancel by then and you get the prepaid lesson back."
+    }
+  }
+}

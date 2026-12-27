@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
+import { daysFromToday } from '@/lib/time'
 import { groupDetails } from '@/server/modules/messaging/group-details'
 import { listThreads, offeringThread, readThread } from '@/server/modules/messaging/messages'
 import { resetDb } from '../helpers/db'
@@ -16,7 +17,7 @@ async function world() {
   await db.query(`UPDATE providers SET timezone = 'America/Los_Angeles' WHERE id = $1`, [coach.providerId])
   const family = await makeUser('Clock Fan')
   const created = await as(coach)('offerings.create', { kind: 'group', title: 'Saturday Clinic', capacity: 8, priceCents: 2000,
-    methods: ['cash'], audience: 'adults', startDate: '2027-01-10', startTime: '10:00', durationMinutes: 60 } as never)
+    methods: ['cash'], audience: 'adults', startDate: daysFromToday(15), startTime: '10:00', durationMinutes: 60 } as never)
   const offeringId = (created.offering as { id: string }).id
   const [session] = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1`, [offeringId])
   await as(family)('bookings.create', { sessionId: session.id, method: 'cash' })

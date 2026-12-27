@@ -63,6 +63,12 @@ function expectOnlyMyPageBack(html: string) {
   expect(all[0]).toContain('My page')
   expect(all[0]).not.toContain('href="/me"')
 }
+function expectOnlySetupBack(html: string) {
+  const all = backs(html)
+  expect(all).toHaveLength(1)
+  expect(all[0]).toContain('href="/today"')
+  expect(html).not.toContain('href="/me/my-page"')
+}
 function expectOnlyMeBack(html: string) {
   expect(backs(html)).toEqual([toMe])
   expect(html).not.toContain('href="/me/my-page"')
@@ -175,10 +181,12 @@ describe('current eligibility is re-checked on the existing non-provider entry',
   it('keeps the Me Back and the provider form for a provider who carries the marker', async () => {
     const alex = await makeProvider('Alex Rivera')
     const html = await composed(alex.userId, MARKED)
-    expectOnlyMeBack(html)
-    expect(html).toContain('Your public page')
-    expect(html).toContain('Business settings')
+    expectOnlySetupBack(html)
     expect(html).not.toContain('Get started')
+    const settings = await composed(alex.userId, {})
+    expectOnlyMeBack(settings)
+    expect(settings).toContain('Your public page')
+    expect(settings).toContain('Business settings')
   })
 })
 
@@ -190,15 +198,15 @@ describe('Settings, onboarding and provider origins keep the Me Back and flow', 
     expectOnlyMeBack(await composed(maya.userId, {}))
   })
 
-  it('keeps the provider welcome copy, next handling and form for providers, with one Me Back', async () => {
+  it('opens the five steps for a coach who is setting up, with one way back and the page to return to', async () => {
     const alex = await makeProvider('Alex Rivera')
     const welcome = await composed(alex.userId, { welcome: '1' })
-    expectOnlyMeBack(welcome)
-    expect(welcome).toContain('connect payouts')
+    expectOnlySetupBack(welcome)
+    expect(welcome).toContain('data-log="setup.offerings.start"')
+    expect(welcome).toContain('data-log="setup.offerings.skip"')
     const next = await composed(alex.userId, { welcome: '1', next: '/students' })
-    expectOnlyMeBack(next)
-    expect(next).toContain('then save to go back to the page you were on')
-    expect(next).not.toContain('connect payouts')
+    expectOnlySetupBack(next)
+    expect(next).toMatch(/href="[^"]*next=%2Fstudents[^"]*"/)
   })
 
   it('keeps the legacy Me row pointing at the unchanged setup path', async () => {

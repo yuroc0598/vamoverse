@@ -14,6 +14,7 @@ from app.domains.students.repo import importing as repo
 from app.domains.students.schemas import NewClientInvites, NewContact
 from app.shared.contacts import parse_contacts
 from app.shared.phone import format_phone
+from app.shared.wording import MESSAGE_COPY
 
 if TYPE_CHECKING:
     from app.domains.students.types import Failure, ImportPreview, ImportResult, Invite
@@ -29,10 +30,13 @@ async def import_invites(db: Db, provider_id: str, rows: list[NewContact]) -> Im
     if pending + len(rows) > MAX_PENDING_INVITES:
         raise fail.conflict(f"You can have up to {MAX_PENDING_INVITES} pending invites. Remove some first.")
     result: ImportResult = {"added": 0, "duplicates": 0, "failed": [], "skipped": []}
+    [coach] = await db.query(repo.COACH_PHONE_SQL, [provider_id])
     for row in rows:
         try:
             if not row.email and not row.phone:
                 raise fail.bad_request("Needs an email or phone number")
+            if row.phone and normalize_phone(row.phone) == coach["phone"]:
+                raise fail.bad_request(MESSAGE_COPY["ownPage"])
             inserted = await db.query(repo.INSERT_INVITE_SQL, [new_id("inv"), provider_id, row.name, normalize_email(row.email), normalize_phone(row.phone)])
             if inserted:
                 result["added"] += 1
@@ -45,7 +49,33 @@ async def import_invites(db: Db, provider_id: str, rows: list[NewContact]) -> Im
 
 def preview_invite_text(text: str) -> ImportPreview:
     parsed = parse_contacts(text)
-    return {"rows": parsed["rows"][:MAX_IMPORT_ROWS], "skipped": parsed["skipped"]}
+    rows = parsed["rows"][:MAX_IMPORT_ROWS]
+    return {"rows": rows, "skipped": parsed["skipped"], "ready": len(rows), "repeated": 0, "already": 0}
+
+
+async def preview_invite_counts(db: Db, provider_id: str, text: str) -> ImportPreview:
+    parsed = parse_contacts(text)
+    rows = parsed["rows"][:MAX_IMPORT_ROWS]
+    emails = sorted({e for e in (normalize_email(r["email"]) for r in rows) if e})
+    phones = sorted({p for p in (normalize_phone(r["phone"]) for r in rows) if p})
+    known: set[str] = set()
+    for hit in await db.query(repo.KNOWN_CONTACTS_SQL, [provider_id, emails, phones]):
+        if hit["email"]:
+            known.add(str(hit["email"]).lower())
+        if hit["phone"]:
+            known.add(str(hit["phone"]))
+    ready = repeated = already = 0
+    seen: set[str] = set()
+    for row in rows:
+        ids = {i for i in (normalize_email(row["email"]), normalize_phone(row["phone"])) if i}
+        if ids & seen:
+            repeated += 1
+        elif ids & known:
+            already += 1
+        else:
+            ready += 1
+        seen |= ids
+    return {"rows": rows, "skipped": parsed["skipped"], "ready": ready, "repeated": repeated, "already": already}
 
 
 async def add_client_invites(db: Db, provider_id: str, wish: NewClientInvites) -> ImportResult:

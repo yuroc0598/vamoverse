@@ -35,18 +35,7 @@ struct BookingMoveTests {
         #expect(BookingReschedule.childFirstName(playerName: "Leo Chen", bookingPlayerId: nil, accountPlayerId: "me") == nil)
     }
 
-    @Test func sheetCopyMatchesTheMock() {
-        #expect(BookingReschedule.subtitle(coach: "Alex", childFirstName: "Leo") == "Alex’s availability Leo isn’t already in.")
-        #expect(BookingReschedule.subtitle(coach: "Alex", childFirstName: nil) == "Alex’s availability you're not already in.")
-        #expect(BookingReschedule.emptyText(coach: "Alex") == "Alex has no other availability for this. Message Alex to find one.")
-        #expect(BookingReschedule.messageLabel(coach: "Alex") == "Message Alex")
-    }
-
-    @Test func confirmAndToastCopyMatchesTheMock() {
-        #expect(BookingReschedule.confirmTitle(dayText: "Wed, Dec 3", timeText: "9:00 AM – 10:00 AM") == "Move to Wed, Dec 3, 9:00 AM – 10:00 AM?")
-        #expect(BookingReschedule.confirmBody(currentDay: "Mon, Dec 1", isPaid: true, coach: "Alex") == "Your Mon, Dec 1 spot opens up for others. My payment moves over. Alex is told.")
-        #expect(BookingReschedule.confirmBody(currentDay: "Mon, Dec 1", isPaid: false, coach: "Alex") == "Your Mon, Dec 1 spot opens up for others. Alex is told.")
-        #expect(BookingReschedule.movedToast(dayText: "Wed, Dec 3", coach: "Alex") == "Moved to Wed, Dec 3. Alex is told.")
+    @Test func movedBannerCopyMatchesTheMock() {
         #expect(BookingReschedule.movedBanner(fromDay: "Mon, Dec 1", coach: "Alex") == "Moved here from Mon, Dec 1. Alex was told.")
     }
 
@@ -98,5 +87,36 @@ struct BookingMoveTests {
         #expect(got.rescheduledFrom == "Mon, Dec 1")
         #expect(got.rescheduledBy == "family")
         #expect(BookingReschedule.showsFamilyBanner(rescheduledBy: got.rescheduledBy))
+    }
+
+    @Test func moveTargetsDecodeCarriesVersionPlacesAndTerms() throws {
+        let json = """
+        {"allowed":true,"reason":null,"deadlineText":null,"version":"v9",
+        "current":{"freeCancelUntil":"2026-12-01T22:00:00Z","chargeAt":null},
+        "places":[{"courtId":"c1","name":"Center Court"},{"courtId":"c2","name":"West Court"}],
+        "times":[{"sessionId":"","ref":"t1","startsAt":"2026-12-01T18:00:00Z","dayText":"Tue, Dec 1","timeText":"6–7 PM","place":null,"priceText":"","spotsText":null,"freeCancelUntil":"2026-11-30T22:00:00Z","chargeAt":null,"chargedAtOnce":false}],
+        "askCoach":{"label":"Message Alex","target":{"providerId":"p1"},"draft":"Hi Alex"}}
+        """
+        let got = try VamoJSON.decoder().decode(MoveTargetsResponse.self, from: Data(json.utf8))
+        #expect(got.version == "v9")
+        #expect(got.places.count == 2)
+        #expect(got.places[0].courtId == "c1")
+        #expect(got.current?.freeCancelUntil != nil)
+        #expect(got.times[0].ref == "t1")
+        #expect(got.times[0].sessionId == "")
+        #expect(got.times[0].chargedAtOnce == false)
+    }
+
+    @Test func moveTargetsDecodeToleratesTheOldShape() throws {
+        let json = """
+        {"allowed":true,"reason":null,"deadlineText":null,
+        "times":[{"sessionId":"s2","startsAt":"2026-12-03T17:00:00Z","dayText":"Wed, Dec 3","timeText":"9:00 AM – 10:00 AM","place":null,"priceText":"$80","spotsText":"2 spots left"}],
+        "askCoach":{"label":"Message Alex","target":{"providerId":"p1"},"draft":"Hi Alex"}}
+        """
+        let got = try VamoJSON.decoder().decode(MoveTargetsResponse.self, from: Data(json.utf8))
+        #expect(got.version == nil)
+        #expect(got.places.isEmpty)
+        #expect(got.times[0].ref == nil)
+        #expect(got.times[0].id == "s2")
     }
 }

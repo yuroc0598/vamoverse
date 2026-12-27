@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
-from app.domains.students.service.student_page import _lesson_rows
+from app.domains.students.service.student_rows import lesson_rows
 
 
 def _lesson(n: int) -> dict:
@@ -20,5 +20,5 @@ def _lesson(n: int) -> dict:
 
 
 def test_invited_singles_without_offering_group_once() -> None:
-    rows, _ = _lesson_rows([_lesson(1), _lesson(2)], "Sam")
+    rows, _ = lesson_rows([_lesson(1), _lesson(2)], "Sam")
     assert len(rows) == 1

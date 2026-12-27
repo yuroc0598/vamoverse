@@ -40,7 +40,10 @@ PINNED_LIST = (
 SET_RANK = "UPDATE conversation_members SET pin_rank = $3 WHERE conversation_id = $1 AND user_id = $2"
 
 HIDE_THREAD = (
-    "UPDATE conversation_members SET hidden_at = clock_timestamp(), marked_unread = false, last_read_at = now() WHERE conversation_id = $1 AND user_id = $2"
+    "UPDATE conversation_members SET hidden_at = clock_timestamp(), marked_unread = false, last_read_at = now() WHERE user_id = $2"
+    " AND (conversation_id = $1 OR conversation_id IN (SELECT d.id FROM conversations g"
+    " JOIN conversations d ON d.offering_id = g.offering_id AND d.kind = 'offering' AND d.session_id IS NOT NULL"
+    " WHERE g.id = $1 AND g.kind = 'offering' AND g.session_id IS NULL))"
 )
 
 SET_MODE = "UPDATE conversations SET mode = $2 WHERE id = $1"

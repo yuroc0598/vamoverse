@@ -61,6 +61,60 @@ async def _lesson_roundtrip(api: httpx.AsyncClient, teacher: Actor, payer: Actor
     assert tagged["skills"] == ["serve"]
 
 
+async def test_hitter_reads_sessions_below_skills(api: httpx.AsyncClient, past_lesson: tuple[Actor, Actor, str, str, str]) -> None:
+    teacher, _, player_id, _, _ = past_lesson
+    await db.db.query("UPDATE providers SET offers_coaching = false, offers_hitting = true WHERE id = $1", [teacher["providerId"]])
+    axes = (await api.get(f"/v1/players/{player_id}/progress", headers=await on_the_phone(teacher))).json()["axes"]
+    assert {a["lessonsText"] for a in axes} == {"No sessions yet"}
+
+
+async def test_hitting_sessions_count_for_hitters(api: httpx.AsyncClient) -> None:
+    teacher = await world.coach("Holly Hitter")
+    await db.db.query("UPDATE providers SET offers_coaching = false, offers_hitting = true WHERE id = $1", [teacher["providerId"]])
+    payer = await world.player("Sam Slugger")
+    [prow] = await db.db.query("SELECT invite_code AS code FROM providers WHERE id = $1", [teacher["providerId"]])
+    [plrow] = await db.db.query("SELECT id FROM players WHERE user_id = $1", [payer["userId"]])
+    await join_coach(payer, prow["code"], plrow["id"])
+    lesson = await world.lesson(teacher, kind="hitting", capacity=1, priceCents=0, methods=[])
+    [session] = await db.db.query("SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at, id LIMIT 1", [lesson["offering"]["id"]])
+    placed = await coach_sessions_svc.add_player_to_session(db.db, teacher["providerId"], session["id"], AddPlayer(player_id=plrow["id"], all_future=False))
+    await db.db.query("UPDATE bookings SET status = 'attended' WHERE id = $1", [placed["results"][0]["bookingId"]])
+    axes = (await api.get(f"/v1/players/{plrow['id']}/progress", headers=await on_the_phone(teacher))).json()["axes"]
+    assert {a["lessonsText"] for a in axes} == {"1 session"}
+
+
+async def test_progress_summary(api: httpx.AsyncClient, past_lesson: tuple[Actor, Actor, str, str, str]) -> None:
+    teacher, payer, player_id, _, _ = past_lesson
+    coach = await on_the_phone(teacher)
+    base = f"/v1/coach/players/{player_id}/progress"
+    assert (await api.get(f"/v1/players/{player_id}/progress", headers=await on_the_phone(payer))).json()["summary"] is None
+    assert (await api.put(f"{base}/forehand", headers=coach, json={"tier": 4})).json()["summary"] is None
+    assert (await api.put(f"{base}/mental", headers=coach, json={"tier": 2})).json()["summary"] == {"strongest": "Forehand 4", "needsWork": "Mental 2"}
+    await api.put(f"{base}/return", headers=coach, json={"tier": 1})
+    assert (await api.put(f"{base}/strategy", headers=coach, json={"tier": 1})).json()["summary"] == {"strongest": "Forehand 4", "needsWork": "Strategy 1"}
+    await api.put(f"{base}/mental", headers=coach, json={"tier": 4})
+    await api.put(f"{base}/return", headers=coach, json={"tier": 4})
+    assert (await api.put(f"{base}/strategy", headers=coach, json={"tier": 4})).json()["summary"] is None
+
+
+async def test_history_day_has_no_weekday(api: httpx.AsyncClient, past_lesson: tuple[Actor, Actor, str, str, str]) -> None:
+    teacher, payer, player_id, session_id, _ = past_lesson
+    [slot] = await db.db.query("SELECT s.starts_at, o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = $1", [session_id])
+    zone = ZoneInfo(slot["timezone"])
+    zoned = slot["starts_at"].astimezone(zone)
+    at = datetime.now(ZoneInfo("UTC")) + timedelta(days=40)
+    want = f"{zoned.strftime('%b')} {zoned.day}" + ("" if zoned.year == at.astimezone(zone).year else f", {zoned.year}")
+    clock.pin(at)
+    try:
+        history = (await api.get(f"/v1/players/{player_id}/lessons", headers=await on_the_phone(payer))).json()
+        [row] = [r for r in history["items"] if r["sessionId"] == session_id]
+        assert (row["dateText"], len(row["weekdayText"])) == (want, 3)
+        seen = (await api.get(f"/v1/sessions/{session_id}/players/{player_id}", headers=await on_the_phone(teacher))).json()
+        assert (seen["session"]["dateText"], len(seen["session"]["weekdayText"])) == (want, 3)
+    finally:
+        clock.pin(None)
+
+
 async def test_focus_roundtrip(api: httpx.AsyncClient, past_lesson: tuple[Actor, Actor, str, str, str]) -> None:
     teacher, _, _, session_id, _ = past_lesson
     coach = await on_the_phone(teacher)

@@ -14,10 +14,12 @@ import pytest
 import pytest_asyncio
 
 from app.core import db
+from tests import world
 from tests.stories.conftest import OTP, fresh_phone, keyed, onboard_coach, signup
-from tests.stories.safety_worlds import SATURDAY, series
+from tests.stories.safety_worlds import series
 
 NEXT_BIN = Path(__file__).parent.parent.parent.parent / "node_modules" / ".bin" / "next"
+DAYS_AWAY = world.in_days(3)
 UA = {"User-Agent": "VamoApp/1", "Content-Type": "application/json"}
 
 
@@ -119,7 +121,7 @@ async def test_the_switch(api: httpx.AsyncClient, database: db.Db, old_base: str
             await api.post(
                 "/v1/coach/offerings",
                 headers=keyed(coach),
-                json=series("Switch Clinic", "10:00", ["venmo", "cash"], court, day=SATURDAY, extra={"repeatWeekdays": [6]}),
+                json=series("Switch Clinic", "10:00", ["venmo", "cash"], court, day=DAYS_AWAY, extra={"repeatWeekdays": [world.weekday_in(3)]}),
             )
         ).json()["offering"]
         sessions = (await api.get("/v1/sessions", headers=coach, params={"limit": 30})).json()["items"]

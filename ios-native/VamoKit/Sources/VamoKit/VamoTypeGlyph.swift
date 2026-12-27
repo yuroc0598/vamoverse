@@ -13,10 +13,12 @@ public struct VamoTypeGlyph: View {
         self.size = size
     }
 
-    private var width: CGFloat { 2 * size / 24 }
+    private var width: CGFloat { 2 }
 
     private func stroked(_ path: Path) -> some View {
         path.stroke(style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+            .frame(width: 24, height: 24)
+            .scaleEffect(size / 24)
             .frame(width: size, height: size)
     }
 

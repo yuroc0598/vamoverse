@@ -6,8 +6,9 @@ from app.core.db import Db, maybe_one
 from app.core.errors import fail
 from app.domains.chat.repo import thread_settings as repo
 from app.domains.chat.service.adult_group import set_group_mode
+from app.domains.chat.service.called_off import require_reader
 from app.domains.chat.service.notify_tier import MUTE_INTERVALS
-from app.domains.chat.service.threads import one_to_one, require_coach_thread, require_member
+from app.domains.chat.service.threads import one_to_one, require_coach_thread
 from app.shared.wording import MESSAGE_COPY
 
 if TYPE_CHECKING:
@@ -16,7 +17,7 @@ if TYPE_CHECKING:
 
 
 async def set_muted(db: Db, actor: Actor, conversation_id: str, muted: bool) -> None:
-    await require_member(db, actor, conversation_id)
+    await require_reader(db, actor, conversation_id)
     await db.query(
         repo.SET_MUTED,
         [conversation_id, actor["userId"], muted],
@@ -24,7 +25,7 @@ async def set_muted(db: Db, actor: Actor, conversation_id: str, muted: bool) -> 
 
 
 async def set_notify(db: Db, actor: Actor, conversation_id: str, payload: NotifyPayload) -> NotifyState:
-    convo = await require_member(db, actor, conversation_id)
+    convo = await require_reader(db, actor, conversation_id)
     if one_to_one(convo["kind"]):
         raise fail.bad_request(MESSAGE_COPY["onlyGroups"])
     if "tier" in payload:
@@ -42,12 +43,12 @@ async def set_notify(db: Db, actor: Actor, conversation_id: str, payload: Notify
             repo.SET_MUTE_UNTIL,
             [conversation_id, actor["userId"], MUTE_INTERVALS[payload["mute"]], payload["mute"]],
         )
-    after = await require_member(db, actor, conversation_id)
+    after = await require_reader(db, actor, conversation_id)
     return {"notifyTier": after["notifyTier"], "muted": after["muted"], "muteUntil": after["muteUntil"], "muteChoice": after["muteChoice"]}
 
 
 async def set_unread(db: Db, actor: Actor, conversation_id: str, unread: bool) -> None:
-    await require_member(db, actor, conversation_id)
+    await require_reader(db, actor, conversation_id)
     await db.query(
         repo.SET_UNREAD,
         [conversation_id, actor["userId"], unread],
@@ -55,7 +56,7 @@ async def set_unread(db: Db, actor: Actor, conversation_id: str, unread: bool) -
 
 
 async def pin_thread(db: Db, actor: Actor, conversation_id: str) -> PinnedState:
-    await require_member(db, actor, conversation_id)
+    await require_reader(db, actor, conversation_id)
     await db.query(
         repo.PIN_SET,
         [conversation_id, actor["userId"]],
@@ -64,20 +65,20 @@ async def pin_thread(db: Db, actor: Actor, conversation_id: str) -> PinnedState:
 
 
 async def unpin_thread(db: Db, actor: Actor, conversation_id: str) -> PinnedState:
-    await require_member(db, actor, conversation_id)
+    await require_reader(db, actor, conversation_id)
     await db.query(repo.PIN_CLEAR, [conversation_id, actor["userId"]])
     return {"pinned": False}
 
 
 async def move_thread_pin(db: Db, actor: Actor, conversation_id: str, before_id: str | None) -> MovedState:
-    await require_member(db, actor, conversation_id)
+    await require_reader(db, actor, conversation_id)
     self_row: Any = await maybe_one(db, repo.SELF_PIN_RANK, [conversation_id, actor["userId"]])
     if self_row is None or self_row["rank"] is None:
         raise fail.conflict("Pin this chat before reordering it.", {"reason": "not_pinned"})
     if before_id == conversation_id:
         return {"moved": False}
     if before_id is not None:
-        await require_member(db, actor, before_id)
+        await require_reader(db, actor, before_id)
         target_row: Any = await maybe_one(db, repo.SELF_PIN_RANK, [before_id, actor["userId"]])
         if target_row is None or target_row["rank"] is None:
             raise fail.conflict("Pin this chat before reordering it.", {"reason": "not_pinned"})
@@ -106,7 +107,7 @@ async def move_thread_pin(db: Db, actor: Actor, conversation_id: str, before_id:
 
 
 async def hide_thread(db: Db, actor: Actor, conversation_id: str) -> None:
-    await require_member(db, actor, conversation_id)
+    await require_reader(db, actor, conversation_id)
     await db.query(
         repo.HIDE_THREAD,
         [conversation_id, actor["userId"]],

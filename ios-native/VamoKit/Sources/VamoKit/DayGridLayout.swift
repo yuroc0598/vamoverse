@@ -49,6 +49,130 @@ public struct GridEntry: Sendable, Equatable, Identifiable {
     public let startOffset: Int?
     public let endOffset: Int?
     public let fragment: GridFragmentInfo?
+    public var pendingMove: CalendarPendingMove? = nil
+}
+
+public enum GridClash {
+    public static func clashingIds(in entries: [GridEntry]) -> Set<String> {
+        let live = entries.filter { ($0.kind == .booked || $0.kind == .occupied) && !$0.cancelled && $0.pendingMove?.hasTimeChange != true }
+        var out = Set<String>()
+        for a in live {
+            for b in live where b.id != a.id {
+                if a.start < b.end && a.end > b.start {
+                    out.insert(a.id)
+                    break
+                }
+            }
+        }
+        return out
+    }
+}
+
+public struct WeekBox: Sendable, Equatable {
+    public let top: Int
+    public let bottom: Int
+    public let count: Int
+
+    public init(top: Int, bottom: Int, count: Int) {
+        self.top = top
+        self.bottom = bottom
+        self.count = count
+    }
+}
+
+public enum WeekOverlap {
+    public static func merges(_ boxes: [WeekBox]) -> [[Int]] {
+        var groups: [[Int]] = []
+        var used = Set<Int>()
+        let order = boxes.indices.sorted { (boxes[$0].top, boxes[$0].bottom) < (boxes[$1].top, boxes[$1].bottom) }
+        for i in order {
+            if used.contains(i) || boxes[i].count < 2 { continue }
+            var group = [i]
+            used.insert(i)
+            var grown = true
+            while grown {
+                grown = false
+                let lo = group.map { boxes[$0].top }.min() ?? 0
+                let hi = group.map { boxes[$0].bottom }.max() ?? 0
+                for j in order where !used.contains(j) && boxes[j].count > 1 {
+                    if boxes[j].top < hi && boxes[j].bottom > lo {
+                        group.append(j)
+                        used.insert(j)
+                        grown = true
+                    }
+                }
+            }
+            if group.count > 1 {
+                groups.append(group.sorted())
+            } else {
+                used.remove(i)
+            }
+        }
+        return groups
+    }
+}
+
+public enum PendingMoveWeek {
+    public struct Item: Sendable, Equatable {
+        public let index: Int
+        public let changeId: String
+        public let top: Int
+        public let bottom: Int
+
+        public init(index: Int, changeId: String, top: Int, bottom: Int) {
+            self.index = index
+            self.changeId = changeId
+            self.top = top
+            self.bottom = bottom
+        }
+    }
+
+    public static func merges(_ items: [Item]) -> [[Int]] {
+        var out: [[Int]] = []
+        for group in Dictionary(grouping: items, by: \.changeId).values {
+            let boxes = group.map { WeekBox(top: $0.top, bottom: $0.bottom, count: 2) }
+            for found in WeekOverlap.merges(boxes) {
+                out.append(found.map { group[$0].index }.sorted())
+            }
+        }
+        return out.sorted { ($0.first ?? 0) < ($1.first ?? 0) }
+    }
+}
+
+public enum WeekLabel {
+    public static func isOneOnOne(kind: String, kindDetail: String?) -> Bool {
+        kindDetail == "private" || ["lesson", "private", "semi_private", "hitting"].contains(kind)
+    }
+
+    public static func firstName(_ who: String?) -> String? {
+        guard let text = who?.trimmingCharacters(in: .whitespaces), !text.isEmpty else { return nil }
+        if text.hasPrefix("No ") { return nil }
+        let parts = text.split(separator: " ")
+        guard let first = parts.first, !first.allSatisfy(\.isNumber) else { return nil }
+        if parts.count >= 3 && parts[1].lowercased() == "of" { return nil }
+        return String(first)
+    }
+
+    public static func short(title: String, who: String?, kind: String, kindDetail: String?, teach: Bool) -> String {
+        let parts = title.split(separator: "·").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        if isOneOnOne(kind: kind, kindDetail: kindDetail) {
+            if let name = firstName(who) { return name }
+            if teach {
+                if let last = parts.last, !isSessionNoun(last) {
+                    return String(last.split(separator: " ").first ?? Substring(last))
+                }
+                return "1:1"
+            }
+            return parts.first ?? title
+        }
+        if teach { return parts.first ?? title }
+        return title
+    }
+
+    private static func isSessionNoun(_ segment: String) -> Bool {
+        let low = segment.lowercased()
+        return low.contains("lesson") || low.contains("hitting") || low.contains("private") || low.contains("player")
+    }
 }
 
 public enum GridLiveness {
@@ -78,7 +202,7 @@ public enum GridLiveness {
         if from.year != today.year { return (from.year ?? 0) > (today.year ?? 0) }
         if from.month != today.month { return (from.month ?? 0) > (today.month ?? 0) }
         if (from.day ?? 0) != (today.day ?? 0) { return (from.day ?? 0) > (today.day ?? 0) }
-        return start >= cutoff(after: now, timeZoneId: timeZoneId)
+        return end > now
     }
 }
 
@@ -96,6 +220,7 @@ struct GridSource {
     var startOffset: Int? = nil
     var endOffset: Int? = nil
     var fragment: GridFragmentInfo? = nil
+    var pendingMove: CalendarPendingMove? = nil
 }
 
 public struct GridBusyBlock: Sendable, Equatable, Hashable, Identifiable {
@@ -242,7 +367,7 @@ public struct DayGridLayout: Sendable, Equatable {
         var sources: [GridSource] = []
         for item in items {
             sources.append(GridSource(id: "item:\(item.id)", kind: .booked, sourceId: item.id, start: item.startsAt, end: item.endsAt, cancelled: item.cancelled,
-                                      timeText: item.timeText, visible: item.title, accessible: "\(item.title), \(item.timeText)"))
+                                      timeText: item.timeText, visible: item.title, accessible: "\(item.title), \(item.timeText)", pendingMove: item.pendingMove))
         }
         for block in blocks ?? [] {
             var spoken = "\(GridCopy.busy), \(block.timeText)"
@@ -339,7 +464,7 @@ public struct DayGridLayout: Sendable, Equatable {
                       topMinutes: pair.placed.top - windowStart, heightMinutes: pair.placed.height, column: pair.column, columnCount: counts[index],
                       clippedStart: pair.placed.clippedStart, clippedEnd: pair.placed.clippedEnd, cancelled: pair.placed.source.cancelled,
                       timeText: pair.placed.source.timeText, visibleLabel: pair.placed.source.visible, accessibilityLabel: pair.placed.source.accessible, who: pair.placed.source.who,
-                      startOffset: pair.placed.source.startOffset, endOffset: pair.placed.source.endOffset, fragment: pair.placed.source.fragment)
+                      startOffset: pair.placed.source.startOffset, endOffset: pair.placed.source.endOffset, fragment: pair.placed.source.fragment, pendingMove: pair.placed.source.pendingMove)
         }
         return DayGridLayout(date: date, timeZoneId: timeZoneId, dayStart: dayStart, dayEnd: dayEnd, dayLengthMinutes: dayLength, windowStartMinutes: windowStart,
                              windowEndMinutes: windowEnd, rows: rows, entries: entries, busyKnown: busyKnown,

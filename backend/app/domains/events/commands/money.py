@@ -9,7 +9,7 @@ from app.domains.events.types import MarkedPaidSignup, PaidSignup, RefundMarkedS
 
 @command("events.markPaid", access="user", mutates=True, summary="Record that a sign-up was paid outside the app (organizer only).")
 async def mark_paid(ctx: Context, data: MarkPaidInput) -> MarkedPaidSignup:
-    return await host_svc.mark_signup_paid(ctx.db, ctx.me, data.registration_id, data.method)
+    return await host_svc.mark_signup_paid(ctx.db, ctx.me, data.registration_id, data.method, data.seen_cents, data.shown)
 
 
 @command(

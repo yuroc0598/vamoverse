@@ -25,6 +25,7 @@ export function NotificationsForm({ threadId, state: initial, choice: initialCho
       setState(stateOf(result.notifyTier))
       setChoice(choiceOf(result.muteChoice))
       setChoosing(stateOf(result.notifyTier) === 'mute')
+      toast.success(N.saved)
       router.refresh()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Something went wrong.')
@@ -63,6 +64,8 @@ export function NotificationsForm({ threadId, state: initial, choice: initialCho
           ))}
         </ul>
       )}
+      <p className={cn('text-sm', EP.text.secondary)}>{state === 'mute' ? N.lineMute : state === 'mentions' ? N.lineMentions : state === 'updates' ? N.lineUpdates : N.lineAll}</p>
+      <p className={cn('text-sm', EP.text.secondary)}>{N.bookingsLine}</p>
     </div>
   )
 }

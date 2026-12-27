@@ -14,11 +14,25 @@ describe('E2 chat Details opens the same event-details page for the next upcomin
     expect(inbox).toContain('AdultGroupMemberListScreen(threadId: threadId, thread: conversation.thread, context: { currentContext() })')
   })
 
-  it('maps only group threads with a server next occurrence, and only for the coach side', () => {
+  it('maps only date threads with a server next occurrence, and only for the coach side', () => {
     expect(rows).toContain('public enum EventDetailsLink {')
     expect(rows).toContain('public static func sessionId(for thread: Conversation.Thread, coachSide: Bool) -> String? {')
     expect(rows).toContain('guard coachSide, thread.kind != ChatList.adultGroupKind, ChatList.isGroup(thread.kind),')
+    expect(rows).toContain('let own = thread.sessionId?.trimmingCharacters(in: .whitespacesAndNewlines), !own.isEmpty,')
     expect(rows).toContain("let id = thread.nextOccurrenceSessionId?.trimmingCharacters(in: .whitespacesAndNewlines), !id.isEmpty else { return nil }")
+  })
+
+  it('the archived row taps everywhere and counts one chat right', () => {
+    const start = inbox.indexOf('private func archivedRow(')
+    const body = inbox.slice(start, inbox.indexOf('private func loadArchived(', start))
+    expect(body).toContain('.contentShape(Rectangle())')
+    expect(body).toContain('Text(count == 1 ? "1 chat" : "\\(count) chats")')
+  })
+
+  it('the coach General chat of a class skips the date page and opens the list', () => {
+    expect(rows).toContain('public static func showsList(thread: Conversation.Thread, listedSessionId: String?, coachSide: Bool) -> Bool {')
+    expect(rows).toContain('guard coachSide, thread.kind == "offering" else { return false }')
+    expect(inbox).toContain('if EventDetailsLink.showsList(thread: thread, listedSessionId: match?.sessionId, coachSide: coachSide) { return nil }')
   })
 
   it('decodes the server next occurrence tolerantly on the thread', () => {

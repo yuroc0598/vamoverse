@@ -24,7 +24,7 @@ const business = withNext('/settings/business?welcome=1', path)
 const family = familyHref(path, 'add')
 const privateSetup = [business, family, withNext('/login', business), withNext('/onboarding', withNext('/level', business)), withNext('/login', family)]
 
-vi.mock('@/lib/client/actions', () => ({ send: vi.fn() }))
+vi.mock('@/lib/client/actions', () => ({ send: vi.fn(), useAction: () => ({ pending: false, run: vi.fn() }) }))
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
@@ -54,25 +54,42 @@ describe('adult QR clients', () => {
     expect(qrAdult({ available: true, name: 'Synthetic Adult', photoUrl: `//other.example${photo}`, state: 'none' })).toMatchObject({ photoUrl: null })
     expect(qrAdult({ available: false, name: 'Hidden', photoUrl: photo, state: 'none' })).toBeNull()
     expect(qrAdult({ available: true, name: 'Hidden', state: 'unknown' })).toBeNull()
+    expect(qrAdult({ available: true, name: 'Synthetic Adult', photoUrl: null, state: 'none', userId: 'usr_1', follow: { following: false, followedBy: true, connected: false } }))
+      .toEqual({ name: 'Synthetic Adult', photoUrl: null, state: 'none', userId: 'usr_1', follow: { following: false, followedBy: true, connected: false } })
+    expect(qrAdult({ available: true, name: 'Synthetic Adult', photoUrl: null, state: 'none', userId: 'usr_1', follow: { following: 'yes' } })).toMatchObject({ userId: 'usr_1', follow: undefined })
     expect(qrOutcome({ available: false, state: 'sent' })).toBeNull()
     expect(qrOutcome({ state: 'none' })).toBeNull()
     expect(qrOutcome({ state: 'received' })).toBe('received')
   })
 
-  it('renders a request button only for a freshly resolved adult without a relationship', () => {
-    const onConnect = vi.fn()
-    const render = (view: Parameters<typeof QrConnectContent>[0]['view'], pending = false) => renderToStaticMarkup(createElement(QrConnectContent, { view, pending, onConnect }))
+  it('renders the person with Follow and no Connect UI', () => {
+    const render = (view: Parameters<typeof QrConnectContent>[0]['view']) => renderToStaticMarkup(createElement(QrConnectContent, { view }))
     const adult = { name: 'Synthetic Adult', photoUrl: null, state: 'none' as const }
     const ready = { kind: 'ready' as const, adult }
     expect(render({ kind: 'unavailable' })).toMatch(/Connect<\/h1><p>This link isn’t available\.<\/p>/)
     expect(render({ kind: 'unavailable' })).not.toMatch(/<button|<img|Synthetic Adult/)
     expect(render({ kind: 'signIn', href: qrLoginPath(code) })).toContain(qrLoginPath(code))
-    expect(render(ready)).toMatch(/Connect with Synthetic Adult.*<button[^>]*>Connect<\/button>/)
-    expect(render(ready, true)).toMatch(/<button[^>]*disabled[^>]*>Connect<\/button>/)
-    expect(render({ ...ready, adult: { ...adult, state: 'sent' } })).toMatch(/Request sent\./)
-    expect(render({ ...ready, adult: { ...adult, state: 'received' } })).toMatch(/href="\/messages\?view=requests"[^>]*>Requests<\/a>/)
-    for (const state of ['sent', 'received', 'connected'] as const) expect(render({ ...ready, adult: { ...adult, state } })).not.toContain('<button')
-    expect(onConnect).not.toHaveBeenCalled()
+    expect(render(ready)).toContain('Synthetic Adult')
+    expect(render(ready)).not.toContain('Connect with')
+    expect(render(ready)).not.toContain('>Connect<')
+    expect(render(ready)).not.toContain('Request sent.')
+    for (const state of ['sent', 'received', 'connected'] as const) {
+      const html = render({ ...ready, adult: { ...adult, state } })
+      expect(html).not.toContain('Request sent.')
+      expect(html).not.toContain('>Requests<')
+    }
+  })
+
+  it('shows Follow on the QR card when the answer carries the user and follow state', () => {
+    const render = (view: Parameters<typeof QrConnectContent>[0]['view']) => renderToStaticMarkup(createElement(QrConnectContent, { view }))
+    const withFollow = { name: 'Synthetic Adult', photoUrl: null, state: 'none' as const, userId: 'usr_1', follow: { following: false, followedBy: false, connected: false } }
+    expect(render({ kind: 'ready', adult: withFollow })).toContain('data-log="qr.follow"')
+    expect(render({ kind: 'ready', adult: withFollow })).toContain('>Follow<')
+    const following = { ...withFollow, follow: { following: true, followedBy: false, connected: false } }
+    expect(render({ kind: 'ready', adult: following })).toContain('>Following<')
+    const mutual = { ...withFollow, follow: { following: true, followedBy: true, connected: true } }
+    expect(render({ kind: 'ready', adult: mutual })).toContain('>Following<')
+    expect(render({ kind: 'ready', adult: mutual })).not.toContain('>Connected<')
   })
 
   it('uses the exact private wire and never propagates server error descriptions', async () => {

@@ -15,6 +15,7 @@ public struct Account: Codable, Sendable, Equatable {
     public let phoneVerified: Bool?
     public let needsRatingOrTier: Bool?
     public let canSkipLevel: Bool?
+    public let setupOpen: Bool?
     public let next: String?
     public let hasPassword: Bool?
     public let resettingPassword: Bool?
@@ -22,7 +23,7 @@ public struct Account: Codable, Sendable, Equatable {
     public let iconCount: Int?
 
     public var mustVerifyPhone: Bool { phoneVerified == false }
-    public var mustSetLevel: Bool { needsRatingOrTier == true }
+    public var mustSetLevel: Bool { needsRatingOrTier == true && setupOpen != true }
 
     public var isProvider: Bool { providerId != nil }
     public var firstName: String { String(displayName.split(separator: " ").first ?? Substring(displayName)) }

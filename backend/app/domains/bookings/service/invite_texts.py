@@ -7,7 +7,8 @@ from app.core.db import Db
 from app.core.text import fill
 from app.domains.bookings.repo import invite_texts as repo
 from app.domains.bookings.service import links, records, terms
-from app.domains.bookings.service.invite_helpers import day_before_line, day_label, last_method, series_sessions
+from app.domains.bookings.service.booking_rule import rule_from
+from app.domains.bookings.service.invite_helpers import cancel_entry_label, day_before_line, day_label, last_method, series_sessions
 from app.domains.bookings.service.invite_helpers import suggested_method as suggested_method
 from app.domains.bookings.service.series_span import all_cancelled_text, series_line, span_text
 from app.domains.bookings.types import CancelShare
@@ -54,8 +55,8 @@ def confirm_all_totals(prices: list[int], method: PayMethod | None) -> ConfirmTo
     }
 
 
-def _timing_text(session: SessionView, soon: SeriesSession | None, soon_one: bool, single: bool, o: PayOption) -> str:
-    window = format.window_text(session.get("cancelWindowHours", 0))
+def _timing_text(booking: Booking, session: SessionView, soon: SeriesSession | None, soon_one: bool, single: bool, o: PayOption) -> str:
+    window = format.window_text(rule_from(booking, session)["cancelWindowHours"])
     if soon is not None and not single:
         return fill(
             INVITE_COPY["cardNowRest"],
@@ -70,12 +71,17 @@ def _timing_text(session: SessionView, soon: SeriesSession | None, soon_one: boo
 
 
 def _retimed_options(
-    pay_options: list[PayOption], weekly: bool, session: SessionView, soon: SeriesSession | None, soon_one: bool, single: bool
+    pay_options: list[PayOption], weekly: bool, booking: Booking, session: SessionView, soon: SeriesSession | None, soon_one: bool, single: bool
 ) -> list[TimedPayOption]:
     out = []
+    coach = first_name(session.get("providerName", ""))
     for o in pay_options:
         if weekly and o.get("method") == "card" and o.get("cardTiming") == "at_booking":
-            out.append({**o, "cardTiming": "day_before", "timingText": _timing_text(session, soon, soon_one, single, o)})
+            out.append({**o, "cardTiming": "day_before", "timingText": _timing_text(booking, session, soon, soon_one, single, o)})
+        elif o.get("method") in ("venmo", "zelle"):
+            out.append({**o, "timingText": fill(INVITE_COPY["payBeforeEach"], coach=coach)})
+        elif o.get("method") == "cash":
+            out.append({**o, "timingText": INVITE_COPY["payAtCourt"]})
         else:
             out.append(o)
     return out
@@ -115,7 +121,7 @@ async def invite_texts(db: Db, booking: Booking, session: SessionView, labels: I
     invited = await series_sessions(db, booking, "invited")
     n = len(invited)
     date = day_label(session)
-    window_ms = session.get("cancelWindowHours", 0) * 3_600_000
+    window_ms = rule_from(booking, session)["cancelWindowHours"] * 3_600_000
     now_ms = clock.ms(clock.business_now())
     soon = next(
         (i for i in invited if clock.ms(i["startsAt"]) - now_ms <= window_ms),
@@ -124,7 +130,15 @@ async def invite_texts(db: Db, booking: Booking, session: SessionView, labels: I
     single = n <= 1
     soon_one = single and clock.ms(session["startsAt"]) - now_ms <= window_ms
 
-    pay_options = _retimed_options(payhow.pay_options_for(**records.payable_kwargs(session)), weekly, session, soon, soon_one, single)
+    pay_options = _retimed_options(
+        payhow.pay_options_for(**{**records.payable_kwargs(session), "price_cents": booking.get("priceCents", 0)}),
+        weekly,
+        booking,
+        session,
+        soon,
+        soon_one,
+        single,
+    )
     has_card = bool(await pay_core.default_payment_method(db, booking.get("bookedByUserId", "")))
     card_option = any(o.get("method") == "card" and o.get("cardTiming") != "at_booking" for o in pay_options)
     preferred = await last_method(db, booking, pay_options)
@@ -237,6 +251,7 @@ async def _cancel_share(db: Db, entry_id: str) -> tuple[Booking, SessionView, Se
         clock.ms(clock.business_now()),
         by_provider=False,
         claim=claim,
+        card_cents=money["cardCents"],
         card_fee_cents=money.get("cardFeeCents"),
     )
     return b, s, claim, money, found
@@ -256,7 +271,7 @@ def _cancel_shares(b: Booking, s: SessionView, claim: SentClaim | None, money: B
     elif found["returnCredit"]:
         out.append(("package", 0))
     elif b.get("paymentStatus") in ("due", "charging") and found["late"]:
-        fee = numbers.round_half_up(b["priceCents"] * s["lateCancelFeePct"] / 100)
+        fee = numbers.round_half_up(b["priceCents"] * rule_from(b, s)["lateCancelFeePct"] / 100)
         kind = "lateCard" if collection_of(pay_method=b.get("payMethod"), card_timing=b.get("cardTiming")) == "card_after" else "lateAsk"
         out.append((kind, fee))
     else:
@@ -271,6 +286,7 @@ def _cancel_line_text(kind: str, group: CancelShare, session: SessionView, coach
             "at": claim_info["at"],
             "amountCents": claim_info["amountCents"] * len(group["dates"]),
             "backCents": claim_info["backCents"],
+            "checkId": claim_info["checkId"],
         }
         return pay_direct.claim_preview_text(session["providerName"], scaled, group["cents"])
     if kind == "card":
@@ -306,6 +322,21 @@ def _cancel_confirm_text(
     )
 
 
+async def _cancel_dates_confirm(db: Db, entries: list[SeriesSession], session: SessionView, coach: str, how: str) -> str:
+    lines = []
+    for entry in sorted(entries, key=lambda e: (e["startsAt"], e["id"])):
+        b, s, claim, money, found = await _cancel_share(db, entry["id"])
+        parts = []
+        for kind, cents in _cancel_shares(b, s, claim, money, found):
+            if kind == "card":
+                parts.append(fill(INVITE_COPY["cancelDateCardBack"], amount=format.format_money(cents)))
+            else:
+                one = CancelShare({"dates": [s["startsAt"]], "cents": cents})
+                parts.append(_cancel_line_text(kind, one, session, coach, how, claim))
+        lines.append(f"{day_label(s)}: {' '.join(parts)}")
+    return " ".join(lines)
+
+
 async def series_cancel_texts(db: Db, booking: Booking, session: SessionView) -> SeriesCancels:
     if booking.get("status") != "confirmed" or not booking.get("offeringId") or not booking.get("playerId"):
         return {"cancelLabel": None, "cancelAll": None}
@@ -329,12 +360,38 @@ async def series_cancel_texts(db: Db, booking: Booking, session: SessionView) ->
         if claim:
             claim_info = claim
     confirm = _cancel_confirm_text(ids, groups, session, coach, how, claim_info)
+    mates = await db.query(repo.SERIES_PLAYERS, [booking.get("offeringId"), booking.get("bookedByUserId"), clock.business_now()])
+    per_player = []
+    all_entries: list[SeriesSession] = []
+    included: list[dict] = []
+    for mate in mates:
+        mine = await db.query(repo.SERIES_SESSIONS, [booking.get("offeringId"), mate["id"], "confirmed", clock.business_now()])
+        if not mine:
+            continue
+        all_entries.extend(mine)
+        included.append(mate)
+        per_player.append(
+            {
+                "playerIds": [mate["id"]],
+                "label": cancel_entry_label([mate["name"]], len(mine), mate["userId"] == booking.get("bookedByUserId")),
+                "confirm": await _cancel_dates_confirm(db, mine, session, coach, how),
+            }
+        )
+    if len(included) > 1:
+        per_player.append(
+            {
+                "playerIds": [m["id"] for m in included],
+                "label": cancel_entry_label([m["name"] for m in included], len(all_entries), False),
+                "confirm": await _cancel_dates_confirm(db, all_entries, session, coach, how),
+            }
+        )
     return {
         "cancelLabel": fill(INVITE_COPY["cancelOne"], date=day_label(session)),
         "cancelAll": {
             "label": fill(INVITE_COPY["cancelAll"], n=str(len(ids))),
             "count": len(ids),
             "confirm": confirm,
+            "perPlayer": per_player,
         },
     }
 

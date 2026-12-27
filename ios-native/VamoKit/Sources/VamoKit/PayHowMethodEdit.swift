@@ -13,6 +13,34 @@ public struct PayHowMethodInput: Encodable, Sendable, Equatable {
         self.change = change
     }
 
+    public static func untouchedSave(venmoOn: Bool, venmo: String?, zelleOn: Bool, zelle: String?, cashOn: Bool) -> PayHowMethodChange? {
+        if cashOn { return .cash(true) }
+        if venmoOn, let venmo { return .venmo(venmo) }
+        if zelleOn, let zelle { return .zelle(zelle) }
+        return nil
+    }
+
+    public static func hasPayableWay(venmoOn: Bool, zelleOn: Bool, cardOn: Bool, cashOn: Bool, chargesEnabled: Bool) -> Bool {
+        venmoOn || zelleOn || cashOn || (cardOn && chargesEnabled)
+    }
+
+    public static func nextSaves(venmoOn: Bool, venmo: String?, zelleOn: Bool, zelle: String?, cashOn: Bool, cashInitial: Bool, payHow: PayHow) -> [PayHowMethodChange] {
+        var saves: [PayHowMethodChange] = []
+        if venmoOn != (payHow.venmoHandle != nil) || (venmoOn && venmo != payHow.venmoHandle) {
+            saves.append(.venmo(venmoOn ? venmo : nil))
+        }
+        if zelleOn != (payHow.zelleContact != nil) || (zelleOn && zelle != payHow.zelleContact) {
+            saves.append(.zelle(zelleOn ? zelle : nil))
+        }
+        if cashOn != cashInitial {
+            saves.append(.cash(cashOn))
+        }
+        if saves.isEmpty, let marker = untouchedSave(venmoOn: venmoOn, venmo: venmo, zelleOn: zelleOn, zelle: zelle, cashOn: cashOn) {
+            saves.append(marker)
+        }
+        return saves
+    }
+
     private enum Keys: String, CodingKey { case venmoHandle, zelleContact, takesCash }
 
     public func encode(to encoder: Encoder) throws {
@@ -43,14 +71,14 @@ public enum PayHowMethodEdit {
     public static func fieldLabel(_ kind: Kind) -> String {
         switch kind {
         case .venmo: "@handle"
-        case .zelle: "Email or mobile"
+        case .zelle: "Email or phone"
         }
     }
 
     public static let editButton = "Edit"
     public static let uploadQR = "Upload QR code"
     public static let replaceQR = "Replace QR code"
-    public static let removeQR = "Remove QR"
+    public static let removeQR = "Remove QR code"
     public static let save = "Save"
     public static let saved = "Saved"
 

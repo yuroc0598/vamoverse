@@ -4,7 +4,7 @@ import { PAY_METHODS, type PayMethod } from '@/lib/pay-methods'
 import { formatSessionRange } from '@/lib/time'
 import type { SessionView } from '@/api/types.gen'
 
-export function SessionDetails({ session, showSeats = true, coach = false, priceText = null, firstMethod = null }: { session: SessionView; showSeats?: boolean; coach?: boolean; priceText?: string | null; firstMethod?: PayMethod | null }) {
+export function SessionDetails({ session, showSeats = true, coach = false, priceText = null, firstMethod = null, hideNote = false }: { session: SessionView; showSeats?: boolean; coach?: boolean; priceText?: string | null; firstMethod?: PayMethod | null; hideNote?: boolean }) {
   const ways = PAY_METHODS.filter((m) => session.methods.includes(m))
   const ordered = firstMethod && ways.includes(firstMethod) ? [firstMethod, ...ways.filter((m) => m !== firstMethod)] : ways
   const price = session.priceCents > 0 && ordered.length ? `${formatMoney(session.priceCents)} · ${ordered.map((m) => PAY_METHOD_LABELS[m]).join(', ')}` : priceLabel(session.priceCents, session.methods)
@@ -32,8 +32,8 @@ export function SessionDetails({ session, showSeats = true, coach = false, price
         <span>{KIND_LABELS[session.kind]}{level ? ` · ${level}` : ''}{session.audience !== 'adults' ? ` · ${session.audience === 'juniors' ? 'Juniors' : 'Adults and juniors'}` : ''}
           {showSeats && <span className="block text-muted-foreground">{session.status === 'cancelled' ? SESSION_STATUS_COPY.cancelled : session.offeringStatus !== 'active' ? SERIES_GAP_COPY.stoppedSeats : coach ? coachSeatsLabel(session.seatsTaken, session.capacity, session.waitlistCount, session.invitedCount) : seatsLabel(session.seatsTaken, session.capacity, session.waitlistCount)}</span>}</span>
       </p>
-      {session.note && <p className="rounded-lg bg-amber-50 p-3">{session.note}</p>}
-      {session.description && <p className="whitespace-pre-line text-muted-foreground">{session.description}</p>}
+      {!hideNote && session.note && <p className="rounded-lg bg-amber-50 p-3">{session.note}</p>}
+      {!hideNote && session.description && <p className="whitespace-pre-line text-muted-foreground">{session.description}</p>}
       {session.priceCents > 0 && <p className="text-xs text-muted-foreground">{policyLabel(session.cancelWindowHours, session.lateCancelFeePct, session.noShowFeePct)}</p>}
     </div>
   )

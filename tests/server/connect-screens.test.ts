@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { createSession } from '@/server/auth/sessions'
 import { webCookieName } from '@/server/auth/web-session'
 import { db } from '@/server/db'
+import { disconnectQuestion, disconnectedToast } from '@/lib/agent-disconnect'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeUser } from '../helpers/factories'
 
@@ -23,6 +24,9 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('next/server', async (load) => ({ ...(await load<typeof import('next/server')>()) , after: () => undefined }))
 const { default: ConnectionsPage } = await import('@/app/(app)/settings/connections/page')
+const { default: ManageAgentPage } = await import('@/app/(app)/settings/connections/[clientId]/page')
+const { default: ConnectAgentPage } = await import('@/app/(app)/settings/connections/connect/[key]/page')
+const { default: AllowAgentPage } = await import('@/app/(app)/settings/connections/connect/[key]/allow/page')
 const { default: ConsentPage } = await import('@/app/oauth/consent/page')
 const { default: SettingsPage } = await import('@/app/(app)/settings/page')
 
@@ -36,8 +40,8 @@ async function signedIn(name = 'Maya Chen') {
 }
 
 async function seedClient(clientId = 'claude', name = 'Claude') {
-  await db.query(`INSERT INTO "oauthClient" ("id", "clientId", "redirectUris", "name", "scopes") VALUES ($1, $2, '[]', $3, '["read","write"]')`,
-    [`oc_${clientId}`, clientId, name])
+  await db.query(`INSERT INTO "oauthClient" ("id", "clientId", "redirectUris", "name", "scopes") VALUES ($1, $2, $3, $4, $5)`,
+    [`oc_${clientId}`, clientId, '["https://claude.ai/api/mcp/auth_callback"]', name, '["read","write"]'])
 }
 
 async function seedGrant(userId: string, clientId = 'claude', name = 'Claude', scopes = ['read', 'write']) {
@@ -55,9 +59,52 @@ describe('connect screens', () => {
     expect(html).toMatch('Read and change')
     expect(html).toMatch('Connected')
     expect(html).toMatch('Not used yet')
-    expect(html).toMatch('Disconnect')
+    expect(html).toMatch('Manage')
     expect(html).toMatch('Add an agent')
     expect(html).toMatch('ChatGPT')
+    expect(html).toMatch('Other assistant')
+    expect(html).not.toMatch('Disconnect')
+  })
+
+  it('manages one grant with its level rows and disconnect', async () => {
+    vi.stubEnv('VAMO_CONNECTOR', '1')
+    const user = await signedIn()
+    await seedGrant(user.userId)
+    const html = renderToStaticMarkup(await ManageAgentPage({ params: Promise.resolve({ clientId: 'claude' }) }))
+    expect(html).toMatch('What Claude can do')
+    expect(html).toMatch('Read only')
+    expect(html).toMatch('Read and change')
+    expect(html).toMatch('Sent via your AI agent')
+    expect(html).toMatch('Disconnect')
+    expect(html).toMatch('loses access right away')
+    expect(html).not.toMatch('Disconnect Claude?')
+  })
+
+  it('shows the connect steps with the address to copy', async () => {
+    vi.stubEnv('VAMO_CONNECTOR', '1')
+    await signedIn()
+    const html = renderToStaticMarkup(await ConnectAgentPage({ params: Promise.resolve({ key: 'claude' }) }))
+    expect(html).toMatch('Connect Claude')
+    expect(html).toMatch('Add custom connector')
+    expect(html).toMatch('Copy')
+    expect(html).toMatch('api/mcp')
+    expect(html).toMatch('Next: sign in and allow')
+  })
+
+  it('allows the assistant inside the app, signed in as the account', async () => {
+    vi.stubEnv('VAMO_CONNECTOR', '1')
+    await signedIn()
+    const html = renderToStaticMarkup(await AllowAgentPage({ params: Promise.resolve({ key: 'claude' }) }))
+    expect(html).toMatch('Allow Claude?')
+    expect(html).toMatch('Signing in as')
+    expect(html).toMatch('Maya Chen')
+    expect(html).toMatch('Player')
+    expect(html).toMatch('What Claude can do')
+    expect(html).toMatch('Read only')
+    expect(html).toMatch('Read and change')
+    expect(html).toMatch('Allow')
+    expect(html).toMatch('Cancel')
+    expect(html).not.toMatch('isn’t made by')
   })
 
   it('shows the settings row only while the flag is on', async () => {
@@ -91,6 +138,51 @@ describe('connect screens', () => {
     const html = renderToStaticMarkup(await ConsentPage({ searchParams: Promise.resolve({ client_id: 'claude', oauth_query: 'scope=read+write' }) }))
     expect(html).toMatch('See your calendar, students and messages')
     expect(html).toMatch('Send messages for you')
+  })
+
+  it('names the account and the assistant on the allow page, with cancel', async () => {
+    vi.stubEnv('VAMO_CONNECTOR', '1')
+    await signedIn()
+    await seedClient()
+    const html = renderToStaticMarkup(await ConsentPage({ searchParams: Promise.resolve({ client_id: 'claude', scope: 'read write' }) }))
+    expect(html).toMatch('Allow Claude?')
+    expect(html).toMatch('Signing in as')
+    expect(html).toMatch('Maya Chen')
+    expect(html).toMatch('Player')
+    expect(html).toMatch('What Claude can do')
+    expect(html).toMatch('Sent via your AI agent')
+    expect(html).toMatch('>Cancel<')
+    expect(html).not.toMatch('Don’t allow')
+    expect(html).not.toMatch('client.example.com')
+  })
+
+  it('warns about an unchecked app even with no known host', async () => {
+    vi.stubEnv('VAMO_CONNECTOR', '1')
+    await signedIn()
+    await db.query(`INSERT INTO "oauthClient" ("id", "clientId", "redirectUris", "name", "scopes") VALUES ($1, $2, $3, $4, $5)`,
+      ['oc_other', 'otherapp', '[]', 'Test Assistant', '["read","write"]'])
+    const html = renderToStaticMarkup(await ConsentPage({ searchParams: Promise.resolve({ client_id: 'otherapp', scope: 'read write' }) }))
+    expect(html).toMatch('Allow Test Assistant?')
+    expect(html).toMatch('This app isn’t made by Vamoverse, Anthropic or OpenAI.')
+  })
+
+  it('asks before disconnecting, and the question names the assistant and what it can do now', async () => {
+    vi.stubEnv('VAMO_CONNECTOR', '1')
+    const user = await signedIn()
+    await seedGrant(user.userId)
+    const html = renderToStaticMarkup(await ManageAgentPage({ params: Promise.resolve({ clientId: 'claude' }) }))
+    expect(html).toMatch('Disconnect')
+    expect(html).not.toMatch('Disconnect Claude?')
+    const write = disconnectQuestion('Claude', 'player', 'write')
+    expect(write.title).toBe('Disconnect Claude?')
+    expect(write.lines[0]).toBe('Claude can see your lessons and what you owe, book and cancel your lessons, and send messages for you.')
+    expect(write.lines[1]).toBe('Once it’s disconnected, it can’t see your lessons or act for this account. Your other assistants keep working.')
+    expect(write.confirm).toBe('Disconnect Claude')
+    const read = disconnectQuestion('Claude', 'player', 'read')
+    expect(read.lines[0]).toBe('Claude can see your lessons and what you owe.')
+    const hitter = disconnectQuestion('Claude', 'hitter', 'write')
+    expect(hitter.lines[0]).toBe('Claude can see your hitting sessions and messages, set your hitting hours and block time, and send messages for you.')
+    expect(disconnectedToast('Claude')).toBe('Claude disconnected.')
   })
 
   it('auto-approves through the real authorize → consent page path', async () => {

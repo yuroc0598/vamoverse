@@ -16,13 +16,17 @@ struct CoachingDetailsScreensTests {
     @Test(.enabled(if: !CoachingDetailsScreensTests.source("CoachingSettings.swift").isEmpty)) func theCancelScreenHasTwoLabeledOptionCards() {
         let screen = Self.source("CoachingSettings.swift")
         #expect(!screen.isEmpty)
-        #expect(screen.contains("EPPageHeader(title: \"Cancellation rules\", back: { navigator.pop() })"))
-        #expect(screen.contains("Text(\"Free until\").font(.subheadline.weight(.bold))"))
-        #expect(screen.contains("Text(\"Late fee\").font(.subheadline.weight(.bold))"))
-        #expect(screen.contains("optionCard(options: windows.map") && screen.contains("optionCard(options: fees"))
-        #expect(screen.contains("identifier: \"coaching.cancel.window\"") && screen.contains("identifier: \"coaching.cancel.fee\""))
+        #expect(screen.contains("CoachingPage(title: CoachingChrome.cancelTitle, back: { navigator.pop() })"))
+        #expect(screen.contains("cancelLabel(\"Free until\")") && screen.contains("cancelLabel(\"Late fee\")") && screen.contains("cancelLabel(\"No-show\")"))
+        #expect(screen.contains("optionRows(options: windowOptions") && screen.contains("optionRows(options: feeOptions(fee)") && screen.contains("optionRows(options: feeOptions(noShow)"))
+        #expect(screen.contains("identifier: \"coaching.cancel.window\"") && screen.contains("identifier: \"coaching.cancel.fee\"") && screen.contains("identifier: \"coaching.cancel.noshow\""))
         #expect(screen.contains(".accessibilityIdentifier(\"\\(identifier).\\(option.0)\")"))
-        #expect(screen.contains("session.api.run(.providerUpdate, input)"))
+        #expect(screen.contains("WhiteCard(rows:") && screen.contains("dividerLeading: 0"))
+        #expect(screen.contains("input.noShowFeePct = newValue"))
+        #expect(screen.contains("is free to cancel until it starts."))
+        #expect(screen.contains("After that the player pays"))
+        #expect(screen.contains("Lessons already booked keep the ones they were booked with."))
+        #expect(screen.contains("session.api.run(.updateCoachSettings, input)"))
     }
 
     @Test(.enabled(if: !CoachingDetailsScreensTests.source("CoachingSettings.swift").isEmpty)) func theQuietScreenHasATogglePlusFromToRows() {
@@ -42,13 +46,13 @@ struct CoachingDetailsScreensTests {
 
     @Test(.enabled(if: !CoachingDetailsScreensTests.source("MeScreen.swift").isEmpty)) func theSettingsRootUsesTheFifteenBandAndRendersDetails() {
         let screen = Self.source("MeScreen.swift")
-        #expect(screen.contains("EPPageHeader(title: \"Settings\", back: { dismiss() })"))
-        #expect(screen.contains("subtitle: entry.detail"))
+        #expect(screen.contains("SettingsHeader(back: { dismiss() })"))
+        #expect(screen.contains("value: entry.detail"))
     }
 
     @Test(.enabled(if: !CoachingDetailsScreensTests.source("CoachingSettings.swift").isEmpty)) func theCoachingRowTitleIsCancellationRules() {
         let layout = Self.source("CoachingSettings.swift")
-        #expect(layout.contains("EPPageHeader(title: \"Cancellation rules\""))
+        #expect(layout.contains("static let cancelTitle = \"Cancellation rules\""))
         #expect(!layout.contains("title: \"Cancel rules\""))
     }
 }

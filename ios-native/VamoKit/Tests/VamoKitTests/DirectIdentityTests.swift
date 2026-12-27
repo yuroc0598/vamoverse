@@ -49,10 +49,10 @@ struct DirectIdentityTests {
         for token in ["ToolbarItem(placement: .topBarLeading) { leadingCluster(thread: conversation.thread) }", "private func leadingCluster(thread: Conversation.Thread) -> some View {", "if ChatPeerHeader.shows(thread, loaded: loadedContext, current: currentContext()) {", "if let identity = DirectChat.identity(thread) {",
                       "Text(handle).font(.caption).foregroundStyle(EP.text(.secondary, on: .green)).lineLimit(1).truncationMode(.tail).accessibilityIdentifier(\"conversation.handle\")",
                       ".accessibilityIdentifier(\"conversation.identity\")", "ToolbarItem(placement: .principal) { GroupTitleView(header: header) }",
-                      ".navigationTitle(GroupChat.header(conversation.thread)?.title ?? conversation.thread.displayTitle)"] {
+                      ".navigationTitle(DirectChat.isOneToOne(conversation.thread) ? \"\" : (GroupChat.header(conversation.thread)?.title ?? conversation.thread.displayTitle))"] {
             #expect(inbox.contains(token), "\(token)")
         }
-        #expect(inbox.components(separatedBy: "GroupContext.live(").count - 1 == 6)
+        #expect(inbox.components(separatedBy: "GroupContext.live(").count - 1 == 2, "the conversation and Direct Settings each read who is signed in, once")
         let title = inbox.components(separatedBy: "private struct DirectTitleView: View {")[1].components(separatedBy: "private struct GroupTitleView: View {")[0]
         #expect(!title.contains("Button") && !title.contains("NavigationLink") && !title.contains("onTapGesture") && !title.contains("session"))
     }

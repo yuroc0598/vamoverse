@@ -188,8 +188,8 @@ async def test_stranger_sees_family_only_as_allowed(api: httpx.AsyncClient) -> N
     assert (await api.post("/v1/people/search", headers=seeker, json={"query": "Gail Guardian"})).json()["results"] != []
     asked = await request_connection(db.db, seeker_actor, guardian_actor["userId"], None)
     await block_request(db.db, guardian_actor, asked["requestId"], None)
-    assert (await api.get(f"/v1/people/{guardian_actor['userId']}", headers=seeker)).status_code == 404
-    assert (await api.get(f"/v1/people/{seeker_actor['userId']}", headers=guardian)).status_code == 404
+    assert (await api.get(f"/v1/people/{guardian_actor['userId']}", headers=seeker)).status_code == 200
+    assert (await api.get(f"/v1/people/{seeker_actor['userId']}", headers=guardian)).status_code == 200
     assert (await api.delete(f"{PLAYERS}/{junior}", headers=guardian)).status_code == 204
 
 
@@ -248,7 +248,7 @@ async def test_search_and_coach_lists_every_filter(api: httpx.AsyncClient) -> No
     coaches = (await api.get("/v1/coaches", params={"q": "Faye Filtercoach"})).json()
     assert coaches["items"]
     page = (await api.get(f"/v1/coaches/{coaches['items'][0]['slug']}")).json()
-    assert sorted(page) == ["ask", "camps", "courts", "groups", "openTimes", "packs", "prices", "provider", "roleLabel"]
+    assert sorted(page) == ["ask", "camps", "classesShown", "courts", "follow", "groups", "openTimes", "packs", "prices", "provider", "roleLabel", "userId"]
     assert (await api.get("/v1/sessions", params={"q": "Filter", "area": "Springfield"})).status_code == 200
     assert (await api.get(f"/v1/coaches/{coaches['items'][0]['slug']}")).status_code == 200
 

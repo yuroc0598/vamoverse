@@ -6,7 +6,7 @@ export interface RunSource {
   id: string
   kind: 'text' | 'system' | 'location' | 'contact'
   createdAt: string
-  update?: (UpdateMeta & { action?: unknown }) | null
+  update?: (UpdateMeta & { action?: unknown; change?: unknown; join?: unknown; lessonRequest?: unknown; cohostInvite?: unknown }) | null
 }
 
 export type Entry<T extends RunSource> =
@@ -16,7 +16,7 @@ export type Entry<T extends RunSource> =
 export interface Cut { older: boolean; newer: boolean }
 
 const typed = (m: RunSource): boolean =>
-  m.kind === 'system' && m.update?.kind !== 'invite' && Boolean(m.update) && typeof m.update!.kind === 'string' && m.update!.kind.trim() !== '' && typeof m.update!.title === 'string' && m.update!.title.trim() !== ''
+  m.kind === 'system' && m.update?.kind !== 'invite' && m.update?.change == null && m.update?.join == null && m.update?.lessonRequest == null && m.update?.cohostInvite == null && Boolean(m.update) && typeof m.update!.kind === 'string' && m.update!.kind.trim() !== '' && typeof m.update!.title === 'string' && m.update!.title.trim() !== ''
 
 export function groupUpdates<T extends RunSource>(list: readonly T[], zone: string, cut: Cut): Entry<T>[] {
   const seen = new Set<string>()

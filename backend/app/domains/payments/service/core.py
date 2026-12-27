@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal
 
+from app.core import clock
 from app.core.db import Db, maybe_one, tx
 from app.core.errors import fail
 from app.core.ids import new_id
@@ -14,6 +15,7 @@ from app.domains.payments.service.processor import get_processor
 from app.shared.fees import processing_fee_cents
 
 if TYPE_CHECKING:
+    from app.domains.payments.service.quote_core import MoneyQuote
     from app.domains.payments.types import (
         Card,
         ChargeOutcomeHandler,
@@ -43,7 +45,7 @@ async def _provider_plan(db: Db, provider_id: str) -> ProviderPlan:
 
 
 def _can_collect(provider: ProviderPlan) -> bool:
-    return bool(provider["chargesEnabled"]) and bool(provider["accountId"])
+    return bool(provider["chargesEnabled"]) and bool(provider["accountId"]) and not provider.get("payoutsDisconnected")
 
 
 async def _insert_payment(db: Db, p: NewPayment, provider: ProviderPlan, mode: Literal["checkout", "off_session"], payment_method_id: str | None) -> str:
@@ -91,7 +93,7 @@ async def create_off_session_payment(db: Db, p: NewPayment) -> OffSessionOutcome
 
 async def save_card(db: Db, user_id: str, card: Card) -> None:
     await db.query(repo.SAVE_CARD_CLEAR, [user_id])
-    await db.query(repo.SAVE_CARD_UPSERT, [card["id"], user_id, (await get_processor()).name, card.get("brand"), card.get("last4")])
+    await db.query(repo.SAVE_CARD_UPSERT, [card["id"], user_id, (await get_processor()).name])
 
 
 async def customer_for(db: Db, user_id: str) -> str:
@@ -105,20 +107,31 @@ async def customer_for(db: Db, user_id: str) -> str:
 
 
 async def open_checkout(
-    db: Db, payment_id: str, *, description: str, success_url: str, cancel_url: str, expires_at: datetime, items: list[OpenCheckoutItem] | None = None
+    db: Db,
+    payment_id: str,
+    *,
+    description: str,
+    success_url: str,
+    cancel_url: str,
+    expires_at: datetime,
+    items: list[OpenCheckoutItem] | None = None,
+    quote: MoneyQuote | None = None,
 ) -> str:
+    if quote is None:
+        raise fail.conflict("This can no longer be paid.", {"reason": "nothing_payable"})
     head = await get_payment(db, payment_id)
     if head is None or head["mode"] != "checkout":
         raise fail.not_found("Payment")
-    if head["checkoutUrl"]:
+    if head["checkoutUrl"] and head["quoteVersion"] == quote["version"]:
         return head["checkoutUrl"]
     customer = await customer_for(db, head["payerUserId"])
     async with tx() as t:
         payment = await get_payment(t, payment_id, for_update=True)
         if payment is None or payment["mode"] != "checkout":
             raise fail.not_found("Payment")
-        if payment["checkoutUrl"]:
+        if payment["checkoutUrl"] and payment["quoteVersion"] == quote["version"]:
             return payment["checkoutUrl"]
+        old_session = payment["checkoutSessionId"] if payment["checkoutUrl"] else None
         provider = await _provider_plan(t, payment["providerId"])
         group = await t.query(repo.OPEN_GROUP, [[i["paymentId"] for i in items]]) if items else [payment]
         by_id: dict[str, Payment] = {p["id"]: p for p in group}
@@ -137,14 +150,19 @@ async def open_checkout(
             "expiresAt": expires_at,
         }
         session = await (await get_processor()).create_checkout(checkout)
+        if old_session and old_session != session["id"]:
+            await (await get_processor()).expire_checkout(old_session)
         await t.query(repo.OPEN_CHECKOUT_UPDATE, [payment_id, session["id"], session["url"]])
         if items:
             await t.query(repo.OPEN_CHECKOUT_GROUP_UPDATE, [payment_id, session["url"], [i["paymentId"] for i in items]])
+        await t.query(repo.QUOTE_STORE, [[p["id"] for p in group], quote["version"], dict(quote)])
         return session["url"]
 
 
 async def cancel_open_checkouts(t: Db, target: CheckoutTarget) -> list[str]:
-    if "bookingId" in target:
+    if "orderId" in target:
+        sql, target_id = repo.CANCEL_OPEN_ORDER, target["orderId"]
+    elif "bookingId" in target:
         sql = repo.cancel_open_sql("booking_id", "bookings")
         target_id = target["bookingId"]
     else:
@@ -186,7 +204,7 @@ async def expire_checkouts(session_ids: list[str]) -> None:
 async def request_refund(db: Db, payment_id: str, amount_cents: int, opts: RefundOptions) -> int:
     if amount_cents <= 0:
         return 0
-    rows = await db.query(repo.REQUEST_REFUND, [payment_id, amount_cents, opts.get("withFee")])
+    rows = await db.query(repo.REQUEST_REFUND, [payment_id, amount_cents, opts.get("withFee"), opts.get("feeCents"), opts.get("dayId")])
     return rows[0]["added"] if rows else 0
 
 
@@ -243,6 +261,17 @@ def _platform_fee_share(platform_fee: int, amount: int, refunded_cents: int) -> 
     return round_half_up(platform_fee * refunded_cents / amount) if amount else 0
 
 
+async def void_payment_refund(t: Db, payment_id: str, cents: int) -> bool:
+    found = await maybe_one(t, repo.SETTLE_INTENT, [payment_id])
+    intent = found["intent"] if found else None
+    await t.query(repo.ADVISORY_LOCK, [f"payment-refund:{intent if intent is not None else payment_id}"])
+    current = await maybe_one(t, repo.REFUND_ROW_BY_ID, [payment_id])
+    if current is None or current["refunded"] + current["feeRefunded"] > 0:
+        return False
+    await t.query(repo.VOID_REFUND_SUBTRACT, [payment_id, cents])
+    return True
+
+
 async def record_refund(t: Db, payment_id: str, price_total: int, fee_total: int, source: Literal["app", "processor"]) -> int:
     row = await maybe_one(t, repo.RECORD_REFUND_ROW, [payment_id])
     if row is None:
@@ -263,6 +292,7 @@ async def record_refund(t: Db, payment_id: str, price_total: int, fee_total: int
             _platform_fee_share(row["fee"], row["amount"], total) - _platform_fee_share(row["fee"], row["amount"], row["refunded"]),
             fee_delta,
             source,
+            row["refundDayId"],
         ],
     )
     return delta
@@ -295,10 +325,11 @@ async def lock_target_first(t: Db, payment: Payment) -> None:
 
 
 async def charge_pending_off_session(db: Db, on_outcome: ChargeOutcomeHandler, payment_ids: list[str] | None = None) -> int:
+    now = clock.business_now()
     if payment_ids is not None:
-        pending = await db.query(repo.PENDING_OFF_SESSION_FILTERED, [MAX_CHARGE_ATTEMPTS, payment_ids])
+        pending = await db.query(repo.PENDING_OFF_SESSION_FILTERED, [MAX_CHARGE_ATTEMPTS, payment_ids, now])
     else:
-        pending = await db.query(repo.PENDING_OFF_SESSION_ALL, [MAX_CHARGE_ATTEMPTS])
+        pending = await db.query(repo.PENDING_OFF_SESSION_ALL, [MAX_CHARGE_ATTEMPTS, now])
     settled = 0
     for payment in pending:
         claimed = await db.query(repo.CLAIM_ATTEMPT, [payment["id"], payment["attempts"]])
@@ -341,4 +372,26 @@ async def charge_pending_off_session(db: Db, on_outcome: ChargeOutcomeHandler, p
         if refund_waived:
             await execute_refunds(db, [payment["id"]])
         settled += 1
+    if payment_ids is not None:
+        stranded = await db.query(repo.UNCOLLECTIBLE_OFF_SESSION_FILTERED, [payment_ids, now])
+    else:
+        stranded = await db.query(repo.UNCOLLECTIBLE_OFF_SESSION_ALL, [now])
+    for payment in stranded:
+        result: ChargeResult = {"ok": False, "message": "This coach isn’t set up to take card payments right now."}
+        async with tx() as t:
+            await lock_target_first(t, payment)
+            applied = await t.query(repo.APPLY_OUTCOME_UPDATE, [payment["id"], "failed", None, result["message"]])
+            if applied:
+                await on_outcome(t, payment, result)
+        settled += 1
     return settled
+
+
+async def move_scheduled_charge(t: Db, *, booking_id: str, new_charge_at: datetime) -> int:
+    rows = await t.query(repo.MOVE_SCHEDULED_CHARGE, [booking_id, new_charge_at])
+    return len(rows)
+
+
+async def drop_scheduled_charge(t: Db, *, booking_id: str) -> int:
+    rows = await t.query(repo.DROP_SCHEDULED_CHARGE, [booking_id])
+    return len(rows)

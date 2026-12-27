@@ -19,10 +19,12 @@ describe('roster subtitle Next/Last (build #7)', () => {
     expect(order).toContain('Next: \\(VamoFormat.weekdayMonthDayTime(when, timeZone: timeZone))')
   })
 
-  it('always renders the Last part with a none-yet fallback', () => {
+  it('shows one line: Next when something is upcoming, else the last lesson or session', () => {
     expect(families).toContain('client.lastEndedAt ?? client.lastSessionAt')
-    expect(families).toContain('parts.append("Last: none yet")')
-    expect(families).toContain('return parts.joined(separator: " · ")')
+    expect(families).toContain('hitting ? "Last session" : "Last lesson"')
+    expect(families).not.toContain('parts.append("Nothing booked")')
+    expect(families).not.toContain('parts.append("Last: none yet")')
+    expect(families).not.toContain('return parts.joined(separator: " · ")')
   })
 
   it('takes now from the business clock, never the wall clock', () => {
@@ -30,7 +32,7 @@ describe('roster subtitle Next/Last (build #7)', () => {
     expect(families).not.toContain('now: Date = Date()')
     expect(order).toContain('case .at(let when): return when >= now')
     expect(families).toContain('StudentOrder.hasNextLesson(client, now: now)')
-    expect(families).toContain('public static func scheduleLine(_ client: Client, timeZone: String, now: Date = Business.now())')
+    expect(families).toContain('public static func scheduleLine(_ client: Client, timeZone: String, hitting: Bool = false, now: Date = Business.now()) -> String?')
     expect(order).toContain('public static func text(_ client: Client, timeZone: String, now: Date = Business.now())')
   })
 })

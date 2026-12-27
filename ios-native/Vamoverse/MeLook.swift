@@ -130,7 +130,7 @@ enum HubSymbol {
         case "settings.homeCourts": "mappin.and.ellipse"
         case "settings.coachGap": "timer"
         case "settings.cancelRules": "calendar.badge.minus"
-        case "me.addChild": "figure.and.child.holdinghands"
+        case "me.parentalControls": "figure.and.child.holdinghands"
         case "me.notifications": "bell"
         case "me.calendarSync": "calendar"
         default: "circle"

@@ -14,9 +14,13 @@ EventId = Annotated[str, Path(alias="eventId")]
 DayId = Annotated[str, Path(alias="dayId")]
 
 
-@router.post("/events/{eventId}/days/{dayId}/cancel", dependencies=[ONCE], summary="Cancel one event day. Everyone signed up is told and refunded their share.")
+@router.post(
+    "/events/{eventId}/days/{dayId}/cancel",
+    dependencies=[ONCE],
+    summary="Cancel one event day. Everyone signed up is told and refunded their share. Show the preview first and send its version.",
+)
 async def cancel_event_day(db: Database, actor: CurrentUser, event_id: EventId, day_id: DayId, reason: CancelReason) -> CancelledDay:
-    return await host_days.cancel_event_day(db, actor, event_id, day_id, reason.reason)
+    return await host_days.cancel_event_day(db, actor, event_id, day_id, reason)
 
 
 @router.get("/events/{eventId}/days/{dayId}/cancel-preview", summary="What cancelling one event day would do, before confirming.")

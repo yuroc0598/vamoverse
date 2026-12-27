@@ -74,7 +74,7 @@ async def page(ctx: Context, data: ProviderSlug) -> Any:
     summary="Find coaches and paid hitting partners (optionally by type, area, or name), soonest availability first.",
 )
 async def providers(ctx: Context, data: FindInput) -> Any:
-    return await discovery.find_providers(ctx.db, data.type, data.area, data.query)
+    return await discovery.find_providers(ctx.db, data.type, data.area, data.query, ctx.actor["userId"] if ctx.actor else None)
 
 
 @command(
@@ -84,4 +84,4 @@ async def providers(ctx: Context, data: FindInput) -> Any:
     summary="Find open group clinics in the next two weeks (optionally by area or keyword).",
 )
 async def sessions(ctx: Context, data: FindInput) -> Any:
-    return await discovery.find_sessions(ctx.db, data.type, data.area, data.query)
+    return await discovery.find_sessions(ctx.db, data.type, data.area, data.query, ctx.actor["userId"] if ctx.actor else None)

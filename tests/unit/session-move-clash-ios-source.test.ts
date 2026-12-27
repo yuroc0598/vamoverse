@@ -33,13 +33,13 @@ describe("Session move clash asks You're busy then with Move anyway / Back (rele
 
   it('routes a clash from the series move preview into the same dialog, retrying the series with overlap', () => {
     const move = readFileSync('ios-native/Vamoverse/CoachMoveSheet.swift', 'utf8')
-    const preview = move.slice(move.indexOf('private func previewSeries()'), move.indexOf('private func commitSeries('))
-    expect(preview).toContain('let preview = try await store.api.run(.previewMoveOffering, seriesInput)')
-    expect(preview).toContain('if SessionMoveClash.isClash(reason: error.reason) {')
-    expect(preview).toContain('clashSeries = true')
-    expect(preview).toContain('clashMessage = SessionMoveClash.message(for: error)')
-    expect(move).toContain('if clashSeries {')
-    expect(move).toContain('await commitSeries(overlap: true)')
+    expect(move).toContain('preview = try await session.api.run(.previewCoachMove, CoachMovePreviewInput(wish: wish))')
+    expect(move).toContain('if !preview.clashes.isEmpty, clashFor == nil')
+    expect(move).toContain('clashSheet(preview, moveNow: clashFor ?? false)')
+    expect(move).toContain('MoveBoxButton(title: moveNow ? MoveCoachCopy.moveAnyway : MoveCoachCopy.askAnyway')
+    expect(move).toContain('.accessibilityIdentifier("coachMove.overlapGo")')
+    expect(move).toContain('.accessibilityIdentifier("coachMove.overlapBack")')
+    expect(move).toContain('allowOverlap: preview.clashes.isEmpty ? nil : true')
   })
 
   it('asks You’re busy then with Move anyway / Back on the web booked clash instead of a bare toast', () => {

@@ -21,3 +21,7 @@ class ReportConnection(Body):
 
 class QrCode(Body):
     code: Annotated[Any, Field(description="The code from the shared link.")] = None
+
+
+class FollowBody(Body):
+    user_id: Annotated[str, Field(description="The person to follow.")]

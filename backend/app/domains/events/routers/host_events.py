@@ -11,7 +11,8 @@ from app.api.route import ONLY_READS, ApiRoute
 from app.domains.bookings.types import MovingIn
 from app.domains.events.schemas import CancelReason, EventChanges, EventKindFilter, HostingScope, NewEvent, WaiverText
 from app.domains.events.service import host_events
-from app.domains.events.types import CancelledEvent, CancelPreview, EventDetail, HostingList, NewEventDefaults, SavedWaiver, UpdatedEvent
+from app.domains.events.service import refunds_page as refunds_page_svc
+from app.domains.events.types import CancelledEvent, CancelPreview, EventDetail, EventRefunds, HostingList, NewEventDefaults, SavedWaiver, UpdatedEvent
 
 router = APIRouter(prefix="/host", tags=["events"], route_class=ApiRoute)
 EventId = Annotated[str, Path(alias="eventId")]
@@ -20,6 +21,15 @@ EventId = Annotated[str, Path(alias="eventId")]
 @router.get("/events", summary="Camps and tournaments you host, and invitations to co-host.")
 async def list_hosted_events(db: Database, actor: CurrentUser, page: PageOf, scope: HostingScope = "upcoming", kind: EventKindFilter = None) -> HostingList:
     return await host_events.list_hosted_events(db, actor, scope, kind, page)
+
+
+@router.get(
+    "/events/{eventId}/refunds",
+    openapi_extra=ONLY_READS,
+    summary="Refunds for cancelled camp days: per-day headlines and one row per family with state and Mark sent.",
+)
+async def get_event_refunds(db: Database, actor: CurrentUser, event_id: EventId) -> EventRefunds:
+    return await refunds_page_svc.event_refunds(db, actor, event_id)
 
 
 @router.post(
@@ -59,9 +69,13 @@ async def publish_event(db: Database, actor: CurrentUser, event_id: EventId) -> 
     return await host_events.publish_event(db, actor, event_id)
 
 
-@router.post("/events/{eventId}/cancel", dependencies=[ONCE], summary="Cancel the whole event. Everyone is told and card payments are refunded.")
+@router.post(
+    "/events/{eventId}/cancel",
+    dependencies=[ONCE],
+    summary="Cancel the whole event. Everyone is told and card payments are refunded. Show the preview first and send its version.",
+)
 async def cancel_event(db: Database, actor: CurrentUser, event_id: EventId, reason: CancelReason) -> CancelledEvent:
-    return await host_events.cancel_event(db, actor, event_id, reason.reason)
+    return await host_events.cancel_event(db, actor, event_id, reason)
 
 
 @router.get("/events/{eventId}/cancel-preview", summary="What cancelling the whole event would do, before confirming.")

@@ -63,7 +63,7 @@ async def test_coach_marks_refund_sent(api: httpx.AsyncClient) -> None:
     made = await _book_cash(api, await on_the_phone(await world.player("Ruth Hall")), sid)
     paid = await api.post(f"/v1/coach/bookings/{made['id']}/mark-paid", headers=_new(coach), json={"method": "cash"})
     assert paid.json()["paymentStatus"] == "paid_external"
-    cancelled = await api.post(f"/v1/coach/sessions/{sid}/cancel", headers=_new(coach), json={})
+    cancelled = await api.post(f"/v1/coach/sessions/{sid}/cancel", headers=_new(coach), json={"reasonKey": "weather"})
     assert cancelled.status_code == 200
     [due] = await db.db.query("SELECT amount_cents, method FROM refunds_due WHERE booking_id = $1 AND sent_at IS NULL", [made["id"]])
     assert (due["amount_cents"], due["method"]) == (500, "cash")

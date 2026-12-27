@@ -19,6 +19,7 @@ struct ReadOnlyEntryCard: View {
     let item: CalendarListItem?
     let zone: String
     let compact: Bool
+    var clash = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.epActive) private var epActive
     @Environment(Navigator.self) private var navigator
@@ -29,16 +30,34 @@ struct ReadOnlyEntryCard: View {
     private var dashed: Bool { item.map(CalendarAgenda.isDashed) ?? false }
     private var showsPending: Bool { item?.status?.key == "invited" }
 
+    private var waiting: CalendarPendingMove? {
+        guard let move = entry.pendingMove, move.hasTimeChange else { return nil }
+        return move
+    }
+
+    private var waitingLine: String? {
+        guard let move = waiting else { return nil }
+        if compact { return PendingMoveCopy.whichWord(move.which) }
+        let label = PendingMoveCopy.whichLabel(move.which)
+        if let answer = PendingMoveCopy.answerWord(move) { return "\(label) · \(answer)" }
+        return label
+    }
+
+    private var titleText: String {
+        guard compact else { return entry.visibleLabel }
+        return WeekLabel.short(title: entry.visibleLabel, who: item?.who ?? entry.who, kind: item?.kind ?? "", kindDetail: item?.kindDetail, teach: item?.whose.key == "teach")
+    }
+
     var body: some View {
         if let route = item?.route {
             Button { navigator.open(route, isProvider: session.account?.isProvider ?? false) } label: { card }
                 .buttonStyle(.plain)
-                .accessibilityLabel(GridTimeText.spoken(of: entry, timeZoneId: zone))
+                .accessibilityLabel(GridTimeText.spoken(of: entry, timeZoneId: zone) + (clash ? ", Clash" : "") + GridEntryView.waitingSpoken(entry.pendingMove))
                 .accessibilityIdentifier("calendar.readonly.item.\(entry.sourceId)")
         } else {
             card
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(GridTimeText.spoken(of: entry, timeZoneId: zone))
+                .accessibilityLabel(GridTimeText.spoken(of: entry, timeZoneId: zone) + (clash ? ", Clash" : "") + GridEntryView.waitingSpoken(entry.pendingMove))
                 .accessibilityIdentifier("calendar.readonly.item.\(entry.sourceId)")
         }
     }
@@ -58,7 +77,7 @@ struct ReadOnlyEntryCard: View {
             fill = EP.tintMint
         }
         return VStack(alignment: .leading, spacing: 1) {
-            Text(entry.visibleLabel).font(compact ? .caption2.weight(.semibold) : .caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(1)
+            Text(titleText).font(compact ? .caption2.weight(.semibold) : .caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(1)
             if let who = entry.who, !who.isEmpty {
                 Text(who).font(.caption2).foregroundStyle(EP.readable).lineLimit(1)
             }
@@ -68,6 +87,12 @@ struct ReadOnlyEntryCard: View {
             if !compact {
                 Text(GridTimeText.shortRange(of: entry, timeZoneId: zone)).font(.caption2).foregroundStyle(EP.readable).lineLimit(1)
             }
+            if clash, !compact, entry.heightMinutes >= 60 {
+                Text("Clash · tap for details").font(.caption2.weight(.semibold)).foregroundStyle(EP.readable).lineLimit(1)
+            }
+            if let waiting = waitingLine, entry.heightMinutes >= (compact ? 45 : 60) {
+                Text(waiting).font(.caption2.weight(.semibold)).foregroundStyle(EP.readable).lineLimit(1)
+            }
         }
         .foregroundStyle(entry.cancelled ? EP.readable : EP.ink)
         .padding(.horizontal, compact ? 3 : 6).padding(.vertical, 3)
@@ -76,6 +101,16 @@ struct ReadOnlyEntryCard: View {
         .overlay {
             if entry.kind != .available {
                 RoundedRectangle(cornerRadius: 2).fill(item.flatMap { KindStyle.typeColor($0.kind) } ?? EP.sage).frame(width: 3).frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .overlay {
+            if clash, !compact {
+                shape.strokeBorder(Color.secondary, lineWidth: 1.5)
+            }
+        }
+        .overlay {
+            if waiting != nil {
+                shape.strokeBorder(EP.ink, style: StrokeStyle(lineWidth: 1.5, dash: AgendaLook.dash))
             }
         }
         .overlay {
@@ -146,10 +181,11 @@ struct ReadOnlyDayGrid: View {
             }
             GeometryReader { geometry in
                 let content = max(0, geometry.size.width - ReadOnlyGrid.gutter - 8)
+                let clash = GridClash.clashingIds(in: layout.entries)
                 ForEach(layout.entries) { entry in
                     let frame = metrics.frame(for: entry)
                     let columnWidth = content / CGFloat(max(1, entry.columnCount))
-                    ReadOnlyEntryCard(entry: entry, item: items[entry.sourceId], zone: zone, compact: false)
+                    ReadOnlyEntryCard(entry: entry, item: items[entry.sourceId], zone: zone, compact: false, clash: clash.contains(entry.id))
                         .frame(width: max(0, columnWidth - 3), height: max(0, frame.height - 2), alignment: .topLeading)
                         .offset(x: ReadOnlyGrid.gutter + 4 + columnWidth * CGFloat(entry.column), y: frame.top + 1)
                 }
@@ -168,7 +204,6 @@ struct ReadOnlyDateNav: View {
     let today: String
     let onMove: (String) -> Void
     let idPrefix: String
-    var onToday: (() -> Void)? = nil
     @Environment(\.colorScheme) private var scheme
     @Environment(\.epActive) private var epActive
 
@@ -180,8 +215,6 @@ struct ReadOnlyDateNav: View {
             Spacer(minLength: 0)
             Text(title).font(.headline).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader).accessibilityIdentifier("\(idPrefix).title")
             Spacer(minLength: 0)
-            Button { if let onToday { onToday() } else { onMove(today) } } label: { Text("Today").font(.subheadline.weight(.semibold)).frame(minHeight: AgendaLook.target).padding(.horizontal, 8).contentShape(Rectangle()) }
-                .accessibilityIdentifier("\(idPrefix).today")
             arrow("chevron.right", label: "Later", target: next)
         }
         .tint(epActive ? nil : (light ? CalendarPalette.accent : nil))
@@ -210,7 +243,6 @@ struct ReadOnlyDayView: View {
     let date: String
     let onDate: (String) -> Void
     var part = ReadOnlyPart.all
-    var onToday: (() -> Void)? = nil
     var hideStrip = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.epActive) private var epActive
@@ -224,20 +256,19 @@ struct ReadOnlyDayView: View {
 
     var body: some View {
         let items = scope.visibleItems(selected)
-        let dayItems = items.filter { $0.date == date }
-        let live = dayItems.filter { !$0.isCancelled }
+        let dayItems = items.filter { $0.date == date && !$0.isCancelled }
         VStack(spacing: 8) {
             if part != .sheet {
                 if !hideStrip {
                     CalendarWeekStrip(date: date, today: scope.today, hasMarks: { AgendaWeek.marks(on: $0, in: items) > 0 }, hop: { hop($0) }, onDate: onDate)
                 }
-                ReadOnlyDateNav(title: CalendarAgenda.title(date, today: scope.today), previous: hop(-1), next: hop(1), today: scope.today, onMove: onDate, idPrefix: "calendar.day", onToday: onToday)
+                ReadOnlyDateNav(title: CalendarAgenda.title(date, today: scope.today), previous: hop(-1), next: hop(1), today: scope.today, onMove: onDate, idPrefix: "calendar.day")
             }
             if part != .header {
                 if let empty = scope.empty {
                     AgendaEmpty(empty: empty)
-                } else if live.isEmpty {
-                    if let layout = DayGridLayout.agenda(date: date, timeZoneId: zone, items: live) {
+                } else if dayItems.isEmpty {
+                    if let layout = DayGridLayout.agenda(date: date, timeZoneId: zone, items: dayItems) {
                         ReadOnlyDayGrid(layout: layout, items: [:], zone: zone)
                     }
                     Text(CalendarReadOnlyCopy.nothingOnDay).font(.subheadline).foregroundStyle(epActive ? EP.readable : AgendaLook.sub(light)).frame(maxWidth: .infinity, alignment: .leading)
@@ -264,7 +295,6 @@ struct ReadOnlyWeekView: View {
     let onDate: (String) -> Void
     let onDay: (String) -> Void
     var part = ReadOnlyPart.all
-    var onToday: (() -> Void)? = nil
     var todayTick = 0
     @Environment(\.colorScheme) private var scheme
     @Environment(\.epActive) private var epActive
@@ -278,12 +308,12 @@ struct ReadOnlyWeekView: View {
     }
 
     var body: some View {
-        let items = scope.visibleItems(selected)
+        let items = scope.visibleItems(selected).filter { !$0.isCancelled }
         let model = AgendaWeek.model(date: date, zone: zone, today: scope.today, items: items)
         let lookup = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         VStack(spacing: 8) {
             if part != .sheet {
-                ReadOnlyDateNav(title: AgendaWeek.title(of: date), previous: hop(-7), next: hop(7), today: scope.today, onMove: onDate, idPrefix: "calendar.week", onToday: onToday)
+                ReadOnlyDateNav(title: AgendaWeek.title(of: date), previous: hop(-7), next: hop(7), today: scope.today, onMove: onDate, idPrefix: "calendar.week")
             }
             if part != .header {
                 if let empty = scope.empty {
@@ -372,13 +402,41 @@ struct ReadOnlyWeekView: View {
                         Rectangle().fill(Color.secondary.opacity(0.08)).frame(width: 1).frame(maxWidth: .infinity, alignment: .leading)
                     }
                     GeometryReader { geometry in
-                        ForEach(layout.entries) { entry in
+                        let waitingIdx = Set(layout.entries.indices.filter { layout.entries[$0].pendingMove?.hasTimeChange == true })
+                        let boxes = layout.entries.enumerated().map { WeekBox(top: $0.element.topMinutes, bottom: $0.element.topMinutes + $0.element.heightMinutes, count: waitingIdx.contains($0.offset) ? 1 : $0.element.columnCount) }
+                        let merged = WeekOverlap.merges(boxes)
+                        let mergedSet = Set(merged.flatMap { $0 })
+                        let waitingItems = waitingIdx.sorted().map { PendingMoveWeek.Item(index: $0, changeId: layout.entries[$0].pendingMove?.changeId ?? layout.entries[$0].id, top: layout.entries[$0].topMinutes, bottom: layout.entries[$0].topMinutes + layout.entries[$0].heightMinutes) }
+                        let waitingMerged = PendingMoveWeek.merges(waitingItems)
+                        let waitingMergedSet = Set(waitingMerged.flatMap { $0 })
+                        ForEach(Array(layout.entries.enumerated()).filter { !mergedSet.contains($0.offset) && !waitingMergedSet.contains($0.offset) }, id: \.element.id) { _, entry in
                             let top = CGFloat(layout.windowStartMinutes + entry.topMinutes - model.windowStartMinutes) / 60 * ReadOnlyGrid.weekHourHeight
                             let entryHeight = max(CGFloat(DayGridMetrics.minimumEntryHeight), CGFloat(entry.heightMinutes) / 60 * ReadOnlyGrid.weekHourHeight)
                             let columnWidth = geometry.size.width / CGFloat(max(1, entry.columnCount))
                             ReadOnlyEntryCard(entry: entry, item: lookup[entry.sourceId], zone: zone, compact: true)
                                 .frame(width: max(0, columnWidth - 1), height: max(0, entryHeight - 1), alignment: .topLeading)
                                 .offset(x: columnWidth * CGFloat(entry.column), y: top)
+                        }
+                        ForEach(merged, id: \.self) { group in
+                            let tops = group.map { layout.entries[$0].topMinutes }
+                            let bottoms = group.map { layout.entries[$0].topMinutes + layout.entries[$0].heightMinutes }
+                            let top = CGFloat(layout.windowStartMinutes + (tops.min() ?? 0) - model.windowStartMinutes) / 60 * ReadOnlyGrid.weekHourHeight
+                            let height = max(CGFloat(DayGridMetrics.minimumEntryHeight), CGFloat((bottoms.max() ?? 0) - (tops.min() ?? 0)) / 60 * ReadOnlyGrid.weekHourHeight)
+                            WeekMergedBox(count: group.count, date: day.date, top: tops.min() ?? 0) { onDay(day.date) }
+                                .frame(width: max(0, geometry.size.width - 1), height: max(0, height - 1), alignment: .topLeading)
+                                .offset(y: top)
+                        }
+                        ForEach(waitingMerged, id: \.self) { group in
+                            let picks = group.map { layout.entries[$0] }
+                            let current = picks.first { $0.pendingMove?.isNewTime != true } ?? picks[0]
+                            let newest = picks.first { $0.pendingMove?.isNewTime == true } ?? picks[picks.count - 1]
+                            let tops = group.map { layout.entries[$0].topMinutes }
+                            let bottoms = group.map { layout.entries[$0].topMinutes + layout.entries[$0].heightMinutes }
+                            let top = CGFloat(layout.windowStartMinutes + (tops.min() ?? 0) - model.windowStartMinutes) / 60 * ReadOnlyGrid.weekHourHeight
+                            let height = max(CGFloat(DayGridMetrics.minimumEntryHeight), CGFloat((bottoms.max() ?? 0) - (tops.min() ?? 0)) / 60 * ReadOnlyGrid.weekHourHeight)
+                            WeekWaitingBox(text: waitingMergeText(current: current, newest: newest, lookup: lookup), spoken: waitingMergeSpoken(current: current, newest: newest), date: day.date, top: tops.min() ?? 0, route: lookup[current.sourceId]?.route)
+                                .frame(width: max(0, geometry.size.width - 1), height: max(0, height - 1), alignment: .topLeading)
+                                .offset(y: top)
                         }
                     }
                 } else {
@@ -410,6 +468,22 @@ struct ReadOnlyWeekView: View {
     }
 
     private func headerFill(_ isToday: Bool) -> Color { epActive && isToday ? EP.tintMint : Color.clear }
+
+    private func waitingMergeText(current: GridEntry, newest: GridEntry, lookup: [String: CalendarListItem]) -> String {
+        let found = lookup[current.sourceId]
+        let short = WeekLabel.short(title: current.visibleLabel, who: found?.who ?? current.who, kind: found?.kind ?? "", kindDetail: found?.kindDetail, teach: false)
+        if newest.start == current.start {
+            return "\(short) to \(PendingMoveCopy.hourLabel(newest.end, zone: zone))"
+        }
+        return PendingMoveCopy.weekMerge(short: short, oldStart: current.start, newStart: newest.start, zone: zone)
+    }
+
+    private func waitingMergeSpoken(current: GridEntry, newest: GridEntry) -> String {
+        let newBits = newest.start == current.start ? "ends \(CalendarAgenda.clock(newest.end, zone: zone))" : CalendarAgenda.clock(newest.start, zone: zone)
+        var text = "\(current.accessibilityLabel), current time \(CalendarAgenda.clock(current.start, zone: zone)), new time \(newBits)"
+        if let move = current.pendingMove, let answer = PendingMoveCopy.answerWord(move) { text += ", \(answer)" }
+        return text
+    }
 
     private func todayInk(_ isToday: Bool) -> Color {
         if epActive { return isToday ? EP.green : EP.ink }

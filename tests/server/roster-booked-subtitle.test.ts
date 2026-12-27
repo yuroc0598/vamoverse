@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
 import { addDays, daysFromToday } from '@/lib/time'
 import { resetDb } from '../helpers/db'
-import { connectPayouts, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { connectPayouts, inDays, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
 import type { ProviderActor } from '@/server/commands/define'
 
@@ -99,12 +99,12 @@ describe('roster Next/Last follow the business clock, not the wall clock', () =>
   it('Ken analog: Next Wed Dec 9, Last Nov 25 under the Nov 30 fixture clock', async () => {
     stubFixtureClock()
     const { dave, kid, coach } = await parent(await coachWithVenmo('Ken Coach'))
-    const nextId = await lesson(coach, { startDate: daysFromToday(6) })
-    const lastId = await lesson(coach, { startDate: daysFromToday(7) })
+    const nextId = await lesson(coach, { startDate: inDays(6) })
+    const lastId = await lesson(coach, { startDate: inDays(7) })
     await as(dave)('bookings.create', { sessionId: nextId, playerIds: [kid], method: 'venmo' })
     await as(dave)('bookings.create', { sessionId: lastId, playerIds: [kid], method: 'venmo' })
-    await db.query(`UPDATE sessions SET starts_at = $2 WHERE id = $1`, [nextId, DEC9])
-    await db.query(`UPDATE sessions SET starts_at = $2 WHERE id = $1`, [lastId, NOV25])
+    await db.query(`UPDATE sessions SET starts_at = $2, ends_at = $2::timestamptz + interval '1 hour' WHERE id = $1`, [nextId, DEC9])
+    await db.query(`UPDATE sessions SET starts_at = $2, ends_at = $2::timestamptz + interval '1 hour' WHERE id = $1`, [lastId, NOV25])
     const r = await row(coach, kid, true)
     expect(r, 'listed under booked:true').toBeDefined()
     expect(new Date(r!.nextSessionAt!).toISOString()).toBe(DEC9)
@@ -115,9 +115,9 @@ describe('roster Next/Last follow the business clock, not the wall clock', () =>
   it('Quinn analog: future-only booking gives Next Dec 10 and no Last', async () => {
     stubFixtureClock()
     const { dave, kid, coach } = await parent(await coachWithVenmo('Quinn Coach'))
-    const nextId = await lesson(coach, { startDate: daysFromToday(6) })
+    const nextId = await lesson(coach, { startDate: inDays(6) })
     await as(dave)('bookings.create', { sessionId: nextId, playerIds: [kid], method: 'venmo' })
-    await db.query(`UPDATE sessions SET starts_at = $2 WHERE id = $1`, [nextId, DEC10])
+    await db.query(`UPDATE sessions SET starts_at = $2, ends_at = $2::timestamptz + interval '1 hour' WHERE id = $1`, [nextId, DEC10])
     const r = await row(coach, kid, true)
     expect(r, 'listed under booked:true').toBeDefined()
     expect(new Date(r!.nextSessionAt!).toISOString()).toBe(DEC10)

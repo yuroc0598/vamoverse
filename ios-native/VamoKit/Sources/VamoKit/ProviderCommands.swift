@@ -58,13 +58,21 @@ public struct UpdateSessionInput: Encodable, Sendable {
     public var removeEmpty: Bool?
     public var courtId: String?
     public var repeatChoice: String?
+    public var version: String?
+    public var priceCents: Int?
+    public var levelSystem: String?
+    public var levelMin: Double?
+    public var levelMax: Double?
+    public var levelTiers: [String]?
+    public var ageMin: Int?
+    public var ageMax: Int?
 
     public init(sessionId: String, date: String, startTime: String, durationMinutes: Int, capacity: Int, note: String?, courtStatus: String, courtConfirmation: String?) {
         self.sessionId = sessionId; self.date = date; self.startTime = startTime; self.durationMinutes = durationMinutes
         self.capacity = capacity; self.note = note; self.courtStatus = courtStatus; self.courtConfirmation = courtConfirmation
     }
 
-    private enum Keys: String, CodingKey { case sessionId, date, startTime, durationMinutes, capacity, note, courtStatus, courtConfirmation, allowOverlap, removeEmpty, courtId, repeatChoice = "repeat" }
+    private enum Keys: String, CodingKey { case sessionId, date, startTime, durationMinutes, capacity, note, courtStatus, courtConfirmation, allowOverlap, removeEmpty, courtId, repeatChoice = "repeat", version, priceCents, levelSystem, levelMin, levelMax, levelTiers, ageMin, ageMax }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: Keys.self)
@@ -80,13 +88,26 @@ public struct UpdateSessionInput: Encodable, Sendable {
         try c.encodeIfPresent(removeEmpty, forKey: .removeEmpty)
         try c.encodeIfPresent(courtId, forKey: .courtId)
         try c.encodeIfPresent(repeatChoice, forKey: .repeatChoice)
+        try c.encodeIfPresent(version, forKey: .version)
+        try c.encodeIfPresent(priceCents, forKey: .priceCents)
+        try c.encodeIfPresent(levelSystem, forKey: .levelSystem)
+        try c.encodeIfPresent(levelMin, forKey: .levelMin)
+        try c.encodeIfPresent(levelMax, forKey: .levelMax)
+        try c.encodeIfPresent(levelTiers, forKey: .levelTiers)
+        try c.encodeIfPresent(ageMin, forKey: .ageMin)
+        try c.encodeIfPresent(ageMax, forKey: .ageMax)
     }
 }
 
 public struct CancelSessionInput: Encodable, Sendable {
     public let sessionId: String
     public let reason: String?
-    public init(sessionId: String, reason: String?) { self.sessionId = sessionId; self.reason = reason }
+    public let reasonKey: String?
+    public let note: String?
+    public let version: String?
+    public init(sessionId: String, reason: String?, reasonKey: String? = nil, note: String? = nil, version: String? = nil) {
+        self.sessionId = sessionId; self.reason = reason; self.reasonKey = reasonKey; self.note = note; self.version = version
+    }
 }
 
 public struct DayInput: Encodable, Sendable {
@@ -97,7 +118,21 @@ public struct DayInput: Encodable, Sendable {
 public struct CancelDayInput: Encodable, Sendable {
     public let date: String
     public let reason: String?
-    public init(date: String, reason: String?) { self.date = date; self.reason = reason }
+    public let reasonKey: String?
+    public let note: String?
+    public let version: String?
+    public init(date: String, reason: String?, reasonKey: String? = nil, note: String? = nil, version: String? = nil) { self.date = date; self.reason = reason; self.reasonKey = reasonKey; self.note = note; self.version = version }
+
+    private enum Keys: String, CodingKey { case date, reason, reasonKey, note, version }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: Keys.self)
+        try container.encode(date, forKey: .date)
+        try container.encode(reason, forKey: .reason)
+        try container.encode(reasonKey, forKey: .reasonKey)
+        try container.encode(note, forKey: .note)
+        try container.encodeIfPresent(version, forKey: .version)
+    }
 }
 
 public struct PostDayPlanInput: Encodable, Sendable {
@@ -140,10 +175,13 @@ public struct OfferingInput: Encodable, Sendable {
     public var forPlayerId: String?
     public var forPhone: String?
     public var forName: String?
+    public var lessonRequestId: String?
     public var allowOverlap: Bool?
     public var removeEmpty: Bool?
     public var skipEventDays: Bool?
     public var holidays: String?
+    public var chat: String?
+    public var archiveAfterWeeks: Int?
 
     public init(offeringId: String? = nil, kind: String? = nil, title: String, description: String?, discipline: String?, audience: String,
                 capacity: Int, priceCents: Int, methods: [PayMethod], cardTiming: String?, acceptsCredits: Bool, levelSystem: String?, levelMin: Double?, levelMax: Double?,
@@ -161,7 +199,7 @@ public struct OfferingInput: Encodable, Sendable {
     private enum Keys: String, CodingKey {
         case offeringId, kind, title, description, discipline, audience, ageMin, ageMax, capacity, priceCents, methods, cardTiming, acceptsCredits, levelSystem,
              levelMin, levelMax, visibility, courtId, locationName, locationNote, startDate, startTime, durationMinutes, slotsPerDay,
-             repeatWeekdays, repeatEveryWeeks, endDate, levelTiers, forPlayerId, forPhone, forName, allowOverlap, removeEmpty, skipEventDays, holidays
+             repeatWeekdays, repeatEveryWeeks, endDate, levelTiers, forPlayerId, forPhone, forName, lessonRequestId, allowOverlap, removeEmpty, skipEventDays, holidays, chat, archiveAfterWeeks
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -170,6 +208,7 @@ public struct OfferingInput: Encodable, Sendable {
         try c.encodeIfPresent(forPlayerId, forKey: .forPlayerId)
         try c.encodeIfPresent(forPhone, forKey: .forPhone)
         try c.encodeIfPresent(forName, forKey: .forName)
+        try c.encodeIfPresent(lessonRequestId, forKey: .lessonRequestId)
         try c.encodeIfPresent(kind, forKey: .kind)
         try c.encode(title, forKey: .title)
         try c.encode(description, forKey: .description)
@@ -201,6 +240,8 @@ public struct OfferingInput: Encodable, Sendable {
         try c.encodeIfPresent(removeEmpty, forKey: .removeEmpty)
         try c.encodeIfPresent(skipEventDays, forKey: .skipEventDays)
         try c.encodeIfPresent(holidays, forKey: .holidays)
+        try c.encodeIfPresent(chat, forKey: .chat)
+        try c.encodeIfPresent(archiveAfterWeeks, forKey: .archiveAfterWeeks)
     }
 }
 
@@ -208,17 +249,20 @@ public struct MarkPaidInput: Encodable, Sendable {
     public let bookingId: String?
     public let registrationId: String?
     public let method: PayMethod?
-    public init(bookingId: String? = nil, registrationId: String? = nil, method: PayMethod?) {
-        self.bookingId = bookingId; self.registrationId = registrationId; self.method = method
+    public let seenCents: Int?
+    public init(bookingId: String? = nil, registrationId: String? = nil, method: PayMethod?, seenCents: Int? = nil) {
+        self.bookingId = bookingId; self.registrationId = registrationId; self.method = method; self.seenCents = seenCents
     }
 }
 
 public struct ClientDetail: Decodable, Sendable, Equatable {
     public struct Lesson: Decodable, Sendable, Equatable, Identifiable {
         public let sessionId: String?
+        public let eventId: String?
         public let title: String
         public let whenText: String
         public let statusLabel: String?
+        public let kind: String?
         public var id: String { sessionId ?? "\(title)·\(whenText)" }
     }
 
@@ -228,6 +272,7 @@ public struct ClientDetail: Decodable, Sendable, Equatable {
         public let title: String
         public let dateText: String
         public let statusLabel: String?
+        public let kind: String?
         public var id: String { registrationId ?? eventId }
     }
 
@@ -237,6 +282,7 @@ public struct ClientDetail: Decodable, Sendable, Equatable {
             public let registrationId: String?
             public let title: String
             public let whenText: String
+            public let reportedText: String?
             public let amountCents: Int
             public let markPaidConfirm: String?
             public let markPaidMethods: [PayMethod]?
@@ -256,6 +302,7 @@ public struct ClientDetail: Decodable, Sendable, Equatable {
     public struct ComingUp: Decodable, Sendable, Equatable {
         public struct Row: Decodable, Sendable, Equatable, Identifiable {
             public let sessionId: String
+            public let eventId: String?
             public let bookingId: String?
             public let kind: String?
             public let title: String
@@ -283,6 +330,7 @@ public struct ClientDetail: Decodable, Sendable, Equatable {
     public let age: Int?
     public let ratingText: String?
     public let contactName: String
+    public let contactUserId: String?
     public let contactUsername: String?
     public let notes: String?
     public let lessons: [Lesson]
@@ -307,6 +355,19 @@ public struct ClientDetail: Decodable, Sendable, Equatable {
     public let whoText: String?
     public let history: [LessonHistoryRow]?
     public let groups: [ClientGroup]?
+    public struct GroupChat: Decodable, Sendable, Equatable, Identifiable {
+        public let threadId: String
+        public let title: String
+        public let kind: String?
+        public var id: String { threadId }
+    }
+    public struct AddableGroupChat: Decodable, Sendable, Equatable, Identifiable {
+        public let threadId: String
+        public let title: String
+        public var id: String { threadId }
+    }
+    public let groupChats: [GroupChat]?
+    public let addableGroupChats: [AddableGroupChat]?
     public struct Prepaid: Decodable, Sendable, Equatable {
         public struct Row: Decodable, Sendable, Equatable, Identifiable {
             public let id: String
@@ -341,7 +402,11 @@ public struct MarkPaidResult: Decodable, Sendable, Equatable {
 public struct BookingMarkPaidInput: Encodable, Sendable {
     public let bookingId: String
     public let method: PayMethod?
-    public init(bookingId: String, method: PayMethod?) { self.bookingId = bookingId; self.method = method }
+    public let seenCents: Int?
+    public let gotItCents: Int?
+    public init(bookingId: String, method: PayMethod?, seenCents: Int? = nil, gotItCents: Int? = nil) {
+        self.bookingId = bookingId; self.method = method; self.seenCents = seenCents; self.gotItCents = gotItCents
+    }
 }
 
 public struct UnmarkPaidResult: Decodable, Sendable, Equatable {
@@ -423,6 +488,20 @@ public struct ImportPreview: Decodable, Sendable, Equatable {
 
     public let rows: [Row]
     public let skipped: [String]
+    public let ready: Int
+    public let repeated: Int
+    public let already: Int
+
+    private enum Keys: String, CodingKey { case rows, skipped, ready, repeated, already }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        rows = try c.decode([Row].self, forKey: .rows)
+        skipped = try c.decode([String].self, forKey: .skipped)
+        ready = (try? c.decodeIfPresent(Int.self, forKey: .ready)) ?? rows.count
+        repeated = (try? c.decodeIfPresent(Int.self, forKey: .repeated)) ?? 0
+        already = (try? c.decodeIfPresent(Int.self, forKey: .already)) ?? 0
+    }
 }
 
 public struct InviteIdInput: Encodable, Sendable {
@@ -601,7 +680,16 @@ public struct AllOfferings: Decodable, Sendable, Equatable {
 
 public struct DeleteAccountInput: Encodable, Sendable {
     public let confirm: String
-    public init(confirm: String) { self.confirm = confirm }
+    public let proof: String?
+    public init(confirm: String, proof: String? = nil) { self.confirm = confirm; self.proof = proof }
+
+    private enum Keys: String, CodingKey { case confirm, proof }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        try c.encode(confirm, forKey: .confirm)
+        try c.encodeIfPresent(proof, forKey: .proof)
+    }
 }
 
 public struct ProviderSetupInput: Encodable, Sendable {
@@ -620,9 +708,13 @@ public struct ProviderUpdateInput: Encodable, Sendable {
     public var offersHitting: Bool
     public var roleLabel: String?
     public var ratePrivateCents: Int?
+    public var rateJuniorPrivateCents: Int?
     public var rateSemiPrivateCents: Int?
     public var rateGroupCents: Int?
     public var rateHittingCents: Int?
+    public var groupCapacity: Int?
+    public var privateMinutes: Int?
+    public var hittingMinutes: Int?
     public var cancelWindowHours: Int
     public var lateCancelFeePct: Int
     public var noShowFeePct: Int
@@ -631,13 +723,15 @@ public struct ProviderUpdateInput: Encodable, Sendable {
     public init(_ s: ProviderSettings) {
         slug = s.slug; headline = s.headline ?? ""; bio = s.bio ?? ""; homeArea = s.homeArea ?? ""; timezone = s.timezone
         offersCoaching = s.offersCoaching; offersHitting = s.offersHitting; roleLabel = s.roleLabel
-        ratePrivateCents = s.ratePrivateCents; rateSemiPrivateCents = s.rateSemiPrivateCents; rateGroupCents = s.rateGroupCents; rateHittingCents = s.rateHittingCents
+        ratePrivateCents = s.ratePrivateCents; rateJuniorPrivateCents = s.rateJuniorPrivateCents; rateSemiPrivateCents = s.rateSemiPrivateCents; rateGroupCents = s.rateGroupCents; rateHittingCents = s.rateHittingCents
+        groupCapacity = s.groupCapacity
+        privateMinutes = s.privateMinutes; hittingMinutes = s.hittingMinutes
         cancelWindowHours = s.cancelWindowHours; lateCancelFeePct = s.lateCancelFeePct; noShowFeePct = s.noShowFeePct; listed = s.listed
     }
 
     private enum Keys: String, CodingKey {
-        case slug, headline, bio, homeArea, timezone, offersCoaching, offersHitting, roleLabel, ratePrivateCents, rateSemiPrivateCents, rateGroupCents,
-             rateHittingCents, cancelWindowHours, lateCancelFeePct, noShowFeePct, listed
+        case slug, headline, bio, homeArea, timezone, offersCoaching, offersHitting, roleLabel, ratePrivateCents, rateJuniorPrivateCents, rateSemiPrivateCents, rateGroupCents,
+             rateHittingCents, groupCapacity, privateMinutes, hittingMinutes, cancelWindowHours, lateCancelFeePct, noShowFeePct, listed
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -651,9 +745,13 @@ public struct ProviderUpdateInput: Encodable, Sendable {
         try c.encode(offersHitting, forKey: .offersHitting)
         try c.encodeIfPresent(roleLabel, forKey: .roleLabel)
         try c.encode(ratePrivateCents, forKey: .ratePrivateCents)
+        try c.encode(rateJuniorPrivateCents, forKey: .rateJuniorPrivateCents)
         try c.encode(rateSemiPrivateCents, forKey: .rateSemiPrivateCents)
         try c.encode(rateGroupCents, forKey: .rateGroupCents)
         try c.encode(rateHittingCents, forKey: .rateHittingCents)
+        try c.encodeIfPresent(groupCapacity, forKey: .groupCapacity)
+        try c.encode(privateMinutes, forKey: .privateMinutes)
+        try c.encode(hittingMinutes, forKey: .hittingMinutes)
         try c.encode(cancelWindowHours, forKey: .cancelWindowHours)
         try c.encode(lateCancelFeePct, forKey: .lateCancelFeePct)
         try c.encode(noShowFeePct, forKey: .noShowFeePct)
@@ -850,4 +948,5 @@ extension Call where Input == CourtIdInput, Output == Ignored { public static va
 extension Call where Input == CourtsReorderInput, Output == [Court] { public static var orderCourts: Self { .init(.orderCourts) } }
 extension Call where Input == SafetyInput, Output == Ignored { public static var submitSafetyCheck: Self { .init(.submitSafetyCheck) } }
 extension Call where Input == NoInput, Output == HostedLink { public static var connectPayouts: Self { .init(.connectPayouts) } }
-extension Call where Input == NoInput, Output == Ignored { public static var refreshPayouts: Self { .init(.refreshPayouts) } }
+extension Call where Input == NoInput, Output == PayoutStatus { public static var refreshPayouts: Self { .init(.refreshPayouts) } }
+extension Call where Input == NoInput, Output == PayoutStatus { public static var disconnectPayouts: Self { .init(.disconnectPayouts) } }

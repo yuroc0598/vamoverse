@@ -34,7 +34,9 @@ async def test_sign_out_reset_phone_change_and_delete(api: httpx.AsyncClient, da
     assert moved.is_success, moved.text[:200]
     assert moved.json()["actor"]["phone"] == new_phone
 
-    deleted = await api.post("/v1/me/account/delete", headers=fresh, json={"confirm": "DELETE"})
+    await api.post("/v1/me/account/delete/codes", headers=fresh)
+    proof = (await api.post("/v1/me/account/delete/codes/verify", headers=fresh, json={"code": "000000"})).json()["proof"]
+    deleted = await api.post("/v1/me/account/delete", headers=fresh, json={"confirm": "DELETE", "proof": proof})
     assert deleted.is_success, deleted.text[:200]
     dead = await api.get("/v1/me/account", headers=fresh)
     assert dead.status_code == 401, dead.text[:200]

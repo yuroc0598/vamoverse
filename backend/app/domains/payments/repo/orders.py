@@ -11,13 +11,11 @@ INSERT_ORDER = """INSERT INTO orders (id, payer_user_id, provider_id, kind, requ
 
 OPEN_CLAIM_BOOKINGS = "SELECT 1 FROM bookings WHERE order_id = $1 AND status IN ('confirmed','attended','late_cancelled','no_show') AND payment_status IN ('due','failed') AND sent_at IS NOT NULL LIMIT 1"
 
-OPEN_CLAIM_REGISTRATIONS = (
-    "SELECT 1 FROM event_registrations WHERE order_id = $1 AND status IN ('confirmed') AND payment_status IN ('due','failed') AND sent_at IS NOT NULL LIMIT 1"
-)
+OPEN_CLAIM_REGISTRATIONS = "SELECT 1 FROM event_registrations WHERE order_id = $1 AND status IN ('confirmed','late_cancelled') AND payment_status IN ('due','failed') AND sent_at IS NOT NULL LIMIT 1"
 
 PAY_LATER = "SELECT 1 FROM bookings WHERE order_id = $1 AND card_timing IN ('after_session','day_before') LIMIT 1"
 
-RESHARE_LIST = """SELECT id, price_cents AS price FROM __table__ WHERE order_id = $1 AND status IN ('held','offered','invited') AND payment_status = 'due' AND pay_method = 'card'
+RESHARE_LIST = """SELECT id, price_cents AS price FROM __table__ WHERE order_id = $1 AND status IN ('held','offered','invited','late_cancelled') AND payment_status = 'due' AND pay_method = 'card'
      ORDER BY order_position, created_at, id"""
 
 
@@ -47,7 +45,7 @@ def reuse_group_sql(column: str) -> str:
 
 def order_items_sql(table: str) -> str:
     return (
-        'SELECT id, player_name AS "playerName", price_cents AS "priceCents", '
+        'SELECT id, player_id AS "playerId", player_name AS "playerName", price_cents AS "priceCents", '
         "CASE WHEN pay_method = 'card' THEN COALESCE(fee_share_cents, 0) ELSE 0 END AS \"feeCents\",\n"
         '       status, payment_status AS "paymentStatus", pay_method AS "payMethod", sent_at AS "sentAt"\n'
         f"     FROM {table} WHERE order_id = $1 ORDER BY order_position, created_at, id"

@@ -2,8 +2,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { flushSync } from 'react-dom'
-import { buttonVariants, Button } from '@/components/ui/button'
-import { qrAdult, qrCodeAt, qrLoginPath, qrOutcome, qrRequestsPath, qrUnavailable, type QrAdult } from '@/lib/adult-qr'
+import { buttonVariants } from '@/components/ui/button'
+import { FollowButton } from '@/components/follow-button'
+import { qrAdult, qrCodeAt, qrLoginPath, qrUnavailable, type QrAdult } from '@/lib/adult-qr'
 import { qrCommand } from '@/lib/client/adult-qr'
 import { cn } from '@/lib/utils'
 
@@ -17,14 +18,12 @@ export function QrConnectPanel(props: Props) {
 
 function ConnectForPage({ valid, boundary }: Props) {
   const [view, setView] = useState<View>({ kind: valid ? 'loading' : 'unavailable' })
-  const [pending, setPending] = useState(false)
   const work = useRef<AbortController | null>(null)
 
   useEffect(() => {
     function clear() {
       work.current?.abort()
       work.current = null
-      setPending(false)
       setView({ kind: 'loading' })
     }
     async function resolve() {
@@ -56,30 +55,14 @@ function ConnectForPage({ valid, boundary }: Props) {
     }
   }, [valid, boundary])
 
-  async function connect() {
-    if (view.kind !== 'ready' || view.adult.state !== 'none' || work.current || !boundary) return
-    const code = qrCodeAt(window.location.pathname)
-    if (!code) return setView({ kind: 'unavailable' })
-    const request = new AbortController()
-    work.current = request
-    setPending(true)
-    const result = await qrCommand('qr.connect', code, boundary, request.signal)
-    if (request.signal.aborted) return
-    work.current = null
-    setPending(false)
-    if (result.kind === 'signIn') return setView({ kind: 'signIn', href: qrLoginPath(code) })
-    const state = result.kind === 'data' ? qrOutcome(result.value) : null
-    setView(state ? { kind: 'ready', adult: { ...view.adult, state } } : { kind: 'unavailable' })
-  }
-
-  return <QrConnectContent view={view} pending={pending} onConnect={connect} />
+  return <QrConnectContent view={view} />
 }
 
-export function QrConnectContent({ view, pending, onConnect }: { view: View; pending: boolean; onConnect: () => void }) {
+export function QrConnectContent({ view }: { view: View }) {
   const adult = view.kind === 'ready' ? view.adult : null
   return (
     <div className="space-y-4">
-      <h1 className="break-words text-xl font-semibold">{adult ? `Connect with ${adult.name}` : 'Connect'}</h1>
+      {!adult && <h1 className="break-words text-xl font-semibold">Connect</h1>}
       {view.kind === 'loading' && <p role="status" className="text-muted-foreground">Loading…</p>}
       {view.kind === 'unavailable' && <p>{qrUnavailable}</p>}
       {view.kind === 'signIn' && <a className={cn(buttonVariants(), 'w-full')} href={view.href}>Sign in</a>}
@@ -88,10 +71,9 @@ export function QrConnectContent({ view, pending, onConnect }: { view: View; pen
           <QrPortrait key={adult.photoUrl ?? ''} photoUrl={adult.photoUrl} name={adult.name} />
           <span className="break-words font-semibold [overflow-wrap:anywhere]">{adult.name}</span>
         </div>
-        {adult.state === 'none' && <Button type="button" className="w-full" disabled={pending} onClick={onConnect}>Connect</Button>}
-        {adult.state === 'sent' && <p role="status">Request sent.</p>}
-        {adult.state === 'received' && <a className={cn(buttonVariants(), 'w-full')} href={qrRequestsPath}>Requests</a>}
-        {adult.state === 'connected' && <p>We’re already connected.</p>}
+        {adult.userId && adult.follow && (
+          <FollowButton userId={adult.userId} name={adult.name} variant="card" log="qr.follow" initial={adult.follow} connectedAsFollowing />
+        )}
       </>}
     </div>
   )

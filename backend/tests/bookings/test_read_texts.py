@@ -13,13 +13,14 @@ from app.domains.bookings.types import Booking, HeadlineAsk, MoneyRow, OrCard
 from app.domains.schedule.types import SessionView
 
 EXPECTED = json.loads(
-    """{"noshow_paid_nofee":"Mark Maya Chen as a no-show? Your policy has no no-show fee, so all $40 goes back to their card, and Li will be told.","noshow_p"""
+    """{"noshow_paid_nofee":"Mark Maya Chen as a no-show? Your policy has no no-show fee, so all $41.51 goes back to their card, and Li will be told.\""""
+    ""","noshow_p"""
     """aid_fee":"Mark Maya Chen as a no-show? Per your policy you keep $20 and $20 goes back to their card, and Li will be told.","noshow_paid_fullfee":"Mark"""
     """ Maya Chen as a no-show? Per your policy you keep the full $40, and Li will be told.","noshow_credit_fee":"Mark Maya Chen as a no-show? Per your polic"""
     """y the package lesson is used, and Li will be told.","noshow_credit_nofee":"Mark Maya Chen as a no-show? Your policy has no no-show fee, so the lesson """
     """goes back on their package, and Li will be told.","noshow_due_nofee":"Mark Maya Chen as a no-show? Your policy has no no-show fee, so there’s nothing """
     """to pay, and Li will be told.","noshow_due_cash_fee":"Mark Maya Chen as a no-show? Li Chen still pays your $10 no-show fee in cash, and Li will be told"""
-    """.","noshow_due_cardafter":"Mark Maya Chen as a no-show? Li Chen’s card is charged $10.61: your $10 no-show fee plus the card fee, and Li will be told."""
+    """.","noshow_due_cardafter":"Mark Maya Chen as a no-show? Li Chen still pays your $10 no-show fee, and Li will be told."""
     """","noshow_claimed":"Mark Maya Chen as a no-show? Per your policy you keep $10 and send $30 back by Venmo, and Li will be told.","noshow_external":"Mar"""
     """k Maya Chen as a no-show? Per your policy you keep $10 and send $30 back by Zelle, and Li will be told.","noshow_other":"Mark Maya Chen as a no-show? """
     """There’s nothing to pay, and Li will be told.","money_mixed":["Li Chen gets $40 back on their card.","Noah Kim and Li Chen haven’t paid, so there’s not"""
@@ -31,7 +32,9 @@ EXPECTED = json.loads(
     """until Tue, May 19, 6:00 PM."},"head_invited":{"tone":"wait","title":"Alex Rivera added you","body":"Confirm by Tue, May 19, 6:00 PM."},"head_failed":{"""
     """"tone":"bad","title":"Card didn’t go through · $40 to pay","body":"Pay $40 with another card, or pay Alex another way. Was due Mon, Jun 1."},"head_fai"""
     """led_orcard":{"tone":"bad","title":"Card didn’t go through · $40 to pay","body":"Pay $40 in cash or Venmo instead of $43 by card. Was due Mon, Jun 1."}"""
-    ""","head_expired":{"tone":"bad","title":"This hold expired","body":"The spot was taken; you were refunded in full."},"head_cancelled":{"tone":"bad","tit"""
+    ""","head_expired":{"tone":"bad","title":"This spot isn\u2019t held any more.","body":"The spot was taken; you were refunded in full."},"""
+    """"head_expired_wait":{"tone":"bad","title":"This hold expired","body":"The spot was taken; you were refunded in full."},"""
+    """"head_cancelled":{"tone":"bad","tit"""
     """le":"Cancelled","body":"Refunded."},"head_wait":{"tone":"wait","title":"You’re on the waitlist","body":"If a spot opens we’ll let you know right away."""
     """ Nothing is charged until then."},"head_request":{"tone":"wait","title":"Waiting for the coach to confirm","body":"We’ll text and email you as soon as"""
     """ they do."},"head_noshow":{"tone":"bad","title":"Marked as a no-show","body":null},"head_declined":{"tone":"bad","title":"Not booked","body":"Check th"""
@@ -66,22 +69,21 @@ def _base(**changes: Any) -> MoneyRow:
 
 def test_no_show_texts() -> None:
     got = {
-        "paid_nofee": confirm_svc.no_show_confirm_text(_base(), {"noShowFeePct": 0, "cardTiming": None}),
-        "paid_fee": confirm_svc.no_show_confirm_text(_base(), {"noShowFeePct": 50, "cardTiming": None}),
-        "paid_fullfee": confirm_svc.no_show_confirm_text(_base(), {"noShowFeePct": 100, "cardTiming": None}),
-        "credit_fee": confirm_svc.no_show_confirm_text(_base(paymentStatus="credit"), {"noShowFeePct": 50, "cardTiming": None}),
-        "credit_nofee": confirm_svc.no_show_confirm_text(_base(paymentStatus="credit"), {"noShowFeePct": 0, "cardTiming": None}),
-        "due_nofee": confirm_svc.no_show_confirm_text(_base(paymentStatus="due", payMethod="venmo"), {"noShowFeePct": 0, "cardTiming": None}),
-        "due_cash_fee": confirm_svc.no_show_confirm_text(_base(paymentStatus="due", payMethod="cash"), {"noShowFeePct": 25, "cardTiming": None}),
-        "due_cardafter": confirm_svc.no_show_confirm_text(
-            _base(paymentStatus="due", payMethod="card", cardTiming="after_session"), {"noShowFeePct": 25, "cardTiming": None}
-        ),
+        "paid_nofee": confirm_svc.no_show_confirm_text(_base(), {"cardTiming": None}, 0),
+        "paid_fee": confirm_svc.no_show_confirm_text(_base(), {"cardTiming": None}, 50),
+        "paid_fullfee": confirm_svc.no_show_confirm_text(_base(), {"cardTiming": None}, 100),
+        "credit_fee": confirm_svc.no_show_confirm_text(_base(paymentStatus="credit"), {"cardTiming": None}, 50),
+        "credit_nofee": confirm_svc.no_show_confirm_text(_base(paymentStatus="credit"), {"cardTiming": None}, 0),
+        "due_nofee": confirm_svc.no_show_confirm_text(_base(paymentStatus="due", payMethod="venmo"), {"cardTiming": None}, 0),
+        "due_cash_fee": confirm_svc.no_show_confirm_text(_base(paymentStatus="due", payMethod="cash"), {"cardTiming": None}, 25),
+        "due_cardafter": confirm_svc.no_show_confirm_text(_base(paymentStatus="due", payMethod="card", cardTiming="after_session"), {"cardTiming": None}, 25),
         "claimed": confirm_svc.no_show_confirm_text(
             _base(paymentStatus="due", payMethod="venmo", sentCents=4000, sentMethod="venmo", sentAt=_dt("2026-05-01T10:00:00Z")),
-            {"noShowFeePct": 25, "cardTiming": None},
+            {"cardTiming": None},
+            25,
         ),
-        "external": confirm_svc.no_show_confirm_text(_base(paymentStatus="paid_external", payMethod="zelle"), {"noShowFeePct": 25, "cardTiming": None}),
-        "other": confirm_svc.no_show_confirm_text(_base(paymentStatus="waived"), {"noShowFeePct": 25, "cardTiming": None}),
+        "external": confirm_svc.no_show_confirm_text(_base(paymentStatus="paid_external", payMethod="zelle"), {"cardTiming": None}, 25),
+        "other": confirm_svc.no_show_confirm_text(_base(paymentStatus="waived"), {"cardTiming": None}, 25),
     }
     want = {key[7:]: EXPECTED[key] for key in EXPECTED if key.startswith("noshow_")}
     assert got == want
@@ -232,6 +234,10 @@ def test_headlines() -> None:
         == EXPECTED["head_failed_orcard"]
     )
     assert headline_svc.booking_headline(_booking(status="expired", paymentStatus="refunded"), session, _ask()) == EXPECTED["head_expired"]
+    assert (
+        headline_svc.booking_headline(_booking(status="expired", paymentStatus="refunded", waitlistedAt=_dt("2026-05-19T01:00:00Z")), session, _ask())
+        == EXPECTED["head_expired_wait"]
+    )
     assert headline_svc.booking_headline(_booking(status="cancelled", paymentStatus="refunded"), session, _ask()) == EXPECTED["head_cancelled"]
     assert headline_svc.booking_headline(_booking(status="waitlisted"), session, _ask()) == EXPECTED["head_wait"]
     assert headline_svc.booking_headline(_booking(status="requested"), session, _ask()) == EXPECTED["head_request"]

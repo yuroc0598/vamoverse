@@ -5,6 +5,7 @@ const shell = readFileSync(new URL('../../ios-native/Vamoverse/EventDetailsScree
 const views = readFileSync(new URL('../../ios-native/Vamoverse/EventSummaryViews.swift', import.meta.url), 'utf8');
 const session = readFileSync(new URL('../../ios-native/Vamoverse/SessionScreen.swift', import.meta.url), 'utf8');
 const camp = readFileSync(new URL('../../ios-native/Vamoverse/EventScreens.swift', import.meta.url), 'utf8');
+const logic = readFileSync(new URL('../../ios-native/VamoKit/Sources/VamoKit/ClassWaitlistLogic.swift', import.meta.url), 'utf8');
 
 describe('event details redesign (build 83 slice B)', () => {
   it('type theme covers all five kinds with calendar colors and icons', () => {
@@ -30,7 +31,7 @@ describe('event details redesign (build 83 slice B)', () => {
     expect(shell).toContain('EventSummaryCard(');
     expect(shell).toContain('CapacityMeter(taken: meterTaken');
     expect(shell).toContain('AppLink.manageSession(id: day.id)');
-    expect(shell).toContain('CoachMoveSheet(session: data.view');
+    expect(shell).toContain('CoachMoveSheet(sessionId: data.view.eventId == nil ? data.view.id : nil');
     expect(shell).toContain('EPButtonStyle(role: .primary))');
   });
   it('capacity meter reads taken/capacity with dots, bar, spots-left and waitlist', () => {
@@ -39,7 +40,7 @@ describe('event details redesign (build 83 slice B)', () => {
     }
     expect(views).toContain('of \\(capacity) booked');
     expect(views).toContain('spots left');
-    expect(views).toContain('on waitlist');
+    expect(logic).toContain('waiting > 0 ? "\\(waiting) on waitlist" : nil');
   });
   it('learner session keeps price rows and gains summary plus people card', () => {
     expect(session).toContain('EventSummaryCard(');

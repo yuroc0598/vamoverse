@@ -393,21 +393,31 @@ const COMMAND_CLASS: Record<string, CommandClass> = {
   'bookings.acceptInvite': 'outside_pending', 'bookings.declineInvite': 'outside_pending', 'bookings.move': 'outside_pending',
   'bookings.acceptChange': 'outside_pending', 'bookings.declineChange': 'outside_pending',
   'messages.start': 'outside_pending',
+  'cancel': 'outside_pending', 'decline': 'outside_pending',
 }
 const OUTSIDE_PENDING: Record<string, string> = {
   'money.monthCsv': 'CSV export of a Completed month on the Money screen: a separate cutover item, not a Pending row action',
   'payouts.refresh': 'payout setup status refresh on How you get paid',
   'bookings.cancel': 'cancel a lesson from the detail page', 'events.cancelRegistration': 'cancel a camp registration from the detail page',
   'bookings.acceptInvite': 'accept an invited lesson', 'bookings.declineInvite': 'decline an invited lesson',
-  'bookings.move': 'reschedule a lesson', 'bookings.acceptChange': 'accept a coach move of your lesson', 'bookings.declineChange': 'decline a coach move (free cancel of your occurrence)', 'messages.start': 'message the coach',
+  'bookings.move': 'reschedule a lesson', 'bookings.acceptChange': 'accept a coach move of your lesson', 'bookings.declineChange': 'decline a coach move (free cancel of your occurrence)', 'messages.start': 'message the coach', 'cancel': 'cancel an invited booking from the chat invite card', 'decline': 'decline an invited lesson from the chat invite card',
 }
 const MANUAL_DISPATCH: Record<string, string> = {
   'app/(app)/money/money-ledger-row.tsx: run(asking, event.currentTarget.dataset.method)': 'The selected row descriptor and a method chosen from that descriptor',
   'app/(app)/money/money-ledger-row.tsx: run(action)': 'The row descriptor for a visible action with no extra confirmation or method selection',
+  'app/(app)/money/money-ledger-row.tsx: run(action, action.defaultMethod ?? undefined)': 'The row descriptor run at once with its default method (got-it direct path)',
+  'app/(app)/money/money-ledger-row.tsx: run(action, method ?? undefined)': 'The row descriptor confirmed through the sent-report sheet, with the reported method',
+  'app/(app)/money/money-ledger-row.tsx: run(action, action.defaultMethod ?? undefined, GOT_IT_COPY.received)': 'The row descriptor confirmed inline with the received line, with its default method',
+  'app/(app)/money/money-ledger-row.tsx: run(action, undefined, remindDoneText(row.person)': 'The row descriptor reminded inline with the done line',
+  'components/chat/invite-card.tsx: run(button.key)': 'The tapped invite-card button key dispatched to its invite command',
+  'components/chat/move-card.tsx: run(button)': 'The tapped move-card button dispatched to its move command',
 }
 const PINNED_SOURCES: Record<string, { literal: string[]; nonLiteral: string[] }> = {
-  'app/(app)/money/money-ledger-row.tsx': { literal: [], nonLiteral: ['run(asking, event.currentTarget.dataset.method)', 'run(action)'] },
+  'app/(app)/money/money-ledger-row.tsx': { literal: [], nonLiteral: ['run(action)', 'run(action)', 'run(action)', 'run(action, method ?? undefined)', 'run(asking, event.currentTarget.dataset.method)', 'run(action, action.defaultMethod ?? undefined)', 'run(action)', 'run(action)', 'run(action, action.defaultMethod ?? undefined, GOT_IT_COPY.received)', 'run(action, undefined, remindDoneText(row.person)'] },
+  'components/chat/invite-card.tsx': { literal: ['cancel', 'decline'], nonLiteral: ['run(button.key)'] },
+  'components/chat/move-card.tsx': { literal: [], nonLiteral: ['run(button)'] },
 }
+
 
 export function scanSource(src: string): { literal: string[]; nonLiteral: string[] } {
   const literal = new Set<string>()
@@ -442,7 +452,7 @@ function discoverSources(): { file: string; literal: string[]; nonLiteral: strin
   }
   return [...files].sort().map((file) => {
     const src = readFileSync(path.join(root, file), 'utf8')
-    return { file, ...scanSource(src), dynamicImport: /(?<![.\w])(?:import|require)\(/.test(src) }
+    return { file, ...scanSource(src), dynamicImport: /(?<![.\w])(?<!: )(?<!:)(?:import|require)\(/.test(src) }
   })
 }
 
@@ -456,7 +466,7 @@ describe('coverage of the existing Money view: every legacy action is compared b
     const discovered = new Set(found.flatMap((f) => f.literal))
     for (const command of [...discovered].sort()) expect(command in COMMAND_CLASS, `${command} has no classification`).toBe(true)
     for (const f of found) for (const snippet of f.nonLiteral) expect(MANUAL_DISPATCH[`${f.file}: ${snippet}`], `${f.file}: ${snippet} needs a manual classification`).toBeTruthy()
-    expect(Object.keys(MANUAL_DISPATCH).sort()).toEqual(found.flatMap((f) => f.nonLiteral.map((n) => `${f.file}: ${n}`)).sort())
+    expect(Object.keys(MANUAL_DISPATCH).sort()).toEqual([...new Set(found.flatMap((f) => f.nonLiteral.map((n) => `${f.file}: ${n}`)))].sort())
     expect(found.filter((f) => f.dynamicImport).map((f) => f.file)).toEqual([])
     expect(found.some((f) => f.file in ROSTER_SURFACES)).toBe(false)
     expect(IMPORT_SCANNER_LIMITS).toHaveLength(5)

@@ -4,11 +4,10 @@ import VamoKit
 struct InviteSentScreen: View {
     let sent: InviteSent
     let done: @MainActor () -> Void
-    @Environment(Navigator.self) private var navigator
 
     var body: some View {
         EPPageScreen(title: nil, header: {
-            EPPageHeader(title: "Invite sent", back: { navigator.pop() })
+            EPPageHeader(title: "Invite sent", back: { done() })
         }) {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {

@@ -4,9 +4,8 @@ import path from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { DayGrid, itemRangeMode } from '@/components/calendar-grid/day-grid'
-import { EP } from '@/components/emerald/styles'
 import { clockLabel, dateLabel, dayFrame, elapsedMin, elapsedOfWall, hourLines, gmtOffsetLabel, passOf, rangeLabel, rangeParts, repeatedHours, splitOffset } from '@/lib/calendar-grid/frame'
-import { GUTTER_PX, gutterFor, HOUR_PX, laneStyle, rangeMode, rectOf, WRAP_RANGE_MIN_HEIGHT_PX } from '@/lib/calendar-grid/geometry'
+import { DAY_HOUR_PX, GUTTER_PX, gutterFor, laneStyle, rangeMode, rectOf, WEEK_HOUR_PX, WRAP_RANGE_MIN_HEIGHT_PX } from '@/lib/calendar-grid/geometry'
 import { isCalendarDate, parseInstant } from '@/lib/calendar-grid/instant'
 import { assignLanes, availabilityStatus, availableSpans, buildDay, BUSY_LABEL, detailBlockers, UNKNOWN, visibleRange, type Availability, type BlockLike, type GridItem, type ItemLike } from '@/lib/calendar-grid/model'
 import { focusAfterClose, rovingNext } from '@/lib/calendar-grid/focus'
@@ -191,7 +190,8 @@ describe('item geometry', () => {
     expect(placed.status).toBe('ok')
     const [g] = placed.items as GridItem[]
     expect([g.startMin, g.endMin]).toEqual([120, 180])
-    expect(rectOf(0, g).height).toBe(HOUR_PX - 3)
+    expect(rectOf(0, g, DAY_HOUR_PX).height).toBe(DAY_HOUR_PX - 3)
+    expect(rectOf(0, g, WEEK_HOUR_PX).height).toBe(WEEK_HOUR_PX - 3)
     expect(rangeLabel(f, g.startMin, g.endMin)).toBe('3–4 AM')
   })
 
@@ -370,23 +370,18 @@ describe('neutral Busy and private fields, in text, accessible names and attribu
   })
 
   it('a booked item keeps its own title and status text in both the visible text and the accessible name', () => {
-    const markup = html({ date: PLAIN, items: [item({ id: 'b1', startsAt: '2026-12-04T18:00:00.000Z', endsAt: '2026-12-04T19:00:00.000Z', cancelled: true, statusLabel: 'Cancelled' })] })
-    expect(markup).toContain('aria-label="Maya · Clinic · Cancelled · Fri, Dec 4 · 10–11 AM"')
-    expect(markup).toContain('line-through')
+    const markup = html({ date: PLAIN, items: [item({ id: 'b1', startsAt: '2026-12-04T18:00:00.000Z', endsAt: '2026-12-04T19:00:00.000Z', statusLabel: 'Held until 5 PM' })] })
+    expect(markup).toContain('aria-label="Maya · Clinic · Held until 5 PM · Fri, Dec 4 · 10–11 AM"')
+    expect(markup).toContain('>Maya · Clinic</b>')
   })
 
-  it('a cancelled item is set apart by its strike and a solid readable colour, never by opacity, so its text clears 4.5:1 on Pearl and white', () => {
+  it('a cancelled item never renders in the grid; only the live item shows, and muted text still clears 4.5:1', () => {
     const cancelled = item({ id: 'b1', startsAt: '2026-12-04T18:00:00.000Z', endsAt: '2026-12-04T19:00:00.000Z', cancelled: true, statusLabel: 'Cancelled' })
     const live = item({ id: 'b2', startsAt: '2026-12-04T20:00:00.000Z', endsAt: '2026-12-04T21:00:00.000Z' })
     const markup = html({ date: PLAIN, items: [cancelled, live], hrefOf: (i) => `/sessions/${i.id}` })
-    const li = (key: string) => new RegExp(`<li[^>]*data-key="${key}"[^>]*>`).exec(markup)![0]
-    expect(li('b1')).not.toMatch(/opacity/)
-    expect(li('b1')).toContain(EP.text.secondary)
-    expect(li('b1')).not.toContain(EP.block.split(' ').find((c) => c.startsWith('text-'))!)
-    expect(li('b2')).not.toContain(EP.text.secondary)
-    expect(markup).toMatch(/<b class="[^"]*line-through[^"]*">Maya · Clinic<\/b>/)
-    expect(markup).toContain('aria-label="Maya · Clinic · Cancelled · Fri, Dec 4 · 10–11 AM"')
-    expect(markup).toContain('href="/sessions/b1"')
+    expect(markup).not.toContain('data-key="b1"')
+    expect(markup).toContain('data-key="b2"')
+    expect(markup).toContain('href="/sessions/b2"')
     const css = readFileSync(path.resolve(__dirname, '../../src/app/globals.css'), 'utf8')
     const token = (name: string) => /(\d+) (\d+) (\d+)/.exec(new RegExp(`--ep-${name}:\\s*([^;]+);`).exec(css)![1])!.slice(1).map(Number)
     const [ink, muted, pearl, white] = [token('ink'), token('muted'), token('pearl'), token('white')]
@@ -403,7 +398,9 @@ describe('neutral Busy and private fields, in text, accessible names and attribu
       hrefOf: (i) => (i.id === 'b1' ? `/sessions/${i.id}` : null), tabStopKey: 'b1' })
     expect(/<li[^>]*data-key="b1"[^>]*>/.exec(markup)![0]).not.toContain('aria-label')
     expect(/<a [^>]*aria-label="Maya · Clinic · Fri, Dec 4 · 10–11 AM"/.test(markup)).toBe(true)
+    expect(/<a [^>]*title="Maya · Clinic · Fri, Dec 4 · 10–11 AM"/.test(markup)).toBe(true)
     expect(/<li[^>]*data-key="b2"[^>]*aria-label="Maya · Clinic · Fri, Dec 4 · 12–1 PM"/.test(markup)).toBe(true)
+    expect(/<li[^>]*data-key="b2"[^>]*title="Maya · Clinic · Fri, Dec 4 · 12–1 PM"/.test(markup)).toBe(true)
     expect(markup.match(/aria-label="Maya · Clinic/g)).toHaveLength(2)
     expect(markup.match(/tabindex="0"/g)).toHaveLength(1)
   })
@@ -443,10 +440,19 @@ describe('availability: only a known, well-formed, in-frame read draws Available
     expect(markup).toContain('data-availability="known"')
     expect(markup).toContain('data-available-key="r1:2026-12-04"')
     expect(markup).toContain('aria-label="Available · Fri, Dec 4 · 10 AM–12 PM"')
+    expect(markup).toContain('>Available</b>')
+    expect(markup).toContain('>10 AM–12 PM</span>')
     expect(markup).toContain('border-dashed')
     const early = html({ date: PLAIN, availability: { state: 'known', fragments: [{ key: 'k', startsAt: '2026-12-04T13:00:00.000Z', endsAt: '2026-12-04T15:00:00.000Z' }] } })
     expect(early).toContain('aria-label="Available · Fri, Dec 4 · 5–7 AM"')
     expect(early).toContain('>4 AM<')
+  })
+
+  it('week says Open with no range line, day says Available with the range', () => {
+    const week = renderToStaticMarkup(createElement(DayGrid, { model: model({ date: PLAIN, availability: known }), bare: true }))
+    expect(week).toContain('aria-label="Open · Fri, Dec 4 · 10 AM–12 PM"')
+    expect(week).toContain('>Open</b>')
+    expect(week).not.toContain('>10 AM–12 PM</span>')
   })
 
   it('tells malformed apart from unknown and empty, and draws nothing and says nothing for all of them', () => {
@@ -598,10 +604,10 @@ describe('the gutter grows only as much as the longest visible offset needs', ()
     expect(markup).toContain('data-gutter="58"')
     expect(markup).toContain('left:58px')
     expect(markup).toContain('width:52px')
-    expect(markup).toContain('calc(58px + (100% - 58px) * 0 + 2px)')
+    expect(markup).toContain('calc(58px + (100% - 58px) * 0 + 2.5px)')
     expect(markup).not.toContain('calc(46px')
-    expect(laneStyle(1, 2, 58)).toEqual({ left: 'calc(58px + (100% - 58px) * 0.5 + 2px)', width: 'calc((100% - 58px) / 2 - 4px)' })
-    expect(laneStyle(0, 1)).toEqual({ left: 'calc(46px + (100% - 46px) * 0 + 2px)', width: 'calc((100% - 46px) / 1 - 4px)' })
+    expect(laneStyle(1, 2, 58)).toEqual({ left: 'calc(58px + (100% - 58px) * 0.5 + 2.5px)', width: 'calc((100% - 58px) / 2 - 5px)' })
+    expect(laneStyle(0, 1)).toEqual({ left: 'calc(46px + (100% - 46px) * 0 + 2.5px)', width: 'calc((100% - 46px) / 1 - 5px)' })
     expect(html({ date: PLAIN })).toContain('data-gutter="46"')
   })
 })
@@ -638,9 +644,9 @@ describe('repeated-hour layout: stacked tick, wrap at the dash, never truncate a
   })
 
   it('a tall card whose two endpoints are both ambiguous keeps each endpoint with its own offset as separate unbroken units', () => {
-    const both = item({ id: 'both', startsAt: '2026-11-01T08:30:00.000Z', endsAt: '2026-11-01T09:45:00.000Z' })
+    const both = item({ id: 'both', startsAt: '2026-11-01T08:00:00.000Z', endsAt: '2026-11-01T09:45:00.000Z' })
     const markup = html({ date: FALL, items: [both] })
-    expect(markup).toContain('<span class="whitespace-nowrap">1:30 AM GMT\u22127 \u2013</span> <span class="whitespace-nowrap">1:45 AM GMT\u22128</span>')
+    expect(markup).toContain('<span class="whitespace-nowrap">1 AM GMT\u22127 \u2013</span> <span class="whitespace-nowrap">1:45 AM GMT\u22128</span>')
   })
 
   it('a short or narrow cross-fold card shows no truncated range at all: it carries data-range=detail and keeps its full range in the accessible name; the block geometry is unchanged', () => {
@@ -648,9 +654,9 @@ describe('repeated-hour layout: stacked tick, wrap at the dash, never truncate a
     const markup = html({ date: FALL, items: [crossing] })
     expect(markup).toContain('data-range="detail"')
     const card = /<li[^>]*data-key="cross"[\s\S]*?<\/li>/.exec(markup)![0]
-    expect(card.replace(/aria-label="[^"]*"/, '')).not.toContain('GMT')
+    expect(card.replace(/aria-label="[^"]*"/, '').replace(/title="[^"]*"/, '')).not.toContain('GMT')
     expect(card).toContain('aria-label="Maya \u00b7 Clinic \u00b7 Sun, Nov 1 \u00b7 1:30 AM GMT\u22127 \u2013 1 AM GMT\u22128"')
-    expect(rectOf(0, m.items[0]).height).toBe(30)
+    expect(rectOf(0, m.items[0], WEEK_HOUR_PX).height).toBe(14)
   })
 
   it('two overlapping cross-fold items share lanes, so both move their range to the detail', () => {
@@ -662,7 +668,7 @@ describe('repeated-hour layout: stacked tick, wrap at the dash, never truncate a
   it('normal cards keep the single-line truncating range exactly as before', () => {
     const markup = html({ date: PLAIN, items: [item({ id: 'n', startsAt: '2026-12-04T18:00:00.000Z', endsAt: '2026-12-04T19:00:00.000Z' })] })
     expect(markup).toContain('data-range="inline"')
-    expect(markup).toContain('<span class="block truncate text-emerald-pearl-readable">10\u201311 AM</span>')
+    expect(markup).toContain('<span class="block truncate text-emerald-pearl-text-on-white">10\u201311 AM</span>')
   })
 
   it('a passive Busy block in detail mode has no usable full range detail: it is reported as a mounting blocker, never given a new gesture or an AX-only fallback', () => {

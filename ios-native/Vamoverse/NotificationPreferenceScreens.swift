@@ -18,6 +18,7 @@ final class NotificationPreferencesStore {
             loadFailed = false
         } catch {
             guard signIn == session.signInGeneration, !error.isSuperseded else { return }
+            session.handle(error)
             if preferences == nil { loadFailed = true }
         }
     }
@@ -52,10 +53,10 @@ struct NotificationPreferenceToggleRow: View {
     let isOn: Bool
     let identifier: String
     let change: (Bool) -> Void
-    var minHeight: CGFloat = EmeraldPearl.Geometry.cardRowHeight
+    var minHeight: CGFloat = 56
 
     var body: some View {
-        EPRowLabel(title: title, emphasis: true, minHeight: minHeight) {
+        EPRowLabel(title: title, minHeight: minHeight) {
             Toggle(title, isOn: Binding(get: { isOn }, set: change))
                 .labelsHidden()
                 .tint(EP.green)
@@ -89,28 +90,27 @@ struct NotificationPreferenceSections: View {
     var body: some View {
         if let preferences = store.preferences {
             VStack(alignment: .leading, spacing: 8) {
-                EPSectionHeading(NotificationPreferenceCopy.activityHeading)
-                BorderlessCard {
-                    ForEach(NotificationActivity.allCases, id: \.rawValue) { row in
-                        if row.rawValue > 0 { EPCardDivider() }
-                        NotificationPreferenceToggleRow(title: row.title, isOn: row.isOn(in: preferences), identifier: "notifications.\(row.rawValue)") {
-                            store.set(row.patch($0), session: session, toasts: toasts)
-                        }
-                    }
-                    EPCardDivider()
-                    Button { reminders = true } label: {
-                        EPRowLabel(title: NotificationPreferenceCopy.remindersTitle, emphasis: true, minHeight: EmeraldPearl.Geometry.cardRowHeight) { EPChevron() }
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("notifications.reminders")
-                    EPCardDivider()
-                    Button { quiet = true } label: {
-                        EPRowLabel(title: NotificationPreferenceCopy.quietTitle, subtitle: preferences.quietSummary, emphasis: true, minHeight: EmeraldPearl.Geometry.cardRowHeight) { EPChevron() }
+                AccountSectionTitle(text: NotificationPreferenceCopy.activityHeading)
+                WhiteCard(rows: NotificationActivity.allCases.map { row in
+                    AnyView(NotificationPreferenceToggleRow(title: row.title, isOn: row.isOn(in: preferences), identifier: "notifications.\(row.rawValue)") {
+                        store.set(row.patch($0), session: session, toasts: toasts)
+                    })
+                }, dividerLeading: 16)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                AccountSectionTitle(text: NotificationPreferenceCopy.timingHeading)
+                WhiteCard(rows: [
+                    AnyView(Button { reminders = true } label: {
+                        EPRowLabel(title: NotificationPreferenceCopy.remindersTitle, subtitle: preferences.remindersSummary, minHeight: 56) { SvgChevron() }
                     }
                     .buttonStyle(.plain)
-                    .accessibilityIdentifier("notifications.quietHours")
-                }
-                .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
+                    .accessibilityIdentifier("notifications.reminders")),
+                    AnyView(Button { quiet = true } label: {
+                        EPRowLabel(title: NotificationPreferenceCopy.quietTitle, subtitle: preferences.quietSummary, minHeight: 56) { SvgChevron() }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("notifications.quietHours")),
+                ], dividerLeading: 16)
             }
             .navigationDestination(isPresented: $reminders) { NotificationRemindersScreen(store: store) }
             .navigationDestination(isPresented: $quiet) { NotificationQuietHoursScreen(store: store) }
@@ -133,21 +133,18 @@ struct NotificationRemindersScreen: View {
     @Environment(Toasts.self) private var toasts
 
     var body: some View {
-        EPPageScreen(title: nil, header: {
-            EPPageHeader(title: NotificationPreferenceCopy.remindersTitle, back: { dismiss() })
-        }) {
+        VStack(spacing: 0) {
+            AccountPageHeader(title: NotificationPreferenceCopy.remindersTitle, back: { dismiss() }, backId: "notifications.reminders.back")
             if let preferences = store.preferences {
             ScrollView {
-                EPGroupedCard {
-                    NotificationPreferenceToggleRow(title: NotificationPreferenceCopy.reminder24hTitle, isOn: preferences.reminder24h, identifier: "reminders.24h") {
+                WhiteCard(rows: [
+                    AnyView(NotificationPreferenceToggleRow(title: NotificationPreferenceCopy.reminder24hTitle, isOn: preferences.reminder24h, identifier: "reminders.24h") {
                         store.set(NotificationPreferencesPatch(reminder24h: $0), session: session, toasts: toasts)
-                    }
-                    EPCardDivider()
-                    NotificationPreferenceToggleRow(title: NotificationPreferenceCopy.reminder2hTitle, isOn: preferences.reminder2h, identifier: "reminders.2h") {
+                    }),
+                    AnyView(NotificationPreferenceToggleRow(title: NotificationPreferenceCopy.reminder2hTitle, isOn: preferences.reminder2h, identifier: "reminders.2h") {
                         store.set(NotificationPreferencesPatch(reminder2h: $0), session: session, toasts: toasts)
-                    }
-                }
-                .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
+                    }),
+                ], dividerLeading: 16)
                 .padding(.vertical, 12)
             }
             } else if store.loadFailed {
@@ -160,6 +157,9 @@ struct NotificationRemindersScreen: View {
                 .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
             }
         }
+        .tint(EP.ink)
+        .environment(\.colorScheme, .light)
+        .background(EP.syslineCard.ignoresSafeArea())
         .task { await store.load(session) }
         .toolbar(.hidden, for: .navigationBar)
     }
@@ -172,23 +172,11 @@ struct NotificationQuietHoursScreen: View {
     @Environment(Toasts.self) private var toasts
 
     var body: some View {
-        EPPageScreen(title: nil, header: {
-            EPPageHeader(title: NotificationPreferenceCopy.quietTitle, back: { dismiss() })
-        }) {
+        VStack(spacing: 0) {
+            AccountPageHeader(title: NotificationPreferenceCopy.quietTitle, back: { dismiss() }, backId: "notifications.quiet.back")
             if let preferences = store.preferences {
             ScrollView {
-                EPGroupedCard {
-                    NotificationPreferenceToggleRow(title: NotificationPreferenceCopy.quietTitle, isOn: preferences.quietHours, identifier: "quiet.toggle", change: {
-                        store.set(NotificationPreferencesPatch(quietHours: $0), session: session, toasts: toasts)
-                    }, minHeight: 49)
-                    if preferences.quietHours {
-                        EPCardDivider()
-                        timeRow(NotificationPreferenceCopy.quietFromTitle, clock: preferences.quietFrom, identifier: "quiet.from") { NotificationPreferencesPatch(quietFrom: $0) }
-                        EPCardDivider()
-                        timeRow(NotificationPreferenceCopy.quietToTitle, clock: preferences.quietTo, identifier: "quiet.to") { NotificationPreferencesPatch(quietTo: $0) }
-                    }
-                }
-                .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
+                WhiteCard(rows: quietRows(preferences), dividerLeading: 16)
                 .padding(.vertical, 12)
             }
             } else if store.loadFailed {
@@ -201,8 +189,22 @@ struct NotificationQuietHoursScreen: View {
                 .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
             }
         }
+        .tint(EP.ink)
+        .environment(\.colorScheme, .light)
+        .background(EP.syslineCard.ignoresSafeArea())
         .task { await store.load(session) }
         .toolbar(.hidden, for: .navigationBar)
+    }
+
+    private func quietRows(_ preferences: NotificationPreferences) -> [AnyView] {
+        var rows = [AnyView(NotificationPreferenceToggleRow(title: NotificationPreferenceCopy.quietTitle, isOn: preferences.quietHours, identifier: "quiet.toggle", change: {
+            store.set(NotificationPreferencesPatch(quietHours: $0), session: session, toasts: toasts)
+        }))]
+        if preferences.quietHours {
+            rows.append(AnyView(timeRow(NotificationPreferenceCopy.quietFromTitle, clock: preferences.quietFrom, identifier: "quiet.from") { NotificationPreferencesPatch(quietFrom: $0) }))
+            rows.append(AnyView(timeRow(NotificationPreferenceCopy.quietToTitle, clock: preferences.quietTo, identifier: "quiet.to") { NotificationPreferencesPatch(quietTo: $0) }))
+        }
+        return rows
     }
 
     private func timeRow(_ title: String, clock: String, identifier: String, patch: @escaping (String) -> NotificationPreferencesPatch) -> some View {

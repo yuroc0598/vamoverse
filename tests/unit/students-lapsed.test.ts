@@ -12,9 +12,9 @@ describe('lapsed-student parity (fix #11)', () => {
     expect(families).toContain('now.timeIntervalSince(last) >= 30 * 86400')
   })
 
-  it('writes "Nothing booked" for the Next slot only when nothing is upcoming', () => {
-    expect(families).toContain('parts.append("Nothing booked")')
-    expect(screen).toContain('StudentFamilies.scheduleLine(client, timeZone: timeZone)')
+  it('writes one Next or Last line per row, with the hitter wording from the roster', () => {
+    expect(families).not.toContain('parts.append("Nothing booked")')
+    expect(screen).toContain('StudentFamilies.scheduleLine(client, timeZone: timeZone, hitting: hitting)')
   })
 
   it('adds the lapsed row last in the More menu with its own filter id', () => {

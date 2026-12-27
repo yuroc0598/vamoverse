@@ -5,62 +5,108 @@ import { renderToStaticMarkup } from 'react-dom/server'
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }) }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
-const { InviteCard } = await import('@/components/chat/invite-card')
-import type { InviteCardData, InviteState } from '@/components/chat/invite-card'
+const { InviteCard, InviteDeclineQuestion, InviteCancelQuestion } = await import('@/components/chat/invite-card')
+import type { InviteCard as Card } from '@/lib/invite-card'
+import { inviteCampLeo, inviteLessonMaya, INVITE_TIME_ZONE } from './invite-card-data'
 
-const card: InviteCardData = { title: 'Cardio Tennis', when: 'Thu, Dec 18 · 7–8 PM', place: 'Court 4', price: '$40', inviteeFirst: 'Maya', sessionId: 'ses_1' }
-// Live server shape for invite update rows: sender-null system rows carry
-// mine:false for BOTH viewers; the coach/recipient side comes from
-// thread.coach (coachView), never from message.mine.
-const html = (over: Record<string, unknown> = {}) =>
-  renderToStaticMarkup(createElement(InviteCard, {
-    body: 'Alex invited you to Cardio Tennis.', inviteState: 'waiting' as InviteState, coachView: false,
-    card, bookingId: 'bkg_1', viewPath: '/sessions/ses_1', ...over,
-  }))
+const TZ = INVITE_TIME_ZONE
 
-describe('Invite card (b72 item b)', () => {
-  it('a waiting recipient sees the lesson block plus Accept and Decline pills', () => {
-    const m = html({ coachView: false })
-    expect(m).toContain('Cardio Tennis')
-    expect(m).toContain('Thu, Dec 18 · 7–8 PM')
-    expect(m).toContain('Court 4')
-    expect(m).toContain('$40')
-    expect(m).toContain('>Accept</button>')
-    expect(m).toContain('>Decline</button>')
-    expect(m).not.toContain('Waiting for a response')
+const show = (invite: Card, over: Record<string, unknown> = {}) => renderToStaticMarkup(createElement(InviteCard, {
+  invite,
+  isCoach: false,
+  timeZone: TZ,
+  viewInvitePath: null,
+  peerName: null,
+  ...over,
+}))
+
+describe('invite card in chat (16)', () => {
+  it('a waiting invitee sees the band, the three rows, the need line and both pills', () => {
+    const html = show(inviteLessonMaya())
+    expect(html).toContain('Alex invites you')
+    expect(html).toContain('Private')
+    expect(html).toContain('Private lesson')
+    expect(html).toContain('DATE · TIME')
+    expect(html).toContain('Thu, Dec 3 · 7–8 PM')
+    expect(html).toContain('LOCATION')
+    expect(html).toContain('Fremont Tennis Center')
+    expect(html).toContain('PRICE')
+    expect(html).toContain('$90')
+    expect(html).toContain('Your answer is needed')
+    expect(html).toContain('Answer by Wed, Dec 2 at 7 PM.')
+    expect(html).toContain('>Accept</button>')
+    expect(html).toContain('>Decline</button>')
   })
-
-  it('a waiting coach (sender-null row, mine:false) sees the status plus Cancel invite, never the recipient pills', () => {
-    const m = html({ coachView: true, body: 'You invited Maya to Cardio Tennis.' })
-    expect(m).toContain('Waiting for a response')
-    expect(m).toContain('>Cancel invite</button>')
-    expect(m).not.toContain('>Accept</button>')
-    expect(m).not.toContain('>Decline</button>')
+  it('a waiting coach sees the wait box and the red cancel words', () => {
+    const card = inviteLessonMaya()
+    card.allowed = ['cancel']
+    const html = show(card, { isCoach: true, peerName: 'Maya Chen' })
+    expect(html).toContain('You sent an invitation')
+    expect(html).toContain('Waiting for Maya')
+    expect(html).toContain('>Cancel invite</button>')
+    expect(html).not.toContain('>Accept</button>')
+    expect(html).not.toContain('>Decline</button>')
   })
-
-  it('a cancelled card is muted with a struck title, a status line, and no buttons', () => {
-    const m = html({ inviteState: 'cancelled', body: 'Alex cancelled the invite.' })
-    expect(m).toContain('Alex cancelled the invite.')
-    expect(m).toContain('line-through')
-    expect(m).toContain('Invite cancelled')
-    expect(m).not.toContain('</button>')
+  it('a camp opens its event and nothing else', () => {
+    const html = show(inviteCampLeo(), { viewInvitePath: '/events/e_1' })
+    expect(html).toContain('Junior Camp · Leo')
+    expect(html).toContain('Dec 28–30 · 9 AM–noon')
+    expect(html).toContain('>$255</span>')
+    expect(html).not.toContain('bg-[#E8F6EF]')
+    expect(html).toContain('>View invite</a>')
+    expect(html).not.toContain('>Accept</button>')
+    expect(html).not.toContain('>Decline</button>')
   })
-
-  it('an expired card shows Invite expired, dims the block, and hides every button', () => {
-    for (const coachView of [false, true]) {
-      const m = html({ inviteState: 'expired', coachView, body: 'The invite expired.' })
-      expect(m).toContain('Invite expired')
-      expect(m).toContain('opacity-70')
-      expect(m).not.toContain('Invite cancelled')
-      expect(m).not.toContain('</button>')
-    }
+  it('a cancelled camp shows the band, the title and only the grey box', () => {
+    const card = inviteCampLeo()
+    card.state = 'event_cancelled'
+    const html = show(card, { viewInvitePath: '/events/e_1' })
+    expect(html).toContain('Alex invites you')
+    expect(html).toContain('Junior Camp · Leo')
+    expect(html).toContain('Junior Camp was cancelled.')
+    expect(html).toContain('No days remain.')
+    expect(html).not.toContain('DATE · TIME')
+    expect(html).not.toContain('LOCATION')
+    expect(html).not.toContain('PRICE')
+    expect(html).not.toContain('>View invite</a>')
   })
+  it('ended cards show the answer and no buttons', () => {
+    const accepted = show({ ...inviteLessonMaya(), state: 'accepted' })
+    expect(accepted).toContain('You accepted')
+    expect(accepted).toContain('You’re booked.')
+    expect(accepted).not.toContain('</button>')
+    const declined = show({ ...inviteLessonMaya(), state: 'declined' })
+    expect(declined).toContain('You declined')
+    expect(declined).toContain('Nothing was booked or charged.')
+    expect(declined).not.toContain('</button>')
+  })
+})
 
-  it('accepted and declined cards show the block with no action buttons', () => {
-    for (const inviteState of ['accepted', 'declined'] as const) {
-      const m = html({ inviteState })
-      expect(m).toContain('Cardio Tennis')
-      expect(m).not.toContain('</button>')
-    }
+describe('invite decline question (127)', () => {
+  it('asks in the middle with the session and who is told', () => {
+    const html = renderToStaticMarkup(createElement(InviteDeclineQuestion, {
+      title: 'Decline this invite?', sessionLine: 'Private lesson · Thu, Dec 3 · 7–8 PM',
+      toldLine: 'Alex is told. Nothing is charged.', busy: false, notice: null,
+      onConfirm: () => {}, onBack: () => {},
+    }))
+    expect(html).toContain('Decline this invite?')
+    expect(html).toContain('Private lesson · Thu, Dec 3 · 7–8 PM')
+    expect(html).toContain('Alex is told. Nothing is charged.')
+    expect(html).toContain('>Decline</button>')
+    expect(html).toContain('>Back</button>')
+    expect(html).toContain('role="dialog"')
+  })
+})
+
+describe('invite cancel question (18)', () => {
+  it('asks with keep invite', () => {
+    const html = renderToStaticMarkup(createElement(InviteCancelQuestion, {
+      title: 'Cancel the invite to Maya?', body: 'Private lesson, Thu, Dec 3 at 7 PM. Maya hasn’t accepted, so nothing was paid. Maya is told.',
+      backLabel: 'Keep invite', busy: false, notice: null, onConfirm: () => {}, onBack: () => {},
+    }))
+    expect(html).toContain('Cancel the invite to Maya?')
+    expect(html).toContain('Maya is told.')
+    expect(html).toContain('>Cancel invite</button>')
+    expect(html).toContain('>Keep invite</button>')
   })
 })

@@ -4,9 +4,9 @@ import { CARD_TIMING_LABELS, PAY_METHOD_LABELS } from '@/lib/format'
 import { CARD_TIMINGS, PAY_METHODS, type OfferingCardTiming as CardTiming, type PayMethod } from '@/lib/pay-methods'
 import type { PayHow } from '@/api/types.gen'
 
-export function PayMethodsField({ choices, methods, onMethods, cardTiming, onCardTiming, atBookingLabel }: {
+export function PayMethodsField({ choices, methods, onMethods, cardTiming, onCardTiming, atBookingLabel, afterSessionLabel }: {
   choices: PayHow['methodChoices']; methods: PayMethod[]; onMethods: (m: PayMethod[]) => void
-  cardTiming?: CardTiming; onCardTiming?: (t: CardTiming) => void; atBookingLabel?: string
+  cardTiming?: CardTiming; onCardTiming?: (t: CardTiming) => void; atBookingLabel?: string; afterSessionLabel?: string
 }) {
   const toggle = (m: PayMethod, on: boolean) => onMethods(PAY_METHODS.filter((x) => (x === m ? on : methods.includes(x))))
   return (
@@ -18,7 +18,7 @@ export function PayMethodsField({ choices, methods, onMethods, cardTiming, onCar
       ))}
       {methods.includes('card') && cardTiming && onCardTiming && (
         <SelectField label="Card is charged" value={cardTiming} onChange={(e) => onCardTiming(e.target.value as CardTiming)}
-          options={CARD_TIMINGS.map((t) => ({ value: t, label: t === 'at_booking' && atBookingLabel ? atBookingLabel : CARD_TIMING_LABELS[t] }))} />
+          options={CARD_TIMINGS.map((t) => ({ value: t, label: t === 'at_booking' && atBookingLabel ? atBookingLabel : t === 'after_session' && afterSessionLabel ? afterSessionLabel : CARD_TIMING_LABELS[t] }))} />
       )}
     </div>
   )

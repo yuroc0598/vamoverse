@@ -1,28 +1,66 @@
 "use client"
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Avatar } from '@/components/avatar'
 import { Calendar, Check, ChevronLeft, Circle, MapPin, Plus, SquareUser } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { EpButton } from '@/components/emerald/controls'
 import type { ThreadLocation } from '@/api/types.gen'
+import { useRouter } from 'next/navigation'
 import { send } from '@/lib/client/actions'
-import { listChatContacts, listCourts, listThreadLocations, sendInvites as sendInvitesOp, sendMessage } from '@/api/sdk.gen'
-import { CHAT_TRAY_COPY as T, INVITE_TO_SHEET_COPY as IC } from '@/lib/format'
+import { listChatContacts, listThreadLocations, sendInvites as sendInvitesOp, sendMessage } from '@/api/sdk.gen'
+import type { Client } from '@/api/client'
+import { client as defaultClient } from '@/api/client.gen'
+import { CHAT_TRAY_COPY as T, INVITE_TO_SHEET_COPY as IC, KIND_LABELS } from '@/lib/format'
 import { formatDateTime } from '@/lib/time'
 import { runWhileLive } from '@/lib/surface-life'
 import { useThreadSurface } from '@/components/chat/thread-surface'
 import type { InviteTarget } from '@/components/chat/invite-to'
+import { InviteConfirmQuestion, joinInviteNames } from '@/components/chat/invite-to'
 import { cn } from '@/lib/utils'
 
-export interface TrayPerson { playerId: string; name: string; junior?: boolean | null }
+export interface TrayPerson { playerId: string; name: string; junior?: boolean | null; payerFirstName?: string | null }
 export interface TrayCourt { id: string; name: string; address: string | null; latitude: number | null; longitude: number | null }
 
 export interface TrayContact { label: string; username: string; target: { playerId?: string | null; providerId?: string | null; userId?: string | null }; area: string | null; roleLabel: string | null; junior?: boolean }
 
+export interface TrayPlace extends TrayCourt { detail: string; shared: boolean }
+
+export const listThreadCourts = (options: { path: { threadId: string }; client?: Client }): Promise<{ courts: TrayCourt[] }> =>
+  (options.client ?? defaultClient).get({ ...options, responseStyle: 'data', url: '/v1/threads/{threadId}/courts' }) as unknown as Promise<{ courts: TrayCourt[] }>
+
+export function mergeTrayPlaces(shared: ThreadLocation[], courts: TrayCourt[]): TrayPlace[] {
+  const sharedRows: TrayPlace[] = shared.map((s) => {
+    const extra = s as unknown as { address?: string | null; session?: string | null }
+    const detail = [extra.address, extra.session].filter((x): x is string => Boolean(x)).join(' · ')
+      || (s.startsAt.getTime() <= Date.now() && Date.now() < s.endsAt.getTime() ? 'Now' : 'Upcoming') + ' · ' + formatDateTime(s.startsAt, s.timezone)
+    return { id: s.id, name: s.title, address: extra.address ?? null, latitude: s.lat, longitude: s.lng, detail, shared: true }
+  })
+  const seenNames = new Set(sharedRows.map((p) => p.name))
+  const rest = courts
+    .filter((c) => c.latitude != null && c.longitude != null)
+    .filter((c) => !seenNames.has(c.name))
+    .map((c) => ({ ...c, detail: c.address ? c.address + ' · Home court' : 'Home court', shared: false }))
+  return [...sharedRows, ...rest]
+}
+
 export interface SentMessage { id: string; body: string; createdAt: string | Date; mine: boolean; fromCoach: boolean; senderName: string; senderPhotoUrl: string | null }
 
-type Panel = 'tiles' | 'invite' | 'inviteTargets' | 'location' | 'contact'
+type Panel = 'tiles' | 'invite' | 'inviteTargets' | 'inviteConfirm' | 'location' | 'contact'
+
+export function trayInviteConfirm(picked: { name: string; payerFirstName?: string | null }[], target: InviteTarget): { names: string; classTitle: string; whenLine: string; placePrice: string | null; paysLine: string; multi: boolean } {
+  const firsts = picked.map((p) => p.name.trim().split(/\s+/)[0]!)
+  const payers = joinInviteNames([...new Set(picked.map((p) => p.payerFirstName ?? p.name.trim().split(/\s+/)[0]!))])
+  const price = target.priceText ? (picked.length > 1 ? IC.confirmEach.replace('{price}', target.priceText) : target.priceText) : null
+  return {
+    names: joinInviteNames(firsts),
+    classTitle: target.title,
+    whenLine: target.whenText ?? target.detail,
+    placePrice: [target.place ?? null, price].filter(Boolean).join(' · ') || null,
+    paysLine: IC.confirmPays.replace('{name}', payers),
+    multi: picked.length > 1,
+  }
+}
 
 const TILE = 'flex min-h-11 min-w-11 flex-col items-center gap-1 rounded-2xl border border-emerald-pearl-jade-mint/30 bg-emerald-pearl-pure-white px-4 py-3 text-emerald-pearl-emerald-green'
 
@@ -98,10 +136,11 @@ export function TrayPlusButton({ onClick }: { onClick: () => void }) {
   )
 }
 
-export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, onSent, openSignal, closeSignal = 0, initialPanel = 'tiles' }: {
-  threadId: string; chatBoundary: string | null; canInvite: boolean; people: TrayPerson[]; targets: InviteTarget[]; onSent: (sent: SentMessage, card: { location?: { lat: number; lng: number; label?: string | null; address?: string | null }; contact?: { name?: string | null; roleLine?: string | null; viewHref?: string | null } } | null) => void; openSignal: number; closeSignal?: number; initialPanel?: Panel
+export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, hitting = false, onSent, openSignal, closeSignal = 0, initialPanel = 'tiles', peerFirst = null, coachViewer = false }: {
+  threadId: string; chatBoundary: string | null; canInvite: boolean; people: TrayPerson[]; targets: InviteTarget[]; hitting?: boolean; onSent: (sent: SentMessage, card: { location?: { lat: number; lng: number; label?: string | null; address?: string | null }; contact?: { name?: string | null; roleLine?: string | null; viewHref?: string | null } } | null) => void; openSignal: number; closeSignal?: number; initialPanel?: Panel; peerFirst?: string | null; coachViewer?: boolean
 }) {
   const surface = useThreadSurface()
+  const router = useRouter()
   const [open, setOpen] = useState(openSignal > 0)
   const [panel, setPanel] = useState<Panel>(openSignal > 0 ? initialPanel : 'tiles')
   const [pickedPeople, setPickedPeople] = useState<Set<string>>(new Set())
@@ -123,25 +162,42 @@ export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, o
   }
 
   const show = (next: Panel) => { setPanel(next); setOpen(true) }
+  const startInvite = () => {
+    if (people.length === 1) {
+      setPickedPeople(new Set([people[0].playerId]))
+      setPickedTarget(null)
+      show('inviteTargets')
+    } else {
+      show('invite')
+    }
+  }
   const close = () => { selectPlace(null); setOpen(false); setPanel('tiles') }
   const lastSignal = useRef(0)
   const lastClose = useRef(0)
-  if (openSignal !== lastSignal.current) {
-    lastSignal.current = openSignal
-    if (openSignal > 0 && !open) {
-      setPanel('tiles')
-      setOpen(true)
+  useEffect(() => {
+    if (openSignal !== lastSignal.current) {
+      lastSignal.current = openSignal
+      if (openSignal > 0 && !open) {
+        setPanel('tiles')
+        setOpen(true)
+      }
     }
-  }
-  if (closeSignal !== lastClose.current) {
-    lastClose.current = closeSignal
-    if (closeSignal > 0 && open) close()
-  }
+    if (closeSignal !== lastClose.current) {
+      lastClose.current = closeSignal
+      if (closeSignal > 0 && open) {
+        pinRequest.current += 1
+        setPinBusy(false)
+        setPickedCourt(null)
+        setOpen(false)
+        setPanel('tiles')
+      }
+    }
+  }, [openSignal, closeSignal, open])
 
   const loadCourts = () => {
     if (courts) return
-    void send(listCourts, { query: { activeOnly: true } }).then(
-      (out) => setCourts(out.items),
+    void send(listThreadCourts, { path: { threadId } }).then(
+      (out) => setCourts(out.courts ?? []),
       () => setCourts([]),
     )
   }
@@ -155,7 +211,7 @@ export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, o
       (pos) => {
         if (request !== pinRequest.current) return
         setPinBusy(false)
-        setPickedCourt({ id: 'pin', name: 'My current location', address: null, latitude: pos.coords.latitude, longitude: pos.coords.longitude })
+        setPickedCourt({ id: 'pin', name: 'Your current location', address: null, latitude: pos.coords.latitude, longitude: pos.coords.longitude })
       },
       () => { if (request === pinRequest.current) { setPinBusy(false); setPinDenied(true) } },
       { timeout: 10000 },
@@ -220,20 +276,18 @@ export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, o
         if (res.sent) toast.success(res.sent === 1 ? IC.sentOne : IC.sentMany.replace('{n}', String(res.sent)))
         for (const s of res.skipped ?? []) toast(IC.skipped.replace('{name}', s.name).replace('{reason}', s.reason))
         close()
+        router.refresh()
       },
       onError: (error) => toast.error(error instanceof Error ? error.message : 'Something went wrong.'),
       onSettled: () => setBusy(false),
     })
   }
 
-  const sendableCourts = (courts ?? []).filter((c) => c.latitude != null && c.longitude != null)
-  const places = shared?.length
-    ? shared.map((s) => ({
-        id: s.id, name: s.title, address: null, latitude: s.lat, longitude: s.lng,
-        detail: (s.startsAt.getTime() <= Date.now() && Date.now() < s.endsAt.getTime() ? 'Now' : 'Upcoming') + ' · ' + formatDateTime(s.startsAt, s.timezone),
-      }))
-    : sendableCourts.map((c) => ({ ...c, detail: c.address ? 'Home court · ' + c.address : 'Home court' }))
+  const places = mergeTrayPlaces(shared ?? [], courts ?? [])
+  const sendLabel = peerFirst ? T.sendTo.replace('{name}', peerFirst) : T.send
   const adults = (contacts ?? []).filter((c) => (c.target.playerId || c.target.providerId) && !c.junior)
+  const soloPicked = people.filter((p) => pickedPeople.has(p.playerId))
+  const solo = soloPicked.length === 1 ? soloPicked[0] : null
 
   if (!open) return null
   return (
@@ -241,7 +295,7 @@ export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, o
           {panel === 'tiles' && (
             <div className="flex gap-2">
               {canInvite && people.length > 0 && (
-                <button type="button" onClick={() => show('invite')} className={cn(TILE, 'flex-1')} data-log="chat.tray.invite">
+                <button type="button" onClick={startInvite} className={cn(TILE, 'flex-1')} data-log="chat.tray.invite">
                   <Calendar className="h-6 w-6" aria-hidden /><span className="text-xs font-medium">{T.invite}</span>
                 </button>
               )}
@@ -282,6 +336,14 @@ export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, o
           {panel === 'inviteTargets' && (
             <div>
               <PanelHeader title={T.invite} onBack={() => show('invite')} />
+              {solo && (
+                <button type="button" onClick={() => { close(); router.push(`/people/${solo.playerId}/invite/private`) }}
+                  className={cn('mb-2 flex min-h-14 w-full flex-col justify-center rounded-2xl border px-4 py-2 text-left hover:bg-gray-50', hitting ? 'bg-[#FBF1DA]' : 'bg-[#E7F0FB]')} data-log="chat.tray.invite.private">
+                  <span className="flex items-center gap-2 text-sm font-medium">{hitting ? KIND_LABELS.hitting : KIND_LABELS.private}
+                    <span className={cn('rounded-md px-1.5 py-px text-[11px] font-semibold', hitting ? 'text-[#8A5A00]' : 'text-[#1F5FA8]')}>{hitting ? 'Paid hitting' : 'Private'}</span></span>
+                  <span className="text-xs text-muted-foreground">{IC.pickTime}</span>
+                </button>
+              )}
               {targets.length ? (
                 <>
                   <ul className="max-h-[154px] divide-y overflow-y-auto rounded-2xl border" role="radiogroup" aria-label={T.invite}>
@@ -298,40 +360,53 @@ export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, o
                       </li>
                     ))}
                   </ul>
-                  <Button className="mt-2 w-full" disabled={!pickedTarget || busy} onClick={sendInvites} data-log="chat.inviteToSend">{busy ? IC.sending : IC.send}</Button>
+                  <Button className="mt-2 w-full" disabled={!pickedTarget || busy} onClick={() => show('inviteConfirm')} data-log="chat.inviteToSend">{busy ? IC.sending : IC.send}</Button>
                 </>
-              ) : <p className="text-sm text-muted-foreground">{IC.nothing}</p>}
+              ) : (!solo && <p className="text-sm text-muted-foreground">{IC.nothing}</p>)}
             </div>
           )}
+          {panel === 'inviteConfirm' && (() => {
+            const t = targets.find((x) => x.key === pickedTarget)
+            const named = people.filter((p) => pickedPeople.has(p.playerId))
+            if (!t || !named.length) return null
+            const c = trayInviteConfirm(named, t)
+            return (
+              <div>
+                <PanelHeader title={T.invite} onBack={() => show('inviteTargets')} />
+                <InviteConfirmQuestion names={c.names} classTitle={c.classTitle} whenLine={c.whenLine} placePrice={c.placePrice}
+                  paysLine={c.paysLine} multi={c.multi} busy={busy} onConfirm={sendInvites} onBack={() => show('inviteTargets')} />
+              </div>
+            )
+          })()}
           {panel === 'location' && (
             <div>
-              <PanelHeader title={T.location} onBack={() => { selectPlace(null); show('tiles') }} />
+              <PanelHeader title={T.shareLocationTitle} onBack={() => { selectPlace(null); show('tiles') }} />
               <div className="max-h-[182px] overflow-y-auto">
                 <button type="button" onClick={requestPin} disabled={busy || pinBusy} aria-pressed={pickedCourt?.id === 'pin'}
                   className="flex min-h-11 w-full items-center gap-2 px-1 text-left disabled:opacity-60" data-log="chat.tray.location.pin">
                   <MapPin className="h-4 w-4 shrink-0 text-emerald-pearl-emerald-green" aria-hidden />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium text-emerald-pearl-text-on-white">My current location</span>
+                    <span className="block truncate text-sm font-medium text-emerald-pearl-text-on-white">Your current location</span>
                     <span className="block truncate text-xs text-emerald-pearl-readable">{pinBusy ? 'Locating…' : pinDenied ? 'Location unavailable' : 'Share a one-time pin'}</span>
                   </span>
-                  {pickedCourt?.id === 'pin' && <Check className="h-5 w-5 text-emerald-pearl-emerald-green" aria-hidden />}
+                  <PickCircle on={pickedCourt?.id === 'pin'} />
                 </button>
                 {shared === null || (!shared.length && courts === null) ? (
                   <div className="h-11" aria-busy="true" />
                 ) : places.length === 0 ? (
-                  <p className="px-1 py-2 text-sm text-emerald-pearl-readable">{T.noCourts}</p>
+                  coachViewer ? <p className="px-1 py-2 text-sm text-emerald-pearl-readable">{T.noCourts}</p> : null
                 ) : (
-                  <ul>
+                  <ul className="mt-1 space-y-2">
                     {places.map((place) => (
                       <li key={place.id}>
                         <button type="button" disabled={busy} onClick={() => selectPlace(place)} aria-pressed={pickedCourt?.id === place.id}
-                          className="flex min-h-11 w-full items-center gap-2 px-1 text-left" data-log={shared.length ? 'chat.tray.location.shared' : 'chat.tray.location.court'}>
+                          className="flex min-h-11 w-full items-center gap-2 rounded-[14px] border border-[#E4E8E6] bg-white px-3 py-2 text-left" data-log={place.shared ? 'chat.tray.location.shared' : 'chat.tray.location.court'}>
                           <MapPin className="h-4 w-4 shrink-0 text-emerald-pearl-emerald-green" aria-hidden />
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-sm font-medium text-emerald-pearl-text-on-white">{place.name}</span>
-                            <span className="block truncate text-xs text-emerald-pearl-readable">{place.detail}</span>
+                            <span className="block text-xs text-emerald-pearl-readable line-clamp-2 [overflow-wrap:anywhere]">{place.detail}</span>
                           </span>
-                          {pickedCourt?.id === place.id && <Check className="h-5 w-5 text-emerald-pearl-emerald-green" aria-hidden />}
+                          <PickCircle on={pickedCourt?.id === place.id} />
                         </button>
                       </li>
                     ))}
@@ -339,7 +414,7 @@ export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, o
                 )}
               </div>
               <EpButton surface="sheet" variant="primary" className="mt-2 w-full" disabled={busy || !pickedCourt}
-                onClick={() => { if (pickedCourt) void sendLocation(pickedCourt) }} data-log="chat.tray.location.send">{T.send}</EpButton>
+                onClick={() => { if (pickedCourt) void sendLocation(pickedCourt) }} data-log="chat.tray.location.send">{sendLabel}</EpButton>
             </div>
           )}
           {panel === 'contact' && (
@@ -350,7 +425,7 @@ export function ChatTray({ threadId, chatBoundary, canInvite, people, targets, o
                   <div className="max-h-[158px] overflow-y-auto px-4">
                     <ContactCard name={pickedContact.label} roleLine={contactRoleLine(pickedContact)} viewHref={null} />
                   </div>
-                  <EpButton surface="sheet" variant="primary" className="mt-2 w-full" disabled={busy} onClick={() => void sendContact(pickedContact)} data-log="chat.tray.contact.send">{T.send}</EpButton>
+                  <EpButton surface="sheet" variant="primary" className="mt-2 w-full" disabled={busy} onClick={() => void sendContact(pickedContact)} data-log="chat.tray.contact.send">{sendLabel}</EpButton>
                 </>
               ) : contacts === null ? (
                 <div className="h-11" aria-busy="true" />

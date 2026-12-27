@@ -50,7 +50,7 @@ def family_eligibility(session: SessionView, player: Player) -> FamilyEligibilit
     result = check_eligibility(session, player)
     if not result.get("ok"):
         return {"eligible": False, "needsApproval": False, "reason": "not_eligible", "message": result.get("reason")}
-    if not has_level(player):
+    if not has_level(player) and not player.get("guardianUserId"):
         return {
             "eligible": False,
             "needsApproval": False,
@@ -61,6 +61,8 @@ def family_eligibility(session: SessionView, player: Player) -> FamilyEligibilit
 
 
 def require_level(player: Player) -> None:
+    if player.get("guardianUserId"):
+        return
     if not has_level(player):
         raise fail.forbidden(
             f"Add a rating or level to {player.get('displayName')}’s profile first.",

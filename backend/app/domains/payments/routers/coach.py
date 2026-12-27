@@ -9,7 +9,8 @@ from app.core.db import tx
 from app.core.unset import UNSET
 from app.domains.payments.schemas import ClaimAnswer, MoneyReminder, PayHowChanges, QrUpload
 from app.domains.payments.service import account, order_reminder
-from app.domains.payments.service.claim_checks import answer_claim_check
+from app.domains.payments.service.claim_answers import plain_id
+from app.domains.payments.service.claim_checks import answer_claim
 from app.domains.payments.service.month import money_month, money_month_csv
 from app.domains.payments.service.payhow import get_paid, remove_qr, update_pay_how, upload_qr
 from app.domains.payments.types import (
@@ -67,9 +68,27 @@ async def remind_to_pay(coach: CoachId, actor: CurrentUser, wish: MoneyReminder)
 async def answer_payment_check(coach: CoachId, actor: CurrentUser, check_id: CheckId, answer: ClaimAnswer) -> ClaimAnswered:
     async def work() -> ClaimAnswered:
         async with tx() as t:
-            return await answer_claim_check(t, coach, check_id)
+            return await answer_claim(t, coach, check_id, None, None, None, answer.got, answer.shown)
 
-    return await finishing_todo("money.claimAnswer", actor, {"checkId": check_id, "got": answer.got}, work)
+    return await finishing_todo("money.claimAnswer", actor, {"checkId": plain_id(check_id), "got": answer.got}, work)
+
+
+@router.post(
+    "/money/claim-answers",
+    dependencies=[ONCE, tracks("payment.claim_answered", keep=["got"])],
+    summary="Answer every open check on one bill, booking, or sign-up at once.",
+)
+async def answer_payment_claims(coach: CoachId, actor: CurrentUser, answer: ClaimAnswer) -> ClaimAnswered:
+    async def work() -> ClaimAnswered:
+        async with tx() as t:
+            return await answer_claim(t, coach, None, answer.order_id, answer.booking_id, answer.registration_id, answer.got, answer.shown)
+
+    return await finishing_todo(
+        "money.claimAnswer",
+        actor,
+        {"orderId": answer.order_id, "bookingId": answer.booking_id, "registrationId": answer.registration_id, "got": answer.got},
+        work,
+    )
 
 
 @router.get("/pay-methods", summary="How players can pay you: Venmo, Zelle, card payouts and cash.")
@@ -106,6 +125,11 @@ async def connect_payouts(coach: CoachId) -> LinkOut:
 @router.post("/payouts/refresh", summary="Re-check whether your payout account can take payments.")
 async def refresh_payouts(db: Database, coach: CoachId) -> PayoutStatus:
     return await account.refresh_payout_status(db, coach)
+
+
+@router.post("/payouts/disconnect", summary="Disconnect your payout account from your bank.")
+async def disconnect_payouts(coach: CoachId) -> PayoutStatus:
+    return await account.disconnect_payouts(coach)
 
 
 @router.get("/plan", summary="Your plan (Free or Pro), its state, and the options.")

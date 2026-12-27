@@ -23,20 +23,24 @@ describe('location list consumes threadLocations: pin first, rows, caller courts
     expect(release).toContain('NSLocationWhenInUseUsageDescription')
   })
 
-  it('lists the pin first, then live and upcoming thread venues, courts only as fallback', () => {
-    expect(tray).toContain('TrayPlace(id: "pin", title: "My current location", sub: "Share a one-time pin"')
+  it('lists the pin first, then shared places with address and session, home courts always after', () => {
+    expect(tray).toContain('TrayPlace(id: "pin", title: "Your current location", sub: "Share a one-time pin"')
     expect(tray).toContain('TrayPlace(id: "loc:\\(loc.id)"')
-    expect(tray).toContain('if locations?.isEmpty ?? true {')
+    expect(tray).toContain('SharePlaces.locationSub(address: loc.address, session: loc.session, fallback:')
+    expect(tray).toContain('SharePlaces.freshCourts(sendable, locations: shared)')
+    expect(tray).toContain('SharePlaces.courtSub(address: court.address)')
     expect(tray).toContain('guard let lat = court.latitude, let lng = court.longitude else { return nil }')
     expect(tray).not.toContain('?? 0')
   })
 
   it('never auto-shares and keeps the options visible after selection', () => {
     expect(tray).toContain('Button { picked = (picked == place ? nil : place) }')
-    expect(tray).toContain('TraySend(title: "Send", disabled: true, identifier: "chat.tray.location.send"')
-    expect(tray).toContain('TraySend(title: "Send", disabled: false, identifier: "chat.tray.location.send"')
+    expect(tray).toContain('TraySend(title: SharePlaces.sendTitle(peerFirst: peerFirst), disabled: true, identifier: "chat.tray.location.send"')
+    expect(tray).toContain('TraySend(title: SharePlaces.sendTitle(peerFirst: peerFirst), disabled: false, identifier: "chat.tray.location.send"')
     expect(tray).toContain('.accessibilityIdentifier("chat.tray.place.picked")')
     expect(inbox).toContain('private func sendLocation(_ place: TrayPlace)')
+    expect(tray).toContain('TrayHeader(title: "Share location", onBack: onBack)')
+    expect(tray).toContain('TrayHeader(title: "Share contact", onBack: onBack)')
   })
 
   it('a denied pin leaves the alternatives selectable', () => {

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
-import { addDays, daysFromToday, todayIn } from '@/lib/time'
+import { addDays, daysFromToday, formatDateTime, todayIn } from '@/lib/time'
 import { loadActor } from '@/server/modules/users/accounts'
 import { resetDb } from '../helpers/db'
 import { connectPayouts, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
@@ -40,7 +40,7 @@ describe('calendar.list', () => {
     const mine = byPath.get(`/b/${r.ownBooking.id}`)!
     const kid = byPath.get(`/b/${r.miaBooking.id}`)!
     const teach = byPath.get(`/sessions/${r.teach.sessionIds[0]}`)!
-    expect(mine).toMatchObject({ kind: 'group', title: 'Adult Clinic', who: 'Alex Rivera', whose: { key: 'me', color: 1 }, pay: { key: 'pay_at_court', label: 'Pay at court' }, timeText: '8:00 – 9:00 PM', zoneNote: 'Pacific Time', clash: 'Clashes with Mia’s group lesson at 8:30 PM' })
+    expect(mine).toMatchObject({ kind: 'group', title: 'Adult Clinic', who: 'Alex Rivera', whose: { key: 'me', color: 1 }, pay: { key: 'pay_at_court', label: 'Pay at court' }, timeText: '8:00 – 9:00 PM', zoneNote: '5–6 PM Pacific Time', clash: 'Clashes with Mia’s group lesson at 8:30 PM' })
     expect(kid).toMatchObject({ who: 'Mia · Alex Rivera', whose: { key: r.mia, label: 'Mia', color: 2 }, pay: { key: 'not_paid', label: 'Not paid' }, clash: 'Clashes with your group lesson at 8 PM' })
     expect(teach).toMatchObject({ title: 'Dave’s Group', whose: { key: 'teach', color: 0 }, pay: null, clash: null })
     expect(list.empty).toBeNull()
@@ -187,7 +187,7 @@ describe('todo.list', () => {
     const [moved] = await db.query<{ at: Date; tz: string }>(
       `SELECT s.starts_at AS at, o.timezone AS tz FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = $1`, [r.own.sessionIds[0]])
     const weekday = new Intl.DateTimeFormat('en-US', { timeZone: moved.tz, weekday: 'long' }).format(new Date(moved.at))
-    expect(card).toMatchObject({ badge: true, text: expect.stringMatching(new RegExp(`^Alex moved your ${weekday} group to 3 PM\\.$`)), path: `/b/${r.ownBooking.id}` })
+    expect(card).toMatchObject({ badge: true, text: `Alex moved your ${weekday} group to 5 \u2192 3 PM ${formatDateTime(moved.at, moved.tz, { hour: undefined, minute: undefined })}.`, path: `/b/${r.ownBooking.id}` })
     expect(card.actions.map((a) => [a.label, a.command ?? a.path])).toEqual([['OK', 'bookings.moveAnswer'], ['Can’t make it', `/b/${r.ownBooking.id}`]])
     expect((await as(r.dave)('bookings.get', { bookingId: r.ownBooking.id })).moveAsk).toMatchObject({ okLabel: 'OK', cantLabel: 'Can’t go', text: expect.stringMatching(/^Alex moved your Adult Clinic from [A-Z][a-z]{2} 5 to 3 PM\.$/) })
     expect(todo.badge).toBe(todo.cards.filter((c) => c.badge).length)
@@ -228,12 +228,14 @@ describe('todo.list', () => {
     const [movedSession] = await db.query<{ at: Date; tz: string }>(
       `SELECT s.starts_at AS at, o.timezone AS tz FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = $1`, [r.own.sessionIds[0]])
     const movedWeekday = new Intl.DateTimeFormat('en-US', { timeZone: movedSession.tz, weekday: 'long' }).format(new Date(movedSession.at))
-    expect(family.cards.find((c) => c.kind === 'move_ok')!.text).toBe(`Alex moved your ${movedWeekday} group to 3 PM.`)
+    expect(family.cards.find((c) => c.kind === 'move_ok')!.text).toBe(`Alex moved your ${movedWeekday} group to 5 \u2192 3 PM ${formatDateTime(movedSession.at, movedSession.tz, { hour: undefined, minute: undefined })}.`)
     await as(r.dave)('bookings.markSent', { bookingId: r.miaBooking.id, method: 'venmo' })
     const coach = await as(r.alex)('todo.list', {})
     const claim = coach.cards.find((c) => c.kind === 'claim')!
     expect(claim.person).toEqual({ name: 'Dave', photoUrl: null })
-    expect(claim.text).toMatch(/^Dave Kim says they paid \$25 by Venmo for Mia’s Junior Clinic\.$/)
+    const [kday] = await db.query<{ startsAt: Date; timezone: string }>(`SELECT s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = $1`, [r.kids.sessionIds[0]])
+    const kLabel = new Intl.DateTimeFormat('en-US', { timeZone: kday.timezone, weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(kday.startsAt))
+    expect(claim.text).toBe(`Dave Kim says they paid $25 by Venmo for Mia’s Junior Clinic on ${kLabel}.`)
     expect(JSON.stringify([family, coach])).not.toContain('photos/mia.jpg')
   })
 
@@ -248,7 +250,9 @@ describe('todo.list', () => {
     await as(r.dave)('bookings.markSent', { bookingId: booked.id, method: 'venmo' })
     await db.query(`INSERT INTO clients (id, provider_id, player_id, status) SELECT 'cli_twin', $1, $2, 'active' WHERE NOT EXISTS (SELECT 1 FROM clients WHERE provider_id = $1 AND player_id = $2)`, [r.alex.providerId, twin]).catch(() => undefined)
     const claim = (await as(r.alex)('todo.list', {})).cards.find((c) => c.kind === 'claim' && c.text.includes('Twin Clinic'))!
-    expect(claim.text).toBe('Dave Kim says they paid $25 by Venmo for Dave’s Twin Clinic.')
+    const [sday] = await db.query<{ startsAt: Date; timezone: string }>(`SELECT s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = $1`, [session.sessionIds[0]])
+    const dayLabel = new Intl.DateTimeFormat('en-US', { timeZone: sday.timezone, weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(sday.startsAt))
+    expect(claim.text).toBe(`Dave Kim says they paid $25 by Venmo for Dave’s Twin Clinic on ${dayLabel}.`)
     expect(claim.person).toEqual({ name: 'Dave', photoUrl: '/api/photos/pho_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' })
     expect(JSON.stringify(claim)).not.toContain('pho_bbbb')
     const { readFileSync } = await import('fs')

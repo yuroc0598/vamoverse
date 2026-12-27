@@ -4,6 +4,9 @@ import VamoKit
 struct SingleLessonScreen: View {
     var initialDate: String? = nil
     var initialTime: String? = nil
+    var initialPlayerId: String? = nil
+    var initialKind: String? = nil
+    var lessonRequestId: String? = nil
     @Environment(SessionStore.self) private var session
     @Environment(\.dismiss) private var dismiss
 
@@ -12,28 +15,38 @@ struct SingleLessonScreen: View {
             EPPageHeader(title: "New lesson", back: { dismiss() }, bandHeight: 60, backSize: 41, backLeading: 11, titleSize: 20, titleWeight: .semibold, gap: 12)
         }) {
             Loaded(load: { () async throws(APIError) in
-                (try await session.api.run(.getCoachSettings, NoInput()), try await session.api.allPages(.listClients, ClientsListInput()) as [Client], try await session.api.allPages(.listCourts, NoInput()) as [Court])
+                (try await session.api.run(.getCoachSettings, NoInput()), try await session.api.allPages(.listClients, ClientsListInput()) as [Client], try await session.api.allPages(.listCourts, NoInput()) as [Court], await asked())
             }, reloadsOnDataChange: false) { data, _ in
-                SingleLessonForm(timezone: data.0.timezone, payHow: data.0.payHow, clients: data.1, courts: data.2, initialDate: initialDate, initialTime: initialTime)
+                SingleLessonForm(settings: data.0, clients: data.1, courts: data.2, initialDate: initialDate, initialTime: initialTime, initialPlayerId: initialPlayerId, initialKind: initialKind, lessonRequestId: lessonRequestId, asked: data.3)
             }
         }
         .toolbar(.hidden, for: .navigationBar)
     }
+
+    private func asked() async -> PickedPlayer? {
+        guard let lessonRequestId, !lessonRequestId.isEmpty else { return nil }
+        let card: LessonCard? = try? await session.api.run(.getCoachLessonRequest, JoinRequestInput(requestId: lessonRequestId))
+        return card.map(PickedPlayer.init(request:))
+    }
 }
 
 private struct SingleLessonForm: View {
-    let timezone: String
-    let payHow: PayHow
+    let settings: ProviderSettings
     let clients: [Client]
     let courts: [Court]
     var initialDate: String? = nil
     var initialTime: String? = nil
+    var initialPlayerId: String? = nil
+    var initialKind: String? = nil
+    var lessonRequestId: String? = nil
+    var asked: PickedPlayer? = nil
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
     @Environment(\.dismiss) private var dismiss
     @State private var kind = "private"
     @State private var playerId = ""
+    @State private var person: PickedPlayer? = nil
     @State private var invitePhone = ""
     @State private var inviteName = ""
     @State private var inviteNameMissing = false
@@ -53,9 +66,29 @@ private struct SingleLessonForm: View {
     @State private var pastStart = false
     @State private var publishError: String? = nil
     @State private var appliedInitial = false
+    @State private var holidays: String? = nil
+    @State private var holidaysSkip: String? = nil
+    @State private var holidaysKeep: String? = nil
+    @State private var holidayRequest: OfferingInput? = nil
+    @State private var clash: String? = nil
+    @State private var clashSkip: String? = nil
+    @State private var clashCancel: String? = nil
+    @State private var clashRequest: OfferingInput? = nil
 
+    private var timezone: String { settings.timezone }
+    private var payHow: PayHow { settings.payHow }
     private var isGroup: Bool { kind == "group" }
-    private var picked: Client? { clients.first { $0.playerId == playerId } }
+    private func refillPrice() {
+        guard price.isEmpty, let cents = settings.rate(for: kind) else { return }
+        price = cents % 100 == 0 ? String(cents / 100) : String(format: "%.2f", Double(cents) / 100)
+    }
+    private func resendClash() {
+        guard var request = clashRequest else { return }
+        clashRequest = nil
+        request.skipEventDays = true
+        publish(request)
+    }
+    private var picked: PickedPlayer? { PlayerPickerModel.chosen(playerId: playerId, students: clients, picked: person) }
 
     private func toggleGroup(_ pick: PickedPlayer) {
         if let index = groupPlayers.firstIndex(where: { $0.key == pick.key }) {
@@ -82,7 +115,7 @@ private struct SingleLessonForm: View {
         pastStart = false
         let weekday = Zoned.calendar(timezone).component(.weekday, from: start) - 1
         var input = OfferingInput(
-            kind: kind, title: isGroup ? "Group lesson" : "Private lesson",
+            kind: kind, title: isGroup ? "Group lesson" : (kind == "hitting" ? "Hitting" : "Private lesson"),
             description: nil, discipline: nil, audience: AgeRange.audience(lo: ageLo, hi: ageHi, fallback: "adults"),
             capacity: isGroup ? (Int(players) ?? 4) : 1,
             priceCents: cents(price) ?? 0, methods: (cents(price) ?? 0) > 0 ? payHow.methodChoices.filter(\.allowed).map(\.value) : [], cardTiming: nil,
@@ -97,12 +130,17 @@ private struct SingleLessonForm: View {
             repeatEveryWeeks: 1, endDate: nil,
             ageMin: ageLo, ageMax: ageHi)
         input.forPlayerId = !isGroup && !playerId.isEmpty ? playerId : nil
+        input.lessonRequestId = !isGroup ? lessonRequestId : nil
         if !isGroup, !invitePhone.isEmpty {
             guard !inviteName.trimmingCharacters(in: .whitespaces).isEmpty else { inviteNameMissing = true; return }
             inviteNameMissing = false
             input.forPhone = invitePhone
             input.forName = inviteName.trimmingCharacters(in: .whitespaces)
         }
+        publish(input)
+    }
+
+    private func publish(_ input: OfferingInput) {
         saving = true
         Task {
             defer { saving = false }
@@ -135,12 +173,27 @@ private struct SingleLessonForm: View {
                         toasts.error(APIError(code: "add_player", message: message, status: 0))
                     }
                 }
+                session.dataChanged()
                 if let sessionId = result.sessionId {
                     navigator.open(.session(id: sessionId), isProvider: session.account?.isProvider ?? false)
                 } else {
                     dismiss()
                 }
             } catch {
+                if error.reason == "holidays" {
+                    holidayRequest = input
+                    holidaysSkip = error.choice("skip")
+                    holidaysKeep = error.choice("keep")
+                    holidays = error.message
+                    return
+                }
+                if error.reason == "overlap_event" {
+                    clashRequest = input
+                    clashSkip = error.choice("skip")
+                    clashCancel = error.choice("cancel")
+                    clash = error.message
+                    return
+                }
                 session.handle(error)
                 publishError = error.plainMessage
                 toasts.error(error)
@@ -152,14 +205,15 @@ private struct SingleLessonForm: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
             Text("Type").font(.caption).foregroundStyle(SagePaint.secondaryText).textCase(.uppercase)
-            EPSegmented(selection: $kind, options: [("private", "Private"), ("group", "Group")], label: "Type", identifier: "lessonForm.kind", buttonHeight: 44)
+            EPSegmented(selection: $kind, options: initialKind == "hitting" || kind == "hitting" ? [("private", "Private"), ("group", "Group"), ("hitting", "Hitting")] : [("private", "Private"), ("group", "Group")], label: "Type", identifier: "lessonForm.kind", buttonHeight: 44)
             if !isGroup {
                 Group {
                     PlayerPickerField(title: "For", placeholder: "Search a player",
-                        text: picked?.playerName ?? (invitePhone.isEmpty ? "" : "Text an invite to " + PickedPlayer.formatInvitePhone(invitePhone)),
+                        text: picked?.name ?? (invitePhone.isEmpty ? "" : "Text an invite to " + PickedPlayer.formatInvitePhone(invitePhone)),
                         students: clients.map(PickedPlayer.init(student:)), identifier: "lessonForm.for",
                         onPick: { pick in
                             playerId = pick.playerId ?? ""
+                            person = pick
                             invitePhone = ""
                             inviteName = ""
                             inviteNameMissing = false
@@ -197,10 +251,10 @@ private struct SingleLessonForm: View {
                 }
             }
             VStack(spacing: 0) {
-                FormBoxedDate(label: "Date", selection: $day, identifier: "lessonForm.day", labelWeight: .regular, compact: true, inCard: true, smallCalendar: true)
+                FormBoxedDate(label: "Date", selection: $day, identifier: "lessonForm.day", labelWeight: .regular, compact: true, inCard: true, smallCalendar: true, timeZone: TimeZone(identifier: timezone) ?? .current)
                 Rectangle().fill(EP.hairline).frame(height: EmeraldPearl.Geometry.hairline)
                     .accessibilityHidden(true)
-                FormBoxedDate(label: "Starts", selection: $starts, components: .hourAndMinute, identifier: "lessonForm.starts", labelWeight: .regular, compact: true, inCard: true, customWheel: true)
+                FormBoxedDate(label: "Starts", selection: $starts, components: .hourAndMinute, identifier: "lessonForm.starts", labelWeight: .regular, compact: true, inCard: true, customWheel: true, timeZone: TimeZone(identifier: timezone) ?? .current)
                 Rectangle().fill(EP.hairline).frame(height: EmeraldPearl.Geometry.hairline)
                     .accessibilityHidden(true)
                 FormLengthRow(selection: $length, identifier: "lessonForm.length", labelWeight: .regular, inCard: true)
@@ -239,7 +293,7 @@ private struct SingleLessonForm: View {
             }
             Group {
                 Button { submit() } label: { Text(saving ? "Publishing…" : "Publish").frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(EPProminent())
                     .controlSize(.large)
                     .disabled(saving)
                     .accessibilityIdentifier("lessonForm.submit")
@@ -252,7 +306,18 @@ private struct SingleLessonForm: View {
             .padding(.horizontal, 17)
         }
         .background(EP.white)
-        .onAppear { applyInitial() }
+        .alert(holidays ?? "", isPresented: Binding { holidays != nil } set: { if !$0 { holidays = nil } }) {
+            Button(holidaysSkip ?? "Skip them") { resendHolidays("skip") }
+            Button(holidaysKeep ?? "Keep them") { resendHolidays("keep") }
+            Button("Cancel", role: .cancel) {}
+        }
+        .alert(clash ?? "", isPresented: Binding { clash != nil } set: { if !$0 { clash = nil } }) {
+            if let skip = clashSkip {
+                Button(skip) { resendClash() }
+            }
+            Button(clashCancel ?? "Pick another time", role: .cancel) {}
+        }
+        .onAppear { applyInitial(); refillPrice() }
         .onChange(of: day) { clearErrors() }
         .onChange(of: starts) { clearErrors() }
         .onChange(of: length) { clearErrors() }
@@ -260,7 +325,7 @@ private struct SingleLessonForm: View {
         .onChange(of: playerId) { clearErrors() }
         .onChange(of: invitePhone) { clearErrors() }
         .onChange(of: groupPlayers) { clearErrors() }
-        .onChange(of: kind) { clearErrors() }
+        .onChange(of: kind) { clearErrors(); refillPrice() }
         .onChange(of: price) { clearErrors() }
         .onChange(of: inviteName) { clearErrors() }
         .onChange(of: players) { clearErrors() }
@@ -271,9 +336,18 @@ private struct SingleLessonForm: View {
         .onChange(of: ageHi) { clearErrors() }
     }
 
+    private func resendHolidays(_ choice: String) {
+        guard var request = holidayRequest else { return }
+        request.holidays = choice
+        publish(request)
+    }
+
     private func applyInitial() {
         guard !appliedInitial else { return }
         appliedInitial = true
+        if let pid = initialPlayerId, !pid.isEmpty { playerId = pid; person = asked }
+        if let ik = initialKind, ["private", "group", "hitting"].contains(ik) { kind = ik }
+        refillPrice()
         if let initialDate, let initialTime, let at = Zoned.date(initialDate, initialTime, timeZone: timezone) {
             day = at
             starts = at

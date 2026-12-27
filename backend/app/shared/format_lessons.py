@@ -29,6 +29,7 @@ ChatUpdateKind = Literal[
     "lesson_cancelled",
     "camp_day_cancelled",
     "camp_day_plan",
+    "admitted",
 ]
 ChatUpdateActor = Literal["coach", "family", "system"]
 
@@ -75,25 +76,31 @@ def kind_noun(kind: OfferingKind) -> str:
     return "paid hitting session" if kind == "hitting" else KIND_LABELS[kind].lower()
 
 
+def _level_num(system: LevelSystem, value: float) -> str:
+    return to_fixed(value, 1) if system == "ntrp" else to_text(float(value))
+
+
 def level_label(system: LevelSystem | None, low: float | None, high: float | None) -> str | None:
     if not system or (low is None and high is None):
         return None
     name = system.upper()
     if low is not None and high is not None:
-        return name + " " + to_text(float(low)) + "\u2013" + to_text(float(high))
+        return name + " " + _level_num(system, low) + "\u2013" + _level_num(system, high)
     if low is not None:
-        return name + " " + to_text(float(low)) + "+"
+        return name + " " + _level_num(system, low) + "+"
     assert high is not None
-    return name + " up to " + to_text(float(high))
+    return name + " up to " + _level_num(system, high)
 
 
-def coach_seats_label(seats_taken: int, capacity: int, waitlist: int = 0, invited: int = 0) -> str:
-    capacity = max(capacity, seats_taken)
-    confirmed = seats_taken - invited
-    if invited and not confirmed:
+def coach_seats_label(seats_taken: int, capacity: int, waitlist: int = 0, invited: int = 0, offered: int = 0) -> str:
+    if seats_taken > capacity:
+        base = str(seats_taken) + " booked · limit " + str(capacity)
+    elif invited and not seats_taken - invited:
         base = str(seats_taken) + " of " + str(capacity) + " · not confirmed"
     else:
+        confirmed = seats_taken - invited - offered
         base = str(confirmed) + " of " + str(capacity) + " booked" + ((" · " + str(invited) + " not confirmed") if invited else "")
+        base += (" · 1 spot offered to the waitlist") if offered == 1 else (" · " + str(offered) + " spots offered to the waitlist") if offered else ""
     return base + ((" · " + str(waitlist) + " waiting") if waitlist else "")
 
 
@@ -121,7 +128,7 @@ def payment_label(payment_status: str, pay_method: str | None) -> str:
 
 
 def certification_label(c: Certification) -> str:
-    parts = [c["name"], c["level"] or "", str(c["yearEarned"])]
+    parts = [c["name"], c["level"] or "", str(c["yearEarned"]) if c["yearEarned"] is not None else ""]
     parts = [p for p in parts if p]
     expires = c["expiresOn"]
     if expires:

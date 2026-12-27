@@ -31,7 +31,10 @@ struct CalendarMountedWiringTests {
         let screen = Self.source("CalendarDayGrid.swift")
         let coach = Self.source("CoachCalendar.swift")
         let noFlag = !screen.contains("CalendarGridFlag") && !screen.contains("VamoCalendarGrid") && !coach.contains("CalendarGridFlag")
-        let mountedUnconditionally = coach.contains("VStack(spacing: 0) {\n            EPGreenRegion {\n                VStack(alignment: .leading, spacing: 8) {\n                    coachHeader\n                        .padding(.top, 21)\n                    EPSegmented(selection: selection,") && coach.contains("case .day, .week:\n                CoachScopeHost(sides: sides, choice: $gridChoice) { projection in\n                    CalendarDayGridScreen(date: tab == .week ? CalendarDates.startOfWeek(current) : (dayDate ?? today), view: tab == .week ? .week : .day,\n                                          onDate: { anchor = $0 }, onSides: { read in if read != .loading { sides = read } })")
+        let body = Self.section(of: Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {"), from: "    var body: some View {", to: "        .overlay(alignment: .topTrailing)")
+        let dayAndWeek = body.range(of: "case .day, .week:").map { String(body[$0.upperBound...]) } ?? ""
+        let onlyTheTabDecides = !dayAndWeek.replacingOccurrences(of: "if read != .loading", with: "").contains("if ")
+        let mountedUnconditionally = body.contains("coachHeader") && body.contains("EPSegmented(selection: selection,") && onlyTheTabDecides && ["CoachScopeHost(sides: sides, choice: $gridChoice)", "CalendarDayGridScreen(date: tab == .week ? CalendarDates.startOfWeek(current) : (dayDate ?? today), view: tab == .week ? .week : .day,", "onSides: { read in if read != .loading { sides = read } }"].allSatisfy { dayAndWeek.contains($0) }
         let oneMount = coach.components(separatedBy: "CalendarDayGridScreen(").count - 1 == 1
         let legacyListsGone = !coach.contains("TodayAndTomorrow") && !coach.contains("CalendarWeeksList") && !coach.contains("WeekCard")
         let dayThroughModel = screen.contains("switch model.renderDay(date) {") && screen.contains("case .useList:\n            fallbackList")
@@ -40,6 +43,7 @@ struct CalendarMountedWiringTests {
         let noUncheckedLayout = !screen.contains("DayGridLayout.make(") && !screen.contains("DayGridLayout.build(") && !screen.contains("CalendarDaySession") && !screen.contains("WeekGridLayout.make(")
         #expect(noFlag)
         #expect(mountedUnconditionally)
+        #expect(!dayAndWeek.isEmpty)
         #expect(oneMount)
         #expect(legacyListsGone)
         #expect(dayThroughModel)
@@ -71,7 +75,7 @@ struct CalendarMountedWiringTests {
         let beginsThroughSession = submit.contains("write.begin(form: &working, model: model, scope: scope)")
         let finishesThroughSession = submit.contains("write.finish(begun.ticket, result: result, current: scope, cancelled: Task.isCancelled, form: &updated, model: &model)")
         let addEditRemove = submit.contains(".addAvailability") && submit.contains(".editAvailability") && submit.contains(".removeAvailability") && submit.contains(".blockTime")
-        let singleSend = submit.components(separatedBy: "session.api.run(.availability").count - 1 == 4
+        let singleSend = submit.components(separatedBy: "session.api.run(").count - 1 == 4 && [".addAvailability, input)", ".editAvailability, input)", ".removeAvailability, input)", ".blockTime, input)"].allSatisfy { submit.components(separatedBy: $0).count - 1 == 1 }
         let refusedRereads = submit.contains("case .refused:\n            await fetch(scope, role: role)")
         let failedRereadsToo = submit.contains("case .failed(let error):\n            session.handle(error)\n            await fetch(scope, role: role)")
         let everyOutcomeThatMayHaveCommittedRereads = submit.components(separatedBy: "await fetch(scope, role: role)").count - 1 == 3
@@ -182,7 +186,7 @@ struct CalendarMountedWiringTests {
         let invalidationDoesNotClear = scopeChange.contains("selection.scopeChanged(current: current)") && scopeChange.contains("model.scopeChanged(current: current)") && !scopeChange.contains("clearSheetState") && !scopeChange.contains("form = nil")
         let targetRetainedForTheDismissal = make.contains("presentedTarget = target") && available.contains("presentedTarget = target") && effective.contains("return selection.target ?? presentedTarget")
         let saveClosesAfterTheRereadOnly = submit.contains("case .applied:\n            await fetch(scope, role: role)\n            if let line = form?.successLine { toasts.success(line) }\n            closeSheet()") && !submit.contains("form = nil") && !submit.contains("clearSheetState")
-        let cancelAndSwipeUseTheSamePath = Self.source("CalendarDayGrid.swift").contains("done: { closeSheet() })") && screen.contains("set: { shown in if !shown { closeSheet() } }")
+        let cancelAndSwipeUseTheSamePath = screen.contains("done: { closeSheet() }") && screen.contains("set: { shown in if !shown { closeSheet() } }")
         #expect(closeKeepsTheFormAndMode)
         #expect(dismissalOwnsTheClearing)
         #expect(clearedOnlyAfterDismissal)
@@ -203,7 +207,8 @@ struct CalendarMountedWiringTests {
         let slotsOnlyWhenACreateOrBlockControlIsOn = candidates.contains("(createEnabled(layout) || blockEnabled(layout)) ? DayGridMetrics(layout: layout.layout).emptySlots(entries: layout.layout.entries, now: Business.now(), timeZoneId: model.providerTimezone ?? Business.timeZone.identifier) : []")
         let weekSlotsFollowTheSameRule = week.contains("let canCreate = coachScope.editable && (column.day.controls.create == .enabled || column.day.blockControl == .enabled)")
         let opensFromTheSelectedSlotWithTheModelForm = open.contains("blockEnabled(layout)") && open.contains("selection.menuAction(current: scope)") && open.contains("CalendarForm.block(date: day, startingAt: target.start, layout: layout, targeting: fresh)") && open.contains("sheetMode = .block") && open.contains("presentedTarget = target")
-        let noLegacyTimeOff = !screen.contains("timeOff") && !screen.contains("TimeOff") && !screen.contains("hours.set") && !screen.contains("blockTime")
+        let noLegacyTimeOff = !screen.contains("timeOff") && !screen.contains("TimeOff") && !screen.contains("hours.set")
+        let blocksOnlyThroughTheOneWrite = screen.components(separatedBy: "blockTime").count - 1 == 1 && screen.contains("case .block(let input): result = await attempt")
         #expect(!actions.isEmpty && !open.isEmpty && !candidates.isEmpty && !week.isEmpty)
         #expect(gatedByTheModelControl)
         #expect(neverTheAvailableControl)
@@ -211,6 +216,7 @@ struct CalendarMountedWiringTests {
         #expect(weekSlotsFollowTheSameRule)
         #expect(opensFromTheSelectedSlotWithTheModelForm)
         #expect(noLegacyTimeOff)
+        #expect(blocksOnlyThroughTheOneWrite)
     }
 
     @Test(.enabled(if: CalendarMountedWiringTests.appSources != nil)) func theBlockSheetUsesTheModelCopyAndFieldsShowsOnlyServerTextAndKeepsTheNotePrivate() {

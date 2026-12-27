@@ -5,6 +5,7 @@ public enum FindWhat: CaseIterable, Sendable, Equatable {
 
     public static let primary: [FindWhat] = [.all, .privateLesson, .group, .hitting]
     public static let overflow: [FindWhat] = [.camp, .tournament]
+    public static let more: [FindWhat] = [.hitting, .camp, .tournament]
     public static let moreLabel = "More"
 
     public var isOverflow: Bool { Self.overflow.contains(self) }
@@ -52,25 +53,72 @@ public enum FindAudience: String, CaseIterable, Sendable, Equatable {
     public var label: String { rawValue.capitalized }
 }
 
+public struct FindRating: Equatable, Sendable {
+    public let scale: String
+    public let value: Double
+
+    public init(scale: String, value: Double) { self.scale = scale; self.value = value }
+
+    public var display: String {
+        if scale == "ntrp" {
+            if value == 1.5 { return "Beginner" }
+            return "NTRP \(String(format: "%.1f", value))"
+        }
+        if scale == "wtn" {
+            if value == Double(Int(value)) { return "WTN \(Int(value))" }
+            return "WTN \(value)"
+        }
+        if value == Double(Int(value)) { return "UTR \(Int(value))" }
+        return "UTR \(value)"
+    }
+}
+
+public struct FindRatingBasis: Equatable, Sendable {
+    public let ntrp: Double?
+    public let utr: Double?
+    public let utrDoubles: Double?
+    public let wtn: Double?
+
+    public init(ntrp: Double? = nil, utr: Double? = nil, utrDoubles: Double? = nil, wtn: Double? = nil) {
+        self.ntrp = ntrp; self.utr = utr; self.utrDoubles = utrDoubles; self.wtn = wtn
+    }
+
+    public var preferred: FindRating? {
+        if let utr { return FindRating(scale: "utr", value: utr) }
+        if let utrDoubles { return FindRating(scale: "utr", value: utrDoubles) }
+        if let ntrp { return FindRating(scale: "ntrp", value: ntrp) }
+        if let wtn { return FindRating(scale: "wtn", value: wtn) }
+        return nil
+    }
+}
+
 public struct FindChild: Equatable, Sendable, Identifiable {
     public let id: String
     public let firstName: String
     public let photoUrl: String?
+    public let basis: FindRatingBasis
 
-    public init(id: String, firstName: String, photoUrl: String? = nil) {
+    public init(id: String, firstName: String, photoUrl: String? = nil, basis: FindRatingBasis = FindRatingBasis()) {
         self.id = id
         self.firstName = firstName
         self.photoUrl = photoUrl
+        self.basis = basis
     }
 }
 
 public struct FindViewer: Equatable, Sendable {
     public let children: [FindChild]
+    public let selfBasis: FindRatingBasis
 
-    public init(children: [FindChild]) { self.children = children }
+    public init(children: [FindChild], selfBasis: FindRatingBasis = FindRatingBasis()) {
+        self.children = children
+        self.selfBasis = selfBasis
+    }
 
     public init(family: [Player]) {
-        children = family.filter(\.isJunior).map { FindChild(id: $0.id, firstName: $0.displayName.split(separator: " ").first.map(String.init) ?? $0.displayName, photoUrl: $0.photoUrl) }
+        children = family.filter(\.isJunior).map { FindChild(id: $0.id, firstName: $0.displayName.split(separator: " ").first.map(String.init) ?? $0.displayName, photoUrl: $0.photoUrl, basis: FindRatingBasis(ntrp: $0.ntrp, utr: $0.utrSingles, utrDoubles: $0.utrDoubles, wtn: $0.wtn)) }
+        let me = family.first { !$0.isJunior }
+        selfBasis = FindRatingBasis(ntrp: me?.ntrp, utr: me?.utrSingles, utrDoubles: me?.utrDoubles, wtn: me?.wtn)
     }
 
     public var isGuardian: Bool { !children.isEmpty }
@@ -138,24 +186,36 @@ public struct FindFilters: Equatable, Sendable {
     public var what = FindWhat.all
     public var childId: String?
     public var forSelf = false
+    public var forEveryone = false
     public var audience: FindAudience?
-    public var anyLevel = false
+    public var anyLevel = true
     public var dates: FindDateRange?
     public var times: FindTimeRange?
     public var price: FindPriceRange?
 
     public init() {}
 
+    public mutating func startPicked(_ viewer: FindViewer) {
+        if viewer.isGuardian && childId == nil && !forSelf && !forEveryone {
+            forSelf = true
+            anyLevel = true
+        }
+    }
+
     public mutating func toggleChild(_ id: String) {
-        childId = childId == id ? nil : id
+        guard childId != id else { return }
+        childId = id
         forSelf = false
+        forEveryone = false
         anyLevel = false
     }
 
     public mutating func toggleSelf() {
-        forSelf.toggle()
-        if forSelf { childId = nil }
-        anyLevel = false
+        guard !forSelf else { return }
+        forSelf = true
+        forEveryone = false
+        childId = nil
+        anyLevel = true
     }
 
     public mutating func toggleAudience(_ choice: FindAudience) {
@@ -172,7 +232,7 @@ public struct FindFilters: Equatable, Sendable {
             if let child = activeChild(viewer) { return "\(child.firstName)’s level" }
             return forSelf ? "My level" : nil
         }
-        return "Your level"
+        return "My level"
     }
 
     public func matchesLevel(_ viewer: FindViewer) -> Bool {
@@ -180,7 +240,7 @@ public struct FindFilters: Equatable, Sendable {
         return !anyLevel
     }
 
-    public var hasFilters: Bool { what != .all || childId != nil || audience != nil || anyLevel || dates != nil || times != nil || price != nil }
+    public var hasFilters: Bool { what != .all || childId != nil || audience != nil || !anyLevel || dates != nil || times != nil || price != nil }
 
     public func activeFilterCount(viewer: FindViewer) -> Int {
         let forCount = (viewer.isGuardian ? (childId != nil || forSelf) : audience != nil) ? 1 : 0
@@ -212,6 +272,22 @@ public struct FindTarget: Decodable, Sendable, Equatable {
     public let id: String
 }
 
+public struct FindEnrolledPlayer: Decodable, Sendable, Equatable {
+    public let playerId: String
+    public let name: String
+
+    public var firstName: String { String(name.split(separator: " ").first ?? Substring(name)) }
+}
+
+public struct InvitedPlayer: Codable, Sendable, Equatable {
+    public let playerId: String
+    public let name: String
+    public let bookingId: String
+    public let inviteLink: String
+    public let holdUntil: String?
+    public let holdText: String
+}
+
 public struct FindSessionCard: Decodable, Sendable, Equatable, Identifiable {
     public let kind: String
     public let sessionId: String?
@@ -222,6 +298,8 @@ public struct FindSessionCard: Decodable, Sendable, Equatable, Identifiable {
     public let levelText: String?
     public let kidsOnly: Bool
     public let booked: Bool
+    public let invited: Bool
+    public let invitedPlayers: [InvitedPlayer]
     public let spotsText: String?
     public let priceText: String
     public let needsOk: String?
@@ -240,11 +318,15 @@ public struct FindSessionCard: Decodable, Sendable, Equatable, Identifiable {
     public let startsAt: String?
     public let endsAt: String?
     public let timezone: String?
+    public let enrolled: [FindEnrolledPlayer]
+    public let scheduleText: String?
+    public let waitlistPosition: Int?
+    public let slotToken: String?
 
     private enum Keys: String, CodingKey {
-        case kind, sessionId, eventId, title, providerName, whenText, levelText, kidsOnly, booked, spotsText, priceText, needsOk, link
+        case kind, sessionId, eventId, title, providerName, whenText, levelText, kidsOnly, booked, invited, invitedPlayers, spotsText, priceText, needsOk, link
         case lessonKind, typeText, providerSlug, providerPhotoUrl, rangeText, capacity, weekly, dayCount, availability, occurrenceText, target
-        case startsAt, endsAt, timezone
+        case startsAt, endsAt, timezone, enrolled, scheduleText, waitlistPosition, slotToken
     }
 
     public init(from decoder: Decoder) throws {
@@ -258,6 +340,8 @@ public struct FindSessionCard: Decodable, Sendable, Equatable, Identifiable {
         levelText = try c.decodeIfPresent(String.self, forKey: .levelText)
         kidsOnly = try c.decode(Bool.self, forKey: .kidsOnly)
         booked = (try? c.decodeIfPresent(Bool.self, forKey: .booked)) ?? false
+        invited = (try? c.decodeIfPresent(Bool.self, forKey: .invited)) ?? false
+        invitedPlayers = (try? c.decodeIfPresent([InvitedPlayer].self, forKey: .invitedPlayers)) ?? []
         spotsText = try c.decodeIfPresent(String.self, forKey: .spotsText)
         priceText = try c.decode(String.self, forKey: .priceText)
         needsOk = try c.decodeIfPresent(String.self, forKey: .needsOk)
@@ -276,6 +360,10 @@ public struct FindSessionCard: Decodable, Sendable, Equatable, Identifiable {
         startsAt = (try? c.decodeIfPresent(String.self, forKey: .startsAt)) ?? nil
         endsAt = (try? c.decodeIfPresent(String.self, forKey: .endsAt)) ?? nil
         timezone = (try? c.decodeIfPresent(String.self, forKey: .timezone)) ?? nil
+        enrolled = (try? c.decodeIfPresent([FindEnrolledPlayer].self, forKey: .enrolled)) ?? []
+        scheduleText = (try? c.decodeIfPresent(String.self, forKey: .scheduleText)) ?? nil
+        waitlistPosition = (try? c.decodeIfPresent(Int.self, forKey: .waitlistPosition)) ?? nil
+        slotToken = (try? c.decodeIfPresent(String.self, forKey: .slotToken)) ?? nil
     }
 
     public var id: String { target.map { "\($0.kind):\($0.id)" } ?? sessionId.map { "session:\($0)" } ?? eventId.map { "event:\($0)" } ?? link }
@@ -351,7 +439,7 @@ public enum FindCardText {
     }
 
     public static func whenText(_ card: FindSessionCard) -> String {
-        for candidate in [card.occurrenceText, card.rangeText] {
+        for candidate in [card.scheduleText, card.occurrenceText, card.rangeText] {
             if let candidate, !candidate.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return candidate }
         }
         return card.whenText
@@ -376,12 +464,66 @@ public enum FindCardText {
         [card.providerName, card.spotsText, card.priceText].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
-    public static func status(_ card: FindSessionCard) -> String? {
-        if card.booked { return "Booked" }
+    public static func status(_ card: FindSessionCard, juniors: [FindChild] = [], forChild: String? = nil, forSelf: Bool = false) -> String? {
+        if let position = card.waitlistPosition {
+            if let forChild, !forChild.isEmpty { return "On the waitlist · \(forChild) #\(position)" }
+            return "On the waitlist · #\(position)"
+        }
+        if card.booked, let line = bookedStatus(card, juniors: juniors, forSelf: forSelf) { return line }
         if card.lessonKind == "private" || card.lessonKind == "hitting" {
             return card.availability == "waitlist" ? card.spotsText : available
         }
         return card.spotsText
+    }
+
+    public static func bookedStatus(_ card: FindSessionCard, juniors: [FindChild], forSelf: Bool) -> String? {
+        let ids = Set(juniors.map(\.id))
+        let selfIn = card.enrolled.contains { !ids.contains($0.playerId) }
+        if forSelf, selfIn { return "You’re booked" }
+        let kids = card.enrolled.filter { ids.contains($0.playerId) }.map(\.firstName).filter { !$0.isEmpty }
+        if !kids.isEmpty { return "\(andList(kids)) \(kids.count == 1 ? "is" : "are") in" }
+        if selfIn { return "You’re booked" }
+        return nil
+    }
+
+    public static func andList(_ names: [String]) -> String {
+        switch names.count {
+        case 0: ""
+        case 1: names[0]
+        case 2: "\(names[0]) and \(names[1])"
+        default: "\(names.dropLast().joined(separator: ", ")) and \(names[names.count - 1])"
+        }
+    }
+
+    public static func invitedStatus(_ card: FindSessionCard, selfPlayerId: String?) -> String? {
+        guard card.invited, !card.booked, !card.invitedPlayers.isEmpty else { return nil }
+        let others = card.invitedPlayers.filter { $0.playerId != selfPlayerId }.map { firstName($0.name) }
+        guard !others.isEmpty else { return "Invited" }
+        return "\(andNames(others)) \(others.count == 1 ? "is" : "are") invited"
+    }
+
+    public static func invitedLine(_ card: FindSessionCard, selfPlayerId: String?) -> String? {
+        invitedHoldLine(players: card.invitedPlayers, selfPlayerId: selfPlayerId)
+    }
+
+    public static func invitedHoldLine(players: [InvitedPlayer], selfPlayerId: String?) -> String? {
+        guard let first = players.first else { return nil }
+        let others = players.filter { $0.playerId != selfPlayerId }.map { firstName($0.name) }
+        guard !others.isEmpty else { return first.holdText }
+        return "\(andNames(others)) · \(first.holdText)"
+    }
+
+    public static func firstName(_ name: String) -> String {
+        name.split(separator: " ").first.map(String.init) ?? name
+    }
+
+    public static func andNames(_ names: [String]) -> String {
+        switch names.count {
+        case 0: return ""
+        case 1: return names[0]
+        case 2: return "\(names[0]) and \(names[1])"
+        default: return names.dropLast().joined(separator: ", ") + " and \(names.last ?? "")"
+        }
     }
 
     public static func timeLines(_ card: FindSessionCard) -> [String] {
@@ -395,6 +537,29 @@ public enum FindCardText {
     public static func personDetailLine(_ person: FindPersonCard) -> String? {
         let line = [person.rating, person.nextOpenText, person.fromText].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
         return line.isEmpty ? nil : line
+    }
+}
+
+public enum FindLevelChip {
+    public static func title(base: String, anyLevel: Bool, activeFirstName: String?, level: FindLevelNote?) -> String {
+        guard !anyLevel, let active = activeFirstName, !active.isEmpty,
+              let level, let text = level.text, !text.isEmpty,
+              level.forName.split(separator: " ").first.map(String.init) == active else { return base }
+        return "\(base) · \(text)"
+    }
+}
+
+public enum FindKindPicture {
+    public static func key(_ card: FindSessionCard) -> String? {
+        switch card.kind {
+        case "camp": "camp"
+        case "tournament": "tournament"
+        default:
+            switch card.lessonKind {
+            case "group", "semi_private": "group"
+            default: nil
+            }
+        }
     }
 }
 
@@ -431,18 +596,29 @@ public enum FindCardTime {
 }
 
 public enum FindRoute {
-    public static func session(_ card: FindSessionCard) -> AppLink? {
+    public static func session(_ card: FindSessionCard, date: String? = nil, forPlayer: String? = nil) -> AppLink? {
         if let target = card.target {
-            guard FindSafe.isID(target.id) else { return nil }
             switch target.kind {
-            case "session": return .session(id: target.id)
-            case "event": return .event(id: target.id)
-            default: return nil
+            case "openTime": return card.providerSlug.map { .openTimes(slug: $0, date: openDay(card), startsAt: card.startsAt, playerId: forPlayer, role: openRole(card)) }
+            case "session": guard FindSafe.isID(target.id) else { return nil }; return .sessionFromFind(id: target.id)
+            case "event": guard FindSafe.isID(target.id) else { return nil }; return .event(id: target.id, date: date)
+            default: return card.providerSlug.map { .provider(slug: $0) }
             }
         }
-        if card.kind == "session", let id = card.sessionId { return .session(id: id) }
-        if card.kind == "camp" || card.kind == "tournament", let id = card.eventId { return .event(id: id) }
+        if card.kind == "openTime", let slug = card.providerSlug { return .openTimes(slug: slug, date: openDay(card), startsAt: card.startsAt, playerId: forPlayer, role: openRole(card)) }
+        if card.kind == "session", let id = card.sessionId { return .sessionFromFind(id: id) }
+        if card.kind == "camp" || card.kind == "tournament", let id = card.eventId { return .event(id: id, date: date) }
         return nil
+    }
+
+    private static func openRole(_ card: FindSessionCard) -> String? {
+        guard card.lessonKind == "private" || card.lessonKind == "hitting" else { return nil }
+        return card.lessonKind
+    }
+
+    private static func openDay(_ card: FindSessionCard) -> String? {
+        guard let iso = card.startsAt, let date = VamoJSON.parseDate(iso) else { return nil }
+        return InviteOffering.local(date, timeZone: card.timezone ?? "UTC").date
     }
 
     public static func person(_ person: FindPersonCard) -> AppLink? {

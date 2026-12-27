@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Literal
 from app.core import numbers
 from app.core.db import Db, maybe_one
 from app.core.errors import AppError
-from app.core.text import fill
+from app.core.text import count_text, fill
 from app.domains.bookings.service.owed import who_text
 from app.domains.coaches.service.profile import require_provider
 from app.domains.payments.repo.month import (
@@ -71,6 +71,10 @@ def _row_detail(kind: str, amount_cents: int, fee_cents: int, method: str | None
     return None
 
 
+def _not_recorded(row: MoneyRow) -> bool:
+    return row["type"] == "paid_outside" and row["amountCents"] == 0 and row["purpose"] == "pack"
+
+
 async def money_rows(db: Db, provider_id: str, tz: str, from_: datetime, to: datetime) -> list[MoneyRow]:
     raw = await db.query(MONEY_ROWS_SQL, [provider_id, from_, to])
     receipt_ids = [r["paymentId"] for r in raw if r["type"] == "paid_outside" and r["paymentId"]]
@@ -110,6 +114,8 @@ async def money_rows(db: Db, provider_id: str, tz: str, from_: datetime, to: dat
                 "fix": fix,
             }
         )
+        if _not_recorded(out[-1]):
+            out[-1]["detail"] = fill(MONEY_ROW_COPY["notRecorded"], paid=out[-1]["detail"] or MONEY_ROW_COPY["markedPaid"])
     return out
 
 
@@ -128,7 +134,7 @@ def money_totals(rows: list[MoneyRow]) -> MoneyTotals:
         "processingFeesCents": total(["payment", "refund"], "processingFeeCents"),
         "disputedCents": total(["dispute"], "amountCents"),
         "paidOutsideCents": total(["paid_outside"], "amountCents"),
-        "paidOutsideCount": sum(1 for r in rows if r["type"] == "paid_outside"),
+        "paidOutsideCount": sum(1 for r in rows if r["type"] == "paid_outside" and not _not_recorded(r)),
     }
 
 
@@ -145,10 +151,11 @@ async def money_month(db: Db, provider_id: str, month: str) -> MoneyMonth:
     assert first is not None
     event_days = await maybe_one(db, EVENT_DAYS_COUNT_SQL, [provider_id, span["from"], span["to"]])
     bits = [
-        fill(MONEY_LINE_LABELS["sessionsTaught"], n=str(sessions["n"] if sessions else 0)),
+        count_text(MONEY_LINE_LABELS["sessionsTaught"], sessions["n"] if sessions else 0),
         fill(MONEY_LINE_LABELS["paidOutsideCount"], n=str(totals["paidOutsideCount"]), amount=format_money(totals["paidOutsideCents"]))
         if totals["paidOutsideCount"]
         else None,
+        count_text(MONEY_ROW_COPY["packsNotRecorded"], unrecorded) if (unrecorded := sum(1 for r in rows if _not_recorded(r))) else None,
     ]
     month_text = " · ".join([x for x in bits if x])
     return MoneyMonth(
@@ -194,13 +201,13 @@ async def money_month_csv(db: Db, provider_id: str, month: str) -> MonthCsv:
                 [
                     _cell(local(r["at"]), False),
                     _cell(_TYPE_LABELS[r["type"]]),
-                    _cell(r["description"]),
+                    _cell(f"{r['description']} (amount not recorded)" if _not_recorded(r) else r["description"]),
                     _cell(r["payerName"]),
                     _cell(PAYMENT_PURPOSE_LABELS.get(r["purpose"], r["purpose"])),
-                    _dollars(r["amountCents"]),
+                    "" if _not_recorded(r) else _dollars(r["amountCents"]),
                     _dollars(r["processingFeeCents"]),
                     _dollars(r["platformFeeCents"]),
-                    _dollars(0 if r["type"] == "dispute" else r["netCents"]),
+                    "" if _not_recorded(r) else _dollars(0 if r["type"] == "dispute" else r["netCents"]),
                     _cell(r["paymentId"] or "", False),
                 ]
             )

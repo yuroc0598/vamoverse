@@ -34,11 +34,22 @@ def clear_refund_notifications_sql(col: Literal["booking_id", "registration_id"]
 
 
 def add_refund_due_sql(col: Literal["booking_id", "registration_id"]) -> str:
-    return f"INSERT INTO refunds_due (id, provider_id, {col}, amount_cents, method, reason, from_claim) VALUES ($1, $2, $3, $4, $5, $6, $7)"
+    return f"INSERT INTO refunds_due (id, provider_id, {col}, amount_cents, method, reason, from_claim, day_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)"
 
 
 def refunds_for_sql(col: Literal["booking_id", "registration_id"]) -> str:
     return f"SELECT {refund_sums_sql(col, '$1')}"
+
+
+def refunds_for_order_sql() -> str:
+    ids = "SELECT id FROM event_registrations WHERE order_id = $1"
+    return f"""SELECT
+  (SELECT COALESCE(sum(d.amount_cents), 0) FROM refunds_due d WHERE d.registration_id IN ({ids}) AND d.sent_at IS NULL)::int AS "refundOpenCents",
+  (SELECT d.method FROM refunds_due d WHERE d.registration_id IN ({ids}) AND d.sent_at IS NULL ORDER BY d.created_at, d.id LIMIT 1) AS "refundOpenMethod",
+  (SELECT COALESCE(sum(d.amount_cents), 0) FROM refunds_due d WHERE d.registration_id IN ({ids}) AND d.sent_at IS NOT NULL)::int AS "refundSentCents",
+  (SELECT d.method FROM refunds_due d WHERE d.registration_id IN ({ids}) AND d.sent_at IS NOT NULL ORDER BY d.sent_at DESC, d.id DESC LIMIT 1) AS "refundSentMethod",
+  (SELECT max(d.sent_at) FROM refunds_due d WHERE d.registration_id IN ({ids})) AS "refundSentAt"
+"""
 
 
 TO_REFUND_SQL = """SELECT d.booking_id AS "bookingId", d.registration_id AS "registrationId",

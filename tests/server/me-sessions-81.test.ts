@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { resetDb } from '../helpers/db'
-import { connectPayouts, makeProvider, makeSeries, makeUser } from '../helpers/factories'
+import { connectPayouts, inDays, makeProvider, makeSeries, makeUser } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
@@ -88,7 +88,7 @@ describe('Build 81 offerings.all hasIncome marker', () => {
     const coach = await paidCoach()
     const made = await as(coach)('events.create', {
       kind: 'camp', title: 'Paid Camp', audience: 'adults', methods: ['venmo'], capacity: 10,
-      schedule: { startDate: '2027-03-10', endDate: '2027-03-12', startTime: '09:00', endTime: '12:00' },
+      schedule: { startDate: inDays(20), endDate: inDays(22), startTime: '09:00', endTime: '12:00' },
       refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'Whole camp', priceCents: 24000 }],
     } as never)
     await as(coach)('events.publish', { eventId: made.event.id })

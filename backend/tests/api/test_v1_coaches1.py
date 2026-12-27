@@ -48,6 +48,22 @@ async def test_wrong_certification_fields_are_named(api: httpx.AsyncClient) -> N
     assert (future.status_code, future.json()["error"]["message"]) == (422, "That year is in the future")
 
 
+async def test_certification_year_is_optional(api: httpx.AsyncClient) -> None:
+    coach = await _coach_headers("Robin Certs")
+    first = await api.post(CERTS, headers=_new(coach), json={"name": "USPTA", "yearEarned": 2020})
+    assert (first.status_code, first.json()["yearEarned"]) == (201, 2020)
+    second = await api.post(CERTS, headers=_new(coach), json={"name": "PTR"})
+    assert (second.status_code, second.json()["yearEarned"]) == (201, None)
+    third = await api.post(CERTS, headers=_new(coach), json={"name": "ITF", "yearEarned": 2024})
+    assert third.status_code == 201
+    listed = (await api.get(CERTS, headers=coach)).json()
+    assert [(c["name"], c["yearEarned"]) for c in listed["items"]] == [("ITF", 2024), ("USPTA", 2020), ("PTR", None)]
+    cleared = (await api.patch(f"{CERTS}/{first.json()['id']}", headers=coach, json={"yearEarned": None})).json()
+    assert cleared["yearEarned"] is None
+    bad = await api.post(CERTS, headers=_new(coach), json={"name": "Fake", "yearEarned": 1949})
+    assert bad.status_code == 422
+
+
 async def test_a_coach_keeps_hours_and_time_off(api: httpx.AsyncClient) -> None:
     coach = await _coach_headers("Robin Hours")
     week = {"hours": [{"weekday": 1, "startTime": "09:00", "endTime": "12:00"}], "gapMinutes": 15}
@@ -68,6 +84,15 @@ async def test_setup_checklist_and_todo(api: httpx.AsyncClient) -> None:
     coach = await _coach_headers("Casey Setup")
     steps = await api.get("/v1/coach/setup/steps", headers=coach)
     assert (steps.status_code, bool(steps.json()["steps"])) == (200, True)
+    assert [(s["key"], s["path"]) for s in steps.json()["steps"]] == [
+        (key, f"/settings/business?welcome=1&for=coach&step={key}") for key in ("offer", "hours", "pay", "cancel", "page")
+    ]
+    hitter = await world.coach("Hana Hitter")
+    await db.db.query("UPDATE providers SET offers_coaching = false, offers_hitting = true WHERE id = $1", [hitter["providerId"]])
+    hitter_steps = (await api.get("/v1/coach/setup/steps", headers=await on_the_phone(hitter))).json()["steps"]
+    assert [(s["key"], s["path"]) for s in hitter_steps] == [
+        (key, f"/settings/business?welcome=1&for=hitter&step={key}") for key in ("offer", "hours", "pay", "cancel", "page")
+    ]
     assert (await api.post("/v1/coach/setup/dismiss", headers=_new(coach))).status_code == 204
     assert (await api.get("/v1/coach/setup", headers=coach)).json() is None
     assert (await api.get("/v1/coach/todo", headers=coach)).status_code == 200
@@ -99,7 +124,7 @@ async def test_who_may_not(api: httpx.AsyncClient) -> None:
     ("sent", "wrong"),
     [
         ({"name": "", "yearEarned": 2020}, ["name"]),
-        ({"name": "USPTA"}, ["yearEarned"]),
+        ({"name": "USPTA", "yearEarned": 1949}, ["yearEarned"]),
         ({"name": "USPTA", "yearEarned": 2020, "expiresOn": "not a date"}, ["expiresOn"]),
         ({"name": "USPTA", "yearEarned": 2020, "level": 5}, ["level"]),
     ],

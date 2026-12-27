@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
 from app.core import clock, text
@@ -8,6 +9,7 @@ from app.core.errors import AppError, fail
 from app.core.return_url import return_url
 from app.core.text import fill, fill_all
 from app.domains.bookings.repo import orders as repo
+from app.domains.bookings.service import checkout_quote as checkout_quote_svc
 from app.domains.bookings.service import links, records
 from app.domains.bookings.service import owed as owed_svc
 from app.domains.bookings.service import pending_checkout as pending_svc
@@ -17,9 +19,11 @@ from app.domains.notifications.service import outbox as outbox_svc
 from app.domains.payments.service import core as pay_core
 from app.domains.payments.service import direct as pay_direct
 from app.domains.payments.service import orders as pay_orders
+from app.domains.payments.service.quote_core import build_money_quote
 from app.domains.schedule.service import sessions as sched_sessions
 from app.shared import format, time
-from app.shared.names import first_name
+from app.shared.events_format import lesson_days_text
+from app.shared.names import each_person, first_name
 from app.shared.pay_methods import collection_of
 from app.shared.wording import CLAIMS_COPY, ORDER_COPY, PAY_METHOD_LABELS
 
@@ -35,6 +39,16 @@ MAX_CHECKOUT_MS = 23 * 3_600_000
 
 def _when(s: SessionView) -> str:
     return time.format_date_time(s["startsAt"], s["timezone"])
+
+
+def _names(bookings: Iterable[Booking]) -> str:
+    return pay_orders.players_text(each_person((b.get("playerId"), b.get("playerName", "")) for b in bookings))
+
+
+def _owed_days(owing: list[OwingEntry], one: dict[str, None] | None = None) -> str:
+    starts = {o["owed"]["startsAt"] for o in owing}
+    zone = owing[0]["owed"].get("timezone", "")
+    return lesson_days_text([(at, False) for at in starts], zone) if len(starts) > 1 else time.format_date_time(owing[0]["owed"]["startsAt"], zone, one)
 
 
 async def _order_bookings(db: Db, order_id: str) -> list[Booking]:
@@ -102,6 +116,7 @@ async def place_booking_order(t: Db, order: OrderInput) -> PlacedOrder:
                     method=order.get("method"),
                     order={"id": order_id, "feeShareCents": shares[i], "position": i},
                     quiet=True,
+                    weekly=order.get("weekly", False),
                 ),
                 use_credit=False,
             )
@@ -133,7 +148,7 @@ async def place_booking_order(t: Db, order: OrderInput) -> PlacedOrder:
 
 
 def _message_for(bookings: list[Booking], session: SessionView) -> str:
-    names = pay_orders.players_text([b.get("playerName", "") for b in bookings])
+    names = _names(bookings)
     if all(b.get("status") == "confirmed" for b in bookings):
         return fill(ORDER_COPY["bookedTitle"], title=session.get("title", "")) + f" · {names}."
     first = bookings[0] if bookings else {}
@@ -152,7 +167,7 @@ async def booking_order_checkout_url(db: Db, order_id: str) -> str:
         locked = [b for b in locked if b.get("status") in ("held", "offered", "invited") and b.get("paymentStatus") == "due"]
         if not locked:
             raise fail.conflict("These spots can no longer be paid.", {"reason": "not_payable"})
-        now_collection = collection_of(pay_method=locked[0].get("payMethod"), card_timing=locked[0].get("cardTiming")) == "card_now"
+        now_collection = not pending_svc.saves_card(await t.query(repo.PENDING_ORDER_PAYMENTS, [order_id]), locked[0])
         kept = await pay_orders.reuse_group(
             t,
             order_id,
@@ -193,12 +208,12 @@ async def booking_order_checkout_url(db: Db, order_id: str) -> str:
     if stale:
         await pay_core.expire_checkouts(stale)
     session = await sched_sessions.require_session(db, bookings[0]["sessionId"])
-    now_collection = collection_of(pay_method=bookings[0].get("payMethod"), card_timing=bookings[0].get("cardTiming")) == "card_now"
     first = bookings[0]
     hold_ms = clock.ms(first.get("holdExpiresAt") or first.get("offerExpiresAt") or clock.now())
     now_ms = clock.ms(clock.now())
     deadline = hold_ms
-    names = pay_orders.players_text([b.get("playerName", "") for b in bookings])
+    names = _names(bookings)
+    original = await checkout_quote_svc.build_checkout_quote_inputs(db, ids[0])
     return await pay_core.open_checkout(
         db,
         ids[0],
@@ -212,6 +227,7 @@ async def booking_order_checkout_url(db: Db, order_id: str) -> str:
         cancel_url=return_url(f"/s/{session.get('id')}", "cancelled"),
         expires_at=clock.from_ms(min(now_ms + MAX_CHECKOUT_MS, max(now_ms + MIN_CHECKOUT_MS, deadline))),
         items=[{"paymentId": ids[i], "name": f"{session.get('title')} · {b.get('playerName', '')}"} for i, b in enumerate(bookings)],
+        quote=build_money_quote(original) if original else None,
     )
 
 
@@ -262,16 +278,18 @@ async def booking_order_balance_url(db: Db, order: OrderRow) -> str:
             )
         ids = out
         owing_out = owing
-    names = pay_orders.players_text([o["b"].get("playerName", "") for o in owing_out])
+    names = _names(o["b"] for o in owing_out)
     first_owed = owing_out[0]["owed"]
+    original = await checkout_quote_svc.build_checkout_quote_inputs(db, ids[0])
     return await pay_core.open_checkout(
         db,
         ids[0],
-        description=f"{first_owed.get('sessionTitle')} · {time.format_date_time(first_owed.get('startsAt'), first_owed.get('timezone', ''))} · {names}",
+        description=f"{first_owed.get('sessionTitle')} · {_owed_days(owing_out)} · {names}",
         success_url=return_url(f"{links.booking_path(owing_out[0]['b']['id'])}&paid=1", "paid"),
         cancel_url=return_url(links.booking_path(owing_out[0]["b"]["id"]), "cancelled"),
         expires_at=clock.from_ms(clock.ms(clock.now()) + MAX_CHECKOUT_MS),
         items=[{"paymentId": ids[i], "name": f"{o['owed'].get('sessionTitle')} · {o['b'].get('playerName', '')}"} for i, o in enumerate(owing_out)],
+        quote=build_money_quote(original) if original else None,
     )
 
 
@@ -310,18 +328,27 @@ async def mark_booking_order_sent(t: Db, order: OrderRow, method: SentMethod) ->
                 payer=payer,
                 amount=format.format_money(total),
                 method=PAY_METHOD_LABELS[method],
-                players=pay_orders.players_text([o["b"].get("playerName", "") for o in owing]),
+                players=_names(o["b"] for o in owing),
             ),
             "body": fill(
                 ORDER_COPY["sentBody"],
-                title=f"{owing[0]['owed'].get('sessionTitle')}, "
-                f"{time.format_date_time(owing[0]['owed'].get('startsAt'), owing[0]['owed'].get('timezone', ''), {'hour': None, 'minute': None})}",
+                title=f"{owing[0]['owed'].get('sessionTitle')}, {_owed_days(owing, {'hour': None, 'minute': None})}",
                 method=PAY_METHOD_LABELS[method],
             ),
             "link": f"/sessions/{owing[0]['owed'].get('sessionId')}",
             "dedupeKey": f"order.sent:{order.get('id')}:{clock.ms(at)}",
         },
     )
+    from app.domains.bookings.service import booking_updates as lines
+    from app.domains.bookings.service import booking_updates_bills as bill_lines
+
+    locked = [(await records.lock_booking(t, o["b"]["id"], order.get("providerId"))) for o in owing]
+    sessions = [dict(entry["session"]) for entry in locked]
+    kids = [o["b"] for o in owing]
+    if len(kids) > 1:
+        await bill_lines.post_bill_sent_update(t, kids, sessions, total, method, clock.ms(at))
+    else:
+        await lines.post_payment_sent_update(t, kids[0], sessions[0], total, method, clock.ms(at))
 
 
 async def lock_booking_order(t: Db, order_id: str, *, all_sessions: bool | None = None) -> LockedOrder:

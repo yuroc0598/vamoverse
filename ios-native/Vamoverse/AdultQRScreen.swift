@@ -17,72 +17,6 @@ private func qrViewer(_ session: SessionStore) -> QRViewer? {
     return QRViewer(userId: account.userId, generation: session.signInGeneration)
 }
 
-struct AdultQRShareScreen: View {
-    @Environment(SessionStore.self) private var session
-    @Environment(Toasts.self) private var toasts
-    @Environment(\.scenePhase) private var scenePhase
-    @State private var shown: (viewer: QRViewer, url: URL?)?
-    @State private var textInvite = false
-
-    private var viewer: QRViewer? {
-        guard scenePhase == .active, let account = session.account, account.adultConfirmed, !account.isProvider else { return nil }
-        return qrViewer(session)
-    }
-
-    var body: some View {
-        List {
-            if let viewer, let shown, shown.viewer == viewer {
-                if let url = shown.url {
-                    Section {
-                        VStack(spacing: 14) {
-                            QRCodeView(text: url.absoluteString, label: "QR code to connect with me").frame(width: 200, height: 200)
-                            Text(url.absoluteString).font(.footnote).foregroundStyle(SagePaint.secondaryText).multilineTextAlignment(.center)
-                                .textSelection(.enabled).accessibilityLabel("Connect link")
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                    }
-                    Section {
-                        Button("Copy link") {
-                            UIPasteboard.general.setItems([["public.utf8-plain-text": url.absoluteString]], options: [.localOnly: true])
-                            toasts.success("Link copied.")
-                        }
-                        .frame(minHeight: 44)
-                        Button("Text invite") { textInvite = true }
-                            .frame(minHeight: 44)
-                            .accessibilityIdentifier("share.textInvite")
-                    }
-                } else {
-                    Text(unavailableQR)
-                }
-            } else {
-                ProgressView()
-            }
-        }
-        .sheet(isPresented: $textInvite) { TextInviteSheet() }
-        .navigationTitle("Share my QR")
-        .navigationBarTitleDisplayMode(.inline)
-        .task(id: viewer) { await load() }
-        .onChange(of: scenePhase) { _, phase in if phase != .active { shown = nil } }
-        .onDisappear { shown = nil }
-    }
-
-    @MainActor
-    private func load() async {
-        shown = nil
-        guard let viewer else { return }
-        do {
-            let result: AdultQRMine = try await session.api.runPrivate(.getMyQr, NoInput(), stillCurrent: { [session] in await qrViewer(session) == viewer })
-            guard !Task.isCancelled, self.viewer == viewer else { return }
-            shown = (viewer, result.url(origin: session.api.baseURL))
-        } catch {
-            guard !Task.isCancelled, self.viewer == viewer else { return }
-            shown = (viewer, nil)
-            session.handle(error)
-        }
-    }
-}
-
 struct AdultQRConnectScreen: View {
     let code: AdultQRCode?
     let signedIn: Bool
@@ -105,7 +39,7 @@ struct AdultQRConnectScreen: View {
         List {
             if let code, !signedIn {
                 Button("Sign in") { visitorSignUp?.start(Resume(link: .qrConnect(code: code))) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(EPProminent())
                     .frame(minHeight: 44)
             } else if code == nil || unavailable {
                 Text(unavailableQR)
@@ -118,7 +52,7 @@ struct AdultQRConnectScreen: View {
                     .frame(minHeight: 48)
                     switch adult.state {
                     case .none:
-                        Button("Connect") { connect() }.buttonStyle(.borderedProminent).frame(minHeight: 44).disabled(write != nil)
+                        Button("Connect") { connect() }.buttonStyle(EPProminent()).frame(minHeight: 44).disabled(write != nil)
                     case .sent:
                         Text("Request sent.")
                     case .received:

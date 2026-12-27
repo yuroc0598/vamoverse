@@ -29,16 +29,64 @@ struct CalendarProviderSyncTests {
         #expect(Call<ProviderFeedInput, DisconnectedFeed>.disconnectCalendarFeed.operation.name == "disconnectCalendarFeed")
         let keys = Set((try JSONSerialization.jsonObject(with: JSONEncoder().encode(ProviderFeedInput(provider: .google))) as? [String: Any] ?? [:]).keys)
         #expect(keys == ["provider"])
+        #expect(Call<NoInput, SyncConnectionList>.getSyncConnections.operation.path == "/v1/calendar/connections")
+        #expect(Call<SyncAuthorizeInput, SyncAuthorization>.authorizeSyncConnection.operation.path == "/v1/calendar/connections/{provider}/authorization")
+        #expect(Call<SyncGrantInput, SyncConnection>.claimSyncGrant.operation.path == "/v1/calendar/connections/{provider}/grant")
+        #expect(Call<SyncPathInput, SyncCalendarList>.listSyncCalendars.operation.path == "/v1/calendar/connections/{provider}/calendars")
+        #expect(Call<SyncChooseInput, SyncConnection>.chooseSyncCalendar.operation.path == "/v1/calendar/connections/{provider}")
+        #expect(Call<SyncPathInput, SyncConnection>.removeSyncConnection.operation.path == "/v1/calendar/connections/{provider}")
+        let authKeys = Set((try JSONSerialization.jsonObject(with: JSONEncoder().encode(SyncAuthorizeInput(.google))) as? [String: Any] ?? [:]).keys)
+        #expect(authKeys == ["provider", "client"])
     }
 
     @Test func theLockedCopyIsExact() {
         #expect(CalendarSyncCopy.notConnected == "Not connected")
         #expect(CalendarSyncCopy.connectedLabel("Tennis") == "Connected · Tennis")
         #expect(CalendarSyncCopy.connect == "Connect" && CalendarSyncCopy.switch == "Switch" && CalendarSyncCopy.disconnect == "Disconnect")
-        #expect(CalendarSyncCopy.chooseCalendar == "Choose calendar")
+        #expect(CalendarSyncCopy.chooseCalendar == "Choose a calendar")
         #expect(CalendarSyncCopy.disconnectTitle == "Disconnect calendar?" && CalendarSyncCopy.disconnectMessage == "Your bookings stay in Vamoverse." && CalendarSyncCopy.back == "Back")
         #expect(CalendarSyncCopy.connectedToast == "Calendar connected." && CalendarSyncCopy.disconnectedToast == "Calendar disconnected.")
         #expect(CalendarSyncCopy.outlookInstruction == "Copy the link. In Outlook on the web, go to Calendar → Add calendar → Subscribe from web, then paste it.")
+        #expect(CalendarSyncCopy.denied == "Nothing was connected.")
+        #expect(CalendarSyncCopy.expired == "That took too long. Nothing was connected.")
+        #expect(CalendarSyncCopy.scope == "Both permissions are needed to add your lessons. Nothing was connected.")
+        #expect(CalendarSyncCopy.failed == "That didn’t work. Nothing was connected.")
+        #expect(CalendarSyncCopy.loadFailed == "Your calendars can’t be loaded right now.")
+        #expect(CalendarSyncCopy.noCalendars == "No calendars available.")
+        #expect(CalendarSyncCopy.tryAgain == "Try again")
+        #expect(CalendarSyncCopy.signInAgain("Tennis") == "Sign in again · Tennis")
+        #expect(CalendarSyncCopy.goneNote("Google Calendar", "Tennis") == "The calendar Tennis isn’t in Google Calendar any more. Choose another one.")
+        #expect(CalendarSyncCopy.notSetupNote("Outlook") == "Outlook isn’t set up yet. Nothing is connected.")
+        #expect(CalendarSyncCopy.privateTitle == "Private calendar link")
+        #expect(CalendarSyncCopy.resetTitle == "Make a new link?" && CalendarSyncCopy.resetMessage == "The old one stops working in every calendar that uses it.")
+        #expect(CalendarSyncCopy.newLinkReady == "New link ready. The old one no longer works.")
+    }
+
+    @Test func theConnectionStatesDecodeFromTheServerWords() throws {
+        let list = try VamoJSON.decoder().decode(SyncConnectionList.self, from: Data(#"{"providers":[{"provider":"google","available":true,"state":"connected","calendarName":"Tennis","lastSyncedAt":null,"note":null},{"provider":"outlook","available":false,"state":"not_connected","calendarName":null,"lastSyncedAt":null,"note":null}]}"#.utf8))
+        #expect(list.providers.count == 2)
+        #expect(list.providers[0].state == .connected && list.providers[0].calendarName == "Tennis")
+        #expect(list.providers[1].available == false && list.providers[1].state == .notConnected)
+    }
+
+    @Test func theCalendarChoicesDecodeFromTheServerWords() throws {
+        let list = try VamoJSON.decoder().decode(SyncCalendarList.self, from: Data(#"{"calendars":[{"ref":"tennis","name":"Tennis","primary":false}]}"#.utf8))
+        #expect(list.calendars.map(\.id) == ["tennis"])
+        #expect(list.calendars.map(\.name) == ["Tennis"])
+    }
+
+    @Test func theAuthorizationCarriesTheConsentAddress() throws {
+        let auth = try VamoJSON.decoder().decode(SyncAuthorization.self, from: Data(#"{"authorizeUrl":"https://example.invalid/auth","expiresAt":"2026-12-24T00:00:00Z"}"#.utf8))
+        #expect(auth.authorizeUrl.scheme == "https")
+    }
+
+    @Test func theAuthReturnTellsAGrantFromAProblem() {
+        #expect(parseSyncAuthReturn(URL(string: "vamoverse://settings/calendar/google?grant=abc")!) == SyncAuthReturn(grant: "abc", problem: nil))
+        #expect(parseSyncAuthReturn(URL(string: "vamoverse://settings/calendar/google?problem=denied")!) == SyncAuthReturn(grant: nil, problem: "denied"))
+        #expect(CalendarSyncCopy.problemSentence("denied") == CalendarSyncCopy.denied)
+        #expect(CalendarSyncCopy.problemSentence("expired") == CalendarSyncCopy.expired)
+        #expect(CalendarSyncCopy.problemSentence("scope") == CalendarSyncCopy.scope)
+        #expect(CalendarSyncCopy.problemSentence("nope") == CalendarSyncCopy.failed)
     }
 
     private static let directory: URL = {
@@ -49,39 +97,44 @@ struct CalendarProviderSyncTests {
 
     private static func source(_ name: String) -> String { (try? String(contentsOf: directory.appendingPathComponent(name), encoding: .utf8)) ?? "" }
 
-    @Test(.enabled(if: !CalendarProviderSyncTests.source("CalendarScreen.swift").isEmpty)) func theHubChoosesSubscribeSheetAndConfirmMatchFrames77To81() {
+    @Test(.enabled(if: !CalendarProviderSyncTests.source("CalendarScreen.swift").isEmpty)) func theHubSignsInAndOpensTheServerChoice() {
         let screen = Self.source("CalendarScreen.swift")
-        for token in ["CalendarSyncProvider.allCases", "apple.binding.map { CalendarSyncCopy.connectedLabel($0.title) } ?? CalendarSyncCopy.notConnected",
+        for token in ["CalendarSyncProvider.allCases",
                       ".accessibilityIdentifier(\"calendar.\\(provider.rawValue).connect\")",
                       ".accessibilityIdentifier(\"calendar.\\(provider.rawValue).switch\")",
                       ".accessibilityIdentifier(\"calendar.\\(provider.rawValue).disconnect\")",
-                      "session.api.run(.getCalendarFeeds)",
-                      "session.api.run(.connectCalendarFeed, ProviderFeedInput(provider: provider))",
-                      "session.api.run(.disconnectCalendarFeed, ProviderFeedInput(provider: provider))",
-                      "CalendarChooseScreen(provider: provider", "CalendarSubscribeSheet(provider:",
-                      "UIPasteboard.general.string = link.httpsUrl.absoluteString",
+                      "session.api.run(.getSyncConnections",
+                      "session.api.run(.authorizeSyncConnection, SyncAuthorizeInput(provider))",
+                      "session.api.run(.removeSyncConnection, SyncPathInput(provider))",
+                      "session.api.run(.createCalendarFeed",
+                      "session.api.run(.resetCalendarFeed",
+                      "EPConfirmCard(title: CalendarSyncCopy.disconnectTitle",
+                      "EPConfirmCard(title: CalendarSyncCopy.resetTitle",
+                      "\"calendar.link.copy\"", "\"calendar.link.reset\"",
+                      "webAuthenticationSession.authenticate(using: auth.authorizeUrl",
+                      "parseSyncAuthReturn(returned)",
+                      "SyncChoiceScreen(provider:",
+                      "CalendarChooseScreen(provider: provider",
+                      ".accessibilityIdentifier(\"calendar.choose.tryAgain\")",
                       "CalendarSyncCopy.disconnectTitle", "CalendarSyncCopy.disconnectedToast", "CalendarSyncCopy.connectedToast",
-                      "EPRowLabel(title: calendar.title, symbol: \"calendar\") { EPChevron() }"] {
+                      "EPRowLabel(title: option.name, symbol: \"calendar\")"] {
             #expect(screen.contains(token), "\(token)")
         }
-        #expect(!screen.contains("calendarResetFeed") && !screen.contains("CalendarSyncLinks"), "the feed-link screen is replaced, not extended")
-        #expect(screen.components(separatedBy: "choosing = provider").count - 1 == 1, "only Apple opens the device chooser")
-        #expect(screen.contains("sheet = link"), "Google and Outlook open the subscription sheet straight from Connect")
+        #expect(!screen.contains("sheet = link") && !screen.contains("CalendarSubscribeSheet"), "Google and Outlook sign in now, they no longer open the link sheet")
+        #expect(!screen.contains("connectCalendarFeed") && !screen.contains("getCalendarFeeds"), "the rows read the connections, not the feeds")
         #expect(!screen.contains("requestAccess") || screen.contains("EventKit") || Self.source("AppleCalendarStore.swift").contains("requestFullAccessToEvents"),
                 "device access lives in the store, behind canImport")
     }
 
-    @Test(.enabled(if: !CalendarProviderSyncTests.source("CalendarScreen.swift").isEmpty)) func theSyncRowsMatchFrames77To81() {
+    @Test(.enabled(if: !CalendarProviderSyncTests.source("CalendarScreen.swift").isEmpty)) func theSyncRowsMatchTheLook() {
         let screen = Self.source("CalendarScreen.swift")
         for token in ["EPPageHeader(title: \"Calendar sync\"", ".navigationBarBackButtonHidden(true)", ".toolbar(.hidden, for: .navigationBar)",
-                      "EPGroupedCard {", "EPCardDivider()", ".frame(width: 73, height: 43)", ".frame(minHeight: 61)",
-                      "if provider != .apple {",
-                      "Text(provider.title).font(.subheadline.weight(.bold))",
-                      "Text(provider.title)",
+                      "EPGroupedCard {", "EPCardDivider()", ".frame(minWidth: 73, minHeight: 43)", ".frame(minHeight: 61)",
+                      "Text(provider.title).font(.system(size: 17, weight: .semibold))",
                       ".font(.subheadline)",
                       ".accessibilityIdentifier(\"calendar.choose.subtitle\")"] {
             #expect(screen.contains(token), "\(token)")
         }
-        #expect(screen.components(separatedBy: "Text(provider.title)").count - 1 == 2, "title row plus chooser subtitle, no section label")
+        #expect(screen.components(separatedBy: "Text(provider.title)").count - 1 == 1, "title row only, the choosers carry the provider in the header")
     }
 }

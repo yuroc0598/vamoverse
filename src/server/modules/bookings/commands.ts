@@ -476,7 +476,12 @@ export const bookingCommands = {
       const invited = results.some((r) => r.status === 'invited')
       const confirmer = player.guardianUserId ? (await maybeOne<{ name: string }>(db, `SELECT display_name AS name FROM users WHERE id = $1`, [player.guardianUserId]))?.name ?? player.displayName
         : player.displayName.trim().split(/\s+/)[0] || player.displayName
-      const head = !added ? null : allFuture && added > 1 ? TOLD_COPY.addedTo.replace('{name}', player.displayName).replace('{n}', String(added)).replace('{lessons}', 'lessons') : TOLD_COPY.added.replace('{name}', player.displayName)
+      const one = results.find((r) => r.status !== 'skipped')
+      const at = one?.startsAt ?? first.startsAt
+      const day = formatDateTime(at, first.timezone, { hour: undefined, minute: undefined })
+      const time = formatTime(at, first.timezone).replace(':00 ', ' ')
+      const when = `${day} at ${time}`
+      const head = !added ? null : allFuture && added > 1 ? TOLD_COPY.addedTo.replace('{name}', player.displayName).replace('{n}', String(added)).replace('{lessons}', 'lessons') : TOLD_COPY.added.replace('{name}', player.displayName).replace('{when}', when)
       const message = [head, added && invited ? TOLD_COPY.needsConfirm.replace('{who}', confirmer) : null, ...skipped].filter(Boolean).join(' ')
       return { added, results, message }
     },

@@ -1,6 +1,5 @@
 "use client"
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { useAction } from '@/lib/client/actions'
 import { setMyLevel } from '@/api/sdk.gen'
@@ -8,10 +7,9 @@ import { LEVEL_GATE_COPY } from '@/lib/format'
 import { LevelFields, emptyLevel, levelPayload } from '@/components/level-fields'
 
 export function LevelStep({ next, canSkip }: { next: string; canSkip: boolean }) {
-  const router = useRouter()
   const save = useAction(setMyLevel)
   const [level, setLevel] = useState(emptyLevel())
-  const done = () => { router.replace(next); router.refresh() }
+  const done = () => window.location.replace(next)
   return (
     <form className="space-y-4" onSubmit={async (e) => {
       e.preventDefault()

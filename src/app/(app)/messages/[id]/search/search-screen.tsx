@@ -1,6 +1,10 @@
 "use client"
 import { useRef, useState } from 'react'
 import Link from 'next/link'
+import { ChevronRight } from 'lucide-react'
+import { EpBack } from '@/components/emerald/controls'
+import { EP } from '@/components/emerald/styles'
+import { cn } from '@/lib/utils'
 import { BackLink } from '@/components/back-to-me'
 import { MentionText } from '@/components/chat/mention-text'
 import { Button } from '@/components/ui/button'
@@ -9,9 +13,9 @@ import { searchMessages } from '@/api/sdk.gen'
 import { appendHits, failurePhase, moreFailed, type Phase } from '@/lib/chat-search-state'
 import { CHAT_SEARCH_COPY as C, searchHitHref } from '@/lib/chat-search'
 import { ME_TABS_COPY } from '@/lib/format'
-import { formatDateTime } from '@/lib/time'
+import { messageTime } from '@/lib/message-time'
 
-export function SearchScreen({ threadId, chatBoundary, zone }: { threadId: string; chatBoundary: string | null; zone: string }) {
+export function SearchScreen({ threadId, threadTitle, chatBoundary, zone }: { threadId: string; threadTitle: string; chatBoundary: string | null; zone: string }) {
   const [draft, setDraft] = useState('')
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' })
   const submitted = useRef('')
@@ -50,8 +54,13 @@ export function SearchScreen({ threadId, chatBoundary, zone }: { threadId: strin
   if (phase.kind === 'ended') return <BackLink href="/messages" label={ME_TABS_COPY.chat} prefetch={false} />
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      <BackLink href={back} label={C.back} prefetch={false} />
-      <h1 className="px-1 text-2xl font-bold">{C.title}</h1>
+      <div data-ep-header className={cn(EP.hero, 'flex items-center gap-2 px-4 pb-[13px] pt-[calc(8px+env(safe-area-inset-top))]')}>
+        <EpBack href={back} label={C.back} />
+        <div className="min-w-0 flex-1">
+          <h1 className={cn(EP.title.thread, '[overflow-wrap:anywhere]')}>{C.title}</h1>
+          <p className={cn('truncate text-xs', EP.text.secondary)}>{threadTitle}</p>
+        </div>
+      </div>
       <form className="flex gap-2" role="search" autoComplete="off" onSubmit={(e) => { e.preventDefault(); void search() }}>
         <label htmlFor="chat-query" className="sr-only">{C.label}</label>
         <input id="chat-query" type="search" value={draft} placeholder={C.placeholder} maxLength={80} autoComplete="off" autoCorrect="off" spellCheck={false}
@@ -76,9 +85,12 @@ export function SearchScreen({ threadId, chatBoundary, zone }: { threadId: strin
               <ul className="divide-y overflow-hidden rounded-2xl border bg-white">
                 {phase.hits.map((h) => (
                   <li key={h.messageId}>
-                    <Link href={searchHitHref(threadId, h.messageId)} prefetch={false} className="block min-h-12 px-4 py-3 hover:bg-gray-50">
-                      <span className="block whitespace-pre-wrap break-words text-sm"><MentionText text={h.text} spans={h.mentionSpans} /></span>
-                      <span className="block text-xs text-muted-foreground">{h.sender.mine ? C.me : h.sender.label} · {formatDateTime(h.sentAt, zone)}</span>
+                    <Link href={searchHitHref(threadId, h.messageId)} prefetch={false} data-log="chat.searchHit" className="flex min-h-12 items-center gap-2 px-4 py-3 hover:bg-gray-50">
+                      <span className="min-w-0 flex-1">
+                        <span className="block whitespace-pre-wrap break-words text-sm"><MentionText text={h.text} spans={h.mentionSpans} /></span>
+                        <span className="block text-xs text-muted-foreground">{messageTime(h.sentAt, zone)}</span>
+                      </span>
+                      <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
                     </Link>
                   </li>
                 ))}

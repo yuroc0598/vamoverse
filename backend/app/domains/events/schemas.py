@@ -6,6 +6,7 @@ from pydantic import BeforeValidator, ConfigDict, Field, StringConstraints, mode
 from app.core.bodies import Body
 from app.core.fields import BLANK_IS_NONE as BlankNone
 from app.core.fields import DATE, EMAIL, NEVER_NULL, TIME, ClockTime, Day, LeftOut, Price, Refusal, is_in_reach, says
+from app.domains.bookings.types_cancel import CancelReasonKey
 from app.shared.types import PayMethod
 from app.shared.wording import SKILLS
 
@@ -25,7 +26,7 @@ MAX_DAYS = 120
 
 Name80 = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 
-AgeYear = Annotated[int, Field(ge=3, le=99)]
+AgeYear = Annotated[int, Field(ge=1, le=99)]
 
 Capacity = Annotated[int, Field(ge=1, le=MAX_EVENT_CAPACITY)]
 
@@ -134,17 +135,17 @@ class NewEvent(Body):
     ] = None
     location_note: Annotated[str | None, StringConstraints(strip_whitespace=True, max_length=500), BlankNone] = None
     methods: Annotated[list[PayMethod], Field(max_length=4, description="How families can pay. Empty means the event is free.")] = Field(default_factory=list)
-    capacity: Annotated[Capacity, Field(description="Seats for the whole event.")]
+    capacity: Annotated[Capacity | None, Field(description="Seats for the whole event. Leave out in a draft.")] = None
     age_min: AgeYear | None = None
     age_max: AgeYear | None = None
     level: EventLevel | None = None
     signup_deadline: Annotated[InstantText | None, Field(description="Last moment to sign up, as an ISO instant.")] = None
-    refund: RefundRule
+    refund: Annotated[RefundRule | None, Field(description="Refund rule. Leave out in a draft.")] = None
     listed: Annotated[bool, Field(description="Whether the event shows in search.")] = True
     bring: Annotated[
         str | None, StringConstraints(strip_whitespace=True, max_length=1000), BlankNone, Field(description="What to bring, shown to families. Camps only.")
     ] = None
-    schedule: Schedule
+    schedule: Annotated[Schedule | None, Field(description="Days and times. Leave out in a draft.")] = None
     options: Annotated[
         LeftOut[list[EventOption]], Field(min_length=1, max_length=MAX_OPTIONS, description="Price groups for camps, divisions for matches.")
     ] = None
@@ -169,8 +170,8 @@ class EventChanges(Body):
     location_note: Annotated[str | None, StringConstraints(strip_whitespace=True, max_length=500), BlankNone] = None
     methods: Annotated[LeftOut[list[PayMethod]], Field(max_length=4)] = None
     capacity: LeftOut[Capacity] = None
-    age_min: Annotated[int | None, Field(ge=3, le=99)] = None
-    age_max: Annotated[int | None, Field(ge=3, le=99)] = None
+    age_min: Annotated[int | None, Field(ge=1, le=99)] = None
+    age_max: Annotated[int | None, Field(ge=1, le=99)] = None
     level: EventLevel | None = None
     signup_deadline: InstantText | None = None
     refund: LeftOut[RefundRule] = None
@@ -178,6 +179,7 @@ class EventChanges(Body):
     bring: Annotated[str | None, StringConstraints(strip_whitespace=True, max_length=1000), BlankNone] = None
     options: Annotated[LeftOut[list[EventOption]], Field(min_length=1, max_length=MAX_OPTIONS)] = None
     pricing: Annotated[FullPrice | PerDayPrice | None, NEVER_NULL, Field(discriminator="mode")] = None
+    schedule: LeftOut[Schedule] = None
     day_plan: Annotated[LeftOut[list[DayPlan]], Field(max_length=MAX_DAYS)] = None
 
 
@@ -214,6 +216,9 @@ class CancelReason(Body):
     reason: Annotated[str | None, StringConstraints(strip_whitespace=True, max_length=300), BlankNone, Field(description="Shown to everyone who is told.")] = (
         None
     )
+    reason_key: Annotated[CancelReasonKey | None, Field(description="Why, from the list. Old clients send only reason.")] = None
+    note: Annotated[str | None, StringConstraints(strip_whitespace=True, max_length=120), BlankNone, Field(description="An extra line with the reason.")] = None
+    version: Annotated[str | None, Field(description="The version from the preview. Show the preview first and send its version.")] = None
 
 
 class PlayerInviteToEvent(Body):

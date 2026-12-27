@@ -9,8 +9,8 @@ import { COACH_CALENDAR_COPY } from '@/lib/calendar-format'
 import { GAP_OPTIONS, GapController, type GapResponse, type GapSnapshot, type GapView } from '@/lib/calendar-gap'
 import { cn } from '@/lib/utils'
 
-async function sendGap(name: 'availability.setGap' | 'availability.days', body: unknown): Promise<GapResponse | null> {
-  const { gapMinutes, revision, range, chatBoundary } = body as { gapMinutes: 0 | 15 | 30; revision: number; range?: { from: string; to: string }; chatBoundary: string | null }
+export async function sendGap(name: 'availability.setGap' | 'availability.days', body: unknown): Promise<GapResponse | null> {
+  const { gapMinutes, revision, range, chatBoundary } = body as { gapMinutes: number; revision: number; range?: { from: string; to: string }; chatBoundary: string | null }
   const headers = { 'X-Page-Session': chatBoundary }
   try {
     const data = name === 'availability.setGap'

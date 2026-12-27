@@ -21,19 +21,26 @@ struct MyPageRouteWiringTests {
         text.components(separatedBy: token).count - 1
     }
 
-    @Test(.enabled(if: MyPageRouteWiringTests.appSources != nil)) func theNonProviderHeaderPushesTheMyPageValueOnTheMeStackAndTheOtherBranchesAreUnchanged() {
+    @Test(.enabled(if: MyPageRouteWiringTests.appSources != nil)) func theMeScreenRendersTheProfileItselfWithNoPublicPageBranches() {
         let me = Self.source("MeScreen.swift")
+        let profile = Self.source("MeProfile.swift")
         #expect(!me.contains("MyPageScreen("), "the Me screen no longer builds My page itself")
         #expect(!me.contains("navigationDestination(for:"), "the destination is registered once, on the stack, not by the Me screen")
-        let header = me.range(of: "if !account.isProvider {")
-        let slug = me.range(of: "} else if let link = providerPublicLink {")
-        let fallback = me.range(of: "NavigationLink(value: AppLink.account) { nameBlock }")
-        #expect(header != nil && slug != nil && fallback != nil && header!.lowerBound < slug!.lowerBound && slug!.lowerBound < fallback!.lowerBound)
-        #expect(me.contains(".accessibilityIdentifier(\"me.name\")"))
-        #expect(me.contains("NavigationLink(value: AppLink.settingsHub) { MeHubLabel(title: \"Settings\", symbol: HubSymbol.settings) }"), "Settings is the in-app hub value route over the shared store")
+        #expect(!me.contains("MyPublicPageScreen") && !profile.contains("providerPublicLink"), "no public-page branches on Me")
+        #expect(!profile.contains("Open My page") && !profile.contains("Open your public page"))
+        #expect(profile.contains("NavigationLink(value: AppLink.editProfile)") && profile.contains("NavigationLink(value: AppLink.shareProfile)"))
+        #expect(profile.contains(".accessibilityIdentifier(\"me.editProfile\")") && profile.contains(".accessibilityIdentifier(\"me.share\")"))
+        #expect(profile.contains("NavigationLink(value: AppLink.settingsHub)"), "Settings stays a value route over the shared store")
     }
 
-    @Test(.enabled(if: MyPageRouteWiringTests.appSources != nil)) func theMeSnapshotStoreIsBuiltOnceOnTheNavigatorAndSharedByTheMeScreenAndTheMyPageDestination() {
+    @Test(.enabled(if: MyPageRouteWiringTests.appSources != nil)) func theFollowCountsRouteEachNumberToItsListTab() {
+        let profile = Self.source("MeProfile.swift")
+        #expect(profile.contains("AppLink.followList(tab: \"following\")") && profile.contains("AppLink.followList(tab: \"followers\")") && profile.contains("AppLink.followList(tab: \"connected\")"))
+        let navigator = Self.source("Navigator.swift")
+        #expect(navigator.contains("case .followList(let tab): FollowScreen(startTab: tab)"))
+    }
+
+    @Test(.enabled(if: MyPageRouteWiringTests.appSources != nil)) func theMeSnapshotStoreIsBuiltOnceOnTheNavigatorAndSharedByTheMeScreen() {
         let me = Self.source("MeScreen.swift")
         let navigator = Self.source("Navigator.swift")
         #expect(me.contains("@Environment(Navigator.self) private var navigator") && me.contains("private var store: MeSnapshotStore { navigator.meStore }"))
@@ -41,19 +48,34 @@ struct MyPageRouteWiringTests {
         #expect(Self.count(of: "MeSnapshotStore()", in: navigator) == 1 && navigator.contains("@ObservationIgnored let meStore = MeSnapshotStore()"))
         let destination = navigator.range(of: "struct LinkDestination: View")
         let account = navigator.range(of: "case .account: ProfileScreen(account: account)")
-        let myPage = navigator.range(of: "case .myPage: MyPageScreen(store: navigator.meStore)")
-        #expect(destination != nil && account != nil && myPage != nil && destination!.lowerBound < account!.lowerBound && account!.upperBound <= myPage!.lowerBound)
+        let edit = navigator.range(of: "case .editProfile: EditProfileScreen(account: account)")
+        #expect(destination != nil && account != nil && edit != nil && destination!.lowerBound < account!.lowerBound && account!.upperBound <= edit!.lowerBound)
         #expect(navigator.contains("let account: Account\n    @Environment(Navigator.self) private var navigator"))
-        #expect(Self.count(of: "MyPageScreen(", in: navigator) == 1)
+        #expect(navigator.contains("case .myPage: MeScreen(account: account, back: { navigator.pop() })") && navigator.contains("case .myPublicPage: MeScreen(account: account, back: { navigator.pop() })"), "the old values land on the new Me")
+        #expect(navigator.contains("case .settings: MeScreen(account: account, back: { navigator.pop() })"), "settings pushes Me with a back arrow")
+        #expect(navigator.contains("case .myPageEdit: EditProfileScreen(account: account)"), "the old editor value lands on Edit profile")
     }
 
-    @Test(.enabled(if: MyPageRouteWiringTests.appSources != nil)) func editOpensTheMyPageEditorFromTheHeaderAndStartCoachingIsUntouched() {
-        let screen = Self.source("MyPageScreen.swift")
-        #expect(screen.contains("NavigationLink(value: AppLink.myPageEdit) { pillLabel(\"Edit\") }") && screen.contains(".accessibilityIdentifier(\"mypage.edit\")"))
-        #expect(screen.contains("Capsule().fill(Color.white)") && screen.contains(".accessibilityIdentifier(\"mypage.share\")"), "white Share/Edit pills on the mint band (frame 142)")
-        #expect(!screen.contains("MyPageEditLabel()") && !screen.contains("AccountScreen("))
-        #expect(screen.contains(".navigationDestination(item: $openingSetup) { intended in") && screen.contains("Button { openSetup(key) } label: { Text(\"Start coaching\").frame(maxWidth: .infinity) }"))
-        #expect(screen.contains(".accessibilityIdentifier(\"mypage.startCoaching\")"))
+    @Test(.enabled(if: MyPageRouteWiringTests.appSources != nil)) func pushedMeShowsOneBackArrowAndTheTabShowsNone() {
+        let profile = Self.source("MeProfile.swift")
+        #expect(profile.contains("if let back {") && profile.contains("Button(action: back)") && profile.contains(".accessibilityIdentifier(\"epPageBack\")"), "pushed Me draws the back arrow")
+        #expect(profile.contains(".contentShape(Rectangle())") && profile.contains(".epSwipeBack()"), "the arrow takes touches and swipes work")
+        let tabs = Self.source("MainTabs.swift")
+        #expect(tabs.contains("case .me: MeScreen(account: account)"), "the tab keeps Me without back")
+        let provider = Self.source("ProviderScreen.swift")
+        #expect(provider.contains("MeScreen(account: account, back: { navigator.pop() })"), "the own public page pushes Me with a back arrow")
+        let details = Self.source("GroupDetailsScreen.swift")
+        #expect(details.contains("push = .me") && details.contains("MeScreen(account: account, back: { self.push = nil })"), "the list pushes Me the same way it was pushed")
+    }
+
+    @Test(.enabled(if: MyPageRouteWiringTests.appSources != nil)) func editProfileOpensFromMeAndStartCoachingGoesThroughTheSetupForm() {
+        let profile = Self.source("MeProfile.swift")
+        #expect(profile.contains("NavigationLink(value: AppLink.editProfile)"))
+        let edit = Self.source("EditProfileScreen.swift")
+        #expect(edit.contains("PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 96, badge: true, badgeLight: true, saved: reload)"))
+        #expect(!edit.contains("BusinessScreen(") && !edit.contains("AccountScreen("))
+        #expect(profile.contains("if extras?.startCoaching == true") && profile.contains("NavigationLink(value: AppLink.business(welcome: true))"))
+        #expect(profile.contains(".accessibilityIdentifier(\"me.startCoaching\")"))
     }
 
     @Test(.enabled(if: MyPageRouteWiringTests.appSources != nil)) func bothValuesResolveThroughTheSameStackRegistrationInOrder() {
@@ -64,18 +86,20 @@ struct MyPageRouteWiringTests {
         #expect(navigator.contains("func path(for tab: AppTab) -> Binding<[AppLink]> {"))
         let path: [AppLink] = [.myPage, .account]
         #expect(path.map { $0.path } == ["/me/my-page", "/settings/account"])
+        let editor: [AppLink] = [.editProfile, .shareProfile]
+        #expect(editor.map { $0.path } == ["/me/edit-profile", "/me/share"])
     }
 
-    @Test(.enabled(if: MyPageRouteWiringTests.appSources != nil)) func theProgressScreenMountsRadarAndHistoryBehindAMyPageEntry() {
-        let screen = Self.source("MyPageScreen.swift")
-        #expect(screen.contains(".task { hasLearner = await myPageLearnerContent(session) }"), "the entry follows the learner-content read")
-        #expect(screen.contains("if hasLearner {") && screen.contains("navigator.open(.myProgress, isProvider: session.account?.isProvider ?? false)") && screen.contains(".accessibilityIdentifier(\"mypage.progress\")"), "a value push with no target id in the page")
-        #expect(!screen.contains("struct PlayerProgressScreen: View {"), "the destination lives in the navigator, not the page")
+    @Test(.enabled(if: MyPageRouteWiringTests.appSources != nil)) func theProgressScreenMountsRadarAndHistoryBehindAMeEntry() {
+        let profile = Self.source("MeProfile.swift")
+        #expect(profile.contains("if extras?.familyOn == true, !(extras?.juniors.isEmpty ?? true) {"), "the entry follows the family read")
+        #expect(profile.contains("NavigationLink(value: AppLink.myProgress)"), "a value push with no target id on Me")
+        #expect(!profile.contains("struct PlayerProgressScreen: View {"), "the destination lives in the navigator, not the page")
         let progress = Self.source("PlayerProgressScreen.swift")
-        #expect(progress.contains("struct PlayerProgressScreen: View {") && progress.contains("EPPageHeader(title: \"Progress\", back: { playerId == nil ? navigator.pop() : dismiss() })"), "the destination is its own F15 screen without avatar")
-        #expect(progress.contains("session.api.run(.getProgress, ProgressInput(playerId: pid))") && progress.contains("session.api.run(.listLessons, LessonsHistoryInput(playerId: pid))"), "radar and history come from the user-scoped reads")
-        #expect(progress.contains("ProgressRadarView(axes: axes)") && progress.contains("LessonHistorySection(rows: rows, person:"), "radar and history reuse the learner components")
+        #expect(progress.contains("struct PlayerProgressScreen: View {") && progress.contains("Button { playerId == nil ? navigator.pop() : dismiss() }") && progress.contains(".accessibilityIdentifier(\"progress.title\")"), "the destination is its own screen without avatar")
+        #expect(progress.contains("session.api.run(.getProgress, ProgressInput(playerId: pid))") && progress.contains("session.api.allPages(.listLessons, LessonsHistoryInput(playerId: pid))"), "radar and history come from the user-scoped reads")
+        #expect(progress.contains("ProgressRadarView(axes: shown.axes)") && progress.contains("LessonHistorySection(rows: rows, person:"), "radar and history reuse the learner components")
         let link = Self.source("Navigator.swift")
-        #expect(link.contains("case .myProgress: PlayerProgressScreen()"), "the value resolves where myPage does")
+        #expect(link.contains("case .myProgress: PlayerProgressScreen()"), "the value resolves where editProfile does")
     }
 }

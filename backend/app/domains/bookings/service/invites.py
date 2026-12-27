@@ -9,8 +9,10 @@ from app.core.errors import fail
 from app.domains.bookings.repo import invites as repo
 from app.domains.bookings.repo import records as booking_repo
 from app.domains.bookings.service.allocation import promote_waitlist
+from app.domains.bookings.service.blocks import close_invite_request
+from app.domains.bookings.service.booking_rule import rule_from
 from app.domains.bookings.service.links import booking_path
-from app.domains.bookings.service.records import INVITE_REMINDER_BEFORE_MS, get_booking, lock_booking, notify_provider, when
+from app.domains.bookings.service.records import INVITE_REMINDER_BEFORE_MS, as_dt, get_booking, lock_booking, notify_provider, when
 from app.domains.bookings.service.series_span import paying_text, span_text
 from app.domains.bookings.service.settling import cancel_pending_checkouts
 from app.domains.notifications.service.outbox import enqueue
@@ -47,7 +49,7 @@ async def remind_unconfirmed_invites(db: Db, now: datetime | None = None) -> int
 async def confirmed_notice(t: Db, booking: Booking, session: SessionView) -> NoticeTexts:
     fresh = await get_booking(t, booking["id"])
     assert fresh is not None
-    paying = paying_text(dict(fresh), session["cancelWindowHours"])
+    paying = paying_text(dict(fresh), rule_from(fresh, session)["cancelWindowHours"])
     left: ConfirmedLeft = {"n": 0, "payer": ""}
     if booking["offeringId"] and booking["playerId"]:
         found = await maybe_one(t, repo.CONFIRMED_LEFT, [booking["offeringId"], booking["playerId"], booking["bookedByUserId"], clock.business_now()])
@@ -83,14 +85,34 @@ async def mark_invite_notices_done(t: Db, booking: Booking) -> None:
         await t.query(repo.NOTICES_DONE_SERIES, [booking["bookedByUserId"], f"series:{booking['offeringId']}:%", done])
 
 
+async def refuse_dead_invite(t: Db, booking: Booking, session: SessionView) -> None:
+    facts = await maybe_one(t, repo.INVITE_END_FACTS, [booking["id"]])
+    withdrawn = bool(facts and facts["withdrawn"])
+    if booking["status"] == "cancelled" and withdrawn:
+        raise fail.conflict(
+            text.fill(INVITE_COPY["cancelledInvite"], coach=first_name(session["providerName"])),
+            {"reason": "invite_cancelled", "bookingId": booking["id"]},
+        )
+    if booking["status"] == "expired" and facts and facts["endReason"] == "block":
+        raise fail.conflict("This invite was already answered.")
+    if booking["status"] == "expired" or (
+        booking["status"] == "invited"
+        and booking["offerExpiresAt"] is not None
+        and clock.ms(as_dt(booking["offerExpiresAt"])) <= clock.ms(clock.business_now())
+    ):
+        raise fail.conflict(INVITE_COPY["expiredInvite"], {"reason": "offer_expired", "bookingId": booking["id"]})
+    raise fail.conflict("This invite was already answered.")
+
+
 async def decline_invite(t: Db, booking_id: str, quiet: bool = False) -> DeclineInvite:
     locked = await lock_booking(t, booking_id)
     session: SessionView = locked["session"]
     booking: Booking = locked["booking"]
     if booking["status"] != "invited":
-        raise fail.conflict("This invite was already answered.")
+        await refuse_dead_invite(t, booking, session)
     pages = await cancel_pending_checkouts(t, booking["id"])
     await t.query(repo.DECLINE_UPDATE, [booking["id"]])
+    await close_invite_request(t, booking["id"], "ended")
     if not quiet:
         await notify_provider(t, session, "booking.declined", f"{booking['playerName']} can’t make it", f"{session['title']}, {when(session)}.")
     await promote_waitlist(t, session)
@@ -105,7 +127,7 @@ async def decline_invite_series(t: Db, booking_id: str) -> DeclineInvite:
     await t.query(booking_repo.LOCK_PROVIDER, [booking["providerId"]])
     ids = [r["id"] for r in await t.query(repo.SERIES_IDS, [booking["offeringId"], booking["playerId"], clock.business_now()])]
     if booking_id not in ids:
-        raise fail.conflict("This invite was already answered.")
+        await refuse_dead_invite(t, booking, await require_session(t, booking["sessionId"]))
     if len(ids) == 1:
         return await decline_invite(t, booking_id)
     pages: list[str] = []

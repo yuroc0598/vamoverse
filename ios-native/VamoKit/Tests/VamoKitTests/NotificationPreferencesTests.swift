@@ -62,6 +62,17 @@ struct NotificationPreferencesTests {
         #expect(on.quietSummary == "10:00 PM – 7:00 AM")
     }
 
+    @Test func theRemindersRowNamesEachArmedReminderOrOff() {
+        #expect(NotificationPreferences.defaults.remindersSummary == "24 hours and 2 hours before")
+        var one = NotificationPreferences.defaults
+        one.reminder2h = false
+        #expect(one.remindersSummary == "24 hours before")
+        var none = NotificationPreferences.defaults
+        none.reminder24h = false
+        none.reminder2h = false
+        #expect(none.remindersSummary == "Off")
+    }
+
     private static let appSources: URL? = {
         var directory = URL(fileURLWithPath: #filePath)
         for _ in 0..<4 { directory.deleteLastPathComponent() }
@@ -88,11 +99,13 @@ struct NotificationPreferencesTests {
         #expect(screens.contains("if pending == 0 { preferences = saved }"), "only the last write adopts the server answer")
         #expect(screens.contains("guard signIn == session.signInGeneration, seen == version else { return }"), "a load older than the latest tap never clobbers it")
         #expect(screens.contains("if pending == 0 { await load(session) }"), "a failure re-reads the truth")
-        #expect(screens.contains("ForEach(NotificationActivity.allCases, id: \\.rawValue)"))
-        #expect(screens.contains("EPRowLabel(title: NotificationPreferenceCopy.quietTitle, subtitle: preferences.quietSummary, emphasis: true, minHeight: EmeraldPearl.Geometry.cardRowHeight) { EPChevron() }"))
-        #expect(screens.contains("EPPageHeader(title: NotificationPreferenceCopy.remindersTitle, back: { dismiss() })") && screens.contains("EPPageHeader(title: NotificationPreferenceCopy.quietTitle, back: { dismiss() })"))
+        #expect(screens.contains("WhiteCard(rows: NotificationActivity.allCases.map { row in"))
+        #expect(screens.contains("EPRowLabel(title: NotificationPreferenceCopy.quietTitle, subtitle: preferences.quietSummary, minHeight: 56) { SvgChevron() }"))
+        #expect(screens.contains("EPRowLabel(title: NotificationPreferenceCopy.remindersTitle, subtitle: preferences.remindersSummary, minHeight: 56) { SvgChevron() }"))
+        #expect(screens.contains("AccountSectionTitle(text: NotificationPreferenceCopy.timingHeading)"), "Timing stands apart from Activity")
+        #expect(screens.contains("AccountPageHeader(title: NotificationPreferenceCopy.remindersTitle, back: { dismiss() }, backId: \"notifications.reminders.back\")") && screens.contains("AccountPageHeader(title: NotificationPreferenceCopy.quietTitle, back: { dismiss() }, backId: \"notifications.quiet.back\")"))
         #expect(screens.contains("NotificationPreferencesPatch(reminder24h: $0)") && screens.contains("NotificationPreferencesPatch(reminder2h: $0)"))
-        #expect(screens.contains("FormDateTimeRow(label: title, selection:") && screens.contains("components: [.hourAndMinute], identifier: identifier)"))
+        #expect(screens.contains("FormDateTimeRow(label: title, selection:") && screens.contains("components: [.hourAndMinute], identifier: identifier, compact: true)"))
         #expect(screens.contains("if preferences.quietHours {"), "From and To only while quiet hours are on")
         #expect(screens.components(separatedBy: ".tint(EP.green)").count - 1 == 1, "one toggle row, Deep Sage")
         let settings = Self.source("SettingsScreens.swift")

@@ -27,6 +27,7 @@ vi.mock('next/server', async (load) => ({ ...(await load<typeof import('next/ser
 
 const { default: CalendarPage } = await import('@/app/(app)/calendar/page')
 const { default: BookingPage } = await import('@/app/(public)/b/[id]/page')
+const { BookingDetails } = await import('@/app/(public)/b/[id]/booking-details')
 const { default: RegistrationPage } = await import('@/app/(app)/r/[id]/page')
 const { CalendarContent } = await import('@/components/calendar-list/calendar-content')
 const { BackLink } = await import('@/components/back-to-me')
@@ -58,7 +59,10 @@ async function calendar(userId: string, params: Record<string, string>) {
 }
 async function detail(page: (props: never) => Promise<unknown>, userId: string, id: string, search: Record<string, string>) {
   await sign(userId)
-  return (await page({ params: Promise.resolve({ id }), searchParams: Promise.resolve(search) } as never)) as ReactElement
+  const tree = (await page({ params: Promise.resolve({ id }), searchParams: Promise.resolve(search) } as never)) as ReactElement
+  const [details] = findDeep(tree, BookingDetails)
+  if (!details) return tree
+  return (await BookingDetails(details.props as never)) as ReactElement
 }
 const backOf = (tree: unknown) => (findDeep(tree, BackLink)[0].props as unknown as { href: string; label: string })
 
@@ -113,7 +117,7 @@ describe('opening a booking from the Calendar and going Back', () => {
 })
 
 describe('opening a camp registration from the Calendar and going Back', () => {
-  it('goes Back to the Calendar view and date from the registration page, and stays Money without an origin', async () => {
+  it('goes Back to the Calendar view and date from the registration page, to the chat it was opened from, and stays Money without an origin', async () => {
     const coach = await makeProvider('Alex Rivera')
     await connectPayouts(coach)
     await verifySafety(coach)
@@ -133,7 +137,8 @@ describe('opening a camp registration from the Calendar and going Back', () => {
     expect(backOf(await detail(RegistrationPage, maya.userId, id, { from: `${from}&evil=1` }))).toEqual({ href: from, label: 'Calendar' })
     expect(backOf(await detail(RegistrationPage, maya.userId, id, {}))).toEqual({ href: '/money', label: 'Money' })
     expect(backOf(await detail(RegistrationPage, maya.userId, id, { from: '/money' }))).toEqual({ href: '/money', label: 'Money' })
-    for (const other of ['/messages/thr_1', '/people/ply_1?x=1', '/lessons?type=group', '/calendar/courts?view=day', '/calendar/gap', '//evil.example/calendar', 'https://evil.example/calendar', '/calendarx', 'javascript:alert(1)', '/find?q=%3Cscript%3E', '']) {
+    expect(backOf(await detail(RegistrationPage, maya.userId, id, { from: '/messages/thr_1' }))).toEqual({ href: '/messages/thr_1', label: 'Chat' })
+    for (const other of ['/messages', '/people/ply_1?x=1', '/lessons?type=group', '/calendar/courts?view=day', '/calendar/gap', '//evil.example/calendar', 'https://evil.example/calendar', '/calendarx', 'javascript:alert(1)', '/find?q=%3Cscript%3E', '']) {
       expect(backOf(await detail(RegistrationPage, maya.userId, id, { from: other })), other).toEqual({ href: '/money', label: 'Money' })
     }
     expect(backOf(await detail(RegistrationPage, maya.userId, id, { from: `/calendar?${'a=1&'.repeat(200)}evil=1` }))).toEqual({ href: '/calendar', label: 'Calendar' })

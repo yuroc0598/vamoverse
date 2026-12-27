@@ -34,10 +34,14 @@ public enum DirectActionCopy {
 
     public static func message(_ action: DirectAction, name: String, role: DirectRole) -> String? {
         switch (action, role) {
-        case (.block, _): "Neither of you can message, book or invite the other. Payments for upcoming confirmed lessons may go into review. Unblocking in Chat settings won't end a review."
-        case (.report, _): "We’ll take a look."
-        case (.unblock, _): "You’ll be able to message, book and invite each other again."
+        case (.block, _): "You can\u{2019}t message, remind, book or invite each other.\n\nBooked lessons stay, and what\u{2019}s owed can still be paid. Open requests, invites and waitlist places end."
+        case (.report, _): "You and \(firstName(name)) won\u{2019}t be able to message, book or invite each other. We\u{2019}ll review your report."
+        case (.unblock, _): "You\u{2019}ll be able to message, book and invite each other again. Requests and invites that ended stay closed."
         }
+    }
+
+    public static func firstName(_ name: String) -> String {
+        name.split(separator: " ").first.map(String.init) ?? name
     }
 
     public static func done(_ action: DirectAction) -> String {

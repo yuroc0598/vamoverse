@@ -19,12 +19,27 @@ function sslOption() {
   return process.env.PGSSL_CA ? { rejectUnauthorized: true, ca: process.env.PGSSL_CA } : { rejectUnauthorized: true }
 }
 
+function localDevDatabase(): boolean {
+  if (process.env.NODE_ENV !== 'development' && process.env.NODE_ENV !== 'test') return false
+  try {
+    const url = new URL(process.env.DATABASE_URL || '')
+    return ['127.0.0.1', 'localhost', '::1', '[::1]'].includes(url.hostname) && Number(url.port || 5432) === Number(process.env.DEV_DB_PORT || 5433)
+  } catch {
+    return false
+  }
+}
+
+function poolMax(): number {
+  if (process.env.PG_POOL_MAX) return Number(process.env.PG_POOL_MAX)
+  return localDevDatabase() ? 1 : 5
+}
+
 function getPool(): Pool {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set')
   if (!pool) {
     pool = new Pool({
       connectionString: process.env.DATABASE_URL,
-      max: Number(process.env.PG_POOL_MAX || 5),
+      max: poolMax(),
       ssl: sslOption(),
     })
   }

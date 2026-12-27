@@ -22,8 +22,8 @@ describe('the shared Sheet heading has its own foreground', () => {
   const sheetProps = { title: 'Day', open: true, onClose: () => {}, children: createElement('p', null, 'Body') }
   const hero = renderToStaticMarkup(createElement(EmeraldPage, { title: 'Find', controls: createElement(Sheet, sheetProps) }))
 
-  it('rendered under the Emerald hero, the dialog sits inside the white-text hero and the heading names its own colour', () => {
-    const heroAt = hero.indexOf('<div class="bg-ep-hero text-emerald-pearl-text-on-green">')
+  it('rendered under the Emerald hero, the dialog sits inside the dark-text mint hero and the heading names its own colour', () => {
+    const heroAt = hero.indexOf('<div class="bg-ep-hero text-emerald-pearl-text-on-white">')
     const dialogAt = hero.indexOf('role="dialog"')
     const sheetAt = hero.indexOf('data-ep-sheet')
     expect(heroAt).toBeGreaterThan(-1)
@@ -32,8 +32,8 @@ describe('the shared Sheet heading has its own foreground', () => {
     expect(hero).toContain('data-ep-controls')
     expect(hero.indexOf('data-ep-controls')).toBeLessThan(dialogAt)
     expect(hero).toMatch(/role="dialog"[^>]*class="[^"]*\bbg-white\b/)
-    expect(hero).toContain('<h2 class="text-lg font-semibold text-foreground">Day</h2>')
-    expect(hero).toContain('text-muted-foreground hover:text-foreground')
+    expect(hero).toContain('<h2 tabindex="-1" class="text-[20px] font-bold leading-[1.3] text-emerald-pearl-text-on-white outline-none">Day</h2>')
+    expect(hero).toContain('text-[15px] font-semibold text-emerald-pearl-fir')
   })
 
   it('the generated theme foreground clears 4.5:1 on the white panel, where the inherited hero foreground is 1.0:1', async () => {
@@ -47,11 +47,12 @@ describe('the shared Sheet heading has its own foreground', () => {
     expect(contrast(white, WHITE)).toBe(1)
   })
 
-  it('changes only the heading: the panel, Close button and children keep their classes', () => {
+  it('keeps the mint band, the panel, Close button and children in their shared classes', () => {
     const src = readFileSync('src/components/sheet.tsx', 'utf8')
-    expect(src.match(/text-foreground/g)).toHaveLength(2)
-    expect(src).toContain('<h2 className="text-lg font-semibold text-foreground">{title}</h2>')
-    expect(src).toContain('rounded-t-2xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-xl sm:max-w-md sm:rounded-2xl">')
-    expect(src).toContain('<button type="button" onClick={onClose} className="-my-2 -mr-2 flex min-h-11 min-w-11 items-center justify-center px-2 text-sm text-muted-foreground hover:text-foreground">')
+    expect(src).not.toContain('text-foreground')
+    expect(src).toContain('<h2 ref={heading} tabIndex={-1} className="text-[20px] font-bold leading-[1.3] text-emerald-pearl-text-on-white outline-none">{title}</h2>')
+    expect(src).toContain('rounded-t-[20px] bg-ep-hero px-5 py-4')
+    expect(src).toContain('rounded-t-[20px] bg-white shadow-xl sm:max-w-[480px] sm:rounded-[20px]')
+    expect(src).toContain('<button type="button" onClick={onClose} className="flex min-h-11 shrink-0 items-center text-[15px] font-semibold text-emerald-pearl-fir">')
   })
 })

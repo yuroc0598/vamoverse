@@ -22,5 +22,7 @@ WAITING = "SELECT id, COALESCE(waitlisted_at, created_at) AS at FROM bookings WH
 
 ATTENDANCE = "SELECT id, ends_at AS at FROM sessions WHERE id = ANY($1::text[])"
 
+CHANGE_ANSWER_BY = "SELECT id, answer_by AS at FROM move_changes WHERE id = ANY($1::text[])"
+
 DONE_ITEMS = """SELECT item_id AS id, kind, title, context, detail, at, outcome, completed_at AS "completedAt", path FROM todo_done
      WHERE user_id = $1 AND completed_at > now() - make_interval(days => $2) ORDER BY completed_at DESC, item_id LIMIT $3"""

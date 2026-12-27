@@ -77,9 +77,10 @@ struct ChatRowSpecTests {
 
     @Test(.enabled(if: !ChatRowSpecTests.source("InboxScreens.swift").isEmpty)) func onlyTheNativeDirectRowsUseTheStripAndWidthLooksAndTheGroupBubbleIsUntouched() {
         let inbox = Self.source("InboxScreens.swift")
-        #expect(inbox.components(separatedBy: "ChatRowWidth(kind: .strip) {").count - 1 == 1 && inbox.components(separatedBy: "ChatRowWidth(kind: .message(mine: message.mine)) {").count - 1 == 1)
-        let direct = Self.section(of: inbox, from: "    private func directRows(_ conversation: Conversation) -> [ChatRow] {", to: "    @ViewBuilder\n    private func bubbleContent(_ message: ChatMessage) -> some View {")
-        #expect(direct.contains("stripText(run).multilineTextAlignment(.leading)") && direct.contains("                        .chatUpdateStripLook()\n                        .contentShape(Rectangle())"))
+        #expect(inbox.components(separatedBy: "ChatRowWidth(kind: .strip) {").count - 1 == 0 && inbox.components(separatedBy: "ChatRowWidth(kind: .message(mine: message.mine)) {").count - 1 == 2)
+        let direct = Self.section(of: inbox, from: "    private func directRows(_ conversation: Conversation) -> [ChatRow] {", to: "    private func moveBubble(_ message: ChatMessage, threadKind: String) -> some View {")
+        #expect(direct.contains("UpdateRuns.label(count: run.messages.count) + \" ›\"") && direct.contains(".accessibilityLabel(\"Needs your answer\")"))
+        #expect(UpdateRuns.label(count: 3) == "3 updates")
         #expect(!direct.contains("ChatRowSpec.stripPadding"), "the new strip metrics live only in the light branch of the modifier")
         #expect(direct.contains(".accessibilityValue(open ? \"Expanded\" : \"Collapsed\")") && direct.contains(".accessibilityIdentifier(\"conversation.updates\")") && direct.contains("if open { ForEach(run.messages) { directSystemLine($0) } }"))
         let look = Self.source("ChatLook.swift")
@@ -87,13 +88,13 @@ struct ChatRowSpecTests {
         #expect(strip.contains("@Environment(\\.colorScheme) private var scheme") && strip.contains("@Environment(\\.epActive) private var ep"), "the treatment reads the environment inside the sheet, not ConversationScreen's outer scheme")
         #expect(strip.contains("if scheme == .light {") && strip.contains("return (Text(when).fontWeight(.semibold) + Text(titles)).font(.footnote)"), "the dark branch is the original value")
         #expect(strip.contains("count.foregroundColor = ep ? EP.ink : Color(hex: ChatRowSpec.stripStrong)") && strip.contains("summary.foregroundColor = ep ? EP.readable : Color(hex: ChatRowSpec.stripInk)") && strip.contains("count.font = .footnote.weight(.semibold)"))
-        #expect(direct.contains("ChatUpdateStripText(\n            when: UpdateRuns.label(count: run.messages.count, day: run.day, now: Date(), calendar: ChatMessageTime.calendar()),\n            titles: \" · \" + UpdateRuns.summary(run.messages.compactMap(\\.updateTitle))\n        )") && !direct.contains("guard scheme == .light else"))
+        #expect(direct.contains("Text(open ? \"Hide \\(run.messages.count) updates ⌃\" : UpdateRuns.label(count: run.messages.count) + \" ›\")") && !direct.contains("guard scheme == .light else"))
         #expect(direct.contains("if let author = ChatRowCopy.author(message) { Text(author).chatAuthorLook(mine: message.mine) }") && !direct.contains(".caption.weight(.semibold)"))
         #expect(!direct.contains("session.api") && !direct.contains("Task {") && !direct.contains("navigator.open(.") )
         let group = Self.section(of: inbox, from: "    private func bubble(_ message: ChatMessage, threadKind: String) -> some View {", to: "    private func directRows(_ conversation: Conversation) -> [ChatRow] {")
-        #expect(!group.contains("ChatRowWidth") && !group.contains("chatAuthorLook") && group.contains("if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(EP.ink) }"))
-        #expect(inbox.components(separatedBy: "GroupContext.live(").count - 1 == 6)
-        #expect(inbox.contains("struct ConversationScreen: View {\n    let threadId: String\n    @Environment(SessionStore.self) private var session\n    @Environment(Toasts.self) private var toasts\n    @Environment(Navigator.self) private var navigator\n    @Environment(\\.colorScheme) private var scheme"))
+        #expect(!group.contains("ChatRowWidth") && !group.contains("chatAuthorLook") && group.contains("if !message.mine { Text(ClassChats.authorWithParents(name: message.senderName, parents: message.parentOf)).font(.caption).foregroundStyle(EP.ink) }"))
+        #expect(inbox.components(separatedBy: "GroupContext.live(").count - 1 == 2)
+        #expect(inbox.contains("struct ConversationScreen: View {\n    let threadId: String\n    var anchorMessageId: String? = nil\n    @Environment(CapabilitiesStore.self) private var capabilities\n    @Environment(SessionStore.self) private var session\n    @Environment(Toasts.self) private var toasts\n    @Environment(Navigator.self) private var navigator\n    @Environment(\\.colorScheme) private var scheme"))
     }
 
     @Test(.enabled(if: !ChatRowSpecTests.source("InboxScreens.swift").isEmpty)) func anExpiredInviteReadsExpiredNeverCancelledWithNoButtonsAndADimmedBlock() {
@@ -117,6 +118,11 @@ struct ChatRowSpecTests {
             let head = text.range(of: needle).map { String(text[..<$0.lowerBound].suffix(1200)) } ?? ""
             #expect(head.contains(".contentShape(Rectangle())"), "\(name) \(needle)")
         }
+        func boxFrame(_ name: String, _ needle: String, _ frame: String) {
+            let text = Self.source(name)
+            let head = text.range(of: needle).map { String(text[..<$0.lowerBound].suffix(1200)) } ?? ""
+            #expect(head.contains(frame), "\(name) \(needle)")
+        }
         box("ConnectorScreens.swift", "\"connect.disconnect\"")
         box("EventPlayerMenuSheet.swift", "\"event.menu.remove\"")
         box("InboxScreens.swift", "\"direct.reportV3.send\"")
@@ -124,6 +130,6 @@ struct ChatRowSpecTests {
         box("CoachingSettings.swift", "\"coaching.courts.rename.cancel\"")
         box("EmeraldPearl.swift", "\"epSheetClose\"")
         box("MeScreen.swift", "\"photo.source.takePhoto\"")
-        box("ProviderScreen.swift", "\"provider.photo.cancel\"")
+        boxFrame("ProviderScreen.swift", "\"provider.photo.close\"", ".frame(maxWidth: .infinity, minHeight: 48)")
     }
 }

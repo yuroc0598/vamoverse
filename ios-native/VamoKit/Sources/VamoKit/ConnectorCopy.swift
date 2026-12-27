@@ -78,6 +78,10 @@ public enum ConnectorAccess: String, Sendable {
     public static func of(scopes: [String]) -> ConnectorAccess {
         scopes.contains("write") ? .readWrite : .readOnly
     }
+
+    public var scopes: [String] {
+        self == .readWrite ? ["read", "write"] : ["read"]
+    }
 }
 
 public enum ConnectorRole: Sendable {
@@ -126,10 +130,9 @@ public enum ConnectorCopy {
     public static let intro = "Let your own AI assistant see and manage your Vamoverse account. You choose what it can do, and you can disconnect it anytime."
     public static let connectedSection = "Connected"
     public static let addSection = "Add an agent"
-    public static let emptyConnected = "No assistants connected yet."
     public static let allConnected = "All your agents are connected."
     public static let addressCopied = "Address copied"
-    public static let nextAllow = "Next: choose permissions"
+    public static let nextAllow = "Next: sign in and allow"
     public static let allow = "Allow"
     public static let cancel = "Cancel"
     public static let couldntStart = "Couldn't start. Try again."

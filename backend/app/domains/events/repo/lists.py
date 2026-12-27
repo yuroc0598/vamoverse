@@ -23,8 +23,10 @@ def hosting_rows_sql(*, scope: str, with_at: bool) -> str:
 
 
 HOSTING_INVITES_SQL = (
-    "SELECT e.id FROM events e JOIN event_hosts h ON h.event_id = e.id AND h.user_id = $1 AND h.status IN ('invited','pending_host_approval') "
-    "WHERE e.status IN ('draft','published') AND ($2::text IS NULL OR e.kind = $2) ORDER BY h.invited_at DESC, e.id DESC"
+    'SELECT e.id, h.invited_at AS "invitedAt", u.display_name AS "invitedBy" FROM events e'
+    " JOIN event_hosts h ON h.event_id = e.id AND h.user_id = $1 AND h.status IN ('invited','pending_host_approval')"
+    " LEFT JOIN users u ON u.id = h.invited_by_user_id"
+    " WHERE e.status IN ('draft','published') AND ($2::text IS NULL OR e.kind = $2) ORDER BY h.invited_at DESC, e.id DESC"
 )
 
 
@@ -34,8 +36,8 @@ EVENT_SCHEDULE_SQL = (
     "CASE WHEN h.role IS NOT NULL THEN "
     "(SELECT count(*) FROM event_registrations r2 JOIN event_options o2 ON o2.id = r2.option_id "
     f"WHERE o2.event_id = e.id AND d.id = ANY({coverage_repo.reg_days_sql('r2', 'o2')}) AND r2.status IN ('held','confirmed','offered','invited'))::int END AS \"seatsTaken\", "
-    'COALESCE(c.name, e.location_name) AS "locationName", d.plan, d.plan_skills AS "planSkills", d.plan_note AS "planNote" '
-    "FROM event_days d JOIN events e ON e.id = d.event_id LEFT JOIN courts c ON c.id = e.court_id "
+    'COALESCE(dc.name, d.location_name, c.name, e.location_name) AS "locationName", d.plan, d.plan_skills AS "planSkills", d.plan_note AS "planNote" '
+    "FROM event_days d JOIN events e ON e.id = d.event_id LEFT JOIN courts c ON c.id = e.court_id LEFT JOIN courts dc ON dc.id = d.court_id "
     "LEFT JOIN event_hosts h ON h.event_id = e.id AND h.user_id = $1 AND h.status = 'accepted' "
     "WHERE d.starts_at >= $2 AND d.starts_at < $3 AND e.status IN ('draft','published','completed','cancelled') "
     "AND (h.id IS NOT NULL OR EXISTS ( "
@@ -50,7 +52,7 @@ EVENT_SCHEDULE_SQL = (
 MY_EVENT_REGS_SQL = (
     "SELECT r.event_id AS \"eventId\", bool_or(r.status IN ('held','confirmed')) AS \"signedUp\" FROM event_registrations r "
     "LEFT JOIN players p ON p.id = r.player_id "
-    "WHERE r.event_id = ANY($1::text[]) AND r.status IN ('held','confirmed','waitlisted','offered') "
+    f"WHERE r.event_id = ANY($1::text[]) AND (r.status IN ('held','confirmed','waitlisted','offered') OR {coverage_repo.opened_spot_sql()}) "
     "AND (r.booked_by_user_id = $2 OR p.user_id = $2 OR p.guardian_user_id = $2) GROUP BY r.event_id"
 )
 

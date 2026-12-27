@@ -27,16 +27,19 @@ const compile = async (classes: string) => (await postcss([tailwindcss({ ...conf
 const rules = (css: string) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ selector: m[1].trim(), body: m[2].replace(/\s+/g, ' ').trim() }))
 
 describe('shared Web success toast', () => {
-  it('keeps the Toaster configuration and styles only the success and error variables', () => {
+  it('centers one notice above the tab bar and styles the success and error variables', () => {
     const { props } = element()
-    expect(Object.keys(props).sort()).toEqual(['mobileOffset', 'offset', 'position', 'richColors', 'style', 'toastOptions'])
+    expect(Object.keys(props).sort()).toEqual(['className', 'mobileOffset', 'offset', 'position', 'richColors', 'style', 'toastOptions', 'visibleToasts'])
     expect(props.richColors).toBe(true)
-    expect(props.position).toBe('bottom-right')
-    expect(props.offset).toEqual({ bottom: 24, right: 24 })
-    expect(props.mobileOffset).toEqual({ bottom: 'calc(8rem + env(safe-area-inset-bottom))', left: 16, right: 16 })
-    expect(props.style).toEqual({ '--success-bg': 'rgb(var(--ep-deep))', '--success-border': 'rgb(var(--ep-deep))', '--success-text': 'rgb(var(--ep-white))', '--error-text': 'rgb(var(--ep-red))' })
+    expect(props.position).toBe('bottom-center')
+    expect(props.visibleToasts).toBe(1)
+    expect(props.offset).toEqual({ bottom: 24 })
+    expect(props.mobileOffset).toEqual({ bottom: 'calc(8rem + env(safe-area-inset-bottom))' })
+    expect(props.style).toEqual({ '--success-bg': 'rgb(var(--ep-green))', '--success-border': 'rgb(var(--ep-green))', '--success-text': 'rgb(var(--ep-white))', '--error-bg': 'rgb(var(--ep-white))', '--error-border': 'rgb(var(--ep-line))', '--error-text': 'rgb(var(--ep-red))' })
     expect(Object.keys(props.toastOptions)).toEqual(['classNames'])
-    expect(Object.keys(props.toastOptions.classNames)).toEqual(['toast', 'success'])
+    expect(Object.keys(props.toastOptions.classNames)).toEqual(['toast'])
+    const toast = props.toastOptions.classNames.toast
+    for (const cls of ['!block', '!w-fit', '!max-w-[330px]', '!mx-auto', '!relative', 'md:!left-[83px]', '!rounded-[14px]', '!px-4', '!py-2.5', '!text-sm', '!font-semibold', '[&_[data-icon]]:!hidden']) expect(toast).toContain(cls)
   })
 
   it('is solid Deep Emerald with opaque white from the palette tokens, with AA text and non-text contrast', () => {
@@ -60,11 +63,10 @@ describe('shared Web success toast', () => {
     expect(sonnerCss).toContain(':where([data-sonner-toast]:focus-visible) { box-shadow: 0px 4px 12px rgba(0, 0, 0, 0.1), 0 0 0 2px rgba(0, 0, 0, 0.2); }')
   })
 
-  it('scopes the action-button treatment to the success toast through descendant rules that outrank Sonner', async () => {
-    const classes = element().props.toastOptions.classNames.success
-    expect(classes.split(' ').length).toBe(6)
-    expect(classes.split(' ').every((cls) => cls.startsWith('[&_[data-button]'))).toBe(true)
-    const css = await compile(classes)
+  it('scopes the action-button treatment to descendant rules that outrank Sonner', async () => {
+    const classes = element().props.toastOptions.classNames.toast.split(' ').filter((cls) => cls.startsWith('[&_[data-button]'))
+    expect(classes.length).toBe(6)
+    const css = await compile(classes.join(' '))
     const list = rules(css)
     expect(list.length).toBe(6)
     for (const rule of list) {
@@ -74,49 +76,50 @@ describe('shared Web success toast', () => {
     expect(css).not.toContain('[data-sonner-toast]')
   })
 
-  it('makes the success action button emerald with a white label, white outline and a white focus ring', async () => {
-    const css = await compile(element().props.toastOptions.classNames.success)
+  it('makes the action button transparent with a white label, white outline and a white focus ring', async () => {
+    const toast = element().props.toastOptions.classNames.toast
+    const css = await compile(toast.split(' ').filter((cls) => cls.startsWith('[&_[data-button]')).join(' '))
     const body = (needle: string) => rules(css).filter((rule) => rule.selector.endsWith(needle)).map((rule) => rule.body).join(' ')
     const normal = body(' [data-button]')
     const focus = body(' [data-button]:focus-visible')
     expect(normal).toContain('border-width: 1px !important')
     expect(normal).toContain('border-style: solid !important')
     expect(normal).toContain('border-color: rgb(var(--ep-white)) !important')
-    expect(normal).toContain('background-color: rgb(var(--ep-deep)) !important')
+    expect(normal).toContain('background-color: transparent !important')
     expect(normal).toContain('color: rgb(var(--ep-white)) !important')
     expect(focus).toContain('--tw-shadow: 0 0 0 2px rgb(var(--ep-white)) !important')
     expect(focus).toContain('box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow) !important')
-    expect(contrast(token('ep-white'), token('ep-deep')), 'label, outline and ring against the button fill').toBeGreaterThan(4.5)
+    expect(contrast(token('ep-white'), token('ep-green')), 'label, outline and ring against the green notice').toBeGreaterThan(4.5)
   })
 
-  it('rings the toast element itself on keyboard focus with white, Deep Emerald and white layers over the existing drop shadow', async () => {
+  it('rings the toast element itself on keyboard focus with white, ink and white layers over the existing drop shadow', async () => {
     const { props } = element()
-    const cls = props.toastOptions.classNames.toast
-    expect(cls.split(' ').length).toBe(1)
-    const css = await compile(cls)
+    const ring = props.toastOptions.classNames.toast.split(' ').filter((cls) => cls.startsWith('focus-visible:[box-shadow'))
+    expect(ring).toHaveLength(1)
+    const css = await compile(ring[0])
     const list = rules(css)
     expect(list.length).toBe(1)
     expect(list[0].selector.replace(/\\2c /g, ',')).toMatch(/^\.focus-visible\\:\\\[box-shadow\\:[^ ]+:focus-visible$/)
     expect(list[0].selector).not.toContain('focus-within')
-    expect(list[0].body).toBe('box-shadow: 0 0 0 2px rgb(var(--ep-white)),0 0 0 5px rgb(var(--ep-deep)),0 0 0 7px rgb(var(--ep-white)),0 4px 12px rgba(0,0,0,0.1)')
+    expect(list[0].body).toBe('box-shadow: 0 0 0 2px rgb(var(--ep-white)),0 0 0 5px rgb(var(--ep-ink)),0 0 0 7px rgb(var(--ep-white)),0 4px 12px rgba(0,0,0,0.1)')
     const widths = [...list[0].body.matchAll(/0 0 0 (\d+)px/g)].map((m) => Number(m[1]))
     expect(widths).toEqual([2, 5, 7])
-    const mobile = props.mobileOffset as unknown as { left: number; right: number }
-    const desktop = props.offset as unknown as { right: number; bottom: number }
-    expect(Math.min(mobile.left, mobile.right, desktop.right, desktop.bottom), 'the 7px ring fits inside every viewport inset').toBeGreaterThan(7)
-    expect(contrast(token('ep-deep'), token('ep-white')), 'the emerald ring is flanked by white on both sides').toBeGreaterThanOrEqual(3)
+    expect(props.offset).toEqual({ bottom: 24 })
+    expect(props.mobileOffset).toEqual({ bottom: 'calc(8rem + env(safe-area-inset-bottom))' })
+    expect(contrast(token('ep-ink'), token('ep-white')), 'the ink ring is flanked by white on both sides').toBeGreaterThanOrEqual(3)
   })
 
-  it('emits the ring and the success action rules when the real toaster.tsx file is scanned, as the build does', async () => {
+  it('emits the ring and the action rules when the real toaster.tsx file is scanned, as the build does', async () => {
     const css = (await postcss([tailwindcss({ ...config, content: ['src/components/ui/toaster.tsx'] })]).process('@tailwind utilities;', { from: undefined })).css
     const list = rules(css)
     const ring = list.filter((rule) => rule.selector.endsWith(':focus-visible') && !rule.selector.includes('[data-button]'))
     expect(ring.length).toBe(1)
-    expect(ring[0].body).toBe('box-shadow: 0 0 0 2px rgb(var(--ep-white)),0 0 0 5px rgb(var(--ep-deep)),0 0 0 7px rgb(var(--ep-white)),0 4px 12px rgba(0,0,0,0.1)')
+    expect(ring[0].body).toBe('box-shadow: 0 0 0 2px rgb(var(--ep-white)),0 0 0 5px rgb(var(--ep-ink)),0 0 0 7px rgb(var(--ep-white)),0 4px 12px rgba(0,0,0,0.1)')
     const action = list.filter((rule) => rule.selector.includes('[data-button]'))
     expect(action.length).toBe(6)
     expect(action.every((rule) => /\[data-button\](:focus-visible)?$/.test(rule.selector) && rule.body.includes('!important'))).toBe(true)
-    expect(list.length).toBe(7)
+    const icon = list.filter((rule) => rule.selector.includes('[data-icon]'))
+    expect(icon.length).toBe(1)
   })
 
   it('leaves the Money Mark paid Undo producer unchanged', () => {

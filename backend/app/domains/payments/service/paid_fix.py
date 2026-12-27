@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
-from typing import TYPE_CHECKING
+from collections.abc import Mapping, Sequence
+from typing import TYPE_CHECKING, Any
 
 from app.core import clock
 from app.core.db import Db
@@ -23,13 +23,17 @@ def outside_methods(methods: Sequence[str]) -> list[OutsideMethod]:
     return [m for m in PAY_METHODS if m != "card" and m in ("venmo", "zelle", "cash") and m in methods]
 
 
-def mark_paid_ways_for(methods: Sequence[str], card_trouble: bool) -> list[OutsideMethod]:
-    ways = outside_methods(methods)
+def reported_way(row: Mapping[str, Any]) -> str | None:
+    return row["sentMethod"] if row["sentAt"] else None
+
+
+def mark_paid_ways_for(methods: Sequence[str], card_trouble: bool, reported: str | None = None) -> list[OutsideMethod]:
+    ways = outside_methods([*methods, reported] if reported else methods)
     return ways if ways or not card_trouble else outside_methods(["venmo", "zelle", "cash"])
 
 
-def check_outside_method(methods: Sequence[str], method: str | None, card_trouble: bool = False) -> None:
-    allowed = mark_paid_ways_for(methods, card_trouble)
+def check_outside_method(methods: Sequence[str], method: str | None, card_trouble: bool = False, reported: str | None = None) -> None:
+    allowed = mark_paid_ways_for(methods, card_trouble, reported)
     if not allowed:
         raise fail.bad_request("This only takes card payments, so it can’t be marked paid another way.", {"reason": "card_only"})
     if method and method not in allowed:
@@ -74,6 +78,6 @@ async def mark_paid_ways(db: Db, ids: MarkPaidWaysIds) -> dict[str, MarkPaidWays
     )
     out: dict[str, MarkPaidWays] = {}
     for r in rows:
-        ways = mark_paid_ways_for(r["methods"], r["trouble"])
+        ways = mark_paid_ways_for(r["methods"], r["trouble"], r["reported"])
         out[r["key"]] = {"markPaidMethods": ways, "markPaidMethod": next((m for m in ways if m == r["method"]), None)}
     return out

@@ -41,6 +41,10 @@ struct EventAnnounceSheet: View {
                 Section {
                     TextField("Announce something", text: $draft, axis: .vertical)
                         .accessibilityIdentifier("eventDetails.announceField")
+                } header: {
+                    SageHeader(GroupDetailsCopy.messageLabel)
+                } footer: {
+                    Text(GroupAnnounceCopy.scope).foregroundStyle(SagePaint.secondaryText)
                 }
                 Section {
                     Button("Announce") { Task { await send() } }
@@ -54,6 +58,7 @@ struct EventAnnounceSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
         }
+        .toastLayer(toasts)
     }
 
     private func send() async {

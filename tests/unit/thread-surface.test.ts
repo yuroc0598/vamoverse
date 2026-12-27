@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { BackLink } from '@/components/back-to-me'
 import { SurfaceView } from '@/components/chat/thread-surface'
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }) }))
 
 const h = React.createElement
 const header = h('div', null, h('h1', null, 'Doubles Clinic with Alex'), h('p', null, 'Fri 6:30 PM · 2 players'), h('a', { href: '/messages/cnv_old/info' }, 'More'), h('button', null, 'Invite to'), h('a', { href: '/messages/cnv_old/info' }, 'Settings'))

@@ -26,9 +26,19 @@ export class ApiError extends Error {
   }
 }
 
+export function problemDetails(answer: unknown): Record<string, unknown> {
+  const problem = (answer as Partial<ErrorAnswer> | null)?.error
+  const raw = problem as unknown as Record<string, unknown> | null | undefined
+  return {
+    ...(typeof raw?.reason === 'string' ? { reason: raw.reason } : {}),
+    ...(raw?.card !== undefined ? { card: raw.card } : {}),
+    ...(problem?.details ?? {}),
+  }
+}
+
 function toApiError(answer: unknown, response?: Response): ApiError {
   const error = (answer as Partial<ErrorAnswer> | null)?.error
-  return new ApiError(error?.message ?? TROUBLE, response?.status ?? 0, error?.code ?? 'unavailable', error?.details ?? undefined)
+  return new ApiError(error?.message ?? TROUBLE, response?.status ?? 0, error?.code ?? 'unavailable', problemDetails(answer))
 }
 
 export function connect(baseUrl: string): Client {

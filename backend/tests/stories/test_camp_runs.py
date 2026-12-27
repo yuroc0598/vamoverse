@@ -16,6 +16,7 @@ async def test_a_camp_fills_waitlists_cancels_a_day_and_settles_money(api: httpx
         headers=keyed(coach_headers),
         json={
             "kind": "camp",
+            "locationName": "Central Park Courts",
             "title": "Summer Doubles Camp",
             "capacity": 1,
             "schedule": {"startDate": start, "endDate": end, "startTime": "09:00", "endTime": "12:00"},
@@ -86,6 +87,7 @@ async def test_a_juniors_camp_needs_a_reviewed_safety_check(api: httpx.AsyncClie
     end = (date.today() + timedelta(days=4)).isoformat()
     body = {
         "kind": "camp",
+        "locationName": "Central Park Courts",
         "title": "Junior Camp",
         "capacity": 8,
         "audience": "juniors",

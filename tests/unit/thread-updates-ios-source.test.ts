@@ -52,8 +52,7 @@ describe('thread update strip + recap actions (build #9)', () => {
     expect(screen).toContain('if canAct, showsAccept, let bookingId {')
     expect(screen).toContain('if canAct { slot(second, second: true, id: secondId) }')
     expect(screen).toContain('canAct: !message.mine')
-    expect(screen).toContain('let link = !message.mine && !stale ? ChatRowCopy.actionLink(message, coachSide: coachSide) : nil')
-    expect(screen).toContain('ChatRowCopy.hidesStaleAction(kind: message.updateKind)')
+    expect(screen).toContain('let link = !message.mine ? ChatRowCopy.actionLink(message, coachSide: coachSide) : nil')
   })
 
   it('renders the v6 system line: centered footnote grey, 56pt margins, whole-row 44pt tap', () => {
@@ -83,7 +82,7 @@ describe('thread update strip + recap actions (build #9)', () => {
   })
 
   it('anchors 1:1 rows with stable ids and settles without animation', () => {
-    expect(screen).toContain('ForEach(rows) { row in directRow(row, threadKind: threadKind, firstOfDay: firsts).id(row.id) }')
+    expect(screen).toContain('ForEach(rows) { row in directRow(row, threadKind: threadKind, firstOfDay: firsts, firstInvites: firstInvites, firstMoves: firstMoves).id(row.id) }')
     expect(screen).toContain('let rows = DirectChat.isOneToOne(conversation.thread) ? directRows(conversation) : groupRows(conversation)')
     expect(screen).toContain('proxy.scrollTo(last.id, anchor: .bottom)')
     expect(screen).not.toContain('withAnimation { proxy.scrollTo("bottom") }')

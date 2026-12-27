@@ -5,7 +5,9 @@ import { signup } from './signup'
 
 async function clickTextNative(page: import('playwright-core').Page, text: string): Promise<void> {
   await page.evaluate((text) => {
-    const btn = [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === text) as HTMLElement | null
+    const buttons = [...document.querySelectorAll('button')]
+    const btn = (buttons.find((b) => b.textContent?.trim() === text)
+      ?? buttons.find((b) => b.textContent?.trim().startsWith(text + ' '))) as HTMLElement | null
     if (!btn) throw new Error(`no button ${text}`)
     btn.scrollIntoView({ block: 'center' })
     btn.click()
@@ -15,7 +17,9 @@ async function clickTextNative(page: import('playwright-core').Page, text: strin
 async function saveAndWaitSaved(page: import('playwright-core').Page, driver: Driver): Promise<void> {
   await page.evaluate(async () => {
     for (let i = 0; i < 20; i++) {
-      const btn = [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Save') as HTMLButtonElement | null
+      const buttons = [...document.querySelectorAll('button')]
+      const btn = (buttons.find((b) => b.textContent?.trim() === 'Save')
+        ?? buttons.find((b) => b.textContent?.trim().startsWith('Save '))) as HTMLButtonElement | null
       if (btn && !btn.disabled) return
       await new Promise((r) => setTimeout(r, 500))
     }
@@ -54,6 +58,10 @@ export const gridJourney: Journey = {
     await driver.page.getByRole('link', { name: 'Day' }).first().click()
     const later = new Date(Date.now() + 24 * 3600_000)
     const tomorrow = `${later.getFullYear()}-${String(later.getMonth() + 1).padStart(2, '0')}-${String(later.getDate()).padStart(2, '0')}`
+    if (await driver.page.locator(`a[data-date="${tomorrow}"]`).count() === 0) {
+      await driver.page.getByRole('link', { name: 'Later' }).first().click()
+      await driver.page.waitForFunction((date) => document.querySelector(`a[data-date="${date}"]`), tomorrow, { timeout: 30_000 })
+    }
     await driver.page.locator(`a[data-date="${tomorrow}"]`).first().click()
     await driver.page.waitForFunction((date) => location.search.includes(date), tomorrow, { timeout: 30_000 })
     const day = driver.page.getByRole('group', { name: /calendar for/i }).first()

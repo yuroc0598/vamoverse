@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
+import { daysFromToday } from '@/lib/time'
 import { resetDb } from '../helpers/db'
 import { inviteCode, makeProvider, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
@@ -17,7 +18,7 @@ async function camp() {
   await verifySafety(coach)
   const detail = await as(coach)('events.create', {
     title: 'Camp', audience: 'all', methods: [], capacity: 10,
-    schedule: { startDate: '2026-12-21', endDate: '2026-12-23', startTime: '09:00', endTime: '12:00' },
+    schedule: { startDate: daysFromToday(21), endDate: daysFromToday(23), startTime: '09:00', endTime: '12:00' },
     refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 },
     options: [{ label: 'All days', priceCents: 0 }],
     waiverBody: null,

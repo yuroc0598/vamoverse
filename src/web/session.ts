@@ -64,7 +64,7 @@ export interface SimulationPayment { id: string; purpose: string; amountCents: n
 
 export interface SimulationGroup { amount: number; fee: number; names: string[] }
 
-export interface SimulationResult { payment: SimulationPayment | null; group: SimulationGroup | null; setupText: string | null }
+export interface SimulationResult { payment: SimulationPayment | null; group: SimulationGroup | null; setupText: string | null; cancelUrl: string | null }
 
 export function simulation(id: string): Promise<SimulationResult | null> {
   return internal<SimulationResult>(`/api/internal/dev/payment/${encodeURIComponent(id)}`, { method: 'GET' })

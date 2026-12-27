@@ -113,7 +113,7 @@ export const packageCommands = {
         } else {
           purchaseId = await createPurchase(t, pkg, actor.userId)
         }
-        await t.query(`UPDATE package_purchases SET pay_method = $2 WHERE id = $1`, [purchaseId!, payMethod])
+        if (!duplicate) await t.query(`UPDATE package_purchases SET pay_method = $2 WHERE id = $1`, [purchaseId!, payMethod])
         if (payMethod !== 'card') {
           if (!duplicate) {
             const coachUserId = await providerUserId(t, pkg.providerId)
@@ -126,6 +126,7 @@ export const packageCommands = {
           return { pkg, paymentId: null as string | null, purchaseId: purchaseId!, duplicate }
         }
         const [pay] = await t.query<{ id: string }>(`SELECT id FROM payments WHERE package_purchase_id = $1 AND status = 'pending' AND mode = 'checkout'`, [purchaseId!])
+        if (duplicate && !pay) throw fail.conflict('This can no longer be paid.', { reason: 'nothing_payable' })
         const paymentId = pay?.id ?? await createCheckoutPayment(t, { providerId: pkg.providerId, payerUserId: actor.userId, purpose: 'package', amountCents: pkg.priceCents, packagePurchaseId: purchaseId! })
         return { pkg, paymentId, purchaseId: purchaseId!, duplicate }
       })

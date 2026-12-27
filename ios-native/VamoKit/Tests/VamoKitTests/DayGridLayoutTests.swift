@@ -261,11 +261,34 @@ struct DayGridLayoutTests {
         #expect(ambiguous.first { $0.kind == .occupied }?.sourceId == "")
     }
 
+    @Test func aWaitingMoveEmitsAProposalEntryAndSkipsCoverage() throws {
+        let f = P.frame(normal)
+        let read = try P.decode(P.read(days: [P.day(normal, occurrences: [], occupied: [P.occupied(D.at(normal, 11), D.at(normal, 12, 30), day: f)])]))
+        guard case .known(let day)? = read.state(for: normal) else { Issue.record("expected known"); return }
+        var old = try D.item("ses_sat", D.at(normal, 11), D.at(normal, 12, 30), title: "Saturday Match Play")
+        var current = CalendarPendingMove()
+        current.which = "current"
+        current.changes = ["time"]
+        old.pendingMove = current
+        var twin = try D.item("ses_sat#new", D.at(normal, 15), D.at(normal, 16, 30), title: "Saturday Match Play")
+        var proposed = CalendarPendingMove()
+        proposed.which = "new"
+        proposed.changes = ["time"]
+        twin.pendingMove = proposed
+        let sources = CalendarModel.sources(day: day, items: [old, twin])
+        let occupied = try #require(sources.first { $0.kind == .occupied && $0.sourceId == "ses_sat" })
+        #expect(occupied.pendingMove?.hasTimeChange == true)
+        let proposal = try #require(sources.first { $0.id == "proposal:ses_sat#new" })
+        #expect(proposal.kind == .occupied && proposal.sourceId == "ses_sat#new" && proposal.pendingMove?.isNewTime == true)
+        #expect(CalendarModel.uncoveredItems([old, twin], occupied: day.occupied, frame: f) == 0)
+    }
+
     @Test func pastAvailableOccurrencesAreNotLiveButEverythingElseDraws() {
         let zone = D.zoneId
         let now = D.at("2026-12-07", 12)
         #expect(!GridLiveness.isLive(kind: .available, start: D.at("2026-12-06", 10), end: D.at("2026-12-06", 11), timeZoneId: zone, now: now))
-        #expect(!GridLiveness.isLive(kind: .available, start: D.at("2026-12-07", 10), end: D.at("2026-12-07", 11), timeZoneId: zone, now: now), "10 AM is before the 12:30 cutoff")
+        #expect(!GridLiveness.isLive(kind: .available, start: D.at("2026-12-07", 10), end: D.at("2026-12-07", 11), timeZoneId: zone, now: now), "10 AM already ended")
+        #expect(GridLiveness.isLive(kind: .available, start: D.at("2026-12-07", 11), end: D.at("2026-12-07", 13), timeZoneId: zone, now: now), "running free time still shows")
         #expect(GridLiveness.isLive(kind: .available, start: D.at("2026-12-07", 12, 30), end: D.at("2026-12-07", 13, 30), timeZoneId: zone, now: now), "12:30 sits on the rounded-up cutoff")
         #expect(GridLiveness.isLive(kind: .available, start: D.at("2026-12-07", 15), end: D.at("2026-12-07", 16), timeZoneId: zone, now: now))
         #expect(GridLiveness.isLive(kind: .available, start: D.at("2026-12-08", 10), end: D.at("2026-12-08", 11), timeZoneId: zone, now: now))

@@ -4,6 +4,8 @@ from typing import TYPE_CHECKING, Any, TypedDict
 
 from app.core.db import Db, maybe_one
 
+MIRROR_ABOUT_ME = "UPDATE users u SET about_me = $2 FROM providers p WHERE p.id = $1 AND p.user_id = u.id"
+
 if TYPE_CHECKING:
     from app.domains.coaches.types import ProviderSettings
 
@@ -11,6 +13,7 @@ if TYPE_CHECKING:
 class PublicProviderRow(TypedDict):
     id: str
     slug: str
+    ownerId: str
     displayName: str
     username: str
     avatarUrl: str | None
@@ -23,9 +26,12 @@ class PublicProviderRow(TypedDict):
     aboutMe: str | None
     timezone: str
     ratePrivateCents: int | None
+    rateJuniorPrivateCents: int | None
     rateSemiPrivateCents: int | None
     rateGroupCents: int | None
     rateHittingCents: int | None
+    privateMinutes: int | None
+    hittingMinutes: int | None
     cancelWindowHours: float
     lateCancelFeePct: int
     noShowFeePct: int
@@ -42,8 +48,8 @@ class PublicProviderRow(TypedDict):
 PROVIDER_COLUMNS = """pr.id, pr.user_id AS "userId", pr.slug, u.display_name AS "displayName",
   pr.offers_coaching AS "offersCoaching", pr.offers_hitting AS "offersHitting", pr.headline, pr.bio,
   pr.role_label AS "roleLabel",
-  pr.home_area AS "homeArea", pr.timezone, pr.rate_private_cents AS "ratePrivateCents",
-  pr.rate_semi_private_cents AS "rateSemiPrivateCents", pr.rate_group_cents AS "rateGroupCents",
+  pr.home_area AS "homeArea", pr.timezone, pr.rate_private_cents AS "ratePrivateCents", pr.rate_junior_private_cents AS "rateJuniorPrivateCents",
+  pr.rate_semi_private_cents AS "rateSemiPrivateCents", pr.rate_group_cents AS "rateGroupCents", pr.group_capacity AS "groupCapacity",
   pr.rate_hitting_cents AS "rateHittingCents", pr.private_minutes AS "privateMinutes", pr.hitting_minutes AS "hittingMinutes",
   pr.show_credentials AS "showCredentials", pr.show_upcoming AS "showUpcoming", pr.cancel_window_hours AS "cancelWindowHours",
   pr.late_cancel_fee_pct AS "lateCancelFeePct", pr.no_show_fee_pct AS "noShowFeePct", pr.listed,
@@ -90,12 +96,13 @@ async def coach_name(db: Db, provider_id: str) -> str | None:
 async def public_row(db: Db, slug: str) -> PublicProviderRow | None:
     return await maybe_one(
         db,
-        """SELECT pr.id, pr.slug, u.display_name AS "displayName", u.username AS "username", u.avatar_url AS "avatarUrl",
+        """SELECT pr.id, pr.slug, pr.user_id AS "ownerId", u.display_name AS "displayName", u.username AS "username", u.avatar_url AS "avatarUrl",
        pr.offers_coaching AS "offersCoaching", pr.offers_hitting AS "offersHitting", pr.headline, pr.bio,
        pr.role_label AS "roleLabel",
-       pr.home_area AS "homeArea", u.about_me AS "aboutMe", pr.timezone, pr.rate_private_cents AS "ratePrivateCents",
+       pr.home_area AS "homeArea", u.about_me AS "aboutMe", pr.timezone, pr.rate_private_cents AS "ratePrivateCents", pr.rate_junior_private_cents AS "rateJuniorPrivateCents",
        pr.rate_semi_private_cents AS "rateSemiPrivateCents", pr.rate_group_cents AS "rateGroupCents",
-       pr.rate_hitting_cents AS "rateHittingCents", pr.cancel_window_hours AS "cancelWindowHours",
+       pr.rate_hitting_cents AS "rateHittingCents", pr.private_minutes AS "privateMinutes", pr.hitting_minutes AS "hittingMinutes",
+       pr.cancel_window_hours AS "cancelWindowHours",
        pr.late_cancel_fee_pct AS "lateCancelFeePct", pr.no_show_fee_pct AS "noShowFeePct",
        pr.safety_status = 'verified' AS "safetyVerified", pr.charges_enabled AS "acceptsPayments",
        pl.utr_singles AS "utrSingles", pl.utr_doubles AS "utrDoubles", pl.ntrp, pl.wtn, pl.utr_profile_id AS "utrProfileId", pl.tier

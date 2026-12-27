@@ -2,7 +2,9 @@ import Foundation
 
 public struct SessionsOfferedInput: Encodable, Sendable {
     public let scope: String
-    public init(scope: String) { self.scope = scope }
+    public let from: String?
+    public let to: String?
+    public init(scope: String, from: String? = nil, to: String? = nil) { self.scope = scope; self.from = from; self.to = to }
 }
 
 public struct OfferedSession: Decodable, Sendable, Equatable, Identifiable {
@@ -16,6 +18,7 @@ public struct OfferedSession: Decodable, Sendable, Equatable, Identifiable {
     public let timezone: String
     public let status: String
     public let totalCents: Int
+    public let receivedCents: Int?
     public let counterpart: String?
     public let bookingAmountCents: Int?
     public let unsettled: Bool
@@ -26,7 +29,7 @@ public struct OfferedSession: Decodable, Sendable, Equatable, Identifiable {
 
 extension OfferedSession {
     private enum Keys: String, CodingKey {
-        case id, offeringId, eventId, title, kind, startsAt, endsAt, timezone, status, totalCents, counterpart, bookingAmountCents, unsettled
+        case id, offeringId, eventId, title, kind, startsAt, endsAt, timezone, status, totalCents, receivedCents, counterpart, bookingAmountCents, unsettled
     }
 
     public init(from decoder: Decoder) throws {
@@ -41,6 +44,7 @@ extension OfferedSession {
         timezone = try c.decode(String.self, forKey: .timezone)
         status = try c.decodeIfPresent(String.self, forKey: .status) ?? "scheduled"
         totalCents = try c.decode(Int.self, forKey: .totalCents)
+        receivedCents = try c.decodeIfPresent(Int.self, forKey: .receivedCents)
         counterpart = try c.decodeIfPresent(String.self, forKey: .counterpart)
         bookingAmountCents = try c.decodeIfPresent(Int.self, forKey: .bookingAmountCents)
         unsettled = try c.decodeIfPresent(Bool.self, forKey: .unsettled) ?? false
@@ -52,7 +56,7 @@ public enum SessionsRows {
         switch kind {
         case "hitting": return "Paid hitting"
         case "private": return "Private lesson"
-        case "semi_private": return "Semi-private lesson"
+        case "semi_private": return Labels.shared.offeringKind(kind)
         case "group": return "Group lesson"
         default: return "Session"
         }

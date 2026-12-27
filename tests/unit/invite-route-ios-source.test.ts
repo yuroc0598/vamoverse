@@ -16,9 +16,10 @@ describe('Camp-invite View invite routes a parent to the event page (257)', () =
   })
 
   it('carries the invited option through Navigator into the signup sheet default', () => {
-    expect(nav).toContain('case .event(let id, let option, let partner): EventScreen(eventId: id, optionId: option, partnerCode: partner)')
-    expect(screens).toContain('signingUp = SignUpRequest(page: page, optionId: optionId)')
+    expect(nav).toContain('case .event(let id, let option, let partner, _): EventScreen(eventId: id, optionId: option, partnerCode: partner)')
+    expect(screens).toContain('signingUp = SignUpRequest(page: page, playerIds: invitedIds(page), optionId: optionId)')
+    expect(screens).toContain('page.myRegistrations.filter { $0.status == "invited" }.compactMap(\\.playerId)')
     expect(screens).toContain('EventSignUpSheet(page: request.page, partnerCode: partnerCode, playerIds: request.playerIds, optionId: request.optionId)')
-    expect(signup).toContain('if let optionId, member.options.contains(where: { $0.optionId == optionId && ($0.eligible || $0.waitlist) }) {')
+    expect(signup).toContain('if let optionId, member.options.contains(where: { $0.optionId == optionId && ($0.eligible || $0.waitlist || $0.inviteOpen) }) {')
   })
 })

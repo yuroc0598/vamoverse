@@ -101,7 +101,7 @@ struct FindCorrectionsTests {
     }
 
     @Test func sessionRowsOpenOnlyASafeExplicitTargetAndFailClosedOtherwise() {
-        #expect(FindRoute.session(Self.card()) == .session(id: "ses_1"))
+        #expect(FindRoute.session(Self.card()) == .sessionFromFind(id: "ses_1"))
         #expect(FindRoute.session(Self.card(kind: "camp", target: #"{"kind":"event","id":"evt_9"}"#)) == .event(id: "evt_9"))
         for bad in [#"{"kind":"session","id":"a/b"}"#, #"{"kind":"session","id":""}"#, #"{"kind":"provider","id":"x"}"#, #"{"kind":"session","id":"a b"}"#] { #expect(FindRoute.session(Self.card(target: bad)) == nil, "\(bad)") }
     }
@@ -124,8 +124,9 @@ struct FindCorrectionsTests {
     @Test func aPlayersResultCarriesNoChildContactRelationshipOrIdentifierFieldsBeyondTheDisplayAndTarget() {
         let names = Set(Mirror(reflecting: Self.player(nil)).children.compactMap(\.label))
         #expect(names == Set(["userId", "playerId", "name", "username", "photoUrl", "role", "roleLabel", "city", "ratingText", "isStudent", "target", "area", "ntrp", "utr"]))
-        let profile = Self.parse(PlayerProfile.self, #"{"userId":"usr_2","playerId":"pl_2","name":"Maya","username":"maya","photoUrl":null,"role":"player","roleLabel":"Player","city":"Fremont","ratingText":"NTRP 3.5","connection":"connected","can":{"add":true,"message":true,"book":true},"kids":[{"name":"Kid"}],"target":{"kind":"adult","slug":null,"userId":"usr_2","href":"/players/usr_2"}}"#)
-        #expect(Set(Mirror(reflecting: profile).children.compactMap(\.label)) == ["userId", "name", "username", "photoUrl", "roleLabel", "city", "ratingText", "target", "aboutMe", "connection", "blocked"])
+        let profile = Self.parse(PlayerProfile.self, #"{"userId":"usr_2","playerId":"pl_2","name":"Maya","username":"maya","photoUrl":null,"role":"player","roleLabel":"Player","city":"Fremont","ratingText":"NTRP 3.5","connection":"connected","can":{"add":true,"message":true,"book":true},"kids":[{"name":"Kid"}],"children":[{"playerId":"pl_9","name":"Kid","photoUrl":null}],"target":{"kind":"adult","slug":null,"userId":"usr_2","href":"/players/usr_2"}}"#)
+        #expect(Set(Mirror(reflecting: profile).children.compactMap(\.label)) == ["userId", "name", "username", "photoUrl", "roleLabel", "city", "ratingText", "target", "aboutMe", "connection", "blocked", "follow", "followCounts", "invite", "children"])
+        #expect(profile.children?.map(\.playerId) == ["pl_9"])
     }
 
     @Test func theSubtitleIsRoleRatingCityAndHandleInThatOrderOmittingWhatIsMissing() {

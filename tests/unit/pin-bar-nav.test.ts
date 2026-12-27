@@ -12,7 +12,9 @@ const pin = (id: string, text: string): PinItem => ({
 })
 
 function render(items: PinItem[]) {
-  return renderToStaticMarkup(createElement(PinsProvider, { initial: { items, next: null }, canPin: false, children: createElement(PinBar, { timeZone: 'UTC' }) }))
+  const props = { initial: { items, next: null }, canPin: false } as Parameters<typeof PinsProvider>[0]
+  props.children = createElement(PinBar, { timeZone: 'UTC' })
+  return renderToStaticMarkup(createElement(PinsProvider, props))
 }
 
 describe('Pin bar prev/next (build 83 F)', () => {

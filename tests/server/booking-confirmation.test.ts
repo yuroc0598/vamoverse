@@ -31,6 +31,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('next/server', async (load) => ({ ...(await load<typeof import('next/server')>()), after: () => undefined }))
 
 const { default: BookingPage } = await import('@/app/(public)/b/[id]/page')
+const { BookingDetails } = await import('@/app/(public)/b/[id]/booking-details')
 const commandRoute = await import('@/app/api/commands/[name]/route')
 
 beforeEach(resetDb)
@@ -78,6 +79,34 @@ function find(node: unknown, tag: string, out: Node[] = []): Node[] {
     find(el.props?.children, tag, out)
   }
   return out
+}
+
+function findDetails(node: unknown): Node | null {
+  if (Array.isArray(node)) {
+    for (const n of node) {
+      const found = findDetails(n)
+      if (found) return found
+    }
+    return null
+  }
+  if (node && typeof node === 'object' && 'props' in (node as object)) {
+    const el = node as Node
+    if (el.type === BookingDetails) return el
+    return findDetails(el.props?.children)
+  }
+  return null
+}
+
+async function detailsFor(actor: Person | Coach, bookingId: string) {
+  const details = findDetails(await pageFor(actor, bookingId))
+  if (!details) throw new Error('expected the booking page to render its details')
+  return BookingDetails(details.props as never)
+}
+
+function titleLine(tree: unknown): Node {
+  const line = find(tree, 'p').find((p) => renderToStaticMarkup(p).includes('is booked with'))
+  if (!line) throw new Error('expected the page to show the confirmation line')
+  return line
 }
 
 describe('confirmationTitle: the verified guardian of the booked child, and nobody else', () => {
@@ -301,33 +330,26 @@ describe('confirmationTitle: session-local time, the repeated hour and a stated 
     const id = await bookKid(dave, kid.id, sessionIds[0])
     const d = await detail(dave, id)
     expect(d.confirmationTitle).toMatch(/^<b>Noah<\/b> is booked with /)
-    const page = await pageFor(dave, id)
-    const html = renderToStaticMarkup(find(page, 'h1')[0])
+    const html = renderToStaticMarkup(titleLine(await detailsFor(dave, id)))
     expect(html).not.toContain('<b>')
     expect(html).toContain('&lt;b&gt;Noah&lt;/b&gt;')
   })
 })
 
-describe('the booking page banner', () => {
-  it('shows the child-named line as the one heading, split only at the time separator, and drops the repeated child from the subtitle', async () => {
+describe('the booking page title line', () => {
+  it('shows the child-named line once, verbatim, with no other heading repeating it', async () => {
     const { sessionIds } = await coachWith()
     const dave = await makeUser('Dave Park')
     const noah = await junior(dave, 'Noah Park')
     const id = await bookKid(dave, noah.id, sessionIds[0])
     const d = await detail(dave, id)
-    const page = await pageFor(dave, id)
-    const h1s = find(page, 'h1')
-    expect(h1s).toHaveLength(1)
-    const html = renderToStaticMarkup(h1s[0])
-    const text = html.replace(/<[^>]+>/g, '')
-    expect(text).toBe(d.confirmationTitle)
-    expect(html).toContain('<span class="inline-block">Noah is booked with ')
-    expect((html.match(/inline-block/g) ?? []).length).toBe(2)
-    const subtitle = renderToStaticMarkup(find(page, 'p').find((p) => renderToStaticMarkup(p).includes('Private lesson') && !renderToStaticMarkup(p).includes('class="mt-1'))!)
-    expect(subtitle).toBe('<p class="text-sm">Private lesson</p>')
+    const page = await detailsFor(dave, id)
+    const html = renderToStaticMarkup(titleLine(page))
+    expect(html.replace(/<[^>]+>/g, '')).toBe(d.confirmationTitle)
+    expect(renderToStaticMarkup(page as ReactElement).match(/is booked with/g)).toHaveLength(1)
   })
 
-  it('splits at the LAST separator, so a separator inside a display name never moves the break', async () => {
+  it('keeps separators inside a display name intact, with nothing moved or split', async () => {
     const { sessionIds } = await coachWith({ repeatWeekdays: [0, 1, 2, 3, 4, 5, 6] })
     const dave = await makeUser('Dave Park')
     const dotted = await junior(dave, 'Noah · Jr Park')
@@ -335,33 +357,31 @@ describe('the booking page banner', () => {
     const id = await bookKid(dave, dotted.id, sessionIds[0])
     const d = await detail(dave, id)
     expect(d.confirmationTitle).toBe(`Noah · Jr Park is booked with ${first(d.session.providerName)} · ${whenOf(d)}`)
-    const html = renderToStaticMarkup(find(await pageFor(dave, id), 'h1')[0])
+    const html = renderToStaticMarkup(titleLine(await detailsFor(dave, id)))
     expect(html.replace(/<[^>]+>/g, '')).toBe(d.confirmationTitle)
-    const spans = [...html.matchAll(/<span class="inline-block">([^<]*)<\/span>/g)].map((m) => m[1])
-    expect(spans).toEqual([`Noah · Jr Park is booked with ${first(d.session.providerName)}`, whenOf(d)])
+    expect(html).not.toContain('<span')
   })
 
-  it('keeps the existing banner for an adult booking: the generic heading and the name in the subtitle', async () => {
+  it('shows no title line for an adult booking', async () => {
     const { sessionIds } = await coachWith()
     const ravi = await makeUser('Ravi Patel')
     await as(ravi)('bookings.create', { sessionId: sessionIds[0] })
     const id = (await db.query<{ id: string }>(`SELECT id FROM bookings WHERE session_id = $1`, [sessionIds[0]]))[0].id
-    const page = await pageFor(ravi, id)
-    expect(renderToStaticMarkup(find(page, 'h1')[0])).toBe(`<h1 class="text-xl font-bold">${NEUTRAL_BOOKED}</h1>`)
-    expect(find(page, 'p').some((p) => renderToStaticMarkup(p) === '<p class="text-sm">Ravi Patel · Private lesson</p>')).toBe(true)
+    const page = await detailsFor(ravi, id)
+    expect(find(page, 'p').map((p) => renderToStaticMarkup(p)).some((h) => h.includes('is booked with'))).toBe(false)
   })
 
-  it('keeps the existing banner for the provider and for a claim-pending heading', async () => {
+  it('shows no title line for the provider and for a claim-pending heading', async () => {
     const { coach, sessionIds } = await coachWith({ priceCents: 6000, methods: ['card', 'venmo'] })
     await openPayWindow(sessionIds[0])
     const dave = await makeUser('Dave Park')
     const noah = await junior(dave, 'Noah Park')
     const id = await bookKid(dave, noah.id, sessionIds[0], 'venmo')
     await as(dave)('bookings.markSent', { bookingId: id, method: 'venmo' } as never)
-    const mine = await pageFor(dave, id)
-    expect(renderToStaticMarkup(find(mine, 'h1')[0])).not.toContain('is booked with')
-    const theirs = await pageFor(coach, id)
-    expect(renderToStaticMarkup(find(theirs, 'h1')[0])).not.toContain('is booked with')
+    const mine = await detailsFor(dave, id)
+    expect(find(mine, 'p').map((p) => renderToStaticMarkup(p)).some((h) => h.includes('is booked with'))).toBe(false)
+    const theirs = await detailsFor(coach, id)
+    expect(find(theirs, 'p').map((p) => renderToStaticMarkup(p)).some((h) => h.includes('is booked with'))).toBe(false)
   })
 })
 
@@ -379,7 +399,7 @@ describe('source pins', () => {
     }
     walk('src')
     const users = files.filter((f) => /confirmationTitle/.test(readFileSync(f, 'utf8'))).sort()
-    expect(users).toEqual(['src/api/types.gen.ts', 'src/app/(public)/b/[id]/page.tsx', 'src/server/modules/bookings/commands.ts', 'src/server/modules/bookings/confirmation.ts', 'src/server/modules/bookings/queries.ts'])
+    expect(users).toEqual(['src/api/types.gen.ts', 'src/app/(public)/b/[id]/booking-details.tsx', 'src/server/modules/bookings/commands.ts', 'src/server/modules/bookings/confirmation.ts', 'src/server/modules/bookings/queries.ts'])
     const queries = readFileSync('src/server/modules/bookings/queries.ts', 'utf8')
     expect(queries).toContain('headline,\n    confirmationTitle,')
   })
@@ -421,8 +441,8 @@ describe('names are literal: a display name can never act as a replacement instr
 })
 
 
-describe('the page with a name that holds the separator and placeholders still wraps at the time', () => {
-  it('splits at the final separator even when the name contains separators, replacement tokens and placeholders', async () => {
+describe('the page with a name that holds the separator and placeholders keeps it verbatim', () => {
+  it('shows the full line even when the name contains separators, replacement tokens and placeholders', async () => {
     const { sessionIds } = await coachWith({ repeatWeekdays: [0, 1, 2, 3, 4, 5, 6] })
     const dave = await makeUser('Dave Park')
     const evil = await junior(dave, '$& · {coach} · {when} Park')
@@ -431,9 +451,9 @@ describe('the page with a name that holds the separator and placeholders still w
     const d = await detail(dave, id)
     const coachFirst = first(d.session.providerName)
     expect(d.confirmationTitle).toBe(`$& · {coach} · {when} Park is booked with ${coachFirst} · ${whenOf(d)}`)
-    const html = renderToStaticMarkup(find(await pageFor(dave, id), 'h1')[0])
-    const spans = [...html.matchAll(/<span class="inline-block">([^<]*)<\/span>/g)].map((m) => m[1].replace(/&amp;/g, '&').replace(/&#x27;/g, "'"))
-    expect(spans).toEqual([`$& · {coach} · {when} Park is booked with ${coachFirst}`, whenOf(d)])
+    const html = renderToStaticMarkup(titleLine(await detailsFor(dave, id)))
+    expect(html.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&')).toBe(d.confirmationTitle)
+    expect(html).not.toContain('<span')
   })
 })
 
@@ -493,5 +513,25 @@ describe('caching and exposure: per-viewer, signed-in only, never in a link-only
     for (const f of ['src/app/api/calendar/[token]/route.ts', 'src/app/api/bookings/[id]/calendar/route.ts']) {
       try { expect(readFileSync(f, 'utf8')).not.toContain('confirmationTitle') } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e }
     }
+  })
+})
+
+describe('back from the page that saves a card', () => {
+  it('speaks of a later charge only while the lesson is still to be paid', async () => {
+    const { coach, sessionIds: [sessionId] } = await coachWith({ priceCents: 6000, methods: ['cash'], acceptsCredits: true })
+    const maya = await makeUser('Maya Chen')
+    await as(maya)('bookings.create', { sessionId, method: 'cash' })
+    const [{ id }] = await db.query<{ id: string }>(`SELECT id FROM bookings WHERE session_id = $1`, [sessionId])
+    const page = async () => {
+      const details = findDetails(await pageFor(maya, id))
+      if (!details) throw new Error('expected the booking page to render its details')
+      return find(await BookingDetails({ ...details.props as object, saved: '1' } as never), 'p').map((p) => renderToStaticMarkup(p)).join(' ')
+    }
+    expect(await page()).toContain('Card saved · nothing charged yet')
+    const pack = await as(coach)('packages.save', { name: 'Ten privates', credits: 10, priceCents: 80000, durationMinutes: 60, kinds: ['private'] }) as { id: string }
+    const bought = await as(maya)('packages.buy', { packageId: pack.id, method: 'cash' }) as { purchase: { id: string } }
+    await db.query(`UPDATE package_purchases SET status = 'active', credits_used = 1 WHERE id = $1`, [bought.purchase.id])
+    await db.query(`UPDATE bookings SET payment_status = 'credit', package_purchase_id = $2, pay_method = NULL, card_timing = NULL WHERE id = $1`, [id, bought.purchase.id])
+    expect(await page()).not.toContain('Card saved')
   })
 })

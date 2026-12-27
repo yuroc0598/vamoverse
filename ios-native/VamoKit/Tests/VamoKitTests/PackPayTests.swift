@@ -5,9 +5,45 @@ import Testing
 struct SentConfirmCopyTests {
     @Test func theReportDialogCopyMatchesTheMock() {
         #expect(SentConfirmCopy.title == "Report a payment?")
-        #expect(SentConfirmCopy.confirm == "Report payment")
+        #expect(SentConfirmCopy.confirm == "Report payment sent")
         #expect(SentConfirmCopy.back == "Back")
-        #expect(SentConfirmCopy.message(amount: "$25", coachName: "Alex") == "Confirm that you sent $25 outside Vamoverse. Alex still needs to confirm receipt.")
+        #expect(SentConfirmCopy.message(amount: "$25", coachName: "Alex") == "No money moves here. Only report what you already sent.")
+        #expect(SentConfirmCopy.question(amount: "$300", coachFirst: "Alex", methodLabel: nil, item: "Winter Junior Camp · Noah and Leo") == "Report $300 sent to Alex for Winter Junior Camp · Noah and Leo?")
+        #expect(SentConfirmCopy.question(amount: "$60", coachFirst: "Alex", methodLabel: "Venmo", item: "Leo’s lesson") == "Report $60 sent by Venmo to Alex for Leo’s lesson?")
+        #expect(SentConfirmCopy.changedAmount("$250") == "The amount changed to $250. Nothing was reported. Review it again.")
+        #expect(SentConfirmCopy.nothingOwed == "Nothing is owed any more. Nothing was reported.")
+    }
+}
+
+struct MoneyAskCopyTests {
+    @Test func gotItAskNamesAmountPayerWayBillAndDay() {
+        #expect(GotItCopy.question(amount: "$35", payerFirst: "Dave", item: "Leo’s private lesson", method: "venmo", day: "Thu, Dec 3") == "Received $35 from Dave by Venmo for Leo’s private lesson, Thu, Dec 3?")
+        #expect(GotItCopy.question(amount: "$90", payerFirst: "Maya", item: "Private lesson", method: nil, day: "Fri, Dec 4") == "Received $90 from Maya for a private lesson, Fri, Dec 4?")
+        #expect(GotItCopy.question(amount: "$25", payerFirst: "Maya", item: "Cardio Tennis", method: nil, day: "Fri, Dec 4") == "Received $25 from Maya for Cardio Tennis, Fri, Dec 4?")
+        #expect(GotItCopy.question(amount: "$90", payerFirst: "Maya", item: "Private lesson", method: "cash", day: "Fri, Dec 4") == "Received $90 from Maya in cash for a private lesson, Fri, Dec 4?")
+        #expect(GotItCopy.question(amount: "$90", payerFirst: "Maya", item: "Private lesson", method: "card", day: "Fri, Dec 4") == "Received $90 from Maya for a private lesson, Fri, Dec 4?")
+        #expect(GotItCopy.message == "Only confirm money you already have. This moves it to Completed.")
+        #expect(GotItCopy.yes == "Mark received")
+        #expect(GotItCopy.back == "Back")
+        #expect(GotItCopy.done == "You marked it received.")
+    }
+
+    @Test func remindAskNamesAmountPayerAndBill() {
+        #expect(RemindCopy.question(amount: "$300", payerFirst: "Dave", item: "Winter Junior Camp · Noah and Leo") == "Remind Dave about $300 for Winter Junior Camp · Noah and Leo?")
+        #expect(RemindCopy.message == "They get one reminder for this payment.")
+        #expect(RemindCopy.yes == "Send")
+        #expect(RemindCopy.back == "Back")
+        #expect(RemindCopy.done(payerFirst: "Dave") == "You reminded Dave.")
+    }
+
+    @Test func refundAskNamesAmountPersonWayAndBill() {
+        #expect(RefundCopy.question(amount: "$35", firstName: "Dave") == "Record $35 refund to Dave?")
+        #expect(RefundCopy.question(amount: "−$35", firstName: "Dave") == "Record $35 refund to Dave?")
+        #expect(RefundCopy.message(whenText: "Wed, Dec 3", kind: "booking", methodLabel: "Venmo", name: "Leo’s lesson", sessionKind: nil) == "For the Dec 3 lesson payment, by Venmo. Only record money you already sent.")
+        #expect(RefundCopy.message(whenText: "Wed, Dec 3", kind: "registration", methodLabel: "Cash at court", name: "Winter Junior Camp · Noah and Leo", sessionKind: nil) == "For the Dec 3 camp payment, by Cash at court. Only record money you already sent.")
+        #expect(RefundCopy.message(whenText: "Dec 3", kind: "booking", methodLabel: "Zelle", name: "Cardio Tennis", sessionKind: "session") == "For the Dec 3 session payment, by Zelle. Only record money you already sent.")
+        #expect(RefundCopy.yes == "Record sent")
+        #expect(RefundCopy.back == "Back")
     }
 }
 
@@ -96,6 +132,15 @@ struct BalancePayQuoteTests {
         #expect(BalancePayQuote.ordered(methods: ["card", "venmo"], suggested: "zelle") == ["card", "venmo"])
         #expect(BalancePayQuote.ordered(methods: ["card", "venmo"], suggested: "venmo") == ["venmo", "card"])
     }
+
+    @Test func orderSheetsCarryDayLinesAndCancelTerms() {
+        let quote = BalancePayQuote.make(title: "Winter Junior Camp", subtitle: nil, amountCents: 15000, payeeName: "Alex Rivera",
+                                         payByCard: card(), how: nil, dayLines: ["Noah · Dec 23 · $75"], terms: "Full refund until Dec 20.")!
+        #expect(quote.dayLines == ["Noah · Dec 23 · $75"])
+        #expect(quote.terms == "Full refund until Dec 20.")
+        let plain = BalancePayQuote.make(title: "Camp", subtitle: nil, amountCents: 45000, payeeName: "Alex", payByCard: card(), how: nil)!
+        #expect(plain.dayLines == nil && plain.terms == nil)
+    }
 }
 
 struct EventQuoteTests {
@@ -166,5 +211,17 @@ struct SharedPaySheetModelTests {
         let confirm = PackPayQuote.mapSignup(title: "Winter Junior Camp", subtitle: "Pay to confirm", payeeFirst: "Alex", quote: held)
         #expect(confirm.amountCents == 22500)
         checkInvariants(confirm)
+    }
+
+    @Test func aPaidBillStillGetsAQuoteWithZeroOwed() {
+        let quote = BalancePayQuote.make(title: "Noah’s private lesson", subtitle: nil, amountCents: 0, payeeName: "Alex Rivera", payByCard: nil, how: nil)
+        #expect(quote?.amountCents == 0 && quote?.payOptions.isEmpty == true && quote?.suggestedMethod == nil)
+    }
+
+    @Test func aHeldSpotOpensThePaymentPageInsteadOfSayingNothingIsOwed() {
+        let held = BalancePayQuote.make(title: "Friday Group", subtitle: nil, amountCents: 0, payeeName: "Alex Rivera", payByCard: nil, how: nil)
+        #expect(BalancePayQuote.usable(held, opensCheckout: true) == nil)
+        #expect(BalancePayQuote.usable(held, opensCheckout: false)?.amountCents == 0)
+        #expect(BalancePayQuote.usable(nil, opensCheckout: true) == nil)
     }
 }

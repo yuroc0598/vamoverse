@@ -29,7 +29,7 @@ describe('iOS chat invitations (6.3): the Requests card is gone, invitations liv
     expect(inbox).toContain('case .newMessage: showNewMessage = true')
     expect(inbox).toContain('case .newGroup: showNewGroup = true')
     expect(inbox).toContain('NavigationLink(value: AppLink.conversation(id: thread.id))')
-    expect(inbox).toContain('PlayerPickerModel.personSubtitle(area: contact.area, ntrp: contact.ntrp, roleLabel: contact.roleLabel)')
+    expect(inbox).toContain('FollowGate.subtitle(label: contact.label, area: contact.area, ntrp: contact.ntrp, utr: contact.utr, roleLabel: contact.roleLabel, username: contact.username, showUsername: contact.showUsername == true)')
     expect(inbox).toContain('.frame(height: 44)')
     expect(inbox).toContain('.listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))')
     expect(inbox).toContain('.listRowSeparatorTint(EP.line)')

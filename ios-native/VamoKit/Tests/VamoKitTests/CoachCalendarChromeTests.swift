@@ -31,7 +31,7 @@ struct CoachCalendarChromeTests {
         #expect(coach.contains("EPTodayPill(action: goToday)"))
         let views = Self.source("CalendarAgendaViews.swift")
         #expect(!views.contains("showsToday"))
-        #expect(views.contains(".accessibilityIdentifier(\"calendar.month.today\")"))
+        #expect(!views.contains(".accessibilityIdentifier(\"calendar.month.today\")"), "the month grid keeps no inline Today button; the header pill owns Today on every tab")
     }
 
     @Test func thePlusKeepsTheWhiteFaceAndTheFortyFourPointTarget() {
@@ -47,8 +47,8 @@ struct CoachCalendarChromeTests {
         #expect(screen.contains("EPTodayPill(action: goToday)"))
         #expect(!screen.contains("ellipsis") && !screen.contains("\"Courts\"") && !screen.contains("Time between lessons") && !screen.contains("Menu {"))
         let add = Self.section(of: coach, from: "struct CoachAddMenu: View {", to: "struct CoachCalendarMoreMenu: View {")
-        let face = Self.section(of: add, from: "private var plusFace: some View {", to: "private func link(")
-        #expect(!face.isEmpty && face.contains(".foregroundStyle(light ? EP.green : Color.accentColor)") && face.contains(".background(light ? EP.white : Color.accentColor.opacity(0.15)") && face.contains("RoundedRectangle(cornerRadius: CoachCalendarChrome.plusRadius)") && !face.contains("strokeBorder") && !face.contains(".border("))
+        let face = Self.section(of: add, from: "private var plusFace", to: "    var body: some View {")
+        #expect(!face.isEmpty && face.contains("EPHeaderCircleFace(systemName: \"plus\")") && face.contains(".foregroundStyle(light ? EP.green : Color.accentColor)") && face.contains(".background(light ? EP.white : Color.accentColor.opacity(0.15), in: RoundedRectangle(cornerRadius: CoachCalendarChrome.plusRadius))") && !face.contains("strokeBorder") && !face.contains(".border("))
         #expect(coach.components(separatedBy: "CoachAddMenu(").count - 1 == 2 && coach.components(separatedBy: "CoachAddMenu(date: tab").count - 1 == 1 && coach.components(separatedBy: "CoachAddMenu(date: start.date, time: start.time)").count - 1 == 1 && coach.components(separatedBy: "ForEach(Array(items.enumerated()), id: \\.element.key)").count - 1 == 1 && coach.contains("SingleActionChoice.resolve(count: items.count)"))
     }
 
@@ -56,10 +56,10 @@ struct CoachCalendarChromeTests {
         let coach = Self.source("CoachCalendar.swift")
         let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
         let today = Self.section(of: screen, from: "    private func goToday() {", to: "    private var selection: Binding<CalendarViewTab> {")
-        #expect(today.contains("case .list: todayStamp += 1") && today.contains("dayDate = today\n            anchor = today\n            todayStamp += 1") && today.contains("case .month: monthAnchor = nil"))
+        #expect(today.contains("case .list:\n            todayStamp += 1") && today.contains("dayDate = today\n            anchor = today\n            todayStamp += 1") && today.contains("case .month:\n            monthAnchor = nil"))
         #expect(!today.contains("choice.reset()") && !today.contains("choice ="))
         let views = Self.source("CalendarAgendaViews.swift")
-        #expect(!views.contains("showsToday") && views.contains("onDate: onDate, part: .header)") && views.contains("onDate: onDate, part: .grid)") && views.contains("@Binding var monthDate: String?"))
+        #expect(!views.contains("showsToday") && views.contains("onDate: onDate, part: .header)") && views.contains("onDate: { tapped in monthDay.wrappedValue = tapped }, selectedDay: shownDay, part: .grid)") && views.contains("@Binding var monthDate: String?"))
         let home = Self.source("HomeScreen.swift")
         #expect(!home.contains("showsToday"))
     }
@@ -67,7 +67,7 @@ struct CoachCalendarChromeTests {
     @Test(.enabled(if: CoachCalendarChromeTests.appSources != nil)) func theHeaderChangeLeavesTheGridMutationScopeAndChipsAlone() {
         let coach = Self.source("CoachCalendar.swift")
         let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
-        #expect(screen.contains("EPSegmented(selection: selection, options: CalendarViewTab.allCases.map { (value: $0, label: $0.label) }, label: \"View\", identifier: \"calendar.view\",") && screen.contains("            switch tab {") && screen.contains(".id(gridIdentity)"))
+        #expect(screen.contains("EPSegmented(selection: selection, options: CalendarViewTab.allCases.map { (value: $0, label: $0.label) },") && screen.contains("label: \"View\", identifier: \"calendar.view\",") && screen.contains("            switch tab {") && screen.contains(".id(gridIdentity)"))
         #expect(coach.components(separatedBy: "CalendarDayGridScreen(").count - 1 == 1)
         #expect(!screen.contains("AgendaChipBar") && screen.components(separatedBy: "CoachScopeHost(").count - 1 == 1 && screen.components(separatedBy: ".environment(\\.coachScope, projection)").count - 1 == 1)
         let grid = Self.source("CalendarDayGrid.swift")
@@ -95,12 +95,12 @@ struct CoachCalendarChromeTests {
         let order = ["Text(headerTitle)", "EPTodayPill(action: goToday)", "CoachAddMenu(date:"].compactMap { header.range(of: $0)?.lowerBound }
         #expect(order.count == 3 && order == order.sorted())
         #expect(!coach.contains("CoachCalendarMoreMenu().fixedSize()"), "Courts and Time between lessons moved to Settings → Coaching")
-        #expect(header.contains("EPTodayPill(action: goToday)\n                    .fixedSize()"))
+        #expect(header.contains("EPTodayPill(action: goToday)\n                .fixedSize()"))
         #expect(header.contains(".frame(minHeight: CoachCalendarChrome.target)") && !header.contains(".padding(.horizontal, 16)"), "the green region owns the 16pt padding")
         #expect(!header.contains("lineLimit") && !header.contains("minimumScaleFactor") && !header.contains("truncationMode") && !header.contains("ellipsis") && !header.contains("Menu {"), "the title wraps at larger Dynamic Type; it is never truncated or shrunk")
         #expect(!header.contains("Rectangle().fill") && !header.contains("headerLine"), "no divider under the green hero")
         let body = screen.components(separatedBy: "    var body: some View {\n        VStack(spacing: 0) {\n").last ?? ""
-        #expect(body.hasPrefix("            EPGreenRegion {\n                VStack(alignment: .leading, spacing: 8) {\n                    coachHeader\n                        .padding(.top, 21)\n                    EPSegmented(selection: selection,"), "the header is the first child of the hero, above the view switch")
+        #expect(body.hasPrefix("            EPGreenRegion(content: {\n                VStack(alignment: .leading, spacing: 16) {\n                    coachHeader\n                        .padding(.top, 21)\n                    EPSegmented(selection: selection,"), "the header is the first child of the hero, above the view switch")
         #expect(screen.components(separatedBy: "coachHeader").count - 1 == 2 && !screen.contains("CalendarTodoHost"))
     }
 

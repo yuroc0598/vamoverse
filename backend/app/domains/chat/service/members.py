@@ -6,12 +6,15 @@ from app.core import clock
 from app.core.db import Db, maybe_one
 from app.core.errors import fail
 from app.domains.accounts.service.chat_boundary import chat_boundary_matches
+from app.domains.accounts.service.names import reader_names
 from app.domains.chat.repo import members as repo
 from app.domains.chat.repo.threads import IN_GROUP, OPEN_REG, qualifying_sql
 from app.domains.chat.service.adult_group import leave_adult_group
 from app.domains.chat.service.adult_group_ref import member_ref
+from app.domains.chat.service.called_off import is_history, require_reader
 from app.domains.chat.service.mentions import mention_ref, mentionable_users
-from app.domains.chat.service.threads import group_report_access, is_host, one_to_one, require_member
+from app.domains.chat.service.parent_kids import parent_kids
+from app.domains.chat.service.threads import group_report_access, is_host, kids_visible, one_to_one, require_member, sees_all_names
 from app.domains.chat.types import (
     BookThemIn,
     CoachView,
@@ -131,7 +134,17 @@ async def profile_targets(db: Db, viewer_user_id: str, subjects: list[MemberSubj
     for user_id in real:
         provider = next((x for x in providers if x["userId"] == user_id), None)
         person = next((x for x in people if x["userId"] == user_id), None)
-        out[user_id] = {"type": "provider", "slug": provider["slug"]} if provider else ({"type": "person", "playerId": person["playerId"]} if person else None)
+        if provider:
+            out[user_id] = {"type": "provider", "slug": provider["slug"]}
+        elif person:
+            out[user_id] = {"type": "person", "playerId": person["playerId"]}
+    rest = [user_id for user_id in real if out[user_id] is None]
+    if rest:
+        blocked = {r["id"] for r in await db.query(repo.BLOCKED_ACCOUNT_IDS, [viewer_user_id, rest])}
+        gone = {r["id"] for r in await db.query(repo.GONE_ACCOUNT_IDS, [rest])}
+        for user_id in rest:
+            if user_id not in blocked and user_id not in gone:
+                out[user_id] = {"type": "account", "userId": user_id}
     return out
 
 
@@ -144,6 +157,8 @@ async def member_taps(db: Db, viewer: Actor, subjects: list[MemberSubject]) -> d
             out[subject["userId"]] = {"profile": profile, "tap": {"kind": "provider", "slug": profile["slug"]}}
         elif profile and profile["type"] == "person":
             out[subject["userId"]] = {"profile": profile, "tap": {"kind": "student", "playerId": profile["playerId"]}}
+        elif profile and profile["type"] == "account":
+            out[subject["userId"]] = {"profile": profile, "tap": {"kind": "player", "userId": profile["userId"]}}
         elif subject["shownAs"] == "alias":
             out[subject["userId"]] = {"profile": profile, "tap": {"kind": "alias"}}
         else:
@@ -226,13 +241,15 @@ async def parent_name_warning(db: Db, convo: Convo, viewer_host: bool, user_id: 
     return bool(await maybe_one(db, repo.parent_warning_sql(sql), [convo["id"], user_id, clock.business_now()]))
 
 
-def _picker_entry(r: Any, conversation_id: str, actor: Actor, viewer_host: bool, shown_as: ShownAs) -> MemberEntry:
+def _picker_entry(r: Any, conversation_id: str, actor: Actor, viewer_host: bool, shown_as: ShownAs, twins: dict[str, Any]) -> MemberEntry:
     shown = _shown(r, False)
     return {
         "mention": mention_ref(conversation_id, actor["userId"], r["userId"]),
         "label": member_label(viewer_host, shown),
         "photoUrl": member_photo(viewer_host, shown),
         "username": None,
+        "showUsername": False,
+        "secondName": None,
         "me": False,
         "coach": r["host"],
         "shownAs": shown_as,
@@ -241,11 +258,12 @@ def _picker_entry(r: Any, conversation_id: str, actor: Actor, viewer_host: bool,
 
 
 async def _member_entry(
-    db: Db, r: Any, convo: Convo, actor: Actor, viewer_host: bool, mentionable: set[str], targets: dict[str, ProfileTarget | None]
+    db: Db, r: Any, convo: Convo, actor: Actor, viewer_host: bool, mentionable: set[str], targets: dict[str, ProfileTarget | None], twins: dict[str, Any]
 ) -> MemberEntry:
     me = r["userId"] == actor["userId"]
     shown = _shown(r, me)
-    shown_as: ShownAs = "real" if one_to_one(convo["kind"]) else shown_as_of(viewer_host, shown)
+    names_host = sees_all_names(convo, viewer_host, actor["userId"])
+    shown_as: ShownAs = "real" if one_to_one(convo["kind"]) else shown_as_of(names_host, shown)
     profile = targets.get(r["userId"]) if shown_as == "real" else None
     mention = mention_ref(convo["id"], actor["userId"], r["userId"]) if r["userId"] in mentionable else None
     if one_to_one(convo["kind"]):
@@ -253,6 +271,8 @@ async def _member_entry(
             "mention": mention,
             "label": r["name"],
             "username": r["username"],
+            "showUsername": bool(twins.get(r["userId"], {}).get("showUsername")),
+            "secondName": None,
             "photoUrl": r["photoUrl"],
             "me": me,
             "coach": r["host"],
@@ -260,24 +280,31 @@ async def _member_entry(
             "profile": profile,
         }
     else:
-        member = {
+        member: MemberEntry = {
             "mention": mention,
-            "label": member_label(viewer_host, shown),
-            "username": member_username(viewer_host, shown),
-            "photoUrl": member_photo(viewer_host, shown),
+            "label": member_label(names_host, shown),
+            "username": member_username(names_host, shown),
+            "showUsername": bool(twins.get(r["userId"], {}).get("showUsername")),
+            "secondName": None,
+            "photoUrl": member_photo(names_host, shown),
             "me": me,
             "coach": r["host"],
             "shownAs": shown_as,
             "profile": profile,
         }
+    member["secondName"] = f"@{member['username']}" if member["showUsername"] and member["username"] else None
+    if member["secondName"] is None:
+        member["showUsername"] = False
     if convo["kind"] == "adult_group":
         member["ref"] = member_ref(convo["id"], actor["userId"], r["userId"])
         member["admin"] = r["userId"] == convo["ownerUserId"]
+    elif convo["kind"] == "offering" and viewer_host and not me:
+        member["ref"] = member_ref(convo["id"], actor["userId"], r["userId"])
     if viewer_host and not r["host"]:
         if convo["kind"] == "direct":
             provider_id = convo["providerId"]
             assert provider_id is not None
-            member["players"] = await family_players(db, provider_id, r["userId"], False)
+            member["players"] = await family_players(db, provider_id, r["userId"], False) if await kids_visible(db, actor["userId"], r["userId"]) else []
         else:
             member["players"] = await source_players(db, convo, r["userId"])
     return member
@@ -291,19 +318,19 @@ async def list_members(db: Db, actor: Actor, conversation_id: str, mention_picke
         and (not web.get("authSessionKey") or not chat_boundary_matches(web["authSessionKey"] or "", web.get("chatBoundary")))
     ):
         raise fail.unauthorized(ERROR_REASONS["session_expired"], {"reason": "session_changed"})
-    convo = await require_member(db, actor, conversation_id)
+    convo = await require_reader(db, actor, conversation_id)
     viewer_host = await is_host(db, convo, actor["userId"])
-    rows = await db.query(
-        repo.MEMBER_ROWS_SQL,
-        [conversation_id],
-    )
+    rows = [] if is_history(convo) else await db.query(repo.MEMBER_ROWS_SQL, [conversation_id])
     mentionable = set() if one_to_one(convo["kind"]) else set(await mentionable_users(db, conversation_id, convo["providerId"], actor["userId"]))
 
     def member_shown_as(r: Any) -> ShownAs:
-        return "real" if one_to_one(convo["kind"]) else shown_as_of(viewer_host, _shown(r, r["userId"] == actor["userId"]))
+        if one_to_one(convo["kind"]):
+            return "real"
+        return shown_as_of(sees_all_names(convo, viewer_host, actor["userId"]), _shown(r, r["userId"] == actor["userId"]))
 
-    if mention_picker:
-        members = [_picker_entry(r, conversation_id, actor, viewer_host, member_shown_as(r)) for r in rows if r["userId"] in mentionable]
+    if mention_picker or is_history(convo):
+        twins = await reader_names(db, actor["userId"], [r["userId"] for r in rows])
+        members = [_picker_entry(r, conversation_id, actor, viewer_host, member_shown_as(r), twins) for r in rows if r["userId"] in mentionable]
         return {
             "members": members,
             "muted": convo["muted"],
@@ -317,7 +344,16 @@ async def list_members(db: Db, actor: Actor, conversation_id: str, mention_picke
             "canReportGroup": False,
         }
     targets = await profile_targets(db, actor["userId"], [{"userId": r["userId"], "shownAs": member_shown_as(r)} for r in rows])
-    members = [await _member_entry(db, r, convo, actor, viewer_host, mentionable, targets) for r in rows]
+    twins = await reader_names(db, actor["userId"], [r["userId"] for r in rows])
+    members = [await _member_entry(db, r, convo, actor, viewer_host, mentionable, targets, twins) for r in rows]
+    if viewer_host:
+        kids = await parent_kids(db, convo, [r["userId"] for r in rows])
+        for r, member in zip(rows, members, strict=True):
+            mine = [] if r["host"] else kids.get(r["userId"], [])
+            if mine and convo["kind"] == "direct" and not await kids_visible(db, actor["userId"], r["userId"]):
+                mine = []
+            if mine:
+                member["parentOf"] = mine
     if convo["kind"] == "adult_group":
         members.sort(key=lambda m: m["ref"])
     leave_reason = None if one_to_one(convo["kind"]) or viewer_host else await leave_blocker(db, convo, actor["userId"])

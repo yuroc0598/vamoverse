@@ -17,7 +17,7 @@ struct LessonHeaderDiscTests {
 
     @Test(.enabled(if: LessonHeaderDiscTests.appSources != nil)) func theLessonHeadersUseTheStudentAvatar() {
         let screen = Self.source("LessonDetailScreen.swift")
-        for token in ["Avatar(name: past.participant.name, photoUrl: nil, size: 26)",
+        for token in ["Avatar(name: past.participant.name, photoUrl: past.participant.photoUrl, size: 24)",
                       "Avatar(name: person, photoUrl: rows.first?.photoUrl, size: 26)"] {
             #expect(screen.contains(token), "\(token)")
         }

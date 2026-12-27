@@ -8,7 +8,7 @@ const detail = readFileSync('ios-native/Vamoverse/BookingScreen.swift', 'utf8')
 const inbox = readFileSync('ios-native/Vamoverse/InboxScreens.swift', 'utf8')
 const provider = readFileSync('ios-native/Vamoverse/ProviderScreen.swift', 'utf8')
 const signup = readFileSync('ios-native/Vamoverse/EventSignup.swift', 'utf8')
-const roster = readFileSync('ios-native/Vamoverse/ManageSessionScreen.swift', 'utf8')
+const waitlist = readFileSync('ios-native/Vamoverse/ClassWaitlistSection.swift', 'utf8')
 
 describe('item 9 booking refusal (server message first)', () => {
   it('resolves server 403 text first, mirrors its shape as fallback', () => {
@@ -30,7 +30,10 @@ describe('item 9 booking refusal (server message first)', () => {
     expect(provider).toContain('resolveError: { PackPay.bookingRefusal($0) }')
     expect(provider).not.toContain('bookingRefusal($0, coach: first)')
     expect(signup).toContain('PackPay.bookingRefusal(error, coach: hostFirst)')
-    expect(roster).toContain('resolveError: { PackPay.bookingRefusal($0) }')
+    const admit = waitlist.slice(waitlist.indexOf('private func admit('), waitlist.indexOf('private func removeFromWaitlist('))
+    expect(admit).toContain('if error.reason == "class_full"')
+    expect(admit).toContain('toasts.warn(PackPay.bookingRefusal(error), seconds: 6)')
+    expect(waitlist).toContain('resolveError: { PackPay.bookingRefusal($0) }')
   })
 
   it('Buy speaks the refusal instead of a silent disable', () => {

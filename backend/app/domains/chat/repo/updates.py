@@ -3,6 +3,28 @@ DIRECT_THREAD = (
     "       WHERE c.kind = 'direct' AND c.provider_id = $1 AND c.direct_user_id = $2"
 )
 
+PAIR_THREAD = (
+    'SELECT c.id, pr.user_id AS "providerUserId" FROM conversations c, providers pr\n'
+    "       WHERE c.kind = 'pair' AND pr.id = $1 AND ((c.pair_user_a = pr.user_id AND c.pair_user_b = $2) OR (c.pair_user_a = $2 AND c.pair_user_b = pr.user_id))"
+)
+
+PAIR_THREAD_LAST_USED = (
+    'SELECT c.id, pr.user_id AS "providerUserId", c.last_message_at AS "lastMessageAt" FROM conversations c, providers pr\n'
+    "       WHERE c.kind = 'pair' AND pr.id = $1 AND ((c.pair_user_a = pr.user_id AND c.pair_user_b = $2) OR (c.pair_user_a = $2 AND c.pair_user_b = pr.user_id))\n"
+    "       ORDER BY c.last_message_at DESC NULLS LAST"
+)
+
+COHOST_DIRECTS = (
+    'SELECT c.id, pr.user_id AS "providerUserId", c.direct_user_id AS "otherUserId", c.last_message_at AS "lastMessageAt"\n'
+    "       FROM conversations c JOIN providers pr ON pr.id = c.provider_id\n"
+    "       WHERE c.kind = 'direct' AND ((c.provider_id = $1 AND c.direct_user_id = $2) OR (c.provider_id = $3 AND c.direct_user_id = $4))"
+)
+
+COHOST_BLOCKED = (
+    "SELECT 1 FROM provider_blocks WHERE (provider_id = $1 AND user_id = $2) OR (provider_id = $3 AND user_id = $4)\n"
+    "       UNION ALL SELECT 1 FROM user_blocks WHERE (blocker_user_id = $4 AND blocked_user_id = $2) OR (blocker_user_id = $2 AND blocked_user_id = $4)"
+)
+
 DIRECT_BLOCKED = (
     "SELECT 1 FROM provider_blocks WHERE provider_id = $1 AND user_id = $2\n"
     "       UNION ALL SELECT 1 FROM user_blocks WHERE (blocker_user_id = $3 AND blocked_user_id = $2) OR (blocker_user_id = $2 AND blocked_user_id = $3)"
@@ -30,7 +52,7 @@ REACHABLE = (
 )
 
 INSERT_UPDATE = (
-    "INSERT INTO messages (id, conversation_id, body, kind, update_kind, audience, recipient_user_id, event_key, title, subject_type, subject_id)\n"
-    "     VALUES ($1, $2, $3, 'update', $4, $5, $6, $7, $8, $9, $10)\n"
+    "INSERT INTO messages (id, conversation_id, body, kind, update_kind, audience, recipient_user_id, event_key, title, subject_type, subject_id, update_refs, update_detail)\n"
+    "     VALUES ($1, $2, $3, 'update', $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12)\n"
     "     ON CONFLICT (conversation_id, event_key, audience, COALESCE(recipient_user_id, '')) WHERE kind = 'update' DO NOTHING RETURNING id"
 )

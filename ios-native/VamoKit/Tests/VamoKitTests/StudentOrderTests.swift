@@ -162,10 +162,12 @@ struct StudentOrderTests {
         #expect(StudentFact.last(date, timeZone: zone) == StudentFact.text(last, timeZone: zone))
         #expect(StudentFact.last(date, timeZone: zone) == "Last lesson: Nov 12")
         #expect(StudentFact.last(try #require(Date(timeIntervalSince1970: 1_796_083_200) as Date?), timeZone: "Pacific/Kiritimati") == "Last lesson: Dec 1")
+        #expect(StudentFact.last(date, timeZone: zone, hitting: true) == "Last session: Nov 12")
     }
 
     @Test func anEmptyUpcomingListSaysNoUpcomingLessonsNotThatNothingWasBooked() {
         #expect(StudentFact.noUpcoming == "No upcoming lessons.")
+        #expect(StudentFact.noSessionsYet == "No sessions yet.")
     }
 
     private func detail(mutating change: (inout [String: Any]) -> Void) throws -> ClientDetail {
@@ -192,5 +194,53 @@ struct StudentOrderTests {
         #expect(none.comingUp == nil && none.lessons.isEmpty && none.lastSessionAt == nil)
         let absent = try detail { $0["lastSessionAt"] = nil }
         #expect(absent.lastSessionAt == nil)
+    }
+
+    @Test func kindsAndGroupChatsDecodeAndTolerateTheirAbsence() throws {
+        let full = try detail {
+            $0["lessons"] = [["sessionId": "s1", "title": "Cardio", "whenText": "Mon", "statusLabel": NSNull(), "kind": "group"]]
+            $0["camps"] = [["eventId": "e1", "registrationId": NSNull(), "title": "Open", "dateText": "Dec 12", "statusLabel": NSNull(), "kind": "tournament"]]
+            $0["groupChats"] = [["threadId": "t1", "title": "Saturday drill crew", "kind": "adult_group"]]
+            $0["addableGroupChats"] = [["threadId": "t2", "title": "Holiday Junior Open"]]
+        }
+        #expect(full.lessons.first?.kind == "group")
+        #expect(full.camps.first?.kind == "tournament")
+        #expect(full.groupChats?.map(\.threadId) == ["t1"])
+        #expect(full.addableGroupChats?.map(\.title) == ["Holiday Junior Open"])
+        let bare = try detail { $0["groupChats"] = nil; $0["addableGroupChats"] = nil }
+        #expect(bare.groupChats == nil && bare.addableGroupChats == nil)
+    }
+
+    @Test func theUnpaidRowCarriesTheReportedTextBesideTheDay() throws {
+        let row = try VamoJSON.decoder().decode(ClientDetail.NotPaid.Row.self, from: Data("""
+{"bookingId":"b1","registrationId":null,"title":"Private lesson","whenText":"Tue, Dec 1","reportedText":"Ken says it’s paid","amountCents":9000,"markPaidConfirm":null,"markPaidMethods":null,"markPaidMethod":null,"markPaidLabel":null}
+""".utf8))
+        #expect(row.reportedText == "Ken says it’s paid")
+        let bare = try VamoJSON.decoder().decode(ClientDetail.NotPaid.Row.self, from: Data("""
+{"bookingId":"b2","registrationId":null,"title":"Private lesson","whenText":"Tue, Dec 1","amountCents":9000,"markPaidConfirm":null,"markPaidMethods":null,"markPaidMethod":null,"markPaidLabel":null}
+""".utf8))
+        #expect(bare.reportedText == nil)
+    }
+
+    @Test func campAndTournamentDaysDecodeWithEventIdAndOldAnswersStillWork() throws {
+        let rows = try VamoJSON.decoder().decode([ClientDetail.ComingUp.Row].self, from: Data("""
+[{"sessionId":"ses_18705a104fe747b7a7a16d7d5f5bcd22","eventId":null,"bookingId":"bkg_62d2696b5b19467fb57c5bdb4d8a0f63","kind":"group","title":"Clinic","whenText":"Fri, Dec 25 · 6:00 PM – 7:00 PM","statusLabel":"Booked","paymentText":null,"amountCents":0,"markPaidConfirm":null,"markPaidMethods":[],"markPaidMethod":null},{"sessionId":"evd_6c166ed210554999bc12f36b1bcf0ddf","eventId":"evt_624645822ba44a0f8ca85b37a85dc24d","bookingId":null,"kind":"camp","title":"Winter Junior Camp","whenText":"Sat, Dec 26 · 9:00 AM – 12:00 PM","statusLabel":"Signed up","paymentText":null,"amountCents":0,"markPaidConfirm":null,"markPaidMethods":[],"markPaidMethod":null},{"sessionId":"evd_8ced5b82e9954366bf25fd1d13ec2b81","eventId":"evt_624645822ba44a0f8ca85b37a85dc24d","bookingId":null,"kind":"camp","title":"Winter Junior Camp","whenText":"Sun, Dec 27 · 9:00 AM – 12:00 PM","statusLabel":"Signed up","paymentText":null,"amountCents":0,"markPaidConfirm":null,"markPaidMethods":[],"markPaidMethod":null}]
+""".utf8))
+        #expect(rows.count == 3 && rows[0].eventId == nil)
+        let days = rows.filter { $0.kind == "camp" }
+        #expect(days.count == 2 && days.allSatisfy { $0.eventId == "evt_624645822ba44a0f8ca85b37a85dc24d" && $0.amountCents == 0 && $0.markPaidConfirm == nil && $0.markPaidMethods == [] })
+        #expect(Set(days.map(\.id)).count == 2, "two days of one camp keep distinct ids")
+        let tournament = try VamoJSON.decoder().decode(ClientDetail.ComingUp.Row.self, from: Data("""
+{"sessionId":"evd_f935aa1b2c3d","eventId":"evt_18df00112233","bookingId":null,"kind":"tournament","title":"Holiday Junior Open","whenText":"Sat, Dec 12 · 8:30 AM – 2:30 PM","statusLabel":"Signed up","paymentText":null,"amountCents":0,"markPaidConfirm":null,"markPaidMethods":[],"markPaidMethod":null}
+""".utf8))
+        #expect(tournament.kind == "tournament" && tournament.eventId == "evt_18df00112233" && tournament.id == "evd_f935aa1b2c3d")
+        let lesson = try VamoJSON.decoder().decode(ClientDetail.Lesson.self, from: Data("""
+{"sessionId":"evd_8ced5b82e9954366bf25fd1d13ec2b81","eventId":null,"title":"Winter Junior Camp","whenText":"Sun, Dec 27 · 9:00 AM – 12:00 PM","statusLabel":"Signed up","kind":"camp"}
+""".utf8))
+        #expect(lesson.eventId == nil && lesson.kind == "camp")
+        let old = try VamoJSON.decoder().decode(ClientDetail.ComingUp.Row.self, from: Data("""
+{"sessionId":"ses_1a2b3c4d","bookingId":"b9","kind":"lesson","title":"Private lesson","whenText":"Tue, Dec 1 · 4:00 PM","statusLabel":null,"paymentText":null,"methodText":null,"amountCents":9000,"markPaidConfirm":"Mark Ana paid?","markPaidMethods":null,"markPaidMethod":null,"markPaidLabel":null}
+""".utf8))
+        #expect(old.eventId == nil && old.markPaidConfirm == "Mark Ana paid?")
     }
 }

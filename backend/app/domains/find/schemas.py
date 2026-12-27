@@ -18,10 +18,18 @@ class PeopleQuery(Body):
     query: Annotated[str, Field(max_length=80, description="A name, @username or full phone number. Empty is the default list.")]
     adult_only: LeftOut[Annotated[bool, Field(description="On: leave out juniors.")]] = None
     role: LeftOut[Annotated[Literal["coach", "hitter", "player"], Field(description="Only coaches, only hitting partners, or only players.")]] = None
-    level: LeftOut[Annotated[Literal["low", "high"], Field(description="Only lower-rated or only higher-rated players than you.")]] = None
+    level: LeftOut[Annotated[Literal["low", "high", "mine"], Field(description="Lower-rated, higher-rated, or your own level.")]] = None
+    level_scale: LeftOut[Annotated[Literal["ntrp", "utr"], Field(description="With level mine: the scale to match on. Needs levelValue too.")]] = None
+    level_value: LeftOut[Annotated[float, Field(description="With level mine: the rating to match on. Needs levelScale too.")]] = None
     area: LeftOut[Annotated[AreaText, Field(description="Only players from this town or club.")]] = None
     near_miles: LeftOut[Annotated[float, Field(ge=1, le=200, description="Only players within this many miles of your town.")]] = None
     limit: LeftOut[Annotated[int, Field(ge=1, le=50, description="How many to show.")]] = None
+
+    @model_validator(mode="after")
+    def _level_pair(self) -> Self:
+        if ("level_scale" in self.model_fields_set) != ("level_value" in self.model_fields_set):
+            raise Refusal("Send both levelScale and levelValue or neither.", "invalid_range")
+        return self
 
 
 class FindQuery(Body):

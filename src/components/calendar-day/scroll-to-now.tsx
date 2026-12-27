@@ -9,8 +9,8 @@ export function ScrollToNow({ date, fromMin, toMin, nowMin }: { date: string; fr
     const el = document.querySelector(`[data-day="${date}"]`)
     if (!(el instanceof HTMLElement) || toMin <= fromMin) return
     const ratio = Math.min(0.98, Math.max(0, (nowMin - fromMin) / (toMin - fromMin)))
-    const top = el.getBoundingClientRect().top + window.scrollY + el.scrollHeight * ratio - window.innerHeight / 3
-    window.scrollTo({ top: Math.max(0, top) })
+    const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY + el.scrollHeight * ratio - window.innerHeight / 3)
+    requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo({ top })))
   }, [date, fromMin, toMin, nowMin])
   return <span data-now-scroll={date} data-from={fromMin} data-to={toMin} data-now={nowMin} className="hidden" aria-hidden />
 }

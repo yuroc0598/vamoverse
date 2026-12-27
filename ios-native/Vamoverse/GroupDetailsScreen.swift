@@ -4,6 +4,7 @@ import VamoKit
 private enum GroupDetailsPush: Hashable {
     case edit
     case announce
+    case me
 }
 
 struct GroupDetailsScreen: View {
@@ -87,6 +88,10 @@ struct GroupDetailsScreen: View {
             }
         case .announce:
             AnnounceScreen(threadId: threadId, context: context) { change in await posted(change) }
+        case .me:
+            if let account = session.account {
+                MeScreen(account: account, back: { self.push = nil })
+            }
         }
     }
 
@@ -145,6 +150,9 @@ struct GroupDetailsScreen: View {
             memberFace(index: index, member: member, standalone: GroupMemberTap.isTappable(member))
             VStack(alignment: .leading, spacing: 2) {
                 Text(member.label.trimmingCharacters(in: .whitespacesAndNewlines)).fontWeight(.semibold)
+                if let suffix = member.parentOf.flatMap(ClassChats.parentSuffix) {
+                    Text(suffix).font(.caption).foregroundStyle(SagePaint.secondaryText)
+                }
                 if member.me || member.coach {
                     Text(member.me ? GroupDetailsCopy.you : GroupDetailsCopy.coach).font(.caption).foregroundStyle(SagePaint.secondaryText)
                 }
@@ -190,6 +198,8 @@ struct GroupDetailsScreen: View {
             navigator.open(.provider(slug: slug), isProvider: session.account?.isProvider ?? false)
         case .aliasCard(let name):
             memberAlias = MemberAliasCard(name: name)
+        case .me:
+            push = .me
         case .inert:
             break
         }
@@ -462,6 +472,11 @@ struct PinnedMessageScreen: View {
     }
 }
 
+private struct OpenedPin: Hashable {
+    let id: String
+    let context: GroupContext
+}
+
 struct PinBarView: View {
     let pins: GroupRecordPage<PinRecord>
     @Binding var index: Int
@@ -471,9 +486,7 @@ struct PinBarView: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.epActive) private var ep
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var presented = false
-    @State private var openedPinId: String?
-    @State private var openedContext: GroupContext?
+    @State private var openedPin: OpenedPin?
 
     var body: some View {
         let count = pins.items.count
@@ -482,9 +495,7 @@ struct PinBarView: View {
             let pin = pins.items[shown]
             HStack(spacing: 8) {
                 Button {
-                    openedPinId = pin.id
-                    openedContext = pinsContext
-                    presented = true
+                    if let context = pinsContext { openedPin = OpenedPin(id: pin.id, context: context) }
                 } label: {
                     HStack(spacing: 8) {
                         RecordAvatar(author: pin.author, size: GroupLookSpec.pinAvatarSize)
@@ -511,11 +522,19 @@ struct PinBarView: View {
                         .accessibilityLabel(GroupDetailsCopy.prevPinLabel)
                         .accessibilityValue(GroupDetailsCopy.pinPosition(index: shown, count: count))
                         .accessibilityIdentifier("pinbar.prev")
-                        Button(GroupDetailsCopy.nextPin(index: shown, count: count)) { index = GroupRecords.clampedIndex(shown + 1, count: count) }
+                        Text(GroupDetailsCopy.pinCounter(index: shown, count: count))
                             .font(.footnote.weight(.medium))
                             .foregroundStyle(ep ? EP.green : (scheme == .light ? Color(hex: GroupLookSpec.pinStep) : Color.accentColor))
                             .fixedSize()
-                            .frame(minWidth: 44, minHeight: 44)
+                            .accessibilityIdentifier("pinbar.counter")
+                        Button { index = GroupRecords.clampedIndex(shown + 1, count: count) } label: {
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.medium))
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(ep ? EP.green : (scheme == .light ? Color(hex: GroupLookSpec.pinStep) : Color.accentColor))
                             .opacity(shown >= count - 1 ? 0.35 : 1)
                             .disabled(shown >= count - 1)
                             .accessibilityLabel(GroupDetailsCopy.nextPinLabel)
@@ -532,10 +551,8 @@ struct PinBarView: View {
             .padding(.top, ep ? 12 : 0)
             .padding(.bottom, ep ? 14 : 0)
             .accessibilityIdentifier("pinbar")
-            .navigationDestination(isPresented: $presented) {
-                if let id = openedPinId, let context = openedContext {
-                    PinnedMessageScreen(record: GroupRecords.pin(withId: id, in: pins), accepts: { context.accepts(current()) && stillShown() })
-                }
+            .navigationDestination(item: $openedPin) { pin in
+                PinnedMessageScreen(record: GroupRecords.pin(withId: pin.id, in: pins), accepts: { pin.context.accepts(current()) && stillShown() })
             }
         }
     }

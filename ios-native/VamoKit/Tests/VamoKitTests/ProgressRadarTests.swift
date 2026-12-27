@@ -17,6 +17,9 @@ struct ProgressRadarTests {
     @Test func theExistingProgressShapeDecodesWithLessonCountsAndTheCoachFlag() throws {
         let p = try Self.progress()
         #expect(p.axes.count == 4 && p.axes[0].lessons == 8 && p.axes[2].lessonsText == "6 lessons" && p.axes[3].tier == nil && p.tiers.count == 5 && p.canSetLevel)
+        #expect(ProgressRadar.lessonsLine(p.axes[0]) == "8 lessons" && ProgressRadar.lessonsLine(p.axes[3]) == nil)
+        #expect(ProgressRadar.lessonsLine(p.axes[0], hitting: true) == "8 sessions")
+        #expect(ProgressRadar.accessibilitySummary(p.axes, hitting: true).hasSuffix("Return, no level yet, No sessions yet"))
         #expect(Call<ProgressInput, PlayerProgress>.getProgress.operation.name == "getProgress" && Call<ProgressSetLevelInput, PlayerProgress>.setProgressLevel.operation.name == "setProgressLevel")
         let keys = Set((try JSONSerialization.jsonObject(with: JSONEncoder().encode(ProgressSetLevelInput(playerId: "p", skill: "serve", tier: 4))) as? [String: Any] ?? [:]).keys)
         #expect(keys == ["playerId", "skill", "tier"])
@@ -59,8 +62,8 @@ struct ProgressRadarTests {
     }
 
     private static func recorded(_ name: String) -> Data? {
-        guard let dir = ProcessInfo.processInfo.environment["VAMO_FIXTURES_DIR"] else { return nil }
-        return try? Data(contentsOf: URL(fileURLWithPath: dir).appendingPathComponent(name))
+        if let dir = ProcessInfo.processInfo.environment["VAMO_FIXTURES_DIR"] { return try? Data(contentsOf: URL(fileURLWithPath: dir).appendingPathComponent(name)) }
+        return try? Data(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures").appendingPathComponent(name))
     }
 
     @Test(.enabled(if: ProgressRadarTests.recorded("clients.get.coach.prepaid.json") != nil), arguments: ["clients.get.coach.prepaid.json", "clients.get.coach.prepaid.child.json"])
@@ -81,7 +84,7 @@ struct ProgressRadarTests {
 
     @Test(.enabled(if: !ProgressRadarTests.source("ProgressRadarView.swift").isEmpty)) func theStudentShowsTheRadarAndSetLevelsOnlyForAProviderAndRefreshesAfterLessonWrites() {
         let student = Self.source("StudentScreen.swift")
-        for token in ["if let prepaid = student.prepaid, !prepaid.rows.isEmpty {", "PrepaidRowsView(prepaid: prepaid, showUseBy: false)", "try await api.run(.getProgress, ProgressInput(playerId: playerId))", "if let progress = data.progress, ProgressRadar.hasAnyLevel(progress.axes) {", "if progress.canSetLevel {", "changed: { _ in Task { await reload() } }", ".accessibilityIdentifier(\"student.setLevels\")"] {
+        for token in ["if let prepaid = student.prepaid, !prepaid.rows.isEmpty {", "PrepaidRowsView(prepaid: prepaid, showUseBy: false)", "try await api.run(.getProgress, ProgressInput(playerId: playerId))", "if let progress = data.progress, ProgressRadar.showsProgress(axes: progress.axes, hasHistory: !(student.history?.isEmpty ?? true), hasComingUp: student.comingUp != nil) {", "if progress.canSetLevel {", "changed: { _ in Task { await reload() } }", ".accessibilityIdentifier(\"student.setLevels\")"] {
             #expect(student.contains(token), "\(token)")
         }
         let view = Self.source("ProgressRadarView.swift")

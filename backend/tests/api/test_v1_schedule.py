@@ -16,7 +16,7 @@ async def _weekly(teacher) -> dict:
         startDate=world.in_days(2),
         startTime="18:00",
         durationMinutes=60,
-        repeatWeekdays=[5],
+        repeatWeekdays=[world.weekday_in(2)],
         allowOverlap=True,
         holidays="keep",
     )
@@ -28,7 +28,7 @@ async def test_a_coach_reads_her_schedule(api: httpx.AsyncClient) -> None:
     coach = await on_the_phone(teacher)
     offering = await _weekly(teacher)
     series = (await api.get("/v1/coach/weekly-series", headers=coach)).json()["items"]
-    assert [(s["id"], "Fri" in s["label"]) for s in series] == [(offering["id"], True)]
+    assert [(s["id"], world.day_name_in(2) in s["label"]) for s in series] == [(offering["id"], True)]
     one = (await api.get(f"/v1/coach/offerings/{offering['id']}", headers=coach)).json()
     assert (one["title"], one["upcomingTitle"]) == ("Clinic", f"{len(one['upcoming'])} lessons")
     assert one["upcoming"] and all(s["offeringId"] == offering["id"] for s in one["upcoming"])
@@ -55,6 +55,17 @@ async def test_everyone_reads_the_public_schedule(api: httpx.AsyncClient) -> Non
     player = await on_the_phone(await world.player())
     mine = (await api.get(f"/v1/offerings/{offering['id']}", headers=player)).json()
     assert mine["signedOutNote"] is None and all(s["mine"] is None for s in mine["sessions"])
+
+
+async def test_hidden_class_leaves_the_public_schedule(api: httpx.AsyncClient) -> None:
+    teacher = await world.coach()
+    coach = await on_the_phone(teacher)
+    offering = await _weekly(teacher)
+    [row] = await db.db.query("SELECT slug FROM providers WHERE id = $1", [teacher["providerId"]])
+    assert (await api.put(f"/v1/coach/open-classes/{offering['id']}/visibility", headers=coach, json={"visible": False})).status_code == 200
+    assert (await api.get(f"/v1/coaches/{row['slug']}/schedule")).json()["sessions"] == []
+    own = (await api.get(f"/v1/coaches/{row['slug']}/schedule", headers=coach)).json()
+    assert {s["offeringId"] for s in own["sessions"]} == {offering["id"]}
 
 
 async def test_a_coach_writes_her_series(api: httpx.AsyncClient) -> None:
@@ -88,7 +99,11 @@ async def test_a_coach_writes_her_series(api: httpx.AsyncClient) -> None:
     assert (moved.status_code, moved.json()["offering"]["startTime"]) == (200, "19:00")
     peek = await api.get(f"/v1/coach/offerings/{offering['id']}/stop-preview", headers=coach)
     assert (peek.status_code, peek.json()["bookedCount"]) == (200, 0)
-    added = await api.post(f"/v1/coach/offerings/{offering['id']}/dates", headers={**coach, "Idempotency-Key": "add-a-date"}, json={"date": world.in_days(10)})
+    added = await api.post(
+        f"/v1/coach/offerings/{offering['id']}/dates",
+        headers={**coach, "Idempotency-Key": "add-a-date"},
+        json={"date": world.in_days(10 if world.weekday_in(10) != 5 else 11)},
+    )
     assert (added.status_code, bool(added.json()["sessionId"])) == (200, True)
     cleaned = await api.post(f"/v1/coach/offerings/{offering['id']}/remove-empty-dates", headers={**coach, "Idempotency-Key": "drop-empties"})
     assert (cleaned.status_code, cleaned.json()["removed"]) == (200, 0)
@@ -111,8 +126,10 @@ async def test_a_coach_writes_her_day(api: httpx.AsyncClient) -> None:
     assert (shifted.status_code, shifted.json()["moved"]) == (200, True)
     day = world.in_days(2)
     preview = await api.get(f"/v1/coach/days/{day}/cancel-preview", headers=coach)
-    assert (preview.status_code, preview.json()["lessons"]) == (200, 1)
-    rained = await api.post(f"/v1/coach/days/{day}/cancel", headers={**coach, "Idempotency-Key": "rain-out"}, json={"reason": "Rain"})
+    assert (preview.status_code, preview.json().get("lessons")) == (200, 1), preview.text[:300]
+    rained = await api.post(
+        f"/v1/coach/days/{day}/cancel", headers={**coach, "Idempotency-Key": "rain-out"}, json={"reason": "Rain", "version": preview.json()["version"]}
+    )
     assert (rained.status_code, rained.json()["lessons"]) == (200, 1)
     [later] = await db.db.query("SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' ORDER BY starts_at LIMIT 1", [offering["id"]])
     removed = await api.post(f"/v1/coach/sessions/{later['id']}/remove-series", headers={**coach, "Idempotency-Key": "drop-series"})

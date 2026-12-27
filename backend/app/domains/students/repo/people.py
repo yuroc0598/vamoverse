@@ -1,11 +1,12 @@
 from app.domains.accounts.repo.players import coach_photo_part_sql
+from app.domains.events.repo.coverage import opened_spot_sql
 
 _PHOTO_SQL = coach_photo_part_sql("$1", "p")
 
 PERSON_SQL = (
     'SELECT p.display_name AS "playerName", p.guardian_user_id IS NOT NULL AS junior,'
     f' {_PHOTO_SQL} AS "photoUrl",'
-    " CASE WHEN p.birth_date IS NOT NULL THEN date_part('year', age(p.birth_date))::int END AS age,"
+    " CASE WHEN COALESCE(p.birth_year, date_part('year', p.birth_date)::int) IS NOT NULL THEN date_part('year', $3)::int - COALESCE(p.birth_year, date_part('year', p.birth_date)::int) END AS age,"
     ' u.id AS "contactUserId", u.display_name AS "contactName", u.username AS "contactUsername",'
     " p.removed_at IS NOT NULL AS removed, c.notes,"
     ' p.utr_singles AS "utrSingles", p.utr_doubles AS "utrDoubles", p.ntrp, p.wtn, p.utr_profile_id AS "utrProfileId", p.tier'
@@ -30,18 +31,20 @@ COMING_LESSONS_SQL = (
 )
 
 COMING_CAMPS_SQL = (
-    'SELECT e.id AS "eventId", e.title, r.status,'
+    "SELECT e.id AS \"eventId\", e.title, CASE WHEN r.status = 'invited' THEN 'offered' ELSE r.status END AS status,"
     " (SELECT min(date)::text FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled') AS \"startDate\","
     " (SELECT max(date)::text FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled') AS \"endDate\""
     " FROM event_registrations r JOIN events e ON e.id = r.event_id"
-    " WHERE r.player_id = $1 AND e.creator_provider_id = $2 AND e.status = 'published' AND r.status IN ('held','confirmed','waitlisted','offered')"
+    " WHERE r.player_id = $1 AND e.creator_provider_id = $2 AND e.status = 'published'"
+    f" AND (r.status IN ('held','confirmed','waitlisted','offered') OR {opened_spot_sql()})"
+    " AND EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled')"
     " AND (SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id) > $3::timestamptz ORDER BY 4, e.id"
 )
 
 
 FAMILY_SQL = (
     'SELECT p.id AS "playerId", p.display_name AS name,'
-    " CASE WHEN p.birth_date IS NOT NULL THEN date_part('year', age(p.birth_date))::int END AS age,"
+    " CASE WHEN COALESCE(p.birth_year, date_part('year', p.birth_date)::int) IS NOT NULL THEN date_part('year', $3)::int - COALESCE(p.birth_year, date_part('year', p.birth_date)::int) END AS age,"
     f' {_PHOTO_SQL} AS "photoUrl"'
     " FROM clients c JOIN players p ON p.id = c.player_id"
     " WHERE c.provider_id = $1 AND COALESCE(p.guardian_user_id, p.user_id) = (SELECT COALESCE(guardian_user_id, user_id) FROM players WHERE id = $2)"

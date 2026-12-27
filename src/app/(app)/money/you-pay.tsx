@@ -1,16 +1,12 @@
 import Link from 'next/link'
 import { Section } from '@/components/page'
-import { PAY_COPY } from '@/lib/format'
 import { formatDateTime } from '@/lib/time'
 import type { PaymentList } from '@/api/types.gen'
 
-export function YouPay({ data, timeZone }: { data: Pick<PaymentList, 'card' | 'receipts'>; timeZone: string }) {
-  const { receipts, card } = data
+export function YouPay({ data, timeZone }: { data: Pick<PaymentList, 'receipts'>; timeZone: string }) {
+  const { receipts } = data
   return (
     <div id="you-pay" className="scroll-mt-20 space-y-6">
-      <Section title={PAY_COPY.cardOnFileTitle} description={PAY_COPY.cardOnFileHelp}>
-        <p className="text-sm">{card ? `${card.brand ?? 'Card'} •••• ${card.last4}` : 'No card saved yet. You’ll add one the first time you book a pay-after lesson.'}</p>
-      </Section>
       <Section title="Receipts">
         {receipts.length === 0 ? <p className="text-sm text-muted-foreground">No payments yet.</p> : (
           <ul className="divide-y text-sm">

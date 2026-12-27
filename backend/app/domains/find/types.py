@@ -7,6 +7,7 @@ from app.core.clock import Instant
 from app.domains.accounts.types import Rating
 
 if TYPE_CHECKING:
+    from app.domains.availability.types import OpenSlot
     from app.domains.schedule.types import SessionView
 from app.domains.coaches.types import PublicProvider
 from app.domains.connections.types import ConnectionState
@@ -46,7 +47,9 @@ class PlayerTarget(TypedDict):
 class PlayerSearchOptions(TypedDict):
     adultOnly: NotRequired[bool]
     role: NotRequired[Literal["coach", "player", "hitter"]]
-    level: NotRequired[Literal["low", "high"]]
+    level: NotRequired[Literal["low", "high", "mine"]]
+    levelScale: NotRequired[Literal["ntrp", "utr"]]
+    levelValue: NotRequired[float]
     area: NotRequired[str]
     nearMiles: NotRequired[int]
     limit: NotRequired[int]
@@ -102,12 +105,46 @@ class SearchedPerson(TypedDict):
     connection: ConnectionState
     isStudent: bool
     kids: list[SearchedKid]
+    showUsername: NotRequired[bool]
+
+
+class ProfileFollow(TypedDict):
+    following: bool
+    followedBy: bool
+    connected: bool
+
+
+class PersonInvitePlayer(TypedDict):
+    playerId: str
+    name: str
+
+
+class PersonInvite(TypedDict):
+    players: list[PersonInvitePlayer]
+
+
+class PersonChild(TypedDict):
+    playerId: str
+    name: str
+    photoUrl: str | None
+    line: str
+
+
+class ProfileFollowCounts(TypedDict):
+    following: int
+    followers: int
+
+
+class LevelBasis(TypedDict):
+    scale: Literal["ntrp", "utr", "wtn"]
+    value: float
 
 
 class PeoplePage(TypedDict):
     results: list[SearchedPerson]
     nextCursor: str | None
     phone: str | None
+    levelBasis: LevelBasis | None
     nearApplied: NotRequired[bool]
     nearCity: NotRequired[str | None]
 
@@ -123,33 +160,57 @@ class PlayerProfile(TypedDict):
     city: str | None
     aboutMe: str | None
     ratingText: str | None
+    childCount: int | None
+    invite: PersonInvite | None
+    children: list[PersonChild] | None
     connection: ConnectionState
     blocked: PairBlockState
+    follow: ProfileFollow
+    followCounts: ProfileFollowCounts | None
 
 
 class CoachPage(TypedDict):
     provider: PublicProvider
+    userId: str
+    follow: ProfileFollow | None
     roleLabel: str
     courts: list[PageCourt]
     prices: list[PagePrice]
     openTimes: list[CoachOpenDay]
     groups: list[PageGroup]
     camps: list[CampCard]
+    classesShown: bool
     packs: list[Package]
     ask: AskLink | None
 
 
 class CardTarget(TypedDict):
-    kind: Literal["session", "event"]
+    kind: Literal["session", "event", "openTime"]
     id: str
+
+
+class EnrolledPlayer(TypedDict):
+    playerId: str
+    name: str
+
+
+class InvitedPlayer(TypedDict):
+    playerId: str
+    name: str
+    bookingId: str
+    inviteLink: str
+    holdUntil: Instant | None
+    holdText: str
 
 
 class CardBase(TypedDict):
     kind: str
     sessionId: str | None
     eventId: str | None
+    slotToken: str | None
     title: str
     providerName: str
+    placeText: str | None
     whenText: str
     booked: bool
     levelText: str | None
@@ -159,6 +220,34 @@ class CardBase(TypedDict):
     needsOk: str | None
     link: str
     startsAt: Instant | None
+    scheduleText: str | None
+    waitlistPosition: int | None
+
+
+class GroupedDate(TypedDict):
+    sessionId: str
+    startsAt: datetime
+    card: CardBase
+    capacity: int | None
+    spotsLeft: int | None
+    availability: str
+    amountCents: int | None
+    endsAt: datetime | None
+    timezone: str
+    rangeText: str | None
+    target: CardTarget
+
+
+class SlotRow(TypedDict):
+    providerId: str
+    providerSlug: str
+    providerName: str
+    role: Literal["private", "hitting"]
+    slot: OpenSlot
+    placeText: str | None
+    priceCents: int
+    minutes: int
+    timezone: str
 
 
 class RawCard(TypedDict):
@@ -179,6 +268,7 @@ class RawCard(TypedDict):
     providerId: str | None
     offeringId: str | None
     hostSlug: str | None
+    scheduleEntries: NotRequired[list[GroupedDate]]
 
 
 class UsableSession(TypedDict):
@@ -216,13 +306,18 @@ class CityDistances(TypedDict):
 
 
 class FindCard(TypedDict):
-    kind: Literal["session", "camp", "tournament"]
+    kind: Literal["session", "camp", "tournament", "openTime"]
     sessionId: str | None
     eventId: str | None
+    slotToken: str | None
     title: str
     providerName: str
+    placeText: str | None
     whenText: str
     booked: bool
+    enrolled: list[EnrolledPlayer]
+    invited: bool
+    invitedPlayers: list[InvitedPlayer]
     levelText: str | None
     kidsOnly: bool
     spotsText: str | None
@@ -238,6 +333,8 @@ class FindCard(TypedDict):
     timezone: str
     rangeText: str | None
     occurrenceText: str | None
+    scheduleText: str | None
+    waitlistPosition: int | None
     capacity: int | None
     spotsLeft: int | None
     availability: Literal["open", "waitlist"]
@@ -292,6 +389,7 @@ class PageCourt(TypedDict):
 class PagePrice(TypedDict):
     label: str
     priceText: str
+    durationMinutes: int | None
 
 
 class DaySlot(TypedDict):
@@ -315,7 +413,14 @@ class PageGroup(TypedDict):
     subtitle: str
     levelText: str | None
     priceText: str
+    durationMinutes: int
     nextSessionId: str | None
+    placeText: str | None
+    booked: bool
+    enrolled: list[EnrolledPlayer]
+    invited: bool
+    invitedPlayers: list[InvitedPlayer]
+    waitlistPosition: int | None
 
 
 class CampCard(TypedDict):
@@ -326,6 +431,7 @@ class CampCard(TypedDict):
     providerName: str
     whenText: str
     booked: bool
+    enrolled: list[EnrolledPlayer]
     levelText: str | None
     kidsOnly: bool
     spotsText: str | None

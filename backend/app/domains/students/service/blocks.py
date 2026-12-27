@@ -82,9 +82,17 @@ async def pair_block_state(db: Db, viewer: str, other: str) -> PairBlockState:
     return "none"
 
 
+async def remove_pair_follows(t: Db, a: str, b: str) -> None:
+    first, second = (a, b) if a < b else (b, a)
+    await t.query(repo.LOCK_PAIR, [f"follow-pair:{first}", second])
+    await t.query(repo.DELETE_PAIR_FOLLOWS, [a, b])
+    await t.query(repo.DELETE_PAIR_CONNECTION, [first, second])
+
+
 async def block_user(t: Db, blocker: str, blocked: str) -> None:
     await lock_block_pair(t, blocker, blocked)
     await t.query(repo.INSERT_USER_BLOCK, [blocker, blocked])
+    await remove_pair_follows(t, blocker, blocked)
     await submit_block_reviews(t, blocker, blocked)
 
 

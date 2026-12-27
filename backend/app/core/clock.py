@@ -62,3 +62,7 @@ def fixture_business_now() -> datetime | None:
 
 def business_now() -> datetime:
     return fixture_business_now() or now()
+
+
+def past_cutoff(now_ms: int, cutoff_ms: int) -> bool:
+    return now_ms > cutoff_ms

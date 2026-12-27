@@ -11,9 +11,11 @@ CONTACT_PLAYER = "SELECT display_name AS name, guardian_user_id IS NOT NULL AS j
 CONTACT_PROVIDER = "SELECT u.display_name AS name FROM providers pr JOIN users u ON u.id = pr.user_id WHERE pr.id = $1"
 
 INSERT_MESSAGE = (
-    "INSERT INTO messages (id, conversation_id, sender_user_id, body, kind, loc_lat, loc_lng, loc_label, contact_player_id, contact_provider_id)\n"
-    "       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)"
+    "INSERT INTO messages (id, conversation_id, sender_user_id, body, kind, loc_lat, loc_lng, loc_label, contact_player_id, contact_provider_id, quote_of)\n"
+    "       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)"
 )
+
+QUOTE_CANDIDATE = "SELECT id, kind, deleted_at FROM messages WHERE id = $1 AND conversation_id = $2"
 
 INSERT_MENTION = "INSERT INTO chat_message_mentions (message_id, conversation_id, mentioned_user_id) VALUES ($1, $2, $3)"
 
@@ -39,3 +41,7 @@ RECIPIENTS_SQL = (
     f"       LEFT JOIN providers pr ON pr.id = c.provider_id WHERE m.conversation_id = $1 AND m.user_id <> $2 AND m.left_at IS NULL AND NOT "
     f"{muted_sql('m')}"
 )
+
+PROVIDER_OFFERS = "SELECT offers_coaching AS coaching, offers_hitting AS hitting FROM providers WHERE id = $1"
+
+REPORTED_EXISTS = "SELECT 1 FROM message_reports WHERE reporter_user_id = $1 AND reported_user_id = $2"

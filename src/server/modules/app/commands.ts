@@ -1,6 +1,5 @@
 import { z } from 'zod'
 import { command } from '../../commands/define'
-import { fail } from '../../errors'
 import { connectorEnabled } from '../connect/flag'
 import { fixtureCaps } from '../../fixture-caps'
 
@@ -20,10 +19,6 @@ export function reportV3Enabled(): boolean {
 
 export function privacyEnabled(): boolean {
   return process.env.VAMO_PRIVACY !== '0'
-}
-
-function requirePrivacy(): void {
-  if (!privacyEnabled()) throw fail.forbidden('Privacy switches are not on yet.', { reason: 'privacy_off' })
 }
 
 export const appCommands = {

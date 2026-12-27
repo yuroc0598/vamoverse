@@ -11,7 +11,7 @@ describe('iOS pin strip and full pinned record show the projected author', () =>
     expect(bar).not.toContain('GroupDetailsCopy.pinIcon')
     expect(bar.indexOf('RecordAvatar(author: pin.author, size: GroupLookSpec.pinAvatarSize)')).toBeLessThan(bar.indexOf('Text(pin.displayText)'))
     expect(bar).toContain('.accessibilityLabel("\\(pin.label): \\(pin.displayString)")')
-    expect(bar).toContain('GroupDetailsCopy.nextPin(index: shown, count: count)')
+    expect(bar).toContain('Text(GroupDetailsCopy.pinCounter(index: shown, count: count))')
     const full = details.slice(details.indexOf('struct PinnedMessageScreen'), details.indexOf('struct PinBarView'))
     expect(full).toContain('RecordAvatar(author: record.author, size: 32)')
     expect(full.indexOf('RecordAvatar(author: record.author, size: 32)')).toBeLessThan(full.indexOf('Text(record.author.label)'))
@@ -38,11 +38,11 @@ describe('the Announcement label sits inside the group bubble on Web and iOS', (
   const page = readFileSync('src/app/(app)/messages/[id]/page.tsx', 'utf8')
   const model = readFileSync('ios-native/VamoKit/Sources/VamoKit/PlayerModels.swift', 'utf8')
 
-  it('renders the same label in the thread bubble, above the text and inside the bubble, with mention styling and the pin menu untouched', () => {
+  it('renders the same label in the thread bubble, above the text and inside the bubble, with mention styling', () => {
     const bubble = inbox.slice(inbox.indexOf('private func bubble(_ message: ChatMessage, threadKind: String)'), inbox.indexOf('private func avatar(_ message: ChatMessage'))
-    expect(bubble).toContain('VStack(alignment: .leading, spacing: 2) {\n                    if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(EP.ink) }\n                    groupBubbleBody(message)\n                }\n                    .padding(.horizontal, 12).padding(.vertical, 8)\n                    .chatBubbleOrAnnouncementLook(mine: message.mine, announcement: message.isAnnouncement)\n                    .contextMenu { pinMenu(message) }')
+    expect(bubble).toContain('VStack(alignment: .leading, spacing: 2) {\n                    if !message.mine { Text(ClassChats.authorWithParents(name: message.senderName, parents: message.parentOf)).font(.caption).foregroundStyle(EP.ink) }\n                    groupBubbleBody(message)\n                }\n                    .padding(.horizontal, 12).padding(.vertical, 8)\n                    .modifier(ChatBubbleOrEditingLook(mine: message.mine, announcement: message.isAnnouncement, editing: editingId == message.id))')
     const content = inbox.slice(inbox.indexOf('private func bubbleContent(_ message: ChatMessage)'), inbox.indexOf('private func avatar(_ message: ChatMessage'))
-    expect(content).toContain('if message.isAnnouncement {\n            VStack(alignment: .leading, spacing: GroupLookSpec.announcementLabelGap) {\n                AnnouncementLabel()\n                Text(message.displayText)\n            }\n        } else {\n            Text(message.displayText)\n        }')
+    expect(content).toContain('} else if message.isAnnouncement {\n                VStack(alignment: .leading, spacing: GroupLookSpec.announcementLabelGap) {\n                    AnnouncementLabel()\n                    Text(message.displayText)\n                }\n            }')
     const label = details.slice(details.indexOf('struct AnnouncementLabel: View {'), details.indexOf('struct RecordAvatar: View {'))
     expect(label).toContain('Text(GroupDetailsCopy.announcementLabel)')
     expect(label.indexOf('Text(GroupDetailsCopy.announcementLabel)')).toBeLessThan(label.indexOf('.accessibilityIdentifier("message.announcementLabel")'))
@@ -59,9 +59,9 @@ describe('the Announcement label sits inside the group bubble on Web and iOS', (
   })
 
   it('Web carries the flag from the server item through the poll and initial read and shows the label only in groups', () => {
-    expect(page).toContain('...(m.isAnnouncement ? { isAnnouncement: true as const } : {})')
-    expect(web).toContain('...(m.isAnnouncement ? { isAnnouncement: true as const } : {})')
-    expect(web).toContain('{m.isAnnouncement && <small className="mb-[5px] flex items-center gap-[5px] border-b border-[#ebcfa7] pb-1 text-[11px] font-[750] text-[#713f12]" data-announcement><span aria-hidden="true">📌</span> {PIN_COPY.announcementLabel}</small>}<MentionText text={m.body} spans={m.mentionSpans} mine={m.mine && !m.isAnnouncement} />')
+    expect(page).toContain('initial={messages.map((m) => toItem(m))}')
+    expect(readFileSync('src/app/(app)/messages/[id]/to-item.ts', 'utf8')).toContain('...(m.isAnnouncement ? { isAnnouncement: true as const } : {})')
+    expect(web).toContain('{m.isAnnouncement && <small className="mb-[5px] flex items-center gap-[5px] border-b border-[#ebcfa7] pb-1 text-[11px] font-[750] text-[#713f12]" data-announcement><span aria-hidden="true">📌</span> {PIN_COPY.announcementLabel}</small>}')
   })
 })
 
@@ -89,9 +89,9 @@ describe('the pinned record freezes its opening context and also needs the live 
   it('captures the record and its context when opened, requires that context and the strip state to accept the current one, and dismisses otherwise', () => {
     expect(inbox).toContain('PinBarView(pins: pins, index: $pinIndex, pinsContext: pinsFor, current: { currentContext() }, stillShown: { pinsFor?.accepts(currentContext()) == true })')
     const bar = details.slice(details.indexOf('struct PinBarView'))
-    expect(bar).toContain('openedPinId = pin.id\n                    openedContext = pinsContext\n                    presented = true')
-    expect(bar).toContain('.navigationDestination(isPresented: $presented) {')
-    expect(bar).toContain('PinnedMessageScreen(record: GroupRecords.pin(withId: id, in: pins), accepts: { context.accepts(current()) && stillShown() })')
+    expect(bar).toContain('if let context = pinsContext { openedPin = OpenedPin(id: pin.id, context: context) }')
+    expect(bar).toContain('.navigationDestination(item: $openedPin) { pin in')
+    expect(bar).toContain('PinnedMessageScreen(record: GroupRecords.pin(withId: pin.id, in: pins), accepts: { pin.context.accepts(current()) && stillShown() })')
     expect(bar).not.toContain('NavigationLink')
     const full = details.slice(details.indexOf('struct PinnedMessageScreen'), details.indexOf('struct PinBarView'))
     expect(full).toContain('let record: PinRecord?')
@@ -196,18 +196,21 @@ describe('iOS group Settings wires only the existing member and coach controls t
     expect(screen).toContain('try await session.api.run(.leaveThread, ThreadIdInput(threadId: threadId))')
     expect(screen).toContain('navigator.open(.messages, isProvider: session.account?.isProvider ?? false)')
     expect(screen).toContain('try await session.api.run(.setThreadMode, ThreadModeInput(threadId: threadId, mode: value))')
-    expect(screen).toContain('if thread.coach == false { memberRows }')
+    expect(screen).toContain('if thread.coach == false { memberTail }')
     expect(kit).toContain('public static func isDenial(_ error: APIError) -> Bool { error.status == 403 || error.status == 404 }')
   })
 
-  it('binds the mode override to its scope and offers Who can send messages only to a coach, leaving Mute, Notifications and the menu alone', () => {
+  it('binds the mode override to its scope and offers Who can post only to a coach, leaving Mute, Notifications and the menu alone', () => {
     expect(screen).toContain('private var shownMode: String? { modeFor?.accepts(context()) == true ? (mode ?? thread.mode) : thread.mode }')
     expect(screen).toContain('mode = result.mode\n        modeFor = intended')
     expect(screen).toContain('if PostingGate.capable(canSetMode: GroupChat.canSetMode(thread), accepted: accepted), !denied { postingRow }')
     expect(screen).toContain('private var denied: Bool { deniedFor?.accepts(context()) == true }')
     expect(screen).toContain('ForEach([("chat", GroupChatCopy.everyone), ("announcement", GroupChatCopy.onlyMe)], id: \\.0) { value, title in')
     expect(screen).toContain('Button { tap(value) } label: {')
-    expect(screen).toContain('GroupSettingsRowLabel(title: GroupChatCopy.whoCanSend, summary: shownMode.map { GroupChatCopy.postingValue($0) })')
+    expect(screen).toContain('GroupSettingsRowLabel(title: GroupChatCopy.whoCanPost, summary: shownMode.map { GroupChatCopy.postingValue($0) })')
+    expect(screen).toContain('SageHeader("Just for you")')
+    expect(screen).toContain('SageHeader("For the whole group")')
+    expect(screen).toContain('if thread.coach == false { showNameRow }')
     expect(screen).toContain('.accessibilityIdentifier("group.settings.notifications")')
     expect(screen).toContain('.accessibilityIdentifier("group.settings.mute")')
     const menu = inbox.slice(inbox.indexOf('.accessibilityLabel("Chat menu")'), inbox.indexOf('Color.clear.frame(width: 44, height: 44).accessibilityHidden(true)'))
@@ -217,11 +220,11 @@ describe('iOS group Settings wires only the existing member and coach controls t
     expect(menu).toContain('group.menu.settings')
   })
 
-  it('shows one Who can send messages row with the current value and a chevron on Settings, and keeps the two choices, their gates and the setMode call on a titled screen that goes back to Settings', () => {
+  it('shows one Who can post row with the current value and a chevron on Settings, and keeps the two choices, their gates and the setMode call on a titled screen that goes back to Settings', () => {
     const settings = inbox.slice(inbox.indexOf('private struct GroupSettingsScreen'), inbox.indexOf('private struct PostingScreen'))
     const posting = inbox.slice(inbox.indexOf('private struct PostingScreen'), inbox.indexOf('struct NotificationsScreen'))
     expect(settings).toContain('if PostingGate.capable(canSetMode: GroupChat.canSetMode(thread), accepted: accepted), !denied { postingRow }')
-    expect(settings).toContain('GroupSettingsRowLabel(title: GroupChatCopy.whoCanSend, summary: shownMode.map { GroupChatCopy.postingValue($0) })')
+    expect(settings).toContain('GroupSettingsRowLabel(title: GroupChatCopy.whoCanPost, summary: shownMode.map { GroupChatCopy.postingValue($0) })')
     const rowLabel = settingsLook.slice(settingsLook.indexOf('struct GroupSettingsRowLabel'))
     expect(rowLabel).toContain('if let summary { Text(summary).font(.footnote).foregroundStyle(ep ? EP.text(.secondary, on: .white) : Color.secondary) }')
     expect(rowLabel).toContain('if let summary { Text(summary).foregroundStyle(SagePaint.secondaryText) }')
@@ -248,7 +251,7 @@ describe('iOS group Settings wires only the existing member and coach controls t
     expect(posting.indexOf('("chat", GroupChatCopy.everyone)')).toBeLessThan(posting.indexOf('("announcement", GroupChatCopy.onlyMe)'))
     expect(posting).toContain('.accessibilityIdentifier("group.settings.mode.\\(value)")')
     expect(posting).toContain('.accessibilityAddTraits(shown == value ? .isSelected : [])')
-    expect(posting).toContain('GroupSettingsShell(title: GroupChatCopy.whoCanSend, groupTitle: nil) { listBody }')
+    expect(posting).toContain('GroupSettingsShell(title: GroupChatCopy.whoCanPost, groupTitle: nil) { listBody }')
     expect(posting).not.toContain('.navigationTitle(')
     expect(posting).toContain('.onChange(of: allowed) { _, stillAllowed in if !stillAllowed { dismiss() } }')
     expect(posting).not.toMatch(/navigator|\.dismiss\(\)|toasts|session\./)
@@ -263,7 +266,7 @@ describe('iOS group thread mounts the EPPageHeader route (frames 18/114)', () =>
     const page = thread.slice(thread.indexOf('private func groupPage('), thread.indexOf('private func groupHeader('))
     expect(page).toContain('EPPageScreen(title: nil, header: {')
     const header = thread.slice(thread.indexOf('private func groupHeader('), thread.indexOf('private func requestInvite('))
-    expect(header).toContain('EPPageHeader(title: GroupChat.header(conversation.thread)?.title ?? conversation.thread.displayTitle, back: { navigator.pop() }')
+    expect(header).toContain('EPPageHeader(title: title, back: { navigator.pop() }')
   })
 })
 

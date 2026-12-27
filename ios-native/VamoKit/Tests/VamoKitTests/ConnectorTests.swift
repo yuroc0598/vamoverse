@@ -3,6 +3,37 @@ import Testing
 @testable import VamoKit
 
 struct ConnectorTests {
+    private static let appSources: URL? = {
+        var directory = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { directory.deleteLastPathComponent() }
+        let candidate = directory.appendingPathComponent("Vamoverse", isDirectory: true)
+        if FileManager.default.fileExists(atPath: candidate.appendingPathComponent("ConnectorScreens.swift").path) { return candidate }
+        var overlay = URL(fileURLWithPath: #filePath)
+        overlay.deleteLastPathComponent()
+        let app = overlay.appendingPathComponent("app", isDirectory: true)
+        return FileManager.default.fileExists(atPath: app.appendingPathComponent("ConnectorScreens.swift").path) ? app : nil
+    }()
+
+    private static func source(_ name: String) -> String {
+        guard let root = appSources else { return "" }
+        return (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
+    }
+
+    @Test func allowSendsOnlyReadWithoutAnotherTap() {
+        #expect(ConnectorAccess.readOnly.scopes == ["read"])
+        #expect(ConnectorAccess.readWrite.scopes == ["read", "write"])
+    }
+
+    @Test func allowStartsAtReadOnly() throws {
+        try #require(Self.appSources != nil)
+        let screens = Self.source("ConnectorScreens.swift")
+        guard let allow = screens.range(of: "private struct ConnectorAllowView: View {"),
+              let edit = screens.range(of: "private struct ConnectorManageView: View {", range: allow.upperBound..<screens.endIndex) else {
+            Issue.record("ConnectorAllowView not found")
+            return
+        }
+        #expect(String(screens[allow.lowerBound..<edit.lowerBound]).contains("@State private var level: ConnectorAccess = .readOnly"))
+    }
     @Test func agentCopyMatchesTheMock() {
         #expect(ConnectorAgent.allCases.map(\.rawValue) == ["claude", "chatgpt", "other"])
         #expect(ConnectorAgent.claude.steps.count == 3 && ConnectorAgent.chatgpt.steps.count == 3 && ConnectorAgent.other.steps.count == 3)
@@ -32,15 +63,19 @@ struct ConnectorTests {
         #expect(ConnectorRole.hitter.act == "Set your hitting hours and block time")
     }
 
-    @Test func grantAndClientPayloadsDecodeTolerantly() throws {
-        let grants = try VamoJSON.decoder().decode(ConnectorGrantList.self, from: Data(#"{"grants":[{"clientId":"c1","clientName":"Claude","scopes":["read","write"],"connectedAt":"2026-12-03T10:00:00Z","lastUsedAt":null}]}"#.utf8))
-        #expect(grants.grants.count == 1 && grants.grants[0].access == .readWrite && grants.grants[0].lastUsedAt == nil)
-        let empty = try VamoJSON.decoder().decode(ConnectorGrantList.self, from: Data("{}".utf8))
+    @Test func grantAndClientPayloadsReadItemsAndFailLoudly() throws {
+        let grants = try VamoJSON.decoder().decode(ConnectorGrantList.self, from: Data(#"{"items":[{"clientId":"claude","clientName":"Claude","scopes":["read","write"],"connectedAt":"2026-12-23T19:43:39.569Z","lastUsedAt":null,"state":"preapproved"}]}"#.utf8))
+        #expect(grants.grants.count == 1 && grants.grants[0].access == .readWrite && grants.grants[0].lastUsedAt == nil && grants.grants[0].isPreApproved)
+        let empty = try VamoJSON.decoder().decode(ConnectorGrantList.self, from: Data(#"{"items":[]}"#.utf8))
         #expect(empty.grants.isEmpty)
-        let clients = try VamoJSON.decoder().decode(ConnectorClientList.self, from: Data(#"{"clients":[{"key":"claude","name":"Claude","mcpUrl":"https://app.example/api/mcp","clientId":"fixed-1"}]}"#.utf8))
-        #expect(clients.clients.count == 1 && clients.clients[0].agent == .claude && clients.clients[0].connectUrl == nil)
+        for shape in ["{}", #"{"grants":[]}"#] {
+            do { _ = try VamoJSON.decoder().decode(ConnectorGrantList.self, from: Data(shape.utf8)); Issue.record("grants must fail loudly: \(shape)") } catch {}
+        }
+        let clients = try VamoJSON.decoder().decode(ConnectorClientList.self, from: Data(#"{"items":[{"key":"claude","name":"Claude","mcpUrl":"http://localhost:3000/api/mcp","clientId":"claude","connectUrl":null},{"key":"chatgpt","name":"ChatGPT","mcpUrl":"http://localhost:3000/api/mcp","clientId":"chatgpt","connectUrl":null},{"key":"other","name":"Other","mcpUrl":"http://localhost:3000/api/mcp","clientId":"other","connectUrl":null}]}"#.utf8))
+        #expect(clients.clients.count == 3 && clients.clients[0].agent == .claude && clients.clients[0].connectUrl == nil)
         #expect(clients.clients[0].mcpUrl?.hasSuffix("/api/mcp") == true)
-        let noAddress = try VamoJSON.decoder().decode(ConnectorClientList.self, from: Data(#"{"clients":[{"key":"claude","name":"Claude"}]}"#.utf8))
+        do { _ = try VamoJSON.decoder().decode(ConnectorClientList.self, from: Data(#"{"clients":[]}"#.utf8)); Issue.record("clients must fail loudly") } catch {}
+        let noAddress = try VamoJSON.decoder().decode(ConnectorClientList.self, from: Data(#"{"items":[{"key":"claude","name":"Claude"}]}"#.utf8))
         #expect(noAddress.clients.count == 1 && noAddress.clients[0].mcpUrl == nil)
     }
 
@@ -92,5 +127,16 @@ struct ConnectorTests {
         #expect(withNotice.revoked && withNotice.notice?.title == "Claude disconnected" && withNotice.notice?.body == "Access revoked — Claude can no longer reach your account.")
         let legacy = try VamoJSON.decoder().decode(ConnectorRevoked.self, from: Data(#"{"revoked":true}"#.utf8))
         #expect(legacy.revoked && legacy.notice == nil)
+    }
+
+    @Test(.enabled(if: ConnectorTests.appSources != nil)) func aBrokenAssistantListShowsAnErrorWithRetryInsteadOfLookingEmpty() {
+        let page = Self.source("ConnectorScreens.swift")
+        #expect(page.contains("async let fetchedClients = attempting { () throws(APIError) in try await api.run(.listAvailableAgents, NoInput()) }"))
+        #expect(page.contains("async let fetchedGrants = attempting { () throws(APIError) in try await api.run(.listAgents, NoInput()) }"))
+        #expect(page.contains("case .failure(let error): clients = []; loadError = error"))
+        #expect(page.contains("case .failure(let error): grants = []; loadError = error"))
+        #expect(page.contains("if let loadFailure = loadError {"))
+        #expect(page.contains(".accessibilityIdentifier(\"connect.loadError\")"))
+        #expect(page.contains("Button(\"Try again\") { Task { await refresh() } }"))
     }
 }

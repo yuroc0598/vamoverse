@@ -94,7 +94,7 @@ struct AppIconBadgeTests {
         var ordered = false
         if let deadlineAt, let clearAt { ordered = deadlineAt < clearAt }
         let sessionOnlyNeverCarriesADeviceToken = signOut.contains("SignOutRequest.input(refreshToken: tokens.readRefreshToken(), accessToken: $0, deviceToken: nil)") && !signOut.contains("deviceToken: device") && !signOut.contains("deviceToken: token")
-        let oneProofRequestAndOneSessionOnlyRequest = signOut.contains("SignOutDelivery.run(") && Self.count(of: ".authSignOutWithProof", in: signOut) == 1 && Self.count(of: ".authSignOut, sessionOnly", in: signOut) == 1
+        let oneProofRequestAndOneSessionOnlyRequest = signOut.contains("SignOutDelivery.run(") && Self.count(of: ".signOutWithProof", in: signOut) == 1 && Self.count(of: ".signOut, sessionOnly", in: signOut) == 1
         let requestIsDetachedSoTheDeadlineNeverCancelsIt = signOut.contains("let request = Task.detached { () async -> Bool in") && !Self.section(of: signOut, from: "Deadline.race(seconds: Self.signOutBadgeSeconds)", to: "setIconBadge(0)").contains(".authSignOut")
         let shortBound = store.contains("private static let signOutBadgeSeconds = 3.0")
         let generationCapturedAfterTheBump = signOut.contains("signInGeneration += 1\n        let generation = signInGeneration")

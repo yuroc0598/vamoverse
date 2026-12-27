@@ -13,7 +13,7 @@ describe('Show-later renders through the fetched range (78-4)', () => {
   it('renders sections through the snapshot end, not tap-count state', () => {
     expect(views).toContain('var through: String? = nil')
     expect(views).toContain('extraDays: extraDays, through: snapshot.through')
-    expect(views).toContain('CalendarAgenda.agenda(visible, today: scope.today, extraDays: extraDays, through: through)')
+    expect(views).toContain('CalendarAgenda.agenda(visible, today: scope.today, extraDays: extraDays, through: through, earlierDays: earlierDays)')
   })
 
   it('windows agenda() on through with a 366-day safety cap', () => {

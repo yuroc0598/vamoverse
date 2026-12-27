@@ -9,7 +9,7 @@ from app.core.ids import new_id
 from app.core.text import fill_all
 from app.domains.accounts.service.first_join import record_group_first_join
 from app.domains.chat.service.threads import group_thread
-from app.domains.progress.service.progress import on_client_list, progress_for
+from app.domains.progress.service.progress import on_client_list, progress_for, sessions_word
 from app.domains.students.repo import groups as group_repo
 from app.domains.students.repo import people as repo
 from app.domains.students.service.blocks import pair_block_state
@@ -114,7 +114,7 @@ async def person_page(db: Db, actor: Actor, player_id: str) -> PersonPage:
     provider_id = actor["providerId"]
     if provider_id is None:
         raise fail.not_found("Student")
-    person = await maybe_one(db, repo.PERSON_SQL, [provider_id, player_id])
+    person = await maybe_one(db, repo.PERSON_SQL, [provider_id, player_id, clock.business_now()])
     if person is None:
         raise fail.not_found("Student")
     blocked_by = await maybe_one(db, repo.BLOCKED_BY_SQL, [person["contactUserId"], provider_id])
@@ -124,7 +124,7 @@ async def person_page(db: Db, actor: Actor, player_id: str) -> PersonPage:
     lessons = await db.query(repo.COMING_LESSONS_SQL, [player_id, provider_id, clock.business_now()])
     camps = await db.query(repo.COMING_CAMPS_SQL, [player_id, provider_id, clock.business_now()])
     past = await db.query(repo.PAST_SESSIONS_SQL, [player_id, provider_id])
-    family = await db.query(repo.FAMILY_SQL, [provider_id, player_id])
+    family = await db.query(repo.FAMILY_SQL, [provider_id, player_id, clock.business_now()])
     active = await on_client_list(db, provider_id, player_id)
     owed_list = await list_clients(db, provider_id, player_id=player_id, include_archived=True)
     owed = owed_list[0] if owed_list else None
@@ -148,7 +148,7 @@ async def person_page(db: Db, actor: Actor, player_id: str) -> PersonPage:
         "blocked": await pair_block_state(db, actor["userId"], person["contactUserId"]),
         "bookFor": None if person["removed"] else {"playerId": player_id},
         "removeConfirm": _fill_name(STUDENT_COPY["removeConfirm"], person["playerName"]),
-        "progress": await progress_for(db, player_id, True) if active else None,
+        "progress": await progress_for(db, player_id, True, await sessions_word(db, provider_id)) if active else None,
     }
 
 

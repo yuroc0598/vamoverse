@@ -64,9 +64,9 @@ struct HowIGetPaidEntry: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     if embedded {
-                        Text("How you get paid").epText(.primary)
+                        Text("How I get paid").epText(.primary)
                     } else {
-                        Text("How you get paid").foregroundStyle(.primary)
+                        Text("How I get paid").foregroundStyle(.primary)
                     }
                     if case .loaded(let paid) = store.presentation(session), let subtitle = HowIGetPaid.subtitle(paid) {
                         if embedded {
@@ -96,7 +96,7 @@ struct HowIGetPaidScreen: View {
 
     var body: some View {
         EPPageScreen(title: nil, header: {
-            EPPageHeader(title: "How you get paid", back: { dismiss() })
+            EPPageHeader(title: "How I get paid", back: { dismiss() })
         }) {
             Group {
                 switch store.presentation(session) {
@@ -110,7 +110,7 @@ struct HowIGetPaidScreen: View {
                     } description: {
                         Text(error.message)
                     } actions: {
-                        Button("Try again") { Task { await store.refresh(session) } }.buttonStyle(.borderedProminent)
+                        Button("Try again") { Task { await store.refresh(session) } }.buttonStyle(EPProminent())
                     }
                 case .loaded(let paid):
                     HowIGetPaidRows(paid: paid, store: store)

@@ -130,7 +130,7 @@ export function AdultMembersAdmin({ scope, members, api = adultGroupApi }: { sco
             <button type="button" disabled={pending} data-log="chatInfo.removeMember" className={cn(epButton({ surface: 'sheet', variant: 'destructive' }), 'shrink-0')}
               onClick={async () => {
                 if (!boundary) return
-                const yes = await choose(D.removeConfirm.replace('{name}', m.label), { yes: A.removeMember, no: A.cancel }, ['yes', 'no'])
+                const yes = await choose(D.removeConfirm.replace('{name}', m.label), { yes: A.removeMember, no: A.cancel }, ['yes', 'no'], undefined, { tones: { yes: 'danger' } })
                 if (yes === 'yes') await run(() => adultCalls.remove(api, scope, m.ref), () => D.removed)
               }}>{A.removeMember}</button>
           </li>

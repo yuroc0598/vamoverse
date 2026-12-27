@@ -58,13 +58,37 @@ def option_terms(
     day_room = min(event_cap - d["seatsTaken"] + (1 if freed_day_ids and d["id"] in freed_day_ids else 0) for d in covered) if covered else 0
     option_room = o["capacity"] - o["taken"] if o["capacity"] is not None else SAFE_MAX
     seats_left = max(0, min(day_room, option_room))
+    per_day = event["pricePerDayCents"] if event["pricingMode"] == "per_day" else None
+    if per_day is not None:
+        base = per_day * len(o["dayIds"])
+        current = per_day * len(covered)
+        cancelled = sum(1 for d in days if d["id"] in o["dayIds"] and d["status"] == "cancelled")
+        return {
+            "seatsLeft": seats_left,
+            "full": seats_left <= 0,
+            "currentPriceCents": current,
+            "base": base,
+            "cancelledDays": cancelled,
+            "dayCount": len(covered),
+            "perDayCents": per_day,
+        }
     base = current_price(o, event["timezone"], now)
     cancelled = sum(1 for d in days if d["id"] in o["dayIds"] and d["status"] == "cancelled")
 
     def after_cancelled(cents: int) -> int:
         return max(0, cents - numbers.round_half_up(cents / max(1, len(o["dayIds"]))) * cancelled)
 
-    return {"seatsLeft": seats_left, "full": seats_left <= 0, "currentPriceCents": after_cancelled(base), "base": base, "cancelledDays": cancelled}
+    current = after_cancelled(base)
+    day_count = len(covered)
+    return {
+        "seatsLeft": seats_left,
+        "full": seats_left <= 0,
+        "currentPriceCents": current,
+        "base": base,
+        "cancelledDays": cancelled,
+        "dayCount": day_count,
+        "perDayCents": current // day_count if day_count else current,
+    }
 
 
 def price_from(options: Sequence[EventOptionView | OptionTerms]) -> int:

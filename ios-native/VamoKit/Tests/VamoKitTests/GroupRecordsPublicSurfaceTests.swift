@@ -31,7 +31,7 @@ struct GroupRecordsPublicSurfaceTests {
         let copy = [GroupDetailsCopy.details, GroupDetailsCopy.eventDetails, GroupDetailsCopy.lessonDetails, GroupDetailsCopy.time, GroupDetailsCopy.place, GroupDetailsCopy.plan, GroupDetailsCopy.description, GroupDetailsCopy.noDescription,
                     GroupDetailsCopy.announcements, GroupDetailsCopy.noAnnouncements, GroupDetailsCopy.announce, GroupDetailsCopy.announcementPlaceholder, GroupDetailsCopy.messageLabel,
                     GroupDetailsCopy.writeFirst, GroupDetailsCopy.pinnedMessage, GroupDetailsCopy.backToChat, GroupDetailsCopy.pin, GroupDetailsCopy.unpin, GroupDetailsCopy.pinned,
-                    GroupDetailsCopy.unpinned, GroupDetailsCopy.pinIcon, GroupDetailsCopy.announcementLabel, GroupDetailsCopy.nextPin(index: 0, count: 2), GroupDetailsCopy.announcementLine(when: "now", pinned: true)]
+                    GroupDetailsCopy.unpinned, GroupDetailsCopy.pinIcon, GroupDetailsCopy.announcementLabel, GroupDetailsCopy.pinCounter(index: 0, count: 2), GroupDetailsCopy.announcementLine(when: "now", pinned: true)]
         #expect(copy.allSatisfy { !$0.isEmpty })
         #expect(Call<ThreadIdInput, GroupDetails>.getThreadDetails.operation.name == "getThreadDetails")
         #expect(Call<AnnounceInput, PinChange>.announce.operation.name == "announce" && Call<PinInput, PinChange>.pinMessage.operation.name == "pinMessage")

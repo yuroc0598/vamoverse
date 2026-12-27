@@ -33,6 +33,10 @@ CONNECTION_STATES_SQL = (
     " UNION ALL"
     " SELECT from_user_id, 'received' FROM connection_requests WHERE to_user_id = $1 AND from_user_id = ANY($2)"
     " AND status = 'pending' AND created_at > $3::timestamptz"
+    " UNION ALL"
+    " SELECT followed_user_id, 'sent' FROM follows WHERE follower_user_id = $1 AND followed_user_id = ANY($2)"
+    " UNION ALL"
+    " SELECT follower_user_id, 'received' FROM follows WHERE followed_user_id = $1 AND follower_user_id = ANY($2)"
 )
 
 OPEN_REQUEST_SQL = (
@@ -104,14 +108,12 @@ REQUEST_PARTY_SQL = "SELECT 1 FROM connection_requests WHERE id = $1 AND (from_u
 HIDE_INVITATION_SQL = "INSERT INTO connection_request_hides (request_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING"
 
 ADULT_SELF_SQL = (
-    "SELECT 1 FROM users u WHERE u.id = $1 AND u.adult_confirmed_at IS NOT NULL AND u.onboarded_at IS NOT NULL AND u.deleted_at IS NULL"
-    " AND NOT EXISTS (SELECT 1 FROM providers p WHERE p.user_id = u.id)"
+    "SELECT u.share_code AS code FROM users u WHERE u.id = $1 AND u.adult_confirmed_at IS NOT NULL AND u.onboarded_at IS NOT NULL AND u.deleted_at IS NULL"
 )
 
 QR_TARGET_SQL = (
     'SELECT u.display_name AS name, u.avatar_url AS "photoUrl" FROM users u'
     " WHERE u.id = $2 AND u.adult_confirmed_at IS NOT NULL AND u.onboarded_at IS NOT NULL AND u.deleted_at IS NULL"
-    " AND NOT EXISTS (SELECT 1 FROM providers p WHERE p.user_id = u.id)"
     " AND EXISTS (SELECT 1 FROM users v WHERE v.id = $1 AND v.adult_confirmed_at IS NOT NULL AND v.onboarded_at IS NOT NULL"
     " AND v.deleted_at IS NULL AND v.phone IS NOT NULL AND v.phone_verified_at IS NOT NULL)"
 )

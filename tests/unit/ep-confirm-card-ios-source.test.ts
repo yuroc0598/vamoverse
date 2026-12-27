@@ -20,7 +20,8 @@ describe('EPConfirmCard shared band (spec v3)', () => {
   it('derives dim, title, go and back identifiers from the card id', () => {
     expect(inbox).toContain('.accessibilityIdentifier("\\(cardId).dim")')
     expect(inbox).toContain('.accessibilityIdentifier("\\(cardId).title")')
-    expect(inbox).toContain('.accessibilityIdentifier(goId)')
+    expect(inbox).toContain('actionButton(title: actionLabel, tone: actionTone, id: goId, run: onAction)')
+    expect(inbox).toContain('.accessibilityIdentifier(id)')
     expect(inbox).toContain('.accessibilityIdentifier(backId)')
   })
 

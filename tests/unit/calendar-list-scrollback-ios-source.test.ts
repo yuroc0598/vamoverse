@@ -14,8 +14,8 @@ describe('List Today scrollback', () => {
     const views = app('CalendarAgendaViews.swift')
     expect(views).toContain('var scrollToken: Int = 0')
     expect(views).toContain('ScrollViewReader { proxy in')
-    expect(views).toContain('proxy.scrollTo("agenda.section.0", anchor: .top)')
-    expect(views).toContain('.id("agenda.section.\\(index)")')
+    expect(views).toContain('proxy.scrollTo("agenda.section.today", anchor: .top)')
+    expect(views).toContain('.id(day.date == scope.today ? "agenda.section.today" : "agenda.section.\\(index)")')
   })
   it('List call site passes the stamp', () => {
     expect(app('CoachCalendar.swift')).toContain('onDate: { _ in }, scrollToken: todayStamp')

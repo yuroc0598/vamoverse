@@ -35,6 +35,12 @@ struct ChatUpdateActionTests {
         #expect(ChatRowCopy.actionLink(invite) == .invite)
         let day = try decode(row(update: #"{"kind":"camp_plan","title":"Day plan","action":{"label":"Day plan","path":"/events/ev1/days/d2"}}"#))
         #expect(ChatRowCopy.actionLink(day) == .eventAttendance(eventId: "ev1", dayId: "d2"))
+        let gone = try decode(row(update: #"{"kind":"camp_day_cancelled","title":"Camp day cancelled","action":{"label":"View day","path":"/events/ev1/days/d2"}}"#))
+        #expect(ChatRowCopy.actionLink(gone) == .eventAttendance(eventId: "ev1", dayId: "d2"))
+        let mine = try decode(row(update: #"{"kind":"camp_day_cancelled","title":"Camp day cancelled","action":{"label":"View day","path":"/r/reg1?day=d2"}}"#))
+        #expect(ChatRowCopy.actionLink(mine, coachSide: false) == .registration(id: "reg1", token: nil, day: "d2"))
+        #expect(ChatRowCopy.eventLink(path: "/r/reg1", coachSide: false) == .registration(id: "reg1", token: nil))
+        #expect(ChatRowCopy.eventLink(path: "/r/", coachSide: false) == nil)
         let unwired = try decode(row(update: #"{"kind":"booking_moved","title":"Lesson moved","action":{"label":"OK","path":"/nowhere"}}"#))
         #expect(unwired.updateAction == UpdateAction(label: "OK", path: "/nowhere") && ChatRowCopy.actionLink(unwired) == nil)
     }
@@ -189,26 +195,27 @@ struct ChatUpdateActionTests {
         #expect(start != nil && end != nil)
         guard let start, let end, start.lowerBound < end.lowerBound else { return }
         let line = String(inbox[start.lowerBound..<end.lowerBound])
-        let body = line.range(of: "Text(message.body)")?.lowerBound
-        let button = line.range(of: "Button(action.label) { activateUpdate(message.id, expecting: link, rendered: rendered) }")?.lowerBound
-        let time = line.range(of: "Text(ChatMessageTime.text(")?.lowerBound
+        let body = line.range(of: "Text(viewerLine(message, viewerId: viewerId))")?.lowerBound
+        let button = line.range(of: "Button { activateUpdate(message.id, expecting: link, rendered: rendered) }")?.lowerBound
+        let time = line.range(of: "updateTimeNote(message)")?.lowerBound
         #expect(body != nil && button != nil && time != nil)
-        if let body, let button, let time { #expect(body < button && button < time) }
-        #expect(line.contains("if let action = message.updateAction, let link = ChatRowCopy.actionLink(message) {"))
-        #expect(line.contains(".frame(minHeight: 44)") && line.contains(".accessibilityIdentifier(\"conversation.update.action\")") && line.contains(".accessibilityElement(children: .contain)"))
+        if let body, let button, let time { #expect(body < button) }
+        #expect(line.components(separatedBy: "Button { activateUpdate(message.id, expecting: link, rendered: rendered) }").dropFirst().first?.contains("updateTimeNote(message)") == true)
+        #expect(line.contains("let link = !message.mine ? ChatRowCopy.actionLink(message, coachSide: coachSide) : nil"))
+        #expect(line.contains(".frame(maxWidth: .infinity, minHeight: 44)") && line.contains(".accessibilityIdentifier(\"conversation.update.action\")") && line.contains(".accessibilityElement(children: .contain)"))
         #expect(!line.contains("session.api") && !line.contains("Task {") && !line.contains("openURL"))
         #expect(!line.contains("NavigationLink(") && !line.contains(" Link(") && !line.contains("(Link(") && !line.contains("{ Link(") && !line.contains("Link(destination"), "no standalone SwiftUI Link or NavigationLink in the system line")
-        #expect(line.components(separatedBy: "ChatRowCopy.actionLink(message)").count - 1 == 1, "the typed action reaches the row only through the one actionLink helper")
+        #expect(line.components(separatedBy: "ChatRowCopy.actionLink(message").count - 1 == 1, "the typed action reaches the row only through the one actionLink helper")
         #expect(line.components(separatedBy: "navigator.open(").count - 1 == 0, "the line itself never opens anything; the activation function owns the single navigator.open")
         #expect(line.contains("let rendered = loadedContext") && inbox.contains("    @ViewBuilder\n    private func directSystemLine(_ message: ChatMessage) -> some View {"))
-        #expect(inbox.components(separatedBy: "navigator.open(link, isProvider: session.account?.isProvider ?? false)").count - 1 == 1)
+        #expect(inbox.components(separatedBy: "navigator.open(link, isProvider: session.account?.isProvider ?? false)").count - 1 == 2, "activateUpdate and openDetails own one opener each")
         let activate = inbox.components(separatedBy: "    private func activateUpdate(_ id: String, expecting: AppLink, rendered: GroupContext?) {")[1].components(separatedBy: "\n    }\n")[0]
-        #expect(activate.contains("ChatRowCopy.tapLink(messageId: id, expecting: expecting, in: conversation.messages, threadKind: conversation.thread.kind, rendered: rendered, loaded: loadedContext, current: tapContext, readSucceeded: readSucceeded)"))
+        #expect(activate.contains("ChatRowCopy.tapLink(messageId: id, expecting: expecting, in: conversation.messages, threadKind: conversation.thread.kind, rendered: rendered, loaded: loadedContext, current: tapContext, readSucceeded: readSucceeded, coachSide: coachSide)"))
         #expect(activate.contains("tapContext.accepts(currentContext())") && activate.contains("navigator.open(link, isProvider: session.account?.isProvider ?? false)"))
         #expect(!activate.contains("session.api") && !activate.contains("Task {") && !activate.contains("openURL") && !activate.contains("NavigationLink(") && !activate.contains(" Link("))
         #expect(!inbox.contains("openURL"), "nothing in the Inbox screens opens a URL")
-        #expect(inbox.components(separatedBy: "GroupContext.live(").count - 1 == 6)
-        #expect(inbox.contains("if message.kind == \"text\" { directBubble(message, threadKind: threadKind) } else { directSystemLine(message) }"))
+        #expect(inbox.components(separatedBy: "GroupContext.live(").count - 1 == 2)
+        #expect(inbox.contains("message.kind == \"text\" && !UpdateRuns.isTypedUpdate(message) { directBubble(message, threadKind: threadKind) }"))
         let navigator = (try? String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Vamoverse/Navigator.swift"), encoding: .utf8)) ?? ""
         #expect(navigator.contains("case .money(let month): MoneyScreen(isProvider: account.isProvider, month: month, host: .money(month: month))"))
         let root = navigator.components(separatedBy: "private func rootTab(for link: AppLink, isProvider: Bool) -> AppTab? {")[1].components(separatedBy: "\n    }\n")[0]
@@ -265,12 +272,14 @@ struct ChatUpdateActionTests {
 }
 
 struct AnsweredUpdateLineTests {
-    @Test func theReceivedLineHidesItsStaleNavigationButtonWhileLiveLinesKeepTheirs() {
-        #expect(ChatRowCopy.hidesStaleAction(kind: "payment_received"))
-        #expect(!ChatRowCopy.hidesStaleAction(kind: "payment_sent"))
-        #expect(!ChatRowCopy.hidesStaleAction(kind: "payment_remind"))
-        #expect(!ChatRowCopy.hidesStaleAction(kind: "booking_moved"))
-        #expect(!ChatRowCopy.hidesStaleAction(kind: nil))
+    @Test func receivedAndRefundLinesKeepTheirMoneyActions() throws {
+        let received = try VamoJSON.decoder().decode(ChatMessage.self, from: Data(#"{"id":"r2","senderName":"","body":"Alex got your $90.","createdAt":"2026-12-04T18:00:00Z","mine":false,"kind":"system","update":{"kind":"payment_received","title":"Payment","action":{"label":"View payment","path":"/money"},"bookingId":"bkg_9","registrationId":null}}"#.utf8))
+        #expect(ChatRowCopy.actionLink(received) == .moneyPayment(id: "bkg_9", refund: false))
+        #expect(ChatRowCopy.actionLink(received, coachSide: false) == .moneyPayment(id: "bkg_9", refund: false))
+        let refund = try VamoJSON.decoder().decode(ChatMessage.self, from: Data(#"{"id":"r3","senderName":"","body":"Alex sent Noah's refund back.","createdAt":"2026-12-04T18:00:00Z","mine":false,"kind":"system","update":{"kind":"refund","title":"Refund","action":{"label":"View refund","path":"/money"},"bookingId":"bkg_9","registrationId":null}}"#.utf8))
+        #expect(ChatRowCopy.actionLink(refund) == .moneyPayment(id: "bkg_9", refund: true))
+        let gone = try VamoJSON.decoder().decode(ChatMessage.self, from: Data(#"{"id":"r4","senderName":"","body":"The card is gone.","createdAt":"2026-12-04T18:00:00Z","mine":false,"kind":"system","update":{"kind":"pay_method_gone","title":"Payment","action":{"label":"View payment","path":"/money"},"bookingId":"bkg_9","registrationId":null}}"#.utf8))
+        #expect(ChatRowCopy.actionLink(gone) == .moneyPayment(id: "bkg_9", refund: false))
     }
 
     @Test func aGroupAudienceMovedRowKeepsItsViewLessonAction() throws {
@@ -299,7 +308,7 @@ struct AnsweredUpdateLineTests {
     @Test func paymentReminderCueFocusesMoneyOnTheBookingRef() throws {
         let reminder = try VamoJSON.decoder().decode(ChatMessage.self, from: Data(#"{"id":"r1","senderName":"","body":"You reminded Maya to pay.","createdAt":"2026-12-04T18:00:00Z","mine":false,"kind":"system","update":{"kind":"payment_remind","title":"Payment","action":{"label":"View payment","path":"/money"},"bookingId":"bkg_8e1b","registrationId":null,"paymentId":"prm_1"}}"#.utf8))
         #expect(reminder.updateBookingId == "bkg_8e1b" && reminder.paymentId == "prm_1")
-        #expect(ChatRowCopy.actionLink(reminder) == .moneyPayment(id: "bkg_8e1b"))
+        #expect(ChatRowCopy.actionLink(reminder) == .moneyPayment(id: "bkg_8e1b", refund: false))
         let plain = typed(kind: "payment_remind", label: "View payment", path: "/money")
         #expect(ChatRowCopy.actionLink(plain) == .money(month: nil))
         let focused = typed(kind: "payment_remind", label: "View payment", path: "/money?focus=bkg_8e1b")

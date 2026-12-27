@@ -63,6 +63,7 @@ CHARGE = {"id": "ch_700", "object": "charge", "amount": 5150, "amount_refunded":
 TRANSFER = {"id": "tr_800", "object": "transfer", "amount": 5000, "amount_reversed": 0}
 PM = {"id": "pm_600", "object": "payment_method", "card": {"brand": "visa", "last4": "4242"}}
 SETUP_INTENT = {"id": "seti_500", "object": "setup_intent", "payment_method": "pm_600"}
+BANK = {"id": "ba_800", "object": "bank_account", "last4": "6789", "bank_name": "Test Bank"}
 SESSION_EXPIRED = {
     "id": "cs_exp_1",
     "object": "checkout.session",
@@ -130,6 +131,7 @@ TS_REQUESTS = [
             "metadata[payment_id]": "pay_lead_1",
             "mode": "payment",
             "payment_intent_data[application_fee_amount]": "250",
+            "payment_intent_data[capture_method]": "manual",
             "payment_intent_data[metadata][payment_id]": "pay_lead_1",
             "payment_intent_data[on_behalf_of]": "acct_200",
             "payment_intent_data[setup_future_usage]": "off_session",
@@ -210,6 +212,9 @@ TS_REQUESTS = [
     ),
     ("GET", "/v1/payment_intents/pi_400", None, None),
     ("GET", "/v1/payment_methods/pm_600", None, None),
+    ("POST", "/v1/payment_intents/pi_400/capture", "capture:pay_lead_1", {}),
+    ("POST", "/v1/payment_intents/pi_401/cancel", "release:pay_lead_2", {}),
+    ("GET", "/v1/accounts/acct_200/external_accounts", None, {}, {"object": "bank_account", "limit": "1"}),
 ]
 
 
@@ -258,6 +263,8 @@ class FakeStripe(BaseHTTPRequestHandler):
             return self._send(CHARGE)
         if path == "/v1/transfers/tr_800":
             return self._send(TRANSFER)
+        if path == "/v1/accounts/acct_200/external_accounts":
+            return self._send({"object": "list", "data": [BANK]})
         return self._send({"error": {"message": "no mock"}}, 404)
 
     def do_POST(self):
@@ -288,6 +295,10 @@ class FakeStripe(BaseHTTPRequestHandler):
             return self._send({"id": "trr_901", "object": "transfer_reversal"})
         if path == "/v1/billing_portal/sessions":
             return self._send({"object": "billing_portal.session", "url": "https://billing.stripe.com/p/session/portal_1"})
+        if path.endswith("/capture"):
+            return self._send(INTENT)
+        if path.endswith("/cancel"):
+            return self._send({**INTENT, "status": "canceled"})
         return self._send({"error": {"message": "no mock"}}, 404)
 
     def log_message(self, *args):
@@ -361,7 +372,7 @@ async def test_stripe_sends_the_same_requests_as_typescript():
         assert await proc.lookup_checkout("cs_pay_1", "pay_lead_1") == {
             "state": "completed",
             "paymentIntentId": "pi_400",
-            "card": {"id": "pm_600", "brand": "visa", "last4": "4242"},
+            "card": {"id": "pm_600"},
         }
         assert await proc.lookup_checkout("cs_exp_1", "pay_lead_4") == {"state": "expired"}
         assert await proc.charge_off_session(
@@ -394,9 +405,13 @@ async def test_stripe_sends_the_same_requests_as_typescript():
                 "type": "checkout.completed",
                 "paymentId": "pay_lead_1",
                 "paymentIntentId": "pi_400",
-                "card": {"id": "pm_600", "brand": "visa", "last4": "4242"},
+                "sessionId": None,
+                "card": {"id": "pm_600"},
             },
         }
+        await proc.capture_payment("pi_400", "pay_lead_1")
+        await proc.release_payment("pi_401", "pay_lead_2")
+        assert await proc.bank_account("acct_200") == {"last4": "6789", "bankName": "Test Bank"}
     finally:
         server.shutdown()
         settings.override(None)

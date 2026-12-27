@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from app.core import clock, text
@@ -9,23 +10,27 @@ from app.core.return_url import return_url
 from app.core.text import fill
 from app.domains.bookings.repo import checkout as repo
 from app.domains.bookings.repo import queries as queries_repo
+from app.domains.bookings.service import checkout_quote as checkout_quote_svc
 from app.domains.bookings.service import links, records
 from app.domains.bookings.service import orders as orders_svc
 from app.domains.bookings.service import owed as owed_svc
 from app.domains.bookings.service.access import require_player_side
+from app.domains.bookings.service.booking_rule import rule_from
 from app.domains.bookings.service.payment_scope import is_per_lesson
+from app.domains.bookings.service.pending_checkout import saves_card
+from app.domains.bookings.service.records import pct
 from app.domains.bookings.service.repeat_card import repeat_card_bookings, repeat_card_checkout
+from app.domains.bookings.service.terms import booking_card
 from app.domains.payments.service import core as pay_core
 from app.domains.payments.service import direct as pay_direct
 from app.domains.payments.service import orders as pay_orders
+from app.domains.payments.service.quote_core import build_money_quote
 from app.domains.schedule.service import sessions as sched_sessions
 from app.shared import fees, format, time
-from app.shared.pay_methods import collection_of
+from app.shared.format_money import format_money
 from app.shared.wording import CLAIMS_COPY, INVITE_COPY
 
 if TYPE_CHECKING:
-    from datetime import datetime
-
     from app.domains.accounts.types import Actor
     from app.domains.bookings.types import Booking, CheckoutLink
     from app.domains.payments.types import NewPayment, PaymentPurpose
@@ -57,10 +62,10 @@ async def booking_checkout_url(db: Db, booking_id: str) -> str:
             await t.query(repo.LOCK_BOOKING, [repeat["bookingId"]])
             booking = await records.require_booking(t, repeat["bookingId"])
             session = await sched_sessions.require_session(t, booking["sessionId"])
-        pending = repeat or await maybe_one(t, repo.PENDING_CHECKOUT, [booking["id"]])
+        found = None if repeat else await maybe_one(t, repo.PENDING_CHECKOUT, [booking["id"]])
+        pending = repeat or found
+        setup = bool(repeat) or saves_card([found] if found else [], booking)
         if not pending:
-            now_collection = collection_of(pay_method=booking.get("payMethod"), card_timing=booking.get("cardTiming")) == "card_now"
-
             fee_share = booking.get("feeShareCents")
 
             async def _create(t: Db) -> str:
@@ -68,10 +73,10 @@ async def booking_checkout_url(db: Db, booking_id: str) -> str:
                     "providerId": booking["providerId"],
                     "payerUserId": booking["bookedByUserId"],
                     "bookingId": booking["id"],
-                    "purpose": "booking" if now_collection else "card_setup",
-                    "amountCents": booking["priceCents"] if now_collection else 0,
+                    "purpose": "card_setup" if setup else "booking",
+                    "amountCents": 0 if setup else booking["priceCents"],
                 }
-                if now_collection and fee_share is not None:
+                if not setup and fee_share is not None:
                     payment["processingFeeCents"] = fee_share
                 return await pay_core.create_checkout_payment(t, payment)
 
@@ -79,7 +84,7 @@ async def booking_checkout_url(db: Db, booking_id: str) -> str:
     hold_ms = clock.ms(booking.get("holdExpiresAt") or booking.get("offerExpiresAt") or clock.now())
     now_ms = clock.ms(clock.now())
     expires_ms = min(now_ms + MAX_CHECKOUT_MS, max(now_ms + MIN_CHECKOUT_MS, hold_ms))
-    setup = collection_of(pay_method=booking.get("payMethod"), card_timing=booking.get("cardTiming")) != "card_now"
+    original = await checkout_quote_svc.build_checkout_quote_inputs(db, pending["id"])
     return await pay_core.open_checkout(
         db,
         pending["id"],
@@ -92,6 +97,7 @@ async def booking_checkout_url(db: Db, booking_id: str) -> str:
         ),
         cancel_url=return_url(f"/s/{session.get('id')}", "cancelled"),
         expires_at=clock.from_ms(expires_ms),
+        quote=build_money_quote(original) if original else None,
     )
 
 
@@ -141,6 +147,7 @@ async def balance_checkout_url(db: Db, booking_id: str) -> str:
             pending = {"id": new_id}
         pending_id = pending["id"]
         owed_out = owed
+    original = await checkout_quote_svc.build_checkout_quote_inputs(db, pending_id)
     return await pay_core.open_checkout(
         db,
         pending_id,
@@ -148,10 +155,30 @@ async def balance_checkout_url(db: Db, booking_id: str) -> str:
         success_url=return_url(f"{links.booking_path(booking_id)}&paid=1", "paid"),
         cancel_url=return_url(links.booking_path(booking_id), "cancelled"),
         expires_at=clock.from_ms(clock.ms(clock.now()) + MAX_CHECKOUT_MS),
+        quote=build_money_quote(original) if original else None,
+    )
+
+
+async def _day_before_sentence(db: Db, booking: Booking, session: SessionView, charge_at: datetime) -> str:
+    rule = rule_from(booking, session)
+    window = int(rule["cancelWindowHours"])
+    fee_pct = rule["lateCancelFeePct"]
+    hours = f"{window} hour{'s' if window != 1 else ''} before"
+    date = time.format_date_time(charge_at, session.get("timezone", ""))
+    late_fee = pct(booking.get("priceCents", 0), fee_pct)
+    share = ", the full price" if fee_pct == 100 else ", half the price" if fee_pct == 50 else ""
+    card = await booking_card(db, booking["id"])
+    fee = card["cardFeeCents"] or booking.get("feeShareCents") or fees.processing_fee_cents(booking.get("priceCents", 0))
+    kept = f" The {format_money(fee)} card fee isn\u2019t given back." if fee > 0 else ""
+    return (
+        f"Free to cancel until {hours}. Your card is charged {date}, when free cancelling ends. "
+        f"If you cancel later, the late fee is {format_money(late_fee)}{share}.{kept}"
     )
 
 
 async def card_setup_text(db: Db, booking: Booking, session: SessionView, repeat: bool = False) -> str:
+    if booking.get("paymentStatus") == "credit":
+        return "To pay 1 prepaid lesson"
     fee_share = booking.get("feeShareCents")
     amount = format.card_with_fee(
         booking.get("priceCents", 0),
@@ -159,7 +186,7 @@ async def card_setup_text(db: Db, booking: Booking, session: SessionView, repeat
     )
     if booking.get("cardTiming") != "day_before":
         return fill(INVITE_COPY["saveCardAfter"], amount=amount)
-    window_ms = session.get("cancelWindowHours", 0) * 3_600_000
+    window_ms = rule_from(booking, session)["cancelWindowHours"] * 3_600_000
     now_ms = clock.ms(clock.now())
 
     def charge_on(at: datetime) -> datetime:
@@ -187,6 +214,13 @@ async def card_setup_text(db: Db, booking: Booking, session: SessionView, repeat
     else:
         dates = await db.query(repo.REPEAT_HELD, [booking.get("offeringId"), booking.get("playerId"), clock.business_now()])
     charge_dates: list[datetime | str] = [charge_on(d["startsAt"]) for d in (dates or [{"startsAt": session.get("startsAt")}])]
+    if (
+        len(charge_dates) == 1
+        and isinstance(charge_dates[0], datetime)
+        and clock.ms(charge_dates[0]) > now_ms
+        and rule_from(booking, session)["lateCancelFeePct"] > 0
+    ):
+        return await _day_before_sentence(db, booking, session, charge_dates[0])
     if len(charge_dates) == 1:
         return fill(
             INVITE_COPY["saveCardOne"],
@@ -196,7 +230,7 @@ async def card_setup_text(db: Db, booking: Booking, session: SessionView, repeat
     return fill(
         INVITE_COPY["saveCardText"],
         amount=amount,
-        window=format.window_text(session.get("cancelWindowHours", 0)),
+        window=format.window_text(rule_from(booking, session)["cancelWindowHours"]),
         dates=time.dates_list(charge_dates, session.get("timezone", "")),
     )
 

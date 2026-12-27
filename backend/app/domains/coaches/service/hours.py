@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from app.core.db import Db, tx
 from app.core.errors import fail
 from app.core.ids import new_id
+from app.domains.accounts.service.setup_state import maybe_close_provider_setup
 from app.domains.availability.service.plan import diff_hours
 from app.domains.coaches.repo import hours as repo
 from app.domains.coaches.service.profile import provider_time_zone
@@ -61,6 +62,7 @@ async def set_hours(db: Db, provider_id: str, data: SetHours) -> HoursState:
                 await repo.set_gap(t, provider_id, data.gap_minutes)
         if gap_changed or diff["remove"] or diff["update"] or diff["insert"]:
             await repo.bump_revision(t, provider_id)
+    await maybe_close_provider_setup(db, provider_id)
     return await get_hours(db, provider_id)
 
 

@@ -17,7 +17,7 @@ struct ThreadHeaderBookTests {
 
     @Test(.enabled(if: ThreadHeaderBookTests.appSources != nil)) func theDirectHeaderShowsABookPillForBookableProviderPeers() {
         let inbox = Self.source("InboxScreens.swift")
-        #expect(inbox.contains("if let slug = bookSlug(thread) {"))
+        #expect(inbox.contains("if thread.pairBlocked != true, let slug = bookSlug(thread) {"), "and never after a block")
         #expect(inbox.contains("Text(ProviderBookEntry.label)"))
         #expect(inbox.contains(".background(EP.white, in: Capsule())"))
         #expect(inbox.contains(".accessibilityIdentifier(\"conversation.book\")"))
@@ -35,7 +35,7 @@ struct ThreadHeaderBookTests {
         #expect(inbox.contains("Text(identity.name).font(.system(size: 18, weight: .bold))"), "the peer title is 18pt bold")
         #expect(inbox.contains("peerFace(Avatar(name: name, photoUrl: nil, size: 36), thread: thread, current: current)") && inbox.contains("peerFace(Avatar(name: name, photoUrl: url, size: 36), thread: thread, current: current)"), "the header avatar is 36pt")
         let look = Self.source("ChatLook.swift")
-        #expect(look.contains("if ep { return EP.tintMint }") && look.contains("mine ? (ep ? EP.ink : Color.white)"), "outgoing bubbles are tint with ink text on Emerald Pearl surfaces")
+        #expect(look.contains("if ep {\n            if mine { return EP.green }") && look.contains(".foregroundStyle(mine ? (ep ? EP.white : Color.white) : (ep ? EP.ink : "), "outgoing bubbles are green with white text on Emerald Pearl surfaces, incoming ones keep ink")
     }
 
     @Test(.enabled(if: ThreadHeaderBookTests.appSources != nil)) func theComposerSendsWithAFilledTextPill() {

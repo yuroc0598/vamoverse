@@ -1,34 +1,40 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
-from zoneinfo import ZoneInfo
 
 from app.core import clock, text
 from app.core.db import Db, maybe_one
 from app.core.errors import fail
+from app.domains.accounts.service.players import display_age
+from app.domains.payments.repo.claim_checks import ANOTHER_SUM_BEFORE
+from app.domains.payments.service.camp_day_text import camp_days_text
+from app.domains.payments.service.ledger_rows import pending_row
+from app.domains.payments.service.order_status import pending_groups
 from app.domains.payments.service.paid_fix import mark_paid_ways, paid_fixes
 from app.domains.progress.service.lessons import coach_lesson_history
 from app.domains.students.repo import students as repo
 from app.domains.students.service.blocks import pair_block_state, provider_user_id
 from app.domains.students.service.client_list import list_clients
+from app.domains.students.service.student_rows import WEEKDAY_PLURAL as WEEKDAY_PLURAL
+from app.domains.students.service.student_rows import (
+    camp_rows,
+    lesson_rows,
+    with_camp_days,
+)
+from app.domains.students.service.student_rows import time_span as time_span
 from app.shared.events_format import event_date_range
-from app.shared.format import format_money, lesson_what, mark_paid_confirm, not_paid_amount, payment_label, presented_kind, student_coming_up_title
+from app.shared.format import format_money, mark_paid_confirm, not_paid_amount, payment_label, presented_kind, student_coming_up_title
 from app.shared.format_lessons import OfferingKind
 from app.shared.names import first_name
-from app.shared.time import format_date_time, format_session_range
-from app.shared.wording import INVITE_COPY, REGISTRATION_STATUS_LABELS, ROSTER_STATUS_LABELS, STUDENT_COPY
+from app.shared.time import format_date_time, format_session_range, today_in
+from app.shared.wording import MARK_PAID_COPY, STUDENT_COPY
 
 if TYPE_CHECKING:
-    from app.domains.payments.types import MarkPaidWays, PaidFix
+    from app.domains.payments.types import MarkPaidWays, PaidFix, StatusScope
     from app.domains.students.types import (
-        CampDbRow,
-        ComingCamp,
-        ComingLesson,
+        Client,
         ComingRow,
         GoneLesson,
-        OwedCampRow,
-        OwedLessonRow,
         OwedRow,
         Paid,
         PaidDbRow,
@@ -36,41 +42,13 @@ if TYPE_CHECKING:
         PrepaidClient,
         PrepaidDbRow,
         PrepaidRow,
-        StatusLabels,
+        StudentHeader,
         StudentLesson,
         StudentPage,
     )
 
 
-def _label(labels: StatusLabels, status: str) -> str:
-    entry = labels.get(status)
-    if isinstance(entry, dict):
-        value = entry.get("label")
-        return status if value is None else value
-    if entry is None:
-        return status
-    return entry if isinstance(entry, str) else status
-
-
-WEEKDAY_PLURAL = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"]
-
 PREPAID_KIND_NAMES = {"private": "private lessons", "group": "group lessons", "hitting": "paid hitting"}
-
-
-def _hm(d: datetime, time_zone: str) -> str:
-    z = d.astimezone(ZoneInfo(time_zone))
-    hour = z.hour % 12 or 12
-    minute = f":{z.minute:02d}" if z.minute else ""
-    meridiem = "PM" if z.hour >= 12 else "AM"
-    return f"{hour}{minute} {meridiem}"
-
-
-def time_span(starts_at: datetime, ends_at: datetime, time_zone: str) -> str:
-    a = _hm(starts_at, time_zone)
-    b = _hm(ends_at, time_zone)
-    if text.cut(a, -2) == text.cut(b, -2):
-        return f"{text.cut(a, 0, -3)}\u2013{b}"
-    return f"{a}\u2013{b}"
 
 
 def _paid_fate_text(r: PaidDbRow) -> str | None:
@@ -88,9 +66,12 @@ def _paid_fate_text(r: PaidDbRow) -> str | None:
     return what
 
 
+NO_WAYS: MarkPaidWays = {"markPaidMethods": [], "markPaidMethod": None}
+
+
 def _ways_for(r: ComingRow | OwedRow, ways: dict[str, MarkPaidWays]) -> MarkPaidWays:
     if not r["markPaidConfirm"]:
-        return {"markPaidMethods": [], "markPaidMethod": None}
+        return NO_WAYS
     if r["bookingId"] is not None:
         found = ways.get(f"b:{r['bookingId']}")
         if found is not None:
@@ -99,99 +80,7 @@ def _ways_for(r: ComingRow | OwedRow, ways: dict[str, MarkPaidWays]) -> MarkPaid
         found = ways.get(f"r:{r['registrationId']}")
         if found is not None:
             return found
-    return {"markPaidMethods": [], "markPaidMethod": None}
-
-
-def _lesson_payment_text(lesson: StudentLesson, unpaid: int) -> str | None:
-    if unpaid > 0:
-        return text.fill(STUDENT_COPY["notPaidYet"], amount=format_money(unpaid))
-    if lesson["status"] == "invited":
-        return None
-    label = payment_label(lesson["paymentStatus"], lesson["payMethod"])
-    if not label:
-        return None
-    suffix = f" \u00b7 {format_money(lesson['priceCents'])}" if lesson["priceCents"] > 0 and lesson["paymentStatus"] in ("paid", "paid_external") else ""
-    return f"{label}{suffix}"
-
-
-def _lesson_rows(lessons: list[StudentLesson], player_name: str) -> tuple[list[ComingLesson], list[ComingRow]]:
-    coming_rows: list[ComingRow] = []
-    invited_series: dict[str, list[StudentLesson]] = {}
-    for lesson in lessons:
-        if lesson["status"] == "invited" and lesson["weekdays"]:
-            invited_series.setdefault(lesson["offeringId"] or "", []).append(lesson)
-    lesson_rows: list[ComingLesson] = []
-    grouped: set[str] = set()
-    for lesson in lessons:
-        series = invited_series.get(lesson["offeringId"] or "")
-        if lesson["status"] == "invited" and series and len(series) > 1:
-            if (lesson["offeringId"] or "") in grouped:
-                continue
-            grouped.add(lesson["offeringId"] or "")
-            days = ", ".join(WEEKDAY_PLURAL[d] for d in lesson["weekdays"])
-            when_text = f"{days} {time_span(lesson['startsAt'], lesson['endsAt'], lesson['timezone'])} \u00b7 {len(series)} weeks"
-            lesson_rows.append({"sessionId": lesson["sessionId"], "title": lesson["title"], "whenText": when_text, "statusLabel": STUDENT_COPY["notConfirmed"]})
-            coming_rows.append(
-                {
-                    "sessionId": lesson["sessionId"],
-                    "bookingId": lesson["bookingId"],
-                    "kind": lesson["kind"],
-                    "title": lesson["title"],
-                    "whenText": when_text,
-                    "statusLabel": STUDENT_COPY["notConfirmed"],
-                    "paymentText": None,
-                    "amountCents": 0,
-                    "markPaidConfirm": None,
-                }
-            )
-            continue
-        when_text = format_session_range(lesson["startsAt"], lesson["endsAt"], lesson["timezone"])
-        status_label = _label(ROSTER_STATUS_LABELS, lesson["status"])
-        lesson_rows.append({"sessionId": lesson["sessionId"], "title": lesson["title"], "whenText": when_text, "statusLabel": status_label})
-        auto_card = lesson["payMethod"] == "card" and lesson["cardTiming"] == "day_before" and lesson["paymentStatus"] in ("due", "charging")
-        if auto_card:
-            if lesson["paymentStatus"] == "charging":
-                charged = INVITE_COPY["charging"]
-            else:
-                charged = text.fill(
-                    INVITE_COPY["chargedOn"],
-                    date=format_date_time(
-                        lesson["startsAt"] - timedelta(hours=lesson["windowHours"]),
-                        lesson["timezone"],
-                        {"hour": None, "minute": None},
-                    ),
-                )
-            coming_rows.append(
-                {
-                    "sessionId": lesson["sessionId"],
-                    "bookingId": lesson["bookingId"],
-                    "kind": lesson["kind"],
-                    "title": lesson["title"],
-                    "whenText": when_text,
-                    "statusLabel": status_label,
-                    "amountCents": 0,
-                    "paymentText": charged,
-                    "markPaidConfirm": None,
-                }
-            )
-            continue
-        unpaid = lesson["unpaidCents"]
-        coming_rows.append(
-            {
-                "sessionId": lesson["sessionId"],
-                "bookingId": lesson["bookingId"],
-                "kind": lesson["kind"],
-                "title": lesson["title"],
-                "whenText": when_text,
-                "statusLabel": status_label,
-                "amountCents": unpaid,
-                "paymentText": _lesson_payment_text(lesson, unpaid),
-                "markPaidConfirm": mark_paid_confirm(player_name, unpaid, lesson_what(lesson["title"], lesson["startsAt"], lesson["timezone"]))
-                if unpaid > 0
-                else None,
-            }
-        )
-    return lesson_rows, coming_rows
+    return NO_WAYS
 
 
 def _with_gone_rows(coming_rows: list[ComingRow], lessons: list[StudentLesson], gone: list[GoneLesson]) -> list[ComingRow]:
@@ -202,6 +91,7 @@ def _with_gone_rows(coming_rows: list[ComingRow], lessons: list[StudentLesson], 
         coming_rows.append(
             {
                 "sessionId": g["sessionId"],
+                "eventId": None,
                 "bookingId": g["bookingId"],
                 "kind": g["kind"],
                 "title": g["title"],
@@ -212,38 +102,52 @@ def _with_gone_rows(coming_rows: list[ComingRow], lessons: list[StudentLesson], 
                 "statusLabel": STUDENT_COPY["cancelledByYou"] if g["byCoach"] else text.fill(STUDENT_COPY["cancelledBy"], name=first_name(g["booker"])),
             }
         )
-    coming_rows.sort(key=lambda r: when_of.get(r["bookingId"], 0))
+    coming_rows.sort(key=lambda r: when_of.get(r["bookingId"] or "", 0))
     return coming_rows
 
 
-def _owed_rows(owed_lessons: list[OwedLessonRow], owed_camps: list[OwedCampRow], player_name: str) -> list[OwedRow]:
-    rows: list[OwedRow] = [
-        *[
-            {
-                "bookingId": o["bookingId"],
-                "registrationId": None,
-                "title": o["title"],
-                "whenText": format_session_range(o["startsAt"], o["endsAt"], o["timezone"]),
-                "amountCents": o["amountCents"],
-                "markPaidConfirm": mark_paid_confirm(player_name, o["amountCents"], lesson_what(o["title"], o["startsAt"], o["timezone"])),
-            }
-            for o in owed_lessons
-            if o["amountCents"] > 0
-        ],
-        *[
-            {
-                "bookingId": None,
-                "registrationId": o["registrationId"],
-                "title": o["title"],
-                "whenText": event_date_range(o["startDate"], o["endDate"]),
-                "amountCents": o["amountCents"],
-                "markPaidConfirm": mark_paid_confirm(player_name, o["amountCents"], o["title"]),
-            }
-            for o in owed_camps
-            if o["amountCents"] > 0
-        ],
-    ]
-    return rows
+async def _money_not_paid_rows(db: Db, provider_id: str, player_id: str, player_name: str) -> tuple[list[OwedRow], set[str]]:
+    coach_user = await provider_user_id(db, provider_id)
+    who = await maybe_one(db, repo.PLAYER_FAMILY_SQL, [player_id])
+    family = [v for v in [who["userId"], who["guardianId"]] if v] if who else []
+    booking_rows = await db.query(repo.FAMILY_BOOKING_IDS_SQL, [provider_id, family])
+    registration_rows = await db.query(repo.FAMILY_REGISTRATION_IDS_SQL, [provider_id, family])
+    scope: StatusScope = {"bookingIds": [r["id"] for r in booking_rows], "registrationIds": [r["id"] for r in registration_rows]}
+    result = await pending_groups(db, {"userId": coach_user, "providerId": provider_id}, scope, early=True)
+    reported_anew = {r["id"] for r in await db.query(ANOTHER_SUM_BEFORE, [[*scope["bookingIds"], *scope["registrationIds"]]])}
+    members_of = set(family)
+    rows: list[OwedRow] = []
+    answered_in_money: set[str] = set()
+    for g in result["groups"]:
+        members = [m for m in g["members"] if m["kind"] in ("booking", "registration") and m["role"] == "receive"]
+        if not members or not any(m["player"] == player_name and m["counterpartUserId"] in members_of for m in members):
+            continue
+        row = pending_row(g)
+        lead = members[0]
+        reported = g["status"]["state"] == "sent"
+        told = text.fill(STUDENT_COPY["reportedState"], name=first_name(g["status"]["person"])) if reported else None
+        days = lead["campDays"] or lead["billedDays"] or []
+        base = row["dateText"] if lead["kind"] == "booking" else camp_days_text(days, lead["timezone"], lead["campStarts"])
+        claim = lead["sentCents"] or 0 if reported else 0
+        part = 0 < claim < lead["baseCents"]
+        shown = claim if part else row["amountCents"]
+        new_row: OwedRow = {
+            "bookingId": lead["id"] if lead["kind"] == "booking" else None,
+            "registrationId": lead["id"] if lead["kind"] == "registration" else None,
+            "title": row["title"],
+            "whenText": base,
+            "amountCents": row["amountCents"],
+            "markPaidConfirm": mark_paid_confirm(player_name, shown, row["title"]),
+            "path": "/money" if part else f"/money/payment/{lead['kind']}/{lead['id']}",
+            "reportedText": told,
+            "playerName": lead["player"],
+        }
+        if part:
+            new_row["markPaidLabel"] = MARK_PAID_COPY["gotIt"]
+        if part or len(members) > 1 or lead["id"] in reported_anew:
+            answered_in_money.add(lead["id"])
+        rows.append(new_row)
+    return rows, answered_in_money
 
 
 def _paid_section(paid_rows: list[PaidDbRow], fixes: dict[str, PaidFix]) -> Paid | None:
@@ -278,18 +182,14 @@ def _paid_section(paid_rows: list[PaidDbRow], fixes: dict[str, PaidFix]) -> Paid
     }
 
 
-def _camp_rows(camps: list[CampDbRow]) -> list[ComingCamp]:
-    rows: list[ComingCamp] = [
-        {
-            "eventId": c["eventId"],
-            "registrationId": c["registrationId"],
-            "title": c["title"],
-            "dateText": event_date_range(c["startDate"], c["endDate"]),
-            "statusLabel": c["status"] if REGISTRATION_STATUS_LABELS.get(c["status"]) is None else REGISTRATION_STATUS_LABELS[c["status"]],
-        }
-        for c in camps
-    ]
-    return rows
+async def _page_header(db: Db, provider_id: str, player_id: str, client: Client) -> StudentHeader:
+    age_text = None
+    if client["junior"]:
+        birth = await maybe_one(db, repo.STUDENT_AGE_SQL, [player_id])
+        [coach] = await db.query(repo.PROVIDER_TIMEZONE_SQL, [provider_id])
+        age = display_age(birth, today_in(coach["timezone"], clock.business_now())) if birth else None
+        age_text = f"Age {age}" if age is not None else None
+    return {"ageText": age_text}
 
 
 async def get_student(db: Db, provider_id: str, player_id: str) -> StudentPage:
@@ -301,20 +201,14 @@ async def get_student(db: Db, provider_id: str, player_id: str) -> StudentPage:
         repo.STUDENT_LESSONS_SQL,
         [player_id, provider_id, clock.business_now()],
     )
-    lesson_rows, coming_rows = _lesson_rows(lessons, client["playerName"])
+    upcoming_rows, coming_rows = lesson_rows(lessons, client["playerName"])
     gone = await db.query(repo.STUDENT_GONE_SQL, [player_id, provider_id, clock.business_now()])
     coming_rows = _with_gone_rows(coming_rows, lessons, gone)
+    camp_days = await db.query(repo.STUDENT_CAMP_DAYS_SQL, [player_id, provider_id, clock.business_now()])
+    upcoming_rows, coming_rows = with_camp_days(upcoming_rows, coming_rows, camp_days, {r["sessionId"]: r["startsAt"] for r in [*lessons, *gone]})
     camps = await db.query(repo.STUDENT_CAMPS_SQL, [player_id, provider_id])
-    owed_lessons = await db.query(
-        repo.STUDENT_OWED_LESSONS_SQL,
-        [player_id, provider_id],
-    )
+    rows, answered_in_money = await _money_not_paid_rows(db, provider_id, player_id, client["playerName"])
     upcoming_cents = sum(o["amountCents"] for o in coming_rows)
-    owed_camps = await db.query(
-        repo.STUDENT_OWED_CAMPS_SQL,
-        [player_id, provider_id],
-    )
-    rows = _owed_rows(owed_lessons, owed_camps, client["playerName"])
     paid_rows = await db.query(
         repo.STUDENT_PAID_SQL,
         [player_id, provider_id],
@@ -332,22 +226,35 @@ async def get_student(db: Db, provider_id: str, player_id: str) -> StudentPage:
         },
     )
     paid = _paid_section(paid_rows, fixes)
+    coach_user = await provider_user_id(db, provider_id)
+    header = await _page_header(db, provider_id, player_id, client)
+    member_user = client["contactUserId"]
+    member_chats = await db.query(repo.MEMBER_CHATS_SQL, [coach_user, member_user])
+    addable_chats = await db.query(repo.ADDABLE_CHATS_SQL, [coach_user, member_user])
+    not_paid_cents = sum(r["amountCents"] for r in rows)
     return {
         **client,
-        "blocked": await pair_block_state(db, await provider_user_id(db, provider_id), client["contactUserId"]),
+        **header,
+        "groupChats": [{"threadId": c["threadId"], "title": c["title"], "kind": c["kind"]} for c in member_chats],
+        "addableGroupChats": [{"threadId": c["threadId"], "title": c["title"]} for c in addable_chats],
+        "blocked": await pair_block_state(db, coach_user, client["contactUserId"]),
         "paid": paid,
-        "lessons": lesson_rows,
-        "camps": _camp_rows(camps),
-        "campsTitle": STUDENT_COPY["campsTitle"],
-        "notPaid": {"amountCents": client["owedCents"], "text": not_paid_amount(client["owedCents"]), "rows": [{**r, **_ways_for(r, ways)} for r in rows]}
-        if client["owedCents"] > 0
+        "lessons": upcoming_rows,
+        "camps": camp_rows(camps),
+        "campsTitle": "Camps and tournaments",
+        "notPaid": {
+            "amountCents": not_paid_cents,
+            "text": not_paid_amount(not_paid_cents) if not_paid_cents > 0 else STUDENT_COPY["reportedWaiting"],
+            "rows": [{**r, **(NO_WAYS if (r["bookingId"] or r["registrationId"]) in answered_in_money else _ways_for(r, ways))} for r in rows],
+        }
+        if rows
         else None,
         "comingUp": {
             "title": student_coming_up_title(len(lessons), upcoming_cents),
             "amountCents": upcoming_cents,
             "rows": [{**r, **_ways_for(r, ways)} for r in coming_rows],
         }
-        if lessons
+        if lessons or camp_days
         else None,
         "threadTarget": {"playerId": player_id},
         "history": await coach_lesson_history(db, provider_id, player_id),

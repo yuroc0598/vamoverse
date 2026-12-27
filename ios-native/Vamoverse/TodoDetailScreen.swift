@@ -51,6 +51,19 @@ struct TodoDetailScreen: View {
                         .accessibilityIdentifier("todo.detail.title")
                     Text(item.detail).font(.system(size: 13)).epText(.secondary).fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("todo.detail.copy")
+                    if item.kind == "join_request", let join = item.join {
+                        let shown = JoinCardShown.shown(card: join, viewerIsCoach: session.account?.isProvider ?? false, fallbackZone: TimeZone(identifier: defaultTimeZone) ?? .current)
+                        if let level = shown.level {
+                            Text(level).font(.system(size: 13)).epText(.secondary).fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("todo.detail.level")
+                        }
+                        Text(shown.price).font(.system(size: 13)).epText(.secondary)
+                            .accessibilityIdentifier("todo.detail.price")
+                        if let spots = shown.spots {
+                            Text(spots).font(.system(size: 13)).epText(.secondary).fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("todo.detail.spots")
+                        }
+                    }
                     if item.isDone, let outcome = item.outcome, !outcome.isEmpty {
                         HStack(spacing: 5) {
                             Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).accessibilityHidden(true)

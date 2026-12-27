@@ -22,14 +22,14 @@ function nodes(node: ReactNode, out: ReactElement[] = []): ReactElement[] {
   return out
 }
 const text = (node: ReactNode): string => (Array.isArray(node) ? node.map(text).join('') : typeof node === 'string' || typeof node === 'number' ? String(node) : isValidElement(node) ? text((node.props as { children?: ReactNode }).children) : '')
-const buttons = () => nodes(shown.tree as ReactNode).filter((n) => n.type === 'button') as ReactElement<{ onClick: () => void; children: ReactNode }>[]
+const buttons = () => nodes(shown.tree as ReactNode).filter((n) => n.type === 'button') as ReactElement<{ onClick: () => void; children: ReactNode; className: string }>[]
 const press = (label: string) => {
   const found = buttons().filter((b) => text(b.props.children) === label)
   expect(found).toHaveLength(1)
   found[0].props.onClick()
 }
 
-vi.stubGlobal('document', { createElement: () => ({ remove: () => undefined }), body: { appendChild: () => undefined } })
+vi.stubGlobal('document', { createElement: () => ({ remove: () => undefined }), body: { appendChild: () => undefined }, addEventListener: () => undefined, removeEventListener: () => undefined })
 afterEach(() => { shown.tree = null; shown.unmounted = 0 })
 
 const flush = async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve() }
@@ -44,23 +44,25 @@ function setup(over: Partial<{ pick: typeof choose; post: () => Promise<boolean>
   return { calls, guard, deps, run: () => confirmAndSignOut(guard, deps) }
 }
 
-describe('Sign out asks first, with the r4 sentence and the two r4 buttons', () => {
+describe('Sign out asks first, with the alert sentence and the two alert words', () => {
   it('pins the exact copy', () => {
-    expect(SIGN_OUT_CONFIRM).toEqual({ title: 'Sign out?', body: 'I can sign back in.', confirm: 'Sign out', cancel: 'Cancel' })
+    expect(SIGN_OUT_CONFIRM).toEqual({ title: 'Sign out?', body: 'End this session on this device.', confirm: 'Sign out', cancel: 'Cancel' })
   })
 
-  it('shows the title, the sentence, then Sign out and Cancel in that order, and nothing else to press', async () => {
+  it('shows the title, the sentence, then Cancel and Sign out in that order, green and red words, and nothing else to press', async () => {
     const t = setup()
     const done = t.run()
     await flush()
     const tree = nodes(shown.tree as ReactNode)
     const dialog = tree.find((n) => (n.props as { role?: string }).role === 'dialog') as ReactElement<{ role: string; 'aria-modal': string; onClick?: unknown; onKeyDown?: unknown }>
     expect(dialog.props['aria-modal']).toBe('true')
-    expect(dialog.props.onClick).toBeUndefined()
+    expect(dialog.props.onClick).toBeDefined()
     expect(dialog.props.onKeyDown).toBeUndefined()
     expect(tree.find((n) => n.type === 'h2')?.props).toMatchObject({ children: 'Sign out?' })
-    expect(tree.find((n) => n.type === 'p')?.props).toMatchObject({ children: 'I can sign back in.' })
-    expect(buttons().map((b) => text(b.props.children))).toEqual(['Sign out', 'Cancel'])
+    expect(tree.find((n) => n.type === 'p')?.props).toMatchObject({ children: 'End this session on this device.' })
+    expect(buttons().map((b) => text(b.props.children))).toEqual(['Cancel', 'Sign out'])
+    expect(buttons()[0].props.className).toContain('text-emerald-pearl-emerald-green')
+    expect(buttons()[1].props.className).toContain('text-emerald-pearl-alert-red')
     expect(t.calls).toEqual([])
     press('Cancel')
     expect(await done).toBe(false)
@@ -120,7 +122,7 @@ describe('Sign out confirms once and runs the existing sign-out work', () => {
     const t = setup({ pick })
     await t.run()
     expect(pick).toHaveBeenCalledTimes(1)
-    expect(pick).toHaveBeenCalledWith('I can sign back in.', { yes: 'Sign out', no: 'Cancel' }, ['yes', 'no'], 'Sign out?')
+    expect(pick).toHaveBeenCalledWith('End this session on this device.', { yes: 'Sign out', no: 'Cancel' }, ['no', 'yes'], 'Sign out?', { alert: true, tones: { yes: 'danger' } })
   })
 
   it('a second tap while the dialog is open, or while the request is in flight, or after it succeeded, never asks or posts again', async () => {
@@ -198,7 +200,7 @@ describe('placement and row are unchanged', () => {
   it('Settings still renders this one button at its existing place with the item title', () => {
     const page = readFileSync('src/app/(app)/settings/page.tsx', 'utf8')
     expect(page).toContain("import { SignOutButton } from '../me/sign-out-button'")
-    expect(page).toContain("if (item.kind === 'signOut') return <SignOutButton label={item.title} />")
+    expect(page).toContain("if (item.kind === 'signOut') return <SignOutButton label={item.title} centered={centered} />")
     expect(page).not.toMatch(/LogOut|icon=\{LogOut\}/)
     const layout = readFileSync('src/lib/settings-layout.ts', 'utf8')
     expect(layout).toContain("{ kind: 'signOut', title: labels.signOut }")
@@ -208,7 +210,7 @@ describe('placement and row are unchanged', () => {
     expect(source).toContain("import { choose } from '@/lib/client/choose'")
     expect(source).not.toMatch(/createRoot|createPortal|role="dialog"|alertdialog/)
     const format = readFileSync('src/lib/format.ts', 'utf8')
-    expect(format).not.toContain('I can sign back in')
+    expect(format).not.toContain('End this session on this device.')
     expect(format).not.toContain('Sign out?')
   })
 })

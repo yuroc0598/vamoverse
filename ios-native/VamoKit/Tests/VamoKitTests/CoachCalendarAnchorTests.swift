@@ -67,7 +67,7 @@ struct CoachCalendarAnchorTests {
         let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
         #expect(screen.contains("@State private var anchor: String?") && screen.contains("private var current: String { anchor ?? dayDate ?? today }"))
         #expect(!screen.contains("dayDate = nil"))
-        #expect(screen.contains("CalendarDayGridScreen(date: tab == .week ? CalendarDates.startOfWeek(current) : (dayDate ?? today), view: tab == .week ? .week : .day,\n                                          onDate: { anchor = $0 }, onSides: { read in if read != .loading { sides = read } })"))
+        #expect(screen.contains("CalendarDayGridScreen(date: tab == .week ? CalendarDates.startOfWeek(current) : (dayDate ?? today), view: tab == .week ? .week : .day,\n                                          onDate: { anchor = $0 }, onDay: { dayDate = $0; stored = CalendarViewTab.day.rawValue }, onSides: { read in if read != .loading { sides = read } })"))
         #expect(screen.contains("private var gridIdentity: String { \"\\(tab == .week ? \"week\" : \"day:\\(dayDate ?? today)\"):\\(todayStamp)\" }"))
         #expect(coach.components(separatedBy: "CalendarDayGridScreen(").count - 1 == 1)
     }
@@ -84,9 +84,10 @@ struct CoachCalendarAnchorTests {
         #expect(card.contains("isAvailable ? availableFill : (isTeaching ? teachFill : tint.opacity(0.2))"))
         #expect(card.contains("private var isTeaching: Bool { !entry.cancelled && CoachScopeProjection.isConfirmedTeaching(kind: entry.kind, item: item) }"))
         #expect(card.contains("private var teachFill: Color { scheme == .light ? Color(hex: CoachCalendarChrome.teachFill) : Color.green.opacity(0.22) }") && card.components(separatedBy: "Color.green").count - 1 == 1)
-        #expect(card.contains(".foregroundStyle(isAvailable ? availableInk : (isTeaching ? teachInk : Color.primary))") && card.contains("RoundedRectangle(cornerRadius: 2).fill(isTeaching ? teachInk : tint)"))
+        #expect(card.contains(".foregroundStyle(isAvailable ? availableInk : (isTeaching ? teachInk : Color.primary))") && card.contains("RoundedRectangle(cornerRadius: 2).fill(item.flatMap { KindStyle.typeColor($0.kind) } ?? (isTeaching ? teachInk : tint))"))
         #expect(!card.contains("tint.opacity(entry.kind == .available ? 0.08 : 0.2)") && !card.contains("strokeBorder(tint,"))
         #expect(card.contains("case .busy: .gray") && card.contains("case .occupied:") && card.contains("case .booked:"))
-        #expect(!grid.contains("Agenda"))
+        #expect(grid.contains("AgendaLook.dash") && grid.contains("CalendarAgenda.clock"))
+        #expect(!grid.contains("AgendaRow") && !grid.contains("AgendaChip") && !grid.contains("AgendaMonthView") && !grid.contains("CalendarAgenda.agenda"))
     }
 }

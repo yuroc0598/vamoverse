@@ -55,8 +55,8 @@ struct AdultGroupAdminViewsWiringTests {
         let view = Self.source()
         let leave = Self.section(of: view, from: "struct AdultGroupLeaveSection: View {", to: "struct AdultGroupAddPeopleScreen: View {")
         #expect(leave.contains("Button(role: .destructive) { confirmingLeave = true }"))
-        #expect(leave.contains("Button(AdultGroupAdminCopy.cancel, role: .cancel) {}"), "Cancel does nothing, so membership and the Admin role stay as they were")
-        #expect(leave.components(separatedBy: "actions.leave()").count - 1 == 1 && leave.contains("Button(AdultGroupCopy.leaveGroup, role: .destructive) { Task { await leave() } }"))
+        #expect(leave.contains("onBack: { confirmingLeave = false }") && leave.contains("backLabel: AdultGroupAdminCopy.cancel"), "Cancel does nothing, so membership and the Admin role stay as they were")
+        #expect(leave.components(separatedBy: "actions.leave()").count - 1 == 1 && leave.contains("actionLabel: AdultGroupCopy.leaveGroup") && leave.contains("onAction: { Task { await leave() } }"))
         #expect(leave.contains("if state.showsLeave {") && leave.contains("AdultGroupAdminCopy.leaveMessage(isAdmin: state.isAdmin)") && leave.contains("case .left: onLeft()"))
     }
 
@@ -67,8 +67,8 @@ struct AdultGroupAdminViewsWiringTests {
         #expect(settings.contains(".disabled(!state.canAdd || flow.isBusy)") && settings.contains("if state.admissionsAvailable == false { Text(AdultGroupCopy.addUnavailable)"))
         #expect(settings.contains("let removable = state.members.filter { state.canRemove($0) }") && settings.contains("ForEach(removable) { member in"))
         #expect(settings.contains("Button(role: .destructive) { removing = member } label: { Text(AdultGroupAdminCopy.remove).foregroundStyle(SagePaint.destructive) }"), "the row button only asks")
-        #expect(settings.components(separatedBy: "actions.remove(member.ref)").count - 1 == 1 && settings.contains("Button(AdultGroupAdminCopy.remove, role: .destructive) { Task { await remove(member) } }"))
-        #expect(settings.contains("Button(AdultGroupAdminCopy.cancel, role: .cancel) {}"), "Cancel removes nobody")
+        #expect(settings.components(separatedBy: "actions.remove(member.ref)").count - 1 == 1 && settings.contains("actionLabel: AdultGroupAdminCopy.remove") && settings.contains("onAction: { Task { await remove(member) } }"))
+        #expect(settings.contains("onBack: { removing = nil }") && settings.contains("backLabel: AdultGroupAdminCopy.cancel"), "Cancel removes nobody")
         #expect(!settings.contains("canLeave") && !settings.contains("showsLeave") && !settings.contains("actions.leave") && !settings.contains("actions.setPosting"))
         let posting = Self.section(of: view, from: "struct AdultGroupPostingSection: View {", to: "struct AdultGroupLeaveSection: View {")
         #expect(posting.contains("ForEach(AdultGroupPosting.allCases, id: \\.self) { Text($0.label).tag($0) }") && posting.contains("Binding(get: { state.posting }") && posting.contains(".disabled(!state.canSetPosting || flow.isBusy)"))

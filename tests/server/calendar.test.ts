@@ -87,13 +87,13 @@ describe('coach calendar', () => {
       { key: 'calendar', label: 'Calendar', badge: null }, { key: 'lessons', label: 'Lessons', badge: null },
       { key: 'events', label: 'Camps & tournaments', badge: null }, { key: 'money', label: 'Money', badge: null },
     ])
-    expect(nav.add.map((a) => a.label)).toEqual(['Add a lesson', 'Add a group lesson', 'New camp', 'New tournament'])
+    expect(nav.add.map((a) => a.label)).toEqual(['Private lessons', 'Group lessons', 'Camps', 'Tournaments'])
     expect(nav.menu.map((m) => m.label)).toEqual(['Settings', 'How you get paid', 'Calendar sync'])
     expect(nav.moneyNotice).toBe('Set up card payments to take cards and sell packages')
     const hitter = await makeProvider('Hana Hitter', { coaching: false, hitting: true })
     const hitterNav = await as(hitter)('coach.nav', {})
     expect(hitterNav.tabs.map((t) => t.key)).toEqual(['calendar', 'hitting', 'money'])
-    expect(hitterNav.add).toEqual([{ key: 'hitting', label: 'Add paid hitting times' }])
+    expect(hitterNav.add).toEqual([{ key: 'hitting', label: 'Paid hitting' }])
   })
 
   it('fills the Lessons tab by schedule and filters camps and tournaments by kind', async () => {

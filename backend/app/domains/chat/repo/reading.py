@@ -10,14 +10,16 @@ ANNOUNCED_MESSAGES = "SELECT message_id AS id FROM chat_group_announcements WHER
 SPAN_NAMES = "SELECT id, display_name AS name FROM users WHERE id = ANY($1::text[])"
 
 PEER_KIDS = (
-    "SELECT p.id, p.display_name AS name FROM players p JOIN clients c ON c.player_id = p.id\n"
+    'SELECT p.id, p.display_name AS name, p.birth_date AS "birthDate", p.birth_year AS "birthYear" FROM players p JOIN clients c ON c.player_id = p.id\n'
     "     WHERE p.guardian_user_id = $1 AND c.provider_id = $2 AND p.removed_at IS NULL\n"
-    "     GROUP BY p.id, p.display_name ORDER BY p.display_name, p.id"
+    "     GROUP BY p.id, p.display_name, p.birth_date, p.birth_year ORDER BY COALESCE(date_part('year', p.birth_date)::int, p.birth_year), p.display_name, p.id"
 )
 
 OTHER_USER = 'SELECT id, display_name AS name, username, avatar_url AS "photoUrl" FROM users WHERE id = $1'
 
 THREAD_PINNED = 'SELECT pinned_at AS "pinnedAt" FROM conversation_members WHERE conversation_id = $1 AND user_id = $2'
+
+DIRECT_FAMILIES = "SELECT id, direct_user_id AS \"directUserId\" FROM conversations WHERE id = ANY($1) AND kind = 'direct'"
 
 PAIR_REPORT = "SELECT 1 FROM message_reports WHERE reporter_user_id = $1 AND reported_user_id = $2"
 
@@ -56,7 +58,8 @@ def message_page_sql(older: bool) -> str:
         + "\n       "
         + MESSAGE_JOINS_SQL
         + "\n       WHERE m.conversation_id = $1 AND "
-        + update_visible_sql("m", "$2", "c", "pr")
+        + update_visible_sql("m", "$2", "c", "pr", left=True)
+        + " AND NOT EXISTS (SELECT 1 FROM conversation_members gone WHERE gone.conversation_id = $1 AND gone.user_id = $2 AND gone.left_at < m.created_at)"
         + after
         + " ORDER BY m.created_at DESC, m.id DESC LIMIT "
         + limit

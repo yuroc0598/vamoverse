@@ -21,11 +21,13 @@ from app.shared.wording import (
 )
 
 if TYPE_CHECKING:
+    from app.core.bodies import PastMonth
     from app.domains.accounts.types import Actor
     from app.domains.events.types import AttendanceDay, AttendanceRow, EventRow, MineRow, OwedRegistration, RegistrationAccess, RegistrationSheet
     from app.domains.payments.types import ClaimColumns
 
-from app.domains.events.service.signups.listing import MANUAL_GAP_MS, cell, list_registrations, wall_ms
+from app.domains.events.service.signups.listing import cell, list_registrations
+from app.domains.payments.service.reminder_rule import manual_reminder_open
 
 
 async def registrations_csv(db: Db, event: EventRow) -> RegistrationSheet:
@@ -108,15 +110,37 @@ async def registration_access(db: Db, actor: Actor, registration_id: str, token:
     raise fail.not_found("Sign-up")
 
 
-async def my_registrations(db: Db, actor: Actor, scope: Literal["upcoming", "past"]) -> list[MineRow]:
+async def my_registrations(db: Db, actor: Actor, scope: Literal["upcoming", "past"], from_: str | None = None, to: str | None = None) -> list[MineRow]:
+    if scope == "past" and from_ and to and from_ > to:
+        raise fail.bad_request("The first day is after the last day.", {"reason": "range_reversed"})
     rows = await db.query(repo.MY_REGISTRATIONS_SQL, [actor["userId"]])
     now = clock.ms(clock.business_now())
-    return [r for r in rows if (scope == "upcoming") == (clock.ms(r["lastEndsAt"]) > now and r["status"] in ("held", "confirmed", "waitlisted", "offered"))]
+    picked = [
+        r
+        for r in rows
+        if (scope == "upcoming") == (clock.ms(r["lastEndsAt"]) > now and r["status"] in ("held", "confirmed", "waitlisted", "offered", "invited"))
+    ]
+    if scope != "past" or (from_ is None and to is None):
+        return picked
+    return [r for r in picked if (from_ is None or _first_day(r) >= from_) and (to is None or _first_day(r) <= to)]
+
+
+def _first_day(r: MineRow) -> str:
+    at = r["firstStartsAt"] or r["lastEndsAt"]
+    return str(time_lib.zoned_parts(at, r["timezone"])["date"])
+
+
+async def reg_past_months(db: Db, actor: Actor) -> list[PastMonth]:
+    rows = await my_registrations(db, actor, "past")
+    counts: dict[tuple[int, int], int] = {}
+    for r in rows:
+        year, month = (int(part) for part in _first_day(r).split("-", 2)[:2])
+        counts[(year, month)] = counts.get((year, month), 0) + 1
+    return [{"year": year, "month": month, "count": counts[(year, month)]} for year, month in sorted(counts, reverse=True)]
 
 
 async def list_owed_registrations(db: Db, provider_id: str) -> list[OwedRegistration]:
     rows = await db.query(repo.LIST_OWED_SQL, [provider_id])
-    now_ms = wall_ms()
     out = []
     for r in rows:
         claim: ClaimColumns = {
@@ -128,7 +152,7 @@ async def list_owed_registrations(db: Db, provider_id: str) -> list[OwedRegistra
         }
         sent_claim = direct.sent_claim_of(claim)
         amount = direct.unclaimed(r["amountCents"], sent_claim)
-        ways = paid_fix.mark_paid_ways_for(r["methods"], r["paymentStatus"] == "failed")
+        ways = paid_fix.mark_paid_ways_for(r["methods"], r["paymentStatus"] == "failed", paid_fix.reported_way(r))
         out.append(
             {
                 "markPaidLabel": MARK_PAID_COPY["gotIt"] if sent_claim else MARK_PAID_COPY["button"],
@@ -136,7 +160,7 @@ async def list_owed_registrations(db: Db, provider_id: str) -> list[OwedRegistra
                 "eventId": r["eventId"],
                 "playerName": r["playerName"],
                 "whoText": owed_svc.who_text(r["playerName"], r["payerName"]),
-                "markPaidConfirm": money.mark_paid_confirm(r["playerName"], amount or r["amountCents"], r["eventTitle"]),
+                "markPaidConfirm": money.mark_paid_confirm(r["playerName"], direct.confirm_cents(r["amountCents"], sent_claim), r["eventTitle"]),
                 "payMethod": r["payMethod"],
                 "methodText": PAY_METHOD_LABELS[r["payMethod"]] if r["payMethod"] else None,
                 "markPaidMethods": ways,
@@ -145,9 +169,9 @@ async def list_owed_registrations(db: Db, provider_id: str) -> list[OwedRegistra
                 "firstDay": r["firstDay"],
                 "amountCents": amount,
                 "lastRemindedAt": r["lastRemindedAt"],
-                "remindedText": owed_svc.reminded_text(r["lastRemindedAt"], r["timezone"]),
+                "remindedText": owed_svc.reminded_text(r["lastManualAt"], r["timezone"]),
                 "remindersSent": r["remindersSent"],
-                "canRemind": r["lastRemindedAt"] is None or now_ms - clock.ms(r["lastRemindedAt"]) >= MANUAL_GAP_MS,
+                "canRemind": manual_reminder_open(r["lastManualAt"]),
                 "sentClaim": sent_claim,
                 "actions": {"markPaid": True},
             }

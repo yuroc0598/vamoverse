@@ -45,6 +45,7 @@ class ClaimCheckRow(TypedDict):
     id: str
     bookingId: str | None
     registrationId: str | None
+    orderId: NotRequired[str | None]
     sharedOrder: NotRequired[bool]
     payerName: NotRequired[str]
     text: str
@@ -53,13 +54,30 @@ class ClaimCheckRow(TypedDict):
 
 class ClaimSqlRow(TypedDict):
     id: str
+    providerId: str
     bookingId: str | None
     registrationId: str | None
+    orderId: str | None
     sharedOrder: bool
+    payerId: str
     payerName: str
     playerName: str
+    coachName: str
     claimCents: int
     method: str
+    claimedAt: Instant
+    backCents: int
+    recordedCents: int
+    returnedCents: int
+    gotCents: int | None
+    goneCents: int
+    goneSentCents: int
+    leftOpenCents: int
+    feeCents: int
+    kind: str
+    reason: str
+    answeredAt: NotRequired[Instant | None]
+    backUnsure: NotRequired[bool]
     startsAt: NotRequired[Instant | None]
     timezone: str
     title: str
@@ -78,6 +96,8 @@ class OpenClaimCheck(TypedDict):
     method: str
     claimedAt: str | datetime
     backCents: int
+    beforeCents: NotRequired[int]
+    overCents: NotRequired[int]
     reason: str
     feeCents: NotRequired[int | None]
     kind: NotRequired[Literal["no_show", "closed"] | None]
@@ -107,9 +127,13 @@ class Payment(TypedDict):
     attempts: int
     status: Literal["canceled", "pending", "failed", "succeeded", "refunded", "partially_refunded", "disputed"]
     checkoutUrl: str | None
+    checkoutSessionId: str | None
     paymentIntentId: str | None
     failureMessage: str | None
     createdAt: Instant
+    quoteVersion: str | None
+    quoteSnapshot: dict[str, Any] | None
+    quoteOutcome: dict[str, Any] | None
 
 
 class NewPayment(TypedDict):
@@ -134,11 +158,22 @@ class ChargeOutcome(TypedDict):
     ok: bool
 
 
+class OpenMoney(TypedDict):
+    owedCents: int
+    gotItCents: int
+    seenCents: int
+
+
 class SentClaim(TypedDict):
     method: PayMethod
     at: Instant
     amountCents: int
     backCents: int
+    checkId: str | None
+
+
+class CountedClaim(SentClaim):
+    overCents: int
 
 
 class VenmoPay(TypedDict):
@@ -175,7 +210,7 @@ class PayHowInput(TypedDict):
     chosen: NotRequired[str | None]
     amountCents: int
     note: str
-    claim: OwedSqlRow | OwedBooking | RegistrationRow
+    claim: OwedSqlRow | OwedBooking | RegistrationRow | ClaimColumns
 
 
 class OwedSqlRow(TypedDict):
@@ -257,20 +292,34 @@ class LedgerRow(TypedDict):
     amountCents: int
     amountText: str
     person: str
+    personFull: str
     what: str
     photoUrl: str | None
+    username: NotRequired[str | None]
+    showUsername: NotRequired[bool]
     title: str
     whenText: str
     dateText: str
     at: Instant
     state: LedgerState
+    cardFailed: NotRequired[bool]
     label: str
     method: Literal["card", "venmo", "zelle", "cash"] | None
     remindedText: str | None
     actions: list[StatusAction]
     destination: StatusDestination | None
+    lessonsLeft: int | None
+    useBy: str | None
+    forText: str | None
+    chargeAt: Instant | None
+    priceCents: NotRequired[int]
+    feeCents: NotRequired[int]
+    sessionKind: NotRequired[Literal["lesson", "session", "camp"] | None]
     group: NotRequired[Literal[True]]
     messageRef: NotRequired[str]
+    refund: NotRequired[bool]
+    covers: NotRequired[list[str]]
+    childrenText: NotRequired[str | None]
 
 
 class MoneyLedger(TypedDict):
@@ -286,6 +335,7 @@ class LedgerEvent(TypedDict):
     startsAt: Instant | None
     timezone: str
     firstDay: str | None
+    sameDaySessions: NotRequired[int]
 
 
 class EventWhen(LedgerEvent):
@@ -313,6 +363,15 @@ class RefundEventRow(EventWhen):
     pending: bool
     needsAck: bool
     isGroup: bool
+    sessionKind: Literal["lesson", "session", "camp"] | None
+    isKid: bool
+    campDays: list[Instant] | None
+    refundDays: list[Instant] | None
+    billedDays: list[Instant] | None
+    campStarts: list[Instant] | None
+    feeDays: list[Instant] | None
+    orderPos: int | None
+    placedId: str | None
 
 
 class LedgerRowPage(TypedDict):
@@ -332,6 +391,7 @@ class CompletedRow(EventWhen):
     payerId: str | None
     providerName: str | None
     payerName: str | None
+    playerId: NotRequired[str | None]
     player: str | None
     title: str
     what: str | None
@@ -341,6 +401,18 @@ class CompletedRow(EventWhen):
     registrationId: str | None
     purchaseId: str | None
     isGroup: bool
+    isKid: bool
+    lessonsLeft: int | None
+    expiresAt: Instant | None
+    providerZone: str
+    campDays: list[Instant] | None
+    refundDays: list[Instant] | None
+    billedDays: list[Instant] | None
+    campStarts: list[Instant] | None
+    feeDays: list[Instant] | None
+    orderPos: int | None
+    placedId: str | None
+    orderSize: int
 
 
 class MessageRefClaim(TypedDict):
@@ -412,6 +484,14 @@ class StatusBookingRow(TypedDict):
     sentCents: int | None
     sentMethod: str | None
     heldCents: int
+    backCents: int | None
+    recordedCents: int
+    returnedCents: int
+    gotCents: int | None
+    goneCents: int
+    goneSentCents: int
+    leftOpenCents: int
+    playerId: str | None
     player: str
     title: str
     firstDay: str | None
@@ -425,6 +505,7 @@ class StatusBookingRow(TypedDict):
     eventTitle: str | None
     timezone: str
     sessionId: str | None
+    sameDaySessions: NotRequired[int]
     eventId: str | None
     orderPayer: bool
     bookedByViewer: bool
@@ -433,6 +514,13 @@ class StatusBookingRow(TypedDict):
     accepted: list[str]
     playerOwes: bool
     lastRemindedAt: Instant | None
+    lastManualAt: Instant | None
+    campDays: list[Instant] | None
+    billedDays: list[Instant] | None
+    rowDays: list[Instant] | None
+    campStarts: list[Instant] | None
+    plannedAt: Instant | None
+    cardSaved: bool
     isGroup: bool | None
     providerName: str | None
     providerUserId: str
@@ -442,6 +530,7 @@ class StatusBookingRow(TypedDict):
     asProvider: bool
     asEarly: bool
     sentAt: Instant | None
+    isKid: bool
 
 
 class StatusPurchaseRow(TypedDict):
@@ -458,11 +547,22 @@ class StatusPurchaseRow(TypedDict):
     asProvider: bool
     createdAt: Instant
     credits: int
+    creditsUsed: int
+    expiresAt: Instant | None
 
 
 class StatusTarget(TypedDict):
     kind: Literal["booking", "registration"]
     id: str
+
+
+class ShownReport(TypedDict):
+    backCents: int | None
+    recordedCents: int
+    leftOpenCents: int
+    goneCents: int
+    goneSentCents: int
+    question: str | None
 
 
 class PendingMember(FeeBooking):
@@ -479,8 +579,13 @@ class PendingMember(FeeBooking):
     sentCents: int | None
     sentMethod: str | None
     heldCents: int
+    report: NotRequired[ShownReport]
     person: str
+    personFull: str
     counterpartUserId: str
+    username: NotRequired[str | None]
+    showUsername: NotRequired[bool]
+    playerId: NotRequired[str | None]
     player: str
     title: str
     whenText: str
@@ -495,6 +600,7 @@ class PendingMember(FeeBooking):
     eventTitle: str | None
     timezone: str
     sessionId: str | None
+    sameDaySessions: NotRequired[int]
     eventId: str | None
     orderPayer: bool
     bookedByViewer: bool
@@ -506,6 +612,15 @@ class PendingMember(FeeBooking):
     lastRemindedAt: Instant | None
     isGroup: bool | None
     packCredits: int | None
+    isKid: bool
+    lessonsLeft: int | None
+    useBy: str | None
+    campDays: list[Instant] | None
+    billedDays: list[Instant] | None
+    rowDays: list[Instant] | None
+    campStarts: list[Instant] | None
+    lastManualAt: Instant | None
+    chargeAt: Instant | None
 
 
 class StatusViewer(TypedDict):
@@ -527,10 +642,16 @@ class OrderStatus(TypedDict):
     method: Literal["card", "venmo", "zelle", "cash"] | None
     amountCents: int
     person: str
+    personFull: str
+    username: NotRequired[str | None]
+    showUsername: NotRequired[bool]
     label: str
+    chargeAt: Instant | None
 
 
-type ActionKey = Literal["pay", "iPaid", "gotIt", "notReceived", "iRefunded", "remind", "checkout", "letGo", "changeMethod", "changePaid", "markNotPaid"]
+type ActionKey = Literal[
+    "pay", "tryAgain", "iPaid", "gotIt", "notReceived", "iRefunded", "remind", "checkout", "letGo", "changeMethod", "changePaid", "markNotPaid"
+]
 
 
 class StatusAction(TypedDict):
@@ -539,11 +660,8 @@ class StatusAction(TypedDict):
     methods: NotRequired[list[str]]
     defaultMethod: NotRequired[str | None]
     confirm: NotRequired[str | None]
-
-
-class StatusActionFull(StatusAction):
-    command: str
-    input: dict[str, Any]
+    command: NotRequired[str]
+    input: NotRequired[dict[str, Any]]
 
 
 class DirectRefundView(TypedDict):
@@ -581,6 +699,7 @@ class StatusLabel(TypedDict):
     amountCents: int
     person: str
     method: str | None
+    feeBill: NotRequired[bool]
 
 
 class UndoPaymentRef(TypedDict):
@@ -618,6 +737,7 @@ class NewOrder(TypedDict):
 
 
 class ClaimedPayment(TypedDict):
+    playerId: str | None
     name: str
     cents: int
     method: str | None
@@ -625,6 +745,7 @@ class ClaimedPayment(TypedDict):
 
 class OrderItem(TypedDict):
     id: str
+    playerId: str | None
     playerName: str
     priceCents: int
     feeCents: int
@@ -634,12 +755,28 @@ class OrderItem(TypedDict):
     sentAt: Instant | None
 
 
+class PayFor(TypedDict):
+    ids: list[str]
+    playersText: str
+
+
 class OrderSummary(TypedDict):
     id: str
     totalCents: int
     totalText: str
     playersText: str
     text: str
+    paymentStopped: PaymentStopped | None
+
+
+class PaymentStopped(TypedDict):
+    at: Instant
+    reason: str
+    lines: list[str]
+    oldTotalCents: int
+    newTotalCents: int
+    oldRefundCents: int
+    newRefundCents: int
 
 
 class OrderPage(TypedDict):
@@ -694,8 +831,11 @@ class RecentPayment(PaymentCore):
 
 class Card(TypedDict):
     id: str
-    brand: str | None
-    last4: str | None
+
+
+class CardManageAnswer(TypedDict):
+    url: str
+    saved: bool
 
 
 class CustomerUser(TypedDict):
@@ -715,12 +855,14 @@ class ProviderRow(TypedDict):
     accountId: str | None
     email: str | None
     userId: str
+    payoutsDisconnected: NotRequired[bool]
 
 
 class ProviderPlan(TypedDict):
     plan: PlanId
     accountId: str | None
     chargesEnabled: bool
+    payoutsDisconnected: NotRequired[bool]
 
 
 class OpenCheckoutItem(TypedDict):
@@ -737,6 +879,8 @@ class CheckoutTarget(TypedDict):
 
 class RefundOptions(TypedDict):
     withFee: NotRequired[bool]
+    feeCents: NotRequired[int | None]
+    dayId: NotRequired[str | None]
 
 
 class RefundSplit(TypedDict):
@@ -791,14 +935,14 @@ class ChargeResult(TypedDict):
 class PaymentList(TypedDict):
     receipts: list[Receipt]
     payments: list[PaymentRecord]
-    card: Card | None
+    cardSaved: bool
     nextCursor: str | None
 
 
 class PaymentLists(TypedDict):
     receipts: list[Receipt]
     payments: list[PaymentRecord]
-    card: Card | None
+    cardSaved: bool
 
 
 class LedgerPage(MoneyLedger):
@@ -815,7 +959,7 @@ class RefundAcknowledged(TypedDict):
 
 class ReminderSent(TypedDict):
     remindedAt: Instant
-    nextAllowedAt: Instant
+    nextAllowedAt: Instant | None
 
 
 class ClaimAnswered(TypedDict):
@@ -825,6 +969,13 @@ class ClaimAnswered(TypedDict):
 class PayoutStatus(TypedDict):
     chargesEnabled: bool
     payoutsEnabled: bool
+    bankLast4: str | None
+    bankName: str | None
+
+
+class BankMask(TypedDict):
+    last4: str
+    bankName: str | None
 
 
 class PlanInfo(TypedDict):
@@ -957,7 +1108,7 @@ class TitlesUsing(TypedDict):
 
 class MethodCheck(TypedDict):
     methods: list[PayMethod]
-    cardTiming: Literal["at_booking", "after_session"] | None
+    cardTiming: Literal["at_booking", "after_session", "day_before"] | None
 
 
 class QrUpload(TypedDict):
@@ -972,7 +1123,9 @@ class ProcessorEvent(TypedDict):
     type: str
     paymentId: NotRequired[str]
     paymentIntentId: NotRequired[str | None]
+    sessionId: NotRequired[str | None]
     card: NotRequired[Card | None]
+    cardId: NotRequired[str]
     refundedCents: NotRequired[int]
     accountId: NotRequired[str]
     chargesEnabled: NotRequired[bool]
@@ -1013,14 +1166,17 @@ class MarkPaidUndo(TypedDict):
     cardTiming: NotRequired[str | None]
     receiptId: str | None
     payments: list[UndoPaymentRef]
+    part: NotRequired[bool]
 
 
 class BookingTarget(TypedDict):
     bookingId: str
+    dayId: NotRequired[str | None]
 
 
 class RegistrationTarget(TypedDict):
     registrationId: str
+    dayId: NotRequired[str | None]
 
 
 type RefundTarget = BookingTarget | RegistrationTarget
@@ -1209,7 +1365,7 @@ class CompletedMonth(TypedDict):
     rows: list[LedgerRow]
 
 
-type SimulatedAction = Literal["connect", "checkout", "subscribe", "cancel_subscription"]
+type SimulatedAction = Literal["connect", "checkout", "subscribe", "cancel_subscription", "manage_card"]
 
 
 class CheckoutGroup(TypedDict):
@@ -1222,6 +1378,7 @@ class DescribedPayment(TypedDict):
     payment: Payment
     group: CheckoutGroup | None
     setupText: str | None
+    cancelUrl: str | None
 
 
 class ToPayCard(FeeBooking):
@@ -1250,6 +1407,8 @@ class ToPayRow(TypedDict):
     playerId: str | None
     managed: bool
     coachName: str
+    coachUsername: NotRequired[str | None]
+    showUsername: NotRequired[bool]
     note: str | None
     waiting: bool
     cardFailed: bool
@@ -1271,6 +1430,13 @@ class ToPayRow(TypedDict):
     howText: str | None
     method: str | None
     link: str
+    held: bool
+    cardSetup: bool
+    acceptedMethods: list[str]
+    dueAt: Instant | None
+    scheduled: bool
+    chargeAt: Instant | None
+    timeZone: str | None
 
 
 class GroupedPayRow(ToPayRow):
@@ -1297,6 +1463,8 @@ class HeldPaySqlRow(TypedDict):
     label: str | None
     until: Instant
     amountCents: int
+    acceptedMethods: list[str]
+    cardSetup: bool
 
 
 class LessonPaySqlRow(TypedDict):
@@ -1305,6 +1473,7 @@ class LessonPaySqlRow(TypedDict):
     playerId: str | None
     managed: bool
     coach: str
+    coachUserId: str
     notArrived: bool
     amountCents: int
     claimCents: int | None
@@ -1319,10 +1488,16 @@ class LessonPaySqlRow(TypedDict):
     timezone: str
     priceCents: int
     feeShareCents: int | None
+    owedCents: int
     bookingPurpose: bool
     sentMethod: str | None
     id: str
     title: str
+    endsAt: Instant
+    windowHours: int
+    cardTiming: str | None
+    plannedAt: Instant | None
+    cardSaved: bool
 
 
 class CampPaySqlRow(TypedDict):
@@ -1331,6 +1506,7 @@ class CampPaySqlRow(TypedDict):
     playerId: str | None
     managed: bool
     coach: str
+    coachUserId: str
     notArrived: bool
     amountCents: int
     claimCents: int | None
@@ -1343,6 +1519,7 @@ class CampPaySqlRow(TypedDict):
     timezone: str
     dates: list[str]
     label: str
+    kind: str
     id: str
     title: str
     sentMethod: str | None
@@ -1371,14 +1548,63 @@ class ToPayItem(TypedDict):
     whose: str
     atCourt: bool
     coachName: str
+    coachUsername: NotRequired[str | None]
+    showUsername: NotRequired[bool]
     note: str | None
     waiting: bool
     cardFailed: bool
     feeKind: Literal["no_show", "late_cancel"] | None
+    reported: bool
+    held: bool
+    cardSetup: bool
+    acceptedMethods: list[str]
+    dueAt: Instant | None
+    scheduled: bool
+    chargeAt: Instant | None
+    timeZone: str | None
 
 
 class ToPay(TypedDict):
     title: str
     totalCents: int
     count: int
+    scheduledCents: int
     items: list[ToPayItem]
+
+
+class OrderPaymentLine(TypedDict):
+    whenText: str
+    place: str | None
+    playersText: str
+    amountCents: int
+    lateFeeCents: int
+    lateBilled: bool
+    cancelled: bool
+    billed: bool
+    backText: str | None
+
+
+class OrderPaymentTarget(TypedDict):
+    kind: Literal["booking", "registration"]
+    id: str
+
+
+class OrderPayment(TypedDict):
+    title: str
+    amountCents: int
+    dateText: str
+    method: str | None
+    status: Literal["paid", "due", "failed", "sent"]
+    fromName: str
+    toName: str
+    players: list[str]
+    playersText: str
+    cardFeeCents: int | None
+    lines: list[OrderPaymentLine]
+    lateFeeCents: int
+    leftToPayCents: int
+    orderStatus: str | None
+    providerId: str
+    eventId: str | None
+    eventKind: Literal["camp", "clinic", "tournament"] | None
+    messageTarget: OrderPaymentTarget

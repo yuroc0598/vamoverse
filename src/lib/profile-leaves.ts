@@ -1,4 +1,4 @@
-export const PROFILE_LEAVES = ['name', 'username', 'city', 'email'] as const
+export const PROFILE_LEAVES = ['name', 'username', 'about', 'city', 'email'] as const
 
 export type ProfileLeaf = (typeof PROFILE_LEAVES)[number]
 

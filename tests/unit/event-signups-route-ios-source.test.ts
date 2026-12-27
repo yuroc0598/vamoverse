@@ -7,7 +7,7 @@ const student = readFileSync(new URL('../../ios-native/Vamoverse/StudentScreen.s
 
 describe('sign-ups explicit route', () => {
   it('camp details page carries the Manage section row for hosts', () => {
-    expect(screens).toContain('Section("Manage")');
+    expect(screens).toMatch(/if page\.viewer\.isHost \{\n\s+Section\(header: SageHeader\("Manage"\)\) \{\n\s+NavigationLink\(value: AppLink\.manageEvent\(id: e\.id, tab: "signups"\)\)/);
     expect(screens).toContain('"Sign-ups & exports"');
     expect(screens).toContain('AppLink.manageEvent(id: e.id, tab: "signups")');
     expect(screens).toContain('"event.signupsExports"');

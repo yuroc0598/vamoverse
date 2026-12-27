@@ -5,19 +5,21 @@ from typing import TYPE_CHECKING
 from app.core import clock, settings
 from app.core.db import Db, maybe_one
 from app.core.text import fill, split_words
+from app.domains.accounts.copy import ME_ROW_COPY, ME_SETUP_COPY, SHARE_COPY
+from app.domains.accounts.money_line import money_line
 from app.domains.accounts.repo import me as repo
+from app.domains.accounts.service.setup_state import setup_step
 from app.domains.accounts.service.tabs import app_layout
 from app.domains.accounts.types import SessionAccount
-from app.domains.payments.service.account import money_summary
-from app.domains.payments.service.payhow import get_pay_how
-from app.domains.payments.service.to_pay import family_to_pay
-from app.shared.format import format_money, rating_value_text
+from app.domains.connections.service.follows import follow_counts
+from app.domains.connections.service.qr import mine_qr
+from app.domains.payments.service.ledger import money_ledger
+from app.shared.format import rating_value_text
 from app.shared.phone import format_phone
 from app.shared.wording import ME_COPY, TIER_LABELS
 
 if TYPE_CHECKING:
     from app.domains.accounts.types import Actor, CourtNameRow, KidRow, LevelText, MeGroup, MePage, MeRow, OwnLevel, ProviderRow
-    from app.domains.payments.types import MoneySummary, ToPay
 
 
 def _level_text(p: LevelText | None) -> str | None:
@@ -59,7 +61,7 @@ def _row(key: str, title: str, path: str | None, detail: str | None = None, acti
     return {"key": key, "title": title, "detail": detail, "path": path, "action": action}
 
 
-def _you_rows(actor: Actor, me: OwnLevel | None, provider: ProviderRow | None) -> list[MeRow]:
+async def _you_rows(db: Db, actor: Actor, me: OwnLevel | None, provider: ProviderRow | None) -> list[MeRow]:
     rows = [_row("profile", actor["displayName"] or (me["name"] if me else ""), "/settings/account#profile", _level_text(me) or ME_COPY["addRating"])]
     if provider:
         url = f"{settings.app_url()}/p/{provider['slug']}"
@@ -72,6 +74,20 @@ def _you_rows(actor: Actor, me: OwnLevel | None, provider: ProviderRow | None) -
                 "detail": None,
                 "action": "share",
                 "share": {"url": url, "text": fill(ME_COPY["shareText"], url=url)},
+            }
+        )
+        return rows
+    qr = await mine_qr(db, actor)
+    if qr.get("eligible"):
+        url = f"{settings.app_url()}{qr['path']}"
+        rows.append(
+            {
+                "key": "share",
+                "title": ME_COPY["share"],
+                "path": None,
+                "detail": None,
+                "action": "share",
+                "share": {"url": url, "text": fill(SHARE_COPY["text"], name=actor["displayName"], link=url)},
             }
         )
     return rows
@@ -93,17 +109,14 @@ def _family_rows(kids: list[KidRow]) -> list[MeRow]:
     return rows
 
 
-async def _money_rows(db: Db, actor: Actor, to_pay: ToPay | None, earned: MoneySummary | None) -> list[MeRow]:
-    can_get_paid = (
-        any(m["allowed"] and m["value"] != "cash" for m in (await get_pay_how(db, actor["providerId"]))["methodChoices"]) if actor["providerId"] else True
-    )
-    earned_line = (fill(ME_COPY["earned"], amount=format_money(earned["collectedCents"])) if can_get_paid else ME_COPY["setUpPay"]) if earned else None
-    line = " · ".join(
-        part
-        for part in [fill(ME_COPY["toPay"], amount=format_money(to_pay["totalCents"])) if to_pay and to_pay["totalCents"] > 0 else None, earned_line]
-        if part
-    )
-    return [_row("money", ME_COPY["money"], "/money", line or ME_COPY["nothingToPay"])]
+async def _money_rows(db: Db, actor: Actor) -> list[MeRow]:
+    book = await money_ledger(db, actor)
+    if book["pendingIncomplete"]:
+        return [_row("money", ME_COPY["money"], "/money", None)]
+    receive = sum(r["amountCents"] for r in book["pending"] if r["amountCents"] > 0)
+    pay = sum(-r["amountCents"] for r in book["pending"] if r["amountCents"] < 0 and r["state"] != "sent" and not r["chargeAt"])
+    line = money_line(owed_cents=receive or None, pay_cents=pay)
+    return [_row("money", ME_COPY["money"], "/money", line)]
 
 
 def _coaching_rows(actor: Actor, provider: ProviderRow | None) -> list[MeRow]:
@@ -122,22 +135,48 @@ def _coaching_rows(actor: Actor, provider: ProviderRow | None) -> list[MeRow]:
     return rows
 
 
+def _kids_detail(kids: list[KidRow]) -> str | None:
+    if not kids:
+        return None
+    if len(kids) == 1:
+        return ME_ROW_COPY["oneChild"]
+    return fill(ME_ROW_COPY["children"], n=len(kids))
+
+
+def _gap_detail(gap: int | None) -> str | None:
+    if not gap:
+        return None
+    hours, minutes = divmod(gap, 60)
+    parts = ([f"{hours} h"] if hours else []) + ([f"{minutes} min"] if minutes else [])
+    return " ".join(parts)
+
+
 def _settings_rows(kids: list[KidRow], provider: ProviderRow | None, court_names: list[CourtNameRow]) -> list[MeRow]:
     rows = ([_row("addChild", ME_COPY["addChild"], "/settings/family#add")] if not kids else []) + [
         _row("notifications", ME_COPY["notifications"], "/settings/account#notifications"),
         _row("calendarSync", ME_COPY["calendarSync"], "/settings/calendar"),
         _row("account", ME_COPY["account"], "/settings/account#account"),
+        _row("parentalControls", ME_ROW_COPY["parentalControls"], "/settings/family", _kids_detail(kids)),
+        _row("password", ME_ROW_COPY["password"], "/settings/account#password"),
+        _row("privacy", ME_ROW_COPY["privacy"], "/settings/account#privacy"),
     ]
     if provider:
         courts_detail = ", ".join(c["name"] for c in court_names) or None
         rows.extend(
             [
                 _row("homeCourts", ME_COPY["homeCourts"], "/settings/coaching/courts", courts_detail),
-                _row("coachGap", ME_COPY["coachGap"], "/settings/coaching/gap", None if provider["gapMinutes"] is None else f"{provider['gapMinutes']} min"),
+                _row("coachGap", ME_COPY["coachGap"], "/settings/coaching/gap", _gap_detail(provider["gapMinutes"])),
                 _row("cancelRules", ME_COPY["cancelRules"], "/me/cancel-rules", _cancel_detail(provider["cancelWindowHours"], provider["lateCancelFeePct"])),
             ]
         )
-    rows.extend([_row("signOut", ME_COPY["signOut"], None, None, "signOut"), _row("delete", ME_COPY["deleteAccount"], "/settings/account#delete")])
+    rows.extend(
+        [
+            _row("terms", ME_ROW_COPY["terms"], "/terms"),
+            _row("privacyPolicy", ME_ROW_COPY["privacyPolicy"], "/privacy"),
+            _row("signOut", ME_COPY["signOut"], None, None, "signOut"),
+            _row("delete", ME_COPY["deleteAccount"], "/settings/account#delete"),
+        ]
+    )
     return rows
 
 
@@ -145,17 +184,28 @@ async def me_page(db: Db, actor: Actor) -> MePage:
     me = await maybe_one(db, repo.OWN_LEVEL, [actor["playerId"]])
     provider = await maybe_one(db, repo.PROVIDER_ROW, [actor["providerId"]]) if actor["providerId"] else None
     kids = await db.query(repo.KIDS, [actor["userId"]])
-    to_pay = await family_to_pay(db, actor["userId"])
-    earned = await money_summary(db, actor["providerId"]) if actor["providerId"] else None
     courts = await db.query(repo.COURT_NAMES, [actor["providerId"]]) if actor["providerId"] else []
+    step = await setup_step(db, actor["userId"]) if actor["setupOpen"] else None
+    setup_group: list[MeGroup] = (
+        [
+            {
+                "key": "setup",
+                "title": ME_SETUP_COPY["setup"],
+                "rows": [_row("continueSetup", ME_SETUP_COPY["continueSetup"], f"/onboarding?step={step}")],
+            }
+        ]
+        if step
+        else []
+    )
     groups: list[MeGroup] = [
-        {"key": "you", "title": ME_COPY["you"], "rows": _you_rows(actor, me, provider)},
+        {"key": "you", "title": ME_COPY["you"], "rows": await _you_rows(db, actor, me, provider)},
         *([{"key": "family", "title": ME_COPY["family"], "rows": _family_rows(kids)}] if kids else []),
-        {"key": "money", "title": ME_COPY["moneyGroup"], "rows": await _money_rows(db, actor, to_pay, earned)},
+        {"key": "money", "title": ME_COPY["moneyGroup"], "rows": await _money_rows(db, actor)},
         {"key": "coaching", "title": ME_COPY["coaching"], "rows": _coaching_rows(actor, provider)},
+        *setup_group,
         {"key": "settings", "title": ME_COPY["settings"], "rows": _settings_rows(kids, provider, courts)},
     ]
-    return {"groups": groups}
+    return {"groups": groups, "setup": {"step": step} if step else None, "follow": await follow_counts(db, actor)}
 
 
 async def session_account(db: Db, actor: Actor) -> SessionAccount:

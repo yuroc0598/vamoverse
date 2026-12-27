@@ -26,7 +26,7 @@ struct ChatEmeraldTokenTests {
         let look = Self.source("ChatLook.swift")
         #expect(look.contains("extension View {\n    func chatScreen() -> some View { EPScreen { self } }\n}"), "one shared wrapper over EPScreen")
         #expect(Self.count(of: "@Environment(\\.epActive) private var ep", in: look) >= 9, "bubble, badge, field, bar, send, strip, author, direct settings and request thumb read epActive")
-        #expect(look.contains("if ep { return EP.tintMint }"), "both bubbles Mint Tint on Emerald Pearl surfaces")
+        #expect(look.contains("if mine { return EP.green }") && look.contains("return scheme == .light ? Color(hex: 0xF2F4F3) : Color(.secondarySystemBackground)"), "mine bubbles green, theirs light gray on Emerald Pearl surfaces")
         for name in ["ChatLook.swift", "InboxScreens.swift"] { let text = Self.source(name); #expect(!text.contains("preferredColorScheme") && !text.contains("overrideUserInterfaceStyle"), "no forced color scheme") }
     }
 }

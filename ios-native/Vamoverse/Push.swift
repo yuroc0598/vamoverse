@@ -66,7 +66,7 @@ struct PushPrompt: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(message).font(.subheadline)
                     Button("Turn on notifications") { Task { await push.requestPermission() } }
-                        .buttonStyle(.borderedProminent).controlSize(.small)
+                        .buttonStyle(EPProminent()).controlSize(.small)
                         .accessibilityIdentifier("push.enable")
                 }
             }

@@ -288,15 +288,10 @@ public struct ChangeMobileFlow: Equatable, Sendable {
         return !hasPassword || passwordFilled
     }
 
-    /// True once the pending challenge is past the server's `expiresAt`. An expired challenge can no longer be verified or resent,
-    /// even when a wait outlasts it; only a fresh Start (with reauthentication where needed) is allowed, and every applicable wait
-    /// keeps gating it.
-    public func isExpired(now: Date) -> Bool { sent.map { now >= $0.expiresAt } ?? false }
-
-    public func canResend(now: Date) -> Bool { allowResend && sent != nil && working == nil && !unconfirmed && !isExpired(now: now) && resendWait(now: now) == 0 }
+    public func canResend(now: Date) -> Bool { allowResend && sent != nil && working == nil && !unconfirmed && resendWait(now: now) == 0 }
 
     public func canVerify(code: String, now: Date) -> Bool {
-        guard sent != nil, working == nil, !isExpired(now: now), holdWait(for: .verify, now: now) == 0, Self.normalizeCode(code).count == Self.codeLength else { return false }
+        guard sent != nil, working == nil, holdWait(for: .verify, now: now) == 0, Self.normalizeCode(code).count == Self.codeLength else { return false }
         return !unconfirmed || retryLeft > 0
     }
 
@@ -491,14 +486,6 @@ public struct ChangeMobileFlow: Equatable, Sendable {
         } else {
             toNumber(.phoneChanged)
         }
-        return true
-    }
-
-    /// Leaves an expired code step for the number entry (existing Start path), without sending anything and without touching a
-    /// still-applicable server wait. A Verify whose answer is unknown is never expired: only the read-back can settle it.
-    @discardableResult public mutating func expireIfDue(now: Date) -> Bool {
-        guard case .code = step, working == nil, !unconfirmed, isExpired(now: now) else { return false }
-        toNumber(.codeExpired)
         return true
     }
 

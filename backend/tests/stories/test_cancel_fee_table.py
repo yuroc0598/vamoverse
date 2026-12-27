@@ -29,6 +29,6 @@ async def test_late_cancel_fee_table(api: httpx.AsyncClient, fee_pct: int, back:
     bid, parent = await _late_cash_booking(api, fee_pct)
     cancelled = await api.post(f"/v1/bookings/{bid}/cancel", headers=await on_the_phone(parent), json={})
     assert cancelled.status_code == 200, cancelled.text[:200]
-    assert cancelled.json()["booking"]["status"] == "late_cancelled"
+    assert cancelled.json()["booking"]["status"] == ("cancelled" if fee_pct == 0 else "late_cancelled")
     rows = await _db.db.query("SELECT amount_cents AS amount FROM refunds_due WHERE booking_id = $1", [bid])
     assert [row["amount"] for row in rows] == ([back] if back else [])

@@ -25,7 +25,7 @@ async def coach_nav(db: Db, provider_id: str, user_id: str) -> CoachNav:
     offered: dict[AddKey, bool] = {
         "lesson": row["coaching"],
         "group": row["coaching"],
-        "hitting": row["hitting"],
+        "hitting": row["coaching"] or row["hitting"],
         "camp": row["coaching"],
         "tournament": row["coaching"],
     }

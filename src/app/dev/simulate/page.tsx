@@ -25,7 +25,7 @@ export default async function SimulatePage({ searchParams }: { searchParams: Pro
   const fee = group?.fee ?? payment?.processingFeeCents ?? 0
   const forWhom = group && group.names.length > 1 ? ` for ${nameList(group.names)}` : ''
   const description = action === 'checkout'
-    ? payment?.purpose === 'card_setup' ? `${setupText ?? 'Save your card. Nothing is charged now.'} (Test card: Visa •••• 4242.)` : `${fee ? FEE_COPY.payWithFee.replace('{total}', formatMoney(amount + fee)).replace('{amount}', formatMoney(amount)).replace('{fee}', formatMoney(fee)) : `Pay ${formatMoney(amount)}`}${forWhom} with a test card (Visa •••• 4242).`
+    ? payment?.purpose === 'card_setup' ? `${setupText ?? 'Save your card. Nothing is charged now.'} (Test card.)` : `${fee ? FEE_COPY.payWithFee.replace('{total}', formatMoney(amount + fee)).replace('{amount}', formatMoney(amount)).replace('{fee}', formatMoney(fee)) : `Pay ${formatMoney(amount)}`}${forWhom} with a test card.`
     : action === 'connect' ? 'Pretend you completed Stripe’s payout onboarding.'
       : action === 'subscribe' ? 'Start Pro at $39/month (test).' : 'Cancel Pro and return to the Free plan (test).'
   return (
@@ -37,7 +37,7 @@ export default async function SimulatePage({ searchParams }: { searchParams: Pro
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm">{description}</p>
-          <SimulateButtons action={action} id={id} />
+          <SimulateButtons action={action} id={id} cancelUrl={simulated?.cancelUrl ?? null} />
         </CardContent>
       </Card>
     </CenteredPage>

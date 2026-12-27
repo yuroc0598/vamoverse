@@ -21,7 +21,14 @@ public struct CancelBookingInput: Encodable, Sendable {
     public let bookingId: String
     public let token: String?
     public let allInSeries: Bool?
-    public init(bookingId: String, token: String? = nil, allInSeries: Bool? = nil) { self.bookingId = bookingId; self.token = token; self.allInSeries = allInSeries }
+    public let playerIds: [String]?
+    public let version: String?
+    public let reasonKey: String?
+    public let note: String?
+    public init(bookingId: String, token: String? = nil, allInSeries: Bool? = nil, playerIds: [String]? = nil, version: String? = nil, reasonKey: String? = nil, note: String? = nil) {
+        self.bookingId = bookingId; self.token = token; self.allInSeries = allInSeries
+        self.playerIds = playerIds; self.version = version; self.reasonKey = reasonKey; self.note = note
+    }
 }
 
 public struct BookingInput: Encodable, Sendable {
@@ -31,14 +38,27 @@ public struct BookingInput: Encodable, Sendable {
     public init(bookingId: String, token: String? = nil, allInSeries: Bool? = nil) { self.bookingId = bookingId; self.token = token; self.allInSeries = allInSeries }
 }
 
+public struct RepeatInput: Encodable, Sendable, Equatable {
+    public let untilDate: String
+    public init(untilDate: String) { self.untilDate = untilDate }
+}
+
 public struct CreateBookingInput: Encodable, Sendable {
     public let sessionId: String
     public let playerIds: [String]
     public let useCredit: Bool
     public let method: PayMethod?
     public let requestId: String
-    public init(sessionId: String, playerIds: [String], useCredit: Bool, method: PayMethod? = nil, requestId: String) {
-        self.sessionId = sessionId; self.playerIds = playerIds; self.useCredit = useCredit; self.method = method; self.requestId = requestId
+    public let version: String?
+    public let supersedesRequestId: String?
+    public let waitlistPlayerIds: [String]?
+    public let requestPlayerIds: [String]?
+    public let `repeat`: RepeatInput?
+    public let repeatVersion: String?
+    public let sent: Bool?
+    public let seenTotalCents: Int?
+    public init(sessionId: String, playerIds: [String], useCredit: Bool, method: PayMethod? = nil, requestId: String, version: String? = nil, supersedesRequestId: String? = nil, waitlistPlayerIds: [String]? = nil, requestPlayerIds: [String]? = nil, `repeat`: RepeatInput? = nil, repeatVersion: String? = nil, sent: Bool? = nil, seenTotalCents: Int? = nil) {
+        self.sessionId = sessionId; self.playerIds = playerIds; self.useCredit = useCredit; self.method = method; self.requestId = requestId; self.version = version; self.supersedesRequestId = supersedesRequestId; self.waitlistPlayerIds = waitlistPlayerIds; self.requestPlayerIds = requestPlayerIds; self.repeat = `repeat`; self.repeatVersion = repeatVersion; self.sent = sent; self.seenTotalCents = seenTotalCents
     }
 }
 
@@ -47,14 +67,18 @@ public struct AcceptInviteInput: Encodable, Sendable {
     public let token: String?
     public let allInSeries: Bool
     public let method: PayMethod?
-    public init(bookingId: String, token: String?, allInSeries: Bool, method: PayMethod? = nil) {
-        self.bookingId = bookingId; self.token = token; self.allInSeries = allInSeries; self.method = method
+    public let sent: Bool?
+    public let useCredit: Bool?
+    public init(bookingId: String, token: String?, allInSeries: Bool, method: PayMethod? = nil, sent: Bool? = nil, useCredit: Bool? = nil) {
+        self.bookingId = bookingId; self.token = token; self.allInSeries = allInSeries; self.method = method; self.sent = sent; self.useCredit = useCredit
     }
 }
 
 public struct BookingsMineInput: Encodable, Sendable {
     public let scope: String?
-    public init(scope: String? = nil) { self.scope = scope }
+    public let from: String?
+    public let to: String?
+    public init(scope: String? = nil, from: String? = nil, to: String? = nil) { self.scope = scope; self.from = from; self.to = to }
 }
 
 public struct FindInput: Encodable, Sendable {
@@ -98,6 +122,8 @@ public struct ThreadLocation: Decodable, Sendable, Equatable, Identifiable {
     public let timezone: String
     public let lat: Double
     public let lng: Double
+    public let address: String?
+    public let session: String?
 }
 
 public struct ThreadLocations: Decodable, Sendable, Equatable {
@@ -156,9 +182,10 @@ public struct SendMessageInput: Encodable, Sendable {
     public let mentionSpans: [MentionSpanInput]?
     public let location: SharedLocation?
     public let contact: SharedContact?
-    public init(threadId: String, body: String, mentions: [String]? = nil, mentionSpans: [MentionSpanInput]? = nil, location: SharedLocation? = nil, contact: SharedContact? = nil) {
+    public let quoteOf: String?
+    public init(threadId: String, body: String, mentions: [String]? = nil, mentionSpans: [MentionSpanInput]? = nil, location: SharedLocation? = nil, contact: SharedContact? = nil, quoteOf: String? = nil) {
         self.threadId = threadId; self.body = body; self.mentions = mentions; self.mentionSpans = mentionSpans
-        self.location = location; self.contact = contact
+        self.location = location; self.contact = contact; self.quoteOf = quoteOf
     }
 }
 
@@ -195,6 +222,7 @@ public struct UpdatePlayerInput: Encodable, Sendable {
     public let playerId: String
     public let displayName: String?
     public let birthDate: String?
+    public let birthYear: Int?
     public let gender: String?
     public let ntrp: String
     public let utrSingles: String
@@ -204,20 +232,22 @@ public struct UpdatePlayerInput: Encodable, Sendable {
     public let tier: String?
 
     public init(playerId: String, displayName: String?, birthDate: String?, gender: String?, ntrp: String, utrSingles: String, utrDoubles: String,
-                wtn: String = "", utrProfileId: String?, tier: String? = nil) {
+                wtn: String = "", utrProfileId: String?, tier: String? = nil, birthYear: Int? = nil) {
         self.playerId = playerId; self.displayName = displayName; self.birthDate = birthDate; self.gender = gender
         self.ntrp = ntrp; self.utrSingles = utrSingles; self.utrDoubles = utrDoubles; self.wtn = wtn; self.utrProfileId = utrProfileId
+        self.birthYear = birthYear
         let typed = [ntrp, utrSingles, utrDoubles, wtn].contains { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
         self.tier = typed ? nil : tier
     }
 
-    private enum Keys: String, CodingKey { case playerId, displayName, birthDate, gender, ntrp, utrSingles, utrDoubles, wtn, utrProfileId, tier }
+    private enum Keys: String, CodingKey { case playerId, displayName, birthDate, birthYear, gender, ntrp, utrSingles, utrDoubles, wtn, utrProfileId, tier }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: Keys.self)
         try c.encode(playerId, forKey: .playerId)
         try c.encodeIfPresent(displayName, forKey: .displayName)
         try c.encodeIfPresent(birthDate, forKey: .birthDate)
+        try c.encodeIfPresent(birthYear, forKey: .birthYear)
         try c.encode(gender, forKey: .gender)
         try c.encode(ntrp, forKey: .ntrp)
         try c.encode(utrSingles, forKey: .utrSingles)
@@ -276,6 +306,7 @@ extension Call where Input == AcceptInviteInput, Output == InviteAccepted { publ
 extension Call where Input == FindInput, Output == [ProviderCard] { public static var listCoaches: Self { .init(.listCoaches) } }
 extension Call where Input == FindInput, Output == [SessionView] { public static var listSessions: Self { .init(.listSessions) } }
 extension Call where Input == SlugInput, Output == PublicSchedule { public static var getCoachSchedule: Self { .init(.getCoachSchedule) } }
+extension Call where Input == SlugInput, Output == CoachPageHead { public static var getCoach: Self { .init(.getCoach) } }
 extension Call where Input == SlugInput, Output == [CreditPackage] { public static var listCoachPackages: Self { .init(.listCoachPackages) } }
 public struct JoinInput: Encodable, Sendable {
     public let code: String
@@ -325,6 +356,7 @@ public struct PackageQuote: Decodable, Sendable, Equatable {
     }
 
     public let package: Package
+    public let version: String?
     public let payOptions: [PayOption]
     public let suggestedMethod: PayMethod?
     public let payHow: PackPayHow?
@@ -347,8 +379,10 @@ public struct PackPayHow: Decodable, Sendable, Equatable {
 public struct PackageBuyInput: Encodable, Sendable, Equatable {
     public let packageId: String
     public let method: PayMethod?
+    public let seenCents: Int?
+    public let version: String?
 
-    public init(packageId: String, method: PayMethod? = nil) { self.packageId = packageId; self.method = method }
+    public init(packageId: String, method: PayMethod? = nil, seenCents: Int? = nil, version: String? = nil) { self.packageId = packageId; self.method = method; self.seenCents = seenCents; self.version = version }
 }
 
 public struct PackageBuyResult: Decodable, Sendable, Equatable {

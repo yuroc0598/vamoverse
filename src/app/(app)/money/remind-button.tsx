@@ -30,7 +30,7 @@ export function RefundSentButton({ target, confirm }: { target: Target; confirm:
 
 type Way = 'cash' | 'venmo' | 'zelle'
 
-export function MarkPaidButton({ target, confirm, onDone, methods, preferred = null, label = PAY_COPY.markPaidButton }: { target: PaidTarget; confirm: string; onDone?: () => void; methods: Way[]; preferred?: Way | null; label?: string }) {
+export function MarkPaidButton({ target, confirm, onDone, methods, preferred = null, label = PAY_COPY.markPaidButton, seenCents }: { target: PaidTarget; confirm: string; onDone?: () => void; methods: Way[]; preferred?: Way | null; label?: string; seenCents?: number }) {
   const router = useRouter()
   const order = useAction(markOrderPaid)
   const booking = useAction(markBookingPaid)
@@ -50,8 +50,8 @@ export function MarkPaidButton({ target, confirm, onDone, methods, preferred = n
             if (await order.run({ path: { orderId: target.orderId }, body: { method } })) { setAsking(false); toast.success(MARK_PAID_COPY.done); if (onDone) onDone(); else router.refresh() }
             return
           }
-          const done = 'bookingId' in target ? await booking.run({ path: { bookingId: target.bookingId }, body: { method } }) : await event.run({ path: { registrationId: target.registrationId }, body: { method } })
-          if (!done) return
+          const done = 'bookingId' in target ? await booking.run({ path: { bookingId: target.bookingId }, body: { method, seenCents } }) : await event.run({ path: { registrationId: target.registrationId }, body: { method, seenCents } })
+          if (!done) return router.refresh()
           setAsking(false)
           const refresh = () => (onDone ? onDone() : router.refresh())
           toast.success(done.message, {

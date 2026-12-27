@@ -1,11 +1,19 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { scopeOf } from '@/lib/calendar-scope'
+import { daysFromToday, todayIn, weekdayOf } from '@/lib/time'
 import { resetDb } from '../helpers/db'
 import { inviteCode, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
+
+const toSunday = (() => { const d = (7 - weekdayOf(todayIn('America/Los_Angeles'))) % 7; return d === 0 ? 7 : d })()
+const START = daysFromToday(toSunday)
+const END = daysFromToday(toSunday + 28)
+const MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const md = (iso: string) => `${MN[Number(iso.slice(5, 7)) - 1]} ${Number(iso.slice(8, 10))}`
+const LABEL = `Sundays 5–6 PM · 5 lessons · ${START.slice(0, 7) === END.slice(0, 7) ? `${md(START)}–${Number(END.slice(8))}` : `${md(START)} – ${md(END)}`}`
 
 async function sundaySeries() {
   const coach = await makeProvider('Alex Rivera', { coaching: true })
@@ -13,13 +21,13 @@ async function sundaySeries() {
   await db.query(`UPDATE providers SET timezone = 'America/Los_Angeles' WHERE id = $1`, [coach.providerId])
   const { sessionIds, offering } = await makeSeries(coach, {
     kind: 'group', title: 'Sunday Clinic', capacity: 4, audience: 'all',
-    methods: ['cash'], priceCents: 5000, startDate: '2026-12-20', endDate: '2027-01-17',
+    methods: ['cash'], priceCents: 5000, startDate: START, endDate: END,
     startTime: '17:00', durationMinutes: 60, repeatWeekdays: [0],
   })
   return { coach, sessionIds: sessionIds as string[], offeringId: (offering as { id: string }).id }
 }
 
-const listOf = async (u: unknown) => as(u as never)('calendar.list', { from: '2026-12-20', to: '2027-01-17' }) as unknown as {
+const listOf = async (u: unknown) => as(u as never)('calendar.list', { from: START, to: END }) as unknown as {
   items: { id: string; link: { bookingId: string | null }; isInvite?: boolean; series?: {
     count: number; startDate: string; endDate: string; label: string; totalPriceCents: number; priceText: string; firstBookingId: string; offeringId: string } | null }[]
 }
@@ -39,8 +47,8 @@ describe('calendar.list pending series (build 75-1)', () => {
     for (const row of rows) {
       expect(row.isInvite).toBe(true)
       expect(row.series).toMatchObject({
-        count: 5, startDate: '2026-12-20', endDate: '2027-01-17',
-        label: 'Sundays 5–6 PM · 5 lessons · Dec 20 – Jan 17',
+        count: 5, startDate: START, endDate: END,
+        label: LABEL,
         totalPriceCents: 25000, priceText: '$250', offeringId,
       })
     }

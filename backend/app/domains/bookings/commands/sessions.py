@@ -39,4 +39,4 @@ async def sessions_cancel(ctx: Context, data: CancelSession) -> Any:
 )
 async def sessions_cancel_day(ctx: Context, data: CancelDay) -> Any:
     assert ctx.actor is not None
-    return await sessions_service.cancel_lessons_on_day(ctx.db, ctx.provider_id, data.date, data.reason)
+    return await sessions_service.cancel_lessons_on_day(ctx.db, ctx.provider_id, data.date, adopt(coach_schemas.CancelSession, data))

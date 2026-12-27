@@ -357,15 +357,16 @@ private struct SignInPage: View {
                 PasswordField(label: SignInCopy.passwordLabel, identifier: "signin.password", contentType: .password, text: $password,
                               onSubmit: { Task { await login() } }, focusOut: { if $0 { focusedField = "signin.passwordField" } })
                     .id("signin.passwordField")
+                    .onChange(of: password) { _, _ in flow.clearMessage() }
+                if flow.message != nil || flow.notice != nil {
+                    feedback
+                }
                 HStack {
                     Spacer()
                     Button(SignInCopy.forgot) { switchTo(.reset) }.font(.footnote.weight(.semibold)).epText(.accent)
                         .accessibilityIdentifier("signin.forgot")
                 }
                 .padding(.top, 8.5)
-                if flow.message != nil || flow.notice != nil {
-                    feedback
-                }
                 PrimaryButton(title: SignInCopy.signIn, id: "signin.submit", disabled: !flow.canLogin(passwordFilled: !password.isEmpty)) { await login() }
                     .padding(.top, 18)
                 HStack(spacing: 12) {
@@ -393,8 +394,8 @@ private struct SignInPage: View {
                 feedback
             }
             PrimaryButton(title: SignInCopy.verify, id: "signin.verify", disabled: !flow.canVerify) { await verify() }
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                let wait = flow.resendWait(now: context.date)
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                let wait = flow.resendWait(now: session.api.serverNow())
                 HStack {
                     Button { Task { await resend() } } label: {
                         Text(wait > 0 ? SignInCopy.resendIn(wait) : SignInCopy.resendCode).epText(flow.isBusy ? .secondary : .accent).frame(minHeight: 44, alignment: .top)
@@ -470,7 +471,7 @@ private struct SignInPage: View {
     }
 
     private func resend() async {
-        guard let ticket = flow.beginResend(now: Date()) else { return }
+        guard let ticket = flow.beginResend(now: session.api.serverNow()) else { return }
         await deliver(ticket)
     }
 

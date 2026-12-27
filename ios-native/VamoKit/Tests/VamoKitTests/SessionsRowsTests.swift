@@ -47,4 +47,11 @@ struct SessionsRowsTests {
         #expect(SessionsRows.serviceLabel(kind: "hitting") == "Paid hitting")
         #expect(SessionsRows.serviceLabel(kind: "private") == "Private lesson")
     }
+
+    @Test func serviceLabelCoversAllFourKinds() {
+        #expect(SessionsRows.serviceLabel(kind: "hitting") == "Paid hitting")
+        #expect(SessionsRows.serviceLabel(kind: "private") == "Private lesson")
+        #expect(SessionsRows.serviceLabel(kind: "semi_private") == "Group lesson")
+        #expect(SessionsRows.serviceLabel(kind: "group") == "Group lesson")
+    }
 }

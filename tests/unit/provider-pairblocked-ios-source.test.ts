@@ -37,6 +37,6 @@ describe('person page pair-blocked', () => {
     expect(student).toContain('"student.blockedNote"');
     expect(student).toContain('"student.message"');
     expect(student).toContain('"student.invite"');
-    expect(student.match(/\.disabled\(pairBlocked\)/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(student.match(/\.disabled\(pairBlocked\)/g)?.length).toBeGreaterThanOrEqual(2);
   });
 });

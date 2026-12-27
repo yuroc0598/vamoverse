@@ -119,18 +119,11 @@ public enum StudentFamilies {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    public static func scheduleLine(_ client: Client, timeZone: String, now: Date = Business.now()) -> String? {
-        var parts: [String] = []
-        if StudentOrder.hasNextLesson(client, now: now) {
-            if case .at(let when) = client.nextSession { parts.append("Next: \(VamoFormat.weekdayMonthDayTime(when, timeZone: timeZone))") }
-        } else {
-            parts.append("Nothing booked")
+    public static func scheduleLine(_ client: Client, timeZone: String, hitting: Bool = false, now: Date = Business.now()) -> String? {
+        if StudentOrder.hasNextLesson(client, now: now), case .at(let when) = client.nextSession {
+            return "Next: \(VamoFormat.weekdayMonthDayTime(when, timeZone: timeZone))"
         }
-        if let last = client.lastEndedAt ?? client.lastSessionAt {
-            parts.append("Last: \(VamoFormat.monthDay(last, timeZone: timeZone))")
-        } else {
-            parts.append("Last: none yet")
-        }
-        return parts.joined(separator: " · ")
+        guard let last = client.lastEndedAt ?? client.lastSessionAt else { return nil }
+        return "\(hitting ? "Last session" : "Last lesson"): \(VamoFormat.monthDay(last, timeZone: timeZone))"
     }
 }

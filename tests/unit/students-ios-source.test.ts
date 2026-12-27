@@ -1,4 +1,5 @@
 import { readFileSync } from 'fs'
+const students = readFileSync('ios-native/Vamoverse/AllStudentsScreens.swift', 'utf8')
 import { describe, expect, it } from 'vitest'
 
 const crew = readFileSync('ios-native/Vamoverse/CrewScreen.swift', 'utf8')
@@ -18,7 +19,7 @@ describe('Native Students and Players source contract', () => {
     expect(crew).not.toContain('onSubmit(of: .search)')
     expect(crew).not.toContain('.id(query)')
     expect(crew).toContain('.onChange(of: session.signInGeneration) { _, _ in search = "" }')
-    expect(crew).toContain('Text(data.clients.isEmpty ? (isHitterOnly ? "No players yet." : "No students yet.") : "No one matches.")')
+    expect(crew).toContain('Text(data.clients.isEmpty ? (data.hitterOnly ? "No players yet." : "No students yet.") : "No matches.")')
     expect(crew).not.toContain('Section("Current")')
     expect(crew).not.toContain('Section("Past")')
     expect(crew).toContain('NavigationLink(value: AppLink.invite)')
@@ -31,8 +32,8 @@ describe('Native Students and Players source contract', () => {
     expect(crew).not.toContain('Image(systemName: "magnifyingglass")')
     expect(crew).toContain('.background(EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))')
     expect(crew).toContain('strokeBorder(EP.sage, lineWidth: 1)')
-    expect(crew).toContain('TextField(isHitterOnly ? "Search players or parents" : "Search students or parents", text: $search')
-    expect(crew).toContain('.accessibilityLabel(isHitterOnly ? "Search players" : "Search students")')
+    expect(crew).toContain('TextField("Search", text: $search')
+    expect(crew).toContain('.accessibilityLabel(hitter ? "Search players" : "Search students")')
     expect(crew).toContain('.accessibilityIdentifier("students.search")')
     expect(crew).toContain('.accessibilityLabel("Clear search")')
     expect(crew).toContain('.frame(minHeight: 44)')
@@ -53,7 +54,7 @@ describe('Native Students and Players source contract', () => {
   })
 
   it('draws each roster row as one full-width button with the portrait, the name, the next or last lesson fact and a dark chevron, and nothing else', () => {
-    const row = crew.slice(crew.indexOf('private struct ClientRow'), crew.indexOf('private struct ContactPicker'))
+    const row = crew.slice(crew.indexOf('private struct ClientRow'), crew.indexOf('enum Compose: Identifiable'))
     expect(row).toContain('NavigationLink(value: AppLink.student(id: client.playerId))')
     expect(row).not.toContain('navigator.open(AppLink.student')
     expect(row).toContain('StudentRowAvatar(name: client.playerName, photoUrl: client.photoUrl)')
@@ -102,14 +103,15 @@ describe('Native student detail source contract', () => {
     expect(detail).toContain('StudentNotesEditor(playerId: student.playerId, notes: student.notes, reload: reload)')
     expect(detail).toContain('ClientNotesInput(playerId: playerId, note: draft.isEmpty ? nil : draft)')
     expect(detail).toContain('try await session.api.run(.updateClient')
-    expect(detail).toContain('.accessibilityIdentifier("student.notes")')
+    expect(detail).toContain('identifier: "student.notes")')
   })
 })
 
 describe('Native student detail overflow frames', () => {
   it('shows the username as an @handle line under the name for adult students (frame 126)', () => {
     expect(models).toContain('public let contactUsername: String?')
-    expect(detail).toContain('if !student.junior, let handle = student.contactUsername { Text("@\\(handle)").font(.subheadline).foregroundStyle(SagePaint.secondaryText) }')
+    expect(detail).toContain('if !student.junior, let handle = student.contactUsername, !handle.isEmpty {')
+    expect(detail).toContain('Text("@\\(handle)").font(.subheadline)')
   })
 
   it('opens the More overflow as an opaque bordered card under the chip row (frame 122)', () => {
@@ -126,12 +128,12 @@ describe('Native student detail overflow frames', () => {
     expect(crew).not.toContain('Menu {')
   })
 
-  it('labels the prepaid section in small caps gray (frame 126)', () => {
-    expect(detail).toContain('Text(prepaid.title.uppercased()).font(.system(size: 9))')
+  it('labels the prepaid section with its own title in a white card (frame 126)', () => {
+    expect(detail).toContain('StudentCard(title: prepaid.title)')
   })
 
-  it('labels the progress section in small caps gray like prepaid (frame 35)', () => {
-    expect(detail).toContain('Text(ProgressRadar.sectionTitle.uppercased()).font(.system(size: 12.5))')
+  it('labels the progress section with a bold title like prepaid (frame 35)', () => {
+    expect(detail).toContain('Text("Progress").font(.headline)')
     expect(detail).not.toContain('SageHeader(ProgressRadar.sectionTitle)')
   })
 
@@ -144,24 +146,27 @@ describe('Native student detail overflow frames', () => {
   })
 
   it('uses the shared F15 page header; Invite options sheet hands off to pushed Availability (frames 35/36/129, 6.4 capture re-aim)', () => {
-    expect(detail).toContain('EPPageScreen(title: nil, header: {')
-    expect(detail).toContain('EPPageHeader(title: student.playerName, back: { navigator.pop() }')
-    expect(detail).toContain('avatar: AnyView(Avatar(name: student.playerName, photoUrl: student.photoUrl, size: 26))')
+    expect(detail).toContain('studentHero(student, person: data.person, hitter: hitterOnly)')
+    expect(detail).toContain('PersonBar(dismiss: dismiss, backId: "student.back")')
+    expect(detail).toContain('FollowCountsLine(counts: person?.followCounts)')
+    expect(detail).toContain('PersonChips(chips: headerLabels(student, hitter: hitter, person: person))')
+    expect(detail).toContain('.toolbar(.hidden, for: .navigationBar)')
+    expect(detail).not.toContain('EPPageHeader(title: student.playerName')
     expect(detail).toContain('.sheet(isPresented: $inviting) { InviteSheet(')
     expect(detail).not.toContain('.navigationDestination(isPresented: $inviting)')
     expect(detail).toContain('@State private var inviteBook: InviteTargets.Player?')
     expect(detail).toContain('onPrivate: { inviteBook = $0 }')
     expect(detail).not.toContain('.navigationTitle(student.playerName)')
     expect(inviteSheet).not.toContain('NavigationStack')
-    expect(crew).toContain('EPPageHeader(title: isHitterOnly ? "Players" : "Students", back: { navigator.pop() })')
-    expect(crew).toContain('EPPageHeader(title: "Invite", back: { navigator.pop() })')
+    expect(crew).toContain('EPPageHeader(title: data.hitterOnly ? "Players" : "Students", back: { navigator.pop() })')
+    expect(crew).toContain('EPPageHeader(title: "Invite to Vamoverse", back: { navigator.pop() })')
     expect(crew).not.toContain('ToolbarItem')
     expect(crew).not.toContain('.navigationTitle(isHitterOnly')
     const sent = readFileSync('ios-native/Vamoverse/InviteSentScreen.swift', 'utf8')
-    expect(sent).toContain('EPPageHeader(title: "Invite sent", back: { navigator.pop() })')
+    expect(sent).toContain('EPPageHeader(title: "Invite sent", back: { done() })')
     expect(sent).not.toContain('.navigationTitle(')
     const levels = readFileSync('ios-native/Vamoverse/ProgressRadarView.swift', 'utf8')
-    expect(levels).toContain('EPPageHeader(title: "Levels · \\(first)", back: { navigator.pop() })')
+    expect(levels).toContain('EPPageHeader(title: "Levels · \\(first)", back: { dismiss() })')
     expect(levels).toContain('let name: String')
     const coachCtx = readFileSync('ios-native/Vamoverse/CoachProfileContext.swift', 'utf8')
     expect(coachCtx).toContain('.sheet(isPresented: $store.inviting)')
@@ -173,17 +178,20 @@ describe('Native student detail overflow frames', () => {
     const pearl = readFileSync('ios-native/Vamoverse/EmeraldPearl.swift', 'utf8')
     expect(pearl).not.toContain('Button("Close")')
     const student = readFileSync('ios-native/Vamoverse/StudentScreen.swift', 'utf8')
-    expect(student).toContain('EPPageHeader(')
+    expect(student).toContain('api.run(.getPerson, PlayerProfileInput(userId: contact))')
     const book = readFileSync('ios-native/Vamoverse/AvailabilityBookScreen.swift', 'utf8')
     expect(book).toContain('.navigationDestination(item: $confirming) { slot in')
     expect(book).not.toContain('.sheet(item: $confirming)')
-    expect(book).not.toContain('NavigationStack {')
+    expect(book.match(/NavigationStack \{/g)).toHaveLength(1)
+    expect(book).toMatch(/\.sheet\(item: \$addingLevel\) \{ player in\s+NavigationStack \{/)
   })
 
-  it('renders Message and Invite as text-only 48pt side-by-side buttons on 17pt margins (frame 35)', () => {
-    expect(detail).toContain('Text("Message").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 48)')
+  it('renders Message and Invite to a session as text-only 44pt pills side by side in the shared header (115)', () => {
+    const hero = detail.slice(detail.indexOf('PersonChips(chips: headerLabels(student, hitter: hitter, person: person))'), detail.indexOf('.accessibilityIdentifier("student.invite")'))
+    expect(hero.indexOf('Text("Message")')).toBeGreaterThan(-1)
+    expect(hero.indexOf('Text("Invite to a session")')).toBeGreaterThan(hero.indexOf('Text("Message")'))
+    expect(hero.match(/\.frame\(maxWidth: \.infinity, minHeight: 44\)/g)).toHaveLength(2)
     expect(detail).not.toContain('Label("Message", systemImage:')
-    expect(detail).toContain('HStack(spacing: 8)')
     expect(detail).toContain('ScrollView {')
     expect(detail).toContain('.padding(.horizontal, 17)')
     expect(detail).not.toContain('listRowInsets')
@@ -201,7 +209,7 @@ describe('Native student detail overflow frames', () => {
     const sheet = readFileSync('ios-native/Vamoverse/InviteSheet.swift', 'utf8')
     const book = readFileSync('ios-native/Vamoverse/AvailabilityBookScreen.swift', 'utf8')
     expect(sheet).toContain('var onPrivate: (@MainActor (InviteTargets.Player) -> Void)? = nil')
-    expect(sheet).toContain('dismiss(); onPrivate?(player)')
+    expect(sheet).toContain('if dismissOnPrivate { dismiss() }; onPrivate?(player)')
     expect(sheet).toContain('.epSheetPresentation(height: 370)')
     expect(sheet).not.toContain('privateOpen')
     expect(book).toContain('var pushSent: (@MainActor (InviteSent) -> Void)? = nil')
@@ -234,11 +242,31 @@ describe('Native student detail overflow frames', () => {
     expect(inbox16).not.toContain('DirectSettingsSpec.iconColumn + DirectSettingsSpec.iconGap')
   })
 
-  it('draws tinted credential cards with check seals (Sheet 2 P1, no hairlines)', () => {
+  it('draws credential rows as the server words them, with the proof and the safety line', () => {
     const provider = readFileSync('ios-native/Vamoverse/ProviderScreen.swift', 'utf8')
-    expect(provider).toContain('ForEach(Array(certifications.enumerated()), id: \\.offset) { _, cert in')
-    expect(provider).toContain('Text(cert.level ?? "Certified")')
+    expect(provider).toContain('ForEach(Array(certifications.enumerated()), id: \\.offset) { index, cert in')
+    expect(provider).toContain('Text(cert.label)')
+    expect(provider).toContain('if let proof = cert.proofUrl, let url = URL(string: proof) {')
+    expect(provider).toContain('Link("Proof", destination: url)')
     expect(provider).toContain('.accessibilityIdentifier("provider.certification")')
-    expect(provider).not.toContain('if index > 0 { Divider() }\n                                        Text([cert.name, cert.level]')
+    expect(provider).toContain('"Safety check completed"')
+  })
+
+  it('the group sheet ticks the connected, then opens the new chat (293)', () => {
+    expect(students).toContain('groupTicked = Set(Broadcasts.groupSplit(snapshot.to).connected.map(\\.userId))')
+    expect(students).toContain('Broadcasts.groupIntro(outNames: split.out.map(\\.name))')
+    expect(students).toContain('Broadcasts.sendSets(selected: ticked, recipients: snapshot.audience)')
+    expect(students).toContain('.sheet(item: $ask, onDismiss: openPendingThread)')
+    expect(students).toContain('navigator.open(.conversation(id: threadId), isProvider: true)')
+    expect(students).toContain('if result.mode == "private" {')
+    expect(students).toContain('Broadcasts.sentToast(sent: result.sent, groupName: nil)')
+  })
+
+  it('late edits show their reach and deleted rows retry nothing (286)', () => {
+    expect(students).toContain('failed: item.deleted ? 0 : item.failed')
+    expect(students).toContain('Broadcasts.lateLine(item: item)')
+    expect(students).toContain('if item.failed > 0, !item.deleted {')
+    expect(students).toContain('} else if (item.late ?? 0) > 0 {')
+    expect(students).toContain('message: Broadcasts.deleteAskLine(item: snapshot.item, deliveries: snapshot.detail.deliveries),')
   })
 })

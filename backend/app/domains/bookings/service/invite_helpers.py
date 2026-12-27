@@ -6,8 +6,9 @@ from app.core import clock
 from app.core.db import Db
 from app.core.text import fill
 from app.domains.bookings.repo import invite_texts as repo
-from app.domains.payments.service import core as pay_core
-from app.shared import fees, format, time
+from app.domains.bookings.service.booking_rule import rule_from
+from app.shared import format, time
+from app.shared.format_groups import name_list
 from app.shared.wording import INVITE_COPY
 
 if TYPE_CHECKING:
@@ -18,6 +19,25 @@ if TYPE_CHECKING:
 
 def day_label(session: SessionView) -> str:
     return time.format_date_time(session["startsAt"], session["timezone"], {"weekday": None, "hour": None, "minute": None})
+
+
+def possessive(names: list[str]) -> str:
+    if len(names) == 1:
+        return f"{names[0]}’s"
+    return f"{', '.join(names[:-1]) + ', ' if len(names) > 2 else ''}{' and '.join(names[-2:])}’s"
+
+
+def cancel_entry_label(names: list[str], n: int, is_self: bool) -> str:
+    if is_self:
+        return fill(INVITE_COPY["cancelAll"], n=str(n))
+    if len(names) > 1:
+        return fill(INVITE_COPY["cancelAllPlayers"], whose=possessive(names))
+    whose = possessive(names)
+    if n == 1:
+        return fill(INVITE_COPY["cancelOneOf"], whose=whose)
+    if n == 2:
+        return fill(INVITE_COPY["cancelBothOf"], whose=whose)
+    return fill(INVITE_COPY["cancelAllOf"], n=str(n), whose=whose)
 
 
 async def series_sessions(db: Db, booking: Booking, status: Literal["invited", "confirmed"]) -> list[SeriesSession]:
@@ -42,26 +62,33 @@ async def last_method(db: Db, booking: Booking, options: list[TimedPayOption]) -
 
 
 async def day_before_line(db: Db, booking: Booking, session: SessionView, confirmed: list[SeriesSession]) -> str:
-    card = await pay_core.default_payment_method(db, booking.get("bookedByUserId", ""))
-    fee = fees.processing_fee_cents(booking.get("priceCents", 0))
-    amount = format.card_with_fee(booking.get("priceCents", 0), fee)
-    charged = await db.query(repo.CHARGED_IDS, [[c["id"] for c in confirmed]])
-    charged_ids = {x["id"] for x in charged}
-    now_entry = next((c for c in confirmed if c["id"] in charged_ids), None)
-    window = format.window_text(session.get("cancelWindowHours", 0))
+    card = {row["id"]: row for row in await db.query(repo.CARD_PER_DATE, [[c["id"] for c in confirmed]])}
+    now_entry = next((c for c in confirmed if c["id"] in card and card[c["id"]]["charged"]), None)
+    window = format.window_text(rule_from(booking, session)["cancelWindowHours"])
+
+    def heads(entries: list[SeriesSession]) -> str:
+        return name_list([time.format_date_time(c["startsAt"], session["timezone"], {"weekday": None, "hour": None, "minute": None}) for c in entries])
+
+    charged = [c for c in confirmed if c["id"] in card]
     if now_entry:
+        now = card[now_entry["id"]]
         return fill(
             INVITE_COPY["cardNowRest"],
             date=time.format_date_time(now_entry["startsAt"], session["timezone"], {"weekday": None, "hour": None, "minute": None}),
-            amount=format.format_money(booking.get("priceCents", 0) + fee),
+            amount=format.format_money(now["priceCents"] + now["feeCents"]),
             window=window,
         )
-    if card:
-        brand = card.get("brand")
-        label = f" ({(brand[0].upper() + brand[1:] if brand else 'Card')} •••• {card.get('last4')})" if card else ""
-    else:
-        label = ""
-    return fill(INVITE_COPY["cardDayBefore"], card=label, amount=amount, window=window)
+    if charged and len(card) < len(confirmed):
+        sums = {(card[c["id"]]["priceCents"], card[c["id"]]["feeCents"]) for c in charged}
+        if len(sums) != 1:
+            return fill(INVITE_COPY["cardDayBeforeDates"].replace(" {amount}", ""), card="", window=window, dates=heads(charged))
+        [(price, fee)] = sums
+        return fill(INVITE_COPY["cardDayBeforeDates"], card="", amount=format.card_with_fee(price, fee), window=window, dates=heads(charged))
+    sums = {(row["priceCents"], row["feeCents"]) for row in card.values()}
+    if len(sums) != 1:
+        return fill(INVITE_COPY["cardDayBefore"].replace(" {amount}", ""), card="", window=window)
+    [(price, fee)] = sums
+    return fill(INVITE_COPY["cardDayBefore"], card="", amount=format.card_with_fee(price, fee), window=window)
 
 
 async def suggested_method(

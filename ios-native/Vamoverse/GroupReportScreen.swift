@@ -15,6 +15,7 @@ struct GroupReportScreen: View {
 
     var body: some View {
         GroupSettingsShell(title: GroupReportCopy.title, groupTitle: nil) { listBody }
+        .toastLayer(toasts)
     }
 
     private var listBody: some View {
@@ -33,15 +34,26 @@ struct GroupReportScreen: View {
                 .accessibilityIdentifier("group.report.\(reason.rawValue)")
             }
         }
-        .confirmationDialog(GroupReportCopy.confirmTitle, isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil; Task { @MainActor in flow.dismissed() } } }), titleVisibility: .visible, presenting: asking) { reason in
-            Button(GroupReportCopy.confirmButton, role: .destructive) {
-                let intended = context()
-                guard opened.accepts(intended), let ticket = flow.begin(), ticket.reason == reason else { return }
-                live.start(ticket.id)
-                Task { await send(ticket, intended: intended) }
+        .overlay {
+            if let reason = asking {
+                EPConfirmCard(
+                    title: GroupReportCopy.confirmTitle,
+                    message: GroupReportCopy.confirmMessage,
+                    actionLabel: GroupReportCopy.confirmButton,
+                    cardId: "group.report.card",
+                    goId: "group.report.confirm",
+                    backId: "group.report.back",
+                    onAction: {
+                        let intended = context()
+                        guard opened.accepts(intended), let ticket = flow.begin(), ticket.reason == reason else { return }
+                        live.start(ticket.id)
+                        Task { await send(ticket, intended: intended) }
+                    },
+                    onBack: { asking = nil; flow.back() },
+                    backLabel: GroupReportCopy.back
+                )
             }
-            Button(GroupReportCopy.back, role: .cancel) { flow.back() }
-        } message: { _ in Text(GroupReportCopy.confirmMessage) }
+        }
         .onChange(of: context()) { _, _ in
             live.end()
             flow.reset()

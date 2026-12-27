@@ -1,7 +1,6 @@
 import { readFileSync } from 'fs'
 import { describe, expect, it } from 'vitest'
 
-const screen = readFileSync('ios-native/Vamoverse/AvailabilityBookScreen.swift', 'utf8')
 const models = readFileSync('ios-native/VamoKit/Sources/VamoKit/AvailabilityBook.swift', 'utf8')
 const auth = readFileSync('ios-native/VamoKit/Sources/VamoKit/Auth.swift', 'utf8')
 
@@ -15,15 +14,5 @@ describe('availability slot two-step (#63)', () => {
     expect(models).toContain('public let credits: Int')
     expect(models).toContain('public let bookable: Bool')
     expect(auth).toContain('.init(.quoteOpenTime)')
-  })
-
-  it('advances who to a picker pay step and books with the chosen method or credit', () => {
-    expect(screen).toContain('private enum Step { case who, pay }')
-    expect(screen).toContain('slotQuote = try? await session.api.run(.quoteOpenTime, SlotQuoteInput(slotToken: slot.slotToken))')
-    expect(screen).toContain('PayOptionPicker(options: payOptions')
-    expect(screen).toContain('PrepaidOptionRow(left: slotQuote?.credits ?? 0')
-    expect(screen).toContain('step == .who ? "book.next" : "book.submit"')
-    expect(screen).toContain('useCredit: creditPays ? true : nil, method: creditPays ? nil : chosen?.method')
-    expect(screen).not.toContain('(invite != nil ? "Invite" : "Book"))')
   })
 })

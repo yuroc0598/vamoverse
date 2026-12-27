@@ -63,7 +63,7 @@ extension APIClientTests {
         let api = phone(person, leavingAtTheQuestion: true)
         let code = try #require(AdultQRCode("abc_Synthetic-QR"))
         let sameViewer: @Sendable () async -> Bool = { await person.number == 1 }
-        await #expect(throws: APIError(code: "unavailable", message: "Something went wrong.", status: 500)) { _ = try await api.runPrivate(.connectByQr, code, stillCurrent: sameViewer) }
+        await #expect(throws: APIError(code: "unavailable", message: "Something went wrong.", status: 500, person: 1)) { _ = try await api.runPrivate(.connectByQr, code, stillCurrent: sameViewer) }
         await #expect(throws: APIError.superseded) { _ = try await api.runPrivate(.connectByQr, code, stillCurrent: sameViewer) }
         #expect(await person.asked == 1)
         #expect(StubProtocol.requests.count == 1)

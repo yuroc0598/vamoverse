@@ -9,6 +9,7 @@ struct MoneyLedgerScreen: View {
     @State private var selection = MoneyLedgerSegment.pending
     @State private var segmentChosen = false
     @State private var ledger = MoneyLedgerRead()
+    @State private var credits: [PackagePurchase]?
     @State private var checks: MoneySummary.ClaimChecks?
     @State private var claimsRequest = 0
     @State private var detail: MoneyPaymentDetailID?
@@ -21,7 +22,7 @@ struct MoneyLedgerScreen: View {
         let hasRows = selection == .pending ? !(snapshot?.pending.isEmpty ?? true) : !(snapshot?.completed.isEmpty ?? true)
         EPScreen(controls: {
             if let totals = ledger.totals(selection) {
-                MoneyTotalsStrip(segment: selection, totals: totals)
+                MoneyTotalsStrip(segment: selection, totals: totals, prepaidLeft: prepaidTotal, isProvider: session.account?.isProvider ?? false)
             }
             MoneySegmentBar(selection: Binding(get: { selection }, set: { segmentChosen = true; selection = $0 }))
         }, content: {
@@ -51,14 +52,21 @@ struct MoneyLedgerScreen: View {
                 if let snapshot {
                     if selection == .pending {
                         ForEach(snapshot.pending) { row in
-                            MoneyLedgerRowView(row: row, isPending: true, reload: refresh, open: { detail = MoneyPaymentDetailID(id: $0) }, highlighted: highlightId == row.id).epRow().id(row.id)
+                            MoneyLedgerRowView(row: row, isPending: true, reload: refresh, open: { _ in detail = MoneyPaymentDetailID(row) }, highlighted: highlightId == row.id, creditsLeft: prepaidByPurchase[row.ref]).epRow().id(row.id)
                         }
                     } else {
                         ForEach(snapshot.completed) { month in
                             Section {
                                 ForEach(month.rows) { row in
-                                    MoneyLedgerRowView(row: row, isPending: false, reload: refresh, open: { detail = MoneyPaymentDetailID(id: $0) }, highlighted: highlightId == row.id).epRow().id(row.id)
+                                    MoneyLedgerRowView(row: row, isPending: false, reload: refresh, open: { _ in detail = MoneyPaymentDetailID(row) }, highlighted: highlightId == row.id, creditsLeft: prepaidByPurchase[row.ref]).epRow().id(row.id)
                                 }
+                            }
+                        }
+                        if entryHost != nil, let last = snapshot.completed.first {
+                            Section {
+                                NavigationLink(value: AppLink.money(month: last.month)) {
+                                    Text("Month by month").font(.subheadline).epText(.secondary)
+                                }.epRow()
                             }
                         }
                         if ledger.canLoadOlder, let before = snapshot.nextBefore {
@@ -74,7 +82,7 @@ struct MoneyLedgerScreen: View {
                 }
             })
         .navigationDestination(item: $detail) { selected in
-            MoneyPaymentDetailScreen(row: ledgerRow(selected.id), reload: refresh)
+            MoneyPaymentDetailScreen(row: ledger.snapshot.flatMap { MoneyLedger.shownRow($0, id: selected.id, ref: selected.ref, refund: selected.refund) }, reload: refresh)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, ledger.snapshot != nil { Task { await refresh() } }
@@ -93,11 +101,6 @@ struct MoneyLedgerScreen: View {
             try? await Task.sleep(nanoseconds: 350_000_000)
             proxy.scrollTo(id, anchor: .center)
         }
-    }
-
-    private func ledgerRow(_ id: String) -> MoneyLedgerRow? {
-        guard let snapshot = ledger.snapshot else { return nil }
-        return snapshot.pending.first { $0.id == id } ?? snapshot.completed.lazy.flatMap(\.rows).first { $0.id == id }
     }
 
     private func statusRow(_ status: MoneyLedgerRead.Status) -> some View {
@@ -140,8 +143,30 @@ struct MoneyLedgerScreen: View {
     @MainActor
     private func refresh() async {
         async let claims: Void = readClaimChecks()
+        async let owned: Void = readCredits()
         await read()
         await claims
+        await owned
+    }
+
+    private var prepaidTotal: Int? {
+        guard let credits else { return nil }
+        let left = credits.filter(\.isUsable).reduce(0) { $0 + $1.creditsLeft }
+        return left > 0 ? left : nil
+    }
+
+    private var prepaidByPurchase: [String: Int] {
+        guard let credits else { return [:] }
+        return Dictionary(uniqueKeysWithValues: credits.filter(\.isUsable).map { ($0.id, $0.creditsLeft) })
+    }
+
+    @MainActor
+    private func readCredits() async {
+        guard session.account != nil else { return }
+        let generation = session.signInGeneration
+        let list: [PackagePurchase]? = try? await session.api.allPages(.listCredits, NoInput())
+        guard generation == session.signInGeneration else { return }
+        credits = list
     }
 
     @MainActor
@@ -178,6 +203,25 @@ struct MoneyLedgerScreen: View {
     }
 }
 
+struct MoneyPaymentRouter: View {
+    let ref: String
+    let refund: Bool
+    let isProvider: Bool
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        Loaded(load: { () async throws(APIError) -> MoneyLedger? in
+            try await session.api.run(.listLedger, MoneyLedgerInput(timezone: TimeZone.current.identifier, before: nil, messageRefs: true))
+        }) { snapshot, reload in
+            if let row = snapshot.flatMap({ MoneyLedger.detailRow($0, ref: ref, refund: refund) }) {
+                MoneyPaymentDetailScreen(row: row, reload: reload)
+            } else {
+                MoneyLedgerScreen(entryHost: isProvider ? .money(month: nil) : nil, focusRef: ref)
+            }
+        }
+    }
+}
+
 struct MoneySegmentBar: View {
     @Binding var selection: MoneyLedgerSegment
 
@@ -190,21 +234,66 @@ struct MoneySegmentBar: View {
 struct MoneyTotalsStrip: View {
     let segment: MoneyLedgerSegment
     let totals: MoneyTotals
+    var prepaidLeft: Int? = nil
+    var isProvider = false
     @ScaledMetric(relativeTo: .headline) private var amountSize = 17.0
 
     var body: some View {
         let labels = segment.totalLabels
-        HStack(alignment: .top, spacing: 8) {
-            cell(labels.receive, totals.receiveCents)
-            cell(labels.pay, totals.payCents)
+        let hideReceive = !isProvider && totals.receiveCents == 0
+        let prepaidCount = (segment == .completed && hideReceive) ? prepaidLeft : nil
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .top, spacing: 8) {
+                if !hideReceive { cell(labels.receive, totals.receiveCents, income: true) }
+                cell(payLabel, totals.payCents, income: false)
+                if let prepaidCount, prepaidCount > 0 { countCell(prepaidCount) }
+            }
+            if segment == .completed, prepaidCount == nil, let prepaidLeft, prepaidLeft > 0 {
+                Text("Prepaid lessons left · \(prepaidLeft)")
+                    .font(.subheadline).epText(.primary)
+                    .accessibilityIdentifier("money.prepaidLeft")
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("money.totals")
     }
 
-    private func cell(_ label: String, _ cents: Int) -> some View {
+    private var payLabel: String {
+        let labels = segment.totalLabels
+        if segment == .completed && totals.refundedCents > 0 {
+            return "\(labels.pay), incl. \(VamoFormat.money(totals.refundedCents)) refunded"
+        } else if segment == .pending && totals.scheduledCents > 0 {
+            return "\(labels.pay) · \(VamoFormat.money(totals.scheduledCents)) more is scheduled"
+        } else {
+            return labels.pay
+        }
+    }
+
+    private func countCell(_ count: Int) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(VamoFormat.money(cents)).font(.system(size: amountSize, weight: .bold).monospacedDigit()).epText(.primary)
+            Text("\(count)").font(.system(size: amountSize, weight: .bold).monospacedDigit()).epText(.primary)
+            Text("Prepaid lessons left").font(.caption).epText(.secondary)
+        }
+        .environment(\.epSurface, .white)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(EP.white))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: EmeraldPearl.Geometry.hairline))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("money.prepaidLeft")
+    }
+
+    private func cell(_ label: String, _ cents: Int, income: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 4) {
+                if income {
+                    PiggyBankIcon(size: 17).foregroundStyle(EP.green)
+                } else {
+                    Text("💸").font(.system(size: amountSize)).accessibilityHidden(true)
+                }
+                Text(VamoFormat.money(cents)).font(.system(size: amountSize, weight: .bold).monospacedDigit()).epText(.primary)
+            }
             Text(label).font(.caption).epText(.secondary)
         }
         .environment(\.epSurface, .white)

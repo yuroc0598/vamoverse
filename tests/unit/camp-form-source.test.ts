@@ -11,8 +11,8 @@ describe('06 camp short form (option B)', () => {
     const order = [
       'FormField("Name"',
       'scope: "eventForm.place"',
-      'FormBoxedDate(label: "First day"',
-      'FormBoxedDate(label: "Last day"',
+      'FormDayPair(firstLabel: "First day"',
+      'lastLabel: "Last day"',
       'FormBoxedDate(label: "Starts daily"',
       'FormBoxedDate(label: "Ends daily"',
       'FormField("Min age"',
@@ -20,7 +20,7 @@ describe('06 camp short form (option B)', () => {
       'FormBoxedPicker(label: d.kind == "match"',
       'Stepper("Spots (per day)',
       'Toggle("Free"',
-      'FormField("Price"',
+      'FormField(option.priceFull',
     ]
     let at = -1
     for (const token of order) {
@@ -62,7 +62,8 @@ describe('06 camp short form (option B)', () => {
     expect(shortForm).toContain('FormField("Max age", text: $d.ageMax')
     expect(shortForm).toContain(': "Level", selection: $d.levelSystem')
     expect(shortForm).toContain('FormBoxedPicker<String>.Option(value: "", label: d.kind == "match" ? "None" : "Any level")')
-    expect(form.match(/compact: true/g)).toHaveLength(16)
+    expect(form.match(/compact: true/g)).toHaveLength(12)
+    expect(form.match(/FormDayPair\(/g)).toHaveLength(4)
   })
 
   it('sizes the tournament description to 65pt via the shared multiline height', () => {
@@ -90,11 +91,9 @@ describe('06 camp short form (option B)', () => {
       'scope: "eventForm.moreCourt"',
       'FormField("Location notes (optional)"',
       'Toggle("Sign-up deadline (optional)"',
-      'Stepper("Full refund until (days before the first day)',
-      'Stepper("Money back after that (%):',
       'Toggle("Show in Find"',
       'Toggle("Early-bird price (optional)"',
-      'FormField("Early-bird price (optional)"',
+      '"Early-bird price (optional)" : "Early-bird price per day (optional)"',
       'FormBoxedDate(label: "Early bird until"',
       'FormField("Spots in this group (optional)"',
       'Toggle("Every day of the camp"',
@@ -122,8 +121,6 @@ describe('06 camp short form (option B)', () => {
       'EventInput.Level(',
       'refund: .init(fullRefundDaysBefore:',
       'waiverBody:',
-      '"Add a price, or make it free."',
-      '"Enter a number of spots, or leave it empty for no limit"',
       'var audience = "juniors"',
       'var capacity = 20',
       'var free = false',

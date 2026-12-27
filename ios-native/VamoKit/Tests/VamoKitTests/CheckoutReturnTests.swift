@@ -843,4 +843,30 @@ struct CheckoutReturnTests {
         let expected = VamoFormat.paidLine(paidCents: 2000, refundedCents: 0)
         #expect(memberPaidEarlier.paid == expected && expected != nil)
     }
+
+    @Test func ownerReappearingMidCheckoutEndsOnce() {
+        var tracker = CheckoutTracker()
+        let id = UUID()
+        #expect(tracker.begin(id, expected: active, currentViewer: "usr_1#4") == .started)
+        #expect(tracker.begin(id, expected: active, currentViewer: "usr_1#4") == .duplicate)
+        let done = tracker.complete(id, end: .cancelled, viewer: "usr_1#4")
+        #expect(done == .closed(.cancelled))
+        #expect(tracker.complete(id, end: .cancelled, viewer: "usr_1#4") == nil)
+        #expect(tracker.hasFinished(id))
+    }
+
+    @Test func pollStopsAtTheFirstSettledRead() async {
+        var reads = 0
+        let states: [PaidReadback.State] = [.pending, .pending, .confirmedPaid, .confirmedPaid]
+        let end = await CheckoutPoll.untilSettled(fetch: { reads += 1; return states[min(reads - 1, states.count - 1)] }, sleep: {})
+        #expect(end == .confirmedPaid)
+        #expect(reads == 3)
+    }
+
+    @Test func pollGivesUpAfterFourPendingReads() async {
+        var reads = 0
+        let end = await CheckoutPoll.untilSettled(fetch: { () -> PaidReadback.State in reads += 1; return .pending }, sleep: {})
+        #expect(end == .pending)
+        #expect(reads == 4)
+    }
 }

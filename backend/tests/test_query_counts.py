@@ -5,6 +5,7 @@ from app.main import app
 from tests import busy_world
 from tests.api.people import on_the_phone
 from tests.perf import counted
+from tests.world import in_days
 
 HERE = "http://api.test"
 
@@ -18,14 +19,14 @@ SCREENS: list[tuple[str, str, str, dict | None, str]] = [
     ("hosting", "GET", "/v1/host/events", None, "coach"),
     ("ledger", "GET", "/v1/money/ledger", None, "coach"),
     ("todo", "GET", "/v1/todo", None, "coach"),
-    ("calendar", "GET", "/v1/calendar?from=2026-01-01&to=2026-03-01", None, "coach"),
+    ("calendar", "GET", "/v1/calendar?from={since}&to={until}", None, "coach"),
 ]
 
 
 async def _counts(api: httpx.AsyncClient, world: dict, people: dict[str, dict[str, str]]) -> dict[str, int]:
     out = {}
     for name, method, path, body, who in SCREENS:
-        url = path.format(threadId=world["threads"][0])
+        url = path.format(threadId=world["threads"][0], since=in_days(-30), until=in_days(29))
         for _ in range(2):
             await api.request(method, url, headers=people[who], json=body)
         async with counted() as calls:

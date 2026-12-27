@@ -90,7 +90,7 @@ struct AssistantSheet: View {
                 }
             }
             HStack {
-                Button { resolve("confirm") } label: { Label("Confirm", systemImage: "checkmark") }.buttonStyle(.borderedProminent)
+                Button { resolve("confirm") } label: { Label("Confirm", systemImage: "checkmark") }.buttonStyle(EPProminent())
                 Button("Cancel") { resolve("cancel") }.buttonStyle(.bordered)
             }
             .controlSize(.small).disabled(busy)

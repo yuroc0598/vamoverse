@@ -5,6 +5,7 @@ import VamoKit
 
 struct MeScreen: View {
     let account: Account
+    var back: (() -> Void)? = nil
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
 
@@ -18,12 +19,10 @@ struct MeScreen: View {
     }
 
     var body: some View {
-        EPTabRootScreen(title: "Me", titleSize: 22, topPadding: 22, bottomPadding: 19, trailing: { EmptyView() }, controls: { EmptyView() }) {
-            Loaded(load: { () async throws(APIError) in
-                try await store.load(session)
-            }) { _, reload in
-                MeContent(account: session.account ?? account, store: store, reload: reload)
-            }
+        Loaded(load: { () async throws(APIError) in
+            try await store.load(session)
+        }) { _, reload in
+            MeContent(account: session.account ?? account, store: store, reload: reload, back: back)
         }
     }
 
@@ -84,221 +83,15 @@ private struct MeContent: View {
     let account: Account
     let store: MeSnapshotStore
     let reload: @MainActor () async -> Void
+    var back: (() -> Void)? = nil
     @Environment(SessionStore.self) private var session
 
     var body: some View {
         if let data = store.visible(for: meScope(session)) {
-            MeList(account: account, data: data, store: store, reload: reload)
+            MeProfileScreen(account: account, data: data, store: store, reload: reload, back: back)
         } else {
             Color.clear
         }
-    }
-}
-
-private struct MeList: View {
-    let account: Account
-    let data: MeScreen.Data
-    let store: MeSnapshotStore
-    let reload: @MainActor () async -> Void
-    @Environment(SessionStore.self) private var session
-    @State private var showingShare = false
-    @State private var showingAdultQR = false
-
-    private var canShareAdultQR: Bool { account.adultConfirmed && !account.isProvider && layout.share == nil }
-
-    private var layout: MeLayout { MeLayout(data.page) }
-
-    private var hittingAlone: Bool {
-        MeLayout.hittingStandsAlone(visibleKeys: layout.rootBlocks.flatMap(\.rows).map(\.key).filter { !Self.leftOffRoot.contains($0) })
-    }
-
-    private static let leftOffRoot: Set<String> = ["publicPage", "packages", "prices", "cancelRules"]
-
-    private var providerPublicLink: AppLink? {
-        guard account.isProvider,
-              let path = layout.blocks.flatMap(\.rows).first(where: { $0.key == "publicPage" })?.path else { return nil }
-        switch AppLink.parse(path) {
-        case .myPublicPage: return .myPublicPage
-        case .provider(let slug, _): return .provider(slug: slug)
-        default: return nil
-        }
-    }
-
-    private enum Entry: Identifiable {
-        case family
-        case row(MePage.Row)
-        case progress
-        case settings
-
-        var id: String {
-            switch self {
-            case .family: "family"
-            case .row(let row): row.id
-            case .progress: "progress"
-            case .settings: "settings"
-            }
-        }
-    }
-
-    private var entries: [Entry] {
-        var out: [Entry] = []
-        for block in layout.rootBlocks {
-            let rows = block.rows.filter { !Self.leftOffRoot.contains($0.key) }
-            if block.key == "family" {
-                out.append(.family)
-            } else {
-                out.append(contentsOf: rows.map { Entry.row($0) })
-            }
-        }
-        // Build-72 Me order via MeLayout.orderedRowKeys; row slots keep family interleaving.
-        let slots = out.indices.filter { if case .row = out[$0] { true } else { false } }
-        var byKey: [String: Entry] = [:]
-        for slot in slots { if case .row(let row) = out[slot] { byKey[row.key] = out[slot] } }
-        let ordered = MeLayout.orderedRowKeys(slots.compactMap { slot -> String? in
-            if case .row(let row) = out[slot] { row.key } else { nil }
-        })
-        for (slot, key) in zip(slots, ordered) { if let entry = byKey[key] { out[slot] = entry } }
-        if !account.isProvider {
-            out.append(.progress)
-            if let family = out.firstIndex(where: { $0.id == "family" }),
-               let progress = out.firstIndex(where: { $0.id == "progress" }), progress > family + 1 {
-                out.insert(out.remove(at: progress), at: family + 1)
-            }
-        }
-        out.append(.settings)
-        return out
-    }
-
-    @ViewBuilder
-    private func entryRow(_ entry: Entry) -> some View {
-        switch entry {
-        case .family:
-            NavigationLink(value: AppLink.family(welcome: false)) { MeHubLabel(title: "Family", symbol: HubSymbol.family) }
-                .accessibilityIdentifier("me.family")
-        case .row(let row):
-            MeRow(row: row, hub: true, hittingAlone: hittingAlone)
-        case .progress:
-            NavigationLink(value: AppLink.myProgress) { MeHubLabel(title: "Progress", symbol: HubSymbol.progress) }
-                .accessibilityIdentifier("me.progress")
-        case .settings:
-            NavigationLink(value: AppLink.settingsHub) { MeHubLabel(title: "Settings", symbol: HubSymbol.settings) }
-                .accessibilityIdentifier("me.settings")
-        }
-    }
-
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                header
-                    .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
-                    .padding(.top, 13)
-                ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
-                    if index > 0 { EPCardDivider().padding(.horizontal, EmeraldPearl.Geometry.sheetPadding) }
-                    entryRow(entry)
-                        .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
-                }
-            }
-            .buttonStyle(.plain)
-        }
-        .refreshable { await reload() }
-        .navigationDestination(isPresented: $showingShare) {
-            if let share = layout.share { MeShareScreen(share: share).sagePush() }
-        }
-        .navigationDestination(isPresented: $showingAdultQR) {
-            if canShareAdultQR { AdultQRShareScreen().sagePush() }
-        }
-    }
-
-    private var header: some View {
-        HStack(spacing: EmeraldPearl.Geometry.avatarColumnGap) {
-            PhotoButton(playerId: nil, name: data.details.displayName, photoUrl: data.details.photoUrl, size: EmeraldPearl.Geometry.avatarColumn, saved: reload)
-            VStack(alignment: .leading, spacing: 4) {
-                if !account.isProvider {
-                    NavigationLink(value: AppLink.myPage) { nameBlock }
-                        .buttonStyle(.plain)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityHint("Open My page")
-                        .accessibilityIdentifier("me.name")
-                } else if let link = providerPublicLink {
-                    NavigationLink(value: link) { nameBlock }
-                        .buttonStyle(.plain)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityHint("Open your public page")
-                        .accessibilityIdentifier("me.name")
-                } else {
-                    NavigationLink(value: AppLink.account) { nameBlock }
-                        .buttonStyle(.plain)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityHint("Open Profile")
-                        .accessibilityIdentifier("me.name")
-                }
-            }
-            if layout.share != nil || canShareAdultQR {
-                Spacer(minLength: 0)
-                Group {
-                    if layout.share != nil {
-                        Button { showingShare = true } label: { qrGlyph }
-                            .accessibilityLabel("Share my page")
-                            .accessibilityIdentifier("me.share")
-                    } else {
-                        Button { showingAdultQR = true } label: { qrGlyph }
-                            .accessibilityLabel("Share my QR")
-                            .accessibilityIdentifier("me.adultQR")
-                    }
-                }
-                .buttonStyle(.borderless)
-                .meQRLook()
-            }
-        }
-        .padding(.vertical, 14)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("me.header")
-    }
-
-    private var nameBlock: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(data.details.displayName).meNameFont().epText(.primary)
-            Text("@\(data.details.username)").font(.subheadline).epText(.secondary)
-        }
-        .frame(minHeight: 44, alignment: .leading)
-        .contentShape(Rectangle())
-    }
-
-    private var qrGlyph: some View {
-        Image(systemName: "qrcode").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())
-    }
-
-    @ViewBuilder
-    private func sectioned<Content: View>(_ heading: String?, @ViewBuilder content: () -> Content) -> some View {
-        if let heading { Section(header: SageHeader(heading)) { content() } } else { Section { content() } }
-    }
-}
-
-struct MeShareScreen: View {
-    let share: MePage.Row.Share
-    @Environment(Toasts.self) private var toasts
-    @State private var textInvite = false
-
-    var body: some View {
-        List {
-            Section {
-                QRCodeView(text: share.url, label: "QR code for Share my page")
-                    .frame(maxWidth: .infinity, minHeight: 200)
-                    .accessibilityIdentifier("me.share.qr")
-                Button("Copy link") {
-                    UIPasteboard.general.string = share.url
-                    toasts.success("Link copied.")
-                }
-                .frame(minHeight: 44)
-                .accessibilityIdentifier("me.share.copy")
-                Button("Text invite") { textInvite = true }
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("share.textInvite")
-            }
-        }
-        .sheet(isPresented: $textInvite) { TextInviteSheet() }
-        .navigationTitle("Share my page")
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -308,9 +101,8 @@ struct SettingsScreen: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        EPPageScreen(title: nil, header: {
-            EPPageHeader(title: "Settings", back: { dismiss() }, headerHeight: 66)
-        }) {
+        VStack(spacing: 0) {
+            SettingsHeader(back: { dismiss() })
             Group {
                 if let data = store.visible(for: meScope(session)) {
                     SettingsContent(data: data, store: store, reload: { await store.refresh(session) })
@@ -319,8 +111,38 @@ struct SettingsScreen: View {
                 }
             }
         }
+        .tint(EP.ink)
+        .environment(\.colorScheme, .light)
+        .background(EP.syslineCard.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .task { await store.refresh(session) }
+    }
+}
+
+private struct SettingsHeader: View {
+    let back: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button(action: back) {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.primary)
+                    .frame(width: 44, height: 44)
+                    .accessibilityHidden(true)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Back")
+            .accessibilityIdentifier("epPageBack")
+            Spacer(minLength: 0)
+            Text("Settings")
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(Color.primary)
+                .accessibilityIdentifier("epPageTitle")
+            Spacer(minLength: 0)
+            Color.clear.frame(width: 44, height: 44).accessibilityHidden(true)
+        }
+        .frame(maxWidth: .infinity, minHeight: 52)
     }
 }
 
@@ -331,34 +153,72 @@ private struct SettingsContent: View {
     @Environment(SessionStore.self) private var session
     @Environment(CapabilitiesStore.self) private var capabilities
     @State private var providerSettings: ProviderSettings?
+    @State private var reading: LegalDocument?
 
     private var settings: SettingsLayout { MeLayout(data.page).settings }
-    private var topRows: [MePage.Row] { settings.top.filter { $0.key != "addChild" && $0.key != "start" } }
+    private var topRows: [MePage.Row] { settings.top.filter { !["addChild", "parentalControls", "start", "password", "privacy", "terms", "privacyPolicy"].contains($0.key) } }
 
     private var accountRows: [AnyView] {
-        var rows = settings.account.filter { $0.id != "settings.profile" }.map { AnyView(SettingsLink(entry: $0)) }
-        if let addChild = settings.addChild, session.account?.adultConfirmed == true { rows.append(AnyView(SettingsLink(entry: addChild))) }
-        rows.append(AnyView(SettingsNavRow(link: .accountSecurity, title: "Password", symbol: HubSymbol.password, identifier: "me.password")))
-        rows.append(AnyView(SettingsNavRow(link: .accountPrivacy, title: "Privacy", symbol: HubSymbol.privacy, identifier: "me.privacy")))
+        var rows = [
+            AnyView(SvgSettingsRow(link: .accountSecurity, title: "Password", strokes: SettingsIconArt.keyRound, fills: SettingsIconArt.keyRoundFill, identifier: "me.password")),
+            AnyView(SvgSettingsRow(link: .accountPrivacy, title: "Privacy", strokes: SettingsIconArt.shield, identifier: "me.privacy")),
+        ]
+        if let parentalControls = settings.parentalControls, session.account?.adultConfirmed == true {
+            rows.append(AnyView(SvgSettingsRow(link: AppLink.parse(parentalControls.path), title: parentalControls.title, strokes: SettingsIconArt.userRoundCog, identifier: parentalControls.id, value: parentalControls.detail)))
+        }
         return rows
     }
 
     private var generalRows: [AnyView] {
         var rows: [AnyView] = settings.general.compactMap { item in
             switch item {
-            case .link(let entry): AnyView(SettingsLink(entry: entry))
+            case .link(let entry): AnyView(SvgSettingsRow(link: AppLink.parse(entry.path), title: entry.title, strokes: serverRowArt(for: entry.id), identifier: entry.id, value: entry.detail))
             case .visibility: nil
             }
         }
         if capabilities.enabled(.connector) {
-            rows.append(AnyView(SettingsNavRow(link: .aiConnect, title: ConnectorCopy.settingsRow, symbol: "sparkles", identifier: "settings.connectAgents")))
+            rows.append(AnyView(SvgSettingsRow(link: .aiConnect, title: ConnectorCopy.settingsRow, strokes: SettingsIconArt.sparkles, identifier: "settings.connectAgents")))
         }
         return rows
     }
 
     private var coachingRows: [AnyView] {
         settings.coaching.map { entry in
-            AnyView(SettingsLink(entry: entry, subtitle: entry.id == "settings.cancelRules" ? cancelSubtitle : nil))
+            AnyView(SvgSettingsRow(link: AppLink.parse(entry.path), title: coachTitle(for: entry) ?? entry.title, strokes: serverRowArt(for: entry.id), identifier: entry.id, value: coachValue(for: entry)))
+        }
+    }
+
+    private func serverRowArt(for id: String) -> [String]? {
+        switch id {
+        case "settings.homeCourts": return SettingsIconArt.mapPin
+        case "settings.coachGap": return SettingsIconArt.timer
+        case "settings.cancelRules": return SettingsIconArt.calendarX
+        case "me.notifications": return SettingsIconArt.bell
+        case "me.calendarSync": return SettingsIconArt.calendarCheck
+        default: return nil
+        }
+    }
+
+    private var hitterOnly: Bool {
+        providerSettings.map { $0.offersHitting && !$0.offersCoaching } ?? false
+    }
+
+    private func coachTitle(for entry: SettingsEntry) -> String? {
+        if entry.id == "settings.coachGap" && hitterOnly { return "Time between sessions" }
+        return nil
+    }
+
+    private func coachValue(for entry: SettingsEntry) -> String? {
+        switch entry.id {
+        case "settings.homeCourts": return entry.detail ?? "Add"
+        case "settings.coachGap": return entry.detail ?? "None"
+        case "settings.cancelRules":
+            if let window = providerSettings?.cancelWindowHours {
+                if window == 0 { return "Any time" }
+                return "\(window) hour\(window == 1 ? "" : "s")"
+            }
+            return entry.detail
+        default: return entry.detail
         }
     }
 
@@ -366,22 +226,6 @@ private struct SettingsContent: View {
         let info = Bundle.main.infoDictionary
         let buildNumber = info?["CFBundleVersion"] as? String ?? ""
         return "Vamoverse build \(buildNumber)"
-    }
-
-    static func cancelSummary(window: Int, fee: Int) -> String {
-        let feeText: String
-        switch fee {
-        case 0: feeText = "No late fee"
-        case 50: feeText = "Half late fee"
-        case 100: feeText = "Full late fee"
-        default: feeText = "\(fee)% late fee"
-        }
-        return "Free up to \(window) hours before · \(feeText)"
-    }
-
-    private var cancelSubtitle: String? {
-        guard let settings = providerSettings else { return nil }
-        return Self.cancelSummary(window: settings.cancelWindowHours, fee: settings.lateCancelFeePct)
     }
 
     private func loadProviderSettings() async {
@@ -392,14 +236,29 @@ private struct SettingsContent: View {
     }
 
     private var helpRows: [AnyView] {
-        [AnyView(SettingsNavRow(link: .help, title: "Help & support", symbol: HubSymbol.help, identifier: "me.help")),
-         AnyView(SettingsNavRow(link: .legal, title: "Terms & privacy", symbol: HubSymbol.legal, identifier: "me.legal"))]
+        var rows = [AnyView(SvgSettingsRow(link: .help, title: "Help & support", strokes: SettingsIconArt.headset, identifier: "me.help"))]
+        let documents = LegalDocument.documents(base: session.api.baseURL)
+        if let terms = documents.first(where: { $0.title == "Terms" }) {
+            rows.append(svgLegalRow(title: "Terms of Service", strokes: SettingsIconArt.scrollText, identifier: "me.terms", document: terms))
+        }
+        if let privacy = documents.first(where: { $0.title == "Privacy" }) {
+            rows.append(svgLegalRow(title: "Privacy Policy", strokes: SettingsIconArt.fileText, identifier: "me.privacyPolicy", document: privacy))
+        }
+        return rows
+    }
+
+    private func svgLegalRow(title: String, strokes: [String], identifier: String, document: LegalDocument) -> AnyView {
+        AnyView(Button { reading = document } label: {
+            SvgRowLabel(title: title, strokes: strokes)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier))
     }
 
     private var actionRows: [AnyView] {
         var rows: [AnyView] = []
-        if let signOut = settings.signOut { rows.append(AnyView(MeRow(row: signOut, iconed: true))) }
-        if let delete = settings.delete { rows.append(AnyView(MeRow(row: delete, iconed: true))) }
+        if let signOut = settings.signOut { rows.append(AnyView(SvgSignOutRow(row: signOut))) }
+        if let delete = settings.delete { rows.append(AnyView(MeRow(row: delete))) }
         return rows
     }
 
@@ -407,22 +266,18 @@ private struct SettingsContent: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if !topRows.isEmpty {
-                    EPCardRows(rows: topRows.map { AnyView(MeRow(row: $0)) }).padding(.top, 8)
+                    WhiteCard(rows: topRows.map { AnyView(MeRow(row: $0)) }).padding(.top, 8)
                 }
-                EPCardHeading(title: "Account", first: topRows.isEmpty)
-                EPCardRows(rows: accountRows)
+                WhiteCard(rows: accountRows).padding(.top, topRows.isEmpty ? 8 : 20)
                 if !coachingRows.isEmpty {
-                    EPCardHeading(title: "Coaching")
-                    EPCardRows(rows: coachingRows)
+                    WhiteCard(rows: coachingRows).padding(.top, 20)
                 }
                 if !generalRows.isEmpty {
-                    EPCardHeading(title: "General")
-                    EPCardRows(rows: generalRows)
+                    WhiteCard(rows: generalRows).padding(.top, 20)
                 }
-                EPCardHeading(title: "Help")
-                EPCardRows(rows: helpRows)
+                WhiteCard(rows: helpRows).padding(.top, 20)
                 if !actionRows.isEmpty {
-                    EPCardRows(rows: actionRows).padding(.top, 20)
+                    WhiteCard(rows: actionRows, dividerLeading: 0).padding(.top, 20)
                 }
                 Text(versionFooter)
                     .font(.footnote)
@@ -437,6 +292,9 @@ private struct SettingsContent: View {
         }
         .refreshable { await reload() }
         .task { await loadProviderSettings() }
+        .navigationDestination(item: $reading) { document in
+            LegalDocumentScreen(document: document)
+        }
     }
 }
 
@@ -446,9 +304,8 @@ struct PrivacyScreen: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        EPPageScreen(title: nil, header: {
-            EPPageHeader(title: "Privacy", back: { dismiss() })
-        }) {
+        VStack(spacing: 0) {
+            AccountPageHeader(title: "Privacy", back: { dismiss() }, backId: "privacy.back")
             Group {
                 if let data = store.visible(for: meScope(session)) {
                     PrivacyContent(data: data, store: store, reload: { await store.refresh(session) })
@@ -457,6 +314,9 @@ struct PrivacyScreen: View {
                 }
             }
         }
+        .tint(EP.ink)
+        .environment(\.colorScheme, .light)
+        .background(EP.syslineCard.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .task { await store.refresh(session) }
     }
@@ -472,23 +332,8 @@ private struct PrivacyContent: View {
 
     var body: some View {
         ScrollView {
-            EPGroupedCard {
-                ForEach(Array(settings.privacy.enumerated()), id: \.offset) { index, item in
-                    if index > 0 { EPCardDivider() }
-                    switch item {
-                    case .link(let entry):
-                        NavigationLink(value: AppLink.parse(entry.path)) { EPRowLabel(title: entry.title) { EPChevron() } }
-                            .accessibilityIdentifier(entry.id)
-                    case .visibility: FindVisibilityRow(current: data.details.findVisibility) { choosingVisibility = true }
-                    }
-                }
-                if let showName = data.details.showNameInNewGroups {
-                    EPCardDivider()
-                    ShowNameInNewGroupsRow(current: showName, store: store)
-                }
-            }
-            .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
-            .padding(.vertical, 12)
+            WhiteCard(rows: privacyRows, dividerLeading: 16)
+                .padding(.vertical, 12)
             PrivacyFindBySection(overall: data.details.findVisibility)
                 .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
 #if VAMO_DIAG
@@ -501,31 +346,145 @@ private struct PrivacyContent: View {
             FindVisibilityScreen(current: data.details.findVisibility) { value, savedFor in store.confirmFindVisibility(value, viewer: savedFor) }
         }
     }
+
+    private var privacyRows: [AnyView] {
+        var rows = settings.privacy.map { item -> AnyView in
+            switch item {
+            case .link(let entry):
+                return AnyView(NavigationLink(value: AppLink.parse(entry.path)) {
+                    EPRowLabel(title: entry.title, minHeight: 56) { SvgChevron() }
+                }
+                .accessibilityIdentifier(entry.id))
+            case .visibility:
+                return AnyView(FindVisibilityRow(current: data.details.findVisibility) { choosingVisibility = true })
+            }
+        }
+        if let showName = data.details.showNameInNewGroups {
+            rows.append(AnyView(ShowNameInNewGroupsRow(current: showName, store: store)))
+        }
+        return rows
+    }
 }
 
-private struct SettingsNavRow: View {
+private struct SvgRowLabel: View {
+    let title: String
+    let strokes: [String]?
+    var fills: [String] = []
+    var value: String? = nil
+
+    var body: some View {
+        HStack(spacing: 12) {
+            if let strokes {
+                ZStack {
+                    SvgPathShape(data: strokes)
+                        .stroke(EP.iconPlain, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                        .frame(width: 24, height: 24)
+                    if !fills.isEmpty {
+                        SvgPathShape(data: fills)
+                            .fill(EP.iconPlain)
+                            .frame(width: 24, height: 24)
+                    }
+                }
+                .frame(width: 24, alignment: .leading)
+                .accessibilityHidden(true)
+            } else {
+                Color.clear.frame(width: 24, height: 1).accessibilityHidden(true)
+            }
+            Text(title).font(.body).foregroundStyle(EP.text(.primary, on: .white))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 6) {
+                if let value { Text(value).font(.subheadline).foregroundStyle(EP.text(.secondary, on: .white)).lineLimit(1) }
+                SvgChevron()
+            }
+        }
+        .frame(minHeight: 56, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+}
+
+private struct SvgSettingsRow: View {
     let link: AppLink
     let title: String
-    let symbol: String
+    let strokes: [String]?
+    var fills: [String] = []
     let identifier: String
-    var subtitle: String? = nil
+    var value: String? = nil
 
     var body: some View {
         NavigationLink(value: link) {
-            EPRowLabel(title: title, subtitle: subtitle, symbol: symbol, iconStyle: .plain, leadingColumn: EmeraldPearl.Geometry.cardIconColumn, emphasis: true, minHeight: EmeraldPearl.Geometry.cardRowHeight, iconGlyph: EmeraldPearl.Geometry.cardGlyphSize, iconAlignment: .leading) { EPChevron() }
+            SvgRowLabel(title: title, strokes: strokes, fills: fills, value: value)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(identifier)
     }
 }
 
-private struct SettingsLink: View {
-    let entry: SettingsEntry
-    var subtitle: String? = nil
+struct SvgChevron: View {
+    var body: some View {
+        Image(systemName: "chevron.right")
+            .font(.system(size: 13, weight: .light))
+            .foregroundStyle(EP.text(.secondary, on: .white))
+            .accessibilityHidden(true)
+    }
+}
+
+struct WhiteCard: View {
+    let rows: [AnyView]
+    var dividerLeading: CGFloat = 52
+    var footer: AnyView? = nil
+    var topPadding: CGFloat = 0
 
     var body: some View {
-        SettingsNavRow(link: AppLink.parse(entry.path), title: entry.title, symbol: HubSymbol.symbol(forSettings: entry.id), identifier: entry.id, subtitle: subtitle ?? (entry.id == "settings.profile" ? nil : entry.detail))
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        VStack(spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                if index > 0 { Rectangle().fill(EP.hairline).frame(height: EmeraldPearl.Geometry.hairline).padding(.leading, dividerLeading) }
+                row.padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
+            }
+            if let footer { footer.padding(.horizontal, EmeraldPearl.Geometry.sheetPadding).padding(.top, 16).padding(.bottom, 16) }
+        }
+        .padding(.top, topPadding)
+        .background(shape.fill(EP.white))
+        .clipShape(shape)
+        .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
     }
+}
+
+private struct SvgSignOutRow: View {
+    let row: MePage.Row
+    @Environment(SessionStore.self) private var session
+    @State private var askingSignOut = false
+
+    var body: some View {
+        Button(role: .destructive) { askingSignOut = true } label: {
+            Text(row.title).foregroundStyle(Color.primary).frame(maxWidth: .infinity, minHeight: 44, alignment: .center)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("settings.signOut")
+        .alert("Sign out?", isPresented: $askingSignOut) {
+            Button("Cancel", role: .cancel) {}
+            Button("Sign out", role: .destructive) { session.signOut() }
+        } message: {
+            Text("End this session on this device.")
+        }
+    }
+}
+
+private enum SettingsIconArt {
+    static let credit = "Lucide icons, ISC License, Lucide contributors. Arcs pre-converted to cubics."
+    static let keyRound = ["M2.586 17.414C2.211 17.789 2 18.298 2 18.828L2 21C2 21.552 2.448 22 3 22L6 22C6.552 22 7 21.552 7 21L7 20C7 19.448 7.448 19 8 19L9 19C9.552 19 10 18.552 10 18L10 17C10 16.448 10.448 16 11 16L11.172 16C11.702 16 12.211 15.789 12.586 15.414L13.4 14.6C16.262 15.597 19.434 14.484 21.044 11.916C22.655 9.349 22.278 6.009 20.134 3.866C17.991 1.722 14.651 1.345 12.084 2.956C9.516 4.566 8.403 7.738 9.4 10.6Z"]
+    static let keyRoundFill = ["M17 7.5C17 7.776 16.776 8 16.5 8C16.224 8 16 7.776 16 7.5C16 7.224 16.224 7 16.5 7C16.776 7 17 7.224 17 7.5Z"]
+    static let shield = ["M20 13C20 18 16.5 20.5 12.34 21.95C12.122 22.024 11.886 22.02 11.67 21.94C7.5 20.5 4 18 4 13L4 6C4 5.448 4.448 5 5 5C7 5 9.5 3.8 11.24 2.28C11.678 1.906 12.322 1.906 12.76 2.28C14.51 3.81 17 5 19 5C19.552 5 20 5.448 20 6Z"]
+    static let userRoundCog = ["M2 21C2 18.446 3.22 16.046 5.282 14.54C7.344 13.034 10.001 12.603 12.434 13.38", "M15 8C15 10.761 12.761 13 10 13C7.239 13 5 10.761 5 8C5 5.239 7.239 3 10 3C12.761 3 15 5.239 15 8Z", "M21 18C21 19.657 19.657 21 18 21C16.343 21 15 19.657 15 18C15 16.343 16.343 15 18 15C19.657 15 21 16.343 21 18Z", "M19.5 14.3L19.1 15.2", "M16.9 20.8L16.5 21.7", "M21.7 19.5L20.8 19.1", "M15.2 16.9L14.3 16.5", "M21.7 16.5L20.8 16.9", "M15.2 19.1L14.3 19.5", "M19.5 21.7L19.1 20.8", "M16.9 15.2L16.5 14.3"]
+    static let mapPin = ["M20 10C20 14.993 14.461 20.193 12.601 21.799C12.245 22.067 11.755 22.067 11.399 21.799C9.539 20.193 4 14.993 4 10C4 5.582 7.582 2 12 2C16.418 2 20 5.582 20 10", "M15 10C15 11.657 13.657 13 12 13C10.343 13 9 11.657 9 10C9 8.343 10.343 7 12 7C13.657 7 15 8.343 15 10Z"]
+    static let timer = ["M10 2L14 2", "M12 14L15 11", "M20 14C20 18.418 16.418 22 12 22C7.582 22 4 18.418 4 14C4 9.582 7.582 6 12 6C16.418 6 20 9.582 20 14Z"]
+    static let calendarX = ["M8 2L8 6", "M16 2L16 6", "M5 4H19C20.105 4 21 4.895 21 6V20C21 21.105 20.105 22 19 22H5C3.895 22 3 21.105 3 20V6C3 4.895 3.895 4 5 4Z", "M3 10L21 10", "M14 14L10 18", "M10 14L14 18"]
+    static let bell = ["M10.268 21C10.625 21.619 11.286 22 12 22C12.714 22 13.375 21.619 13.732 21", "M3.262 15.326C2.995 15.619 2.926 16.041 3.086 16.403C3.245 16.766 3.604 17 4 17L20 17C20.396 17 20.755 16.767 20.915 16.405C21.075 16.042 21.006 15.62 20.74 15.327C19.41 13.956 18 12.499 18 8C18 4.686 15.314 2 12 2C8.686 2 6 4.686 6 8C6 12.499 4.589 13.956 3.262 15.326"]
+    static let calendarCheck = ["M8 2L8 6", "M16 2L16 6", "M5 4H19C20.105 4 21 4.895 21 6V20C21 21.105 20.105 22 19 22H5C3.895 22 3 21.105 3 20V6C3 4.895 3.895 4 5 4Z", "M3 10L21 10", "M9 16L11 18L15 14"]
+    static let sparkles = ["M9.937 15.5C9.755 14.795 9.205 14.245 8.5 14.063L2.365 12.481C2.15 12.42 2.002 12.224 2.002 12C2.002 11.776 2.15 11.58 2.365 11.519L8.5 9.936C9.205 9.754 9.755 9.204 9.937 8.5L11.519 2.365C11.579 2.149 11.776 2 12 2C12.225 2 12.422 2.149 12.482 2.365L14.063 8.5C14.245 9.205 14.795 9.755 15.5 9.937L21.635 11.518C21.852 11.578 22.002 11.775 22.002 12C22.002 12.225 21.852 12.422 21.635 12.482L15.5 14.063C14.795 14.245 14.245 14.795 14.063 15.5L12.481 21.635C12.421 21.851 12.224 22 12 22C11.775 22 11.578 21.851 11.518 21.635Z", "M20 3L20 7", "M22 5L18 5", "M4 17L4 19", "M5 18L3 18"]
+    static let headset = ["M3 11L6 11C7.105 11 8 11.895 8 13L8 16C8 17.105 7.105 18 6 18L5 18C3.895 18 3 17.105 3 16L3 11ZM3 11C3 6.029 7.029 2 12 2C16.971 2 21 6.029 21 11M21 11L21 16C21 17.105 20.105 18 19 18L18 18C16.895 18 16 17.105 16 16L16 13C16 11.895 16.895 11 18 11L21 11Z", "M21 16L21 18C21 20.209 19.209 22 17 22L12 22"]
+    static let scrollText = ["M15 12L10 12", "M15 8L10 8", "M19 17L19 5C19 3.895 18.105 3 17 3L4 3", "M8 21L20 21C21.105 21 22 20.105 22 19L22 18C22 17.448 21.552 17 21 17L11 17C10.448 17 10 17.448 10 18L10 19C10 20.105 9.105 21 8 21C6.895 21 6 20.105 6 19L6 5C6 3.895 5.105 3 4 3C2.895 3 2 3.895 2 5L2 7C2 7.552 2.448 8 3 8L6 8"]
+    static let fileText = ["M15 2L6 2C4.895 2 4 2.895 4 4L4 20C4 21.105 4.895 22 6 22L18 22C19.105 22 20 21.105 20 20L20 7Z", "M14 2L14 6C14 7.105 14.895 8 16 8L20 8", "M10 9L8 9", "M16 13L8 13", "M16 17L8 17"]
 }
 
 struct LegalScreen: View {
@@ -534,24 +493,23 @@ struct LegalScreen: View {
     @State private var reading: LegalDocument?
 
     var body: some View {
-        EPPageScreen(title: nil, header: {
-            EPPageHeader(title: "Terms & privacy", back: { dismiss() })
-        }) {
+        VStack(spacing: 0) {
+            AccountPageHeader(title: "Terms & privacy", back: { dismiss() }, backId: "legal.back")
             ScrollView {
-                EPGroupedCard {
-                    ForEach(Array(LegalDocument.documents(base: session.api.baseURL).enumerated()), id: \.element.id) { index, document in
-                        if index > 0 { EPCardDivider() }
-                        Button { reading = document } label: {
-                            EPRowLabel(title: "Read \(document.title.lowercased())", minHeight: 48) { EPChevron() }
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("legal.\(document.title.lowercased())")
+                WhiteCard(rows: LegalDocument.documents(base: session.api.baseURL).map { document in
+                    AnyView(Button { reading = document } label: {
+                        EPRowLabel(title: "Read \(document.displayTitle)", minHeight: 56) { SvgChevron() }
                     }
-                }
-                .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("legal.\(document.title.lowercased())"))
+                }, dividerLeading: 16)
                 .padding(.vertical, 12)
             }
+            .background(EP.syslineCard.ignoresSafeArea())
         }
+        .tint(EP.ink)
+        .environment(\.colorScheme, .light)
+        .background(EP.syslineCard.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(item: $reading) { document in
             LegalDocumentScreen(document: document)
@@ -647,7 +605,7 @@ extension FindVisibility {
 
     var savedText: String {
         switch self {
-        case .everyone: "Anyone on Vamo can find you."
+        case .everyone: "Anyone on Vamoverse can find you."
         case .connections: "Only people you’re connected with can find you."
         case .none: "No one can find you. Your chats and bookings keep working."
         }
@@ -660,7 +618,7 @@ private struct FindVisibilityRow: View {
 
     var body: some View {
         Button(action: open) {
-            EPRowLabel(title: "Who can find you", subtitle: current.label, minHeight: 54) { EPChevron() }
+            EPRowLabel(title: "Who can find you", subtitle: current.label, minHeight: 56) { SvgChevron() }
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Who can find you")
@@ -669,7 +627,7 @@ private struct FindVisibilityRow: View {
     }
 }
 
-private struct FindVisibilityScreen: View {
+struct FindVisibilityScreen: View {
     let current: FindVisibility
     let confirmed: (FindVisibility, String?) -> Void
     @Environment(SessionStore.self) private var session
@@ -708,6 +666,12 @@ private struct FindVisibilityScreen: View {
                 }
                 .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
                 .padding(.vertical, 12)
+                Text(shown.savedText + (session.account?.isProvider == true && shown != .everyone ? " Lessons and classes you offer stay in Find." : ""))
+                    .font(.footnote)
+                    .foregroundStyle(SagePaint.secondaryText)
+                    .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("me.findVisibility.line")
             }
         }
         .onChange(of: current) { _, value in choice.sync(value) }
@@ -737,7 +701,7 @@ private struct FindVisibilityScreen: View {
                 if SaveEffects.mayToast(startedFor: viewer, current: current, visible: visible) { toasts.error(failure) }
             } else if let done = choice.finish(token, success: true) {
                 confirmed(done, viewer)
-                if SaveEffects.mayToast(startedFor: viewer, current: current, visible: visible) { toasts.success(done.savedText) }
+                if SaveEffects.mayToast(startedFor: viewer, current: current, visible: visible) { toasts.success("Updated.") }
             }
         }
     }
@@ -761,10 +725,15 @@ private struct ShowNameInNewGroupsRow: View {
     }
 
     var body: some View {
-        EPRowLabel(title: "Show your name and photo in new groups", minHeight: 58) {
-            SwitchButton(on: choice.shown, action: { pick(!choice.shown) }, label: "Show your name and photo in new groups")
-                .disabled(choice.isSaving)
-                .accessibilityIdentifier("me.showNameInNewGroups")
+        VStack(alignment: .leading, spacing: 8) {
+            EPRowLabel(title: "Show your name and photo in new groups", minHeight: 56) {
+                SwitchButton(on: choice.shown, action: { pick(!choice.shown) }, label: "Show your name and photo in new groups")
+                    .disabled(choice.isSaving)
+                    .accessibilityIdentifier("me.showNameInNewGroups")
+            }
+            Text("When off, other members see a random nickname like Calm Otter and no profile photo. The host still sees your name and photo. When you host, everyone sees your name and photo. Groups you already joined stay as they are.")
+                .font(.footnote)
+                .foregroundStyle(SagePaint.secondaryText)
         }
         .onChange(of: current) { _, value in choice.sync(value) }
         .onAppear { visible = true }
@@ -832,6 +801,7 @@ struct PhotoButton: View {
     var corner: CGFloat? = nil
     var outline: Color? = nil
     var badge = true
+    var badgeLight = false
     let saved: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
@@ -855,9 +825,9 @@ struct PhotoButton: View {
                     if badge {
                         Image(systemName: "camera.fill")
                             .font(.system(size: max(10, size * 0.18)))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(badgeLight ? Color(hex: 0x1D2124) : .white)
                             .padding(max(4, size * 0.08))
-                            .background(Circle().fill(Color.accentColor))
+                            .background(Circle().fill(badgeLight ? Color.white : Color.accentColor))
                             .overlay(Circle().stroke(Color(.systemBackground), lineWidth: 2))
                             .accessibilityHidden(true)
                     }
@@ -901,9 +871,11 @@ struct PhotoButton: View {
             picked = nil
             Task { await upload(item) }
         }
-        .alert(mine ? "Remove your photo?" : "Remove \(first)’s photo?", isPresented: $confirmRemove) {
-            Button("Back", role: .cancel) {}
+        .alert(mine ? "Remove photo?" : "Remove \(first)’s photo?", isPresented: $confirmRemove) {
+            Button("Cancel", role: .cancel) {}
             Button("Remove", role: .destructive) { Task { await remove() } }
+        } message: {
+            Text("Your initials will appear in place of your photo.")
         }
     }
 
@@ -1073,6 +1045,8 @@ struct Avatar: View {
     var size: CGFloat = 40
     var corner: CGFloat? = nil
     var selected = false
+    var light = false
+    var fill: Color? = nil
     @Environment(SessionStore.self) private var session
 
     private var initials: String {
@@ -1109,8 +1083,8 @@ struct Avatar: View {
 
     private var placeholder: some View {
         ZStack {
-            AvatarClipShape(corner: corner).fill(selected ? Color.white.opacity(0.3) : Color.accentColor.opacity(0.15))
-            Text(initials).font(.system(size: size * 0.36, weight: .semibold)).foregroundStyle(selected ? Color.white : Color.accentColor)
+            AvatarClipShape(corner: corner).fill(fill ?? (light ? Color.white : (selected ? Color.white.opacity(0.3) : Color.accentColor.opacity(0.15))))
+            Text(initials).font(.system(size: size * 0.36, weight: .semibold)).foregroundStyle(fill != nil ? Color(hex: 0x24473B) : (light ? Color(hex: 0x24473B) : (selected ? Color.white : Color.accentColor)))
         }
     }
 }
@@ -1147,16 +1121,5 @@ final class PhotoCache {
         vault.rotate()
         images.removeAllObjects()
         epoch += 1
-    }
-}
-
-struct MyPublicPageScreen: View {
-    let account: Account
-    @Environment(SessionStore.self) private var session
-
-    var body: some View {
-        Loaded(load: { () async throws(APIError) in try await session.api.run(.getCoachSettings, NoInput()) }, reloadsOnDataChange: false) { settings, _ in
-            ProviderScreen(slug: settings.slug, account: account)
-        }
     }
 }

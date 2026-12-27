@@ -57,4 +57,7 @@ async def start_for_booking(actor: Actor, booking_id: str) -> str:
             raise fail.forbidden(MESSAGE_COPY["pairBlocked"], {"reason": "blocked_pair"})
         if not await connections.is_connected(t, user_id, adult["id"]):
             raise _no_adult()
-        return await threads.direct_thread(t, provider_id, adult["id"])
+        thread_id = await threads.direct_thread(t, provider_id, adult["id"])
+        if thread_id is None:
+            raise _no_adult()
+        return thread_id

@@ -68,17 +68,17 @@ describe('sysline v6 viewer rewrite and payment focus', () => {
   });
 
   it('the booking-or-registration ref focuses Money, absent ref keeps the unfocused route', () => {
-    expect(rows).toContain('public static func moneyLink(focus: String?) -> AppLink');
+    expect(rows).toContain('public static func moneyLink(focus: String?, refund: Bool) -> AppLink');
     expect(rows).toContain('public static func isViewPaymentPath(_ path: String?) -> Bool');
     expect(rows).toContain('isViewPaymentPath(action.path)');
-    expect(rows).toContain('if isViewPaymentPath(path) { return moneyLink(focus: focus) }');
+    expect(rows).toContain('if isViewPaymentPath(path) { return moneyLink(focus: focus, refund: action.label == viewRefundLabel) }');
     expect(rows).toContain('public static func focusRef(_ message: ChatMessage) -> String?');
     expect(rows).toContain('public static func focusRef(_ row: ThreadEventRecap) -> String?');
     expect(models).toContain('public let updateRegistrationId: String?');
     expect(commands).toContain('public let registrationId: String?');
-    expect(links).toContain('case moneyPayment(id: String)');
-    expect(links).toContain('if let payment = query["payment"], !payment.isEmpty { return .moneyPayment(id: payment) }');
-    expect(nav).toContain('case .moneyPayment(let id): MoneyScreen(isProvider: account.isProvider, host: .money(month: nil), focusRef: id)');
+    expect(links).toContain('case moneyPayment(id: String, refund: Bool)');
+    expect(links).toContain('if let payment = query["payment"], !payment.isEmpty { return .moneyPayment(id: payment, refund: query["refund"] == "1") }');
+    expect(nav).toContain('case .moneyPayment(let id, let refund): MoneyPaymentRouter(ref: id, refund: refund, isProvider: account.isProvider)');
     expect(money).toContain('var focusRef: String?');
     expect(ledger).toContain('let pendingId = snapshot.pending.first { $0.ref == ref }?.id');
     expect(ledger).toContain('proxy.scrollTo(id, anchor: .center)');

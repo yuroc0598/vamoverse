@@ -7,13 +7,14 @@ from app.core import clock, text
 from app.core.db import Db, maybe_one
 from app.core.errors import fail
 from app.core.ids import new_id
-from app.domains.bookings.service import owed as owed_svc
 from app.domains.chat.service import payment_remind
+from app.domains.chat.service.threads import direct_thread
 from app.domains.events.repo import signups as repo
 from app.domains.events.service import links as links_svc
 from app.domains.events.service import registration_records as records_svc
 from app.domains.notifications.service import outbox
 from app.domains.notifications.service import reminders as reminders_svc
+from app.domains.payments.service.reminder_rule import already_reminded, manual_reminder_open
 from app.shared import format as money
 from app.shared import time as time_lib
 from app.shared.wording import PAYMENT_REMINDER_COPY
@@ -23,10 +24,6 @@ MANUAL_GAP_MS = 24 * 3_600_000
 
 if TYPE_CHECKING:
     from app.domains.events.types import OwedCandidate, RegistrationReminder, ReminderNotice
-
-
-def wall_ms() -> int:
-    return clock.ms(clock.now())
 
 
 def reminder_text(o: OwedCandidate) -> ReminderNotice:
@@ -45,6 +42,28 @@ def reminder_text(o: OwedCandidate) -> ReminderNotice:
     }
 
 
+async def post_camp_reminder_line(t: Db, event_id: str, payer_user_id: str, registration_id: str, reminder_id: str, amount_cents: int) -> None:
+    from app.domains.events.service import camp_money_lines as camp_lines
+    from app.domains.events.service.events import get_event_row
+
+    event = await get_event_row(t, event_id)
+    reg = await records_svc.get_registration(t, registration_id)
+    assert event is not None and reg is not None
+    regs = await camp_lines.order_regs(t, event_id, reg)
+    await direct_thread(t, event["creatorProviderId"], payer_user_id)
+    await payment_remind.post_registration_reminder_line(
+        t,
+        {
+            "providerId": event["creatorProviderId"],
+            "payerUserId": payer_user_id,
+            "registrationId": registration_id,
+            "reminderId": reminder_id,
+            "title": await camp_lines.bill_item(t, event, regs),
+            "amountCents": amount_cents,
+        },
+    )
+
+
 async def remind_registration(db: Db, provider_id: str, registration_id: str, by_user_id: str) -> RegistrationReminder:
     reg = await records_svc.get_registration(db, registration_id, for_update=True)
     if reg is None or reg["providerId"] != provider_id:
@@ -52,9 +71,11 @@ async def remind_registration(db: Db, provider_id: str, registration_id: str, by
     o = await maybe_one(db, repo.OWED_CANDIDATE_SQL, [registration_id])
     if o is None:
         raise fail.conflict("This is already paid.", {"reason": "nothing_owed"})
-    last_reminded_at = o["lastRemindedAt"]
-    if last_reminded_at is not None and wall_ms() - clock.ms(last_reminded_at) < MANUAL_GAP_MS:
-        raise owed_svc.reminded_today_error(last_reminded_at, o["timezone"])
+    blocked = await payment_remind.reminder_blocked_text(db, provider_id, by_user_id, o["bookedByUserId"])
+    if blocked is not None:
+        raise fail.forbidden(blocked, {"reason": "blocked"})
+    if not manual_reminder_open(o["lastManualAt"]):
+        raise already_reminded([o["payerName"]])
     reminder_id = new_id("prm")
     rows = await db.query(repo.INSERT_REMINDER_SQL, [reminder_id, registration_id, by_user_id])
     notice = reminder_text(o)
@@ -69,19 +90,9 @@ async def remind_registration(db: Db, provider_id: str, registration_id: str, by
             "dedupeKey": f"unpaid-manual:{reminder_id}",
         },
     )
-    if o["eventKind"] == "camp" and o["orderId"] is None:
-        await payment_remind.post_registration_reminder_line(
-            db,
-            {
-                "providerId": provider_id,
-                "payerUserId": o["bookedByUserId"],
-                "registrationId": registration_id,
-                "reminderId": reminder_id,
-                "title": o["title"],
-                "amountCents": o["amountCents"],
-            },
-        )
-    return {"remindedAt": rows[0]["sentAt"], "nextAllowedAt": rows[0]["sentAt"] + timedelta(milliseconds=MANUAL_GAP_MS)}
+    if o["eventKind"] in ("camp", "match"):
+        await post_camp_reminder_line(db, reg["eventId"], o["bookedByUserId"], registration_id, reminder_id, o["amountCents"])
+    return {"remindedAt": rows[0]["sentAt"], "nextAllowedAt": None}
 
 
 async def enqueue_registration_reminders(db: Db, now: datetime | None = None) -> int:

@@ -21,7 +21,7 @@ function AuthBrand() {
   return (
     <div className="flex items-center gap-2" data-auth-brand>
       <EpMark variant="chevron" />
-      <span className={cn('text-[15px] font-bold leading-6', EP.text.onGreen)}>{C.brand}</span>
+      <span className={cn('text-[15px] font-bold leading-6', EP.text.title)}>{C.brand}</span>
     </div>
   )
 }
@@ -29,7 +29,7 @@ function AuthBrand() {
 export function AuthFrame({ title, subtitle, children }: { title: string; subtitle?: string | null; children: React.ReactNode }) {
   return (
     <EmeraldPage title={title} size="default" titleSize="large" brand={<AuthBrand />} className="max-md:pb-0" sheetLayout="auth"
-      controls={subtitle ? <p className={cn('text-[15px] leading-[1.45]', EP.text.onGreenSub)}>{subtitle}</p> : undefined}>
+      controls={subtitle ? <p className={cn('text-[15px] leading-[1.45]', EP.text.secondary)}>{subtitle}</p> : undefined}>
       <div className={cn(column, 'min-h-[420px] flex-1')}>{children}</div>
     </EmeraldPage>
   )
@@ -65,7 +65,7 @@ export function PasswordField({ label, field, auto, value, onChange, invalid }: 
   )
 }
 
-export function AuthScreen({ flow, view, now, dev }: { flow: AuthFlow; view: AuthView; now: number; dev: boolean }) {
+export function AuthScreen({ flow, view, now, dev, ended, next }: { flow: AuthFlow; view: AuthView; now: number; dev: boolean; ended?: boolean; next?: string }) {
   const form = useRef<HTMLFormElement>(null)
   const errorRef = useRef<HTMLParagraphElement>(null)
   const resendRef = useRef<HTMLButtonElement>(null)
@@ -100,9 +100,15 @@ export function AuthScreen({ flow, view, now, dev }: { flow: AuthFlow; view: Aut
     : step === 'phone' ? !view.phone.trim() : step === 'code' ? view.code.length !== 6 : (signup && !view.name.trim()) || !view.newPassword)
 
   const active = Math.min(5, view.code.length)
+  const again = ended && view.intent === 'login' && view.step === 'phone' && !view.done
+    ? (next?.startsWith('/messages') ? C.signInAgainChat : C.signInAgainPage)
+    : null
+  const loginPhone = step === 'phone' && intent === 'login'
+  const alert = view.message && <p ref={errorRef} tabIndex={-1} className={cn('m-0 text-[13px] font-medium leading-[1.4] focus:outline-none', EP.text.title)} role="alert">{view.message}</p>
 
   return (
     <AuthFrame title={title} subtitle={step === 'code' ? C.codeSubtitle.replace('{phoneText}', view.phoneText) : null}>
+    {again && <p role="status" className={cn('mb-4', EP.notice)}>{again}</p>}
     <form ref={form} className="flex min-h-[420px] flex-1 flex-col" noValidate onSubmit={(e) => { e.preventDefault(); void flow.submit() }}>
       <div className="min-w-0">
         <div className="grid gap-4">
@@ -124,6 +130,7 @@ export function AuthScreen({ flow, view, now, dev }: { flow: AuthFlow; view: Aut
           {step === 'phone' && intent === 'login' && (
             <>
               <PasswordField label={C.passwordLabel} field="password" auto="current-password" value={view.password} onChange={(v) => flow.set('password', v)} invalid={view.messageField === 'password'} />
+              {loginPhone && alert}
               <div className="-mt-2 text-right text-sm">{go('recover', C.forgot)}</div>
             </>
           )}
@@ -149,7 +156,7 @@ export function AuthScreen({ flow, view, now, dev }: { flow: AuthFlow; view: Aut
           {step === 'details' && (
             <PasswordField label={signup ? C.passwordLabel : C.newPasswordLabel} field="new" auto="new-password" value={view.newPassword} onChange={(v) => flow.set('newPassword', v)} invalid={view.messageField === 'new'} />
           )}
-          {view.message && <p ref={errorRef} tabIndex={-1} className={cn('m-0 text-[13px] font-medium leading-[1.4] focus:outline-none', EP.text.title)} role="alert">{view.message}</p>}
+          {!loginPhone && alert}
           <EpButton type="submit" surface="sheet" variant="primary" size="auth" className={submitButton} onMouseDown={keepFocus} disabled={disabled} aria-busy={view.busy || undefined}>{action}</EpButton>
         </div>
         {step === 'phone' && intent === 'login' && (
@@ -157,7 +164,7 @@ export function AuthScreen({ flow, view, now, dev }: { flow: AuthFlow; view: Aut
             <div className={cn('my-4 grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-[13px]', EP.text.secondary)} aria-hidden>
               <span className="h-px bg-current opacity-25" /><span>{C.or}</span><span className="h-px bg-current opacity-25" />
             </div>
-            <EpButton surface="sheet" variant="outline" size="auth" className={wideButton} disabled={view.busy} onClick={() => flow.go('alternate')}>{C.useCode}</EpButton>
+            <EpButton surface="sheet" variant="outline" size="auth" className={cn(wideButton, EP.authCodeButton)} disabled={view.busy} onClick={() => flow.go('alternate')}>{C.useCode}</EpButton>
           </>
         )}
         {step === 'code' && (
@@ -169,7 +176,7 @@ export function AuthScreen({ flow, view, now, dev }: { flow: AuthFlow; view: Aut
         <p className={cn('m-0 mt-3 text-[13px] leading-[1.4]', EP.text.secondary)} role="status" aria-live="polite">{view.notice ?? ''}</p>
         {dev && intent !== 'login' && step !== 'details' && <p className={cn('mt-2 text-xs', EP.text.secondary)}>{C.devHint}</p>}
       </div>
-      <footer className={cn('mt-auto pt-8 text-center text-sm leading-5', EP.text.secondary)}>
+      <footer className={cn(recover ? 'mt-6 text-center text-sm leading-5' : 'mt-auto pt-8 text-center text-sm leading-5', EP.text.secondary)}>
         {intent === 'login' ? <>{C.newHere} {go('signup', C.signUp)}</> : signup ? <>{C.haveAccount} {go('login', C.signIn)}</> : go('login', C.backToSignIn)}
       </footer>
     </form>

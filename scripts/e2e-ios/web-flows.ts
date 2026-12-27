@@ -1,4 +1,4 @@
-import { ACCOUNT_COPY, BACK_COPY, EVENT_MINE_COPY, CHAT_LABELS, CHAT_LIST_COPY, CONNECT_COPY, INVITE_TO_SHEET_COPY, MESSAGE_COPY, PERSON_COPY, REQUEST_COPY, STUDENT_LABELS, THREAD_COPY, PHOTO_SHEET_COPY, SESSION_MINE_COPY, AUTH_COPY, INVITE_COPY, PHONE_INVITE_COPY, PRICE_SHEET_COPY, INVITE_PAGE_COPY, KID_COPY, ME_EDIT_COPY, ME_LISTS_COPY, ME_TABS_COPY, MY_COACHES_COPY, ONBOARDING_COPY, PLAYERS_COPY, PUBLIC_EDIT_COPY, REMOVE_KID_COPY, USERNAME_COPY, CLAIMS_COPY, MARK_PAID_COPY, EVENT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, PAYMENT_REMINDER_COPY, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
+import { ACCOUNT_COPY, PASSWORD_VERIFY_COPY, BACK_COPY, EVENT_MINE_COPY, CHAT_LABELS, CHAT_LIST_COPY, CONNECT_COPY, INVITE_TO_SHEET_COPY, MESSAGE_COPY, PERSON_COPY, REQUEST_COPY, STUDENT_LABELS, THREAD_COPY, PHOTO_SHEET_COPY, SESSION_MINE_COPY, AUTH_COPY, INVITE_COPY, PHONE_INVITE_COPY, PRICE_SHEET_COPY, INVITE_PAGE_COPY, KID_COPY, ME_EDIT_COPY, ME_LISTS_COPY, ME_TABS_COPY, MY_COACHES_COPY, ONBOARDING_COPY, PLAYERS_COPY, PUBLIC_EDIT_COPY, REMOVE_KID_COPY, USERNAME_COPY, CLAIMS_COPY, MARK_PAID_COPY, EVENT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, PAYMENT_REMINDER_COPY, TODO_LIST_COPY, TO_PAY_COPY, PARENTAL_CONTROLS_COPY } from '../../src/lib/format'
 import { check, one, type Db, type Step } from './flows'
 import type { Surface } from './surface'
 
@@ -336,14 +336,19 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         check(before.status === 200, `The other session could not open /me (${before.status})`)
         const started = new Date()
         await ui.signInAs(MAYA)
-        await ui.goto('/settings/account')
-        await ui.waitFor('the password fields', js(`return !!field(${q(ACCOUNT_COPY.currentPassword)})`))
-        await fill(ui, ACCOUNT_COPY.currentPassword, 'vamoverse-dev')
-        await fill(ui, ACCOUNT_COPY.newPassword, `new-pass-${run}`)
-        await tapWhenReady(ui, ACCOUNT_COPY.savePassword)
+        await ui.goto('/settings/password')
+        await ui.waitFor('the send button', js(`return hasButton(${q(PASSWORD_VERIFY_COPY.send)})`))
+        await tapWhenReady(ui, PASSWORD_VERIFY_COPY.send)
+        await ui.waitFor('the code field', js(`return !!field(${q(PASSWORD_VERIFY_COPY.codeLabel)})`))
+        await fill(ui, PASSWORD_VERIFY_COPY.codeLabel, '000000')
+        await tapWhenReady(ui, PASSWORD_VERIFY_COPY.continue)
+        await ui.waitFor('the password fields', js(`return !!field(${q(PASSWORD_VERIFY_COPY.newLabel)})`))
+        await fill(ui, PASSWORD_VERIFY_COPY.newLabel, `new-pass-${run}`)
+        await fill(ui, PASSWORD_VERIFY_COPY.confirmLabel, `new-pass-${run}`)
+        await tapWhenReady(ui, PASSWORD_VERIFY_COPY.save)
         const saved = await waitCall(ui, 'account.setPassword')
         check(saved.status === 200, `setPassword answered ${saved.status} ${saved.body}`)
-        await ui.waitFor('the confirmation', `return text().includes(${q(ACCOUNT_COPY.passwordChanged)})`)
+        await ui.waitFor('Settings to open', `return window.location.pathname === '/settings'`)
         const row = await one<{ setAt: Date }>(db, `SELECT password_set_at AS "setAt" FROM users WHERE email = $1`, [MAYA])
         check(new Date(row.setAt).getTime() >= started.getTime() - 5000, 'password_set_at did not change')
         const after = await fetch(`${baseUrl}/me`, { headers: { cookie: other }, redirect: 'manual' })
@@ -890,11 +895,10 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         const cookie = await devCookie(baseUrl, DAVE)
         const added = await fetch(`${baseUrl}/api/commands/family.addJunior`, { method: 'POST', headers: { 'content-type': 'application/json', cookie, origin: baseUrl }, body: JSON.stringify({ displayName: kid, birthDate: '2016-04-04', guardianConsent: true, level: { tier: 'green_ball' } }) })
         check(added.ok, `family.addJunior answered ${added.status}`)
-        const tess = await one<{ id: string }>(db, `SELECT p.id FROM players p WHERE p.display_name = $1`, [kid])
         await ui.signInAs(DAVE)
         await ui.goto(`/settings/family#${booked.id}`)
-        const removeIn = (id: string) => `const s = document.getElementById(${q('')} + ${JSON.stringify(id)}); const b = s && [...s.querySelectorAll('button')].find((x) => norm(x.innerText) === ${q(REMOVE_KID_COPY.remove)}); if (!b) return null; e2e.calls.length = 0; b.click(); return true`
-        await ui.waitFor(`Remove for ${booked.name}`, removeIn(booked.id))
+        const removeIn = (first: string) => `const b = [...document.querySelectorAll('main button')].find((x) => norm(x.innerText) === ${q(PARENTAL_CONTROLS_COPY.remove.replace('{name}', first))}); if (!b) return null; e2e.calls.length = 0; b.click(); return true`
+        await ui.waitFor(`Remove for ${booked.name}`, removeIn(booked.name.split(' ')[0]))
         const first = booked.name.split(' ')[0]
         const title = KID_COPY.cantRemoveTitle.replace('{name}', first)
         const why = new RegExp(`^${first} has (1 booking|\\d+ bookings) coming up\\. Cancel (it|them) first\\.$`)
@@ -902,11 +906,11 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         check(shown.title === title && why.test(shown.body), `refusal reads "${shown.title}" / "${shown.body}"`)
         check(!(await ui.run<boolean>(js(`return !!exactCall('family.removeJunior')`))), 'The refusal called the server')
         await ui.run(`[...document.querySelectorAll('[role=dialog] button')].find((b) => norm(b.innerText) === ${q(REMOVE_KID_COPY.ok)}).click(); return true`)
-        await ui.waitFor(`Remove for ${kid}`, removeIn(tess.id))
+        await ui.waitFor(`Remove for ${kid}`, removeIn('Tess'))
         await ui.waitFor('the confirm', `return !!document.querySelector('[role=dialog]')`)
-        await ui.run(`[...document.querySelectorAll('[role=dialog] button')].find((b) => norm(b.innerText) === ${q(REMOVE_KID_COPY.remove)}).click(); return true`)
-        const gone = await waitCall(ui, 'family.removeJunior')
-        check(gone.status === 200, `removing ${kid} answered ${gone.status} ${gone.body}`)
+        await ui.run(`[...document.querySelectorAll('[role=dialog] button')].find((b) => norm(b.innerText) === ${q(PARENTAL_CONTROLS_COPY.removeConfirm)}).click(); return true`)
+        const gone = await ui.waitFor<{ status: number; body: string }>('the remove result', js(`return e2e.calls.filter((c) => c.url.includes('/v1/players/')).at(-1) || null`))
+        check(gone.status === 204, `removing ${kid} answered ${gone.status} ${gone.body}`)
         await ui.waitFor('the removed toast', `return toasts().includes(${q(REMOVE_KID_COPY.removed.replace('{name}', 'Tess'))})`)
         await ui.goto('/me')
         await ui.waitFor('Me without Tess', `return text().includes(${q(ME_COPY.family)}) && !text().includes(${q(kid)}) ? true : null`)
@@ -914,34 +918,28 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
       },
     },
     {
-      name: 'Sign-up suggests an @username and keeps it',
+      name: 'Sign-up makes an @username without asking',
       run: async () => {
         const email = `pat-${run}@demo.vamoverse.app`
         await ui.signInAs(email)
         await ui.goto('/onboarding')
-        await ui.waitFor('the setup page', `return $$('label').some((l) => norm(l.innerText).startsWith(${q(ONBOARDING_COPY.nameLabel)}))`)
+        await ui.waitFor('the roles step', `return text().includes(${q(ONBOARDING_COPY.bringTitle)}) ? true : null`)
+        await ui.run(js(`pick(${q(ONBOARDING_COPY.rolePlayer)}); pick(${q(ONBOARDING_COPY.adult)}); return true`))
+        await ui.run(`$$('button').find((b) => norm(b.innerText) === ${q(ONBOARDING_COPY.continue)}).click(); return true`)
+        await ui.waitFor('the about step', `return $$('label').some((l) => norm(l.innerText).startsWith(${q(ONBOARDING_COPY.nameLabel)})) ? true : null`)
+        const noUsername = await ui.run(`return document.getElementById('onboarding-username') === null`)
+        check(noUsername === true, 'no username field is asked')
         await fill(ui, ONBOARDING_COPY.nameLabel, 'Pat Rivera')
-        const suggested = await ui.waitFor<string>('the suggestion', `const v = document.getElementById('onboarding-username')?.value; return v && v.toLowerCase().startsWith('patrivera') ? v : null`)
-        await ui.run(js(`pick(${q(ONBOARDING_COPY.adult)}); pick(${q(ONBOARDING_COPY.hitting)}); return true`))
-        const taken = await one<{ username: string }>(db, `SELECT username FROM users WHERE email = $1`, [ALEX])
-        await ui.run(js(`setv(document.getElementById('onboarding-username'), ${q(taken.username)}); return true`))
-        await ui.run(`window.scrollTo(0, document.documentElement.scrollHeight); e2e.calls.length = 0; [...document.querySelectorAll('button')].find((b) => norm(b.innerText) === ${q(ONBOARDING_COPY.continue)}).click(); return true`)
-        const refused = await waitCall(ui, 'onboarding.complete')
-        check(refused.status === 409, `a taken username answered ${refused.status}`)
-        const shown = await ui.waitFor<{ text: string; top: number; bottom: number; vh: number; afterField: boolean }>('the username error in view', `
-          const e = document.querySelector('form [role=alert]'); if (!e) return null;
-          const r = e.getBoundingClientRect(); const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-          const field = document.getElementById('onboarding-username');
-          if (r.top < 0 || r.bottom > vh) return null;
-          return { text: norm(e.innerText), top: r.top, bottom: r.bottom, vh, afterField: !!(field.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING) }`)
-        check(shown.text === USERNAME_COPY.taken.replace('{username}', taken.username) && shown.afterField, `error "${shown.text}" (under the field: ${shown.afterField})`)
-        await ui.run(js(`setv(document.getElementById('onboarding-username'), ${q(suggested)}); return true`))
-        await ui.run(`e2e.calls.length = 0; window.__e2eLeaving = location.href; $$('button').find((b) => norm(b.innerText) === ${q(ONBOARDING_COPY.continue)}).click(); return true`)
-        const done = await waitCall(ui, 'onboarding.complete')
-        check(done.status === 200, `onboarding.complete answered ${done.status} ${done.body}`)
+        await ui.run(`$$('button').find((b) => norm(b.innerText) === ${q(ONBOARDING_COPY.continue)}).click(); return true`)
+        await ui.waitFor('the goals step', `return text().includes(${q(ONBOARDING_COPY.goalsTitle)}) ? true : null`)
+        await ui.run(js(`pick(${q(ONBOARDING_COPY.goalFit)}); return true`))
+        await ui.run(`$$('button').find((b) => norm(b.innerText) === ${q(ONBOARDING_COPY.continue)}).click(); return true`)
+        await ui.waitFor('the next steps', `return text().includes(${q(ONBOARDING_COPY.nextTitle)}) ? true : null`)
+        await ui.run(`window.__e2eLeaving = location.href; $$('a').find((a) => norm(a.innerText).startsWith(${q(ONBOARDING_COPY.nextChat)}))?.click(); return true`)
+        await ui.waitForNewPage('Chat')
         const saved = await one<{ username: string }>(db, `SELECT username FROM users WHERE email = $1`, [email])
-        check(saved.username === suggested, `saved @${saved.username}, suggested @${suggested}`)
-        return `"Pat Rivera" → suggested @${suggested}, saved @${saved.username}`
+        check(saved.username.toLowerCase().startsWith('patrivera'), `saved @${saved.username} from the name`)
+        return `"Pat Rivera" → no username asked, saved @${saved.username}`
       },
     },
     {

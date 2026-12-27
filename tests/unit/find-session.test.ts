@@ -23,7 +23,7 @@ function clock() {
 
 const sessionsOf = (...titles: string[]) => ({ level: null, yourCoaches: [], people: [], sessions: titles.map((title) => ({ title, target: { kind: 'session', id: title } })) }) as unknown as SessionsData
 const playersOf = (...names: string[]) => ({ phone: null, results: names.map((name) => ({ name, userId: name, slug: null, kids: [] })) }) as unknown as PlayersData
-const family = (...kids: string[]) => ([{ id: 'ply_self', displayName: 'Self Adult', guardianUserId: null }, ...kids.map((k) => ({ id: `ply_${k.toLowerCase()}`, displayName: `${k} Kim`, guardianUserId: 'usr_dad' }))]) as unknown as FamilyRows
+const family = (...kids: string[]) => ([{ id: 'ply_self', displayName: 'Self Adult', guardianUserId: null, ratings: [], tier: null, photoUrl: null }, ...kids.map((k) => ({ id: `ply_${k.toLowerCase()}`, displayName: `${k} Kim`, guardianUserId: 'usr_dad', ratings: [], tier: null, photoUrl: null }))]) as unknown as FamilyRows
 
 function harness(signedIn: boolean) {
   const calls = { family: [] as ReturnType<typeof deferred<FamilyRows>>[], find: [] as { input: unknown; d: ReturnType<typeof deferred<SessionsData>> }[], players: [] as { input: unknown; d: ReturnType<typeof deferred<PlayersData>> }[] }
@@ -71,7 +71,7 @@ describe('a signed-in session', () => {
     expect(h.calls.find[0].input).toEqual({ matchLevel: false, forPlayerId: 'none' })
   })
 
-  it('a child pick sends that child, and the level default follows', async () => {
+  it('a child pick sends that child and keeps All levels until My level is picked', async () => {
     const h = harness(true)
     h.session.start()
     h.calls.family[0].resolve(family('Noah'))
@@ -79,10 +79,10 @@ describe('a signed-in session', () => {
     h.time.advance(0)
     h.session.patchSessions({ childId: 'ply_noah' })
     h.time.advance(0)
-    expect(h.calls.find.at(-1)!.input).toEqual({ matchLevel: true, forPlayerId: 'ply_noah' })
+    expect(h.calls.find.at(-1)!.input).toEqual({ matchLevel: false, forPlayerId: 'ply_noah' })
   })
 
-  it('a Me pick omits forPlayerId for the guardian’s own fit, with the level default on', async () => {
+  it('a Me pick omits forPlayerId for the guardian’s own fit and keeps All levels', async () => {
     const h = harness(true)
     h.session.start()
     h.calls.family[0].resolve(family('Noah'))
@@ -90,7 +90,7 @@ describe('a signed-in session', () => {
     h.time.advance(0)
     h.session.patchSessions({ meOnly: true, childId: null })
     h.time.advance(0)
-    expect(h.calls.find.at(-1)!.input).toEqual({ matchLevel: true })
+    expect(h.calls.find.at(-1)!.input).toEqual({ matchLevel: false })
   })
 
   it('typing waits for a pause, collapses to one request with the latest text, and Enter does not wait', async () => {
@@ -148,7 +148,7 @@ describe('a signed-in session', () => {
     h.calls.family[0].resolve(family('Noah', 'Leo'))
     await flush()
     h.time.advance(0)
-    h.session.patchSessions({ childId: 'ply_noah', anyLevel: true })
+    h.session.patchSessions({ childId: 'ply_noah', anyLevel: false })
     h.time.advance(0)
     h.calls.find.at(-1)!.d.resolve(sessionsOf('For Noah'))
     await flush()
@@ -156,7 +156,7 @@ describe('a signed-in session', () => {
     h.calls.family[1].resolve(family('Leo'))
     await flush()
     h.time.advance(0)
-    expect(h.session.getState().sf).toMatchObject({ childId: null, anyLevel: false })
+    expect(h.session.getState().sf).toMatchObject({ childId: null, anyLevel: true })
     expect(h.calls.find.at(-1)!.input).toEqual({ matchLevel: false, forPlayerId: 'none' })
   })
 
@@ -178,7 +178,7 @@ describe('a session that comes back from a profile', () => {
   type Restore = NonNullable<Parameters<typeof createFindSession>[0]['restore']>
   const restore: Restore = {
     side: 'sessions',
-    sf: { q: 'fremont', what: 'camp', day: 6, time: null, max: null, anyLevel: false, audience: null, childId: 'ply_noah', meOnly: false },
+    sf: { q: 'fremont', what: 'camp', dateFrom: '2026-12-16', dateTo: '2026-12-16', time: null, max: null, anyLevel: false, audience: null, childId: 'ply_noah', meOnly: false },
     pf: { q: '@sam', role: 'hitter', level: null, area: null },
   }
   const build = (signedIn: boolean, r: Restore | null) => {
@@ -194,11 +194,11 @@ describe('a session that comes back from a profile', () => {
 
   it('starts with the same query and filters and searches at once, without waiting out the typing pause', () => {
     const h = build(false, { ...restore, sf: { ...restore.sf, childId: null } })
-    expect(h.session.getState().sf).toMatchObject({ q: 'fremont', what: 'camp', day: 6 })
+    expect(h.session.getState().sf).toMatchObject({ q: 'fremont', what: 'camp', dateFrom: '2026-12-16' })
     h.session.start()
     h.time.advance(0)
     expect(h.calls.find).toHaveLength(1)
-    expect(h.calls.find[0].input).toEqual({ matchLevel: false, what: ['camp'], q: 'fremont', days: [6] })
+    expect(h.calls.find[0].input).toEqual({ matchLevel: false, what: ['camp'], q: 'fremont', dateFrom: '2026-12-16', dateTo: '2026-12-16' })
   })
 
   it('a guardian’s child is kept when the family still has them and dropped when it does not', async () => {
@@ -220,7 +220,7 @@ describe('a session that comes back from a profile', () => {
   })
 
   it('a guardian who chose Noah, Any level and Camps gets that exact search back after the real event page', async () => {
-    const dave: Restore = { ...restore, sf: { ...restore.sf, q: '', day: null, what: 'camp', anyLevel: true, childId: 'ply_noah' } }
+    const dave: Restore = { ...restore, sf: { ...restore.sf, q: '', dateFrom: null, dateTo: null, what: 'camp', anyLevel: true, childId: 'ply_noah' } }
     const h = build(true, dave)
     h.session.start()
     h.calls.family[0].resolve(family('Noah', 'Leo'))

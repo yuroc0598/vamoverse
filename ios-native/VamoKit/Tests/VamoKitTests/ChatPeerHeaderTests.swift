@@ -29,6 +29,13 @@ struct ChatPeerHeaderTests {
         ChatPeer(label: label, photoUrl: photo, shownAs: shownAs, profile: .provider(slug: slug))
     }
 
+    @Test func aPlainAdultPeerOpensThePlayerPage() {
+        let dave = ChatPeer(label: "Dave Kim", photoUrl: nil, shownAs: .real, profile: .account(userId: "usr_dave"))
+        #expect(action(thread(peer: dave)) == .account(userId: "usr_dave"))
+        #expect(ChatPeerHeader.isTappable(thread(peer: dave), loaded: scope, current: scope, actionable: true))
+        #expect(ChatPeerHeader.accessibilityLabel(thread(peer: dave), loaded: scope, current: scope, actionable: true) == "Open profile for Dave Kim")
+    }
+
     private func action(_ thread: Conversation.Thread, loaded: GroupContext? = GroupContext(userId: "usr_viewer", threadId: "cnv_1", signInGeneration: 3), current: GroupContext = GroupContext(userId: "usr_viewer", threadId: "cnv_1", signInGeneration: 3), actionable: Bool = true) -> ChatPeerHeader.Action {
         ChatPeerHeader.action(thread, loaded: loaded, current: current, actionable: actionable)
     }
@@ -243,13 +250,22 @@ struct ChatPeerHeaderTests {
         #expect(action(decoded) == .provider(slug: "other-coach"))
     }
 
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["VK_APP_SOURCES"] != nil))
+    private static let appFolder: String? = {
+        if let path = ProcessInfo.processInfo.environment["VK_APP_SOURCES"] { return path }
+        var directory = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { directory.deleteLastPathComponent() }
+        let candidate = directory.appendingPathComponent("Vamoverse", isDirectory: true)
+        return FileManager.default.fileExists(atPath: candidate.appendingPathComponent("InboxScreens.swift").path) ? candidate.path : nil
+    }()
+
+    @Test(.enabled(if: ChatPeerHeaderTests.appFolder != nil))
     func theRealScreenAddsOneLeadingHeaderItemForOneToOneOnlyAndKeepsBackMoreAndTheOtherAvatars() throws {
-        let root = try #require(ProcessInfo.processInfo.environment["VK_APP_SOURCES"])
+        let root = try #require(Self.appFolder)
         let screen = try String(contentsOfFile: root + "/InboxScreens.swift", encoding: .utf8)
-        #expect(screen.components(separatedBy: "placement: .topBarLeading").count - 1 == 3, "one leading cluster across the three SDK branches")
+        #expect(screen.components(separatedBy: "placement: .topBarLeading").count - 1 == 6, "one leading cluster per surface across the three SDK branches")
         #expect(screen.components(separatedBy: "leadingCluster(thread: conversation.thread)").count - 1 == 3)
-        #expect(screen.components(separatedBy: ".sharedBackgroundVisibility(.hidden)").count - 1 == 2, "leading and trailing clusters both hide the iOS 26 glass")
+        #expect(screen.components(separatedBy: "ToolbarItem(placement: .topBarLeading) { backButton }").count - 1 == 3, "the group surface leads with back")
+        #expect(screen.components(separatedBy: ".sharedBackgroundVisibility(.hidden)").count - 1 == 3, "leading and trailing clusters both hide the iOS 26 glass")
         let item = try #require(screen.range(of: "ToolbarItem(placement: .topBarLeading) { leadingCluster(thread: conversation.thread) }"))
         let shows = try #require(screen.range(of: "if ChatPeerHeader.shows(thread, loaded: loadedContext, current: currentContext()) {"))
         let more = try #require(screen.range(of: "trailingCluster(thread: conversation.thread)"))
@@ -272,7 +288,7 @@ struct ChatPeerHeaderTests {
         let avatarBody = String(screen[avatarStart.upperBound...].prefix(700))
         #expect(avatarBody.contains("Avatar(name: name, photoUrl: nil, size: 36)") && avatarBody.contains("Avatar(name: name, photoUrl: url, size: 36)"), "the header avatar is 36pt")
         #expect(screen.contains("private func face(_ picture: Avatar, message: ChatMessage, threadKind: String, current: GroupContext) -> some View {"))
-        #expect(screen.components(separatedBy: "GroupContext.live(").count - 1 == 6 && !screen.contains("GroupContext(userId: session.account"))
+        #expect(screen.components(separatedBy: "GroupContext.live(").count - 1 == 2 && !screen.contains("GroupContext(userId: session.account"))
         #expect(screen.components(separatedBy: "func liveContext()").count - 1 == 1 && screen.contains("private func liveContext() -> GroupContext {\n        GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration)\n    }"), "the sixth site is the one DirectSettingsScreen.liveContext() helper")
     }
 }

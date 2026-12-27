@@ -10,14 +10,15 @@ struct TodoHostRegressionTests {
         return FileManager.default.fileExists(atPath: candidate.appendingPathComponent("CalendarTodoHost.swift").path) ? candidate : nil
     }()
 
-    private static func source(_ name: String) -> String {
-        guard let root = appSources else { return "" }
-        return (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
+    private static func source(_ name: String) throws -> String {
+        let root = try #require(appSources)
+        return try String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)
     }
 
-    private static func allSources() -> [(name: String, text: String)] {
-        guard let root = appSources, let names = try? FileManager.default.contentsOfDirectory(atPath: root.path) else { return [] }
-        return names.filter { $0.hasSuffix(".swift") }.sorted().map { ($0, source($0)) }
+    private static func allSources() throws -> [(name: String, text: String)] {
+        let root = try #require(appSources)
+        let names = try FileManager.default.contentsOfDirectory(atPath: root.path)
+        return try names.filter { $0.hasSuffix(".swift") }.sorted().map { ($0, try source($0)) }
     }
 
     private static func section(of text: String, from start: String, to end: String) -> String {
@@ -36,35 +37,36 @@ struct TodoHostRegressionTests {
         #expect(present || !required)
     }
 
-    @Test(.enabled(if: TodoHostRegressionTests.appSources != nil)) func theTodoSectionIsRenderedOncePerPathAndNeverDuplicatedAcrossTheDefaultOnAndLegacyBranches() {
+    @Test(.enabled(if: TodoHostRegressionTests.appSources != nil)) func theTodoSectionIsRenderedOncePerPathAndNeverDuplicatedAcrossTheDefaultOnAndLegacyBranches() throws {
         var totals: [String: Int] = [:]
-        for (name, text) in Self.allSources() {
+        for (name, text) in try Self.allSources() {
             let used = Self.count(of: "TodoSection(", in: text)
             if used > 0 { totals[name] = used }
         }
         #expect(totals == ["CalendarTodoHost.swift": 1])
         var hosts: [String: Int] = [:]
-        for (name, text) in Self.allSources() where name != "CalendarTodoHost.swift" {
+        for (name, text) in try Self.allSources() where name != "CalendarTodoHost.swift" {
             let used = Self.count(of: "CalendarTodoHost", in: text)
             if used > 0 { hosts[name] = used }
         }
         #expect(hosts.isEmpty)
-        let coach = Self.source("CoachCalendar.swift")
+        let coach = try Self.source("CoachCalendar.swift")
         let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
         #expect(Self.count(of: "TodoSection(", in: screen) == 0 && Self.count(of: "CalendarTodoHost", in: screen) == 0)
-        let grid = Self.source("CalendarDayGrid.swift")
+        let grid = try Self.source("CalendarDayGrid.swift")
         let fallbacks = Self.section(of: grid, from: "    private var fallbackList: some View {", to: "    private func selectionMenuActions()")
         #expect(!fallbacks.isEmpty && !fallbacks.contains("TodoSection") && !fallbacks.contains("CalendarTodoHost") && !grid.contains("TodoSection"))
         #expect(fallbacks.contains("ForEach((model.calendar.displayValue?.days.first { $0.date == date }?.items ?? []).filter { coachScope.keepsItem($0) }) { item in CalendarItemRow(item: item) }") && fallbacks.contains("Section(header: SageHeader(day.title)) {"))
         #expect(fallbacks.contains("ForEach(day.items.filter { coachScope.keepsItem($0) }) { item in CalendarItemRow(item: item) }") && fallbacks.components(separatedBy: "CalendarItemRow(item: item)").count - 1 == 2 && fallbacks.components(separatedBy: "coachScope.keepsItem($0)").count - 1 == 2)
-        #expect(!Self.source("CalendarAvailabilitySheet.swift").contains("TodoSection"))
+        let availSheet = try Self.source("CalendarAvailabilitySheet.swift")
+        #expect(!availSheet.contains("TodoSection"))
     }
 
-    @Test(.enabled(if: TodoHostRegressionTests.appSources != nil)) func everyHostTriggerLoadsThroughTheSameGatedReadAndTheListIsOnlyEverTheGateValue() {
-        let host = Self.source("CalendarTodoHost.swift")
+    @Test(.enabled(if: TodoHostRegressionTests.appSources != nil)) func everyHostTriggerLoadsThroughTheSameGatedReadAndTheListIsOnlyEverTheGateValue() throws {
+        let host = try Self.source("CalendarTodoHost.swift")
         let load = Self.section(of: host, from: "    private func load() async {", to: "\n}\n")
-        #expect(load.contains("    private func load() async {\n        while let ticket = gate.begin(current: scope) {\n            let fetched = try? await session.api.run(.todoList)\n            if !gate.finish(ticket, result: fetched, current: scope) { break }\n        }\n    }"))
-        #expect(Self.count(of: "session.api.run(.todoList)", in: host) == 1 && Self.count(of: ".todoList", in: host) == 1)
+        #expect(load.contains("    private func load() async {\n        while let ticket = gate.begin(current: scope) {\n            let fetched = try? await session.api.run(.listTodo, TodoThreadInput())\n            if !gate.finish(ticket, result: fetched, current: scope) { break }\n        }\n    }"))
+        #expect(Self.count(of: "session.api.run(.listTodo, TodoThreadInput())", in: host) == 1 && Self.count(of: ".listTodo", in: host) == 1)
         #expect(host.contains(".task { await load() }"))
         #expect(host.contains(".onChange(of: session.dataVersion) { _, _ in Task { await load() } }"))
         #expect(host.contains(".onChange(of: scope) { _, current in\n                    gate.scopeChanged(current: current)\n                    Task { await load() }\n                }"))
@@ -77,21 +79,21 @@ struct TodoHostRegressionTests {
         #expect(!load.contains("clearLetIn") && !load.contains("scope ="))
     }
 
-    @Test(.enabled(if: TodoHostRegressionTests.appSources != nil)) func theHostScopeFollowsTheGridsConfirmedViewerRuleAndAHeldConfirmationIsClearedOnlyByAnExplicitRefresh() {
-        let host = Self.source("CalendarTodoHost.swift")
-        let grid = Self.source("CalendarDayGrid.swift")
+    @Test(.enabled(if: TodoHostRegressionTests.appSources != nil)) func theHostScopeFollowsTheGridsConfirmedViewerRuleAndAHeldConfirmationIsClearedOnlyByAnExplicitRefresh() throws {
+        let host = try Self.source("CalendarTodoHost.swift")
+        let grid = try Self.source("CalendarDayGrid.swift")
         #expect(Self.count(of: Self.confirmedRule, in: host) == 1 && Self.count(of: Self.confirmedRule, in: grid) == 1)
         #expect(host.contains("return TodoReadScope(userId: confirmed ? session.account?.userId : nil, generation: session.signInGeneration)"))
         let refresh = Self.section(of: host, from: ".refreshable {", to: ".frame(height:")
         #expect(Self.count(of: "session.clearLetIn()", in: host) == 1 && refresh.contains("session.clearLetIn()\n                    await load()"))
-        let section = Self.source("TodoSection.swift")
+        let section = try Self.source("TodoSection.swift")
         #expect(Self.count(of: "session.clearLetIn()", in: section) == 1 && section.contains(".onChange(of: navigationSignature) { _, _ in session.clearLetIn() }"))
         #expect(section.contains("session.letIn.confirmation(for: id)") && section.contains("TodoHeldRows.order(cardIds: list.cards.map(\\.id), held: heldPositions)"))
         #expect(host.contains("private static let tallest: CGFloat = 280") && !host.contains("Text(") && !host.contains("Button("))
     }
 
-    @Test(.enabled(if: TodoHostRegressionTests.appSources != nil)) func theInitialLoadAndEveryReloadTriggerAreChainedOntoAViewThatIsRenderedBeforeAnyRowsExist() {
-        let host = Self.source("CalendarTodoHost.swift")
+    @Test(.enabled(if: TodoHostRegressionTests.appSources != nil)) func theInitialLoadAndEveryReloadTriggerAreChainedOntoAViewThatIsRenderedBeforeAnyRowsExist() throws {
+        let host = try Self.source("CalendarTodoHost.swift")
         let body = Self.section(of: host, from: "    var body: some View {", to: "    private func load() async {")
         let triggers = [".task {", ".onChange(of: session.dataVersion)", ".onChange(of: scenePhase)", ".onChange(of: scope)"]
         let positions = triggers.map { body.range(of: $0)?.lowerBound }

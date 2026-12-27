@@ -27,6 +27,8 @@ vi.mock('next/navigation', () => ({
 vi.mock('next/server', async (load) => ({ ...(await load<typeof import('next/server')>()), after: () => undefined }))
 
 const { default: BookingPage } = await import('@/app/(public)/b/[id]/page')
+const { BookingDetails } = await import('@/app/(public)/b/[id]/booking-details')
+const { BookingActions } = await import('@/app/(public)/b/[id]/booking-actions')
 const { HowToPayCard } = await import('@/components/how-to-pay')
 
 beforeEach(resetDb)
@@ -66,10 +68,28 @@ function findCards(node: unknown, out: Node[] = []): Node[] {
   return out
 }
 
+function findDetails(node: unknown): Node | null {
+  if (Array.isArray(node)) {
+    for (const n of node) {
+      const found = findDetails(n)
+      if (found) return found
+    }
+    return null
+  }
+  if (node && typeof node === 'object' && 'props' in (node as object)) {
+    const el = node as Node
+    if (el.type === BookingDetails) return el
+    return findDetails(el.props?.children)
+  }
+  return null
+}
+
 async function cardOf(headers: Record<string, string>, bookingId: string, token: string): Promise<{ payScope: string | null | undefined; props: Record<string, unknown> } | null> {
   request.headers = new Headers({ host: 'localhost:3000', ...headers })
   const tree = await BookingPage({ params: Promise.resolve({ id: bookingId }), searchParams: Promise.resolve({ t: token }) })
-  const [card] = findCards(tree)
+  const details = findDetails(tree)
+  if (!details) return null
+  const [card] = findCards(await BookingDetails(details.props as never))
   return card ? { payScope: (card.props as { payScope?: string | null }).payScope, props: card.props as Record<string, unknown> } : null
 }
 
@@ -101,6 +121,34 @@ describe('payScopeOf: a versioned, unambiguous, purpose-separated marker', () =>
   it('does not contain or reveal its inputs', () => {
     const m = payScopeOf('aus_secret_key', 'usr_secret_user', 'bkg_secret_booking')
     for (const part of ['aus_secret_key', 'usr_secret_user', 'bkg_secret_booking', 'secret']) expect(m).not.toContain(part)
+  })
+})
+
+describe('nobody is asked for money before they have the spot', () => {
+  const pageOf = async (cookie: string, bookingId: string, token: string) => {
+    request.headers = new Headers({ host: 'localhost:3000', cookie })
+    const tree = await BookingPage({ params: Promise.resolve({ id: bookingId }), searchParams: Promise.resolve({ t: token }) })
+    return await BookingDetails(findDetails(tree)!.props as never)
+  }
+  const actionsOf = (node: unknown): Record<string, unknown> | null => {
+    if (Array.isArray(node)) return node.map(actionsOf).find(Boolean) ?? null
+    if (!node || typeof node !== 'object' || !('props' in node)) return null
+    const el = node as Node
+    return el.type === BookingActions ? el.props as Record<string, unknown> : actionsOf(el.props?.children)
+  }
+
+  it.each(['offered', 'invited'])('a place that is only %s has no way to pay on its page, and once it is taken it has', async (status) => {
+    const w = await directBooking()
+    const s = await webSession(w.player.userId)
+    await db.query(`UPDATE bookings SET status = $2, payment_status = 'none', pay_method = NULL, offer_expires_at = now() + interval '1 day' WHERE id = $1`, [w.bookingId, status])
+    const before = await pageOf(s.cookie, w.bookingId, w.token)
+    expect(findCards(before)).toEqual([])
+    expect(actionsOf(before)).toMatchObject({ status, hasPayTarget: false, payByCard: null })
+    expect(JSON.stringify(before)).not.toContain('left to pay')
+    await db.query(`UPDATE bookings SET status = 'confirmed', payment_status = 'due', pay_method = 'venmo', offer_expires_at = NULL WHERE id = $1`, [w.bookingId])
+    const after = await pageOf(s.cookie, w.bookingId, w.token)
+    expect(findCards(after)).toHaveLength(1)
+    expect(actionsOf(after)).toMatchObject({ status: 'confirmed', hasPayTarget: true })
   })
 })
 
@@ -194,10 +242,10 @@ describe('source pins: server-only derivation, never accepted back, never a URL 
     }
     walk('src')
     const users = (needle: RegExp) => files.filter((f) => needle.test(readFileSync(f, 'utf8'))).sort()
-    expect(users(/payScopeOf/)).toEqual(['src/app/(public)/b/[id]/page.tsx', 'src/server/auth/pay-scope.ts', 'src/web/boundaries.ts'])
+    expect(users(/payScopeOf/)).toEqual(['src/app/(public)/b/[id]/booking-details.tsx', 'src/server/auth/pay-scope.ts', 'src/web/boundaries.ts'])
     expect(users(/pay-scope/).filter((f) => f.startsWith('src/server') || f.startsWith('src/app/api'))).toEqual(['src/server/auth/pay-scope.ts'])
-    expect(users(/payScope/)).toEqual(['src/app/(public)/b/[id]/page.tsx', 'src/components/how-to-pay.tsx', 'src/server/auth/pay-scope.ts', 'src/web/boundaries.ts'])
-    const page = readFileSync('src/app/(public)/b/[id]/page.tsx', 'utf8')
+    expect(users(/payScope/)).toEqual(['src/app/(public)/b/[id]/booking-details.tsx', 'src/components/how-to-pay.tsx', 'src/server/auth/pay-scope.ts', 'src/web/boundaries.ts'])
+    const page = readFileSync('src/app/(public)/b/[id]/booking-details.tsx', 'utf8')
     expect(page).toContain("auth?.kind === 'web' ? payScopeOf(auth.authSessionKey, auth.actor.userId, booking.id) : null")
     expect(page).not.toMatch(/href=\{[^}]*payScope|data-[a-z-]*=\{payScope|searchParams.*payScope/)
   })

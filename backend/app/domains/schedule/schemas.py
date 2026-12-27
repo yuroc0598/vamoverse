@@ -1,9 +1,10 @@
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import AfterValidator, BeforeValidator, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, BeforeValidator, ConfigDict, Field, StringConstraints, model_validator
 
 from app.core.bodies import Body
 from app.core.fields import BLANK_IS_NONE, ClockTime, Day, LeftOut, Refusal, SessionPrice, says, text_up_to
+from app.domains.bookings.types_cancel import CancelReasonKey
 from app.shared.wording import AGE_RANGE_MAX, AGE_RANGE_MIN, ERROR_REASONS
 
 SessionScope = Literal["upcoming", "past"]
@@ -12,11 +13,13 @@ PayMethod = Literal["card", "venmo", "zelle", "cash"]
 Kind = Literal["private", "semi_private", "group", "hitting"]
 Audience = Literal["adults", "juniors", "all"]
 Visibility = Literal["public", "clients", "invite"]
-CardTiming = Literal["at_booking", "after_session"]
+CardTiming = Literal["at_booking", "after_session", "day_before"]
 SkipKeep = Literal["skip", "keep"]
 OnceEvery = Literal["once", "every_week"]
 CourtStatus = Literal["unknown", "walk_up", "booked", "needs_booking"]
 Discipline = Literal["singles", "doubles", "mens_doubles", "womens_doubles", "mixed_doubles"]
+ChatMode = Literal["one", "dates"]
+ArchiveWeeks = Literal[0, 1, 2, 4, 8]
 
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 LongText = Annotated[str | None, StringConstraints(strip_whitespace=True, max_length=2000), BLANK_IS_NONE]
@@ -81,6 +84,8 @@ class UpdateOffering(Body):
     remove_empty: bool = False
     skip_event_days: bool = False
     holidays: SkipKeep | None = None
+    chat: LeftOut[ChatMode] = None
+    archive_after_weeks: ArchiveWeeks | None = None
 
 
 class MoveOffering(UpdateOffering):
@@ -136,10 +141,13 @@ class NewOffering(Body):
     for_player_id: Annotated[str | None, Field(description="The player this series is for.")] = None
     for_phone: Annotated[str | None, text_up_to(32)] = None
     for_name: ForName = None
+    lesson_request_id: str | None = None
     allow_overlap: bool = False
     remove_empty: bool = False
     skip_event_days: bool = False
     holidays: SkipKeep | None = None
+    chat: ChatMode = "one"
+    archive_after_weeks: ArchiveWeeks | None = 2
 
 
 class UpdateSession(Body):
@@ -147,14 +155,22 @@ class UpdateSession(Body):
     start_time: LeftOut[ClockTime] = None
     duration_minutes: LeftOut[Long] = None
     capacity: LeftOut[Capped] = None
+    version: str | None = None
     price_cents: LeftOut[SessionPrice] = None
     note: NoteText = None
     court_status: LeftOut[CourtStatus] = None
     court_confirmation: NoteText = None
     court_id: LeftOut[str] = None
+    location_name: Annotated[str | None, StringConstraints(strip_whitespace=True, max_length=120)] = None
     repeat: LeftOut[OnceEvery] = None
     allow_overlap: bool = False
     remove_empty: bool = False
+    level_system: Literal["utr", "ntrp", "wtn"] | None = None
+    level_min: float | None = None
+    level_max: float | None = None
+    level_tiers: Tiers = None
+    age_min: Age = None
+    age_max: Age = None
 
 
 class MoveSession(UpdateSession):
@@ -173,3 +189,75 @@ class ArchiveOffering(Body):
 
 class CancelDay(Body):
     reason: DayText = None
+    reason_key: CancelReasonKey | None = None
+    note: Annotated[str | None, text_up_to(120), BLANK_IS_NONE] = None
+    version: Annotated[str | None, Field(description="The version from the preview. Show the preview first and send its version.")] = None
+
+
+ReasonKey = Literal["court_availability", "weather", "sick", "injury", "work_school", "other", "new_time_doesnt_work", "new_place_doesnt_work"]
+IfDeclined = Literal["keep", "cancel"]
+MoveNote = Annotated[str | None, StringConstraints(strip_whitespace=True, max_length=120), BLANK_IS_NONE]
+
+
+class CoachMovePlace(Body):
+    court_id: str | None = None
+    text: Annotated[str | None, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)] = None
+
+    @model_validator(mode="after")
+    def _one_place(self) -> Self:
+        if self.court_id is not None and self.text is not None:
+            raise Refusal("Pick a court or a place name, not both.")
+        return self
+
+
+class CoachMoveWish(Body):
+    session_id: str | None = None
+    day_id: str | None = None
+    scope: Literal["one", "from_then_on"] = "one"
+    date: LeftOut[Day] = None
+    start_time: LeftOut[ClockTime] = None
+    duration_minutes: LeftOut[Long] = None
+    place: CoachMovePlace | None = None
+
+    @model_validator(mode="after")
+    def _one_target(self) -> Self:
+        if bool(self.session_id) == bool(self.day_id):
+            raise Refusal("Move one session or one camp day.")
+        return self
+
+
+class CoachMovePreviewAsk(Body):
+    wish: CoachMoveWish
+
+
+class CoachMoveAsk(Body):
+    wish: CoachMoveWish
+    version: str
+    reason_key: ReasonKey | None = None
+    note: MoveNote = None
+    if_declined: IfDeclined | None = None
+    allow_overlap: bool = False
+    supersedes: str | None = None
+
+
+class CoachMoveNow(Body):
+    wish: CoachMoveWish
+    version: str
+    reason_key: ReasonKey | None = None
+    note: MoveNote = None
+    allow_overlap: bool = False
+    supersedes: str | None = None
+
+
+class CoachRequestMoveNow(Body):
+    version: str
+    seen_answered: Annotated[int, Field(ge=0, description="Accepted plus declined when the question opened.")]
+
+
+class CoachRetract(Body):
+    version: str
+
+
+class CoachMoveAnswer(Body):
+    version: Annotated[str, Field(description="The version on the card the coach saw.")]
+    choice: Annotated[Literal["yes", "no"], Field(description="Accept or decline the player's request.")]

@@ -48,7 +48,7 @@ struct FindSessionsOnlyTests {
 
     @Test(.enabled(if: FindSessionsOnlyTests.appDirectory != nil)) func theSessionsTabRendersOnlyRealSessionsAndEventsAndBasesItsEmptyStateOnThem() {
         let find = Self.app("FindScreen.swift")
-        for token in ["if result.hasNoSessions {", "ForEach(result.sessions) { card in", "FindNavigationRow(route: FindRoute.session(card)) { FindSessionRow(card: card) }", ".accessibilityIdentifier(\"find.session.\\(card.id)\")",
+        for token in ["if result.hasNoSessions {", "ForEach(result.sessions) { card in", "FindNavigationRow(route: FindRoute.session(card, date:", "FindSessionRow(card: card, juniors: viewer.children", ".accessibilityIdentifier(\"find.session.\\(card.id)\")",
                       "FindStateRow.empty(\"No sessions match right now.\", identifier: \"find.empty\")"] {
             #expect(find.contains(token), "\(token)")
         }

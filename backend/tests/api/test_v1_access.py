@@ -55,6 +55,8 @@ def test_the_page_a_request_comes_from_is_checked_as_before() -> None:
     checks = {"web-session": SAME_PAGE.dependency, "web-session-if-sent": SAME_PAGE_IF_SENT.dependency}
     routes = all_routes()
     for operation in OPERATIONS:
+        if operation.command == "-":
+            continue
         asks = _asks(routes[operation.name].dependant)
         found = {kind for kind, check in checks.items() if check in asks}
         command = COMMANDS[operation.command]

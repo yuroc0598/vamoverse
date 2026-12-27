@@ -33,6 +33,10 @@ struct CoachAddLinkTests {
         #expect(coach.contains("(navigator.coachNav?.add ?? []).compactMap { item in Self.link(item.key, date: date, time: time).map { (item.key, item.label, $0) } }"))
         #expect(!coach.contains(".filter { [\"lesson\", \"camp\", \"tournament\"].contains($0.key) }"))
         #expect(coach.contains("case \"hitting\": return \"Paid hitting\""))
+        #expect(coach.contains("case \"lesson\": return \"Private lessons\""))
+        #expect(coach.contains("case \"group\": return \"Group lessons\""))
+        #expect(coach.contains("case \"camp\": return \"Camps\""))
+        #expect(coach.contains("case \"tournament\": return \"Tournaments\""))
         #expect(coach.contains("static func link(_ key: String, date: String?, time: String?) -> AppLink? {\n        CoachAddLink.route(key, date: date, time: time)\n    }"))
         #expect(coach.contains("case .direct:\n            Button { navigator.open(items[0].link, isProvider: true) } label: { plusFace }"))
     }

@@ -165,7 +165,7 @@ describe('what a Server Component hands a Client Component must be serializable'
     expect(texts.map((p) => p.field)).toEqual(['name', 'username', 'city', 'email'])
     for (const props of texts) {
       expect(Object.keys(props).sort()).toEqual(expect.arrayContaining(['boundary', 'field', 'initial', 'label', 'logKey']))
-      for (const value of Object.values(props)) expect(['string', 'undefined']).toContain(typeof value)
+      for (const value of Object.values(props)) expect(['string', 'boolean', 'undefined']).toContain(typeof value)
     }
   })
 })

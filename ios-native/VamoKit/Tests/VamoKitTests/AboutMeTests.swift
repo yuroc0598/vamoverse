@@ -53,7 +53,7 @@ struct AboutMeTests {
         let profile = String(settings[settings.range(of: "private struct ProfileForm")!.lowerBound..<settings.range(of: "struct NotificationsSettingsScreen")!.lowerBound])
         #expect(profile.contains("fieldRow(.email)\n                aboutMeRow\n"), "About me follows Email (frame 33)")
         #expect(!profile.contains("profile.addChild") && !profile.contains("family#add") && !profile.contains("\"Add a child\""), "the duplicate Profile Add a child link is removed")
-        #expect(profile.contains(".navigationDestination(isPresented: $aboutShown) { AboutMeScreen(initial: details.aboutMe, reload: reload) }") && profile.contains(".accessibilityIdentifier(\"profile.row.aboutMe\")"))
+        #expect(profile.contains(".navigationDestination(isPresented: $aboutShown) { AboutMeScreen(initial: details.aboutMe, reload: reload, close: { aboutShown = false }) }") && profile.contains(".accessibilityIdentifier(\"profile.row.aboutMe\")"))
         let screen = Self.source("AboutMeScreen.swift")
         for token in ["try await session.api.run(.updateAccount, AboutMeInput(aboutMe: wire))", "await reload()", ".task(id: draft) {", "AboutMe.counter(draft)", "AboutMe.caption", "let clamped = AboutMe.clamp(text)"] {
             #expect(screen.contains(token), "\(token)")
@@ -79,7 +79,7 @@ struct AboutMeTests {
         #expect(screen.contains("TextEditor(text: $draft)\n                        .frame(minHeight: 138)"), "textarea 154 pt incl. padding (frame 59)")
         #expect(screen.contains(".strokeBorder(EP.sage, lineWidth: 1)"), "unfocused sage border (frame 59)")
         #expect(screen.contains("}\n            .padding(.top, 19)"), "content top 36 pt below the header (frame 59)")
-        #expect(screen.contains("EPPageScreen(title: nil, header: {") && screen.contains("EPPageHeader(title: AboutMe.title, back: { dismiss() })") && screen.contains(".toolbar(.hidden, for: .navigationBar)") && !screen.contains(".largeTitle"), "F15 header, large title gone (frame 59)")
+        #expect(screen.contains("EPPageScreen(title: nil, header: {") && screen.contains("EPPageHeader(title: AboutMe.title, back: { if let close { close() } else { dismiss() } })") && screen.contains(".toolbar(.hidden, for: .navigationBar)") && !screen.contains(".largeTitle"), "F15 header, large title gone (frame 59)")
         #expect(screen.contains("AboutMe.counter(draft)") && screen.contains("AboutMe.caption") && !screen.contains(".accessibilityIdentifier(\"aboutMe.visibility\")"))
     }
 }

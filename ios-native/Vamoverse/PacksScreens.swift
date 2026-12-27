@@ -81,8 +81,8 @@ private struct PackListRow: View {
         HStack(alignment: .center, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(pack.name).font(.headline).epText(.primary)
-                Text(PackText.terms(pack)).font(.caption).epText(.secondary)
                 Text(PackText.summary(pack)).font(.caption).epText(.secondary)
+                Text(VamoFormat.money(pack.priceCents)).font(.caption).epText(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if pack.active {
@@ -150,17 +150,19 @@ struct PackEditorScreen: View {
                 .accessibilityIdentifier("packs.name")
                 EPHairline()
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Lesson type").font(.subheadline).epText(.primary)
-                    HStack(spacing: 6) {
-                        ForEach(PackKind.allCases, id: \.self) { kind in
-                            FindPill(title: kind.label, selected: draft.kinds.contains(kind), wraps: true) { draft.toggle(kind) }
-                                .accessibilityIdentifier("packs.kind.\(kind.label)")
+                    if !hittingOnly {
+                        Text("Lesson type").font(.subheadline).epText(.primary)
+                        HStack(spacing: 6) {
+                            ForEach(PackKind.allCases, id: \.self) { kind in
+                                FindPill(title: kind.label, selected: draft.kinds.contains(kind), wraps: true) { draft.toggle(kind) }
+                                    .accessibilityIdentifier("packs.kind.\(kind.label)")
+                            }
                         }
+                        .accessibilityElement(children: .contain)
+                        .accessibilityLabel("Lesson type")
+                        EPHairline()
                     }
-                    .accessibilityElement(children: .contain)
-                    .accessibilityLabel("Lesson type")
                 }
-                EPHairline()
                 if PackKinds.needsDuration(draft.kinds) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Length").font(.subheadline).epText(.primary)
@@ -170,7 +172,7 @@ struct PackEditorScreen: View {
                     EPHairline()
                 }
                 HStack {
-                    Text("Number of lessons").font(.subheadline).epText(.primary)
+                    Text(draft.countLabel).font(.subheadline).epText(.primary)
                     Spacer()
                     HStack(spacing: 4) {
                         Button { draft.setLessons(draft.lessons - 1) } label: {
@@ -195,7 +197,7 @@ struct PackEditorScreen: View {
                     .accessibilityIdentifier("packs.lessons")
                 EPHairline()
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Price").font(.subheadline).epText(.primary)
+                    Text(draft.priceLabel).font(.subheadline).epText(.primary)
                     PackBox {
                         KeypadField(label: "Price", text: $draft.priceText, alignment: .natural)
                             .accessibilityLabel("Price")
@@ -378,11 +380,11 @@ struct ProviderPacksSection: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(pack.name).font(.headline).epText(.primary)
                 Text(PackText.publicTerms(pack)).font(.caption).epText(.secondary)
-                Text(PackText.publicSummary(pack)).font(.caption).epText(.secondary)
+                Text(VamoFormat.money(pack.priceCents)).font(.caption).epText(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if !isSelf {
-                Button("Buy \(VamoFormat.money(pack.priceCents))") { buy(pack) }
+                Button("Buy") { buy(pack) }
                     .buttonStyle(EPButtonStyle(role: .secondary, fillsWidth: false))
                     .disabled(busy)
                     .accessibilityLabel("Buy \(pack.name)")
@@ -400,6 +402,6 @@ struct ProviderPacksSection: View {
         }
         let trimmed = provider.displayName.trimmingCharacters(in: .whitespacesAndNewlines)
         let first = trimmed.split(separator: " ").first.map(String.init) ?? trimmed
-        paySheet = .pack(pack: pack, coachFirst: first)
+        paySheet = .pack(pack: pack, coachFirst: first, zone: nil)
     }
 }

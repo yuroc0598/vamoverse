@@ -31,6 +31,7 @@ from tests import world
 def _camp_data(**over: Any) -> dict[str, Any]:
     data: dict[str, Any] = {
         "kind": "camp",
+        "locationName": "Central Park Courts",
         "title": "Summer Camp",
         "capacity": 20,
         "schedule": {"startDate": world.in_days(2), "endDate": world.in_days(4), "startTime": "09:00", "endTime": "12:00"},
@@ -224,7 +225,12 @@ async def test_event_starting_reminders_go_out(database: db.Db) -> None:
     await host_events_svc.publish_event(db.db, coach, event_id)
     player = await world.player("Early Bird")
     echoed = await _register(player, event_id, detail["options"][0]["id"])
-    await db.db.query("UPDATE event_days SET starts_at = now() + interval '1 hour', ends_at = now() + interval '2 hours' WHERE event_id = $1", [event_id])
+    [first] = await db.db.query("SELECT min(starts_at) AS at FROM event_days WHERE event_id = $1", [event_id])
+    await db.db.query(
+        "UPDATE event_days SET starts_at = starts_at + ((now() + interval '1 hour') - $2::timestamptz),"
+        " ends_at = ends_at + ((now() + interval '1 hour') - $2::timestamptz) WHERE event_id = $1",
+        [event_id, first["at"]],
+    )
     assert await reminders_svc.enqueue_event_starting_reminders(database) == 1
     [note] = await db.db.query("SELECT kind, link FROM notifications WHERE user_id = $1 AND kind = 'event.starting'", [player["userId"]])
     assert note["link"] == f"/r/{echoed['registration']['id']}?t={note['link'].split('t=')[1]}"

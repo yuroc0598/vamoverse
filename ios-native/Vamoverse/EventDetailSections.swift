@@ -93,10 +93,10 @@ private struct EventPhotoThumb: View {
                 AsyncImage(url: url) { image in
                     image.resizable().scaledToFill()
                 } placeholder: {
-                    Rectangle().fill(CalendarPalette.tint)
+                    Rectangle().fill(SagePaint.fill)
                 }
             } else {
-                Rectangle().fill(CalendarPalette.tint)
+                Rectangle().fill(SagePaint.fill)
             }
         }
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 96)

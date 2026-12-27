@@ -53,7 +53,8 @@ UPSERT_DRAW = (
 )
 
 EXPIRE_WAITLIST = (
-    "UPDATE event_registrations SET status = 'expired', offer_expires_at = NULL, updated_at = now() WHERE option_id = $1 AND status IN ('waitlisted','offered')"
+    "UPDATE event_registrations SET status = 'expired', offer_expires_at = NULL, updated_at = now() WHERE option_id = $1"
+    " AND (status IN ('waitlisted','offered') OR (status = 'invited' AND waitlisted_at IS NOT NULL))"
 )
 
 DRAW_FORMAT = "SELECT status, format FROM event_draws WHERE option_id = $1"

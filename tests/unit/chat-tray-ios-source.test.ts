@@ -35,11 +35,13 @@ describe('+ tray (79-7)', () => {
     expect(tray).not.toContain('photos')
   })
 
-  it('invite panel lists parent-self first with pinned Continue', () => {
-    expect(tray).toContain('Text("Parent")')
+  it('invite panel says who is a parent and who is a child, with pinned Continue, and one person needs no panel', () => {
+    expect(tray).toContain('if children.contains(person.playerId) { return "Child" }')
+    expect(tray).toContain('if !children.isEmpty { return "Parent" }')
+    expect(tray).toContain('if people.count == 1, let only = people.first {')
     expect(tray).toContain('.frame(height: 154)')
     expect(tray).toContain('"chat.tray.invite.continue"')
-    expect(inbox).toContain('people: conversation.thread.people, onInvitePlayers: { inviteTrayPlayers($0) }')
+    expect(inbox).toContain('people: conversation.thread.people, children: Set((conversation.thread.peer?.children ?? []).map(\\.id)), onInvitePlayers: { inviteTrayPlayers($0) }')
     expect(inbox).toContain('private func inviteTrayPlayers(_ ids: [String])')
   })
 

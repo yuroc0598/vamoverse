@@ -96,22 +96,40 @@ struct GroupPostingNoticeTests {
         #expect(GroupChat.postingNotice(Conversation.Thread(id: "c", title: "T", kind: "direct", cantSend: "x")) == nil)
     }
 
-    @Test(.enabled(if: GroupPostingNoticeTests.appSources != nil)) func theFooterSwitchStaysTheSameAndTheRestrictedBranchIsANonInteractiveTextWithNoReplyOrNavigation() throws {
+    @Test(.enabled(if: GroupPostingNoticeTests.appSources != nil)) func theRestrictedBranchShowsTheNoticeWithAReplyButtonThatOpensTheCoachChatPrefilled() throws {
         let inbox = Self.source("InboxScreens.swift")
-        let footer = Self.section(of: inbox, from: "switch DirectChat.footer(conversation.thread) {", to: ".navigationTitle(GroupChat.header(conversation.thread)?.title")
+        let footer = Self.section(of: inbox, from: "switch DirectChat.footer(conversation.thread) {", to: ".navigationTitle(DirectChat.isOneToOne")
         #expect(!footer.isEmpty)
-        #expect(footer.contains("case .composer:") && footer.contains("MessageComposer(threadId: threadId, group: GroupChat.isGroup(conversation.thread), liveContext: { currentContext() }) { await refresh() }.equatable()"))
+        #expect(footer.contains("case .composer:"))
         let restricted = Self.section(of: footer, from: "case .restricted(let text):", to: "\u{1}")
         let branch = restricted.isEmpty ? (footer.components(separatedBy: "case .restricted(let text):").last ?? "") : restricted
+        #expect(branch.contains("ReplyPrivatelyFooter(text: text, thread: conversation.thread)"))
+        let reply = Self.source("ReplyPrivatelyFooter.swift")
+        #expect(!reply.isEmpty)
         for token in ["Text(text)", ".font(.subheadline).foregroundStyle(SagePaint.secondaryText)", ".multilineTextAlignment(.center)", ".frame(maxWidth: .infinity, minHeight: 44)", ".accessibilityIdentifier(\"conversation.restricted\")"] {
-            #expect(branch.contains(token), "\(token)")
+            #expect(reply.contains(token), "\(token)")
         }
-        for token in ["Button", "NavigationLink", "onTapGesture", "MessageComposer", "TextField", "navigator.open"] { #expect(!branch.contains(token), "\(token)") }
-        #expect(inbox.components(separatedBy: "MessageComposer(threadId:").count - 1 == 1)
+        #expect(reply.contains("thread.replyPrivately?.providerId") && reply.contains("Button(GroupChatCopy.reply)"))
+        #expect(reply.contains(".accessibilityIdentifier(\"conversation.replyPrivately\")"))
+        #expect(reply.contains(".startThread, StartThreadInput(providerId: providerId)"))
+        #expect(reply.contains("navigator.open(.conversation(id: started.threadId)"))
+        #expect(reply.contains("GroupChatCopy.replyPrefill(classTitle: thread.title)"))
+        #expect(reply.contains("\"vv.prefillComposer\"") && reply.contains("\"threadId\": started.threadId") && reply.contains("\"text\": prefill"))
         var offenders: [String] = []
         if let root = Self.appSources, let names = try? FileManager.default.contentsOfDirectory(atPath: root.path) {
             for name in names where name.hasSuffix(".swift") && Self.source(name).contains("replyPrivately") { offenders.append(name) }
         }
-        #expect(offenders.isEmpty, "no private-reply decode, entry or route: \(offenders)")
+        #expect(Set(offenders) == ["ReplyPrivatelyFooter.swift"], "the private reply lives only in its footer: \(offenders)")
+    }
+
+    @Test func theAnnouncementNoticeNamesTheCoachWhenTheServerSendsAReplyTarget() {
+        let server = "Only Alex Rivera can post here. Your reply goes to them privately."
+        let thread = Conversation.Thread(id: "c", title: "Little Aces", kind: "offering", cantSend: server, replyPrivately: ReplyPrivate(coach: "Alex Rivera", connected: true, providerId: "prv_1"), mode: "announcement")
+        #expect(GroupChat.postingNotice(thread) == "Only Alex posts here.")
+        #expect(DirectChat.restriction(thread) == "Only Alex posts here.")
+        #expect(DirectChat.footer(thread) == .restricted("Only Alex posts here."))
+        #expect(GroupChatCopy.replyPrefill(classTitle: "Little Aces (6–9)") == "About Little Aces (6–9): ")
+        let silent = Conversation.Thread(id: "c", title: "Little Aces", kind: "offering", cantSend: server, mode: "announcement")
+        #expect(GroupChat.postingNotice(silent) == GroupChatCopy.coachPostsHere)
     }
 }

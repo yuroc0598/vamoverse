@@ -56,16 +56,19 @@ struct CalendarMonthR6Tests {
         let views = Self.source("CalendarAgendaViews.swift")
         let month = Self.section(of: views, from: "struct AgendaMonthView: View {", to: "struct CalendarViewSwitch: View {")
         #expect(!month.isEmpty)
-        for token in ["@Environment(\\.epActive) private var epActive", "enum Part { case all, header, grid }", "var part = Part.all", "var showsToday = true",
+        for token in ["@Environment(\\.epActive) private var epActive", "enum Part { case all, header, grid }", "var part = Part.all",
                       "return EP.sage", "guard epActive else { return AgendaLook.dotColor(slot, light: light) }",
                       "private var cellHeight: CGFloat { epActive ? 52 : AgendaLook.target }", "epActive ? Font.caption2 : Font.caption.weight(.semibold)",
                       "epActive ? (cell.isToday ? EP.green : EP.ink)", "epActive ? (cell.isToday ? EP.tintMint : Color.clear)",
                       "(cell.isToday ? (light ? CalendarPalette.accent : Color.accentColor) : (light ? CalendarPalette.ink : Color.primary))",
                       "(cell.isToday ? (light ? CalendarPalette.tint : Color.accentColor.opacity(0.15)) : Color.clear)", ".tint(epActive ? nil : (light ? CalendarPalette.accent : nil))",
-                      "Button { onDate(cell.date) } label:", "\"calendar.month.cell.\\(cell.date)\"", "Button { onMove(today) }", "Button { onMove(previous) }", "Button { onMove(next) }",
+                      "Button { onDate(cell.date) } label:", "\"calendar.month.cell.\\(cell.date)\"", "Button { onMove(previous) }", "Button { onMove(next) }",
                       "CalendarAgenda.inRange(previous, today: today)", "CalendarAgenda.inRange(next, today: today)"] {
             #expect(month.contains(token), "\(token)")
         }
+        #expect(!month.contains("onMove(today)") && !month.contains("showsToday"))
+        let coach = Self.source("CoachCalendar.swift")
+        #expect(coach.contains("EPTodayPill(action: goToday)") && coach.contains("private func goToday()"))
         #expect(month.components(separatedBy: "Text(\"\\(cell.day)\")").count - 1 == 1)
     }
 

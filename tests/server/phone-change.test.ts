@@ -37,11 +37,16 @@ async function sessionFor(userId: string, opts: { proof?: boolean; kind?: 'app' 
   const [row] = await db.query<{ id: string }>(`SELECT id FROM auth_sessions WHERE access_hash = $1`, [sha256(s.token)])
   return { token: s.token, id: row.id }
 }
-const call = (actor: Actor, sess: Sess | null, name: string, input: unknown, extra: Record<string, unknown> = {}) =>
-  runCommand(name, input, { actor, ip: '127.0.0.1', requestId: 't', token: sess?.token ?? null, authSessionKey: sess?.id ?? null, client: 'app', authKind: 'app', authVia: 'bearer', ...extra }) as Promise<any>
+type CallFailure = { status?: number; details: Record<string, string>; message?: string }
+type ChangePhoneStartResult = { attemptsLeft: number; expiresAt: string; phone: string; phoneText: string; resendAt: string }
+type ChangePhoneVerifyResult = { phone: string; phoneText: string; actor: { phone: string } }
+const call = <T = unknown>(actor: Actor, sess: Sess | null, name: string, input: unknown, extra: Record<string, unknown> = {}): Promise<T> =>
+  runCommand(name, input, { actor, ip: '127.0.0.1', requestId: 't', token: sess?.token ?? null, authSessionKey: sess?.id ?? null, client: 'app', authKind: 'app', authVia: 'bearer', ...extra }) as Promise<T>
 const alive = async (token: string) => Boolean(await sessionForToken(db, token))
 const count = async (sql: string, params: unknown[] = []) => (await db.query<{ n: number }>(sql, params))[0].n
 const reason = (p: Promise<unknown>) => p.then(() => 'ok', (e) => `${e.status}:${e.details?.reason ?? e.message}`)
+const failureOf = (p: Promise<unknown>): Promise<CallFailure> =>
+  p.then((): CallFailure => { throw new Error('expected the command to fail') }, (x: CallFailure) => x)
 
 async function withPassword(name = 'Pat') {
   const user = await makeUser(name)
@@ -64,10 +69,10 @@ describe('Change mobile: password account, development delivery', () => {
     const other = await sessionFor(pat.userId, { kind: 'web' })
     const third = await sessionFor(pat.userId)
     await db.query(`INSERT INTO devices (id, user_id, token, environment, registration, registration_session) VALUES ('dev1', $1, $2, 'sandbox', 'apns', $3), ('dev2', $1, $4, 'sandbox', 'apns', $5)`, [pat.userId, 'a'.repeat(64), mine.id, 'b'.repeat(64), other.id])
-    const started = await call(pat, mine, 'account.changePhoneStart', { phone: NEW, currentPassword: PASS })
+    const started = await call<ChangePhoneStartResult>(pat, mine, 'account.changePhoneStart', { phone: NEW, currentPassword: PASS })
     expect(Object.keys(started).sort()).toEqual(['attemptsLeft', 'expiresAt', 'phone', 'phoneText', 'resendAt'])
     expect(started.phone).toBe(NEW_E164)
-    const done = await call(pat, mine, 'account.changePhoneVerify', { phone: NEW, code: DEV_PHONE_CODE })
+    const done = await call<ChangePhoneVerifyResult>(pat, mine, 'account.changePhoneVerify', { phone: NEW, code: DEV_PHONE_CODE })
     expect(done.phone).toBe(NEW_E164)
     expect(done.phoneText).toBe('(415) 555-0142')
     expect(done.actor.phone).toBe(NEW_E164)
@@ -142,7 +147,7 @@ describe('Change mobile: destination neutrality (real delivery mode, provider st
       await db.query(`DELETE FROM rate_limits`); await db.query(`DELETE FROM phone_change_challenges`); sms.mockClear(); hook.tasks = []
       const spy = vi.spyOn(Client.prototype, 'query')
       const before = spy.mock.calls.length
-      const res = await call(pat, mine, 'account.changePhoneStart', { phone: st.phone, currentPassword: PASS })
+      const res = await call<ChangePhoneStartResult>(pat, mine, 'account.changePhoneStart', { phone: st.phone, currentPassword: PASS })
       const statements = spy.mock.calls.length - before
       spy.mockRestore()
       const beforeFlush = sms.mock.calls.length
@@ -184,7 +189,7 @@ describe('Change mobile: destination neutrality (real delivery mode, provider st
     await db.query(`INSERT INTO rate_limits (key, window_start, count) VALUES ('sms-budget:day', now(), 5)`)
     const stamps: number[] = []
     for (const st of all) {
-      const e = await call(pat, mine, 'account.changePhoneStart', { phone: st.phone, currentPassword: PASS }).catch((x) => x)
+      const e = await failureOf(call(pat, mine, 'account.changePhoneStart', { phone: st.phone, currentPassword: PASS }))
       expect(`${e.status}:${e.details.reason}`).toBe('503:auth_unavailable')
       stamps.push(new Date(e.details.retryAt).getTime())
     }
@@ -241,7 +246,7 @@ describe('Change mobile: destination neutrality (real delivery mode, provider st
     const pat = await withPassword()
     const mine = await sessionFor(pat.userId)
     hook.throws = true
-    const e = await call(pat, mine, 'account.changePhoneStart', { phone: NEW, currentPassword: PASS }).catch((x) => x)
+    const e = await failureOf(call(pat, mine, 'account.changePhoneStart', { phone: NEW, currentPassword: PASS }))
     expect(`${e.status}:${e.details.reason}`).toBe('503:auth_unavailable')
     expect(new Date(e.details.retryAt).getTime()).toBeGreaterThan(Date.now())
     expect(new Date(e.details.retryAt).getTime()).toBeLessThanOrEqual(Date.now() + 31_000)
@@ -254,7 +259,7 @@ describe('Change mobile: passwordless accounts', () => {
     const lee = await passwordless()
     const fresh = await sessionFor(lee.userId, { proof: true })
     await call(lee, fresh, 'account.changePhoneStart', { phone: NEW })
-    expect((await call(lee, fresh, 'account.changePhoneVerify', { phone: NEW, code: DEV_PHONE_CODE })).phone).toBe(NEW_E164)
+    expect((await call<ChangePhoneVerifyResult>(lee, fresh, 'account.changePhoneVerify', { phone: NEW, code: DEV_PHONE_CODE })).phone).toBe(NEW_E164)
   })
 
   it.each([['no proof', null], ['stale proof', '11 minutes']])('%s is refused at Start with reauth_required', async (_l, ago) => {
@@ -346,7 +351,7 @@ describe('Change mobile: Verify failures notify and revoke nothing', () => {
     await call(pat, a, 'account.changePhoneStart', { phone: NEW, currentPassword: PASS })
     const seen: string[] = []
     for (let i = 0; i < 5; i++) {
-      const e = await call(pat, a, 'account.changePhoneVerify', { phone: NEW, code: '111111' }).catch((x) => x)
+      const e = await failureOf(call(pat, a, 'account.changePhoneVerify', { phone: NEW, code: '111111' }))
       seen.push(`${e.details.reason}:${e.details.attemptsLeft}`)
     }
     expect(seen).toEqual(['code_wrong:4', 'code_wrong:3', 'code_wrong:2', 'code_wrong:1', 'too_many_attempts:0'])
@@ -424,13 +429,13 @@ describe('Change mobile: Resend', () => {
     expect(await reason(call(pat, a, 'account.changePhoneResend', { phone: NEW }))).toBe('429:resend_too_soon')
     await db.query(`DELETE FROM rate_limits WHERE key LIKE 'phone-change:resend:%'`)
     await db.query(`UPDATE phone_change_challenges SET resend_at = now() - interval '1 second'`)
-    const again = await call(pat, a, 'account.changePhoneResend', { phone: NEW })
+    const again = await call<ChangePhoneStartResult>(pat, a, 'account.changePhoneResend', { phone: NEW })
     expect(Object.keys(again).sort()).toEqual(['attemptsLeft', 'expiresAt', 'phone', 'phoneText', 'resendAt'])
     await flush()
     const second = codeOf(sms)
     expect(sms).toHaveBeenCalledTimes(2)
     if (second !== first) expect(await reason(call(pat, a, 'account.changePhoneVerify', { phone: NEW, code: first }))).toBe('400:code_wrong')
-    expect((await call(pat, a, 'account.changePhoneVerify', { phone: NEW, code: second })).phone).toBe(NEW_E164)
+    expect((await call<ChangePhoneVerifyResult>(pat, a, 'account.changePhoneVerify', { phone: NEW, code: second })).phone).toBe(NEW_E164)
   })
 
   it('needs a pending change for this session and number, and never asks for the password', async () => {
@@ -451,24 +456,24 @@ describe('Change mobile: every timed refusal carries the authoritative retry tim
   it('rate_limited, resend_too_soon, code_locked and auth_unavailable each carry their own server timestamp, in the future and bounded by their window', async () => {
     const pat = await withPassword()
     const a = await sessionFor(pat.userId)
-    const errs: Record<string, any> = {}
+    const errs: Record<string, CallFailure> = {}
     await call(pat, a, 'account.changePhoneStart', { phone: NEW, currentPassword: PASS })
-    errs.resend = await call(pat, a, 'account.changePhoneResend', { phone: NEW }).catch((x) => x)
+    errs.resend = await failureOf(call(pat, a, 'account.changePhoneResend', { phone: NEW }))
     await db.query(`DELETE FROM rate_limits WHERE key LIKE 'phone-change:resend:%'`)
     for (let i = 0; i < 6 && !errs.limited; i++) {
       await db.query(`DELETE FROM rate_limits WHERE key LIKE 'phone-change:resend:%'`)
       errs.limited = await call(pat, a, 'account.changePhoneStart', { phone: NEW, currentPassword: PASS }).then(() => null, (x) => (x.details?.reason === 'rate_limited' ? x : null))
     }
     await db.query(`INSERT INTO rate_limits (key, window_start, count) VALUES ($1, now(), 10) ON CONFLICT (key) DO UPDATE SET count = 10`, [`phone-change-wrong:${pat.userId}`])
-    errs.locked = await call(pat, a, 'account.changePhoneVerify', { phone: NEW, code: '111111' }).catch((x) => x)
+    errs.locked = await failureOf(call(pat, a, 'account.changePhoneVerify', { phone: NEW, code: '111111' }))
     await db.query(`DELETE FROM rate_limits WHERE key = $1`, [`phone-change-wrong:${pat.userId}`])
     vi.stubEnv('SMS_DAILY_BUDGET', '5'); vi.stubEnv('TWILIO_ACCOUNT_SID', 'AC123'); vi.stubEnv('TWILIO_AUTH_TOKEN', 'token'); vi.stubEnv('TWILIO_FROM', '+14155550000')
     await db.query(`INSERT INTO rate_limits (key, window_start, count) VALUES ('sms-budget:day', now(), 5)`)
-    errs.unavailable = await call(pat, a, 'account.changePhoneStart', { phone: NEW, currentPassword: PASS }).catch((x) => x)
+    errs.unavailable = await failureOf(call(pat, a, 'account.changePhoneStart', { phone: NEW, currentPassword: PASS }))
     const now = Date.now()
-    const expectAt = (e: any, field: string, reasonName: string, maxMs: number) => {
-      expect(e.details.reason).toBe(reasonName)
-      const at = new Date(e.details[field]).getTime()
+    const expectAt = (e: CallFailure | undefined, field: string, reasonName: string, maxMs: number) => {
+      expect(e?.details?.reason).toBe(reasonName)
+      const at = new Date(e?.details?.[field] ?? '').getTime()
       expect(at).toBeGreaterThan(now - 1000)
       expect(at).toBeLessThanOrEqual(now + maxMs + 1000)
     }
@@ -489,9 +494,9 @@ describe('Change mobile: lock order', () => {
     const input = name === 'account.changePhoneStart' ? { phone: NEW, currentPassword: PASS } : name === 'account.changePhoneResend' ? { phone: NEW } : { phone: NEW, code: '111111' }
     const log: string[] = []
     const original = Client.prototype.query
-    Client.prototype.query = function (this: Client, ...args: any[]) {
+    Client.prototype.query = function (this: Client, ...args: [string | { text?: string }, ...unknown[]]) {
       log.push(typeof args[0] === 'string' ? args[0] : args[0]?.text ?? '')
-      return (original as any).apply(this, args)
+      return (original as (...call: [string | { text?: string }, ...unknown[]]) => Promise<unknown>).apply(this, args)
     } as never
     try {
       await call(pat, a, name, input).catch(() => undefined)
@@ -553,7 +558,7 @@ describe('Change mobile: Verify does the same work for a deliverable and an unde
       hook.tasks = []
       const log: string[] = []
       const original = Client.prototype.query
-      Client.prototype.query = function (this: Client, ...args: any[]) { log.push(String(typeof args[0] === 'string' ? args[0] : args[0]?.text)); return (original as any).apply(this, args) } as never
+      Client.prototype.query = function (this: Client, ...args: [string | { text?: string }, ...unknown[]]) { log.push(String(typeof args[0] === 'string' ? args[0] : args[0]?.text)); return (original as (...call: [string | { text?: string }, ...unknown[]]) => Promise<unknown>).apply(this, args) } as never
       try { await call(pat, mine, 'account.changePhoneVerify', { phone, code: '123456' }).catch(() => undefined) } finally { Client.prototype.query = original }
       return log.length
     }
@@ -568,7 +573,7 @@ describe('Change mobile: a locked account is refused at Start and Resend too', (
     const a = await sessionFor(pat.userId)
     await db.query(`INSERT INTO rate_limits (key, window_start, count) VALUES ($1, now(), 10)`, [`phone-change-wrong:${pat.userId}`])
     const seen = await Promise.all(['account.changePhoneStart', 'account.changePhoneResend', 'account.changePhoneVerify'].map((name) =>
-      call(pat, a, name, name === 'account.changePhoneStart' ? { phone: NEW, currentPassword: PASS } : name === 'account.changePhoneResend' ? { phone: NEW } : { phone: NEW, code: '111111' }).catch((e) => e)))
+      failureOf(call(pat, a, name, name === 'account.changePhoneStart' ? { phone: NEW, currentPassword: PASS } : name === 'account.changePhoneResend' ? { phone: NEW } : { phone: NEW, code: '111111' }))))
     expect(seen.map((e) => `${e.status}:${e.details.reason}`)).toEqual(['429:code_locked', '429:code_locked', '429:code_locked'])
     expect(new Set(seen.map((e) => new Date(e.details.retryAt).getTime())).size).toBe(1)
     await flush()

@@ -1,8 +1,12 @@
 from app.domains.payments.repo.core import PAYMENT_COLUMNS
 
-PROVIDER_ROW_SQL = 'SELECT pr.stripe_account_id AS "accountId", u.email, u.id AS "userId" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE pr.id = $1'
+PROVIDER_ROW_SQL = 'SELECT pr.stripe_account_id AS "accountId", u.email, u.id AS "userId", pr.payouts_disconnected AS "payoutsDisconnected" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE pr.id = $1'
 
 SET_PROVIDER_ACCOUNT_SQL = "UPDATE providers SET stripe_account_id = $2 WHERE id = $1 AND stripe_account_id IS NULL"
+
+UNLINK_PROVIDER_ACCOUNT_SQL = "UPDATE providers SET charges_enabled = false, payouts_enabled = false, payouts_disconnected = true WHERE id = $1"
+
+RELINK_PROVIDER_ACCOUNT_SQL = "UPDATE providers SET payouts_disconnected = false WHERE id = $1"
 
 LOCK_PROVIDER_SQL = "SELECT id FROM providers WHERE id = $1 FOR UPDATE"
 

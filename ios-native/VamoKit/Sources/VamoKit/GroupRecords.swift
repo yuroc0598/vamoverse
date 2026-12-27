@@ -100,8 +100,9 @@ public struct GroupDetailsMember: Decodable, Sendable, Equatable {
     public let shownAs: String
     public let profile: ChatProfileTarget?
     public let tap: MemberTap?
+    public let parentOf: [MessageParent]?
 
-    public init(label: String, photoUrl: String? = nil, me: Bool = false, coach: Bool = false, shownAs: String = "real", profile: ChatProfileTarget? = nil, tap: MemberTap? = nil) {
+    public init(label: String, photoUrl: String? = nil, me: Bool = false, coach: Bool = false, shownAs: String = "real", profile: ChatProfileTarget? = nil, tap: MemberTap? = nil, parentOf: [MessageParent]? = nil) {
         self.label = label
         self.photoUrl = photoUrl
         self.me = me
@@ -109,14 +110,16 @@ public struct GroupDetailsMember: Decodable, Sendable, Equatable {
         self.shownAs = shownAs
         self.profile = profile
         self.tap = tap
+        self.parentOf = parentOf
     }
 
-    private enum Keys: String, CodingKey { case label, photoUrl, me, coach, shownAs, profile, tap }
+    private enum Keys: String, CodingKey { case label, photoUrl, me, coach, shownAs, profile, tap, parentOf }
 
     private struct Target: Decodable {
         let type: String?
         let slug: String?
         let playerId: String?
+        let userId: String?
     }
 
     public init(from decoder: Decoder) throws {
@@ -127,12 +130,14 @@ public struct GroupDetailsMember: Decodable, Sendable, Equatable {
         coach = (try? c.decodeIfPresent(Bool.self, forKey: .coach)) ?? false
         shownAs = (try? c.decodeIfPresent(String.self, forKey: .shownAs)) ?? ""
         let target = (try? c.decodeIfPresent(Target.self, forKey: .profile)) ?? nil
-        switch (target?.type, target?.slug, target?.playerId) {
-        case ("provider", let slug?, _): profile = .provider(slug: slug)
-        case ("person", _, let playerId?): profile = .person(playerId: playerId)
+        switch (target?.type, target?.slug, target?.playerId, target?.userId) {
+        case ("provider", let slug?, _, _): profile = .provider(slug: slug)
+        case ("person", _, let playerId?, _): profile = .person(playerId: playerId)
+        case ("account", _, _, let userId?): profile = userId.isEmpty ? nil : .account(userId: userId)
         default: profile = nil
         }
         tap = (try? c.decodeIfPresent(MemberTap.self, forKey: .tap)) ?? nil
+        parentOf = (try? c.decodeIfPresent([MessageParent].self, forKey: .parentOf)) ?? nil
     }
 
     public var face: ChatProfileTap.Face { GroupFace.make(label: label, photoUrl: photoUrl, shownAs: shownAs) }
@@ -172,6 +177,8 @@ public struct GroupDetails: Decodable, Sendable, Equatable {
     public let members: [GroupDetailsMember]
     public let memberCount: Int
     public let membersTruncated: Bool
+    public let juniors: Bool?
+    public let familyCount: Int?
     public let can: GroupDetailsCan
 }
 
@@ -254,6 +261,7 @@ extension Call where Input == ReadAroundInput, Output == AnchoredWindow { public
 
 public enum GroupAnnounceCopy {
     public static let helper = "Posts and pins the announcement in Chat."
+    public static let scope = "Goes to everyone booked and stays pinned in the group chat."
     public static let success = "Announced and pinned."
 }
 
@@ -264,7 +272,6 @@ public enum GroupDetailsCopy {
     public static func detailsTitle(kind: String) -> String {
         switch kind {
         case "event": eventDetails
-        case "offering": lessonDetails
         default: details
         }
     }
@@ -294,15 +301,19 @@ public enum GroupDetailsCopy {
 
     public static func members(_ count: Int) -> String { "Members · \(count)" }
 
+    public static func membersPlayers(count: Int, coach: String) -> String { "\(count) \(count == 1 ? "player" : "players") + \(coach)" }
+
+    public static func membersFamilies(count: Int, coach: String) -> String { "\(count) \(count == 1 ? "family" : "families") + \(coach)" }
+
     public static func membersShowing(shown: Int, total: Int) -> String { "Showing \(shown) of \(total) members." }
 
     public static func membersShowingFirst(_ shown: Int) -> String { "Showing the first \(shown) members." }
 
-    public static func nextPin(index: Int, count: Int) -> String { "\(index + 1) of \(count) ›" }
-
     public static let nextPinLabel = "Next pin"
 
     public static let prevPinLabel = "Previous pin"
+
+    public static func pinCounter(index: Int, count: Int) -> String { "Pin \(index + 1) of \(count)" }
 
     public static func pinPosition(index: Int, count: Int) -> String { "\(index + 1) of \(count)" }
 
@@ -321,7 +332,17 @@ public enum GroupMembers {
         return details.memberCount + hosts
     }
 
-    public static func heading(_ details: GroupDetails) -> String { total(details).map(GroupDetailsCopy.members) ?? GroupDetailsCopy.membersPlain }
+    public static func heading(_ details: GroupDetails) -> String {
+        if (details.kind == "offering" || details.kind == "event"), total(details) != nil,
+           let coach = details.members.first(where: \.coach) {
+            let name = Broadcasts.firstName(coach.label)
+            if details.juniors == true, let families = details.familyCount {
+                return GroupDetailsCopy.membersFamilies(count: families, coach: name)
+            }
+            return GroupDetailsCopy.membersPlayers(count: details.memberCount, coach: name)
+        }
+        return total(details).map(GroupDetailsCopy.members) ?? GroupDetailsCopy.membersPlain
+    }
 
     public static func rowTitle(_ member: GroupDetailsMember) -> String {
         let name = member.label.trimmingCharacters(in: .whitespacesAndNewlines)

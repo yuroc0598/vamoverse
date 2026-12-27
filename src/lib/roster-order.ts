@@ -15,6 +15,8 @@ const byName = (a: RosterEntry, b: RosterEntry): number =>
 
 const time = (iso: string): number => new Date(iso).getTime()
 
+const shortClock = (when: string): string => when.replace(/:00( [AP]M)$/, '$1')
+
 export function orderRoster<T extends RosterEntry>(entries: T[]): T[] {
   const upcoming = entries.filter(hasNextLesson).sort((a, b) => time(a.nextAt!) - time(b.nextAt!) || byName(a, b))
   const past = entries.filter((entry) => !hasNextLesson(entry)).sort((a, b) => {
@@ -26,7 +28,7 @@ export function orderRoster<T extends RosterEntry>(entries: T[]): T[] {
 }
 
 export function rosterFact(entry: RosterEntry, timeZone: string, copy: { next: string; last: string }): string | null {
-  if (hasNextLesson(entry)) return copy.next.replace('{when}', formatDateTime(entry.nextAt!, timeZone, { month: undefined, day: undefined }))
+  if (hasNextLesson(entry)) return copy.next.replace('{when}', shortClock(formatDateTime(entry.nextAt!, timeZone, { month: undefined, day: undefined })))
   if (entry.lastAt) return copy.last.replace('{date}', formatDateTime(entry.lastAt, timeZone, { weekday: undefined, hour: undefined, minute: undefined }))
   return null
 }

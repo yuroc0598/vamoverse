@@ -1,12 +1,26 @@
+from app.domains.bookings.repo.owed import OWED_AMOUNT_SQL, PLAYER_OWES_SQL
 from app.domains.bookings.repo.status import UNSETTLED_SQL
-from app.domains.payments.repo.direct import CLEAR_CLAIM
+from app.domains.payments.repo.direct import CLEAR_CLAIM, unclaimed_sql
 
 NO_NAME = "Player"
+
+BOOKING_DUE = f"CASE WHEN b.payment_status IN ('due','failed') THEN {unclaimed_sql('b', OWED_AMOUNT_SQL, PLAYER_OWES_SQL)} ELSE 0 END"
+
+BOOKING_OWED_ALIVE = f"""(b.payment_status = 'charging' OR b.sent_at IS NOT NULL
+      OR (b.status NOT IN ('expired','declined','withdrawn','superseded')
+        AND (b.status NOT IN ('cancelled','invited') OR b.payment_status = 'failed' OR ({BOOKING_DUE}) > 0)))"""
+
+REG_DUE = f"CASE WHEN r.payment_status IN ('due','failed') THEN {unclaimed_sql('r', 'COALESCE(r.balance_due_cents, r.price_cents)')} ELSE 0 END"
+
+REG_OWED_ALIVE = f"""(r.payment_status IN ('charging','disputed') OR r.sent_at IS NOT NULL
+      OR (r.status NOT IN ('expired','declined','withdrawn','superseded')
+        AND (r.status NOT IN ('cancelled','invited') OR r.payment_status = 'failed' OR ({REG_DUE}) > 0)))"""
 
 ACTOR_SQL = """
   SELECT u.id AS "userId", u.email, u.phone,
          CASE WHEN u.onboarded_at IS NULL AND u.display_name = 'Player' THEN '' ELSE u.display_name END AS "displayName", u.username, u.is_admin AS "isAdmin",
          u.adult_confirmed_at IS NOT NULL AS "adultConfirmed", u.onboarded_at IS NOT NULL AS "onboarded",
+         u.setup_open AS "setupOpen", u.setup_data AS "setupData",
          p.id AS "playerId", pr.id AS "providerId",
          (u.phone IS NOT NULL AND u.phone_verified_at IS NOT NULL) AS "phoneVerified",
          CASE WHEN u.password_set_at IS NULL THEN 'setPassword' WHEN u.onboarded_at IS NULL THEN 'setup' ELSE 'done' END AS next,
@@ -36,28 +50,30 @@ SHOW_NAME_GUARD = "SELECT (adult_confirmed_at IS NOT NULL AND onboarded_at IS NO
 
 SET_SHOW_NAME = "UPDATE users SET show_name_in_new_groups = $2, updated_at = now() WHERE id = $1 AND show_name_in_new_groups IS DISTINCT FROM $2"
 
-GET_ACCOUNT = """SELECT CASE WHEN onboarded_at IS NULL AND display_name = 'Player' THEN '' ELSE display_name END AS "displayName", email, phone, (phone IS NOT NULL AND phone_verified_at IS NOT NULL) AS "phoneVerified",
-       phone_verified_at AS "phoneVerifiedAt", notify_email AS "notifyEmail", notify_sms AS "notifySms",
-       notify_push AS "notifyPush", timezone, username, find_visibility AS "findVisibility", show_name_in_new_groups AS "showNameInNewGroups", city, about_me AS "aboutMe", avatar_url AS "photoUrl",
+MIRROR_BIO = "UPDATE providers SET bio = $2 WHERE user_id = $1"
+
+GET_ACCOUNT = """SELECT CASE WHEN users.onboarded_at IS NULL AND users.display_name = 'Player' THEN '' ELSE users.display_name END AS "displayName", users.email, users.phone, (users.phone IS NOT NULL AND users.phone_verified_at IS NOT NULL) AS "phoneVerified",
+       users.phone_verified_at AS "phoneVerifiedAt", users.notify_email AS "notifyEmail", users.notify_sms AS "notifySms",
+       users.notify_push AS "notifyPush", users.timezone, users.username, users.find_visibility AS "findVisibility", users.show_name_in_new_groups AS "showNameInNewGroups", users.city, COALESCE(NULLIF(pr.bio, ''), users.about_me) AS "aboutMe", users.avatar_url AS "photoUrl",
        (SELECT p.id FROM players p WHERE p.user_id = users.id AND p.removed_at IS NULL) AS "playerId"
-     FROM users WHERE id = $1"""
+     FROM users LEFT JOIN providers pr ON pr.user_id = users.id WHERE users.id = $1"""
 
 
 DELETION_BLOCKER = f"""SELECT 'booking' AS reason FROM bookings b LEFT JOIN players p ON p.id = b.player_id JOIN sessions s ON s.id = b.session_id
-       WHERE (p.user_id = $1 OR p.guardian_user_id = $1 OR b.booked_by_user_id = $1) AND {UNSETTLED_SQL}
+       WHERE (p.user_id = $1 OR p.guardian_user_id = $1 OR b.booked_by_user_id = $1) AND {UNSETTLED_SQL} AND s.ends_at > $2
      UNION ALL
      SELECT 'teaching' FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN providers pr ON pr.id = b.provider_id
-       WHERE pr.user_id = $1 AND {UNSETTLED_SQL}
+       WHERE pr.user_id = $1 AND {UNSETTLED_SQL} AND s.ends_at > $2
      UNION ALL
      SELECT 'charging' FROM bookings b JOIN providers pr ON pr.id = b.provider_id
        WHERE b.payment_status = 'charging' AND (b.booked_by_user_id = $1 OR pr.user_id = $1)
      UNION ALL
-     SELECT 'owing' FROM bookings b WHERE b.booked_by_user_id = $1 AND b.payment_status IN ('due','failed')
+     SELECT 'owing' FROM bookings b WHERE b.booked_by_user_id = $1 AND b.payment_status IN ('due','failed') AND {BOOKING_OWED_ALIVE}
      UNION ALL
      SELECT 'hosting' FROM events e JOIN providers pr ON pr.id = e.creator_provider_id
        WHERE pr.user_id = $1 AND e.status IN ('draft','published')
          AND EXISTS (SELECT 1 FROM event_registrations r WHERE r.event_id = e.id AND r.status IN ('held','confirmed','waitlisted','offered'))
-     LIMIT 1"""
+         AND EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled' AND d.ends_at > $2)"""
 
 
 def delete_from(table: str) -> str:
@@ -90,7 +106,7 @@ DELETE_PHONE_NOTICES = "DELETE FROM phone_change_notices WHERE user_id = $1"
 ARCHIVE_OFFERINGS = "UPDATE offerings o SET status = 'archived' FROM providers pr WHERE pr.user_id = $1 AND o.provider_id = pr.id"
 
 CANCEL_FUTURE_SESSIONS = """UPDATE sessions s SET status = 'cancelled', cancel_reason = 'No longer offered' FROM providers pr
-                   WHERE pr.user_id = $1 AND s.provider_id = pr.id AND s.status = 'scheduled' AND s.starts_at > now()"""
+                   WHERE pr.user_id = $1 AND s.provider_id = pr.id AND s.status = 'scheduled' AND s.starts_at > $2::timestamptz"""
 
 CANCEL_PAYMENTS = """UPDATE payments p SET status = 'canceled', updated_at = now() FROM providers pr
                    WHERE pr.user_id = $1 AND p.provider_id = pr.id AND p.status IN ('pending','failed')"""
@@ -123,10 +139,63 @@ IS_JUNIOR = "SELECT 1 FROM users WHERE id = $1 AND adult_confirmed_at IS NULL"
 
 PRIVACY_GET = 'SELECT name_searchable AS "findByName", find_by_username AS "findByUsername", find_by_phone AS "findByPhone", find_by_email AS "findByEmail" FROM users WHERE id = $1'
 
-PRIVACY_KIDS = "SELECT display_name AS name FROM players WHERE guardian_user_id = $1 AND removed_at IS NULL ORDER BY display_name, id"
+PRIVACY_KIDS = "SELECT display_name AS name FROM players WHERE guardian_user_id = $1 AND removed_at IS NULL ORDER BY COALESCE(date_part('year', birth_date)::int, birth_year), display_name, id"
 
 EMAIL_OF = "SELECT email FROM users WHERE id = $1"
 
 CLAIM_ONBOARD = "UPDATE users SET onboarded_at = now(), updated_at = now() WHERE id = $1 AND onboarded_at IS NULL RETURNING id"
 
 COMPLETE_ONBOARD = "UPDATE users SET adult_confirmed_at = now(), display_name = $2, goals = $3, city = COALESCE($4, city), updated_at = now() WHERE id = $1"
+
+SAVE_SETUP = """UPDATE users SET adult_confirmed_at = now(), onboarded_at = COALESCE(onboarded_at, now()),
+       display_name = COALESCE($2, display_name), goals = COALESCE($3, goals), city = COALESCE($4, city),
+       setup_data = setup_data || $5::jsonb, setup_open = true, updated_at = now() WHERE id = $1"""
+
+CLOSE_SETUP = "UPDATE users SET setup_open = false, updated_at = now() WHERE id = $1"
+
+SETUP_OPEN_OF = "SELECT setup_open FROM users WHERE id = $1"
+
+PROVIDER_USER_OF = "SELECT user_id FROM providers WHERE id = $1"
+
+OPEN_SETUP = "UPDATE users SET setup_open = true, updated_at = now() WHERE id = $1"
+
+SAVE_ROLES = "UPDATE users SET setup_data = setup_data || $2::jsonb, updated_at = now() WHERE id = $1"
+
+SETUP_STATE_SQL = """SELECT u.display_name AS "displayName", u.goals, u.setup_data AS "setupData", u.plays_tennis AS "playsTennis",
+       u.adult_confirmed_at IS NOT NULL AS "adult",
+       (SELECT count(*)::int FROM players p WHERE p.guardian_user_id = u.id AND p.removed_at IS NULL) AS "juniors",
+       (SELECT p.id FROM players p WHERE p.user_id = u.id) AS "playerId", pr.id AS "providerId"
+     FROM users u LEFT JOIN providers pr ON pr.user_id = u.id WHERE u.id = $1"""
+
+OWN_RATINGS_SQL = """SELECT p.utr_singles AS "utrSingles", p.utr_doubles AS "utrDoubles", p.ntrp, p.wtn,
+       p.utr_profile_id AS "utrProfileId", p.tier FROM players p WHERE p.user_id = $1"""
+
+DELETE_BLOCKER_BOOKINGS = f"""SELECT b.id AS "bookingId", s.id AS "sessionId", o.kind, o.title, s.starts_at AS "startsAt", o.timezone,
+     COALESCE(p.display_name, b.player_name) AS "playerName", p.guardian_user_id IS NOT NULL AS "junior",
+     b.price_cents AS "amountCents", ({BOOKING_DUE})::int AS "dueCents", b.payment_status AS "paymentStatus",
+     b.sent_method AS "sentMethod", b.sent_at AS "sentAt", b.sent_cents AS "sentCents", b.status, cu.display_name AS "coachName",
+     CASE WHEN pr.user_id = $1 THEN 'teaching' ELSE 'mine' END AS side
+   FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id
+     LEFT JOIN players p ON p.id = b.player_id JOIN providers pr ON pr.id = b.provider_id JOIN users cu ON cu.id = pr.user_id
+   WHERE (b.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1 OR pr.user_id = $1)
+     AND (s.status = 'scheduled' AND b.status IN ('held', 'invited', 'requested', 'confirmed', 'waitlisted', 'offered') AND s.ends_at > $2
+       OR (b.payment_status IN ('due', 'charging', 'failed') AND {BOOKING_OWED_ALIVE}))
+   ORDER BY s.starts_at, b.id"""
+
+DELETE_BLOCKER_REGISTRATIONS = f"""SELECT r.id AS "registrationId", e.id AS "eventId", e.title,
+     COALESCE(p.display_name, r.player_name) AS "playerName", p.guardian_user_id IS NOT NULL AS "junior",
+     r.price_cents AS "amountCents", ({REG_DUE})::int AS "dueCents", r.payment_status AS "paymentStatus",
+     r.sent_method AS "sentMethod", r.sent_at AS "sentAt", r.sent_cents AS "sentCents", r.status, cu.display_name AS "coachName",
+     (SELECT MIN(d.starts_at) FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled') AS "startsAt",
+     e.timezone AS "timezone",
+     CASE WHEN pr.user_id = $1 THEN 'hosting' ELSE 'mine' END AS side
+   FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN providers pr ON pr.id = e.creator_provider_id
+     JOIN users cu ON cu.id = pr.user_id
+     LEFT JOIN players p ON p.id = r.player_id
+   WHERE (r.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1 OR pr.user_id = $1)
+     AND (r.status IN ('held', 'confirmed', 'waitlisted', 'offered')
+       AND EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled' AND d.ends_at > $2)
+       OR (r.payment_status IN ('due', 'failed', 'disputed') AND {REG_OWED_ALIVE}))
+   ORDER BY r.created_at, r.id"""
+
+DELETE_BLOCKER_KIDS = "SELECT display_name AS name FROM players WHERE guardian_user_id = $1 AND removed_at IS NULL ORDER BY COALESCE(date_part('year', birth_date)::int, birth_year), display_name, id"

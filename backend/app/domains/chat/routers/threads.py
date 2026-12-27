@@ -15,9 +15,11 @@ from app.domains.chat.schemas import ReadPosition, SearchMessages, SearchThreads
 from app.domains.chat.service import inbox, reading, search_jump, sending, starting, thread_dates
 from app.domains.chat.service.contacts import ChatSearchPage, search_page
 from app.domains.chat.service.thread_events import thread_events
+from app.domains.chat.service.thread_places import thread_courts
 from app.domains.chat.service.thread_search import search_thread
 from app.domains.chat.types import (
     AnchoredWindow,
+    CourtsList,
     DatesList,
     LocationsList,
     Message,
@@ -32,6 +34,7 @@ router = APIRouter(prefix="/threads", tags=["threads"], route_class=ApiRoute)
 ThreadId = Annotated[str, Path(alias="threadId", description="One of your conversations.")]
 MessageId = Annotated[str, Path(alias="messageId", description="A message of this conversation.")]
 Day = Annotated[str, Path(alias="date", description="A day as YYYY-MM-DD.")]
+SessionId = Annotated[str, Path(alias="sessionId", description="One scheduled session of this series.")]
 Before = Annotated[int, Query(ge=0, le=100, description="How many messages before the hit (at most 100).")]
 After = Annotated[int, Query(ge=0, le=100, description="How many messages after the hit (at most 100).")]
 
@@ -94,9 +97,11 @@ async def open_search_hit(
     return await search_jump.open_search_hit(db, actor, thread_id, message_id, before, after)
 
 
-@router.get("/{threadId}/dates", summary="The series dates at or after today, each with its per-date chat when one exists.")
-async def list_thread_dates(db: Database, actor: CurrentUser, thread_id: ThreadId) -> DatesList:
-    return {"dates": await thread_dates.thread_dates(db, actor, thread_id, clock.fixture_business_now())}
+@router.get("/{threadId}/dates", summary="The dates of a series: coming and past ones, or the archived ones with archived=true.")
+async def list_thread_dates(
+    db: Database, actor: CurrentUser, thread_id: ThreadId, archived: Annotated[bool, Query(description="Read the archived date chats.")] = False
+) -> DatesList:
+    return await thread_dates.thread_dates_page(db, actor, thread_id, clock.fixture_business_now(), archived=archived)
 
 
 @router.put("/{threadId}/hidden-dates/{date}", status_code=status.HTTP_204_NO_CONTENT, summary="Hide one date for yourself only; it stays for everyone else.")
@@ -109,6 +114,16 @@ async def restore_thread_date(db: Database, actor: CurrentUser, thread_id: Threa
     await thread_dates.restore_thread_date(db, actor, thread_id, date)
 
 
+@router.put("/{threadId}/hidden-sessions/{sessionId}", status_code=status.HTTP_204_NO_CONTENT, summary="Hide one session for yourself only.")
+async def hide_thread_session(db: Database, actor: CurrentUser, thread_id: ThreadId, session_id: SessionId) -> None:
+    await thread_dates.hide_thread_session(db, actor, thread_id, session_id)
+
+
+@router.delete("/{threadId}/hidden-sessions/{sessionId}", status_code=status.HTTP_204_NO_CONTENT, summary="Bring back a session row you deleted for yourself.")
+async def restore_thread_session(db: Database, actor: CurrentUser, thread_id: ThreadId, session_id: SessionId) -> None:
+    await thread_dates.restore_thread_session(db, actor, thread_id, session_id)
+
+
 @router.get("/{threadId}/events", summary="Today's update events in one direct thread: how many, the top labels, and your booking recap rows.")
 async def get_thread_events(db: Database, actor: CurrentUser, thread_id: ThreadId) -> ThreadEvents:
     return await thread_events(db, actor, thread_id, clock.fixture_business_now())
@@ -117,3 +132,8 @@ async def get_thread_events(db: Database, actor: CurrentUser, thread_id: ThreadI
 @router.get("/{threadId}/locations", summary="Venue pins for one thread you are in: sessions plus scheduled camp and event days with real map coordinates.")
 async def list_thread_locations(db: Database, actor: CurrentUser, thread_id: ThreadId) -> LocationsList:
     return {"locations": await reading.thread_locations(db, actor, thread_id, clock.fixture_business_now())}
+
+
+@router.get("/{threadId}/courts", summary="The active home courts of this thread's coach, for everyone in the thread.")
+async def list_thread_courts(db: Database, actor: CurrentUser, thread_id: ThreadId) -> CourtsList:
+    return {"courts": await thread_courts(db, actor, thread_id)}

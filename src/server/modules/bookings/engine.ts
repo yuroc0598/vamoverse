@@ -540,8 +540,8 @@ function baseCancellationTerms(booking: Booking, session: SessionView, opts: { b
     case 'due':
     case 'charging':
     case 'failed':
-      return { ...base, refundCents: 0, returnCredit: false, feeCents: collectionOf(booking) === 'card_after' ? fee : 0,
-        summary: fee ? (collectionOf(booking) === 'card_after' ? `Late cancellation fee: ${cardFeeText(fee)}.` : `Late cancellation: ${session.providerName} may ask for ${formatMoney(fee)}.`) : CANCEL_RULE_COPY.nothingDue }
+      return { ...base, refundCents: 0, returnCredit: false, feeCents: fee,
+        summary: fee ? `You still owe ${formatMoney(fee)}.` : CANCEL_RULE_COPY.nothingDue }
     case 'paid_external': {
       const back = booking.priceCents - fee
       const sends = sendsBackText(session.providerName, back, booking.payMethod)
@@ -961,7 +961,7 @@ async function queueDayBefore(t: Db, bookingId: string): Promise<Effects> {
   return effects
 }
 
-export async function acceptInvite(t: Db, bookingId: string, method?: PayMethod | null, quiet = false): Promise<{ booking: Booking; needsPayment: boolean; session: SessionView; effects: Effects; filledUp: { position: number } | null }> {
+export async function acceptInvite(t: Db, bookingId: string, method?: PayMethod | null, _quiet = false): Promise<{ booking: Booking; needsPayment: boolean; session: SessionView; effects: Effects; filledUp: { position: number } | null }> {
   const { session, booking } = await lockBooking(t, bookingId)
   if (booking.status !== 'invited') throw fail.conflict('This invite was already answered.')
   if (session.offeringStatus !== 'active') throw fail.conflict(INVITE_COPY.seriesStopped, { reason: 'series_stopped' })

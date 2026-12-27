@@ -14,7 +14,7 @@ COLUMNS = """c.id, c.name, c.level, c.year_earned AS "yearEarned", c.expires_on 
 async def list_all(db: Db, provider_id: str) -> list[Certification]:
     return await db.query(
         f"""SELECT {COLUMNS} FROM provider_certifications c JOIN providers pr ON pr.id = c.provider_id
-     WHERE c.provider_id = $1 ORDER BY c.year_earned DESC, c.created_at DESC, c.id""",
+     WHERE c.provider_id = $1 ORDER BY c.year_earned DESC NULLS LAST, c.created_at DESC, c.id""",
         [provider_id],
     )
 

@@ -12,10 +12,11 @@ describe('Today button always visible (build #9)', () => {
     expect(coach).not.toContain('showsToday')
     expect(coach).toContain('EPTodayPill(action: goToday)')
   })
-  it('Month: the month-nav Today button is unconditional', () => {
-    const views = app('CalendarAgendaViews.swift')
-    expect(views).not.toContain('showsToday')
-    expect(views).toContain('.accessibilityIdentifier("calendar.month.today")')
+  it('Month: the shared pill resets the month anchor through goToday', () => {
+    const coach = app('CoachCalendar.swift')
+    expect(coach).toContain('EPTodayPill(action: goToday)')
+    expect(coach).toContain('monthAnchor = nil')
+    expect(coach).toContain('monthDay = today')
   })
   it('no gating helper remains in VamoKit', () => {
     expect(kit('CoachCalendarChrome.swift')).not.toContain('showsToday')
@@ -28,9 +29,10 @@ describe('Today button always visible (build #9)', () => {
 })
 
 describe('Build 82 Bank B agenda gaps', () => {
-  it('#1 compact title allows a 3rd line when height allows', () => {
+  it('#1 compact title scales and extra lines need height', () => {
     const grid = app('CalendarDayGrid.swift')
-    expect(grid).toContain('.lineLimit(compact ? (compactHidesTime ? 2 : 3) : 1)')
+    expect(grid).toContain('minimumScaleFactor(compact ? 0.85 : 1)')
+    expect(grid).toContain('entry.heightMinutes >= (compact ? 45 : 60)')
   })
 
   it('#3 empty slots follow the start cutoff like .available', () => {

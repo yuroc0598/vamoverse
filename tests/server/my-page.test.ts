@@ -143,16 +143,19 @@ describe('My page: a self-only screen for a non-provider', () => {
 })
 
 describe('the Me header and Settings → Profile Back', () => {
-  it('opens My page from a non-provider header and keeps the provider header on the public page', async () => {
+  it('opens nothing from the Me header: Edit profile and Share are the only entries, and My page still renders on its own route', async () => {
     const maya = await makeUser('Maya Chen')
     await signIn(maya.userId)
     const player = renderToStaticMarkup((await MePage()) as ReactElement)
-    expect(player).toContain('href="/me/my-page"')
-    expect(player).toContain('aria-label="Open My page"')
+    expect(player).not.toContain('href="/me/my-page"')
+    expect(player).not.toContain('Open My page')
+    expect(player).toContain('data-log="me.editProfile"')
+    expect(player).toContain('data-log="me.share"')
     const coach = await makeProvider('Alex Rivera')
     await signIn(coach.userId)
     const provider = renderToStaticMarkup((await MePage()) as ReactElement)
-    expect(provider).toContain('aria-label="Open your public page"')
+    expect(provider).not.toContain('aria-label="Open your public page"')
+    expect(provider).not.toContain('href="/me/public"')
     expect(provider).not.toContain('href="/me/my-page"')
   })
 

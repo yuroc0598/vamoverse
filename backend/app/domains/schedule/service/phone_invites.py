@@ -10,11 +10,12 @@ from app.core.errors import fail, is_unique_violation
 from app.core.ids import new_id
 from app.core.ratelimit import consume
 from app.core.text import fill, split_words
+from app.domains.accounts.copy import SHARE_COPY
 from app.domains.accounts.service.codes import within_invite_text_budget
 from app.domains.accounts.service.players import get_player
 from app.domains.app_info.flags import report_v3_enabled
 from app.domains.bookings.service.placing import place_booking
-from app.domains.bookings.service.records import lock_session
+from app.domains.bookings.service.records import lock_session, one_on_one_clash, seat_genders
 from app.domains.bookings.types import SeatAsk
 from app.domains.notifications.service.outbox import enqueue
 from app.domains.schedule.repo import phone_invites as repo
@@ -46,13 +47,15 @@ def _plain_words(text: str, words: int, max: int) -> str:
     return jstext.trim(jstext.cut(" ".join(kept), 0, max))
 
 
-async def invite_to_lessons(t: Db, offering: Offering, player: Player, ids: list[str], one_time: bool) -> PlacedInvite | None:
+async def invite_to_lessons(t: Db, offering: Offering, player: Player, ids: list[str], one_time: bool, allow_overlap: bool = False) -> PlacedInvite | None:
     first: PlacedInvite | None = None
     by = cast(str, player["userId"] if player["userId"] is not None else player["guardianUserId"])
     for id in ids:
         placed = await place_booking(
             t,
-            ask=SeatAsk(session=await lock_session(t, id), player=player, booked_by_user_id=by, by_provider=True, quiet=not one_time),
+            ask=SeatAsk(
+                session=await lock_session(t, id), player=player, booked_by_user_id=by, by_provider=True, quiet=not one_time, allow_overlap=allow_overlap
+            ),
             use_credit=True,
         )
         if first is None:
@@ -81,14 +84,34 @@ def _invite_title(who: dict[str, Any], session: SessionView, often: str, offerin
     return f"{session['providerName']} added {name} to {often} {lessons_noun(offering['kind'])}{days} at {at}{tail}."
 
 
+async def refuse_own_number(db: Db, user_id: str, phone: str) -> None:
+    if await maybe_one(db, repo.OWN_NUMBER_SQL, [user_id, phone]):
+        raise fail.conflict(SHARE_COPY["ownNumber"], {"reason": "cannot_text_self"})
+
+
 async def player_with_phone(db: Db, phone: str) -> Player | None:
     row = await maybe_one(db, repo.PLAYER_BY_PHONE_SQL, [phone])
     return await get_player(db, row["id"]) if row else None
 
 
-async def hold_for_phone(t: Db, provider_id: str, offering_id: str, phone: str, name: str, delivered: bool) -> dict[str, Any]:
+async def hold_for_phone(t: Db, provider_id: str, offering_id: str, phone: str, name: str, delivered: bool, session_id: str | None = None) -> dict[str, Any]:
     existing = await maybe_one(t, repo.PENDING_INVITE_SQL, [provider_id, phone])
     invite_id = existing["id"] if existing else new_id("inv")
+    if session_id is not None:
+        prior = await maybe_one(t, repo.PRIOR_SESSION_PHONE_SQL, [session_id])
+        if prior:
+            if prior["id"] == invite_id:
+                return {"inviteId": invite_id, "fresh": False}
+            raise fail.conflict("You already invited someone by phone to this session.", {"reason": "phone_already_invited"})
+        if not existing:
+            await t.query(repo.INSERT_CLIENT_INVITE_SQL, [invite_id, provider_id, name, phone])
+        try:
+            await t.query(repo.INSERT_SESSION_PHONE_INVITE_SQL, [session_id, invite_id, delivered])
+        except Exception as e:
+            if is_unique_violation(e, "session_phone_invites_pkey"):
+                raise fail.conflict("You already invited someone by phone to this session.", {"reason": "phone_already_invited"}) from e
+            raise
+        return {"inviteId": invite_id, "fresh": True}
     prior = await maybe_one(t, repo.PRIOR_PHONE_SQL, [offering_id])
     if prior:
         if prior["id"] == invite_id:
@@ -167,13 +190,24 @@ async def text_invite(
     return done
 
 
+async def _still_possible(t: Db, ids: list[str], overlap_agreed: bool) -> list[str]:
+    kept: list[str] = []
+    for id in ids:
+        session = await lock_session(t, id)
+        full = len(await seat_genders(t, id)) >= session["capacity"]
+        if not full and (overlap_agreed or not await one_on_one_clash(t, session)):
+            kept.append(id)
+    return kept
+
+
 async def deliver_waiting_lessons(t: Db, provider_id: str, user_id: str, invite_ids: list[str]) -> int:
     if not invite_ids:
         return 0
     waiting = await t.query(repo.DELIVER_WAITING_SQL, [invite_ids, provider_id, user_id])
+    session_waiting = await t.query(repo.DELIVER_SESSION_WAITING_SQL, [invite_ids, provider_id, user_id, clock.business_now()])
     self = await maybe_one(t, repo.SELF_PLAYER_SQL, [user_id])
     player = await get_player(t, self["id"]) if self else None
-    if not waiting or not player or await is_blocked(t, provider_id, user_id):
+    if (not waiting and not session_waiting) or not player or await is_blocked(t, provider_id, user_id):
         return 0
     if report_v3_enabled() and await either_blocked(t, await provider_user_id(t, provider_id), user_id):
         return 0
@@ -182,9 +216,16 @@ async def deliver_waiting_lessons(t: Db, provider_id: str, user_id: str, invite_
         offering = await get_offering(t, w["offeringId"])
         if not offering or offering["status"] != "active":
             continue
-        ids = [r["id"] for r in await t.query(repo.OFFERING_SESSION_IDS_SQL, [w["offeringId"], clock.business_now()])]
+        dates = [r["id"] for r in await t.query(repo.OFFERING_SESSION_IDS_SQL, [w["offeringId"], clock.business_now()])]
+        ids = await _still_possible(t, dates, overlap_agreed=True)
         if not ids:
             continue
-        await invite_to_lessons(t, offering, player, ids, not (offering["repeatWeekdays"] or []) and offering["slotsPerDay"] == 1)
+        await invite_to_lessons(t, offering, player, ids, not (offering["repeatWeekdays"] or []) and offering["slotsPerDay"] == 1, True)
+        delivered += 1
+    for w in session_waiting:
+        offering = await get_offering(t, w["offeringId"])
+        if not offering or offering["status"] != "active" or not await _still_possible(t, [w["sessionId"]], overlap_agreed=False):
+            continue
+        await invite_to_lessons(t, offering, player, [w["sessionId"]], True)
         delivered += 1
     return delivered

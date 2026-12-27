@@ -24,11 +24,17 @@ def test_distances_from_empty() -> None:
 
 def test_distances_from_palo_alto() -> None:
     result = distances_from("palo alto")
-    assert len(result["keys"]) == 93
-    assert len(result["miles"]) == 93
+    assert len(result["keys"]) == 95
+    assert len(result["miles"]) == 95
     assert result["miles"][0] == 27.53812980265634
     assert result["miles"][1] == 27.53812980265634
     assert result["keys"][0] == "san francisco"
+
+
+def test_distances_from_fremont_knows_its_districts() -> None:
+    result = distances_from("fremont")
+    assert result["miles"][result["keys"].index("mission hills")] == 3.175928781464548
+    assert result["miles"][result["keys"].index("central park")] == 1.2933400929073664
 
 
 def test_distances_from_fremont_zero() -> None:

@@ -5,7 +5,7 @@ import { INVITE_PAGE_COPY as C, ME_TABS_COPY } from '@/lib/format'
 import { BackLink } from '@/components/back-to-me'
 import { requireProviderPage } from '@/web/guards'
 import { ask } from '@/web/ask'
-import { getInvitePage } from '@/api/sdk.gen'
+import { getInvitePage, listShareTexts } from '@/api/sdk.gen'
 import { qrSvg } from '@/web/qr'
 import { InviteByPhone } from './invite-by-phone'
 import { NotJoinedRow } from './not-joined-row'
@@ -14,7 +14,13 @@ import { viewerTimeZone } from '@/lib/viewer-time-zone'
 
 export default async function InvitePage() {
   const actor = await requireProviderPage()
-  const [page, timeZone] = await Promise.all([ask(getInvitePage), viewerTimeZone()])
+  const [page, texts, timeZone] = await Promise.all([ask(getInvitePage), ask(listShareTexts, {}).catch(() => null), viewerTimeZone()])
+  const byId = new Map<string, { sent: boolean; sendId: string }>()
+  for (const t of texts?.invites ?? []) {
+    const entry = { sent: t.status !== 'notSent', sendId: t.id }
+    byId.set(t.id, entry)
+    if (t.id.startsWith('ci_')) byId.set(t.id.slice(3), entry)
+  }
   const qr = await qrSvg(page.inviteUrl)
   const today = todayIn(timeZone)
   const dayOf = (at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(at))
@@ -35,10 +41,17 @@ export default async function InvitePage() {
       </section>
       {page.pending.length > 0 && (
         <ListSection title={C.notJoined.replace('{n}', String(page.pending.length))}>
-          {page.pending.map((invite) => (
+          {page.pending.map((invite) => {
+            const match = byId.get(invite.id)
+            const sent = match?.sent ?? true
+            const whenText = sent
+              ? (dayOf(invite.createdAt) === today ? C.invitedToday : C.invitedOn.replace('{date}', formatDateTime(invite.createdAt, timeZone, { hour: undefined, minute: undefined, weekday: undefined, year: undefined })))
+              : C.notSentYet
+            return (
             <NotJoinedRow key={invite.id} id={invite.id} name={invite.name} phone={invite.phone} phoneText={invite.phoneText} email={invite.email} subject={invite.subject} message={invite.message}
-              whenText={dayOf(invite.createdAt) === today ? C.invitedToday : C.invitedOn.replace('{date}', formatDateTime(invite.createdAt, timeZone, { hour: undefined, minute: undefined, weekday: undefined, year: undefined }))} />
-          ))}
+              sent={sent} sendId={match?.sendId ?? invite.id} whenText={whenText} />
+            )
+          })}
         </ListSection>
       )}
     </div>

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-GONE_SQL = "('cancelled','late_cancelled','expired','declined')"
+GONE_SQL = "('cancelled','late_cancelled','expired','declined','withdrawn','superseded')"
 
 ADVISORY_LOCK = "SELECT pg_advisory_xact_lock(hashtext($1))"
 

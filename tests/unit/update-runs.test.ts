@@ -10,6 +10,23 @@ const legacy = (at: string, id = `l${++n}`): RunSource => ({ id, kind: 'system',
 const shape = (list: RunSource[], cut = ALL_LOADED, zone = LA) => groupUpdates(list, zone, cut).map((e) => (e.type === 'run' ? `run:${e.items.length}` : 'row'))
 
 describe('groupUpdates', () => {
+  it('never folds a change card into a run', () => {
+    const card = (at: string, id: string): RunSource => ({ id, kind: 'system', createdAt: at, update: { kind: 'change_request', title: 'Alex asks to change the time', change: { changeId: 'chg_1' } } })
+    expect(shape([upd('2026-12-04T18:00:00Z'), card('2026-12-04T19:00:00Z', 'c1'), upd('2026-12-04T20:00:00Z')])).toEqual(['row', 'row', 'row'])
+    expect(shape([card('2026-12-04T18:00:00Z', 'c1'), card('2026-12-04T19:00:00Z', 'c2')])).toEqual(['row', 'row'])
+  })
+
+  it('keeps every card outside the fold: join, lesson requests and co-host invites end the run', () => {
+    const plain = (i: number): RunSource => upd(`2026-12-04T${String(i).padStart(2, '0')}:00:00Z`, 'Lesson cancelled', `p${i}`)
+    const eleven = Array.from({ length: 11 }, (_, i) => plain(i + 8))
+    const join = { id: 'j1', kind: 'system', createdAt: '2026-12-04T19:00:00Z', update: { kind: 'join_request', title: 'Maya asked to join', join: { requestId: 'bkg_1' } } } as RunSource
+    const lesson = { id: 'l1', kind: 'system', createdAt: '2026-12-04T19:00:00Z', update: { kind: 'lesson_request', title: 'Ken asked for a lesson', lessonRequest: { requestId: 'lrq_1' } } } as RunSource
+    const cohost = { id: 'h1', kind: 'system', createdAt: '2026-12-04T19:00:00Z', update: { kind: 'host_invite', title: 'Maria invited you', cohostInvite: { hostId: 'host_1' } } } as RunSource
+    expect(shape([...eleven, join])).toEqual(['run:11', 'row'])
+    expect(shape([...eleven, lesson])).toEqual(['run:11', 'row'])
+    expect(shape([...eleven, cohost])).toEqual(['run:11', 'row'])
+  })
+
   it('collapses 2 or more adjacent typed updates on one local day and keeps a single one inline', () => {
     expect(shape([upd('2026-12-04T18:00:00Z')])).toEqual(['row'])
     expect(shape([upd('2026-12-04T18:00:00Z'), upd('2026-12-04T19:00:00Z')])).toEqual(['run:2'])

@@ -2,12 +2,17 @@ import { readFileSync } from 'fs'
 import { describe, expect, it } from 'vitest'
 
 const me = readFileSync('ios-native/Vamoverse/MeScreen.swift', 'utf8')
+const profile = readFileSync('ios-native/Vamoverse/MeProfile.swift', 'utf8')
+const edit = readFileSync('ios-native/Vamoverse/EditProfileScreen.swift', 'utf8')
 
-describe('iOS Me tab avatar opens the shared My photo sheet', () => {
-  it('renders the header avatar as the shared photo button instead of a static portrait', () => {
-    const header = me.slice(me.indexOf('private var header: some View {'), me.indexOf('private func sectioned'))
-    expect(header).toContain('PhotoButton(playerId: nil, name: data.details.displayName, photoUrl: data.details.photoUrl, size: EmeraldPearl.Geometry.avatarColumn, saved: reload)')
-    expect(header).not.toContain('MePortrait(')
+describe('iOS Me shows a plain avatar while Edit profile owns the photo button', () => {
+  it('renders the Me header avatar as a static portrait that opens nothing', () => {
+    expect(profile).toContain('Avatar(name: liveName, photoUrl: details.photoUrl, size: MeProfileLook.photo, light: true)')
+    expect(profile).not.toContain('PhotoButton(')
+  })
+
+  it('edits the photo from Edit profile with the shared photo button', () => {
+    expect(edit).toContain('PhotoButton(playerId: nil, name: details.displayName, photoUrl: details.photoUrl, size: 96, badge: true, badgeLight: true, saved: reload)')
   })
 
   it('reuses the shared sheet rows for the account photo', () => {

@@ -15,12 +15,18 @@ function files(dir: string, keep: (path: string) => boolean): string[] {
   })
 }
 
+const OLDEST = new Date().getFullYear() - 18
+const writtenFor = (text: string) => Number(/"minimum": (20\d\d),/.exec(text)?.[1] ?? OLDEST)
+
 describe('docs/api', () => {
   it('is up to date (run `npm run api:catalog` after changing commands, labels, or routes)', () => {
     for (const [file, expected] of Object.entries(apiDocs())) {
       let actual = ''
       try { actual = readFileSync(join(ROOT, file), 'utf8') } catch { }
-      expect(actual, `${file} is stale: run npm run api:catalog`).toBe(expected)
+      const oldest = writtenFor(actual)
+      expect(oldest, `${file} names the oldest birth year of the year it was written in`).toBeGreaterThanOrEqual(2008)
+      expect(oldest, `${file} names the oldest birth year of the year it was written in`).toBeLessThanOrEqual(OLDEST)
+      expect(actual, `${file} is stale: run npm run api:catalog`).toBe(expected.replaceAll(`"minimum": ${OLDEST},`, `"minimum": ${oldest},`))
     }
   })
 

@@ -11,7 +11,7 @@ export async function HowIGetPaidRow() {
   const paid = await ask(getPayMethods).catch(() => null)
   const subtitle = paidSubtitle(paid, H.none)
   return (
-    <Link href="/money/how-i-get-paid" data-log="money.howIGetPaid" className={cn(EP.row, 'flex min-h-[55px] items-center justify-between gap-3 py-2')}>
+    <Link href="/money/how-i-get-paid" data-log="money.howIGetPaid" className="flex min-h-[55px] items-center justify-between gap-3 rounded-2xl border border-[#E4E8E6] bg-white px-4 py-2">
       <span className="min-w-0">
         <span className={cn('block text-sm font-semibold', EP.text.title)}>{H.title}</span>
         {subtitle && <span className={cn('block truncate text-xs', EP.text.secondary)}>{subtitle}</span>}

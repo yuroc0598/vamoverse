@@ -33,7 +33,7 @@ PayMethod = Literal["card", "venmo", "zelle", "cash"]
 OfferingKind = Literal["private", "semi_private", "group", "hitting"]
 Audience = Literal["adults", "juniors", "all"]
 Visibility = Literal["public", "clients", "invite"]
-CardTiming = Literal["at_booking", "after_session"]
+CardTiming = Literal["at_booking", "after_session", "day_before"]
 
 
 class ScheduleFields(Input):
@@ -163,6 +163,7 @@ class DayDate(Input):
 class DayCancelInput(Input):
     date: IsoDate
     reason: Annotated[str | None, Text(trim, maximum(300), blank_to_none)] = None
+    version: Annotated[str | None, Text(trim, blank_to_none)] = None
 
 
 class OfferingId(Input):

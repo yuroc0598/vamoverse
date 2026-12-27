@@ -78,8 +78,8 @@ describe('crew import from pasted text (native app and assistant)', () => {
     const result = await as(coach)('clients.import', {
       text: 'Name, Email, Phone\nMaya Chen, maya@example.com\nSam Lee\t(415) 555-0100\n\nJust A Name\nBad Email, nope@x\nBad Phone, 555-555-55555555',
     })
-    expect(result).toMatchObject({ added: 2, duplicates: 0, skipped: ['Just A Name', 'Bad Email, nope@x'] })
-    expect(result.failed.map((f) => f.name)).toEqual(['Bad Phone'])
+    expect(result).toMatchObject({ added: 2, duplicates: 0, skipped: ['Just A Name', 'Bad Email, nope@x', 'Bad Phone, 555-555-55555555'] })
+    expect(result.failed.map((f) => f.name)).toEqual([])
     expect((await as(coach)('clients.invites', {})).map((i) => [i.name, i.email, i.phone]))
       .toEqual([['Maya Chen', 'maya@example.com', null], ['Sam Lee', null, '+14155550100']])
     expect((await as(coach)('clients.import', { text: 'Maya C, MAYA@example.com' })).duplicates).toBe(1)

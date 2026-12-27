@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs'
 import { EP } from '@/components/emerald/styles'
-import { createElement } from 'react'
+import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { search } from '@/api/sdk.gen'
@@ -10,11 +10,12 @@ import { db } from '@/server/db'
 import { loadActor, type Actor } from '@/server/modules/users/accounts'
 import { Chip, FilterRow, PlayerRows, SessionRows } from '@/components/find/find-parts'
 import { FindScreen } from '@/components/find/find-screen'
-import { EMPTY_PLAYER_FILTERS, EMPTY_SESSION_FILTERS, firstName, nearHeading, playersInput, sessionsInput, type Child, type FindPlayer, type SearchInput, type Viewer } from '@/lib/find-r4'
+import { childLevel, EMPTY_PLAYER_FILTERS, EMPTY_SESSION_FILTERS, firstName, nearHeading, playersInput, sessionsInput, type Child, type FindPlayer, type SearchInput, type Viewer } from '@/lib/find-r4'
 import { ask } from '@/web/ask'
 import { seed } from '../../scripts/seed-data'
 import { resetDb } from '../helpers/db'
 import { as } from '../helpers/run'
+import { FIND_STARTS, findStartOf } from '@/lib/find-start'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
 vi.mock('next/headers', () => ({ headers: async () => request.headers }))
@@ -36,9 +37,9 @@ const searchAs = async (actor: Actor | null, query: SearchInput) => {
 const sessionsFor = (actor: Actor | null, viewer: Viewer, patch: Partial<typeof EMPTY_SESSION_FILTERS> = {}) => searchAs(actor, sessionsInput({ ...EMPTY_SESSION_FILTERS, ...patch }, viewer))
 const viewerOf = async (actor: Actor): Promise<Viewer> => ({
   signedIn: true,
-  children: (await as(actor)('family.list', {})).filter((p) => p.guardianUserId).map((p) => ({ id: p.id, name: firstName(p.displayName) })),
+  children: (await as(actor)('family.list', {})).filter((p) => p.guardianUserId).map((p) => ({ id: p.id, name: firstName(p.displayName), level: childLevel(p), photoUrl: p.photoUrl })),
 })
-const rows = (cards: Parameters<typeof SessionRows>[0]['cards']) => renderToStaticMarkup(createElement(SessionRows, { cards }))
+const rows = (cards: Parameters<typeof SessionRows>[0]['cards'], kids: readonly string[] = []) => renderToStaticMarkup(createElement(SessionRows, { cards, childIds: kids }))
 
 beforeAll(async () => {
   await resetDb()
@@ -49,7 +50,7 @@ beforeAll(async () => {
 
 describe('the Find shell', () => {
   it('a signed-out visitor sees one Sessions page: the search field behind a collapsed Filters, with no tabs and no Level', () => {
-    const m = renderToStaticMarkup(createElement(FindScreen, { signedIn: false, boundary: 'guest' }))
+    const m = renderToStaticMarkup(createElement(FindScreen, { signedIn: false, boundary: 'guest', today: '2026-12-01' }))
     expect(m).toContain('>Find<')
     expect(m).toContain('placeholder="Coach, club or area"')
     expect(m).toContain('role="search"')
@@ -64,7 +65,7 @@ describe('the Find shell', () => {
   })
 
   it('a signed-in visitor gets the compact Sessions | Players tabs beside the title, and the For and Level rows wait until the family is known', () => {
-    const m = renderToStaticMarkup(createElement(FindScreen, { signedIn: true, boundary: 'opaque-digest' }))
+    const m = renderToStaticMarkup(createElement(FindScreen, { signedIn: true, boundary: 'opaque-digest', today: '2026-12-01' }))
     expect(m).toContain('role="tablist"')
     expect(m).toMatch(/role="tab"[^>]*aria-selected="true"[\s\S]*?Sessions</)
     expect(m).toMatch(/role="tab"[^>]*aria-selected="false"[\s\S]*?Players</)
@@ -84,7 +85,7 @@ describe('Sessions on the real find.search', () => {
       expect(c.typeText.length).toBeGreaterThan(0)
       expect(html).toContain(c.typeText)
     }
-    expect([...html.matchAll(/href="([^"]+)"/g)].every((m) => /^\/(s\/[A-Za-z0-9_-]+\?from=%2Ffind|e\/[A-Za-z0-9_-]+)$/.test(m[1]))).toBe(true)
+    expect([...html.matchAll(/href="([^"]+)"/g)].every((m) => /^\/(s\/[A-Za-z0-9_-]+(\?date=\d{4}-\d{2}-\d{2}&amp;from=%2Ffind|\?from=%2Ffind)|e\/[A-Za-z0-9_-]+|p\/[A-Za-z0-9_-]+\/book\?date=\d{4}-\d{2}-\d{2}&amp;startsAt=[^"#]+)$/.test(m[1]))).toBe(true)
     expect(html).toContain('Winter Junior Camp')
     expect(html).toMatch(/Camp · 3 days/)
     expect(html).toMatch(/Kids only/)
@@ -97,7 +98,9 @@ describe('Sessions on the real find.search', () => {
     const wjc = result.sessions.find((c) => c.title === 'Winter Junior Camp')!
     expect(wjc).toMatchObject({ typeText: 'Camp · 3 days', kidsOnly: true, priceText: 'from $225', target: { kind: 'event', id: expect.any(String) } })
     expect(rows([wjc])).toContain(`href="/e/${wjc.target.id}"`)
-    expect(rows([wjc]).replace(/<!-- -->/g, '').replace(/<[^>]+>/g, '')).toContain('Winter Junior Camp Kids only')
+    const words = rows([wjc]).replace(/<!-- -->/g, '').replace(/<[^>]+>/g, '')
+    expect(words).toContain('Winter Junior Camp')
+    expect(words).toContain('Kids only')
   })
 
   it('What narrows to private, paid hitting and group, and each card matches its type', async () => {
@@ -156,17 +159,18 @@ describe('a guardian’s children', () => {
     expect(daveKids.every((c) => /^[A-Za-z0-9_-]+$/.test(c.id))).toBe(true)
   })
 
-  it('picking a child sends that child in the command body and the real list fits that child', async () => {
+  it('picking a child sends that child in the command body and the real list fits that child; My level only ever shrinks it', async () => {
     const dave1 = { signedIn: true, children: daveKids } satisfies Viewer
     const noah = daveKids.find((c) => c.name === 'Noah')!
     const input = sessionsInput({ ...EMPTY_SESSION_FILTERS, childId: noah.id }, dave1)
-    expect(input).toMatchObject({ forPlayerId: noah.id, matchLevel: true })
+    expect(input).toMatchObject({ forPlayerId: noah.id, matchLevel: false })
     const forNoah = await searchAs(dave, input)
     expect(forNoah.sessions.some((c) => c.title === 'Winter Junior Camp')).toBe(true)
-    const anyLevel = await searchAs(dave, sessionsInput({ ...EMPTY_SESSION_FILTERS, childId: noah.id, anyLevel: true }, dave1))
-    expect(anyLevel.sessions.length).toBeGreaterThanOrEqual(forNoah.sessions.length)
-    const html = rows(forNoah.sessions)
-    for (const kid of ['Noah', 'Leo', 'Mia', 'Kim']) expect(html).not.toContain(kid)
+    const myLevel = await searchAs(dave, sessionsInput({ ...EMPTY_SESSION_FILTERS, childId: noah.id, anyLevel: false }, dave1))
+    expect(forNoah.sessions.length).toBeGreaterThanOrEqual(myLevel.sessions.length)
+    const html = rows(forNoah.sessions, daveKids.map((c) => c.id))
+    expect(html).not.toContain('Kim')
+    expect(html).toContain('Leo and Mia are in')
   })
 
   it('another family’s child id is refused by the command, whatever the client sends', async () => {
@@ -175,19 +179,40 @@ describe('a guardian’s children', () => {
     await expect(searchAs(dave, { matchLevel: true, forPlayerId: kenKids.children[0].id })).rejects.toMatchObject({ status: 403 })
   })
 
-  it('a guardian with nobody picked sends no player and sees every open session', async () => {
+  it('a guardian with nobody picked sends no player and sees every open session, without lessons that are taken', async () => {
     const input = sessionsInput(EMPTY_SESSION_FILTERS, { signedIn: true, children: daveKids })
     expect(input).toMatchObject({ forPlayerId: 'none', matchLevel: false })
-    const everything = (await searchAs(dave, input)).sessions.map((card) => card.link)
+    const cards = (await searchAs(dave, input)).sessions
+    const everything = cards.map((card) => card.link)
     const own = (await searchAs(dave, { matchLevel: false })).sessions.map((card) => card.link)
     expect(everything.length).toBeGreaterThan(own.length)
-    expect(everything).toEqual((await as(dave)('find.search', { matchLevel: false, forPlayerId: null })).sessions.map((card) => card.link))
+    const direct = (await as(dave)('find.search', { matchLevel: false, forPlayerId: null })).sessions
+    const taken = direct.filter((c) => c.lessonKind === 'private' && c.booked).map((c) => c.link)
+    expect(taken.length).toBeGreaterThan(0)
+    expect(everything.filter((link) => taken.includes(link))).toEqual([])
+    expect(everything.some((link) => link.startsWith('/p/alex-rivera/book?date='))).toBe(true)
+    const shown = new Set(cards.map((card) => card.title))
+    const missing = direct.filter((c) => c.lessonKind !== 'private' && !everything.includes(c.link))
+    expect(missing.filter((c) => !shown.has(c.title)).map((c) => c.title)).toEqual([])
+  })
+
+  it('one card per class carries the class line, and a class with two dates appears once', async () => {
+    const result = await sessionsFor(null, { signedIn: false, children: [] })
+    const groups = result.sessions.filter((c) => c.lessonKind === 'group' || c.lessonKind === 'semi_private')
+    expect(groups.length).toBeGreaterThan(0)
+    for (const c of groups) expect(c.scheduleText).toBeTruthy()
+    expect(result.sessions.filter((c) => c.title === '3.5 Doubles Clinic')).toHaveLength(1)
   })
 })
 
+const oldSearch = (filters: Parameters<typeof playersInput>[0]) => {
+  const { level, ...rest } = playersInput(filters)
+  return level === 'low' || level === 'high' ? { ...rest, level } : rest
+}
+
 describe('Players on the real players.search', () => {
   it('the default list is adults nearby with the Near heading only when the radius applied, and no child data at all', async () => {
-    const result = await as(maya)('players.search', playersInput(EMPTY_PLAYER_FILTERS))
+    const result = await as(maya)('players.search', oldSearch(EMPTY_PLAYER_FILTERS))
     expect(result.results.length).toBeGreaterThan(0)
     expect(result.results.every((r) => r.kids.length === 0)).toBe(true)
     const heading = nearHeading(result)
@@ -197,16 +222,16 @@ describe('Players on the real players.search', () => {
   })
 
   it('role, level and area are applied by the server before the limit', async () => {
-    const coaches = await as(maya)('players.search', playersInput({ ...EMPTY_PLAYER_FILTERS, role: 'coach' }))
+    const coaches = await as(maya)('players.search', oldSearch({ ...EMPTY_PLAYER_FILTERS, role: 'coach' }))
     expect(coaches.results.length).toBeGreaterThan(0)
     expect(coaches.results.every((r) => r.role === 'coach' || r.role === 'both')).toBe(true)
-    const players = await as(maya)('players.search', playersInput({ ...EMPTY_PLAYER_FILTERS, role: 'player' }))
+    const players = await as(maya)('players.search', oldSearch({ ...EMPTY_PLAYER_FILTERS, role: 'player' }))
     expect(players.results.every((r) => r.role === 'player')).toBe(true)
   })
 
   it('providers open their /p page and ordinary adults the authorized /players page, each with a trailing chevron and nothing else to tap', async () => {
-    const named = await as(maya)('players.search', playersInput({ ...EMPTY_PLAYER_FILTERS, q: 'Alex' }))
-    const plain = await as(maya)('players.search', playersInput({ ...EMPTY_PLAYER_FILTERS, role: 'player' }))
+    const named = await as(maya)('players.search', oldSearch({ ...EMPTY_PLAYER_FILTERS, q: 'Alex' }))
+    const plain = await as(maya)('players.search', oldSearch({ ...EMPTY_PLAYER_FILTERS, role: 'player' }))
     const alexRow = named.results.find((r) => r.name === 'Alex Rivera')!
     expect(alexRow.target).toMatchObject({ kind: 'provider', href: '/p/alex-rivera' })
     expect(plain.results.length).toBeGreaterThan(0)
@@ -228,7 +253,7 @@ describe('Players on the real players.search', () => {
   })
 
   it('a signed-out caller cannot look adults up', async () => {
-    await expect(as(null)('players.search', playersInput(EMPTY_PLAYER_FILTERS))).rejects.toBeTruthy()
+    await expect(as(null)('players.search', oldSearch(EMPTY_PLAYER_FILTERS))).rejects.toBeTruthy()
   })
 })
 
@@ -237,34 +262,37 @@ describe('frozen r4 geometry and the bottom bar', () => {
   const screen = readFileSync('src/components/find/find-screen.tsx', 'utf8')
   const shell = readFileSync('src/components/layout/AppShell.tsx', 'utf8')
 
-  it('every filter chip is the Emerald chip on green: a 39px target, 10px corners, white selected and 14% white unselected', () => {
-    const m = renderToStaticMarkup(createElement(FilterRow, { label: 'For', children: [
-      createElement(Chip, { surface: 'green', key: 'all', label: 'All', on: true, onPick: () => {} }),
-      createElement(Chip, { surface: 'green', key: 'adults', label: 'Adults', on: false, onPick: () => {} }),
-      createElement(Chip, { surface: 'green', key: 'kids', label: 'Kids', on: false, onPick: () => {} }),
-    ] }))
-    const chips = [...m.matchAll(/<button[^>]*class="([^"]*min-h-\[39px\][^"]*)"[^>]*>(All|Adults|Kids)</g)]
-    expect(chips.map((c) => c[2]).sort()).toEqual(['Adults', 'All', 'Kids'])
-    for (const [, cls] of chips) for (const token of ['min-h-[39px]', 'rounded-[10px]', 'border', 'px-3', 'text-sm', 'font-semibold']) expect(cls.split(' ')).toContain(token)
-    const selected = chips.map((c) => c[1]).filter((cls) => cls.includes('bg-emerald-pearl-pure-white'))
-    const unselected = chips.map((c) => c[1]).filter((cls) => !cls.includes('bg-emerald-pearl-pure-white'))
-    expect(selected.length).toBeGreaterThan(0)
-    for (const cls of selected) expect(cls).toContain('bg-emerald-pearl-pure-white text-emerald-pearl-emerald-green')
-    for (const cls of unselected) expect(cls).toContain('bg-white/[0.14] text-white')
+  it('every filter chip is the shared mint chip: a 32px pill at 13px in a 44px tap area, #456E59 picked and white at 74% unpicked', () => {
+    const m = renderToStaticMarkup(createElement(FilterRow, { label: 'For' } as { label: string; children: ReactNode },
+      createElement(Chip, { key: 'all', label: 'All', on: true, onPick: () => {} }),
+      createElement(Chip, { key: 'adults', label: 'Adults', on: false, onPick: () => {} }),
+      createElement(Chip, { key: 'kids', label: 'Kids', on: false, onPick: () => {} }),
+    ))
+    const chips = [...m.matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*><span class="([^"]*)"[^>]*>(All|Adults|Kids)</g)]
+    expect(chips.map((c) => c[3]).sort()).toEqual(['Adults', 'All', 'Kids'])
+    for (const [, , cls] of chips) for (const token of ['h-8', 'rounded-[18px]', 'text-[13px]', 'font-[570]']) expect(cls.split(' ')).toContain(token)
+    expect(chips.find((c) => c[3] === 'All')?.[1]).toBe('true')
+    expect(chips.find((c) => c[3] === 'All')?.[2]).toContain('bg-[#456E59] text-white')
+    for (const c of chips.filter((c) => c[3] !== 'All')) expect(c[2]).toContain('bg-white/[0.74] text-[#254A38]')
     expect(m).toMatch(/flex min-w-0 flex-1 flex-wrap gap-1\.5/)
-    expect(m).toMatch(/w-10 shrink-0 text-\[13px\] font-semibold text-emerald-pearl-on-green-sub/)
+    expect(m).toMatch(/w-10 shrink-0 text-\[13px\] font-semibold text-\[#61686B\]/)
     expect(m).not.toMatch(/clay-|#fff2e9|#d5d5d9|#fafafa/)
-    const page = renderToStaticMarkup(createElement(FindScreen, { signedIn: false, boundary: 'guest' }))
-    expect(page).toContain('min-h-11 w-full rounded-xl border border-white/[0.48]')
+    const page = renderToStaticMarkup(createElement(FindScreen, { signedIn: false, boundary: 'guest', today: '2026-12-01' }))
+    expect(page).toContain('min-h-11 w-full rounded-xl border border-emerald-pearl-line bg-white')
     expect(page).toContain('data-ep-page')
     expect(page).toContain('>Filters<')
   })
 
-  it('rows are the 62px flat hairline rows with a 42px rounded-square photo, and Try again is the Emerald primary button on the sheet', () => {
+  it('rows are 62px hairline rows divided on the list item: a 62px time column, a 32px round photo or kind icon, 13px words and the status on the right', () => {
     expect(parts).toContain('min-h-[62px]')
-    expect(parts.match(/size=\{42\} shape="square"/g)).toHaveLength(2)
+    expect(parts.match(/size=\{32\} shape="round"/g)).toHaveLength(2)
+    expect(parts).toContain('w-[62px]')
+    expect(parts).toContain('text-[13px] font-bold')
+    expect(parts).toContain('text-[13px] font-[650]')
     expect(screen).toContain('<EpButton surface="sheet" variant="primary" onClick={retry}>{C.tryAgain}</EpButton>')
-    expect(parts).toContain("cn(EP.row, 'flex min-h-[62px] items-start gap-3 py-2.5 text-left')")
+    expect(parts).toContain("const rowClass = 'flex min-h-[62px] items-start gap-3 py-2.5 text-left transition-colors hover:bg-emerald-pearl-pearl-white focus-visible:bg-emerald-pearl-pearl-white'")
+    expect(parts).toContain("const rowDivider = cn('border-b last:border-b-0', EP.hairline)")
+    expect(parts.match(/<li key=\{.+?\} className=\{rowDivider\}>/g)).toHaveLength(2)
     expect(screen).not.toMatch(/bg-clay-500 text-white|bg-black|bg-primary/)
   })
 
@@ -294,8 +322,9 @@ describe('coming back from a profile', () => {
   })
 
   it('Back from a profile is the plain Find page with no query, name or child in the address', () => {
-    expect(profile).toContain('<BackLink href="/find"')
-    expect(profile).not.toMatch(/\/find\?|searchParams|history\./)
+    expect(profile).toContain("href: '/find'")
+    expect(profile).toContain('safeFrom')
+    expect(profile).not.toMatch(/\/find\?|history\./)
   })
 })
 
@@ -303,15 +332,20 @@ describe('source pins: nothing about a person or a query goes into an address', 
   const screen = readFileSync('src/components/find/find-screen.tsx', 'utf8')
   const session = readFileSync('src/lib/find-session.ts', 'utf8')
   const page = readFileSync('src/app/(public)/find/page.tsx', 'utf8')
-  it('the page takes no search parameters and the screen never touches the address bar', () => {
-    expect(page).not.toMatch(/searchParams|URLSearchParams|useSearchParams/)
+  it('the page only takes the fixed words of a Next steps row and the screen never touches the address bar', () => {
+    expect(page.match(/searchParams\b/g)).toHaveLength(3)
+    expect(page).toContain('start={findStartOf(await searchParams, signedIn)}')
+    expect(page).not.toMatch(/URLSearchParams|useSearchParams/)
+    expect(Object.values(FIND_STARTS)).toEqual(['/find?tab=players&role=coach', '/find?what=camp&for=child', '/find?what=group', '/find?tab=players&role=player', '/find?what=tournament'])
+    expect(findStartOf({ q: 'Maya', for: 'ply_1', childId: 'ply_1' }, true)).toBeNull()
+    expect(findStartOf({ what: 'camp', for: 'ply_1', q: 'Maya' }, true)).toMatchObject({ onlyChild: false, sf: { q: '', childId: null } })
     expect(screen).not.toMatch(/usePathname|useSearchParams|history\.|location\.|URLSearchParams|router\.(push|replace|back|forward|prefetch)/)
     expect(screen.match(/router\.[a-z]+/g)).toEqual(['router.refresh'])
     expect(page).toContain("dynamic = 'force-dynamic'")
   })
 
   it('the client state is rebuilt on a new boundary and the route is refreshed when the tab returns', () => {
-    expect(screen).toContain('<FindWorkspace key={boundary} signedIn={signedIn} boundary={boundary} />')
+    expect(screen).toContain('<FindWorkspace key={boundary} signedIn={signedIn} boundary={boundary} today={today} start={start} />')
     expect(screen).toContain("window.addEventListener('pageshow', onShow)")
     expect(screen).toContain("document.addEventListener('visibilitychange', onVisible)")
     expect(screen).toContain('next.dispose()')

@@ -36,4 +36,11 @@ describe('56 two-step booking (Next, payment method, Book)', () => {
     expect(panel).toContain('.accessibilityIdentifier("book.submit")')
     expect(panel).toContain('QuoteLines(quote: quote)')
   })
+
+  it('tells prepaid payers the cancel rule under the prepaid total', () => {
+    expect(panel).toContain('Text(prepaidCancelSentence)')
+    expect(panel).toContain('PrepaidLesson.lateSentence(windowHours: window)')
+    expect(panel).toContain('PrepaidLesson.cancelSentence(windowHours: window)')
+    expect(panel).toContain('.accessibilityIdentifier("book.pay.prepaidCancel")')
+  })
 })

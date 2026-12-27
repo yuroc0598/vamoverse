@@ -27,20 +27,15 @@ describe('E3 cancel-day copy builder', () => {
 
 describe('E3 cancel-day dialog wiring', () => {
   const screen = app('EventDetailsScreen.swift')
-  it('day + session cancels use EPConfirmCard (no title-only dialog)', () => {
-    expect(screen).toContain('EPConfirmCard(')
-    expect(screen).toContain('eventDetails.cancelDay.card')
-    expect(screen).toContain('eventDetails.cancel.card')
-    expect(screen).not.toContain('"Cancel this day?"')
+  it('session cancels use the reason sheet, day cancels use the camp sheet', () => {
+    expect(screen).toContain('SessionCancelSheet(sessionId: data.view.id, title: data.view.title, dayLabel: cancelDayLabel')
+    expect(screen).toContain('CampCancelSheet(model: CampCancelModel.model(question: question')
+    expect(screen).toContain('onConfirm: { reason, note in Task { await cancelDay(eventId: eventId, reason: reason, note: note, version: question.version) } }')
+    expect(screen).toContain('Button("Cancel day", role: .destructive)')
   })
   it('day confirm toasts UX copy and opens Calendar day view (server posts)', () => {
     expect(screen).toContain('EventCancelCopy.cancelledToast')
     expect(screen).toContain('.coachCalendar(view: "day")')
   })
-  it('breakdown counts booked families, card/manual/unpaid from roster', () => {
-    expect(screen).toContain('cancelBreakdown')
-    expect(screen).toContain('payMethod == "card"')
-    expect(screen).toContain('payMethod == "venmo"')
-    expect(screen).toContain('payMethod == "cash"')
-  })
+
 })

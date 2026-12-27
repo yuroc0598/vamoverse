@@ -44,7 +44,7 @@ describe('clients groups membership (upcoming confirmed groups only)', () => {
       await as(maya)('clients.join', { code: await inviteCode(coach) })
       const group = await makeSeries(coach, { title: 'December Clinic', startTime: '18:00' })
       await as(maya)('bookings.create', { sessionId: group.sessionIds[0] })
-      await db.query(`UPDATE sessions SET starts_at = starts_at - interval '4 days', ends_at = ends_at - interval '4 days' WHERE id = $1`, [group.sessionIds[0]])
+      expect(await db.query(`SELECT starts_at < now() AS "wallPast" FROM sessions WHERE id = $1`, [group.sessionIds[0]])).toEqual([{ wallPast: true }])
       const page = (await as(coach)('clients.get', { playerId: maya.playerId })) as unknown as {
         groups: { offeringId: string; title: string }[]
       }

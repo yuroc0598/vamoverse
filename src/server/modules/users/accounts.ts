@@ -80,16 +80,12 @@ export async function loadActor(db: Db, userId: string): Promise<Actor | null> {
 
 async function insertUser(db: Db, identity: Identity): Promise<void> {
   const name = fallbackName(identity).slice(0, 80)
-  try {
-    await db.query(
-      `INSERT INTO users (id, email, phone, display_name) VALUES ($1, $2, $3, $4) ON CONFLICT (id) DO NOTHING`,
-      [identity.id, normalizeEmail(identity.email), normalizePhone(identity.phone), name],
-    )
-  } catch (error) {
-    if (isUniqueViolation(error)) {
-      throw fail.conflict('This email or phone is already used by another account. Sign in with your mobile number instead.', { reason: 'identity_conflict' })
-    }
-    throw error
+  await db.query(
+    `INSERT INTO users (id, email, phone, display_name) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`,
+    [identity.id, normalizeEmail(identity.email), normalizePhone(identity.phone), name],
+  )
+  if (!(await maybeOne(db, `SELECT id FROM users WHERE id = $1`, [identity.id]))) {
+    throw fail.conflict('This email or phone is already used by another account. Sign in with your mobile number instead.', { reason: 'identity_conflict' })
   }
   await db.query(`INSERT INTO players (id, user_id, display_name) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO NOTHING`, [newId('ply'), identity.id, name])
 }

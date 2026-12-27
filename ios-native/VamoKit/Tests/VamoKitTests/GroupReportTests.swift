@@ -122,7 +122,7 @@ struct GroupReportTests {
 
     @Test(.enabled(if: !GroupReportTests.source("InboxScreens.swift").isEmpty)) func theReportRowSitsBetweenShowNameAndLeaveShowsOnlyOnTheFlagAndDoesNotTouchDirect() {
         let inbox = Self.source("InboxScreens.swift")
-        let rows = Self.section(of: inbox, from: "@ViewBuilder private var memberRows: some View {", to: "@ViewBuilder private var recoveryRows: some View {")
+        let rows = Self.section(of: inbox, from: "@ViewBuilder private var showNameRow: some View {", to: "@ViewBuilder private var recoveryRows: some View {")
         #expect(!rows.isEmpty)
         let toggle = rows.range(of: "group.settings.showName")?.lowerBound
         let report = rows.range(of: "if GroupReport.canReport(loaded) {")?.lowerBound
@@ -132,8 +132,8 @@ struct GroupReportTests {
         #expect(rows.components(separatedBy: "GroupReport.canReport(").count - 1 == 1)
         #expect(!inbox.contains("thread.coach == false && GroupReport") && !inbox.contains("canReportGroup") && !inbox.contains("GroupReport.canReport(thread"))
         let direct = Self.section(of: inbox, from: "private func runAction(_ id: Int?) async {", to: "private func ")
-        #expect(direct.contains("case .report: _ = try await session.api.run(.reportThread, ThreadActionInput(threadId: threadId))") && !direct.contains("messagesReportGroup"))
-        #expect(!inbox.contains("messagesReportGroup") && inbox.components(separatedBy: ".reportThread,").count - 1 == 1)
+        #expect(direct.contains("case .report:") && direct.contains("session.api.run(.reportThread, ThreadActionInput(threadId: threadId, reason: reportReason?.wireValue") && direct.contains("session.api.run(.reportThread, ThreadActionInput(threadId: threadId, reason: reportReason?.rawValue") && !direct.contains("messagesReportGroup"))
+        #expect(!inbox.contains("messagesReportGroup") && inbox.components(separatedBy: ".reportThread,").count - 1 == 3)
         #expect(!Self.source("GroupReportScreen.swift").contains("messagesReport") && Self.source("GroupReportScreen.swift").contains("GroupReport.submit("))
     }
 
@@ -141,10 +141,10 @@ struct GroupReportTests {
         let screen = Self.source("GroupReportScreen.swift")
         #expect(screen.contains("struct GroupReportScreen: View {") && !screen.contains("private struct GroupReportScreen"))
         #expect(screen.contains("ForEach(GroupReportReason.allCases, id: \\.self) { reason in") && screen.contains("Text(reason.label)"))
-        #expect(screen.contains(".confirmationDialog(GroupReportCopy.confirmTitle") && screen.contains("Button(GroupReportCopy.confirmButton, role: .destructive) {\n                let intended = context()\n                guard opened.accepts(intended), let ticket = flow.begin(), ticket.reason == reason else { return }\n                live.start(ticket.id)\n                Task { await send(ticket, intended: intended) }\n            }") && screen.contains("Button(GroupReportCopy.back, role: .cancel) { flow.back() }") && screen.contains("Text(GroupReportCopy.confirmMessage)"))
+        #expect(screen.contains("EPConfirmCard(") && screen.contains("title: GroupReportCopy.confirmTitle") && screen.contains("message: GroupReportCopy.confirmMessage") && screen.contains("actionLabel: GroupReportCopy.confirmButton") && screen.contains("guard opened.accepts(intended), let ticket = flow.begin(), ticket.reason == reason else { return }") && screen.contains("live.start(ticket.id)") && screen.contains("Task { await send(ticket, intended: intended) }") && screen.contains("backLabel: GroupReportCopy.back") && screen.contains("onBack: { asking = nil; flow.back() }"))
         #expect(screen.contains("GroupReport.submit(session.api, threadId: threadId, reason: ticket.reason, stillCurrent: bound)") && screen.contains("let bound = GroupReport.stillCurrent(live: live, id: ticket.id, intended: intended, current: context)") && screen.contains("live.start(ticket.id)") && screen.contains("guard live.isLive(ticket.id), flow.finish(id: ticket.id), !Task.isCancelled, intended.accepts(context()) else { return }"))
         #expect(!screen.contains("session.api.run(") && !screen.contains("runOnce") && !screen.contains("api.run"))
-        #expect(screen.contains(".onDisappear {\n            live.end()\n            asking = nil\n            flow.reset()\n        }") && screen.contains("set: { if !$0 { asking = nil; Task { @MainActor in flow.dismissed() } } }") && screen.contains(".onChange(of: context()) { _, _ in\n            live.end()") && screen.contains("case .superseded:\n            break"))
+        #expect(screen.contains(".onDisappear {\n            live.end()\n            asking = nil\n            flow.reset()\n        }") && screen.contains(".onChange(of: context()) { _, _ in\n            live.end()") && screen.contains("case .superseded:\n            break"))
         #expect(screen.contains("toasts.success(GroupReportCopy.saved)") && screen.contains("GroupReport.failure(submission.outcome)"))
         #expect(!screen.contains("session.dataChanged()") && !screen.contains("reconcile") && !screen.contains("messagesBlock") && !screen.contains("messagesLeave") && !screen.contains("messagesReport,"))
         #expect(screen.contains("case .unauthorized:") && screen.contains("session.handle(failure)"))
@@ -153,10 +153,10 @@ struct GroupReportTests {
 
     @Test(.enabled(if: !GroupReportTests.source("InboxScreens.swift").isEmpty)) func theGroupSettingsPushAndTheExistingRowsAreUnchanged() {
         let inbox = Self.source("InboxScreens.swift")
-        #expect(inbox.contains("private enum GroupSettingsPush: Hashable {\n    case notifications\n    case posting(GroupContext)\n    case addPeople\n    case report(GroupContext)\n}"))
+        #expect(inbox.contains("private enum GroupSettingsPush: Hashable {\n    case notifications\n    case posting(GroupContext)\n    case addPeople\n    case classAddPeople\n    case classRemovePeople\n    case report(GroupContext)\n    case chatWeeks\n    case archivedChats\n}"))
         #expect(inbox.contains("case .report(let opened):\n            GroupReportScreen(threadId: threadId, opened: opened, context: context, lost: { await loadMembership() })") && !inbox.contains("struct GroupReportScreen"))
         #expect(inbox.components(separatedBy: "GroupSettingsShell(").count - 1 == 3)
-        #expect(inbox.contains("Button(role: .destructive) { leaveIntent = context() } label: {") && inbox.contains("group.settings.showName") && inbox.contains("group.settings.leaveNote"))
-        #expect(inbox.components(separatedBy: "GroupContext.live(").count - 1 == 6)
+        #expect(inbox.contains("Button(role: .destructive) { if enabled { confirm = .leave(context()) } } label: {") && inbox.contains("if case .leave(let enabled, let note) = item {") && inbox.contains("group.settings.showName") && inbox.contains("group.settings.leaveNote"))
+        #expect(inbox.components(separatedBy: "GroupContext.live(").count - 1 == 2)
     }
 }

@@ -5,28 +5,40 @@ from typing import TYPE_CHECKING
 
 from app.core import clock
 from app.core.db import Db, maybe_one, tx
-from app.core.errors import AppError
+from app.core.errors import AppError, fail
 from app.domains.calendar.repo import list as calendar_repo
 from app.domains.events.service import day_plan as day_plan_svc
 from app.domains.events.service import events as events_svc
 from app.domains.events.service import host_access as access
 from app.domains.events.service import lists as lists_svc
 from app.domains.events.service import withdrawals as withdrawals_svc
+from app.domains.events.service.cancel_question import camp_reason_text
 from app.domains.events.service.perms import require_perms, with_effects
 from app.shared import time as time_
 
 if TYPE_CHECKING:
     from app.core.bodies import Complete
     from app.domains.accounts.types import Actor
+    from app.domains.events.schemas import CancelReason
     from app.domains.events.types import CancelledDay, CancelPreview, DayPlanResult, EffectResult, EventDaySlot
 
 
-async def cancel_event_day(db: Db, actor: Actor, event_id: str, day_id: str, reason: str | None) -> CancelledDay:
+async def cancel_event_day(db: Db, actor: Actor, event_id: str, day_id: str, wish: CancelReason) -> CancelledDay:
     found = await require_perms(db, actor, event_id, "canCancel")
+    seen = await access.preview_camp_cancel(found["event"]["id"], day_id)
+    if wish.version is not None and wish.version != seen["question"]["version"]:
+        raise fail.conflict("Something changed. Check the list again.", {"reason": "version_changed", "preview": seen})
+    if not seen["question"]["empty"] and not wish.reason_key and not wish.reason:
+        raise AppError(
+            "invalid_input",
+            "Choose a reason first.",
+            {"reason": "reason_required", "field": "reasonKey", "fields": [{"path": "reasonKey", "message": "Choose a reason first."}]},
+        )
+    reason = camp_reason_text(wish.reason, wish.reason_key, wish.note)
 
     async def go(t: Db) -> EffectResult:
         done = await withdrawals_svc.cancel_event_day(t, await events_svc.require_event_row(t, found["event"]["id"], for_update=True), day_id, reason)
-        summary = f"Day cancelled; {done['notified']} told. {done['refundsLine']}"
+        summary = "Cancelled. Everyone is told."
         return {
             "result": {
                 "notified": done["notified"],
@@ -43,7 +55,7 @@ async def cancel_event_day(db: Db, actor: Actor, event_id: str, day_id: str, rea
 
 async def preview_cancel_event_day(db: Db, actor: Actor, event_id: str, day_id: str) -> CancelPreview:
     found = await require_perms(db, actor, event_id, "canCancel")
-    return await access.preview_cancel(lambda t, row: withdrawals_svc.cancel_event_day(t, row, day_id, None), found["event"]["id"])
+    return await access.preview_camp_cancel(found["event"]["id"], day_id)
 
 
 async def post_day_plan(db: Db, actor: Actor, event_id: str, day_id: str, skills: list[str], note: str | None) -> DayPlanResult:

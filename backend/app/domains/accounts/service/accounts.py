@@ -1,19 +1,37 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime
 from typing import TYPE_CHECKING
 
+from app.core import clock
 from app.core import text as textlib
 from app.core.db import Db, maybe_one, tx, update_row
 from app.core.errors import fail, is_unique_violation
 from app.core.ids import new_id
 from app.core.unset import UNSET
 from app.domains.accounts.repo import accounts as repo
+from app.domains.accounts.repo import deletion_proof as deletion_repo
+from app.domains.accounts.repo import password_step_up as shared_repo
 from app.domains.accounts.service.chat_boundary import chat_boundary_matches
 from app.domains.accounts.service.contact import normalize_email, normalize_phone
+from app.domains.accounts.service.delete_rows import (
+    booking_title,
+    cancel_booking_detail,
+    cancel_booking_title,
+    cancel_group_detail,
+    cancel_group_title,
+    cancel_reg_title,
+    forget_calendars,
+    reg_title,
+    settle_detail,
+)
+from app.domains.accounts.service.deletion_secrets import PROOF_SHAPE, proof_expired, proof_hash_of, proof_invalid, session_of
 from app.domains.accounts.service.levels import save_own_level
+from app.domains.accounts.service.passwords import same_secret
 from app.domains.accounts.service.players import forget_players_in_bookings, rename_player
 from app.domains.accounts.service.sessions import revoke_user_sessions
+from app.domains.accounts.service.setup_state import setup_step
 from app.domains.accounts.service.usernames import set_username
 from app.domains.bookings.service.status import UNSETTLED_NOTE
 from app.domains.chat.service import adult_group_lifecycle as adult_groups
@@ -26,7 +44,7 @@ if TYPE_CHECKING:
     from app.domains.accounts.family_schemas import Level
     from app.domains.accounts.inputs import LevelInput
     from app.domains.accounts.schemas import AccountChanges
-    from app.domains.accounts.types import AccountDetails, Actor, Identity
+    from app.domains.accounts.types import AccountDetails, Actor, DeleteBlockerRow, DeleteBlockers, Identity
 
 ABOUT_ME_MAX = 500
 
@@ -180,19 +198,106 @@ _DELETION_BLOCKERS = {
 }
 
 
-async def _deletion_blocker(t: Db, user_id: str) -> str | None:
-    row = await maybe_one(t, repo.DELETION_BLOCKER, [user_id])
-    return _DELETION_BLOCKERS[row["reason"]]() if row else None
+async def _deletion_blocker_reasons(t: Db, user_id: str, now: datetime) -> list[str]:
+    return [row["reason"] for row in await t.query(repo.DELETION_BLOCKER, [user_id, now])]
 
 
-async def delete_account(_db: Db, actor: Actor) -> None:
+async def _blocker_lists(t: Db, user_id: str, now: datetime) -> tuple[list[DeleteBlockerRow], list[DeleteBlockerRow]]:
+    to_cancel: list[DeleteBlockerRow] = []
+    to_settle: list[DeleteBlockerRow] = []
+    taught: dict[str, list[dict]] = {}
+    for row in await t.query(repo.DELETE_BLOCKER_BOOKINGS, [user_id, now]):
+        mine = row["side"] == "mine"
+        detail = settle_detail(row, mine)
+        if detail is not None:
+            to_settle.append({"id": row["bookingId"], "title": booking_title(row, mine), "detail": detail, "path": "/money"})
+        elif mine:
+            to_cancel.append(
+                {
+                    "id": row["bookingId"],
+                    "title": cancel_booking_title(row),
+                    "detail": cancel_booking_detail(row),
+                    "path": f"/sessions/detail?side=play&session={row['sessionId']}&booking={row['bookingId']}",
+                }
+            )
+        else:
+            taught.setdefault(row["sessionId"], []).append(row)
+    for session_id, rows in taught.items():
+        to_cancel.append(
+            {
+                "id": session_id,
+                "title": cancel_group_title(rows),
+                "detail": cancel_group_detail(rows),
+                "path": f"/sessions/detail?side=offer&session={session_id}",
+            }
+        )
+    hosted: dict[str, list[dict]] = {}
+    for row in await t.query(repo.DELETE_BLOCKER_REGISTRATIONS, [user_id, now]):
+        mine = row["side"] == "mine"
+        detail = settle_detail(row, mine)
+        if detail is not None:
+            to_settle.append({"id": row["registrationId"], "title": reg_title(row, mine), "detail": detail, "path": "/money"})
+        elif mine:
+            to_cancel.append(
+                {
+                    "id": row["registrationId"],
+                    "title": cancel_reg_title(row),
+                    "detail": cancel_booking_detail(row),
+                    "path": f"/events/{row['eventId']}",
+                }
+            )
+        else:
+            hosted.setdefault(row["eventId"], []).append(row)
+    for event_id, rows in hosted.items():
+        to_cancel.append({"id": event_id, "title": cancel_reg_title(rows[0]), "detail": cancel_group_detail(rows), "path": f"/events/{event_id}"})
+    return to_cancel, to_settle
+
+
+async def delete_blockers(db: Db, user_id: str) -> DeleteBlockers:
+    now = clock.business_now()
+    to_cancel, to_settle = await _blocker_lists(db, user_id, now)
+    kids = [row["name"] for row in await db.query(repo.DELETE_BLOCKER_KIDS, [user_id])]
+    return {"toCancel": to_cancel, "toSettle": to_settle, "canDelete": not to_cancel and not to_settle, "children": kids}
+
+
+async def _deletion_refusal(t: Db, user_id: str, to_settle: list[DeleteBlockerRow], now: datetime) -> str | None:
+    reasons = await _deletion_blocker_reasons(t, user_id, now)
+    if reasons:
+        return _DELETION_BLOCKERS[reasons[0]]()
+    if to_settle:
+        return _DELETION_BLOCKERS["owing"]()
+    return _DELETION_BLOCKERS["booking"]()
+
+
+async def consume_deletion_proof(t: Db, user_id: str, session_id: str | None, proof: str | None) -> None:
+    session_id = session_of(session_id)
+    if not PROOF_SHAPE.match(proof or ""):
+        raise proof_invalid()
+    given = proof_hash_of(user_id, proof or "")
+    row = await maybe_one(t, deletion_repo.LOAD_PROOF, [user_id])
+    if row is None or not row["proofHash"] or not same_secret(row["proofHash"], given) or row["sessionId"] != session_id:
+        raise proof_invalid()
+    if row["state"] != "proven":
+        raise proof_invalid()
+    if clock.ms(row["expiresAt"]) <= clock.ms(clock.now()):
+        raise proof_expired()
+    if not await maybe_one(t, shared_repo.LIVE_SESSION, [session_id]):
+        raise proof_invalid()
+    await t.query(deletion_repo.MARK_USED, [user_id])
+
+
+async def delete_account(_db: Db, actor: Actor, session_id: str | None = None, proof: str | None = None) -> None:
     try:
         async with tx() as t:
             await adult_groups.acquire_stripes(t, [actor["userId"]], "exclusive", {"budgetMs": adult_groups.deletion_budget_ms(), "reason": "deletion_busy"})
             await t.query(repo.LOCK_PROVIDER_SESSIONS, [actor["userId"]])
-            blocker = await _deletion_blocker(t, actor["userId"])
-            if blocker:
-                raise fail.conflict(blocker)
+            now = clock.business_now()
+            to_cancel, to_settle = await _blocker_lists(t, actor["userId"], now)
+            if to_cancel or to_settle:
+                refusal = await _deletion_refusal(t, actor["userId"], to_settle, now)
+                assert refusal is not None
+                raise fail.conflict(refusal)
+            await consume_deletion_proof(t, actor["userId"], session_id, proof)
             players = await t.query(repo.PLAYERS_OF_USER, [actor["userId"]])
             await forget_players_in_bookings(t, [p["id"] for p in players])
             await t.query(repo.DELETE_OWN_PLAYERS, [actor["userId"]])
@@ -209,7 +314,7 @@ async def delete_account(_db: Db, actor: Actor) -> None:
             await t.query(repo.DELETE_PASSWORD_PROOFS, [actor["userId"]])
             await t.query(repo.DELETE_PHONE_NOTICES, [actor["userId"]])
             await t.query(repo.ARCHIVE_OFFERINGS, [actor["userId"]])
-            await t.query(repo.CANCEL_FUTURE_SESSIONS, [actor["userId"]])
+            await t.query(repo.CANCEL_FUTURE_SESSIONS, [actor["userId"], clock.business_now()])
             await t.query(repo.CANCEL_PAYMENTS, [actor["userId"]])
             await t.query(repo.WAIVE_CLAIMS, [actor["userId"]])
             await t.query(repo.DELETE_CERTIFICATIONS, [actor["userId"]])
@@ -223,6 +328,7 @@ async def delete_account(_db: Db, actor: Actor) -> None:
         if adult_groups.is_rolled_back(error):
             raise adult_groups.busy("deletion_busy") from error
         raise
+    await forget_calendars(actor["userId"])
 
 
 async def find_user_id_by_contact(db: Db, contact: dict[str, str | None] | None = None) -> str | None:
@@ -262,22 +368,14 @@ async def update_account(db: Db, actor: Actor, auth_kind: str | None, auth_sessi
                 "notify_push": patch.notify_push if "notifyPush" in given else UNSET,
                 "timezone": patch.timezone if "timezone" in given else UNSET,
                 "find_visibility": patch.find_visibility if "findVisibility" in given else UNSET,
-                **(
-                    {
-                        "name_searchable": patch.find_visibility,
-                        "find_by_username": patch.find_visibility,
-                        "find_by_phone": patch.find_visibility,
-                        "find_by_email": patch.find_visibility,
-                    }
-                    if "findVisibility" in given
-                    else {}
-                ),
                 "city": patch.city if "city" in given else UNSET,
                 "about_me": about_me,
             },
         )
         if "showNameInNewGroups" in given and patch.show_name_in_new_groups is not None:
             await set_show_name_in_new_groups(t, actor, patch.show_name_in_new_groups)
+        if "aboutMe" in given:
+            await t.query(repo.MIRROR_BIO, [actor["userId"], about_me])
         if patch.username:
             await set_username(t, actor["userId"], patch.username)
         if patch.display_name:
@@ -292,6 +390,8 @@ async def set_account_level(db: Db, actor: Actor, plays_tennis: bool, level: Lev
         raise fail.bad_request("You’ve booked as a player before, so add your rating or level.", {"reason": "cannot_skip_level"})
     async with tx() as t:
         await save_own_level(t, actor, plays_tennis, level)
+        if actor["setupOpen"] and await setup_step(t, actor["userId"]) is None:
+            await t.query(repo.CLOSE_SETUP, [actor["userId"]])
     fresh = await load_actor(db, actor["userId"])
     assert fresh is not None
     return fresh

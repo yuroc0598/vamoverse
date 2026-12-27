@@ -75,7 +75,7 @@ struct ChangeMobileEntryScreen: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let _ = (model.tick, context.date)
-            screen.onChange(of: context.date) { _, _ in engine.expireIfNeeded() }
+            screen
         }
         .navigationDestination(isPresented: Binding(get: { engine.flow.sent != nil }, set: { shown in if !shown { engine.edit() } })) {
             ChangeMobileVerifyScreen(model: model, complete: complete).sagePush()
@@ -200,7 +200,7 @@ struct ChangeMobileVerifyScreen: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let _ = (model.tick, context.date)
-            screen.onChange(of: context.date) { _, _ in engine.expireIfNeeded() }
+            screen
         }
         .onChange(of: model.tick) { _, _ in
             let failure = engine.flow.failure

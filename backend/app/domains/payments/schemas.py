@@ -5,8 +5,9 @@ from pydantic import ConfigDict, Field, model_validator
 
 from app.core.bodies import Body
 from app.core.errors import AppError
-from app.core.fields import Day, LeftOut, says
-from app.domains.bookings.types import FamilyAsk, QuotePlayer
+from app.core.fields import Day, LeftOut, ShownQuestions, says
+from app.domains.bookings.types import FamilyAsk, QuoteOnceIn, QuotePlayer
+from app.domains.payments.types import HowToPay
 from app.shared.types import PayMethod
 
 SNAPSHOT = re.compile(r"\A[a-f0-9]{64}\Z", re.ASCII)
@@ -35,6 +36,7 @@ class QuoteWish(Body):
 class MarkSent(Body):
     model_config = ConfigDict(json_schema_extra={"examples": [{"method": "venmo"}]})
     method: Literal["venmo", "zelle"] = Field(description="How you sent what you owe.")
+    seenAmountCents: Annotated[int | None, Field(description="What the family saw as owed. Left out when not shown.")] = None
 
 
 class OrderPaid(Body):
@@ -46,6 +48,8 @@ class OrderPaid(Body):
         says(SNAPSHOT.fullmatch, "That total changed. Refresh Money and try again.", "order_payment_changed"),
         Field(description="The snapshot from the order page, proving the total did not change."),
     ] = None
+    seen_cents: int | None = None
+    shown: ShownQuestions = None
 
 
 class BookingRelease(Body):
@@ -86,7 +90,11 @@ class MoneyReminder(Body):
 
 
 class ClaimAnswer(Body):
-    got: Annotated[Literal[True], Field(description="Always true: the money arrived. There is no negative answer.")]
+    got: Annotated[bool, Field(description="True when the money arrived; false records that it never arrived and nothing goes back.")]
+    order_id: Annotated[str | None, Field(description="Answer every open check on this bill at once.")] = None
+    booking_id: Annotated[str | None, Field(description="Answer the open check on this booking.")] = None
+    registration_id: Annotated[str | None, Field(description="Answer the open check on this sign-up.")] = None
+    shown: ShownQuestions = None
 
 
 class PayHowChanges(Body):
@@ -115,3 +123,6 @@ class Quote(TypedDict):
     ask: FamilyAsk | None
     notes: list[str]
     repeatText: str | None
+    onceIn: QuoteOnceIn | None
+    repeatVersion: str | None
+    howToPay: HowToPay | None

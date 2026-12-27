@@ -93,9 +93,10 @@ struct PlayerPicker: View {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
                     .font(.subheadline)
-                    .foregroundStyle(SagePaint.secondaryText)
+                    .foregroundStyle(EP.text(.secondary, on: .white))
                     .accessibilityHidden(true)
-                TextField(PlayerPickerModel.searchPlaceholder, text: $query)
+                TextField("", text: $query, prompt: Text(PlayerPickerModel.searchPlaceholder).foregroundStyle(Color(ep: EmeraldPearl.placeholder(on: .white))))
+                    .foregroundStyle(EP.text(.primary, on: .white))
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .submitLabel(.search)
@@ -288,7 +289,7 @@ struct PlayerPicker: View {
             do throws(APIError) {
                 let result: PlayersSearchResult = try await session.api.run(.searchPeople, PlayersSearchInput(query: String(q.prefix(80))))
                 guard ticket == searchTicket else { return }
-                serverRows = result.results.map(PickedPlayer.init(result:))
+                serverRows = PlayerPickerModel.withoutOwn(result.results.map(PickedPlayer.init(result:)), userId: session.account?.userId)
             } catch {
                 if ticket == searchTicket {
                     serverRows = []

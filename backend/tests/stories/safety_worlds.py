@@ -1,9 +1,8 @@
 import json
 import re
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, timedelta
 
 import httpx
-import pytest
 
 from app.core import db, settings
 from tests.operations import OPERATIONS
@@ -49,6 +48,7 @@ def series(title: str, time: str, methods: list, court: str, day: str = SATURDAY
 def camp(title: str, audience: str, methods: list, options: list) -> dict:
     return {
         "kind": "camp",
+        "locationName": "Central Park Courts",
         "title": title,
         "capacity": 30,
         "audience": audience,
@@ -89,6 +89,7 @@ async def build_world(api: httpx.AsyncClient) -> dict:
     ken_player = w["ken_player"]
     junior = {"displayName": "Zoe Chen", "birthYear": 2018, "gender": "female", "guardianConsent": True, "level": {"tier": "red_ball"}}
     w["junior"] = (await post(api, "/v1/players", w["maya"], junior))["id"]
+    w["share_text"] = (await post(api, "/v1/share/text-invites", w["maya"], {"phone": fresh_phone()}))["shareTextId"]
     junior.update({"displayName": "Max Chen", "birthYear": 2016, "gender": "male"})
     w["junior2"] = (await post(api, "/v1/players", w["maya"], junior))["id"]
     maya, sam, ken = w["maya"], w["sam"], w["ken"]
@@ -100,12 +101,22 @@ async def build_world(api: httpx.AsyncClient) -> dict:
     friday = (await offer(api, coach, w["court"], "Friday Clinic", "16:00", ["venmo", "cash"]))["id"]
     sessions = (await get(api, "/v1/sessions", maya, {"limit": 30}))["items"]
     w["cancel_session"] = next(s for s in sessions if s["offeringId"] == friday)["id"]
-    mine = [s for s in sessions if s["offeringId"] == w["offering"]]
-    w["session"], w["move_session"] = mine[0]["id"], mine[1]["id"]
+    first, second = (await db.db.query("SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at, id LIMIT 2", [w["offering"]]))[:2]
+    w["session"], w["move_session"] = first["id"], second["id"]
     w["booking"] = (await post(api, "/v1/bookings", maya, {"sessionId": w["session"], "playerIds": [w["maya_player"]], "method": "venmo"}))["booking"]["id"]
     await post(api, f"/v1/bookings/{w['booking']}/mark-sent", maya, {"method": "venmo"})
     await post(api, f"/v1/coach/bookings/{w['booking']}/mark-paid", coach, {})
     w["other_booking"] = (await post(api, "/v1/bookings", sam, {"sessionId": w["session"], "playerIds": [w["sam_player"]], "method": "cash"}))["booking"]["id"]
+    await post(api, "/v1/bookings", maya, {"sessionId": w["move_session"], "playerIds": [w["maya_player"]], "method": "cash"})
+    glimpse = await post(api, "/v1/coach/move-preview", coach, {"wish": {"sessionId": w["move_session"], "startTime": "11:00"}})
+    w["change"] = (
+        await post(
+            api,
+            "/v1/coach/move-requests",
+            coach,
+            {"wish": {"sessionId": w["move_session"], "startTime": "11:00"}, "version": glimpse["version"], "reasonKey": "weather"},
+        )
+    )["card"]["changeId"]
     code = re.search(r"invite=([0-9a-f]+)", (await get(api, "/v1/coach/invite-page", coach))["inviteUrl"]).group(1)
     await post(api, "/v1/me/coaches", ken, {"code": code, "playerId": ken_player})
     w["group"] = (await post(api, "/v1/coach/groups", coach, {"name": "Crew", "playerIds": [ken_player]}))["groupId"]
@@ -146,13 +157,14 @@ async def build_world(api: httpx.AsyncClient) -> dict:
     await post(api, f"/v1/connection-requests/{w['request']}/accept", sam, {})
     w["thread"] = (await post(api, "/v1/threads", maya, {"userId": w["sam_user"]}))["threadId"]
     w["message"] = (await post(api, f"/v1/threads/{w['thread']}/messages", maya, {"body": "Hi"}))["id"]
+    w["broadcast"] = (await post(api, "/v1/coach/broadcasts", coach, {"body": "Hi all", "mode": "private"}))["broadcastId"]
     w["room"] = (await post(api, "/v1/threads/groups", maya, {"name": "Crew", "userIds": [w["sam_user"]]}))["threadId"]
     members = await get(api, f"/v1/threads/{w['room']}/members", maya)
     w["member"] = next(m for m in members["members"] if not m.get("me"))["ref"]
     w["spare_request"] = (await post(api, "/v1/connection-requests", ken, {"userId": w["maya_user"]}))["requestId"]
     await post(api, f"/v1/connection-requests/{w['spare_request']}/accept", maya, {})
     todos = await get(api, "/v1/todo", maya)
-    w["todo"] = (todos.get("items", todos if isinstance(todos, list) else []) or [{}])[0].get("id")
+    w["todo"] = todos["cards"][0]["id"]
     for owner, ref in ((coach, "ref-alex"), (w["intruder_coach"], "ref-ben")):
         submitted = await api.post("/v1/coach/safety-check", headers=keyed(owner), json={"method": "background_check", "reference": ref})
         assert submitted.status_code == 204, submitted.text[:200]
@@ -195,8 +207,8 @@ async def build_world(api: httpx.AsyncClient) -> dict:
         "booking"
     ]["id"]
     await post(api, f"/v1/bookings/{w['check_booking']}/mark-sent", maya, {"method": "venmo"})
-    move_starts = next(s for s in (await get(api, "/v1/sessions", maya, {"limit": 30}))["items"] if s["id"] == w["move_session"])
-    business_at((datetime.fromisoformat(move_starts["startsAt"].replace("Z", "+00:00")) + timedelta(minutes=65)).strftime("%Y-%m-%dT%H:%M:%S.000Z"))
+    [moved] = await db.db.query("SELECT starts_at FROM sessions WHERE id = $1", [w["move_session"]])
+    business_at((moved["starts_at"].astimezone(UTC) + timedelta(minutes=65)).strftime("%Y-%m-%dT%H:%M:%S.000Z"))
     no_show = await api.put(f"/v1/coach/bookings/{w['check_booking']}/attendance", headers=coach, json={"outcome": "no_show"})
     assert no_show.is_success, no_show.text[:200]
     settings.override(None)
@@ -257,6 +269,9 @@ PLACE_DEFAULT = {
     "checkId": "check",
     "refundId": "refund",
     "occurrenceRef": "occurrence",
+    "broadcastId": "broadcast",
+    "inviteId": "share_text",
+    "changeId": "change",
 }
 
 CASES = [
@@ -311,8 +326,6 @@ def _value(world: dict, name: str, place: str):
     use = SPECIAL_USE.get(name, {})
     if place in use:
         key = use[place]
-        if key == "todo" and world.get("todo") is None:
-            pytest.skip("no todo item in the world")
         return world[key]
     if place == "skill":
         return "serve"
@@ -361,6 +374,9 @@ SNAPSHOTS = {
     "eventId": ("GET", "/v1/host/events/{event}", "coach"),
     "threadId": ("GET", "/v1/threads/{thread}/details", "owner"),
     "matchId": ("GET", "/v1/events/{mevent}/options/{moption}/draw", "coach"),
+    "broadcastId": ("GET", "/v1/coach/broadcasts/{v}", "coach"),
+    "inviteId": ("GET", "/v1/share/text-invites", "owner"),
+    "changeId": ("GET", "/v1/coach/move-requests/{v}", "coach"),
 }
 for _place in ("dayId", "optionId", "hostId"):
     SNAPSHOTS[_place] = SNAPSHOTS["eventId"]

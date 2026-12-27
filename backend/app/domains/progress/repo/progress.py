@@ -13,14 +13,25 @@ EFFECTIVE_FOCUS_SQL = """SELECT s.id AS "sessionId", COALESCE(CASE WHEN fs.sessi
   FROM sessions s LEFT JOIN session_focus_set fs ON fs.session_id = s.id WHERE s.id = ANY($1::text[])"""
 
 
-def _counts_sql() -> str:
+def _counts_sql(include_hitting: bool = False) -> str:
+    hitting = (
+        "UNION SELECT h.unit, s.skill FROM hitting h CROSS JOIN (SELECT unnest(ARRAY['forehand','backhand','serve','return','volley','footwork','strategy','mental']) AS skill) s\n  "
+        if include_hitting
+        else ""
+    )
+    hitting_cte = (
+        ", hitting AS (SELECT DISTINCT b.session_id AS unit FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = s.offering_id "
+        "WHERE b.player_id = $1 AND o.kind = 'hitting' AND s.status <> 'cancelled' AND (b.status = 'attended' OR (b.status = 'confirmed' AND s.ends_at <= now())))"
+        if include_hitting
+        else ""
+    )
     return f"""WITH lessons AS (
     SELECT DISTINCT b.session_id AS unit, b.id AS booking_id, s.offering_id, fs.session_id IS NOT NULL AS own
     FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = s.offering_id
     LEFT JOIN session_focus_set fs ON fs.session_id = s.id
     WHERE b.player_id = $1 AND o.kind <> 'hitting' AND s.status <> 'cancelled'
       AND (b.status = 'attended' OR (b.status = 'confirmed' AND s.ends_at <= now()))
-  ), worked AS (
+  ){hitting_cte}, worked AS (
     SELECT l.unit, f.skill FROM lessons l JOIN session_focus f ON f.session_id = l.unit WHERE l.own
     UNION SELECT l.unit, f.skill FROM lessons l JOIN offering_focus f ON f.offering_id = l.offering_id WHERE NOT l.own
     UNION SELECT l.unit, t.skill FROM lessons l JOIN booking_skill_tags t ON t.booking_id = l.booking_id
@@ -28,7 +39,7 @@ def _counts_sql() -> str:
       JOIN event_days d ON d.id = ANY({reg_days_sql("r", "o")}) JOIN events e ON e.id = d.event_id JOIN event_day_focus f ON f.event_day_id = d.id
       WHERE r.player_id = $1 AND r.status = 'confirmed' AND e.kind = 'camp' AND d.status = 'scheduled' AND d.ends_at <= now()
         AND NOT EXISTS (SELECT 1 FROM event_attendance a WHERE a.registration_id = r.id AND a.event_day_id = d.id AND a.status = 'absent')
-  ) SELECT skill, count(*)::int AS n FROM worked GROUP BY skill"""
+    {hitting}) SELECT skill, count(*)::int AS n FROM worked GROUP BY skill"""
 
 
 COUNTS_SQL: str
@@ -168,8 +179,8 @@ async def skill_levels(db: Db, player_id: str) -> list[dict[str, Any]]:
     )
 
 
-async def skill_counts(db: Db, player_id: str) -> dict[str, int]:
-    rows = await db.query(_counts_sql(), [player_id])
+async def skill_counts(db: Db, player_id: str, include_hitting: bool = False) -> dict[str, int]:
+    rows = await db.query(_counts_sql(include_hitting), [player_id])
     return {r["skill"]: r["n"] for r in rows}
 
 

@@ -23,6 +23,7 @@ async def test_event_quote_without_players_is_400(api: httpx.AsyncClient) -> Non
         NewEvent.model_validate(
             {
                 "kind": "camp",
+                "locationName": "Central Park Courts",
                 "title": "Summer Camp",
                 "capacity": 20,
                 "schedule": {"startDate": world.in_days(2), "endDate": world.in_days(4), "startTime": "09:00", "endTime": "12:00"},

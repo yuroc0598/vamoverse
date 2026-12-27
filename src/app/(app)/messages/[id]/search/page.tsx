@@ -1,5 +1,7 @@
 import type { Metadata } from 'next'
-import { requireOnboarded } from '@/web/guards'
+import { orNotFound, requireOnboarded } from '@/web/guards'
+import { ask } from '@/web/ask'
+import { listMessages } from '@/api/sdk.gen'
 import { chatBoundaryOf } from '@/web/boundaries'
 import { resolveAuth } from '@/web/session'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
@@ -12,5 +14,6 @@ export default async function ThreadSearchPage({ params }: { params: Promise<{ i
   const auth = await resolveAuth()
   const chatBoundary = auth?.kind === 'web' ? chatBoundaryOf(auth.authSessionKey) : null
   const [{ id }, zone] = await Promise.all([params, viewerTimeZone()])
-  return <SearchScreen key={`${id}:${chatBoundary ?? ''}`} threadId={id} chatBoundary={chatBoundary} zone={zone} />
+  const { thread } = await orNotFound(ask(listMessages, { path: { threadId: id }, query: { limit: 1 }, headers: { 'X-Page-Session': chatBoundary } }))
+  return <SearchScreen key={`${id}:${chatBoundary ?? ''}`} threadId={id} threadTitle={thread.title} chatBoundary={chatBoundary} zone={zone} />
 }

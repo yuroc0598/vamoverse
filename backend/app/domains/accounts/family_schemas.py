@@ -1,4 +1,5 @@
 import re
+from datetime import timedelta
 from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, BeforeValidator, Field, StringConstraints, model_validator
@@ -7,6 +8,7 @@ from app.core import clock
 from app.core import text as core_text
 from app.core.bodies import Body
 from app.core.fields import Day, LeftOut, Ntrp, PersonName, Refusal, Utr, Wtn, says
+from app.domains.accounts.family_copy import FAMILY_COPY
 from app.domains.accounts.types import Visibility
 from app.shared.wording import USERNAME_COPY
 
@@ -21,13 +23,17 @@ UtrProfileId = Annotated[
 
 
 def _junior_year(year: int) -> int:
-    least = clock.now().year - 18
+    current = clock.now()
+    least = (current - timedelta(hours=12)).year - 17
+    most = (current + timedelta(hours=14)).year - 1
     if year < least:
         raise Refusal(f"The least is {least}.")
+    if year > most:
+        raise Refusal(core_text.fill(FAMILY_COPY["birthYearLatest"], most=most))
     return year
 
 
-JuniorYear = Annotated[int, AfterValidator(_junior_year), Field(description="The birth year, at most 18 years ago. Give this or birthDate.")]
+JuniorYear = Annotated[int, AfterValidator(_junior_year), Field(description="The birth year, 1 to 17 years ago. Give this or birthDate.")]
 
 
 class Level(Body):
@@ -77,6 +83,23 @@ class OnboardingKid(Body):
     guardian_consent: Annotated[bool, Field(description="Tick to confirm you are their parent or legal guardian.")]
 
 
+SetupRole = Literal["parent", "player", "coach", "hitter"]
+
+
+class SetupLater(Body):
+    adult: Annotated[bool, Field(description="Tick to confirm you are 18 or older.")]
+    display_name: LeftOut[Annotated[PersonName, Field(description="Your name, shown to others.")]] = None
+    city: Annotated[Annotated[AreaText, BeforeValidator(_blank)], Field(description="The town you play in.")] | None = None
+    roles: Annotated[list[SetupRole], Field(max_length=4, description="What you do: parent, player, coach, hitter. Empty means a player without a level.")] = (
+        Field(default_factory=list)
+    )
+    level: LeftOut[Annotated[Level, Field(description="Your rating or level, if known.")]] = None
+    goals: Annotated[list[Goals], Field(max_length=4, description="Why you play: tournaments, team, fitness, people.")] = Field(default_factory=list)
+    kids: Annotated[list[OnboardingKid], Field(max_length=8, description="One per child you book for, each with a guardian tick.")] = Field(
+        default_factory=list
+    )
+
+
 class OnboardingData(Body):
     display_name: Annotated[PersonName, Field(description="Your name, shown to others.")]
     username: LeftOut[Annotated[Username, Field(description="Your @username. Left out, one is made from your name.")]] = None
@@ -98,6 +121,7 @@ class OnboardingData(Body):
 class PlayerChanges(Body):
     display_name: LeftOut[Annotated[PersonName, Field(description="The name shown to others.")]] = None
     birth_date: Annotated[Day | None, Field(description="The birth date, like 2015-06-09. Juniors need one. Empty clears it for adults.")] = None
+    birth_year: LeftOut[Annotated[int, Field(description="The birth year, 1 to 17 years ago for a junior. Give this or birthDate.")]] = None
     gender: Annotated[Literal["male", "female", "nonbinary"] | None, Field(description="Empty clears it.")] = None
     utr_singles: Annotated[Utr, Field(description="UTR rating, 1 to 16.5. Empty clears it.")] = None
     utr_doubles: Annotated[Utr, Field(description="Doubles UTR, 1 to 16.5. Empty clears it.")] = None

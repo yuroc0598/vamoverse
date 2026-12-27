@@ -3,9 +3,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from app.core import clock
-from app.core.db import Db
+from app.core.db import Db, maybe_one
 from app.core.errors import fail
 from app.core.unset import UNSET
+from app.domains.accounts.repo import visibility as visibility_repo
 from app.domains.coaches.repo import mypage as repo
 from app.domains.coaches.types import MyPageFilter, MyPageState, MyPageUpcomingSession, MyPageUpdate, MyPageVisibility, MyPageWithHidden
 from app.domains.schedule.repo.sessions import SESSION_SELECT
@@ -34,6 +35,12 @@ async def update_my_page_visibility(db: Db, provider_id: str, data: MyPageUpdate
         provider_id,
         {"show_credentials": data.get("showCredentials", UNSET), "show_upcoming": data.get("showUpcoming", UNSET)},
     )
+    owner = await maybe_one(db, visibility_repo.PROVIDER_USER_OF, [provider_id])
+    if owner is not None:
+        if data.get("showCredentials", UNSET) is not UNSET:
+            await db.query(visibility_repo.SET_LINE, [owner["user_id"], "credentials", data["showCredentials"]])
+        if data.get("showUpcoming", UNSET) is not UNSET:
+            await db.query(visibility_repo.SET_LINE, [owner["user_id"], "openClasses", data["showUpcoming"]])
     row = await repo.visibility(db, provider_id)
     assert row is not None
     return row

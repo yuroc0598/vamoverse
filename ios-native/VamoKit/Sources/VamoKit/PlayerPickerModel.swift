@@ -37,6 +37,11 @@ public struct PickedPlayer: Equatable, Sendable, Identifiable {
                   photoUrl: result.photoUrl, isStudent: student)
     }
 
+    public init(request: LessonCard) {
+        self.init(key: "player:" + request.player.playerId, playerId: request.player.playerId, userId: request.askedBy?.userId, name: request.player.name,
+                  subtitle: request.player.level, photoUrl: request.player.photoUrl, isStudent: false)
+    }
+
     public init(person: AdultGroupPerson) {
         self.init(key: "user:" + person.userId, playerId: nil, userId: person.userId, name: person.name,
                   subtitle: PlayerPickerModel.personSubtitle(area: person.area, ntrp: person.ntrp, utr: person.utr, roleLabel: person.roleLabel),
@@ -153,6 +158,17 @@ public enum PlayerPickerModel {
             default: return $0.name < $1.name
             }
         }
+    }
+
+    public static func chosen(playerId: String, students: [Client], picked: PickedPlayer?) -> PickedPlayer? {
+        guard !playerId.isEmpty else { return nil }
+        if let student = students.first(where: { $0.playerId == playerId }) { return PickedPlayer(student: student) }
+        return picked?.playerId == playerId ? picked : nil
+    }
+
+    public static func withoutOwn(_ rows: [PickedPlayer], userId: String?) -> [PickedPlayer] {
+        guard let userId else { return rows }
+        return rows.filter { $0.userId != userId }
     }
 
     public static func matches(_ student: PickedPlayer, query: String) -> Bool {

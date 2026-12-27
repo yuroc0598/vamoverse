@@ -3,6 +3,7 @@ from typing import Any
 
 from app.core.db import Db, maybe_one
 from app.domains.availability.types import BlockOnce, BlockRule, BlockSession, BlockSkip, ProviderRow, WeeklyHour
+from app.domains.bookings.repo.invites import ghost_exclude_sql
 
 HOURS_COLUMNS = """id, weekday, to_char(start_time, 'HH24:MI') AS "startTime", to_char(end_time, 'HH24:MI') AS "endTime",
   court_id AS "courtId", court_explicit AS "courtExplicit", starts_on::text AS "startsOn"
@@ -120,7 +121,8 @@ async def insert_once_availability(
 async def scan_sessions(t: Db, provider_id: str, from_: datetime, to: datetime) -> list[dict[str, Any]]:
     return await t.query(
         """SELECT starts_at AS start, ends_at AS "end" FROM sessions
-     WHERE provider_id = $1 AND status = 'scheduled' AND starts_at < $3 AND ends_at > $2""",
+     WHERE provider_id = $1 AND status = 'scheduled' AND starts_at < $3 AND ends_at > $2 AND """
+        + ghost_exclude_sql("sessions"),
         [provider_id, from_, to],
     )
 
@@ -153,7 +155,9 @@ async def scan_onces(t: Db, provider_id: str, first: str, last: str) -> list[dic
 async def block_sessions(t: Db, provider_id: str, from_: datetime, to: datetime) -> list[BlockSession]:
     return await t.query(
         """SELECT s.starts_at AS start, s.ends_at AS "end", o.title FROM sessions s JOIN offerings o ON o.id = s.offering_id
-     WHERE s.provider_id = $1 AND s.status = 'scheduled' AND s.starts_at < $3 AND s.ends_at > $2
+     WHERE s.provider_id = $1 AND s.status = 'scheduled' AND s.starts_at < $3 AND s.ends_at > $2 AND """
+        + ghost_exclude_sql("s")
+        + """
      UNION ALL
      SELECT d.starts_at, d.ends_at, CASE WHEN e.status = 'published' THEN e.title END FROM event_days d JOIN events e ON e.id = d.event_id
      WHERE d.status = 'scheduled' AND e.status IN ('draft','published') AND d.starts_at < $3 AND d.ends_at > $2

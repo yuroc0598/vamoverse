@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-GONE = "('cancelled','late_cancelled','expired','declined')"
+GONE = "('cancelled','late_cancelled','expired','declined','withdrawn','superseded')"
 
 PROVIDER_SLUG = "SELECT slug FROM providers WHERE id = $1"
 

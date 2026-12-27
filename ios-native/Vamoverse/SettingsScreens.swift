@@ -21,7 +21,7 @@ final class ReadSerial {    private(set) var value = 0
 }
 
 struct YouPayData: Sendable {
-    let card: MyPayments.Card?
+    let cardSaved: Bool
     let receipts: [MyPayments.Receipt]?
     let payments: [PaymentRecord]
 }
@@ -29,16 +29,16 @@ struct YouPayData: Sendable {
 func loadPayments(_ api: APIClient) async throws(APIError) -> YouPayData {
     var receipts: [MyPayments.Receipt]?
     var payments: [PaymentRecord] = []
-    var card: MyPayments.Card?
+    var cardSaved = false
     var cursor: String?
     repeat {
         let page: PaymentsPage = try await api.run(.listPayments, PaymentsQuery(cursor: cursor))
         if let rows = page.receipts { receipts = (receipts ?? []) + rows }
         payments += page.payments
-        if card == nil { card = page.card }
+        cardSaved = cardSaved || (page.cardSaved ?? false)
         cursor = page.nextCursor
     } while cursor != nil
-    return YouPayData(card: card, receipts: receipts, payments: payments)
+    return YouPayData(cardSaved: cardSaved, receipts: receipts, payments: payments)
 }
 
 struct SaveLineText: View {
@@ -165,11 +165,13 @@ struct RatingScreen: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Rating").font(.subheadline.weight(.semibold)).epText(.primary).accessibilityHidden(true)
                     EPFieldBox(focused: false) {
-                        KeypadField(label: "Rating", text: $text, alignment: .natural, keyboard: .decimalPad,
+                        KeypadField(label: "Rating", placeholder: "UTR 4.5 or NTRP 3.0", text: $text, alignment: .natural, keyboard: .default, capitalization: .allCharacters, autocorrect: false,
                                     identifier: "profile.rating", onEnd: { save() })
                             .frame(minHeight: 44)
                     }
                     ProfileSaveLine(line: line, identifier: "profile.rating")
+                    Text("Changes save automatically.").font(.footnote).foregroundStyle(SagePaint.secondaryText)
+                        .accessibilityIdentifier("profile.rating.autosave")
                 }
                 .padding(.top, 36)
                 .padding(.bottom, 12)
@@ -472,6 +474,12 @@ private struct ProfileForm: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(field.title).font(.subheadline.weight(.semibold)).epText(.primary).accessibilityHidden(true)
                     fieldEditor(field)
+                    if field == .email {
+                        Text("Removing it also turns off email updates.")
+                            .font(.footnote).epText(.secondary)
+                        Text("Changes save automatically.")
+                            .font(.footnote).epText(.secondary)
+                    }
                     ProfileSaveLine(line: line(field), identifier: "profile.\(field.key)")
                 }
                 .padding(.top, 36)
@@ -911,66 +919,130 @@ private struct NotificationSwitches: View {
 
 struct DeleteAccountScreen: View {
     @Environment(Navigator.self) private var navigator
-
-    var body: some View {
-        EPPageScreen(title: nil, header: {
-            EPPageHeader(title: "Delete account", back: { navigator.pop() })
-        }) {
-            ScrollView {
-                DeleteAccountSection()
-                    .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
-                    .padding(.top, 13)
-            }
-            .background(EP.white)
-        }
-        .navigationBarBackButtonHidden(true)
-        .toolbar(.hidden, for: .navigationBar)
-    }
-}
-
-private struct DeleteAccountSection: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @State private var asking = false
     @State private var typed = ""
+    @State private var proof: String?
+    @State private var verifying = false
+    @State private var childrenViewing = false
+    @State private var reloads = 0
+
+    private var maskedPhone: String? {
+        PasswordStepUp.maskedPhone(session.account?.phoneText ?? session.account?.phone)
+    }
+
+    private var confirmMessage: String {
+        childrenViewing ? "This permanently deletes your profile and your children’s data. It can’t be undone." : "This permanently deletes your profile. It can’t be undone."
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Deleting your account permanently removes your profile and your juniors’ data. Cancel upcoming bookings first.")
-                .font(.subheadline)
-                .foregroundStyle(EP.text(.primary, on: .white))
-            Button(role: .destructive) { typed = ""; asking = true } label: {
-                Text("Delete my account")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(SagePaint.destructive)
-                    .frame(maxWidth: .infinity, minHeight: EmeraldPearl.Geometry.cardRowHeight)
-                    .overlay(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.cardRadius, style: .continuous).strokeBorder(EP.green, lineWidth: EmeraldPearl.Geometry.hairline))
-                    .contentShape(Rectangle())
-            }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("account.delete")
-                .alert("Delete my account?", isPresented: $asking) {
-                    TextField("Type DELETE to continue", text: $typed)
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
-                        .accessibilityIdentifier("account.delete.confirmField")
-                    Button("Cancel", role: .cancel) { typed = "" }
-                    Button("Delete account", role: .destructive) { Task { await delete() } }
-                        .disabled(typed != "DELETE")
-                } message: {
-                    Text("This permanently deletes your profile and your juniors’ data.")
+        VStack(spacing: 0) {
+            AccountPageHeader(title: "Delete account", back: { navigator.pop() }, backId: "account.delete.back")
+            ScrollView {
+                Loaded(load: { () async throws(APIError) in
+                    try await session.api.run(.listDeleteBlockers, NoInput())
+                }, reloadsOnDataChange: false) { data, _ in
+                    DeleteAccountSection(blockers: data) { verifying = true }
+                        .onAppear { childrenViewing = !data.children.isEmpty }
                 }
-            SageCopy {
-                Text("Payment records are kept for accounting, without your details.")
+                .id(reloads)
+                .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
+                .padding(.top, 13)
+            }
+            .background(EP.syslineCard.ignoresSafeArea())
+        }
+        .tint(EP.ink)
+        .environment(\.colorScheme, .light)
+        .background(EP.syslineCard.ignoresSafeArea())
+        .navigationTitle("Delete account")
+        .navigationBarBackButtonHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
+        .navigationDestination(isPresented: $verifying) {
+            DeleteVerifyPage(maskedPhone: maskedPhone, onVerified: { verified in
+                proof = verified
+                verifying = false
+                typed = ""
+                asking = true
+            }, onCancel: { verifying = false })
+        }
+        .overlay {
+            if asking {
+                EPConfirmCard(
+                    title: "Delete your account?",
+                    message: confirmMessage,
+                    actionLabel: "Delete account",
+                    cardId: "account.delete.confirm",
+                    goId: "account.delete.confirmGo",
+                    backId: "account.delete.confirmBack",
+                    onAction: { Task { await delete() } },
+                    onBack: { typed = ""; asking = false },
+                    field: AnyView(deleteField),
+                    actionEnabled: typed == "DELETE"
+                )
+            }
+        }
+    }
+
+    private var deleteField: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Type DELETE to continue")
+                .font(.footnote)
+                .foregroundStyle(SagePaint.secondaryText)
+            TextField("", text: $typed)
+                .textInputAutocapitalization(.characters)
+                .autocorrectionDisabled()
+                .padding(.horizontal, 12)
+                .frame(minHeight: 51)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(EP.white))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))
+                .accessibilityIdentifier("account.delete.confirmField")
+            if !typed.isEmpty && typed != "DELETE" {
+                Text("Type DELETE exactly to continue.")
                     .font(.footnote)
+                    .foregroundStyle(SagePaint.error)
             }
         }
     }
 
     private func delete() async {
         guard typed == "DELETE" else { return }
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.deleteAccount, DeleteAccountInput(confirm: typed)) }) != nil {
+        asking = false
+        do {
+            let _: Ignored = try await session.api.run(.deleteAccount, DeleteAccountInput(confirm: typed, proof: proof))
             session.signOut()
+        } catch {
+            if error.status == 409 {
+                let fresh: DeleteBlockers? = try? await session.api.run(.listDeleteBlockers, NoInput())
+                if let fresh {
+                    toasts.warn(deleteStaleSentence(cancel: fresh.toCancel.count, settle: fresh.toSettle.count))
+                } else {
+                    toasts.error(error)
+                }
+                reloads += 1
+                return
+            }
+            if error.status == 403 && (error.reason == "proof_invalid" || error.reason == "proof_expired") {
+                proof = nil
+                verifying = true
+                return
+            }
+            session.handle(error)
+            toasts.error(error)
+        }
+    }
+}
+
+private struct DeleteAccountSection: View {
+    let blockers: DeleteBlockers
+    let onVerify: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(!blockers.children.isEmpty ? "Deleting your account permanently removes your profile and your children’s data." : "Deleting your account permanently removes your profile.")
+                .font(.subheadline)
+                .foregroundStyle(EP.text(.primary, on: .white))
+            DeleteBlockersSections(blockers: blockers) { onVerify() }
         }
     }
 }
@@ -1124,7 +1196,9 @@ private struct ProviderSetupForm: View {
         Form {
             Section {
                 Toggle("I coach tennis", isOn: $coaching)
+                    .toggleStyle(VamoToggleStyle())
                 Toggle("I’m a paid hitting partner", isOn: $hitting)
+                    .toggleStyle(VamoToggleStyle())
                 Button("Get started") {
                     saving = true
                     Task {
@@ -1190,7 +1264,9 @@ private struct BusinessForm: View {
             if part == .all {
             Section {
                 Toggle("I coach", isOn: binding.offersCoaching)
+                    .toggleStyle(VamoToggleStyle())
                 Toggle("I offer paid hitting", isOn: binding.offersHitting)
+                    .toggleStyle(VamoToggleStyle())
                 FormField("Headline", text: binding.headline, prompt: "USPTA pro · adult & junior development")
                 FormField("Area", text: binding.homeArea, prompt: "Fremont & San Jose")
                 FormField("Profile link", text: binding.slug, hint: "vamoverse.app/p/your-link", capitalization: .none, autocorrect: false)
@@ -1229,12 +1305,12 @@ private struct BusinessForm: View {
                 Picker("No-show", selection: binding.noShowFeePct) {
                     ForEach(Self.percents, id: \.self) { Text($0 == 0 ? "No fee" : "\($0)% of the price").tag($0) }
                 }
-                if part == .all { Toggle("Appear in Find (players searching for coaches and hitters)", isOn: binding.listed) }
+                if part == .all { Toggle("Appear in Find (players searching for coaches and hitters)", isOn: binding.listed).toggleStyle(VamoToggleStyle()) }
                 saveButton
             } header: { SageCopy {
                 Text("Cancellation policy")
             } } footer: { SageCopy {
-                Text("Late cancels use one from their package, or charge the card on file. You can drop any fee with one tap.")
+                Text("Late cancels use one from their package, or charge their card. You can drop any fee with one tap.")
             } }
             }
         } else {
@@ -1411,16 +1487,31 @@ struct YouPayList: View {
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in try await loadPayments(session.api) }) { data, reload in
-            List {
+            YouPayContent(data: data, reload: reload)
+        }
+    }
+}
+
+private struct YouPayContent: View {
+    @Environment(SessionStore.self) private var session
+    let data: YouPayData
+    let reload: @MainActor () async -> Void
+    @State private var checkout: HostedPage? = nil
+
+    var body: some View {
+        List {
+            if data.cardSaved {
                 Section {
-                    Text(data.card.map { "\($0.brand ?? "Card") •••• \($0.last4)" } ?? "No card saved yet. You’ll add one the first time you book a lesson that’s paid after it happens.")
-                        .font(.subheadline)
-                } header: { SageCopy {
-                    Text(Labels.shared.payCopy("cardOnFileTitle", fallback: "Card on file"))
-                } } footer: { SageCopy {
-                    Text(Labels.shared.payCopy("cardOnFileHelp", fallback: "Used for lessons charged after they happen and for any fees, per each coach’s policy."))
-                } }
-                Section(header: SageHeader("Receipts")) {
+                    Button { Task { await manage() } } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Change or remove your card").font(.subheadline).epText(.primary)
+                            Text("Opens Stripe").font(.footnote).epText(.secondary)
+                        }
+                    }
+                    .accessibilityIdentifier("payments.manageCard")
+                }
+            }
+            Section(header: SageHeader("Receipts")) {
                     if let receipts = data.receipts {
                         if receipts.isEmpty {
                             Text("No payments yet.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
@@ -1432,7 +1523,17 @@ struct YouPayList: View {
                 }
             }
             .refreshable { await reload() }
+            .checkoutSession($checkout) { _ in Task { await reload() } }
+    }
+
+    private func manage() async {
+        let reply: PaymentMethodsManageReply
+        do throws(APIError) { reply = try await session.api.run(.managePaymentMethods, NoInput()) } catch {
+            session.handle(error)
+            return
         }
+        guard reply.saved, let url = URL(string: reply.url) else { await reload(); return }
+        checkout = HostedPage(url: url)
     }
 }
 
@@ -1453,152 +1554,5 @@ private struct ReceiptRow: View {
             }
         }
         .accessibilityIdentifier("receipt.\(receipt.id)")
-    }
-}
-
-struct PayoutsScreen: View {
-    let returned: Bool
-    @Environment(SessionStore.self) private var session
-    @Environment(Toasts.self) private var toasts
-    @State private var onboarding: HostedPage?
-    @State private var connecting = false
-
-    struct Data: Sendable {
-        let settings: ProviderSettings
-        let plan: PlanInfo
-        let packages: [OwnPackage]
-    }
-
-    var body: some View {
-        Loaded(load: load) { data, reload in
-            Form {
-                Section {
-                    let s = data.settings
-                    StatusBadge(text: s.chargesEnabled ? (s.payoutsEnabled ? "Card payments on: money goes to your bank" : "Finish card setup to get paid")
-                                : s.stripeAccountId != nil ? "Setup not finished" : "Not connected",
-                                variant: s.chargesEnabled ? "success" : "warning")
-                    Button(s.chargesEnabled && s.payoutsEnabled ? "Update bank details" : "Set up card payments") { Task { await connect() } }
-                        .disabled(connecting)
-                } header: { SageCopy {
-                    Text("Payouts")
-                } } footer: { SageCopy {
-                    Text("Card payments go straight to your bank through Stripe. Players pay the card fee on top of your price.")
-                } }
-                if Features.proPlan {
-                Section {
-                    ForEach([("free", data.plan.plans.free), ("pro", data.plan.plans.pro)], id: \.0) { id, plan in
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text(plan.label).fontWeight(.semibold)
-                                if data.plan.current == id { StatusBadge(text: "Current", variant: "success") }
-                            }
-                            Text(plan.summary).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
-                        }
-                    }
-                } header: { SageCopy {
-                    Text("Plan")
-                } }
-                }
-                PackagesSection(packages: data.packages, canSell: data.settings.chargesEnabled, reload: reload)
-            }
-            .refreshable { await reload() }
-            .checkoutSession($onboarding) { _ in Task { _ = try? await session.api.run(.refreshPayouts, NoInput()); await reload() } }
-        }
-        .navigationTitle(Features.proPlan ? "Card payments & plan" : "Card payments")
-    }
-
-    private func load() async throws(APIError) -> Data {
-        if returned { _ = try? await session.api.run(.refreshPayouts, NoInput()) }
-        let settings: ProviderSettings = try await session.api.run(.getCoachSettings, NoInput())
-        let plan: PlanInfo = try await session.api.run(.getPlan, NoInput())
-        let packages: [OwnPackage] = try await session.api.allPages(.listPackages, NoInput())
-        return Data(settings: settings, plan: plan, packages: packages)
-    }
-
-    private func connect() async {
-        connecting = true
-        defer { connecting = false }
-        if let link = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.connectPayouts, NoInput()) }) {
-            onboarding = HostedPage(url: link.url)
-        }
-    }
-}
-
-private struct PackagesSection: View {
-    let packages: [OwnPackage]
-    let canSell: Bool
-    let reload: @MainActor () async -> Void
-    @Environment(SessionStore.self) private var session
-    @Environment(Toasts.self) private var toasts
-    @State private var name = ""
-    @State private var credits = 10
-    @State private var price = ""
-    @State private var validDays: Int? = 180
-    @State private var length = ""
-    @State private var saving = false
-    @State private var fieldError: FieldError?
-
-    private var durationMinutes: Int? {
-        guard let minutes = Int(length), (15...480).contains(minutes) else { return nil }
-        return minutes
-    }
-
-    var body: some View {
-        Section {
-            ForEach(packages) { p in
-                HStack {
-                    Text("\(p.name) · \(p.credits) lessons · \(VamoFormat.money(p.priceCents))\(p.validDays.map { " · \($0) days" } ?? "")\(p.durationMinutes.map { " · \($0) min each" } ?? "")")
-                        .font(.subheadline).strikethrough(!p.active).foregroundStyle(p.active ? .primary : .secondary)
-                    Spacer()
-                    if let minutes = p.durationMinutes, p.kinds == ["private"] {
-                        Button(p.active ? "Stop selling" : "Sell again") { Task { await toggle(p, durationMinutes: minutes) } }.buttonStyle(.borderless).font(.subheadline)
-                    } else {
-                        Text("Not for sale").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
-                    }
-                }
-            }
-            if !canSell { Text("Set up card payments to sell packages.").font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
-            FormField("Name", text: $name, prompt: "10 private lessons")
-            Stepper("Lessons: \(credits)", value: $credits, in: 1...100)
-            LabeledContent("Price") { KeypadField(label: "Price", text: $price) }
-            FieldErrorText(error: fieldError, field: "priceCents")
-            FormField("Lesson length (minutes)", text: $length, prompt: "60", keyboard: .numberPad)
-            FieldErrorText(error: fieldError, field: "durationMinutes")
-            Picker("Expires", selection: $validDays) {
-                Text("After 3 months").tag(Optional(90))
-                Text("After 6 months").tag(Optional(180))
-                Text("After 1 year").tag(Optional(365))
-                Text("Never").tag(Int?.none)
-            }
-            Button("Add package", action: add).disabled(!canSell || saving || durationMinutes == nil || name.isEmpty)
-        } header: { SageCopy {
-            Text("Packages")
-        } } footer: { SageCopy {
-            Text("Sell prepaid packs for private lessons of one length.")
-        } }
-    }
-
-    private func toggle(_ p: OwnPackage, durationMinutes: Int) async {
-        let input = ChangePackageInput(packageId: p.id, active: !p.active)
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.changePackage, input) }) != nil {
-            toasts.success("Package saved")
-            await reload()
-        }
-    }
-
-    private func add() {
-        guard let durationMinutes else { return }
-        let cents = Double(price.replacingOccurrences(of: "$", with: "").trimmingCharacters(in: .whitespaces)).map { Int(($0 * 100).rounded()) } ?? 0
-        let input = PackageInput(name: name, credits: credits, priceCents: cents, validDays: validDays, durationMinutes: durationMinutes, kinds: ["private"])
-        saving = true
-        fieldError = nil
-        Task {
-            defer { saving = false }
-            if await perform(session, toasts, onError: { fieldError = FieldError($0) }, { () async throws(APIError) in try await session.api.run(.addPackage, input) }) != nil {
-                toasts.success("Package saved")
-                name = ""; credits = 10; price = ""; validDays = 180; length = ""
-                await reload()
-            }
-        }
     }
 }

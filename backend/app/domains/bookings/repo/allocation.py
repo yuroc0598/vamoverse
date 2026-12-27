@@ -6,11 +6,18 @@ APPLY_BEFORE = "SELECT status FROM bookings WHERE id = $1"
 
 APPLY_UPDATE = """UPDATE bookings SET status = $2, payment_status = $3, package_purchase_id = $4,
        hold_expires_at = CASE WHEN $2 = 'held' THEN $5::timestamptz END,
-       offer_expires_at = CASE WHEN $2 IN ('offered','invited') THEN $5::timestamptz END, updated_at = now()
+       offer_expires_at = CASE WHEN $2 IN ('offered','invited') THEN $5::timestamptz END, updated_at = now(),
+       owed_since = CASE WHEN $2 = 'confirmed' AND owed_since IS NULL THEN now() ELSE owed_since END
      WHERE id = $1"""
 
 USE_CREDIT_UPDATE = (
     "UPDATE bookings SET payment_status = 'credit', package_purchase_id = $2, pay_method = NULL, card_timing = NULL, updated_at = now() WHERE id = $1"
+)
+
+INVITE_CREDIT_CONFIRM = (
+    "UPDATE bookings SET status = 'confirmed', payment_status = 'credit', package_purchase_id = $2, pay_method = NULL, card_timing = NULL,"
+    " hold_expires_at = NULL, offer_expires_at = NULL, owed_since = CASE WHEN owed_since IS NULL THEN now() ELSE owed_since END,"
+    " updated_at = now() WHERE id = $1"
 )
 
 PROMOTE_WAITING = (
@@ -34,7 +41,7 @@ DECLINE_UPDATE = "UPDATE bookings SET status = 'declined', updated_at = now() WH
 LET_GO_EXPIRE = """UPDATE bookings SET status = 'expired', hold_expires_at = NULL, updated_at = now()
      WHERE status = 'held' AND (id = $1 OR ($2::text IS NOT NULL AND order_id = $2)) RETURNING id"""
 
-EXPIRE_SELECT = """SELECT id, session_id AS "sessionId", status FROM bookings
+EXPIRE_SELECT = """SELECT id, session_id AS "sessionId", status, offer_expires_at AS "offerExpiresAt" FROM bookings
      WHERE (status = 'held' AND hold_expires_at < now()) OR (status IN ('offered','invited') AND offer_expires_at < now()) LIMIT 500"""
 
 EXPIRE_SIBLINGS = "UPDATE bookings SET status = 'expired', hold_expires_at = NULL, updated_at = now() WHERE order_id = $1 AND status = 'held' RETURNING id"
@@ -45,3 +52,7 @@ EXPIRE_UPDATE = (
     "WHERE b.id = $1 AND ((b.status = 'held' AND b.hold_expires_at < now()) OR (b.status IN ('offered','invited') AND b.offer_expires_at < now())) "
     f"RETURNING {BOOKING_COLUMNS}"
 )
+
+SYNC_OFFER_PRICE = "UPDATE bookings SET price_cents = $2, updated_at = now() WHERE id = $1"
+
+SYNC_SPOT_PRICE = "UPDATE bookings SET price_cents = $2, cancel_window_hours = $3, updated_at = now() WHERE id = $1"

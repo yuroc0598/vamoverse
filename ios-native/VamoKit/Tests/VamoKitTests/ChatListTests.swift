@@ -247,7 +247,7 @@ struct ChatListTests {
         #expect(ChatList.chatThreadRows([]).isEmpty)
     }
 
-    @Test func childrenSortBySessionDateNotNewestMessage() {
+    @Test func childrenSortBySessionDateNotNewestMessage() throws {
         func date(_ id: String, _ day: String) -> MessageThread {
             MessageThread(id: id, kind: "offering", title: "3.5 Doubles Clinic · \(day)", sessionId: "ses_\(id)", offeringId: "off_1")
         }
@@ -255,7 +255,8 @@ struct ChatListTests {
         guard case .series(let group) = rows.first else { Issue.record("dates group into a series"); return }
         #expect(group.dates.map(\.id) == ["a", "b", "c"])
         #expect(ChatList.sessionDateKey("3.5 Doubles Clinic · Thu Dec 24")! > ChatList.sessionDateKey("3.5 Doubles Clinic · Thu Dec 17")!)
-        #expect(ChatList.sessionDateKey("3.5 Doubles Clinic · Sat Jan 9")! > ChatList.sessionDateKey("3.5 Doubles Clinic · Thu Dec 24")!)
+        let december = try #require(ISO8601DateFormatter().date(from: "2026-12-16T12:00:00Z"))
+        #expect(ChatList.sessionDateKey("3.5 Doubles Clinic · Sat Jan 9", now: december)! > ChatList.sessionDateKey("3.5 Doubles Clinic · Thu Dec 24", now: december)!)
         #expect(ChatList.sessionDateKey("No date here") == nil)
     }
 

@@ -12,11 +12,13 @@ from app.domains.events.repo import signups as repo
 from app.domains.events.service import events as events_svc
 from app.domains.events.service import refunds as refunds_svc
 from app.domains.events.service import registration_records as records_svc
+from app.domains.events.service import views as views_svc
 from app.domains.events.service import waitlist as waitlist_svc
 from app.domains.events.types import (
     AdmitSize,
     AdmitTexts,
     AttendanceMark,
+    EventDayView,
     EventRow,
     EventSpan,
     ListedRegistration,
@@ -27,6 +29,9 @@ from app.domains.events.types import (
     RowPaymentFields,
 )
 from app.domains.payments.service import direct, paid_fix, refunds_due
+from app.domains.payments.service.claim_checks import open_check_ids
+from app.domains.payments.service.reminder_rule import manual_reminder_open
+from app.shared import events_format as fmt
 from app.shared import format as money
 from app.shared import time as time_lib
 from app.shared.names import first_name
@@ -95,15 +100,16 @@ async def list_registrations(
     db: Db,
     event: EventRow,
     *,
-    option_id: str | None = None,
+    filters: RowFilters | None = None,
     can_manage_money: bool,
     can_move: bool,
     can_withdraw: bool,
     can_attendance: bool,
     can_run_draw: bool | None = None,
 ) -> list[RegistrationRowView]:
+    picked = filters or RowFilters()
     span = await events_svc.event_span(db, event["id"])
-    rows = await db.query(repo.LIST_REGISTRATIONS_SQL, [event["id"], option_id, event["creatorProviderId"]])
+    rows = await db.query(repo.LIST_REGISTRATIONS_SQL, [event["id"], picked.option_id, event["creatorProviderId"], picked.day_id])
     marks = await db.query(repo.ATTENDANCE_MARKS_SQL, [event["id"]])
     age_date = f"{span['startDate'][:4]}-12-31" if event["kind"] == "match" and span else (span["startDate"] if span else None)
     group_count = (await db.query(repo.OPTION_COUNT_SQL, [event["id"]]))[0]["n"]
@@ -148,6 +154,11 @@ def _admit_texts(event: EventRow, r: ListedRegistration, size: AdmitSize | None,
     }
 
 
+async def blocked_bookers(db: Db, event: EventRow, viewer_id: str) -> set[str]:
+    rows = await db.query(repo.BLOCKED_BOOKERS_SQL, [event["id"], viewer_id, event["creatorProviderId"]])
+    return {r["id"] for r in rows}
+
+
 async def _registration_lookups(db: Db, event: EventRow, rows: list[ListedRegistration], can_manage_money: bool, group_count: int) -> RosterLookups:
     sizes: dict[str, AdmitSize] = {}
     for r in rows:
@@ -166,7 +177,64 @@ async def _registration_lookups(db: Db, event: EventRow, rows: list[ListedRegist
     holds = {
         h["id"]: h["until"] for h in await db.query(repo.HELD_UNTILS_SQL, [[r["registrationId"] for r in rows if r["status"] == "held"], clock.business_now()])
     }
-    return {"sizes": sizes, "fixes": fixes, "freed_texts": freed_texts, "holds": holds, "now_ms": wall_ms()}
+    checks = await open_check_ids(db, [], [r["registrationId"] for r in rows])
+    days = await views_svc.list_days(db, event["id"])
+    live = [d for d in days if d["status"] == "scheduled"]
+    option_words = await _camp_option_words(db, event, days, live) if event["kind"] == "camp" else {}
+    day_labels = {r["registrationId"]: _registration_day_labels(event, r, live) for r in rows}
+    return {
+        "sizes": sizes,
+        "fixes": fixes,
+        "freed_texts": freed_texts,
+        "holds": holds,
+        "now_ms": wall_ms(),
+        "checks": checks,
+        "day_labels": day_labels,
+        "option_words": option_words,
+    }
+
+
+def _day_head(event: EventRow, day: EventDayView) -> str:
+    return time_lib.format_date_time(day["startsAt"], event["timezone"], {"weekday": None, "hour": None, "minute": None})
+
+
+def _registration_day_labels(event: EventRow, r: ListedRegistration, live: list[EventDayView]) -> list[str]:
+    mine = [d for d in live if not r["dayIds"] or d["id"] in r["dayIds"]]
+    if event["kind"] != "camp":
+        return [_day_head(event, d) for d in mine]
+    counts: dict[str, int] = {}
+    for d in mine:
+        counts[d["date"]] = counts.get(d["date"], 0) + 1
+    seen: set[str] = set()
+    out = []
+    for d in mine:
+        if counts[d["date"]] > 1:
+            clocked = fmt.short_time(d["startsAt"], event["timezone"])
+            out.append(f"at {clocked}" if d["date"] in seen else f"{_day_head(event, d)} at {clocked}")
+            seen.add(d["date"])
+        else:
+            out.append(_day_head(event, d))
+    return out
+
+
+async def _camp_option_words(db: Db, event: EventRow, days: list[EventDayView], live: list[EventDayView]) -> dict[str, str]:
+    options = await views_svc.list_options(db, event, days)
+    on = {d["id"] for d in live}
+    words = {}
+    for o in options:
+        if o["division"]:
+            continue
+        covered = len([i for i in o["dayIds"] if i in on])
+        if covered == 0:
+            continue
+        words[o["id"]] = fmt.refresh_option_label(o["label"], covered) or o["daysText"] or o["label"]
+    return words
+
+
+@dataclass
+class RowFilters:
+    option_id: str | None = None
+    day_id: str | None = None
 
 
 @dataclass
@@ -190,15 +258,16 @@ def _registration_row(scope: RowScope, marks: list[AttendanceMark], age_date: st
     event, r, look = scope.event, scope.registration, scope.look
     can_manage_money = perms.can_manage_money
     owed = r["status"] == "confirmed" and r["paymentStatus"] in ("due", "failed")
-    remindable = owed and can_manage_money and (r["lastRemindedAt"] is None or look["now_ms"] - clock.ms(r["lastRemindedAt"]) >= MANUAL_GAP_MS)
-    sent_claim = direct.sent_claim_of(r) if owed else None
-    removable = can_manage_money and (r["status"] in OPEN_STATUSES or r["status"] == "withdrawn")
+    remindable = owed and can_manage_money and manual_reminder_open(r["lastManualAt"])
+    sent_claim = direct.sent_claim_of(r, look["checks"].get(r["registrationId"])) if owed else None
+    opened = r["status"] == "invited" and r["waitlistedAt"] is not None
+    removable = can_manage_money and (opened or r["status"] in OPEN_STATUSES or r["status"] == "withdrawn")
     attendance: dict[str, Literal["present", "absent"]] = {m["dayId"]: m["status"] for m in marks if m["registrationId"] == r["registrationId"]}
     born = players_svc.effective_birth_date(r)
-    age = players_svc.age_on(born, age_date) if born and age_date else None
+    age = players_svc.display_age(r, age_date) if born and age_date else None
     balance = r["balanceDueCents"] if r["balanceDueCents"] is not None else r["priceCents"]
     agreed_at = r["waiverAgreedAt"]
-    ways = paid_fix.mark_paid_ways_for(event["methods"], r["paymentStatus"] == "failed")
+    ways = paid_fix.mark_paid_ways_for(event["methods"], r["paymentStatus"] == "failed", paid_fix.reported_way(r))
     admittable = _admittable(event, can_manage_money, r)
     owed_cents = direct.unclaimed(balance, sent_claim) if owed else 0
     return {
@@ -207,13 +276,15 @@ def _registration_row(scope: RowScope, marks: list[AttendanceMark], age_date: st
         "playerName": r["playerName"],
         "junior": r["junior"],
         "age": age,
-        "ageText": (text.fill(EVENT_COPY["ageOnDec31"], age=str(age)) if event["kind"] == "match" else str(age)) if born and age_date else None,
+        "ageText": (text.fill(EVENT_COPY["ageOnDec31"], age=str(age), year=age_date[:4]) if event["kind"] == "match" else str(age))
+        if born and age_date
+        else ("–" if not born else None),
         "ratings": players_svc.player_ratings(r),
         "tier": r["tier"],
         "noPhotos": not r["photoConsent"],
         "bookerName": r["bookerName"],
         "optionId": r["optionId"],
-        "optionLabel": r["optionLabel"],
+        "optionLabel": look["option_words"].get(r["optionId"], r["optionLabel"]),
         "status": r["status"],
         **_row_payment_fields(scope, owed, sent_claim, removable, balance, ways, owed_cents, perms),
         **(_admit_texts(event, r, look["sizes"].get(r["optionId"]), group_count) if admittable else AdmitTexts(admitLabel=None, admitConfirm=None)),
@@ -237,7 +308,20 @@ def _registration_row(scope: RowScope, marks: list[AttendanceMark], age_date: st
         "seed": r["seed"],
         "photoUrl": r["photoUrl"],
         "partnerPhotoUrl": r["partnerPhotoUrl"],
+        "dayLabels": look["day_labels"].get(r["registrationId"], []),
     }
+
+
+def _status_label(event: EventRow, r: ListedRegistration, look: RosterLookups) -> str:
+    zone = event["timezone"]
+    if r["registrationId"] in look["holds"]:
+        return text.fill(TO_PAY_COPY["heldUntil"], time=time_lib.format_time(look["holds"][r["registrationId"]], zone).replace(" ", " "))
+    if r["status"] == "invited" and r["waitlistedAt"] is None:
+        return "Invited"
+    if r["status"] in ("offered", "invited"):
+        until = f" until {time_lib.format_date_time(r['offerUntil'], zone)}" if r["offerUntil"] is not None else ""
+        return f"{REGISTRATION_STATUS_LABELS['offered']}{until}"
+    return REGISTRATION_STATUS_LABELS.get(r["status"]) or r["status"]
 
 
 def _row_payment_fields(
@@ -247,9 +331,7 @@ def _row_payment_fields(
     span, can_manage_money = scope.span, perms.can_manage_money
     return {
         "markPaidLabel": MARK_PAID_COPY["gotIt"] if sent_claim else MARK_PAID_COPY["button"],
-        "statusLabel": text.fill(TO_PAY_COPY["heldUntil"], time=time_lib.format_time(look["holds"][r["registrationId"]], event["timezone"]).replace(" ", " "))
-        if r["registrationId"] in look["holds"]
-        else REGISTRATION_STATUS_LABELS.get(r["status"]) or r["status"],
+        "statusLabel": _status_label(event, r, look),
         "whoText": owed_svc.who_text(r["playerName"], r["bookerName"] if r["junior"] else None),
         "paymentText": signup_payment_text(r, owed, owed_cents),
         "freedText": look["freed_texts"].get(r["registrationId"]) if removable else None,
@@ -261,11 +343,13 @@ def _row_payment_fields(
         "refundOptions": refunds_svc.refund_options_for(r, event, span["firstStartsAt"] if span else None) if removable else None,
         "paymentStatus": r["paymentStatus"],
         "priceCents": r["priceCents"],
-        "owedCents": owed_cents,
-        "markPaidConfirm": money.mark_paid_confirm(r["playerName"], owed_cents or balance, event["title"]) if can_manage_money and owed else None,
+        **direct.open_money(owed, owed, balance, sent_claim),
+        "markPaidConfirm": (
+            money.mark_paid_confirm(r["playerName"], direct.confirm_cents(balance, sent_claim), event["title"]) if can_manage_money and owed else None
+        ),
         **refunds_due.refund_views(r, player_name=r["bookerName"], payee_name=event["creatorName"], time_zone=event["timezone"]),
         "lastRemindedAt": r["lastRemindedAt"],
-        "remindedText": owed_svc.reminded_text(r["lastRemindedAt"], event["timezone"]) if owed else None,
+        "remindedText": owed_svc.reminded_text(r["lastManualAt"], event["timezone"]) if owed else None,
     }
 
 

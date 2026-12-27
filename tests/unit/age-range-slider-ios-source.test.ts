@@ -9,8 +9,8 @@ const commands = readFileSync('ios-native/VamoKit/Sources/VamoKit/ProviderComman
 const models = readFileSync('ios-native/VamoKit/Sources/VamoKit/ProviderModels.swift', 'utf8')
 
 describe('age-range slider replacing the Adults/Kids picker', () => {
-  it('spans 5 to 18+ with the mock track, fill, handle and scale styling', () => {
-    expect(model).toContain('public static let min = 5')
+  it('spans 1 to 18+ with the mock track, fill, handle and scale styling', () => {
+    expect(model).toContain('public static let min = 1')
     expect(model).toContain('public static let max = 18')
     expect(slider).toContain('EP.sage')
     expect(slider).toContain('EP.green')

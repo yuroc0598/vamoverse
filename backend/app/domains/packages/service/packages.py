@@ -1,16 +1,21 @@
 import re
 from typing import Any
 
-from app.core.db import Db
+from app.core.db import Db, maybe_one
 from app.core.errors import fail
 from app.core.ids import new_id
+from app.domains.accounts.service.visibility import readable_lines
 from app.domains.accounts.types import Actor
+from app.domains.chat.service import threads, updates
 from app.domains.coaches.service.profile import require_public_provider
 from app.domains.packages.repo import packages as repo
 from app.domains.packages.schemas import NewPackage, PackageChanges
 from app.domains.packages.types import CreditTarget, Package, PackagePurchase, PendingPurchase, PublicPackage, PurchaseDetail
+from app.domains.payments.service.stopped import payment_stopped_for
 from app.domains.students.service.blocks import pair_block_state, provider_user_id
 from app.shared.fees import processing_fee_cents
+from app.shared.format_money import format_money
+from app.shared.names import first_name
 
 CLIENT_PACKAGE_ID = re.compile(r"^pkg_[0-9a-f]{32}$", re.ASCII)
 
@@ -81,8 +86,13 @@ async def change_package(db: Db, provider_id: str, package_id: str, changes: Pac
 
 
 async def public_packages(db: Db, actor: Actor | None, slug: str) -> list[PublicPackage]:
-    provider = await require_public_provider(db, slug)
+    provider = await require_public_provider(db, slug, actor["userId"] if actor else "")
     blocked = await pair_block_state(db, actor["userId"], await provider_user_id(db, provider["id"])) if actor is not None else "none"
+    if actor is None or actor["providerId"] != provider["id"]:
+        owner = await provider_user_id(db, provider["id"])
+        if not (await readable_lines(db, actor["userId"] if actor else "", owner)).get("prices", True):
+            owned = {row["id"] for row in await db.query(repo.OWNED_PACKAGES_WITH_CREDIT, [actor["userId"], provider["id"]])} if actor is not None else set()
+            return [{**pkg, "blocked": blocked} for pkg in await list_packages(db, provider["id"], active_only=True) if pkg["id"] in owned]
     return [{**pkg, "blocked": blocked} for pkg in await list_packages(db, provider["id"], active_only=True)]
 
 
@@ -101,7 +111,17 @@ async def create_purchase(db: Db, pkg: Package, owner_user_id: str, request_id: 
             return existing["id"]
     purchase_id = new_id("pkp")
     purchase = repo.NewPurchase(
-        purchase_id, pkg["id"], pkg["providerId"], owner_user_id, list(pkg["kinds"]), pkg["credits"], pkg["durationMinutes"], request_id
+        purchase_id=purchase_id,
+        package_id=pkg["id"],
+        provider_id=pkg["providerId"],
+        owner_user_id=owner_user_id,
+        kinds=list(pkg["kinds"]),
+        credits_total=pkg["credits"],
+        duration_minutes=pkg["durationMinutes"],
+        request_id=request_id,
+        name=pkg["name"],
+        price_cents=pkg["priceCents"],
+        valid_days=pkg["validDays"],
     )
     inserted = await repo.insert_purchase(db, purchase)
     if inserted:
@@ -116,6 +136,55 @@ async def create_purchase(db: Db, pkg: Package, owner_user_id: str, request_id: 
 
 async def activate_purchase(db: Db, purchase_id: str) -> None:
     await repo.activate_purchase(db, purchase_id)
+    await post_pack_bought_update(db, purchase_id)
+
+
+async def post_pack_bought_update(t: Db, purchase_id: str) -> None:
+    row = await get_purchase(t, purchase_id)
+    if row is None:
+        return
+    if row["payMethod"] != "card":
+        return
+    owner = await maybe_one(t, repo.OWNER_NAME, [row["ownerUserId"]])
+    who = first_name((owner or {}).get("name") or "")
+    await threads.direct_thread(t, row["providerId"], row["ownerUserId"])
+    params = {"who": who, "whoId": row["ownerUserId"], "item": row["name"] or f"{row['creditsTotal']} private lessons"}
+    await updates.post_update(
+        t,
+        {
+            "kind": "pack_bought",
+            "eventKey": f"pack_bought:{purchase_id}:paid",
+            "actor": "family",
+            "target": {"direct": {"providerId": row["providerId"], "familyUserId": row["ownerUserId"]}},
+            "params": params,
+            "subject": {"type": "purchase", "id": purchase_id},
+        },
+    )
+
+
+async def post_pack_bought_cash(t: Db, purchase_id: str) -> None:
+    row = await get_purchase(t, purchase_id)
+    if row is None or row["payMethod"] != "cash":
+        return
+    owner = await maybe_one(t, repo.OWNER_NAME, [row["ownerUserId"]])
+    who = first_name((owner or {}).get("name") or "")
+    await threads.direct_thread(t, row["providerId"], row["ownerUserId"])
+    await updates.post_update(
+        t,
+        {
+            "kind": "pack_bought_cash",
+            "eventKey": f"pack_bought_cash:{purchase_id}:bought",
+            "actor": "family",
+            "target": {"direct": {"providerId": row["providerId"], "familyUserId": row["ownerUserId"]}},
+            "params": {
+                "who": who,
+                "whoId": row["ownerUserId"],
+                "item": row["name"] or f"{row['creditsTotal']} private lessons",
+                "amount": format_money(row["priceCents"]),
+            },
+            "subject": {"type": "purchase", "id": purchase_id},
+        },
+    )
 
 
 async def cancel_purchase(db: Db, purchase_id: str) -> None:
@@ -149,4 +218,5 @@ async def list_purchases(db: Db, *, owner_user_id: str | None = None, provider_i
 
 
 async def pending_purchases(db: Db, owner_user_id: str) -> list[PendingPurchase]:
-    return await repo.pending_purchases(db, owner_user_id)
+    rows = await repo.pending_purchases(db, owner_user_id)
+    return [{**row, "paymentStopped": await payment_stopped_for(db, "purchase", row["id"], row["status"])} for row in rows]

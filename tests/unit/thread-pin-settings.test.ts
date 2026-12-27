@@ -12,13 +12,13 @@ const props = {
 }
 
 describe('thread pin to top (build 83 pin)', () => {
-  it('shows a Pin to top switch reflecting the viewer pinned state', () => {
+  it('shows a Pin chat to top switch reflecting the viewer pinned state', () => {
     const on = renderToStaticMarkup(createElement(ThreadSettings, { ...props, pinned: true }))
-    expect(on).toContain('Pin to top')
+    expect(on).toContain('Pin chat to top')
     expect(on).toContain('data-log="chatInfo.pinTop"')
     expect(on).toContain('aria-checked="true"')
     const off = renderToStaticMarkup(createElement(ThreadSettings, { ...props, pinned: false }))
-    expect(off).toContain('Pin to top')
+    expect(off).toContain('Pin chat to top')
     expect(off).toContain('aria-checked="false"')
   })
 })

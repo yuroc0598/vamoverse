@@ -1,5 +1,5 @@
 import re
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -29,9 +29,8 @@ async def test_a_coach_sets_up_and_runs_lessons(api: httpx.AsyncClient, database
     assert pay.is_success, pay.text[:200]
     assert (pay.json()["venmoHandle"], pay.json()["takesCash"]) == ("alex-tennis", True)
 
-    now = datetime.now(ZONE)
-    today = now.date().isoformat()
-    soon = (now + timedelta(minutes=2)).strftime("%H:%M")
+    today = datetime.now(ZONE).date()
+    weekday = today + timedelta(days=2 if today.weekday() == 4 else 1)
     live = await api.post(
         "/v1/coach/offerings",
         headers=keyed(coach_headers),
@@ -42,15 +41,15 @@ async def test_a_coach_sets_up_and_runs_lessons(api: httpx.AsyncClient, database
             "priceCents": 4000,
             "methods": ["venmo", "cash"],
             "courtId": first.json()["id"],
-            "startDate": today,
-            "startTime": soon,
+            "startDate": weekday.isoformat(),
+            "startTime": "12:00",
             "durationMinutes": 60,
             "allowOverlap": True,
             "holidays": "keep",
         },
     )
     assert live.is_success, live.text[:300]
-    saturday = (date.today() + timedelta(days=(5 - date.today().weekday()) % 7 or 7)).isoformat()
+    saturday = (weekday + timedelta(days=(5 - weekday.weekday()) % 7)).isoformat()
     weekly = await api.post(
         "/v1/coach/offerings",
         headers=keyed(coach_headers),
@@ -122,10 +121,12 @@ async def test_a_coach_sets_up_and_runs_lessons(api: httpx.AsyncClient, database
     attended = await api.put(f"/v1/coach/bookings/{live_booked.json()['booking']['id']}/attendance", headers=coach_headers, json={"outcome": "attended"})
     assert attended.is_success, attended.text[:200]
 
-    rained = await api.post(f"/v1/coach/days/{saturday}/cancel", headers=keyed(coach_headers), json={"reason": "Rain"})
+    preview = await api.get(f"/v1/coach/days/{saturday}/cancel-preview", headers=coach_headers)
+    assert preview.is_success, preview.text[:200]
+    rained = await api.post(f"/v1/coach/days/{saturday}/cancel", headers=keyed(coach_headers), json={"reason": "Rain", "version": preview.json()["version"]})
     assert rained.is_success, rained.text[:200]
-    assert "Cancelled 1 lesson" in rained.json()["message"]
-    month = await api.get(f"/v1/coach/money/months/{saturday[:7]}", headers=coach_headers)
+    assert rained.json()["message"] == "Cancelled. Everyone is told."
+    month = await api.get(f"/v1/coach/money/months/{today:%Y-%m}", headers=coach_headers)
     assert month.status_code == 200 and month.json()["paidOutsideCents"] == 4000, month.text[:300]
 
     [row] = await database.query(

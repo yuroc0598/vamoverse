@@ -2,8 +2,10 @@ from typing import Literal
 
 from app.core import clock, text
 from app.core.bodies import Page
-from app.core.db import Db
+from app.core.db import Db, maybe_one
 from app.core.paging import PageRequest
+from app.domains.accounts.repo import visibility as visibility_repo
+from app.domains.accounts.service.visibility import display_area, readable_lines_many
 from app.domains.accounts.types import LevelPatch
 from app.domains.bookings.service.owed import who_text
 from app.domains.students.repo import students as repo
@@ -42,11 +44,7 @@ async def _clients(db: Db, provider_id: str, rows: list[ClientRow]) -> list[Clie
     membership = await db.query(repo.CLIENT_MEMBERSHIP_SQL, [provider_id, ids, clock.business_now()]) if rows else []
     groups_of: dict[str, list[ClientGroup]] = {}
     for m in membership:
-        groups_of.setdefault(m["playerId"], []).append({"offeringId": m["offeringId"], "title": m["title"]})
-    kids = await db.query(repo.CLIENT_KIDS_SQL, [[r["contactUserId"] for r in rows]]) if rows else []
-    kids_of: dict[str, list[str]] = {}
-    for k in kids:
-        kids_of.setdefault(k["guardian"], []).append(k["name"])
+        groups_of.setdefault(m["playerId"], []).append({"offeringId": m["offeringId"], "title": m["title"], "kind": "group"})
     kind_rows = await db.query(repo.CLIENT_KINDS_SQL, [provider_id, ids]) if rows else []
     kinds_of: dict[str, list[Literal["private", "group", "hitting", "camp"]]] = {}
     for k in kind_rows:
@@ -54,6 +52,8 @@ async def _clients(db: Db, provider_id: str, rows: list[ClientRow]) -> list[Clie
         known = kinds_of.setdefault(k["playerId"], [])
         if presented not in known:
             known.append(presented)
+    coach = await maybe_one(db, visibility_repo.PROVIDER_USER_OF, [provider_id])
+    seen = await readable_lines_many(db, coach["user_id"] if coach else "", [r["contactUserId"] for r in rows]) if rows else {}
     out: list[Client] = []
     for r in rows:
         patch: LevelPatch = {
@@ -78,10 +78,9 @@ async def _clients(db: Db, provider_id: str, rows: list[ClientRow]) -> list[Clie
             "contactName": r["contactName"],
             "contactUsername": r["contactUsername"],
             "ratingText": rated,
-            "area": r["area"],
+            "area": display_area(seen.get(r["contactUserId"]), r["area"]),
             "ntrp": numbers["ntrp"],
             "utr": numbers["utr"],
-            "familyKids": kids_of.get(r["contactUserId"], []),
             "roleLabel": r["roleLabel"],
             "photoUrl": r["photoUrl"],
             "status": r["status"],

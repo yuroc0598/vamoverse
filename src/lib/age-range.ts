@@ -1,4 +1,4 @@
-export const AGE_RANGE_MIN = 5
+export const AGE_RANGE_MIN = 1
 export const AGE_RANGE_MAX = 18
 
 export type OfferingAudience = 'adults' | 'juniors' | 'all'

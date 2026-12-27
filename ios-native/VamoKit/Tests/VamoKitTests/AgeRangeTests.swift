@@ -8,14 +8,15 @@ struct AgeRangeTests {
         return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
-    @Test func boundsSpanFiveToEighteenPlus() {
-        #expect(AgeRange.min == 5)
+    @Test func boundsSpanOneToEighteenPlus() {
+        #expect(AgeRange.min == 1)
         #expect(AgeRange.max == 18)
     }
 
     @Test func labelsMatchTheMock() {
         #expect(AgeRange.label(lo: nil, hi: nil) == "All ages")
-        #expect(AgeRange.label(lo: 5, hi: 18) == "All ages")
+        #expect(AgeRange.label(lo: 1, hi: 18) == "All ages")
+        #expect(AgeRange.label(lo: 5, hi: 18) == "5–18+")
         #expect(AgeRange.label(lo: 18, hi: 18) == "18+")
         #expect(AgeRange.label(lo: 9, hi: 9) == "9")
         #expect(AgeRange.label(lo: 6, hi: 18) == "6–18+")

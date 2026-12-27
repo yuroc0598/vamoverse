@@ -153,17 +153,17 @@ extension APIClientTests {
         #expect(engine.flow.draft == "415 555 0100", "the number is kept")
     }
 
-    @Test @MainActor func timerExpiryPopsToTheNumberEntryKeepingTheExpiredNoteAndTheNewCodePath() async throws {
-        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON)]))
+    @Test @MainActor func aFastClockStillSendsTheCodeForVerify() async throws {
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON), "verify": (200, Self.verifiedJSON)]))
         let (engine, clock) = engine(client())
         await toCode(engine)
-        engine.code = "123456"
-        clock.set(Self.t0.addingTimeInterval(601))
-        engine.expireIfNeeded()
-        #expect(engine.flow.step == .number && engine.flow.sent == nil, "the timer expiry pops the verify screen with no verify call")
-        engine.edit()
-        #expect(engine.flow.failure == .codeExpired && engine.failureLine(context: .start) == "Code expired." && engine.startLabel == "Send new code", "the pop keeps the expired flag end to end")
-        #expect(engine.flow.draft == "415 555 0100" && engine.password.isEmpty && engine.code.isEmpty, "the number is kept and the secrets are cleared")
+        clock.set(Self.t0.addingTimeInterval(21 * 24 * 3600))
+        engine.code = "123 456"
+        #expect(engine.canVerify)
+        let event = await engine.verify()
+        guard case .completed(let verified)? = event else { Issue.record("expected completed"); return }
+        #expect(verified.phone == "+14155550100" && engine.flow.isDone)
+        #expect(StubProtocol.requests.map { $0.url?.lastPathComponent } == ["phone-change", "verify"], "the server judges the challenge's age, never the phone clock")
     }
 
     @Test @MainActor func tooManyAttemptsExhaustsTheCodeAndUsesTheNewCodePathWithNoCountdown() async throws {
@@ -280,7 +280,7 @@ extension APIClientTests {
         #expect(engine.flow.step == .number && engine.failureLine(context: .start) == "Your mobile number changed.")
     }
 
-    @Test @MainActor func resendFollowsTheServerGateAcknowledgesAndNeverOnAnExpiredChallenge() async throws {
+    @Test @MainActor func resendFollowsTheServerGateAndAcknowledges() async throws {
         StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON), "resend": (200, Self.sentJSON)]))
         let (engine, clock) = engine(client())
         await toCode(engine)
@@ -451,21 +451,18 @@ extension APIClientTests {
         #expect(withPassword.canStart, "restarts at number entry by re-entering the current password; no forced sign-out")
     }
 
-    @Test @MainActor func anExpiredChallengeLeavesVerifyForTheStartPathAndNothingIsSent() async throws {
-        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON)]))
+    @Test @MainActor func aChallengePastItsDeviceExpiryStillResends() async throws {
+        StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON), "resend": (200, Self.sentJSON)]))
         let (engine, clock) = engine(client())
         await toCode(engine)
-        clock.set(Self.t2.addingTimeInterval(-1))
-        engine.code = "123456"
-        #expect(engine.canVerify)
         clock.set(Self.t2)
-        #expect(!engine.canVerify && !engine.canResend && engine.flow.sent != nil)
-        engine.expireIfNeeded()
-        #expect(engine.flow.step == .number && engine.failureLine(context: .start) == "Code expired." && engine.startLabel == "Send new code")
-        #expect(engine.code.isEmpty && engine.password.isEmpty && StubProtocol.requests.count == 1)
+        engine.code = "123456"
+        #expect(engine.canVerify && engine.canResend)
+        _ = await engine.resend()
+        #expect(engine.notice == .codeRequested && engine.code.isEmpty && StubProtocol.requests.last?.url?.lastPathComponent == "resend")
     }
 
-    @Test @MainActor func aLockThatOutlastsTheChallengeStaysVisibleAndGatesStartAfterExpiry() async throws {
+    @Test @MainActor func aLockThatOutlastsTheChallengeStaysOnTheCodeStepUntilTheServerDecides() async throws {
         let lock = "2027-01-15T09:00:00.000Z"
         StubProtocol.reset(Self.route(["phone-change": (200, Self.sentJSON), "verify": (429, Self.failure("rate_limited", "code_locked", #","retryAt":"\#(lock)""#))]))
         let (engine, clock) = engine(client())
@@ -474,14 +471,10 @@ extension APIClientTests {
         _ = await engine.verify()
         #expect(engine.failureLine(context: .verify) == "Try again later · 1:00:00" && !engine.canVerify && !engine.canResend)
         clock.set(Self.t2)
-        engine.expireIfNeeded()
-        #expect(engine.flow.step == .number && engine.failureLine(context: .start) == "Code expired.")
-        #expect(engine.waitLine(for: .start) == "Try again later · 50:00", "the applicable lock stays visible beside Code expired.")
-        engine.setDraft("415 555 0100")
-        engine.password = "pw"
-        #expect(engine.waitLine(for: .start) == "Try again later · 50:00" && !engine.canStart)
+        #expect(engine.flow.step != .number && engine.flow.sent != nil, "no clock pop: the code step stays until the server answers")
+        #expect(engine.failureLine(context: .verify) == "Try again later · 50:00", "the lock line carries the remaining wait past the device expiry")
         clock.set(Self.t0.addingTimeInterval(3_600))
-        #expect(engine.waitLine(for: .start) == nil && engine.canStart && StubProtocol.requests.count == 2, "nothing sent at zero")
+        #expect(engine.waitLine(for: .start) == nil && engine.canVerify && StubProtocol.requests.count == 2, "nothing sent at zero")
     }
 
     @Test @MainActor func theCodeRequestedNoticeStaysBesideAVisibleResendCountdown() async throws {

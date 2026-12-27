@@ -20,17 +20,14 @@ struct SettingsEmeraldWiringTests {
         return String(text[from.lowerBound..<to.lowerBound])
     }
 
-    @Test(.enabled(if: SettingsEmeraldWiringTests.appSources != nil)) func theSettingsIndexIsOneEmeraldHeaderOverOneWhiteSheetWithInkHeadingsAndTheSameRows() {
+    @Test(.enabled(if: SettingsEmeraldWiringTests.appSources != nil)) func theSettingsIndexIsOneCenteredTitleOverGreyCardsWithTheSameRows() {
         let me = Self.source("MeScreen.swift")
         let screen = Self.section(of: me, from: "struct SettingsScreen: View {", to: "private struct SettingsContent: View {")
         let content = Self.section(of: me, from: "private struct SettingsContent: View {", to: "struct PrivacyScreen: View {")
-        let heading = Self.section(of: me, from: "private struct SettingsHeading: View {", to: "struct HelpScreen: View {")
-        #expect(screen.contains("EPScreen {\n            Group {") && screen.contains(".navigationTitle(\"Settings\")") && screen.contains(".task { await store.refresh(session) }"))
-        #expect(!content.isEmpty && !content.contains(".meListStyle()") && !content.contains("preferredColorScheme") && !content.contains("Color(hex"))
-        for title in ["Account", "General", "Help"] { #expect(content.contains("Section(header: SettingsHeading(title: \"\(title)\")) {"), "\(title)") }
-        #expect(heading.contains(".font(.subheadline.weight(.semibold))") && heading.contains(".epText(.primary)") && heading.contains(".accessibilityAddTraits(.isHeader)"))
-        for id in ["me.privacy", "me.password", "me.help", "me.legal"] { #expect(content.contains(".accessibilityIdentifier(\"\(id)\")"), "\(id)") }
-        #expect(content.contains("MeRow(row: signOut, centered: true)") && content.contains("MeRow(row: delete, centered: true)") && content.contains(".refreshable { await reload() }"))
+        #expect(screen.contains("VStack(spacing: 0) {") && screen.contains("SettingsHeader(back: { dismiss() })") && screen.contains(".background(EP.syslineCard.ignoresSafeArea())") && screen.contains(".toolbar(.hidden, for: .navigationBar)") && screen.contains(".task { await store.refresh(session) }"))
+        #expect(!content.isEmpty && !content.contains(".meListStyle()") && !content.contains("preferredColorScheme") && !content.contains("Color(hex") && !content.contains("EPCardHeading"))
+        for id in ["me.privacy", "me.password", "me.help", "me.terms", "me.privacyPolicy"] { #expect(content.contains("identifier: \"\(id)\""), "\(id)") }
+        #expect(content.contains("SvgSignOutRow(row: signOut)") && content.contains("MeRow(row: delete)") && content.contains(".refreshable { await reload() }"))
     }
 
     @Test(.enabled(if: SettingsEmeraldWiringTests.appSources != nil)) func theDeliveryTogglesNeverSwallowATap() {

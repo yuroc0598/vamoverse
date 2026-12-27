@@ -4,8 +4,12 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal, NotRequired, TypedDict
 
-from app.core.clock import Instant
+from app.core.clock import Instant, IsoInstant
 from app.domains.accounts.types import FamilyPlayer, Player, Rating
+from app.domains.bookings.types_cancel import CoachCancelPreview
+from app.domains.bookings.types_move import MoveCard
+from app.domains.payments.service.orders import CancelMoney, MoneyBack
+from app.domains.payments.service.purposes import PaymentPurpose
 from app.domains.payments.types import (
     ClaimState,
     HeldNotice,
@@ -15,7 +19,9 @@ from app.domains.payments.types import (
     OrderSummary,
     OutsideMethod,
     PaidFix,
+    PayFor,
     PayHow,
+    PaymentStopped,
     PayOption,
     RefundDue,
     RefundSent,
@@ -23,6 +29,7 @@ from app.domains.payments.types import (
     SentClaim,
 )
 from app.domains.settlement.types import Effects
+from app.shared.action_request import ActionRequest
 from app.shared.types import CardQuote, PayMethod
 
 type Format = Literal["single_elimination", "round_robin"]
@@ -249,22 +256,28 @@ type EventSpansById = dict[str, EventSpan]
 
 
 class RefundBasis(TypedDict):
-    status: Literal["held", "invited", "confirmed", "waitlisted", "offered", "cancelled", "expired", "declined", "withdrawn"]
+    status: Literal["held", "invited", "confirmed", "waitlisted", "offered", "cancelled", "expired", "declined", "withdrawn", "late_cancelled"]
     payMethod: Literal["card", "venmo", "zelle", "cash"] | None
     priceCents: int
     paymentStatus: str
     paidCents: int
     paidExternalCents: int
+    inHandCents: int
+    sentOverCents: NotRequired[int]
     feeLeftCents: int
     sentMethod: Literal["venmo", "zelle"] | None
     sentAt: Instant | None
     sentCents: int | None
     sentBackCents: int
     balanceDueCents: int | None
+    refundFullDaysBefore: int | None
+    refundLatePct: int | None
+    keptFeeCents: NotRequired[int]
 
 
 class ListedRegistration(TypedDict):
     registrationId: str
+    offerUntil: Instant | None
     playerId: str | None
     playerName: str
     junior: bool
@@ -280,7 +293,7 @@ class ListedRegistration(TypedDict):
     bookerName: str
     optionId: str
     optionLabel: str
-    status: Literal["held", "invited", "confirmed", "waitlisted", "offered", "cancelled", "expired", "declined", "withdrawn"]
+    status: Literal["held", "invited", "confirmed", "waitlisted", "offered", "cancelled", "expired", "declined", "withdrawn", "late_cancelled"]
     payMethod: Literal["card", "venmo", "zelle", "cash"] | None
     paymentStatus: str
     priceCents: int
@@ -291,7 +304,12 @@ class ListedRegistration(TypedDict):
     sentBackCents: int
     notReceivedAt: Instant | None
     paidExternalCents: int
+    inHandCents: int
+    sentOverCents: NotRequired[int]
+    refundFullDaysBefore: int | None
+    refundLatePct: int | None
     feeLeftCents: int
+    keptFeeCents: NotRequired[int]
     refundOpenCents: int
     refundOpenMethod: str | None
     refundSentCents: int
@@ -299,6 +317,7 @@ class ListedRegistration(TypedDict):
     refundSentAt: Instant | None
     paidCents: int
     lastRemindedAt: Instant | None
+    lastManualAt: Instant | None
     waiverVersion: int | None
     waiverAgreedAt: Instant | None
     waiverName: str | None
@@ -315,6 +334,7 @@ class ListedRegistration(TypedDict):
     cardBackCents: int
     cardFeeBackCents: int
     movedToLabel: str | None
+    dayIds: list[str] | None
 
 
 class AttendanceMark(TypedDict):
@@ -329,6 +349,9 @@ class RosterLookups(TypedDict):
     freed_texts: dict[str, str | None]
     holds: dict[str, Instant]
     now_ms: int
+    checks: dict[str, str]
+    day_labels: dict[str, list[str]]
+    option_words: dict[str, str]
 
 
 class RawOptionRow(TypedDict):
@@ -361,6 +384,8 @@ class OptionTerms(TypedDict):
     currentPriceCents: int
     base: int
     cancelledDays: int
+    dayCount: int
+    perDayCents: int
 
 
 class LevelSource(TypedDict):
@@ -403,6 +428,14 @@ class CountRow(TypedDict):
 class OrderOwed(TypedDict):
     cents: int
     players: str
+    ids: list[str]
+    backCents: NotRequired[int]
+    owedCents: NotRequired[int]
+
+
+class BackSums(TypedDict):
+    back: int
+    fee_back: int
 
 
 class DetailLookups(TypedDict):
@@ -420,6 +453,9 @@ class DetailLookups(TypedDict):
     hold: HeldNotice | None
     pay_body: str | None
     future: bool
+    waitlist_ids: list[str]
+    back: BackSums | None
+    refunds_hl: RefundViews
 
 
 class OwedCandidate(TypedDict):
@@ -436,7 +472,9 @@ class OwedCandidate(TypedDict):
     lastEndsAt: Instant | None
     amountCents: int
     canPayByCard: bool
+    payerName: str
     lastRemindedAt: Instant | None
+    lastManualAt: Instant | None
 
 
 class ReminderNotice(TypedDict):
@@ -450,11 +488,6 @@ class LockedOwed(TypedDict):
     owed: int
 
 
-class DayTiming(TypedDict):
-    startsAt: Instant
-    status: str
-
-
 class RemovedOutcome(TypedDict):
     reg: RegistrationRow | None
     refundedCents: int
@@ -465,7 +498,28 @@ class RemovedOutcome(TypedDict):
 class RegistrationCancelOutcome(TypedDict):
     reg: RegistrationRow | None
     summary: str
+    refundedCents: int
     effects: Effects
+    feeLines: list[DayFeeLine]
+    feeCents: int
+    outsideBackCents: int
+    claimBackCents: int
+
+
+class CancelRegRow(TypedDict):
+    registrationId: str
+    playerId: str | None
+    playerName: str
+    bookedByUserId: str
+    cardCents: int
+    cardFeeCents: int
+    outsideCents: int
+    claimCents: int
+    billCents: int
+    method: str | None
+    claimMethod: str | None
+    status: str
+    orderId: str | None
 
 
 class DayCancelOutcome(TypedDict):
@@ -475,6 +529,10 @@ class DayCancelOutcome(TypedDict):
     directRefunds: list[DirectRefund]
     refundsLine: str
     effects: Effects
+    rows: list[CancelRegRow]
+    invitesClosed: int
+    invitesStay: int
+    waitlisted: int
 
 
 class EventCancelOutcome(TypedDict):
@@ -483,10 +541,15 @@ class EventCancelOutcome(TypedDict):
     directRefunds: list[DirectRefund]
     refundsLine: str
     effects: Effects
+    rows: list[CancelRegRow]
+    invitesClosed: int
+    invitesStay: int
+    waitlisted: int
 
 
 class SpotGiven(TypedDict):
     expires: Instant | None
+    todo: Literal["pay", "sign up"] | None
 
 
 class RoleGrant(TypedDict):
@@ -701,7 +764,7 @@ class RegistrationRow(TypedDict):
     playerId: str | None
     playerName: str
     bookedByUserId: str
-    status: Literal["held", "invited", "confirmed", "waitlisted", "offered", "cancelled", "expired", "declined", "withdrawn"]
+    status: Literal["held", "invited", "confirmed", "waitlisted", "offered", "cancelled", "expired", "declined", "withdrawn", "late_cancelled"]
     payMethod: Literal["card", "venmo", "zelle", "cash"] | None
     priceCents: int
     paymentStatus: str
@@ -710,12 +773,25 @@ class RegistrationRow(TypedDict):
     dayIds: list[str]
     paidCents: int
     paidExternalCents: int
+    inHandCents: int
+    sentOverCents: NotRequired[int]
     feeLeftCents: int
+    keptFeeCents: NotRequired[int]
     sentMethod: Literal["venmo", "zelle"] | None
     sentAt: Instant | None
     sentCents: int | None
     sentBackCents: int
     notReceivedAt: Instant | None
+    refundFullDaysBefore: int | None
+    refundLatePct: int | None
+    refundFirstDayId: str | None
+    perDayCents: int | None
+    holdExpiresAt: NotRequired[Instant | None]
+    offerExpiresAt: NotRequired[Instant | None]
+    waitlistedAt: NotRequired[Instant | None]
+    admittedAt: NotRequired[Instant | None]
+    waiverId: NotRequired[str | None]
+    orderId: NotRequired[str | None]
 
 
 class RegisterInput(TypedDict):
@@ -787,12 +863,21 @@ class CancelTermsFull(TypedDict):
     claimBackCents: int
     refundCents: int
     summary: str
+    rule: str
+    freeUntil: Instant | None
+    lateRefundPct: int
 
 
 class CancelTerms(TypedDict):
     refundCents: int
     outsideBackCents: int
     summary: str
+    rule: str
+
+
+class RefundFirstDay(TypedDict):
+    id: str
+    startsAt: Instant
 
 
 class RefundMade(TypedDict):
@@ -827,6 +912,8 @@ class SignupDayCancelOutcome(TypedDict):
     rule: str
     refundLine: str
     summary: str
+    outsideBackCents: int
+    claimBackCents: int
     effects: Effects
 
 
@@ -874,6 +961,8 @@ class RowPaymentFields(TypedDict):
     refundSent: RefundSent | None
     priceCents: int
     owedCents: int
+    gotItCents: int
+    seenCents: int
     markPaidConfirm: str | None
     lastRemindedAt: Instant | None
     remindedText: str | None
@@ -907,7 +996,7 @@ class RegistrationRowView(TypedDict):
     bookerName: str
     optionId: str
     optionLabel: str
-    status: Literal["held", "invited", "confirmed", "waitlisted", "offered", "cancelled", "expired", "declined", "withdrawn"]
+    status: Literal["held", "invited", "confirmed", "waitlisted", "offered", "cancelled", "expired", "declined", "withdrawn", "late_cancelled"]
     statusLabel: str
     markPaidLabel: str
     whoText: str
@@ -924,6 +1013,8 @@ class RegistrationRowView(TypedDict):
     refundSent: RefundSent | None
     priceCents: int
     owedCents: int
+    gotItCents: int
+    seenCents: int
     markPaidConfirm: str | None
     lastRemindedAt: Instant | None
     remindedText: str | None
@@ -943,6 +1034,7 @@ class RegistrationRowView(TypedDict):
     seed: int | None
     photoUrl: str | None
     partnerPhotoUrl: str | None
+    dayLabels: list[str]
 
 
 class RosterSpots(TypedDict):
@@ -964,7 +1056,19 @@ class AttendanceRow(TypedDict):
 type RegistrationAccess = Literal["host", "owner"]
 
 
+class PayPart(TypedDict):
+    child: str
+    day: str
+    dayId: str
+    amountCents: int
+    lateFeeCents: int
+    cardFeeCents: int | None
+
+
 class RegistrationDetail(TypedDict):
+    payFor: PayFor
+    parts: list[PayPart]
+    perDayCents: int | None
     hold: HeldNotice | None
     orderStatus: OrderStatus | None
     registration: RegistrationView
@@ -974,6 +1078,7 @@ class RegistrationDetail(TypedDict):
     photoConsent: bool
     access: RegistrationAccess
     pendingPayment: bool
+    paymentStopped: PaymentStopped | None
     refundedCents: int
     balanceDueCents: int
     canPayBalance: bool
@@ -987,14 +1092,21 @@ class RegistrationDetail(TypedDict):
     movedTo: MovedTo | None
     headline: DetailHeadline
     groupLine: str
+    groupPlayers: str
+    ownLine: str | None
     calendarUrl: str | None
     notice: str | None
+    purpose: PaymentPurpose | None
     claimState: ClaimState | None
     partnerLink: str | None
     partnerName: str | None
     lookingForPartner: bool
     playerPhotoUrl: str | None
     partnerPhotoUrl: str | None
+    cancelQuote: SignupCancelQuote | None
+    waitlistPosition: int | None
+    canJoinWaitlist: bool
+    waitlistCount: int
 
 
 class OwedRegistration(TypedDict):
@@ -1051,6 +1163,34 @@ class EventHostView(TypedDict):
     status: Literal["invited", "declined", "accepted", "pending_host_approval", "removed"]
 
 
+class CohostInviteDay(TypedDict):
+    startsAt: IsoInstant
+    endsAt: IsoInstant
+
+
+class CohostInviter(TypedDict):
+    userId: str | None
+    name: str
+    photoUrl: str | None
+
+
+class CohostInviteCard(TypedDict):
+    hostId: str
+    eventId: str
+    title: str
+    kind: EventKind
+    days: list[CohostInviteDay]
+    timezone: str
+    place: str | None
+    inviter: CohostInviter
+    invitee: CohostInviter
+    powersText: str
+    powersShort: str
+    state: Literal["open", "waiting", "accepted", "declined", "denied", "withdrawn", "taken_off", "left", "ended", "event_cancelled"]
+    canAnswer: bool
+    path: str
+
+
 class EventView(TypedDict):
     id: str
     kind: EventKind
@@ -1075,6 +1215,7 @@ class EventView(TypedDict):
     cancelReason: str | None
     startDate: str | None
     endDate: str | None
+    daysLabel: str | None
     pricing: EventPricing
     bring: str | None
 
@@ -1092,6 +1233,16 @@ class EventDayView(TypedDict):
     plan: str | None
     planSkills: list[str]
     planNote: str | None
+    movedByCoach: bool
+    movedFrom: DayMovedFrom | None
+    sessionLabel: str | None
+    moveRequest: NotRequired[MoveCard | None]
+
+
+class DayMovedFrom(TypedDict):
+    startsAt: Instant
+    endsAt: Instant
+    place: str | None
 
 
 type DivisionGender = Literal["boys", "girls", "men", "women", "mixed", "open"]
@@ -1123,6 +1274,8 @@ class EventOptionView(TypedDict):
     seatsLeft: int
     waitlistCount: int
     full: bool
+    dayCount: int
+    perDayCents: int
     daysText: str
     seatsText: str
     summary: str
@@ -1154,6 +1307,7 @@ class EventCard(TypedDict):
     timezone: str
     startDate: str | None
     endDate: str | None
+    daysLabel: str | None
     firstStartsAt: Instant | None
     dayCount: int
     locationName: str | None
@@ -1168,6 +1322,9 @@ class EventCard(TypedDict):
     waitlistOpen: bool
     signupDeadline: Instant | None
     open: bool
+    invitedBy: NotRequired[str | None]
+    invitedAt: NotRequired[Instant | None]
+    powersText: NotRequired[str | None]
 
 
 class EventDetail(TypedDict):
@@ -1181,6 +1338,9 @@ class EventDetail(TypedDict):
     counts: EventCounts
     shareUrl: str
     priceFromCents: int
+    invitedBy: NotRequired[str | None]
+    powersText: NotRequired[str | None]
+    missing: NotRequired[list[str]]
 
 
 class PublicHost(TypedDict):
@@ -1255,7 +1415,7 @@ class RegistrationView(TypedDict):
     optionLabel: str
     playerId: str | None
     playerName: str
-    status: Literal["held", "invited", "confirmed", "waitlisted", "offered", "cancelled", "expired", "declined", "withdrawn"]
+    status: Literal["held", "invited", "confirmed", "waitlisted", "offered", "cancelled", "expired", "declined", "withdrawn", "late_cancelled"]
     payMethod: Literal["card", "venmo", "zelle", "cash"] | None
     priceCents: int
     processingFeeCents: int
@@ -1268,8 +1428,14 @@ class RegistrationView(TypedDict):
     createdAt: Instant
 
 
+class OwnRegistration(RegistrationView):
+    daysText: str | None
+
+
 class MineRow(RegistrationView):
     lastEndsAt: Instant
+    firstStartsAt: Instant | None
+    timezone: str
 
 
 class EventPublic(TypedDict):
@@ -1283,7 +1449,7 @@ class EventPublic(TypedDict):
     waitlistOpen: bool
     viewer: ViewerStatus
     family: list[SignupPlayer]
-    myRegistrations: list[RegistrationView]
+    myRegistrations: list[OwnRegistration]
 
 
 class PublicOption(EventOptionView):
@@ -1307,6 +1473,8 @@ class ViewerStatus(TypedDict):
 
 class FamilyOption(Eligibility):
     optionId: str
+    inviteOpen: bool
+    inviteUntil: Instant | None
 
 
 class SignupPlayer(FamilyPlayer):
@@ -1398,6 +1566,7 @@ class CancelPreview(TypedDict):
     refundedCents: int
     directRefunds: list[DirectRefund]
     summary: str
+    question: CoachCancelPreview
 
 
 class EventInvite(TypedDict):
@@ -1417,7 +1586,7 @@ class InviteMessage(TypedDict):
 
 class RegistrationReminder(TypedDict):
     remindedAt: Instant
-    nextAllowedAt: Instant
+    nextAllowedAt: Instant | None
 
 
 class AudienceChoice(TypedDict):
@@ -1493,6 +1662,8 @@ class QuotedOption(TypedDict):
     id: str
     label: str
     priceCents: int
+    dayCount: int
+    perDayCents: int
 
 
 class SignupWaiver(TypedDict):
@@ -1519,6 +1690,7 @@ class EventQuote(TypedDict):
     payOptions: list[PayOption]
     suggestedMethod: PayMethod | None
     payHow: PayHow
+    version: str
 
 
 class PlacedRegistration(TypedDict):
@@ -1526,6 +1698,7 @@ class PlacedRegistration(TypedDict):
     registration: RegistrationView
     registrations: list[RegistrationView]
     checkoutUrl: str | None
+    repriced: RepriceLine | None
     manageUrl: str
     message: str
 
@@ -1559,7 +1732,7 @@ class MineRegistration(TypedDict):
     optionLabel: str
     playerId: str | None
     playerName: str
-    status: Literal["held", "invited", "confirmed", "waitlisted", "offered", "cancelled", "expired", "declined", "withdrawn"]
+    status: Literal["held", "invited", "confirmed", "waitlisted", "offered", "cancelled", "expired", "declined", "withdrawn", "late_cancelled"]
     payMethod: PayMethod | None
     priceCents: int
     processingFeeCents: int
@@ -1596,6 +1769,7 @@ class SignupDayCancellation(TypedDict):
     rule: str
     refundLine: str
     summary: str
+    cancelQuote: NotRequired[SignupCancelQuote]
 
 
 class CancelledSignupDay(SignupDayCancellation):
@@ -1603,7 +1777,19 @@ class CancelledSignupDay(SignupDayCancellation):
 
 
 class CheckoutLinks(TypedDict):
-    checkoutUrl: str
+    checkoutUrl: str | None
+    repriced: RepriceLine | None
+
+
+class RepriceLine(TypedDict):
+    wasCents: int
+    nowCents: int
+    line: str
+
+
+class RepriceNotice(TypedDict):
+    wasCents: int
+    nowCents: int
 
 
 class MovedSignup(TypedDict):
@@ -1617,6 +1803,190 @@ class RemovedSignup(TypedDict):
     registration: RegistrationView
     refundedCents: int
     message: str
+
+
+class SignupDayRemoveOutcome(TypedDict):
+    dayId: str
+    dayLabel: str
+    shareCents: int
+    refundedCents: int
+    priceAfterCents: int
+    remainingDays: int
+    wholeRemoved: bool
+    message: str
+    back: MoneyBack
+    effects: Effects
+
+
+class RemovedSignupDay(TypedDict):
+    registration: RegistrationView
+    dayId: str
+    dayLabel: str
+    shareCents: int
+    refundedCents: int
+    priceAfterCents: int
+    remainingDays: int
+    wholeRemoved: bool
+    message: str
+
+
+class TakeoffDayPreview(TypedDict):
+    dayId: str
+    dayLabel: str
+    shareCents: int
+    refundedCents: int
+    back: MoneyBack
+
+
+class TakeoffDaysPreview(TypedDict):
+    days: list[TakeoffDayPreview]
+    version: str
+
+
+class TakeoffDayResult(TypedDict):
+    dayId: str
+    dayLabel: str
+    shareCents: int
+    refundedCents: int
+    back: MoneyBack
+
+
+class TakeoffDaysResult(TypedDict):
+    registration: RegistrationView
+    results: list[TakeoffDayResult]
+    wholeRemoved: bool
+    message: str
+
+
+class DeclineInviteDay(TypedDict):
+    dayId: str
+    dayLabel: str
+    startsAt: Instant
+
+
+class DeclineInvitePreview(TypedDict):
+    registrationId: str
+    playerName: str
+    eventTitle: str
+    days: list[DeclineInviteDay]
+    spotsLine: str
+    message: str
+    version: str
+
+
+class DeclinedInvite(TypedDict):
+    registration: RegistrationView
+    message: str
+
+
+class DayFeeLine(TypedDict):
+    dayId: str
+    day: str
+    shareCents: int
+    feeCents: int
+    cardFeeCents: int | None
+    freeUntil: Instant | None
+
+
+class SignupCancelPlayer(TypedDict):
+    playerId: str
+    name: str
+    registrationId: str
+    money: CancelMoney
+    feeLines: list[DayFeeLine]
+    days: list[EventDayView]
+    isSelf: bool
+
+
+class SignupCancelQuote(TypedDict):
+    version: str
+    players: list[SignupCancelPlayer]
+    together: CancelMoney | None
+
+
+class BulkDayCancelResult(TypedDict):
+    results: list[CancelledSignupDay]
+    togetherRefundedCents: int
+    message: str
+
+
+class BulkSignupCancelResult(TypedDict):
+    results: list[CancelledSignup]
+    togetherRefundedCents: int
+    message: str
+
+
+class RefundDayEntry(TypedDict):
+    dayId: str | None
+    dayLabel: str | None
+    reason: str | None
+    perCamperCents: int | None
+    headline: str
+
+
+class RefundMarkSent(TypedDict):
+    title: str
+    body: str
+    button: str
+    command: str
+    input: dict[str, Any]
+    request: ActionRequest
+
+
+class RefundRow(TypedDict):
+    registrationId: str
+    refundId: str | None
+    playerName: str
+    parentName: str
+    photoUrl: str | None
+    amountCents: int
+    feeCents: int
+    way: Literal["card", "venmo", "zelle", "cash", "none"]
+    state: Literal["refunded", "to_send", "sent", "nothing"]
+    sentAt: Instant | None
+    line: str
+    owesCents: int
+    markSent: RefundMarkSent | None
+
+
+class RefundSums(TypedDict):
+    autoBackCents: int
+    toSendCents: int
+
+
+class EventRefunds(TypedDict):
+    eventId: str
+    title: str
+    wholeCancelled: bool
+    headline: str | None
+    refundsLine: str | None
+    days: list[RefundDayEntry]
+    rows: list[RefundRow]
+    sums: RefundSums
+
+
+class SignupQuoteChild(TypedDict):
+    playerId: str
+    name: str
+
+
+class SignupQuoteDay(TypedDict):
+    dayId: str
+    startsAt: Instant
+    status: str
+
+
+class SignupCurrentQuote(TypedDict):
+    registrationId: str
+    status: str
+    version: str
+    amountCents: int
+    priceCents: int
+    fullDaysBefore: int
+    latePct: int
+    freeUntil: Instant | None
+    days: list[SignupQuoteDay]
+    children: list[SignupQuoteChild]
 
 
 class AdmittedSignup(TypedDict):

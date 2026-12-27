@@ -21,7 +21,7 @@ struct LessonsBackContrastTests {
         let body = toolbar.isEmpty ? String(screen[screen.range(of: "private struct LessonsBackToolbar: ToolbarContent {")!.lowerBound...]) : toolbar
         #expect(body.contains(".sharedBackgroundVisibility(.hidden)") && body.contains("#if compiler(>=6.2)") && body.contains("if #available(iOS 26.0, *) {"))
         #expect(body.components(separatedBy: ".sharedBackgroundVisibility(.hidden)").count - 1 == 1)
-        #expect(body.contains("HStack(spacing: 4) {\n                Image(systemName: \"chevron.left\").font(.body.weight(.semibold))\n                Text(title).font(.headline)\n            }\n            .foregroundStyle(EP.text(.primary, on: .green))"))
+        #expect(body.contains("HStack(spacing: 8) {\n                Image(systemName: \"chevron.left\").font(.body.weight(.semibold))\n                    .foregroundStyle(EP.text(.primary, on: .green))\n                    .frame(width: 40, height: 40)\n                    .background(Circle().fill(Color.white))\n                Text(title).font(.headline)\n            }\n            .foregroundStyle(EP.text(.primary, on: .green))"))
         #expect(body.contains("Button { dismiss() } label: {") && body.contains("@Environment(\\.dismiss) private var dismiss"))
         #expect(body.contains(".accessibilityLabel(\"Back\")") && body.contains(".accessibilityIdentifier(\"lessons.back\")"))
         #expect(body.components(separatedBy: "ToolbarItem(placement: .topBarLeading)").count - 1 == 2)

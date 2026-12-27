@@ -1,3 +1,5 @@
+import re
+
 import httpx
 
 from app.core import clock, db
@@ -159,6 +161,7 @@ async def test_what_is_taken_comes_back_in_order_of_time(api: httpx.AsyncClient)
         headers={**phone, "Idempotency-Key": "occ-camp-1"},
         json={
             "kind": "camp",
+            "locationName": "Central Park Courts",
             "title": "Morning Camp",
             "capacity": 8,
             "schedule": {"startDate": day, "endDate": day, "startTime": "09:00", "endTime": "10:00"},
@@ -286,6 +289,53 @@ async def test_packages(api: httpx.AsyncClient) -> None:
     assert [pack["name"] for pack in (await api.get("/v1/coach/packages", headers=phone)).json()["items"]] == ["Dated"]
 
 
+async def test_pack_bought_posts_when_paid(api: httpx.AsyncClient) -> None:
+    from app.domains.chat.service.threads import direct_thread
+
+    made = await _coach_with_pack()
+    phone = made["phone"]
+    pack = await api.post(
+        "/v1/coach/packages",
+        headers={**phone, "Idempotency-Key": "pack-103-one"},
+        json={"name": "Ten privates", "credits": 10, "priceCents": 80000, "durationMinutes": 60, "kinds": ["private"]},
+    )
+    package_id = pack.json()["id"]
+    buyer = await world.player("Maya Chen")
+    player = await on_the_phone(buyer)
+    thread_id = await direct_thread(db.db, made["coach"]["providerId"], buyer["userId"])
+
+    async def bodies() -> list[tuple[str, str]]:
+        rows = await db.db.query("SELECT audience, body FROM messages WHERE conversation_id = $1 ORDER BY created_at, audience", [thread_id])
+        return [(r["audience"], r["body"]) for r in rows]
+
+    before = await bodies()
+    bought = await api.post(f"/v1/packages/{package_id}/purchases", headers={**player, "Idempotency-Key": "buy-103-cash"}, json={"method": "cash"})
+    assert bought.status_code == 201
+    new = (await bodies())[len(before) :]
+    assert [audience for audience, _ in new] == ["coach", "others"]
+    assert new[0][1] == "Maya bought Ten privates and pays $800 in cash."
+    assert new[1][1] == "You bought Ten privates and pay $800 in cash."
+    paid = await api.post(f"/v1/coach/package-purchases/{bought.json()['purchase']['id']}/mark-paid", headers={**phone, "Idempotency-Key": "paid-103-1"})
+    assert paid.status_code == 200
+    confirmed = (await bodies())[len(before) + 2 :]
+    assert [audience for audience, _ in confirmed] == ["coach", "others"]
+    assert confirmed[0][1] == "You got $800 from Maya for Ten privates (10 lessons)."
+    assert confirmed[1][1] == "Alex got your $800 for Ten privates (10 lessons)."
+    connected = await api.post("/v1/coach/payouts/connect", headers={**phone, "Idempotency-Key": "con-103-1"}, json={"answer": "ok"})
+    provider = re.search(r"id=(pro_[0-9a-f]+)", connected.text).group(1)
+    await api.post("/api/dev/simulate", json={"action": "connect", "id": provider})
+    card_bought = await api.post(f"/v1/packages/{package_id}/purchases", headers={**player, "Idempotency-Key": "buy-103-card"}, json={"method": "card"})
+    assert card_bought.status_code == 201
+    assert len(await bodies()) == len(before) + 4
+    payment = re.search(r"id=(pay_[0-9a-f]+)", card_bought.json()["checkoutUrl"]).group(1)
+    done = await api.post("/api/dev/simulate", json={"action": "checkout", "id": payment})
+    assert done.status_code == 200, done.text[:300]
+    again = (await bodies())[len(before) + 4 :]
+    assert [audience for audience, _ in again] == ["coach", "others"]
+    assert again[0][1] == "Maya bought Ten privates."
+    assert again[1][1] == "You bought Ten privates."
+
+
 async def test_package_refusals(api: httpx.AsyncClient) -> None:
     made = await _coach_with_pack()
     phone = made["phone"]
@@ -302,6 +352,34 @@ async def test_package_refusals(api: httpx.AsyncClient) -> None:
     assert nodupes.json()["error"]["message"] == "Pick each lesson type once."
     missing = await api.get("/v1/packages/pkg_missing/quote", headers=phone)
     assert (missing.status_code, missing.json()["error"]["code"]) == (404, "not_found")
+
+
+async def test_coach_add_menu_has_hitting_for_coaches(api: httpx.AsyncClient) -> None:
+    coach = await world.coach()
+    await db.db.query("UPDATE providers SET safety_status = 'verified' WHERE id = $1", [coach["providerId"]])
+    phone = await on_the_phone(coach)
+    nav = await api.get("/v1/coach/nav", headers=phone)
+    assert nav.status_code == 200
+    add = {entry["key"]: entry["label"] for entry in nav.json()["add"]}
+    assert add == {"lesson": "Private lessons", "group": "Group lessons", "hitting": "Paid hitting", "camp": "Camps", "tournament": "Tournaments"}
+    offered = await api.post(
+        "/v1/coach/offerings",
+        headers={**phone, "Idempotency-Key": "hit-by-coach"},
+        json={
+            "kind": "hitting",
+            "title": "Friday Hit",
+            "audience": "all",
+            "capacity": 1,
+            "priceCents": 6000,
+            "methods": ["cash"],
+            "startDate": world.in_days(2),
+            "startTime": "18:00",
+            "durationMinutes": 60,
+            "allowOverlap": True,
+            "holidays": "keep",
+        },
+    )
+    assert offered.status_code == 201, offered.text[:300]
 
 
 async def test_coach_nav_and_offerings(api: httpx.AsyncClient) -> None:

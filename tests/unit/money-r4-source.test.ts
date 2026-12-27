@@ -31,16 +31,21 @@ describe('Money action emphasis is Money-only and matches Web', () => {
   const swiftKeys = /let emphasis: RowAction\.Emphasis = \[([^\]]+)\]\.contains\(action\.key\) \? \.primary : \.secondary/.exec(swift('MoneyRowActions.swift'))?.[1]
     .split(',').map((key) => key.trim().replace(/"/g, '')) ?? []
 
-  it('iOS and Web call the same four action keys primary and nothing else', () => {
-    expect(swiftKeys.sort()).toEqual(['checkout', 'gotIt', 'iRefunded', 'pay'])
-    const known = ['pay', 'iPaid', 'gotIt', 'iRefunded', 'remind', 'checkout', 'letGo', 'changeMethod', 'changePaid', 'markNotPaid']
+  it('iOS and Web call the same five action keys primary and nothing else', () => {
+    expect(swiftKeys.sort()).toEqual(['checkout', 'gotIt', 'iRefunded', 'pay', 'tryAgain'])
+    const known = [...(/"pay", "tryAgain", [^\n]+/.exec(readFileSync('backend/app/domains/payments/types.py', 'utf8'))?.[0] ?? '').matchAll(/"(\w+)"/g)].map(([, key]) => key!)
+    expect(known).toEqual(expect.arrayContaining(['pay', 'tryAgain', 'iPaid', 'gotIt', 'iRefunded', 'remind', 'checkout', 'letGo', 'changeMethod', 'changePaid', 'markNotPaid']))
     for (const key of known) expect(ledgerActionIsPrimary({ key, request: { method: 'POST', path: '/v1/x', body: {} } })).toBe(swiftKeys.includes(key))
   })
 
   it('the shared row action defaults to quiet and only the Money row opts in', () => {
     expect(components).toContain('var emphasis = Emphasis.standard')
-    expect(components).toContain('case .primary: barButton(action).buttonStyle(AppActionStyle(role: .primary))')
-    expect(components).toContain('case .secondary: barButton(action).buttonStyle(AppActionStyle(role: .secondary))')
+    expect(components).toContain('case .primary:')
+    expect(components).toContain('if moneyPills { barButton(action).buttonStyle(MoneyPillStyle(role: .primary)) }')
+    expect(components).toContain('else { barButton(action).buttonStyle(AppActionStyle(role: .primary)) }')
+    expect(components).toContain('case .secondary:')
+    expect(components).toContain('if moneyPills { barButton(action).buttonStyle(MoneyPillStyle(role: .secondary)) }')
+    expect(components).toContain('else { barButton(action).buttonStyle(AppActionStyle(role: .secondary)) }')
     const users = ['MoneyLedgerRowView.swift', 'MoneyRowActions.swift', 'HowIGetPaidScreen.swift', 'CalendarTodoHost.swift', 'TodoSection.swift', 'InboxScreens.swift', 'PaymentViews.swift'].filter((file) => swift(file).includes('emphasis:'))
     expect(users).toEqual(['MoneyRowActions.swift'])
   })
@@ -54,20 +59,20 @@ describe('Money iOS row and footer source contract', () => {
     expect(model).toContain('public let photoUrl: String?')
     expect(rowView).toContain('MoneyIdentity(row: row, size: 32)')
     expect(rowView).toContain('Avatar(name: row.person, photoUrl: photo, size: size)')
-    expect(rowView).toContain('if row.group == true {\n            EPIconSlot(symbol: "person.2", style: .circle, size: size)\n        } else if let photo = row.photoUrl, !photo.isEmpty {')
-    expect(rowView).toContain('EPIconSlot(symbol: "person", style: .circle, size: size)')
+    expect(rowView).toContain('} else if row.group == true {\n            kindCircle("group_lesson", symbol: "person.2.fill")')
+    expect(rowView).toContain('private var initialsCircle: some View')
     const identity = rowView.slice(rowView.indexOf('struct MoneyIdentity: View'))
     expect(identity).toContain('struct MoneyIdentity: View')
-    expect(identity).not.toContain('row.kind == "registration"')
-    expect(rowView).toContain('row.kind == "registration" && !row.title.isEmpty ? row.title')
+    expect(rowView).toContain('!row.title.isEmpty ? row.title : (row.what.flatMap { $0.isEmpty ? nil : $0 } ?? row.title)')
     expect(model).toContain('public let group: Bool?')
     expect(rowView).toContain('row.what.flatMap { $0.isEmpty ? nil : $0 } ?? row.title')
     expect(rowView).not.toContain('photoUrl: nil')
     expect(rowView).not.toMatch(/components\(separatedBy: " · "\)/)
   })
 
-  it('lets line one wrap to two lines as in the r7 mock and keeps the whole label available to VoiceOver', () => {
-    expect(rowView).toContain('Text(heading).font(.subheadline.weight(.semibold)).epText(.primary).lineLimit(2)')
+  it('never cuts line one and keeps the whole label available to VoiceOver', () => {
+    expect(rowView).toContain('Text(heading).font(.system(size: 16, weight: .medium)).epText(.primary)')
+    expect(rowView).not.toMatch(/Text\(heading\)[^\n]*lineLimit/)
     expect(rowView).toContain('.accessibilityElement(children: .combine)')
   })
 
@@ -80,17 +85,27 @@ describe('Money iOS row and footer source contract', () => {
     expect(money).toContain('YouPayList()')
   })
 
-  it('stacks the occurrence date, the optional method and the long status as separate lines, with the short status above the amount, without month headings', () => {
+  it('stacks date, method, status and reminder lines with the caption only where the mock shows it', () => {
     expect(model).toContain('public let dateText: String?')
     expect(rowView).toContain('row.dateText.flatMap { $0.isEmpty ? nil : $0 } ?? row.whenText')
-    expect(rowView).toContain('compactLabel(row.label)')
-    expect(rowView).toContain('if label == "Waiting for payment" { return "Waiting" }')
-    expect(rowView).toContain('let fullStatus = compactLabel(row.label) == row.label ? "" : row.label')
-    expect(rowView).toContain('ForEach(Array(detailLines.enumerated()), id: \\.offset) { _, line in\n                    Text(line).font(.caption).epText(.secondary).lineLimit(1)')
-    expect(rowView).toContain('Text(compactLabel(row.label)).font(.caption.weight(.semibold)).epText(.secondary).lineLimit(2).multilineTextAlignment(.trailing)')
+    expect(rowView).toContain('if let status = statusLine { lines.append(status) }')
+    expect(rowView).toContain('if row.label.hasPrefix("To pay ") { return String(row.label.dropFirst("To pay ".count)) }')
+    expect(rowView).toContain('if row.label == "To pay" || row.label == "Waiting for payment" { return nil }')
+    expect(rowView).toContain('if isPending, let reminded = row.remindedText, !reminded.isEmpty { lines.append(reminded) }')
+    expect(rowView).toContain('ForEach(Array(detailLines.enumerated()), id: \\.offset) { _, line in\n                    Text(line).font(.system(size: 13)).epText(.secondary).lineLimit(1)')
+    expect(rowView).toContain('guard !isPending else { return nil }')
+    expect(rowView).toContain('if row.label.hasPrefix("Refunded to ") || row.label == "Refunded" { return "Refunded" }')
+    expect(rowView).toContain('if row.label == "Received" { return "Paid" }')
+    expect(rowView).toContain('if let caption {\n                Text(caption).font(.caption.weight(.semibold)).epText(.secondary).lineLimit(2).multilineTextAlignment(.trailing)')
     expect(rowView).toContain('if isPending {\n                MoneyRowActionBar(row: row, reload: reload)')
     expect(screen).not.toContain('Section(month.monthText)')
     expect(screen).toContain('ForEach(snapshot.completed) { month in')
+  })
+
+  it('badges an open amount with sign and figure together under one dashed line', () => {
+    expect(rowView).toContain('PastFlowMark(income: row.amountCents >= 0, expense: row.amountCents < 0, pending: isPending, ring: false)')
+    expect(rowView).toContain('.overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(EP.readable, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))')
+    expect(rowView).toContain('if row.side != "receive" { return "To pay \\(VamoFormat.money(abs(row.amountCents)))" }')
   })
 })
 
@@ -118,7 +133,7 @@ describe('Money iOS already shows initials until a photo decodes and keeps the t
   it('prints the amount unchanged, so the real U+2212 from the server reaches the screen and the speech label', () => {
     expect(rowView).toContain('Text(row.amountText)')
     expect(rowView).not.toMatch(/amountText[^\n]*(replacingOccurrences|replacing\()/)
-    expect(rowView).toContain('.accessibilityLabel(Text(verbatim: isPending ? pendingAmountSpeech : row.amountText))')
+    expect(rowView).toContain('.accessibilityLabel(Text(verbatim: isPending ? pendingSpeech : row.amountText))')
     expect(rowView).toContain('case "−", "-": "Pending minus \\(row.amountText.dropFirst())"')
   })
 
@@ -169,7 +184,7 @@ describe('Money iOS app action style source contract', () => {
   it('applies only to the bar’s primary and secondary emphasis, leaving standard, menu, alerts and inline confirmation as they were', () => {
     expect(bar).toContain('case .standard: barButton(action)')
     expect(bar).toContain('Button(confirm.yes, role: confirm.role) { inline = nil; run(action) }')
-    expect(bar).toContain('.buttonStyle(.borderedProminent)')
+    expect(bar).toContain('.buttonStyle(EPProminent())')
     expect(bar).toContain('.buttonStyle(.bordered)')
     expect(bar).toContain('Text("More").lineLimit(1).fixedSize()')
     expect(components).not.toContain('AccentOutlineButtonStyle')
@@ -198,6 +213,16 @@ describe('Money iOS app action style source contract', () => {
     expect(chat).toContain('content.buttonStyle(TodoActionStyle(primary: primary))')
     expect(agenda).toContain('struct TodoActionStyle: ButtonStyle')
   })
+
+  it('renders Money pills (green pay, mint secondary) only when the bar opts in', () => {
+    expect(bar).toContain('var moneyPills = false')
+    expect(bar).toContain('if moneyPills { barButton(action).buttonStyle(MoneyPillStyle(role: .primary)) }')
+    expect(bar).toContain('if moneyPills { barButton(action).buttonStyle(MoneyPillStyle(role: .secondary)) }')
+    expect(components).toContain('struct MoneyPillStyle: ButtonStyle')
+    expect(components).toContain('.background(Capsule().fill(role == .primary ? EP.green : Color(hex: 0xE8F1EC)))')
+    const ledger = readFileSync('ios-native/Vamoverse/MoneyRowActions.swift', 'utf8')
+    expect(ledger).toContain('RowActionBar(actions: actions, inlineLimit: includeMessage ? 3 : 2, moneyPills: true)')
+  })
 })
 
 describe('Money r6 native shell and totals', () => {
@@ -208,11 +233,29 @@ describe('Money r6 native shell and totals', () => {
   it('mounts the Emerald screen with the totals and the selector on green and the ledger on the white sheet', () => {
     expect(screen).toContain('EPScreen(controls: {')
     expect(screen).toContain('if let totals = ledger.totals(selection) {')
-    expect(screen).toContain('MoneyTotalsStrip(segment: selection, totals: totals)')
+    expect(screen).toContain('MoneyTotalsStrip(segment: selection, totals: totals, prepaidLeft: prepaidTotal, isProvider: session.account?.isProvider ?? false)')
     expect(screen).toContain('Text(VamoFormat.money(cents)).font(.system(size: amountSize, weight: .bold).monospacedDigit()).epText(.primary)')
     expect(screen).toContain('.refreshable { await refresh() }')
-    expect(screen).toContain('MoneyLedgerRowView(row: row, isPending: true, reload: refresh, open: { detail = MoneyPaymentDetailID(id: $0) }, highlighted: highlightId == row.id).epRow().id(row.id)')
-    expect(screen).toContain('MoneyLedgerRowView(row: row, isPending: false, reload: refresh, open: { detail = MoneyPaymentDetailID(id: $0) }, highlighted: highlightId == row.id).epRow().id(row.id)')
+    expect(screen).toContain('MoneyLedgerRowView(row: row, isPending: true, reload: refresh, open: { _ in detail = MoneyPaymentDetailID(row) }, highlighted: highlightId == row.id, creditsLeft: prepaidByPurchase[row.ref]).epRow().id(row.id)')
+    expect(screen).toContain('MoneyLedgerRowView(row: row, isPending: false, reload: refresh, open: { _ in detail = MoneyPaymentDetailID(row) }, highlighted: highlightId == row.id, creditsLeft: prepaidByPurchase[row.ref]).epRow().id(row.id)')
+  })
+
+  it('hides a zero receive box for non-teachers and shows prepaid as a box then', () => {
+    expect(screen).toContain('let hideReceive = !isProvider && totals.receiveCents == 0')
+    expect(screen).toContain('if !hideReceive { cell(labels.receive, totals.receiveCents, income: true) }')
+    expect(screen).toContain('if let prepaidCount, prepaidCount > 0 { countCell(prepaidCount) }')
+  })
+
+  it('signs each money box and splits refunds the coach sent back out of Paid', () => {
+    expect(screen).toContain('PiggyBankIcon(size: 17).foregroundStyle(EP.green)')
+    expect(screen).toContain('Text("💸").font(.system(size: amountSize)).accessibilityHidden(true)')
+    expect(screen).toContain('"\\(labels.pay), incl. \\(VamoFormat.money(totals.refundedCents)) refunded"')
+  })
+
+  it('leaves reported and scheduled pay rows out of To pay, and names the scheduled sum', () => {
+    expect(model).toContain('if pending && row.side == "pay" && (row.state == "sent" || row.chargeAt != nil) {')
+    expect(model).toContain('MoneyTotals(snapshot.pending, pending: true)')
+    expect(screen).toContain('"\\(labels.pay) · \\(VamoFormat.money(totals.scheduledCents)) more is scheduled"')
   })
 
   it('puts How you get paid at the top of the white sheet for the ledger and keeps the old strip above the report and receipts views', () => {
@@ -226,11 +269,10 @@ describe('Money r6 native shell and totals', () => {
     expect(link).not.toContain('epText(.accent)')
   })
 
-  it('draws pending amounts borderless in ink, keeping the signed text and the spoken Pending label (v63 UX target)', () => {
-    expect(rowView).toContain('.font(.subheadline.weight(.semibold).monospacedDigit())\n            .epText(.primary)')
+  it('draws pending amounts with a dashed outline in ink, keeping the signed text and the spoken Pending label (family UX sm.md v2 §1-2)', () => {
+    expect(rowView).toContain('.font(.system(size: 13, weight: .bold).monospacedDigit())\n            .epText(.primary)')
     expect(rowView).not.toContain('.epText(.number)')
-    expect(rowView).not.toContain('StrokeStyle(lineWidth: 1, dash:')
-    expect(rowView).not.toContain('RoundedRectangle(cornerRadius: 5)')
+    expect(rowView).toContain('RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(EP.readable, style: StrokeStyle(lineWidth: 1, dash: [5, 4]))')
     expect(rowView).toContain('pendingAmountSpeech')
     expect(rowView).not.toContain('listRowSeparatorLeading')
   })
@@ -239,6 +281,6 @@ describe('Money r6 native shell and totals', () => {
     expect(model).toContain('public func totals(_ segment: MoneyLedgerSegment) -> MoneyTotals?')
     expect(model).toContain('guard first == .ready, let snapshot else { return nil }')
     expect(model).toContain('guard older == .ready, snapshot.nextBefore == nil else { return nil }')
-    expect(model).toContain('return snapshot.pendingIncomplete ? nil : MoneyTotals(snapshot.pending)')
+    expect(model).toContain('return snapshot.pendingIncomplete ? nil : MoneyTotals(snapshot.pending, pending: true)')
   })
 })

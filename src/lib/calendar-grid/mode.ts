@@ -1,5 +1,5 @@
 import { rangeParts, type DayFrame } from './frame'
-import { rangeMode, rectOf, type RangeMode } from './geometry'
+import { DAY_HOUR_PX, rangeMode, rectOf, type RangeMode } from './geometry'
 import { assignLanes, visibleRange, type DayModel, type GridItem, type Lane } from './model'
 
 function laneOf(model: DayModel, item: GridItem): Lane {
@@ -9,8 +9,8 @@ function laneOf(model: DayModel, item: GridItem): Lane {
   return lanes.get(item.id) ?? { id: item.id, lane: 0, lanes: 1 }
 }
 
-export function rangeModeFor(frame: DayFrame, item: GridItem, lane: Lane): RangeMode {
-  return rangeMode({ ambiguous: rangeParts(frame, item.startMin, item.endMin).ambiguous, lanes: lane.lanes, heightPx: rectOf(0, item).height })
+export function rangeModeFor(frame: DayFrame, item: GridItem, lane: Lane, hourPx: number): RangeMode {
+  return rangeMode({ ambiguous: rangeParts(frame, item.startMin, item.endMin).ambiguous, lanes: lane.lanes, heightPx: rectOf(0, item, hourPx).height })
 }
 
-export const itemModeOf = (model: DayModel, item: GridItem): RangeMode => rangeModeFor(model.frame, item, laneOf(model, item))
+export const itemModeOf = (model: DayModel, item: GridItem): RangeMode => rangeModeFor(model.frame, item, laneOf(model, item), DAY_HOUR_PX)

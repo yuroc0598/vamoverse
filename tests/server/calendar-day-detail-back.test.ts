@@ -26,6 +26,7 @@ vi.mock('next/server', async (load) => ({ ...(await load<typeof import('next/ser
 
 const { default: CalendarPage } = await import('@/app/(app)/calendar/page')
 const { default: SessionPage } = await import('@/app/(app)/sessions/[id]/page')
+const { SessionManageBody } = await import('@/app/(app)/sessions/[id]/session-body')
 const { CalendarGrid } = await import('@/components/calendar-grid/calendar-grid')
 const { BackLink } = await import('@/components/back-to-me')
 const { renderToStaticMarkup } = await import('react-dom/server')
@@ -60,7 +61,16 @@ async function detail(userId: string, id: string, search: Record<string, string>
   await sign(userId)
   return (await SessionPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve(search) } as never)) as ReactElement
 }
-const backOf = (tree: unknown) => (findDeep(tree, BackLink)[0].props as unknown as { href: string; label: string })
+const backOf = (tree: unknown) => {
+  const direct = findDeep(tree, BackLink)[0]
+  const el = direct ?? (() => {
+    const body = findDeep(tree, SessionManageBody)[0]
+    const rendered = (body.type as (props: unknown) => unknown)(body.props)
+    return findDeep(rendered, BackLink)[0]
+  })()
+  const { href, label } = el.props as unknown as { href: string; label: string }
+  return { href, label }
+}
 
 async function coachWithLesson() {
   const coach = await makeProvider('Alex Rivera')
@@ -106,5 +116,39 @@ describe('opening a lesson from the Day grid and going Back', () => {
     const wk = sessionHrefs(gridHtml(await calendar(coach.userId, { view: 'week', date: D })))
     expect(wk).toHaveLength(1)
     expect(wk[0].startsWith(`/sessions/${sessionId}?from=%2Fcalendar%3Fview%3Dweek%26date%3D`)).toBe(true)
+  })
+})
+
+describe('the Series details row (193)', () => {
+  const bodyHtml = async (userId: string, id: string) => {
+    const tree = await detail(userId, id, {})
+    const [body] = findDeep(tree, SessionManageBody)
+    return renderToStaticMarkup(createElement(SessionManageBody, body.props as never))
+  }
+  it('links a series to its offering and stays quiet on a single date', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await db.query(`UPDATE providers SET private_minutes = 60, timezone = 'America/Los_Angeles' WHERE id = $1`, [coach.providerId])
+    await as(coach)('courts.save', { name: 'Acorn Park' })
+    const series = await makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 0, methods: [], repeatWeekdays: [3], startDate: D })
+    expect(series.sessionIds.length).toBeGreaterThan(1)
+    const seriesHtml = await bodyHtml(coach.userId, series.sessionIds[0]!)
+    expect(seriesHtml).toContain('Series details')
+    expect(seriesHtml).toContain(`/offerings/${series.offering.id}`)
+    const single = await makeSeries(coach, { title: 'Single', capacity: 4, priceCents: 0, methods: [], repeatWeekdays: null, startDate: D })
+    expect(single.sessionIds).toHaveLength(1)
+    expect(await bodyHtml(coach.userId, single.sessionIds[0]!)).not.toContain('Series details')
+  })
+})
+
+describe('Edit opens the edit page (E1)', () => {
+  it('links Edit to /sessions/[id]/edit', async () => {
+    const { default: Link } = await import('next/link')
+    const { coach, sessionId } = await coachWithLesson()
+    const tree = await detail(coach.userId, sessionId, {})
+    const [body] = findDeep(tree, SessionManageBody)
+    const rendered = (body.type as (props: unknown) => unknown)(body.props)
+    const edits = findDeep(rendered, Link).filter((el) => (el.props as { href?: string }).href === `/sessions/${sessionId}/edit`)
+    expect(edits.length).toBeGreaterThan(0)
+    expect(edits.some((el) => JSON.stringify(el.props.children).includes('Edit'))).toBe(true)
   })
 })

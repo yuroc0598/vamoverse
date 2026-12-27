@@ -21,7 +21,7 @@ const row = (over: Record<string, unknown> = {}) => ({
   refundOptions: null, freedText: null, admitLabel: null, admitConfirm: null, actions: {}, ...over,
 })
 const html = (rows: unknown[]) =>
-  renderToStaticMarkup(createElement(Signups, { eventId: 'ev_1', rows: rows as never, canExport: false, canMessage: false, timeZone: 'America/Los_Angeles', optionNoun: 'event' }))
+  renderToStaticMarkup(createElement(Signups, { eventId: 'ev_1', rows: rows as never, canExport: false, canMessage: false, timeZone: 'America/Los_Angeles', optionNoun: 'event', eventKind: 'camp', eventYear: null }))
 
 describe('Camp roster faces (§12 second bank)', () => {
   it('the roster player gets a 24pt face, photo or locked-tones initials', () => {

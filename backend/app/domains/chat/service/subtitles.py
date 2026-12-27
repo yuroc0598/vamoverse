@@ -5,7 +5,7 @@ from app.core.db import Db
 from app.domains.chat.repo import subtitles as repo
 from app.domains.chat.types import EventDates, GroupPresentation
 from app.shared import time_display
-from app.shared.events_format import event_date_range
+from app.shared.events_format import event_date_range, event_days_label
 from app.shared.wording import MESSAGE_COPY, WEEKDAY_LABELS
 
 
@@ -53,7 +53,7 @@ async def group_thread_presentation(db: Db, thread_ids: list[str]) -> GroupPrese
         who = _count(MESSAGE_COPY["kids"] if r["juniors"] else MESSAGE_COPY["players"], r["people"])
         if r["kind"] == "event" and r["startDate"] and r["endDate"]:
             event_dates[r["id"]] = {"startDate": r["startDate"], "endDate": r["endDate"]}
-            subtitles[r["id"]] = event_date_range(r["startDate"], r["endDate"])
+            subtitles[r["id"]] = event_days_label(r["dates"]) if r["dates"] else event_date_range(r["startDate"], r["endDate"])
         elif r["kind"] == "offering" and r["sessionId"] and r["sessionAt"] and r["timezone"]:
             subtitles[r["id"]] = f"{_session_clock(r['sessionAt'], r['timezone'])} · {who}"
         elif r["kind"] == "offering" and r["weekdays"] and r["startTime"]:

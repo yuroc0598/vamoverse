@@ -80,7 +80,7 @@ async function render(userId: string, page: () => Promise<unknown>): Promise<str
 }
 const settings = (userId: string) => render(userId, SettingsPage as () => Promise<unknown>)
 const privacy = (userId: string) => render(userId, PrivacyPage as () => Promise<unknown>)
-const section = (html: string, label: string) => new RegExp(`<section aria-label="${label}">(.*?)</section>`, 's').exec(html)?.[1] ?? ''
+const section = (html: string, label: string) => new RegExp(`<section aria-label="${label}"[^>]*>(.*?)</section>`, 's').exec(html)?.[1] ?? ''
 type El = { type: unknown; key: string | null; props: Record<string, unknown> }
 function elements(node: unknown, out: El[] = [], seen = new Set<object>()): El[] {
   if (Array.isArray(node)) { node.forEach((n) => elements(n, out, seen)); return out }
@@ -89,75 +89,73 @@ function elements(node: unknown, out: El[] = [], seen = new Set<object>()): El[]
     if (seen.has(el)) return out
     seen.add(el)
     out.push(el)
-    if (typeof el.type === 'function' && (el.type as { name: string }).name !== 'NewGroupNameRow') {
+    if (typeof el.type === 'function' && (el.type as { name: string }).name !== 'GroupNameSwitch' && (el.type as { name: string }).name !== 'FindBySwitches') {
       try { elements((el.type as (p: unknown) => unknown)(el.props), out, seen) } catch { /* async or hook components render elsewhere */ }
     }
     elements(el.props?.children, out, seen)
   }
   return out
 }
-const labelsInOrder = (html: string) => [...html.matchAll(/<section aria-label="([^"]+)">/g)].map((m) => m[1])
-const switchHtml = (html: string) => /<button[^>]*data-log="me\.newGroupName"[^>]*>.*?<\/button>/s.exec(html)?.[0] ?? ''
+const labelsInOrder = (html: string) => [...html.matchAll(/<section aria-label="([^"]+)"[^>]*>/g)].map((m) => m[1])
+const switchFor = (html: string, log: string) => new RegExp(`data-log="${log}"[\\s\\S]*?<button([^>]*)>`, 's').exec(html)?.[1] ?? ''
 
 describe('Settings → Privacy', () => {
-  it('opens Privacy from Account as one link to its own page, not as an inline section', async () => {
+  it('opens Privacy from Security as one link to its own page, not as an inline section', async () => {
     const maya = await makeUser('Maya Chen')
     serve(false)
     const html = await settings(maya.userId)
-    expect(labelsInOrder(html)).toEqual(['Account', 'General', 'Help'])
+    expect(labelsInOrder(html)).toEqual(['security', 'services', 'help', 'session'])
     expect(html).not.toContain('Who can find you')
     expect(html).not.toContain('me.newGroupName')
     expect(html).toMatch(/<a [^>]*href="\/settings\/privacy"[^>]*>/)
-    const account = section(html, 'Account')
-    expect(account.indexOf('Profile')).toBeLessThan(account.indexOf('Notifications'))
-    expect(account.indexOf('Notifications')).toBeLessThan(account.indexOf('Privacy'))
-    expect(account.indexOf('Privacy')).toBeLessThan(account.indexOf('>Password<'))
-    expect((account.match(/<li/g) ?? []).length).toBe(4)
-    expect(account).toMatch(/<a [^>]*href="\/settings\/password"[^>]*>/)
-    expect(account).not.toMatch(/\/settings\/account"/)
-    const general = section(html, 'General')
-    expect(general).toContain('Calendar sync')
-    expect(general).toContain('Connect an AI agent')
-    expect((general.match(/<li/g) ?? []).length).toBe(2)
+    const security = section(html, 'security')
+    expect(security.indexOf('>Password<')).toBeLessThan(security.indexOf('Privacy'))
+    expect(security.indexOf('Privacy')).toBeLessThan(security.indexOf('Parental controls'))
+    expect((security.match(/<li/g) ?? []).length).toBe(3)
+    expect(security).toMatch(/<a [^>]*href="\/settings\/password"[^>]*>/)
+    const services = section(html, 'services')
+    expect(services).toContain('Calendar sync')
+    expect(services).toContain('Connect AI agents')
+    expect((services.match(/<li/g) ?? []).length).toBe(3)
   })
 
-  it('puts Who can find you first and the new switch second on the Privacy page, under its own header with Back to Settings', async () => {
+  it('puts Who can find you first, the group switch second and the per-detail switches after, under its own header with Back to Settings', async () => {
     const maya = await makeUser('Maya Chen')
     serve(false)
     const html = await privacy(maya.userId)
-    expect(labelsInOrder(html)).toEqual(['Privacy'])
-    const own = section(html, 'Privacy')
-    expect(own.indexOf('Who can find you')).toBeGreaterThan(-1)
-    expect(own.indexOf('Who can find you')).toBeLessThan(own.indexOf('Show your name and photo in new groups'))
-    expect((own.match(/<li/g) ?? []).length).toBe(2)
+    expect(labelsInOrder(html)).toEqual(['Privacy', 'Show your name and photo in new groups', 'How people can find you'])
+    expect(html.indexOf('Who can find you')).toBeLessThan(html.indexOf('Show your name and photo in new groups'))
+    expect(html.indexOf('Show your name and photo in new groups')).toBeLessThan(html.indexOf('How people can find you'))
+    expect(html.indexOf('How people can find you')).toBeLessThan(html.indexOf('Phone number'))
+    expect((section(html, 'Privacy').match(/<li/g) ?? []).length).toBe(1)
+    expect((section(html, 'How people can find you').match(/<li/g) ?? []).length).toBe(4)
     expect(html).toMatch(/<h1[^>]*>Privacy<\/h1>/)
-    expect(html).toMatch(/<a aria-label="Settings"[^>]*href="\/settings"/)
+    expect(html).toMatch(/<a[^>]*href="\/settings"[^>]*aria-label="Settings"|<a aria-label="Settings"[^>]*href="\/settings"/)
+    expect(html).not.toContain('aria-label="Me"')
   })
 
-  it('leaves General with Calendar sync plus the connector row for a player and a coach, with no Start coaching row', async () => {
+  it('leaves Services with Calendar sync plus the connector row for a player and a coach, with no Start coaching row', async () => {
     const maya = await makeUser('Maya Chen')
     serve(false)
-    const general = section(await settings(maya.userId), 'General')
-    expect(general).not.toContain('Start coaching')
-    expect(general).not.toContain('/settings/business')
-    expect(general).toContain('Connect an AI agent')
-    expect((general.match(/<li/g) ?? []).length).toBe(2)
+    const services = section(await settings(maya.userId), 'services')
+    expect(services).not.toContain('Start coaching')
+    expect(services).not.toContain('/settings/business')
+    expect(services).toContain('Connect AI agents')
+    expect((services.match(/<li/g) ?? []).length).toBe(3)
     const coach = await makeProvider('Alex Rivera')
-    const coachGeneral = section(await settings(coach.userId), 'General')
-    expect(coachGeneral).not.toContain('Start coaching')
-    expect(coachGeneral).toBe(general)
+    const coachServices = section(await settings(coach.userId), 'services')
+    expect(coachServices).not.toContain('Start coaching')
+    expect(coachServices).toBe(services)
   })
 
-  it('renders the confirmed value, Off included, as a real switch with no icon, helper or footer', async () => {
+  it('renders the confirmed value, Off included, as a real switch with no icon and no busy state', async () => {
     const maya = await makeUser('Maya Chen')
     for (const [flag, checked] of [[false, 'false'], [true, 'true']] as const) {
       serve(flag)
-      const sw = switchHtml(await privacy(maya.userId))
-      expect(sw).toContain(`role="switch" aria-checked="${checked}"`)
-      expect(sw).toContain('Show your name and photo in new groups')
-      expect(sw).not.toContain('<svg')
-      expect(sw).not.toMatch(/ aria-busy=/)
-      expect(sw).not.toMatch(/ aria-disabled=/)
+      const html = await privacy(maya.userId)
+      expect(switchFor(html, 'privacy.showNameInNewGroups')).toContain(`role="switch" aria-checked="${checked}"`)
+      expect(html).toContain('Show your name and photo in new groups')
+      expect(switchFor(html, 'privacy.showNameInNewGroups')).not.toMatch(/aria-busy=|disabled/)
     }
     serve(false)
     const html = await privacy(maya.userId)
@@ -171,9 +169,9 @@ describe('Settings → Privacy', () => {
     request.mode = 'pass'
     const html = await privacy(maya.userId)
     if (typeof real.showNameInNewGroups === 'boolean') {
-      expect(switchHtml(html)).toContain(`aria-checked="${real.showNameInNewGroups}"`)
+      expect(switchFor(html, 'privacy.showNameInNewGroups')).toContain(`aria-checked="${real.showNameInNewGroups}"`)
     } else {
-      expect(html).not.toContain('me.newGroupName')
+      expect(html).not.toContain('privacy.showNameInNewGroups')
     }
     expect(section(html, 'Privacy')).toContain('Who can find you')
   })
@@ -182,34 +180,35 @@ describe('Settings → Privacy', () => {
     const maya = await makeUser('Maya Chen')
     omit()
     const missing = await privacy(maya.userId)
-    expect(missing).not.toContain('me.newGroupName')
+    expect(missing).not.toContain('privacy.showNameInNewGroups')
     expect(section(missing, 'Privacy')).toContain('Who can find you')
     serve(false)
-    expect(switchHtml(await privacy(maya.userId))).toContain('aria-checked="false"')
+    expect(switchFor(await privacy(maya.userId), 'privacy.showNameInNewGroups')).toContain('aria-checked="false"')
   })
 
-  it('omits only the new switch when the value is missing, null or not a boolean, and never shows it as Off', async () => {
+  it('omits only the group switch when the value is missing, null or not a boolean, and never shows it as Off', async () => {
     const maya = await makeUser('Maya Chen')
     for (const served of [omit, () => serve(null), () => serve('false'), () => serve(0), () => serve([]), () => serve({})]) {
       served()
       const html = await privacy(maya.userId)
-      expect(html, String(request.flag)).not.toContain('me.newGroupName')
+      expect(html, String(request.flag)).not.toContain('privacy.showNameInNewGroups')
       expect(html).not.toContain('Show your name and photo in new groups')
       expect(section(html, 'Privacy')).toContain('Who can find you')
+      expect(labelsInOrder(html)).toEqual(['Privacy', 'How people can find you'])
       expect((section(html, 'Privacy').match(/<li/g) ?? []).length).toBe(1)
     }
   })
 
-  it('drops both controls only because the account read failed, and the index still renders all its sections', async () => {
+  it('drops all controls only because the account read failed, and the index still renders all its cards', async () => {
     const maya = await makeUser('Maya Chen')
     serve(true)
     request.failAccount = true
     const html = await privacy(maya.userId)
     expect(html).not.toContain('Who can find you')
-    expect(html).not.toContain('me.newGroupName')
+    expect(html).not.toContain('privacy.showNameInNewGroups')
     expect((section(html, 'Privacy').match(/<li/g) ?? []).length).toBe(0)
     const index = await settings(maya.userId)
-    expect(labelsInOrder(index)).toEqual(['Account', 'General', 'Help'])
+    expect(labelsInOrder(index)).toEqual(['security', 'services', 'help', 'session'])
     expect(index).toContain('Notifications')
   })
 
@@ -219,11 +218,11 @@ describe('Settings → Privacy', () => {
     request.failMe = true
     const html = await privacy(maya.userId)
     expect(section(html, 'Privacy')).toContain('Who can find you')
-    expect(switchHtml(html)).toContain('aria-checked="true"')
+    expect(switchFor(html, 'privacy.showNameInNewGroups')).toContain('aria-checked="true"')
     expect(html).not.toContain('Start coaching')
   })
 
-  it('hands the switch the rendered cookie-session boundary and omits it for a bearer request, which has none', async () => {
+  it('hands the switches the rendered cookie-session boundary and omits them for a bearer request, which has none', async () => {
     const maya = await makeUser('Maya Chen')
     serve(true)
     const s = await createSession(db, maya.userId, 'web')
@@ -231,24 +230,25 @@ describe('Settings → Privacy', () => {
     const auth = await resolveAuth()
     expect(auth).toMatchObject({ kind: 'web', via: 'cookie' })
     const tree = elements((await PrivacyPage()) as ReactElement)
-    const rows = tree.filter((n) => typeof n.type === 'function' && (n.type as { name: string }).name === 'NewGroupNameRow')
-    expect(rows).toHaveLength(1)
-    expect(rows[0].props).toMatchObject({ value: true, viewer: maya.userId, chatBoundary: chatBoundaryOf((auth as { authSessionKey: string }).authSessionKey) })
-    expect(rows[0].key).toBe(`${maya.userId}:${chatBoundaryOf((auth as { authSessionKey: string }).authSessionKey)}`)
+    const group = tree.filter((n) => typeof n.type === 'function' && (n.type as { name: string }).name === 'GroupNameSwitch')
+    const by = tree.filter((n) => typeof n.type === 'function' && (n.type as { name: string }).name === 'FindBySwitches')
+    expect(group).toHaveLength(1)
+    expect(by).toHaveLength(1)
+    expect(group[0].props).toMatchObject({ boundary: chatBoundaryOf((auth as { authSessionKey: string }).authSessionKey), initial: true })
     request.headers = new Headers({ host: 'localhost:3000', authorization: `Bearer ${s.token}` })
     const bearer = renderToStaticMarkup((await PrivacyPage()) as ReactElement)
-    expect(bearer).not.toContain('me.newGroupName')
+    expect(bearer).not.toContain('privacy.showNameInNewGroups')
+    expect(bearer).not.toContain('privacy.findByPhone')
     expect(section(bearer, 'Privacy')).toContain('Who can find you')
     expect((section(bearer, 'Privacy').match(/<li/g) ?? []).length).toBe(1)
   })
 
-  it('shows the same Privacy layout to a provider, with the Find me row unchanged', async () => {
+  it('shows the same Privacy layout to a provider, with the Find row linking to its chooser page', async () => {
     const coach = await makeProvider('Alex Rivera')
     serve(false)
     const html = await privacy(coach.userId)
-    expect(labelsInOrder(html)).toEqual(['Privacy'])
-    const find = /<button[^>]*class="[^"]*"[^>]*><svg[^>]*lucide-eye[^>]*>.*?Who can find you.*?<\/button>/s.exec(section(html, 'Privacy'))?.[0] ?? ''
-    expect(find).toContain('<span class="sr-only">')
-    expect(find).toContain('lucide-chevron-right')
+    expect(labelsInOrder(html)).toEqual(['Privacy', 'Show your name and photo in new groups', 'How people can find you'])
+    expect(section(html, 'Privacy')).toMatch(/<a [^>]*href="\/settings\/privacy\/find"[^>]*>/)
+    expect(section(html, 'Privacy')).toContain('>Everyone</span>')
   })
 })

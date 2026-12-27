@@ -15,7 +15,14 @@ export async function signup(driver: Driver, world: World, phone: string, name: 
   await driver.clickText('button', C.signUp)
   await driver.fillLabel(C.phoneLabel, phone)
   await driver.clickText('button', C.sendCode)
-  await driver.waitText(C.codeSubtitle.split('{')[0].trim())
+  try {
+    await driver.waitText(C.codeSubtitle.split('{')[0].trim(), 10_000)
+  } catch {
+    await driver.waitText(/wait a few seconds/i, { timeout: 10_000 })
+    await driver.page.waitForTimeout(15000)
+    await driver.clickText('button', C.sendCode)
+    await driver.waitText(C.codeSubtitle.split('{')[0].trim(), 30_000)
+  }
   await driver.fillLabel(C.codeLabel, '000000')
   await driver.clickText('button', C.verify)
   await driver.fillLabel(C.nameLabel, unique)
@@ -28,27 +35,37 @@ export async function signup(driver: Driver, world: World, phone: string, name: 
     await driver.page.getByLabel(C.passwordLabel).first().fill('e2e-test-pass')
   }
   await driver.clickText('button', C.createAccount)
-  await driver.waitText(O.title, 30_000)
-  await driver.fillLabel(O.nameLabel, unique)
+  await driver.waitText(O.bringTitle, 30_000)
+  const roleLabel = role === 'play' ? O.rolePlayer : role === 'coach' ? O.roleCoach : O.roleParent
+  await driver.page.getByText(roleLabel, { exact: true }).first().click()
   await driver.page.getByText(O.adult, { exact: false }).first().click()
+  await driver.clickText('button', O.continue)
+  await driver.waitText(O.aboutTitle, 30_000)
+  await driver.fillLabel(O.nameLabel, unique)
   if (role === 'play') {
-    await driver.page.getByText(O.plays, { exact: false }).first().click()
-    await driver.fillLabel('NTRP', '3.0')
-  } else if (role === 'coach') {
-    await driver.page.getByText(O.coach, { exact: false }).first().click()
-  } else {
-    await driver.page.getByText(O.kids, { exact: false }).first().click()
-    for (const [i, kid] of kids.entries()) {
-      if (i > 0) await driver.clickText('button', O.addKid)
-      await driver.page.getByLabel(O.kidName, { exact: true }).nth(i).fill(kid)
-      await driver.page.getByLabel(O.kidBirth, { exact: true }).nth(i).fill('2016-05-01')
-      await driver.page.getByLabel('Level', { exact: true }).nth(i).selectOption({ index: 1 })
-    }
-    for (const kid of kids) {
-      await driver.page.getByRole('checkbox', { name: new RegExp(`I.m ${kid.split(' ')[0]}.s parent`) }).first().check()
-    }
+    await driver.page.getByText(O.levelBeginner, { exact: true }).first().click()
   }
   await driver.clickText('button', O.continue)
+  if (role === 'parent') {
+    await driver.waitText(O.kidsTitle, 30_000)
+    for (const [i, kid] of kids.entries()) {
+      await driver.clickText('button', i === 0 ? O.addKid : O.addAnotherKid)
+      await driver.page.getByLabel(O.kidFirstName, { exact: true }).fill(kid)
+      await driver.page.getByLabel(O.kidBirthYear, { exact: true }).selectOption('2016')
+      await driver.clickText('button', O.addButton)
+      await driver.page.getByRole('checkbox', { name: new RegExp(`I can manage ${kid.split(' ')[0]}`, 'i') }).first().check()
+    }
+    await driver.clickText('button', O.continue)
+  }
+  if (role === 'play') {
+    await driver.waitText(O.goalsTitle, 30_000)
+    await driver.page.getByText(O.goalFit, { exact: true }).first().click()
+    await driver.clickText('button', O.continue)
+  }
+  if (role !== 'coach') {
+    await driver.waitText(O.nextTitle, 30_000)
+    await driver.page.getByText(O.nextChat, { exact: true }).first().click()
+  }
   await driver.page.waitForFunction(() => !location.pathname.startsWith('/onboarding'), { timeout: 30_000 })
   if (/onboarding|login/.test(driver.page.url())) throw new Error(`stuck on ${driver.page.url()}`)
 }

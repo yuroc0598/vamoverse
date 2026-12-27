@@ -1,0 +1,829 @@
+{
+  "rows": [
+    {
+      "name": "oneChildCard",
+      "players": [
+        {
+          "playerId": "k1",
+          "name": "Mia Carter",
+          "dates": [
+            {
+              "sessionId": "s0",
+              "startsAt": "2026-12-30T18:00:00-08:00",
+              "endsAt": "2026-12-30T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            },
+            {
+              "sessionId": "s1",
+              "startsAt": "2027-01-06T18:00:00-08:00",
+              "endsAt": "2027-01-06T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            },
+            {
+              "sessionId": "s2",
+              "startsAt": "2027-01-13T18:00:00-08:00",
+              "endsAt": "2027-01-13T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            }
+          ]
+        }
+      ],
+      "pickedIds": [
+        "k1"
+      ],
+      "family": [
+        [
+          "k1",
+          "Mia"
+        ]
+      ],
+      "card": true,
+      "windowHours": 24,
+      "timeZone": "America/Los_Angeles",
+      "totalCents": 18633,
+      "expected": [
+        {
+          "left": "Wed, Dec 30",
+          "right": "$62.11 on Tue, Dec 29 at 6 PM"
+        },
+        {
+          "left": "Wed, Jan 6",
+          "right": "$62.11 on Tue, Dec 29 at 6 PM"
+        },
+        {
+          "left": "Wed, Jan 13",
+          "right": "$62.11 on Tue, Dec 29 at 6 PM"
+        }
+      ]
+    },
+    {
+      "name": "oneChildVenmo",
+      "players": [
+        {
+          "playerId": "k1",
+          "name": "Mia Carter",
+          "dates": [
+            {
+              "sessionId": "s0",
+              "startsAt": "2026-12-30T18:00:00-08:00",
+              "endsAt": "2026-12-30T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            },
+            {
+              "sessionId": "s1",
+              "startsAt": "2027-01-06T18:00:00-08:00",
+              "endsAt": "2027-01-06T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            },
+            {
+              "sessionId": "s2",
+              "startsAt": "2027-01-13T18:00:00-08:00",
+              "endsAt": "2027-01-13T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            }
+          ]
+        }
+      ],
+      "pickedIds": [
+        "k1"
+      ],
+      "family": [
+        [
+          "k1",
+          "Mia"
+        ]
+      ],
+      "card": false,
+      "windowHours": 24,
+      "timeZone": "America/Los_Angeles",
+      "totalCents": 18000,
+      "expected": [
+        {
+          "left": "Wed, Dec 30",
+          "right": "$60"
+        },
+        {
+          "left": "Wed, Jan 6",
+          "right": "$60"
+        },
+        {
+          "left": "Wed, Jan 13",
+          "right": "$60"
+        }
+      ]
+    },
+    {
+      "name": "oneChildCash",
+      "players": [
+        {
+          "playerId": "k1",
+          "name": "Mia Carter",
+          "dates": [
+            {
+              "sessionId": "s0",
+              "startsAt": "2026-12-30T18:00:00-08:00",
+              "endsAt": "2026-12-30T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            },
+            {
+              "sessionId": "s1",
+              "startsAt": "2027-01-06T18:00:00-08:00",
+              "endsAt": "2027-01-06T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            },
+            {
+              "sessionId": "s2",
+              "startsAt": "2027-01-13T18:00:00-08:00",
+              "endsAt": "2027-01-13T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            }
+          ]
+        }
+      ],
+      "pickedIds": [
+        "k1"
+      ],
+      "family": [
+        [
+          "k1",
+          "Mia"
+        ]
+      ],
+      "card": false,
+      "windowHours": 24,
+      "timeZone": "America/Los_Angeles",
+      "totalCents": 18000,
+      "expected": [
+        {
+          "left": "Wed, Dec 30",
+          "right": "$60"
+        },
+        {
+          "left": "Wed, Jan 6",
+          "right": "$60"
+        },
+        {
+          "left": "Wed, Jan 13",
+          "right": "$60"
+        }
+      ]
+    },
+    {
+      "name": "twoChildrenCard",
+      "players": [
+        {
+          "playerId": "k1",
+          "name": "Mia Carter",
+          "dates": [
+            {
+              "sessionId": "s0",
+              "startsAt": "2026-12-30T18:00:00-08:00",
+              "endsAt": "2026-12-30T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            },
+            {
+              "sessionId": "s1",
+              "startsAt": "2027-01-06T18:00:00-08:00",
+              "endsAt": "2027-01-06T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            },
+            {
+              "sessionId": "s2",
+              "startsAt": "2027-01-13T18:00:00-08:00",
+              "endsAt": "2027-01-13T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            }
+          ]
+        },
+        {
+          "playerId": "k2",
+          "name": "Leo Carter",
+          "dates": [
+            {
+              "sessionId": "s0",
+              "startsAt": "2026-12-30T18:00:00-08:00",
+              "endsAt": "2026-12-30T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            },
+            {
+              "sessionId": "s1",
+              "startsAt": "2027-01-06T18:00:00-08:00",
+              "endsAt": "2027-01-06T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            },
+            {
+              "sessionId": "s2",
+              "startsAt": "2027-01-13T18:00:00-08:00",
+              "endsAt": "2027-01-13T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            }
+          ]
+        }
+      ],
+      "pickedIds": [
+        "k1",
+        "k2"
+      ],
+      "family": [
+        [
+          "k1",
+          "Mia"
+        ],
+        [
+          "k2",
+          "Leo"
+        ]
+      ],
+      "card": true,
+      "windowHours": 24,
+      "timeZone": "America/Los_Angeles",
+      "totalCents": 37266,
+      "expected": [
+        {
+          "left": "Wed, Dec 30",
+          "right": "$124.22 on Tue, Dec 29 at 6 PM"
+        },
+        {
+          "left": "Wed, Jan 6",
+          "right": "$124.22 on Tue, Dec 29 at 6 PM"
+        },
+        {
+          "left": "Wed, Jan 13",
+          "right": "$124.22 on Tue, Dec 29 at 6 PM"
+        }
+      ]
+    },
+    {
+      "name": "twoChildrenVenmo",
+      "players": [
+        {
+          "playerId": "k1",
+          "name": "Mia Carter",
+          "dates": [
+            {
+              "sessionId": "s0",
+              "startsAt": "2026-12-30T18:00:00-08:00",
+              "endsAt": "2026-12-30T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            },
+            {
+              "sessionId": "s1",
+              "startsAt": "2027-01-06T18:00:00-08:00",
+              "endsAt": "2027-01-06T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            },
+            {
+              "sessionId": "s2",
+              "startsAt": "2027-01-13T18:00:00-08:00",
+              "endsAt": "2027-01-13T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            }
+          ]
+        },
+        {
+          "playerId": "k2",
+          "name": "Leo Carter",
+          "dates": [
+            {
+              "sessionId": "s0",
+              "startsAt": "2026-12-30T18:00:00-08:00",
+              "endsAt": "2026-12-30T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            },
+            {
+              "sessionId": "s1",
+              "startsAt": "2027-01-06T18:00:00-08:00",
+              "endsAt": "2027-01-06T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            },
+            {
+              "sessionId": "s2",
+              "startsAt": "2027-01-13T18:00:00-08:00",
+              "endsAt": "2027-01-13T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            }
+          ]
+        }
+      ],
+      "pickedIds": [
+        "k1",
+        "k2"
+      ],
+      "family": [
+        [
+          "k1",
+          "Mia"
+        ],
+        [
+          "k2",
+          "Leo"
+        ]
+      ],
+      "card": false,
+      "windowHours": 24,
+      "timeZone": "America/Los_Angeles",
+      "totalCents": 36000,
+      "expected": [
+        {
+          "left": "Wed, Dec 30",
+          "right": "$120"
+        },
+        {
+          "left": "Wed, Jan 6",
+          "right": "$120"
+        },
+        {
+          "left": "Wed, Jan 13",
+          "right": "$120"
+        }
+      ]
+    },
+    {
+      "name": "alreadyBooked",
+      "players": [
+        {
+          "playerId": "k1",
+          "name": "Mia Carter",
+          "dates": [
+            {
+              "sessionId": "s0",
+              "startsAt": "2026-12-30T18:00:00-08:00",
+              "endsAt": "2026-12-30T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            },
+            {
+              "sessionId": "s1",
+              "startsAt": "2027-01-06T18:00:00-08:00",
+              "endsAt": "2027-01-06T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "has"
+            },
+            {
+              "sessionId": "s2",
+              "startsAt": "2027-01-13T18:00:00-08:00",
+              "endsAt": "2027-01-13T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            }
+          ]
+        }
+      ],
+      "pickedIds": [
+        "k1"
+      ],
+      "family": [
+        [
+          "k1",
+          "Mia"
+        ]
+      ],
+      "card": true,
+      "windowHours": 24,
+      "timeZone": "America/Los_Angeles",
+      "totalCents": 12422,
+      "expected": [
+        {
+          "left": "Wed, Dec 30",
+          "right": "$62.11 on Tue, Dec 29 at 6 PM"
+        },
+        {
+          "left": "Wed, Jan 13",
+          "right": "$62.11 on Tue, Dec 29 at 6 PM"
+        }
+      ]
+    },
+    {
+      "name": "waitlist",
+      "players": [
+        {
+          "playerId": "k1",
+          "name": "Mia Carter",
+          "dates": [
+            {
+              "sessionId": "s0",
+              "startsAt": "2026-12-30T18:00:00-08:00",
+              "endsAt": "2026-12-30T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            },
+            {
+              "sessionId": "s1",
+              "startsAt": "2027-01-06T18:00:00-08:00",
+              "endsAt": "2027-01-06T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "wait"
+            },
+            {
+              "sessionId": "s2",
+              "startsAt": "2027-01-13T18:00:00-08:00",
+              "endsAt": "2027-01-13T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            }
+          ]
+        }
+      ],
+      "pickedIds": [
+        "k1"
+      ],
+      "family": [
+        [
+          "k1",
+          "Mia"
+        ]
+      ],
+      "card": true,
+      "windowHours": 24,
+      "timeZone": "America/Los_Angeles",
+      "totalCents": 12422,
+      "expected": [
+        {
+          "left": "Wed, Dec 30",
+          "right": "$62.11 on Tue, Dec 29 at 6 PM"
+        },
+        {
+          "left": "Waitlist",
+          "right": "Jan 6 · no charge"
+        },
+        {
+          "left": "Wed, Jan 13",
+          "right": "$62.11 on Tue, Dec 29 at 6 PM"
+        }
+      ]
+    },
+    {
+      "name": "differentPrices",
+      "players": [
+        {
+          "playerId": "k1",
+          "name": "Mia Carter",
+          "dates": [
+            {
+              "sessionId": "s0",
+              "startsAt": "2026-12-30T18:00:00-08:00",
+              "endsAt": "2026-12-30T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            },
+            {
+              "sessionId": "s1",
+              "startsAt": "2027-01-06T18:00:00-08:00",
+              "endsAt": "2027-01-06T19:00:00-08:00",
+              "priceCents": 9000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            },
+            {
+              "sessionId": "s2",
+              "startsAt": "2027-01-13T18:00:00-08:00",
+              "endsAt": "2027-01-13T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            }
+          ]
+        }
+      ],
+      "pickedIds": [
+        "k1"
+      ],
+      "family": [
+        [
+          "k1",
+          "Mia"
+        ]
+      ],
+      "card": true,
+      "windowHours": 24,
+      "timeZone": "America/Los_Angeles",
+      "totalCents": 21633,
+      "expected": [
+        {
+          "left": "Wed, Dec 30",
+          "right": "$62.11 on Tue, Dec 29 at 6 PM"
+        },
+        {
+          "left": "Wed, Jan 6",
+          "right": "$92.11 on Tue, Dec 29 at 6 PM"
+        },
+        {
+          "left": "Wed, Jan 13",
+          "right": "$62.11 on Tue, Dec 29 at 6 PM"
+        }
+      ]
+    },
+    {
+      "name": "pastCutoff",
+      "players": [
+        {
+          "playerId": "k1",
+          "name": "Mia Carter",
+          "dates": [
+            {
+              "sessionId": "s0",
+              "startsAt": "2026-12-30T18:00:00-08:00",
+              "endsAt": "2026-12-30T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": null,
+              "status": "book"
+            },
+            {
+              "sessionId": "s1",
+              "startsAt": "2027-01-06T18:00:00-08:00",
+              "endsAt": "2027-01-06T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            },
+            {
+              "sessionId": "s2",
+              "startsAt": "2027-01-13T18:00:00-08:00",
+              "endsAt": "2027-01-13T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            }
+          ]
+        }
+      ],
+      "pickedIds": [
+        "k1"
+      ],
+      "family": [
+        [
+          "k1",
+          "Mia"
+        ]
+      ],
+      "card": true,
+      "windowHours": 24,
+      "timeZone": "America/Los_Angeles",
+      "totalCents": 18633,
+      "expected": [
+        {
+          "left": "Wed, Dec 30, less than 24 hours away",
+          "right": "$62.11 now"
+        },
+        {
+          "left": "Wed, Jan 6",
+          "right": "$62.11 on Tue, Dec 29 at 6 PM"
+        },
+        {
+          "left": "Wed, Jan 13",
+          "right": "$62.11 on Tue, Dec 29 at 6 PM"
+        }
+      ]
+    },
+    {
+      "name": "pastCutoff48",
+      "players": [
+        {
+          "playerId": "k1",
+          "name": "Mia Carter",
+          "dates": [
+            {
+              "sessionId": "s0",
+              "startsAt": "2026-12-30T18:00:00-08:00",
+              "endsAt": "2026-12-30T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": null,
+              "status": "book"
+            },
+            {
+              "sessionId": "s1",
+              "startsAt": "2027-01-06T18:00:00-08:00",
+              "endsAt": "2027-01-06T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            },
+            {
+              "sessionId": "s2",
+              "startsAt": "2027-01-13T18:00:00-08:00",
+              "endsAt": "2027-01-13T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            }
+          ]
+        }
+      ],
+      "pickedIds": [
+        "k1"
+      ],
+      "family": [
+        [
+          "k1",
+          "Mia"
+        ]
+      ],
+      "card": true,
+      "windowHours": 48,
+      "timeZone": "America/Los_Angeles",
+      "totalCents": 18633,
+      "expected": [
+        {
+          "left": "Wed, Dec 30, less than 2 days away",
+          "right": "$62.11 now"
+        },
+        {
+          "left": "Wed, Jan 6",
+          "right": "$62.11 on Tue, Dec 29 at 6 PM"
+        },
+        {
+          "left": "Wed, Jan 13",
+          "right": "$62.11 on Tue, Dec 29 at 6 PM"
+        }
+      ]
+    },
+    {
+      "name": "oneBooksADate",
+      "players": [
+        {
+          "playerId": "k1",
+          "name": "Mia Carter",
+          "dates": [
+            {
+              "sessionId": "s0",
+              "startsAt": "2026-12-30T18:00:00-08:00",
+              "endsAt": "2026-12-30T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            },
+            {
+              "sessionId": "s1",
+              "startsAt": "2027-01-06T18:00:00-08:00",
+              "endsAt": "2027-01-06T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            },
+            {
+              "sessionId": "s2",
+              "startsAt": "2027-01-13T18:00:00-08:00",
+              "endsAt": "2027-01-13T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            }
+          ]
+        },
+        {
+          "playerId": "k2",
+          "name": "Leo Carter",
+          "dates": [
+            {
+              "sessionId": "s0",
+              "startsAt": "2026-12-30T18:00:00-08:00",
+              "endsAt": "2026-12-30T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "has"
+            },
+            {
+              "sessionId": "s1",
+              "startsAt": "2027-01-06T18:00:00-08:00",
+              "endsAt": "2027-01-06T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            },
+            {
+              "sessionId": "s2",
+              "startsAt": "2027-01-13T18:00:00-08:00",
+              "endsAt": "2027-01-13T19:00:00-08:00",
+              "priceCents": 6000,
+              "feeCents": 211,
+              "chargeAt": "2026-12-29T18:00:00-08:00",
+              "status": "book"
+            }
+          ]
+        }
+      ],
+      "pickedIds": [
+        "k1",
+        "k2"
+      ],
+      "family": [
+        [
+          "k1",
+          "Mia"
+        ],
+        [
+          "k2",
+          "Leo"
+        ]
+      ],
+      "card": true,
+      "windowHours": 24,
+      "timeZone": "America/Los_Angeles",
+      "totalCents": 31055,
+      "expected": [
+        {
+          "left": "Wed, Dec 30 · Mia",
+          "right": "$62.11 on Tue, Dec 29 at 6 PM"
+        },
+        {
+          "left": "Wed, Jan 6",
+          "right": "$124.22 on Tue, Dec 29 at 6 PM"
+        },
+        {
+          "left": "Wed, Jan 13",
+          "right": "$124.22 on Tue, Dec 29 at 6 PM"
+        }
+      ]
+    }
+  ]
+}

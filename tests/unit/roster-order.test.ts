@@ -36,7 +36,7 @@ describe('Students and Players order', () => {
 
 describe('Students and Players fact line', () => {
   it('reads Next with the weekday and time in the given zone', () => {
-    expect(rosterFact(entry('A', '2026-12-08T00:00:00Z', null), 'America/Los_Angeles', copy)).toBe('Next: Mon 4:00 PM')
+    expect(rosterFact(entry('A', '2026-12-08T00:00:00Z', null), 'America/Los_Angeles', copy)).toBe('Next: Mon 4 PM')
   })
 
   it('reads Last lesson with the date, and says nothing when there is no date', () => {

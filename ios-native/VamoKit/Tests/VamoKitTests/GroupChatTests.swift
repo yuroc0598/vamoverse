@@ -11,8 +11,8 @@ struct GroupChatTests {
         try FixtureTests.decode(try #require(FixtureTests.fixtures.first { $0.file == file }, "missing \(file)").data, as: GroupMembership.self)
     }
 
-    private func thread(kind: String = "event", title: String = "Winter Junior Camp", subtitle: String? = "Dec 21–23", muted: Bool? = nil, coach: Bool? = nil, nextOccurrenceSessionId: String? = nil) -> Conversation.Thread {
-        Conversation.Thread(id: "cnv_1", title: title, kind: kind, subtitle: subtitle, muted: muted, coach: coach, nextOccurrenceSessionId: nextOccurrenceSessionId)
+    private func thread(kind: String = "event", title: String = "Winter Junior Camp", subtitle: String? = "Dec 21–23", muted: Bool? = nil, coach: Bool? = nil, nextOccurrenceSessionId: String? = nil, sessionId: String? = nil) -> Conversation.Thread {
+        Conversation.Thread(id: "cnv_1", title: title, kind: kind, subtitle: subtitle, muted: muted, coach: coach, nextOccurrenceSessionId: nextOccurrenceSessionId, sessionId: sessionId)
     }
 
     @Test func anOlderThreadWithMissingOrMalformedFieldsDecodesButNothingBecomesAGuess() throws {
@@ -50,19 +50,20 @@ struct GroupChatTests {
         #expect(Call<ThreadModeInput, ThreadModeResult>.setThreadMode.operation.name == "setThreadMode")
         let sent = try JSONSerialization.jsonObject(with: JSONEncoder().encode(ThreadModeInput(threadId: "cnv_1", mode: "announcement"))) as? [String: String]
         #expect(sent == ["threadId": "cnv_1", "mode": "announcement"])
-        #expect(GroupChatCopy.whoCanSend == "Who can send messages" && GroupChatCopy.everyone == "Everyone" && GroupChatCopy.onlyMe == "Only you")
+        #expect(GroupChatCopy.whoCanPost == "Who can post" && GroupChatCopy.everyone == "Everyone" && GroupChatCopy.onlyMe == "Only you")
         #expect(GroupChatCopy.postingValue("chat") == "Everyone" && GroupChatCopy.postingValue("announcement") == "Only you")
     }
 
     @Test func theChatDetailsEntryMapsAGroupThreadToItsNextUpcomingOccurrenceForTheCoachOnly() {
-        #expect(EventDetailsLink.sessionId(for: thread(kind: "offering", coach: true, nextOccurrenceSessionId: "ses_9"), coachSide: true) == "ses_9")
-        #expect(EventDetailsLink.sessionId(for: thread(kind: "event", coach: true, nextOccurrenceSessionId: "ses_9"), coachSide: true) == "ses_9")
-        #expect(EventDetailsLink.sessionId(for: thread(kind: "group", coach: true, nextOccurrenceSessionId: "ses_9"), coachSide: true) == "ses_9")
+        #expect(EventDetailsLink.sessionId(for: thread(kind: "offering", coach: true, nextOccurrenceSessionId: "ses_9", sessionId: "ses_8"), coachSide: true) == "ses_9")
+        #expect(EventDetailsLink.sessionId(for: thread(kind: "event", coach: true, nextOccurrenceSessionId: "ses_9", sessionId: "ses_8"), coachSide: true) == "ses_9")
+        #expect(EventDetailsLink.sessionId(for: thread(kind: "group", coach: true, nextOccurrenceSessionId: "ses_9", sessionId: "ses_8"), coachSide: true) == "ses_9")
         #expect(EventDetailsLink.sessionId(for: thread(kind: "offering", coach: true, nextOccurrenceSessionId: "ses_9"), coachSide: false) == nil)
         #expect(EventDetailsLink.sessionId(for: thread(kind: "offering", coach: true), coachSide: true) == nil)
         #expect(EventDetailsLink.sessionId(for: thread(kind: "offering", coach: true, nextOccurrenceSessionId: "  "), coachSide: true) == nil)
         #expect(EventDetailsLink.sessionId(for: thread(kind: "direct", coach: false, nextOccurrenceSessionId: "ses_9"), coachSide: true) == nil)
         #expect(EventDetailsLink.sessionId(for: thread(kind: "pair", coach: false, nextOccurrenceSessionId: "ses_9"), coachSide: true) == nil)
+        #expect(EventDetailsLink.sessionId(for: thread(kind: "offering", coach: true, nextOccurrenceSessionId: "ses_9"), coachSide: true) == nil)
     }
 
     @Test func theThreadWireDecodesTheNextUpcomingOccurrenceTolerantly() throws {
@@ -252,7 +253,7 @@ struct GroupChatTests {
 
     @Test func theLeaveCopyIsTheApprovedTourWording() {
         #expect(GroupChatCopy.leaveConfirmTitle == "Leave group?" && GroupChatCopy.leaveConfirmMessage == "This removes the group from your Chat list.")
-        #expect(GroupChatCopy.leaveConfirmButton == "Leave" && GroupChatCopy.left == "You left the group." && GroupChatCopy.leave == "Leave" && GroupChatCopy.settings == "Chat settings")
+        #expect(GroupChatCopy.leaveConfirmButton == "Leave" && GroupChatCopy.left == "You left the group." && GroupChatCopy.leave == "Leave" && GroupChatCopy.settings == "Settings")
     }
 
     @Test func actionAnswersAndErrorsDecodeAndInputsEncode() throws {
@@ -792,6 +793,13 @@ struct GroupChatTests {
         #expect(PostingGate.shown(authoritative: "chat", override: "announcement", overrideContext: postingCtx("usr_2"), current: current) == "chat")
         #expect(PostingGate.shown(authoritative: "chat", override: "announcement", overrideContext: postingCtx(generation: 2), current: current) == "chat")
         #expect(PostingGate.shown(authoritative: nil, override: nil, overrideContext: nil, current: current) == nil)
+    }
+
+    @Test func theCoachGeneralChatOfAClassOpensTheList() {
+        #expect(EventDetailsLink.showsList(thread: thread(kind: "offering", coach: true, nextOccurrenceSessionId: "ses_9"), listedSessionId: nil, coachSide: true) == true)
+        #expect(EventDetailsLink.showsList(thread: thread(kind: "offering", coach: true, nextOccurrenceSessionId: "ses_9", sessionId: "ses_8"), listedSessionId: nil, coachSide: true) == false)
+        #expect(EventDetailsLink.showsList(thread: thread(kind: "event", coach: true, nextOccurrenceSessionId: "ses_9"), listedSessionId: nil, coachSide: true) == false)
+        #expect(EventDetailsLink.showsList(thread: thread(kind: "offering", coach: true, nextOccurrenceSessionId: "ses_9"), listedSessionId: nil, coachSide: false) == false)
     }
 }
 

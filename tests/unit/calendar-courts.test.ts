@@ -41,7 +41,7 @@ describe('the Calendar → Courts link and its way back', () => {
     expect(calendar).not.toContain("from '@/lib/calendar-gap'")
     expect(calendar).toContain('moreItems={[]}')
     expect(calendar).not.toContain('public-page#courts')
-    const settings = readFileSync('src/app/(app)/settings/page.tsx', 'utf8')
+    const settings = readFileSync('src/lib/settings-layout.ts', 'utf8')
     expect(settings).toContain('/settings/coaching/courts')
     expect(settings).toContain('/settings/coaching/gap')
     expect(settings).toContain('/me/cancel-rules')

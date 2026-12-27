@@ -16,9 +16,13 @@ class Viewer(TypedDict):
 class LessonPayment(TypedDict):
     status: str
     text: str
+    paidState: Literal["paid", "reported", "not_paid"]
+    seenCents: NotRequired[int]
+    gotItCents: NotRequired[int]
 
 
 class RosterLine(TypedDict):
+    bookingId: str
     playerId: str
     name: str
     guardianName: str | None
@@ -34,6 +38,7 @@ class LessonCourt(TypedDict):
 
 class LessonWhenTexts(TypedDict):
     dateText: str
+    weekdayText: str
     timeText: str
 
 
@@ -46,11 +51,13 @@ class LessonSession(TypedDict):
     endsAt: Instant
     timeZone: str
     dateText: str
+    weekdayText: str
     timeText: str
     court: LessonCourt
 
 
 class LessonParticipant(TypedDict):
+    bookingId: str
     playerId: str
     name: str
     guardianName: str | None
@@ -98,6 +105,10 @@ class LessonRow(TypedDict):
     bookingStatus: Literal["confirmed", "no_show", "attended"]
     paymentStatus: str
     payMethod: str | None
+    sentMethod: str | None
+    sentAt: datetime | None
+    openCents: int
+    sentCents: int
     playerId: str
     playerName: str
     playerUserId: str | None
@@ -108,12 +119,17 @@ class LessonRow(TypedDict):
 
 
 class RosterRow(TypedDict):
+    bookingId: str
     playerId: str
     name: str
     guardianName: str | None
     attendance: str
     paymentStatus: str
     payMethod: str | None
+    sentMethod: str | None
+    sentAt: datetime | None
+    openCents: int
+    sentCents: int
     photoUrl: str | None
 
 
@@ -144,6 +160,7 @@ class HistoryRow(TypedDict):
     title: str
     kind: str
     dateText: str
+    weekdayText: str
     timeText: str
     paymentText: str
     hasRecap: bool
@@ -193,6 +210,11 @@ class ProgressAxis(TypedDict):
     lessonsText: str
 
 
+class ProgressSummary(TypedDict):
+    strongest: str
+    needsWork: str
+
+
 class ProgressTier(TypedDict):
     tier: int
     label: str
@@ -200,6 +222,7 @@ class ProgressTier(TypedDict):
 
 class Progress(TypedDict):
     title: str
+    summary: ProgressSummary | None
     axes: list[ProgressAxis]
     tiers: list[ProgressTier]
     canSetLevel: bool

@@ -8,6 +8,10 @@ from app.core.db import Db, maybe_one
 from app.core.errors import fail
 from app.domains.accounts.service.first_join import record_registration_first_join
 from app.domains.events.repo import registration_payments as repo
+from app.domains.events.repo import sent as sent_repo
+from app.domains.events.repo import spot_fees as spot_repo
+from app.domains.events.service import capacity as capacity_svc
+from app.domains.events.service import spot_fees as spot_fees_svc
 from app.domains.events.service.events import get_event_row
 from app.domains.events.service.links import registration_path
 from app.domains.events.service.pairing import on_entry_closing, pair_waiting_partner
@@ -16,7 +20,10 @@ from app.domains.events.service.registration_records import (
     add_effects,
     add_event_student,
     announce_confirmed,
+    end_lost_hold,
     get_registration,
+    held_invite_started,
+    hold_lapsed,
     lock_registration,
     no_effects,
     notify_booker,
@@ -29,7 +36,7 @@ from app.domains.events.service.waitlist import promote_event_waitlist
 from app.domains.notifications.service.outbox import enqueue
 from app.domains.payments.service.core import request_refund
 from app.domains.payments.service.direct import CLEAR_CLAIM, PAID_WITH_CLAIMED_METHOD
-from app.domains.payments.service.paid_fix import check_outside_method, outside_methods
+from app.domains.payments.service.paid_fix import check_outside_method, outside_methods, reported_way
 from app.domains.payments.service.receipts import (
     cancel_open_payments,
     change_receipt_method,
@@ -44,9 +51,23 @@ from app.shared.names import first_name
 from app.shared.wording import CLAIMS_COPY, ORDER_COPY, PAY_METHOD_LABELS
 
 if TYPE_CHECKING:
-    from app.domains.events.types import RegistrationRow
+    from app.domains.events.types import EventRow, RegistrationRow
     from app.domains.payments.types import MarkPaidUndo, Payment
     from app.domains.settlement.types import Effects
+
+
+async def _refund_lost_spot(t: Db, reg: RegistrationRow, payment: Payment, headline: str, text: str) -> Effects:
+    effects = no_effects()
+    await request_refund(t, payment["id"], payment["amountCents"], {"withFee": True})
+    effects["refunds"].append(payment["id"])
+    await notify_booker(t, reg, "event.refunded", headline, text, f"event.refunded:{payment['id']}")
+    return effects
+
+
+async def _refund_taken_spot(t: Db, event: EventRow, reg: RegistrationRow, payment: Payment) -> Effects:
+    kept = await end_lost_hold(t, reg)
+    tail = " You kept your place on the waitlist." if kept == "waitlisted" else ""
+    return await _refund_lost_spot(t, reg, payment, f"Full: {event['title']}", f"The last spot was just taken, so we refunded your payment in full.{tail}")
 
 
 async def on_registration_paid(t: Db, payment: Payment, quiet: bool = False) -> Effects:
@@ -56,30 +77,49 @@ async def on_registration_paid(t: Db, payment: Payment, quiet: bool = False) -> 
     locked = await lock_registration(t, payment["registrationId"])
     event, reg = locked["event"], locked["reg"]
     label = await option_label(t, reg["optionId"])
-    holding = reg["status"] in ("held", "offered")
+    lapsed = hold_lapsed(reg) or await held_invite_started(t, reg)
+    holding = reg["status"] in ("held", "offered") and not lapsed
     owing = reg["status"] == "confirmed" and reg["paymentStatus"] in ("due", "failed")
-    if not holding and not owing:
-        await request_refund(t, payment["id"], payment["amountCents"], {"withFee": True})
-        effects["refunds"].append(payment["id"])
-        await notify_booker(
-            t,
-            reg,
-            "event.refunded",
-            f"Refunded: {event['title']}",
-            "The spot was no longer held when your payment finished, so we refunded it in full.",
-            f"event.refunded:{payment['id']}",
+    if lapsed:
+        stopped = await end_lost_hold(t, reg)
+        if stopped != "invited":
+            await promote_event_waitlist(t, event)
+    fee_bill = reg["status"] == "late_cancelled" and reg["paymentStatus"] in ("due", "failed")
+    if not holding and not owing and not fee_bill:
+        return await _refund_lost_spot(
+            t, reg, payment, f"Refunded: {event['title']}", "The spot was no longer held when your payment finished, so we refunded it in full."
         )
-        return effects
+    if holding and not await capacity_svc.room_for_reg(t, reg):
+        return await _refund_taken_spot(t, event, reg, payment)
     back = max(0, min(reg["paidCents"] + reg["paidExternalCents"] - reg["priceCents"], payment["amountCents"]))
     if back > 0:
         await request_refund(t, payment["id"], back, {"withFee": True})
         effects["refunds"].append(payment["id"])
     state = money_state(reg, reg["priceCents"], back, payment_status="due")
     await t.query(repo.ON_PAID_CANCEL_OTHERS, [reg["id"], payment["id"]])
-    await t.query(repo.ON_PAID_CONFIRM, [reg["id"], state["paymentStatus"], state["balance"] if state["balance"] > 0 else None])
-    await add_event_student(t, event, reg["playerId"])
-    await record_registration_first_join(t, reg["id"], reg["status"])
+    if fee_bill:
+        await t.query(repo.ON_PAID_FEE, [reg["id"], state["paymentStatus"]])
+        await t.query(sent_repo.FREEZE_BILLED_DAYS, [reg["id"]])
+    else:
+        await t.query(repo.ON_PAID_CONFIRM, [reg["id"], state["paymentStatus"], state["balance"] if state["balance"] > 0 else None])
+        await t.query(sent_repo.FREEZE_BILLED_DAYS, [reg["id"]])
+    if payment["processingFeeCents"] > 0 and not fee_bill:
+        order_row = await maybe_one(t, spot_repo.REG_ORDER, [reg["id"]])
+        await spot_fees_svc.maybe_freeze_spots(t, order_row["orderId"] if order_row else None, reg["id"])
+    if not fee_bill:
+        await add_event_student(t, event, reg["playerId"])
+        await record_registration_first_join(t, reg["id"], reg["status"])
     await reconcile_registration_claim(t, reg["id"], by_card=True)
+    if fee_bill:
+        await notify_booker(
+            t,
+            reg,
+            "event.paid",
+            f"Paid: {event['title']}",
+            f"The late fee {format_money(payment['amountCents'])} is paid. Nothing else is owed.",
+            f"event.fee_paid:{payment['id']}",
+        )
+        return effects
     if holding:
         if not quiet:
             await announce_confirmed(t, event, reg, label)
@@ -106,19 +146,60 @@ async def on_registration_paid(t: Db, payment: Payment, quiet: bool = False) -> 
     return effects
 
 
+async def _notify_settled_outside(
+    t: Db, reg: RegistrationRow, registration_id: str, receipt_id: str | None, claimed: dict[str, Any] | None, method: str | None, owed: int
+) -> None:
+    by_method = (method or claimed["method"]) if claimed else None
+    if not (receipt_id and claimed and claimed["at"] and by_method and by_method != "card"):
+        return
+    coach_row = await maybe_one(t, repo.SETTLE_COACH, [reg["eventId"]])
+    assert coach_row is not None
+    await enqueue(
+        t,
+        {
+            "userId": reg["bookedByUserId"],
+            "kind": "payment.received",
+            "title": f"Payment received: {coach_row['title']}",
+            "link": registration_path(registration_id),
+            "dedupeKey": text.fill("payment.got:{id}", id=receipt_id),
+            "body": text.fill(
+                CLAIMS_COPY["gotIt"],
+                coach=first_name(coach_row["coach"]),
+                amount=format_money(owed),
+                method=PAY_METHOD_LABELS[by_method],
+                what=f"{first_name(reg['playerName'])}’s {coach_row['title']}" if reg.get("orderId") else coach_row["title"],
+            ),
+        },
+    )
+
+
 async def settle_outside(
-    t: Db, registration_id: str, how: Literal["paid", "waived"], method: Literal["venmo", "zelle", "cash"] | None = None, quiet: bool = False
-) -> RegistrationRow:
+    t: Db,
+    registration_id: str,
+    how: Literal["paid", "waived"],
+    method: Literal["venmo", "zelle", "cash"] | None = None,
+    quiet: bool = False,
+    seen_cents: int | None = None,
+) -> str | None:
     locked = await lock_registration(t, registration_id)
     event, reg = locked["event"], locked["reg"]
-    if reg["status"] != "confirmed" or reg["paymentStatus"] not in ("due", "failed"):
+    if reg["status"] not in ("confirmed", "late_cancelled") or reg["paymentStatus"] not in ("due", "failed"):
         raise fail.conflict("This is already paid.", {"reason": "nothing_owed"})
     if how == "paid":
-        check_outside_method(event["methods"], method, reg["paymentStatus"] == "failed")
+        check_outside_method(event["methods"], method, reg["paymentStatus"] == "failed", reported_way(reg))
+    owed = reg["balanceDueCents"] if reg["balanceDueCents"] is not None else max(0, reg["priceCents"] - reg["paidCents"] - reg["paidExternalCents"])
+    if how == "paid":
+        sent = max(0, (reg["sentCents"] or 0) - (reg["sentBackCents"] or 0)) if reg["sentAt"] else 0
+        if 0 < sent < owed:
+            payer = await maybe_one(t, repo.SETTLE_PAYER, [registration_id])
+            name = first_name((payer or {}).get("name") or "")
+            by = PAY_METHOD_LABELS[reg["sentMethod"]] if reg["sentMethod"] else reg["sentMethod"]
+            raise fail.conflict(f"{name} reported {format_money(sent)} by {by}. Answer that first.", {"reason": "report_open", "amountCents": sent})
+        if seen_cents is not None and seen_cents != owed:
+            raise fail.conflict(f"The amount changed to {format_money(owed)}.", {"reason": "amount_changed", "amountCents": owed})
     before = await maybe_one(t, repo.SETTLE_SNAPSHOT, [registration_id])
     assert before is not None
     payments = await cancel_open_payments(t, "registration_id", registration_id)
-    owed = reg["balanceDueCents"] if reg["balanceDueCents"] is not None else max(0, reg["priceCents"] - reg["paidCents"] - reg["paidExternalCents"])
     receipt_id: str | None = None
     claimed: dict[str, Any] | None = None
     if how == "paid":
@@ -157,30 +238,11 @@ async def settle_outside(
     )
     if how == "paid" and method:
         await t.query(repo.SETTLE_METHOD_UPDATE, [registration_id, method])
-    by_method = (method or claimed["method"]) if claimed else None
-    if not quiet and how == "paid" and claimed and claimed["at"] and by_method and by_method != "card":
-        coach_row = await maybe_one(t, repo.SETTLE_COACH, [reg["eventId"]])
-        assert coach_row is not None
-        await enqueue(
-            t,
-            {
-                "userId": reg["bookedByUserId"],
-                "kind": "payment.received",
-                "title": f"Payment received: {coach_row['title']}",
-                "link": registration_path(registration_id),
-                "dedupeKey": text.fill("payment.got:{id}", id=receipt_id),
-                "body": text.fill(
-                    CLAIMS_COPY["gotIt"],
-                    coach=first_name(coach_row["coach"]),
-                    amount=format_money(owed),
-                    method=PAY_METHOD_LABELS[by_method],
-                    what=coach_row["title"],
-                ),
-            },
-        )
-    reg = await get_registration(t, registration_id)
-    assert reg is not None
-    return reg
+    if how == "paid":
+        await t.query(sent_repo.FREEZE_BILLED_DAYS, [registration_id])
+    if not quiet and how == "paid":
+        await _notify_settled_outside(t, reg, registration_id, receipt_id, claimed, method, owed)
+    return receipt_id
 
 
 async def unsettle_outside(t: Db, registration_id: str) -> RegistrationRow:
@@ -208,6 +270,8 @@ async def unsettle_outside(t: Db, registration_id: str) -> RegistrationRow:
             undo.get("paidExternalCents") or 0,
         ],
     )
+    if undo.get("sentAt") is None:
+        await t.query(repo.UNSETTLE_CLEAR_BILLED, [registration_id])
     reg = await get_registration(t, registration_id)
     assert reg is not None
     return reg
@@ -248,7 +312,7 @@ async def on_registration_order_paid(t: Db, order_payments: list[Payment]) -> Ef
         for p in order_payments:
             add_effects(effects, await on_registration_paid(t, p))
         return effects
-    dropped = [r for r in found if r is not None and not holding(r) and r["status"] not in ("expired", "confirmed")]
+    dropped = [r for r in found if r is not None and not holding(r) and r["status"] not in ("expired", "confirmed", "late_cancelled")]
     for r in dropped:
         p = next(x for x in order_payments if x["registrationId"] == r["id"])
         if p["amountCents"] > 0:
@@ -268,7 +332,7 @@ async def on_registration_order_paid(t: Db, order_payments: list[Payment]) -> Ef
     regs = [r for r in found if r is None or r["id"] not in dropped_ids]
     if not regs:
         return effects
-    if not any(r is None or not holding(r) for r in regs):
+    if not any(r is None or (not holding(r) and r["status"] != "late_cancelled") for r in regs):
         held_regs = [r for r in regs if r is not None]
         for p in payments:
             await t.query(repo.ORDER_FEE_SHARE, [p["registrationId"], p["processingFeeCents"]])
@@ -276,7 +340,9 @@ async def on_registration_order_paid(t: Db, order_payments: list[Payment]) -> Ef
             add_effects(effects, await on_registration_paid(t, p, True))
         event = await get_event_row(t, held_regs[0]["eventId"])
         assert event is not None
-        await tell_signed_up(t, event, [await require_registration(t, r["id"]) for r in held_regs])
+        signed = [r for r in [await require_registration(t, r["id"]) for r in held_regs] if r["status"] == "confirmed"]
+        if signed:
+            await tell_signed_up(t, event, signed)
         return effects
     for p in payments:
         if p["amountCents"] > 0:

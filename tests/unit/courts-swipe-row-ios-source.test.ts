@@ -23,8 +23,9 @@ describe('item 7 swipe row v4 (rest-hidden, open-exact, no tap-through)', () => 
   })
   it('rows stay >=44pt and dialog copy is exact', () => {
     expect(swipe).toContain('.frame(minHeight: 44)')
-    expect(swipe).toContain('Button("Remove", role: .destructive)')
-    expect(swipe).toContain('Button("Keep", role: .cancel)')
+    expect(swipe).toContain('actionLabel: "Remove"')
+    expect(swipe).toContain('backLabel: "Keep"')
+    expect(swipe).toContain('.confirmCardCover(isPresented: $showRemoveConfirm)')
     expect(swipe).toContain('It comes off Where I teach on my page. I can add it again later.')
   })
 })

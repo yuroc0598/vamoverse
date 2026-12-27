@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any, Literal, NotRequired, TypedDict
 
 from app.core.clock import Instant, IsoInstant
 from app.domains.accounts.types import Actor
+from app.domains.bookings.types import MoveCounts, SavedPlayer
 from app.domains.schedule.types import SessionInvitee
 from app.shared.action_request import ActionRequest
 from app.shared.types import CalendarKind, PayMethod
@@ -14,7 +15,7 @@ if TYPE_CHECKING:
 
 
 class PayTagInfo(TypedDict):
-    kind: Literal["paid", "prepaid"]
+    kind: Literal["paid", "prepaid", "check"]
     text: str
 
 
@@ -46,8 +47,12 @@ class CalendarItem(TypedDict):
     alerts: list[str]
     open: bool
     cancelled: bool
+    wasCancelled: NotRequired[bool]
+    droppedWho: NotRequired[str | None]
     statusLabel: str | None
+    cancelReason: CancelReasonInfo | None
     link: CalendarLink
+    pendingMove: NotRequired[PendingMove]
 
 
 type CalendarSide = Literal["family", "teach", "play", "other"]
@@ -73,6 +78,7 @@ class Entry(TypedDict):
 class EntryCtx(TypedDict):
     unpaid: UnpaidBy
     settled: dict[str, SettledMarks]
+    reported: set[str]
     invite_map: dict[str, list[SessionInvitee]]
     solo: dict[str, str]
     photos: dict[str, str | None]
@@ -121,10 +127,12 @@ class Action(TypedDict):
     label: str
     style: Literal["primary", "secondary"]
     command: str | None
-    input: dict[str, str | bool | None] | None
+    input: dict[str, str | bool | int | list[str] | None] | None
     request: ActionRequest | None
     path: str | None
     confirm: ActionConfirm | None
+    methods: NotRequired[list[str] | None]
+    defaultMethod: NotRequired[str | None]
 
 
 class TodoCardX(TypedDict):
@@ -156,6 +164,34 @@ class TodoCard(TypedDict):
     person: TodoPerson | None
 
 
+class TodoItemDay(TypedDict):
+    date: str
+    label: str
+    changed: bool
+    oldPlace: NotRequired[str]
+    newPlace: NotRequired[str]
+
+
+class TodoItemPerson(TypedDict):
+    playerId: str
+    name: str
+
+
+class TodoItemPayee(TypedDict):
+    name: str
+    photoUrl: str | None
+
+
+class TodoItemAmount(TypedDict):
+    text: str
+    cents: NotRequired[int | None]
+
+
+class TodoItemReason(TypedDict):
+    key: str
+    label: str
+
+
 class TodoItem(TypedDict):
     id: str
     kind: str
@@ -170,6 +206,33 @@ class TodoItem(TypedDict):
     manual: Literal[False]
     path: str
     actions: list[Action]
+    group: NotRequired[Literal["reply", "pay", "confirm", "tasks", "done"] | None]
+    dueAt: NotRequired[IsoInstant | None]
+    dueSoon: NotRequired[bool]
+    timeZone: NotRequired[str | None]
+    dueKind: NotRequired[Literal["answer", "pay", "spot_held", "held"] | None]
+    held: NotRequired[bool]
+    days: NotRequired[list[TodoItemDay]]
+    sessionKind: NotRequired[str | None]
+    people: NotRequired[list[TodoItemPerson]]
+    payee: NotRequired[TodoItemPayee | None]
+    amount: NotRequired[TodoItemAmount | None]
+    reason: NotRequired[TodoItemReason | None]
+    note: NotRequired[str | None]
+    rule: NotRequired[str | None]
+    allowed: NotRequired[list[str]]
+    change: NotRequired[Any | None]
+    invite: NotRequired[Any | None]
+    join: NotRequired[Any | None]
+    lessonRequest: NotRequired[Any | None]
+    attendance: NotRequired[Any | None]
+    level: NotRequired[str | None]
+    levelNeeds: NotRequired[str | None]
+    spotsLeft: NotRequired[int | None]
+    waitingCount: NotRequired[int | None]
+    titleMain: NotRequired[str | None]
+    titleFor: NotRequired[str | None]
+    sentAt: NotRequired[IsoInstant | None]
 
 
 class TodoPinned(TypedDict):
@@ -195,6 +258,8 @@ class TodoThread(TypedDict):
 class EveryoneCameAnswer(TypedDict):
     marked: int
     message: str
+    version: str
+    players: list[SavedPlayer]
 
 
 class CalendarChip(TypedDict):
@@ -220,7 +285,12 @@ class PayInfo(TypedDict):
 
 
 class StatusInfo(TypedDict):
-    key: Literal["cancelled", "late_cancelled", "invited", "requested", "waitlisted", "offered", "held", "attended", "no_show"]
+    key: Literal["cancelled", "late_cancelled", "off_class", "invited", "requested", "waitlisted", "offered", "held", "attended", "no_show"]
+    label: str
+
+
+class CancelReasonInfo(TypedDict):
+    key: str
     label: str
 
 
@@ -250,6 +320,7 @@ class ZoneStamp(TypedDict):
 
 class TeachItem(TypedDict):
     id: str
+    pendingMove: PendingMove | None
     kind: Literal["lesson", "group", "hitting", "camp", "tournament"]
     startsAt: Instant
     endsAt: Instant
@@ -272,12 +343,29 @@ class TeachItem(TypedDict):
     link: CalendarLink
     invitees: list[SessionInvitee]
     isInvite: bool
+    cancelReason: CancelReasonInfo | None
+
+
+class PendingMove(TypedDict):
+    changeId: str
+    version: str
+    yourTurn: bool
+    which: Literal["current", "new"]
+    changes: list[Literal["time", "place"]]
+    newStartsAt: Instant | None
+    newEndsAt: Instant | None
+    newPlace: str | None
+    answerBy: Instant | None
+    waitingFor: str | None
+    counts: MoveCounts | None
 
 
 class BookingItem(TypedDict):
     id: str
+    pendingMove: PendingMove | None
     kind: Literal["lesson", "group", "hitting"]
     kindDetail: Literal["private", "semi_private", "group", "hitting"]
+    capacity: int | None
     priceCents: int
     startsAt: Instant
     endsAt: Instant
@@ -303,10 +391,12 @@ class BookingItem(TypedDict):
     series: SeriesInfo | None
     whoPhotos: list[str]
     whoTotal: int
+    cancelReason: CancelReasonInfo | None
 
 
 class SignupItem(TypedDict):
     id: str
+    pendingMove: PendingMove | None
     kind: Literal["camp", "tournament"]
     priceCents: int
     startsAt: Instant
@@ -332,6 +422,7 @@ class SignupItem(TypedDict):
     isInvite: bool
     whoPhotos: list[str]
     whoTotal: int
+    cancelReason: CancelReasonInfo | None
 
 
 type ListItem = BookingItem | SignupItem | TeachItem
@@ -565,6 +656,11 @@ class BookingListRow(TypedDict):
     minePhoto: str | None
     sessionId: str
     offeringId: str
+    cancelReasonKey: str | None
+    sessionCancelReasonKey: str | None
+    capacity: int
+    moveDeclined: bool
+    removedByProvider: bool
 
 
 class SignupListRow(TypedDict):
@@ -591,6 +687,8 @@ class SignupListRow(TypedDict):
     coach: str | None
     coachPhoto: str | None
     minePhoto: str | None
+    dayStatus: str
+    dayCancelReason: str | None
 
 
 class PayTagRow(TypedDict):
@@ -633,11 +731,16 @@ class CoachSessionRow(TypedDict):
     names: str | None
     cancelledNames: str | None
     lateNames: str | None
+    droppedNames: str | None
     seats: int
     invitedSeats: int
     confirmed: int
     requested: int
     offered: int
+    cancelReasonKey: str | None
+    cancelNote: str | None
+    bookingCancelReasonKey: str | None
+    bookingCancelNote: str | None
 
 
 class CoachEventDayRow(TypedDict):
@@ -667,6 +770,7 @@ class CoachOwnRow(TypedDict):
     place: str | None
     self: bool
     guardian: bool
+    payStatus: str
 
 
 class OfferingRow(TypedDict):

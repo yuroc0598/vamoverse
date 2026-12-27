@@ -106,10 +106,13 @@ struct YouGetPaidList: View {
                 if let month { monthSection(month, r) }
                 if month == nil {
                     if let rows = m.rows {
-                        Section(header: SageHeader(Self.line("last30Days"))) {
+                        Section {
                             if rows.isEmpty { Text("No money moved in the last 30 days.").font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
                             ForEach(rows) { row in MoneyRowLine(row: row, timeZone: tz) }
-                        }
+                        } header: { SageHeader(Self.line("last30Days")) } footer: { SageCopy {
+                            Text(Self.last30Footer(rows: rows.count, paidOutsideCents: m.paidOutsideCents))
+                                .accessibilityIdentifier("money.recentSummary")
+                        } }
                     } else {
                         Section(header: SageHeader("Recent payments")) { PaymentRows(payments: m.recent, timeZone: tz, side: .coach) { $0.payerName ?? "" } }
                     }
@@ -139,13 +142,30 @@ struct YouGetPaidList: View {
                     .accessibilityIdentifier("money.export")
             }
         } } footer: { SageCopy {
-            Text(r.monthText ?? "\(r.sessionsCount) \(Self.line("sessions").lowercased())"
-                 + (r.eventDaysCount > 0 ? " · \(r.eventDaysCount) \(Self.line("eventDays").lowercased())" : "")
-                 + (r.disputedCents != 0 ? " · \(Self.line("disputed")) \(VamoFormat.money(r.disputedCents))" : "")
-                 + (r.paidOutsideCents != 0 ? " · \(Self.line("paidOutside")) \(VamoFormat.money(r.paidOutsideCents))" : "")
-                 + (r.processingFeesCents != 0 ? " · \(Labels.shared.fee("paidByPlayers")) \(VamoFormat.money(r.processingFeesCents))" : ""))
+            Text(Self.monthFooter(r))
                 .accessibilityIdentifier("money.monthSummary")
         } }
+    }
+
+    static func monthFooter(_ r: MoneyMonth) -> String {
+        var s = r.monthText ?? "\(r.sessionsCount) \(Self.line("sessions").lowercased())"
+        s += " · \(r.rows.count) \(r.rows.count == 1 ? "row" : "rows") · refunds included"
+        if r.monthText == nil {
+            if r.eventDaysCount > 0 { s += " · \(r.eventDaysCount) \(Self.line("eventDays").lowercased())" }
+            if r.disputedCents != 0 { s += " · \(Self.line("disputed")) \(VamoFormat.money(r.disputedCents))" }
+            if r.paidOutsideCents != 0 { s += " · \(Self.line("paidOutside")) \(VamoFormat.money(r.paidOutsideCents))" }
+            if r.processingFeesCents != 0 { s += " · \(Labels.shared.fee("paidByPlayers")) \(VamoFormat.money(r.processingFeesCents))" }
+        } else {
+            if r.disputedCents != 0 { s += " · \(Self.line("disputed")) \(VamoFormat.money(r.disputedCents))" }
+            if r.processingFeesCents != 0 { s += " · \(Labels.shared.fee("paidByPlayers")) \(VamoFormat.money(r.processingFeesCents))" }
+        }
+        return s
+    }
+
+    static func last30Footer(rows: Int, paidOutsideCents: Int?) -> String {
+        var s = ""
+        if let cents = paidOutsideCents, cents != 0 { s += "\(Self.line("paidOutside")) \(VamoFormat.money(cents)) · " }
+        return s + "\(rows) \(rows == 1 ? "row" : "rows") · refunds included"
     }
 
     static func typeSuffix(_ type: String) -> String {

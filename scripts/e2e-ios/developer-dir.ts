@@ -33,6 +33,7 @@ function works(x: Install): boolean {
 }
 
 export function chooseXcode(): string {
+  if (spawnSync('xcrun', ['--version']).error) throw new Error('Xcode isn’t on this computer, and only Xcode can build the iPhone app. Install it from the App Store, open it once, then run this again.')
   if (process.env.DEVELOPER_DIR) return `Xcode: ${process.env.DEVELOPER_DIR} (from DEVELOPER_DIR)`
 
   const selectedDir = spawnSync('xcode-select', ['-p'], { encoding: 'utf8' }).stdout?.trim() ?? ''

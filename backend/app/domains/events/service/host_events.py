@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 from app.core import clock
 from app.core.db import Db, dry_run, maybe_one, tx
-from app.core.errors import fail
+from app.core.errors import AppError, fail
 from app.core.ids import new_id
 from app.domains.bookings.service import waitlist_preview
 from app.domains.chat.service import threads
@@ -20,6 +20,7 @@ from app.domains.events.service import invitations as invitations_svc
 from app.domains.events.service import lists as lists_svc
 from app.domains.events.service import views as views_svc
 from app.domains.events.service import withdrawals as withdrawals_svc
+from app.domains.events.service.cancel_question import camp_reason_text
 from app.domains.events.service.event_create import MAX_DIVISION_CAPACITY
 from app.domains.events.service.perms import require_perms, require_role, with_effects
 from app.domains.payments.service import payhow
@@ -29,7 +30,7 @@ if TYPE_CHECKING:
     from app.core.paging import PageRequest
     from app.domains.accounts.types import Actor
     from app.domains.bookings.types import MovingIn
-    from app.domains.events.schemas import EventChanges, EventKindFilter, HostingScope, NewEvent
+    from app.domains.events.schemas import CancelReason, EventChanges, EventKindFilter, HostingScope, NewEvent
     from app.domains.events.types import (
         AudienceChoice,
         CampDefaults,
@@ -86,7 +87,7 @@ async def create_event(db: Db, coach: str, actor: Actor, event: NewEvent) -> Eve
 
 async def get_hosted_event(db: Db, actor: Actor, event_id: str) -> EventDetail:
     found = await require_role(db, actor, event_id, "invitee")
-    return await access.event_detail_for(db, event_id, found["access"])
+    return await access.event_detail_for(db, event_id, found["access"], actor["userId"])
 
 
 async def update_event(db: Db, actor: Actor, event_id: str, changes: EventChanges) -> UpdatedEvent:
@@ -117,14 +118,19 @@ async def delete_event(db: Db, actor: Actor, event_id: str) -> None:
 
 
 async def publish_event(db: Db, actor: Actor, event_id: str) -> EventDetail:
-    found = await require_role(db, actor, event_id, "creator", "canPublish")
-    events_svc.refuse_unfinished_pricing(await events_svc.require_event_row(db, event_id))
+    found = await require_role(db, actor, event_id, "creator")
+    if found["event"]["status"] == "published":
+        return await access.event_detail_for(db, event_id, found["access"])
+    if found["event"]["status"] != "draft":
+        raise fail.forbidden("That isn’t possible right now.", {"reason": "not_allowed"})
+    await _refuse_incomplete(db, event_id)
     now = clock.business_now()
     if await maybe_one(db, repo.FUTURE_DAY_SQL, [event_id, now]) is None:
         raise fail.bad_request("Add a day in the future before publishing.", {"reason": "schedule_empty"})
 
     async def go(t: Db) -> str | None:
         await events_svc.require_event_row(t, event_id, for_update=True)
+        await _refuse_incomplete(t, event_id)
         if await maybe_one(t, repo.FUTURE_DAY_SQL, [event_id, now]) is None:
             raise fail.bad_request("Add a day in the future before publishing.", {"reason": "schedule_empty"})
         flipped = await t.query(repo.PUBLISH_FLIP_SQL, [event_id])
@@ -152,12 +158,31 @@ async def publish_event(db: Db, actor: Actor, event_id: str) -> EventDetail:
     return await access.event_detail_for(db, event_id, found["access"])
 
 
-async def cancel_event(db: Db, actor: Actor, event_id: str, reason: str | None) -> CancelledEvent:
+async def _refuse_incomplete(db: Db, event_id: str) -> None:
+    missing = await events_svc.missing_fields(db, event_id)
+    if missing:
+        raise fail.bad_request(" ".join(sentence for _, sentence in missing), {"reason": "incomplete", "missing": [key for key, _ in missing]})
+    event = await events_svc.require_event_row(db, event_id)
+    top = await maybe_one(db, repo.PUBLISH_TOP_PRICE, [event_id])
+    await payhow.check_methods(db, event["creatorProviderId"], top["top"] if top and top["top"] else 0, event["methods"])
+
+
+async def cancel_event(db: Db, actor: Actor, event_id: str, wish: CancelReason) -> CancelledEvent:
     await require_perms(db, actor, event_id, "canCancel")
+    seen = await access.preview_camp_cancel(event_id, None)
+    if wish.version is not None and wish.version != seen["question"]["version"]:
+        raise fail.conflict("Something changed. Check the list again.", {"reason": "version_changed", "preview": seen})
+    if not seen["question"]["empty"] and not wish.reason_key and not wish.reason:
+        raise AppError(
+            "invalid_input",
+            "Choose a reason first.",
+            {"reason": "reason_required", "field": "reasonKey", "fields": [{"path": "reasonKey", "message": "Choose a reason first."}]},
+        )
+    reason = camp_reason_text(wish.reason, wish.reason_key, wish.note)
 
     async def go(t: Db) -> EffectResult:
         done = await withdrawals_svc.cancel_whole_event(t, await events_svc.require_event_row(t, event_id, for_update=True), reason)
-        summary = f"Event cancelled; {done['notified']} told. {done['refundsLine']}"
+        summary = "Cancelled. Everyone is told."
         return {
             "result": {"notified": done["notified"], "refundedCents": done["refundedCents"], "directRefunds": done["directRefunds"], "summary": summary},
             "effects": done["effects"],
@@ -168,7 +193,7 @@ async def cancel_event(db: Db, actor: Actor, event_id: str, reason: str | None) 
 
 async def preview_cancel_event(db: Db, actor: Actor, event_id: str) -> CancelPreview:
     found = await require_perms(db, actor, event_id, "canCancel")
-    return await access.preview_cancel(lambda t, row: withdrawals_svc.cancel_whole_event(t, row, None), found["event"]["id"])
+    return await access.preview_camp_cancel(found["event"]["id"], None)
 
 
 async def leave_event(db: Db, actor: Actor, event_id: str) -> None:

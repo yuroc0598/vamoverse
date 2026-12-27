@@ -32,8 +32,11 @@ async function backOf(provider: { userId: string }, playerId: string, from?: str
   const s = await createSession(db, provider.userId, 'web')
   request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
   const html = renderToStaticMarkup((await PersonPage({ params: Promise.resolve({ playerId }), searchParams: Promise.resolve(from ? { from } : {}) })) as ReactElement)
-  const link = /<a[^>]*href="([^"]+)"[^>]*>(?:<svg[\s\S]*?<\/svg>)?\s*([^<]+)<\/a>/.exec(html)!
-  return { href: link[1].replace(/&amp;/g, '&'), label: link[2].trim() }
+  const tag = /<a[^>]*aria-label="[^"]*"[^>]*>/.exec(html)![0]
+  const href = /href="([^"]+)"/.exec(tag)![1].replace(/&amp;/g, '&')
+  const label = /aria-label="([^"]+)"/.exec(tag)![1].trim()
+  expect(html).not.toMatch(/<a[^>]*>\s*(Students|Players|Chat|Calendar)\s*<\//)
+  return { href, label }
 }
 
 async function clientOf(provider: Awaited<ReturnType<typeof makeProvider>>, name: string) {
@@ -42,7 +45,7 @@ async function clientOf(provider: Awaited<ReturnType<typeof makeProvider>>, name
   return person.playerId
 }
 
-describe('the person page Back label follows the roster title', () => {
+describe('the person page Back arrow keeps its target without a visible label', () => {
   it('a paid hitter coming from the roster sees Players, an explicit origin included', async () => {
     const hitter = await makeProvider('Sam Lee', { coaching: false, hitting: true })
     const playerId = await clientOf(hitter, 'Ken Ito')

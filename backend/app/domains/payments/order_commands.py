@@ -52,6 +52,8 @@ class MarkPaidInput(StrictInput):
     order_id: str
     method: Literal["cash", "venmo", "zelle"] | None = None
     ledger_snapshot: Annotated[str, Text(pattern(r"\A[a-f0-9]{64}\Z"))] = None  # type: ignore[assignment]
+    seen_cents: int | None = None
+    shown: list[str] | None = None
 
 
 class LetGoInput(RuledInput):
@@ -104,7 +106,7 @@ async def mark_sent(ctx: Context, data: MarkSentInput) -> Any:
 )
 async def mark_paid(ctx: Context, data: MarkPaidInput) -> Any:
     order = await require_order_manager(ctx.db, ctx.me, data.order_id)
-    return await settle_order_paid(ctx.db, order, data.method, data.ledger_snapshot)
+    return await settle_order_paid(ctx.db, order, data.method, data.ledger_snapshot, data.seen_cents, data.shown)
 
 
 @command(

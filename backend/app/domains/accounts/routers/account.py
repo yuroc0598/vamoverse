@@ -19,6 +19,7 @@ from app.domains.accounts.schemas import (
     VerifyPhoneChangeBody,
 )
 from app.domains.accounts.service import accounts as accounts_service
+from app.domains.accounts.service import deletion_proof as deletion_proof_service
 from app.domains.accounts.service import password_step_up, phone_change
 from app.domains.accounts.service import sign_in as sign_in_service
 from app.domains.accounts.service import usernames as usernames_service
@@ -27,6 +28,7 @@ from app.domains.accounts.types import (
     AccountDetails,
     Actor,
     CodeSent,
+    DeleteBlockers,
     PasswordChanged,
     PasswordCodeSent,
     PasswordNext,
@@ -50,14 +52,35 @@ async def update_account(
     return await service_call(accounts_service.update_account(db, actor, who.auth_kind, who.auth_session_key, sent, form))
 
 
-@router.post("/account/delete", summary="Permanently delete your account and your juniors’ data.")
-async def delete_account(request: Request, db: Database, actor: Account, form: DeleteAccountBody) -> AccountDeleted:
+@router.post("/account/delete", summary="Permanently delete your account and your juniors’ data. Needs the proof from the texted code.")
+async def delete_account(request: Request, db: Database, who: CallerDep, actor: Account, form: DeleteAccountBody) -> AccountDeleted:
     forget = await safely_who_to_forget(db, "account.delete", actor, form.given())
-    await service_call(accounts_service.delete_account(db, actor))
+    await service_call(accounts_service.delete_account(db, actor, who.auth_session_key, form.proof))
     forget_caller(request)
     if forget:
         await safely_forget(db, forget)
     return {"deleted": True}
+
+
+@router.post(
+    "/account/delete/codes",
+    dependencies=[QUEUES_NOTHING],
+    summary="Text a 6-digit code to your verified mobile number, to prove it is you before deleting your account.",
+)
+async def send_delete_code(db: Database, who: CallerDep, actor: VerifiedAccount) -> PasswordCodeSent:
+    return await service_call(deletion_proof_service.deletion_code_send(db, actor["userId"], who.auth_session_key, who.ip))
+
+
+@router.post(
+    "/account/delete/codes/verify", dependencies=[QUEUES_NOTHING], summary="Enter the 6-digit code. Returns a proof to send with the account deletion."
+)
+async def verify_delete_code(db: Database, who: CallerDep, actor: VerifiedAccount, form: PasswordCodeBody) -> ProofIssued:
+    return await service_call(deletion_proof_service.deletion_code_verify(db, actor["userId"], who.auth_session_key, form.code))
+
+
+@router.get("/account/delete/blockers", summary="What blocks deleting your account: bookings to cancel and payments to settle, and whose they are.")
+async def list_delete_blockers(db: Database, actor: VerifiedAccount) -> DeleteBlockers:
+    return await service_call(accounts_service.delete_blockers(db, actor["userId"]))
 
 
 @router.post("/username-suggestions", openapi_extra=ONLY_READS, summary="A free @username made from a name, to pre-fill sign-up or Me.")

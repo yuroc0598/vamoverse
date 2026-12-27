@@ -4,9 +4,11 @@ import { tmpdir } from 'os'
 import path from 'path'
 import { enqueueActivity, flushActivity, hashId, otlpBody } from '@/server/activity/sink'
 
+const PREV_LOG_SINK = process.env.LOG_SINK
+const PREV_LOG_FILE = process.env.LOG_FILE
 afterEach(() => {
-  delete process.env.LOG_SINK
-  delete process.env.LOG_FILE
+  if (PREV_LOG_SINK === undefined) delete process.env.LOG_SINK; else process.env.LOG_SINK = PREV_LOG_SINK
+  if (PREV_LOG_FILE === undefined) delete process.env.LOG_FILE; else process.env.LOG_FILE = PREV_LOG_FILE
 })
 
 describe('where activity goes', () => {

@@ -31,7 +31,7 @@ struct TabBarRootInsetTests {
     @Test(.enabled(if: !TabBarRootInsetTests.source("MainTabs.swift").isEmpty)) func theBarKeepsItsKeyboardGuardLabelsBadgesSelectionAndTheNativeBarStaysHidden() {
         let tabs = Self.source("MainTabs.swift")
         let bar = Self.section(of: tabs, from: "@ViewBuilder private var bottomBar: some View {", to: "    private func tab(")
-        #expect(bar.contains("if !keyboardVisible {") && bar.contains("EPTabBar(items: AppTab.allCases.map { EPTabBar.Item(tab: $0, label: tabLabel($0), badge: badge($0)) }, selected: navigator.selected) { self.navigator.selected = $0 }"))
+        #expect(bar.contains("if !keyboardVisible {") && bar.contains("EPTabBar(items: AppTab.allCases.map { EPTabBar.Item(tab: $0, label: tabLabel($0), badge: badge($0)) }, selected: navigator.selected) { self.tapTab($0) }") && tabs.contains("private func tapTab(_ tab: AppTab)") && tabs.contains("navigator.selected = tab"))
         #expect(!bar.contains("return "))
         #expect(tabs.components(separatedBy: ".toolbar(.hidden, for: .tabBar)").count - 1 == 1 && tabs.contains(".tag(tab)"))
     }

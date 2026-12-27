@@ -92,7 +92,7 @@ async def search(db: Database, visitor: Visitor, page: PageOf, filters: Filters)
 
 @router.get("/coaches", summary="List coaches and paid hitting partners, soonest availability first.")
 async def list_coaches(db: Database, visitor: Visitor, page: PageOf, kind: Kind = None, area: Area = None, query: Text = None) -> Page[FoundProvider]:
-    return page.of(await discovery.find_providers(db, kind or "any", area, query), lambda provider: provider["id"])
+    return page.of(await discovery.find_providers(db, kind or "any", area, query, visitor["userId"] if visitor else None), lambda provider: provider["id"])
 
 
 @router.get("/coaches/{slug}", summary="A coach page: profile, where they teach, prices, open times, groups, camps and lesson packs.")
@@ -102,4 +102,4 @@ async def get_coach(db: Database, visitor: Visitor, slug: Slug) -> CoachPage:
 
 @router.get("/sessions", summary="Find open group clinics in the next two weeks, by area or keyword.")
 async def list_sessions(db: Database, visitor: Visitor, page: PageOf, kind: Kind = None, area: Area = None, query: Text = None) -> Page[SessionView]:
-    return page.of(await discovery.find_sessions(db, kind or "any", area, query), lambda session: session["id"])
+    return page.of(await discovery.find_sessions(db, kind or "any", area, query, visitor["userId"] if visitor else None), lambda session: session["id"])

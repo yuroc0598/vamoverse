@@ -1,4 +1,4 @@
-export type FamilyView = { kind: 'index' } | { kind: 'add' } | { kind: 'child'; id: string }
+export type FamilyView = { kind: 'index' } | { kind: 'add' } | { kind: 'child'; id: string } | { kind: 'level'; id: string }
 
 export function resolveFamilyAnchor(hash: string, managedIds: readonly string[]): FamilyView {
   const anchor = hash.replace(/^#/, '')
@@ -7,7 +7,7 @@ export function resolveFamilyAnchor(hash: string, managedIds: readonly string[])
 }
 
 export function settleFamilyView(view: FamilyView, managedIds: readonly string[]): FamilyView {
-  return view.kind === 'child' && !managedIds.includes(view.id) ? { kind: 'index' } : view
+  return (view.kind === 'child' || view.kind === 'level') && !managedIds.includes(view.id) ? { kind: 'index' } : view
 }
 
 export const FAMILY_RETURN_PROFILE = '/settings/profile'

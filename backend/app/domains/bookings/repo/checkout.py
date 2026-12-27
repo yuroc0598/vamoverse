@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-PENDING_CHECKOUT = "SELECT id FROM payments WHERE booking_id = $1 AND status = 'pending' AND mode = 'checkout' ORDER BY created_at DESC, id DESC LIMIT 1"
+PENDING_CHECKOUT = (
+    "SELECT id, purpose FROM payments WHERE booking_id = $1 AND status = 'pending' AND mode = 'checkout' ORDER BY created_at DESC, id DESC LIMIT 1"
+)
 
 PENDING_BALANCE = (
     "SELECT id FROM payments WHERE booking_id = $1 AND status = 'pending' AND mode = 'checkout'"
