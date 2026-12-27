@@ -701,7 +701,7 @@ function payTag(pid, it) {
   if (it.side === 'teach') {
     if (s.kind === 'camp' || s.kind === 'tournament' || it.state === 'invite') return null;
     if (it.payWay) return it.payWay === 'Card' ? (isLate(it) ? 'Paid' : `Card, ${deadline(it)}`) : it.payWay === 'Cash at court' ? 'Pay at court' : 'Not paid';
-    const n = s.roster.filter(unpaidR).length;
+    const n = s.cap === 1 ? s.roster.filter(unpaidR).length : s.roster.filter(r => s.price && !(s.wait || []).includes(r) && vvUnpaid(it, r) && (typeof r7CoachInvitations === 'undefined' || !vvInvited(it).includes(r))).length;
     if (s.cap === 1) return n ? 'Not paid' : 'Paid';
     return n ? `${n} not paid` : null;
   }
@@ -739,7 +739,7 @@ const vvAnyone=(xs)=>xs.some(x=>x.s.roster.length||(x.s.wait||[]).length||vvOpen
 /* The chosen reason. Without one nothing is sent, and the field says so. */
 function vvWhyTake(){const w=S.form.why;if(w?.k)return {k:w.k,note:vvAsIs((w.note||'').trim())};if(w)w.miss=true;requestAnimationFrame(()=>document.querySelector('#stage .vv-why')?.scrollIntoView({block:'center'}));return null;}
 /* The reason that belongs to a line in Chat: written with it, or the one of the request it is about. */
-const vvWhyOf=(n,tid)=>{if(!n)return null;if(n[10])return n[10];const id=n[9]?n[8]:['group-moved','group-court'].includes(n[0])?'review-jd@2026-12-02':n[0]==='moved'&&['alex','dave'].includes(tid)?'review-leo@2026-12-03':n[0]==='noah-move'?'jd@2026-12-01':null,it=id&&(ITEMS[S.pid]||[]).find(x=>x.id===id),c=it&&vvChange(it);return c&&(n[9]||1)===c.revision?c.why:null;};
+const vvWhyOf=(n,tid)=>{if(!n)return null;if(n[10])return n[10];const id=n[9]?n[8]:['group-moved','group-court'].includes(n[0])?'jd@2026-12-17':n[0]==='moved'&&['alex','dave'].includes(tid)?'review-leo@2026-12-03':n[0]==='noah-move'?'jd@2026-12-01':null,it=id&&(ITEMS[S.pid]||[]).find(x=>x.id===id),c=it&&vvChange(it);return c&&(n[9]||1)===c.revision?c.why:null;};
 const vvChanges=new Map();
 let vvBatchN=0;
 const vvKey=(it)=>it?.link||it?.id;
@@ -1340,7 +1340,7 @@ function vvAnswerTold(cs,answer,ks){
 }
 /* A change in Chat. It has its own look, so it can’t be taken for an invitation to the same kind of event. */
 function vvChangeCard(tid,n,mine,time){
- const id=n[9]?n[8]:['group-moved','group-court'].includes(n[0])?'review-jd@2026-12-02':n[0]==='moved'&&['alex','dave'].includes(tid)?'review-leo@2026-12-03':n[0]==='noah-move'?'jd@2026-12-01':null;
+ const id=n[9]?n[8]:['group-moved','group-court'].includes(n[0])?'jd@2026-12-17':n[0]==='moved'&&['alex','dave'].includes(tid)?'review-leo@2026-12-03':n[0]==='noah-move'?'jd@2026-12-01':null;
  const it=id&&(ITEMS[S.pid]||[]).find(x=>x.id===id),c=it&&vvChange(it);if(!c)return '';
  const old=(n[9]||1)!==c.revision,q=reviewQuestion(tid,n)||{},what=vvWhat(c),by=c.by===(it.side==='teach'?'coach':'player')?'You':vvAsker(c,it),moved=c.state==='moved',done=!old&&['accepted','moved'].includes(c.state),off=!old&&['declined','kept','expired','cancelled'].includes(c.state),wait=!old&&vvOpen(c),n2=vvDates(c,it);
  const head=old?'Replaced by a newer change':moved?`${by} changed the ${what}`:done?`The ${what} changed`:off?`The ${what} stays the same`:by==='You'?`You asked to change the ${what}`:`${by} asks to change the ${what}`;
@@ -1994,7 +1994,7 @@ function playBody(it) {
   if (it.state === 'invite' && !invDone) b += ban(`${first} invited ${it.side === 'kid' && it.kid ? it.kid : 'me'} to this ${it.s.kind === 'camp' ? 'camp' : it.s.kind === 'tournament' ? 'tournament' : vvIsGroup(it) ? 'group lesson' : it.s.kind === 'hitting' ? 'paid hitting session' : 'private lesson'} · ${money(it.s.price)}. ${isLate(it) && vvLate(it) ? `It’s less than ${vvHours(it)} hours away, so it can’t be cancelled for free.` : `Free to cancel until ${vvUntil(it)}.`} Answer by ${vvAt(vvInviteUntil(it))}.${vvBusyNow(it) ? ' ' + vvBusyNow(it) : ''}${vvAskedToo(it, 'I accept') ? ' ' + vvAskedToo(it, 'I accept') : ''}`) + btns(btn('Accept', () => vvAcceptInvite(it)), btn('Decline', () => vvDeclineInvite(it), 's'));
   if (it.state === 'wait') b += vvMyOffer(it) ? ban(`A spot opened for ${it.kid || 'you'}. It’s held until ${vvOfferEnds(it)}.${vvBusyNow(it) ? ' ' + vvBusyNow(it) : ''}${vvAskedToo(it, 'I take it') ? ' ' + vvAskedToo(it, 'I take it') : ''}`) + btn(`Take the spot · ${money(it.s.price)}`, () => vvTakeSpot(it)) : ban(minsUntil(it) <= 0 ? 'The class has started, so the waitlist is closed. Nothing was charged.' : `${it.kid ? it.kid + ' is' : 'You’re'} #${vvWaitPos(it)} on the waitlist. If a spot opens, you’ll get a text.`);
 
-  if (it.booked && !vvChange(it) && !it.rescheduled) b += ban(`${it.kid ? it.kid + '’s booked' : "You’re booked"}. ${first} was told.${it.s.group ? ' You’re in its group chat.' : ''}${it.payWay === 'Credit' && CREDITS[S.pid]?.[it.s.coach] ? ` 1 prepaid lesson used · ${CREDITS[S.pid][it.s.coach].left} left.` : ''}`, true);
+  if (it.booked && !vvChange(it) && !it.rescheduled) b += ban(`${it.kid ? it.kid + '’s booked' : "You’re booked"}. ${first} was told.${it.s.group && !vvOut(GRP.find((g) => g.series === it.s.key), vvDayKey(it)) ? ' You’re in its group chat.' : ''}${it.payWay === 'Credit' && CREDITS[S.pid]?.[it.s.coach] ? ` 1 prepaid lesson used · ${CREDITS[S.pid][it.s.coach].left} left.` : ''}`, true);
   if (cl) b += `<div class="clash" style="font-size:14px">${esc(cl)}</div>`;
   const privateLesson=it.s.kind==='private';
   const tagColor = tag === 'Not paid' ? '#61686B' : tag === 'Paid' ? '#4F7463' : '#1D2124';
@@ -2466,7 +2466,7 @@ function r7StudentGroups(k,series){
  const groups=new Map();
  for(const s of series){const g=GRP.find(x=>x.series===s.key);groups.set(g?.id||s.key,{title:g?.title||s.what,kind:VVTYPE.keyOf({s})||'group',open:()=>{if(g)push({s:'manageGroupInfo',id:g.id});else{const it=ITEMS[S.pid].find(x=>x.s.key===s.key&&!x.cancelled);if(it)push({s:'entry',id:it.id});}}});}
  for(const g of GRP.filter(g=>!g.past&&groupOwner(g)&&(g.made?.includes(k)||g.r5Members?.includes(STU[k].name)))){const e=(ITEMS[S.pid]||[]).find(x=>x.s.what===g.title),t=e&&VVTYPE.keyOf(e);groups.set(g.id,{title:g.title,...(t?{kind:t}:{icon:'group'}),open:()=>push({s:'manageGroupInfo',id:g.id})});}
- const add=()=>sheet(()=>'<h3>Add to a group</h3>'+((l)=>l.length?listOf(l):para('No other group yet. Make one with + in Chat.'))(GRP.filter(g=>!g.series&&!g.past&&groupOwner(g)&&(g.r5Standalone?!STU[k].parent:true)&&!groups.has(g.id)).map(g=>row(g.title,null,()=>{S.ov=null;if(!vvGroupOk(STU[k].parent||STU[k].name))return toast('You can only add people you’re connected with. Nobody was added.');if(g.r5Standalone)g.r5Members.push(STU[k].name);else (g.made??=[]).push(k);toast('Added to '+g.title+'.');}))) );
+ const add=()=>sheet(()=>'<h3>Add to a group</h3>'+((l)=>l.length?listOf(l):para('No other group yet. Make one with + in Chat.'))(GRP.filter(g=>!g.series&&!g.past&&groupOwner(g)&&(g.r5Standalone?!STU[k].parent:true)&&!groups.has(g.id)).map(g=>row(g.title,null,()=>{S.ov=null;if(!vvGroupOk(STU[k].parent||STU[k].name))return toast('You can only add people you’re connected with. Nobody was added.');if(g.r5Standalone){vvPutBack(g,STU[k].name);g.r5Members.push(STU[k].name);}else (g.made??=[]).push(k);toast('Added to '+g.title+'.');}))) );
  return `<div class="list r7-student-groups">${[...groups.values()].map(g=>r7MixedRow({variant:'lesson',title:g.title,kind:g.kind||'',icon:g.icon||'',action:g.open})).join('')}${vvGroupOk(STU[k].parent||STU[k].name)?row('+ Add to a group',null,add).replace('class="row"','class="row r7-student-group-add"'):''}</div>`;
 }
 SCR.student = (c) => {
@@ -3243,7 +3243,7 @@ const allMsgs = (t) => roundAllMessages(t);
 const unreadOf2 = (t) => t.kind === 'group' && vvRepeats(groupOf(t.id)) ? vvClassNew(t) : t.unread && t.kind === 'group' && vvWasDates(groupOf(t.id)) ? unreadOf2({ ...t, unread: 0 }) : (S.mu || {})[S.pid + ':' + t.id] ? Math.max(1, (t.unread || 0) + draftUnread(t)) : isDone('read:' + t.id) ? 0 : (t.unread || 0) + draftUnread(t) + ((S.allNew || {})[S.pid + ':' + t.id] || 0);
 chatUnread = function () { return threadList().reduce((n, t) => n + roundUnread(t), 0); };
 function openT(t) { markDone('read:' + t.id); if (S.allNew) delete S.allNew[S.pid + ':' + t.id]; S.ov = null; S.toast = null; if (curScr().tab === 'chat') S.stack = [rootOf('chat'), { s: 'thread2', id: t.id, tab: 'chat' }]; else push({ s: 'thread2', id: t.id }); }
-const findT = (id) => threadList(true).find((t) => t.id === id);
+const findT = (id) => threadList(true).find((t) => t.id === id) || vvOutChat(id);
 
 openChatWith = function (key) {
   const dms = DM[S.pid] || [];
@@ -5103,7 +5103,7 @@ window.addEventListener('resize', () => { if (S.mode === 'web') render(); });
 const reviewUpdates = {
   a: {
     jd: [
-      ['group-moved', 'Schedule change', 'I asked to move Junior Development from 4–5:30 PM to 4:30–6 PM on Wed, Dec 2, at Court 4.', 'View class', 'Lesson', ''],
+      ['group-moved', 'Schedule change', 'I asked to move Junior Development from 4–5:30 PM to 4:30–6 PM on Thu, Dec 17, at Court 4.', 'View class', 'Lesson', ''],
     ],
     camp: [
       ['camp-cancel', 'Camp cancelled', 'I cancelled Tuesday’s Winter Junior Camp because of rain.', 'View day', 'Camp day', 'Tue, Dec 22 · Cancelled'],
@@ -5122,7 +5122,7 @@ const reviewUpdates = {
       ['invite', 'Camp invite', 'Alex invited me to Junior Camp for Leo.', 'View invite', 'Invite', '', 'View invite'],
     ],
     jd: [
-      ['group-moved', 'Schedule change', 'Alex asked to move Junior Development from 4–5:30 PM to 4:30–6 PM on Wed, Dec 2, at Court 4.', 'View class', 'Lesson', ''],
+      ['group-moved', 'Schedule change', 'Alex asked to move Junior Development from 4–5:30 PM to 4:30–6 PM on Thu, Dec 17, at Court 4.', 'View class', 'Lesson', ''],
     ],
     camp: [
       ['camp-cancel', 'Camp cancelled', 'Alex cancelled Tuesday’s Winter Junior Camp because of rain.', 'View day', 'Camp day', 'Tue, Dec 22 · Cancelled'],
@@ -5314,12 +5314,11 @@ function reviewEntryFixture(key, title, date, start, length, provider, who, role
 }
 reviewEntryFixture('review-leo','Private lesson','2026-12-03',H_(15),60,'alex','leo',['a','d']);
 reviewEntryFixture('review-maya','Private lesson','2026-12-03',H_(16),60,'alex','maya',['a','m'],{cancelled:true});
-reviewEntryFixture('review-jd','Junior Development','2026-12-02',H_(16),90,'alex','noah',['a','d']);
 reviewEntryFixture('clinic','3.5 Doubles Clinic','2026-12-04',H_(18),90,'alex','maya',['a','m'],{cancelled:true});
 reviewEntryFixture('review-ken','Paid hitting','2026-12-05',H_(10),90,'sam','kenh',['s']);
 vvPropose(findItem('a','jd@2026-12-01'),{start:H_(16,30),end:H_(18)},{answers:{ava:'accepted',ethan:'accepted',lily:'accepted',ryan:'accepted',zoe:'accepted'},why:{k:'court',note:'Our court is taken until 4:30 PM.'}});
 vvPropose(findItem('a','review-leo@2026-12-03'),{date:'2026-12-04'},{why:{k:'weather',note:''}});
-vvPropose(findItem('a','review-jd@2026-12-02'),{start:H_(16,30),end:H_(18),where:'Court 4 · Fremont Tennis Center'},{why:{k:'court',note:''}});
+vvPropose(findItem('a','jd@2026-12-17'),{start:H_(16,30),end:H_(18),where:'Court 4 · Fremont Tennis Center'},{why:{k:'court',note:''}});
 reviewEntryFixture('smaya','Paid hitting','2026-12-05',H_(9),90,'sam','mayah',['s','m']);
 reviewEntryFixture('match','Saturday Match Play','2026-12-05',H_(11),90,'alex','maya',['a','m']);
 const reviewWait = ITEMS.m.find(x=>x.id===draftEntries['m:match']);
@@ -5333,7 +5332,7 @@ function reviewRoute(tid,n){
   if(tid==='camp') return reviewEvent(n[0]==='camp-cancel'?'2026-12-22':'2026-12-23');
   if(n[4]==='Payment') return reviewMoney(n[0]==='refund'?'refund':tid==='ken'?'hitting':S.pid==='m'||tid==='maya'?'cardio':'family');
   if(n[0]==='waitlist') return reviewEntry('match');
-  if(tid==='jd') return reviewEntry('review-jd');
+  if(tid==='jd') return push({s:'entry',id:'jd@2026-12-17'});
   if(tid==='clinic') return reviewEntry('clinic');
   if(tid==='ken') return reviewEntry('review-ken');
   if(tid==='sam'||(tid==='maya'&&S.pid==='s')) return reviewEntry('smaya');
@@ -5486,7 +5485,7 @@ const reviewTimeline = {
  'a:dave:sent':[TODAY,'11:42 AM'], 'd:alex:sent':[TODAY,'11:42 AM'],
  'a:dave:refund':[TODAY,'1:10 PM'], 'd:alex:refund':[TODAY,'1:10 PM'], 'd:alex:dispute':[TODAY,'4:25 PM'],
  'a:camp:camp-cancel':[TODAY,'8:20 AM'], 'd:camp:camp-cancel':[TODAY,'8:20 AM'],
- 'a:camp:camp-plan':[TODAY,'8:25 AM'], 'd:camp:camp-plan':[TODAY,'8:25 AM'], 'a:jd:group-moved':['2026-12-02','3:05 PM'], 'a:jd:group-court':['2026-12-02','3:10 PM'], 'd:jd:group-moved':['2026-12-02','3:05 PM'], 'd:jd:group-court':['2026-12-02','3:10 PM'], 'd:alex:noah-move':['2026-12-01','3:35 PM'], 'm:clinic:court':['2026-12-04','3:05 PM'], 'm:clinic:cancel':['2026-12-04','3:10 PM'],
+ 'a:camp:camp-plan':[TODAY,'8:25 AM'], 'd:camp:camp-plan':[TODAY,'8:25 AM'], 'a:jd:group-moved':['2026-12-17','3:05 PM'], 'a:jd:group-court':['2026-12-02','3:10 PM'], 'd:jd:group-moved':['2026-12-17','3:05 PM'], 'd:jd:group-court':['2026-12-02','3:10 PM'], 'd:alex:noah-move':['2026-12-01','3:35 PM'], 'm:clinic:court':['2026-12-04','3:05 PM'], 'm:clinic:cancel':['2026-12-04','3:10 PM'],
 };
 const reviewShort = {confirmed:'lesson booked',moved:'schedule change',invite:'camp invite',remind:'payment reminder',sent:'payment sent',dispute:'payment not received',refund:'refund sent',waitlist:'waitlist update','group-moved':'schedule change','group-court':'court changed','camp-cancel':'camp day cancelled','camp-plan':'day plan posted',court:'court changed',cancel:'lesson cancelled'};
 const reviewRowDate = m => m[0]==='update' ? m[4] : '';
@@ -5503,7 +5502,7 @@ function reviewSetPayment(id,value){
 
 
 function reviewQuestion(tid,n){
- const changeId=(n[9]?n[8]:null)||(['group-moved','group-court'].includes(n[0])?'review-jd@2026-12-02':n[0]==='moved'&&['alex','dave'].includes(tid)?'review-leo@2026-12-03':null);
+ const changeId=(n[9]?n[8]:null)||(['group-moved','group-court'].includes(n[0])?'jd@2026-12-17':n[0]==='moved'&&['alex','dave'].includes(tid)?'review-leo@2026-12-03':null);
  if(changeId){
   const first=ITEMS[S.pid].find(x=>x.id===changeId),fc=vvChange(first),it=fc?.state==='moved'&&!vvTold(first)&&ITEMS[S.pid].find(y=>y.side===first.side&&vvChange(y)?.batch===fc.batch&&vvTold(y))||first;
   if(vvChange(it))return (n[9]||1)!==vvChange(it).revision?{state:vvChange(it).state==='moved'?'Moved before everyone answered':'Replaced by a newer request',view:true}:it.cancelled&&!vvAnswer(it)?{state:'Cancelled',view:true}:vvQuestion(it);
@@ -5517,7 +5516,7 @@ function reviewQuestion(tid,n){
  }
  return null;
 }
-function reviewWhen(day){return day===TODAY?'today':day===addD(TODAY,-1)?'yesterday':dShort(day);}
+function reviewWhen(day){return !day||day===TODAY?'today':day===addD(TODAY,-1)?'yesterday':dShort(day);}
 reviewRenderRun=function(tid,run,position){
  const day=reviewRowDate(run[0]);
  const lines=()=>run.map(m=>{
@@ -5722,19 +5721,20 @@ const chatScope=id=>`${S.pid}:${id}`;
 const groupOf=id=>GRP.find(g=>g.id===id);
 const groupOwner=g=>(g.ownerPid||'a')===S.pid;
 const groupLook=g=>groupProfile[g.id]??={description:'',pinned:'',held:new Set()};
+const vvPrefOf=(g)=>vvRepeats(g)?g.id+'@'+(vvOpenDay(g)||'all'):g.id,vvPrefId=id=>{const g=groupOf(id);return g?vvPrefOf(g):id;};
 const chatPref=id=>chatPrefs[chatScope(id)]??={kind:isMuted(id)?'mute':'all',until:null,label:'Always'};
 const muteTimes=[['1 hour',3600000],['8 hours',28800000],['1 week',604800000],['Always',null]];
 function chatMute(id,label,duration){const n=chatPref(id);Object.assign(n,{kind:'mute',label,until:duration===null?null:Date.now()+duration});S.muted[mkey(id)]=true;back();}
 function chatNotifLabel(id){const m=chatPref(id);if(m.kind==='mute'&&m.until&&m.until<=Date.now()){m.kind='all';delete S.muted[mkey(id)];}return m.kind==='mute'?`Muted · ${m.label}`:m.kind==='updates'?'Only updates & announcements':'All';}
 SCR.manageChatNotifications=({id})=>{const n=chatPref(id),group=!!groupOf(id);const pick=k=>{n.kind=k;n.until=null;delete S.muted[mkey(id)];toast('Saved.');};return {title:'Notifications',body:listOf([opt('All',n.kind==='all',()=>pick('all')),...(group?[opt('Only updates & announcements',n.kind==='updates',()=>pick('updates'))]:[]),opt('Mute',n.kind==='mute',()=>manageGo('manageMute',{id}))])};};
-SCR.manageMute=({id})=>({title:'Mute',body:listOf(muteTimes.map(([l,ms])=>row(l,null,()=>chatMute(id,l,ms))))});
+SCR.manageMute=({id})=>({title:'Mute',body:listOf(muteTimes.map(([l,ms])=>row(l,null,()=>chatMute(vvPrefId(id),l,ms))))});
 const manageSwipe=swipeDo;
 swipeDo=function(id,act){if(act==='Mute'){Object.assign(chatPref(id),{kind:'mute',until:null,label:'Always'});}else if(act==='Unmute'){Object.assign(chatPref(id),{kind:'all',until:null});}return manageSwipe(id,act);};
 const manageThreadList=threadList;
 threadList=function(all){return manageThreadList(all).filter(t=>!(hiddenMembership[chatScope(t.id)]));};
 const manageRoster=grpRoster;
 // Group membership changes in the draft don't cancel or create bookings.
-function managedRoster(g){const d=vvPeopleOf(g), original=vvThreadRoster(g)||[];return [...new Set(original.concat([...d.held]))].filter(k=>!d.removed?.has(k));}
+function managedRoster(g){const d=vvPeopleOf(g), original=vvThreadRoster(g)||[];return [...new Set(original.concat([...d.held]))].filter(k=>!d.removed?.has(k)&&!vvOut(g,vvOpenDay(g),STU[k]?.parent||STU[k]?.name));}
 function managedPeople(g){return [...new Set(managedRoster(g).map(k=>STU[k]?.parent||STU[k]?.name).filter(Boolean))];}
 const manageVisibleGroups=visibleGroups;
 function groupsForManage(){return GRP.filter(g=>!hiddenMembership[chatScope(g.id)]&&(groupOwner(g)||(vvRepeats(g)?vvInAll(g)||vvDays(g).length>0:managedPeople(g).includes(P().name))));}
@@ -5752,11 +5752,11 @@ function openManagedPerson(name){const pro=PROS.find(p=>p.name===name);if(pro)re
 function privateThread(name){return (DM[S.pid]||[]).find(t=>t.title===name);}
 function allowedMember(name){return name!==P().name&&!!privateThread(name)&&!chatBlocks[`${S.pid}:${name}`];}
 SCR.manageMember=({id,name})=>{const g=groupOf(id),visible=identity(g,name), display=name==='coach'?PEOPLE[g.ownerPid||'a'].name:name;
- return {title:visible,body:`<div class="card">${esc(visible)}</div>`+(allowedMember(display)?btn('Message',()=>openT(findT(privateThread(display).id))):para('A private chat is not available.'))+(groupOwner(g)&&name!=='coach'&&name!==P().name?btn('Remove',()=>manageAsk('Remove member?','This removes the member from the group chat.', 'Remove',()=>{const d=vvPeopleOf(g);d.removed??=new Set();managedRoster(g).filter(k=>(STU[k].parent||STU[k].name)===name).forEach(k=>d.removed.add(k));back();toast('Removed.');}),'d'):'')};};
+ return {title:visible,body:`<div class="card">${esc(visible)}</div>`+(allowedMember(display)?btn('Message',()=>openT(findT(privateThread(display).id))):para('A private chat is not available.'))+(groupOwner(g)&&name!=='coach'&&name!==P().name?btn('Remove',()=>manageAsk('Remove member?','This removes the member from the group chat.', 'Remove',()=>{const d=vvPeopleOf(g);d.removed??=new Set();managedRoster(g).filter(k=>(STU[k].parent||STU[k].name)===name).forEach(k=>d.removed.add(k));vvTakeOut(g,name);back();toast('Removed.');}),'d'):'')};};
 SCR.manageMembers=({id})=>{const g=groupOf(id), people=groupGuests(g);return {title:'Members',sub:groupFactManage(g),body:listOf([row(identity(g,'coach'),'Coach',()=>manageGo('manageMember',{id,name:'coach'})),...people.map(name=>row(identity(g,name),null,()=>manageGo('manageMember',{id,name})))])+(groupOwner(g)?btn('Add people',()=>manageGo('manageGroupAdd',{id})):'')};};
 SCR.manageGroupAdd=({id})=>{const g=groupOf(id),present=managedPeople(g), picked=S.form.groupPick??={}, all=(myPeople()||[]).concat((DM[S.pid]||[]).flatMap(t=>t.who||[]));
  const distinct=new Map();for(const k of all){const st=STU[k], name=st&&(st.parent||st.name);if(name&&!present.includes(name)&&name!==P().name&&!distinct.has(name)&&vvGroupOk(name))distinct.set(name,k);}
- return {title:'Add people',body:(distinct.size?listOf([...distinct].map(([n,k])=>opt(n,!!picked[k],()=>{picked[k]=!picked[k];},true))) : para('No more connections.'))+btn('Add',()=>{const keys=[...distinct.values()].filter(k=>picked[k]);if(!keys.length)return toast('Pick at least one person.');const prof=vvPeopleOf(g);keys.forEach(k=>{prof.held.add(k);prof.removed?.delete(k);});S.form.groupPick={};back();toast('Added.');})};};
+ return {title:'Add people',body:(distinct.size?listOf([...distinct].map(([n,k])=>opt(n,!!picked[k],()=>{picked[k]=!picked[k];},true))) : para('No more connections.'))+btn('Add',()=>{const keys=[...distinct.values()].filter(k=>picked[k]);if(!keys.length)return toast('Pick at least one person.');const prof=vvPeopleOf(g);keys.forEach(k=>{prof.held.add(k);prof.removed?.delete(k);vvPutBack(g,STU[k].parent||STU[k].name);});S.form.groupPick={};back();toast('Added.');})};};
 function bookedGroup(g){return !groupOwner(g)&&((g.series&&ITEMS[S.pid].some(x=>x.s.key===g.series&&!x.ended&&!x.cancelled&&!['invite','wait'].includes(x.state))));}
 function groupTarget(g){const key=g.series;if(key==='camp')return reviewEvent();if(key){const it=ITEMS[S.pid].filter(x=>x.s.key===key).sort((x,y)=>x.date.localeCompare(y.date)).find(x=>!x.ended)||ITEMS[S.pid].find(x=>x.s.key===key);if(it)return manageGo('entry',{id:it.id});}if(g.id==='draftJuniorCamp')return manageGo('reviewNotice',{tid:S.pid==='d'?'alex':'dave',id:'invite'});return manageGo('manageGroupAbout',{id:g.id});}
 SCR.manageGroupAbout=({id})=>{const g=groupOf(id);return {title:g.title,sub:groupFactManage(g),body:para(groupLook(g).description||'No event attached.')+btn('Members',()=>manageGo('manageMembers',{id}),'s')};};
@@ -5775,7 +5775,7 @@ SCR.manageGroupInfo=({id})=>{
 };
 SCR.manageGroupEdit=({id})=>{const g=groupOf(id);return {title:'Edit group',body:fld('Name',S.form.groupName,'','groupName')+`<div class="fld"><label for="group-desc">Description</label><textarea id="group-desc" oninput="S.form.groupDesc=this.value">${esc(S.form.groupDesc)}</textarea></div>`+btn('Save',()=>{const n=S.form.groupName.trim();if(!n)return toast('Add a name.');g.title=vvAsIs(n);groupLook(g).description=vvAsIs(S.form.groupDesc.trim());back();toast('Saved.');})};};
 SCR.manageChatSearch=({id})=>{const t=findT(id),q=(S.form.chatQuery||'').trim().toLowerCase(),msgs=(t?allMsgs(t):[]).filter(m=>m[0]!=='card'&&!m._gone&&q&&vvNameText(vvSaid(m,groupOf(id))).toLowerCase().includes(q));
- return {title:'Search in chat',sub:t?.title,body:`<div class="fld"><label for="chat-query">Search</label><input id="chat-query" type="search" placeholder="Search messages" value="${esc(S.form.chatSearch||'')}" oninput="S.form.chatSearch=this.value" onkeydown="if(event.key==='Enter')document.querySelector('.chat-search-submit').click()"></div>`+btn('Search',()=>{S.form.chatQuery=S.form.chatSearch||'';},'chat-search-submit')+(q?(msgs.length?listOf(msgs.map(m=>row(vvSaid(m,groupOf(id)),(vvWrote(m)?senderIdentity(t,groupOf(id),m).name+' · ':'')+m[2],()=>{S.form.searchHit=vvMsgKey(m);openT(t);}))) : para('No matches.')):para('Enter a word to find messages.'))};};
+ return {title:'Search in chat',sub:t?.title,body:`<div class="fld"><label for="chat-query">Search</label><input id="chat-query" type="search" placeholder="Search messages" value="${esc(S.form.chatSearch||'')}" oninput="S.form.chatSearch=this.value" onkeydown="if(event.key==='Enter')document.querySelector('.chat-search-submit').click()"></div>`+btn('Search',()=>{S.form.chatQuery=S.form.chatSearch||'';},'chat-search-submit')+(q?(msgs.length?listOf(msgs.map(m=>row(vvSaid(m,groupOf(id)),(vvWrote(m)?senderIdentity(t,groupOf(id),m).name+' · ':'')+m[2],()=>{const day=vvOpenDay(groupOf(id));S.form.searchHit=vvMsgKey(m);vvOpenThread(t,day);}))) : para('No matches.')):para('Enter a word to find messages.'))};};
 const chatPhotoSeed={clinic:[['Court 2','court']],dave:[['Lesson court','court']],alex:[['Lesson court','court']],ken:[['Morning court','court']],camp:[['Camp court','court']]};
 const chatPhotoSvg='<svg viewBox="0 0 300 160" role="img" aria-label="Tennis court"><rect width="300" height="160" fill="#4F7463"/><path d="M30 22h240v116H30zM30 48h240M30 112h240M150 22v116M90 48v64M210 48v64" fill="none" stroke="#FFFFFF" stroke-width="2"/></svg>';
 SCR.manageChatPhotos=({id})=>({title:'Photos',body:chatPhotoSeed[id]?.length?listOf(chatPhotoSeed[id].map(([title])=>row(title,null,()=>manageGo('managePhoto',{title})))):para('No shared photos.')});
@@ -6186,14 +6186,30 @@ const vvDayOf=(g,list,k)=>(list||[]).filter(x=>vvInClass(g,x)&&vvDayKey(x)===k).
 /* The date a chat is for: my own booking when I have one, otherwise the coach’s. */
 const vvDayItem=(g,k)=>{const own=vvDayOf(g,ITEMS[S.pid],k),lead=vvDayOf(g,vvClassHost(g),k);return own&&!own.cancelled?own:lead||own;};
 const vvDayName=(g,k)=>{const x=k&&vvDayItem(g,k);return !k?'General chat':x?vvSpan(x):dShort(k);};
-const vvOpenDay=(g)=>vvRepeats(g)&&curScr()?.id===g.id&&S.thrDate?.[g.id]||null;
+const vvOpenDay=(g)=>{const c=curScr();return vvRepeats(g)&&c?.id===g.id&&(c.day===undefined?S.thrDate?.[g.id]:c.day)||null;};
 const vvScopeOf=(g,k)=>k&&vvRepeats(g)?g.id+'@'+k:g.id;
 function vvScope(g){return vvScopeOf(g,vvOpenDay(g));}
 /* Who is in a chat: everybody booked on a coming date, or only the players booked on that date, plus people the coach added to this chat, minus people the coach removed from it. */
 const vvAllRoster=(g)=>{const l=vvClassHost(g).filter(x=>vvInClass(g,x)&&x.side==='teach'&&!x.cancelled&&x.date>=TODAY);return l.length?uniq(l.flatMap(x=>x.s.roster)):SERKEY[g.series].roster;};
 const vvThreadRoster=(g,k=vvOpenDay(g))=>{if(!vvRepeats(g))return SERKEY[g.series]?.chat==='one'?vvAllRoster(g):grpRoster(g);if(!k)return vvAllRoster(g);const x=vvDayOf(g,vvClassHost(g),k)||vvDayItem(g,k);return x&&!x.cancelled?x.s.roster:[];};
 const vvPeopleOf=(g,k=vvOpenDay(g))=>groupProfile[vvScopeOf(g,k)]??={description:'',pinned:'',held:new Set()};
-const vvReads=(g,k)=>{const p=groupProfile[vvScopeOf(g,k)],name=(r)=>STU[r]?.parent||STU[r]?.name;return uniq((vvThreadRoster(g,k)||[]).concat([...(p?.held||[])]).filter(r=>!p?.removed?.has(r)).map(name).filter(Boolean));};
+const vvReads=(g,k)=>{const p=groupProfile[vvScopeOf(g,k)],name=(r)=>STU[r]?.parent||STU[r]?.name;return uniq((vvThreadRoster(g,k)||[]).concat([...(p?.held||[])]).filter(r=>!p?.removed?.has(r)).map(name).filter(n=>n&&!vvOut(g,k,n)));};
+const vvOut=(g,k,name=P().name,s=g&&vvScopeOf(g,k))=>{const o=groupProfile[s]?.out?.[name]?.at(-1);return o&&!o.to?o:null;};
+function vvTakeOut(g,name){
+ const k=vvOpenDay(g),s=vvScopeOf(g,k),from=vvClock(),pins=[...(groupRoundPins[s]||[])],kept=new Map();
+ const keep=(m)=>{if(!kept.has(m)){const c=Object.assign([],m);kept.set(m,c);if(m._re)c._re=structuredClone(m._re);if(m._quote)c._quote=keep(m._quote);}return kept.get(m);};
+ [...(vvRepeats(g)&&(g.seedDay||null)!==k?[]:g.msgs||[]),...(groupRoundMessages[s]||[]),...pins].forEach(keep);
+ ((vvPeopleOf(g).out??={})[name]??=[]).push({from,kept,pins});
+}
+function vvPutBack(g,name){const o=vvOut(g,vvOpenDay(g),name);if(o)Object.assign(o,{to:vvClock(),kept:null,pins:null});}
+function vvMayRead(g,k,l,s=g&&vvScopeOf(g,k)){
+ const outs=groupProfile[s]?.out?.[P().name];if(!outs)return l;
+ const now=vvOut(g,k,P().name,s);
+ return l.filter(m=>!(m[0]!=='update'?outs:now?[now]:[]).some(o=>vvNewest(m)>o.from&&!(vvNewest(m)>o.to))).map(m=>!m._gone&&now?.kept.get(m)||m);
+}
+const vvBookedIn=(g,k)=>(ITEMS[S.pid]||[]).some(x=>vvInClass(g,x)&&(!k||!vvRepeats(g)||vvDayKey(x)===k)&&!x.cancelled&&!x.ended&&!['wait','invite','held'].includes(x.state));
+const vvOutText=(g,k)=>vvOut(g,k)?`${firstName(PEOPLE[g.ownerPid||'a'].name)} removed you from this chat.${vvBookedIn(g,k)?' Your booking stays.':''}`:'';
+const vvOutChat=(id)=>{const g=groupOf(id),me=P().name;return g&&(ITEMS[S.pid]||[]).some(x=>vvInClass(g,x)&&!x.cancelled)&&Object.keys(groupProfile).some(s=>s.split('@')[0]===id&&(o=>!!o&&!o.to)(groupProfile[s].out?.[me]?.at(-1)))?Object.assign(g,{kind:'group'}):undefined;};
 const vvInAll=(g)=>vvReads(g,null).includes(P().name);
 /* While the screen is drawn nothing changes, so a list is worked out once. */
 let vvMemo=null;
@@ -6209,10 +6225,10 @@ function vvFindDays(g){
  return [...out].filter(([k])=>!S.delSD?.[S.pid+':'+g.series+'@'+k]).sort(([,a],[,b])=>a.date.localeCompare(b.date)||a.start-b.start).map(([k])=>k);
 }
 /* A change to one date is in that date’s chat. A change to several dates, or to a date without a chat, is in General chat. */
-const vvNoticeDay=(g,n,days)=>{const id=n._many?null:n[9]?n[8]:['group-moved','group-court'].includes(n[0])?'review-jd@2026-12-02':null,x=id&&(ITEMS[S.pid]||[]).find(x=>x.id===id),k=x&&vvDayKey(x);return k&&days.includes(k)?k:null;};
-const vvThreadMsgs=(t,k)=>{const g=groupOf(t.id)||t,days=vvDays(g);if(k&&!days.includes(k))days.push(k);return [...((g.seedDay||null)===k?t.msgs:[]),...draftNotices(t).filter(m=>vvNoticeDay(g,m[3],days)===k),...(groupRoundMessages[vvScopeOf(g,k)]||[]),...(k?[]:extraMsgs(t.id))];};
+const vvNoticeDay=(g,n,days)=>{const id=n._many?null:n[9]?n[8]:['group-moved','group-court'].includes(n[0])?'jd@2026-12-17':null,x=id&&(ITEMS[S.pid]||[]).find(x=>x.id===id),k=x&&vvDayKey(x);return k&&days.includes(k)?k:null;};
+const vvThreadMsgs=(t,k)=>{const g=groupOf(t.id)||t,days=vvDays(g);if(k&&!days.includes(k))days.push(k);return vvMayRead(g,k,[...((g.seedDay||null)===k?t.msgs:[]),...draftNotices(t).filter(m=>vvNoticeDay(g,m[3],days)===k),...(groupRoundMessages[vvScopeOf(g,k)]||[]),...(k?[]:extraMsgs(t.id))]);};
 const vvThreadsOf=(g)=>[...(groupOwner(g)||vvInAll(g)?[null]:[]),...vvDays(g)];
-const vvLastIn=(t,k)=>vvThreadMsgs(t,k).filter(m=>typeof m[1]==='string'&&m[0]!=='card').at(-1);
+const vvLastIn=(t,k)=>(window.VO?.sort||(l=>l))(vvThreadMsgs(t,k)).filter(m=>typeof m[1]==='string'&&m[0]!=='card').at(-1);
 /* The row of the class shows the newest message of all its chats. */
 const vvNewest=(m)=>m._at||m[3]?._at||0;
 const vvClassMsgs=(t)=>vvOnce('class:'+t.id,()=>vvClassList(t));
@@ -6225,7 +6241,7 @@ function vvSeeThread(t,k){const g=groupOf(t.id)||t;(S.sawThread??={})[vvSaw(g,k)
 const vvClassNew=(t)=>{const n=vvOnce('new:'+t.id,()=>vvThreadsOf(groupOf(t.id)||t).reduce((n,k)=>n+vvThreadNew(t,k),0));return (S.mu||{})[S.pid+':'+t.id]?Math.max(1,n):n;};
 const vvOpenThread=(t,k)=>{openT(t);if(k)S.thrDate[t.id]=k;if(S.mu)delete S.mu[mkey(t.id)];};
 function roundMessages(g){return groupRoundMessages[vvScope(g)]??=[];}
-function roundPins(g){return groupRoundPins[vvScope(g)]??=[];}
+function roundPins(g){const k=vvOpenDay(g),o=vvOut(g,k);return vvMayRead(g,k,o?o.pins.filter(m=>!m._gone):groupRoundPins[vvScope(g)]??=[]);}
 const clinicRound=groupOf('clinic');
 roundMessages(clinicRound).push(['coach','Courts 3–4 this week.','3:40 PM'],Object.assign(['coach','Bring a water bottle. Courts 3–4 this week.','4:10 PM'],{_announce:true}));
 roundPins(clinicRound).push(roundMessages(clinicRound)[1]);
@@ -6240,7 +6256,7 @@ const roundOldPerson=setPerson;
 setPerson=function(pid,mode){groupRoundMenu.open=false;return roundOldPerson(pid,mode);};
 /* A class that had a chat for each date and has one chat now. Its first messages belong to a date. */
 function vvWasDates(g){return !!g?.seedDay&&SERKEY[g.series]?.chat==='one';}
-function roundAllMessages(t){const g=groupOf(t.id);if(!vvRepeats(g))return (vvWasDates(g)?[]:t.msgs).concat(draftNotices(t),roundMessages(t),extraMsgs(t.id));return curScr()?.id===t.id?vvThreadMsgs(t,vvOpenDay(g)):vvClassMsgs(t);}
+function roundAllMessages(t){const g=groupOf(t.id);if(!vvRepeats(g))return vvMayRead(g,null,(vvWasDates(g)?[]:t.msgs).concat(draftNotices(t),roundMessages(t),extraMsgs(t.id)));return curScr()?.id===t.id?vvThreadMsgs(t,vvOpenDay(g)):vvClassMsgs(t);}
 function roundChatMessageText(m){return esc(m[1]).replace(/(^|\s)(@[\p{L}\p{N}_.-]+)/gu,'$1<mark class="chat-mention">$2</mark>');}
 function roundMessageWithMentions(m,g){
  const speakers=m._mentions;
@@ -6269,7 +6285,9 @@ function roundComposeInput(id,value){
 }
 function roundNotify(g,m,announce){
  for(const pid of PIDS){if(pid===S.pid||!groupGuests(g).includes(PEOPLE[pid].name)&&pid!==(g.ownerPid||'a'))continue;
-  const k=`${pid}:${g.id}`, pref=chatPrefs[k]?.kind||(S.muted[k]?'mute':'all');
+  const k=`${pid}:${vvPrefOf(g)}`, local=chatPrefs[k];
+  if(local?.kind==='mute'&&local.until&&local.until<=Date.now()){local.kind='all';delete S.muted[k];}
+  const pref=S.muted[`${pid}:${g.id}`]?'mute':local?.kind||'all';
   if(!announce&&(pref==='mute'||pref==='updates'||(pref==='mentions'&&!m._mentions?.some(x=>x.name===PEOPLE[pid].name))))continue;
   m._notify??=[];m._notify.push(pid);S.done[pid]?.delete('read:'+g.id);
  }
@@ -6308,8 +6326,8 @@ function roundMenu(t,g){
  return `<div class="thread-menu-layer" ${on(()=>{groupRoundMenu.open=false;})}></div><div class="thread-menu" aria-label="Chat menu">${action('Search',()=>roundSearch(t.id))}${action('Details',()=>g?manageGo('manageGroupInfo',{id:t.id}):roundDirectDetails(t))}${action('Notifications',()=>manageGo('manageChatNotifications',{id:t.id}))}${g?(groupOwner(g)?groupEnded(g)?action('Delete chat',()=>roundDeleteEnded(g)):'':disabled?'<button disabled>Leave</button><small>You can leave after your last booking ends.</small>':action('Leave',()=>roundLeave(g))):action(chatBlocks[`${S.pid}:${t.title}`]?'Unblock':'Block',()=>manageBlock(t))}</div>`;
 }
 const roundNotifBase=chatNotifLabel;
-chatNotifLabel=function(id){const pref=chatPref(id);return pref.kind==='mentions'?'Only @mentions':pref.kind==='updates'?'Updates only':roundNotifBase(id);};
-SCR.manageChatNotifications=({id})=>{if(!groupOf(id))return SCR.directSettings({id});const n=chatPref(id);const pick=k=>{n.kind=k;n.until=null;delete S.muted[mkey(id)];toast('Saved.');};return {title:'Notifications',body:r7ChoiceGroup('Group notifications', [['All','all'],['Only @mentions','mentions'],['Updates only','updates'],['Mute','mute']].map(([label,key])=>r7Choice(label,(n.kind||'all')===key,()=>key==='mute'?manageGo('manageMute',{id}):pick(key))))+para({all:'Every message in this group.',mentions:'Only messages that tag you.',updates:'Only announcements and schedule changes.',mute:'Nothing from this chat.'}[n.kind||'all'])+para('Your own bookings still follow your main notification settings.')};};
+chatNotifLabel=function(id){id=vvPrefId(id);const pref=chatPref(id);return pref.kind==='mentions'?'Only @mentions':pref.kind==='updates'?'Updates only':roundNotifBase(id);};
+SCR.manageChatNotifications=({id})=>{if(!groupOf(id))return SCR.directSettings({id});const g=groupOf(id),day=vvOpenDay(g),date=day?dShort(vvDayItem(g,day).date):'General chat',n=chatPref(vvPrefId(id));const pick=k=>{n.kind=k;n.until=null;delete S.muted[mkey(vvPrefId(id))];toast('Saved.');};return {title:'Notifications',sub:vvRepeats(g)?g.title+' · '+date:undefined,body:(vvRepeats(g)&&isMuted(id)?para('This class is muted. Unmute it in Chat to resume alerts.'):'' )+(vvRepeats(g)?sec(date+' only')+para(day?'This setting won’t change General chat or other dates.':'This setting won’t change any date chats.'):'')+r7ChoiceGroup('Group notifications', [['All','all'],['Only @mentions','mentions'],['Updates only','updates'],['Mute','mute']].map(([label,key])=>r7Choice(label,(n.kind||'all')===key,()=>key==='mute'?manageGo('manageMute',{id}):pick(key))))+para({all:'Every message in this group.',mentions:'Only messages that tag you.',updates:'Only announcements and schedule changes.',mute:'Nothing from this chat.'}[n.kind||'all'])+para('Your own bookings still follow your main notification settings.')};};
 const roundPrevThread=SCR.thread2;
 SCR.thread2=function(c){const t=findT(c.id),g=t?.kind==='group'?groupOf(c.id):null,sp=roundPrevThread(c);if(!t)return sp;
  const info=()=>manageGo('manageGroupInfo',{id:t.id});
@@ -6324,7 +6342,7 @@ const roundUnreadTotal=chatUnread;
 chatUnread=function(){const mutedAnnouncements=threadList().filter(t=>isMuted(t.id)).reduce((s,t)=>{const g=groupOf(t.id);return s+(vvRepeats(g)?vvThreadsOf(g):[null]).reduce((n,k)=>n+(groupRoundMessages[g?vvScopeOf(g,k):t.id]||[]).filter(m=>m._announce&&m._notify?.includes(S.pid)&&m._at>(roundReadMarks[chatScope(g?vvScopeOf(g,k):t.id)]||0)).length,0);},0);return roundUnreadTotal()+mutedAnnouncements;};
 
 function roundMembers(g){const owner=groupOwner(g),id=g.id, people=groupGuests(g), person=name=>manageGo('manageMember',{id,name});return sec('Members')+para(`${groupGuestCount(g)} + ${firstName(PEOPLE[g.ownerPid||'a'].name)}`)+listOf([row(identity(g,'coach'),'Coach',()=>person('coach')),...people.map(n=>{
- const label=identity(g,n), remove=()=>manageAsk(`Remove ${firstName(n)} from this chat?`,`This removes ${firstName(n)} from ${g.title}, not their booking. The event roster stays unchanged.`,`Remove from chat`,()=>{const p=vvPeopleOf(g);p.removed??=new Set();managedRoster(g).filter(k=>(STU[k].parent||STU[k].name)===n).forEach(k=>p.removed.add(k));toast('Removed.');});
+ const label=identity(g,n), remove=()=>manageAsk(`Remove ${firstName(n)} from this chat?`,`This removes ${firstName(n)} from ${g.title}, not their booking. The event roster stays unchanged.`,`Remove from chat`,()=>{const p=vvPeopleOf(g);p.removed??=new Set();managedRoster(g).filter(k=>(STU[k].parent||STU[k].name)===n).forEach(k=>p.removed.add(k));vvTakeOut(g,n);toast('Removed.');});
  return `<div class="group-member">${row(label,null,()=>person(n))}${owner?mini('Remove',remove,'s'):''}</div>`;
  })])+(owner?btn('Add people',()=>{S.form.groupPick={};manageGo('manageGroupAdd',{id});},'s'):'');}
 function roundEventItem(g){const k=vvOpenDay(g);if(k)return vvDayItem(g,k);return ITEMS[S.pid].filter(x=>x.s.key===g.series&&!x.cancelled).find(x=>!x.ended)||ITEMS[S.pid].find(x=>x.s.key===g.series);}
@@ -6398,10 +6416,11 @@ const announcementMarks=new WeakMap();
 function announcementDate(m){return m._day||TODAY;}
 const announcementIndex=m=>{if(!announcementMarks.has(m))announcementMarks.set(m,`announce-${announcementSerial++}`);return announcementMarks.get(m);};
 let announcementSerial=1;
-function announceJump(g,m){openT(findT(g.id));const marker=announcementIndex(m);requestAnimationFrame(()=>{const e=document.getElementById(marker);if(e){e.tabIndex=-1;e.focus({preventScroll:true});e.scrollIntoView({block:'center'});}});}
+function announceDay(g){const id=curScr()?.id,x=vvRepeats(g)&&(ITEMS[S.pid]||[]).find(x=>x.id===id&&vvInClass(g,x));return x?vvDayKey(x):vvOpenDay(g);}
+function announceJump(g,m){const t=findT(g.id);vvOpenThread(t,vvRepeats(g)?[...vvThreadsOf(g),announceDay(g)].find(k=>vvThreadMsgs(t,k).includes(m)):null);const marker=announcementIndex(m);requestAnimationFrame(()=>{const e=document.getElementById(marker);if(e){e.tabIndex=-1;e.focus({preventScroll:true});e.scrollIntoView({block:'center'});}});}
 function announcementSection(g){
- const owner=groupOwner(g), entries=allMsgs(findT(g.id)).filter(m=>m._announce).reverse().sort((a,b)=>announcementDate(b).localeCompare(announcementDate(a)));
- const control=owner?mini('Announce',()=>{S.form.groupAnnouncement='';manageGo('detailAnnounce',{id:g.id});}):'';
+ const owner=groupOwner(g), t0=findT(g.id), day=vvRepeats(g)&&curScr()?.id!==g.id?announceDay(g):null, entries=(day?[...vvThreadMsgs(t0,null),...vvThreadMsgs(t0,day)]:allMsgs(t0)).filter(m=>m._announce).reverse().sort((a,b)=>announcementDate(b).localeCompare(announcementDate(a)));
+ const control=owner?mini('Announce',()=>{S.form.groupAnnouncement='';manageGo('detailAnnounce',{id:g.id,day:announceDay(g)});}):'';
  const head=`<div class="detail-section-head">${sec('Announcements')}${control}</div>`;
  return head+(entries.length?listOf(entries.map(m=>row(vvSaid(m,g),`${dShort(announcementDate(m))} · ${m[2]}${roundPins(g).includes(m)?' · Pinned':''}`,()=>announceJump(g,m),{avatar:PEOPLE[g.ownerPid||'a'].name}))):para('No announcements yet.'));
 }
@@ -6426,7 +6445,7 @@ SCR.groupSettings=({id})=>{const g=groupOf(id),coach=groupOwner(g),k=`${id}:${P(
  const settings=[groupSetting('Notifications',chatNotifLabel(id),'bell',()=>manageGo('manageChatNotifications',{id})),privacy.replace('<div class="m">',cleanIcon('person')+'<div class="m">')];
  if(coach)settings.push(groupSetting('Add people',null,'addPerson',()=>{S.form.groupPick={};manageGo('manageGroupAdd',{id});}),groupSetting('Remove people',null,'removePerson',()=>manageGo('settingsRemovePeople',{id})),groupSetting('Who can post',g.ann?'Only you':'Everyone','posting',()=>manageGo('settingsPosting',{id})));
  return {title:'Settings',sub:g.title,body:'<div class="vv-group-options">'+(coach?sec('Just for you')+listOf(settings.slice(0,2))+sec('For the whole group')+listOf(settings.slice(2)):listOf(settings))+'</div>'+(coach?'':btn('Report',()=>chatReport(id),'d'))};};
-SCR.settingsRemovePeople=({id})=>{const g=groupOf(id),p=vvPeopleOf(g),guests=groupGuests(g);return {title:'Remove people',body:guests.length?listOf(guests.map(n=>row(n,vvKin(g,n)||null,()=>manageAsk(`Remove ${firstName(n)} from this chat?`,`This removes ${firstName(n)} from ${g.title}, not their booking. The event roster stays unchanged.`,`Remove from chat`,()=>{p.removed??=new Set();managedRoster(g).filter(k=>(STU[k].parent||STU[k].name)===n).forEach(k=>p.removed.add(k));toast('Removed.');})))):para('No members to remove.')};};
+SCR.settingsRemovePeople=({id})=>{const g=groupOf(id),p=vvPeopleOf(g),guests=groupGuests(g);return {title:'Remove people',body:guests.length?listOf(guests.map(n=>row(n,vvKin(g,n)||null,()=>manageAsk(`Remove ${firstName(n)} from this chat?`,`This removes ${firstName(n)} from ${g.title}, not their booking. The event roster stays unchanged.`,`Remove from chat`,()=>{p.removed??=new Set();managedRoster(g).filter(k=>(STU[k].parent||STU[k].name)===n).forEach(k=>p.removed.add(k));vvTakeOut(g,n);toast('Removed.');})))):para('No members to remove.')};};
 SCR.settingsPosting=({id})=>{const g=groupOf(id);return {title:'Who can post',body:listOf([opt('Everyone',!g.ann,()=>{g.ann=false;toast('Saved.');}),opt('Only you',g.ann,()=>{g.ann=true;toast('Saved.');})])};};
 function directMuteSwitch(id){
  const muted=isMuted(id);
@@ -6552,7 +6571,7 @@ function topThreadOptions(cur){
  const items=[['Search',()=>roundSearch(t.id)],...(g?[['Details',()=>manageGo('manageGroupInfo',{id:t.id})]]:[]),['Settings',()=>manageGo(g?'groupSettings':'directSettings',{id:t.id})]];
  if(g){if(groupOwner(g)){if(groupEnded(g))items.push(['Delete chat',()=>roundDeleteEnded(g)]);}else if(bookedGroup(g))items.push(['Leave',null,'You can leave after your last booking ends.']);else items.push(['Leave',()=>roundLeave(g)]);}
  const d=S.thrDate?.[cur.id],key=t.series;
- if(d&&key&&SERKEY[key]?.kind!=='camp')items.push(['Remove this chat…',()=>{
+ if(d&&key&&SERKEY[key]?.kind!=='camp'&&!vvOut(g,d))items.push(['Remove this chat…',()=>{
    dialog(()=>'<h3>Remove chat for '+esc(vvDayName(g,d))+'?</h3>'+para('It’s only removed from your list.',true)
     +btn('Cancel',()=>{S.ov=null},'s')+btn('Remove for me',()=>{
        S.delSD[S.pid+':'+key+'@'+d]=1;
@@ -8142,8 +8161,8 @@ SCR.topNewMessage=()=>{const ts=r5AdultConnections();return {title:'New message'
 const r5ManagedPeople=managedPeople;
 managedPeople=function(g){const all=r5ManagedPeople(g);return g.r5Members?[...new Set([...all,...g.r5Members])]:all;};
 const r5AddPeopleBase=SCR.manageGroupAdd,r5RemovePeopleBase=SCR.settingsRemovePeople;
-SCR.manageGroupAdd=function(c){const g=groupOf(c.id);if(!g?.r5Standalone)return r5AddPeopleBase(c);if(!groupOwner(g))return r5GroupUnavailable();const picked=S.form.groupPick??={},eligible=r5GroupEligible().filter(t=>!g.r5Members.includes(t.title));return {title:'Add people',body:(eligible.length?listOf(eligible.map(t=>opt(t.title,!!picked[t.title],()=>{picked[t.title]=!picked[t.title];},true))):para('No more eligible people.'))+r5Button('Add',()=>{const added=eligible.filter(t=>picked[t.title]);if(!added.length)return toast('Choose at least one person.');added.forEach(t=>g.r5Members.push(t.title));S.form.groupPick={};back();toast('People added in the demo.');})};};
-SCR.settingsRemovePeople=function(c){const g=groupOf(c.id);if(!g?.r5Standalone)return r5RemovePeopleBase(c);if(!groupOwner(g))return r5GroupUnavailable();return {title:'Remove people',body:g.r5Members.length?listOf(g.r5Members.map(n=>row(n,null,()=>r5Dialog('Remove member?','This only removes the member from this group.',()=>r5Actions(r5Button('Cancel',()=>{S.ov=null;},'s'),r5Button('Remove',()=>{g.r5Members=g.r5Members.filter(p=>p!==n);toast('Member removed.');},'d')))))):para('No members to remove.')};};
+SCR.manageGroupAdd=function(c){const g=groupOf(c.id);if(!g?.r5Standalone)return r5AddPeopleBase(c);if(!groupOwner(g))return r5GroupUnavailable();const picked=S.form.groupPick??={},eligible=r5GroupEligible().filter(t=>!g.r5Members.includes(t.title));return {title:'Add people',body:(eligible.length?listOf(eligible.map(t=>opt(t.title,!!picked[t.title],()=>{picked[t.title]=!picked[t.title];},true))):para('No more eligible people.'))+r5Button('Add',()=>{const added=eligible.filter(t=>picked[t.title]);if(!added.length)return toast('Choose at least one person.');added.forEach(t=>{vvPutBack(g,t.title);g.r5Members.push(t.title);});S.form.groupPick={};back();toast('People added in the demo.');})};};
+SCR.settingsRemovePeople=function(c){const g=groupOf(c.id);if(!g?.r5Standalone)return r5RemovePeopleBase(c);if(!groupOwner(g))return r5GroupUnavailable();return {title:'Remove people',body:g.r5Members.length?listOf(g.r5Members.map(n=>row(n,null,()=>r5Dialog('Remove member?','This only removes the member from this group.',()=>r5Actions(r5Button('Cancel',()=>{S.ov=null;},'s'),r5Button('Remove',()=>{vvTakeOut(g,n);g.r5Members=g.r5Members.filter(p=>p!==n);toast('Member removed.');},'d')))))):para('No members to remove.')};};
 function r5PickedPeople(){const d=r5GroupDraft();return r5GroupEligible().filter(t=>d.people.includes(t.title));}
 function r5ContinueGroup(){const d=r5GroupDraft();if(!d.people.length){d.error='Choose at least one person.';return;}d.error='';push({s:'r5GroupName'});r5Focus('r5-group-name');}
 function r5CreateGroup(){const d=r5GroupDraft(),name=d.name.trim(),selected=r5PickedPeople();if(!selected.length||selected.length!==d.people.length){d.error='Somebody you picked is no longer available. Go back and choose again.';return;}if(!name){d.error='Enter a group name.';r5Focus('r5-group-name');return;}if(r5.failNext){r5.failNext=false;d.error='Couldn’t create the group. Your draft is still here.';return;}const t={id:`r5-made-${++r5.serial}`,title:vvAsIs(name),r5Members:selected.map(t=>t.title),made:[],ann:false,msgs:[],kind:'group',ownerPid:S.pid,r5Standalone:true};GRP.unshift(t);const text=d.text;delete r5.groups[S.pid];if(text)vvAllGroup(t,text);openT(t);}
@@ -8153,7 +8172,7 @@ SCR.r5GroupName=()=>{const d=r5GroupDraft();return {title:'New group',sub:'2 of 
 const r5DetailsBase=SCR.manageGroupInfo,r5GroupSettingsBase=SCR.groupSettings,r5PostingBase=SCR.settingsPosting,r5LeaveBase=roundLeave;
 const r5GroupUnavailable=()=>({title:'Group unavailable',body:para('This group is no longer available.')});
 const r5GroupMember=g=>groupOwner(g)||g.r5Members.includes(P().name);
-function r5LeaveStandalone(g){if(!r5GroupMember(g)||groupOwner(g))return;r5Dialog('Leave group?','This group will be removed from your Chat list.',()=>r5Actions(r5Button('Cancel',()=>{S.ov=null;},'s'),r5Button('Leave group',()=>{g.r5Members=g.r5Members.filter(n=>n!==P().name);goTab('chat');toast('You left the group.');},'d')));}
+function r5LeaveStandalone(g){if(!r5GroupMember(g)||groupOwner(g))return;r5Dialog('Leave group?','This group will be removed from your Chat list.',()=>r5Actions(r5Button('Cancel',()=>{S.ov=null;},'s'),r5Button('Leave group',()=>{vvTakeOut(g,P().name);g.r5Members=g.r5Members.filter(n=>n!==P().name);goTab('chat');toast('You left the group.');},'d')));}
 roundLeave=function(g){return g.r5Standalone?r5LeaveStandalone(g):r5LeaveBase(g);};
 SCR.manageGroupInfo=function(c){const g=groupOf(c.id);if(!g?.r5Standalone)return r5DetailsBase(c);if(!r5GroupMember(g))return r5GroupUnavailable();const admin=PEOPLE[g.ownerPid].name;const member=(n,detail)=>`<div class="row detail-person">${groupPhotoButton(g,n)}<div class="m" data-name-decorated><b>${esc(groupPhotoIdentity(g,n).label)}</b>${detail?`<small>${detail}</small>`:''}</div></div>`;return {title:'Details',sub:g.title,body:r5Heading('Members')+listOf([member(admin,'Admin'),...g.r5Members.map(n=>member(n,''))])+(groupOwner(g)?r5Button('Rename group',()=>{S.form.r5Rename=g.title;manageGo('r5RenameGroup',{id:g.id});},'s'):'')};};
 SCR.members=SCR.manageGroupInfo;
@@ -11910,7 +11929,7 @@ const topBaseED = topOptions;
 topOptions = function (cur, label, fn) {
   const items = topBaseED(cur, label, fn);
   if (cur.s === 'thread2' && label === '⋯') {
-    const next = nextItemFor(cur.id);
+    const g = groupOf(cur.id), day = g && vvOpenDay(g), own = day && vvDayItem(g, day), next = own?.side === 'teach' ? own : nextItemFor(cur.id);
     if (next) return items.map(([name, act, help]) => name === 'Details' ? [name, () => push({ s:'entry', id:next.id }), help] : [name, act, help]);
   }
   return items;
@@ -12760,6 +12779,7 @@ function vvEventIcon(k){return k==='private'?cleanIcon('lessons').replace('class
     '.vvact-dot{display:inline-block;width:10px;height:10px;border-radius:5px;background:#4F7463;flex:none}',
     '#stage .phone .chat-thumb .vvact-corner{position:absolute!important;right:2px!important;top:2px!important;width:12px!important;height:12px!important;min-width:0!important;padding:0!important;border-radius:50%!important;background:#4F7463!important;border:2px solid #FFFFFF!important;box-sizing:content-box!important}',
     '.chat-thumb{position:relative}',
+    '#stage .phone .vvx-dates .vvact-line{position:static!important;flex:none;align-self:center;width:9px!important;height:9px!important;min-width:0!important;padding:0!important;border:0!important;border-radius:4.5px!important;background:#D9730D!important;margin:0 5px 0 6px!important;box-shadow:none!important}',
     '.vvsys-rule .vvact-dot{margin-right:6px;vertical-align:1px}',
     '.vvact-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}'
   ].join('');
@@ -12781,8 +12801,13 @@ function vvEventIcon(k){return k==='private'?cleanIcon('lessons').replace('class
     var r = rBase.apply(this, arguments);
     try {
       var c = curScr();
-      if (c && c.s === 'chat') {
+      if (c && (c.s === 'chat' || c.s === 'thread2' && document.querySelector('#stage #wv-list-scroll'))) {
         var byTitle = {}; threadList().forEach(function(t){ byTitle[t.id] = t; });
+        document.querySelectorAll('#stage .vvx-dates .row[data-thr]').forEach(function(line){
+          var t = byTitle[line.closest('.vvx-dates').dataset.vvx], g = t && (groupOf(t.id) || t);
+          if (!t || line.querySelector('.vvact-line')) return;
+          if (reviewDated(t).some(function(m){ return needs(t.id, m[3]) && vvNoticeDay(g, m[3], vvDays(g)) === (line.dataset.thr || null); })) line.querySelector('.arr').insertAdjacentHTML('beforebegin', '<span class="vvact-corner vvact-line" role="img" aria-label="Needs your answer"></span>');
+        });
         document.querySelectorAll('#stage .clean-chat-row').forEach(function(row){
           var t = byTitle[row.dataset.tid];
           if (!t || row.querySelector('.vvact-corner')) return;
@@ -13530,7 +13555,7 @@ function vvEventIcon(k){return k==='private'?cleanIcon('lessons').replace('class
         var h = '<div class="vvx-dates" data-vvx="' + esc(tid) + '" data-count="'+(ds.length-old.length)+'" data-open="'+open+'" '+on((function(k){return function(){S.xpS[k]=!S.xpS[k]}})(S.pid + ':' + t.series)) + '>';
         if(open) h += ks.map(function(k){
           var last = vvLastIn(t, k), n = vvThreadNew(t, k), text = !last ? 'No messages yet' : last[0] === 'update' ? vvYou(last[1]) : vvWrote(last) ? vvBody(last, g) : last[1];
-          return row(vvDayName(g, k), text, (function(tt, kk){ return function(){ vvOpenThread(tt, kk); }; })(t, k), n ? { badge: n } : {}).replace('<button class="row"', '<button ' + (vvWrote(last) ? 'data-own ' : '') + 'class="row' + (k ? old.indexOf(k) < 0 ? '' : ' vs-past' : ' vv-all') + '" data-thr="' + (k || '') + '"');
+          return row(vvDayName(g, k), text, (function(tt, kk){ return function(){ vvOpenThread(tt, kk); }; })(t, k), n ? { badge: n } : {}).replace('<button class="row"', '<button data-name-decorated ' + (vvWrote(last) ? 'data-own ' : '') + 'class="row' + (k ? old.indexOf(k) < 0 ? '' : ' vs-past' : ' vv-all') + '" data-thr="' + (k || '') + '"');
         }).join('') + (kept ? row('Archived', kept + (kept === 1 ? ' chat' : ' chats'), (function(id){ return function(){ push({ s: 'vvOldChats', id: id }); }; })(tid)).replace('class="row"', 'class="row vs-old"') : '');
         h += '</div>';
         inserts.push([swpEnd(v.body, m.index), h]);
@@ -13644,11 +13669,11 @@ function vvEventIcon(k){return k==='private'?cleanIcon('lessons').replace('class
     var v = thBase(c);
     if(rep){
       var x = k && vvDayItem(g, k), mine = k && vvDayOf(g, ITEMS[S.pid], k), kids = vvThreadRoster(g).some(function(r){ return STU[r]?.parent; }), who = kids ? 'families' : 'players';
-      var gone = !k ? '' : x.cancelled ? 'This date was cancelled.' + (groupOwner(g) ? ' Use General chat to write to the class.' : '') : vvDayOld(g, x.date) ? 'This chat is archived.' : !groupOwner(g) && !vvReads(g, k).includes(P().name) ? 'You’re not booked on this date any more.' : '';
+      var gone = vvOutText(g, k) || (!k ? '' : x.cancelled ? 'This date was cancelled.' + (groupOwner(g) ? ' Use General chat to write to the class.' : '') : vvDayOld(g, x.date) ? 'This chat is archived.' : !groupOwner(g) && !vvReads(g, k).includes(P().name) ? 'You’re not booked on this date any more.' : '');
       if(!v.body.trim()) v.body = para('No messages yet.');
       v.body = '<div class="vvx-datebanner"><div class="m"><b>' + esc(vvDayName(g, k)) + '</b><small>' + esc(gone || (k ? 'Only ' + who + ' booked on this date.' : 'Everyone in this class.')) + '</small></div></div>' + v.body;
       if(gone && v.footer) v.footer = '<div class="cmp"><div class="p">' + esc(gone) + '</div></div>';
-    }
+    }else if(vvOut(g)) v.footer = '<div class="cmp"><div class="p">' + esc(vvOutText(g)) + '</div></div>';
     try{
       var t2 = findT(c.id);
       if(t2 && v.footer && (v.footer.indexOf('round-compose') >= 0 || v.footer.indexOf('cmpIn') >= 0 || v.footer.indexOf('vvc-plus') >= 0)){
@@ -14841,7 +14866,7 @@ SCR.chat=function(){
  const threads=new Map(threadList().map(t=>[t.id,t]));
  const alive=order().filter(key=>{
   const [id,d]=key.split('@'),t=threads.get(id);
-  return !!(rows.has(id)&&t&&(!d||VVX.datesFor(t).includes(d)));
+  return !!(rows.has(id)&&t&&(vvRepeats(groupOf(id))?vvThreadsOf(groupOf(id)).includes(d||null):!d));
  });
  saved.set(S.pid,alive);
  for(const key of alive){
@@ -17751,7 +17776,7 @@ function decorate(){
 }
 const baseRender=render;
 render=function(){let result=baseRender.apply(this,arguments);decorate();return result};
-jump(0);
+jump(1);
 })();
 </script>
 <style>html #stage .kv.has-lead-avatar>.row-lead-avatar{order:2;margin-left:auto}html #stage .kv.has-lead-avatar>b{order:3}
@@ -19403,7 +19428,7 @@ const archive=(w,set)=>`<button type="button" class="vs-arch" ${on(()=>sheet(()=
 /* The page for a new class */
 {const base=SCR.form;SCR.form=function(c){
  const v=base.apply(this,arguments),f=S.form;if(c.key||f._type!=='Group'||!f._repeat)return v;
- f._chat??='one';if(f._arch===undefined)f._arch=2;
+ f._chat??='dates';if(f._arch===undefined)f._arch=2;
  v.body=v.body.replace(/<button type="button" class="row r7-repeat-toggle"[\s\S]*?<\/button>/,(x)=>`${x}<div class="vs-form"><h3>Chat</h3>${pick(f._chat,(k)=>{f._chat=k;})}${f._chat==='dates'?archive(f._arch,(w)=>{f._arch=w;}):''}</div>`);
  return v;
 };}
@@ -19412,14 +19437,14 @@ window.vvSeriesChat=(s,f)=>{
  GRP.unshift({id:s.key,series:s.key,ownerPid:S.pid,title:s.title,made:[],ann:false,msgs:[],kind:'group',_born:vvClock()});
 };
 /* Archived: the dates whose time is over, and after a change to one chat every date chat with messages in it. */
-const dayMsgs=(g,k)=>[...(g.seedDay===k?g.msgs||findT(g.id)?.msgs||[]:[]),...(groupRoundMessages[g.id+'@'+k]||[])].filter((m)=>!['sys','update','card'].includes(m[0])),said=(g,k)=>dayMsgs(g,k).length>0;
+const dayMsgs=(g,k)=>vvMayRead(g,k,[...(g.seedDay===k?g.msgs||findT(g.id)?.msgs||[]:[]),...(groupRoundMessages[g.id+'@'+k]||[])],g.id+'@'+k).filter((m)=>!['sys','update','card'].includes(m[0])),said=(g,k)=>dayMsgs(g,k).length>0;
 window.vvOldDays=(g)=>{
- const s=ser(g);if(!s||!series(g))return [];const all=[...new Set([...(g.seedDay?[g.seedDay]:[]),...Object.keys(groupRoundMessages).filter((x)=>x.startsWith(g.id+'@')).map((x)=>x.slice(g.id.length+1))])].filter((k)=>said(g,k)&&(s.chat==='one'||vvDayOld(g,vvDayItem(g,k)?.date||k)));
- return all.filter((k)=>groupOwner(g)||vvDayOf(g,ITEMS[S.pid],k)&&!vvDayOf(g,ITEMS[S.pid],k).cancelled).sort().reverse();
+ const s=ser(g);if(!s||!series(g))return [];const all=[...new Set([...(g.seedDay?[g.seedDay]:[]),...Object.keys(groupRoundMessages).filter((x)=>x.startsWith(g.id+'@')).map((x)=>x.slice(g.id.length+1))])].filter((k)=>said(g,k)&&(s.chat==='one'||vvDayItem(g,k)?.cancelled||vvDayOld(g,vvDayItem(g,k)?.date||k)));
+ return all.filter((k)=>{const own=vvDayOf(g,ITEMS[S.pid],k);return groupOwner(g)||own&&(!own.cancelled||own.byCoach)&&!vvOut(g,k,P().name,g.id+'@'+k);}).sort().reverse();
 };
 SCR.vvOldChats=({id})=>{const g=groupOf(id),l=vvOldDays(g);return {title:'Archived chats',sub:g.title,body:l.length?listOf(l.map((k)=>{const m=dayMsgs(g,k).at(-1);return row(vvDayName(g,k),vvBody(m,g),()=>push({s:'vvOldChat',id,k}));})):para('No archived chats.')};};
 /* An archived chat can be read, but nobody writes in it any more. */
-SCR.vvOldChat=({id,k})=>{const g=groupOf(id),t=findT(id);return {title:g.title,sub:vvDayName(g,k),body:dayMsgs(g,k).map((m,i)=>avatarChatBubble(t,g,m,i)).join(''),footer:'<div class="cmp"><div class="p">This chat is archived.</div></div>'};};
+SCR.vvOldChat=({id,k})=>{const g=groupOf(id),t=findT(id);return {title:g.title,sub:vvDayName(g,k),body:dayMsgs(g,k).map((m,i)=>avatarChatBubble(t,g,m,i)).join(''),footer:`<div class="cmp"><div class="p">${vvDayItem(g,k)?.cancelled?'This date was cancelled.'+(groupOwner(g)?' Use General chat to write to the class.':''):'This chat is archived.'}</div></div>`};};
 /* Settings of the chat */
 const change=(g,k)=>dialog(()=>`<h3>${k==='one'?'One chat for all dates?':'One chat per date?'}</h3>${para(k==='one'?'General chat becomes the only chat. The chats of single dates are archived.':'This chat becomes General chat, and each date gets a chat of its own.',true)}${btn('Change',()=>{const s=ser(g);s.chat=k;if(k==='dates'&&s.arch===undefined)s.arch=2;if(S.thrDate)delete S.thrDate[g.id];(groupRoundMessages[g.id]??=[]).push(Object.assign(['sys',k==='one'?`${firstName(P().name)} changed this to one chat for all dates. The chats of single dates are archived.`:`${firstName(P().name)} changed this to one chat per date.`,'4:25 PM'],{_at:vvClock()}));S.ov=null;toast('Saved.');})}${btn('Back',()=>{S.ov=null;},'s')}`);
 {const base=SCR.groupSettings;SCR.groupSettings=function(c){
@@ -19551,8 +19576,10 @@ const draw=()=>{
  const {t,m,write}=menu,l=choices(menu),emo=!menu.cast&&write?`<div class="vm-emoji">${EMO.map(([x,name])=>`<button type="button" aria-label="${name}" aria-pressed="${!!m._re?.[x]?.includes(P().name)}" ${on(()=>react(t,m,x))}>${x}</button>`).join('')}</div>`:'';
  const layer=html1(`<div class="vm-layer"><div class="vm-pop" role="dialog" aria-label="Message actions">${emo}<div class="vm-tiles n${Math.min(l.length,4)}">${l.map((x)=>`<button type="button" class="${x.danger?'danger':''}" ${on(()=>{menu=null;x.fn();})}>${VN.icon(x.icon)}<span>${x.label}</span></button>`).join('')}</div></div></div>`);
  if(getComputedStyle(box).position==='static')box.style.position='relative';box.append(layer);
- const B=box.getBoundingClientRect(),r=e.getBoundingClientRect(),p=layer.firstElementChild,h=p.offsetHeight,w=p.offsetWidth,head=(box.querySelector('.hd')?.getBoundingClientRect().bottom||B.top)-B.top+4,up=r.top-B.top-h-12,above=up>=head,y=above?up:Math.min(r.bottom-B.top+12,B.height-h-12),own=!!e.closest('.chat-message-mine'),x=Math.max(10,Math.min(own?r.right-B.left-w:r.left-B.left,B.width-w-10));
- p.style.left=x+'px';p.style.top=Math.max(head,y)+'px';p.style.setProperty('--a',Math.max(24,Math.min(w-24,r.left+Math.min(r.width/2,60)*(own?-1:1)+(own?r.width:0)-B.left-x))+'px');p.classList.add(above?'up':'down');e.classList.add('vm-on');
+ const p=layer.firstElementChild,place=()=>{if(!e.isConnected||!layer.isConnected)return;
+ const B=box.getBoundingClientRect(),r=e.getBoundingClientRect(),h=p.offsetHeight,w=p.offsetWidth,head=(box.querySelector('.hd')?.getBoundingClientRect().bottom||B.top)-B.top+4,up=r.top-B.top-h-12,above=up>=head,y=above?up:Math.min(r.bottom-B.top+12,B.height-h-12),own=!!e.closest('.chat-message-mine'),x=Math.max(10,Math.min(own?r.right-B.left-w:r.left-B.left,B.width-w-10));
+ p.style.left=x+'px';p.style.top=Math.max(head,y)+'px';p.style.setProperty('--a',Math.max(24,Math.min(w-24,r.left+Math.min(r.width/2,60)*(own?-1:1)+(own?r.width:0)-B.left-x))+'px');p.classList.toggle('up',above);p.classList.toggle('down',!above);
+ };e.classList.add('vm-on');place();requestAnimationFrame(place);setTimeout(place,70);
  layer.addEventListener('click',(ev)=>{if(ev.target===layer){menu=null;render();}});p.querySelector('button')?.focus({preventScroll:true});
 };
 const close=(i)=>{menu=null;render();document.querySelector(`#stage [data-msg="${i}"]`)?.focus({preventScroll:true});};
@@ -19726,4 +19753,404 @@ window.vvCanPick=(n,raw)=>vvKnows(n)?vvMatches(n,raw,true):vvFindable(n)&&vvMatc
 
 })();
 </script>
+
+<style id="vv-one-line">
+html[data-pb-look=after] body #stage#stage#stage#stage .vn-hero:has(.me-acts){padding-left:16px!important;padding-right:16px!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .manage-web .vn-hero:has(.me-acts){padding-left:32px!important;padding-right:32px!important}
+html[data-pb-look=after] body #stage#stage#stage#stage :is(.me-acts,.me-tiles){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;width:100%;max-width:none!important;margin:16px 0 0!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .me-acts+.me-tiles{margin-top:8px!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .manage-web :is(.me-acts,.me-tiles){max-width:560px!important}
+html[data-pb-look=after] body #stage#stage#stage#stage :is(.me-acts>button,.me-tile){display:grid!important;grid-template-columns:24px minmax(0,1fr)!important;column-gap:14px!important;align-items:center!important;justify-items:start!important;justify-content:stretch!important;width:100%!important;height:auto!important;min-height:48px!important;margin:0!important;padding:12px 6px 12px 16px!important;border:0!important;border-radius:14px!important;background:#ffffff14!important;text-align:left!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .me-tile{min-height:60px!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .me-tile>span{align-self:start!important;min-width:0}
+html[data-pb-look=after] body #stage#stage#stage#stage :is(.me-acts>button,.me-tile)>svg{display:block!important;width:24px!important;height:24px!important;margin:0!important;stroke-width:1.6}
+html[data-pb-look=after] body #stage#stage#stage#stage :is(.me-acts>button>span,.me-tile b){display:block!important;min-width:0;font-size:15px!important;line-height:20px!important;font-weight:600!important;white-space:normal!important;overflow:visible!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .me-n{font-style:normal!important;font-weight:400!important;color:#fff!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .me-tile small{margin-top:0!important;font-size:12px!important;line-height:16px!important;white-space:normal!important;overflow:visible!important;opacity:1!important}
+@container (max-width:300px){
+html[data-pb-look=after] body #stage#stage#stage#stage :is(.me-acts>button,.me-tile){grid-template-columns:20px minmax(0,1fr)!important;column-gap:8px!important;padding-right:4px!important}
+html[data-pb-look=after] body #stage#stage#stage#stage :is(.me-acts>button,.me-tile)>svg{width:20px!important;height:20px!important}
+}
+html[data-pb-look=after] body #stage#stage#stage#stage .phone[data-ff] .r7-find-controls{padding-bottom:12px!important;gap:0!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .phone[data-ff] .uf-filter::after{content:none!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .phone[data-ff] .uf-filter{background:#fff!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .phone[data-ff] .uf-filter[aria-expanded=true]{background:#4f7463!important}
+#stage .ff-n{display:grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:10px;font-size:12px;line-height:20px;font-weight:700;font-variant-numeric:tabular-nums}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-n{background:#4f7463!important;color:#fff!important}
+html[data-pb-look=after] body #stage#stage#stage#stage [aria-expanded=true]>.ff-n{background:#fff!important;color:#2f5344!important}
+#stage .ff-on{display:flex;align-items:flex-start;gap:8px;margin-top:4px}
+#stage .ff-pills{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:0 6px}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-pill{position:relative;isolation:isolate;display:inline-flex!important;align-items:center;gap:6px;max-width:100%;height:44px!important;min-height:44px!important;margin:0!important;padding:0 10px 0 12px!important;border:0!important;background:none!important;box-shadow:none!important;color:#fff!important;font:600 14px/20px system-ui,sans-serif!important;white-space:nowrap}
+#stage .ff-pill::before{content:'';position:absolute;z-index:-1;inset:6px 0;border-radius:16px;background:#4f7463}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-pill :is(span,svg,svg *){color:#fff!important}
+#stage .ff-pill span{overflow:hidden;text-overflow:ellipsis}#stage .ff-pill svg{flex:none;width:14px;height:14px}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-clear{flex:none;height:44px!important;min-height:44px!important;margin:0!important;padding:0 0 0 12px!important;border:0!important;background:none!important;box-shadow:none!important;color:#1d2124!important;font:600 14px/20px system-ui,sans-serif!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .phone[data-ff] .r7-find-controls:has(.ff-on){padding-bottom:4px!important}
+html[data-pb-look=after] body #stage#stage#stage#stage :is(.ff-pill,.ff-clear):focus-visible{outline:2px solid #1d2124!important;outline-offset:-4px;border-radius:14px!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .phone[data-ff] .ux2-who{display:flex!important;align-items:center;gap:0!important;margin:0 0 4px!important;padding:0!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .phone[data-ff] .ux2-who-label{flex:none;width:44px!important;font-size:13px!important;line-height:20px;font-weight:600!important;color:#61686b!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .phone[data-ff] .ux2-who .chips{display:flex!important;flex-wrap:wrap!important;gap:0 8px!important;margin:0!important;padding:0!important;overflow:visible!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .phone[data-ff] .ux2-who .chip{position:relative;isolation:isolate;display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:6px!important;min-width:52px!important;height:44px!important;min-height:44px!important;margin:0!important;padding:0 14px!important;border:0!important;border-radius:18px!important;background:none!important;box-shadow:none!important;color:#1d2124!important;font-size:14px!important;line-height:20px!important;font-weight:600!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .phone[data-ff] .ux2-who .chip:has(.av){padding-left:8px!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .phone[data-ff] .ux2-who .chip::before{content:'';position:absolute;z-index:-1;inset:4px 0;border-radius:18px;background:#fff;box-shadow:inset 0 0 0 1px #d5dcd8}
+html[data-pb-look=after] body #stage#stage#stage#stage .phone[data-ff] .ux2-who .chip.on{color:#fff!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .phone[data-ff] .ux2-who .chip.on::before{background:#4f7463;box-shadow:none}
+html[data-pb-look=after] body #stage#stage#stage#stage .phone[data-ff] .ux2-who .chip .av{width:24px!important;height:24px!important;margin:0!important;border-radius:50%!important;box-shadow:0 0 0 1px #d5dcd8}
+html[data-pb-look=after] body #stage#stage#stage#stage .phone .sheet:has(.ff-main){background:#f5f6f6!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-main{display:grid;gap:12px;margin-top:2px;container-type:inline-size}
+#stage .ff-types{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-type{display:grid!important;grid-template-columns:24px minmax(0,1fr);column-gap:12px;align-items:center;justify-items:start;width:100%;min-height:48px!important;margin:0!important;padding:8px 8px 8px 16px!important;border:0!important;border-radius:14px!important;background:#fff!important;box-shadow:none!important;color:#1d2124!important;font:600 15px/20px system-ui,sans-serif!important;text-align:left}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-type span{color:inherit!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-type svg{display:block;width:22px!important;height:22px!important;margin:0 1px;color:var(--ff-ink,#4f7463)!important;stroke:currentColor!important;fill:none!important;stroke-width:1.8}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-type svg *{color:inherit!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-type[aria-checked=true]{background:#4f7463!important;color:#fff!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-type[aria-checked=true] svg{color:#fff!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-main .vn-card{margin:0!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-main .vn-row{min-height:52px!important;padding:8px 14px 8px 16px!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-main .vn-m>b{font-size:16px!important;line-height:22px!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-main .vn-m{flex:none}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-main .vn-v{flex:1 1 0;max-width:none!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-main .on>.vn-v{color:#3d6352!important;font-weight:650!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-do{position:sticky;bottom:-30px;display:grid!important;grid-template-columns:auto minmax(0,1fr);gap:10px!important;margin:0 -16px -30px!important;padding:12px 16px 30px!important;background:#f5f6f6}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-do .btn{width:100%;min-height:50px!important;margin:0!important;padding:0 20px!important;border-radius:14px!important;font-size:16px!important;font-weight:650!important;text-align:center;justify-content:center}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-do .btn.s:disabled{border-color:#d5dcd8!important;background:none!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-main button:focus-visible{outline:2px solid #1d2124!important;outline-offset:-3px}
+@container (max-width:310px){html[data-pb-look=after] body #stage#stage#stage#stage .ff-type{grid-template-columns:20px minmax(0,1fr);column-gap:8px;padding-left:12px!important;padding-right:4px!important;font-size:14px!important}html[data-pb-look=after] body #stage#stage#stage#stage .ff-type svg{width:20px!important;height:20px!important;margin:0}}
+html[data-pb-look=after] body #stage#stage#stage#stage .phone .sheet>h3.ff-head{display:flex!important;align-items:center;gap:2px;padding-left:1px!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-back{display:grid!important;place-items:center;width:36px;height:44px;margin:-12px 0!important;padding:0!important;border:0!important;background:none!important;color:#1d2124!important}
+#stage .ff-back svg{width:22px;height:22px}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-list{margin:0 -16px!important;border-radius:0!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-level{display:grid;gap:10px;margin-top:8px}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-level h4{margin:6px 0 0;font-size:13px;line-height:18px;font-weight:600;color:#61686b}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-level .r7-range-quick{display:flex!important;flex-wrap:wrap!important;gap:8px!important;margin:0!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-level .r7-range-quick:is([aria-label=UTR],[aria-label=NTRP]){display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-level .r7-range-quick[aria-label=NTRP]{grid-template-columns:repeat(4,minmax(0,1fr))}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-level .r7-range-quick .chip{display:grid!important;place-items:center;height:44px!important;min-height:44px!important;margin:0!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-level :is([aria-label=UTR],[aria-label=NTRP]) .chip{width:100%!important;min-width:0!important;padding:0!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-head~.r7-range-panel .r7-time-fields{overflow:hidden!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .ff-head~.r7-range-panel .r7-range-shortcut{display:flex!important;align-items:center!important}
+html[data-pb-look=after] body #stage#stage#stage#stage:has(>.manage-web){width:auto!important}
+@media(min-width:601px){
+html[data-pb-look=after] body #stage#stage#stage#stage .manage-web .ov:has(:is(.ff-main,.ff-head)){flex-direction:row!important;align-items:flex-start!important;justify-content:flex-end!important;padding:var(--ff-top,110px) var(--ff-right,16px) 16px!important;background:none!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .manage-web .ov:has(:is(.ff-main,.ff-head))>.sheet{width:400px!important;max-width:100%;max-height:100%!important;border-radius:20px!important;box-shadow:0 0 0 1px #dbe4df,0 16px 44px #1835262e!important}
+}
+@media(max-width:600px){
+html[data-pb-look=after] body #stage#stage#stage#stage .manage-web .ov:has(:is(.ff-main,.ff-head)){flex-direction:row!important;align-items:flex-end!important;padding:0!important}
+html[data-pb-look=after] body #stage#stage#stage#stage .manage-web .ov:has(:is(.ff-main,.ff-head))>.sheet{width:100%!important;max-height:86%!important;border-radius:20px 20px 0 0!important}
+}
+</style>
+<script id="vv-one-line-js">
+(()=>{
+const start=()=>{
+if(window.vvFindFilters)return;
+document.body.append(document.getElementById('vv-one-line'));
+const KINDS=[['all','All',null],['private','Private','Private'],['group','Group','Group'],['hitting','Paid hitting','Paid hitting'],['camp','Camps','Camp'],['tournament','Tournaments','Tournament']];
+const lucide=(d)=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const CROSS=lucide('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>').replace('stroke-width="2"','stroke-width="2.4"'),BACK=lucide('<path d="m15 18-6-6 6-6"/>');
+const here=()=>!r5.auth&&curScr()?.s==='find'&&(S.findSide||'sessions')==='sessions';
+const family=()=>!!P().kids&&obKidVals().length>0;
+const child=()=>family()&&obKidVals().includes(S.findF.for)?S.findF.for:null;
+const spaced=(t)=>t.replace(/ – /g,'–');
+const words={
+ what:(f)=>KINDS.find((k)=>k[2]===f.what)?.[1]||'All',
+ for:(f)=>f.for==='adults'?'Adults':f.for==='kids'?'Kids':'Everyone',
+ lvl:(f)=>f.lvl?obLvlShort(f.lvl):'All levels',
+ dates:(f)=>r7DateChip(f.dates),
+ times:(f)=>r7TimeChip(f.times),
+ price:(f)=>!f.price?'Any price':f.price[0]===0?'Up to '+money(f.price[1]):f.price[1]===150?money(f.price[0])+' and up':spaced(r7PriceText(f.price))};
+const on_=()=>Object.keys(words).filter((k)=>S.findF[k]&&!(k==='for'&&child()));
+const clear=()=>{for(const k of on_())S.findF[k]=null;};
+const keyed=(html,key)=>html.replace('<button ',`<button data-ff="${key}" `);
+const open=()=>{S.toast=null;S.ov={kind:'sheet',ff:'main',build:main};};
+const line=(key,label,act)=>keyed(VN.row({label,value:words[key](S.findF),act,cls:on_().includes(key)?'on':''}),key);
+function main(){
+ const f=S.findF,n=on_().length;
+ return `<h3>Filters</h3><div class="ff-main"><div class="ff-types" role="radiogroup" aria-label="Kind of session">${KINDS.map(([k,l,v])=>{const yes=(f.what||null)===v;return `<button type="button" class="ff-type" role="radio" aria-checked="${yes}" tabindex="${yes?0:-1}" data-ff="what-${k}"${VVTYPE[k]?` style="--ff-ink:${VVTYPE[k].ink}"`:''} ${on(()=>{f.what=v;})}>${vvEventIcon(k)}<span>${l}</span></button>`;}).join('')}</div>`
+ +VN.card(family()?'':line('for','For',forPage),line('lvl','Level',levelPage),line('dates','Day',()=>page('Day',daySheet)),line('times','Time',()=>page('Time',timeSheet)),line('price','Price',()=>page('Price',priceSheet)))
+ +`<div class="ff-do">${keyed(btn('Clear',clear,'s'),'clear').replace('<button ',n?'<button ':'<button disabled ')}${keyed(btn('Show',()=>{S.ov=null;}),'show')}</div></div>`;
+}
+const head=(t)=>`<h3 class="ff-head"><button type="button" class="ff-back" aria-label="Back to Filters" data-ff="back" ${on(open)}>${BACK}</button><span>${esc(t)}</span></h3>`;
+function page(title,make){make();const build=S.ov.build;S.ov={kind:'sheet',ff:title,build:()=>build().replace(/<h3>[^<]*<\/h3>/,()=>head(title))};}
+function forPage(){S.ov={kind:'sheet',ff:'For',build:()=>head('For')+`<div class="vn-card ff-list" role="radiogroup" aria-label="For">${[['Everyone',null],['Adults','adults'],['Kids','kids']].map(([l,v])=>VN.row({label:l,pick:(S.findF.for||null)===v,act:()=>{S.findF.for=v;open();}})).join('')}</div>`};}
+function levelPage(){
+ const kid=child(),mine=obMyPartLvl(),f=S.findF,same=(s,v)=>f.lvl?.scale===s&&f.lvl.v===v,pick=(l)=>()=>{f.lvl=l;open();};
+ S.ov={kind:'sheet',ff:'Level',build:()=>head('Level')+`<div class="ff-level">${r7QuickChips('Level',[['All levels',pick(null),!f.lvl]].concat(mine?[[`${kid?firstName(obKidFull(kid))+'’s level':'My level'} · ${obLvlShort(mine)}`,pick(mine),same(mine.scale,mine.v)]]:[]))}<h4>UTR</h4>${r7QuickChips('UTR',UTR_SCALE.map((v)=>[String(v),pick({scale:'utr',v}),same('utr',v)]))}<h4>NTRP</h4>${r7QuickChips('NTRP',NTRP_SCALE.map(([l,v])=>[l,pick({scale:'ntrp',v}),same('ntrp',v)]))}</div>`};
+}
+{const apply=r7ApplyFind;r7ApplyFind=function(){const r=apply.apply(this,arguments);if(here())open();return r;};}
+const el=(html)=>{const t=document.createElement('template');t.innerHTML=html.trim();return t.content.firstElementChild;};
+function draw(){
+ const phone=document.querySelector('#stage .phone');if(!phone)return;
+ document.querySelectorAll('#stage .me-tile small').forEach((s)=>{const m=/^(\d+) · (.+)$/.exec(s.textContent);if(m){s.previousElementSibling.insertAdjacentHTML('beforeend',` <i class="me-n">${m[1]}</i>`);s.textContent=m[2];}});
+ if(!here()){delete phone.dataset.ff;return;}
+ phone.dataset.ff='sessions';
+ const controls=phone.querySelector('.r7-find-controls'),field=controls?.querySelector('.uf-field'),button=field?.querySelector('.uf-filter'),list=phone.querySelector('#scroller .ep-sheet');if(!button||!list)return;
+ controls.querySelector('#uf-filters')?.remove();
+ const active=on_(),shown=!!S.ov?.ff;
+ button.removeAttribute('aria-controls');button.dataset.ff='filters';button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-expanded',String(shown));
+ button.setAttribute('aria-label',active.length?`Filters, ${active.length} on`:'Filters');
+ button.querySelector('span').textContent='Filters';
+ if(active.length)button.insertAdjacentHTML('beforeend',`<b class="ff-n" aria-hidden="true">${active.length}</b>`);
+ button.onclick=(e)=>{e.stopPropagation();if(S.ov?.ff)S.ov=null;else open();render();};
+ if(active.length)field.after(el(`<div class="ff-on" role="group" aria-label="Filters that are on"><div class="ff-pills">${active.map((k)=>`<button type="button" class="ff-pill" data-ff="off-${k}" aria-label="Remove ${esc(words[k](S.findF))}" ${on(()=>{S.findF[k]=null;})}><span>${esc(words[k](S.findF))}</span>${CROSS}</button>`).join('')}</div><button type="button" class="ff-clear" data-ff="off-all" aria-label="Clear all filters" ${on(clear)}>Clear</button></div>`));
+ const who=list.querySelector('.ux2-who');
+ if(who){list.prepend(who);who.querySelector('.chips')?.setAttribute('role','group');who.querySelector('.chips')?.setAttribute('aria-label','Who the session is for');}
+ const n=list.querySelectorAll('.r7-mixed-row').length,none=[...list.querySelectorAll('.p')].find((p)=>/^Nothing matches/.test(p.textContent));
+ if(none&&!active.length)none.textContent='Nothing matches.';
+ const show=phone.querySelector('.ff-do [data-ff=show]');if(show){show.textContent=n?`Show ${n} ${n===1?'session':'sessions'}`:'Nothing matches';show.disabled=!n;}
+ const ov=phone.querySelector('.ov');
+ if(ov&&shown){const a=phone.getBoundingClientRect(),b=button.getBoundingClientRect(),sheet=ov.querySelector('.sheet');ov.style.setProperty('--ff-top',`${Math.round(b.bottom-a.top)+8}px`);ov.style.setProperty('--ff-right',`${Math.round(a.right-b.right)}px`);sheet.setAttribute('role','dialog');sheet.setAttribute('aria-modal','true');sheet.setAttribute('aria-label',S.ov.ff==='main'?'Filters':S.ov.ff);}
+}
+const base=render;let was='';
+render=function(){
+ const typing=document.activeElement?.matches?.('#stage .uf-field input')&&document.activeElement,caret=typing&&typing.selectionStart,at=document.activeElement?.dataset?.ff,top=document.querySelector('#stage .ov .sheet:has(.ff-main)')?.scrollTop||0,r=base.apply(this,arguments);
+ draw();
+ const now=here()&&S.ov?.ff||'',find=(k)=>k&&document.querySelector(`#stage [data-ff="${CSS.escape(k)}"]`);
+ if(now==='main'&&was==='main'){const s=document.querySelector('#stage .ov .sheet:has(.ff-main)');if(s)s.scrollTop=top;}
+ const to=now!==was?(now==='main'?find({For:'for',Level:'lvl',Day:'dates',Time:'times',Price:'price'}[was])||document.querySelector('#stage .ff-type[aria-checked=true]'):now?find('back'):was&&here()?find('filters'):null):at&&(find(at)||here()&&find('filters'));
+ if(to instanceof HTMLElement)to.focus({preventScroll:true});
+ if(typing&&!typing.isConnected&&!S.ov){const i=document.querySelector('#stage .uf-field input');if(i){i.focus({preventScroll:true});try{i.setSelectionRange(caret,caret);}catch(x){}}}
+ was=now;return r;
+};
+document.addEventListener('keydown',(e)=>{
+ if(!S.ov?.ff||!here())return;
+ if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(S.ov.ff==='main')S.ov=null;else open();return render();}
+ const step={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key],r=e.target.closest?.('.ff-type');
+ if(step&&r){e.preventDefault();const l=[...r.parentElement.children];l[(l.indexOf(r)+step+l.length)%l.length].click();document.querySelector('#stage .ff-type[aria-checked=true]')?.focus({preventScroll:true});}
+},true);
+window.vvFindFilters={open,clear,on:on_,words};
+render();
+};
+document.readyState==='loading'?document.addEventListener('DOMContentLoaded',start):start();
+})();
+</script>
+
+<style id="vvcc-style">
+html body #stage#stage#stage#stage#stage .chat-message.vvcc-row{position:relative!important;display:block!important;box-sizing:border-box!important;width:min(264px,78%)!important;min-width:0!important;max-width:none!important;margin:0 auto 12px 0!important;padding:0!important}
+html body #stage#stage#stage#stage#stage .chat-message.vvcc-row[data-vvcc-side=out]{margin-right:0!important;margin-left:auto!important}
+html body #stage#stage#stage#stage#stage .vvsys+.vvcc-row{margin-top:12px!important}
+html body #stage#stage#stage#stage#stage .vvcc-row>.chat-message-body{display:block!important;width:100%!important;min-width:0!important;max-width:none!important}
+html body #stage#stage#stage#stage#stage .vvcc-row .bub.vvcc-bub{display:block!important;box-sizing:border-box!important;width:100%!important;min-width:0!important;max-width:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:16px!important;background:none!important;box-shadow:none!important;overflow:visible!important}
+html body #stage#stage#stage#stage#stage .vvcc-row .message-author{display:none!important}
+html body #stage#stage#stage#stage#stage .vvcc-row .message-time{margin:4px 4px 0!important;text-align:left!important}
+html body #stage#stage#stage#stage#stage .vvcc-row[data-vvcc-side=out] .message-time{text-align:right!important}
+html body #stage#stage#stage#stage#stage .vvcc-row>.chat-profile-photo{position:absolute!important;z-index:2;top:0!important;left:2px!important;display:grid!important;place-items:center!important;box-sizing:border-box!important;width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;margin:0!important;padding:0!important;background:none!important}
+html body #stage#stage#stage#stage#stage .vvcc-row>.chat-profile-photo>.av{width:28px!important;height:28px!important;margin:0!important}
+
+html body #stage#stage#stage#stage#stage .dm-invite.vvcc{--c:#1f5fa8;--f:#e7f0fb;--h:var(--f);--k:var(--c);--l:color-mix(in srgb,var(--c) 34%,#fff);container:vvcc/inline-size;display:block!important;box-sizing:border-box!important;width:100%!important;margin:0!important;padding:0!important;border:1px solid var(--l)!important;border-radius:16px!important;background:#fff!important;box-shadow:0 1px 2px #1637231a!important;overflow:hidden!important;color:#1d2124!important;font-size:14px!important;line-height:20px!important;font-weight:400!important}
+html body #stage#stage#stage#stage#stage .dm-invite.vvcc[data-vvcc=change]{--h:#ffe7b3;--k:#5a3a00;--l:#e6c06a}
+html body #stage#stage#stage#stage#stage .dm-invite.vvcc[data-vvcc=change].done{--h:#d6efdf;--k:#1f4a35;--l:#a3d0b6}
+html body #stage#stage#stage#stage#stage .dm-invite.vvcc[data-vvcc=change].off{--h:#eceff0;--k:#454c50;--l:#d2d8d9}
+html body #stage#stage#stage#stage#stage .dm-invite.vvcc[data-vvcc=ask]{--h:#cdedde;--k:#214636;--l:#8fc7ab}
+
+html body #stage#stage#stage#stage#stage .vvcc-h{display:grid!important;grid-template:"i t k"/24px minmax(0,1fr) auto;align-items:center!important;gap:0 8px!important;box-sizing:border-box;min-height:40px;margin:0!important;padding:4px 12px!important;background:var(--h)!important}
+html body #stage#stage#stage#stage#stage .vvcc-h.long{grid-template:"i t" "i k"/24px minmax(0,1fr);align-content:center}
+html body #stage#stage#stage#stage#stage [data-vvcc-side=in]:has(>.chat-profile-photo) .vvcc-h{grid-template:"t i k"/minmax(0,1fr) 20px auto;min-height:44px;padding-left:44px!important}
+html body #stage#stage#stage#stage#stage [data-vvcc-side=in]:has(>.chat-profile-photo) .vvcc-h.long{grid-template:"t i" "k i"/minmax(0,1fr) 20px;align-content:center}
+html body #stage#stage#stage#stage#stage .vvcc-i{grid-area:i;justify-self:center;display:grid!important;place-items:center;width:20px!important;height:20px!important}
+html body #stage#stage#stage#stage#stage .vvcc-i svg{display:block;width:20px!important;height:20px!important}
+html body #stage#stage#stage#stage#stage .vvcc-i :is(svg,svg *){color:var(--c)!important}
+html body #stage#stage#stage#stage#stage .vvcc-t{grid-area:t;min-width:0;display:block!important;font-size:15px!important;line-height:19px!important;font-weight:650!important;letter-spacing:0!important;color:#1d2124!important;overflow-wrap:anywhere}
+html body #stage#stage#stage#stage#stage .vvcc .nb{white-space:nowrap;color:inherit!important;font:inherit!important}
+html body #stage#stage#stage#stage#stage .vvcc :is(.vvcc-t,.vv-ans b,.vv-ans small){text-wrap:balance}
+html body #stage#stage#stage#stage#stage .vvcc-by{display:block!important;font-size:12px!important;line-height:15px!important;font-weight:500!important;color:#52595d!important}
+html body #stage#stage#stage#stage#stage .vvcc-k{grid-area:k;font-size:12px!important;line-height:15px!important;font-weight:650!important;color:var(--k)!important;white-space:nowrap}
+
+html body #stage#stage#stage#stage#stage .vvcc-f{display:grid!important;gap:3px!important;margin:0!important;padding:8px 12px!important;border:0!important;background:#fff!important;list-style:none!important}
+html body #stage#stage#stage#stage#stage .vvcc-f:empty{display:none!important}
+html body #stage#stage#stage#stage#stage .vvcc-f>li{display:grid!important;grid-template-columns:24px minmax(0,1fr)!important;gap:0 8px!important;align-items:start!important;margin:0!important;padding:0!important;border:0!important;font-size:14px!important;line-height:20px!important;color:#1d2124!important;overflow-wrap:anywhere}
+html body #stage#stage#stage#stage#stage .vvcc-f>li>svg{display:block;justify-self:center;width:17px!important;height:17px!important;margin:1.5px 0 0!important;stroke-width:1.8}
+html body #stage#stage#stage#stage#stage .vvcc-f>li>svg,html body #stage#stage#stage#stage#stage .vvcc-f>li>svg *{color:#5d6569!important}
+html body #stage#stage#stage#stage#stage .vvcc-f :is(.d,.stay){display:block!important;width:auto!important;margin:0!important;padding:0!important;background:none!important;box-shadow:none!important;font-weight:400!important;color:#1d2124!important}
+html body #stage#stage#stage#stage#stage .vvcc-f .stay{font-weight:600!important}
+html body #stage#stage#stage#stage#stage .vvcc-f .old{display:inline-block!important;margin:0 12px 0 0!important;font-weight:400!important;color:#6b7276!important;text-decoration:line-through;text-decoration-color:#a3262b;text-decoration-thickness:1px}
+html body #stage#stage#stage#stage#stage .vvcc-f .new{display:inline-block!important;width:auto!important;margin:0 0 0 -6px!important;padding:0 6px!important;border-radius:6px!important;background:#fff0cc!important;box-shadow:none!important;font-weight:650!important;color:#3d2800!important}
+html body #stage#stage#stage#stage#stage .vvcc.done .vvcc-f .new{background:#e3f4ea!important;color:#1f4a35!important}
+html body #stage#stage#stage#stage#stage .vvcc-f b:not(.new,.stay){font-weight:400!important;color:inherit!important}
+html body #stage#stage#stage#stage#stage .vvcc-f :is(b.vvcc-sum,b.vvcc-when,b.vvcc-when .d){font-weight:600!important}
+
+html body #stage#stage#stage#stage#stage .vvcc-d{display:grid!important;gap:1px;margin:0!important;padding:0!important;list-style:none!important}
+html body #stage#stage#stage#stage#stage .vvcc-d>li{display:flex!important;flex-wrap:wrap;gap:0 10px;margin:0!important;padding:0!important}
+html body #stage#stage#stage#stage#stage .vvcc-d>li[hidden]{display:none!important}
+html body #stage#stage#stage#stage#stage .vvcc-d>li>span{white-space:nowrap}
+html body #stage#stage#stage#stage#stage .vvcc-d>li>span:first-child{min-width:6.1em}
+html body #stage#stage#stage#stage#stage .vvcc-d small{flex:0 0 100%;display:block;margin:0 0 3px!important;font-size:12.5px!important;line-height:17px!important;font-weight:400!important;color:#5d6569!important}
+html body #stage#stage#stage#stage#stage .vvcc-all{position:relative;display:block!important;width:auto!important;min-height:44px!important;height:44px!important;margin:-10px 0 -12px!important;padding:0 8px 0 0!important;border:0!important;background:none!important;box-shadow:none!important;color:#335746!important;font:inherit;font-size:13.5px!important;font-weight:600!important;text-align:left;cursor:pointer}
+
+html body #stage#stage#stage#stage#stage .vvcc-b{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:0 8px!important;margin:0!important;padding:0 12px!important;border:0!important;border-top:1px solid #e8edea!important;background:#fff!important}
+html body #stage#stage#stage#stage#stage .vvcc-b[data-k=wait]{border-top-color:#f3e3bb!important;background:#fff8e8!important}
+html body #stage#stage#stage#stage#stage .vvcc-b[data-k=yes]{border-top-color:#d3e9dc!important;background:#eef7f1!important}
+html body #stage#stage#stage#stage#stage .vvcc-b[data-k=no]{border-top-color:#f3d9d9!important;background:#fdf2f2!important}
+html body #stage#stage#stage#stage#stage .vvcc-b[data-k=off]{border-top-color:#e4e8e6!important;background:#f5f6f6!important}
+html body #stage#stage#stage#stage#stage .vvcc-b>.vv-ans{flex:1 1 122px!important;min-width:0;display:flex!important;align-items:flex-start!important;gap:8px!important;margin:0!important;padding:7px 0!important;border-radius:0!important;background:none!important}
+html body #stage#stage#stage#stage#stage .vvcc-b>.vv-ans>.vv-band-i{flex:none;width:16px!important;height:16px!important;margin:1px 4px 0!important}
+html body #stage#stage#stage#stage#stage .vvcc-b>.vv-ans b{display:block!important;font-size:13px!important;line-height:18px!important;font-weight:650!important}
+html body #stage#stage#stage#stage#stage .vvcc-b>.vv-ans small{display:block!important;font-size:12px!important;line-height:16px!important;font-weight:500!important}
+html body #stage#stage#stage#stage#stage .vvcc-b>.vv-ans.ask{color:#4b5458!important}
+html body #stage#stage#stage#stage#stage .vvcc-b>.vv-ans.ask b{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+html body #stage#stage#stage#stage#stage .vvcc-b>.vv-ans.ask small{font-size:12.5px!important;line-height:18px!important}
+html body #stage#stage#stage#stage#stage .vvcc-b>.inv-terms{flex:1 1 100%;margin:0!important;padding:7px 0 1px!important;font-size:12.5px!important;line-height:17px!important;font-weight:400!important;color:#4b5458!important}
+html body #stage#stage#stage#stage#stage .vvcc-b>.inv-terms b{font-weight:600!important;color:inherit!important}
+html body #stage#stage#stage#stage#stage .vvcc-b>.dm-actions{flex:0 0 auto!important;display:flex!important;flex-wrap:wrap!important;gap:0 8px!important;margin:0 0 0 auto!important;padding:0!important;border:0!important;background:none!important}
+html body #stage#stage#stage#stage#stage .vvcc-b[data-n=many]>.dm-actions{flex:1 1 100%!important;margin:0 0 3px!important}
+html body #stage#stage#stage#stage#stage .vvcc-b>.dm-actions:first-child{margin-top:3px!important}
+html body #stage#stage#stage#stage#stage .vvcc-b[data-n=many]>.vv-ans{flex-basis:100%!important;padding:7px 0 0!important}
+html body #stage#stage#stage#stage#stage .vvcc-b>.dm-actions>button{position:relative!important;z-index:0;flex:0 0 auto!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;width:auto!important;min-width:44px!important;height:44px!important;min-height:44px!important;margin:0!important;padding:0 16px!important;border:0!important;border-radius:22px!important;background:none!important;box-shadow:none!important;color:#335746!important;font-size:14.5px!important;line-height:20px!important;font-weight:600!important;text-align:center!important;white-space:nowrap!important;cursor:pointer}
+html body #stage#stage#stage#stage#stage .vvcc-b>.dm-actions>button::before{content:'';position:absolute;z-index:-1;inset:4px 0;border-radius:18px;background:#e8f1ec}
+html body #stage#stage#stage#stage#stage .vvcc-b>.dm-actions>button.main:not(.vvcc-quiet){color:#fff!important}
+html body #stage#stage#stage#stage#stage .vvcc-b>.dm-actions>button.main:not(.vvcc-quiet)::before{background:#4f7463}
+html body #stage#stage#stage#stage#stage .vvcc-b>.dm-actions>button.cancel{color:#a7202d!important}
+html body #stage#stage#stage#stage#stage .vvcc-b[data-n="1"]>.vv-ans{flex-basis:100px!important}
+html body #stage#stage#stage#stage#stage .vvcc-b[data-n="1"]>.vv-ans.ask>.vv-band-i{display:none!important}
+html body #stage#stage#stage#stage#stage .vvcc-b[data-n="1"]>.dm-actions:first-child{margin-left:0!important}
+html body #stage#stage#stage#stage#stage .vvcc-b[data-n=quiet]{display:grid!important;grid-template-columns:minmax(0,1fr)!important}
+html body #stage#stage#stage#stage#stage .vvcc-b[data-n=quiet]>:is(.vv-ans,.dm-actions){grid-area:1/1}
+html body #stage#stage#stage#stage#stage .vvcc-b[data-n=quiet]>.vv-ans b{padding-right:calc(var(--w,96px) - 6px)}
+html body #stage#stage#stage#stage#stage .vvcc-b[data-n=quiet]>.dm-actions{justify-self:end;align-self:start;margin:0 -6px 0 0!important}
+html body #stage#stage#stage#stage#stage .vvcc-b[data-n=quiet]>.dm-actions>button{padding:0 6px!important;font-size:13px!important}
+html body #stage#stage#stage#stage#stage .vvcc-b[data-n=quiet].two>.dm-actions>button{padding-bottom:12px!important}
+html body #stage#stage#stage#stage#stage .vvcc-b[data-n=quiet]>.dm-actions>button::before{background:none!important}
+html body #stage#stage#stage#stage#stage .vvcc-b[data-n=quiet]>.dm-actions>button.vvcc-quiet{color:#335746!important}
+html body #stage#stage#stage#stage#stage .vvcc-b[data-n=quiet]>.dm-actions>button.vvcc-quiet::after{content:"›";content:"›" / "";margin-left:4px}
+html body #stage#stage#stage#stage#stage .vvcc-b>.dm-actions>button:active::before{filter:brightness(.94)}
+html body #stage#stage#stage#stage#stage .vvcc-row :is(.dm-actions>button,.vvcc-all,.chat-profile-photo):focus-visible{outline:2px solid #4f7463!important;outline-offset:-2px!important}
+@container vvcc (max-width:236px){
+html body #stage#stage#stage#stage#stage .vvcc-h{grid-template:"i t" "i k"/24px minmax(0,1fr);align-content:center;gap:0 6px!important;padding-inline:10px!important}
+html body #stage#stage#stage#stage#stage [data-vvcc-side=in]:has(>.chat-profile-photo) .vvcc-h{grid-template:"t i" "k i"/minmax(0,1fr) 20px;align-content:center;padding-left:40px!important}
+html body #stage#stage#stage#stage#stage .vvcc-f{padding:8px 10px!important}
+html body #stage#stage#stage#stage#stage .vvcc-f>li{gap:0 6px!important;font-size:13.5px!important}
+html body #stage#stage#stage#stage#stage .vvcc-d>li{gap:0 7px}
+html body #stage#stage#stage#stage#stage .vvcc-row>.chat-profile-photo>.av{width:26px!important;height:26px!important}
+html body #stage#stage#stage#stage#stage .vvcc-b{padding:0 10px!important}
+html body #stage#stage#stage#stage#stage .vvcc-b>.vv-ans{gap:6px!important}
+html body #stage#stage#stage#stage#stage .vvcc-b>.dm-actions{gap:0 4px!important}
+html body #stage#stage#stage#stage#stage .vvcc-b[data-n=many]>.dm-actions>button{padding:0 9px!important;font-size:13.5px!important}
+html body #stage#stage#stage#stage#stage .vvcc-b[data-n="1"]>.vv-ans{flex-basis:100%!important;padding-bottom:0!important}
+html body #stage#stage#stage#stage#stage .vvcc-b[data-n="1"]>.vv-ans.ask>.vv-band-i{display:block!important}
+html body #stage#stage#stage#stage#stage .vvcc-b[data-n="1"]>.dm-actions{margin:0 0 2px!important}
+html body #stage#stage#stage#stage#stage .vvcc-b>.vv-ans.ask small{font-size:12px!important}
+}
+</style>
+<script id="vvcc-script">
+(()=>{
+const start=()=>{
+if(window.VVCC||typeof render!=='function')return;
+const open=new Set(),SVG='http://www.w3.org/2000/svg';
+const node=(tag,cls,html='')=>{const e=document.createElement(tag);if(cls)e.className=cls;e.innerHTML=html;return e;};
+const hush=(text)=>`<i class="vh">${esc(text)}</i>`;
+const icon=(name)=>VN.icon(name);
+const drawn=(html)=>{const e=document.createElementNS(SVG,'svg');e.innerHTML=html;return e.innerHTML;};
+const band=Object.fromEntries(Object.entries(VV_BAND).map(([k,v])=>[drawn(v),k]));
+const typeOf=(ink)=>Object.keys(VVTYPE).find((k)=>VVTYPE[k].ink?.toLowerCase()===String(ink).trim().toLowerCase());
+const SHORT={'private lesson':'Private','group lesson':'Group'},CAP={'paid hitting':'Paid hitting'};
+const titled=(what,who)=>who?`${SHORT[what.toLowerCase()]||CAP[what.toLowerCase()]||what} · ${who}`:what;
+const whole=(text)=>esc(text).replace(/\([^)]{1,9}\)( ·)?/g,'<span class="nb">$&</span>').replace(/ · ([^·<]{1,14})$/,'&nbsp;· <span class="nb">$1</span>');
+const glue=(html)=>html.replace(/\d[\d:]*(?: [AP]M)?–(?:\d[\d:]*(?: [AP]M)?|noon)/g,'<span class="nb">$&</span>');
+const kidNames=()=>new Set(Object.values(STU).filter((s)=>s.parent).map((s)=>firstName(vvNameNow(s.name))));
+const fact=(name,label,html)=>`<li>${name.startsWith('<svg')?name:icon(name)}<span>${hush(label+': ')}${glue(html)}</span></li>`;
+const lines=(rows,key,label)=>{
+ const n=rows.length>4&&!open.has(key)?3:rows.length;
+ return `<ol class="vvcc-d" aria-label="${esc(label)}">${rows.map((r,i)=>`<li${i<n?'':' hidden'}>${r}</li>`).join('')}</ol>${rows.length>4?`<button type="button" class="vvcc-all" data-vvcc-all="${esc(key)}" aria-expanded="${open.has(key)}">${open.has(key)?'Show fewer dates':`Show all ${rows.length} dates`}</button>`:''}`;
+};
+const dayRow=(date,time,place)=>`<span>${esc(date)}</span><span>${esc(time)}</span>${place?`<small>${esc(place)}</small>`:''}`;
+
+const invite=(card)=>{
+ const x=r7CoachInvitations.get(card.dataset.inviteId),title=card.querySelector('.inv-title')?.textContent.trim()||'',at=x&&STU[x.k]?.parent?title.lastIndexOf(' · '):-1,had={};
+ for(const f of card.querySelectorAll('.fact')){const k=f.querySelector('.k');had[k?.querySelector('small')?.textContent||'']=f.querySelector('.pricepill')?.textContent.trim()||[...(k?.childNodes||[])].filter((n)=>n.nodeName!=='SMALL').map((n)=>n.textContent).join('').trim();}
+ const days=x?.offering&&!x.off&&vvIsEvent({s:x.offering})?vvEventDays(x.offering):[],places=new Set(days.map((d)=>d.at));
+ const when=days.length>1?lines(days.map((d)=>dayRow(dShort(d.d),vvNoon(d.st,d.en),places.size>1?d.at:'')),S.pid+':'+x.id,'Dates and times'):had['Date · Time']?`<b class="vvcc-when">${esc(had['Date · Time'])}</b>`:'';
+ return {kind:'invite',type:typeOf(card.style.getPropertyValue('--event87'))||'private',title:at<0?title:titled(title.slice(0,at),title.slice(at+3)),tag:'Invite',
+  facts:[when&&fact('calendar',days.length>1?`${days.length} dates`:'Time',when),had.Location&&places.size<2&&fact('map-pin','Place',esc(had.Location)),had.Price&&fact('banknote','Price',`<b class="vvcc-sum">${esc(had.Price)}</b>`)]};
+};
+const about=(card)=>{
+ const v=card.dataset.inviteId||'',n=v.startsWith('change-')&&(reviewUpdates[S.pid]?.[curScr().id]||[]).find((y)=>'change-'+y[0]===v);
+ const id={'leo-move':'review-leo@2026-12-03','noah-move':'jd@2026-12-01'}[v]||(n&&(n[9]?n[8]:['group-moved','group-court'].includes(n[0])?'jd@2026-12-17':'')),it=id&&(ITEMS[S.pid]||[]).find((y)=>y.id===id),c=it&&vvChange(it);
+ return c?{it,c}:null;
+};
+const rowsOf=(card,first)=>[...card.querySelectorAll('.pad>.ln')].map((l,i)=>{
+ const s=l.querySelector(':scope>svg'),k=l.classList.contains('why')?'why':s&&band[s.innerHTML]||'',box=l.querySelector(':scope>div'),html=box?.innerHTML||'';
+ return k==='why'?fact(s.outerHTML,'Reason',html):k==='time'?fact('calendar','Time',first&&!i?first(box):box.querySelector('.old,.new,.stay')?html:`<b class="vvcc-when">${html}</b>`):k==='place'?fact('map-pin','Place',html):k==='pay'?fact('banknote','Price',`<b class="vvcc-sum">${html}</b>`):fact(s?s.outerHTML:'info','Level',html);
+});
+const change=(card)=>{
+ const words=card.querySelector('.ttl strong')?.textContent.trim()||'',m=/^(.+?)’s (.+)$/.exec(words),kids=m&&kidNames(),own=m&&m[1].split(/, | and /).every((n)=>kids.has(n)),head=card.querySelector('.vv-band b')?.textContent||'',a=about(card),old=/^Replaced/.test(head);
+ const all=a&&!old?vvSame(a.c,a.it):[],off=card.classList.contains('off');
+ const first=all.length<2?null:(box)=>{
+  const key=S.pid+':'+a.c.batch,flat=all.every((y)=>y.from.date===y.to.date&&['start','end','where'].every((f)=>y.from[f]===all[0].from[f]&&y.to[f]===all[0].to[f])),pair=[...box.querySelectorAll('.old,.new,.stay')].map((e)=>e.outerHTML).join(' ');
+  return flat?(pair||esc(tmr(all[0].from.start,all[0].from.end)))+lines(all.map((y)=>`<span>${esc(dShort(y.from.date))}</span>`),key,'Dates')
+   :lines(all.map((y)=>vvTimeMoves(y)?vvDiff(y,off).time:`<span>${esc(vvSpan(y.from))}</span>`),key,'Dates and times');
+ };
+ const what=/place/.test(head)?/time/.test(head)?'time and place':'place':'time';
+ return {kind:'change',type:card.dataset.kind||'private',title:own?titled(m[2],m[1]):words,facts:rowsOf(card,first),
+  tag:old?'Replaced':/stays the same$/.test(head)?'No change':/asks? to|asked to/.test(head)?`New ${what}?`:`New ${what}`};
+};
+const ask=(card)=>{
+ const r=vvAskOf(card.dataset.inviteId),words=card.querySelector('.ttl strong')?.textContent.trim()||'';
+ return {kind:'ask',type:typeOf(card.querySelector('.ttl')?.style.getPropertyValue('--k'))||'group',title:titled(words,r?.kid?firstName(vvNameNow(r.kid)):''),tag:'Request',facts:rowsOf(card)};
+};
+
+const shape=(card)=>{
+ const row=card.closest('.chat-message'),bub=card.closest('.bub');if(!row||!bub||card.classList.contains('vvcc'))return;
+ const d=card.classList.contains('vv-askc')?ask(card):card.classList.contains('vv-chg')?change(card):card.hasAttribute('data-vvinv')?invite(card):null;if(!d)return;
+ const out=row.classList.contains('chat-message-mine'),band0=card.querySelector('.vv-band'),sort=band0?.querySelector(':scope>span')?.textContent.trim()||'',said=band0?.querySelector('b')?.textContent.trim()||'',bar=card.querySelector('.vv-ans'),terms=card.querySelector('.inv-terms'),acts=card.querySelector('.dm-actions'),buttons=[...(acts?.children||[])],state=['wait','yes','no','off','ask'].find((k)=>bar?.classList.contains(k))||(buttons.length?'ask':'');
+ const by=!out&&findT(curScr()?.id)?.kind==='group'?row.querySelector('.message-author')?.textContent.trim()||row.querySelector('.av')?.dataset.avatarFor||'':'';
+ const head=node('div','vvcc-h',`${said?hush(said+'. '+(sort&&!d.title.startsWith(sort)?sort+'. ':'')):''}<span class="vvcc-i" aria-hidden="true">${vvEventIcon(d.type)}</span><strong class="vvcc-t">${by?`<small class="vvcc-by">${esc(by)}</small>`:''}${whole(d.title)}</strong><span class="vvcc-k" aria-hidden="true">${esc(d.tag)}</span>`);
+ const list=node('ul','vvcc-f',d.facts.filter(Boolean).join('')),foot=node('div','vvcc-b');
+ const one=buttons.length===1&&(state!=='ask'||out)&&buttons[0];
+ foot.dataset.k=state;foot.dataset.n=buttons.length>1?'many':one?'quiet':String(buttons.length);foot.classList.toggle('two',!!bar?.querySelector('small'));
+ if(one)one.classList.toggle('vvcc-quiet',!one.classList.contains('cancel'));
+ foot.append(...[terms,bar,acts].filter(Boolean));
+ card.replaceChildren(head,list,...(foot.childElementCount?[foot]:[]));
+ card.classList.add('vvcc');card.dataset.vvcc=d.kind;card.dataset.vvccType=d.type;
+ const look=VVTYPE[d.type];if(look){card.style.setProperty('--c',look.ink);card.style.setProperty('--f',look.fill);}
+ row.classList.add('vvcc-row');row.dataset.vvccSide=out?'out':'in';bub.classList.add('vvcc-bub');
+ const t=head.querySelector('.vvcc-t'),tall=t.offsetHeight;
+ if(tall?tall>(by?36:21)||t.scrollWidth>t.clientWidth+1:d.title.length>18)head.classList.add('long');
+ if(one)foot.style.setProperty('--w',(one.offsetWidth||one.textContent.length*7+20)+'px');
+};
+const compact=()=>{for(const card of document.querySelectorAll('#stage .chat-message .dm-invite:not(.vvcc)'))try{shape(card);}catch(e){console.error(e);}};
+const settle=(b,move)=>{let y;const go=()=>{if(b.isConnected&&(y===undefined||Math.abs(b.scrollTop-y)<2)){move();y=b.scrollTop;}};go();requestAnimationFrame(go);setTimeout(go,60);};
+const base=render,box=()=>document.querySelector('#stage #scroller');let last=null;
+render=function(){
+ const from=box()?.scrollTop||0,hit=S.form?.searchHit,r=base.apply(this,arguments),b=box(),c=curScr(),size=reviewExpanded.size;
+ if(b&&c?.s==='thread2'&&b.querySelector('.dm-invite:not(.vvcc)')){
+  const top=b.scrollTop,end=b.scrollHeight-top-b.clientHeight<2;
+  compact();
+  const m=hit&&b.querySelector('.manage-match'),head=!hit&&last?.c===c&&size>last.size&&[...b.querySelectorAll('[data-open]')].find((x)=>x.dataset.open===[...reviewExpanded].at(-1));
+  if(m)settle(b,()=>m.scrollIntoView({block:m.offsetHeight>b.clientHeight?'start':'center'}));
+  else if(head){
+   let tail=head;for(let i=0;i<+head.dataset.n;i++)tail=tail.nextElementSibling||tail;
+   b.scrollTop=from;settle(b,()=>{const v=b.getBoundingClientRect(),low=tail.getBoundingClientRect().bottom-v.bottom+8;if(low>0)b.scrollTop+=Math.min(low,head.getBoundingClientRect().top-v.top);});
+  }else settle(b,()=>{b.scrollTop=end?b.scrollHeight:top;});
+ }
+ last={c,size};
+ return r;
+};
+document.addEventListener('click',(e)=>{
+ const b=e.target.closest?.('#stage [data-vvcc-all]');if(!b)return;
+ const k=b.dataset.vvccAll,more=!open.has(k);more?open.add(k):open.delete(k);
+ const l=[...b.previousElementSibling.children];l.forEach((x,i)=>{x.hidden=!more&&i>2;});
+ b.setAttribute('aria-expanded',String(more));b.textContent=more?'Show fewer dates':`Show all ${l.length} dates`;
+});
+window.VVCC={compact};
+compact();
+};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
+</script>
+<script>
+(()=>{let kept=0,list=null;
+const box=()=>r5.auth?null:S.stack.at(-2)?.s==='chat'&&document.querySelector('#stage #wv-list-scroll')||(curScr()?.s==='chat'?document.querySelector('#stage #scroller'):null);
+const base=render;render=function(){if(list?.isConnected)kept=list.scrollTop;const r=base.apply(this,arguments);list=box();if(list)list.scrollTop=kept;return r;};
+const top=()=>{kept=0;list=null;};{const f=goTab;goTab=function(){top();return f.apply(this,arguments);};}{const f=setPerson;setPerson=function(){top();return f.apply(this,arguments);};}
+})();
+</script>
+<style>
+html[data-pb-look=after] body #stage#stage .phone .wv-list #wv-list-scroll .vvx-dates{margin-right:20px!important}html[data-pb-look=after] body #stage#stage .phone .wv-list #wv-list-scroll .vvx-dates>.row{background:transparent!important;border:0!important;border-bottom:1px solid #e4e8e6!important;border-radius:0!important}html[data-pb-look=after] body #stage#stage .phone .wv-list #wv-list-scroll .vvx-dates>.row:last-child{border-bottom:0!important}html[data-pb-look=after] body #stage#stage .phone .wv-list #wv-list-scroll .vvx-dates>.row:not(.vs-past):not(.vs-old) b{color:#1d2124!important;font-weight:670!important}html[data-pb-look=after] body #stage#stage .phone .wv-list #wv-list-scroll .vvx-dates>.row:hover{background:#f1f6f3!important}
+html[data-pb-look=after] body #stage#stage .phone .wv-list #wv-list-scroll .vvx-dates>.row[aria-current=true]{background:#e8f6ef!important;box-shadow:inset 3px 0 #4f7463}</style>
+<script>
+(()=>{const base=render;render=function(){const r=base.apply(this,arguments),c=curScr(),pane=c?.s==='thread2'&&document.querySelector('#stage #wv-list-scroll'),line=pane&&pane.querySelector(`.vvx-dates[data-vvx="${CSS.escape(c.id)}"]:not([hidden])>.row[data-thr="${S.thrDate?.[c.id]||''}"]`);
+if(line){line.setAttribute('aria-current','true');pane.querySelector('.clean-chat-row[aria-current]')?.removeAttribute('aria-current');}return r;};})();
+</script>
+
+
+<style>html body #stage#stage#stage#stage .flat-find .ep-sheet>button.row.r7-mixed-row[data-row-variant=schedule]{border-radius:0!important;box-shadow:none!important;border-bottom:0!important}</style>
 </body></html>
