@@ -1,7 +1,7 @@
 import secrets
 
-from app.core.db import db, tx
-from app.domains.chat.repo.aliases import ALIAS_CANDIDATES, ALIAS_LOCK, PENDING_ALIASES, SET_ALIAS
+from app.core.db import Db, db, in_transaction, tx
+from app.domains.chat.repo.aliases import ALIAS_CANDIDATES, ALIAS_LOCK, PENDING_ALIASES, PENDING_ANY, SET_ALIAS
 
 ALIAS_ADJECTIVES = (
     "Agile",
@@ -353,30 +353,47 @@ def _pick(options: tuple[str, ...]) -> str:
     return options[secrets.randbelow(len(options))]
 
 
-async def assign_aliases(conversation_id: str) -> None:
-    pending = await db.query(PENDING_ALIASES, [conversation_id])
+async def assign_aliases(conversation_id: str, handle: Db | None = None) -> None:
+    source = handle or db
+    pending = await source.query(PENDING_ALIASES, [conversation_id])
     for row in pending:
-        await _assign_one(conversation_id, row["userId"])
+        await _assign_one(source, conversation_id, row["userId"])
 
 
-async def _assign_one(conversation_id: str, user_id: str) -> None:
-    async with tx() as t:
-        await t.query(ALIAS_LOCK, [GROUP_ALIAS_LOCK_CLASS, conversation_id])
-        rows = await t.query(ALIAS_CANDIDATES, [conversation_id, user_id])
-        mine = next((x for x in rows if x["userId"] == user_id), None)
-        if mine is None or mine["alias"] is not None:
-            return
-        aliases = {x["alias"] for x in rows if x["alias"] is not None}
-        nouns = {x["noun"] for x in rows if x["noun"] is not None}
-        free_nouns = [n for n in ALIAS_NOUNS if n not in nouns]
-        noun = _pick(tuple(free_nouns)) if free_nouns else ""
-        n = 2
-        while not noun:
-            numbered = f"{_pick(ALIAS_NOUNS)} {n}"
-            if numbered not in nouns:
-                noun = numbered
-            n += 1
+async def assign_pending(conversation_ids: list[str], handle: Db | None = None) -> None:
+    if not conversation_ids:
+        return
+    source = handle or db
+    pending = await source.query(PENDING_ANY, [conversation_ids])
+    for row in pending:
+        await _assign_one(source, row["cid"], row["userId"])
+
+
+async def _assign_one(source: Db, conversation_id: str, user_id: str) -> None:
+    if in_transaction(source):
+        await _pick_and_set(source, conversation_id, user_id)
+    else:
+        async with tx() as t:
+            await _pick_and_set(t, conversation_id, user_id)
+
+
+async def _pick_and_set(t: Db, conversation_id: str, user_id: str) -> None:
+    await t.query(ALIAS_LOCK, [GROUP_ALIAS_LOCK_CLASS, conversation_id])
+    rows = await t.query(ALIAS_CANDIDATES, [conversation_id, user_id])
+    mine = next((x for x in rows if x["userId"] == user_id), None)
+    if mine is None or mine["alias"] is not None:
+        return
+    aliases = {x["alias"] for x in rows if x["alias"] is not None}
+    nouns = {x["noun"] for x in rows if x["noun"] is not None}
+    free_nouns = [n for n in ALIAS_NOUNS if n not in nouns]
+    noun = _pick(tuple(free_nouns)) if free_nouns else ""
+    n = 2
+    while not noun:
+        numbered = f"{_pick(ALIAS_NOUNS)} {n}"
+        if numbered not in nouns:
+            noun = numbered
+        n += 1
+    alias = f"{_pick(ALIAS_ADJECTIVES)} {noun}"
+    while alias in aliases:
         alias = f"{_pick(ALIAS_ADJECTIVES)} {noun}"
-        while alias in aliases:
-            alias = f"{_pick(ALIAS_ADJECTIVES)} {noun}"
-        await t.query(SET_ALIAS, [conversation_id, user_id, alias, noun])
+    await t.query(SET_ALIAS, [conversation_id, user_id, alias, noun])

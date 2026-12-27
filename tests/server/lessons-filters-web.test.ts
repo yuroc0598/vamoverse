@@ -65,7 +65,8 @@ function withOrigin(node: unknown, out: string[] = [], seen = new Set<unknown>()
 async function detailBack(page: (props: never) => Promise<unknown>, userId: string, id: string, search: Record<string, string>) {
   await sign(userId)
   const element = (await page({ params: Promise.resolve({ id }), searchParams: Promise.resolve(search) } as never)) as ReactElement
-  return deep(element, BackLink)[0] as unknown as { href: string; label: string }
+  const { href, label } = deep(element, BackLink)[0] as unknown as { href: string; label: string }
+  return { href, label }
 }
 
 async function world() {
@@ -117,6 +118,18 @@ describe('Me → Lessons: Current type chips and Past year chips', () => {
     expect(m).toContain('href="/offerings/')
   })
 
+  it('gives every lesson row the round kind chip in front of its title', async () => {
+    const { coach } = await world()
+    const m = await render(LessonsPage, coach.userId)
+    const chips = [...m.matchAll(/rounded-full[^"]*h-7 w-7/g)]
+    expect(chips.length).toBeGreaterThanOrEqual(4)
+    for (const t of ['Private', 'Saturday Clinic', 'Winter Camp', 'Club Open']) {
+      const at = m.indexOf(`>${t}</span>`)
+      expect(at, t).toBeGreaterThan(-1)
+      expect(m.slice(Math.max(0, at - 4000), at)).toContain('h-7 w-7')
+    }
+  })
+
   it('puts the Current type chips on the green controls band and the Past year chips on the white sheet, with the page title and Back in the green header', async () => {
     const { coach } = await world()
     const m = await render(LessonsPage, coach.userId)
@@ -130,8 +143,8 @@ describe('Me → Lessons: Current type chips and Past year chips', () => {
     expect(typeAt).toBeLessThan(sheetAt)
     expect(yearAt).toBeGreaterThan(sheetAt)
     const typeChips = m.slice(typeAt, sheetAt)
-    expect(typeChips).toMatch(/aria-pressed="true"[^>]*bg-emerald-pearl-pure-white[^>]*>All</)
-    expect(typeChips).toMatch(/aria-pressed="false"[^>]*bg-white\/\[0\.14\][^>]*>Private</)
+    expect(typeChips).toMatch(/aria-pressed="true"[^>]*bg-emerald-pearl-emerald-green text-white[^>]*>All</)
+    expect(typeChips).toMatch(/aria-pressed="false"[^>]*border-emerald-pearl-line bg-white[^>]*>Private</)
     const yearChips = m.slice(yearAt)
     expect(yearChips).toMatch(/aria-pressed="true"[^>]*bg-emerald-pearl-emerald-green text-white[^>]*>All</)
     expect(yearChips).toMatch(/aria-pressed="false"[^>]*bg-emerald-pearl-pearl-white[^>]*>2026</)

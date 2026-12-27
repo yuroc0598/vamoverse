@@ -124,7 +124,12 @@ struct LessonsScreen: View {
                     if let status = item.statusLabel { StatusBadge(text: status, variant: "muted") }
                 }
                 if item.isEvent {
-                    Text("\(item.kindLabel) · \(item.summary)").font(.subheadline).epText(.secondary)
+                    if item.statusLabel == "Draft" {
+                        Text(item.kind == "camp" ? "Not visible to families" : "Not visible to players").font(.subheadline).epText(.secondary)
+                            .accessibilityIdentifier("lessons.draftHidden")
+                    } else {
+                        Text("\(item.kindLabel) · \(item.summary)").font(.subheadline).epText(.secondary)
+                    }
                 } else if let lines = item.factLines {
                     ForEach(lines, id: \.self) { line in
                         Text(LessonDetailLines.bindSeparators(line)).font(.subheadline).epText(.secondary)
@@ -135,7 +140,9 @@ struct LessonsScreen: View {
                     Text(item.summary).font(.subheadline).epText(.secondary)
                     if let series = item.seriesText { Text(series).font(.caption).epText(.secondary) }
                 }
-                Text(item.shownCancel).font(.caption).epText(.secondary)
+                if !(item.isEvent && item.statusLabel == "Draft") {
+                    Text(item.shownCancel).font(.caption).epText(.secondary)
+                }
             }
     }
 }

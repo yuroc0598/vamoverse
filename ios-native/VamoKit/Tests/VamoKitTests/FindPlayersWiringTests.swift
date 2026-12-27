@@ -46,7 +46,7 @@ struct FindPlayersWiringTests {
             #expect(!look.contains(forbidden), "\(forbidden)")
         }
         let find = Self.source("FindScreen.swift")
-        #expect(find.contains("PlayersSearchInput") == false && find.contains("let input = selected.input(query: text)"))
+        #expect(find.contains("PlayersSearchInput") == false && find.contains("let input = selected.input(query: text, viewer: viewer)"))
     }
 
     @Test func theSearchInputStaysAdultOnlyAndTheNearRadiusIsSentOnlyForTheBareDefault() {

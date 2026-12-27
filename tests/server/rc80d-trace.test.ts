@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { resetDb } from '../helpers/db'
-import { makeProvider, makeSeries, makeUser } from '../helpers/factories'
+import { inDays, makeProvider, makeSeries, makeUser } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
@@ -12,7 +12,7 @@ describe('rc80d player return-gap trace', () => {
   it('per-date thread stays in the threads payload post-post and across refresh + read', async () => {
     const coach = await makeProvider('Alex Rivera')
     const { sessionIds } = await makeSeries(coach, {
-      title: 'Saturday Clinic', capacity: 4, repeatWeekdays: [6], endDate: '2027-06-01',
+      title: 'Saturday Clinic', capacity: 4, repeatWeekdays: [6], endDate: inDays(150),
     })
     const sid = sessionIds[0]
     const maya = await makeUser('Maya Chen')
@@ -46,7 +46,7 @@ describe('rc80d variants', () => {
   it('multi-date: two booked dates yield two rows with distinct sessionIds', async () => {
     const coach = await makeProvider('Alex Rivera')
     const { sessionIds } = await makeSeries(coach, {
-      title: 'Saturday Clinic', capacity: 4, repeatWeekdays: [6], endDate: '2027-06-01',
+      title: 'Saturday Clinic', capacity: 4, repeatWeekdays: [6], endDate: inDays(150),
     })
     const [s1, s2] = sessionIds
     const maya = await makeUser('Maya Chen')
@@ -65,7 +65,7 @@ describe('rc80d variants', () => {
   it('waitlisted player: open is refused, never a dead-end thread id', async () => {
     const coach = await makeProvider('Alex Rivera')
     const { sessionIds } = await makeSeries(coach, {
-      title: 'Saturday Clinic', capacity: 1, repeatWeekdays: [6], endDate: '2027-06-01',
+      title: 'Saturday Clinic', capacity: 1, repeatWeekdays: [6], endDate: inDays(150),
     })
     const sid = sessionIds[0]
     const maya = await makeUser('Maya Chen')

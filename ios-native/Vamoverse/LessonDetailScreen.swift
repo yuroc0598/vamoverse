@@ -7,8 +7,8 @@ struct LessonDetailScreen: View {
     @Environment(SessionStore.self) private var session
 
     var body: some View {
-        Loaded(load: { () async throws(APIError) in try await session.api.run(.getLesson, LessonPastInput(sessionId: sessionId, playerId: playerId)) }, reloadsOnDataChange: false) { past, _ in
-            LessonDetailBody(initial: past)
+        Loaded(load: { () async throws(APIError) in try await session.api.run(.getLesson, LessonPastInput(sessionId: sessionId, playerId: playerId)) }, reloadsOnDataChange: false) { past, reload in
+            LessonDetailBody(initial: past, reload: reload)
         }
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -16,26 +16,35 @@ struct LessonDetailScreen: View {
 
 private struct LessonDetailBody: View {
     let initial: LessonPast
+    let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
+    @Environment(\.dismiss) private var dismiss
     @State private var past: LessonPast
     @State private var draft: String
     @State private var busy = false
     @State private var pushed: LessonFooterPush?
     @State private var selectedPlayer: String?
 
-    init(initial: LessonPast) {
+    init(initial: LessonPast, reload: @escaping @MainActor () async -> Void) {
         self.initial = initial
+        self.reload = reload
         _past = State(initialValue: initial)
         _draft = State(initialValue: initial.note ?? "")
     }
 
     private var coach: Bool { past.role == "coach" }
 
+    private var lessonRecorded: Bool {
+        let marks = ["attended", "no_show"]
+        if let roster = past.roster { return roster.contains { marks.contains($0.attendance) } }
+        return marks.contains(past.participant.attendance)
+    }
+
     var body: some View {
         EPPageScreen(title: nil, header: {
-            EPPageHeader(title: LessonDetail.title(past), back: { navigator.pop() }, avatar: AnyView(Avatar(name: past.participant.name, photoUrl: past.participant.photoUrl, size: 24)), subtitle: LessonDetail.subtitle(past))
+            EPPageHeader(title: LessonDetail.title(past), back: { dismiss() }, avatar: AnyView(Avatar(name: past.participant.name, photoUrl: past.participant.photoUrl, size: 24)), subtitle: LessonDetail.subtitle(past))
         }) {
             List {
             Section {
@@ -51,6 +60,11 @@ private struct LessonDetailBody: View {
                     .accessibilityIdentifier("lesson.fact.\(fact.label.lowercased())")
                 }
                 if coach {
+                    if !lessonRecorded {
+                        Text("Attendance isn't recorded yet.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                            .accessibilityIdentifier("lesson.attendanceMissing")
+                    }
                     Button { pushed = .manage } label: {
                         Text("Attendance").frame(maxWidth: .infinity, minHeight: 44)
                     }
@@ -60,6 +74,17 @@ private struct LessonDetailBody: View {
                     .padding(.top, 12)
                     .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                     .listRowSeparator(.hidden)
+                }
+            }
+            if coach {
+                Section(header: SageHeader("RECEIPTS")) {
+                    let players = past.roster ?? []
+                    if !players.contains(where: { $0.playerId == past.participant.playerId }) {
+                        lessonReceiptRow(name: past.participant.name, photoUrl: past.participant.photoUrl, payment: past.participant.payment, bookingId: past.participant.bookingId)
+                    }
+                    ForEach(players) { row in
+                        lessonReceiptRow(name: row.name, photoUrl: row.photoUrl, payment: row.payment, bookingId: row.bookingId)
+                    }
                 }
             }
             if LessonDetail.showsRoster(past) {
@@ -190,6 +215,7 @@ private struct LessonDetailBody: View {
             }
         }
         .navigationDestination(item: $selectedPlayer) { playerId in StudentScreen(playerId: playerId).sagePush() }
+        .onChange(of: initial) { _, fresh in past = fresh }
         .task(id: draft) { await autosave() }
         .onDisappear { if LessonDetail.noteIsSavable(draft, original: past.note) { Task { await saveNow(LessonDetail.clamp(draft)) } } }
     }
@@ -202,6 +228,46 @@ private struct LessonDetailBody: View {
     }
 
     private var firstName: String { String(past.participant.name.split(separator: " ").first ?? Substring(past.participant.name)) }
+
+    private func lessonReceiptRow(name: String, photoUrl: String?, payment: LessonPast.Payment, bookingId: String?) -> some View {
+        HStack(spacing: 12) {
+            Avatar(name: name, photoUrl: photoUrl, size: 40).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(name).font(.subheadline.weight(.semibold))
+                Text(payment.isOpen ? payment.openText : payment.text).font(.caption).foregroundStyle(SagePaint.secondaryText)
+            }
+            Spacer(minLength: 8)
+            if let bookingId, payment.isOpen {
+                Button("Got it") { Task { await lessonMarkPaid(bookingId: bookingId, payment) } }
+                    .buttonStyle(EPButtonStyle(role: .primary, fillsWidth: false, minHeight: 36, hPadding: 12))
+                    .accessibilityIdentifier("lesson.receipt.gotIt.\(bookingId)")
+                Button("Remind") { Task { await lessonRemind(bookingId: bookingId, name: name) } }
+                    .buttonStyle(EPButtonStyle(role: .secondary, fillsWidth: false, minHeight: 36, hPadding: 12))
+                    .accessibilityIdentifier("lesson.receipt.remind.\(bookingId)")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityIdentifier("lesson.receipt.\(name)")
+    }
+
+    private func lessonMarkPaid(bookingId: String, _ payment: LessonPast.Payment) async {
+        let result: MarkPaidResult? = await perform(session, toasts, onError: { error in
+            if error.reason == "amount_changed" || error.reason == "report_open" { Task { await reload() } }
+        }, { () async throws(APIError) in
+            try await session.api.run(.markBookingPaid, BookingMarkPaidInput(bookingId: bookingId, method: nil, seenCents: payment.seenCents, gotItCents: payment.gotItCents))
+        })
+        guard result != nil else { return }
+        toasts.success(result?.message ?? "Marked as received.")
+        await reload()
+    }
+
+    private func lessonRemind(bookingId: String, name: String) async {
+        guard await perform(session, toasts, { () async throws(APIError) in
+            try await session.api.run(.remindToPay, RemindInput(bookingId: bookingId))
+        }) != nil else { return }
+        toasts.success("You reminded \(String(name.split(separator: " ").first ?? Substring(name))).")
+        await reload()
+    }
 
     private func skillChip(_ skill: String, on: Bool) -> some View {
         Button { Task { await setWorkedOn(LessonDetail.toggled(skill, in: past.workedOn?.skills ?? [])) } } label: {
@@ -485,14 +551,18 @@ struct LessonHistoryRowView: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: KindStyle(LessonGlyph.styleKey(kind: row.kind, isEvent: false)).icon)
-                .font(.footnote.weight(.semibold)).foregroundStyle(EP.green)
-                .frame(width: 32, height: 32).background(EP.tintMint, in: Circle())
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 0) {
-                Text("\(row.dateText) · \(row.title)").font(.footnote.weight(.bold)).lineLimit(1)
-                ForEach(LessonHistoryFilter.detailLines(row).prefix(1), id: \.self) { line in
-                    Text(line).font(.footnote).foregroundStyle(SagePaint.secondaryText).lineLimit(1)
+            KindBadge(kind: row.kind)
+            if row.kind == "hitting" {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(row.title).font(.footnote.weight(.bold)).lineLimit(1)
+                    Text([row.dateText, row.timeText].joined(separator: " · ")).font(.footnote).foregroundStyle(SagePaint.secondaryText).lineLimit(1)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("\(row.dateText) · \(row.title)").font(.footnote.weight(.bold)).lineLimit(1)
+                    ForEach(LessonHistoryFilter.detailLines(row).prefix(1), id: \.self) { line in
+                        Text(line).font(.footnote).foregroundStyle(SagePaint.secondaryText).lineLimit(1)
+                    }
                 }
             }
         }

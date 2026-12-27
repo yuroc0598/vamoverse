@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
 import { resetDb } from '../helpers/db'
 import { applyProcessorEvent } from '@/server/modules/payments/settlement'
-import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout } from '../helpers/factories'
+import { connectPayouts, inDays, makeProvider, makeSeries, makeUser, payCheckout } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
@@ -48,7 +48,7 @@ describe('sessions.offered proof matrix (CTO ruling)', () => {
 
   it('second date: each session of a series carries its own total', async () => {
     const coach = await paidCoach()
-    const { sessionIds } = await makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 6000, methods: ['venmo'], repeatWeekdays: [1, 3], endDate: '2027-06-01' })
+    const { sessionIds } = await makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 6000, methods: ['venmo'], repeatWeekdays: [1, 3], endDate: inDays(150) })
     const [s1, s2] = sessionIds
     const maya = await makeUser('Maya Chen')
     await as(maya)('bookings.create', { sessionId: s1, method: 'venmo' })

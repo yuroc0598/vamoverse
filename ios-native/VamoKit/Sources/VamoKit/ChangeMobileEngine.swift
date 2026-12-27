@@ -30,14 +30,15 @@ public final class ChangeMobileEngine {
 
     /// `sameViewer` answers whether the signed-in account is still the one the attempt started under; every request, read-back and
     /// late answer is bound to it (and to the live attempt), so a re-sign-in as another account can never send, verify or claim.
-    public init(api: APIClient, currentPhone: String?, currentUserId: String? = nil, currentText: String, hasPassword: Bool, allowResend: Bool = true, sameViewer: (@MainActor @Sendable () -> Bool)? = nil, clock: @escaping @Sendable () -> Date = { Date() }) {
+    public init(api: APIClient, currentPhone: String?, currentUserId: String? = nil, currentText: String, hasPassword: Bool, allowResend: Bool = true, sameViewer: (@MainActor @Sendable () -> Bool)? = nil, clock: (@Sendable () -> Date)? = nil) {
         self.api = api
         self.sameViewer = sameViewer
         self.currentPhone = currentPhone
         self.currentUserId = currentUserId
         self.currentText = currentText
         self.hasPassword = hasPassword
-        self.clock = clock
+        let fallback: @Sendable () -> Date = { [api] in api.serverNow() }
+        self.clock = clock ?? fallback
         flow = ChangeMobileFlow(allowResend: allowResend, allowRetryAfterReadback: false)
     }
 
@@ -119,7 +120,7 @@ public final class ChangeMobileEngine {
     /// The Resend wait (the server's `resendAt` gate and any wait that blocks Resend), in the approved wording, kept visible
     /// beside "Code requested." and while it blocks; the failure line carries it instead when a timed failure is showing.
     public var resendWaitLine: String? {
-        guard flow.sent != nil, flow.allowResend, !flow.unconfirmed, !flow.isExpired(now: now), !isWaitFailure(flow.failure) else { return nil }
+        guard flow.sent != nil, flow.allowResend, !flow.unconfirmed, !isWaitFailure(flow.failure) else { return nil }
         let wait = flow.resendWait(now: now)
         return wait > 0 ? ChangeMobileCopy.tryAgainLater(seconds: wait) : nil
     }
@@ -130,15 +131,6 @@ public final class ChangeMobileEngine {
         let wait = flow.holdWait(for: action, now: now)
         guard wait > 0, !isWaitFailure(flow.failure) else { return nil }
         return ChangeMobileCopy.tryAgainLater(seconds: wait)
-    }
-
-    /// Called once per second by the screens: an expired challenge leaves the code step for the existing Start path.
-    public func expireIfNeeded() {
-        guard !departed, flow.expireIfDue(now: now) else { return }
-        code = ""
-        password = ""
-        notice = nil
-        changed()
     }
 
     public func setDraft(_ text: String) {

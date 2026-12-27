@@ -14,6 +14,7 @@ from app.domains.payments.repo.refunds_due import (
     add_refund_due_sql,
     clear_refund_notifications_sql,
     mark_refund_sent_sql,
+    refunds_for_order_sql,
     refunds_for_sql,
 )
 from app.domains.payments.service.claim_checks import open_claim_check
@@ -106,6 +107,8 @@ async def add_refund_due(
                 "method": method,
                 "claimedAt": claim["at"],
                 "backCents": cents if from_claim else 0,
+                "beforeCents": claim["backCents"] if "registrationId" in target else 0,
+                "overCents": claim.get("overCents", 0),
                 "reason": reason,
             },
         )
@@ -116,13 +119,19 @@ async def add_refund_due(
     loc = _where(target)
     await t.query(
         add_refund_due_sql(loc["col"]),
-        [new_id("rfd"), provider_id, loc["id"], cents, method, text.cut(reason, 0, 200), bool(from_claim)],
+        [new_id("rfd"), provider_id, loc["id"], cents, method, text.cut(reason, 0, 200), bool(from_claim), target.get("dayId")],
     )
 
 
 async def refunds_for(db: Db, target: RefundTarget, ctx: RefundCtx) -> RefundViews:
     loc = _where(target)
     sums = await maybe_one(db, refunds_for_sql(loc["col"]), [loc["id"]])
+    assert sums is not None
+    return refund_views(sums, player_name=ctx["playerName"], payee_name=ctx["payeeName"], time_zone=ctx["timeZone"], for_player=True)
+
+
+async def refunds_for_order(db: Db, order_id: str, ctx: RefundCtx) -> RefundViews:
+    sums = await maybe_one(db, refunds_for_order_sql(), [order_id])
     assert sums is not None
     return refund_views(sums, player_name=ctx["playerName"], payee_name=ctx["payeeName"], time_zone=ctx["timeZone"], for_player=True)
 

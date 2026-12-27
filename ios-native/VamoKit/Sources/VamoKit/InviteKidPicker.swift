@@ -1,22 +1,22 @@
 import Foundation
 
 public enum InviteKidPickerCopy {
-    public static let sheetTitle = "Invite to a lesson · Who is it for?"
+    public static let sheetTitle = "Invite to a session · Who is it for?"
     public static let searchPlaceholder = "Search name or phone"
     public static let helper = "You can pick more than one."
-    public static let done = "Done"
+    public static let done = "Continue"
 
     public static func groupTitle(names: [String]) -> String {
         switch names.count {
         case 0:
             return sheetTitle
         case 1:
-            return "Invite \(names[0]) to a lesson"
+            return "Invite \(names[0]) to a session"
         case 2:
-            return "Invite \(names[0]) and \(names[1]) to a lesson"
+            return "Invite \(names[0]) and \(names[1]) to a session"
         default:
             let head = names.dropLast().joined(separator: ", ")
-            return "Invite \(head) and \(names[names.count - 1]) to a lesson"
+            return "Invite \(head) and \(names[names.count - 1]) to a session"
         }
     }
 }

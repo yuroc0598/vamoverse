@@ -67,7 +67,7 @@ async def cancel_open_payments(t: Db, col: Literal["booking_id", "registration_i
 async def undo_check(t: Db, col: Literal["booking_id", "registration_id"], row: UndoCheckRow) -> MarkPaidUndo:
     undo = row.get("undo")
     paid_at = row.get("paidExternalAt")
-    if not undo or row.get("paymentStatus") != "paid_external" or not paid_at:
+    if not undo or not paid_at or (row.get("paymentStatus") != "paid_external" and not (row.get("paymentStatus") == "due" and undo.get("part"))):
         raise fail.conflict(MARK_PAID_COPY["nothing"], {"reason": "undo_blocked"})
     if isinstance(paid_at, str):
         marker = paid_at[:-1] + "+00:00" if paid_at.endswith("Z") else paid_at

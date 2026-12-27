@@ -22,13 +22,12 @@ struct MyPageAudienceSourceTests {
         #expect(!gate.contains("role(page) == .player") && !gate.contains("role == .player") && !gate.contains("hasNoManagedChildren(page) &&"))
     }
 
-    @Test(.enabled(if: !MyPageAudienceSourceTests.source("Vamoverse/MyPageScreen.swift").isEmpty)) func theScreenKeepsItsCurrentKeyVerdictAndDestinationChecksAndDecidesNothingFromTheRole() {
-        let screen = Self.source("Vamoverse/MyPageScreen.swift")
-        #expect(screen.contains("if let key = current, fresh?.key == key, fresh?.startCoaching == true {"))
-        #expect(screen.contains("guard key == currentKey, verdict?.key == key, verdict?.startCoaching == true else {"))
-        #expect(screen.contains("if intended == currentKey, verdict?.key == intended, verdict?.startCoaching == true, let account = session.account {\n                BusinessScreen(account: account, welcome: true)"))
-        #expect(screen.contains("let accepted = StartCoachingGate.verdict(started: key, current: currentKey, page: data?.page)"))
-        #expect(screen.contains("if let role = fresh?.role { Text(role.rawValue)"))
+    @Test(.enabled(if: !MyPageAudienceSourceTests.source("Vamoverse/MeProfile.swift").isEmpty)) func theScreenKeepsItsGateAndDestinationChecksAndDecidesNothingFromTheRole() {
+        let screen = Self.source("Vamoverse/MeProfile.swift")
+        #expect(screen.contains("if extras?.startCoaching == true"))
+        #expect(screen.contains("StartCoachingGate.verdict(started: key, current: key, page: data.page)"))
+        #expect(screen.contains("NavigationLink(value: AppLink.business(welcome: true))"))
+        #expect(screen.contains("startCoaching: verdict?.startCoaching == true"))
         #expect(screen.components(separatedBy: "MyPage.role").count == 1 && screen.components(separatedBy: "== .player").count == 1 && screen.components(separatedBy: ".parent").count == 1)
     }
 }

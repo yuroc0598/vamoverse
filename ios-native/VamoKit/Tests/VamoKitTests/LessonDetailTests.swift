@@ -30,6 +30,19 @@ struct LessonDetailTests {
 
     private static func decode(_ json: String) throws -> LessonPast { try VamoJSON.decoder().decode(LessonPast.self, from: Data(json.utf8)) }
 
+    @Test func theReceiptNamesTheAmountThatGotItRecords() throws {
+        func payment(_ json: String) throws -> LessonPast.Payment {
+            try Self.decode(Self.coach.replacingOccurrences(of: #""payment":{"status":"paid","text":"Paid"}"#, with: #""payment":"# + json)).participant.payment
+        }
+        let whole = try payment(#"{"status":"due","text":"Not paid yet","paidState":"not_paid","seenCents":3000,"gotItCents":3000}"#)
+        #expect(whole.isOpen && whole.openText == "Not paid · $30" && whole.seenCents == 3000)
+        let part = try payment(#"{"status":"due","text":"Not paid yet","paidState":"reported","seenCents":3000,"gotItCents":1500}"#)
+        #expect(part.isOpen && part.openText == "Reported paid · $15" && part.seenCents == 3000)
+        let paid = try payment(#"{"status":"paid_external","text":"Paid by Venmo","paidState":"paid"}"#)
+        #expect(!paid.isOpen && paid.seenCents == nil)
+        #expect(try payment(#"{"status":"due","text":"Not paid yet","paidState":"not_paid"}"#).openText == "Not paid")
+    }
+
     @Test func theCoachReadDecodesWithLevelsNoteAndNoRosterForAPrivateLesson() throws {
         let past = try Self.decode(Self.coach)
         #expect(past.role == "coach" && past.mayEdit && past.progressAvailable && past.noteMax == 2000 && past.roster == nil)
@@ -115,7 +128,8 @@ struct LessonDetailTests {
         }
         #expect(!screen.contains("private note") && !screen.contains("StudentNotesEditor"), "profile Private notes never appear in the lesson detail")
         #expect(screen.contains("Text(\"Add a note about this lesson\")") && screen.contains(".overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))"), "frame 140 notes box with placeholder")
-        #expect(Self.source("StudentScreen.swift").contains("if let history = student.history { LessonHistorySection(rows: history, person: student.playerName, open: { historyRow = $0 }, seeAll: { historyAll = true }) }"))
+        #expect(Self.source("StudentScreen.swift").contains("if let history = student.history {"))
+        #expect(Self.source("StudentScreen.swift").contains("LessonHistorySection(rows: history, person: student.playerName, open: { historyRow = $0 }, seeAll: { historyAll = true })"))
     }
 
     private static let group = """

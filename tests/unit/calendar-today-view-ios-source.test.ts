@@ -14,7 +14,7 @@ describe("Calendar Today respects the current view (77-14)", () => {
   it('scrolls List to today via the scroll token', () => {
     expect(goToday).toContain('case .list:')
     expect(coach).toContain('scrollToken: todayStamp')
-    expect(views).toContain('proxy.scrollTo("agenda.section.0"')
+    expect(views).toContain('proxy.scrollTo("agenda.section.today"')
   })
 
   it('lands Day on today and Week on the week containing today, staying put', () => {

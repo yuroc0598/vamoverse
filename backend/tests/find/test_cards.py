@@ -13,9 +13,9 @@ def test_price_text() -> None:
 
 
 def test_role_label() -> None:
-    assert role_label({"offersCoaching": True, "offersHitting": True}) == "Coach · Paid hitting"
+    assert role_label({"offersCoaching": True, "offersHitting": True}) == "Coach · Paid hitter"
     assert role_label({"offersCoaching": True, "offersHitting": False}) == "Coach"
-    assert role_label({"offersCoaching": False, "offersHitting": True}) == "Paid hitting"
+    assert role_label({"offersCoaching": False, "offersHitting": True}) == "Paid hitter"
 
 
 def test_type_text() -> None:

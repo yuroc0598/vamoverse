@@ -187,6 +187,31 @@ struct CalendarAgendaTests {
         #expect(!CalendarAgenda.canShowLater(through: "2027-11-30", today: "2026-11-30"))
     }
 
+    @Test func earlierDaysAddsOnlyDaysWithItemsAboveTodayAndKeepsTodayFirst() {
+        let items = [Self.item("e1", date: "2026-11-28"), Self.item("e2", date: "2026-11-30"), Self.item("t", date: "2026-12-04")]
+        let days = CalendarAgenda.agenda(items, today: "2026-12-04", earlierDays: 7)
+        #expect(days.map(\.date) == ["2026-11-28", "2026-11-30", "2026-12-04"])
+        #expect(days.map(\.title) == ["Sat, Nov 28", "Mon, Nov 30", "Today · Fri, Dec 4"])
+        #expect(!days[0].emptyToday && !days[2].emptyToday)
+        let quiet = CalendarAgenda.agenda([], today: "2026-12-04", earlierDays: 7)
+        #expect(quiet.map(\.date) == ["2026-12-04"] && quiet[0].emptyToday)
+    }
+
+    @Test func widenEarlierMovesOnlyTheStartOfTheRequest() {
+        let base = CalendarAgenda.agendaInput(today: "2026-12-04", zone: Self.la, extraDays: 0)!
+        #expect(base.from == "2026-12-04")
+        let wide = CalendarAgenda.widenEarlier(base, today: "2026-12-04", earlierDays: 7)
+        #expect(wide.from == "2026-11-27" && wide.to == base.to && wide.timezone == base.timezone)
+        #expect(CalendarAgenda.widenEarlier(base, today: "2026-12-04", earlierDays: 0) == base)
+        #expect(CalendarAgenda.earlierStart(today: "2026-12-04", earlierDays: 0) == "2026-12-04")
+    }
+
+    @Test func showEarlierGatesOnTheTwelveMonthWindow() {
+        #expect(CalendarAgenda.canShowEarlier(from: "2026-12-04", today: "2026-12-04"))
+        #expect(CalendarAgenda.canShowEarlier(from: "2026-06-01", today: "2026-12-04"))
+        #expect(!CalendarAgenda.canShowEarlier(from: "2025-12-04", today: "2026-12-04"))
+    }
+
     @Test func aSingleChipIsNeverShownBecauseOneChoiceIsNotAFilter() {
         let one = CalendarAgendaScope(Self.list(chips: #"[{"key":"all","label":"All","color":null}]"#, items: []), viewer: "u")
         #expect(one.chips.isEmpty)

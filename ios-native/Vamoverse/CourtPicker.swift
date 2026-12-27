@@ -352,7 +352,7 @@ struct FindCourtSheet: View {
                                     .font(.system(size: 22))
                                     .foregroundStyle(EP.green)
                                     .accessibilityHidden(true)
-                                Text("Add to your home courts")
+                                Text("Add to my home courts")
                                     .font(.system(size: 15))
                                     .foregroundStyle(EP.ink)
                             }
@@ -362,7 +362,7 @@ struct FindCourtSheet: View {
                         .padding(.horizontal, 2)
                         .listRowInsets(EdgeInsets())
                         .listRowSeparator(.hidden)
-                        .accessibilityLabel("Add to your home courts")
+                        .accessibilityLabel("Add to my home courts")
                         .accessibilityIdentifier("\(scope).addHome")
                         EPPrimaryButton(title: saving ? "Saving…" : "Use this court", identifier: "\(scope).use", buttonHeight: 46, enabled: !saving) {
                             use(picked)
@@ -383,6 +383,12 @@ struct FindCourtSheet: View {
                 }
             }
             .navigationTitle("Find a court")
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Close") { dismiss() }
+                        .accessibilityIdentifier("\(scope).close")
+                }
+            }
             .scrollDismissesKeyboard(.interactively)
             .dismissKeyboardOnTapOutside()
             .navigationBarTitleDisplayMode(.inline)

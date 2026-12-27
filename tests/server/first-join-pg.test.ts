@@ -47,12 +47,15 @@ async function world() {
 }
 
 describe.skipIf(!real)('first-join decision on real PostgreSQL: isolation and lock order', () => {
-  it('runs on a real PostgreSQL 16 server, loopback only, in its own database with every migration applied', async () => {
+  it('runs on a real PostgreSQL 16 server, not PGlite, with every migration applied and several connections at once', async () => {
     const [{ version }] = await db.query<{ version: string }>(`SELECT version()`)
     expect(version).toMatch(/^PostgreSQL 16/)
     expect(version).not.toMatch(/PGlite|WASM/i)
-    const [{ addr }] = await db.query<{ addr: string }>(`SELECT inet_server_addr()::text AS addr`)
-    expect(addr).toMatch(/^127\.0\.0\.1/)
+    const here = new URL(process.env.DATABASE_URL!)
+    expect(['127.0.0.1', 'localhost', '[::1]', '::1']).toContain(here.hostname)
+    expect(here.port).not.toBe('')
+    const rails = { RESEND_API_KEY: process.env.RESEND_API_KEY, TWILIO_ACCOUNT_SID: process.env.TWILIO_ACCOUNT_SID, STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY, ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY, LOG_SINK: process.env.LOG_SINK }
+    expect(rails).toEqual({ RESEND_API_KEY: undefined, TWILIO_ACCOUNT_SID: undefined, STRIPE_SECRET_KEY: undefined, ANTHROPIC_API_KEY: undefined, LOG_SINK: 'off' })
     const [{ n }] = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM schema_migrations`)
     expect(n).toBe(readdirSync('db/migrations').filter((f) => f.endsWith('.sql')).length)
     const pids = new Set((await Promise.all([1, 2, 3].map(() => db.query<{ pid: number }>(`SELECT pg_backend_pid() AS pid, pg_sleep(0.05)`)))).map((r) => r[0].pid))

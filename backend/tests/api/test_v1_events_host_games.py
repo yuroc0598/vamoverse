@@ -126,6 +126,7 @@ async def _camp_event(api: httpx.AsyncClient, coach: dict[str, str]) -> dict[str
         headers=_new(coach),
         json={
             "kind": "camp",
+            "locationName": "Central Park Courts",
             "title": "Host Camp",
             "capacity": 20,
             "schedule": {"startDate": world.in_days(2), "endDate": world.in_days(4), "startTime": "09:00", "endTime": "12:00"},
@@ -195,6 +196,7 @@ async def _priced_camp(api: httpx.AsyncClient, coach: dict[str, str]) -> dict[st
         headers=_new(coach),
         json={
             "kind": "camp",
+            "locationName": "Central Park Courts",
             "title": "Invite Camp",
             "capacity": 20,
             "schedule": {"startDate": world.in_days(2), "endDate": world.in_days(4), "startTime": "09:00", "endTime": "12:00"},
@@ -251,7 +253,7 @@ async def test_event_invitations_round_trip(api: httpx.AsyncClient) -> None:
     )
     due = held["registration"]["id"]
     nudge = (await api.post(f"{HOST}/registrations/{due}/remind", headers=_new(coach), json={})).json()
-    assert nudge["remindedAt"] and nudge["nextAllowedAt"]
+    assert nudge["remindedAt"] and nudge["nextAllowedAt"] is None
 
     phone = (await api.post(f"{EVENTS}/{event_id}/options/{option_id}/phone-invites", headers=_new(coach), json={"phone": "+14155559903"})).json()
     assert (phone["ok"], phone["registrationId"], phone["inviteId"] is not None) == (True, None, True)
@@ -279,6 +281,7 @@ async def test_host_fills_a_full_camp(api: httpx.AsyncClient) -> None:
         headers=_new(coach),
         json={
             "kind": "camp",
+            "locationName": "Central Park Courts",
             "title": "Tiny Camp",
             "capacity": 1,
             "schedule": {"startDate": world.in_days(2), "endDate": world.in_days(3), "startTime": "09:00", "endTime": "12:00"},
@@ -344,6 +347,7 @@ async def test_host_marks_everyone_came(api: httpx.AsyncClient) -> None:
         headers=_new(coach),
         json={
             "kind": "camp",
+            "locationName": "Central Park Courts",
             "title": "Today Camp",
             "capacity": 8,
             "schedule": {"startDate": world.in_days(2), "endDate": world.in_days(2), "startTime": "09:00", "endTime": "12:00"},

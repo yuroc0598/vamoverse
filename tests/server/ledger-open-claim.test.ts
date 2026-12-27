@@ -32,7 +32,9 @@ describe('the exact stock seed: an authorized open outside-payment claim shows i
 
     const todo = await todoClaims(alex)
     expect(todo).toHaveLength(1)
-    expect(todo[0].text).toBe('Sarah Patel says they paid $30 by Venmo for Saturday Match Play on Sat, Dec 26.')
+    const [sday] = await db.query<{ startsAt: Date }>(`SELECT s.starts_at AS "startsAt" FROM sessions s JOIN bookings b ON b.session_id = s.id WHERE b.id = $1`, [claim.id])
+    const dayLabel = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(`${sday.startsAt.toISOString().slice(0, 10)}T00:00:00Z`))
+    expect(todo[0].text).toBe(`Sarah Patel says they paid $30 by Venmo for Saturday Match Play on ${dayLabel}.`)
     expect(todo[0].actions[0]).toMatchObject({ key: 'yes', command: 'bookings.markPaid', input: { bookingId: claim.id, method: 'venmo' } })
 
     const before = await snapshot()

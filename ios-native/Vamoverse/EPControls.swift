@@ -102,14 +102,16 @@ struct EPNavRow: View {
 struct EPSectionHeading: View {
     let title: String
     var tracking: CGFloat = 0
+    var uppercased: Bool = true
 
-    init(_ title: String, tracking: CGFloat = 0) {
+    init(_ title: String, tracking: CGFloat = 0, uppercased: Bool = true) {
         self.title = title
         self.tracking = tracking
+        self.uppercased = uppercased
     }
 
     var body: some View {
-        Text(title.uppercased())
+        Text(uppercased ? title.uppercased() : title)
             .font(.caption.weight(.semibold))
             .tracking(tracking)
             .foregroundStyle(EP.text(.secondary, on: .white))

@@ -75,7 +75,7 @@ async def bookings_decline_change(ctx: Context, data: BookingToken) -> Any:
 )
 async def bookings_accept_invite(ctx: Context, data: AcceptInvite) -> Any:
     assert ctx.actor is not None
-    return await invite_answers_svc.accept_invites(ctx.db, ctx.actor, data.booking_id, data.token, data.all_in_series, data.method)
+    return await invite_answers_svc.accept_invites(ctx.db, ctx.actor, data.booking_id, data.token, data.all_in_series, data.method, data.sent, data.use_credit)
 
 
 @command(

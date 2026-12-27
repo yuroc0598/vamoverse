@@ -76,11 +76,13 @@ describe('the full-camp mode keeps exactly one anchor option over every day, on 
 describe('native and catalog compatibility of the additive camp fields', () => {
   const fixture = (name: string) => JSON.parse(readFileSync(path.join(process.cwd(), 'ios-native/VamoKit/Tests/VamoKitTests/Fixtures', name), 'utf8'))
 
-  it('the iOS EventView is synthesized Codable (unknown keys ignored) and does not require pricing or bring', () => {
+  it('the iOS EventView is synthesized Codable (unknown keys ignored) and reads pricing and bring only if they are there', () => {
     const swift = readFileSync(path.join(process.cwd(), 'ios-native/VamoKit/Sources/VamoKit/Events.swift'), 'utf8')
     const block = swift.slice(swift.indexOf('public struct EventView'), swift.indexOf('public struct EventDetail'))
     expect(block).not.toMatch(/init\(from|CodingKeys|keyDecodingStrategy/)
-    expect(block).not.toMatch(/\bpricing\b|\bbring\b/)
+    expect(block).toContain('public let pricing: Pricing?')
+    expect(block).toContain('public let pricePerDayCents: Int?')
+    expect(block).toContain('public let bring: String?')
   })
 
   it('the live event objects keep every key the recorded iOS fixtures expect and add only pricing and bring; find cards are unchanged', async () => {

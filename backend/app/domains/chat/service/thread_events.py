@@ -37,6 +37,24 @@ SHORT_LABELS = {
     "court_changed": "court changed",
     "camp_day_cancelled": "camp day cancelled",
     "camp_day_plan": "day plan posted",
+    "change_request": "time change asked",
+    "change_answer": "time change answered",
+    "camp_cancelled": "camp cancelled",
+    "change_ended": "change request ended",
+    "booking_cancelled_family": "booking cancelled",
+    "pack_bought": "pack bought",
+    "pack_bought_cash": "pack bought for cash",
+    "waitlist_left": "left the waitlist",
+    "join_request": "asked to join",
+    "invite_cancelled": "invite cancelled",
+    "admitted": "admitted",
+    "invite_declined": "invite declined",
+    "cohost_invite": "co-host invite",
+    "lesson_request": "lesson requested",
+    "invite_reminder": "invite reminder",
+    "pay_method_gone": "payment method gone",
+    "camp_took_off": "taken off camp",
+    "camp_signed_up": "signed up for a camp",
 }
 
 
@@ -53,6 +71,8 @@ def _day_labels(day_rows: list[Row]) -> list[str]:
     for row in day_rows:
         if row["updateKind"] == "invite" and row["subjectType"] != "registration":
             labels.append("invite")
+        elif row["updateKind"] == "invite" and row["eventKind"] == "match":
+            labels.append("tournament invite")
         else:
             kind: str = row["updateKind"]
             labels.append(SHORT_LABELS.get(kind, kind))
@@ -83,13 +103,15 @@ async def _booking_recap(db: Db, actor: Actor, row: Row, viewer_tz: str, people:
         if actor["userId"] == booking["coachUserId"]
         else text_mod.fill("You booked {noun} with {coach}", noun=noun, coach=booking["coach"])
     )
+    coach_view = actor["userId"] == booking["coachUserId"]
+    path = f"/sessions/{booking['sessionId']}" if coach_view else f"/b/{booking['bookingId']}"
     return {
         "id": row["id"],
         "kind": "booking_confirmed",
         "title": title,
         "detail": when,
         "date": _short_date(booking["startsAt"], viewer_tz),
-        "action": {"label": base["label"], "path": f"/sessions/{booking['sessionId']}"} if base else None,
+        "action": {"label": base["label"], "path": path} if base else None,
         "secondAction": None,
         "bookingId": booking["bookingId"],
         "registrationId": None,

@@ -152,6 +152,5 @@ async function main(): Promise<void> {
 
 main().catch((error) => {
   console.error(`\n✗ ${error instanceof Error ? error.message : error}`)
-  stopStarted()
-  process.exit(1)
+  void stopStarted().then(() => process.exit(1))
 })

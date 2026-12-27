@@ -15,13 +15,14 @@ describe('iOS kid photo sheet offers take, library and remove from the kid avata
     expect(photo).toContain('let rows = PhotoSourceRows.rows(hasPhoto: photoUrl != nil, cameraAvailable: Self.cameraAvailable)')
     expect(photo).toContain('Button("Take photo") { dismissThen { takePhoto() } }')
     expect(photo).toContain('Button("Choose from library") { dismissThen { picking = true } }')
-    expect(photo).toContain('.alert(mine ? "Remove your photo?" : "Remove \\(first)’s photo?", isPresented: $confirmRemove) {')
+    expect(photo).toContain('.alert(mine ? "Remove photo?" : "Remove \\(first)’s photo?", isPresented: $confirmRemove) {')
+    expect(photo).toContain('Button("Cancel", role: .cancel) {}')
+    expect(photo).toContain('Text("Your initials will appear in place of your photo.")')
   })
 
   it('opens that same sheet from the kid avatar on the kid page, titled for the kid', () => {
-    const junior = family.slice(family.indexOf('private struct JuniorSection: View {'), family.indexOf('private struct AddJuniorSection'))
-    expect(junior).toContain('PhotoButton(playerId: junior.id, name: junior.displayName, photoUrl: junior.photoUrl, size: 56, saved: reload)')
-    expect(junior).toContain('Text("Only \\(first)’s coaches see this photo.")')
+    const junior = family.slice(family.indexOf('private struct JuniorSection: View {'), family.indexOf('private struct BirthYearSheet'))
+    expect(junior).toContain('PhotoButton(playerId: junior.id, name: junior.displayName, photoUrl: junior.photoUrl, size: 96, saved: reload)')
     expect(me).toContain('.sheet(isPresented: $choosing) {')
   })
 })

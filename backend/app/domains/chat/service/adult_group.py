@@ -11,6 +11,7 @@ from app.core.db import Db, db, maybe_one, tx
 from app.core.errors import fail
 from app.core.ids import new_id
 from app.domains.accounts.service.chat_boundary import chat_boundary_matches
+from app.domains.accounts.service.visibility import display_area, readable_lines_many
 from app.domains.chat.repo import adult_group as repo
 from app.domains.chat.service import adult_group_lifecycle as lifecycle
 from app.domains.chat.service.adult_group_ref import member_ref
@@ -113,17 +114,18 @@ async def new_group_people(dbh: Db, actor: Actor) -> NewGroupPeople:
     if not settings.adult_groups_enabled():
         raise _unavailable()
     people = await repo.new_group_people(dbh, actor)
-    return {"people": [{**_person(row), "roleLabel": row["roleLabel"], "isStudent": not row["isProvider"]} for row in people]}
+    seen = await readable_lines_many(dbh, actor["userId"], [row["userId"] for row in people])
+    return {"people": [{**_person(row, seen.get(row["userId"])), "roleLabel": row["roleLabel"], "isStudent": not row["isProvider"]} for row in people]}
 
 
-def _person(row: NewGroupRow) -> GroupPerson:
+def _person(row: NewGroupRow, lines: dict[str, bool] | None) -> GroupPerson:
     ratings = picker_rating_numbers({"ntrp": row["selfNtrp"], "utrSingles": row["selfUtrSingles"]})
     return {
         "userId": row["userId"],
         "name": row["name"],
         "username": row["username"],
         "photoUrl": row["photoUrl"],
-        "area": row["area"],
+        "area": display_area(lines, row["area"]),
         "ntrp": ratings["ntrp"],
         "utr": ratings["utr"],
     }

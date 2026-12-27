@@ -6,12 +6,14 @@ from typing import TYPE_CHECKING, Any
 from app.core import settings, text
 from app.core.clock import ms as clock_ms
 from app.core.return_url import return_url
+from app.domains.payments.service.stripe_objects import card_error_intent, read_metadata, required
 from app.shared.wording import FEE_COPY
 
 if TYPE_CHECKING:
     import stripe
 
     from app.domains.payments.types import (
+        BankMask,
         Card,
         ChargeResult,
         CheckoutLookup,
@@ -35,32 +37,6 @@ SUBSCRIPTION_STATUS = {
     "incomplete": "past_due",
     "paused": "past_due",
 }
-
-
-def required(name: str) -> str:
-    value = settings.env(name)
-    if not value:
-        raise RuntimeError(f"{name} is not configured")
-    return value
-
-
-def _metadata(obj: stripe.StripeObject) -> dict[str, str]:
-    found = getattr(obj, "metadata", None)
-    if found is None:
-        return {}
-    if isinstance(found, dict):
-        return found
-    to_dict = getattr(found, "to_dict", None)
-    if callable(to_dict):
-        plain = to_dict()
-        return plain if isinstance(plain, dict) else {}
-    return {}
-
-
-def _card_error_intent(error: stripe.CardError) -> str | None:
-    found = getattr(error, "payment_intent", None)
-    intent_id = getattr(found, "id", None) if found is not None and not isinstance(found, str) else None
-    return intent_id if isinstance(intent_id, str) else None
 
 
 API_VERSION = "2026-06-24.dahlia"
@@ -119,6 +95,13 @@ class StripeProcessor:
         account = await self._client.v1.accounts.retrieve_async(account_id)
         return {"chargesEnabled": bool(account.charges_enabled), "payoutsEnabled": bool(account.payouts_enabled)}
 
+    async def bank_account(self, account_id: str) -> BankMask | None:
+        found = await self._client.v1.accounts.external_accounts.list_async(account_id, {"object": "bank_account", "limit": 1})
+        for item in found.data:
+            if item.object == "bank_account":
+                return {"last4": item.last4, "bankName": getattr(item, "bank_name", None)}
+        return None
+
     async def expire_checkout(self, session_id: str) -> None:
         session = await self._client.v1.checkout.sessions.retrieve_async(session_id)
         if session.status == "open":
@@ -127,7 +110,7 @@ class StripeProcessor:
     async def lookup_checkout(self, session_id: str, payment_id: str) -> CheckoutLookup:
         try:
             session = await self._client.v1.checkout.sessions.retrieve_async(session_id)
-            metadata = _metadata(session)
+            metadata = read_metadata(session)
             if session.id != session_id or session.mode != "payment" or metadata.get("payment_id") != payment_id:
                 return {"state": "unknown"}
             if session.status == "open":
@@ -145,8 +128,8 @@ class StripeProcessor:
             if not intent_id:
                 return {"state": "unknown"}
             intent = await self._client.v1.payment_intents.retrieve_async(intent_id)
-            intent_metadata = _metadata(intent)
-            if intent.id != intent_id or intent.status != "succeeded" or intent_metadata.get("payment_id") != payment_id:
+            intent_metadata = read_metadata(intent)
+            if intent.id != intent_id or intent.status not in ("succeeded", "requires_capture") or intent_metadata.get("payment_id") != payment_id:
                 return {"state": "unknown"}
             return {"state": "completed", "paymentIntentId": intent_id, "card": await self._card(intent.payment_method)}
         except Exception:
@@ -208,6 +191,7 @@ class StripeProcessor:
                         if req.get("platformFeeCents", 0) + req.get("processingFeeCents", 0)
                         else {}
                     ),
+                    "capture_method": "manual",
                     "on_behalf_of": req["destinationAccountId"],
                     "transfer_data": {"destination": req["destinationAccountId"]},
                     "setup_future_usage": "off_session",
@@ -246,10 +230,16 @@ class StripeProcessor:
             return {"ok": False, "message": "The card needs attention.", "paymentIntentId": intent.id}
         except stripe.CardError as error:
             result: ChargeResult = {"ok": False, "message": str(error)}
-            intent = _card_error_intent(error)
+            intent = card_error_intent(error)
             if intent is not None:
                 result["paymentIntentId"] = intent
             return result
+
+    async def capture_payment(self, payment_intent_id: str, payment_id: str) -> None:
+        await self._client.v1.payment_intents.capture_async(payment_intent_id, {}, {"idempotency_key": f"capture:{payment_id}"})
+
+    async def release_payment(self, payment_intent_id: str, payment_id: str) -> None:
+        await self._client.v1.payment_intents.cancel_async(payment_intent_id, {}, {"idempotency_key": f"release:{payment_id}"})
 
     async def _charge_of(self, payment_intent_id: str) -> stripe.Charge:
         intent = await self._client.v1.payment_intents.retrieve_async(payment_intent_id, {"expand": ["latest_charge"]})
@@ -298,19 +288,18 @@ class StripeProcessor:
             raise RuntimeError("Stripe did not return a checkout URL")
         return session.url
 
-    async def billing_portal(self, customer_id: str, provider_id: str) -> str:
-        session = await self._client.v1.billing_portal.sessions.create_async({"customer": customer_id, "return_url": return_url("/settings/payouts", "done")})
+    async def billing_portal(self, customer_id: str, provider_id: str, return_to: str | None = None) -> str:
+        session = await self._client.v1.billing_portal.sessions.create_async(
+            {"customer": customer_id, "return_url": return_url(return_to or "/settings/payouts", "done")}
+        )
         return session.url
 
     async def _card(self, payment_method: str | dict[str, Any] | stripe.PaymentMethod | None) -> Card | None:
         if not payment_method:
             return None
         pm = await self._client.v1.payment_methods.retrieve_async(payment_method) if isinstance(payment_method, str) else payment_method
-        card = getattr(pm, "card", None) or {}
-        brand = card.get("brand") if isinstance(card, dict) else getattr(card, "brand", None)
-        last4 = card.get("last4") if isinstance(card, dict) else getattr(card, "last4", None)
         pm_id = pm.id if not isinstance(pm, dict) else pm.get("id")
-        return {"id": pm_id if isinstance(pm_id, str) else "", "brand": brand, "last4": last4}
+        return {"id": pm_id if isinstance(pm_id, str) else ""}
 
     async def parse_webhook(self, raw_body: bytes | str, signature: str | None) -> WebhookEvent:
         import stripe
@@ -319,7 +308,7 @@ class StripeProcessor:
         return {"eventId": event.id, "event": await self._normalize(event)}
 
     async def _completed_session(self, s: stripe.StripeObject) -> ProcessorEvent:
-        payment_id = _metadata(s).get("payment_id")
+        payment_id = read_metadata(s).get("payment_id")
         if not payment_id:
             return {"type": "ignored"}
         if getattr(s, "mode", None) == "setup":
@@ -330,6 +319,7 @@ class StripeProcessor:
                 "type": "checkout.completed",
                 "paymentId": payment_id,
                 "paymentIntentId": None,
+                "sessionId": getattr(s, "id", None),
                 "card": await self._card(setup_pm),
             }
         raw_intent = getattr(s, "payment_intent", None)
@@ -340,11 +330,12 @@ class StripeProcessor:
             "type": "checkout.completed",
             "paymentId": payment_id,
             "paymentIntentId": intent_id,
+            "sessionId": getattr(s, "id", None),
             "card": await self._card(intent_pm),
         }
 
     async def _subscription_event(self, kind: str, sub: stripe.StripeObject) -> ProcessorEvent:
-        provider_id = _metadata(sub).get("provider_id")
+        provider_id = read_metadata(sub).get("provider_id")
         if not provider_id:
             return {"type": "ignored"}
         raw_items: Any = getattr(getattr(sub, "items", None), "data", None) or []
@@ -371,11 +362,11 @@ class StripeProcessor:
         if kind == "checkout.session.completed":
             return await self._completed_session(e.data.object)
         if kind == "checkout.session.expired":
-            payment_id = _metadata(e.data.object).get("payment_id")
+            payment_id = read_metadata(e.data.object).get("payment_id")
             return {"type": "checkout.expired", "paymentId": payment_id} if payment_id else {"type": "ignored"}
         if kind == "payment_intent.succeeded":
             intent = e.data.object
-            payment_id = _metadata(intent).get("payment_id")
+            payment_id = read_metadata(intent).get("payment_id")
             return {"type": "payment.succeeded", "paymentId": payment_id, "paymentIntentId": intent.id} if payment_id else {"type": "ignored"}
         if kind == "charge.refunded":
             charge = e.data.object
@@ -397,4 +388,6 @@ class StripeProcessor:
             }
         if kind in ("customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted"):
             return await self._subscription_event(kind, e.data.object)
+        if kind == "payment_method.detached":
+            return {"type": "card.detached", "cardId": e.data.object.id}
         return {"type": "ignored"}

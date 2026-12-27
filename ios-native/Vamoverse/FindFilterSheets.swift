@@ -2,7 +2,7 @@ import SwiftUI
 import VamoKit
 
 enum FindSheet: String, Identifiable {
-    case dates, times, price
+    case dates, times, price, myLevel
 
     var id: String { rawValue }
 
@@ -11,6 +11,7 @@ enum FindSheet: String, Identifiable {
         case .dates: 542
         case .times: 417
         case .price: 313
+        case .myLevel: 430
         }
     }
 }
@@ -25,6 +26,7 @@ struct FindFilterSheet: View {
         case .dates: FindDateSheet(filters: $filters, today: today)
         case .times: FindTimeSheet(filters: $filters, today: today)
         case .price: FindPriceSheet(filters: $filters)
+        case .myLevel: EmptyView()
         }
     }
 }

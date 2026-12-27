@@ -57,9 +57,9 @@ struct AvailabilityGapTests {
         #expect(throws: (any Error).self) { try JSONDecoder().decode(AvailabilityGapResult.self, from: Data(#"{"unchanged":true}"#.utf8)) }
     }
 
-    @Test func onlyZeroFifteenAndThirtyWithARevisionMakeACoherentSnapshot() throws {
-        for gap in [0, 15, 30] { #expect(GapSnapshot(gapMinutes: gap, revision: 3)?.gapMinutes == gap) }
-        for gap in [-15, 5, 10, 45, 60, 1000] { #expect(GapSnapshot(gapMinutes: gap, revision: 3) == nil) }
+    @Test func onlyFiveMinuteStepsTo175WithARevisionMakeACoherentSnapshot() throws {
+        for gap in [0, 5, 15, 30, 60, 95, 175] { #expect(GapSnapshot(gapMinutes: gap, revision: 3)?.gapMinutes == gap) }
+        for gap in [-15, 7, 22, 176, 1000] { #expect(GapSnapshot(gapMinutes: gap, revision: 3) == nil) }
         #expect(GapSnapshot(gapMinutes: 15, revision: nil) == nil && GapSnapshot(gapMinutes: 15, revision: -1) == nil)
         let hoisted3 = try (GapSnapshot(try read(gap: 15, revision: 4)) == GapSnapshot(gapMinutes: 15, revision: 4))
         #expect(hoisted3)
@@ -74,7 +74,7 @@ struct AvailabilityGapTests {
         #expect(AvailabilityGapStale.parse(staleError(reason: "stale_fragment")) == nil)
         #expect(AvailabilityGapStale.parse(staleError(reason: "unknown")) == nil)
         #expect(AvailabilityGapStale.parse(staleError(status: 400)) == nil && AvailabilityGapStale.parse(staleError(status: 500)) == nil)
-        #expect(AvailabilityGapStale.parse(staleError(gap: 20)) == nil && AvailabilityGapStale.parse(staleError(gap: 15.5)) == nil && AvailabilityGapStale.parse(staleError(gap: -15)) == nil)
+        #expect(AvailabilityGapStale.parse(staleError(gap: 22)) == nil && AvailabilityGapStale.parse(staleError(gap: 15.5)) == nil && AvailabilityGapStale.parse(staleError(gap: -15)) == nil)
         #expect(AvailabilityGapStale.parse(staleError(revision: 9.5)) == nil && AvailabilityGapStale.parse(staleError(revision: -1)) == nil && AvailabilityGapStale.parse(staleError(revision: 1e18)) == nil)
         #expect(AvailabilityGapStale.parse(staleError(asOf: nil)) == nil && AvailabilityGapStale.parse(staleError(asOf: "yesterday")) == nil)
         #expect(AvailabilityGapStale.parse(APIError(code: "conflict", message: "m", status: 409, details: nil)) == nil)
@@ -92,7 +92,7 @@ struct AvailabilityGapTests {
         let hoisted5 = try (machine.applyRead(try read(gap: 15, revision: 7), token: token, current: scope) == .applied)
         #expect(hoisted5)
         #expect(machine.selection == 15 && machine.phase == .ready)
-        #expect(machine.canChoose(0, current: scope) && machine.canChoose(30, current: scope) && !machine.canChoose(15, current: scope) && !machine.canChoose(5, current: scope))
+        #expect(machine.canChoose(0, current: scope) && machine.canChoose(30, current: scope) && machine.canChoose(95, current: scope) && !machine.canChoose(15, current: scope) && !machine.canChoose(7, current: scope))
         let hoisted6 = (machine.begin(15, current: scope) == nil && machine.phase == .ready)
         #expect(hoisted6)
         var incoherent = AvailabilityGapMachine()
@@ -170,7 +170,7 @@ struct AvailabilityGapTests {
     }
 
     @Test func anyOtherOrAmbiguousOutcomeLocksTheChoicesUntilAnAuthoritativeRereadAndNeverClaimsAResult() throws {
-        let failures: [APIError] = [APIError(code: "boom", message: "m", status: 500), APIError(code: "network", message: "m", status: 0), staleError(gap: 20), staleError(status: 500), APIError(code: "forbidden", message: "m", status: 403)]
+        let failures: [APIError] = [APIError(code: "boom", message: "m", status: 500), APIError(code: "network", message: "m", status: 0), staleError(gap: 22), staleError(status: 500), APIError(code: "forbidden", message: "m", status: 403)]
         for error in failures {
             var machine = try ready(gap: 15, revision: 7)
             let dispatchOpt = machine.begin(30, current: scope)
@@ -556,7 +556,7 @@ struct AvailabilityGapTests {
         #expect(hoisted75)
         #expect(screen.contains("if effect == .saved { toasts.success(\"Saved\") }") && screen.components(separatedBy: "toasts.success(").count - 1 == 1)
         #expect(screen.contains("ForEach(Array(GapSnapshot.choices.enumerated()), id: \\.element)") && screen.contains("Text(\"\\(choice) min\")") && screen.contains(".frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)"))
-        #expect(screen.contains(".background(EP.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))") && screen.contains("Rectangle().fill(EP.hairline).frame(height: EmeraldPearl.Geometry.hairline)"), "frame 10 groups the gap choices in a boxed card")
+        #expect(screen.contains(".background(EP.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))") && screen.contains(".overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1))"), "frame 10 groups the gap choices in a boxed card")
         #expect(screen.contains(".accessibilityAddTraits(machine.selection == choice ? .isSelected : [])") && screen.contains(".disabled(machine.phase != .ready || machine.busy)"))
         let hoisted76 = (screen.contains(".onChange(of: live()) { _, now in if now != window { machine.open(scope: nil) } }") && screen.contains(".onDisappear { machine.open(scope: nil) }"))
         #expect(hoisted76)

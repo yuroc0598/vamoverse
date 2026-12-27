@@ -20,7 +20,7 @@ struct MainTabs: View {
                     } description: {
                         Text(navError.message)
                     } actions: {
-                        Button("Try again") { Task { await loadNav() } }.buttonStyle(.borderedProminent)
+                        Button("Try again") { Task { await loadNav() } }.buttonStyle(EPProminent())
                     }
                 } else {
                     ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -58,7 +58,7 @@ struct MainTabs: View {
         switch tab {
         case .calendar: if account.isProvider { CoachCalendarScreen(tabRoot: true) } else { HomeScreen(account: account) }
         case .chat: MessagesScreen()
-        case .find: FindScreen()
+        case .find: FindScreen(tabRoot: true)
         case .me: MeScreen(account: account)
         }
     }
@@ -117,6 +117,10 @@ struct MainTabs: View {
         if let link = navigator.pending, session.account != nil {
             navigator.pending = nil
             if case .qrConnect = link { navigator.resume = nil }
+            if let base = navigator.resume?.base, navigator.resume?.link == link {
+                navigator.open(base, isProvider: account.isProvider)
+            }
+            if case .onboarding("offerings"?, _) = link { navigator.open(.coachCalendar(view: nil, player: nil), isProvider: account.isProvider) }
             navigator.open(link, isProvider: account.isProvider)
         }
     }

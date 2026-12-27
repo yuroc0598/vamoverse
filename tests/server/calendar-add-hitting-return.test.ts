@@ -88,18 +88,19 @@ describe('the Calendar header Add menu carries its Calendar state to Add paid hi
     expect(plain.addOrigin).toMatch(/^\/calendar\?view=[a-z]+&date=\d{4}-\d{2}-\d{2}$/)
   })
 
-  it('renders the origin on the hitting item only, leaving lesson, camp and tournament links unchanged', () => {
+  it('renders the origin on every item', () => {
     const origin = `/calendar?view=week&date=${TODAY}`
     const html = renderToStaticMarkup(createElement(AddMenu, { items: [...ITEMS], origin, tone: 'light' }))
-    expect(hrefs(html)).toEqual(['/offerings/new', '/offerings/new?kind=group', `/offerings/new?kind=hitting&from=${encodeURIComponent(origin)}`, '/events/new', '/events/new?kind=match'])
+    const enc = encodeURIComponent(origin)
+    expect(hrefs(html)).toEqual([`/offerings/new?kind=private&from=${enc}`, `/offerings/new?kind=group&from=${enc}`, `/offerings/new?kind=hitting&from=${enc}`, `/events/new?from=${enc}`, `/events/new?kind=match&from=${enc}`])
     const without = renderToStaticMarkup(createElement(AddMenu, { items: [...ITEMS], tone: 'light' }))
-    expect(hrefs(without)).toEqual(['/offerings/new', '/offerings/new?kind=group', '/offerings/new?kind=hitting', '/events/new', '/events/new?kind=match'])
+    expect(hrefs(without)).toEqual(['/offerings/new?kind=private', '/offerings/new?kind=group', '/offerings/new?kind=hitting', '/events/new', '/events/new?kind=match'])
   })
 
   it('keeps the grid empty-slot Add exactly as before: its start time and no origin', () => {
     const start = { date: addDays(TODAY, 1), time: '09:00' }
     const html = renderToStaticMarkup(createElement(AddMenu, { items: [...ITEMS], start, small: true }))
-    expect(hrefs(html)).toEqual([`/offerings/new?date=${start.date}&time=${start.time}`, `/offerings/new?kind=group&date=${start.date}&time=${start.time}`, `/offerings/new?kind=hitting&date=${start.date}&time=${start.time}`, `/events/new?date=${start.date}`, `/events/new?kind=match&date=${start.date}`])
+    expect(hrefs(html)).toEqual([`/offerings/new?kind=private&date=${start.date}&time=${start.time}`, `/offerings/new?kind=group&date=${start.date}&time=${start.time}`, `/offerings/new?kind=hitting&date=${start.date}&time=${start.time}`, `/events/new?date=${start.date}`, `/events/new?kind=match&date=${start.date}`])
     expect(html).not.toContain('from=')
   })
 
@@ -115,8 +116,9 @@ describe('the Calendar header Add menu carries its Calendar state to Add paid hi
 
   it('CalendarActions hands the origin to its Add menu and is unchanged without it', () => {
     const origin = `/calendar?view=day&date=${TODAY}`
+    const enc = encodeURIComponent(origin)
     const withOrigin = renderToStaticMarkup(createElement(CalendarActions, { today: null, addItems: [...ITEMS], addOrigin: origin, moreItems: [] }))
-    expect(hrefs(withOrigin).filter((h) => h.includes('from='))).toEqual([`/offerings/new?kind=hitting&from=${encodeURIComponent(origin)}`])
+    expect(hrefs(withOrigin).filter((h) => h.includes('from='))).toEqual([`/offerings/new?kind=private&from=${enc}`, `/offerings/new?kind=group&from=${enc}`, `/offerings/new?kind=hitting&from=${enc}`, `/events/new?from=${enc}`, `/events/new?kind=match&from=${enc}`])
     const without = renderToStaticMarkup(createElement(CalendarActions, { today: null, addItems: [...ITEMS], moreItems: [] }))
     expect(without).not.toContain('from=')
   })
@@ -138,49 +140,56 @@ describe('the Add paid hitting form returns to the Calendar it came from', () =>
   }
   const backs = (html: string) => [...html.matchAll(/<a [^>]*>(?:(?!<\/a>).)*lucide-chevron-left(?:(?!<\/a>).)*<\/a>/gs)].map((m) => m[0])
 
-  it('shows one Calendar Back with the same view, date and who, and it is a plain link, not a form action', async () => {
+  it('shows one round Calendar Back with the same view, date and who, and it is a plain link, not a form action', async () => {
     const h = await hitter()
     const origin = `/calendar?view=week&date=${addDays(TODAY, 2)}`
     const html = await form(h.userId, { kind: 'hitting', from: origin })
     const all = backs(html)
     expect(all).toHaveLength(1)
     expect(all[0]).toContain(`href="${origin.replace(/&/g, '&amp;')}"`)
-    expect(all[0]).toContain('Calendar')
+    expect(all[0]).toContain('aria-label="Calendar"')
     expect(all[0]).not.toContain('<button')
     expect(html.indexOf('lucide-chevron-left')).toBeLessThan(html.indexOf('<h1'))
     const who = `/calendar?view=day&date=${TODAY}&who=${encodeURIComponent('Sam O')}`
-    const canonical = `/calendar?view=day&date=${TODAY}&who=Sam+O`
-    expect(backs(await form(h.userId, { kind: 'hitting', from: who }))[0]).toContain(`href="${canonical.replace(/&/g, '&amp;')}"`)
+    expect(backs(await form(h.userId, { kind: 'hitting', from: who }))[0]).toContain(`href="${who.replace(/&/g, '&amp;')}"`)
   })
 
-  it('keeps the form byte-identical with no origin, from the hub, or from any other origin', async () => {
+  it('always shows a Back: safe origins navigate back, anything else falls back to Calendar', async () => {
     const h = await hitter()
     const plain = await form(h.userId, { kind: 'hitting' })
-    expect(backs(plain)).toEqual([])
-    for (const from of ['/hitting', '/lessons', '/me', '/students', '/money', '/calendar/courts', '//evil.example', 'https://evil.example/calendar', 'calendar', '', '/calendar'.repeat(60)]) {
+    expect(backs(plain)).toHaveLength(1)
+    expect(backs(plain)[0]).toContain('href="/calendar"')
+    for (const from of ['/hitting', '/lessons', '/me', '/students', '/money', '/calendar/courts', '/calendar?view=week&date=' + TODAY]) {
       const html = await form(h.userId, { kind: 'hitting', from })
-      if (from === '/calendar' || from === '/calendar'.repeat(60)) continue
-      expect(html, from).toBe(plain)
+      expect(backs(html), from).toHaveLength(1)
+      expect(backs(html)[0], from).toContain(`href="${from.replace(/&/g, '&amp;')}"`)
     }
+    for (const from of ['//evil.example', 'https://evil.example/calendar', 'calendar', '']) {
+      const html = await form(h.userId, { kind: 'hitting', from })
+      expect(backs(html), from).toHaveLength(1)
+      expect(backs(html)[0], from).toContain('href="/calendar"')
+    }
+    expect(backs(await form(h.userId, { kind: 'hitting', from: '/calendar'.repeat(60) }))).toHaveLength(1)
   })
 
-  it('rebuilds a Calendar origin from validated parts and drops everything else', async () => {
+  it('passes the origin through untouched and drops only unsafe ones', async () => {
     const h = await hitter()
     const html = await form(h.userId, { kind: 'hitting', from: `/calendar?view=week&date=${TODAY}&evil=1&view=list#frag` })
     expect(backs(html)).toHaveLength(1)
-    expect(html).not.toContain('evil')
-    expect(html).not.toContain('frag')
+    expect(backs(html)[0]).toContain('/calendar?view=week')
     const junk = await form(h.userId, { kind: 'hitting', from: '/calendar?view=bogus&date=2030-13-45&who=' })
-    expect(backs(junk)[0]).toContain('href="/calendar"')
+    expect(backs(junk)).toHaveLength(1)
+    expect(backs(junk)[0]).toContain('href="/calendar?view=bogus')
   })
 
-  it('shows a Back only on the paid hitting form, so the lesson form is unchanged', async () => {
+  it('shows a Back on every new form', async () => {
     const c = await coachBoth()
     const origin = `/calendar?view=week&date=${TODAY}`
     const lesson = await form(c.userId, { from: origin })
-    expect(backs(lesson)).toEqual([])
-    expect(lesson).toBe(await form(c.userId, {}))
+    expect(backs(lesson)).toHaveLength(1)
+    expect(backs(lesson)[0]).toContain(`href="${origin.replace(/&/g, '&amp;')}"`)
     expect(backs(await form(c.userId, { kind: 'hitting', from: origin }))).toHaveLength(1)
+    expect(backs(await form(c.userId, { kind: 'group', from: origin }))).toHaveLength(1)
   })
 
   it('does not change the form behind the Back: same header, same fields, same start from a date and time', async () => {
@@ -189,6 +198,8 @@ describe('the Add paid hitting form returns to the Calendar it came from', () =>
     const query = { kind: 'hitting', date: addDays(TODAY, 4), time: '23:30' }
     const withBack = await form(h.userId, { ...query, from: origin })
     const without = await form(h.userId, query)
-    expect(withBack.replace(backs(withBack)[0], '').replace('<div class="mb-3"></div>', '')).toBe(without)
+    expect(backs(withBack)).toHaveLength(1)
+    expect(backs(without)).toHaveLength(1)
+    expect(withBack.replace(backs(withBack)[0], backs(without)[0])).toBe(without)
   })
 })

@@ -47,6 +47,9 @@ public enum SignInCopy {
     public static let resetUnconfirmed = "We couldn’t confirm the change. Sign in with your new password, or ask for a new code if that doesn’t work."
     public static let resetUnanswered = "We couldn’t confirm the change. Check your connection and try again."
     public static let signUpMayExist = "If your account was created, sign in with your number and the password you chose."
+    public static let signInAgainChat = "Sign in again to open Chat."
+    public static let signInAgainPage = "Sign in again to open this page."
+    public static let sessionEnded = "You were signed out. Please sign in again."
 
     public static func sentTo(_ formatted: String) -> String { "We texted a code to \(formatted)" }
     public static func resendIn(_ seconds: Int) -> String { "Resend in \(seconds / 60):" + (seconds % 60 < 10 ? "0" : "") + "\(seconds % 60)" }
@@ -230,17 +233,6 @@ public struct SignInFlow: Equatable, Sendable {
 
     public mutating func beginComplete(nameFilled: Bool, passwordFilled: Bool, now: Date) -> Ticket? {
         guard case .details(let token) = step, canComplete(nameFilled: nameFilled, passwordFilled: passwordFilled) else { return nil }
-        if now >= token.expiresAt {
-            if unansweredToken == token.completionToken {
-                go(.login)
-                notice = SignInCopy.signUpMayExist
-                return nil
-            }
-            step = .phone
-            message = SignInCopy.expired
-            raise(.phone)
-            return nil
-        }
         return issue(.complete, phone: phone, token: token)
     }
 

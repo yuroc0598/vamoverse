@@ -1,23 +1,56 @@
 import SwiftUI
 import VamoKit
 
+@Observable final class OfferingSaveBridge {
+    var label = "Save"
+    var busy = false
+    var fire = 0
+    var back = 0
+}
+
 struct NewOfferingScreen: View {
     var kind: String? = nil
     var date: String? = nil
     var time: String? = nil
+    var forPlayer: String? = nil
+    var request: String? = nil
     @Environment(SessionStore.self) private var session
+    @State private var bridge = OfferingSaveBridge()
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
             let settings: ProviderSettings = try await session.api.run(.getCoachSettings, NoInput())
             let courts: [Court] = try await session.api.allPages(.listCourts, NoInput())
-            return (settings, courts)
+            var card: LessonCard? = nil
+            if let rid = request.flatMap({ $0.isEmpty ? nil : $0 }) {
+                card = try? await session.api.run(.getCoachLessonRequest, JoinRequestInput(requestId: rid))
+            }
+            return (settings, courts, card)
         }, reloadsOnDataChange: false) { data, _ in
-            OfferingForm(settings: data.0, courts: data.1, offering: nil, initialKind: kind, initialDate: date, initialTime: time, saved: { _ in }) {
-                Section { } footer: { SageCopy { Text("Weekly group lessons, open times for private lessons, or a one-off.") } }
+            let prefill = data.2.flatMap(LessonRequestPrefill.of)
+            EPPageScreen(title: nil, header: {
+                EPPageHeader(title: kind == "hitting" ? "Add hitting times" : "Add a lesson", back: { bridge.back += 1 }, bandHeight: 60, backSize: 41, backLeading: 11, titleSize: 20, titleWeight: .semibold, gap: 12)
+                    .overlay(alignment: .trailing) {
+                        Button(bridge.label) { bridge.fire += 1 }
+                            .disabled(bridge.busy)
+                            .accessibilityIdentifier("offering.submitTop")
+                            .padding(.trailing, 16)
+                    }
+            }) {
+                VStack(alignment: .leading, spacing: 0) {
+                    if request?.isEmpty == false && prefill == nil {
+                        Text("That request isn’t open any more.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                            .accessibilityIdentifier("offering.requestGone")
+                            .padding(.bottom, 12)
+                    }
+                    OfferingForm(settings: data.0, courts: data.1, offering: nil, initialKind: kind, initialDate: date, initialTime: time,
+                                 initialPlayerId: forPlayer, initialDurationMinutes: prefill?.lengthMinutes, initialPriceCents: prefill?.priceCents,
+                                 lessonRequestId: prefill?.requestId, saved: { _ in }, bridge: bridge) {
+                        Section { } footer: { SageCopy { Text("Weekly group lessons, open times for private lessons, or a one-off.") } }
+                    }
+                }
             }
         }
-        .navigationTitle(kind == "hitting" ? "Add hitting times" : "Add a lesson")
     }
 }
 
@@ -53,6 +86,7 @@ struct OfferingScreen: View {
     @State private var stopPreview: StopPreview?
     @State private var notice: String?
     @State private var confirmEmpty = false
+    @State private var bridge = OfferingSaveBridge()
 
     struct Data: Sendable {
         let offering: Offering
@@ -64,10 +98,19 @@ struct OfferingScreen: View {
     var body: some View {
         Loaded(load: load, reloadsOnDataChange: false) { data, reload in
             let once = data.offering.repeatWeekdays == nil && data.offering.slotsPerDay <= 1
+            EPPageScreen(title: nil, header: {
+                EPPageHeader(title: data.offering.title, back: { bridge.back += 1 }, bandHeight: 60, backSize: 41, backLeading: 11, titleSize: 20, titleWeight: .semibold, gap: 12)
+                    .overlay(alignment: .trailing) {
+                        Button(bridge.label) { bridge.fire += 1 }
+                            .disabled(bridge.busy)
+                            .accessibilityIdentifier("offering.submitTop")
+                            .padding(.trailing, 16)
+                    }
+            }) {
             OfferingForm(settings: data.settings, courts: data.courts, offering: data.offering, saved: { kept in
                 if let kept, kept > 0 { notice = "\(kept) booked time(s) kept their original time. Move each one if needed." }
                 Task { await reload() }
-            }) {
+            }, bridge: bridge) {
                 Section {
                     if let status = data.offering.statusText { Text(status).font(.subheadline.weight(.medium)) }
                     if let invite = data.offering.inviteText { Text(invite).font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
@@ -80,9 +123,13 @@ struct OfferingScreen: View {
                             }
                     }
                     if data.upcoming.isEmpty { Text("Nothing coming up.").font(.subheadline).foregroundStyle(SagePaint.secondaryText) }
+                    if data.offering.status == "active" && !once {
+                        Button(role: .destructive) { Task { await previewStop() } } label: { Text("Stop series").foregroundStyle(SagePaint.destructive) }
+                            .accessibilityIdentifier("offering.stopSeries")
+                    }
                     ForEach(SeriesLine.merge(data.upcoming, data.offering.gaps ?? [])) { line in
                         switch line {
-                        case .session(let s): NavigationLink(value: AppLink.manageSession(id: s.id)) { SessionRow(session: s, showPrice: false) }
+                        case .session(let s): NavigationLink(value: AppLink.manageSession(id: s.id)) { SessionRow(session: s) }
                         case .gap(let gap):
                             HStack {
                                 Text(gap.text).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
@@ -100,31 +147,18 @@ struct OfferingScreen: View {
                     if !once { Text(data.offering.status == "archived" ? "This series is stopped." : "Changes apply from now on.") }
                 } }
             }
-            .navigationTitle(data.offering.title)
-            .toolbar {
-                if data.offering.status == "active" && !once {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button(role: .destructive) { Task { await previewStop() } } label: { Text("Stop series").foregroundStyle(SagePaint.destructive) }
-                            .accessibilityIdentifier("offering.stopSeries")
+            .overlay {
+                if confirmStop {
+                    if let preview = stopPreview {
+                        StopSeriesCard(preview: preview, cardId: "offering.stop.card",
+                                       onStop: { cancel in confirmStop = false; Task { await stop(cancelBooked: cancel, kind: data.offering.kind) } },
+                                       onBack: { confirmStop = false })
                     }
                 }
             }
-            .alert(stopPreview?.title ?? "Stop this series?", isPresented: $confirmStop) {
-                if let cancel = stopPreview?.cancelLabel {
-                    Button(cancel, role: .destructive) { Task { await stop(cancelBooked: true, kind: data.offering.kind) } }
-                }
-                if let keep = stopPreview?.keepLabel {
-                    Button(keep) { Task { await stop(cancelBooked: false, kind: data.offering.kind) } }
-                } else if stopPreview?.cancelLabel == nil {
-                    Button("Stop series") { Task { await stop(cancelBooked: false, kind: data.offering.kind) } }
-                }
-                Button(stopPreview?.backLabel ?? "Back", role: .cancel) {}
-            } message: {
-                Text(stopPreview?.body ?? "Future times nobody booked are removed. Booked ones stay until you cancel them.")
             }
         }
         .alert(notice ?? "", isPresented: Binding { notice != nil } set: { if !$0 { notice = nil } }) { Button("OK") {} }
-        .navigationBarTitleDisplayMode(.inline)
     }
 
     private func load() async throws(APIError) -> Data {
@@ -170,6 +204,43 @@ struct OfferingScreen: View {
     }
 }
 
+struct StopSeriesCard: View {
+    let preview: StopPreview
+    let cardId: String
+    let onStop: (Bool) -> Void
+    let onBack: () -> Void
+
+    var body: some View {
+        EPConfirmCard(
+            title: preview.title,
+            message: preview.body,
+            actionLabel: preview.cancelLabel ?? preview.keepLabel ?? "Stop series",
+            cardId: cardId,
+            goId: "\(cardId).go",
+            backId: "\(cardId).back",
+            onAction: { onStop(preview.cancelLabel != nil) },
+            onBack: onBack,
+            backLabel: preview.backLabel,
+            field: preview.cancelLabel != nil ? AnyView(keepButton) : nil
+        )
+    }
+
+    private var keepButton: some View {
+        Button { onStop(false) } label: {
+            Text(preview.keepLabel ?? "Stop series")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(EP.green)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .background(Color.white)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(EP.green, lineWidth: 1))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("\(cardId).keep")
+    }
+}
+
 struct OfferingForm<Header: View>: View {
     let settings: ProviderSettings
     let courts: [Court]
@@ -177,7 +248,12 @@ struct OfferingForm<Header: View>: View {
     var initialKind: String? = nil
     var initialDate: String? = nil
     var initialTime: String? = nil
+    var initialPlayerId: String? = nil
+    var initialDurationMinutes: Int? = nil
+    var initialPriceCents: Int? = nil
+    var lessonRequestId: String? = nil
     let saved: (_ keptWithBookings: Int?) -> Void
+    var bridge: OfferingSaveBridge? = nil
     @ViewBuilder var header: () -> Header
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
@@ -192,6 +268,8 @@ struct OfferingForm<Header: View>: View {
     @State private var fieldError: FieldError?
     @State private var tiers: [TierOptions.Option] = []
     @State private var students: [Client] = []
+    @State private var person: PickedPlayer? = nil
+    @State private var kindSessions: [SessionView] = []
     @State private var pastStart = false
     @State private var overlap: String?
     @State private var overlapChoices: OverlapChoices?
@@ -241,6 +319,8 @@ struct OfferingForm<Header: View>: View {
         var locationName = ""
         var locationNote = ""
         var playerId = ""
+        var chatPerDate = false
+        var chatArchive = "After 2 weeks"
 
         mutating func setAge(lo: Int, hi: Int) {
             let clamped = AgeRange.clamp(lo: lo, hi: hi)
@@ -256,14 +336,122 @@ struct OfferingForm<Header: View>: View {
     private var oneOnOne: Bool { form.kind == "private" || form.kind == "hitting" }
     private var canPickStudent: Bool { offering == nil && form.repeatMode != "slots" && (form.kind == "private" || form.kind == "semi_private") }
     private var forHitting: Bool { offering == nil && form.kind == "hitting" }
-    private var hittingPick: PickedPlayer? { students.first(where: { $0.playerId == form.playerId }).map(PickedPlayer.init(student:)) }
+    private var hittingPick: PickedPlayer? { PlayerPickerModel.chosen(playerId: form.playerId, students: students, picked: person) }
     private var hittingForChips: [PickedPlayer] {
         if let pick = hittingPick { return [pick] }
         if !form.invitePhone.isEmpty { return [PickedPlayer.invite(digits: form.invitePhone)] }
         return []
     }
     private var forStudent: Bool { canPickStudent && !form.playerId.isEmpty }
+    private var forSomeone: Bool { offering == nil && (!form.playerId.isEmpty || !form.invitePhone.isEmpty) }
+    private var showsChatQuestion: Bool { offering == nil && form.kind == "group" && form.repeatMode == "weekly" }
     private var isOnce: Bool { offering.map { $0.repeatWeekdays == nil && $0.slotsPerDay <= 1 } ?? (form.repeatMode == "once") }
+
+    private var previewHeading: String {
+        if let name = forPreviewName { return "\(name) will see" }
+        return "Players will see"
+    }
+
+    private var forPreviewName: String? {
+        if !form.playerId.isEmpty, let found = students.first(where: { $0.playerId == form.playerId }) {
+            let raw = found.junior ? found.contactName : found.playerName
+            return String(raw.split(separator: " ").first ?? Substring(raw))
+        }
+        if let pick = hittingPick { return PlayerPickerModel.firstName(pick.name) }
+        if !form.invitePhone.isEmpty {
+            let raw = form.inviteName.trimmingCharacters(in: .whitespaces)
+            if !raw.isEmpty { return String(raw.split(separator: " ").first ?? Substring(raw)) }
+        }
+        return nil
+    }
+
+    private var previewText: String {
+        let tz = settings.timezone
+        let range = previewRange(tz: tz)
+        var bits: [String] = []
+        let weekly = form.repeatMode == "weekly" && !form.repeatWeekdays.intersection(Set(0...6)).isEmpty
+        if weekly {
+            let names = form.repeatWeekdays.intersection(Set(0...6)).sorted().map { FindCalendar.weekdayNames[$0] }
+            let days: String
+            if names.count == 2 {
+                days = "\(names[0]) and \(names[1])"
+            } else if names.count > 2 {
+                days = "\(names.dropLast().joined(separator: ", ")) and \(names.last!)"
+            } else {
+                days = names.joined(separator: ", ")
+            }
+            bits.append("Every \(days), \(range)")
+        } else {
+            bits.append("\(CalendarAgenda.label(Zoned.strings(form.startDate, timeZone: tz).date)), \(range)")
+        }
+        if let place = previewPlace { bits.append(place) }
+        if !oneOnOne { bits.append("up to \(form.capacity) players") }
+        if let price = previewPriceBit { bits.append(price) }
+        var text = bits.joined(separator: " · ")
+        if weekly {
+            let next = nextDates.prefix(3).map(shortDay).joined(separator: ", ")
+            if !next.isEmpty { text += ". Next: \(next)" }
+            if form.hasEnd {
+                text += ". Repeats until \(CalendarAgenda.label(Zoned.strings(form.endDate, timeZone: tz).date))."
+            } else {
+                text += ". Repeats until you stop it."
+            }
+        }
+        return text
+    }
+
+    private var previewPriceBit: String? {
+        if form.free { return "Free" }
+        guard let cents = MoneyParse.cents(form.price), cents > 0 else { return nil }
+        let price = dollars(cents)
+        if oneOnOne { return "$\(price) for \(form.durationMinutes) min" }
+        return "$\(price) per player"
+    }
+
+    private var previewPlace: String? {
+        if !form.courtId.isEmpty, let name = courts.first(where: { $0.id == form.courtId })?.name { return name }
+        return form.locationName.trimmingCharacters(in: .whitespaces).nonEmpty
+    }
+
+    private func previewRange(tz: String) -> String {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: tz) ?? .current
+        let end = form.startTime.addingTimeInterval(TimeInterval(form.durationMinutes * 60))
+        func parts(_ d: Date) -> (String, String) {
+            let h = cal.component(.hour, from: d), m = cal.component(.minute, from: d)
+            let h12 = h % 12 == 0 ? 12 : h % 12
+            return ("\(h12)\(m == 0 ? "" : String(format: ":%02d", m))", h < 12 ? "AM" : "PM")
+        }
+        let (s, sm) = parts(form.startTime)
+        let (e, em) = parts(end)
+        if sm == em { return "\(s)–\(e) \(em)" }
+        return "\(s) \(sm)–\(e) \(em)"
+    }
+
+    private var nextDates: [String] {
+        let tz = settings.timezone
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: tz) ?? .current
+        var out: [String] = []
+        var day = cal.startOfDay(for: form.startDate)
+        let startDay = day
+        var loops = 0
+        while out.count < 3 && loops < 400 {
+            loops += 1
+            let wd = cal.component(.weekday, from: day) - 1
+            let weeks = (cal.dateComponents([.day], from: startDay, to: day).day ?? 0) / 7
+            if form.repeatWeekdays.contains(wd) && weeks % max(1, form.repeatEveryWeeks) == 0 {
+                out.append(Zoned.strings(day, timeZone: tz).date)
+            }
+            day = cal.date(byAdding: .day, value: 1, to: day) ?? day.addingTimeInterval(86_400)
+        }
+        return out
+    }
+
+    private func shortDay(_ civil: String) -> String {
+        guard let p = CivilDate.parse(civil), (1...12).contains(p.month) else { return civil }
+        return "\(FindCalendar.shortMonths[p.month - 1]) \(p.day)"
+    }
 
     private var howOften: Binding<String> {
         Binding {
@@ -298,22 +486,25 @@ struct OfferingForm<Header: View>: View {
             whereSection
             Section(header: HStack(spacing: 4) { Image(systemName: "text.alignleft").foregroundStyle(EP.green).accessibilityHidden(true); SageHeader("Description (optional)") }) { MultilineField(label: "Description (optional)", text: $form.description) }
             Section {
-                Button(offering == nil ? (saving ? "Publishing…" : "Publish") : (saving ? "Saving…" : "Save changes")) { guard !saving else { return }; endEditingThen { submit() } }
+                Text(previewHeading).font(.subheadline.weight(.semibold))
+                Text(previewText).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                    .accessibilityIdentifier("offering.preview")
+            }
+            Section {
+                Button(offering == nil ? (saving ? (forSomeone ? "Sending…" : "Publishing…") : (forSomeone ? "Send invite" : "Publish")) : (saving ? "Saving…" : "Save changes")) { guard !saving else { return }; endEditingThen { submit() } }
                     .frame(maxWidth: .infinity).disabled(saving).transaction { $0.animation = nil }
+                    .accessibilityIdentifier("offering.submit")
             }
         }
         .scrollDismissesKeyboard(.interactively)
         .dismissKeyboardOnTapOutside()
         .environment(\.timeZone, coachCalendar.timeZone)
         .environment(\.calendar, coachCalendar)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button(offering == nil ? "Publish" : "Save") { guard !saving else { return }; endEditingThen { submit() } }
-                    .disabled(saving)
-                    .accessibilityIdentifier("offering.submitTop")
-            }
-        }
         .onAppear(perform: fill)
+        .onChange(of: saving, initial: true) { _, _ in syncBridge() }
+        .onChange(of: forSomeone, initial: true) { _, _ in syncBridge() }
+        .onChange(of: bridge?.fire ?? 0) { _, _ in guard !saving else { return }; endEditingThen { submit() } }
+        .onChange(of: bridge?.back ?? 0) { _, _ in if dirty { confirmDiscard = true } else { dismiss() } }
         .navigationBarBackButtonHidden(dirty)
         .toolbar {
             if dirty {
@@ -324,9 +515,20 @@ struct OfferingForm<Header: View>: View {
                 }
             }
         }
-        .confirmationDialog("Discard changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-            Button("Discard", role: .destructive) { dismiss() }
-            Button("Keep editing", role: .cancel) {}
+        .overlay {
+            if confirmDiscard {
+                EPConfirmCard(
+                    title: "Discard changes?",
+                    message: nil,
+                    actionLabel: "Discard",
+                    cardId: "offering.discard.card",
+                    goId: "offering.discard.go",
+                    backId: "offering.discard.back",
+                    onAction: { dismiss() },
+                    onBack: { confirmDiscard = false },
+                    backLabel: "Keep editing"
+                )
+            }
         }
         .alert(holidays ?? "", isPresented: Binding { holidays != nil } set: { if !$0 { holidays = nil } }) {
             Button(holidaysSkip ?? "Skip them") { resendHolidays("skip") }
@@ -364,7 +566,11 @@ struct OfferingForm<Header: View>: View {
         }
         .task {
             tiers = (try? await session.api.run(.listLevels, TierOptionsInput(junior: true)).tiers) ?? []
-            if offering == nil { students = (try? await session.api.allPages(.listClients, ClientsListInput())) ?? [] }
+            if offering == nil {
+                students = (try? await session.api.allPages(.listClients, ClientsListInput())) ?? []
+                kindSessions = (try? await session.api.run(.listCoachSessions, SessionsListInput(days: 60))) ?? []
+                if form.price.isEmpty, let refill = defaultPrice(form.kind) { form.price = dollars(refill) }
+            }
         }
     }
 
@@ -384,11 +590,14 @@ struct OfferingForm<Header: View>: View {
                     form.repeatMode = on ? "slots" : "weekly"
                     form.repeatEveryWeeks = 1
                 })
+                .toggleStyle(VamoToggleStyle())
                 .accessibilityIdentifier("offering.slots")
             }
             if form.repeatMode == "slots" { Text("Players pick a time inside your window").font(.caption).foregroundStyle(SagePaint.secondaryText) }
-            FormDateTimeRow(label: form.repeatMode == "once" ? "Date" : "Starting", selection: $form.startDate, icon: "clock")
-            FormDateTimeRow(label: form.repeatMode == "slots" ? "First slot starts" : "Start time", selection: $form.startTime, components: [.hourAndMinute], icon: "clock")
+            if showsChatQuestion { chatSection }
+            FormDateTimeRow(label: form.repeatMode == "once" ? "Date" : "Starting", selection: $form.startDate, icon: "clock", timeZone: coachCalendar.timeZone)
+            FormDateTimeRow(label: form.repeatMode == "slots" ? "First slot starts" : "Start time", selection: $form.startTime, components: [.hourAndMinute], icon: "clock", timeZone: coachCalendar.timeZone)
+            Text("Times are \(VamoFormat.zoneShort(settings.timezone))").font(.caption).foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("offering.timezone")
             if pastStart && form.repeatMode == "once" {
                 Text("Pick a time that hasn’t passed yet.").font(.caption).foregroundStyle(SagePaint.error).accessibilityIdentifier("offering.pastStart")
             }
@@ -414,14 +623,53 @@ struct OfferingForm<Header: View>: View {
                     }
                 }
                 Toggle("Ends (optional)", isOn: $form.hasEnd)
-                if form.hasEnd { FormDateTimeRow(label: "Ends on", selection: $form.endDate, icon: "clock") }
+                    .toggleStyle(VamoToggleStyle())
+                if form.hasEnd { FormDateTimeRow(label: "Ends on", selection: $form.endDate, icon: "clock", timeZone: coachCalendar.timeZone) }
             }
         }
+    }
+
+    private var chatSection: some View {
+        Group {
+            Text("Chat").font(.subheadline.weight(.semibold))
+            chatRow(picked: !form.chatPerDate, icon: "message", title: "One chat for all dates", caption: nil) { form.chatPerDate = false }
+                .accessibilityIdentifier("offering.chat.allDates")
+            chatRow(picked: form.chatPerDate, icon: "person.2", title: "One chat per date", caption: "Plus a General chat for everyone") { form.chatPerDate = true }
+                .accessibilityIdentifier("offering.chat.perDate")
+            if form.chatPerDate {
+                Picker("Archive old date chats", selection: $form.chatArchive) {
+                    ForEach(["Right after the date", "After 1 week", "After 2 weeks", "After 4 weeks", "After 8 weeks", "Never"], id: \.self) { Text($0).tag($0) }
+                }
+                .accessibilityIdentifier("offering.chat.archive")
+            }
+        }
+    }
+
+    private func chatRow(picked: Bool, icon: String, title: String, caption: String?, tap: @escaping () -> Void) -> some View {
+        Button(action: tap) {
+            HStack(spacing: 10) {
+                Image(systemName: icon).font(.subheadline).foregroundStyle(EP.green).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title).font(.subheadline.weight(.medium)).foregroundStyle(Color.primary)
+                    if let caption { Text(caption).font(.caption).foregroundStyle(SagePaint.secondaryText) }
+                }
+                Spacer(minLength: 8)
+                Image(systemName: picked ? "checkmark.circle.fill" : "circle")
+                    .font(.title3).foregroundStyle(picked ? EP.green : Color.secondary).accessibilityHidden(true)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 10)
+            .background(picked ? EP.tintMint : EP.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(picked ? EP.green : EP.hairline, lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(picked ? .isSelected : [])
     }
 
     private var priceSection: some View {
         Section {
             Toggle("Free", isOn: $form.free)
+                .toggleStyle(VamoToggleStyle())
             if !form.free {
                 LabeledContent {
                     KeypadField(label: oneOnOne ? "Price" : "Price per player", placeholder: "$0", text: $form.price)
@@ -437,8 +685,10 @@ struct OfferingForm<Header: View>: View {
                         .accessibilityIdentifier("offering.price.savedAs")
                 }
                 Toggle("Packages can be used", isOn: $form.acceptsCredits)
+                    .toggleStyle(VamoToggleStyle())
                 PayMethodsFields(choices: settings.payHow.methodChoices, methods: $form.methods, cardTiming: $form.cardTiming,
-                                 atBookingLabel: form.repeatMode == "weekly" && forStudent ? settings.weeklyCardText : nil)
+                                 atBookingLabel: form.repeatMode == "weekly" && forStudent ? settings.weeklyCardText : nil,
+                                 afterSessionLabel: form.kind == "hitting" ? "Card after the session" : nil)
             }
         } header: { SageCopy {
             Text("Price")
@@ -454,6 +704,7 @@ struct OfferingForm<Header: View>: View {
                     students: students.map(PickedPlayer.init(student:)), identifier: "offering.for",
                     onPick: { pick in
                         form.playerId = pick.playerId ?? ""
+                        person = pick
                         form.invitePhone = ""
                         form.inviteName = ""
                     }, onInvitePhone: { digits in
@@ -462,6 +713,7 @@ struct OfferingForm<Header: View>: View {
                         form.inviteName = ""
                         toasts.success("Invite text ready for \(PickedPlayer.formatInvitePhone(digits)).")
                     })
+                Text("Leave For empty to publish an open time.").font(.caption).foregroundStyle(SagePaint.secondaryText)
                 if !form.invitePhone.isEmpty {
                     FormField("Name for text", text: $form.inviteName, prompt: "Their name", identifier: "offering.forName", boxed: true, labelWeight: .regular)
                     if form.inviteNameMissing {
@@ -517,6 +769,7 @@ struct OfferingForm<Header: View>: View {
                         Toggle(tier.label, isOn: Binding { form.levelTiers.contains(tier.value) } set: { on in
                             if on { form.levelTiers.insert(tier.value) } else { form.levelTiers.remove(tier.value) }
                         })
+                        .toggleStyle(VamoToggleStyle())
                     }
                     Text("Players with a matching rating or one of these levels book straight away; others ask and you approve.")
                         .font(.caption).foregroundStyle(SagePaint.secondaryText)
@@ -529,7 +782,7 @@ struct OfferingForm<Header: View>: View {
                 identifier: "offering.ages")
             Picker("Who can see it", selection: $form.visibility) {
                 Text("Anyone with your page link").tag("public")
-                Text("Only your students").tag("clients")
+                Text(form.kind == "hitting" ? "Only your players" : "Only your students").tag("clients")
                 Text("Only players you add").tag("invite")
             }
             }
@@ -538,7 +791,7 @@ struct OfferingForm<Header: View>: View {
         } } footer: { SageCopy {
             if !forStudent {
                 Text("Players outside the range can request to join; you approve."
-                     + (settings.safetyStatus != "verified" ? " Junior lessons unlock after your safety check." : ""))
+                     + (settings.safetyStatus != "verified" ? (form.kind == "hitting" ? " Kids’ sessions unlock after your safety check." : " Junior lessons unlock after your safety check.") : ""))
             }
         } }
     }
@@ -550,6 +803,25 @@ struct OfferingForm<Header: View>: View {
         }
     }
 
+    private var chatArchiveWeeks: Int? {
+        switch form.chatArchive {
+        case "Right after the date": return nil
+        case "After 1 week": return 1
+        case "After 2 weeks": return 2
+        case "After 4 weeks": return 4
+        case "After 8 weeks": return 8
+        default: return 0
+        }
+    }
+
+    private func newestKindPrice(_ kind: String) -> Int? {
+        kindSessions.filter { $0.kind == kind && $0.priceCents > 0 }.max(by: { $0.startsAt < $1.startsAt })?.priceCents
+    }
+
+    private func defaultPrice(_ kind: String) -> Int? {
+        settings.rate(for: kind) ?? newestKindPrice(kind)
+    }
+
     private func choose(_ kind: String) {
         let defaultTitles = Set(["private", "semi_private", "group", "hitting"].map { Labels.shared.offeringKind($0) })
         form.kind = kind
@@ -557,7 +829,7 @@ struct OfferingForm<Header: View>: View {
         form.invitePhone = ""
         form.inviteName = ""
         form.capacity = offeringDefaultCapacity[kind] ?? 1
-        form.price = settings.rate(for: kind).map(dollars) ?? ""
+        form.price = defaultPrice(kind).map(dollars) ?? ""
         if form.title.isEmpty || defaultTitles.contains(form.title) { form.title = Labels.shared.offeringKind(kind) }
         if form.repeatMode == "slots" && !(kind == "private" || kind == "hitting") { form.repeatMode = "weekly" }
     }
@@ -590,10 +862,10 @@ struct OfferingForm<Header: View>: View {
             if initialDate != nil { form.repeatMode = "once" }
             form.title = Labels.shared.offeringKind(kind)
             form.capacity = offeringDefaultCapacity[kind] ?? 1
-            form.price = settings.rate(for: kind).map(dollars) ?? ""
+            form.price = defaultPrice(kind).map(dollars) ?? ""
             form.methods = settings.payHow.methodChoices.filter(\.allowed).map(\.value)
-            let today = Zoned.today(tz)
-            let tomorrow = Zoned.strings(Date.now.addingTimeInterval(86_400), timeZone: tz).date
+            let today = Zoned.strings(Business.now(), timeZone: tz).date
+            let tomorrow = Zoned.strings(Business.now().addingTimeInterval(86_400), timeZone: tz).date
             let fallback = Zoned.date(today, "18:00", timeZone: tz).map { $0.timeIntervalSinceNow >= 3_600 } == true ? today : tomorrow
             let start = settings.defaultStart ?? ProviderSettings.DefaultStart(date: fallback, time: "18:00")
             let picked = initialDate.flatMap { day in initialTime.flatMap { Zoned.date(day, $0, timeZone: tz) } }
@@ -601,6 +873,9 @@ struct OfferingForm<Header: View>: View {
             if let first = picked ?? Zoned.date(day, start.time, timeZone: tz) { form.startDate = first; form.startTime = first }
             form.repeatWeekdays = [Zoned.calendar(tz).component(.weekday, from: form.startDate) - 1]
             form.courtId = courts.first?.id ?? ""
+            if let pid = initialPlayerId, !pid.isEmpty { form.playerId = pid }
+            if let minutes = initialDurationMinutes, minutes > 0 { form.durationMinutes = minutes }
+            if let cents = initialPriceCents { form.price = dollars(cents); form.free = cents == 0 }
         }
     }
 
@@ -609,6 +884,12 @@ struct OfferingForm<Header: View>: View {
     private func dollars(_ cents: Int) -> String { cents % 100 == 0 ? String(cents / 100) : String(format: "%.2f", Double(cents) / 100) }
     private func number(_ value: Double) -> String { value == value.rounded() ? String(Int(value)) : String(value) }
     private func cents(_ text: String) -> Int? { MoneyParse.cents(text) }
+
+    private func syncBridge() {
+        guard let bridge else { return }
+        bridge.label = offering == nil ? (forSomeone ? "Send invite" : "Publish") : "Save"
+        bridge.busy = saving
+    }
 
     private func submit() {
         if !form.free && (cents(form.price) ?? 0) <= 0 {
@@ -642,6 +923,11 @@ struct OfferingForm<Header: View>: View {
             ageMin: form.ageMin, ageMax: form.ageMax)
         var request = input
         request.forPlayerId = (canPickStudent || forHitting) && !form.playerId.isEmpty ? form.playerId : nil
+        request.lessonRequestId = offering == nil ? lessonRequestId : nil
+        if showsChatQuestion {
+            request.chat = form.chatPerDate ? "dates" : "one"
+            request.archiveAfterWeeks = form.chatPerDate ? chatArchiveWeeks : nil
+        }
         if forHitting, !form.invitePhone.isEmpty {
             guard !form.inviteName.trimmingCharacters(in: .whitespaces).isEmpty else { form.inviteNameMissing = true; return }
             form.inviteNameMissing = false

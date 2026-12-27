@@ -181,6 +181,9 @@ public enum UpdateRuns {
         var index = 0
         func collapsible(_ message: ChatMessage) -> Bool {
             isTypedUpdate(message) && message.updateKind != ChatRowCopy.inviteKind
+                && message.updateKind != ChatRowCopy.changeRequestKind && message.updateKind != ChatRowCopy.changeAnswerKind
+                && message.moveCard == nil && message.inviteCard == nil && message.joinCard == nil
+                && message.lessonRequestCard == nil && message.cohostInvite == nil
         }
         while index < items.count {
             let first = items[index]
@@ -286,11 +289,35 @@ public enum ChatRowCopy {
     public static let paymentSentKind = "payment_sent"
     public static let paymentReceivedKind = "payment_received"
     public static let inviteKind = "invite"
+    public static let changeRequestKind = "change_request"
+    public static let changeAnswerKind = "change_answer"
+
+    public static func firstInviteIds(messages: [ChatMessage]) -> Set<String> {
+        var seen = Set<String>()
+        var out = Set<String>()
+        for message in messages where message.updateKind == inviteKind {
+            let key = message.updateBookingId.map { "booking:\($0)" } ?? "message:\(message.id)"
+            guard !seen.contains(key) else { continue }
+            seen.insert(key)
+            out.insert(message.id)
+        }
+        return out
+    }
+
+    public static func firstMoveIds(messages: [ChatMessage]) -> Set<String> {
+        var seen = Set<String>()
+        var out = Set<String>()
+        for message in messages {
+            guard let card = message.moveCard else { continue }
+            guard !seen.contains(card.changeId) else { continue }
+            seen.insert(card.changeId)
+            out.insert(message.id)
+        }
+        return out
+    }
     public static let viewPaymentLabel = "View payment"
     public static let viewPaymentPath = "/money"
     public static let viewRefundLabel = "View refund"
-
-    public static func hidesStaleAction(kind: String?) -> Bool { kind == paymentReceivedKind }
     public static let viewBookingLabel = "View booking"
     public static let viewBookingPathPrefix = "/sessions/"
     public static let viewLessonPathPrefix = "/s/"
@@ -311,13 +338,15 @@ public enum ChatRowCopy {
         case "court_changed": return "court changed"
         case "camp_day_cancelled": return "camp day cancelled"
         case "camp_day_plan": return "day plan posted"
+        case "change_request": return "change request"
+        case "change_answer": return "change answer"
         default: return nil
         }
     }
 
     public static func actionLink(_ message: ChatMessage, coachSide: Bool = true) -> AppLink? {
         if UpdateRuns.isTypedUpdate(message), message.updateKind == paymentRemindKind, let action = message.updateAction,
-              action.label == viewPaymentLabel, isViewPaymentPath(action.path) { return moneyLink(focus: focusRef(message)) }
+              action.label == viewPaymentLabel, isViewPaymentPath(action.path) { return moneyLink(focus: focusRef(message), refund: false) }
         if let action = message.updateAction { return recapLink(action, coachSide: coachSide, focus: focusRef(message)) }
         return nil
     }
@@ -339,8 +368,8 @@ public enum ChatRowCopy {
         return query.split(separator: "&").contains { $0.hasPrefix("focus=") && $0.count > "focus=".count }
     }
 
-    public static func moneyLink(focus: String?) -> AppLink {
-        if let focus, !focus.isEmpty { return .moneyPayment(id: focus) }
+    public static func moneyLink(focus: String?, refund: Bool) -> AppLink {
+        if let focus, !focus.isEmpty { return .moneyPayment(id: focus, refund: refund) }
         return .money(month: nil)
     }
 
@@ -355,7 +384,7 @@ public enum ChatRowCopy {
 
     public static func recapLink(_ action: UpdateAction, coachSide: Bool = true, focus: String? = nil) -> AppLink? {
         guard let path = action.path else { return nil }
-        if isViewPaymentPath(path) { return moneyLink(focus: focus) }
+        if isViewPaymentPath(path) { return moneyLink(focus: focus, refund: action.label == viewRefundLabel) }
         if path == viewInvitePath { return .invite }
         if action.label == viewBookingLabel, path.hasPrefix(viewBookingPathPrefix) {
             let id = String(path.dropFirst(viewBookingPathPrefix.count))
@@ -379,6 +408,10 @@ public enum ChatRowCopy {
         let option = items.first(where: { $0.hasPrefix("option=") }).map { String($0.dropFirst("option=".count)) }
             .flatMap { $0.isEmpty || $0.contains("/") || $0.contains(where: \.isWhitespace) ? nil : $0 }
         let parts = clean.split(separator: "/").map(String.init)
+        if parts.count == 2, parts[0] == "r", !parts[1].isEmpty {
+            let day = items.first(where: { $0.hasPrefix("day=") }).map { String($0.dropFirst("day=".count)) }
+            return .registration(id: parts[1], token: nil, day: day.flatMap { $0.isEmpty ? nil : $0 })
+        }
         if parts.count == 4, parts[0] == "events", parts[2] == "days", !parts[1].isEmpty, !parts[3].isEmpty, core.count == 1 {
             if coachSide { return .eventAttendance(eventId: parts[1], dayId: parts[3]) }
             return .event(id: parts[1], option: nil, partner: nil)
@@ -403,26 +436,22 @@ public enum ChatRowCopy {
 public enum EventDetailsLink {
     public static func sessionId(for thread: Conversation.Thread, coachSide: Bool) -> String? {
         guard coachSide, thread.kind != ChatList.adultGroupKind, ChatList.isGroup(thread.kind),
+              let own = thread.sessionId?.trimmingCharacters(in: .whitespacesAndNewlines), !own.isEmpty,
               let id = thread.nextOccurrenceSessionId?.trimmingCharacters(in: .whitespacesAndNewlines), !id.isEmpty else { return nil }
         return id
+    }
+
+    public static func showsList(thread: Conversation.Thread, listedSessionId: String?, coachSide: Bool) -> Bool {
+        guard coachSide, thread.kind == "offering" else { return false }
+        let own = thread.sessionId?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let listed = listedSessionId?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return own.isEmpty && listed.isEmpty
     }
 }
 
 extension ChatProfileTap {
     public static func ownFace(_ message: ChatMessage, threadKind: String) -> Face {
         guard ChatList.oneToOneKinds.contains(threadKind), message.mine, message.kind == "text" else { return .none }
-        let name = message.senderName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let shown = name.isEmpty ? ChatRowCopy.me : name
-        guard message.senderShownAs == .real, let url = message.senderPhotoUrl, !url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            return .generated(name: shown)
-        }
-        return .photo(name: shown, url: url)
-    }
-}
-
-extension ChatProfileTap {
-    public static func groupOwnFace(_ message: ChatMessage, threadKind: String, loaded: GroupContext?, current: GroupContext) -> Face {
-        guard ChatList.isGroup(threadKind), message.mine, message.kind == "text", let loaded, loaded.accepts(current) else { return .none }
         let name = message.senderName.trimmingCharacters(in: .whitespacesAndNewlines)
         let shown = name.isEmpty ? ChatRowCopy.me : name
         guard message.senderShownAs == .real, let url = message.senderPhotoUrl, !url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {

@@ -20,48 +20,44 @@ struct MeR6WiringTests {
         return String(text[from.lowerBound..<to.lowerBound])
     }
 
-    @Test(.enabled(if: MeR6WiringTests.appSources != nil)) func theMeRootIsTheFoundationShellWithTheMeTitleAndNoOwnBackgroundOrSchemeBranch() {
+    @Test(.enabled(if: MeR6WiringTests.appSources != nil)) func theMeRootIsTheProfileItselfWithNoBarAndNoOwnBackgroundOrSchemeBranch() {
         let me = Self.source("MeScreen.swift")
         let screen = Self.section(of: me, from: "struct MeScreen: View {", to: "@MainActor\n    static func load")
-        #expect(screen.contains("EPTabRootScreen(title: \"Me\", titleSize: 22, topPadding: 22, bottomPadding: 19,") && screen.contains("Loaded(load: { () async throws(APIError) in"))
-        #expect(!screen.contains(".navigationTitle(") && !screen.contains("preferredColorScheme"), "EPScreen owns the inline Me title; the screen does not set a second one")
-        let list = Self.section(of: me, from: "private struct MeList: View {", to: "struct MeShareScreen: View {")
-        #expect(!list.contains(".meListStyle()") && !list.contains("CalendarPalette") && !list.contains("CalendarInkStyle") && !list.contains("CalendarMutedStyle"))
-        #expect(!list.replacingOccurrences(of: "MeHubLabel(", with: "").contains("HubLabel("), "the Me root rows use the Me-only label, not the shared HubLabel")
+        #expect(screen.contains("Loaded(load: { () async throws(APIError) in") && !screen.contains("EPTabRootScreen(title: \"Me\""))
+        #expect(!screen.contains(".navigationTitle(") && !screen.contains("preferredColorScheme"), "the profile owns its chrome; the screen does not set a second title")
+        let profile = Self.source("MeProfile.swift")
+        #expect(!profile.contains(".meListStyle()") && !profile.contains("CalendarPalette") && !profile.contains("CalendarInkStyle") && !profile.contains("CalendarMutedStyle"))
+        #expect(!profile.replacingOccurrences(of: "MeProfileTile(", with: "").contains("HubLabel("), "the Me tiles use the Me-only label, not the shared HubLabel")
     }
 
-    @Test(.enabled(if: MeR6WiringTests.appSources != nil)) func everyMeRootRowIsSeparatedByAFullWidthHairlineWithNoChevronAndNoRuleAtTheEdges() {
-        let me = Self.source("MeScreen.swift")
-        let list = Self.section(of: me, from: "private struct MeList: View {", to: "struct MeShareScreen: View {")
-        #expect(list.contains("ScrollView {\n            VStack(spacing: 0) {\n                header\n                    .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)\n                    .padding(.top, 13)"))
-        #expect(list.contains("MeRow(row: row, hub: true, hittingAlone: hittingAlone)") && list.contains("ForEach(Array(entries.enumerated()), id: \\.element.id) { index, entry in\n                    if index > 0 { EPCardDivider().padding(.horizontal, EmeraldPearl.Geometry.sheetPadding) }\n                    entryRow(entry)\n                        .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)\n                }\n            }\n            .buttonStyle(.plain)"))
-        #expect(!list.contains(".epRow()") && !list.contains("List {") && !list.contains("EPChevron()"), "no system disclosure indicator and no list insets: dividers run the full row width")
-        #expect(!list.contains(".meBlockSeparators("))
+    @Test(.enabled(if: MeR6WiringTests.appSources != nil)) func everyMeSheetRowIsSeparatedByAHairlineWithNoChevron() {
+        let profile = Self.source("MeProfile.swift")
+        let sheet = Self.section(of: profile, from: "private var sheet: some View {", to: "private var moneyLink: AppLink {")
+        #expect(sheet.contains("EPCardDivider().padding(.horizontal, 16)"))
+        #expect(sheet.contains("MeProfileCardRow(icon: \"clock\", title: \"Past Sessions\", value: nil)") && sheet.contains("MeProfileCardRow(icon: \"creditcard\", title: \"Money\", value: moneyValue)"))
+        #expect(!sheet.contains(".epRow()") && !sheet.contains("List {") && !sheet.contains("EPChevron()"), "no system disclosure indicator and no list insets")
+        #expect(!sheet.contains(".meBlockSeparators("))
         let look = Self.source("MeLook.swift")
         let separators = Self.section(of: look, from: "struct MeBlockSeparators: ViewModifier {", to: "struct MeHubLabel")
         #expect(separators.contains(".listRowSeparator(first ? .hidden : .automatic, edges: .top)") && separators.contains(".listRowSeparator(last ? .hidden : .automatic, edges: .bottom)"))
     }
 
-    @Test(.enabled(if: MeR6WiringTests.appSources != nil)) func theMeRowLabelReadsInkAndEmeraldFromTheFoundationAndKeepsA44ptTarget() {
-        let look = Self.source("MeLook.swift")
-        let label = Self.section(of: look, from: "struct MeHubLabel: View {", to: "extension View {")
-        #expect(label.contains("EPRowLabel(title: title, symbol: symbol, iconStyle: .plain, leadingColumn: EmeraldPearl.Geometry.avatarColumn, emphasis: true, minHeight: EmeraldPearl.Geometry.rowHeight - EmeraldPearl.Geometry.hairline)"))
-        #expect(look.contains("static let rowMinHeight: CGFloat = 52"))
-        let hub = Self.section(of: look, from: "struct HubLabel: View {", to: "enum HubSymbol")
+    @Test(.enabled(if: MeR6WiringTests.appSources != nil)) func theMeCardRowKeepsA56ptTarget() {
+        let profile = Self.source("MeProfile.swift")
+        #expect(profile.contains(".frame(minHeight: MeProfileLook.rowHeight)"))
+        #expect(profile.contains("static let rowHeight: CGFloat = 56"))
+        let hub = Self.section(of: Self.source("MeLook.swift"), from: "struct HubLabel: View {", to: "enum HubSymbol")
         #expect(hub.contains("Image(systemName: symbol).foregroundStyle(Color.accentColor).frame(width: 24)"), "the shared HubLabel used by Settings, Family and Add a child is unchanged")
-        let me = Self.source("MeScreen.swift")
-        let row = Self.section(of: me, from: "private struct MeRow: View {", to: "extension FindVisibility")
-        #expect(row.contains("MeHubLabel(title: row.title, symbol: symbol)") && row.contains("MeHubLabel(title: \"Lessons\", symbol: HubSymbol.lessons)") && row.contains("NavigationLink(value: AppLink.parse(path)) { label.foregroundStyle(Color.primary) }"))
     }
 
-    @Test(.enabled(if: MeR6WiringTests.appSources != nil)) func theHeaderKeepsEveryDestinationIdentifierAndHintAndTheQRIsMaskedByNothingNewlyRendered() {
-        let me = Self.source("MeScreen.swift")
-        let header = Self.section(of: me, from: "private var header: some View {", to: "@ViewBuilder\n    private func sectioned")
-        for token in ["PhotoButton(playerId: nil, name: data.details.displayName, photoUrl: data.details.photoUrl, size: EmeraldPearl.Geometry.avatarColumn, saved: reload)", "NavigationLink(value: AppLink.myPage) { nameBlock }", "NavigationLink(value: link) { nameBlock }", "NavigationLink(value: AppLink.account) { nameBlock }", ".accessibilityIdentifier(\"me.name\")", ".accessibilityIdentifier(\"me.share\")", ".accessibilityIdentifier(\"me.adultQR\")", ".accessibilityLabel(\"Share my page\")", ".accessibilityLabel(\"Share my QR\")", ".accessibilityIdentifier(\"me.header\")", ".meQRLook()", ".padding(.vertical, 14)"] {
+    @Test(.enabled(if: MeR6WiringTests.appSources != nil)) func theHeaderKeepsEveryDestinationIdentifierAndRendersOnlyThePlainAvatar() {
+        let profile = Self.source("MeProfile.swift")
+        let header = Self.section(of: profile, from: "private var header: some View {", to: "private func followRow")
+        for token in ["NavigationLink(value: AppLink.editProfile)", "NavigationLink(value: AppLink.shareProfile)", ".accessibilityIdentifier(\"me.editProfile\")", ".accessibilityIdentifier(\"me.share\")", ".accessibilityIdentifier(\"me.header\")", ".accessibilityIdentifier(\"me.name\")", ".accessibilityIdentifier(\"me.username\")", "Avatar(name: liveName"] {
             #expect(header.contains(token), "\(token)")
         }
-        #expect(me.contains("Image(systemName: \"qrcode\").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())"))
-        #expect(!header.contains("UIPasteboard") && !header.contains("share.url"), "the root renders only the QR glyph; the code and link stay on the share screen")
+        #expect(!header.contains("UIPasteboard") && !header.contains("share.url"), "the header renders no code or link; those stay on the share screen")
+        #expect(!header.contains("PhotoButton("))
     }
 
     @Test func theRoleRowsAreTheServersAndPaidHittingKeepsItsLabelAndHittingRoute() throws {

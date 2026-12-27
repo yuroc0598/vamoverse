@@ -12,6 +12,7 @@ from app.domains.events.inputs import (
     PostDayPlanInput,
     RegistrationRef,
 )
+from app.domains.events.schemas import CancelReason
 from app.domains.events.service import event_invites as invites_svc
 from app.domains.events.service import host_days as days_svc
 from app.domains.events.service import host_events as events_svc
@@ -35,7 +36,7 @@ from app.domains.events.types import (
     summary="Cancel one event day (organizer only): everyone signed up is told; card payers get that day’s share back, and pay-outside sign-ups owe that much less.",
 )
 async def cancel_day(ctx: Context, data: CancelDayInput) -> CancelledDay:
-    return await days_svc.cancel_event_day(ctx.db, ctx.me, data.event_id, data.day_id, data.reason)
+    return await days_svc.cancel_event_day(ctx.db, ctx.me, data.event_id, data.day_id, CancelReason(reason=data.reason))
 
 
 @command(
@@ -124,7 +125,7 @@ async def cancel_day_preview(ctx: Context, data: DayRef) -> CancelPreview:
     summary="Cancel the whole event (organizer only): everyone is told and card payments are refunded in full.",
 )
 async def cancel_event(ctx: Context, data: CancelEventInput) -> CancelledEvent:
-    return await events_svc.cancel_event(ctx.db, ctx.me, data.event_id, data.reason)
+    return await events_svc.cancel_event(ctx.db, ctx.me, data.event_id, CancelReason(reason=data.reason))
 
 
 @command(

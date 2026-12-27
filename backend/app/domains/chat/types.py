@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING, Any, Literal, NotRequired, TypedDict
 
 from app.core.clock import Instant, IsoInstant
 from app.domains.accounts.types import Actor
+from app.domains.bookings.types import JoinCard, MoveCard
+from app.domains.events.types import EventKind
 from app.domains.students.types import PickerRoleLabel
 from app.shared.types import ChatUpdateActor
 
@@ -13,6 +15,42 @@ if TYPE_CHECKING:
     from app.core.db import Db
 
 type BusyReason = Literal["adult_groups_busy", "deletion_busy"]
+
+UpdateKind = Literal[
+    "booking_confirmed",
+    "booking_moved",
+    "booking_cancelled",
+    "invite",
+    "payment_remind",
+    "payment_sent",
+    "payment_received",
+    "dispute",
+    "refund",
+    "waitlist",
+    "lesson_moved",
+    "court_changed",
+    "lesson_cancelled",
+    "camp_day_cancelled",
+    "camp_day_plan",
+    "change_request",
+    "change_answer",
+    "camp_cancelled",
+    "change_ended",
+    "booking_cancelled_family",
+    "pack_bought",
+    "pack_bought_cash",
+    "waitlist_left",
+    "join_request",
+    "invite_cancelled",
+    "admitted",
+    "invite_declined",
+    "cohost_invite",
+    "lesson_request",
+    "invite_reminder",
+    "pay_method_gone",
+    "camp_took_off",
+    "camp_signed_up",
+]
 
 
 class AcquireOptions(TypedDict):
@@ -84,6 +122,8 @@ class GroupDetails(TypedDict):
     members: list[DetailsMember]
     memberCount: int
     membersTruncated: bool
+    juniors: bool
+    familyCount: int
     can: GroupAbilities
     unavailable: tuple[Literal["photos"]]
 
@@ -108,6 +148,7 @@ class Facts(TypedDict):
     time: str | None
     place: PlaceRef | None
     description: str | None
+    audience: str | None
 
 
 class OwnDetails(TypedDict):
@@ -307,6 +348,8 @@ class Thread(TypedDict):
     kind: ThreadKind
     title: str
     username: str | None
+    showUsername: bool
+    secondName: str | None
     photoUrl: str | None
     subtitle: str | None
     providerId: str | None
@@ -320,6 +363,7 @@ class Thread(TypedDict):
     eventDates: NotRequired[EventDateSpan]
     lastMessage: str | None
     lastMessageMine: bool
+    lastMessageSender: str | None
     mentionSpans: NotRequired[list[MentionSpan]]
     photoTiles: list[ThreadPhotoTile]
     unread: int
@@ -337,6 +381,7 @@ class Thread(TypedDict):
     nextOccurrenceSessionId: str | None
     viewerBookingId: str | None
     viewerRegistrationId: str | None
+    datesCount: int | None
     dates: NotRequired[list[ThreadDate]]
     pins: NotRequired[list[ThreadPin]]
     pinned: bool
@@ -351,10 +396,113 @@ class ThreadDate(TypedDict):
     sessionId: str | None
     dayId: str | None
     threadId: str | None
+    archived: bool
+    past: bool
+    players: int
+    unread: int
 
 
 class DatesList(TypedDict):
     dates: list[ThreadDate]
+    chat: NotRequired[Literal["one", "dates"]]
+    archiveAfterWeeks: NotRequired[int | None]
+
+
+class BroadcastChild(TypedDict):
+    playerId: str
+    name: str
+
+
+class BroadcastRecipient(TypedDict):
+    userId: str
+    name: str
+    username: str | None
+    photoUrl: str | None
+    connected: bool
+    children: list[BroadcastChild]
+    active: bool
+
+
+class BroadcastAudience(TypedDict):
+    total: int
+    recipients: list[BroadcastRecipient]
+
+
+class BroadcastPerson(TypedDict):
+    userId: str
+    name: str
+
+
+class BroadcastCreated(TypedDict):
+    broadcastId: str
+    mode: Literal["private", "group"]
+    threadId: str | None
+    sent: int
+    failed: list[BroadcastPerson]
+    gone: list[BroadcastPerson]
+
+
+class BroadcastItem(TypedDict):
+    id: str
+    body: str
+    mode: Literal["private", "group"]
+    threadId: str | None
+    createdAt: Instant
+    editedAt: Instant | None
+    deleted: bool
+    sent: int
+    failed: int
+    gone: int
+    late: int
+
+
+class BroadcastDelivery(TypedDict):
+    threadId: str | None
+    messageId: str | None
+    userId: str
+    name: str
+    state: Literal["sent", "failed", "gone"]
+    current: bool
+    reachable: bool
+
+
+class BroadcastDetail(TypedDict):
+    id: str
+    body: str
+    mode: Literal["private", "group"]
+    threadId: str | None
+    createdAt: Instant
+    editedAt: Instant | None
+    deleted: bool
+    deliveries: list[BroadcastDelivery]
+
+
+class BroadcastChangedDelivery(TypedDict):
+    userId: str
+    name: str
+    updated: bool
+    current: bool
+
+
+class BroadcastChanged(TypedDict):
+    broadcastId: str
+    body: NotRequired[str]
+    changed: int
+    total: int
+    deliveries: list[BroadcastChangedDelivery]
+
+
+class BroadcastRetried(TypedDict):
+    sent: int
+    failed: list[BroadcastPerson]
+    gone: list[BroadcastPerson]
+
+
+class BroadcastLookup(TypedDict):
+    broadcastId: str
+    mode: Literal["private", "group"]
+    deleted: bool
+    current: bool
 
 
 class ThreadPin(TypedDict):
@@ -416,6 +564,28 @@ class SessionThread(TypedDict):
     timezone: str
 
 
+class MessageQuote(TypedDict):
+    id: str
+    name: str
+    oneLine: str
+    deleted: bool
+
+
+class MessageReaction(TypedDict):
+    emoji: str
+    count: int
+    mine: bool
+
+
+class MessageCan(TypedDict):
+    quote: bool
+    react: bool
+    edit: bool
+    delete: bool
+    pin: bool
+    report: bool
+
+
 class Message(TypedDict):
     id: str
     sentVia: str | None
@@ -437,6 +607,24 @@ class Message(TypedDict):
     contact: MessageContact | None
     senderShownAs: Literal["real", "alias"] | None
     senderProfile: ProfileTarget | None
+    quote: MessageQuote | None
+    editedAt: Instant | None
+    deleted: bool
+    reactions: list[MessageReaction]
+    can: MessageCan
+    broadcast: MessageBroadcast | None
+    parentOf: NotRequired[list[Person]]
+
+
+class MessageBroadcast(TypedDict):
+    id: str
+    deleted: bool
+    current: bool
+
+
+class ReactionAnswer(TypedDict):
+    messageId: str
+    reactions: list[MessageReaction]
 
 
 class Person(TypedDict):
@@ -451,11 +639,18 @@ class ThreadPeerChild(TypedDict):
 
 
 class ThreadPeer(TypedDict):
+    userId: str
     label: str
     photoUrl: str | None
     shownAs: Literal["real"]
     profile: ProfileTarget | None
     children: NotRequired[list[ThreadPeerChild]]
+
+
+class ThreadFollow(TypedDict):
+    following: bool
+    followedBy: bool
+    connected: bool
 
 
 class ThreadView(TypedDict):
@@ -474,6 +669,10 @@ class ThreadView(TypedDict):
     past: bool
     needsAction: bool
     cantSend: str | None
+    cantSendReason: str | None
+    follow: ThreadFollow | None
+    comingBooking: bool | None
+    messagesLeft: int | None
     replyPrivately: ReplyPrivate | None
     admin: NotRequired[bool]
     people: list[Person]
@@ -485,13 +684,16 @@ class ThreadView(TypedDict):
     peer: ThreadPeer | None
     offeringId: str | None
     eventId: str | None
+    sessionId: str | None
     optionId: str | None
+    players: int | None
     nextOccurrenceSessionId: str | None
     viewerBookingId: str | None
     viewerRegistrationId: str | None
     dates: list[ThreadDate]
     pins: list[ThreadPin]
     pinned: bool
+    parentOf: NotRequired[list[Person]]
 
 
 class Convo(TypedDict):
@@ -562,9 +764,10 @@ class MemberSubject(TypedDict):
 
 
 class ProfileTarget(TypedDict, total=False):
-    type: Literal["provider", "person"]
+    type: Literal["provider", "person", "account"]
     slug: str
     playerId: str
+    userId: str
 
 
 class MemberTap(TypedDict, total=False):
@@ -605,6 +808,8 @@ class MemberEntry(TypedDict):
     mention: str | None
     label: str
     username: str | None
+    showUsername: bool
+    secondName: str | None
     photoUrl: str | None
     me: bool
     coach: bool
@@ -613,6 +818,7 @@ class MemberEntry(TypedDict):
     ref: NotRequired[str]
     admin: NotRequired[bool]
     players: NotRequired[list[Person]]
+    parentOf: NotRequired[list[Person]]
 
 
 class MemberList(TypedDict):
@@ -686,7 +892,7 @@ class BlockConvo(TypedDict):
 
 class GroupSendBlock(TypedDict):
     message: str
-    reason: Literal["announcement", "blocked_pair"]
+    reason: Literal["announcement", "archived", "blocked_pair", "limit_reached", "phone_not_verified", "removed"]
 
 
 class Shown(TypedDict):
@@ -705,6 +911,7 @@ type ShownAs = Literal["real", "alias"]
 class MessageRow(TypedDict):
     mentionsMe: bool
     id: str
+    conversationId: str
     kind: Literal["update", "system", "text", "location", "contact"]
     body: str
     audience: str | None
@@ -718,28 +925,10 @@ class MessageRow(TypedDict):
     name: str | None
     username: str | None
     photoUrl: str | None
-    systemKind: Literal["booked", "joined", "connected"] | None
-    updateKind: (
-        Literal[
-            "booking_confirmed",
-            "booking_moved",
-            "booking_cancelled",
-            "invite",
-            "payment_remind",
-            "payment_sent",
-            "payment_received",
-            "dispute",
-            "refund",
-            "waitlist",
-            "lesson_moved",
-            "court_changed",
-            "lesson_cancelled",
-            "camp_day_cancelled",
-            "camp_day_plan",
-        ]
-        | None
-    )
+    systemKind: Literal["booked", "joined", "connected", "chat_mode"] | None
+    updateKind: UpdateKind | None
     updateTitle: str | None
+    updateDetail: str | None
     subjectType: str | None
     subjectId: str | None
     locLat: float | None
@@ -747,6 +936,10 @@ class MessageRow(TypedDict):
     locLabel: str | None
     contactPlayerId: str | None
     contactProviderId: str | None
+    quoteOf: str | None
+    editedAt: Instant | None
+    deletedAt: Instant | None
+    updateRefs: Any | None
 
 
 class UpdateButton(TypedDict):
@@ -762,18 +955,89 @@ class UpdateButtons(TypedDict):
 class MessageUpdate(TypedDict):
     kind: str
     title: str
+    detail: str | None
     bookingId: str | None
     registrationId: str | None
     paymentId: str | None
     inviteState: InviteState
     inviteKind: InviteKind | None
+    invite: InviteCard | None
+    change: MoveCard | None
+    join: JoinCard | None
+    lessonRequest: Any | None
+    cohostInvite: CohostInviteCard | None
     action: UpdateButton | None
     secondAction: UpdateButton | None
+
+
+class CohostPerson(TypedDict):
+    userId: str
+    name: str
+    photoUrl: str | None
+
+
+class CohostDay(TypedDict):
+    startsAt: str
+    endsAt: str
+
+
+class CohostInviteCard(TypedDict):
+    hostId: str
+    eventId: str
+    title: str
+    kind: EventKind
+    days: list[CohostDay]
+    timezone: str
+    place: str | None
+    inviter: CohostPerson
+    invitee: CohostPerson
+    powersText: str
+    powersShort: str | None
+    state: str
+    canAnswer: bool
+    path: str
+    side: Literal["sent", "received"]
 
 
 type InviteState = Literal["cancelled", "expired", "declined", "accepted", "waiting"] | None
 
 type InviteKind = Literal["private", "group", "hitting", "camp", "tournament"]
+
+type InviteCardKind = Literal["lesson", "group", "hitting", "camp", "tournament"]
+
+type InviteCardState = Literal["waiting", "accepted", "declined", "expired", "cancelled", "blocked", "event_cancelled"]
+
+type InviteAction = Literal["accept", "sign_up", "decline", "cancel"]
+
+
+class InviteCardPlayer(TypedDict):
+    playerId: str
+    name: str | None
+
+
+class InviteDay(TypedDict):
+    date: str
+    label: str
+
+
+class InviteCard(TypedDict):
+    inviteId: str
+    kind: InviteCardKind
+    title: str
+    startsAt: Instant
+    endsAt: Instant
+    timezone: str
+    place: str | None
+    priceCents: int
+    invitedBy: str
+    forPlayer: InviteCardPlayer | None
+    answerBy: Instant | None
+    state: InviteCardState
+    allowed: list[InviteAction]
+    bookingId: str | None
+    registrationId: str | None
+    endReason: str | None
+    days: NotRequired[list[InviteDay]]
 
 
 class ViewerThreadIds(TypedDict):
@@ -815,10 +1079,24 @@ class ThreadLocation(TypedDict):
     timezone: str
     lat: float
     lng: float
+    address: str | None
+    session: str | None
 
 
 class LocationsList(TypedDict):
     locations: list[ThreadLocation]
+
+
+class ThreadCourt(TypedDict):
+    id: str
+    name: str
+    address: str | None
+    latitude: float | None
+    longitude: float | None
+
+
+class CourtsList(TypedDict):
+    courts: list[ThreadCourt]
 
 
 class CoachView(TypedDict):
@@ -896,23 +1174,7 @@ class ThreadEventAction(TypedDict):
 
 class ThreadEventRecap(TypedDict):
     id: str
-    kind: Literal[
-        "booking_confirmed",
-        "booking_moved",
-        "booking_cancelled",
-        "invite",
-        "payment_remind",
-        "payment_sent",
-        "payment_received",
-        "dispute",
-        "refund",
-        "waitlist",
-        "lesson_moved",
-        "court_changed",
-        "lesson_cancelled",
-        "camp_day_cancelled",
-        "camp_day_plan",
-    ]
+    kind: UpdateKind
     title: str
     detail: str
     date: str
@@ -939,7 +1201,7 @@ class SearchSender(TypedDict):
 
 
 class SystemLine(TypedDict):
-    kind: Literal["booked", "joined", "connected"]
+    kind: Literal["booked", "joined", "connected", "chat_mode"]
 
 
 class ThreadSearchHit(TypedDict):
@@ -959,7 +1221,7 @@ type UpdateAudience = Literal["coach", "others"]
 
 
 class UpdateSubject(TypedDict):
-    type: Literal["invite", "session", "booking", "registration", "order", "event_day"]
+    type: Literal["invite", "session", "booking", "registration", "order", "event_day", "change", "purchase", "lesson_request"]
     id: str
 
 
@@ -974,23 +1236,7 @@ class UpdateTarget(TypedDict, total=False):
 
 
 class PostUpdateInput(TypedDict):
-    kind: Literal[
-        "booking_confirmed",
-        "booking_moved",
-        "booking_cancelled",
-        "invite",
-        "payment_remind",
-        "payment_sent",
-        "payment_received",
-        "dispute",
-        "refund",
-        "waitlist",
-        "lesson_moved",
-        "court_changed",
-        "lesson_cancelled",
-        "camp_day_cancelled",
-        "camp_day_plan",
-    ]
+    kind: UpdateKind
     eventKey: str
     actor: ChatUpdateActor
     target: UpdateTarget
@@ -1008,6 +1254,7 @@ class RenderedUpdate(TypedDict):
     title: str
     coach: str | None
     others: str | None
+    detail: str | None
 
 
 class ResolvedThreadRef(TypedDict):

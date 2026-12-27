@@ -1,7 +1,7 @@
 import { CALENDAR_LIST_COPY as C, CALENDAR_NOUNS, type CalendarKind } from '@/lib/calendar-format'
 import { formatMoney } from '@/lib/format'
 import { spanText } from '../bookings/series-span'
-import { addDays, formatTime, todayIn, zonedParts, zonedToUtc } from '@/lib/time'
+import { addDays, formatDateTime, formatTime, todayIn, zonedParts, zonedToUtc } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
 import { businessNow, fixtureBusinessNow } from '../../business-clock'
 import { fail } from '../../errors'
@@ -85,6 +85,13 @@ function zoneName(tz: string): string {
   return part?.value ?? tz
 }
 
+function shortRange(startsAt: Date, endsAt: Date, tz: string): string {
+  const part = (t: string) => { const [h, m] = t.split(':').map(Number); return { h: h % 12 || 12, min: m ? `:${String(m).padStart(2, '0')}` : '', ap: h < 12 ? 'AM' : 'PM' } }
+  const a = part(zonedParts(startsAt, tz).time)
+  const b = part(zonedParts(endsAt, tz).time)
+  return a.ap === b.ap ? `${a.h}${a.min}–${b.h}${b.min} ${b.ap}` : `${a.h}${a.min} ${a.ap}–${b.h}${b.min} ${b.ap}`
+}
+
 const clock = (at: Date, tz: string) => formatTime(at, tz).replace(/ /g, ' ').replace(':00 ', ' ')
 
 const KIND_OF: Record<Exclude<CalendarKind, 'booking'>, ItemKind> = { lesson: 'lesson', group_lesson: 'group', hitting: 'hitting', camp: 'camp', tournament: 'tournament' }
@@ -138,7 +145,13 @@ export async function calendarList(db: Db, actor: Actor, input: { from: string; 
   const items: ListItem[] = []
   const place = (tz: string, at: Date, endsAt: Date) => {
     const shown = viewTz ?? tz
-    return { timezone: tz, zoneNote: viewTz && viewTz !== tz ? zoneName(tz) : null, date: zonedParts(new Date(at), shown).date, timeText: timeRangeText(at, endsAt, shown) }
+    const date = zonedParts(new Date(at), shown).date
+    let zoneNote: string | null = null
+    if (viewTz && viewTz !== tz) {
+      zoneNote = `${shortRange(new Date(at), new Date(endsAt), tz)} ${zoneName(tz)}`
+      if (zonedParts(new Date(at), tz).date !== date) zoneNote = `${formatDateTime(at, tz, { weekday: 'short', month: 'short', day: 'numeric' })} · ${zoneNote}`
+    }
+    return { timezone: tz, zoneNote, date, timeText: timeRangeText(at, endsAt, shown) }
   }
 
   if (actor.providerId && who.teach) {
@@ -212,12 +225,6 @@ export async function calendarList(db: Db, actor: Actor, input: { from: string; 
   // groups of 2+ open rows get a series summary (rows arrive ordered by
   // session start, so the first member is the earliest session).
   const OPEN_SERIES = new Set(['invited', 'requested', 'waitlisted', 'offered', 'held'])
-  const shortRange = (startsAt: Date, endsAt: Date, tz: string): string => {
-    const part = (t: string) => { const [h, m] = t.split(':').map(Number); return { h: h % 12 || 12, min: m ? `:${String(m).padStart(2, '0')}` : '', ap: h < 12 ? 'AM' : 'PM' } }
-    const a = part(zonedParts(startsAt, tz).time)
-    const b = part(zonedParts(endsAt, tz).time)
-    return a.ap === b.ap ? `${a.h}${a.min}–${b.h}${b.min} ${b.ap}` : `${a.h}${a.min} ${a.ap}–${b.h}${b.min} ${b.ap}`
-  }
   // Same-year ranges never repeat the year (eventDateRange via spanText); a
   // Dec→Jan straddle within one season reads dateless too ("Dec 20 – Jan 17",
   // never "Dec 20, 2026 – Jan 17, 2027").

@@ -45,8 +45,13 @@ struct GroupMemberTapTests {
         #expect(GroupMemberTap.action(for: member("   ", shownAs: "alias", profile: nil)) == .inert)
     }
 
-    @Test func personTargetsMissingTargetsUnsafeSlugsAndUnknownPresentationsStayInert() {
-        #expect(GroupMemberTap.action(for: member("Maya Chen", profile: .person(playerId: "ply_1"))) == .inert)
+    @Test func ownPhotoOpensMeAndStaysInertWithoutAName() {
+        #expect(GroupMemberTap.action(for: member("Alex Rivera", me: true)) == .me)
+        #expect(GroupMemberTap.isTappable(member("Alex Rivera", me: true)))
+        #expect(GroupMemberTap.action(for: member("   ", me: true, profile: nil)) == .inert)
+    }
+
+    @Test func personTargetsMissingTargetsUnsafeSlugsAndUnknownPresentationsStayInert() {        #expect(GroupMemberTap.action(for: member("Maya Chen", profile: .person(playerId: "ply_1"))) == .inert)
         #expect(GroupMemberTap.action(for: member("Maya Chen", profile: nil)) == .inert)
         #expect(GroupMemberTap.action(for: member("Maya Chen", profile: .provider(slug: "../crew"))) == .inert)
         #expect(GroupMemberTap.action(for: member("Maya Chen", profile: .provider(slug: "Alex-Rivera"))) == .inert)
@@ -55,10 +60,10 @@ struct GroupMemberTapTests {
         #expect(!GroupMemberTap.isTappable(member("Maya Chen", profile: .person(playerId: "ply_1"))))
     }
 
-    @Test func theViewersOwnRowStaysInertEvenWithARealTarget() {
-        #expect(GroupMemberTap.action(for: member("Maya Chen", me: true, profile: .provider(slug: "maya-chen"))) == .inert)
-        #expect(GroupMemberTap.action(for: member("Bold Heron", me: true, shownAs: "alias", profile: nil)) == .inert)
-        #expect(!GroupMemberTap.isTappable(member("Maya Chen", me: true)))
+    @Test func theViewersOwnRowOpensMeWhateverTheTarget() {
+        #expect(GroupMemberTap.action(for: member("Maya Chen", me: true, profile: .provider(slug: "maya-chen"))) == .me)
+        #expect(GroupMemberTap.action(for: member("Bold Heron", me: true, shownAs: "alias", profile: nil)) == .me)
+        #expect(GroupMemberTap.isTappable(member("Maya Chen", me: true)))
     }
 
     @Test func theTapLabelNamesTheTrimmedMember() {
@@ -81,7 +86,7 @@ struct GroupMemberTapTests {
         #expect(GroupMemberTap.action(for: member("Alex Rivera", tap: MemberTap(kind: "provider", slug: "Alex-Rivera"))) == .inert)
         #expect(GroupMemberTap.action(for: member("Maya Chen", tap: MemberTap(kind: "crew", playerId: "ply_1"))) == .inert)
         #expect(GroupMemberTap.action(for: member("Maya Chen", tap: MemberTap(kind: "coach"))) == .inert)
-        #expect(GroupMemberTap.action(for: member("Maya Chen", me: true, tap: MemberTap(kind: "student", playerId: "ply_1"))) == .inert)
+        #expect(GroupMemberTap.action(for: member("Maya Chen", me: true, tap: MemberTap(kind: "student", playerId: "ply_1"))) == .me)
     }
 
     @Test func anAbsentTapFallsBackToTheLegacyProjection() throws {

@@ -38,18 +38,40 @@ struct GroupRecordsTests {
             return try Self.decode(GroupDetails.self, object)
         }
         let whole = try details(members: [member("Alex Rivera", coach: true, photo: "https://cdn.example/a.jpg"), member("Maya Chen", me: true), member("Quick Fox", shownAs: "alias")], count: 2, truncated: false)
-        #expect(GroupMembers.total(whole) == 3 && GroupMembers.heading(whole) == "Members · 3" && GroupMembers.footer(whole) == nil)
+        #expect(GroupMembers.total(whole) == 3 && GroupMembers.heading(whole) == "2 players + Alex" && GroupMembers.footer(whole) == nil)
         #expect(whole.members.map(GroupMembers.rowTitle) == ["Alex Rivera · Coach", "Maya Chen · You", "Quick Fox"])
         #expect(whole.members[0].face == .photo(name: "Alex Rivera", url: "https://cdn.example/a.jpg"))
         #expect(whole.members[1].face == .generated(name: "Maya Chen") && whole.members[2].face == .generated(name: "Quick Fox"))
         let coachViewing = try details(members: [member("Alex Rivera", me: true, coach: true)], count: 0, truncated: false)
         #expect(GroupMembers.rowTitle(coachViewing.members[0]) == "Alex Rivera · You" && GroupMembers.total(coachViewing) == 1)
         let cut = try details(members: [member("Alex Rivera", coach: true), member("Maya Chen"), member("Sam Okafor")], count: 40, truncated: true)
-        #expect(GroupMembers.total(cut) == 41 && GroupMembers.heading(cut) == "Members · 41")
+        #expect(GroupMembers.total(cut) == 41 && GroupMembers.heading(cut) == "40 players + Alex")
         #expect(GroupMembers.footer(cut) == "Showing 3 of 41 members.")
         let onlyHosts = try details(members: [member("Alex Rivera", coach: true), member("Sam Rivera", coach: true)], count: 40, truncated: true)
         #expect(GroupMembers.total(onlyHosts) == nil && GroupMembers.heading(onlyHosts) == "Members")
         #expect(GroupMembers.footer(onlyHosts) == "Showing the first 2 members.")
+    }
+
+    @Test func theClassHeadingNamesPlayersOrFamiliesPlusTheCoach() throws {
+        func member(_ label: String, coach: Bool = false) -> [String: Any] {
+            ["label": label, "photoUrl": NSNull(), "me": false, "coach": coach, "shownAs": "real"]
+        }
+        func details(kind: String = "offering", juniors: Bool? = nil, families: Int? = nil, count: Int = 6) throws -> GroupDetails {
+            var object = Self.details()
+            object["kind"] = kind
+            object["members"] = [member("Alex Rivera", coach: true), member("Maya Chen")]
+            object["memberCount"] = count
+            object["membersTruncated"] = false
+            if let juniors { object["juniors"] = juniors }
+            if let families { object["familyCount"] = families }
+            return try Self.decode(GroupDetails.self, object)
+        }
+        #expect(GroupMembers.heading(try details()) == "6 players + Alex")
+        #expect(GroupMembers.heading(try details(juniors: true, families: 5)) == "5 families + Alex")
+        #expect(GroupMembers.heading(try details(juniors: true)) == "6 players + Alex")
+        #expect(GroupMembers.heading(try details(count: 1)) == "1 player + Alex")
+        #expect(GroupMembers.heading(try details(juniors: true, families: 1, count: 1)) == "1 family + Alex")
+        #expect(GroupMembers.heading(try details(kind: "group")) == "Members · 7")
     }
 
     @Test func theOpenedPinIsLookedUpByIdInTheLatestPageSoARemovalOrAReProjectionIsSeen() throws {

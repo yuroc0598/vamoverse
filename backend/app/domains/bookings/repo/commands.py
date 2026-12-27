@@ -24,7 +24,9 @@ MOVED_REV = "SELECT moved_at AS rev FROM bookings WHERE id = $1"
 
 OWN_SESSIONS = "SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at >= $2 ORDER BY starts_at, id"
 
-EXISTING_SEAT = "SELECT id, status FROM bookings WHERE session_id = $1 AND player_id = $2 AND status NOT IN ('cancelled', 'expired', 'declined')"
+EXISTING_SEAT = (
+    "SELECT id, status FROM bookings WHERE session_id = $1 AND player_id = $2 AND status NOT IN ('cancelled', 'expired', 'declined', 'withdrawn', 'superseded')"
+)
 
 DAY_SESSIONS = "SELECT id FROM sessions WHERE provider_id = $1 AND status = 'scheduled' AND starts_at >= $2 AND starts_at < $3 AND starts_at > $4::timestamptz"
 

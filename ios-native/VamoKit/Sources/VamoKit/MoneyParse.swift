@@ -55,6 +55,11 @@ public enum MoneyParse {
         return value
     }
 
+    public static func dollars(_ cents: Int) -> String {
+        guard cents % 100 != 0 else { return String(cents / 100) }
+        return String(format: "%d.%02d", cents / 100, abs(cents % 100))
+    }
+
     public static func savedLine(_ cents: Int) -> String { "Saved as \(VamoFormat.money(cents))" }
 }
 

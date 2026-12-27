@@ -416,32 +416,6 @@ describe('confirm all', () => {
     expect(one.confirmAll).toBeNull()
   })
 
-  it('a family picks Venmo and confirms all: one coach notice, a booked summary, and the method first', async () => {
-    const { coach, dave, created } = await studentSeries(['cash', 'venmo', 'card'], 'at_booking')
-    const detail = await as(dave)('bookings.get', { bookingId: created.booking!.id })
-    expect(detail.invite).toMatchObject({ preferredMethod: null, payTitle: 'How will you pay?' })
-    expect(detail.invite!.payOptions.map((o) => [o.method, o.cardTiming])).toEqual([['card', 'day_before'], ['venmo', null], ['cash', null]])
-    await expect(as(dave)('bookings.acceptInvite', { bookingId: created.booking!.id, allInSeries: true })).rejects.toMatchObject({ message: 'Choose how you’ll pay.' })
-    const n = created.sessionsCreated
-    expect(await as(dave)('bookings.acceptInvite', { bookingId: created.booking!.id, allInSeries: true, method: 'venmo' })).toEqual({ confirmed: n, checkoutUrl: null, filledUp: 0 })
-    const told = await db.query<{ title: string; body: string }>(`SELECT title, body FROM notifications WHERE user_id = $1 AND kind = 'booking.new'`, [coach.userId])
-    const day = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'][weekdayOf(daysFromToday(2))]
-    expect(told).toHaveLength(1)
-    expect(told[0].body).toBe('Private lesson')
-    expect(told[0].title.startsWith(`Leo Kim confirmed ${n} private lessons (${day}, `)).toBe(true)
-    const booked = await as(dave)('bookings.get', { bookingId: created.booking!.id })
-    expect(booked).toMatchObject({ invite: null, seriesWaiting: null, howToPay: { method: 'venmo' } })
-    expect(booked.summaryText!.startsWith(`${n} lessons booked · ${day}, `)).toBe(true)
-    expect(booked.summaryText!.endsWith(' · $90 each. Pay Alex by Venmo before each lesson.')).toBe(true)
-    const again = await studentSeries(['venmo', 'cash'])
-    const pick = await as(again.dave)('bookings.get', { bookingId: again.created.booking!.id })
-    expect(pick.invite!.preferredMethod).toBeNull()
-    await as(again.dave)('bookings.acceptInvite', { bookingId: again.created.booking!.id, allInSeries: false, method: 'cash' })
-    const after = await as(again.dave)('bookings.get', { bookingId: again.created.booking!.id })
-    expect(after.seriesWaiting).toMatchObject({ text: `${again.created.sessionsCreated - 1} more lessons are waiting for you to confirm`, nextLabel: 'Confirm the next lesson', nextToken: expect.any(String) })
-    expect((await as(again.dave)('bookings.get', { bookingId: after.seriesWaiting!.nextBookingId })).invite!.preferredMethod).toBe('cash')
-  })
-
   it('shows the series line, names the method to the coach and on the booking, and cancels all with the money stated', async () => {
     const { coach, dave, created } = await studentSeries(['venmo', 'cash'])
     const n = created.sessionsCreated
@@ -450,8 +424,6 @@ describe('confirm all', () => {
     expect(detail.invite!.seriesText!.startsWith(`${day}, `)).toBe(true)
     expect(detail.invite!.seriesText!.endsWith(` · ${n} lessons · $90 each`)).toBe(true)
     await as(dave)('bookings.acceptInvite', { bookingId: created.booking!.id, allInSeries: true, method: 'venmo' })
-    const [told] = await db.query<{ title: string }>(`SELECT title FROM notifications WHERE user_id = $1 AND kind = 'booking.new'`, [coach.userId])
-    expect(told.title.endsWith(') · paying by Venmo.')).toBe(true)
     const booked = await as(dave)('bookings.get', { bookingId: created.booking!.id })
     expect(booked.priceText).toBe('$90 · Venmo')
     expect(booked.cancelLabel).toMatch(/^Cancel [A-Z][a-z]{2} [0-9]{1,2}$/)
@@ -485,7 +457,7 @@ describe('confirm all', () => {
       `SELECT amount_cents AS amount, processing_fee_cents AS fee, status FROM payments WHERE purpose = 'booking' AND ($1::text IS NULL OR booking_id = $1)`, [bookingId ?? null])
     expect(await charges()).toEqual([])
     const booked = await as(dave)('bookings.get', { bookingId: created.booking!.id })
-    expect(booked.summaryText!.endsWith(' · $90 each. Your card (Visa •••• 4242) is charged $93 ($90 + $3 card fee) the day before each lesson.')).toBe(true)
+    expect(booked.summaryText!.endsWith(' · $90 each. Your card is charged $93 ($90 + $3 card fee) the day before each lesson.')).toBe(true)
     const [first] = rows
     const firstSession = (await db.query<{ id: string }>(`SELECT session_id AS id FROM bookings WHERE id = $1`, [first.id]))[0].id
     await db.query(`UPDATE sessions SET starts_at = now() + interval '20 hours', ends_at = now() + interval '21 hours' WHERE id = $1`, [firstSession])

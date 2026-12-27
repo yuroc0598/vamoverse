@@ -4,7 +4,7 @@ from app.domains.chat.repo.message_details import MESSAGE_COLUMNS_SQL, MESSAGE_J
 from app.domains.chat.repo.visibility import update_visible_sql
 
 ANCHOR_OF_SQL = f"""SELECT m.id FROM messages m JOIN conversations c ON c.id = m.conversation_id LEFT JOIN providers pr ON pr.id = c.provider_id
-   WHERE m.id = $1 AND m.conversation_id = $2 AND m.kind = 'text' AND {update_visible_sql("m", "$3", "c", "pr")}"""
+   WHERE m.id = $1 AND m.conversation_id = $2 AND m.kind IN ('text', 'update', 'location', 'contact') AND {update_visible_sql("m", "$3", "c", "pr")}"""
 
 
 def side_sql(direction: str) -> str:

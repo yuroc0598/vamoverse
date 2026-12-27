@@ -1,12 +1,10 @@
-INVITE_COACH_SQL = "SELECT u.display_name AS name, pr.timezone FROM providers pr JOIN users u ON u.id = pr.user_id WHERE pr.id = $1"
-
-INVITE_OFFERING_SQL = (
-    "SELECT o.id, o.title, (SELECT '/s/' || s.id FROM sessions s WHERE s.offering_id = o.id AND s.status = 'scheduled'"
-    " AND s.starts_at > $3::timestamptz ORDER BY s.starts_at LIMIT 1) AS link"
-    " FROM offerings o WHERE o.id = $1 AND o.provider_id = $2 AND o.status = 'active'"
+NEXT_SESSION_SQL = (
+    "SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id"
+    " WHERE o.id = $1 AND o.provider_id = $2 AND o.status = 'active' AND s.status = 'scheduled' AND s.starts_at > $3::timestamptz"
+    " ORDER BY s.starts_at LIMIT 1"
 )
 
-INVITE_EVENT_SQL = "SELECT e.id, e.title, '/e/' || e.id AS link FROM events e WHERE e.id = $1 AND e.creator_provider_id = $2 AND e.status = 'published'"
+INVITE_EVENT_SQL = "SELECT e.id, e.kind, e.title, '/e/' || e.id AS link FROM events e WHERE e.id = $1 AND e.creator_provider_id = $2 AND e.status = 'published'"
 
 INVITE_ROWS_SQL = (
     'SELECT p.id AS "playerId", p.display_name AS name, COALESCE(p.user_id, p.guardian_user_id) AS "contactUserId",'
@@ -20,5 +18,3 @@ INVITE_ROWS_SQL = (
     " FROM clients c JOIN players p ON p.id = c.player_id"
     " WHERE c.provider_id = $1 AND c.status = 'active' AND p.removed_at IS NULL AND c.player_id = ANY($2::text[]) ORDER BY p.display_name, p.id"
 )
-
-INVITE_DEDUPE_SQL = "SELECT 1 FROM notifications WHERE dedupe_key = $1"

@@ -18,3 +18,15 @@ class Complete[T](TypedDict):
 class Page[T](TypedDict):
     items: list[T]
     nextCursor: str | None
+
+
+class PastMonth(TypedDict):
+    year: int
+    month: int
+    count: int
+
+
+class PastPage[T](TypedDict):
+    items: list[T]
+    nextCursor: str | None
+    months: list[PastMonth]

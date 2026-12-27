@@ -229,9 +229,9 @@ struct ClaimRefusalTests {
         return FileManager.default.fileExists(atPath: candidate.appendingPathComponent("BookingScreen.swift").path) ? candidate : nil
     }()
 
-    private static func source(_ name: String) -> String {
-        guard let root = appSources else { return "" }
-        return (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
+    private static func source(_ name: String) throws -> String {
+        let root = try #require(appSources)
+        return try String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)
     }
 
     private static func section(of text: String, from start: String, to end: String) -> String {
@@ -246,13 +246,13 @@ struct ClaimRefusalTests {
         #expect(present || !required)
     }
 
-    @Test(.enabled(if: ClaimRefusalTests.appSources != nil)) func bothBookingPathsRecordTheClaimThroughTheOneGuardedHelperThatNeverSpeaks() {
-        let booking = Self.source("BookingScreen.swift")
+    @Test(.enabled(if: ClaimRefusalTests.appSources != nil)) func bothBookingPathsRecordTheClaimThroughTheOneGuardedHelperThatNeverSpeaks() throws {
+        let booking = try Self.source("BookingScreen.swift")
         let markSent = Self.section(of: booking, from: "private func markSent(", to: "private func payBalance(")
         let helper = Self.section(of: booking, from: "private func recordClaim<T>", to: "private func markSent(")
         print("F1 WIRING executed: BookingScreen chars=\(booking.count) markSent chars=\(markSent.count) helper chars=\(helper.count)")
-        let orderThroughHelper = markSent.contains("await recordClaim({ () async throws(APIError) in try await session.api.run(.ordersMarkSent")
-        let directThroughHelper = markSent.contains("await recordClaim({ () async throws(APIError) in try await session.api.run(.bookingsMarkSent")
+        let orderThroughHelper = markSent.contains("await recordClaim({ () async throws(APIError) in try await session.api.run(.markOrderSent")
+        let directThroughHelper = markSent.contains("await recordClaim({ () async throws(APIError) in try await session.api.run(.markBookingSent")
         let neverPlainRun = !markSent.contains("await run(")
         let capturesInitiator = helper.contains("let dispatchKey = currentRenderKey")
         let beginsAttempt = helper.contains("let attempt = claimGate.begin()")
@@ -261,7 +261,7 @@ struct ClaimRefusalTests {
         let guardsEverything = helper.contains("guard !Task.isCancelled, claimGate.accepts(attempt, viewActive: viewActive, controlsPresent: controlsLive),")
             && helper.contains("let notice = ClaimNotice.make(key: dispatchKey, currentViewer: checkoutScope(session)) else { return nil }")
         let helperNeverSpeaks = !helper.contains("AccessibilityNotification")
-        let runnerUnchanged = booking.contains("private func run<T>(_ action: @MainActor () async throws(APIError) -> T) async -> T? {\n        busy = true\n        defer { busy = false }\n        return await perform(session, toasts, action)")
+        let runnerUnchanged = booking.contains("private func run<T>(_ action: @MainActor () async throws(APIError) -> T, resolveError: ((APIError) -> String)? = nil) async -> T? {\n        busy = true\n        defer { busy = false }\n        return await perform(session, toasts, resolveError: resolveError, action)")
         #expect(!markSent.isEmpty && !helper.isEmpty)
         #expect(orderThroughHelper)
         #expect(directThroughHelper)
@@ -275,8 +275,8 @@ struct ClaimRefusalTests {
         #expect(runnerUnchanged)
     }
 
-    @Test(.enabled(if: ClaimRefusalTests.appSources != nil)) func theAnnouncementFollowsTheVisibleNoticeAndEveryClearEventInvalidatesTheAttempt() {
-        let booking = Self.source("BookingScreen.swift")
+    @Test(.enabled(if: ClaimRefusalTests.appSources != nil)) func theAnnouncementFollowsTheVisibleNoticeAndEveryClearEventInvalidatesTheAttempt() throws {
+        let booking = try Self.source("BookingScreen.swift")
         let announcements = booking.components(separatedBy: "AccessibilityNotification.Announcement(").count - 1
         let speaksOnVisibleChange = booking.contains(".onChange(of: visibleClaimNotice) { _, line in\n            if let line, viewActive { AccessibilityNotification.Announcement(line).post() }\n        }")
         let loadCounts = Self.section(of: booking, from: "case .value(let detail):", to: "case .failure(let error): throw error")
@@ -289,14 +289,14 @@ struct ClaimRefusalTests {
         let bookingInvalidates = booking.contains(".onChange(of: booking.id) { _, _ in invalidateClaim() }")
         let orderInvalidates = booking.contains(".onChange(of: detail.order?.id) { _, _ in invalidateClaim() }")
         let reloadInvalidates = booking.contains(".onChange(of: reloadsCompleted) { _, _ in invalidateClaim() }")
-        let appearance = booking.contains(".onAppear { viewActive = true }") && booking.contains(".onDisappear {\n            viewActive = false\n            invalidateClaim()\n        }")
+        let appearance = booking.contains(".onAppear { viewActive = true; readJustBooked() }") && booking.contains(".onDisappear {\n            viewActive = false\n            invalidateClaim()\n        }")
         let invalidator = booking.contains("private func invalidateClaim() {\n        claimGate.invalidate()\n        claimNotice = nil\n    }")
         let boundVisibility = booking.contains("guard let claimNotice, claimNotice.isVisible(for: currentRenderKey) else { return nil }")
         let renderKey = Self.section(of: booking, from: "private var currentRenderKey: ClaimRenderKey {", to: "private var visibleClaimNotice")
         let keyHasEverySource = renderKey.contains("reloadGeneration: reloadsCompleted") && renderKey.contains("banner: bannerKey") && renderKey.contains("controlsPresent: iPaidControlsPresent")
             && renderKey.contains("bookingId: detail.booking.id") && renderKey.contains("orderId: detail.order?.id") && renderKey.contains("viewer: checkoutScope(session)")
         let startClears = Self.section(of: booking, from: "private func recordClaim<T>", to: "busy = true").contains("claimNotice = nil")
-        let passesVisibleNotice = booking.contains("inlineNotice: visibleClaimNotice)")
+        let passesVisibleNotice = booking.contains("inlineNotice: visibleClaimNotice,")
         let controlsMirror = booking.contains("ClaimControls.present(access: detail.access, paymentStatus: detail.booking.paymentStatus, canMarkSent: how.canMarkSent,")
         print("F1 WIRING executed: announcements=\(announcements) invalidation hooks anchored")
         #expect(announcements == 1)
@@ -317,10 +317,10 @@ struct ClaimRefusalTests {
         #expect(controlsMirror)
     }
 
-    @Test(.enabled(if: ClaimRefusalTests.appSources != nil)) func theSharedCardShowsOneNoticeBelowTheUsedControlUsesTheSharedEligibilityAndOtherScreensKeepTheirDefaults() {
-        let card = Self.source("PaymentViews.swift")
-        let event = Self.source("EventSignup.swift")
-        let booking = Self.source("BookingScreen.swift")
+    @Test(.enabled(if: ClaimRefusalTests.appSources != nil)) func theSharedCardShowsOneNoticeBelowTheUsedControlUsesTheSharedEligibilityAndOtherScreensKeepTheirDefaults() throws {
+        let card = try Self.source("PaymentViews.swift")
+        let event = try Self.source("EventSignup.swift")
+        let booking = try Self.source("BookingScreen.swift")
         let defaultIsNil = card.contains("var inlineNotice: String? = nil")
         let shownOnlyAtTheResolvedAnchor = card.contains("if let inlineNotice, ClaimNoticeAnchor.resolve(sentFrom: sentFrom, expanded: othersExpanded) == id {")
         let noCardEndBlock = !card.contains("if let inlineNotice {")
@@ -329,7 +329,7 @@ struct ClaimRefusalTests {
         let everySendNamesItsControl = !card.contains("send(method)") && !card.contains("send(sendable[0])") && card.contains("send(method, from: id)")
         let disclosureIsObserved = card.contains("DisclosureGroup(isExpanded: $othersExpanded)")
         let sharedEligibility = card.contains("private var showsIPaid: Bool { ClaimControls.cardShowsIPaid(canMarkSent: how.canMarkSent, hasVenmo: how.venmo != nil, hasZelle: how.zelle != nil) }")
-        let usesSharedEligibility = card.contains("!showsIPaid && anotherWay == nil") && card.contains("if !(how.payNow && collapse) && showsIPaid {")
+        let usesSharedEligibility = card.contains("!showsIPaid && anotherWay == nil") && card.contains("if directPayEnabled, !(how.payNow && collapse) && showsIPaid {")
         let noLegacyRule = !card.contains("how.canMarkSent && !sendable.isEmpty")
         let eventCall = Self.section(of: event, from: "HowToPayCard(", to: ".listRowInsets")
         let eventUnaffected = !eventCall.isEmpty && !eventCall.contains("inlineNotice")
@@ -349,10 +349,10 @@ struct ClaimRefusalTests {
         #expect(callers == 1)
     }
 
-    @Test(.enabled(if: ClaimRefusalTests.appSources != nil)) func bothDirectMarkSentBranchesToastTheSharedDoneMessage() {
-        let booking = Self.source("BookingScreen.swift")
+    @Test(.enabled(if: ClaimRefusalTests.appSources != nil)) func bothDirectMarkSentBranchesToastTheSharedDoneMessage() throws {
+        let booking = try Self.source("BookingScreen.swift")
         let bookingSent = Self.section(of: booking, from: "private func markSent(", to: "private func payBalance(")
-        let event = Self.source("EventSignup.swift")
+        let event = try Self.source("EventSignup.swift")
         let eventSent = Self.section(of: event, from: "private func markSent(", to: "private func cancel(")
         let bookingToasts = bookingSent.contains("toasts.success(PackPay.doneMessage(method: method,")
         let eventToasts = eventSent.contains("toasts.success(PackPay.doneMessage(method: method,")

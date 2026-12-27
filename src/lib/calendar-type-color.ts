@@ -46,10 +46,34 @@ export const TYPE_FILL: Record<CalendarKind, string> = {
   tournament: 'bg-[#F7E8F6]',
 }
 
+export const GRID_FILL: Record<CalendarKind, string> = {
+  lesson: 'bg-[#D5E3F4]',
+  group: 'bg-[#E4DBF2]',
+  hitting: 'bg-[#FBF1DA]',
+  camp: 'bg-[#DFF3F2]',
+  tournament: 'bg-[#F7E8F6]',
+}
+
 export const TYPE_HOVER: Record<CalendarKind, string> = {
   lesson: 'hover:bg-[#E7F0FB]',
   group: 'hover:bg-[#F0EAFA]',
   hitting: 'hover:bg-[#FBF1DA]',
   camp: 'hover:bg-[#DFF3F2]',
   tournament: 'hover:bg-[#F7E8F6]',
+}
+
+export const TYPE_HOLLOW: Record<CalendarKind, string> = {
+  lesson: 'block h-1.5 w-1.5 rounded-full border-2 border-[#1F5FA8]',
+  group: 'block h-1.5 w-1.5 rounded-full border-2 border-[#6B3FA0]',
+  hitting: 'block h-1.5 w-1.5 rounded-full border-2 border-[#8A5A00]',
+  camp: 'block h-1.5 w-1.5 rounded-full border-2 border-[#0B6E73]',
+  tournament: 'block h-1.5 w-1.5 rounded-full border-2 border-[#93348F]',
+}
+
+export const TYPE_DASHED: Record<CalendarKind, string> = {
+  lesson: 'border border-dashed border-[#1F5FA8]',
+  group: 'border border-dashed border-[#6B3FA0]',
+  hitting: 'border border-dashed border-[#8A5A00]',
+  camp: 'border border-dashed border-[#0B6E73]',
+  tournament: 'border border-dashed border-[#93348F]',
 }

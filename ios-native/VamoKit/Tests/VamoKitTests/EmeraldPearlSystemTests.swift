@@ -199,13 +199,13 @@ struct EmeraldPearlSystemTests {
     @Test(.enabled(if: !EmeraldPearlSystemTests.appSource("EmeraldPearl.swift").isEmpty)) func thePageHeaderIs62ptMintWith42BackCircle() {
         let chrome = Self.appSource("EmeraldPearl.swift")
         #expect(chrome.contains("struct EPPageHeader: View"))
-        #expect(chrome.contains("minHeight: 62") && chrome.contains("width: 42, height: 42") && chrome.contains("system(size: 22, weight: .bold)"))
+        #expect(chrome.contains("minHeight: bandHeight ?? headerHeight ?? 62") && chrome.contains("width: backSize ?? 42, height: backSize ?? 42") && chrome.contains("titleSize ?? 22, weight: titleWeight ?? .bold"))
     }
 
-    @Test(.enabled(if: !EmeraldPearlSystemTests.appSource("EmeraldPearl.swift").isEmpty)) func theHeaderCircleFaceIs42WhiteWithHairline() {
+    @Test(.enabled(if: !EmeraldPearlSystemTests.appSource("EmeraldPearl.swift").isEmpty)) func theHeaderCircleFaceIs43WhiteWithHairline() {
         let chrome = Self.appSource("EmeraldPearl.swift")
         #expect(chrome.contains("struct EPHeaderCircleFace: View"))
-        #expect(chrome.contains("width: 42, height: 42") && chrome.contains("Circle().fill(Color.white)"))
+        #expect(chrome.contains(".foregroundStyle(EP.green)\n            .frame(width: 43, height: 43)") && chrome.contains("Circle().fill(Color.white)"))
     }
 
     @Test(.enabled(if: !EmeraldPearlSystemTests.appSource("EmeraldPearl.swift").isEmpty)) func theTodayPillIs71x43WhiteWithBoldPrimaryText() {

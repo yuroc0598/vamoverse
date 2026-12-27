@@ -27,6 +27,7 @@ def _camp(price_cents: int = 0, kind: str = "camp") -> NewEvent:
         {
             "kind": kind,
             "title": "Summer Camp",
+            "locationName": "Central Park Courts",
             "capacity": 20,
             "schedule": {"startDate": world.in_days(2), "endDate": world.in_days(4), "startTime": "09:00", "endTime": "12:00"},
             "refund": {"fullRefundDaysBefore": 7, "lateRefundPct": 0},
@@ -62,8 +63,8 @@ async def test_registration_checkout_waits_for_the_event_lock(database: db.Db) -
         task = asyncio.create_task(event_checkout.registration_checkout_url(db.db, reg_id))
         await asyncio.sleep(0.5)
         assert not task.done()
-    url = await asyncio.wait_for(task, 10)
-    assert "id=" in url
+    url, _repriced = await asyncio.wait_for(task, 10)
+    assert url is not None and "id=" in url
 
 
 async def test_concurrent_phone_invites_yield_one_row(database: db.Db) -> None:

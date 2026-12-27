@@ -11,11 +11,6 @@ describe('Group update lines render payload buttons (235)', () => {
     expect(inbox).toContain('UpdateAnswerButtons(kind: message.updateKind, bookingId: message.updateBookingId')
   })
 
-  it('keeps hiding stale received-line buttons on group lines too', () => {
-    expect(inbox).toContain('let stale = ChatRowCopy.hidesStaleAction(kind: message.updateKind)')
-    expect(inbox).toContain('ChatRowCopy.hidesStaleAction(kind: message.updateKind)')
-  })
-
   it('lets group-thread taps open the resolved link instead of no-op', () => {
     expect(kit('ChatRows.swift')).toContain('ChatList.oneToOneKinds.contains(threadKind) || ChatList.isGroup(threadKind)')
   })

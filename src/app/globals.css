@@ -10,7 +10,7 @@
     --card-foreground: 240 4% 10%;
     --popover: 0 0% 100%;
     --popover-foreground: 240 4% 10%;
-    --primary: 15 79% 34%;
+    --primary: 152 19% 38%;
     --primary-foreground: 0 0% 98%;
     --secondary: 220 54% 36%;
     --secondary-foreground: 0 0% 98%;
@@ -18,11 +18,11 @@
     --muted-foreground: 222 5% 36%;
     --accent: 66 100% 50%;
     --accent-foreground: 220 14% 10%;
-    --destructive: 0 84% 60%;
+    --destructive: 354 68% 39%;
     --destructive-foreground: 0 0% 98%;
     --border: 240 6% 90%;
     --input: 240 5% 84%;
-    --ring: 15 79% 34%;
+    --ring: 152 19% 38%;
     --radius: 0.75rem;
   }
 }
@@ -88,19 +88,39 @@ html {
 
 @layer base {
   :root {
-    --ep-green: 23 107 85;
+    --ep-green: 79 116 99;
     --ep-deep: 18 75 61;
     --ep-mint: 71 155 122;
     --ep-lime: 183 217 135;
     --ep-white: 255 255 255;
-    --ep-pearl: 246 244 236;
-    --ep-ink: 24 59 48;
+    --ep-pearl: 232 241 236;
+    --ep-ink: 29 33 36;
     --ep-muted: 113 132 122;
     --ep-red: 167 32 45;
-    --ep-readable: color-mix(in srgb, rgb(var(--ep-muted)) 64%, rgb(var(--ep-ink)));
+    --ep-readable: #61686B;
+    --ep-line: 228 232 230;
+    --ep-sage: 111 153 134;
+    --ep-pine: 36 68 51;
+    --ep-fir: 36 71 59;
+    --ep-page: 245 246 246;
     --ep-on-green-sub: color-mix(in srgb, rgb(var(--ep-white)) 83%, rgb(var(--ep-green)));
     --ep-nav-inactive: color-mix(in srgb, rgb(var(--ep-white)) 70%, rgb(var(--ep-deep)));
-    --ep-hero: linear-gradient(110deg, rgb(var(--ep-deep)), rgb(var(--ep-green)) 58%, color-mix(in srgb, rgb(var(--ep-green)) 94%, rgb(var(--ep-mint))));
+    --ep-hero: 205 237 222;
+    --ep-hero-dark: linear-gradient(115deg, #24473B, #54786A);
     --ep-pad: 16px;
   }
+}
+
+/* How-to-pay pane layout: by pane width (container queries), never by window. */
+.how-to-pay { container-type: inline-size; }
+.how-to-pay-sent { display: grid; gap: 0.5rem; grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 30rem) {
+  .how-to-pay-sent-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.how-to-pay-copy-box { container-type: inline-size; }
+.how-to-pay-copy { display: flex; flex-direction: column; gap: 0.25rem; }
+.how-to-pay-copy > button { align-self: flex-end; }
+@container (min-width: 13rem) {
+  .how-to-pay-copy { flex-direction: row; align-items: center; justify-content: space-between; gap: 0.75rem; }
+  .how-to-pay-copy > button { align-self: auto; margin-left: auto; flex-shrink: 0; }
 }

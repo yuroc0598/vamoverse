@@ -17,7 +17,7 @@ from app.shared.time import format_date_time, format_time
 from app.shared.wording import ADMIT_COPY, ERROR_REASONS
 
 if TYPE_CHECKING:
-    from app.domains.bookings.types import Booking, BookingLite, BookingStatus, LockedBooking, Payable, PayableKwargs, PaymentStatus
+    from app.domains.bookings.types import BookedSession, Booking, BookingLite, BookingStatus, LockedBooking, Payable, PayableKwargs, PaymentStatus
     from app.domains.payments.types import PayChoice
     from app.domains.schedule.types import SessionView
     from app.domains.settlement.types import Effects
@@ -25,6 +25,16 @@ if TYPE_CHECKING:
 
 def no_effects() -> Effects:
     return {"refunds": [], "charges": []}
+
+
+def booked_session_row(session: SessionView) -> BookedSession:
+    return {
+        "id": session["id"],
+        "startsAt": session["startsAt"],
+        "endsAt": session["endsAt"],
+        "timezone": session["timezone"],
+        "priceCents": session["priceCents"],
+    }
 
 
 def add_effects(into: Effects, more: Effects) -> Effects:
@@ -36,6 +46,9 @@ def add_effects(into: Effects, more: Effects) -> Effects:
     extra_day_before = more.get("dayBeforeBookingIds")
     if extra_day_before:
         into["dayBeforeBookingIds"] = [*(into.get("dayBeforeBookingIds") or []), *extra_day_before]
+    undecided = more.get("undecidedMoves")
+    if undecided:
+        into["undecidedMoves"] = [*(into.get("undecidedMoves") or []), *undecided]
     return into
 
 
@@ -87,8 +100,8 @@ async def lock_own_booking(t: Db, provider_id: str, booking_id: str) -> Booking:
     return booking
 
 
-async def close_booking(t: Db, booking_id: str, status: BookingStatus, payment_status: PaymentStatus) -> None:
-    await t.query(repo.CLOSE_BOOKING, [booking_id, status, payment_status])
+async def close_booking(t: Db, booking_id: str, status: BookingStatus, payment_status: PaymentStatus, cancelled_by: str | None = None) -> None:
+    await t.query(repo.CLOSE_BOOKING, [booking_id, status, payment_status, cancelled_by])
 
 
 async def _has_booked_overlap(t: Db, provider_id: str, starts_at: datetime, ends_at: datetime, exclude_session_id: str) -> bool:
@@ -123,12 +136,26 @@ async def one_on_one_clash(t: Db, session: SessionView) -> bool:
 
 
 async def seat_genders(t: Db, session_id: str) -> list[str | None]:
-    rows = await t.query(repo.SEAT_GENDERS, [session_id])
+    rows = await t.query(repo.SEAT_GENDERS, [session_id, clock.business_now()])
     return [r["gender"] for r in rows]
 
 
 def when(session: SessionView) -> str:
     return format_date_time(session["startsAt"], session["timezone"])
+
+
+def expired_offer_tap_message(player_name: str) -> str:
+    name = first_name(player_name)
+    return f"{name}’s offer expired, so {name} isn’t on the waitlist any more."
+
+
+def dead_offer(booking: Mapping[str, Any] | None, started: bool) -> bool:
+    if booking is None or booking["status"] not in ("offered", "expired") or started:
+        return False
+    if booking["status"] == "expired":
+        return True
+    exp = booking["offerExpiresAt"]
+    return exp is not None and clock.ms(as_dt(exp)) <= clock.ms(clock.business_now())
 
 
 async def notify_booker(t: Db, booking: Mapping[str, Any], kind: str, title: str, body: str, dedupe: str | None = None) -> None:
@@ -147,6 +174,8 @@ async def notify_provider(t: Db, session: SessionView, kind: str, title: str, bo
 
 def assert_not_started(session: SessionView) -> None:
     if clock.ms(as_dt(session["startsAt"])) <= clock.ms(clock.business_now()):
+        if session["kind"] == "hitting":
+            raise fail.conflict("This session has already started.", {"reason": "lesson_started"})
         raise fail.conflict(ERROR_REASONS["lesson_started"], {"reason": "lesson_started"})
 
 
@@ -157,7 +186,7 @@ INVITE_REMINDER_BEFORE_MS = 48 * 3_600_000
 
 def invite_expiry(session: SessionView, now: int | None = None) -> datetime:
     if now is None:
-        now = clock.ms(clock.now())
+        now = clock.ms(clock.business_now())
     start = clock.ms(as_dt(session["startsAt"]))
     day_before = start - INVITE_CONFIRM_BEFORE_MS
     if day_before >= now + HOLD_MS:

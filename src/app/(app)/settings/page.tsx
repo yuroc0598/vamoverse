@@ -1,61 +1,73 @@
-import { Bell, CalendarDays, CalendarMinus, CircleHelp, Eye, FileText, KeyRound, MapPin, Sparkles, Timer, Trash2, UserRound, type LucideIcon } from 'lucide-react'
-import { EmeraldPage } from '@/components/emerald/page'
-import { EpBackLink, EpList, EpRow, EpSection } from '@/components/me-settings/ep-parts'
-import { CONNECTOR_COPY, ME_COPY, ME_TABS_COPY, SETTINGS_PAGE_COPY as C } from '@/lib/format'
+import Link from 'next/link'
+import { Bell, CalendarCheck, CalendarX, FileText, Headset, KeyRound, MapPin, ScrollText, Shield, Sparkles, Timer, Trash2, UserRoundCog, type LucideIcon } from 'lucide-react'
+import { EmeraldPage, EpBarBack } from '@/components/emerald/page'
+import { EpList, EpRow } from '@/components/me-settings/ep-parts'
+import { EP } from '@/components/emerald/styles'
+import { cn } from '@/lib/utils'
+import { ME_COPY, ME_TABS_COPY, SETTINGS_LIST_COPY as T, SETTINGS_PAGE_COPY as C } from '@/lib/format'
 import { appVersionFooter } from '@/lib/app-version'
-import { settingsLayout, type SettingsItem } from '@/lib/settings-layout'
+import { snapshotOf } from '@/lib/calendar-gap'
+import { legalDocumentHref } from '@/lib/legal-return'
+import { cancelValue, courtsValue, gapValue, parentalValue, settingsLayout, type SettingsItem, type SettingsValues } from '@/lib/settings-layout'
+import { getCoachNav, getCoachSettings, listAvailability, listCourts, listPlayers } from '@/api/sdk.gen'
+import { ask } from '@/web/ask'
 import { requireOnboarded } from '@/web/guards'
 import { connectorEnabled } from '@/web/config'
 import { SignOutButton } from '../me/sign-out-button'
 
 const ICONS: Record<string, LucideIcon> = {
-  profile: UserRound, notifications: Bell, privacy: Eye, password: KeyRound,
-  calendarSync: CalendarDays, help: CircleHelp, legal: FileText, delete: Trash2,
-  homeCourts: MapPin, coachGap: Timer, cancelRules: CalendarMinus, connectAgent: Sparkles,
+  notifications: Bell, privacy: Shield, password: KeyRound, parentalControls: UserRoundCog,
+  calendarSync: CalendarCheck, help: Headset, terms: ScrollText, privacyPolicy: FileText, delete: Trash2,
+  homeCourts: MapPin, coachGap: Timer, cancelRules: CalendarX, connectAgent: Sparkles,
 }
 
-const ICON_INK = '[&_svg]:!text-emerald-pearl-text-on-white'
+const CENTER_ROW = cn('flex min-h-[56px] w-full items-center justify-center px-4 py-2 text-center text-[17px] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-pearl-emerald-green')
 
 export default async function SettingsPage() {
   const actor = await requireOnboarded()
-  const coaching = actor.providerId ? [
-    { kind: 'link', key: 'homeCourts', title: ME_COPY.homeCourts, href: '/settings/coaching/courts' },
-    { kind: 'link', key: 'coachGap', title: ME_COPY.coachGap, href: '/settings/coaching/gap' },
-    { kind: 'link', key: 'cancelRules', title: ME_COPY.cancelRules, href: '/me/cancel-rules' },
-  ] as SettingsItem[] : []
+  const players = await ask(listPlayers, {}).then((p) => p.items.filter((player) => player.guardianUserId).length).catch(() => null)
+  let values: SettingsValues = { parental: parentalValue(players), courts: null, gap: null, cancel: null }
+  let coaching: { gapTitle: string } | null = null
+  if (actor.providerId) {
+    const [settings, courts, nav] = await Promise.allSettled([ask(getCoachSettings), ask(listCourts), ask(getCoachNav)])
+    const settled = <T,>(r: PromiseSettledResult<T>): T | null => (r.status === 'fulfilled' ? r.value : null)
+    const s = settled(settings)
+    const c = settled(courts)
+    const n = settled(nav)
+    const gap = n ? await ask(listAvailability, { query: { from: n.today, to: n.today } }).then((read) => snapshotOf(read)?.gapMinutes ?? null).catch(() => null) : null
+    values = {
+      parental: parentalValue(players),
+      courts: courtsValue(c ? c.items.length : null),
+      gap: gapValue(gap),
+      cancel: cancelValue(s ? s.cancelWindowHours : null),
+    }
+    coaching = { gapTitle: s && s.offersCoaching === false ? T.timeBetweenSessions : ME_COPY.coachGap }
+  }
   const layout = settingsLayout({
-    account: C.account, profile: C.profile, password: C.password, privacy: C.privacy, general: C.general, termsPrivacy: C.termsPrivacy, helpHeading: C.helpHeading, help: C.help,
-    notifications: ME_COPY.notifications, calendarSync: ME_COPY.calendarSync, addChild: ME_COPY.addChild,
-    connectAgent: connectorEnabled() ? CONNECTOR_COPY.connectAgent : null,
+    password: C.password, privacy: C.privacy, parentalControls: ME_COPY.parentalControls,
+    homeCourts: ME_COPY.homeCourts, cancelRules: ME_COPY.cancelRules,
+    notifications: ME_COPY.notifications, calendarSync: ME_COPY.calendarSync,
+    connectAgents: connectorEnabled() ? T.connectAgents : null,
+    help: C.help, termsOfService: T.termsOfService, privacyPolicy: T.privacyPolicy,
     signOut: ME_COPY.signOut, deleteAccount: ME_COPY.deleteAccount,
-  })
-  const render = (item: SettingsItem) => {
-    if (item.kind === 'signOut') return <SignOutButton label={item.title} />
+  }, values, legalDocumentHref('/terms'), legalDocumentHref('/privacy'), coaching)
+  const render = (item: SettingsItem, centered: boolean) => {
+    if (item.kind === 'signOut') return <SignOutButton label={item.title} centered={centered} />
     if (item.kind !== 'link') return null
-    return <EpRow href={item.href} icon={ICONS[item.key]} title={item.title} danger={item.danger} />
+    if (centered) {
+      return <Link href={item.href} className={cn(CENTER_ROW, item.danger ? EP.text.danger : EP.text.title)}>{item.title}</Link>
+    }
+    return <EpRow href={item.href} icon={ICONS[item.key]} title={item.title} value={item.value} chevron danger={item.danger} />
   }
   return (
-    <EmeraldPage title={C.title} size="default" titleSize="default" back={<EpBackLink href="/me" label={ME_TABS_COPY.me} />}>
-      <div data-settings-index className={ICON_INK}>
-        {layout.sections.filter((s) => s.key === 'account' && s.items.length).map((s) => (
-          <EpSection key={s.key} title={s.title ?? ''}>
-            <EpList>{s.items.map((i, n) => <li key={`${s.key}:${n}`}>{render(i)}</li>)}</EpList>
-          </EpSection>
+    <EmeraldPage title={C.title} tone="bar" back={<EpBarBack href="/me" label={ME_TABS_COPY.me} data-log="me.subBack" />}>
+      <div data-settings-index className="space-y-5">
+        {layout.cards.map((card) => (
+          <section key={card.key} aria-label={card.key} className="rounded-2xl bg-white px-4">
+            <EpList split={card.key === 'session' ? 'full' : 'words'}>{card.items.map((item, n) => <li key={`${card.key}:${n}`}>{render(item, card.key === 'session')}</li>)}</EpList>
+          </section>
         ))}
-        {coaching.length > 0 && (
-          <EpSection key="coaching" title={ME_COPY.coaching}>
-            <EpList>{coaching.map((i, n) => <li key={`coaching:${n}`}>{render(i)}</li>)}</EpList>
-          </EpSection>
-        )}
-        {layout.sections.filter((s) => s.key !== 'account' && s.items.length).map((s) => (
-          <EpSection key={s.key} title={s.title ?? ''}>
-            <EpList>{s.items.map((i, n) => <li key={`${s.key}:${n}`}>{render(i)}</li>)}</EpList>
-          </EpSection>
-        ))}
-        <div className="mt-4 border-t border-emerald-pearl-jade-mint/30 pt-1">
-          <EpList>{layout.bottom.map((i, n) => <li key={`bottom:${n}`}>{render(i)}</li>)}</EpList>
-        </div>
-        <p className="mt-6 text-center text-xs text-muted-foreground select-text">{appVersionFooter()}</p>
+        <p className="pt-3 text-center text-xs text-muted-foreground select-text">{appVersionFooter()}</p>
       </div>
     </EmeraldPage>
   )

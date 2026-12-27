@@ -153,9 +153,17 @@ struct RestrictedProfileEvidenceTests {
         }
     }
 
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["VK_APP_SOURCES"] != nil))
+    private static let appFolder: String? = {
+        if let path = ProcessInfo.processInfo.environment["VK_APP_SOURCES"] { return path }
+        var directory = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { directory.deleteLastPathComponent() }
+        let candidate = directory.appendingPathComponent("Vamoverse", isDirectory: true)
+        return FileManager.default.fileExists(atPath: candidate.appendingPathComponent("InboxScreens.swift").path) ? candidate.path : nil
+    }()
+
+    @Test(.enabled(if: RestrictedProfileEvidenceTests.appFolder != nil))
     func theRealScreenUsesTheOneToOneLabelOnlyOnTappableAvatarsAndTheAvatarViewFallsBackToItsGeneratedPlaceholder() throws {
-        let root = try #require(ProcessInfo.processInfo.environment["VK_APP_SOURCES"])
+        let root = try #require(Self.appFolder)
         let screen = try String(contentsOfFile: root + "/InboxScreens.swift", encoding: .utf8)
         let me = try String(contentsOfFile: root + "/MeScreen.swift", encoding: .utf8)
         let faceStart = try #require(screen.range(of: "private func face(_ picture: Avatar, message: ChatMessage, threadKind: String, current: GroupContext) -> some View {"))
@@ -165,7 +173,7 @@ struct RestrictedProfileEvidenceTests {
         let hidden = try #require(faceBody.range(of: "picture.frame(minWidth: 44, minHeight: 44).accessibilityHidden(true)"))
         #expect(tappable.lowerBound < label.lowerBound && label.lowerBound < hidden.lowerBound)
         #expect(!faceBody.contains(".accessibilityLabel(message.senderName)"))
-        #expect(me.contains("if let url, let image = shown(for: url) {\n                Image(uiImage: image).resizable().scaledToFill()\n            } else {\n                placeholder\n            }"))
+        #expect(me.contains("if let url, let image = shown(for: url) {\n                Image(uiImage: image).resizable().scaledToFill().frame(width: size, height: size).clipped()\n            } else {\n                placeholder.frame(width: size, height: size)\n            }"))
         #expect(me.contains("private var placeholder: some View {") && me.contains("Text(initials)"))
     }
 }

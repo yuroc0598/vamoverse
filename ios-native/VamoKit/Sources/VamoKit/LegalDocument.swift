@@ -18,6 +18,14 @@ public struct LegalDocument: Identifiable, Hashable, Sendable {
         return (scheme == "http" || scheme == "https") && url.host?.isEmpty == false
     }
 
+    public var displayTitle: String {
+        switch title {
+        case "Terms": return "Terms of Service"
+        case "Privacy": return "Privacy Policy"
+        default: return title
+        }
+    }
+
     public static func documents(base: URL) -> [LegalDocument] {
         MeLayout.legalURLs(base: base).map { LegalDocument(title: $0.title, url: $0.url) }
     }

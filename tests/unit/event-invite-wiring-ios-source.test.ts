@@ -23,7 +23,7 @@ describe('event details invite wiring (E13–E16)', () => {
   });
   it('remind uses the registration command when the row carries one', () => {
     expect(shell).toContain('.remindEventInvite, RegistrationIdInput(registrationId: registrationId)');
-    expect(menu).toContain('sees it as paid.');
+    expect(menu).toContain('Reminder sent to \\(payerFirst).');
   });
   it('cancel takes registration path, else bookings.cancel (E15 copy stays client-side)', () => {
     expect(shell).toContain('.cancelRegistrationInvite, RegistrationIdInput(registrationId: registrationId)');
@@ -32,6 +32,6 @@ describe('event details invite wiring (E13–E16)', () => {
     expect(menu).toContain('Invite cancelled.');
   });
   it('mark paid calls bookingsMarkPaid with the entry booking id', () => {
-    expect(shell).toContain('.markBookingPaid, BookingMarkPaidInput(bookingId: entry.bookingId, method: entry.markPaidMethod)');
+    expect(shell).toContain('.markBookingPaid, BookingMarkPaidInput(bookingId: entry.bookingId, method: method ?? entry.markPaidMethod, seenCents: entry.seenCents, gotItCents: entry.gotItCents)');
   });
 });

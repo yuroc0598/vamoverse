@@ -114,7 +114,8 @@ struct GuardianPillTests {
     @Test(.enabled(if: GuardianPillTests.appSources != nil)) func theOverrideExistsOnlyAtTheProviderProfileCallSiteAndEverySessionRowKeepsItsGenericFallbackChain() {
         var users: [String] = []
         for (name, text) in Self.allAppSources() where text.contains("guardianBooked") || text.contains("guardianPillText") || text.contains("mineChild") { users.append(name) }
-        #expect(users == ["Components.swift"])
+        #expect(users == ["Components.swift", "ProviderScreen.swift", "SeriesScreen.swift"])
+        #expect(Self.appSource("ProviderScreen.swift").contains("return \"You’re booked\"") && Self.appSource("SeriesScreen.swift").contains("SeriesWords.legacy(mine:"), "each surface falls back to the generic text")
         let provider = Self.appSource("ProviderScreen.swift")
         #expect(!provider.contains("guardianBooked") && !provider.contains("SessionRow(") && !provider.contains("guardianPillText"))
         let components = Self.appSource("Components.swift")
@@ -134,7 +135,21 @@ struct GuardianPillTests {
             #expect(!text.contains("mineChild") && !text.contains("guardianPill") && !text.contains("guardianBooked"), "\(other)")
         }
         let provider = Self.appSource("ProviderScreen.swift")
-        #expect(provider.contains("session.api.run(.schedulePublic, SlugInput(slug: slug))") && !provider.contains("searchable"))
+        #expect(provider.contains("session.api.run(.getCoachSchedule, SlugInput(slug: slug))") && !provider.contains("searchable"))
         #expect(!provider.contains("Tracking") || !provider.contains("guardianPillText"))
+    }
+
+    @Test func theOfferRowsUseTheCoachPricesOneRowEach() throws {
+        let head = try VamoJSON.decoder().decode(CoachPageHead.self, from: Data(#"""
+        {"userId":"usr_1","follow":null,"prices":[{"label":"Private","priceText":"$90","durationMinutes":60},{"label":"Junior private","priceText":"$70","durationMinutes":60},{"label":"Group, up to 4 players","priceText":"$55","durationMinutes":null},{"label":"Paid hitting","priceText":"$60","durationMinutes":90}]}
+        """#.utf8))
+        #expect(head.prices.map { OfferRates.title(label: $0.label, minutes: $0.durationMinutes) } == ["Private 60 min", "Junior private 60 min", "Group · 2 players", "Paid hitting 90 min"])
+        #expect(head.prices.map { OfferRates.price($0) } == ["$90", "$70", "$55 per player", "$60"])
+        #expect(head.prices.map { OfferRates.kind(label: $0.label) } == ["lesson", "lesson", "group", "hitting"])
+        #expect(OfferRates.title(label: "Group", minutes: nil) == "Group" && OfferRates.title(label: "Private", minutes: 0) == "Private")
+    }
+
+    @Test func aCoachPageWithoutPricesHasNoRows() throws {
+        #expect(try VamoJSON.decoder().decode(CoachPageHead.self, from: Data(#"{"userId":null}"#.utf8)).prices.isEmpty)
     }
 }

@@ -37,6 +37,13 @@ struct TokenRefresherTests {
         func add(_ old: String) { of.append(old) }
     }
 
+    actor NextSession {
+        private var value: AuthSession
+        init(_ value: AuthSession) { self.value = value }
+        func get() -> AuthSession { value }
+        func set(_ next: AuthSession) { value = next }
+    }
+
     static func session(_ name: String, expiresIn seconds: TimeInterval = 10) -> AuthSession {
         AuthSession(token: name, refreshToken: "refresh-\(name)", expiresAt: Date(timeIntervalSinceNow: seconds))
     }
@@ -99,5 +106,87 @@ struct TokenRefresherTests {
         #expect(try await anna.value == nil)
         #expect(vault.stored?.token == "bert2")
         #expect(await renewals.of == ["refresh-anna", "refresh-bert"])
+    }
+
+    @Test(arguments: [-24 * 3600.0, -7200.0]) func skewedClockRenewsOnceForTwentyCallsThenStops(offset: TimeInterval) async throws {
+        let vault = Vault(Self.session("anna", expiresIn: offset)), renewals = Renewals()
+        let refresher = TokenRefresher(vault: vault, renew: { (old: String) async throws(APIError) -> AuthSession in
+            await renewals.add(old)
+            try? await Task.sleep(for: .milliseconds(50))
+            return Self.session("anna2", expiresIn: offset)
+        })
+        let tokens = await withTaskGroup(of: String?.self, returning: [String?].self) { group in
+            for _ in 0..<20 { group.addTask { await refresher.current() } }
+            var got: [String?] = []
+            for await token in group { got.append(token) }
+            return got
+        }
+        #expect(tokens.allSatisfy { $0 == "anna2" })
+        #expect(await renewals.of == ["refresh-anna"])
+        #expect(vault.stored?.token == "anna2")
+        for _ in 0..<5 { #expect(await refresher.current() == "anna2") }
+        #expect(await renewals.of.count == 1)
+    }
+
+    @Test func soundClockRenewsSixtySecondsBeforeTheEnd() async throws {
+        let renewals = Renewals()
+        let near = Vault(Self.session("anna", expiresIn: 50))
+        let refresher = TokenRefresher(vault: near, renew: { (old: String) async throws(APIError) -> AuthSession in
+            await renewals.add(old)
+            return Self.session("anna2", expiresIn: 3600)
+        })
+        #expect(await refresher.current() == "anna2")
+        #expect(await renewals.of == ["refresh-anna"])
+        #expect(await refresher.current() == "anna2")
+        #expect(await renewals.of.count == 1)
+        let far = Vault(Self.session("bert", expiresIn: 70))
+        let quiet = TokenRefresher(vault: far, renew: { (old: String) async throws(APIError) -> AuthSession in
+            await renewals.add(old)
+            return Self.session("bert2", expiresIn: 3600)
+        })
+        #expect(await quiet.current() == "bert")
+        #expect(await renewals.of.count == 1)
+    }
+
+    @Test func concurrentRefreshRenewsOnceForEverybodyWaiting() async throws {
+        let vault = Vault(Self.session("anna")), renewals = Renewals()
+        let refresher = TokenRefresher(vault: vault, renew: { (old: String) async throws(APIError) -> AuthSession in
+            await renewals.add(old)
+            try? await Task.sleep(for: .milliseconds(50))
+            return Self.session("anna2", expiresIn: 3600)
+        })
+        let tokens = await withTaskGroup(of: String?.self, returning: [String?].self) { group in
+            for _ in 0..<10 { group.addTask { try? await refresher.refresh() } }
+            var got: [String?] = []
+            for await token in group { got.append(token) }
+            return got
+        }
+        #expect(tokens.allSatisfy { $0 == "anna2" })
+        #expect(await renewals.of == ["refresh-anna"])
+    }
+
+    @Test func reallyEndedSignInWipesAndReadsSignedOut() async throws {
+        let vault = Vault(Self.session("anna"))
+        let refresher = TokenRefresher(vault: vault, renew: { (_: String) async throws(APIError) -> AuthSession in throw Self.expired })
+        #expect(try await refresher.refresh() == nil)
+        #expect(vault.stored == nil)
+        #expect(await refresher.current() == nil)
+    }
+
+    @Test func saneRenewalAfterSkewRestoresClockRenewals() async throws {
+        let vault = Vault(Self.session("anna", expiresIn: -24 * 3600)), renewals = Renewals()
+        let next = NextSession(Self.session("anna2", expiresIn: -24 * 3600))
+        let refresher = TokenRefresher(vault: vault, renew: { (old: String) async throws(APIError) -> AuthSession in
+            await renewals.add(old)
+            return await next.get()
+        })
+        #expect(await refresher.current() == "anna2")
+        #expect(await refresher.current() == "anna2")
+        #expect(await renewals.of.count == 1)
+        await next.set(Self.session("anna3", expiresIn: 3600))
+        #expect(try await refresher.refresh() == "anna3")
+        vault.signIn(Self.session("soon", expiresIn: 10))
+        #expect(await refresher.current() == "anna3")
+        #expect(await renewals.of.count == 3)
     }
 }

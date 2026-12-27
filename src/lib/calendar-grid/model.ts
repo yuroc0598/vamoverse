@@ -1,5 +1,6 @@
 import { dayFrame, elapsedMin, elapsedOfWall, passOf, type DayFrame } from './frame'
 import { parseInstant } from './instant'
+import type { PendingMoveInfo } from '../calendar-scope'
 
 export type GridItemKind = 'lesson' | 'group' | 'hitting' | 'camp' | 'tournament' | 'event' | 'booking' | 'busy'
 
@@ -20,7 +21,12 @@ export interface GridItem {
   pass: 1 | 2 | null
   clipped: Clipped
   side?: string | null
+  kid?: string | null
   state?: string | null
+  pay?: string | null
+  entryId?: string | null
+  entryIds?: string[] | null
+  pendingMove?: PendingMoveInfo | null
 }
 
 export const BUSY_LABEL = 'Busy'
@@ -34,7 +40,12 @@ export interface ItemLike {
   cancelled: boolean
   statusLabel?: string | null
   side?: string | null
+  kid?: string | null
   state?: string | null
+  pay?: string | null
+  entryId?: string | null
+  entryIds?: string[] | null
+  pendingMove?: PendingMoveInfo | null
 }
 
 export interface BlockLike {
@@ -67,7 +78,7 @@ const busyKey = (block: BlockLike, startsAtIso: string): string => (block.occurr
 
 function toItem(frame: DayFrame, item: ItemLike, placed: Extract<Placed, { kind: 'inside' }>, hrefOf: (item: ItemLike) => string | null): GridItem {
   return {
-    id: item.id, kind: KIND[item.kind], label: item.title, title: item.title, cancelled: item.cancelled, href: hrefOf(item), status: item.statusLabel ?? null, side: item.side ?? null, state: item.state ?? null,
+    id: item.id, kind: KIND[item.kind], label: item.title, title: item.title, cancelled: item.cancelled, href: hrefOf(item), status: item.statusLabel ?? null, side: item.side ?? null, kid: item.kid ?? null, state: item.state ?? null, pay: item.pay ?? null, entryId: item.entryId ?? null, entryIds: item.entryIds ?? null, pendingMove: item.pendingMove ?? null,
     startsAt: iso(item.startsAt), endsAt: iso(item.endsAt), pass: passOf(frame, placed.startMin), startMin: placed.startMin, endMin: placed.endMin, clipped: placed.clipped,
   }
 }
@@ -158,7 +169,8 @@ export function buildDay(input: {
   const busy: GridItem[] = []
   const outsideBy = { items: 0, busy: 0 }
   let invalid = 0
-  for (const item of input.items) {
+  const live = input.items.filter((i) => !i.cancelled)
+  for (const item of live) {
     const p = place(frame, item.startsAt, item.endsAt)
     if (p.kind === 'inside') items.push(toItem(frame, item, p, hrefOf))
     else if (p.kind === 'outside') outsideBy.items += 1
@@ -172,7 +184,7 @@ export function buildDay(input: {
   }
   const outside = outsideBy.items + outsideBy.busy
   if (invalid > 0) return closed('invalid', outsideBy, outside)
-  if ((input.items.length > 0 && items.length === 0) || (input.blocks.length > 0 && busy.length === 0)) return closed('mismatch', outsideBy, outside)
+  if ((live.length > 0 && items.length === 0) || (input.blocks.length > 0 && busy.length === 0)) return closed('mismatch', outsideBy, outside)
   if (outside > 0) return closed('partial', outsideBy, outside)
   const availabilityState = availabilityStatus(input.availability, frame)
   return {

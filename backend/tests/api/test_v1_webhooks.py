@@ -35,6 +35,14 @@ class FakeStripe(BaseHTTPRequestHandler):
             return self._send(PM)
         return self._send({"error": {"message": "no mock"}})
 
+    def do_POST(self) -> None:
+        path = self.path.split("?")[0]
+        if path.endswith("/capture"):
+            return self._send(INTENT)
+        if path.endswith("/cancel"):
+            return self._send({**INTENT, "status": "canceled"})
+        return self._send({"error": {"message": "no mock"}})
+
     def log_message(self, *args: object) -> None:
         pass
 
@@ -74,7 +82,10 @@ async def _held_booking(api: httpx.AsyncClient) -> tuple[dict[str, str], dict[st
     )
     assert made.status_code == 201, made.text[:200]
     booking = made.json()
-    [pay] = await _db.db.query("SELECT id, amount_cents AS cents, processing_fee_cents AS fee FROM payments WHERE booking_id = $1", [booking["booking"]["id"]])
+    [pay] = await _db.db.query(
+        "SELECT id, amount_cents AS cents, processing_fee_cents AS fee, checkout_session_id AS session FROM payments WHERE booking_id = $1",
+        [booking["booking"]["id"]],
+    )
     return teacher, person, booking["booking"]["id"], pay
 
 
@@ -82,11 +93,11 @@ async def _post(api: httpx.AsyncClient, raw: str) -> httpx.Response:
     return await api.post("/api/webhooks/stripe", content=raw.encode(), headers={"stripe-signature": _signed("whsec_test", raw)})
 
 
-def _completed(event_id: str, pay_id: str) -> str:
+def _completed(event_id: str, pay: dict[str, str]) -> str:
     return _event(
         event_id,
         "checkout.session.completed",
-        {"id": "cs_1", "object": "checkout.session", "mode": "payment", "metadata": {"payment_id": pay_id}, "payment_intent": "pi_400"},
+        {"id": pay["session"], "object": "checkout.session", "mode": "payment", "metadata": {"payment_id": pay["id"]}, "payment_intent": "pi_400"},
     )
 
 
@@ -94,7 +105,7 @@ async def test_webhook_marks_card_payment_paid(api: httpx.AsyncClient) -> None:
     _, person, _, pay = await _held_booking(api)
     server = await _stripe()
     try:
-        answer = await _post(api, _completed("evt_paid_1", pay["id"]))
+        answer = await _post(api, _completed("evt_paid_1", pay))
         assert answer.json() == {"received": True, "result": "processed"}
         [row] = await _db.db.query(
             "SELECT status, amount_cents, processing_fee_cents, refunded_cents, payment_intent_id FROM payments WHERE id = $1",
@@ -107,8 +118,8 @@ async def test_webhook_marks_card_payment_paid(api: httpx.AsyncClient) -> None:
             0,
             "pi_400",
         )
-        [card] = await _db.db.query("SELECT brand, last4 FROM payment_methods WHERE user_id = $1", [person["userId"]])
-        assert (card["brand"], card["last4"]) == ("visa", "4242")
+        [card] = await _db.db.query("SELECT id, brand, last4 FROM payment_methods WHERE user_id = $1", [person["userId"]])
+        assert (card["id"], card["brand"], card["last4"]) == ("pm_600", None, None)
         mine = await api.get("/v1/payments", headers=await on_the_phone(person))
         [seen] = [p for p in mine.json()["payments"] if p["id"] == pay["id"]]
         assert (seen["status"], seen["amountCents"]) == ("succeeded", pay["cents"])
@@ -121,7 +132,7 @@ async def test_webhook_paid_twice_counts_once(api: httpx.AsyncClient) -> None:
     _, _, _, pay = await _held_booking(api)
     server = await _stripe()
     try:
-        raw = _completed("evt_twice_1", pay["id"])
+        raw = _completed("evt_twice_1", pay)
         assert (await _post(api, raw)).json()["result"] == "processed"
         assert (await _post(api, raw)).json()["result"] == "duplicate"
         [row] = await _db.db.query(
@@ -139,11 +150,11 @@ async def test_webhook_paid_after_hold_released(api: httpx.AsyncClient) -> None:
         player = {**await on_the_phone(person), "Idempotency-Key": uuid4().hex}
         released = await api.post(f"/v1/bookings/{bid}/release-checkout", headers=player)
         assert released.json()["released"] is True
-        assert (await _post(api, _completed("evt_late_1", pay["id"]))).json()["result"] == "processed"
+        assert (await _post(api, _completed("evt_late_1", pay))).json()["result"] == "processed"
         [row] = await _db.db.query("SELECT status, amount_cents FROM payments WHERE id = $1", [pay["id"]])
-        assert (row["status"], row["amount_cents"]) == ("succeeded", pay["cents"])
+        assert (row["status"], row["amount_cents"]) == ("canceled", pay["cents"])
         mine = await api.get("/v1/payments", headers=player)
-        assert [p["status"] for p in mine.json()["payments"] if p["id"] == pay["id"]] == ["succeeded"]
+        assert [p["status"] for p in mine.json()["payments"] if p["id"] == pay["id"]] == ["canceled"]
     finally:
         server.shutdown()
 
@@ -165,7 +176,7 @@ async def test_webhook_dispute_marks_but_moves_no_cents(api: httpx.AsyncClient) 
     _, _, bid, pay = await _held_booking(api)
     server = await _stripe()
     try:
-        assert (await _post(api, _completed("evt_dis_1", pay["id"]))).json()["result"] == "processed"
+        assert (await _post(api, _completed("evt_dis_1", pay))).json()["result"] == "processed"
         raw = _event("evt_dis_2", "charge.dispute.created", {"id": "dp_1", "object": "dispute", "payment_intent": "pi_400"})
         assert (await _post(api, raw)).json() == {"received": True, "result": "processed"}
         [row] = await _db.db.query("SELECT status, amount_cents, refunded_cents, disputed_at FROM payments WHERE id = $1", [pay["id"]])

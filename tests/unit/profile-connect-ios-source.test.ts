@@ -2,61 +2,61 @@ import { readFileSync } from 'fs'
 import { describe, expect, it } from 'vitest'
 
 const profile = readFileSync('ios-native/Vamoverse/PlayerProfileScreen.swift', 'utf8')
-const kit = readFileSync('ios-native/VamoKit/Sources/VamoKit/PlayersFind.swift', 'utf8') + readFileSync('ios-native/VamoKit/Sources/VamoKit/Connections.swift', 'utf8')
+const buttons = readFileSync('ios-native/Vamoverse/FollowButtons.swift', 'utf8')
+const kit = readFileSync('ios-native/VamoKit/Sources/VamoKit/PlayersFind.swift', 'utf8')
 
-describe('profile Add / Requested (280)', () => {
-  it('the profile decodes the server connection state', () => {
-    expect(kit).toContain('public let connection: String?')
-    expect(kit).toContain('connection = (try? c.decodeIfPresent(String.self, forKey: .connection)) ?? nil')
+describe('profile Follow / Following (87, 177)', () => {
+  it('the profile decodes the server follow state and counts', () => {
+    expect(kit).toContain('public let follow: DirectFollowState?')
+    expect(kit).toContain('public let followCounts: PersonFollowCounts?')
   })
-  it('the request goes through connections.request with userId + capped note', () => {
-    expect(kit).toContain('public static var requestConnection: Self { .init(.requestConnection) }')
-    expect(profile).toContain('try await session.api.run(.requestConnection, ConnectionSendInput(userId: profile.userId')
-    expect(profile).toContain('.prefix(200)')
+  it('strangers get Follow, followers get Follow back, both update in place with toasts', () => {
+    expect(buttons).toContain('Text(pair == .followedBy ? "Follow back" : "Follow")')
+    expect(buttons).toContain('.followPerson, FollowPersonInput(userId: userId)')
+    expect(buttons).toContain('"You follow \\(first). When \\(first) follows you back, you’re connected."')
+    expect(buttons).toContain('"You and \\(first) are connected."')
+    expect(profile).toContain('PairFollowButton(follow: $follow, userId: profile.userId')
+    expect(profile).toContain('identifier: "player.follow"')
+    expect(buttons).toContain('.accessibilityIdentifier(identifier)')
   })
-  it('strangers get Add, sent requests show Requested, both wired to the sheet and toasts', () => {
-    expect(profile).toContain('if profile.connection == nil && !sent')
-    expect(profile).toContain('.accessibilityIdentifier("player.add")')
-    expect(profile).toContain('profile.connection == "sent" || sent')
-    expect(profile).toContain('.accessibilityIdentifier("player.requested")')
-    expect(profile).toContain('"Waiting for \\(first) to accept."')
-    expect(profile).toContain('EPModalTitleBand(title: "Add \\(first)")')
-    expect(profile).toContain('.accessibilityIdentifier("player.sendRequest")')
-    expect(profile).toContain('"Request sent. You’ll be connected when \\(first) accepts."')
+  it('Following unfollows at once, Connected asks first with the 3-message note', () => {
+    expect(buttons).toContain('if pair == .connected { confirmUnfollow = true } else { Task { await unfollow() } }')
+    expect(buttons).toContain('.unfollowPerson, UnfollowPersonInput(userId: userId)')
+    expect(buttons).toContain('"You don’t follow \\(first) any more."')
+    expect(buttons).toContain('FollowActionText.unfollowTitle(first)')
+    expect(buttons).toContain('"You won’t be connected any more. After that, each of you can send the other at most 3 messages. Bookings stay."')
+    expect(buttons).toContain('Button("Unfollow", role: .destructive)')
   })
-  it('connected profiles get Message, opening the 1:1 thread by userId', () => {
-    expect(profile).toContain('profile.connection == "connected" && !clientKnown')
-    expect(profile).toContain('ProfileConnectButton(profile: profile, clientKnown: coach.current(for: userId)?.client != nil, reloaded: { tick += 1 })')
+  it('profiles keep Message, opening the 1:1 thread by userId', () => {
     expect(profile).toContain('.accessibilityIdentifier("player.message")')
-    expect(profile).toContain('try await session.api.run(.startThread, StartThreadInput(userId: profile.userId)')
+    expect(profile).toContain('try await session.api.run(.startThread, StartThreadInput(userId: profile.userId))')
     expect(profile).toContain('navigator.open(.conversation(id: started.threadId), isProvider: session.account?.isProvider ?? false)')
   })
-  it('received profiles get Accept / Decline, resolving the inbound requestId by userId', () => {
-    expect(profile).toContain('profile.connection == "received"')
-    expect(profile).toContain('try await session.api.run(.listConnectionRequests, NoInput())')
-    expect(profile).toContain('requests?.incoming.first(where: { $0.person.userId == profile.userId })?.requestId')
-    expect(profile).toContain('.accessibilityIdentifier("player.accept")')
-    expect(profile).toContain('.accessibilityIdentifier("player.decline")')
-    expect(profile).toContain('try await session.api.run(.acceptConnection, ConnectionRequestInput(requestId: requestId))')
-    expect(profile).toContain('try await session.api.run(.declineConnection, ConnectionRequestInput(requestId: requestId))')
-    expect(profile).toContain('reloaded: { tick += 1 }')
+  it('shows the two counts without opening the lists', () => {
+    expect(profile).toContain('FollowCountsLine(counts: counts)')
+    expect(profile).not.toContain('followList(tab:')
   })
-  it('a failed or unmatched request fetch never renders empty: retry or gone text', () => {
-    expect(profile).toContain('.task(id: RequestsKey(userId: profile.userId, connection: profile.connection, retry: retry))')
-    expect(profile).toContain('requestsFailed = true')
-    expect(profile).toContain('.accessibilityIdentifier("player.retryRequest")')
-    expect(profile).toContain('} else if requestsLoaded {')
-    expect(profile).toContain('Text(RequestsCopy.gone)')
-    expect(profile).toContain('.accessibilityIdentifier("player.requestGone")')
-    expect(profile).toContain('.accessibilityIdentifier("player.requestLoading")')
+  it('passes hidden counts as nil so the line hides instead of zeroing', () => {
+    expect(profile).toContain('private var counts: PersonFollowCounts?')
+    expect(profile).toContain('guard let base = profile.followCounts else { return nil }')
+    expect(profile).not.toContain('PersonFollowCounts(following: 0, followers: 0)')
+  })
+  it('signed-out visitors get sign in with a way back, never a spinner', () => {
+    expect(profile).toContain('if session.account == nil {')
+    expect(profile).toContain('"Sign in to see this profile."')
+    expect(profile).toContain('Resume(link: .player(userId: userId))')
+    expect(profile).toContain('.accessibilityIdentifier("player.signIn")')
   })
 })
 
 describe('person profile empty intro (77-8)', () => {
-  it('shows a static No-intro line when there is no intro, never child-derived data', () => {
-    expect(profile).toContain('} else {\n                Text("No intro yet")')
-    expect(profile).toContain('.accessibilityIdentifier("player.noIntro")')
-    expect(profile).not.toMatch(/No intro yet.*\\\(/)
-    for (const leak of ['junior', 'family', 'kid', 'guardian']) expect(profile.toLowerCase()).not.toContain(leak)
+  it('shows nothing between the numbers and the labels when there is no intro', () => {
+    expect(profile).not.toContain('No intro yet')
+    expect(profile).not.toContain('player.noIntro')
+    expect(profile).toContain('if let about = AboutMe.shown(profile.aboutMe)')
+  })
+
+  it('shows a white photo circle like Me', () => {
+    expect(profile).toContain('Avatar(name: profile.name, photoUrl: profile.photoUrl, size: 84, light: true)')
   })
 })

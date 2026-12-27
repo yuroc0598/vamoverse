@@ -54,10 +54,11 @@ struct GroupDetailsLookTests {
         #expect(fact.contains("case .sideBySide:") && fact.contains("case .stacked:"))
         #expect(fact.contains("HStack(alignment: .firstTextBaseline, spacing: GroupDetailsLook.factGap) {"))
         #expect(fact.contains("Text(label).font(.subheadline).epText(.secondary).fixedSize(horizontal: true, vertical: false).layoutPriority(1)"))
-        #expect(fact.contains("Text(value).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .trailing)"))
+        #expect(fact.contains("Text(value).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true).lineLimit(1).frame(maxWidth: .infinity, alignment: .trailing)"))
+        #expect(fact.components(separatedBy: ".lineLimit(1)").count - 1 == 1)
         #expect(fact.contains("VStack(alignment: .leading, spacing: 2) {") && fact.contains("Text(label).font(.caption).epText(.secondary)") && fact.contains("Text(value).fixedSize(horizontal: false, vertical: true)"))
         #expect(fact.components(separatedBy: ".accessibilityElement(children: .combine)").count - 1 == 2)
-        for token in ["Button", "NavigationLink", "onTapGesture", "Link(", "openURL", "Map", "lineLimit", "truncationMode"] { #expect(!fact.contains(token), "\(token)") }
+        for token in ["Button", "NavigationLink", "onTapGesture", "Link(", "openURL", "Map", "truncationMode"] { #expect(!fact.contains(token), "\(token)") }
     }
 
     @Test(.enabled(if: GroupDetailsLookTests.appSources != nil)) func theAnnounceLinkKeepsItsGateDestinationTargetAndIdentifierAndOnlyItsLabelGainsTheLightDarkFill() {
@@ -83,15 +84,15 @@ struct GroupDetailsLookTests {
         let details = Self.source("GroupDetailsScreen.swift")
         for token in [".navigationTitle(details?.title ?? GroupDetailsCopy.detailsTitle(kind: kind))", ".navigationBarTitleDisplayMode(.inline)", ".refreshable { await load() }",
                       "ContentUnavailableView(\"Something went wrong\"", "ProgressView()", "if let target = GroupRecords.jumpTarget(record.jump) {",
-                      "ForEach(Array(details.members.enumerated()), id: \\.offset) { _, member in", "FaceAvatar(face: member.face, size: 30)", ".frame(maxWidth: .infinity, minHeight: 61, alignment: .leading)", "Text(member.label.trimmingCharacters(in: .whitespacesAndNewlines)).fontWeight(.semibold)", "Text(member.me ? GroupDetailsCopy.you : GroupDetailsCopy.coach).font(.caption).foregroundStyle(SagePaint.secondaryText)",
+                      "ForEach(Array(details.members.enumerated()), id: \\.offset) { index, member in", "FaceAvatar(face: member.face, size: 30)", ".frame(maxWidth: .infinity, minHeight: 61, alignment: .leading)", "Text(member.label.trimmingCharacters(in: .whitespacesAndNewlines)).fontWeight(.semibold)", "Text(member.me ? GroupDetailsCopy.you : GroupDetailsCopy.coach).font(.caption).foregroundStyle(SagePaint.secondaryText)",
                       "Text(GroupMembers.heading(details)).accessibilityIdentifier(\"details.members.heading\")", "if let footer = GroupMembers.footer(details) {",
                       "Text(GroupDetailsCopy.noAnnouncements).epText(.secondary).accessibilityIdentifier(\"details.noAnnouncements\")"] {
             #expect(details.contains(token), "\(token)")
         }
         for token in ["navigationBarBackButtonHidden", "\"Edit\"", "can.edit", "Photos", "topBarLeading", "bottomBar"] { #expect(!details.contains(token), "\(token)") }
-        #expect(details.components(separatedBy: ".toolbar {").count - 1 == 1 && details.components(separatedBy: "ToolbarItem(").count - 1 == 2 && details.contains("ToolbarItem(placement: .principal)") && details.components(separatedBy: "ToolbarItem(placement: .topBarTrailing)").count - 1 == 1, "the toolbar holds the subtitle title in the principal slot and the single capability-gated Edit entry")
+        #expect(details.components(separatedBy: ".toolbar {").count - 1 == 1 && details.components(separatedBy: "ToolbarItem(").count - 1 == 4 && details.contains("ToolbarItem(placement: .principal)") && details.components(separatedBy: "ToolbarItem(placement: .topBarTrailing)").count - 1 == 3 && details.contains("#if compiler(>=6.2)") && details.components(separatedBy: ".accessibilityIdentifier(\"details.edit\")").count - 1 == 3, "the toolbar holds the subtitle title in the principal slot and the single capability-gated Edit entry in three compiler branches")
         let content = Self.section(of: details, from: "    private func content(", to: "    @ViewBuilder private func fact(")
-        #expect(content.components(separatedBy: "Section {").count - 1 == 3 && content.components(separatedBy: "List {").count - 1 == 1)
+        #expect(content.components(separatedBy: "Section {").count - 1 == 4 && content.components(separatedBy: "List {").count - 1 == 1)
     }
 
     @Test(.enabled(if: GroupDetailsLookTests.appSources != nil)) func onlyGroupDetailsUsesTheLookAndSettingsDirectAndTheSharedShellAreUntouched() {

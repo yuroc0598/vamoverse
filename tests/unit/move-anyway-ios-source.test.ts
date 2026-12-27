@@ -17,8 +17,11 @@ describe('227 Move-anyway resends allowOverlap on the same operation', () => {
   })
 
   it('move sheet retries flag both commits', () => {
-    expect(sheet.split('if overlap { input.allowOverlap = true }')).toHaveLength(3)
-    expect(sheet).toContain('toasts.success(movedText(result.notified, result.message))')
+    expect(sheet).toContain('allowOverlap: preview.clashes.isEmpty ? nil : true')
+    expect(sheet).toContain('result = try await session.api.run(.coachMoveNow, input, idempotencyKey:')
+    expect(sheet).toContain('result = try await session.api.run(.createCoachMoveRequest, input, idempotencyKey:')
+    expect(sheet).toContain('MoveCoachCopy.movedNowLine(preview: preview)')
+    expect(sheet).toContain('MoveCoachCopy.sentLine(preview: preview, total: card.counts.total)')
   })
 
   it('series form retries resend the same move or update', () => {

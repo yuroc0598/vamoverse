@@ -8,6 +8,7 @@ from app.core.errors import fail
 from app.core.ids import new_id
 from app.domains.accounts.service.contact import normalize_email, normalize_phone
 from app.domains.events.repo import hosts as repo
+from app.domains.events.service import cohost_invites as cards_svc
 from app.domains.events.service import events as events_svc
 from app.domains.events.service.views import list_hosts
 from app.domains.notifications.service.outbox import enqueue
@@ -59,6 +60,7 @@ async def invite_host(
         await t.query(repo.HOST_INSERT, [host_id, event["id"], reach, invite_email, mark_phone, by_user_id])
         if reach:
             await notify_invite(t, event, reach)
+            await cards_svc.post_invite_card(t, host_id, by_user_id, reach)
         hosts = await list_hosts(t, event["id"])
     host = next((host for host in hosts if host["hostId"] == host_id), None)
     assert host is not None
@@ -177,4 +179,5 @@ async def attach_pending_invites(db: Db, user_id: str) -> int:
         found = await maybe_one(db, repo.ATTACH_EVENT, [row["eventId"]])
         if found:
             await notify_invite(db, found, user_id)
+            await cards_svc.post_invite_card(db, row["hostId"], row["byUserId"], user_id)
     return len(attached)

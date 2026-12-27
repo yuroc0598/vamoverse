@@ -16,11 +16,23 @@ struct CourtSwipeRow<Content: View>: View {
     @State private var showRemoveConfirm = false
     @State private var dragEndedAt: Date? = nil
     let confirmTitle: String
+    let removeMessage: String
+
+    init(openId: Binding<String?>, courtId: String, onTap: @escaping () -> Void, onRemoveTap: @escaping () -> Void, content: @escaping () -> Content, confirmTitle: String, removeMessage: String = "It comes off Where I teach on my page. I can add it again later.") {
+        _openId = openId
+        self.courtId = courtId
+        self.onTap = onTap
+        self.onRemoveTap = onRemoveTap
+        self.content = content
+        self.confirmTitle = confirmTitle
+        self.removeMessage = removeMessage
+    }
 
     private var isOpen: Bool { openId == courtId }
     private var shown: CGFloat { (isOpen ? -88 : 0) + dragX }
 
     var body: some View {
+        ZStack {
         ZStack(alignment: .trailing) {
             HStack(spacing: 0) {
                 Spacer(minLength: 0)
@@ -74,11 +86,19 @@ struct CourtSwipeRow<Content: View>: View {
                     }
                 }
         )
-        .confirmationDialog(confirmTitle, isPresented: $showRemoveConfirm, titleVisibility: .visible) {
-            Button("Remove", role: .destructive) { onRemoveTap() }
-            Button("Keep", role: .cancel) { }
-        } message: {
-            Text("It comes off Where I teach on my page. I can add it again later.")
+        .confirmCardCover(isPresented: $showRemoveConfirm) {
+            EPConfirmCard(
+                title: confirmTitle,
+                message: removeMessage,
+                actionLabel: "Remove",
+                cardId: "court.remove.card",
+                goId: "court.remove.go",
+                backId: "court.remove.back",
+                onAction: { onRemoveTap() },
+                onBack: { showRemoveConfirm = false },
+                backLabel: "Keep"
+            )
+        }
         }
     }
 }

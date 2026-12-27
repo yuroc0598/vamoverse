@@ -1,7 +1,7 @@
 import Foundation
 
 public enum AgeRange {
-    public static let min = 5
+    public static let min = 1
     public static let max = 18
 
     public static func clamp(_ value: Int) -> Int {

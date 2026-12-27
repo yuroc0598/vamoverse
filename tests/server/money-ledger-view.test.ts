@@ -378,7 +378,7 @@ describe('scoping of pending and completed rows', () => {
     const { sessionIds: [sessionId] } = await lesson('Junior Clinic', { audience: 'juniors', priceCents: 4000 })
     const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'card', requestId: 'req-ledger-held-1' })
     expect(booked.bookings.map((b) => b.status)).toEqual(['held', 'held'])
-    expect((await ledger(dave)).pending).toEqual([expect.objectContaining({ kind: 'order', side: 'pay', state: 'due', label: 'To pay', amountCents: -(8000 + processingFeeCents(8000)) })])
+    expect((await ledger(dave)).pending).toEqual([expect.objectContaining({ kind: 'order', side: 'pay', state: 'due', label: 'To pay (includes ' + formatMoney(processingFeeCents(8000)) + ' card fee)', amountCents: -(8000 + processingFeeCents(8000)) })])
     expect((await ledger(coach)).pending).toEqual([])
     await db.query(`UPDATE bookings SET hold_expires_at = now() - interval '1 minute' WHERE order_id = $1`, [booked.order!.id])
     expect((await ledger(dave)).pending).toEqual([])

@@ -7,6 +7,7 @@ from typing_extensions import ReadOnly
 
 from app.core.clock import Instant, IsoInstant
 from app.core.errors import AppError
+from app.domains.connections.types import FollowCounts
 from app.shared.types import RatingSource, RatingSystem
 
 
@@ -52,6 +53,8 @@ class Actor(TypedDict):
     isAdmin: bool
     adultConfirmed: bool
     onboarded: bool
+    setupOpen: bool
+    setupData: dict
     playerId: str
     providerId: str | None
     phoneVerified: bool
@@ -343,6 +346,20 @@ class AccountDeleted(TypedDict):
     deleted: bool
 
 
+class DeleteBlockerRow(TypedDict):
+    id: str
+    title: str
+    detail: str
+    path: str
+
+
+class DeleteBlockers(TypedDict):
+    toCancel: list[DeleteBlockerRow]
+    toSettle: list[DeleteBlockerRow]
+    canDelete: bool
+    children: list[str]
+
+
 class Player(TypedDict):
     id: str
     userId: str | None
@@ -411,11 +428,24 @@ class ResolveOpts(TypedDict):
 
 
 class FamilyPlayer(Player):
+    age: int | None
     ratings: list[Rating]
     needsRatingOrTier: bool
     photoUrl: str | None
     upcomingCount: int
     settling: bool
+    openRequests: list[OpenRequest]
+    coaches: list[ChildCoach]
+
+
+class OpenRequest(TypedDict):
+    coachName: str
+    providerId: str
+
+
+class ChildCoach(TypedDict):
+    providerId: str
+    name: str
 
 
 class TierOption(TypedDict):
@@ -424,9 +454,61 @@ class TierOption(TypedDict):
     juniorsOnly: bool
 
 
+class VisibilitySwitch(TypedDict):
+    key: str
+    visible: bool
+    note: str | None
+
+
+class VisibilitySettings(TypedDict):
+    switches: list[VisibilitySwitch]
+
+
 class MeShare(TypedDict):
     url: str
     text: str
+
+
+class ShareTextInvite(TypedDict):
+    id: str
+    name: str | None
+    phone: str | None
+    email: str | None
+    phoneText: str | None
+    sentAt: Instant | None
+    status: Literal["sent", "notSent"]
+
+
+class ShareTextList(TypedDict):
+    invites: list[ShareTextInvite]
+
+
+class ShareTextSent(TypedDict):
+    shareTextId: str
+    phoneText: str | None
+    texted: int
+
+
+class ShareTextResent(TypedDict):
+    texted: int
+
+
+class PublicCoach(TypedDict):
+    headline: str | None
+    bio: str | None
+    slug: str
+
+
+class PublicPerson(TypedDict):
+    name: str
+    username: str | None
+    photoUrl: str | None
+    role: str
+    roleLabel: str
+    city: str | None
+    aboutMe: str | None
+    ratingText: str | None
+    coach: PublicCoach | None
 
 
 class LevelText(TypedDict):
@@ -476,8 +558,20 @@ class MeGroup(TypedDict):
     rows: list[MeRow]
 
 
+class MeSetup(TypedDict):
+    step: str
+
+
 class MePage(TypedDict):
     groups: list[MeGroup]
+    setup: MeSetup | None
+    follow: NotRequired[FollowCounts]
+
+
+class ReaderName(TypedDict):
+    name: str
+    username: str | None
+    showUsername: bool
 
 
 Visibility = Literal["everyone", "connections", "none"]

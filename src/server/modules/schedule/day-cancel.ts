@@ -35,8 +35,9 @@ function previewText(told: number, card: number, cardKind: 'full' | 'day' | 'mix
 }
 
 export function dayCancelDoneText(d: Pick<DayCancel, 'lessons' | 'campDays' | 'told'>): string {
+  if (d.told) return DAY_CANCEL_COPY.allTold
   const what = [d.lessons ? count(d.lessons, 'lesson', 'lessons') : null, d.campDays ? count(d.campDays, 'camp day', 'camp days') : null].filter(Boolean).join(' and ')
-  return DAY_CANCEL_COPY.done.replace('{what}', what).replace('{told}', d.told ? DAY_CANCEL_COPY.toldDone.replace('{count}', count(d.told, 'family', 'families')).replace('{was}', d.told === 1 ? 'was' : 'were') : '').trim()
+  return DAY_CANCEL_COPY.done.replace('{what}', what).replace('{told}', '').trim()
 }
 
 export async function cancelDay(t: Db, providerId: string, userId: string, date: string, reason: string | null): Promise<DayCancel> {

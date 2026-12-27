@@ -132,9 +132,17 @@ struct CalendarDayTitleTests {
         #expect(Self.unloaded("2026-12-05", zone: "", device: "") == "Sat, Dec 5")
     }
 
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["VK_APP_SOURCES"] != nil))
+    private static let appFolder: String? = {
+        if let path = ProcessInfo.processInfo.environment["VK_APP_SOURCES"] { return path }
+        var directory = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { directory.deleteLastPathComponent() }
+        let candidate = directory.appendingPathComponent("Vamoverse", isDirectory: true)
+        return FileManager.default.fileExists(atPath: candidate.appendingPathComponent("CalendarDayGrid.swift").path) ? candidate.path : nil
+    }()
+
+    @Test(.enabled(if: CalendarDayTitleTests.appFolder != nil))
     func theDayGridUsesTheResolverForTheDayTitleAndLeavesTheWeekTitleAlone() throws {
-        let root = try #require(ProcessInfo.processInfo.environment["VK_APP_SOURCES"])
+        let root = try #require(Self.appFolder)
         let grid = try String(contentsOfFile: root + "/CalendarDayGrid.swift", encoding: .utf8)
         let start = try #require(grid.range(of: "    private var title: String {"))
         let end = try #require(grid.range(of: "    var body: some View {", range: start.upperBound..<grid.endIndex))

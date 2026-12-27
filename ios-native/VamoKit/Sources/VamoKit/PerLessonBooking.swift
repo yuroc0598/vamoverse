@@ -12,6 +12,14 @@ public extension SessionPage {
         return family.filter { !bookedIds.contains($0.id) }
     }
 
+    var hasBookableOthers: Bool {
+        guard bookable, !listedBookings.isEmpty, session.kind != "private" else { return false }
+        let bookedIds = Set(bookings.filter { Booking.openStatuses.contains($0.status) }.compactMap(\.playerId))
+        return family.filter { !bookedIds.contains($0.id) }.contains {
+            $0.eligibility?.eligible != false || $0.eligibility?.reason == "rating_or_tier_missing"
+        }
+    }
+
     var showsBookPanel: Bool {
         guard bookable else { return false }
         if listedBookings.isEmpty { return true }

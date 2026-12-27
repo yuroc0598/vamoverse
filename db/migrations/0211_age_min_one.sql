@@ -1,0 +1,13 @@
+ALTER TABLE events DROP CONSTRAINT events_age_min_check;
+ALTER TABLE events ADD CONSTRAINT events_age_min_check CHECK (age_min BETWEEN 1 AND 99);
+ALTER TABLE events DROP CONSTRAINT events_age_max_check;
+ALTER TABLE events ADD CONSTRAINT events_age_max_check CHECK (age_max BETWEEN 1 AND 99);
+ALTER TABLE event_options DROP CONSTRAINT event_options_age_min_check;
+ALTER TABLE event_options ADD CONSTRAINT event_options_age_min_check CHECK (age_min BETWEEN 1 AND 99);
+ALTER TABLE event_options DROP CONSTRAINT event_options_age_max_check;
+ALTER TABLE event_options ADD CONSTRAINT event_options_age_max_check CHECK (age_max BETWEEN 1 AND 99);
+ALTER TABLE offerings DROP CONSTRAINT offerings_age_min_check;
+ALTER TABLE offerings ADD CONSTRAINT offerings_age_min_check CHECK (age_min BETWEEN 1 AND 18);
+ALTER TABLE offerings DROP CONSTRAINT offerings_age_max_check;
+ALTER TABLE offerings ADD CONSTRAINT offerings_age_max_check CHECK (age_max BETWEEN 1 AND 18);
+UPDATE offerings SET age_min = NULL, age_max = NULL WHERE age_min = 5 AND (age_max = 18 OR age_max IS NULL);

@@ -30,11 +30,13 @@ extension Call where Input == AvailabilitySetGapInput, Output == AvailabilityGap
 public struct GapSnapshot: Sendable, Equatable {
     public static let choices = [0, 15, 30]
 
+    public static func allows(_ gap: Int) -> Bool { gap >= 0 && gap <= 175 && gap % 5 == 0 }
+
     public let gapMinutes: Int
     public let revision: Int64
 
     public init?(gapMinutes: Int, revision: Int64?) {
-        guard let revision, revision >= 0, Self.choices.contains(gapMinutes) else { return nil }
+        guard let revision, revision >= 0, Self.allows(gapMinutes) else { return nil }
         self.gapMinutes = gapMinutes
         self.revision = revision
     }
@@ -48,7 +50,7 @@ public enum AvailabilityGapStale {
     public static func parse(_ error: APIError) -> (snapshot: GapSnapshot, message: String?)? {
         guard error.status == 409, case .object(let details)? = error.details, case .string(let reason)? = details["reason"], reason == "stale_revision",
               case .number(let revision)? = details["revision"], case .number(let gap)? = details["gapMinutes"],
-              revision == revision.rounded(), revision >= 0, revision < 9_000_000_000_000_000, gap == gap.rounded(), gap >= 0, gap <= 60,
+              revision == revision.rounded(), revision >= 0, revision < 9_000_000_000_000_000, gap == gap.rounded(), gap >= 0, gap <= 175,
               case .string(let asOf)? = details["asOf"], StrictInstant.parse(asOf) != nil,
               let snapshot = GapSnapshot(gapMinutes: Int(gap), revision: Int64(revision)) else { return nil }
         let text = error.message.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -183,7 +185,7 @@ public struct AvailabilityGapMachine: Sendable, Equatable {
     }
 
     public func canChoose(_ choice: Int, current: String?) -> Bool {
-        guard case .ready = phase, accepts(current), let confirmed, GapSnapshot.choices.contains(choice) else { return false }
+        guard case .ready = phase, accepts(current), let confirmed, GapSnapshot.allows(choice) else { return false }
         return choice != confirmed.gapMinutes
     }
 

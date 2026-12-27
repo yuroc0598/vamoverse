@@ -1,23 +1,30 @@
-import { BackLink } from '@/components/back-to-me'
-import { ME_COPY } from '@/lib/format'
-import { hubBack } from '@/lib/hub-return'
+import { ME_PROFILE_COPY, PROFILE_COPY, PRICES_COPY as C } from '@/lib/format'
+import { hubBack, isHubOrigin } from '@/lib/hub-return'
 import { requireProviderPage } from '@/web/guards'
 import { ask } from '@/web/ask'
-import { getCoachSettings } from '@/api/sdk.gen'
-import { PricesForm } from './prices-form'
+import { getCoachSettings, listPackages } from '@/api/sdk.gen'
+import { ProfileShell } from '../../settings/profile/profile-shell'
+import { PricesClient, type RateData } from './prices-client'
 
 export default async function PricesPage({ searchParams }: { searchParams: Promise<{ from?: string | string[] }> }) {
   await requireProviderPage()
-  const back = hubBack((await searchParams).from)
-  const s = await ask(getCoachSettings)
+  const { from } = await searchParams
+  const back = isHubOrigin(from) ? hubBack(from) : { href: '/settings/profile', label: ME_PROFILE_COPY.editProfile }
+  const [s, packs] = await Promise.all([ask(getCoachSettings), ask(listPackages).then((answer) => answer.items)])
+  const rates: RateData[] = [
+    ...(s.offersCoaching
+      ? [
+          { kind: 'private', cents: s.ratePrivateCents, minutes: s.privateMinutes },
+          { kind: 'semi_private', cents: s.rateSemiPrivateCents, minutes: null },
+          { kind: 'group', cents: s.rateGroupCents, minutes: null },
+        ] as RateData[]
+      : []),
+    ...(s.offersHitting ? [{ kind: 'hitting', cents: s.rateHittingCents, minutes: s.hittingMinutes } as RateData] : []),
+  ]
+  const cancelNote = s.cancelWindowHours === 0 ? C.cancelNoteAny : C.cancelNote.replace('{hours}', String(s.cancelWindowHours))
   return (
-    <div className="mx-auto max-w-md space-y-5">
-      <BackLink href={back.href} label={back.label} />
-      <h1 className="px-1 text-2xl font-bold">{ME_COPY.prices}</h1>
-      <div className="rounded-2xl border bg-white p-5">
-        <PricesForm coaching={s.offersCoaching} hitting={s.offersHitting}
-          rates={{ ratePrivateCents: s.ratePrivateCents, rateSemiPrivateCents: s.rateSemiPrivateCents, rateGroupCents: s.rateGroupCents, rateHittingCents: s.rateHittingCents }} />
-      </div>
-    </div>
+    <ProfileShell title={s.offersCoaching ? PROFILE_COPY.lessonsPrices : PROFILE_COPY.hittingPrices} backHref={back.href} backLabel={back.label}>
+      <PricesClient rates={rates} packs={packs.map((p) => ({ id: p.id, name: p.name, credits: p.credits, kinds: [...p.kinds], priceCents: p.priceCents }))} allHref={s.offersCoaching ? '/lessons' : '/hitting'} cancelNote={cancelNote} hitting={!s.offersCoaching} />
+    </ProfileShell>
   )
 }

@@ -3,14 +3,16 @@ import Testing
 @testable import VamoKit
 
 struct DirectActionGateTests {
-    private static let root: URL = {
+    private static let appSources: URL? = {
         var directory = URL(fileURLWithPath: #filePath)
         for _ in 0..<4 { directory.deleteLastPathComponent() }
-        return directory.appendingPathComponent("Vamoverse", isDirectory: true)
+        let candidate = directory.appendingPathComponent("Vamoverse", isDirectory: true)
+        return FileManager.default.fileExists(atPath: candidate.appendingPathComponent("InboxScreens.swift").path) ? candidate : nil
     }()
 
-    private static func source(_ name: String) -> String {
-        (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
+    private static func source(_ name: String) throws -> String {
+        let root = try #require(appSources)
+        return try String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)
     }
 
     @Test func aMissingUserIdIsNeverAValidActionContext() {
@@ -19,8 +21,8 @@ struct DirectActionGateTests {
         #expect(!DirectActionGate.contextValid(userId: ""))
     }
 
-    @Test(.enabled(if: !DirectActionGateTests.source("InboxScreens.swift").isEmpty)) func blockRowAlwaysReachesItsHandlerAndEveryDeadTapSaysSo() {
-        let inbox = Self.source("InboxScreens.swift")
+    @Test(.enabled(if: DirectActionGateTests.appSources != nil)) func blockRowAlwaysReachesItsHandlerAndEveryDeadTapSaysSo() throws {
+        let inbox = try Self.source("InboxScreens.swift")
         #expect(inbox.contains("private var contextValid: Bool { DirectActionGate.contextValid(userId: liveContext().userId) }"))
         #expect(inbox.contains("ForEach(available, id: \\.self) { action in"))
         #expect(inbox.contains(".buttonStyle(.borderless)\n                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))\n                .accessibilityIdentifier(\"direct.settings.\\(action.rawValue)\")"))
@@ -35,9 +37,10 @@ struct DirectActionGateTests {
         #expect(inbox.contains("var body: some View { chatBody.chatScreen() }"))
     }
 
-    @Test(.enabled(if: !DirectActionGateTests.source("InboxScreens.swift").isEmpty)) func confirmingBlockBindsTheBlockCommand() {
-        let inbox = Self.source("InboxScreens.swift")
-        #expect(inbox.contains("Button(asking.map(DirectActionCopy.label) ?? \"\", role: .destructive) { answer(true) }"))
+    @Test(.enabled(if: DirectActionGateTests.appSources != nil)) func confirmingBlockBindsTheBlockCommand() throws {
+        let inbox = try Self.source("InboxScreens.swift")
+        #expect(inbox.contains("cardId: \"direct.confirm.card\"") && inbox.contains("actionLabel: DirectActionCopy.label(asking)") && inbox.contains("onAction: { answer(true) }"), "Block asks first on the card and runs once")
+        #expect(inbox.contains("onBack: { reportReason = nil; answer(false) }"), "Back runs nothing")
         #expect(inbox.contains("case .block: _ = try await session.api.run(.blockThread, ThreadActionInput(threadId: threadId))"))
         #expect(inbox.contains("toasts.success(DirectActionCopy.done(dispatch.action))"))
     }

@@ -6,6 +6,7 @@ import { createSession } from '@/server/auth/sessions'
 import { resolveAuth } from '@/server/auth/session'
 import { webCookieName } from '@/server/auth/web-session'
 import { db } from '@/server/db'
+import { todayCivil } from '@/lib/find-r4'
 import { resetDb } from '../helpers/db'
 import { makeUser } from '../helpers/factories'
 
@@ -34,7 +35,7 @@ async function viewAs(userId: string | null, existing?: string): Promise<{ props
   let token: string | null = existing ?? null
   if (userId && !token) token = (await createSession(db, userId, 'web')).token
   request.headers = new Headers({ host: 'localhost:3000', ...(token ? { cookie: `${webCookieName()}=${token}` } : {}) })
-  const props = ((await FindPage()) as ReactElement<Props>).props
+  const props = ((await FindPage({ searchParams: Promise.resolve({}) })) as ReactElement<Props>).props
   const auth = token ? await resolveAuth() : null
   return { props, token, sessionKey: auth?.authSessionKey ?? null }
 }
@@ -47,7 +48,7 @@ async function onboarded(name: string) {
 describe('the Find page hands the client an opaque session boundary', () => {
   it('a guest gets the fixed guest boundary and signedIn false', async () => {
     const guest = await viewAs(null)
-    expect(guest.props).toEqual({ signedIn: false, boundary: GUEST_FIND_BOUNDARY })
+    expect(guest.props).toEqual({ signedIn: false, boundary: GUEST_FIND_BOUNDARY, today: todayCivil(), start: null })
   })
 
   it('a signed-in visitor gets a digest that is stable for one session and different for another session, even of the same person', async () => {
@@ -82,6 +83,6 @@ describe('the Find page hands the client an opaque session boundary', () => {
 
   it('an expired or garbage cookie is a guest, not a stale viewer', async () => {
     const v = await viewAs(null, 'not-a-real-token')
-    expect(v.props).toEqual({ signedIn: false, boundary: GUEST_FIND_BOUNDARY })
+    expect(v.props).toEqual({ signedIn: false, boundary: GUEST_FIND_BOUNDARY, today: todayCivil(), start: null })
   })
 })

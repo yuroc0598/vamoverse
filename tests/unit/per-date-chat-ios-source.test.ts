@@ -19,11 +19,11 @@ describe('per-date chat list rows (78-2 F1)', () => {
   it('threads carry the server session linkage, nil on old payloads', () => {
     expect(models).toContain('public let sessionId: String?')
     expect(models).toContain('sessionId: try c.decodeIfPresent(String.self, forKey: .sessionId)')
-    expect(list).toContain('eventDates: eventDates, sessionId: sessionId, offeringId: offeringId,')
+    expect(list).toContain('eventDates: eventDates, needsAction: needsAction, sessionId: sessionId, offeringId: offeringId,')
   })
 
   it('per-date rows wrap the unified title so the date + time never truncate (Leg9)', () => {
-    expect(inbox).toContain('Text(seriesChild ? ChatList.childRowTitle(title: thread.title, startsAt: thread.sessionStartsAt, endsAt: thread.sessionEndsAt, timeZone: thread.sessionTimezone) : thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).epText(.primary).lineLimit(2)')
+    expect(inbox).toContain('Text(seriesChild ? ChatList.childRowTitle(title: thread.title, startsAt: thread.sessionStartsAt, endsAt: thread.sessionEndsAt, timeZone: thread.sessionTimezone) : thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).epText(seriesChild && thread.past ? .secondary : .primary).lineLimit(2)')
     expect(inbox).toContain('threadRow($0, pins: pins, seriesChild: true)')
     expect(inbox).toContain('threadLink(thread, showsEventDates: showsEventDates, seriesChild: seriesChild)')
     expect(inbox).not.toContain('.lineLimit(thread.sessionId == nil ? 2 : 1)')
@@ -43,7 +43,12 @@ describe('per-date chat list rows (78-2 F1)', () => {
   })
 
   it('chat Details opens that date page, not the next occurrence', () => {
-    expect(inbox).toContain('if let perDate = match?.sessionId?.trimmingCharacters(in: .whitespacesAndNewlines), !perDate.isEmpty { sid = perDate }')
+    const own = inbox.indexOf('var sid = thread.sessionId?.trimmingCharacters(in: .whitespacesAndNewlines)')
+    const next = inbox.indexOf('sid = thread.nextOccurrenceSessionId?.trimmingCharacters(in: .whitespacesAndNewlines)')
+    expect(own).toBeGreaterThan(0)
+    expect(next).toBeGreaterThan(own)
+    expect(inbox.slice(own, next)).toContain('if sid == nil || sid?.isEmpty == true {')
+    expect(inbox).toContain('let perDate = match?.sessionId?.trimmingCharacters(in: .whitespacesAndNewlines), !perDate.isEmpty { sid = perDate }')
   })
 
   it('lesson date pages resolve the chat by session', () => {
@@ -76,18 +81,13 @@ describe('per-date chat list rows (78-2 F1)', () => {
     expect(seriesScreen).toContain('navigator.open(.session(id: item.id), isProvider: false)')
   })
 
-  it('move scope is an EmeraldPearl sheet, this-and-future carries fromSessionId', () => {
+  it('move scope is an inline one-or-following choice, the wish carries the session and the scope', () => {
     expect(providerCommands).toContain('public var fromSessionId: String?')
-    expect(move).toContain('fromSessionId: session.id')
-    expect(move).toContain('CoachMoveScopeSheet(')
-    expect(move).toContain('Button("This date only")')
-    expect(move).toContain('Button("This and future dates")')
-    expect(move).toContain('.buttonStyle(EPButtonStyle(role: .primary, minHeight: 48))')
-    expect(move).toContain('.buttonStyle(EPButtonStyle(role: .outlined))')
-    expect(move).toContain('.foregroundStyle(Color(hex: 0x61686B))')
-    expect(move).toContain('.presentationDragIndicator(.visible)')
-    expect(move).toContain('.accessibilityIdentifier("move.scope.sheet")')
-    expect(move).not.toContain('EPSegmented(selection: $scope')
+    expect(move).toContain('Picker("Scope", selection: $scope)')
+    expect(move).toContain('.accessibilityIdentifier("coachMove.scope")')
+    expect(move).toContain('return MoveWish(sessionId: sessionId, dayId: dayId, scope: scope,')
+    expect(move).toContain('Text(MoveCoachCopy.allFromThenOn).tag("from_then_on")')
+    expect(move).not.toContain('CoachMoveScopeSheet(')
     expect(move).not.toContain('.borderedProminent')
   })
 

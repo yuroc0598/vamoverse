@@ -1,10 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react'
+import { createElement, type ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createSession } from '@/server/auth/sessions'
 import { webCookieName } from '@/server/auth/web-session'
 import { db } from '@/server/db'
-import { qrSvg } from '@/server/qr-svg'
 import { copyShareLink, SHARE_PAGE_COPY } from '@/lib/client/share-link'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeUser } from '../helpers/factories'
@@ -26,8 +25,8 @@ vi.mock('next/navigation', () => ({
 }))
 
 const { default: MePage } = await import('@/app/(app)/me/page')
-const { MeProfile } = await import('@/app/(app)/me/me-profile')
-const { SharePageView } = await import('@/app/(app)/me/share/share-page-view')
+const { default: SharePage } = await import('@/app/(app)/me/share/page')
+const { ShareCard } = await import('@/app/(app)/me/share/share-card')
 
 beforeEach(resetDb)
 
@@ -37,100 +36,135 @@ async function page(userId: string): Promise<ReactElement> {
   return (await MePage()) as ReactElement
 }
 
-function findAll(node: ReactNode, type: unknown, out: ReactElement<Record<string, unknown>>[] = []): ReactElement<Record<string, unknown>>[] {
-  if (Array.isArray(node)) node.forEach((n) => findAll(n, type, out))
-  else if (isValidElement(node)) {
-    const el = node as ReactElement<Record<string, unknown>>
-    if (el.type === type) out.push(el)
-    findAll(el.props.children as ReactNode, type, out)
-  }
-  return out
-}
-
 const html = async (userId: string) => renderToStaticMarkup(await page(userId))
-const SHARE_BUTTON = 'aria-label="Share my page"'
-const ADULT_BUTTON = 'aria-label="Share my QR"'
-// r6 p.14 (UX ruling): both triggers share one Me-scoped look: 44x44, 8px radius, 1px Mint outline, Pearl fill, 23px Ink glyph
-const QR_LOOK = ['size-11', 'md:h-11 md:w-11', 'rounded-lg', 'border-emerald-pearl-jade-mint', 'bg-emerald-pearl-pearl-white', 'text-emerald-pearl-text-on-white', '[&amp;&gt;svg]:size-[23px]']
-const triggerOf = (m: string, label: string) => m.match(new RegExp(`<(?:button|a)[^>]*class="([^"]*)"[^>]*${label}`))?.[1] ?? ''
-const shareHrefOf = (m: string) => m.match(/<a[^>]*href="([^"]*)"[^>]*aria-label="Share my page"/)?.[1] ?? m.match(/<a[^>]*aria-label="Share my page"[^>]*href="([^"]*)"/)?.[1] ?? ''
 
-describe('Me: provider Share my page QR entry', () => {
-  it('a coach sees the 44px trailing QR button, never the adult QR, and keeps Public page', async () => {
+describe('Me: Edit profile and Share buttons', () => {
+  it('every role gets the two buttons, and no QR trigger or linked name', async () => {
     const coach = await makeProvider('Alex Rivera')
-    const m = await html(coach.userId)
-    expect(m).toContain(SHARE_BUTTON)
-    expect(m).toContain('data-log="me.shareMyPage"')
-    expect(m).toContain('size-11')
-    expect(shareHrefOf(m)).toBe('/me/share')
-    for (const c of QR_LOOK) expect(triggerOf(m, SHARE_BUTTON)).toContain(c)
-    expect(triggerOf(m, SHARE_BUTTON)).not.toMatch(/clay|f1d3c1|rounded-\[10px\]|text-emerald-pearl-emerald-green/)
-    expect(m).not.toContain(ADULT_BUTTON)
-    expect(m).toContain('href="/me/public"')
-    expect(m).not.toMatch(/<\/svg> Share<\/button>/)
-    expect(m).not.toContain('role="dialog"')
-  })
-
-  it('a paid hitter sees it too', async () => {
     const hitter = await makeProvider('Sam Okafor', { coaching: false, hitting: true })
-    expect(await html(hitter.userId)).toContain(SHARE_BUTTON)
-  })
-
-  it('an eligible non-provider adult keeps the existing adult QR and never gets the provider QR', async () => {
-    const adult = await makeUser('Maya Chen')
-    const m = await html(adult.userId)
-    expect(m).toContain(ADULT_BUTTON)
-    for (const c of QR_LOOK) expect(triggerOf(m, ADULT_BUTTON)).toContain(c)
-    expect(m).not.toContain(SHARE_BUTTON)
-    expect(m).not.toContain('me.shareMyPage')
-  })
-
-  it('a parent with a child gets the adult QR only, and nobody without an authorized share payload gets a provider QR', async () => {
+    const maya = await makeUser('Maya Chen')
     const dave = await makeUser('Dave Kim')
     await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } as never)
-    const m = await html(dave.userId)
-    expect(m).toContain(ADULT_BUTTON)
-    expect(m).not.toContain(SHARE_BUTTON)
-    const profile = findAll(await page(dave.userId), MeProfile)[0]
-    expect(profile.props.providerShare).toBeNull()
+    for (const user of [coach, hitter, maya, dave]) {
+      const m = await html(user.userId)
+      expect(m, user.userId).toContain('data-log="me.editProfile"')
+      expect(m, user.userId).toContain('href="/settings/profile?from=me"')
+      expect(m, user.userId).toContain('>Edit profile<')
+      expect(m, user.userId).toContain('data-log="me.share"')
+      expect(m, user.userId).toContain('href="/me/share"')
+      expect(m, user.userId).toContain('>Share<')
+      expect(m, user.userId).not.toContain('Share my QR')
+      expect(m, user.userId).not.toContain('Share my page')
+      expect(m, user.userId).not.toContain('data-log="me.publicPage"')
+      expect(m, user.userId).not.toContain('data-log="me.myPage"')
+      expect(m, user.userId).not.toContain('href="/me/public"')
+      expect(m, user.userId).not.toContain('href="/me/my-page"')
+      expect(m, user.userId).not.toContain('role="dialog"')
+    }
   })
 
-  it('the provider payload handed to the client is exactly the server me.get self-share, with a QR drawn from that URL only', async () => {
+  it('the share page shows the card with QR and the four round buttons for coaches and hitters', async () => {
     const coach = await makeProvider('Alex Rivera')
-    const me = await as(coach)('me.get', {})
-    const share = me.groups.find((g) => g.key === 'you')!.rows.find((r) => r.key === 'share')!.share!
-    const profile = findAll(await page(coach.userId), MeProfile)[0]
-    const provided = profile.props.providerShare as { url: string; text: string; qr: string | null }
-    expect(provided.url).toBe(share.url)
-    expect(provided.text).toBe(share.text)
-    expect(provided.url).toMatch(/\/p\/[a-z0-9-]+$/)
-    expect(provided.qr).toBe(await qrSvg(share.url))
-    expect(Object.keys(provided).sort()).toEqual(['qr', 'text', 'url'])
-    expect(JSON.parse(JSON.stringify(provided))).toEqual(provided)
-    expect(Object.values(profile.props).every((v) => typeof v !== 'function')).toBe(true)
+    const hitter = await makeProvider('Sam Okafor', { coaching: false, hitting: true })
+    for (const user of [coach, hitter]) {
+      const s = await createSession(db, user.userId, 'web')
+      request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+      const body = renderToStaticMarkup((await SharePage()) as ReactElement)
+      expect(body, user.userId).toContain('data-log="share.qr"')
+      expect(body, user.userId).toContain('role="img"')
+      expect(body, user.userId).toContain('Scan to follow me')
+      for (const label of ['>Send by text<', '>Copy link<', '>Save picture<', '>Scan a code<']) expect(body, label).toContain(label)
+      for (const label of ['Send by text', 'Copy link', 'Save picture', 'Scan a code']) expect(body, label).toContain(`aria-label="${label}"`)
+      expect(body, user.userId).toContain('data-log="share.copy"')
+      expect(body, user.userId).toContain('data-log="share.textInvite"')
+      expect(body, user.userId).toContain('data-log="share.save"')
+      expect(body, user.userId).toContain('data-log="share.scan"')
+    }
   })
 
-  it('the share page shows QR, Copy link and Text invite together on first tap — no menu, no isolated QR view', async () => {
+  it('players and parents open their page with their own name, and nothing about coaching', async () => {
+    const maya = await makeUser('Maya Chen')
+    const dave = await makeUser('Dave Kim')
+    for (const [user, name] of [[maya, 'Maya Chen'], [dave, 'Dave Kim']] as const) {
+      const s = await createSession(db, user.userId, 'web')
+      request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+      const html = renderToStaticMarkup((await SharePage()) as ReactElement)
+      expect(html).toContain(name)
+      expect(html).toContain('<svg')
+      expect(html).not.toContain('Coach')
+    }
+  })
+
+  it('lists texts that have not joined yet with Resend and Remove', async () => {
     const coach = await makeProvider('Alex Rivera')
-    const me = await as(coach)('me.get', {})
-    const share = me.groups.find((g) => g.key === 'you')!.rows.find((r) => r.key === 'share')!.share!
-    const body = renderToStaticMarkup(createElement(SharePageView, { url: share.url, qr: await qrSvg(share.url) }))
-    expect(body).toContain('>Copy link<')
-    expect(body).toContain('>Text invite<')
-    expect(body).toContain('role="img"')
-    expect(body).toContain('data-log="share.qr"')
-    expect(body).toContain('data-log="share.copy"')
-    expect(body).toContain('data-log="share.textInvite"')
-    expect(body).not.toContain(`value="${share.url}"`)
-    expect(body).not.toContain('> Share</button>')
-    expect(body).not.toMatch(/\/invite|\/q\/|\/connect/)
+    await db.query(`INSERT INTO share_texts (id, user_id, phone, texted, sent_at) VALUES ('stx_test0000000001', $1, '+14155550199', 1, now())`, [coach.userId])
+    const s = await createSession(db, coach.userId, 'web')
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const body = renderToStaticMarkup((await SharePage()) as ReactElement)
+    expect(body).toContain('Not joined yet')
+    expect(body).not.toContain('Not joined yet ·')
+    expect(body).toContain('555-0199')
+    expect(body).toContain('Invited today')
+    expect(body).toContain('>Resend<')
+    expect(body).toContain('>Remove<')
+    expect(body).toContain('data-log="share.resend"')
+    expect(body).toContain('data-log="share.remove"')
+    expect(body).not.toMatch(/<li[ >]((?!<\/?li[ >])[^])*<li[ >]/)
   })
 
-  it('without a drawable QR the page keeps copy and text invite but shows no QR', () => {
-    const body = renderToStaticMarkup(createElement(SharePageView, { url: 'http://localhost:3000/p/alex', qr: null }))
+  it('imported rows show the name, Not sent yet, Send and Remove', async () => {
+    const { SharePendingRow } = await import('@/app/(app)/me/share/share-pending')
+    const body = renderToStaticMarkup(createElement(SharePendingRow, { inviteId: 'ci_123', name: 'Lena Park', address: '(510) 555-0101', when: 'Not sent yet', sent: false, canSend: true }))
+    expect(body).toContain('Lena Park')
+    expect(body).toContain('(510) 555-0101')
+    expect(body).toContain('>Not sent yet<')
+    expect(body).not.toContain('· Not sent yet')
+    expect(body).not.toContain('truncate')
+    expect(body).toContain('>Send<')
+    expect(body).toContain('data-log="share.resend"')
+    expect(body).toContain('data-log="share.remove"')
+    const sent = renderToStaticMarkup(createElement(SharePendingRow, { inviteId: 'ci_124', name: 'Lena Park', address: '(510) 555-0101', when: 'Invited today', sent: true, canSend: true }))
+    expect(sent).toContain('>Resend<')
+    expect(sent).not.toContain('>Send<')
+    for (const markup of [body, sent]) {
+      for (const log of ['share.resend', 'share.remove']) {
+        const button = new RegExp(`<button[^>]*data-log="${log}"[^>]*>`).exec(markup)?.[0] ?? ''
+        expect(button, log).toContain('after:-inset-y-[4px]')
+      }
+    }
+  })
+
+  it('lists an imported contact with name and Send on the page', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await db.query(`INSERT INTO client_invites (id, provider_id, name, phone, status) VALUES ('ci_test000000001', $1, 'Lena Park', '+15105550101', 'pending')`, [coach.providerId])
+    const s = await createSession(db, coach.userId, 'web')
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const body = renderToStaticMarkup((await SharePage()) as ReactElement)
+    expect(body).toContain('Lena Park')
+    expect(body).toContain('Not sent yet')
+    expect(body).toContain('>Send<')
+  })
+
+  it('lists an imported contact with only an email and no Send', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await db.query(`INSERT INTO client_invites (id, provider_id, name, email, phone, status) VALUES ('ci_test000000002', $1, 'Tom Lee', 'tom@example.com', NULL, 'pending')`, [coach.providerId])
+    const s = await createSession(db, coach.userId, 'web')
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const body = renderToStaticMarkup((await SharePage()) as ReactElement)
+    expect(body).toContain('Tom Lee')
+    expect(body).toContain('tom@example.com')
+    expect(body).toContain('>Not sent yet<')
+    expect(body).not.toContain('· Not sent yet')
+    expect(body).not.toContain('data-log="share.resend"')
+    expect(body).toContain('data-log="share.remove"')
+  })
+
+  it('the card shows the name, handle and profile line, and skips the QR when there is none', async () => {
+    const body = renderToStaticMarkup(createElement(ShareCard, { name: 'Maya Chen', username: 'mayachen', line: 'Player · Fremont', photoUrl: null, qr: null }))
     expect(body).not.toContain('role="img"')
-    expect(body).toContain('>Copy link<')
-    expect(body).toContain('>Text invite<')
+    expect(body).toContain('Maya Chen')
+    expect(body).toContain('@mayachen')
+    expect(body).toContain('Player · Fremont')
   })
 })
 
@@ -152,7 +186,7 @@ describe('copyShareLink', () => {
   })
 
   it('keeps the exact tour strings', () => {
-    expect(SHARE_PAGE_COPY.title).toBe('Share my page')
+    expect(SHARE_PAGE_COPY.title).toBe('Share')
     expect(SHARE_PAGE_COPY.copied).toBe('Link copied.')
     expect(SHARE_PAGE_COPY.selected).toBe('Link selected. Copy it from the field.')
   })

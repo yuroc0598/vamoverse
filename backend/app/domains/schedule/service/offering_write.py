@@ -8,6 +8,7 @@ from app.core.errors import fail
 from app.core.text import fill
 from app.domains.bookings.service.allocation import promote_waitlist
 from app.domains.bookings.service.records import lock_session
+from app.domains.chat.service import class_mode as chat_mode
 from app.domains.schedule.repo import commands as command_repo
 from app.domains.schedule.service.move_preview import booked_in, change_text, move_preview
 from app.domains.schedule.service.offering_edit import add_date_back, apply_offering_update, update_offering
@@ -56,6 +57,8 @@ async def first_start_of(t: Db, offering_id: str) -> Any:
 
 async def update_offering_flow(db: Db, provider_id: str, offering_id: str, changes: UpdateOffering) -> UpdatedOffering:
     result = await update_offering(db, provider_id, offering_id, changes, choice_of(changes))
+    if "chat" in changes.model_fields_set or "archive_after_weeks" in changes.model_fields_set:
+        await chat_mode.apply_offering_chat(db, provider_id, offering_id, changes)
     await run_effects(db, result["effects"])
     if "capacity" in changes.model_fields_set:
         waiting = await db.query(command_repo.WAITING_SQL, [offering_id, clock.business_now()])

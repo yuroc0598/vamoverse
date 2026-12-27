@@ -553,76 +553,42 @@ describe('holds gate only what they cover', () => {
   })
 })
 
-describe('the code’s own expiry stops Verify and Resend and returns to an eligible Start', () => {
+describe('only the server judges the code expiry: past expiresAt the code is still sent', () => {
   const T0 = Date.parse('2026-12-08T10:00:00.000Z')
   const EXPIRES = Date.parse('2026-12-08T10:10:00.000Z')
 
-  it('before expiry Verify is sent; at the server expiresAt nothing is sent and the flow returns to number entry with Code expired', async () => {
+  it('Verify past the server expiresAt is sent, and a code_expired answer returns to number entry with Code expired', async () => {
+    let clock = T0
+    const x = io({ verify: vi.fn(async () => { throw refusal(400, 'code_expired') }) })
+    const flow = createMobileChangeFlow(x, { now: () => clock })
+    await typed(flow)
+    flow.setCode('123456')
+    clock = EXPIRES + 1
+    expect(await flow.verify()).toBe(false)
+    expect(x.verify).toHaveBeenCalledTimes(1)
+    expect(flow.state()).toMatchObject({ step: 'number', phone: null, expiresAt: null, draft: '(415) 555-0100', problem: { kind: 'code_gone', reason: 'code_expired' } })
+  })
+
+  it('a fast device clock never expires the code: Verify is sent and success still lands', async () => {
     let clock = T0
     const x = io()
     const flow = createMobileChangeFlow(x, { now: () => clock })
     await typed(flow)
     flow.setCode('123456')
-    clock = EXPIRES
-    expect(await flow.verify()).toBe(false)
-    expect(x.verify).not.toHaveBeenCalled()
-    expect(flow.state()).toMatchObject({ step: 'number', phone: null, expiresAt: null, draft: '(415) 555-0100', problem: { kind: 'code_gone', reason: 'code_expired' } })
+    clock = EXPIRES + 3_600_000
+    expect(await flow.verify()).toBe(true)
+    expect(x.verify).toHaveBeenCalledTimes(1)
+    expect(flow.state().done).toEqual(CHANGED)
   })
 
-  it('Resend after expiry returns to number entry instead of resending, and sends nothing', async () => {
+  it('Resend past expiry still resends, and a code_gone answer from it returns to number entry', async () => {
     let clock = T0
     const x = io({ resend: vi.fn(async () => SENT) })
     const flow = createMobileChangeFlow(x, { now: () => clock, inPlaceResend: true })
     await typed(flow)
     clock = EXPIRES + 1
-    expect(await flow.resend()).toBe(false)
-    expect(x.resend).not.toHaveBeenCalled()
-    expect(flow.state().step).toBe('number')
-  })
-
-  it('a lock or hold that ends after the code expired does not bring Verify or Resend back', async () => {
-    let clock = T0
-    const x = io({ verify: vi.fn(async () => { throw refusal(429, 'code_locked', { retryAt: '2026-12-08T10:12:00.000Z' }) }) })
-    const flow = createMobileChangeFlow(x, { now: () => clock })
-    await typed(flow)
-    flow.setCode('123456')
-    await flow.verify()
-    clock = Date.parse('2026-12-08T10:12:01.000Z')
-    expect(await flow.verify()).toBe(false)
-    expect(await flow.resend()).toBe(false)
-    expect(x.verify).toHaveBeenCalledTimes(1)
-    expect(flow.state()).toMatchObject({ step: 'number', problem: { kind: 'code_gone' } })
-  })
-
-  it('expire is a no-op before the time, while busy, after a confirmed change, and on the number step', async () => {
-    let clock = T0
-    const g = gate<Changed>()
-    const x = io({ verify: vi.fn(() => g.promise) })
-    const flow = createMobileChangeFlow(x, { now: () => clock })
-    expect(flow.expire()).toBe(false)
-    await typed(flow)
-    expect(flow.expire()).toBe(false)
-    flow.setCode('123456')
-    const pending = flow.verify()
-    clock = EXPIRES + 5
-    expect(flow.expire()).toBe(false)
-    g.ok(CHANGED)
-    await pending
-    expect(flow.expire()).toBe(false)
-    expect(flow.state().done).toEqual(CHANGED)
-  })
-
-  it('expire keeps the holds and a later Start to the same number is still gated by the resend cooldown', async () => {
-    let clock = T0
-    const x = io({ start: vi.fn(async () => ({ ...SENT, resendAt: '2026-12-08T10:10:20.000Z' })) })
-    const flow = createMobileChangeFlow(x, { now: () => clock })
-    await typed(flow)
-    clock = EXPIRES
-    expect(flow.expire()).toBe(true)
-    expect(flow.state()).toMatchObject({ resendGates: { '+14155550100': Date.parse('2026-12-08T10:10:20.000Z') } })
-    expect(await flow.start(null)).toBe(false)
-    clock = Date.parse('2026-12-08T10:10:20.000Z')
-    expect(await flow.start(null)).toBe(true)
+    expect(await flow.resend()).toBe(true)
+    expect(x.resend).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -708,7 +674,6 @@ describe('expiry never clears an unresolved verify', () => {
     await flow.verify()
     expect(flow.state()).toMatchObject({ uncertain: 'verify', readback: 'different' })
     clock = Date.parse('2026-12-08T10:20:00.000Z')
-    expect(flow.expire()).toBe(false)
     expect(flow.state()).toMatchObject({ step: 'code', uncertain: 'verify', problem: { kind: 'unconfirmed' } })
     expect(await flow.verify()).toBe(false)
     expect(await flow.resend()).toBe(false)
@@ -725,13 +690,6 @@ describe('expiry never clears an unresolved verify', () => {
     clock = Date.parse('2026-12-08T10:20:00.000Z')
     expect(await flow.recheck()).toBe(true)
     expect(flow.state().done).toEqual({ phone: '+14155550100', phoneText: '(415) 555-0100' })
-  })
-  it('expire is allowed again once the unknown result is resolved by leaving the step', async () => {
-    let clock = T0
-    const flow = createMobileChangeFlow(io(), { now: () => clock })
-    await typed(flow)
-    clock = Date.parse('2026-12-08T10:20:00.000Z')
-    expect(flow.expire()).toBe(true)
   })
 })
 

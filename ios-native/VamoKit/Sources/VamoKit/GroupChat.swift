@@ -60,7 +60,7 @@ extension Call where Input == ThreadIdInput, Output == Ignored { public static v
 extension Call where Input == ThreadModeInput, Output == ThreadModeResult { public static var setThreadMode: Self { .init(.setThreadMode) } }
 
 public enum GroupChatCopy {
-    public static let settings = "Chat settings"
+    public static let settings = "Settings"
     public static let profile = "Profile"
     public static let invite = "Invite"
     public static let leave = "Leave"
@@ -76,10 +76,14 @@ public enum GroupChatCopy {
     public static let showNameConfirmButton = "Show"
     public static let notApplied = "Couldn’t update that — please try again."
     public static let showNameParentWarning = "Other parents may work out which kids are yours."
-    public static let whoCanSend = "Who can send messages"
+    public static let whoCanPost = "Who can post"
     public static let everyone = "Everyone"
     public static let onlyMe = "Only you"
     public static let coachPostsHere = "Only the coach can post here."
+    public static let reply = "Reply"
+
+    public static func onlyCoachPosts(_ coach: String) -> String { "Only \(coach) posts here." }
+    public static func replyPrefill(classTitle: String) -> String { "About \(classTitle): " }
 
     public static func postingValue(_ mode: String) -> String { mode == "announcement" ? onlyMe : everyone }
     public static let membershipFailed = "Couldn’t load these settings."
@@ -126,7 +130,12 @@ public enum GroupChat {
 
     public static func postingNotice(_ thread: Conversation.Thread) -> String? {
         guard isGroup(thread), let text = thread.cantSend, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        if thread.mode == "announcement", text.contains(privateReplySentence) { return GroupChatCopy.coachPostsHere }
+        if thread.mode == "announcement", text.contains(privateReplySentence) {
+            if let coach = thread.replyPrivately?.coach, !coach.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                return GroupChatCopy.onlyCoachPosts(Broadcasts.firstName(coach))
+            }
+            return GroupChatCopy.coachPostsHere
+        }
         return text
     }
 

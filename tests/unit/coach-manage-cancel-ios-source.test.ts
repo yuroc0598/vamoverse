@@ -5,11 +5,9 @@ const manage = readFileSync('ios-native/Vamoverse/ManageSessionScreen.swift', 'u
 const dialog = readFileSync('ios-native/Vamoverse/CoachCancelDialog.swift', 'utf8')
 
 describe('coach session cancel (build #11, mock single-cancel dialog)', () => {
-  it('drives the single-session dialog from roster copy with no reason field', () => {
-    expect(manage).toContain('CoachCancelDialog(title: copy.title, message: copy.body, confirmLabel: copy.confirm)')
-    expect(manage).toContain('SessionCancelCopy.rosterInput(')
-    expect(manage).not.toContain('ReasonSheet')
-    expect(manage).not.toContain('Cancel this lesson / Keep it')
+  it('drives the single-session dialog from roster copy through the reason sheet', () => {
+    expect(manage).toContain('SessionCancelSheet(sessionId: session.id, title: session.title')
+    expect(manage).toContain('SessionCancelCopy.shortTime(session.startsAt, timeZone: session.timezone)')
   })
 
   it('sends day cancels to the cancel-day screen instead of cancelling inline', () => {

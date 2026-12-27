@@ -106,7 +106,7 @@ describe('recorded server answers drive the Sign in controller through the real 
     await f.submit()
     f.set('code', '000000')
     expect(await f.submit()).toBe(true)
-    expect(f.view().done).toEqual({ next: 'done', reload: false })
+    expect(f.view().done).toEqual({ next: 'done' })
   })
 })
 
@@ -125,7 +125,7 @@ describe('recorded sign-up answers', () => {
     expect(calls[2].url).toBe('/v1/auth/sign-up')
     expect(calls[2].body).toMatchObject({ displayName: 'Pat Newcomer', password: 'a-brand-new-pass-1' })
     expect(typeof (calls[2].body as { completionToken: string }).completionToken).toBe('string')
-    expect(f.view().done).toEqual({ next: 'setup', reload: false })
+    expect(f.view().done).toEqual({ next: 'setup' })
   })
 
   it('a weak password stays on the field with the server wording', async () => {
@@ -215,7 +215,7 @@ describe('recorded Forgot password answers', () => {
     expect(calls[1].body).toEqual({ phone: '+14155550001', code: '000000', intent: 'resetPassword' })
     transport(['reset_complete_ok'])
     expect(await finish(f)).toBe(true)
-    expect(f.view().done).toEqual({ next: 'done', reload: true })
+    expect(f.view().done).toEqual({ next: 'done' })
   })
 
   it.each([['reset_complete_weak_password'], ['reset_complete_common_password']] as const)('%s stays on the field with the server wording and the window stays open', async (scenario) => {
@@ -264,7 +264,7 @@ describe('the browser shape: the same answers with session null and the cookie c
     await a.submit()
     a.set('code', '000000')
     expect(await a.submit()).toBe(true)
-    expect(a.view().done).toEqual({ next: 'done', reload: false })
+    expect(a.view().done).toEqual({ next: 'done' })
 
     transport(['send_ok', 'signup_verify_token', browser('complete_ok')])
     const b = start('signup')
@@ -274,7 +274,7 @@ describe('the browser shape: the same answers with session null and the cookie c
     b.set('name', 'Pat')
     b.set('newPassword', 'a-brand-new-pass-1')
     expect(await b.submit()).toBe(true)
-    expect(b.view().done).toEqual({ next: 'setup', reload: false })
+    expect(b.view().done).toEqual({ next: 'setup' })
 
     transport(['send_reset_ok', browser('reset_verify_session'), browser('reset_complete_ok')])
     const c = start('recover', '(415) 555-0001')
@@ -284,7 +284,7 @@ describe('the browser shape: the same answers with session null and the cookie c
     expect(c.view().step).toBe('details')
     c.set('newPassword', 'a-brand-new-pass-1')
     expect(await c.submit()).toBe(true)
-    expect(c.view().done).toEqual({ next: 'done', reload: true })
+    expect(c.view().done).toEqual({ next: 'done' })
   })
 
   it('the sign-up verify answer carries a completion token and no session in either shape', () => {
@@ -294,8 +294,8 @@ describe('the browser shape: the same answers with session null and the cookie c
 
   it('after Set new password the page is loaded fresh, so the account is read with the cookie the response set and never from a retained body', async () => {
     const form = (await import('fs')).readFileSync('src/app/login/login-form.tsx', 'utf8')
-    expect(form).toContain('window.location.assign(to)')
-    expect(form.indexOf('window.location.assign(to)')).toBeLessThan(form.indexOf('router.replace(to)'))
+    expect(form).toContain('window.location.replace(to)')
+    expect(form).not.toContain('router.replace')
     expect(form).not.toMatch(/account\.me|localStorage|sessionStorage/)
   })
 })

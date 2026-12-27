@@ -50,10 +50,12 @@ struct AvailabilityBookTests {
         #expect(AvailabilityBook.weekday(of: "2026-11-30") == "Mon" && AvailabilityBook.weekday(of: "2026-12-06") == "Sun" && AvailabilityBook.weekday(of: "1970-01-01") == "Thu")
     }
 
-    private static func recorded(_ name: String) -> Data? {
-        guard let dir = ProcessInfo.processInfo.environment["VAMO_FIXTURES_DIR"] else { return nil }
-        return try? Data(contentsOf: URL(fileURLWithPath: dir).appendingPathComponent(name))
-    }
+    private static let fixtures: URL = {
+        if let override = ProcessInfo.processInfo.environment["VAMO_FIXTURES_DIR"] { return URL(fileURLWithPath: override, isDirectory: true) }
+        return URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures", isDirectory: true)
+    }()
+
+    private static func recorded(_ name: String) -> Data? { try? Data(contentsOf: fixtures.appendingPathComponent(name)) }
 
     @Test(.enabled(if: AvailabilityBookTests.recorded("availability.open.player.json") != nil), arguments: ["availability.open.guest.json", "availability.open.player.json", "availability.open.parent.child.json", "availability.open.coach.own-profile.json", "availability.open.player.unavailable.json"])
     func theRecordedAvailabilityFixturesDecodeAndStartTheStripOnToday(_ file: String) throws {
@@ -144,12 +146,12 @@ struct AvailabilityBookTests {
     @Test(.enabled(if: !AvailabilityBookTests.source("AvailabilityBookScreen.swift").isEmpty)) func theScreenAndTheProfileUseTheSharedStripConfirmationAndNoInlineTimes() {
         let screen = Self.source("AvailabilityBookScreen.swift")
         for token in ["AvailabilityBook.strip(open)", "AvailabilityBook.heading(selected, today: open.today)", "AvailabilityBook.next(open, selected: selected, now: Business.now())", "selected = result.today", "BookTimeInput(slotToken: slot.slotToken, playerId: playerId", "AvailabilityBook.conflictNextDate(error)",
-                      ".accessibilityIdentifier(\"book.nextAvailable\")", ".accessibilityIdentifier(\"book.slot\")", "HostedPage.booking(url: url, bookingId: bookingId", "visitorSignUp?.start(Resume(link: .provider(slug: slug, invite: nil)))", "family.count > 1"] {
+                      ".accessibilityIdentifier(\"book.nextAvailable\")", ".accessibilityIdentifier(\"book.slot\")", "HostedPage.booking(url: url, bookingId: bookingId", "visitorSignUp?.start(Resume(link: .openTimes(", "family.count > 1"] {
             #expect(screen.contains(token), "\(token)")
         }
 
         let provider = Self.source("ProviderScreen.swift")
-        #expect(provider.contains("offerBuckets(sessions: data.schedule.sessions, events: data.schedule.events)") && provider.contains("nextSlots(data.schedule.sessions)") && provider.contains(".accessibilityIdentifier(\"provider.book\")") && provider.contains("AvailabilityBookScreen(slug: provider.slug, role: ProviderBookEntry.role("))
+        #expect(provider.contains("Text(\"Full calendar\")") && provider.contains(".accessibilityIdentifier(\"provider.fullCalendar\")") && provider.contains("AvailabilityBookScreen(slug: provider.slug, role: ProviderBookEntry.role("))
         #expect(!provider.contains("VamoFormat.groupByDay(data.schedule.sessions)"), "private and hitting times are no longer listed inline")
     }
 
@@ -157,7 +159,7 @@ struct AvailabilityBookTests {
         let screen = Self.source("AvailabilityBookScreen.swift")
         for token in ["@State private var notice: String?", "if let notice {",
                       "Text(notice).font(.subheadline).accessibilityIdentifier(\"book.takenNotice\")",
-                      ".onChange(of: confirming) { old, new in if old != nil && new == nil { Task { await load(from: nil) } } }",
+                      "if old != nil && new == nil {\n                Task { await load(from: nil) }",
                       ".onChange(of: selected) { _, _ in notice = nil }",
                       "if AvailabilityBook.conflictNextDate(error) != nil {\n                    confirming = nil\n                    notice = error.message"] {
             #expect(screen.contains(token), "\(token)")
@@ -169,9 +171,28 @@ struct AvailabilityBookTests {
         let screen = Self.source("AvailabilityBookScreen.swift")
         for token in ["kindTitle", ".accessibilityIdentifier(\"book.kind\")", ".accessibilityIdentifier(\"book.when\")",
                       ".accessibilityIdentifier(\"book.price\")", ".accessibilityIdentifier(\"book.total\")",
-                      "EPModalTitleBand(title: invite != nil ? \"Confirm\" : kindTitle)"] {
+                      "EPModalTitleBand(title: invite != nil ? \"Send invite\" : kindTitle)"] {
             #expect(screen.contains(token), "\(token)")
         }
+    }
+
+    @Test(.enabled(if: !AvailabilityBookTests.source("AvailabilityBookScreen.swift").isEmpty)) func theWhitePageOfTimesKeepsItsLightWordsInTheDark() throws {
+        let screen = Self.source("AvailabilityBookScreen.swift")
+        let start = try #require(screen.range(of: "private func content(_ open: OpenAvailability) -> some View {"))
+        let end = try #require(screen.range(of: "private func timesContent(", range: start.upperBound..<screen.endIndex))
+        let content = screen[start.upperBound..<end.lowerBound]
+        #expect(content.contains("LessonAskSection(") && content.contains("timesContent(open)") && content.contains("        }\n        .environment(\\.colorScheme, .light)\n    }"))
+        #expect(screen.components(separatedBy: ".environment(\\.colorScheme, .light)").count == 2, "the page behind it follows the phone")
+    }
+
+    @Test(.enabled(if: !AvailabilityBookTests.source("AvailabilityBookScreen.swift").isEmpty)) func theTotalWithTheCardFeeStandsAboveBook() throws {
+        let screen = Self.source("AvailabilityBookScreen.swift")
+        let box = try #require(screen.range(of: "                if invite == nil && (step == .who || !creditPays) {\n                    Section(header: SageHeader(\"Price\")) {"))
+        let total = try #require(screen.range(of: "if step == .pay, let total = chosen?.totalCents {", range: box.upperBound..<screen.endIndex))
+        let between = screen[box.upperBound..<total.lowerBound]
+        #expect(between.contains("if !creditPays {") && !between.contains("step == .who"), "the pay step shows the total of the chosen way, a prepaid lesson shows none")
+        #expect(screen.components(separatedBy: ".accessibilityIdentifier(\"book.total\")").count == 2)
+        #expect(screen.contains("                        }\n                        .foregroundStyle(EP.ink)\n                    }\n                }\n            }\n            .onAppear {"), "the box is white in the dark too, so its words need the palette's ink")
     }
 
     @Test(.enabled(if: !AvailabilityBookTests.source("AvailabilityBookScreen.swift").isEmpty)) func theConfirmationSheetTakesTwoStepsWithASlotQuotePayStep() {
@@ -180,9 +201,72 @@ struct AvailabilityBookTests {
                       "PayOptionPicker(options: payOptions", "PrepaidOptionRow(left: slotQuote?.credits ?? 0",
                       ".accessibilityIdentifier(\"book.pay\")", ".accessibilityIdentifier(\"book.back\")",
                       "step == .who ? \"book.next\" : \"book.submit\"", "useCredit: creditPays ? true : nil, method: creditPays ? nil : chosen?.method",
-                      "slotTaken", "invite != nil { sendInvite(slot, open) } else if step == .who { next() } else { book(slot) }"] {
+                      "slotTaken", "invite != nil { sendInvite(slot, open) } else if step == .who { next() } else { book(priced) }"] {
+            #expect(screen.contains(token), "\(token)")
+        }
+    }
+
+    @Test(.enabled(if: !AvailabilityBookTests.source("AvailabilityBookScreen.swift").isEmpty)) func bookSendsTheTermsVersionAndShowsChangedTerms() {
+        let screen = Self.source("AvailabilityBookScreen.swift")
+        for token in ["termsVersion: slotQuote?.termsVersion", "error.reason == \"terms_changed\"",
+                      "error.termsChangedConflict()", "quoteNews = conflict.lines.joined(separator: \" \")",
+                      ".accessibilityIdentifier(\"book.quoteChanged\")"] {
             #expect(screen.contains(token), "\(token)")
         }
         #expect(!screen.contains("(invite != nil ? \"Invite\" : \"Book\"))"), "the who step advances to pay instead of booking directly")
+    }
+
+    @Test func theFollowUpAfterBookingDecidesTheBranchAndOpensOnlyAfterTheConfirmationClosed() {
+        let slot = OpenAvailability.Slot(slotToken: "t", startsAt: Date(), endsAt: Date().addingTimeInterval(3600), courtId: nil, courtName: nil, priceCents: 9000, priceText: "$90")
+        let link = AppLink.booking(id: "b1", token: nil)
+        let checkout = BookFollowUp.decide(checkoutUrl: URL(string: "https://pay.example/c/1")!, link: link, viewer: "v")
+        #expect(checkout == .checkout(url: URL(string: "https://pay.example/c/1")!, bookingId: "b1", link: link, viewer: "v"))
+        let direct = BookFollowUp.decide(checkoutUrl: nil, link: link, viewer: "v")
+        #expect(direct == .link(link))
+        #expect(BookFollowUp.decide(checkoutUrl: URL(string: "https://pay.example/c/1")!, link: .provider(slug: "alex", invite: nil), viewer: "v") == .link(.provider(slug: "alex", invite: nil)))
+        for pending in [checkout, direct] {
+            #expect(BookFollowUp.flush(confirming: slot, pending: pending) == nil)
+            #expect(BookFollowUp.flush(confirming: nil, pending: pending) == pending)
+        }
+        #expect(BookFollowUp.flush(confirming: nil, pending: nil) == nil)
+    }
+
+    @Test func theSlotQuoteCarriesPayeeAddressesForVenmoAndZelle() throws {
+        let quote = try VamoJSON.decoder().decode(SlotQuote.self, from: Data("""
+{"priceCents":8000,"payOptions":[{"method":"venmo","priceCents":8000,"processingFeeCents":0,"totalCents":8000},{"method":"zelle","priceCents":8000,"processingFeeCents":0,"totalCents":8000}],"suggestedMethod":"venmo","credits":0,"bookable":true,"howToPay":{"method":"venmo","payNow":true,"amountCents":8000,"amountText":"$80","note":"Private lesson Dec 9 – Noah","payeeName":"Alex Rivera","venmo":{"handle":"alex-tennis","appUrl":"venmo://x","webUrl":"https://venmo.com/x","qr":null},"zelle":{"qr":null,"contact":"alex@example.com"},"cash":false,"sent":null,"notReceivedAt":null,"canMarkSent":true}}
+""".utf8))
+        #expect(quote.howToPay?.venmo?.handle == "alex-tennis")
+        #expect(quote.howToPay?.zelle?.contact == "alex@example.com")
+        #expect(quote.howToPay?.note == "Private lesson Dec 9 – Noah")
+    }
+
+    @Test func theSlotQuoteWithoutAddressesOffersNoPayeeBlock() throws {
+        let quote = try VamoJSON.decoder().decode(SlotQuote.self, from: Data("""
+{"priceCents":8000,"payOptions":[],"suggestedMethod":null,"credits":0,"bookable":true,"howToPay":null}
+""".utf8))
+        #expect(quote.howToPay == nil)
+    }
+
+    @Test func eachBookedTimeShowsItsOwnCoachVenmoName() throws {
+        let alex = try VamoJSON.decoder().decode(SlotQuote.self, from: Data("""
+{"priceCents":8000,"payOptions":[],"suggestedMethod":"venmo","credits":0,"bookable":true,"howToPay":{"method":"venmo","payNow":true,"amountCents":8000,"amountText":"$80","note":"Private lesson Dec 9 – Maya","payeeName":"Alex Rivera","venmo":{"handle":"alex-tennis","appUrl":"venmo://x","webUrl":"https://venmo.com/x","qr":null},"zelle":null,"cash":false,"sent":null,"notReceivedAt":null,"canMarkSent":true}}
+""".utf8))
+        let sam = try VamoJSON.decoder().decode(SlotQuote.self, from: Data("""
+{"priceCents":5000,"payOptions":[],"suggestedMethod":"venmo","credits":0,"bookable":true,"howToPay":{"method":"venmo","payNow":true,"amountCents":5000,"amountText":"$50","note":"Paid hitting Dec 10 – Maya","payeeName":"Sam Okafor","venmo":{"handle":"sam-tennis","appUrl":"venmo://y","webUrl":"https://venmo.com/y","qr":null},"zelle":null,"cash":false,"sent":null,"notReceivedAt":null,"canMarkSent":true}}
+""".utf8))
+        #expect(alex.howToPay?.venmo?.handle == "alex-tennis" && alex.howToPay?.payeeName == "Alex Rivera")
+        #expect(sam.howToPay?.venmo?.handle == "sam-tennis" && sam.howToPay?.payeeName == "Sam Okafor")
+        #expect(alex.howToPay?.venmo?.handle != sam.howToPay?.venmo?.handle)
+    }
+
+    @Test func slotCancelSentencePicksServerWords() throws {
+        let quote = try VamoJSON.decoder().decode(SlotQuote.self, from: Data("""
+        {"priceCents":9000,"payOptions":[],"suggestedMethod":null,"credits":0,"bookable":true,"howToPay":null,
+         "terms":{"sentences":{"venmo":"Free to cancel until Tue 3 PM.","card":"Free to cancel until Tue 3 PM. Your card is charged now."}}}
+        """.utf8))
+        #expect(SlotCancelCopy.sentence(sentences: quote.terms?.sentences, method: "venmo", kidFirstName: nil) == "Free to cancel until Tue 3 PM.")
+        #expect(SlotCancelCopy.sentence(sentences: quote.terms?.sentences, method: "card", kidFirstName: "Kai") == "Free to cancel until Tue 3 PM. Your card is charged now. Kai has no login. Only you can change or cancel this booking.")
+        #expect(SlotCancelCopy.sentence(sentences: quote.terms?.sentences, method: nil, kidFirstName: nil) == nil)
+        #expect(SlotCancelCopy.sentence(sentences: quote.terms?.sentences, method: "zelle", kidFirstName: nil) == nil)
     }
 }

@@ -43,6 +43,8 @@ const { useAction } = await import('@/lib/client/actions')
 const { cancelBooking, markBookingSent } = await import('@/api/sdk.gen')
 const { PAY_COPY } = await import('@/lib/format')
 
+vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn() })
+
 const LINE = 'Your card payment is still processing.'
 
 const howToPay = {
@@ -86,11 +88,19 @@ const regions = (tree: ReactElement) => (markup(tree).match(/<p[^>]*role="status
 const lines = (tree: ReactElement) => regions(tree).filter((r) => r.includes('>') && /<p[^>]*>[^<]+<\/p>/.test(r))
 
 async function noted(sent: Request) {
+  if (sent.method === 'GET') return
   ui.posts.push({ url: new URL(sent.url).pathname, token: sent.headers.get('x-link-token'), body: await sent.json() })
 }
 
+const FRESH_PAY = { canMarkSent: true, amountCents: 6000, amountText: '$60.00', sent: null }
+const T0 = '2026-12-01T00:00:00.000Z'
+const fresh = (sent: Request) => new Response(JSON.stringify(new URL(sent.url).pathname.includes('/registrations/')
+  ? { days: [], event: {}, registration: { createdAt: T0 }, howToPay: FRESH_PAY }
+  : { booking: { createdAt: T0 }, session: { startsAt: T0, endsAt: T0 }, howToPay: FRESH_PAY }), { status: 200 })
+
 function answer(status: number, error?: { message?: string; code?: string; details?: Record<string, unknown> }) {
   vi.stubGlobal('fetch', vi.fn(async (sent: Request) => {
+    if (sent.method === 'GET') return fresh(sent)
     await noted(sent)
     return new Response(JSON.stringify(status >= 400 ? { error } : DONE), { status })
   }))
@@ -107,6 +117,7 @@ function queued() {
   })
   let next = 0
   vi.stubGlobal('fetch', vi.fn(async (sent: Request) => {
+    if (sent.method === 'GET') return fresh(sent)
     const answered = answers[next++]
     await noted(sent)
     return answered.response
@@ -141,8 +152,17 @@ beforeEach(() => {
 })
 
 async function click(p: Props): Promise<ReactElement> {
-  await paidButton(render(p)).props.onClick!()
+  arm(p)()
+  await flush()
   return render(p)
+}
+
+function arm(p: Props): () => void {
+  return () => paidButton(render(p)).props.onClick!()
+}
+
+async function flush(): Promise<void> {
+  await new Promise((done) => setTimeout(done, 0))
 }
 
 describe('F1: the typed card_checkout_pending refusal at the booking I-paid action', () => {
@@ -319,7 +339,7 @@ describe('everything else keeps its existing behavior', () => {
   it('a network failure still toasts and shows no line', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
     const after = await click(props({ bookingId: 'bkg_1' }))
-    expect(ui.toastError).toHaveBeenCalledWith('Something went wrong. Please try again.')
+    expect(ui.toastError).toHaveBeenCalledWith('Something went wrong.')
     expect(lines(after)).toEqual([])
   })
 
@@ -392,7 +412,7 @@ describe('source pins', () => {
       }
     }
     walk2('src')
-    const optIns = files.filter((f) => /useAction\([^)]*quiet/.test(readFileSync(f, 'utf8')))
+    const optIns = files.filter((f) => /useAction\(mark\w+Sent, \{ quiet/.test(readFileSync(f, 'utf8')))
     expect(optIns).toEqual(['src/components/how-to-pay.tsx'])
     const card = readFileSync('src/components/how-to-pay.tsx', 'utf8')
     expect(card).toContain("const quiet = marker ? {")
@@ -416,11 +436,12 @@ describe('the notice is bound to its initiating target and to the authoritative 
     it(`${label}: a refusal that returns after navigating to another booking never populates the new card, toasts or refreshes`, async () => {
       const d = deferred()
       const pa = props(target(A))
-      const inflight = paidButton(render(pa)).props.onClick!()
+      const go = arm(pa)
+      go()
       const afterNav = render(props(target(B)))
       expect(regions(afterNav)).toEqual([EMPTY])
       d.refuse()
-      await inflight
+      await flush()
       expect(regions(render(props(target(B))))).toEqual([EMPTY])
       expect(ui.toastError).not.toHaveBeenCalled()
       expect(ui.refresh).not.toHaveBeenCalled()
@@ -438,10 +459,11 @@ describe('the notice is bound to its initiating target and to the authoritative 
     it(`${label}: a refusal returning after the claim or payment state changed does not populate the region`, async () => {
       const d = deferred()
       const pa = props(target(A))
-      const inflight = paidButton(render(pa)).props.onClick!()
+      const go = arm(pa)
+      go()
       render(withState({ sent: { method: 'venmo', at: '2026-12-04T10:00:00.000Z', amountCents: 6000, backCents: 0 } }, pa))
       d.refuse()
-      await inflight
+      await flush()
       expect(regions(render(withState({ sent: { method: 'venmo', at: '2026-12-04T10:00:00.000Z', amountCents: 6000, backCents: 0 } }, pa)))).toEqual([EMPTY])
       expect(ui.toastError).not.toHaveBeenCalled()
     })
@@ -461,11 +483,13 @@ describe('the notice is bound to its initiating target and to the authoritative 
     it(`${label}: a refusal returning after the control was removed and restored is discarded`, async () => {
       const d = deferred()
       const pa = props(target(A))
-      const inflight = paidButton(render(pa)).props.onClick!()
+      const go = arm(pa)
+      go()
+      await posted(1)
       expect(markup(render(withState({ canMarkSent: false }, pa)))).not.toContain('role="status"')
       expect(regions(render(pa))).toEqual([EMPTY])
       d.refuse()
-      await inflight
+      await flush()
       expect(regions(render(pa))).toEqual([EMPTY])
       expect(ui.toastError).not.toHaveBeenCalled()
     })
@@ -480,10 +504,11 @@ describe('the notice is bound to its initiating target and to the authoritative 
       hooks.effects.length = 0
       hooks.memo.length = 0
       const d = deferred()
-      const inflight = paidButton(render(pa)).props.onClick!()
+      const go = arm(pa)
+      go()
       expect(regions(render(clone(pa)))).toEqual([EMPTY])
       d.refuse()
-      await inflight
+      await flush()
       expect(lines(render(clone(pa)))).toHaveLength(1)
       expect(ui.toastError).not.toHaveBeenCalled()
       expect(ui.refresh).not.toHaveBeenCalled()
@@ -491,10 +516,11 @@ describe('the notice is bound to its initiating target and to the authoritative 
 
     it(`${label}: a late SUCCESS after navigating away still refreshes like any success and shows no line`, async () => {
       const d = deferred()
-      const inflight = paidButton(render(props(target(A)))).props.onClick!()
+      const go = arm(props(target(A)))
+      go()
       render(props(target(B)))
       d.succeed()
-      await inflight
+      await flush()
       expect(ui.refresh).toHaveBeenCalledTimes(1)
       expect(lines(render(props(target(B))))).toEqual([])
     })
@@ -502,10 +528,11 @@ describe('the notice is bound to its initiating target and to the authoritative 
 
   it('a late NON-matching error after navigating away still toasts exactly as before', async () => {
     const d = deferred()
-    const inflight = paidButton(render(props(A))).props.onClick!()
+    const go = arm(props(A))
+    go()
     render(props(B))
     d.refuse('claim_pending')
-    await inflight
+    await flush()
     expect(ui.toastError).toHaveBeenCalledTimes(1)
     expect(lines(render(props(B)))).toEqual([])
   })
@@ -609,10 +636,11 @@ describe('the opaque viewer marker: a replaced session invalidates, a missing or
 
     it(`${label}: a refusal that returns after a same-data refresh with a new marker is discarded: no region update, no toast, no refresh`, async () => {
       const d = deferred()
-      const inflight = paidButton(render(props(target, MARKER))).props.onClick!()
+      const go = arm(props(target, MARKER))
+      go()
       expect(regions(render(props(target, MARKER_B)))).toEqual([EMPTY])
       d.refuse()
-      await inflight
+      await flush()
       expect(regions(render(props(target, MARKER_B)))).toEqual([EMPTY])
       expect(ui.toastError).not.toHaveBeenCalled()
       expect(ui.refresh).not.toHaveBeenCalled()
@@ -621,10 +649,11 @@ describe('the opaque viewer marker: a replaced session invalidates, a missing or
     it(`${label}: a refusal for the current marker after a same-data refresh with the SAME marker is still shown`, async () => {
       const d = deferred()
       const pa = props(target, MARKER)
-      const inflight = paidButton(render(pa)).props.onClick!()
+      const go = arm(pa)
+      go()
       render(clone(pa))
       d.refuse()
-      await inflight
+      await flush()
       expect(lines(render(clone(pa)))).toHaveLength(1)
     })
 
@@ -663,12 +692,12 @@ describe('per-request binding: a refusal belongs to the request that dispatched 
   for (const [label, target] of targets) {
     it(`${label}: two activations in the same tick dispatch exactly once and show one line`, async () => {
       const q = queued()
-      const click1 = paidButton(render(props(target(A)))).props.onClick!
-      const first = click1()
-      const second = click1()
+      const go = arm(props(target(A)))
+      go()
+      go()
       await posted(1)
       q.refuse(0)
-      await Promise.all([first, second])
+      await flush()
       expect(lines(render(props(target(A))))).toHaveLength(1)
       expect(ui.toastError).not.toHaveBeenCalled()
       expect(ui.refresh).not.toHaveBeenCalled()
@@ -676,13 +705,13 @@ describe('per-request binding: a refusal belongs to the request that dispatched 
 
     it(`${label}: handlers captured from two different renders share the guard, so a stale closure cannot dispatch a second request`, async () => {
       const q = queued()
-      const h1 = paidButton(render(props(target(A)))).props.onClick!
-      const h2 = paidButton(render(clone(props(target(A))))).props.onClick!
-      const first = h1()
-      const second = h2()
+      const h1 = arm(props(target(A)))
+      const h2 = arm(clone(props(target(A))))
+      h1()
+      h2()
       await posted(1)
       q.succeed(0)
-      await Promise.all([first, second])
+      await flush()
       expect(ui.refresh).toHaveBeenCalledTimes(1)
     })
 
@@ -695,64 +724,73 @@ describe('per-request binding: a refusal belongs to the request that dispatched 
       it(`${label}: the guard is released after ${outcome}, so the next activation dispatches`, async () => {
         const q = queued()
         const p = props(target(A))
-        const first = paidButton(render(p)).props.onClick!()
+        arm(p)()
         settle(q)
-        await first
-        const second = paidButton(render(p)).props.onClick!()
+        await flush()
+        arm(p)()
         await posted(2)
         q.succeed(1)
-        await second
+        await flush()
       })
     }
 
     it(`${label}: A pending, scope changes, B is blocked in the card, A refuses late: nothing is attributed to B, then B dispatches and owns its own refusal`, async () => {
       const q = queued()
-      const inflightA = paidButton(render(props(target(A)))).props.onClick!()
+      const goA = arm(props(target(A)))
+      goA()
+      await posted(1)
       const treeB = render(props(target(Bt)))
       expect(paidButton(treeB).props.disabled).toBe(true)
       await paidButton(treeB).props.onClick!()
-      await posted(1)
       expect(ui.posts[0].url).toBe('orderId' in target(A) ? '/v1/orders/ord_bkg_A/mark-sent' : '/v1/bookings/bkg_A/mark-sent')
       q.refuse(0)
-      await inflightA
+      await flush()
       expect(regions(render(props(target(Bt))))).toEqual([EMPTY])
       expect(ui.toastError).not.toHaveBeenCalled()
       expect(ui.refresh).not.toHaveBeenCalled()
-      const inflightB = paidButton(render(props(target(Bt)))).props.onClick!()
+      const goB = arm(props(target(Bt)))
+      goB()
       await posted(2)
       q.refuse(1)
-      await inflightB
+      await flush()
       expect(lines(render(props(target(Bt))))).toHaveLength(1)
       expect(regions(render(props(target(A))))).toEqual([EMPTY])
     })
 
     it(`${label}: even with the guard bypassed, A's late refusal is rejected by its own captured generation and scope and B keeps its own`, async () => {
       const q = queued()
-      const inflightA = paidButton(render(props(target(A)))).props.onClick!()
+      const goA = arm(props(target(A)))
+      goA()
+      await posted(1)
       render(props(target(Bt)))
       busyRef().current = false
-      const inflightB = paidButton(render(props(target(Bt)))).props.onClick!()
+      const goB = arm(props(target(Bt)))
+      goB()
       await posted(2)
       q.refuse(0)
-      await inflightA
+      await flush()
       expect(regions(render(props(target(Bt))))).toEqual([EMPTY])
       expect(ui.toastError).not.toHaveBeenCalled()
       q.refuse(1)
-      await inflightB
+      await flush()
       expect(lines(render(props(target(Bt))))).toHaveLength(1)
     })
 
     it(`${label}: with the guard bypassed, B refusing FIRST and A refusing late leaves exactly B's single line`, async () => {
       const q = queued()
-      const inflightA = paidButton(render(props(target(A)))).props.onClick!()
+      const goA = arm(props(target(A)))
+      goA()
+      await posted(1)
       render(props(target(Bt)))
       busyRef().current = false
-      const inflightB = paidButton(render(props(target(Bt)))).props.onClick!()
+      const goB = arm(props(target(Bt)))
+      goB()
+      await posted(2)
       q.refuse(1)
-      await inflightB
+      await flush()
       expect(lines(render(props(target(Bt))))).toHaveLength(1)
       q.refuse(0)
-      await inflightA
+      await flush()
       expect(lines(render(props(target(Bt))))).toHaveLength(1)
       expect(markup(render(props(target(Bt)))).match(/Your card payment is still processing\./g)).toHaveLength(1)
       expect(ui.toastError).not.toHaveBeenCalled()
@@ -761,15 +799,18 @@ describe('per-request binding: a refusal belongs to the request that dispatched 
     it(`${label}: a second dispatch in the same scope (guard bypassed) invalidates the first attempt's callback`, async () => {
       const q = queued()
       const p = props(target(A))
-      const first = paidButton(render(p)).props.onClick!()
+      const go1 = arm(p)
+      go1()
+      await posted(1)
       busyRef().current = false
-      const second = paidButton(render(p)).props.onClick!()
+      const go2 = arm(p)
+      go2()
       await posted(2)
       q.refuse(0)
-      await first
+      await flush()
       expect(regions(render(p))).toEqual([EMPTY])
       q.refuse(1)
-      await second
+      await flush()
       expect(lines(render(p))).toHaveLength(1)
     })
   }
@@ -778,13 +819,13 @@ describe('per-request binding: a refusal belongs to the request that dispatched 
     for (const target of [{ registrationId: 'reg_1' }, { registrationId: 'reg_1', orderId: 'ord_1' }] as const) {
       ui.posts.length = 0
       const q = queued()
-      const click1 = paidButton(render(props(target))).props.onClick!
-      const first = click1()
-      const second = click1()
+      const go = arm(props(target))
+      go()
+      go()
       await posted(2)
       q.succeed(0)
       q.succeed(1)
-      await Promise.all([first, second])
+      await flush()
       expect(markup(render(props(target)))).not.toContain('role="status"')
     }
   })

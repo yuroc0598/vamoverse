@@ -143,7 +143,8 @@ public enum SessionCancelCopy {
         let told = preview.told ?? preview.names?.count ?? 0
         let toldNames: [String]
         if let names = preview.toldNames ?? preview.names?.map({ firstName($0) }) {
-            toldNames = Array(names.prefix(3))
+            var seen = Set<String>()
+            toldNames = Array(names.filter { seen.insert($0).inserted }.prefix(3))
         } else {
             toldNames = []
         }

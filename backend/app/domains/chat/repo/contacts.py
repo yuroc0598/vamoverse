@@ -5,13 +5,14 @@ from typing import TypedDict
 from app.core.db import Db
 from app.domains.students.repo.picker_display import picker_guardian_sql, picker_provider_sql, picker_role_sql, picker_self_level_cols, picker_self_level_sql
 
-COACHES_OF = """SELECT DISTINCT pr.id AS "providerId", u.display_name AS name, u.username, COALESCE(pr.home_area, u.city) AS area
+COACHES_OF = """SELECT DISTINCT pr.id AS "providerId", pr.user_id AS "userId", u.display_name AS name, u.username, COALESCE(pr.home_area, u.city) AS area,
+       pr.offers_coaching AS "offersCoaching", pr.offers_hitting AS "offersHitting"
      FROM clients c JOIN players p ON p.id = c.player_id JOIN providers pr ON pr.id = c.provider_id JOIN users u ON u.id = pr.user_id
      WHERE c.status = 'active' AND p.removed_at IS NULL AND (p.user_id = $1 OR p.guardian_user_id = $1) AND pr.user_id <> $1
        AND NOT EXISTS (SELECT 1 FROM provider_blocks bl WHERE bl.provider_id = pr.id AND bl.user_id = $1)
      ORDER BY name, pr.id"""
 
-FAMILIES_OF = """SELECT u.display_name AS "contactName", u.username, u.city AS area,
+FAMILIES_OF = """SELECT u.id AS "userId", u.display_name AS "contactName", u.username, u.city AS area,
        array_agg(p.display_name ORDER BY p.guardian_user_id IS NOT NULL, p.display_name) AS names,
        array_agg(p.id ORDER BY p.guardian_user_id IS NOT NULL, p.display_name) AS ids,
        bool_or(p.guardian_user_id IS NOT NULL) AS "hasJunior"
@@ -59,3 +60,10 @@ class FamilyLevel(TypedDict):
 
 async def family_levels(db: Db, ids: list[str]) -> list[FamilyLevel]:
     return await db.query(FAMILY_LEVELS, [ids]) if ids else []
+
+
+FOUND_KIDS = """SELECT id, display_name AS name, guardian_user_id AS "guardian" FROM players
+     WHERE guardian_user_id = ANY($1::text[]) AND removed_at IS NULL
+     ORDER BY COALESCE(date_part('year', birth_date)::int, birth_year), display_name, id"""
+
+COACHED_IDS = """SELECT player_id AS id FROM clients WHERE provider_id = $1 AND player_id = ANY($2::text[]) AND status = 'active'"""

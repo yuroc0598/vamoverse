@@ -12,10 +12,10 @@ describe('Pre-ship pair (rc77c)', () => {
   })
 
   it('extends the List display window with every Show-later tap', () => {
-    expect(kit).toContain('public static func agenda(_ items: [CalendarListItem], today: String, extraDays: Int = 0, through: String? = nil)')
+    expect(kit).toContain('public static func agenda(_ items: [CalendarListItem], today: String, extraDays: Int = 0, through: String? = nil, earlierDays: Int = 0)')
     expect(kit).toContain('let end = through ?? CivilDate.add(today, days: days - 1 + extraDays)')
     expect(kit).toContain('for offset in 0...horizon')
-    expect(views).toContain('CalendarAgenda.agenda(visible, today: scope.today, extraDays: extraDays, through: through)')
+    expect(views).toContain('CalendarAgenda.agenda(visible, today: scope.today, extraDays: extraDays, through: through, earlierDays: earlierDays)')
     expect(views).toContain('onShowLater: { extraDays += CalendarAgenda.laterSpan; loadingMore = true }, extraDays: extraDays, through: snapshot.through')
   })
 })

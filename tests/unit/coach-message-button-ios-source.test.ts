@@ -8,8 +8,8 @@ const app = (name: string) => readFileSync(`ios-native/Vamoverse/${name}`, 'utf8
 describe('coach booking message button fails audibly', () => {
   it('routes the compact Message button through perform + conversation open', () => {
     const screen = app('ManageSessionScreen.swift')
-    expect(screen).toContain('.accessibilityIdentifier("compact.message")')
-    expect(screen).toContain('Button { Task { await messagePlayers() } }')
+    expect(screen).toContain('.accessibilityIdentifier("manage.message")')
+    expect(screen).toContain('Task { await messageTap() }')
     expect(screen).toContain('MessageStartTarget.input(kind: s.kind, offeringId: s.offeringId, bookedPlayerIds: players)')
     expect(screen).toContain('try await store.api.run(.startThread, target)')
     expect(screen).toContain('navigator.open(.conversation(id: started.threadId), isProvider: true)')

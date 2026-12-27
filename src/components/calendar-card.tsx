@@ -1,22 +1,21 @@
 import Link from 'next/link'
-import { CircleUser, Info, Tent, Trophy, User, Users, CircleDot } from 'lucide-react'
+import { TodayLink } from '@/components/calendar-day/today-link'
+import { Info } from 'lucide-react'
 import type { CalendarKind } from '@/lib/calendar-format'
 import type { CalendarItem, CoachNav } from '@/api/types.gen'
 import { cn } from '@/lib/utils'
 import { EP, epButton, epChip } from '@/components/emerald/styles'
+import { SessionKindIcon } from '@/components/session-kind-icon'
 import { bookingPath } from '@/web/links'
 import { originPath, withCalendarOrigin } from '@/lib/calendar-origin'
-
-const KIND_ICON: Record<CalendarKind, typeof User> = { lesson: User, group_lesson: Users, hitting: CircleDot, camp: Tent, tournament: Trophy, booking: CircleUser }
 
 const PILL = cn(epChip({ surface: 'sheet', selected: false }), 'min-h-0 gap-1 rounded-full px-2 py-0.5 text-xs font-medium')
 
 function KindTag({ kind, label }: { kind: CalendarKind; label: string }) {
-  const Icon = KIND_ICON[kind]
-  return <span className={PILL}><Icon className="h-3 w-3" aria-hidden />{label}</span>
+  return <span className={PILL}><SessionKindIcon kind={kind} className="h-3 w-3" />{label}</span>
 }
 
-export const calendarItemHref = ({ link }: CalendarItem) => link.sessionId ? `/sessions/${link.sessionId}` : link.bookingId ? bookingPath(link.bookingId)
+export const calendarItemHref = ({ link }: Pick<CalendarItem, 'link'>) => link.sessionId ? `/sessions/${link.sessionId}` : link.bookingId ? bookingPath(link.bookingId)
   : link.registrationId ? `/r/${link.registrationId}` : `/events/${link.eventId}/days/${link.dayId}`
 
 export function CalendarCard({ item, origin }: { item: CalendarItem; origin?: string }) {
@@ -43,18 +42,18 @@ export function CalendarCard({ item, origin }: { item: CalendarItem; origin?: st
 
 export function Segments({ options, light = false, full = false }: { options: { href: string; label: string; active: boolean }[]; light?: boolean; full?: boolean }) {
   return (
-    <div className={light ? cn(full ? 'grid w-full' : 'inline-grid', 'auto-cols-fr grid-flow-col gap-1 rounded-xl border border-white/30 p-0.5 text-[0.85rem]') : 'inline-flex rounded-xl border bg-white p-1 text-sm'} role="tablist">
+    <div className={light ? cn(full ? 'grid w-full' : 'inline-grid', 'auto-cols-fr grid-flow-col gap-1 rounded-xl border border-emerald-pearl-line bg-white p-0.5 text-[0.85rem]') : 'inline-flex rounded-xl border bg-white p-1 text-sm'} role="tablist">
       {options.map((o) => (
         <Link key={o.href} href={o.href} role="tab" aria-selected={o.active}
           className={light
-            ? cn(epChip({ surface: 'green', selected: o.active }), 'min-h-11 rounded-[9px] text-[0.85rem]', full && 'flex-1')
+            ? cn(epChip({ surface: 'green', selected: o.active }), 'min-h-11 rounded-[9px] border-transparent text-[0.85rem]', full && 'flex-1')
             : cn('rounded-lg px-3 py-1.5 font-medium', o.active ? 'bg-clay-500 text-white' : 'text-muted-foreground hover:text-foreground')}>{o.label}</Link>
       ))}
     </div>
   )
 }
 
-const ADD_HREFS = { lesson: '/offerings/new', group: '/offerings/new?kind=group', hitting: '/offerings/new?kind=hitting', camp: '/events/new', tournament: '/events/new?kind=match' } as const
+const ADD_HREFS = { lesson: '/offerings/new?kind=private', group: '/offerings/new?kind=group', hitting: '/offerings/new?kind=hitting', camp: '/events/new', tournament: '/events/new?kind=match' } as const
 
 const addHref = (key: keyof typeof ADD_HREFS, start?: { date: string; time: string }) => {
   if (!start) return ADD_HREFS[key]
@@ -65,7 +64,7 @@ const addHref = (key: keyof typeof ADD_HREFS, start?: { date: string; time: stri
 export function CalendarActions({ today, addItems, addOrigin, moreItems, moreLook }: { today: string | null; addItems: AddItem[]; addOrigin?: string; moreItems: { href: string; label: string }[]; moreLook?: 'coach' }) {
   return (
     <>
-      {today && <Link href={today} className={cn(epButton({ surface: 'green', variant: 'secondary' }), 'px-3 text-sm')}>Today</Link>}
+      {today && <TodayLink href={today} className={cn(epButton({ surface: 'green', variant: 'secondary' }), 'px-3 text-sm')}>Today</TodayLink>}
       <MoreMenu items={moreItems} look={moreLook} />
       <AddMenu items={addItems} origin={addOrigin} tone="light" />
     </>
@@ -106,7 +105,7 @@ export function AddMenu({ items, start, origin, small, tone }: { items: AddItem[
     <details className="relative">
       <summary className={cn('flex cursor-pointer list-none items-center justify-center font-semibold', tone === 'light' ? 'rounded-lg' : 'rounded-xl', small ? cn(epButton({ surface: 'sheet', variant: 'tinted' }), 'w-11 px-0 text-lg') : tone === 'light' ? cn(epButton({ surface: 'green', variant: 'primary' }), 'w-11 px-0 text-xl') : 'h-11 w-11 bg-clay-500 text-xl text-white')} aria-label={start ? `Add on ${start.date}` : 'Add'}>+</summary>
       <div className={cn('absolute z-30 mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-xl border bg-white p-1 shadow-lg', small || tone === 'light' ? 'right-0' : 'left-0 sm:left-auto sm:right-0')}>
-        {items.map((i) => <Link key={i.key} href={origin && i.key === 'hitting' ? withCalendarOrigin(addHref(i.key, start), origin) : addHref(i.key, start)} className="flex min-h-11 items-center rounded-lg px-3 text-sm hover:bg-gray-50">{i.label}</Link>)}
+        {items.map((i) => <Link key={i.key} href={origin ? withCalendarOrigin(addHref(i.key, start), origin) : addHref(i.key, start)} className="flex min-h-11 items-center rounded-lg px-3 text-sm hover:bg-gray-50">{i.label}</Link>)}
       </div>
     </details>
   )

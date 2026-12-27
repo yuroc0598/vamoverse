@@ -12,20 +12,25 @@ from app.core.errors import AppError, fail
 from app.core.ids import new_id
 from app.core.text import fill
 from app.domains.bookings.repo import owed as repo
-from app.domains.bookings.service.booking_updates import post_dispute_update, post_payment_remind_update
+from app.domains.bookings.repo import queries as queries_repo
+from app.domains.bookings.service.booking_updates import post_dispute_update, post_invite_reminder_update, post_payment_remind_update
 from app.domains.bookings.service.links import booking_path
 from app.domains.bookings.service.records import as_dt
-from app.domains.coaches.service.profile import provider_time_zone
+from app.domains.chat.service import payment_remind
 from app.domains.notifications.service.outbox import enqueue
 from app.domains.payments.service.direct import clear_claim_if_settled, paid_by_card_too_text, sent_claim_of
+from app.domains.payments.service.orders import scheduled_charge_at
+from app.domains.payments.service.reminder_rule import already_reminded, manual_reminder_open, reminded_line
+from app.shared import fees
 from app.shared.format import format_money
 from app.shared.time import add_days, format_date_time, format_time, zoned_parts, zoned_to_utc
-from app.shared.wording import PAYMENT_REMINDER_COPY
+from app.shared.wording import INVITE_COPY, PAYMENT_REMINDER_COPY
 
 if TYPE_CHECKING:
-    from app.domains.bookings.types import BookingLite, OwedBooking, RemindNow
+    from app.domains.bookings.types import BookingLite, OwedBooking, PlannedCharge, RemindNow
     from app.domains.notifications.types import NotificationInput
     from app.domains.payments.types import SentClaim
+    from app.shared.fees import FeeBooking
 
 REMINDER_DAYS = (1, 3, 7)
 
@@ -61,6 +66,74 @@ def due_after_failure(deadline: datetime, failed_at: str | datetime | None) -> d
     return failed if clock.ms(failed) > clock.ms(deadline) else deadline
 
 
+def scheduled_charge_for(o: Mapping[str, Any]) -> datetime | None:
+    return scheduled_charge_at(
+        {
+            "plannedAt": o.get("plannedAt"),
+            "cardSaved": o.get("cardSaved", False),
+            "payMethod": o.get("payMethod"),
+            "cardTiming": o.get("cardTiming"),
+            "paymentStatus": o.get("paymentStatus", ""),
+            "bookingStatus": o.get("status", ""),
+            "startsAt": o.get("startsAt"),
+            "endsAt": o.get("endsAt"),
+            "cancelWindowHours": o.get("cancelWindowHours"),
+        },
+        clock.business_now(),
+    )
+
+
+async def voided_charge_of(db: Db, booking_id: str) -> PlannedCharge | None:
+    row = await maybe_one(db, repo.VOIDED_CHARGE, [booking_id])
+    if row is None:
+        return None
+    return {
+        "amountCents": row["amountCents"],
+        "processingFeeCents": row["feeCents"],
+        "totalCents": row["amountCents"] + row["feeCents"],
+        "chargeAt": row["chargeAt"],
+    }
+
+
+async def _planned_before_owed(db: Db, booking: Mapping[str, Any], session: Mapping[str, Any]) -> datetime | None:
+    if booking.get("payMethod") != "card" or booking.get("paymentStatus") != "due" or booking.get("cardTiming") not in ("day_before", "after_session"):
+        return None
+    [card] = await db.query(queries_repo.PLANNED_CARD, [booking.get("id"), booking.get("bookedByUserId")])
+    times = {"startsAt": session.get("startsAt"), "endsAt": session.get("endsAt")}
+    return scheduled_charge_for({**booking, **card, **times, "cancelWindowHours": card["windowHours"]})
+
+
+def _one_sums(row: Mapping[str, Any]) -> tuple[int, int]:
+    price = row.get("priceCents") or 0
+    taken = row.get("status") in ("confirmed", "attended")
+    share: FeeBooking | None = {"priceCents": price, "feeShareCents": row.get("feeShareCents")} if taken else None
+    return price, fees.card_fee_now(price, share)
+
+
+async def _card_sums(db: Db, booking: Mapping[str, Any], card_cents: int, card_fee: int) -> tuple[int, int]:
+    if card_cents > 0:
+        return card_cents, card_fee
+    rows: list[Mapping[str, Any]] = []
+    if booking.get("orderId") and booking.get("sessionId"):
+        rows = await db.query(repo.ORDER_DATE_DUE, [booking.get("orderId"), booking.get("sessionId")])
+    if not rows:
+        rows = [booking]
+    amount = sum(_one_sums(row)[0] for row in rows)
+    return amount, sum(_one_sums(row)[1] for row in rows)
+
+
+async def planned_charge_of(
+    db: Db, booking: Mapping[str, Any], session: Mapping[str, Any], owed_now: Mapping[str, Any] | None, card_cents: int, card_fee: int
+) -> PlannedCharge | None:
+    charge_at = scheduled_charge_for(owed_now) if owed_now else await _planned_before_owed(db, booking, session)
+    if charge_at is not None:
+        amount, fee = await _card_sums(db, booking, card_cents, card_fee)
+        return {"amountCents": amount, "processingFeeCents": fee, "totalCents": amount + fee, "chargeAt": charge_at}
+    if booking.get("status") == "cancelled":
+        return await voided_charge_of(db, str(booking.get("id")))
+    return None
+
+
 def _at_placeholder(sql: str, param: str) -> str:
     return re.sub(r"\bnow\(\)", f"COALESCE({param}::timestamptz, now())", sql, flags=re.IGNORECASE)
 
@@ -77,17 +150,6 @@ async def list_upcoming_unpaid(db: Db, provider_id: str, limit: int = 100, at: d
     return await db.query(_at_placeholder(repo.list_upcoming_unpaid_sql(), "$3"), [provider_id, limit, at])
 
 
-def pay_window_open(o: Mapping[str, Any], now: int | None = None) -> bool:
-    if now is None:
-        now = clock.ms(clock.now())
-    return (
-        clock.ms(pay_deadline(o, o["cancelWindowHours"], o["payMethod"], o["cardTiming"])) <= now
-        or o["paymentStatus"] == "failed"
-        or o["status"] == "late_cancelled"
-        or o["status"] == "no_show"
-    )
-
-
 async def get_owed(db: Db, booking_id: str, at: datetime | None = None) -> OwedBooking | None:
     if at is None:
         return await maybe_one(db, repo.get_owed_sql(), [booking_id])
@@ -100,10 +162,8 @@ def who_text(player_name: str, parent_name: str | None) -> str:
     return player_name
 
 
-def reminded_text(at: str | datetime | None, time_zone: str) -> str | None:
-    if not at:
-        return None
-    return fill(PAYMENT_REMINDER_COPY["reminded"], when=format_date_time(at, time_zone, {"weekday": None}))
+def reminded_text(at: str | datetime | None, time_zone: str, now: datetime | None = None) -> str | None:
+    return reminded_line(at, time_zone, now)
 
 
 def reminded_today_error(last_reminded_at: str | datetime, time_zone: str, now: datetime | None = None) -> AppError:
@@ -126,9 +186,7 @@ def can_remind(owed: Mapping[str, Any], now: int | None = None) -> bool:
         now = clock.ms(clock.now())
     if not owed["playerOwes"]:
         return False
-    if not owed["lastRemindedAt"]:
-        return True
-    return now - clock.ms(as_dt(owed["lastRemindedAt"])) >= MANUAL_GAP_MS
+    return manual_reminder_open(owed["lastManualAt"])
 
 
 def _reminder_text(o: OwedBooking) -> dict[str, str]:
@@ -167,12 +225,19 @@ async def remind_now(db: Db, provider_id: str, booking_id: str, by_user_id: str)
         exists = await maybe_one(db, repo.REMIND_EXISTS, [booking_id, provider_id])
         if not exists:
             raise fail.not_found("Booking")
+        invited = await maybe_one(db, repo.INVITE_REMIND_ROW, [booking_id, provider_id])
+        if invited is not None and invited["status"] == "invited":
+            return await remind_invite_answer(db, invited, by_user_id)
+        if invited is not None and invited["status"] == "expired":
+            raise fail.conflict(INVITE_COPY["expiredInvite"], {"reason": "offer_expired", "bookingId": booking_id})
         raise fail.conflict("This is already paid.", {"reason": "nothing_owed"})
-    if not pay_window_open(dict(owed)):
+    blocked = await payment_remind.reminder_blocked_text(db, provider_id, by_user_id, owed["bookedByUserId"])
+    if blocked is not None:
+        raise fail.forbidden(blocked, {"reason": "blocked"})
+    if owed["payMethod"] == "cash" and clock.ms(as_dt(owed["startsAt"])) > clock.ms(clock.business_now()):
         raise fail.conflict(PAYMENT_REMINDER_COPY["notYet"], {"reason": "not_started"})
     if not can_remind(dict(owed)):
-        assert owed["lastRemindedAt"] is not None
-        raise reminded_today_error(owed["lastRemindedAt"], await provider_time_zone(db, provider_id))
+        raise already_reminded([owed["payerName"] or owed["playerName"]])
     reminder_id = new_id("prm")
     rows = await db.query(repo.REMIND_INSERT_MANUAL, [reminder_id, booking_id, by_user_id])
     sent_at = rows[0]["sentAt"]
@@ -196,7 +261,58 @@ async def remind_now(db: Db, provider_id: str, booking_id: str, by_user_id: str)
     suffix = "".join(c for c in reminder_id if c.isascii() and (c.isalnum() or c in "_.-"))[:60] or "manual"
     await post_payment_remind_update(db, lite, session, owed["amountCents"], suffix, family_name)
     await post_dispute_update(db, lite, session, owed["amountCents"], suffix, family_name)
-    return {"remindedAt": sent_at, "nextAllowedAt": clock.from_ms(clock.ms(sent_at) + MANUAL_GAP_MS)}
+    return {"remindedAt": sent_at, "nextAllowedAt": None}
+
+
+async def remind_invite_answer(db: Db, invited: Mapping[str, Any], by_user_id: str) -> RemindNow:
+    from app.shared.names import first_name
+
+    if invited["sessionStatus"] != "scheduled" or clock.ms(as_dt(invited["startsAt"])) <= clock.ms(clock.business_now()):
+        raise fail.conflict("Only pending invites can be reminded.", {"reason": "not_invited"})
+    if invited["offerExpiresAt"] is not None and clock.ms(as_dt(invited["offerExpiresAt"])) <= clock.ms(clock.business_now()):
+        raise fail.conflict(INVITE_COPY["expiredInvite"], {"reason": "offer_expired", "bookingId": invited["id"]})
+    blocked = await payment_remind.reminder_blocked_text(db, invited["providerId"], by_user_id, invited["bookedByUserId"])
+    if blocked is not None:
+        raise fail.forbidden(blocked, {"reason": "blocked"})
+    now = clock.now()
+    recent = await maybe_one(db, repo.REMIND_RECENT_MANUAL, [invited["id"], clock.from_ms(clock.ms(now) - MANUAL_GAP_MS)])
+    if recent:
+        raise fail.conflict(f"You already reminded {first_name(invited['playerName'])} today.", {"reason": "already_reminded"})
+    reminder_id = new_id("prm")
+    rows = await db.query(repo.REMIND_INSERT_MANUAL, [reminder_id, invited["id"], by_user_id])
+    sent_at = rows[0]["sentAt"]
+    lite: BookingLite = {
+        "id": invited["id"],
+        "providerId": invited["providerId"],
+        "playerId": None,
+        "playerName": invited["playerName"],
+        "bookedByUserId": invited["bookedByUserId"],
+    }
+    session = {
+        "providerId": invited["providerId"],
+        "providerName": invited["providerName"],
+        "kind": invited["sessionKind"],
+        "title": invited["title"],
+        "startsAt": invited["startsAt"],
+        "timezone": invited["timezone"],
+    }
+    day = format_date_time(as_dt(invited["startsAt"]), invited["timezone"])
+    answer_by = invited["offerExpiresAt"] if invited["offerExpiresAt"] is not None else invited["startsAt"]
+    suffix = "".join(c for c in reminder_id if c.isascii() and (c.isalnum() or c in "_.-"))[:60] or "manual"
+    note: NotificationInput = {
+        "userId": invited["bookedByUserId"],
+        "kind": "booking.invited",
+        "title": invited["title"],
+        "body": (
+            f"{first_name(invited['providerName'])} is waiting for your answer: {invited['title']}, {day}."
+            f" Answer by {format_date_time(as_dt(answer_by), invited['timezone'])}."
+        ),
+        "link": booking_path(invited["id"]),
+        "dedupeKey": f"invite-reminder:{reminder_id}",
+    }
+    await enqueue(db, note)
+    await post_invite_reminder_update(db, lite, session, as_dt(answer_by), suffix, invited["playerName"])
+    return {"remindedAt": sent_at, "nextAllowedAt": None}
 
 
 def reminder_time(ends_at: datetime, time_zone: str, index: int) -> datetime:

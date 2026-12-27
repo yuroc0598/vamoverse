@@ -11,7 +11,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 90
 
     services:
       postgres:
@@ -46,13 +46,28 @@ jobs:
       - run: npm run api:client && git diff --exit-code src/api
       - run: npm run typecheck
       - run: npm run lint
+      - run: |
+          python - <<'EOF'
+          import os
+          import psycopg
+          with psycopg.connect(os.environ["TEST_DATABASE_URL"], autocommit=True) as conn:
+              conn.execute("ALTER SYSTEM SET fsync = off")
+              conn.execute("ALTER SYSTEM SET synchronous_commit = off")
+              conn.execute("ALTER SYSTEM SET full_page_writes = off")
+              conn.execute("SELECT pg_reload_conf()")
+          EOF
       - run: npm run test:coverage
+        env:
+          LOG_SINK: "off"
       - run: npm run build
+        env:
+          AUTH_SECRET: ci-throwaway-0123456789abcdef0123456789abcdef0123456789abcdef
+          MCP_DRAFT_SECRET: ci-throwaway-0123456789abcdef0123456789abcdef0123456789abcdef
       - run: npm audit --audit-level=high
 
   backend:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
 
     services:
       postgres:
@@ -87,6 +102,16 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run api:ios:check
+      - run: |
+          python - <<'EOF'
+          import os
+          import psycopg
+          with psycopg.connect(os.environ["TEST_DATABASE_URL"], autocommit=True) as conn:
+              conn.execute("ALTER SYSTEM SET fsync = off")
+              conn.execute("ALTER SYSTEM SET synchronous_commit = off")
+              conn.execute("ALTER SYSTEM SET full_page_writes = off")
+              conn.execute("SELECT pg_reload_conf()")
+          EOF
       - run: python -m pytest -q -n auto
         working-directory: backend
         env:

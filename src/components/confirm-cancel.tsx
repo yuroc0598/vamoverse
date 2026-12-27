@@ -14,7 +14,7 @@ export function ConfirmCancel({ sentence, label = CANT_MAKE_IT_COPY.cancel, pend
     if (!asking) return <button type="button" className={cn(epButton({ surface: 'sheet', variant: 'destructive' }), 'w-full')} disabled={pending} onClick={() => setAsking(true)}>{label}</button>
     return (
       <div role="group" aria-label={label} className={cn(EP.confirm.surface, 'max-w-none')} onKeyDown={(e) => { if (e.key === 'Escape') setAsking(false) }}>
-        {sentence && <p className={cn('text-sm', EP.text.title)}>{sentence}</p>}
+        {sentence && <p className={EP.confirm.body}>{sentence}</p>}
         <div className={EP.confirm.actions}>
           <button type="button" autoFocus className={epButton({ surface: 'sheet', variant: 'cancel' })} disabled={pending} onClick={() => setAsking(false)}>{CANT_MAKE_IT_COPY.back}</button>
           <button type="button" className={epButton({ surface: 'sheet', variant: 'destructiveFilled' })} disabled={pending} onClick={async () => { await onConfirm(); setAsking(false) }}>{label}</button>

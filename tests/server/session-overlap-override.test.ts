@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
-import { daysFromToday } from '@/lib/time'
 import { resetDb } from '../helpers/db'
-import { forceBooking, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { forceBooking, inDays, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 // 227 'Move anyway': the booked-clash 409 must open on the coach's explicit
@@ -127,7 +126,7 @@ describe('series move overlap override', () => {
     const coach = await makeProvider('Alex Rivera', { coaching: true })
     await verifySafety(coach)
     const [maya, dave, zoe] = await Promise.all([makeUser('Maya Chen'), makeUser('Dave Kim'), makeUser('Zoe Patel')])
-    const day = daysFromToday(4)
+    const day = inDays(4)
     const g = await makeSeries(coach, { kind: 'group', title: 'Saturday Clinic', capacity: 4, audience: 'all', visibility: 'invite', methods: ['cash'], priceCents: 9000, startTime: '18:00', startDate: day })
     const g1 = g.sessionIds[0]
     await db.query(`UPDATE sessions SET starts_at = $2, ends_at = $3 WHERE id = $1`, [g1, `${day} 18:00:00-08`, `${day} 19:00:00-08`])
@@ -174,8 +173,8 @@ describe('series move overlap override', () => {
     const coach = await makeProvider('Alex Rivera', { coaching: true })
     await verifySafety(coach)
     const maya = await makeUser('Maya Chen')
-    const g = await makeSeries(coach, { kind: 'group', title: 'Saturday Clinic', capacity: 4, audience: 'all', methods: ['cash'], priceCents: 9000, startTime: '18:00', startDate: daysFromToday(4) })
-    await expect(as(maya)('offerings.move', { offeringId: g.offering.id, repeatWeekdays: [5], startDate: daysFromToday(4), allowOverlap: true })).rejects.toThrow()
+    const g = await makeSeries(coach, { kind: 'group', title: 'Saturday Clinic', capacity: 4, audience: 'all', methods: ['cash'], priceCents: 9000, startTime: '18:00', startDate: inDays(4) })
+    await expect(as(maya)('offerings.move', { offeringId: g.offering.id, repeatWeekdays: [5], startDate: inDays(4), allowOverlap: true })).rejects.toThrow()
   })
 })
 

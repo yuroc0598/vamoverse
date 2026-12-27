@@ -5,6 +5,7 @@ import { draftForSlot } from '@/lib/calendar-grid/form'
 import { dayFrame } from '@/lib/calendar-grid/frame'
 import { CALENDAR_DRAFT_COPY } from '@/lib/calendar-grid/copy'
 import { EditorSheet, type EditorProps } from '@/components/calendar-grid/availability-sheet'
+import { EpButton } from '@/components/emerald/controls'
 
 const DAY = '2030-06-12'
 const frame = dayFrame(DAY, 'America/Los_Angeles')
@@ -23,7 +24,7 @@ describe('Make available has a labelled noncommitting Cancel', () => {
     const m = html()
     expect(m).toContain('>Make available<')
     expect(cancelButtons(m)).toHaveLength(1)
-    expect(m.indexOf('>Cancel<')).toBeGreaterThan(m.indexOf('>Save<'))
+    expect(m.indexOf('>Cancel<')).toBeGreaterThan(m.indexOf('>Save Wed, Jun 12 only<'))
     expect(m.indexOf('>Cancel<')).toBeGreaterThan(m.indexOf('type="submit"'))
     expect(m.match(/type="submit"/g)).toHaveLength(1)
   })
@@ -43,8 +44,8 @@ describe('Make available has a labelled noncommitting Cancel', () => {
   })
 
   it('keeps Save disabled and busy behavior and the sheet title, and shows Cancel in every state of a new availability', () => {
-    expect(html({ saveDisabled: true })).toMatch(/<button type="submit" disabled=""/)
-    expect(html({ busy: true })).toMatch(/<button type="submit" aria-disabled="true"/)
+    expect(html({ saveDisabled: true })).toMatch(/<button type="submit"[^>]*disabled=""/)
+    expect(html({ busy: true })).toMatch(/<button type="submit"[^>]*aria-disabled="true"/)
     for (const over of [{ saveDisabled: true }, { busy: true }, { issue: { field: 'end', text: 'Pick an end time after the start.' } as never }, { banner: 'The day changed.' }, { courts: [], shownCourt: null }]) {
       expect(cancelButtons(html(over as Partial<EditorProps>))).toHaveLength(1)
     }
@@ -75,16 +76,16 @@ describe('Make available has a labelled noncommitting Cancel', () => {
       return captured
     }
     const tree = capture({ ...base, onClose, onSubmit: () => { calls.push('submit') }, onDraft: () => { calls.push('draft') } })
-    const buttons = find(tree, (el) => el.type === 'button' && el.props?.children === 'Cancel')
+    const buttons = find(tree, (el) => (el.type === 'button' || el.type === EpButton) && el.props?.children === 'Cancel')
     expect(buttons).toHaveLength(1)
     expect(buttons[0].props?.type).toBe('button')
     expect(buttons[0].props?.onClick).toBe(onClose)
     ;(buttons[0].props?.onClick as () => void)()
     expect(calls).toEqual(['close'])
-    const submits = find(tree, (el) => el.type === 'button' && el.props?.type === 'submit')
+    const submits = find(tree, (el) => (el.type === 'button' || el.type === EpButton) && el.props?.type === 'submit')
     expect(submits).toHaveLength(1)
     expect(submits[0].props?.onClick).toBeUndefined()
     const edit = capture({ ...base, draft: { ...make, mode: 'edit' as const } })
-    expect(find(edit, (el) => el.type === 'button' && el.props?.children === 'Cancel')).toHaveLength(0)
+    expect(find(edit, (el) => (el.type === 'button' || el.type === EpButton) && el.props?.children === 'Cancel')).toHaveLength(0)
   })
 })

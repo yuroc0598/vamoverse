@@ -1,4 +1,4 @@
-from typing import Annotated, Any, Self
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import ConfigDict, Field, StringConstraints, model_validator
 
@@ -59,6 +59,7 @@ class SendMessage(Body):
     mention_spans: Annotated[Any, Field(description="Where each picked member sits in the body.")] = None
     location: LeftOut[Annotated[SentLocation, Field(description="A shared place instead of text.")]] = None
     contact: LeftOut[Annotated[SentContact, Field(description="A shared person instead of text.")]] = None
+    quote_of: LeftOut[Annotated[str, Field(description="A message in this chat to quote.")]] = None
 
     @model_validator(mode="after")
     def _one_kind(self) -> Self:
@@ -67,6 +68,18 @@ class SendMessage(Body):
         if self.location is None and self.contact is None and not text.trim(self.body or ""):
             raise Refusal("Write a message, or share a location or a contact.")
         return self
+
+
+class EditMessage(Body):
+    body: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000), Field(description="The new text.")]
+    mentions: LeftOut[
+        Annotated[list[str], Field(max_length=20, description="Roster values for the members you picked; a stale value refuses the message.")]
+    ] = None
+    mention_spans: Annotated[Any, Field(description="Where each picked member sits in the body.")] = None
+
+
+class ReactionForm(Body):
+    emoji: Annotated[str, Field(description="One of the six reactions.")]
 
 
 class ReadPosition(Body):
@@ -81,3 +94,16 @@ class SearchMessages(Body):
     q: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80), Field(description="What to find in message text.")]
     after: Annotated[str | None, StringConstraints(max_length=120), Field(description="The next cursor from the previous answer.")] = None
     limit: LeftOut[Annotated[int, Field(ge=1, le=50, description="How many hits (default 20, at most 50).")]] = None
+
+
+class NewBroadcast(Body):
+    model_config = ConfigDict(json_schema_extra={"examples": [{"body": "Rain plan", "mode": "private"}]})
+    body: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000), Field(description="The message text, one for all.")]
+    mode: Annotated[Literal["private", "group"], Field(description="Private chats, or one new group.")]
+    name: Annotated[str | None, StringConstraints(strip_whitespace=True, max_length=60), Field(description="The new group name (group only).")] = None
+    excluded_user_ids: Annotated[list[str] | None, Field(max_length=500, description="Take these people off.")] = None
+    included_user_ids: Annotated[list[str] | None, Field(max_length=500, description="Add these people.")] = None
+
+
+class EditBroadcast(Body):
+    body: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000), Field(description="The new text for all deliveries.")]

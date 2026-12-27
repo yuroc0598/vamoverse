@@ -1,7 +1,8 @@
 import { addDays, weekdayOf } from '@/lib/time'
 import type { ScopeItem } from '@/lib/calendar-scope'
+import { movesTime } from '@/lib/calendar-scope'
 
-interface MonthCell { date: string; day: number; isToday: boolean; marks: ScopeItem['kind'][]; items: number }
+interface MonthCell { date: string; day: number; isToday: boolean; marks: ScopeItem['kind'][]; hollow: ScopeItem['kind'][]; items: number }
 export interface MonthModel { title: string; first: string; last: string; weeks: (MonthCell | null)[][] }
 
 const MAX_MARKS = 3
@@ -24,8 +25,10 @@ export function monthModel(date: string, today: string, items: ScopeItem[]): Mon
   const cells: (MonthCell | null)[] = Array.from({ length: weekdayOf(first) }, () => null)
   for (let d = first; d <= last; d = addDays(d, 1)) {
     const day = shown.filter((i) => i.date === d)
-    const marks = [...new Set(day.map((i) => i.kind))].slice(0, MAX_MARKS)
-    cells.push({ date: d, day: Number(d.slice(8)), isToday: d === today, marks, items: day.length })
+    const hollow = [...new Set(day.filter((i) => movesTime(i.pendingMove)).map((i) => i.kind))]
+    const solid = [...new Set(day.filter((i) => !movesTime(i.pendingMove)).map((i) => i.kind))].filter((k) => !hollow.includes(k))
+    const marks = [...hollow, ...solid].slice(0, MAX_MARKS)
+    cells.push({ date: d, day: Number(d.slice(8)), isToday: d === today, marks, hollow: hollow.filter((k) => marks.includes(k)), items: day.length })
   }
   while (cells.length % 7) cells.push(null)
   const weeks: (MonthCell | null)[][] = []

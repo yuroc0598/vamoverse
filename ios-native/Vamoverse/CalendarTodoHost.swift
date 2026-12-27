@@ -62,7 +62,7 @@ struct CalendarTodoHost: View {
 
     private func load() async {
         while let ticket = gate.begin(current: scope) {
-            let fetched = try? await session.api.run(.listTodo, NoInput())
+            let fetched = try? await session.api.run(.listTodo, TodoThreadInput())
             if !gate.finish(ticket, result: fetched, current: scope) { break }
         }
     }

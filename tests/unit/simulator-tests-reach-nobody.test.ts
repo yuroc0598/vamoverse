@@ -1,11 +1,12 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { NOBODY_OUTSIDE } from '../../scripts/e2e-ios/stack'
 
-const PYTHON = process.env.PYTHON || resolve('backend/.venv/bin/python')
+const OWN_PYTHON = resolve('backend/.venv/bin/python')
+const PYTHON = process.env.PYTHON || (existsSync(OWN_PYTHON) ? OWN_PYTHON : 'python3')
 const LIVE = {
   STRIPE_SECRET_KEY: 'sk_live_x', STRIPE_WEBHOOK_SECRET: 'whsec_x', STRIPE_PRO_PRICE_ID: 'price_x', RESEND_API_KEY: 're_x',
   TWILIO_ACCOUNT_SID: 'AC_x', TWILIO_AUTH_TOKEN: 'x', TWILIO_FROM: '+14155550100', ANTHROPIC_API_KEY: 'x', PUSH_MODE: 'apns',

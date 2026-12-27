@@ -2,13 +2,15 @@ import { db } from '@/server/db'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { addDays, daysFromToday, zonedToUtc } from '@/lib/time'
 import type { ProviderActor } from '@/server/commands/define'
+import { nextFallBack, nextSpringForward } from '../helpers/clock-changes'
 import { resetDb } from '../helpers/db'
 import { flushActivity } from '@/server/activity/sink'
 import { forceBooking, makeProvider, makeSeries } from '../helpers/factories'
 import { as } from '../helpers/run'
 
+const PREV_LOG_SINK = process.env.LOG_SINK
 beforeAll(() => { process.env.LOG_SINK = 'table' })
-afterAll(async () => { await flushActivity(); delete process.env.LOG_SINK })
+afterAll(async () => { await flushActivity(); if (PREV_LOG_SINK === undefined) delete process.env.LOG_SINK; else process.env.LOG_SINK = PREV_LOG_SINK })
 beforeEach(async () => { await flushActivity(); await resetDb() })
 
 const LA = 'America/Los_Angeles'
@@ -159,7 +161,8 @@ describe('availability.block: refusals write nothing', () => {
 })
 
 describe('availability.block: clock changes', () => {
-  const fall = '2027-11-07'
+  const fall = nextFallBack()
+  const spring = nextSpringForward()
   const blockAt = async (c: ProviderActor, over: Record<string, unknown>) => {
     const r = await read(c, over.date as string, over.date as string)
     return as(c)('availability.block', { recurrence: 'once', revision: r.revision, ...over } as never)
@@ -167,32 +170,32 @@ describe('availability.block: clock changes', () => {
 
   it('stores a once block in the second repeated hour and one across both folds exactly, with offsets only on the repeated hour', async () => {
     const c = await coach(NY)
-    const second = await blockAt(c, { date: fall, startsAt: '2027-11-07T06:15:00.000Z', endsAt: '2027-11-07T06:45:00.000Z' })
-    expect(second.days[0].busy).toMatchObject([{ startsAt: '2027-11-07T06:15:00.000Z', endsAt: '2027-11-07T06:45:00.000Z', startOffset: '-05:00', endOffset: '-05:00' }])
-    const across = await blockAt(c, { date: fall, startsAt: '2027-11-07T04:30:00.000Z', endsAt: '2027-11-07T05:30:00.000Z' }).catch((e) => e)
+    const second = await blockAt(c, { date: fall, startsAt: `${fall}T06:15:00.000Z`, endsAt: `${fall}T06:45:00.000Z` })
+    expect(second.days[0].busy).toMatchObject([{ startsAt: `${fall}T06:15:00.000Z`, endsAt: `${fall}T06:45:00.000Z`, startOffset: '-05:00', endOffset: '-05:00' }])
+    const across = await blockAt(c, { date: fall, startsAt: `${fall}T04:30:00.000Z`, endsAt: `${fall}T05:30:00.000Z` }).catch((e) => e)
     expect(across).toBeDefined()
     const stored = (await rows(c)).map((r) => [r.starts_at.toISOString(), r.ends_at.toISOString()])
-    expect(stored).toContainEqual(['2027-11-07T06:15:00.000Z', '2027-11-07T06:45:00.000Z'])
-    const overlapSecond = await refusal(blockAt(c, { date: fall, startsAt: '2027-11-07T06:30:00.000Z', endsAt: '2027-11-07T07:30:00.000Z' }))
+    expect(stored).toContainEqual([`${fall}T06:15:00.000Z`, `${fall}T06:45:00.000Z`])
+    const overlapSecond = await refusal(blockAt(c, { date: fall, startsAt: `${fall}T06:30:00.000Z`, endsAt: `${fall}T07:30:00.000Z` }))
     expect(overlapSecond).toMatchObject({ details: { reason: 'overlaps_busy' } })
   })
 
   it('refuses an endpoint on another day instead of remapping it', async () => {
     const c = await coach(NY)
-    const r = await refusal(blockAt(c, { date: fall, startsAt: '2027-11-08T13:00:00.000Z', endsAt: '2027-11-08T14:00:00.000Z' }))
+    const r = await refusal(blockAt(c, { date: fall, startsAt: `${addDays(fall, 1)}T13:00:00.000Z`, endsAt: `${addDays(fall, 1)}T14:00:00.000Z` }))
     expect(r).toMatchObject({ code: 'bad_request', details: { reason: 'boundary_outside_day', field: 'start' } })
     expect(await rows(c)).toEqual([])
   })
 
   it('refuses a weekly block that cannot repeat faithfully across the clock change, and accepts one that stays clear of it', async () => {
     const c = await coach(NY)
-    const crossing = await refusal(blockAt(c, { date: '2027-10-31', startsAt: at('2027-10-31', '01:00', NY), endsAt: at('2027-10-31', '03:00', NY), recurrence: 'weekly', until: '2027-11-14' }))
+    const crossing = await refusal(blockAt(c, { date: addDays(fall, -7), startsAt: at(addDays(fall, -7), '01:00', NY), endsAt: at(addDays(fall, -7), '03:00', NY), recurrence: 'weekly', until: addDays(fall, 7) }))
     expect(crossing).toMatchObject({ code: 'bad_request', details: { reason: 'weekly_clock_change', field: 'recurrence' } })
     expect(await rows(c)).toEqual([])
-    const clear = await blockAt(c, { date: '2027-10-24', startsAt: at('2027-10-24', '01:00', NY), endsAt: at('2027-10-24', '03:00', NY), recurrence: 'weekly', until: '2027-10-31' })
+    const clear = await blockAt(c, { date: addDays(fall, -14), startsAt: at(addDays(fall, -14), '01:00', NY), endsAt: at(addDays(fall, -14), '03:00', NY), recurrence: 'weekly', until: addDays(fall, -7) })
     expect(clear.unchanged).toBe(false)
     expect(await rows(c)).toHaveLength(1)
-    const afterGap = await refusal(blockAt(c, { date: '2027-03-07', startsAt: at('2027-03-07', '01:00', NY), endsAt: at('2027-03-07', '04:00', NY), recurrence: 'weekly', until: '2027-03-14' }))
+    const afterGap = await refusal(blockAt(c, { date: addDays(spring, -7), startsAt: at(addDays(spring, -7), '01:00', NY), endsAt: at(addDays(spring, -7), '04:00', NY), recurrence: 'weekly', until: spring }))
     expect(afterGap).toMatchObject({ details: { reason: 'weekly_clock_change' } })
   })
 })

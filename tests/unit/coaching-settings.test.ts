@@ -9,17 +9,18 @@ const renameForm = readFileSync('src/app/(app)/settings/coaching/courts/[id]/ren
 const gap = readFileSync('src/app/(app)/settings/coaching/gap/page.tsx', 'utf8')
 
 describe('Settings → Coaching (web)', () => {
-  it('shows a coach-only Coaching section between Account and General', () => {
-    expect(settings).toContain('ME_COPY.coaching')
-    expect(settings).toContain("href: '/settings/coaching/courts'")
-    expect(settings).toContain("href: '/settings/coaching/gap'")
-    expect(settings).toContain("href: '/me/cancel-rules'")
-    const account = settings.indexOf("s.key === 'account'")
-    const coaching = settings.indexOf('key="coaching"')
-    const general = settings.indexOf("s.key !== 'account'")
-    expect(account).toBeGreaterThan(-1)
-    expect(coaching).toBeGreaterThan(account)
-    expect(general).toBeGreaterThan(coaching)
+  it('shows a coach-only Coaching card between Security and Services', () => {
+    const layout = readFileSync('src/lib/settings-layout.ts', 'utf8')
+    expect(layout).toContain("key: 'coaching'")
+    expect(layout).toContain("'/settings/coaching/courts'")
+    expect(layout).toContain("'/settings/coaching/gap'")
+    expect(layout).toContain("'/me/cancel-rules'")
+    const security = layout.indexOf("key: 'security'")
+    const coaching = layout.indexOf("key: 'coaching'")
+    const services = layout.indexOf("key: 'services'")
+    expect(security).toBeGreaterThan(-1)
+    expect(coaching).toBeGreaterThan(security)
+    expect(services).toBeGreaterThan(coaching)
     expect(settings).toContain('actor.providerId')
   })
 
@@ -27,12 +28,12 @@ describe('Settings → Coaching (web)', () => {
     for (const page of [courts, rename, gap]) expect(page).toContain('await requireProviderPage()')
     expect(courts).toContain('<CourtsManager courts={courts} />')
     expect(courts).toContain('ask(listCourts)')
-    expect(courts).toContain('These show first when you create a lesson or make time available.')
+    expect(courts).toContain('{COURTS_COPY.topLine}')
     expect(rename).toContain('Rename court')
     expect(renameForm).toContain('useAction(changeCourt')
     expect(renameForm).toContain('Court name')
-    expect(gap).toContain('<GapChoice key={boundary ?? ')
-    expect(gap).toContain('Time you keep free between back-to-back lessons.')
+    expect(gap).toContain('<GapWheels key={boundary ?? ')
+    expect(gap).not.toContain('GapChoice')
   })
 
   it('routes the Coaching pages natively, including rename by court id', () => {

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from app.core import clock, numbers, text
@@ -13,8 +14,11 @@ from app.domains.bookings.service import moves as moves_svc
 from app.domains.bookings.service import owed as owed_svc
 from app.domains.bookings.service import records, terms
 from app.domains.bookings.service.allocation import offer_expiry
+from app.domains.bookings.service.booking_rule import rule_from
+from app.domains.bookings.types import CancelBack, HeadlineAsk
 from app.domains.payments.service import direct as pay_direct
 from app.domains.payments.service import orders as pay_orders_svc
+from app.domains.payments.service import refunds_due as refunds_svc
 from app.domains.schedule.service import sessions as sched_sessions
 from app.shared import fees, format, time
 from app.shared.wording import (
@@ -33,7 +37,6 @@ if TYPE_CHECKING:
         CancellationTerms,
         ChangeState,
         ClaimTexts,
-        HeadlineAsk,
         MoveAsk,
         OrCard,
         OrderOwed,
@@ -46,7 +49,7 @@ if TYPE_CHECKING:
         SeriesCancels,
         SeriesTexts,
     )
-    from app.domains.payments.types import ClaimColumns, OrderSummary
+    from app.domains.payments.types import ClaimColumns, OrderSummary, RefundViews
     from app.domains.schedule.types import SessionView
     from app.shared.fees import FeeBooking
 
@@ -54,16 +57,19 @@ if TYPE_CHECKING:
 async def order_owed(db: Db, booking: Booking) -> OrderOwed | None:
     if not booking.get("orderId"):
         return None
-    siblings = await db.query(repo.ORDER_SIBLINGS, [booking.get("orderId")])
     owing = []
-    for s in siblings:
+    for s in await db.query(repo.ORDER_SIBLINGS, [booking.get("orderId")]):
         owed = await owed_svc.get_owed(db, s["id"], clock.business_now())
         if owed and not owed.get("sentAt"):
-            owing.append({"cents": owed.get("amountCents", 0), "name": s.get("playerName", "")})
+            owing.append({"id": s["id"], "cents": owed.get("amountCents", 0), "name": s.get("playerName", ""), "startsAt": owed.get("startsAt")})
     if len(owing) > 1:
+        names = list(dict.fromkeys(o["name"] for o in owing))
         return {
             "cents": sum(o["cents"] for o in owing),
-            "players": pay_orders_svc.players_text([o["name"] for o in owing]),
+            "players": pay_orders_svc.players_text(names),
+            "ids": [o["id"] for o in owing],
+            "names": names,
+            "dates": sorted({o["startsAt"] for o in owing}),
         }
     return None
 
@@ -77,11 +83,11 @@ def chosen_price_text(b: Booking, method: str | None) -> str | None:
 
 async def rescheduled_for(db: Db, booking: Booking, timezone: str) -> RescheduledInfo:
     moved = await maybe_one(db, repo.MOVED_FROM, [booking.get("id")])
-    if not moved or not moved.get("from"):
+    if not moved or not moved.get("from") or booking.get("movedByCoach") or moved.get("answeredAt"):
         return {"rescheduledFrom": None, "rescheduledBy": None}
     return {
         "rescheduledFrom": time.format_date_time(moved["from"], timezone),
-        "rescheduledBy": "coach" if booking.get("movedByCoach") else "family",
+        "rescheduledBy": "family",
     }
 
 
@@ -154,7 +160,7 @@ def _request_text_for(booking: Booking, session: SessionView) -> str:
     by = time.format_date_time(
         owed_svc.pay_deadline(
             session,
-            session.get("cancelWindowHours", 0),
+            rule_from(booking, session)["cancelWindowHours"],
             booking.get("payMethod"),
             booking.get("cardTiming"),
         ),
@@ -192,8 +198,10 @@ async def _waitlist_text(db: Db, booking: Booking, session: SessionView) -> str:
 
 
 async def cancel_terms_for(db: Db, booking: Booking, session: SessionView, access: str, open_status: bool) -> CancellationTerms | None:
-    if not open_status:
+    started = clock.ms(records.as_dt(session["startsAt"])) <= clock.ms(clock.business_now())
+    if not open_status and not started:
         return None
+    claim_raw = await pay_direct.claim_for(db, "bookings", booking.get("id", ""))
     claim_raw = await pay_direct.claim_for(db, "bookings", booking.get("id", ""))
     money = await terms.booking_card(db, booking.get("id", ""))
     return terms.cancellation_terms(
@@ -203,6 +211,7 @@ async def cancel_terms_for(db: Db, booking: Booking, session: SessionView, acces
         by_provider=access == "provider",
         claim=pay_direct.sent_claim_of(claim_raw) if claim_raw else None,
         card_fee_cents=money.get("cardFeeCents"),
+        card_cents=money.get("cardCents", 0),
     )
 
 
@@ -219,6 +228,7 @@ async def cancel_confirm_for(db: Db, booking: Booking, session: SessionView, acc
         by_provider=False,
         claim=pay_direct.sent_claim_of(claim_raw) if claim_raw else None,
         card_fee_cents=money.get("cardFeeCents"),
+        card_cents=money.get("cardCents", 0),
     )["summary"]
     return fill(
         BOOKING_COPY["cancelOne"],
@@ -271,6 +281,64 @@ async def balance_for(booking: Booking, session: SessionView, owed: OwedBooking 
     }
 
 
+def headline_ask_for(
+    player_is_booker: bool | None,
+    claim_text: str | None,
+    wait_text: str | None,
+    request_text: str | None,
+    balance: BookingBalance,
+    failed_at: datetime | None,
+    cancel_back: CancelBack | None = None,
+    saves_card: bool | None = None,
+) -> HeadlineAsk:
+    return HeadlineAsk(
+        player_is_booker=player_is_booker,
+        claim_text=claim_text,
+        wait_text=wait_text,
+        request_text=request_text,
+        card_due_cents=balance["cardDueCents"],
+        or_card=balance["orCard"],
+        failed_at=failed_at,
+        owed_cents=balance["leftCents"] or None,
+        cancel_back=cancel_back,
+        saves_card=saves_card,
+    )
+
+
+async def cancel_back_for(
+    db: Db, booking: Booking, session: SessionView, access: str, paid: PaidSums | None, refunds: RefundViews, prepaid_left: int
+) -> CancelBack | None:
+    if booking.get("status") not in ("cancelled", "late_cancelled"):
+        return None
+    back = await maybe_one(db, repo.BACK_SUMS, [booking.get("id")])
+    if access == "provider":
+        refunds = await refunds_svc.refunds_for(
+            db,
+            {"bookingId": booking.get("id")},
+            {"playerName": booking.get("playerName"), "payeeName": session.get("providerName"), "timeZone": session.get("timezone")},
+        )
+    direct = refunds["refundDirect"] or {}
+    sent = refunds["refundSent"] or {}
+    paid_n = (paid or {}).get("n", 0)
+    paid_fee = (paid or {}).get("fee", 0)
+    if booking.get("cancelReportedCents") is not None:
+        direct_paid = booking["cancelReportedCents"] or 0
+    elif booking.get("paymentStatus") == "paid_external":
+        direct_paid = booking.get("priceCents", 0)
+    else:
+        direct_paid = 0
+    return {
+        "backPrice": (back or {}).get("back", 0),
+        "backFee": (back or {}).get("fee_back", 0),
+        "paidPrice": paid_n - paid_fee,
+        "paidFee": paid_fee,
+        "directPaid": direct_paid,
+        "directBack": (direct.get("amountCents") or 0) + (sent.get("amountCents") or 0),
+        "directMethod": sent.get("method") or direct.get("method"),
+        "prepaidLeft": prepaid_left if access == "owner" else None,
+    }
+
+
 def headline_for(booking: Booking, session: SessionView, closed_together: str | None, ask: HeadlineAsk) -> BookingHeadline:
     base = headline_svc.booking_headline(booking, session, ask)
     return {**base, "title": closed_together} if closed_together else base
@@ -310,8 +378,8 @@ async def claim_texts_for(db: Db, booking: Booking, session: SessionView, access
     return {"claimText": claim_text, "waitText": wait_text, "requestText": request_text}
 
 
-async def price_text_for(db: Db, booking: Booking) -> tuple[OrderSummary | None, str | None]:
-    order = await pay_orders_svc.order_summary(db, booking.get("orderId"))
+async def price_text_for(db: Db, booking: Booking, family: bool = True) -> tuple[OrderSummary | None, str | None]:
+    order = await pay_orders_svc.order_summary(db, booking.get("orderId"), family)
     shown_rows = await maybe_one(db, repo.SHOWN_METHOD, [booking.get("id")])
     shown = (shown_rows or {}).get("method", booking.get("payMethod"))
     chosen = chosen_price_text(booking, shown)
@@ -327,4 +395,6 @@ async def load_booking(db: Db, booking_id: str) -> tuple[Booking, SessionView, b
         maybe_one(db, repo.PAID_SUMS, [booking.get("id")]),
     )
     assert session is not None
+    booking["cancelReasonKey"] = booking.get("cancelReasonKey") or session.get("cancelReasonKey")
+    booking["cancelNote"] = booking.get("cancelNote") or session.get("cancelNote")
     return booking, session, pending is not None, payment, paid

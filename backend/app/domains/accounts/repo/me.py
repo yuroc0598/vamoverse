@@ -11,6 +11,6 @@ PROVIDER_ROW = f"""SELECT pr.slug, pr.offers_coaching AS coaching, pr.offers_hit
        FROM providers pr WHERE pr.id = $1"""
 
 
-KIDS = f'SELECT id, display_name AS name, avatar_url AS "photoUrl", {LEVEL_COLUMNS} FROM players WHERE guardian_user_id = $1 AND removed_at IS NULL ORDER BY display_name, id'
+KIDS = f"SELECT id, display_name AS name, avatar_url AS \"photoUrl\", {LEVEL_COLUMNS} FROM players WHERE guardian_user_id = $1 AND removed_at IS NULL ORDER BY COALESCE(date_part('year', birth_date)::int, birth_year), display_name, id"
 
 COURT_NAMES = "SELECT name FROM courts WHERE provider_id = $1 ORDER BY sort_order, name, id"

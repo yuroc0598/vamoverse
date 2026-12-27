@@ -9,7 +9,8 @@ import { blockedMessage, draftForBlock, draftForFragment, draftForSlot, resolved
 import { planBlock, planRemove, planWrite, seedFromHeld, settleBlock, settleWrite, type LiveRead, type Mode, type Settle } from '@/lib/calendar-grid/controller'
 import { focusAfterClose, mayMoveFocus, rovingNext, targetAfterRemoval } from '@/lib/calendar-grid/focus'
 import { clockLabel, dateLabel, hourLines, rangeLabel } from '@/lib/calendar-grid/frame'
-import { gutterFor, lineTop, rectOf } from '@/lib/calendar-grid/geometry'
+import { gutterFor, lineTop, rectOf, WEEK_GUTTER_PX, WEEK_HOUR_PX } from '@/lib/calendar-grid/geometry'
+import { compactHour } from '@/lib/calendar-format'
 import { gridFrom, type FragmentInfo, type GridDay, type SourceDay } from '@/lib/calendar-grid/read'
 import { NO_SELECTION, selectionReducer, slotKey } from '@/lib/calendar-grid/selection'
 import { emptySlots, type EmptySlot } from '@/lib/calendar-grid/slots'
@@ -21,7 +22,7 @@ import { CALENDAR_VIEW_LABELS } from '@/lib/calendar-view'
 import { calendarOrigin, withCalendarOrigin } from '@/lib/calendar-origin'
 import { cn } from '@/lib/utils'
 import { EP } from '@/components/emerald/styles'
-import { DayGrid, type OverlayContext } from './day-grid'
+import { DayGrid, nowLabel, type OverlayContext } from './day-grid'
 import { ScrollToNow } from '@/components/calendar-day/scroll-to-now'
 import { LOOK } from './look'
 import { BlockSheet, EditorSheet, RemoveSheet, SlotMenu, ViewSheet } from './availability-sheet'
@@ -34,10 +35,12 @@ export interface CalendarGridProps {
   sources: SourceDay[]
   today: string
   fallback: ReactNode
+  selectedEntry?: string | null
   writer?: Writer
   dayHrefs?: Record<string, string>
   now?: () => number
   nowMin?: number | null
+  weekNowMin?: number | null
 }
 
 interface Target { day: GridDay; fragment: FragmentInfo; startMin: number; endMin: number }
@@ -54,27 +57,26 @@ function withWeekOrigin(model: DayModel, origin: string): DayModel {
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
 
-function compactHour(label: string): string {
-  return label.replace(/^(\d{1,2}) ([AP])M$/, (_, hour: string, half: string) => `${hour}${half.toLowerCase()}`)
-}
-
 function WeekDayHead({ day, href }: { day: GridDay; href?: string }) {
   const name = `${day.title} · ${CALENDAR_VIEW_LABELS.day}`
   const body = (
     <>
-      <small aria-hidden="true" className={cn('text-[10px] leading-none', EP.text.secondary)}>{WEEKDAYS[new Date(`${day.date}T00:00:00Z`).getUTCDay()]}</small>
-      <b aria-hidden="true" className={cn('text-sm leading-tight', day.isToday ? EP.text.link : EP.text.title)}>{Number(day.date.slice(8))}</b>
+      <small aria-hidden="true" className={cn('text-[10px] leading-none', day.isToday ? 'text-white' : EP.text.secondary)}>{WEEKDAYS[new Date(`${day.date}T00:00:00Z`).getUTCDay()]}</small>
+      <b aria-hidden="true" className={cn('text-sm leading-tight', day.isToday ? 'text-white' : EP.text.title)}>{Number(day.date.slice(8))}</b>
     </>
   )
-  const box = cn('flex h-11 flex-col items-center justify-center rounded-lg text-center', day.isToday && EP.block)
+  const box = cn('flex h-11 flex-col items-center justify-center rounded-lg text-center', day.isToday && 'bg-[#4F7463]')
   return href
     ? <Link href={href} data-date={day.date} aria-label={name} aria-current={day.isToday ? 'date' : undefined} className={cn(box, LOOK.focus)}>{body}</Link>
     : <span data-date={day.date} className={box}><span className="sr-only">{day.title}</span>{body}</span>
 }
 
-export function CalendarGrid({ view, dates, read: initial, sources, today, fallback, writer = httpWriter, dayHrefs, now = Date.now, nowMin = null }: CalendarGridProps) {
+export function CalendarGrid({ view, dates, read: initial, sources, today, fallback, selectedEntry = null, writer = httpWriter, dayHrefs, now = Date.now, nowMin = null, weekNowMin = null }: CalendarGridProps) {
   const scope = useDayScope()
   const [read, setRead] = useState<LiveRead>(initial)
+  const [nowMs, setNowMs] = useState<number | null>(null)
+  useEffect(() => { setNowMs(now()) }, [now])
+  const slotsNowMs = nowMs ?? Number.NEGATIVE_INFINITY
   const grid = useMemo(() => gridFrom({ read, days: sources, dates }), [read, sources, dates])
   const [selection, dispatch] = useReducer(selectionReducer, NO_SELECTION)
   const [mode, setMode] = useState<Mode>(null)
@@ -89,6 +91,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
   const trigger = useRef<HTMLElement | null>(null)
   const slotEls = useRef(new Map<string, HTMLElement>())
   const container = useRef<HTMLDivElement>(null)
+  const heads = useRef<HTMLDivElement>(null)
   const bannerEl = useRef<HTMLParagraphElement>(null)
   const [refocus, setRefocus] = useState<{ date: string; startsAt: string } | null>(null)
   const [refocusFree, setRefocusFree] = useState<{ date: string; startMin: number } | null>(null)
@@ -283,7 +286,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
     return function SlotOverlay(ctx: OverlayContext) {
       return (
         <SlotLayer
-          day={day} ctx={ctx} today={today} nowMs={nowMs} selection={selection} stopKey={stopKey} onPick={pickSlot} onTab={setTabKey} register={registerSlot} keys={slotKeys}
+          day={day} ctx={ctx} today={today} nowMs={slotsNowMs} selection={selection} stopKey={stopKey} onPick={pickSlot} onTab={setTabKey} register={registerSlot} keys={slotKeys}
           menu={selection.surface === 'menu' && selection.slot && selection.slot.date === day.date ? selection.slot : null} onMake={makeAvailable} onBlock={meta.blockAllowed && day.blockable ? makeBlock : undefined} onCloseMenu={close}
         />
       )
@@ -291,9 +294,9 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
   }
 
   const renderSpan = (day: GridDay) => {
-    return function SpanRender(span: { key: string; startMin: number; endMin: number }, label: string) {
+    return function SpanRender(span: { key: string; startMin: number; endMin: number }, label: string, range: string | null) {
       return (
-        <SpanButton interactive={can.editSpans} day={day} span={span} label={label} fragment={day.fragments[span.key]} selected={selection.slot ? slotKey(selection.slot) === slotKey({ date: day.date, startMin: span.startMin, endMin: span.endMin }) : false} onPick={pickSpan} />
+        <SpanButton interactive={can.editSpans} day={day} span={span} label={label} word={week ? COPY.open : COPY.available} range={week ? null : range} fragment={day.fragments[span.key]} selected={selection.slot ? slotKey(selection.slot) === slotKey({ date: day.date, startMin: span.startMin, endMin: span.endMin }) : false} onPick={pickSpan} />
       )
     }
   }
@@ -308,14 +311,29 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
   const weekRange = union.length ? { fromMin: Math.min(...union.map((r) => r.fromMin)), toMin: Math.max(...union.map((r) => r.toMin)) } : null
   const gutterFrame = normal[0]?.model.frame ?? null
   const gutterLines = gutterFrame && weekRange ? hourLines(gutterFrame, weekRange.fromMin, weekRange.toMin) : []
-  const gutterPx = gutterFor(gutterLines.map((l) => compactHour(l.label)))
+  const gutterPx = gutterFor(gutterLines.map((l) => compactHour(l.label)), WEEK_GUTTER_PX)
 
-  const nowMs = now()
-  const rangeOfDay = (d: GridDay) => (week && weekRange && d.model.frame.lengthMin === 24 * 60
-    ? weekRange
-    : visibleRange(d.model.frame, [...[...d.model.items, ...d.model.busy].filter((i) => !i.cancelled), ...d.model.availability.spans]))
-  const allSlots = days.flatMap((d) => (!week || d.model.frame.lengthMin === 24 * 60 ? emptySlots(d.model, { today, nowMs, range: rangeOfDay(d) }) : []))
+  const rangeOfDay = (d: GridDay) => {
+    if (week && weekRange && d.model.frame.lengthMin === 24 * 60) return weekRange
+    const vr = visibleRange(d.model.frame, [...[...d.model.items, ...d.model.busy].filter((i) => !i.cancelled), ...d.model.availability.spans])
+    if (d.date === today) return vr
+    const starts = [...d.model.items.filter((i) => !i.cancelled), ...d.model.availability.spans].map((s) => s.startMin)
+    if (!starts.length) return vr
+    return { ...vr, fromMin: Math.floor(Math.min(...starts) / 60) * 60 }
+  }
+  const allSlots = days.flatMap((d) => (!week || d.model.frame.lengthMin === 24 * 60 ? emptySlots(d.model, { today, nowMs: slotsNowMs, range: rangeOfDay(d) }) : []))
   const stopKey = tabKey && allSlots.some((slot) => slot.key === tabKey) ? tabKey : allSlots[0]?.key ?? null
+  const weekOverlay = (day: GridDay) => {
+    const slot = scope === 'play' ? undefined : overlayFor(day)
+    if (day.date !== today || weekNowMin == null || !weekRange || weekNowMin < weekRange.fromMin || weekNowMin >= weekRange.toMin) return slot
+    const top = lineTop(weekRange.fromMin, weekNowMin, WEEK_HOUR_PX)
+    return function WeekNowOverlay(ctx: OverlayContext) {
+      return (<><div id="now" aria-hidden="true" data-now-line={today} className="pointer-events-none absolute left-0 right-0 bg-emerald-pearl-emerald-green" style={{ top, height: 2 }} />{slot?.(ctx)}</>)
+    }
+  }
+  const solo = !week ? days[0] ?? null : null
+  const soloRange = solo ? rangeOfDay(solo) : null
+  const soloTarget = solo && solo.date === today ? nowMin : null
 
   const sheet = (() => {
     if (!selectedDay || !frame) return null
@@ -328,7 +346,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
           onDraft={(next) => { setBlockDraft(next); if (issue && issue.field !== 'none') setIssue(null) }} onSubmit={() => void submitBlock()} onClose={close} />
       )
     }
-    if (mode === 'remove') return <RemoveSheet onJustThis={() => void remove('once')} onEveryWeek={() => void remove('every_week')} onClose={close} />
+    if (mode === 'remove') return <RemoveSheet dateText={dateLabel(frame)} range={target ? rangeLabel(frame, target.startMin, target.endMin) : null} onJustThis={() => void remove('once')} onEveryWeek={() => void remove('every_week')} onClose={close} />
     if ((mode === 'make' || mode === 'edit') && draft) {
       const start = resolveWall(frame, draft.startWall, draft.startPass)
       const end = resolveWall(frame, draft.endWall, draft.endPass)
@@ -346,43 +364,51 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
   return (
     <div ref={container} data-calendar-view={view}>
       {banner && mode === null && <p ref={bannerEl} tabIndex={-1} role="alert" data-grid-banner className={cn(EP.pearlStrip, 'mb-3 text-sm outline-none')}>{banner}</p>}
-      {!week && days[0] && (
-        <><DayGrid model={withWeekOrigin(scopedModel(days[0].model, scope), dayOrigin)} range={rangeOfDay(days[0])} toneOf={dayToneOf} renderSpan={scope === 'play' ? undefined : renderSpan(days[0])} overlay={scope === 'play' ? undefined : overlayFor(days[0])} />{nowMin != null && days[0].date === today && <ScrollToNow date={days[0].date} nowMin={nowMin} {...rangeOfDay(days[0])} />}</>
+      {!week && solo && soloRange && (
+        <><DayGrid model={withWeekOrigin(scopedModel(solo.model, scope), dayOrigin)} range={soloRange} toneOf={dayToneOf} selectedEntry={selectedEntry} renderSpan={scope === 'play' ? undefined : renderSpan(solo)} overlay={scope === 'play' ? undefined : overlayFor(solo)} nowLine={solo.date === today && nowMin != null ? { min: nowMin, label: nowLabel(nowMin) } : null} />{soloTarget != null && <ScrollToNow date={solo.date} nowMin={soloTarget} {...soloRange} />}</>
       )}
       {week && (
-        <div className={cn('overflow-x-auto rounded-[7px] border', EP.hairline, LOOK.sheet, LOOK.focus)} role="region" tabIndex={0} aria-label={`${days[0].title} – ${days[days.length - 1].title}`} data-week>
-          <div className="flex w-full min-w-0 md:min-w-[48rem]">
-            {gutterLines.length > 0 && weekRange && gutterFrame && (
-              <div className={cn('sticky left-0 z-10 shrink-0', LOOK.sheet)} style={{ width: gutterPx }} aria-hidden="true">
-                <div className="h-11" />
-                <div className="relative" style={{ height: lineTop(weekRange.fromMin, weekRange.toMin) }}>
-                  {gutterLines.map((line) => line.label && <div key={line.key} className={cn('absolute left-0 text-[10px] leading-tight', EP.text.secondary)} style={{ top: lineTop(weekRange.fromMin, line.atMin) + 2 }}>{compactHour(line.label)}</div>)}
-                </div>
-              </div>
-            )}
-            {days.map((day) => (
-              <section key={day.date} className="min-w-0 flex-1 basis-0 px-px" aria-label={day.title}>
-                {day.model.frame.lengthMin === 24 * 60 && weekRange
-                  ? (
-                    <>
+        <>
+          <div ref={heads} className={cn('sticky top-0 z-10 overflow-hidden rounded-t-[7px] border border-b-0', EP.hairline, LOOK.sheet)}>
+            <div className="flex w-full min-w-0">
+              {gutterLines.length > 0 && weekRange && gutterFrame && <div className="shrink-0" style={{ width: gutterPx }} aria-hidden="true" />}
+              {days.map((day) => (
+                <div key={day.date} className="min-w-0 flex-1 basis-0 px-px">
+                  {day.model.frame.lengthMin === 24 * 60 && weekRange
+                    ? (
                       <h2 className="m-0 text-sm">
                         <WeekDayHead day={day} href={dayHrefs?.[day.date]} />
                       </h2>
-                      <DayGrid model={withWeekOrigin(scopedModel(day.model, scope), weekOrigin)} bare range={weekRange} toneOf={dayToneOf} renderSpan={scope === 'play' ? undefined : renderSpan(day)} overlay={scope === 'play' ? undefined : overlayFor(day)} />
-                    </>
-                  )
-                  : (
-                    <>
+                    )
+                    : (
                       <h2 className="m-0 flex h-11 items-center text-sm font-semibold">
                         {dayHrefs?.[day.date] ? <Link href={dayHrefs[day.date]} data-day-fallback={day.date} className={cn('truncate underline underline-offset-2', EP.text.link)}>{day.title} · {CALENDAR_VIEW_LABELS.day}</Link> : <span className="truncate">{day.title}</span>}
                       </h2>
-                      <div aria-hidden="true" data-day-fallback-box={day.date} className="rounded-lg border-[1.5px] border-dashed border-current" style={{ height: weekRange ? lineTop(weekRange.fromMin, weekRange.toMin) : 120 }} />
-                    </>
-                  )}
-              </section>
-            ))}
+                    )}
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
+          <div className={cn('overflow-x-auto rounded-b-[7px] border border-t-0', EP.hairline, LOOK.sheet, LOOK.focus)} role="region" tabIndex={0} aria-label={`${days[0].title} – ${days[days.length - 1].title}`} data-week
+            onScroll={(event) => { const h = heads.current; if (h) h.scrollLeft = event.currentTarget.scrollLeft }}>
+            <div className="flex w-full min-w-0">
+              {gutterLines.length > 0 && weekRange && gutterFrame && (
+                <div className={cn('sticky left-0 z-10 shrink-0', LOOK.sheet)} style={{ width: gutterPx }} aria-hidden="true">
+                  <div className="relative" style={{ height: lineTop(weekRange.fromMin, weekRange.toMin, WEEK_HOUR_PX) }}>
+                    {gutterLines.map((line) => line.label && <div key={line.key} className={cn('absolute left-0 text-[10px] leading-tight', EP.text.secondary)} style={{ top: lineTop(weekRange.fromMin, line.atMin, WEEK_HOUR_PX) + 2 }}>{compactHour(line.label)}</div>)}
+                  </div>
+                </div>
+              )}
+              {days.map((day) => (
+                <section key={day.date} className="min-w-0 flex-1 basis-0 px-px" aria-label={day.title}>
+                  {day.model.frame.lengthMin === 24 * 60 && weekRange
+                    ? <DayGrid model={withWeekOrigin(scopedModel(day.model, scope), weekOrigin)} bare hourPx={WEEK_HOUR_PX} range={weekRange} toneOf={(item) => dayToneOf(item, false)} selectedEntry={selectedEntry} renderSpan={scope === 'play' ? undefined : renderSpan(day)} overlay={weekOverlay(day)} dayHref={dayHrefs?.[day.date] ?? null} />
+                    : <div aria-hidden="true" data-day-fallback-box={day.date} className="rounded-lg border-[1.5px] border-dashed border-current" style={{ height: weekRange ? lineTop(weekRange.fromMin, weekRange.toMin, WEEK_HOUR_PX) : 120 }} />}
+                </section>
+              ))}
+            </div>
+          </div>
+        </>
       )}
       {writesAllowed(scope) && sheet}
     </div>
@@ -408,7 +434,7 @@ interface SlotLayerProps {
 
 function SlotLayer({ day, ctx, today, nowMs, selection, stopKey, onPick, onTab, register, keys, menu, onMake, onBlock, onCloseMenu }: SlotLayerProps) {
   const slots = emptySlots(day.model, { today, nowMs, range: { fromMin: ctx.fromMin, toMin: ctx.toMin } })
-  const menuRect = menu ? rectOf(ctx.fromMin, menu) : null
+  const menuRect = menu ? rectOf(ctx.fromMin, menu, ctx.hourPx) : null
   const menuHeight = MENU_PAD + MENU_ITEM * (onBlock ? 2 : 1)
   const below = menuRect ? menuRect.top + menuRect.height + MENU_GAP + menuHeight <= ctx.height : true
   const frame = day.model.frame
@@ -416,14 +442,14 @@ function SlotLayer({ day, ctx, today, nowMs, selection, stopKey, onPick, onTab, 
     <>
       {slots.map((slot) => {
         const selected = selection.slot ? slotKey(selection.slot) === slotKey(slot) : false
-        const rect = rectOf(ctx.fromMin, slot)
+        const rect = rectOf(ctx.fromMin, slot, ctx.hourPx)
         return (
           <button
             key={slot.key} type="button" data-slot={slot.key} data-selected={selected || undefined} tabIndex={stopKey === slot.key ? 0 : -1}
             aria-label={slotLabel(dateLabel(frame), clockLabel(frame, slot.startMin))} aria-haspopup="menu" aria-expanded={selected && selection.surface === 'menu'}
             ref={(el) => register(slot.key, el)}
             className={cn('absolute rounded-lg', LOOK.hover, LOOK.focus, selected && LOOK.picked)}
-            style={{ top: rect.top, height: rect.height, left: ctx.gutter + 2, right: 2 }}
+            style={{ top: rect.top, height: rect.height, left: ctx.gutter + 2.5, right: 2.5 }}
             onFocus={() => onTab(slot.key)}
             onClick={(event) => onPick(slot, event.currentTarget)}
             onKeyDown={(event) => {
@@ -440,16 +466,17 @@ function SlotLayer({ day, ctx, today, nowMs, selection, stopKey, onPick, onTab, 
   )
 }
 
-function SpanButton({ interactive, day, span, label, fragment, selected, onPick }: {
-  interactive: boolean; day: GridDay; span: { key: string; startMin: number; endMin: number }; label: string; fragment: FragmentInfo | undefined; selected: boolean
+function SpanButton({ interactive, day, span, label, word, range, fragment, selected, onPick }: {
+  interactive: boolean; day: GridDay; span: { key: string; startMin: number; endMin: number }; label: string; word: string; range: string | null; fragment: FragmentInfo | undefined; selected: boolean
   onPick: (day: GridDay, span: { key: string; startMin: number; endMin: number }, el: HTMLElement) => void
 }) {
   return (
     <>
-      <b>{COPY.available}</b>
+      <b className={cn('block truncate', range == null ? 'text-center text-[10.5px] font-semibold md:text-xs' : 'text-[15px] font-bold')}>{word}</b>
+      {range && <span className="block truncate text-xs">{range}</span>}
       {fragment && interactive && (
         <button
-          type="button" data-span-date={day.date} data-span-starts-at={fragment.startsAt} data-selected={selected || undefined} aria-label={label} aria-haspopup="dialog"
+          type="button" data-span-date={day.date} data-span-starts-at={fragment.startsAt} data-selected={selected || undefined} aria-label={label} title={label} aria-haspopup="dialog"
           className={cn('absolute inset-0 rounded-lg text-left', LOOK.focus, selected && LOOK.picked)}
           onClick={(event) => onPick(day, span, event.currentTarget)}
         />

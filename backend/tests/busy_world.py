@@ -2,7 +2,8 @@ import uuid
 from datetime import timedelta
 
 from app.core import clock, db
-from app.core.ids import new_id
+from app.core.ids import new_id, next_message_id
+from app.domains.chat.service.class_mode import backfill_series_chats
 from app.domains.chat.service.threads import direct_thread
 from tests import world
 
@@ -145,6 +146,7 @@ async def seed(database: db.Db, batch: int = 0) -> dict:
             "creator_provider_id": provider,
             "title": f"Camp {n}",
             "kind": "camp",
+            "locationName": "Central Park Courts",
             "status": "published",
             "timezone": "America/Los_Angeles",
             "payment_rule": "pay_now",
@@ -227,7 +229,7 @@ async def seed(database: db.Db, batch: int = 0) -> dict:
         for m in range(25):
             messages.append(
                 {
-                    "id": new_id("msg"),
+                    "id": next_message_id(),
                     "conversation_id": thread_id,
                     "sender_user_id": users[at]["id"] if m % 2 else coach["userId"],
                     "body": f"note {m} for chat {at}",
@@ -273,6 +275,7 @@ async def seed(database: db.Db, batch: int = 0) -> dict:
     )
     packages = [{"id": new_id("pkg"), "provider_id": provider, "name": f"Pack {n}", "credits": 10, "price_cents": 15000, "kinds": ["group"]} for n in range(2)]
     await bulk(database, "packages", packages)
+    await backfill_series_chats(database)
     return {
         "coach": coach,
         "parent": parent,

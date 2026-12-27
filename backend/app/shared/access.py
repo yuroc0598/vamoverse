@@ -26,7 +26,7 @@ def need_user(actor: Actor) -> Actor:
     need_verified(actor)
     if actor["next"] != "done":
         raise fail.forbidden(ERROR_REASONS["setup_required"], {"reason": "setup_required"})
-    if actor["needsRatingOrTier"]:
+    if actor["needsRatingOrTier"] and not actor["setupOpen"]:
         raise fail.forbidden(ERROR_REASONS["level_required"], {"reason": "level_required"})
     return actor
 

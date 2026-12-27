@@ -9,6 +9,7 @@ import { resetDb } from '../helpers/db'
 import { makeUser } from '../helpers/factories'
 import { AuthScreen } from '@/app/login/auth-screen'
 import { createAuthFlow, type AuthIo } from '@/lib/auth-flow'
+import { ApiError } from '@/lib/api'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
 vi.mock('next/headers', () => ({
@@ -85,10 +86,32 @@ describe('the signed-out Sign in page', () => {
     expect(choose).not.toMatch(/<h1[^>]*>Sign in<\/h1>/)
   })
 
+  it('opens Chat after signing in when no destination was asked for', async () => {
+    const maya = await makeUser('Maya Chen')
+    const token = (await createSession(db, maya.userId, 'web')).token
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${token}` })
+    const done = await render({}).then(() => null, (e: { target: string }) => e.target)
+    expect(done).toBe('/messages')
+  })
+
   it('never reads the old ?step=password and does not show a password step for it', async () => {
     const html = await render({ step: 'password' })
     expect(html).toMatch(/<h1[^>]*>Sign in<\/h1>/)
     expect(html).not.toContain('Enter your password')
+  })
+
+  it('shows no again-notice to a visitor who was never signed in on this device', async () => {
+    const html = await render({ next: '/messages' })
+    expect(html).not.toContain('Sign in again to open')
+  })
+
+  it('tells an ended session to sign in again above the form, naming Chat for a Chat link', async () => {
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=stale-token` })
+    const chat = await render({ next: '/messages' })
+    expect(chat).toContain('Sign in again to open Chat.')
+    expect(chat.indexOf('Sign in again to open Chat.')).toBeLessThan(chat.indexOf('Phone number'))
+    const other = await render({ next: '/calendar' })
+    expect(other).toContain('Sign in again to open this page.')
   })
 })
 
@@ -102,12 +125,11 @@ describe('the wiring', () => {
     expect(read('src/app/login/login-form.tsx')).toContain('createAuthFlow(authIo)')
   })
 
-  it('reloads the page after Forgot password finishes, and only then', () => {
+  it('loads the next page fresh after every sign-in, because Safari misses taps when the page changes right after typing', () => {
     const form = read('src/app/login/login-form.tsx')
-    expect(form).toContain('if (view.done.reload) {\n      window.location.assign(to)\n      return\n    }')
-    const flow = read('src/lib/auth-flow.ts')
-    expect((flow.match(/reload: true/g) ?? [])).toHaveLength(1)
-    expect((flow.match(/reload: false/g) ?? [])).toHaveLength(3)
+    expect(form).toContain('window.location.replace(to)')
+    expect(form).not.toContain('useRouter')
+    expect(read('src/app/level/level-step.tsx')).toContain('window.location.replace(next)')
   })
 
   it('has one accessible code input behind six decorative cells and no confirmation field on reset', () => {
@@ -246,5 +268,15 @@ describe('what the signed-out Sign in page hands its client components', () => {
     expect(await crossings(rendered, client)).toEqual([])
     const { LoginForm } = await import('@/app/login/login-form')
     expect(await crossings(createElement(LoginForm, { next: '/', dev: false, onDone: () => undefined } as never), client)).toEqual(['LoginForm receives a function in props.onDone'])
+  })
+
+  it('shows a wrong password right under the field, above Forgot password?', async () => {
+    const flow = createAuthFlow({ ...fakeIo(), signIn: async () => { throw new ApiError('no', 403, 'forbidden', { reason: 'wrong_password' }) } })
+    flow.set('phone', '(415) 555-0101')
+    flow.set('password', 'nope')
+    await flow.submit()
+    const html = renderToStaticMarkup(createElement(AuthScreen, { flow, view: flow.view(), now: 1_000_000, dev: false }))
+    expect(html).toContain('That number and password don’t match.')
+    expect(html.indexOf('That number and password don’t match.')).toBeLessThan(html.indexOf('Forgot password?'))
   })
 })

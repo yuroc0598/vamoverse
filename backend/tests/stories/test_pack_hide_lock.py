@@ -34,7 +34,7 @@ async def test_hidden_pack_refuses_a_new_buy(api: httpx.AsyncClient) -> None:
     assert refusal(denied)[0:2] == (404, "not_found"), denied.text[:200]
 
 
-async def test_checkout_open_before_the_hide_still_activates(api: httpx.AsyncClient) -> None:
+async def test_checkout_open_before_the_hide_takes_no_money(api: httpx.AsyncClient) -> None:
     _, package_id, coach = await _card_pack(api)
     person = await on_the_phone(await world.player("Sam Buyer"))
     bought = await api.post(f"/v1/packages/{package_id}/purchases", headers=person, json={"method": "card"})
@@ -43,7 +43,9 @@ async def test_checkout_open_before_the_hide_still_activates(api: httpx.AsyncCli
     hidden = await api.patch(f"/v1/coach/packages/{package_id}", headers=coach, json={"active": False})
     assert hidden.status_code == 200, hidden.text[:200]
     await api.post("/api/dev/simulate", json={"action": "checkout", "id": payment})
+    [paid] = await _db.db.query("SELECT status, quote_outcome->>'ok' AS ok FROM payments WHERE id = $1", [payment])
+    assert (paid["status"], paid["ok"]) == ("canceled", "false")
     purchases = await _db.db.query("SELECT status FROM package_purchases WHERE package_id = $1", [package_id])
-    assert [p["status"] for p in purchases] == ["active"]
+    assert "active" not in [p["status"] for p in purchases]
     credits = await api.get("/v1/credits", headers=person)
-    assert credits.json()["items"][0]["creditsTotal"] == 5
+    assert credits.json()["items"] == []

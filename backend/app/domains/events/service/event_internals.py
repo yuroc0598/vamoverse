@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -7,6 +8,8 @@ from app.core import text
 from app.core.db import Db, maybe_one
 from app.core.errors import fail
 from app.core.ids import new_id
+from app.domains.chat.service.threads import direct_thread
+from app.domains.chat.service.updates import post_update
 from app.domains.events.repo.events import (
     BUSIEST_SQL,
     DAY_INSERT,
@@ -62,17 +65,20 @@ async def insert_day(db: Db, event_id: str, timezone: str, date: str, start_time
 
 async def save_options(db: Db, event_id: str, options: list[EventOption]) -> None:
     days = await db.query(OPTION_DAYS, [event_id])
-    by_date = {day["date"]: day["id"] for day in days}
+    by_date: dict[str, list[str]] = {}
+    for day in days:
+        by_date.setdefault(day["date"], []).append(day["id"])
     all_day_ids = [day["id"] for day in days]
     keep: list[str] = []
     for position, option in enumerate(options):
         if option.dates:
             day_ids = []
             for date in option.dates:
-                day_id = by_date.get(date)
-                if day_id is None:
+                hits = by_date.get(date)
+                if not hits:
                     raise fail.bad_request(f"{date} isn’t one of its days.", {"reason": "option_invalid"})
-                day_ids.append(day_id)
+                day_ids.extend(hits)
+            day_ids = list(dict.fromkeys(day_ids))
         else:
             day_ids = all_day_ids
         division = option.division
@@ -204,6 +210,10 @@ async def tell_event_methods_gone(db: Db, event: EventRow, gone: list[str], meth
     for row in rows:
         words = text.split_words(text.trim(row["coach"]))
         coach = words[0] if words else row["coach"]
+        words = text.split_words(text.trim(row["family"]))
+        family = words[0] if words else row["family"]
+        gone_text = name_list([PAY_METHOD_LABELS[method] for method in gone], "or")
+        how_text = name_list([how[method] for method in methods], "or")
         await enqueue(
             db,
             {
@@ -215,10 +225,29 @@ async def tell_event_methods_gone(db: Db, event: EventRow, gone: list[str], meth
                 "body": text.fill(
                     text.fill(
                         SERIES_MOVE_COPY["methodGoneBody"] if methods else SERIES_MOVE_COPY["methodGoneNone"],
-                        how=name_list([how[method] for method in methods], "or"),
+                        how=how_text,
                     ).replace("{coach}", coach),
-                    methods=name_list([PAY_METHOD_LABELS[method] for method in gone], "or"),
+                    methods=gone_text,
                 ),
+            },
+        )
+        key = hashlib.sha1(f"{event['id']}:{','.join(sorted(gone))}:{row['userId']}".encode()).hexdigest()[:16]
+        await direct_thread(db, row["providerId"], row["userId"])
+        await post_update(
+            db,
+            {
+                "kind": "pay_method_gone",
+                "eventKey": f"pay_method_gone:{row['id']}:{key}",
+                "actor": "coach",
+                "target": {"direct": {"providerId": row["providerId"], "familyUserId": row["userId"]}},
+                "params": {
+                    "coach": coach,
+                    "methods": gone_text,
+                    "title": event["title"],
+                    "coachTail": f". {family} can pay {how_text}." if methods else f". Tell {family} how to pay.",
+                    "familyTail": f", so pay {how_text}." if methods else f". Ask {coach} how to pay.",
+                },
+                "subject": {"type": "registration", "id": row["id"]},
             },
         )
     return len(rows)

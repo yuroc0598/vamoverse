@@ -55,7 +55,7 @@ describe('Students page', () => {
     const names = ['Amy Park', 'Zed Stone', 'Cal Ito', 'Bea Ray'].map((n) => html.indexOf(n))
     expect(names.every((i) => i > -1)).toBe(true)
     expect([...names].sort((a, b) => a - b)).toEqual(names)
-    expect(html.match(/Next: [A-Z][a-z]{2} \d{1,2}:\d{2} [AP]M/g)).toHaveLength(2)
+    expect(html.match(/Next: [A-Z][a-z]{2} \d{1,2} [AP]M/g)).toHaveLength(2)
     expect(html.match(/Last lesson: [A-Z][a-z]{2} \d{1,2}/g)).toHaveLength(2)
     expect(html).not.toContain('>Current<')
     expect(html).not.toContain('>Past<')

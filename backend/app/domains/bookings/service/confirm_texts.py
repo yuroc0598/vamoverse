@@ -10,7 +10,6 @@ from app.domains.bookings.repo import confirm_texts as repo
 from app.domains.bookings.types import KindGroup
 from app.shared import fees, format, time
 from app.shared.names import first_name
-from app.shared.pay_methods import collection_of
 from app.shared.wording import CANCEL_COPY, CLAIMS_COPY, NO_SHOW_COPY
 
 if TYPE_CHECKING:
@@ -51,13 +50,13 @@ def _method_key(r: MoneyRow) -> str:
     return "cash"
 
 
-def no_show_confirm_text(r: MoneyRow, session: SessionView) -> str:
-    fee = _pct(r.get("priceCents", 0), session.get("noShowFeePct", 0))
+def no_show_confirm_text(r: MoneyRow, session: SessionView, no_show_pct: int, received: int = 0) -> str:
+    fee = _pct(r.get("priceCents", 0), no_show_pct)
     first = first_name(r.get("playerName", ""))
     sent = _claimed(r)
     if sent or r.get("paymentStatus") == "paid_external":
         paid = sent or r.get("priceCents", 0)
-        back = max(0, paid - fee)
+        back = fees.back_from_report(paid, fee, received)
         how = HOW.get(_method_key(r), "in cash")
         if not back:
             money = _fill(NO_SHOW_COPY["cardAllKept"], {"amount": format.format_money(paid)})
@@ -80,28 +79,15 @@ def no_show_confirm_text(r: MoneyRow, session: SessionView) -> str:
         else:
             money = _fill(
                 NO_SHOW_COPY["cardAllBack"],
-                {"amount": format.format_money(max(price, r.get("cardLeftCents") or 0))},
+                {"amount": format.format_money(max(price + fees.processing_fee_cents(price), r.get("cardLeftCents") or 0))},
             )
     elif r.get("paymentStatus") == "credit":
         money = NO_SHOW_COPY["packageUsed"] if fee else NO_SHOW_COPY["packageBack"]
     elif r.get("paymentStatus") in UNPAID:
         if not fee:
             money = NO_SHOW_COPY["noFee"]
-        elif (
-            collection_of(
-                pay_method=r.get("payMethod"),
-                card_timing=r.get("cardTiming") if r.get("cardTiming") is not None else session.get("cardTiming"),
-            )
-            == "card_after"
-        ):
-            money = _fill(
-                NO_SHOW_COPY["cardFee"],
-                {
-                    "payer": r.get("payerName", ""),
-                    "total": format.format_money(fees.card_quote(fee)["totalCents"]),
-                    "fee": format.format_money(fee),
-                },
-            )
+        elif received >= fee:
+            money = _fill(NO_SHOW_COPY["cardAllKept"], {"amount": format.format_money(received)})
         else:
             pay = r.get("payMethod")
             money = _fill(

@@ -13,9 +13,16 @@ public struct NoInput: Encodable, Sendable, Equatable {
     public init() {}
 }
 
+public struct PastMonth: Decodable, Sendable, Equatable, Hashable {
+    public let year: Int
+    public let month: Int
+    public let count: Int
+}
+
 public struct Page<Item: Decodable & Sendable>: Decodable, Sendable {
     public let items: [Item]
     public let nextCursor: String?
+    public let months: [PastMonth]?
 }
 
 struct Answer<Output: Decodable>: Decodable {

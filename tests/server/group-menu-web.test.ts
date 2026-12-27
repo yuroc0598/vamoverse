@@ -74,14 +74,27 @@ describe('group chat More menu: separate Details and Settings entries', () => {
     const w = await world()
     for (const who of [w.maya, w.coach]) {
       const html = await thread(who.userId, w.threadId)
-      expect(menuHrefs(html)).toEqual([['thread.search', `/messages/${w.threadId}/search`], ['thread.details', `/messages/${w.threadId}/info`], ['thread.settings', `/messages/${w.threadId}/settings`]])
+      const detailsHref = who === w.coach ? expect.stringMatching(/^\/sessions\/ses_[0-9a-f]+\?from=%2Fmessages%2F/) : `/messages/${w.threadId}/info`
+      expect(menuHrefs(html)).toEqual([['thread.search', `/messages/${w.threadId}/search`], ['thread.details', detailsHref], ['thread.settings', `/messages/${w.threadId}/settings`]])
       const panel = html.slice(html.indexOf('data-log="thread.more"'))
       expect(panel).toMatch(/>Search<\/a>/)
-      expect(panel.indexOf('>Search<')).toBeLessThan(panel.indexOf('>Lesson details<'))
-      expect(panel).toMatch(/>Lesson details<\/a>/)
-      expect(panel).toMatch(/>Chat settings<\/a>/)
-      expect(panel).not.toMatch(/>(Leave|Archive|Report)</)
+      expect(panel.indexOf('>Search<')).toBeLessThan(panel.indexOf('>Details<'))
+      expect(panel).toMatch(/>Details<\/a>/)
+      expect(panel).toMatch(/>Settings<\/a>/)
+      expect(panel).not.toMatch(/>(Archive|Report)</)
     }
+    const member = await thread(w.maya.userId, w.threadId)
+    expect(member.slice(member.indexOf('data-log="thread.more"'))).toContain('data-log="thread.leave"')
+    const host = await thread(w.coach.userId, w.threadId)
+    expect(host.slice(host.indexOf('data-log="thread.more"'))).not.toContain('data-log="thread.leave"')
+  })
+
+  it('keeps the open date in the Details address (265)', async () => {
+    const w = await world()
+    const html = await render(w.coach.userId, ThreadPage as never, { params: Promise.resolve({ id: w.threadId }), searchParams: Promise.resolve({ date: '2026-12-02' }) })
+    const day = addDays(todayIn('America/Los_Angeles'), 2)
+    const details = menuHrefs(html).find(([log]) => log === 'thread.details')?.[1] ?? ''
+    expect(details).toContain(`from=${encodeURIComponent(`/messages/${w.threadId}?date=${day}`)}`)
   })
 
   it('a 1:1 thread has a More menu with Search then its own Settings page only, and its title still opens the existing Info page', async () => {
@@ -103,7 +116,7 @@ describe('Details (group): read-only facts, Announcements, Members; no Settings 
     for (const html of [coach, member]) {
       expect(html).toContain('>Time<')
       expect(html).toContain('>Announcements<')
-      expect(html).toContain('Members ·')
+      expect(html).toMatch(/\d+ players? \+ /)
       for (const gone of ['chatInfo.notifications', 'chatInfo.showName', 'chatInfo.leave', 'chatInfo.mode', 'Who can post', '>Notifications<', 'chatInfo.mute', 'chatInfo.block', 'chatInfo.report', 'chatInfo.pinTop']) expect(html).not.toContain(gone)
     }
     expect(coach).toContain(`href="/messages/${w.threadId}/info/announce"`)
@@ -124,15 +137,15 @@ describe('Details (group): read-only facts, Announcements, Members; no Settings 
 })
 
 describe('Settings (group): Notifications, Show name, Who can post, Leave', () => {
-  it('a member sees Notifications, Show name and the existing Leave outcome; none of the Details content', async () => {
+  it('a member sees Notifications, Show name and no Leave; Leave lives in the chat menu, none of the Details content', async () => {
     const w = await world()
     const html = await settings(w.maya.userId, w.threadId)
     const members = await as(w.maya)('messages.members', { threadId: w.threadId })
-    expect(html).toContain('>Chat settings<')
+    expect(html).toContain('>Settings<')
     expect(html).toContain(`href="/messages/${w.threadId}/info/notifications"`)
     expect(html).toContain('data-log="chatInfo.pinTop"')
     expect(html).toContain('data-log="chatInfo.showName"')
-    expect(html).toMatch(/role="switch"[^>]*data-log="chatInfo\.showName"[^>]*>(<span[^>]*>)?Show your name and photo in this group</)
+    expect(html).toMatch(/role="switch"[^>]*data-log="chatInfo\.showName"[^>]*>(<span[^>]*>)?(<svg[\s\S]*?<\/svg>)?Show my name and photo in this group</)
     expect(html).not.toContain('>Show your name and photo<')
     expect(html).not.toContain('chatInfo.mode')
     expect(html).not.toContain('chatInfo.mute"')
@@ -140,8 +153,8 @@ describe('Settings (group): Notifications, Show name, Who can post, Leave', () =
     expect(html).not.toContain('data-log="chatInfo.report"')
     expect(members.canReportGroup).toBe(true)
     expect(html).toContain('data-log="chatInfo.reportGroup"')
-    if (members.canLeave) expect(html).toContain('data-log="chatInfo.leave"')
-    else expect(html).toContain(members.leaveReason)
+    expect(html).not.toContain('data-log="chatInfo.leave"')
+    if (members.leaveReason) expect(html).not.toContain(members.leaveReason)
     for (const detail of ['>Announcements<', 'Members ·', '>Time<', '/info/announce']) expect(html).not.toContain(detail)
     expect(html).toContain(`href="/messages/${w.threadId}"`)
   })
@@ -151,16 +164,16 @@ describe('Settings (group): Notifications, Show name, Who can post, Leave', () =
     const html = await settings(w.coach.userId, w.threadId)
     expect(html).not.toContain('chatInfo.mode')
     expect(html).not.toContain('chatInfo.showName')
-    expect(html).not.toContain('Who can post')
-    const row = /<a [^>]*data-log="chatInfo\.posting"[^>]*><span[^>]*>Who can send messages<\/span><span class="contents"><span[^>]*>Everyone<\/span><svg/.exec(html)?.[0] ?? ''
+    expect(html).not.toContain('Show my name and photo in this group')
+    const row = /<a [^>]*data-log="chatInfo\.posting"[^>]*><span[^>]*>(<svg[\s\S]*?<\/svg>)?Who can post<\/span><span class="contents"><span[^>]*>Everyone<\/span><svg/.exec(html)?.[0] ?? ''
     expect(row).toContain(`href="/messages/${w.threadId}/info/posting"`)
     expect(html.indexOf('data-log="chatInfo.notifications"')).toBeLessThan(html.indexOf('data-log="chatInfo.posting"'))
   })
 
-  it('shows the current mode on the Who can send messages row, then offers Everyone before Only you on its own screen with Back to Settings', async () => {
+  it('shows the current mode on the Who can post row, then offers Everyone before Only you on its own screen with Back to Settings', async () => {
     const w = await world()
     const page = await posting(w.coach.userId, w.threadId)
-    expect(page).toContain('>Who can send messages<')
+    expect(page).toContain('>Who can post<')
     expect(page).toContain(`href="/messages/${w.threadId}/settings"`)
     expect(page).toContain('role="radiogroup"')
     expect(page.indexOf('data-log="chatInfo.mode.chat"')).toBeLessThan(page.indexOf('data-log="chatInfo.mode.announcement"'))
@@ -170,7 +183,7 @@ describe('Settings (group): Notifications, Show name, Who can post, Leave', () =
     const after = await posting(w.coach.userId, w.threadId)
     expect(after).toMatch(/aria-checked="true"[^>]*data-log="chatInfo\.mode\.announcement"[^>]*>.*?<svg[^>]*lucide-check[^>]*>.*?<span>Only you<\/span><\/button>/)
     expect(after).toMatch(/aria-checked="false"[^>]*data-log="chatInfo\.mode\.chat"[^>]*><span[^>]*><\/span><span>Everyone<\/span><\/button>/)
-    expect(await settings(w.coach.userId, w.threadId)).toMatch(/<a [^>]*data-log="chatInfo\.posting"[^>]*><span[^>]*>Who can send messages<\/span><span class="contents"><span[^>]*>Only you<\/span><svg/)
+    expect(await settings(w.coach.userId, w.threadId)).toMatch(/<a [^>]*data-log="chatInfo\.posting"[^>]*><span[^>]*>(<svg[\s\S]*?<\/svg>)?Who can post<\/span><span class="contents"><span[^>]*>Only you<\/span><svg/)
   })
 
   it('refuses the posting screen to a member, a stranger, a signed-out visitor and a 1:1', async () => {
@@ -201,7 +214,7 @@ describe('Settings (group): Notifications, Show name, Who can post, Leave', () =
     await expect(announce(w.maya.userId, w.threadId)).rejects.toThrow(/NOT_FOUND/)
   })
 
-  it('gives the coach the Emerald page: one Back to the chat, Settings with the clinic subtitle on the green header, and hairline rows with the value below the label', async () => {
+  it('gives the coach the Emerald page: one Back to the chat, Settings with the clinic subtitle on the mint header, and hairline rows with the value below the label', async () => {
     const w = await world()
     const html = await settings(w.coach.userId, w.threadId)
     expect(html).toContain('data-ep-page')
@@ -209,7 +222,7 @@ describe('Settings (group): Notifications, Show name, Who can post, Leave', () =
     const back = [...html.matchAll(/<a aria-label="[^"]+"[^>]*href="\/messages\/([^"/]+)"[^>]*>/g)]
     expect(back).toHaveLength(1)
     expect(back[0][1]).toBe(w.threadId)
-    expect(html).toMatch(/<h1[^>]*><span class="block">Chat settings<\/span><span class="[^"]*truncate[^"]*">[^<]+<\/span><\/h1>/)
+    expect(html).toMatch(/<h1[^>]*><span class="block">Settings<\/span><span class="[^"]*truncate[^"]*">[^<]+<\/span><\/h1>/)
     expect((html.match(/<h1/g) ?? []).length).toBe(1)
     const notifications = /<a [^>]*data-log="chatInfo\.notifications"[^>]*>.*?<\/a>/.exec(html)?.[0] ?? ''
     expect(notifications).toContain('grid-cols-[minmax(0,1fr)_auto]')
@@ -217,7 +230,7 @@ describe('Settings (group): Notifications, Show name, Who can post, Leave', () =
     expect(notifications).toContain('col-start-1 row-start-2')
     expect(notifications).toContain('col-start-2 row-span-2 row-start-1')
     expect((notifications.match(/>All</g) ?? []).length).toBe(1)
-    expect(html).toContain('border-b border-emerald-pearl-jade-mint/30')
+    expect(html).toContain('border-b border-emerald-pearl-line')
     expect(html).not.toMatch(/\bclay-|text-red-700|bg-gray-/)
   })
 
@@ -226,7 +239,7 @@ describe('Settings (group): Notifications, Show name, Who can post, Leave', () =
     const html = await settings(w.maya.userId, w.threadId)
     expect(html).toContain('data-ep-page')
     expect(html).not.toMatch(/max-md:(border|space-y|text-|rounded|grid|contents)/)
-    expect(html).toMatch(/<h1[^>]*><span class="block">Chat settings<\/span>/)
+    expect(html).toMatch(/<h1[^>]*><span class="block">Settings<\/span>/)
     expect(html).toMatch(/<a [^>]*data-log="chatInfo\.notifications"[^>]*>.*?Notifications<\/span><span class="contents"><span[^>]*>All<\/span><svg/)
     expect(html).toContain(`href="/messages/${w.threadId}"`)
     expect(html).not.toMatch(/\bclay-|text-red-700|bg-gray-/)
@@ -237,9 +250,9 @@ describe('Settings (group): Notifications, Show name, Who can post, Leave', () =
     const page = await posting(w.coach.userId, w.threadId)
     expect(page).toContain('data-ep-page')
     expect(page).not.toMatch(/max-md:(border|space-y|text-|rounded|grid|contents)/)
-    const back = [...page.matchAll(/<a aria-label="Chat settings"[^>]*href="[^"]+\/settings"[^>]*>/g)]
+    const back = [...page.matchAll(/<a aria-label="Settings"[^>]*href="[^"]+\/settings"[^>]*>/g)]
     expect(back).toHaveLength(1)
-    expect(page).toMatch(/<h1[^>]*>Who can send messages<\/h1>/)
+    expect(page).toMatch(/<h1[^>]*>Who can post<\/h1>/)
     expect((page.match(/rounded-full border-\[1\.5px\]/g) ?? []).length).toBe(2)
     expect((page.match(/border-emerald-pearl-emerald-green bg-emerald-pearl-pearl-white/g) ?? []).length).toBe(1)
     expect((page.match(/bg-emerald-pearl-emerald-green text-white/g) ?? []).length).toBe(1)
@@ -263,7 +276,7 @@ describe('Settings (group): the Report row and its reason route', () => {
     const html = await settings(w.maya.userId, w.threadId)
     const link = html.match(/<a [^>]*data-log="chatInfo\.reportGroup"[^>]*>/)![0]
     expect(link).toContain(`href="/messages/${w.threadId}/settings/report"`)
-    expect(link).toContain('border-emerald-pearl-jade-mint')
+    expect(link).toContain('border-emerald-pearl-line')
     expect(link).toContain('text-emerald-pearl-alert-red')
     expect(link).not.toContain('border-emerald-pearl-alert-red')
     expect(html.match(/chatInfo\.reportGroup/g)).toHaveLength(1)
@@ -301,5 +314,20 @@ describe('Settings (group): the Report row and its reason route', () => {
     expect(await redirectTarget(report(w.maya.userId, w.direct))).toBe(`/messages/${w.direct}/settings`)
     await expect(report(w.rae.userId, w.threadId)).rejects.toThrow('NEXT_NOT_FOUND')
     await expect(report(w.maya.userId, 'cnv_missing')).rejects.toThrow('NEXT_NOT_FOUND')
+  })
+})
+
+describe('date chat top', () => {
+  it('shows the bare class title with date, start time and one count word, never both', async () => {
+    const w = await world()
+    const dates = ((await as(w.coach)('messages.threadDates', { threadId: w.threadId })) as unknown as { dates: { date: string }[] }).dates
+    expect(dates.length).toBeGreaterThan(0)
+    const html = await render(w.coach.userId, ThreadPage as never, { params: Promise.resolve({ id: w.threadId }), searchParams: Promise.resolve({ date: dates[0].date }) })
+    const pane = html.slice(html.lastIndexOf('<div data-ep-page'))
+    const head = pane.slice(0, pane.indexOf('data-log="thread.more"'))
+    expect(head).toContain('>Clinic</h1>')
+    expect(head).not.toContain('Clinic ·')
+    expect(head).toMatch(/(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d+ · .* (players|families|player|family)/)
+    expect(head.includes('players') && head.includes('families')).toBe(false)
   })
 })

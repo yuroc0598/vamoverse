@@ -47,6 +47,24 @@ struct ThreadDatesTests {
         #expect(ThreadDates.rows(rows, threadId: "thr_root").count == 3)
     }
 
+    @Test func aCampHasOneChatForAllItsDays() throws {
+        let days = [ThreadDate(date: "2026-12-21", dayId: "evd_1", threadId: "thr_camp"), ThreadDate(date: "2026-12-23", dayId: "evd_3", threadId: "thr_camp")]
+        #expect(ThreadDates.viewed(in: days, threadId: "thr_camp") == nil)
+        #expect(ThreadDates.viewed(in: Array(days.prefix(1)), threadId: "thr_camp") == nil)
+        #expect(ThreadDates.rows(days, threadId: "thr_camp").isEmpty)
+        let served = try decode(Conversation.Thread.self, #"{"id":"thr_camp","title":"Winter Junior Camp","kind":"event","eventId":"evt_1","dates":[{"date":"2026-12-21","sessionId":null,"dayId":"evd_1","threadId":"thr_camp"}]}"#)
+        #expect(ThreadDates.viewed(in: served.dates, threadId: served.id) == nil)
+    }
+
+    @Test func whoIsOutOfTheChatReadsWhy() {
+        let date = Conversation.Thread(id: "thr_5", title: "Junior Development", kind: "offering", dates: [ThreadDate(date: "2026-12-05", threadId: "thr_5")])
+        #expect(ClassChats.leftLine(date) == "You’re not booked on this date any more.")
+        let general = Conversation.Thread(id: "thr_root", title: "Junior Development", kind: "offering", dates: [ThreadDate(date: "2026-12-05", threadId: "thr_5")])
+        #expect(ClassChats.leftLine(general) == "You’re not in this chat any more.")
+        let camp = Conversation.Thread(id: "thr_camp", title: "Winter Junior Camp", kind: "event", dates: [ThreadDate(date: "2026-12-21", dayId: "evd_1", threadId: "thr_camp")])
+        #expect(ClassChats.leftLine(camp) == "You’re not in this chat any more.")
+    }
+
     @Test func theShortLabelReadsLikeTheCalendar() {
         #expect(ThreadDates.shortLabel("2026-12-05") == "Dec 5")
         #expect(ThreadDates.shortLabel("tomorrow") == nil, "malformed dates never reach the UI")

@@ -1,11 +1,14 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { CalendarContent } from '@/components/calendar-list/calendar-content'
 import { isDashed } from '@/lib/calendar-agenda'
 import { EP } from '@/components/emerald/styles'
 import { dayModelOf, itemLikeOf, weekDatesOf, weekRangeOf, weekStartOf } from '@/lib/calendar-days'
+import { coachStateOf } from '@/lib/calendar-row'
 import type { CalendarScope, ScopeItem } from '@/lib/calendar-scope'
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }) }))
 
 const NY = 'America/New_York'
 const TODAY = '2026-12-04'
@@ -37,6 +40,22 @@ describe('the read-only day model', () => {
     expect(model.items[0]).toMatchObject({ id: a.id, startMin: 17 * 60, endMin: 18 * 60, href: a.path, kind: 'lesson', cancelled: false, pass: null })
   })
 
+  it('titles day boxes like the list and carries the pay tag', () => {
+    const a = item('2026-12-06', '2026-12-06T22:00:00Z', '2026-12-06T23:00:00Z', { title: 'Junior Development (10–14)', kind: 'group', who: 'Leo · Alex Rivera', pay: { key: 'not_paid', label: 'Not paid' } })
+    expect(itemLikeOf(a)).toMatchObject({ title: 'Leo · Junior Development (10–14)', pay: 'Not paid' })
+  })
+
+  it('carries the kid for a child’s class and none for mine or the coach’s', () => {
+    const kid = item('2026-12-06', '2026-12-06T22:00:00Z', '2026-12-06T23:00:00Z', { kind: 'group', title: 'Junior Development (10–14)', who: 'Noah · Alex Rivera', whose: { key: 'noah', label: 'Noah', color: 0 } })
+    expect(itemLikeOf(kid).kid).toBe('Noah')
+    const both = item('2026-12-06', '2026-12-06T22:00:00Z', '2026-12-06T23:00:00Z', { kind: 'group', title: 'Junior Development (10–14)', who: 'Noah, Leo', whose: { key: 'noah', label: 'Noah', color: 0 } })
+    expect(itemLikeOf(both).kid).toBe('Noah, Leo')
+    const mine = item('2026-12-06', '2026-12-06T22:00:00Z', '2026-12-06T23:00:00Z', { kind: 'group', title: 'Junior Development (10–14)', who: 'Maya Chen' })
+    expect(itemLikeOf(mine).kid).toBeNull()
+    const teach = item('2026-12-06', '2026-12-06T22:00:00Z', '2026-12-06T23:00:00Z', { kind: 'group', title: 'Junior Development (10–14)', who: 'Noah, Leo', whose: { key: 'teach', label: 'I teach', color: 0 } })
+    expect(itemLikeOf(teach).kid).toBeNull()
+  })
+
   it('keeps the exact fold: the repeated hour on a 25-hour day gives each pass its own place', () => {
     const first = item('2026-11-01', '2026-11-01T05:30:00Z', '2026-11-01T06:00:00Z')
     const second = item('2026-11-01', '2026-11-01T06:30:00Z', '2026-11-01T07:00:00Z')
@@ -46,7 +65,7 @@ describe('the read-only day model', () => {
     expect(model.items.map((i) => [i.startMin, i.pass])).toEqual([[90, 1], [150, 2]])
   })
 
-  it('maps kinds, cancelled and status text, and drops an item that is outside the day', () => {
+  it('maps kinds and status text, keeps cancelled out of the day, and drops an item that is outside the day', () => {
     const cancelled = item('2026-12-06', '2026-12-06T20:00:00Z', '2026-12-06T21:00:00Z', { status: { key: 'cancelled', label: 'Cancelled' } })
     const held = item('2026-12-06', '2026-12-06T22:00:00Z', '2026-12-06T23:00:00Z', { kind: 'group', status: { key: 'held', label: 'Held until 5 PM' } })
     const other = item('2026-12-07', '2026-12-07T22:00:00Z', '2026-12-07T23:00:00Z', { kind: 'camp' })
@@ -55,7 +74,7 @@ describe('the read-only day model', () => {
     expect(itemLikeOf(other).kind).toBe('camp')
     const model = dayModelOf('2026-12-06', NY, [cancelled, held, other])
     expect(model.status).toBe('ok')
-    expect(model.items.map((i) => i.id).sort()).toEqual([cancelled.id, held.id].sort())
+    expect(model.items.map((i) => i.id)).toEqual([held.id])
     expect(model.outsideBy.items).toBe(0)
     const spanning = item('2026-12-06', '2026-12-07T04:30:00Z', '2026-12-07T05:30:00Z')
     expect(dayModelOf('2026-12-07', NY, [spanning]).items).toHaveLength(1)
@@ -95,12 +114,15 @@ describe('day and week rendering', () => {
     expect(out).toContain('Sun, Dec 6')
     expect(out).toContain('href="/calendar?view=day&amp;date=2026-12-05"')
     expect(out).toContain('href="/calendar?view=day&amp;date=2026-12-07"')
-    expect(out).toContain('href="/calendar?view=day&amp;date=2026-11-29"')
-    expect(out).toContain('href="/calendar?view=day&amp;date=2026-12-13"')
+    expect(out).not.toContain('href="/calendar?view=day&amp;date=2026-11-29"')
+    expect(out).not.toContain('href="/calendar?view=day&amp;date=2026-12-13"')
+    expect(out).not.toContain('aria-label="Earlier week"')
+    expect(out).not.toContain('aria-label="Later week"')
+    for (const day of ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']) expect(out).toContain(`>${day}</small>`)
     expect(out).toContain('data-day="2026-12-06"')
     expect(out).toContain('Adult Clinic')
     expect(out).toContain('href="/b/')
-    expect(out).toContain('bg-[#E7F0FB]')
+    expect(out).toContain('bg-[#D5E3F4]')
     expect(out).not.toContain('who=')
   })
 
@@ -120,7 +142,7 @@ describe('day and week rendering', () => {
     expect(out).toContain('href="/calendar?view=week&amp;date=2026-12-13"')
     expect(out.match(/data-day="/g)!.length).toBe(7)
     expect(out).toContain('Adult Clinic')
-    expect(out).toContain('5 PM')
+    expect(out).toContain('>5p</div>')
   })
 
   it('says Nothing this week and still draws the seven headers when the week is empty', () => {
@@ -139,7 +161,7 @@ describe('day and week rendering', () => {
 })
 
 describe('the view tabs and the To do actions', () => {
-  it('stretches the light tabs across the row only when asked, as the segmented control on green', async () => {
+  it('stretches the light tabs across the row only when asked, as the segmented control on mint', async () => {
     const { Segments } = await import('@/components/calendar-card')
     const options = [{ href: '/calendar?view=list', label: 'List', active: true }, { href: '/calendar?view=day', label: 'Day', active: false }]
     const full = renderToStaticMarkup(createElement(Segments, { options, light: true, full: true }))
@@ -148,6 +170,21 @@ describe('the view tabs and the To do actions', () => {
     expect(full.match(/flex-1/g)).toHaveLength(2)
     expect(plain).toContain('inline-grid')
     expect(plain).not.toContain('flex-1')
-    expect(full).toContain('rounded-xl border border-white/30')
+    expect(full).toContain('rounded-xl border border-emerald-pearl-line bg-white')
+  })
+})
+
+describe('grid pay falls back to the coach state (own bookings)', () => {
+  it('a null pay object with an unpaid cue reads Not paid', () => {
+    const like = itemLikeOf(item(TODAY, `${TODAY}T13:00:00-05:00`, `${TODAY}T14:00:00-05:00`, { who: 'Alex Rivera', pay: null, notPaid: "1 hasn't paid" }))
+    expect(like.pay).toBe('Not paid')
+  })
+  it('a present pay object still wins', () => {
+    const like = itemLikeOf(item(TODAY, `${TODAY}T13:00:00-05:00`, `${TODAY}T14:00:00-05:00`, { pay: { key: 'paid', label: 'Paid' }, notPaid: "1 hasn't paid" }))
+    expect(like.pay).toBe('Paid')
+  })
+  it('a lone booking reads Not paid like a lone lesson', () => {
+    expect(coachStateOf({ kind: 'booking', who: 'Alex Rivera', notPaid: "1 hasn't paid" })).toBe('Not paid')
+    expect(coachStateOf({ kind: 'lesson', who: 'Alex Rivera', notPaid: "1 hasn't paid" })).toBe('Not paid')
   })
 })

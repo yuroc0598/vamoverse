@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { MONEY_PAGE_COPY } from '@/lib/format'
 import { createSession } from '@/server/auth/sessions'
 import { webCookieName } from '@/server/auth/web-session'
 import { db } from '@/server/db'
@@ -29,8 +28,8 @@ describe('How I get paid, after the coach set up payouts at Stripe', () => {
     await as(coach)('payouts.connect', {})
     const session = await createSession(db, coach.userId, 'web')
     request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${session.token}` })
-    expect(await open({})).toContain(MONEY_PAGE_COPY.cardUnfinished)
-    expect(await open({ returned: '1' })).toContain(MONEY_PAGE_COPY.cardOn)
-    expect(await open({})).toContain(MONEY_PAGE_COPY.cardOn)
+    expect(await open({})).toContain('Payouts not connected')
+    expect(await open({ returned: '1' })).toContain('Payouts connected')
+    expect(await open({})).toContain('Payouts connected')
   })
 })

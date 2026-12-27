@@ -64,8 +64,16 @@ struct ThreadEventsTests {
 
     @Test(.enabled(if: ThreadEventsTests.hasInbox)) func theStripCollapsesOnlyAtTwoOrMoreUpdates() {
         let screen = (try? String(contentsOf: Self.screens.appendingPathComponent("InboxScreens.swift"), encoding: .utf8)) ?? ""
-        #expect(screen.components(separatedBy: "events.todayCount >= 2").count == 3, "both strip gates collapse at two or more")
-        #expect(!screen.contains("todayCount > 0"), "no zero-gate remains")
+        func update(_ id: String) -> ChatMessage {
+            ChatMessage(id: id, senderName: "Alex", body: "Lesson booked", createdAt: Date(timeIntervalSince1970: 1_800_000_000), mine: false, kind: "system", updateKind: "note", updateTitle: "Lesson booked")
+        }
+        func rows(_ ids: [String]) -> [ChatRow] { UpdateRuns.group(ids.map(update), calendar: ChatMessageTime.calendar(), cut: UpdateRuns.Cut(older: false, newer: false)) }
+        #expect(rows(["a"]) == [.message(update("a"))], "one update stands by itself")
+        guard case .run(let run)? = rows(["a", "b"]).first else { Issue.record("two updates should collapse"); return }
+        #expect(run.messages.map(\.id) == ["a", "b"] && rows(["a", "b"]).count == 1)
+        #expect(screen.components(separatedBy: "UpdateRuns.group(").count - 1 == 2 && screen.contains("let rows = directRows(conversation)") && screen.contains("let rows = groupRows(conversation)"), "both kinds of chat draw their rows from it")
+        #expect(screen.contains("Text(open ? \"Hide \\(run.messages.count) updates ⌃\" : UpdateRuns.label(count: run.messages.count) + \" ›\")") && screen.contains("if open { ForEach(run.messages)"), "collapsed until it's tapped")
+        #expect(!screen.contains("todayCount"), "the count of the day decides nothing")
     }
 
     @Test func aMovedRecapRowKeepsKindBookingIdAndBothNullPathAnswers() throws {
@@ -80,8 +88,12 @@ struct ThreadEventsTests {
 
     @Test(.enabled(if: ThreadEventsTests.hasInbox)) func aPaymentSentLineCarriesTheOnlyICanSeeThisNote() {
         let screen = (try? String(contentsOf: Self.screens.appendingPathComponent("InboxScreens.swift"), encoding: .utf8)) ?? ""
-        #expect(screen.contains("if message.updateKind == ChatRowCopy.paymentSentKind || message.updateKind == ChatRowCopy.paymentReceivedKind {"))
-        #expect(screen.contains("Text(\"Only you can see this\")"))
+        #expect(screen.contains("let note = (message.updateKind == ChatRowCopy.paymentSentKind || message.updateKind == ChatRowCopy.paymentReceivedKind) ? \"Only you can see this\" : nil"))
+        #expect(screen.components(separatedBy: "\"Only you can see this\"").count - 1 == 1 && screen.contains("calendar: ChatMessageTime.calendar()), note].compactMap { $0 }"), "one sentence, beside the time")
+        for line in ["private func directSystemLine(", "private func groupNeutralLine("] {
+            let body = screen.range(of: line).map { String(screen[$0.upperBound...].prefix(3600)) } ?? ""
+            #expect(body.contains("updateTimeNote(message)"), "\(line)")
+        }
     }
 
     @Test func theCollapsedRowShowsTheFirstThreeLabelsThenTheOverflowCount() {

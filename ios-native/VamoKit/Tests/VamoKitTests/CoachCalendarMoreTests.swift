@@ -48,8 +48,8 @@ struct CoachCalendarMoreTests {
         let coach = Self.source("CoachCalendar.swift")
         let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
         let header = screen.range(of: "    private var coachHeader: some View {").map { String(screen[$0.lowerBound...]).components(separatedBy: "\n    }\n")[0] } ?? ""
-        let order = ["Text(headerTitle)", "if showsToday {", "EPTodayPill(action: goToday)", "CoachAddMenu(date:", ".fixedSize()"].compactMap { header.range(of: $0)?.lowerBound }
-        #expect(order.count == 5 && order == order.sorted())
+        let order = ["Text(headerTitle)", "EPTodayPill(action: goToday)", "CoachAddMenu(date:"].compactMap { header.range(of: $0)?.lowerBound }
+        #expect(order.count == 3 && order == order.sorted())
         #expect(coach.components(separatedBy: "CoachCalendarMoreMenu").count - 1 == 1, "the ⋯ menu survives only as an unreferenced EmptyView stub")
         #expect(!header.contains("ellipsis") && !header.contains("calendar.more"))
         for other in ["CalendarScreen.swift", "HomeScreen.swift", "MainTabs.swift", "CalendarDayGrid.swift", "CalendarAgendaViews.swift", "CalendarTodoHost.swift", "SettingsScreens.swift", "Navigator.swift"] {
@@ -70,7 +70,7 @@ struct CoachCalendarMoreTests {
         #expect(!coach.contains("CoachCalendarMoreMenu().fixedSize()"), "the ⋯ button is retired with its menu")
         let settings = Self.source("CoachingSettings.swift")
         #expect(settings.contains("struct CoachingCourtsScreen: View {") && settings.contains("struct CoachingGapScreen: View {"))
-        #expect(settings.contains(".orderCourts") && settings.contains(".courtsDelete") && settings.contains(".setLessonGap"))
+        #expect(settings.contains(".orderCourts") && settings.contains(".removeCourt") && settings.contains(".setLessonGap"))
         #expect(!coach.contains("CalendarPalette."))
     }
 
@@ -86,7 +86,7 @@ struct CoachCalendarMoreTests {
         let settings = Self.source("SettingsScreens.swift")
         let screen = Self.section(of: settings, from: "struct CalendarCourtsScreen: View {", to: "private struct BioSection: View {")
         #expect(screen.contains("if session.account?.isProvider == true, let scope = checkoutScope(session) {"))
-        #expect(screen.contains("try await session.api.run(.courtsList)") && screen.components(separatedBy: "session.api.run(").count - 1 == 1)
+        #expect(screen.contains("try await session.api.allPages(.listCourts, NoInput())") && !screen.contains("session.api.run("))
         #expect(screen.contains("CourtsSection(courts: courts, reload: reload)") && screen.contains(".id(scope)") && screen.contains("reloadsOnDataChange: false"))
         #expect(screen.contains("EPPageHeader(title: CoachCalendarChrome.courtsTitle") && screen.contains(".navigationBarBackButtonHidden(true)") && screen.contains(".toolbar(.hidden, for: .navigationBar)") && screen.contains("ContentUnavailableView(CoachCalendarChrome.courtsUnavailable, systemImage: \"lock\")"))
         for forbidden in ["hours", "Hours", "gap", "Gap", "providerUpdate", "BioSection", "CertificationsSection", "courtsSave", "courtsDelete", "Task {"] { #expect(!screen.contains(forbidden), "\(forbidden)") }
@@ -94,13 +94,13 @@ struct CoachCalendarMoreTests {
         let publicEdit = Self.section(of: settings, from: "struct PublicPageEditScreen: View {", to: "struct CalendarCourtsScreen: View {")
         #expect(publicEdit.contains("BioSection(settings: data.0, reload: reload)\n                CourtsSection(courts: data.1, reload: reload)\n                if data.0.offersCoaching { CertificationsSection(certifications: data.2, reload: reload) }"))
         let courts = Self.section(of: settings, from: "private struct CourtsSection: View {", to: "private struct SafetySection: View {")
-        #expect(courts.contains("try await session.api.run(.courtsSave, input)") && courts.contains("try await session.api.run(.courtsDelete, CourtIdInput(courtId: court.id))"))
+        #expect(courts.contains("try await session.api.run(.addCourt, input)") && courts.contains("try await session.api.run(.removeCourt, CourtIdInput(courtId: court.id))"))
         #expect(!courts.contains("Button(\"Remove\")") && !courts.contains(".onDelete") && courts.contains("Button(\"Add court\", action: add)"))
         #expect(courts.contains("\"Add a court\"") && courts.contains("FormField(\"Add a court\", text: $name, identifier: \"courts.name\", boxed: true") && courts.contains("Button(\"Add court\", action: add)"))
         #expect(!courts.contains("@State private var adding") && !courts.contains("if adding {") && !courts.contains("\"courts.cancel\""))
         #expect(courts.contains("EPGroupedCard") && courts.contains(".fill(EP.white)") && courts.contains(".strokeBorder(EP.ink, lineWidth: 1)"))
-        #expect(courts.contains(".frame(minHeight: 42)"))
-        #expect(courts.contains("\"courts.check.\\(court.id)\"") && courts.contains("setActive(court, !(court.active ?? true))") && courts.contains("id: court.id, active: active"))
+        #expect(courts.contains(".frame(minHeight: 44)"))
+        #expect(courts.contains("\"courts.check.\\(court.id)\"") && courts.contains("setActive(court, !(court.active ?? true))") && courts.contains("ChangeCourtInput(courtId: court.id, active: active)"))
     }
 
     @Test func theCourtActiveFlagDecodesWithAbsentDefaults() throws {
@@ -113,7 +113,7 @@ struct CoachCalendarMoreTests {
     @Test(.enabled(if: !CoachCalendarMoreTests.source("CoachCalendar.swift").isEmpty)) func theOriginatingCalendarStateStaysOnTheStackAndNoTimeBetweenLessonsOrGapCommandIsWired() {
         let coach = Self.source("CoachCalendar.swift")
         let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
-        #expect(screen.contains("@AppStorage(CoachPrefs.calendarView) private var stored = \"day\"") && screen.contains("@State private var dayDate: String?") && screen.contains("@State private var anchor: String?"))
+        #expect(screen.contains("@AppStorage(CoachPrefs.calendarView) private var stored = \"list\"") && screen.contains("@State private var dayDate: String?") && screen.contains("@State private var anchor: String?"))
         for name in ["CoachCalendar.swift", "SettingsScreens.swift", "Navigator.swift"] {
             let text = Self.source(name)
             for forbidden in ["hoursSet", "hoursGet", "setGap", "Time between lessons", "gapMinutes"] { #expect(!text.contains(forbidden), "\(name) \(forbidden)") }
@@ -122,11 +122,11 @@ struct CoachCalendarMoreTests {
 
     @Test(.enabled(if: !CoachCalendarMoreTests.source("CoachCalendar.swift").isEmpty)) func theAddMenuReadsLessonCampTournamentWithRacketTentAndTrophy() {
         let coach = Self.source("CoachCalendar.swift")
-        #expect(coach.contains("case \"lesson\": return \"Lesson\"") && coach.contains("case \"camp\": return \"Camp\"") && coach.contains("case \"tournament\": return \"Tournament\""), "frame 101 short labels")
+        #expect(coach.contains("case \"lesson\": return \"Private lessons\"") && coach.contains("case \"camp\": return \"Camps\"") && coach.contains("case \"tournament\": return \"Tournaments\""), "add menu labels")
         #expect(coach.contains("case \"lesson\": return Self.lessonIconName") && coach.contains("if UIImage(systemName: \"tennis.racket\") != nil { return \"tennis.racket\" }") && coach.contains("return \"figure.tennis\"") && coach.contains("case \"hitting\": return \"tennisball\"") && coach.contains("case \"camp\": return \"tent\"") && coach.contains("case \"tournament\": return \"trophy\""), "frame 101 line icons for the add menu, lesson falling back when the racket symbol is missing")
         #expect(coach.contains("AddMenuCopy.label(for: item.key, fallback: item.label)"), "frame 101 labels map by key, server copy stays the fallback")
         #expect(coach.contains("@State private var menuRequest: CoachMenuRequest?") && coach.contains("struct CoachAddMenuCard: View"), "frame 101 menu is a screen-root overlay driven by hoisted state, not a header-local overlay")
-        #expect(coach.contains("CoachAddMenuCard(") && coach.contains("onMenuRequest(date, time)") && coach.contains(".offset(y: coachMenuCardTop)"))
+        #expect(coach.contains("CoachAddMenuCard(") && coach.contains("onMenuRequest((date, time))") && coach.contains(".offset(y: coachMenuCardTop)"))
         #expect(coach.contains(".frame(width: 205)") && coach.contains(".padding(.trailing, 29)") && !coach.contains("showingMenu"), "the 205pt card sits 29 in from the trailing edge; no header-local menu state remains")
         #expect(coach.contains("onPick: { navigator.open($0, isProvider: true) }"), "the root card opens the same existing links")
         #expect(coach.contains(".frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)"))

@@ -34,7 +34,7 @@ describe('Web group thread strip and announcement bubble wiring', () => {
   })
 
   it('styles the announced message as the frozen bubble with its label, tied only to the real flag and only in groups', () => {
-    expect(conversation).toContain("m.isAnnouncement ? 'border border-l-4 border-[#e2b579] border-l-[#a65013] bg-[#fff3df] text-[#422006]' : m.mine ? 'bg-emerald-pearl-emerald-green text-white' : 'bg-emerald-pearl-pearl-white text-emerald-pearl-text-on-white'")
+    expect(conversation).toContain("m.isAnnouncement ? 'border border-l-4 border-[#e2b579] border-l-[#a65013] bg-[#fff3df] text-[#422006]' : m.mine ? 'bg-emerald-pearl-emerald-green text-white' : 'bg-[#F2F4F3] text-emerald-pearl-text-on-white'")
     expect(conversation).toContain('<small className="mb-[5px] flex items-center gap-[5px] border-b border-[#ebcfa7] pb-1 text-[11px] font-[750] text-[#713f12]" data-announcement>')
     const direct = conversation.slice(conversation.indexOf('!group ? ('), conversation.indexOf(') : (', conversation.indexOf('!group ? (')))
     expect(direct).not.toContain('isAnnouncement')

@@ -18,6 +18,10 @@ function MarkOnDark({ className }: { className?: string }) {
   )
 }
 
+export function MarkIcon({ className }: { className?: string }) {
+  return <MarkOnLight className={className} />
+}
+
 export function Logo({ href = '/', onDark = false }: { href?: string; onDark?: boolean }) {
   return (
     <Link href={href} className="flex items-center gap-2 font-bold" aria-label="Vamoverse home">

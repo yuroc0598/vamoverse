@@ -5,6 +5,7 @@ import type { ProviderActor } from '@/server/commands/define'
 import { expireHolds } from '@/server/modules/bookings/engine'
 import { signSlot } from '@/server/modules/availability/slot-token'
 import { openAvailability } from '@/server/modules/availability/open'
+import { nextFallBack, nextSpringForward } from '../helpers/clock-changes'
 import { resetDb } from '../helpers/db'
 import { connectPayouts, inviteCode, makeProvider, makeSeries, makeUser, payCheckout, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
@@ -79,8 +80,8 @@ describe('availability.open', () => {
 
   it('handles the spring-forward and fall-back days: only real wall hours, each once, with true length', async () => {
     const { slug, c } = await coach({ hours: false })
-    const spring = '2027-03-14'
-    const fall = '2027-11-07'
+    const spring = nextSpringForward()
+    const fall = nextFallBack()
     for (const [date, from, to] of [[spring, '00:00', '06:00'], [fall, '00:00', '04:00']]) {
       const r = await as(c)('availability.days', { from: date, to: date, role: 'private' })
       await as(c)('availability.add', { role: 'private', date, startsAt: at(date, from), endsAt: at(date, to), recurrence: 'once', court: { mode: 'default' }, revision: r.revision } as never)

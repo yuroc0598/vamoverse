@@ -44,7 +44,7 @@ describe.each(phases)('Web %s %s on the r6 Emerald page (p. 18)', (intent, step)
     expect(markup.indexOf('data-auth-brand')).toBeLessThan(markup.indexOf('<h1'))
     expect(markup.indexOf('<h1')).toBeLessThan(markup.indexOf('data-ep-sheet'))
     expect(markup).toContain('bg-ep-hero')
-    expect(markup).toContain('rounded-t-[20px]')
+    expect(markup).not.toContain('rounded-t-[20px]')
     expect(markup.replace(/#B7D987|#FFFFFF/gi, '')).not.toMatch(/#[0-9a-fA-F]{6}\b/)
     expect(markup).not.toMatch(/\b(?:bg|text|border)-(?:\[#|clay|slate|gray|zinc|stone|red-|green-)/)
   })
@@ -67,6 +67,14 @@ describe.each(phases)('Web %s %s on the r6 Emerald page (p. 18)', (intent, step)
   })
 })
 
+describe('Web recovery footer', () => {
+  it.each(['phone', 'code', 'details'] as const)('puts Back to sign in right under the button at the %s step', async (step) => {
+    const markup = html(await flowAt('recover', step))
+    expect(markup).toMatch(/<footer[^>]*mt-6[^>]*>/)
+    expect(markup).not.toMatch(/<footer[^>]*mt-auto[^>]*>/)
+  })
+})
+
 describe('Web signup and recovery code step', () => {
   it.each(['signup', 'recover'] as const)('%s: six Pearl cells with r6 10px corners and 23px digits behind one real input, Resend and Change number', async (intent) => {
     const flow = await flowAt(intent, 'code')
@@ -77,8 +85,8 @@ describe('Web signup and recovery code step', () => {
     for (const cell of cells) {
       expect(cell).toContain('rounded-[10px]')
       expect(cell).toContain('text-[23px]')
-      expect(cell).toContain('bg-emerald-pearl-pearl-white')
-      expect(cell).toContain('border-emerald-pearl-jade-mint')
+      expect(cell).toContain('bg-white')
+      expect(cell).toContain('border-emerald-pearl-sage')
       expect(cell).not.toContain('rounded-xl')
     }
     expect(cells.filter((c) => c.includes('data-active'))).toHaveLength(1)

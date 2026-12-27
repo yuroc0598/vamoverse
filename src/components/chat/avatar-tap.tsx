@@ -18,7 +18,7 @@ export function AvatarTap({ action, name, photoUrl, size = 28 }: { action: TapAc
   useEffect(() => { if (bound !== null && bound !== alias) setBound(null) }, [bound, alias])
 
   if (action.kind === 'link') {
-    return <Link href={action.href} aria-label={name} className={cn(slot, ring)}><Avatar name={name} photoUrl={photoUrl} size={size} /></Link>
+    return <Link href={action.href} aria-label={`Open profile: ${name}`} className={cn(slot, ring)}><Avatar name={name} photoUrl={photoUrl} size={size} /></Link>
   }
   if (action.kind === 'alias') {
     const close = () => {

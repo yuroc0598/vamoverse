@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
+import { daysFromToday, zonedToUtc } from '@/lib/time'
 import { slotQuote } from '@/server/modules/availability/slot-quote'
 import { signSlot } from '@/server/modules/availability/slot-token'
 import { resetDb } from '../helpers/db'
@@ -20,7 +21,8 @@ async function world() {
 describe('availability.slotQuote (#63)', () => {
   it('quotes the coach-enabled methods with totals, suggested default, zero credits, and clock-guarded bookable', async () => {
     const { family, token } = await world()
-    const future = token('2027-01-10T18:00:00Z', '2027-01-10T19:00:00Z')
+    const at = (time: string) => zonedToUtc(daysFromToday(15), time, 'America/Los_Angeles').toISOString()
+    const future = token(at('10:00'), at('11:00'))
     const seen = await as(family)('availability.slotQuote', { slotToken: future }) as unknown as {
       priceCents: number; payOptions: { method: string; priceCents: number; processingFeeCents: number; totalCents: number }[];
       suggestedMethod: string | null; credits: number; bookable: boolean }

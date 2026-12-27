@@ -21,8 +21,22 @@ public enum EventInviteFilter {
         }
     }
 
+    public static func phoneDigits(_ query: String) -> String? {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let digits = trimmed.filter(\.isWholeNumber)
+        guard !digits.isEmpty, digits.count == trimmed.filter({ !$0.isWhitespace }).count else { return nil }
+        return digits
+    }
+
     public static func isPhoneQuery(_ query: String) -> Bool {
-        query.filter(\.isWholeNumber).count >= 7
+        guard let digits = phoneDigits(query) else { return false }
+        return digits.count >= 10
+    }
+
+    public static func isShortPhone(_ query: String) -> Bool {
+        guard let digits = phoneDigits(query) else { return false }
+        return digits.count < 10
     }
 
     public static func parentLine(_ client: Client) -> String? {

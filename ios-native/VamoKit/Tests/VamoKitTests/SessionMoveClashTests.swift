@@ -63,9 +63,12 @@ struct SessionMoveClashTests {
         #expect(SessionMoveClash.message(for: Self.clashError(clash: ["title": .string("X")])) == "You already have it at then.")
     }
 
-    @Test(.enabled(if: !SessionMoveClashTests.source("CoachMoveSheet.swift").isEmpty)) func everyBusyDialogUsesTheClashLine() {
-        for name in ["CoachMoveSheet.swift", "ManageSessionScreen.swift", "OfferingScreens.swift"] {
-            #expect(Self.source(name).contains("SessionMoveClash.message(for: error)"))
-        }
+    @Test(.enabled(if: !SessionMoveClashTests.source("CoachMoveSheet.swift").isEmpty)) func everyBusyDialogUsesTheClashLine() throws {
+        #expect(Self.source("CoachMoveSheet.swift").contains("MoveCoachCopy.clashLine(title: clash.title, start: clash.startsAt, end: clash.endsAt, timeZone: timeZone)"))
+        #expect(Self.source("ManageSessionScreen.swift").contains("SessionMoveClash.message(for: error)"))
+        #expect(Self.source("OfferingScreens.swift").contains("SessionMoveClash.message(for: error)"))
+        let start = try #require(ISO8601DateFormatter().date(from: "2026-12-09T18:00:00-08:00"))
+        let end = try #require(ISO8601DateFormatter().date(from: "2026-12-09T19:30:00-08:00"))
+        #expect(MoveCoachCopy.clashLine(title: "3.5 Doubles Clinic", start: start, end: end, timeZone: "America/Los_Angeles") == "3.5 Doubles Clinic, Wed, Dec 9 · 6–7:30 PM, is at the same time.")
     }
 }

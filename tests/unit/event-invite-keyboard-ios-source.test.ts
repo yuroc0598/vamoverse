@@ -15,7 +15,7 @@ describe('invite keyboard toolbar', () => {
     expect(search).toContain('.frame(minWidth: 44, minHeight: 44)');
   });
   it('keyboard Invite mirrors the inline pill paths', () => {
-    expect(search).toContain('await onInvitePhone(query)');
+    expect(search).toContain('await onInvitePhone(String((EventInviteFilter.phoneDigits(query)');
     expect(search).toContain('await onInvite(suggestions[0])');
   });
 });

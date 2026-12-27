@@ -10,7 +10,7 @@ from app.domains.chat.service.cursor import parse_cursor
 from app.domains.chat.service.members import member_label, member_photo, member_taps, shown_as_of
 from app.domains.chat.service.mention_labels import mention_spans_for
 from app.domains.chat.service.subtitles import weekly_text
-from app.domains.chat.service.threads import is_host, one_to_one, require_member
+from app.domains.chat.service.threads import is_host, one_to_one, require_member, sees_all_names
 from app.shared.events_format import event_date_range
 from app.shared.time import format_date_time
 from app.shared.wording import MESSAGE_COPY
@@ -66,20 +66,26 @@ async def facts_for(db: Db, kind: Literal["group", "offering", "event"], convers
     if kind == "offering":
         row = await maybe_one(db, repo.offering_facts_sql(at is not None), [conversation_id] if at is None else [conversation_id, at])
         if row is None:
-            return {"time": None, "place": None, "description": None}
+            return {"time": None, "place": None, "description": None, "audience": None}
         weekly = weekly_text(row["weekdays"], row["startTime"]) if row["weekdays"] and row["startTime"] and row["every"] == 1 else None
         moment = weekly if weekly is not None else (format_date_time(row["firstAt"], row["timezone"]) if row["firstAt"] is not None else None)
-        return {"time": moment, "place": {"name": row["placeName"], "note": row["placeNote"]} if row["placeName"] else None, "description": row["description"]}
+        return {
+            "time": moment,
+            "place": {"name": row["placeName"], "note": row["placeNote"]} if row["placeName"] else None,
+            "description": row["description"],
+            "audience": row["audience"],
+        }
     if kind == "event":
         row = await maybe_one(db, repo.EVENT_FACTS, [conversation_id])
         if row is None:
-            return {"time": None, "place": None, "description": None}
+            return {"time": None, "place": None, "description": None, "audience": None}
         return {
             "time": event_date_range(row["startDate"], row["endDate"]) if row["startDate"] and row["endDate"] else None,
             "place": {"name": row["placeName"], "note": row["placeNote"]} if row["placeName"] else None,
             "description": row["description"],
+            "audience": row["audience"],
         }
-    return {"time": None, "place": None, "description": None}
+    return {"time": None, "place": None, "description": None, "audience": None}
 
 
 async def _present_authors(db: Db, conversation_id: str, viewer: Viewer, author_ids: list[str | None]) -> dict[str, RecordAuthor]:
@@ -213,6 +219,15 @@ async def group_records(
     return page
 
 
+async def _family_count(db: Db, kind: str, juniors: bool, conversation_id: str) -> int:
+    if not juniors:
+        return 0
+    sql = repo.FAMILIES_OFFERING if kind == "offering" else repo.FAMILIES_EVENT if kind == "event" else None
+    if sql is None:
+        return 0
+    return (await maybe_one(db, sql, [conversation_id]) or {"n": 0})["n"]
+
+
 async def group_details(db: Db, actor: Actor, conversation_id: str, at: datetime | None = None) -> GroupDetails:
     convo = await require_member(db, actor, conversation_id)
     kind = convo["kind"]
@@ -227,6 +242,7 @@ async def group_details(db: Db, actor: Actor, conversation_id: str, at: datetime
     facts = await facts_for(db, kind, conversation_id, at)
     own = await own_details(db, conversation_id)
     viewer_host = await is_host(db, convo, actor["userId"])
+    names_host = sees_all_names(convo, viewer_host, actor["userId"])
     viewer_coach = actor["userId"] == convo["providerUserId"]
     viewer: Viewer = {"actor": actor, "viewerHost": viewer_host, "owner": actor["userId"] == convo["providerUserId"]}
     pins = await pins_page(db, conversation_id, viewer, None, GROUP_RECORDS_PAGE)
@@ -243,7 +259,7 @@ async def group_details(db: Db, actor: Actor, conversation_id: str, at: datetime
             "name": row["name"],
             "photoUrl": row["photoUrl"],
         }
-        subjects.append({"userId": row["userId"], "shownAs": shown_as_of(viewer_host, subject_shown)})
+        subjects.append({"userId": row["userId"], "shownAs": shown_as_of(names_host, subject_shown)})
     taps = await member_taps(db, actor, subjects)
     members: list[DetailsMember] = []
     for row in roster:
@@ -255,12 +271,12 @@ async def group_details(db: Db, actor: Actor, conversation_id: str, at: datetime
             "name": row["name"],
             "photoUrl": row["photoUrl"],
         }
-        shown_as = shown_as_of(viewer_host, shown)
+        shown_as = shown_as_of(names_host, shown)
         entry = taps.get(row["userId"])
         members.append(
             {
-                "label": member_label(viewer_host, shown),
-                "photoUrl": member_photo(viewer_host, shown),
+                "label": member_label(names_host, shown),
+                "photoUrl": member_photo(names_host, shown),
                 "me": shown["mine"],
                 "coach": row["host"],
                 "shownAs": shown_as,
@@ -268,6 +284,8 @@ async def group_details(db: Db, actor: Actor, conversation_id: str, at: datetime
                 "tap": entry["tap"] if entry else None,
             }
         )
+    juniors = facts["audience"] == "juniors"
+    family_count = await _family_count(db, kind, juniors, conversation_id)
     response: GroupDetails = {
         "threadId": conversation_id,
         "kind": kind,
@@ -282,6 +300,8 @@ async def group_details(db: Db, actor: Actor, conversation_id: str, at: datetime
         "members": members,
         "memberCount": totals["others"],
         "membersTruncated": totals["total"] > GROUP_DETAILS_MEMBER_LIMIT,
+        "juniors": juniors,
+        "familyCount": family_count,
         "can": {"edit": viewer_coach and not ended, "announce": viewer_coach and not ended, "pin": viewer_coach and not ended},
         "unavailable": ("photos",),
     }

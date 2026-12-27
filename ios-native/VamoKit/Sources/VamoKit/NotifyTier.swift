@@ -103,11 +103,17 @@ public enum NotifyCopy {
     public static let saved = "Saved."
     public static let mute = "Mute"
     public static let muted = "Muted"
+    public static let allDetail = "Every message in this group."
+    public static let mentionsDetail = "Only messages that tag you."
+    public static let updatesDetail = "Only announcements and schedule changes."
+    public static let muteDetail = "Nothing from this chat."
+    public static let bookingsNote = "Your own bookings still follow your main notification settings."
 }
 
 public struct NotifyOption: Sendable, Equatable, Identifiable {
     public let id: String
     public let label: String
+    public let detail: String?
     public let selected: Bool
     public let choice: NotifyChoice?
 }
@@ -120,13 +126,21 @@ public enum NotifyOptions {
 
     public static func tierRows(_ setting: NotifySetting) -> [NotifyOption] {
         levelLabels.map { level, label in
-            NotifyOption(id: level.rawValue, label: label, selected: setting.tier == NotifyTier(rawValue: level.rawValue), choice: .level(level))
-        } + [NotifyOption(id: NotifyTier.mute.rawValue, label: NotifyCopy.mute, selected: setting.tier == .mute, choice: nil)]
+            NotifyOption(id: level.rawValue, label: label, detail: detail(level: level), selected: setting.tier == NotifyTier(rawValue: level.rawValue), choice: .level(level))
+        } + [NotifyOption(id: NotifyTier.mute.rawValue, label: NotifyCopy.mute, detail: nil, selected: setting.tier == .mute, choice: nil)]
+    }
+
+    public static func detail(level: NotifyLevel) -> String {
+        switch level {
+        case .all: NotifyCopy.allDetail
+        case .mentions: NotifyCopy.mentionsDetail
+        case .updates: NotifyCopy.updatesDetail
+        }
     }
 
     public static func muteRows(_ setting: NotifySetting? = nil) -> [NotifyOption] {
         muteLabels.map { duration, label in
-            NotifyOption(id: duration.rawValue, label: label, selected: setting?.tier == .mute && setting?.muteChoice == duration, choice: .mute(duration))
+            NotifyOption(id: duration.rawValue, label: label, detail: NotifyCopy.muteDetail, selected: setting?.tier == .mute && setting?.muteChoice == duration, choice: .mute(duration))
         }
     }
 

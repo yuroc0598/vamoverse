@@ -1,16 +1,18 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from app.core import clock
 from app.core.db import Db, dry_run, maybe_one, tx
 from app.core.errors import fail
 from app.core.numbers import round_half_up
 from app.domains.bookings.repo.status import OPEN_SQL, OPEN_STATUSES
-from app.domains.bookings.service.allocation import promote_waitlist, refresh_offer_deadlines
+from app.domains.bookings.service.allocation import promote_waitlist
+from app.domains.bookings.service.allocation_holds import refresh_offer_deadlines
 from app.domains.bookings.service.booking_updates import post_booking_moved_update
 from app.domains.bookings.service.moves import notify_court_changed, notify_session_moved
+from app.domains.bookings.service.place_moved import record_new_place
 from app.domains.bookings.service.records import lock_session
 from app.domains.bookings.service.waitlist_preview import moving_in
 from app.domains.chat.service.group_events import post_group_court_changed, post_group_lesson_moved
@@ -18,7 +20,7 @@ from app.domains.coaches.service.courts import get_court
 from app.domains.schedule.repo import commands as command_repo
 from app.domains.schedule.repo import session_edit as repo
 from app.domains.schedule.service.move_preview import booked_in, change_text, move_preview
-from app.domains.schedule.service.offerings import generate_sessions, get_offering, require_own_offering
+from app.domains.schedule.service.offerings import LEVEL_RANGES, generate_sessions, get_offering, require_own_offering
 from app.domains.schedule.service.overlap import check_overlaps
 from app.domains.schedule.service.recurrence import GENERATION_HORIZON_DAYS
 from app.domains.schedule.service.sessions import get_session, require_own_session
@@ -64,9 +66,13 @@ async def _prepare_session_edit(db: Db, provider_id: str, session_id: str, chang
         if current["seatsTaken"] > 0:
             raise fail.conflict("This session has bookings, so its court and repeat can’t be changed here.", {"reason": "has_bookings"})
         await _require_open_session(db, current["id"])
-    place_or_repeat = "court_id" in changes.model_fields_set or "repeat" in changes.model_fields_set
+    place_or_repeat = "court_id" in changes.model_fields_set or "location_name" in changes.model_fields_set or "repeat" in changes.model_fields_set
     offering = await require_own_offering(db, provider_id, current["offeringId"]) if place_or_repeat else None
-    open_bookings = bool(await maybe_one(db, repo.OPEN_BOOKING_SQL, [current["id"], list(OPEN_STATUSES)])) if "court_id" in changes.model_fields_set else False
+    open_bookings = (
+        bool(await maybe_one(db, repo.OPEN_BOOKING_SQL, [current["id"], list(OPEN_STATUSES)]))
+        if "court_id" in changes.model_fields_set or "location_name" in changes.model_fields_set
+        else False
+    )
     if "court_id" in changes.model_fields_set:
         assert offering is not None
         court_id = changes.court_id
@@ -75,6 +81,9 @@ async def _prepare_session_edit(db: Db, provider_id: str, session_id: str, chang
             raise fail.not_found("Court")
         if not open_bookings and offering["courtId"] != court_id:
             await db.query(repo.SET_OFFERING_COURT_SQL, [offering["id"], court_id])
+    if "location_name" in changes.model_fields_set and not open_bookings:
+        assert offering is not None
+        await db.query(repo.SET_OFFERING_LOCATION_SQL, [offering["id"], changes.location_name])
     court_changed = bool(
         "court_id" in changes.model_fields_set
         and open_bookings
@@ -125,6 +134,33 @@ def _move_bounds(current: SessionView, changes: UpdateSession) -> tuple[Any, Any
     return starts_at, ends_at, moved
 
 
+def _validate_session_level_age(current: SessionView, changes: UpdateSession) -> None:
+    given = changes.model_fields_set
+    if not any(f in given for f in ("level_system", "level_min", "level_max", "level_tiers", "age_min", "age_max")):
+        return
+
+    def eff(field: str, key: str) -> Any:
+        value = getattr(changes, field)
+        return value if field in given and value is not None else current[key]
+
+    eff_system = eff("level_system", "levelSystem")
+    eff_min = eff("level_min", "levelMin")
+    eff_max = eff("level_max", "levelMax")
+    eff_amin = eff("age_min", "ageMin")
+    eff_amax = eff("age_max", "ageMax")
+    if eff_system:
+        lo, hi = LEVEL_RANGES[eff_system]
+        for v in (eff_min, eff_max):
+            if v is not None and (v < lo or v > hi):
+                raise fail.bad_request(f"{eff_system.upper()} levels run {lo}–{hi}.")
+        if eff_min is not None and eff_max is not None and eff_min > eff_max:
+            raise fail.bad_request("Minimum level is above the maximum.")
+    elif eff_min is not None or eff_max is not None:
+        raise fail.bad_request("Choose a rating system for the level range.")
+    if eff_amin is not None and eff_amax is not None and eff_amin > eff_amax:
+        raise fail.bad_request("Minimum age is above the maximum.")
+
+
 async def update_session(db: Db, provider_id: str, session_id: str, changes: UpdateSession, *, allow_move: bool | None = None) -> SessionEditResult:
     current, offering, open_bookings, court_changed = await _prepare_session_edit(db, provider_id, session_id, changes)
     given = changes.model_fields_set
@@ -139,15 +175,24 @@ async def update_session(db: Db, provider_id: str, session_id: str, changes: Upd
         raise fail.conflict(MOVE_COPY["needPreview"], {"reason": "move_needed", "preview": "session", "id": current["id"]})
     if moved and await maybe_one(db, repo.TAKEN_AT_SQL, [current["offeringId"], starts_at, current["id"]]):
         raise fail.conflict("This series already has a session at that time.", {"reason": "series_time_taken"})
-    if "capacity" in given and changes.capacity is not None and changes.capacity < current["capacity"] and changes.capacity < current["seatsTaken"]:
+    versioned_limit = "capacity" in given and changes.capacity is not None and bool(getattr(changes, "version", None))
+    if (
+        "capacity" in given
+        and changes.capacity is not None
+        and changes.capacity < current["capacity"]
+        and changes.capacity < current["seatsTaken"]
+        and not versioned_limit
+    ):
         raise fail.conflict(f"{current['seatsTaken']} players are booked; the limit can’t go below that.", {"reason": "capacity_below_taken"})
+    if any(f in given for f in ("level_system", "level_min", "level_max", "level_tiers", "age_min", "age_max")):
+        _validate_session_level_age(current, changes)
     await db.query(
         repo.UPDATE_SESSION_SQL,
         [
             current["id"],
             starts_at,
             ends_at,
-            changes.capacity if "capacity" in given else None,
+            changes.capacity if "capacity" in given and not versioned_limit else None,
             changes.price_cents if "price_cents" in given else None,
             "note" in given,
             changes.note if "note" in given else None,
@@ -156,6 +201,21 @@ async def update_session(db: Db, provider_id: str, session_id: str, changes: Upd
             changes.court_confirmation if "court_confirmation" in given else None,
             "court_id" in given and open_bookings,
             changes.court_id if "court_id" in given else None,
+            "location_name" in given and (changes.location_name is None or open_bookings),
+            changes.location_name if "location_name" in given else None,
+            "level_system" in given,
+            changes.level_system if "level_system" in given else None,
+            "level_min" in given,
+            changes.level_min if "level_min" in given else None,
+            "level_max" in given,
+            changes.level_max if "level_max" in given else None,
+            "level_tiers" in given,
+            changes.level_tiers if "level_tiers" in given else None,
+            "age_min" in given,
+            changes.age_min if "age_min" in given else None,
+            "age_max" in given,
+            changes.age_max if "age_max" in given else None,
+            "court_id" in given,
         ],
     )
     state = (await maybe_one(db, repo.OFFERING_STATE_SQL, [current["offeringId"]])) or {}
@@ -216,6 +276,7 @@ async def apply_session_update(t: Db, provider_id: str, session_id: str, changes
         court = await get_court(t, provider_id, changes.court_id)
         name = (court["name"] if court else None) or result["session"]["locationName"] or "a new court"
         court_notified = await notify_court_changed(t, result["session"], name)
+        await record_new_place(t, provider_id, [before])
         place = " · ".join([x for x in [result["session"]["locationName"] or name, result["session"]["locationNote"]] if x]) or name
         await post_group_court_changed(
             t,
@@ -235,6 +296,14 @@ async def apply_session_update(t: Db, provider_id: str, session_id: str, changes
         moved_session: dict[str, Any] = dict(result["session"])
         for b in moved:
             await post_booking_moved_update(t, b, moved_session, before["startsAt"])
+    if "capacity" in given and changes.capacity is not None and bool(getattr(changes, "version", None)):
+        from app.domains.bookings.service.request_offers import apply_limit_with_waitlist
+
+        limit_save = await apply_limit_with_waitlist(t, session_id, changes.capacity, changes.version)
+        refreshed = await get_session(t, session_id)
+        assert refreshed is not None
+        result = {**result, "session": refreshed, "limitSave": limit_save}
+        return cast("AppliedSessionChange", {**result, "notified": notified + court_notified})
     if "capacity" in given:
         await promote_waitlist(t, await lock_session(t, session_id))
     return {**result, "notified": notified + court_notified}

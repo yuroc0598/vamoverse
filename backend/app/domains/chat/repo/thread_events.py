@@ -18,8 +18,10 @@ BOOKING_SUBJECT = """SELECT o.title AS item, o.kind, s.starts_at AS "startsAt", 
 
 
 DAY_ROWS_SQL = f"""SELECT m.id, m.update_kind AS "updateKind", m.title, m.body, m.audience, m.created_at AS "createdAt",
-       m.subject_type AS "subjectType", m.subject_id AS "subjectId" FROM messages m
+       m.subject_type AS "subjectType", m.subject_id AS "subjectId", e.kind AS "eventKind" FROM messages m
      JOIN conversations c ON c.id = m.conversation_id JOIN providers pr ON pr.id = c.provider_id
+     LEFT JOIN event_registrations r ON r.id = m.subject_id AND m.subject_type = 'registration'
+     LEFT JOIN events e ON e.id = r.event_id
      WHERE m.conversation_id = $1 AND m.kind = 'update' AND {update_visible_sql("m", "$2", "c", "pr")}
        AND (m.created_at AT TIME ZONE $4)::date = ($3::timestamptz AT TIME ZONE $4)::date
      ORDER BY m.created_at, m.id"""

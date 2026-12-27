@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { OfferingKind } from '@/lib/format'
+import { daysFromToday } from '@/lib/time'
 import { db } from '@/server/db'
 import { newId } from '@/server/ids'
 import { resetDb } from '../helpers/db'
@@ -43,6 +44,8 @@ const playerIdOf = async (userId: string) => (await db.query<{ id: string }>(`SE
 const page = async (coach: Coach, playerId: string) => as(coach)('clients.get', { playerId }) as Promise<{ prepaid: Prepaid }>
 const prepaidOf = async (coach: Coach, holder: Holder) => (await page(coach, await playerIdOf(holder.userId))).prepaid
 const days = (n: number) => new Date(Date.now() + n * 86_400_000)
+const END = new Date(`${daysFromToday(25)}T01:00:00Z`)
+const LAST_DAY = new Date(`${daysFromToday(24)}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' })
 
 describe('clients.get prepaid', () => {
   it('is null when the client has nothing usable: no purchase, used up, expired, pending, refunded or canceled', async () => {
@@ -60,14 +63,14 @@ describe('clients.get prepaid', () => {
   it('shows real pack semantics per purchase: kinds, sold length, left of total, and use-by in the coach zone', async () => {
     const coach = await coachFixture()
     const maya = await client(coach)
-    const privateId = await sold(coach, maya, ['private'], 60, { total: 10, used: 4, expiresAt: new Date('2027-01-20T01:00:00Z') })
+    const privateId = await sold(coach, maya, ['private'], 60, { total: 10, used: 4, expiresAt: END })
     const groupId = await sold(coach, maya, ['semi_private', 'group'], null, { total: 5, used: 0 })
     const mixedId = await sold(coach, maya, ['private', 'group', 'hitting'], 45, { total: 3, used: 1 })
     const hittingId = await sold(coach, maya, ['hitting'], 90, { total: 2, used: 1 })
     const prepaid = (await prepaidOf(coach, maya))!
     expect(prepaid.title).toBe('Prepaid')
     const byId = new Map(prepaid.rows.map((r) => [r.id, r]))
-    expect(byId.get(privateId)).toMatchObject({ label: 'Private lessons · 60 min', kinds: ['private'], durationMinutes: 60, left: 6, of: 10, text: '6 of 10 left', useByText: 'Use by Jan 19, 2027', expiresAt: new Date('2027-01-20T01:00:00Z') })
+    expect(byId.get(privateId)).toMatchObject({ label: 'Private lessons · 60 min', kinds: ['private'], durationMinutes: 60, left: 6, of: 10, text: '6 of 10 left', useByText: `Use by ${LAST_DAY}`, expiresAt: END })
     expect(byId.get(groupId)).toMatchObject({ label: 'Group lessons', durationMinutes: null, left: 5, of: 5, text: '5 of 5 left', useByText: null, expiresAt: null })
     expect(byId.get(mixedId)).toMatchObject({ label: 'Private lessons, group lessons, paid hitting · 45 min', left: 2, of: 3 })
     expect(byId.get(hittingId)).toMatchObject({ label: 'Paid hitting · 90 min', left: 1, of: 2 })

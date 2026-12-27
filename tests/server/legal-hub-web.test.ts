@@ -27,12 +27,12 @@ const { default: LegalPage } = await import('@/app/(app)/settings/legal/page')
 beforeEach(resetDb)
 
 describe('the Terms & privacy hub', () => {
-  it('opens Terms and Privacy marked as coming from Settings and keeps its own Back to Settings', async () => {
+  it('opens Terms and Privacy marked as coming from this page and keeps its own Back to Settings', async () => {
     const user = await makeUser('Maya Chen')
     request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${(await createSession(db, user.userId, 'web')).token}` })
     const m = renderToStaticMarkup((await LegalPage()) as ReactElement)
-    expect(m.match(/href="\/terms\?from=settings"/g)).toHaveLength(1)
-    expect(m.match(/href="\/privacy\?from=settings"/g)).toHaveLength(1)
+    expect(m.match(/href="\/terms\?from=legal"/g)).toHaveLength(1)
+    expect(m.match(/href="\/privacy\?from=legal"/g)).toHaveLength(1)
     expect(m.match(/href="\/settings"/g)).toHaveLength(1)
     expect(m).toContain('>Terms &amp; privacy<')
     expect(m).toContain('>Terms<')

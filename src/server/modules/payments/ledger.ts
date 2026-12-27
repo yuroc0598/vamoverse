@@ -133,7 +133,7 @@ function pendingRow(group: StatusGroup): LedgerRow {
   const what = lead.kind === 'purchase' ? lead.title : lead.kind === 'registration' ? lead.eventTitle ?? '' : lead.title
   const reportedCents = members.reduce((sum, member) => sum + (member.sentCents ?? member.baseCents), 0)
   let feeCents = 0
-  if (pay && lead.method === 'card' && members.every((m) => m.state === 'due' || m.state === 'failed')) {
+  if (pay && lead.method === 'card' && members.every((m) => m.state === 'due' || m.state === 'failed' || m.state === 'held')) {
     feeCents = whole
       ? processingFeeCents(members.reduce((n, m) => n + m.baseCents, 0))
       : members.reduce((n, m) => n + (m.method === 'card' ? cardFeeNow(m.baseCents, m.kind === 'booking' ? m : null) : 0), 0)
@@ -181,7 +181,7 @@ const PAYMENT_FROM = `
 
 const PAYMENT_COLUMNS = `
   COALESCE(p.order_id, p.checkout_lead_id, p.id) AS key, p.provider_id AS "providerId", p.payer_user_id AS "payerId", pu.display_name AS "providerName", u.display_name AS "payerName",
-  COALESCE(b.player_name, er.player_name) AS player, COALESCE(o.title, ev.title || ' · ' || eo.label, pk.name) AS title, COALESCE(o.title, ev.title, pk.name) AS what, pu.id AS "providerUserId", p.order_id AS "orderId", p.booking_id AS "bookingId",
+  COALESCE(b.player_name, er.player_name) AS player, COALESCE(o.title, ev.title || ' · ' || eo.label, pp.name, pk.name) AS title, COALESCE(o.title, ev.title, pp.name, pk.name) AS what, pu.id AS "providerUserId", p.order_id AS "orderId", p.booking_id AS "bookingId",
   p.registration_id AS "registrationId", p.package_purchase_id AS "purchaseId", s.starts_at AS "startsAt", COALESCE(o.timezone, ev.timezone) AS timezone,
   (SELECT min(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('er', 'eo')})) AS "firstDay", (SELECT max(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('er', 'eo')})) AS "lastDay",
   ${GROUP_SQL} AS "isGroup"`

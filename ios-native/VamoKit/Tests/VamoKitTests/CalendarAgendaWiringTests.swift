@@ -20,6 +20,57 @@ struct CalendarAgendaWiringTests {
         return names.filter { $0.hasSuffix(".swift") }.sorted().map { ($0, source($0)) }
     }
 
+    @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func theZoneNoteGetsTwoLinesAndStaysOptional() {
+        let agenda = Self.source("CalendarAgendaViews.swift")
+        #expect(agenda.contains("if let zoneNote = item.zoneNote { Text(zoneNote).font(.footnote).foregroundStyle(EP.readable).lineLimit(2)"), "the 45-character zone note fits on two lines")
+        #expect(!agenda.contains("if let zoneNote = item.zoneNote { Text(zoneNote).font(.footnote).foregroundStyle(EP.readable).lineLimit(1)"), "no single-line zone note left")
+    }
+    private static let kitSources: URL? = {
+        var directory = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { directory.deleteLastPathComponent() }
+        let candidate = directory.appendingPathComponent("Sources", isDirectory: true).appendingPathComponent("VamoKit", isDirectory: true)
+        return FileManager.default.fileExists(atPath: candidate.appendingPathComponent("VamoTypeGlyph.swift").path) ? candidate : nil
+    }()
+
+    private static func kitSource(_ name: String) -> String {
+        guard let root = kitSources else { return "" }
+        return (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
+    }
+
+    @Test(.enabled(if: CalendarAgendaWiringTests.kitSources != nil)) func theTypeGlyphDrawsCenteredAtAnySize() {
+        let glyph = Self.kitSource("VamoTypeGlyph.swift")
+        #expect(glyph.contains(".frame(width: 24, height: 24)"), "the 24-unit drawing gets its own box")
+        #expect(glyph.contains(".scaleEffect(size / 24)"), "the drawing scales into the asked size")
+    }
+
+    @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func theChosenChipShowsWhiteInitials() {
+        let agenda = Self.source("CalendarAgendaViews.swift")
+        #expect(agenda.contains("chipLabel(chip, selected: selected == chip.key)"), "the chip state reaches the label")
+        #expect(agenda.contains("Avatar(name: chip.label, photoUrl: chip.photoUrl, size: 20, selected: selected)"), "the chosen chip inverts its avatar")
+        let me = Self.source("MeScreen.swift")
+        #expect(me.contains("selected ? Color.white"), "chosen initials read white, with or without a photo above them")
+        #expect(me.contains("if let url, let image = shown(for: url)"), "a photo still shows instead of initials")
+    }
+
+    @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func theStudentsScreenShowsWhoWaits() {
+        let crew = Self.source("CrewScreen.swift")
+        #expect(crew.contains("Waiting for a lesson"), "the waiting heading stands above the students")
+        #expect(crew.contains("WaitingLessonRowView(row:"), "one row per waiting player")
+        #expect(crew.contains("on your waitlist"), "each row names its place in line")
+        #expect(crew.contains("students.waiting.pick."), "Pick a time per row")
+        #expect(crew.contains("students.waiting.remove."), "Remove per row")
+        #expect(crew.contains("(try? await waiting.get())?.items ?? []"), "students still appear when the waiting call fails")
+    }
+
+    @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func pickATimeOpensTheFormPrefilled() {
+        let cards = Self.source("LessonCardViews.swift")
+        #expect(cards.contains("openNewLesson(card: current)"), "the card hands its request over")
+        #expect(cards.contains(".newLesson(player:"), "player, kind and request travel with the link")
+        let form = Self.source("SingleLessonScreen.swift")
+        #expect(form.contains("initialPlayerId") && form.contains("initialKind") && form.contains("lessonRequestId"), "the form takes the prefill")
+        #expect(form.contains("input.lessonRequestId = !isGroup ? lessonRequestId : nil"), "sending the invite consumes the request")
+    }
+
     @Test func theAppSourceAnchorIsPresentWhenTheVerificationRunRequiresIt() {
         let required = ProcessInfo.processInfo.environment["VAMO_REQUIRE_APP_SOURCES"] == "1"
         let present = Self.appSources != nil
@@ -34,16 +85,16 @@ struct CalendarAgendaWiringTests {
         }
     }
 
-    @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func compactWeekTitlesKeepTwoLinesWithAScaleDownAndDelegateTheTimeRule() {
+    @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func compactWeekTitlesStayOnOneLineWithAScaleDownAndDelegateTheTimeRule() {
         let grid = Self.source("CalendarDayGrid.swift")
-        for token in ["lineLimit(compact ? 2 : 1).minimumScaleFactor(compact ? 0.85 : 1)", "DayGridMetrics.hidesTime(heightMinutes: heightMinutes, hourHeight: Double(GridConstants.weekHourHeight))"] {
+        for token in [".lineLimit(1).minimumScaleFactor(compact ? 0.85 : 1)", "DayGridMetrics.hidesTime(heightMinutes: heightMinutes, hourHeight: Double(GridConstants.weekHourHeight))"] {
             #expect(grid.contains(token), "\(token)")
         }
     }
 
-    @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func shortAvailableBlocksAlwaysShowTheRangeInsteadOfTheWord() {
+    @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func availableBlocksShowTheWordWithTheRangeBelow() {
         let grid = Self.source("CalendarDayGrid.swift")
-        for token in ["Text(isAvailable ? GridTimeText.shortRange(of: entry, timeZoneId: timeZoneId) : entry.visibleLabel)", "if !compactHidesTime && !isAvailable {"] {
+        for token in ["if isAvailable { return GridCopy.available }", "Text(GridTimeText.shortRange(of: entry, timeZoneId: timeZoneId)).font(.caption2)"] {
             #expect(grid.contains(token), "\(token)")
         }
     }
@@ -99,11 +150,13 @@ struct CalendarAgendaWiringTests {
     }
 
     @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func onlyTheCalendarSurfacesUseTheAgendaAndNoOtherOwnersScreenDoes() {
-        let users = Self.allSources().filter { $0.text.contains("CalendarAgenda") || $0.text.contains("AgendaRow") || $0.text.contains("AgendaChipBar") || $0.text.contains("CoachAgendaHost") }.map(\.name)
-        #expect(users == ["CalendarAgendaLook.swift", "CalendarAgendaViews.swift", "CalendarReadOnlyHost.swift", "CalendarReadOnlyViews.swift", "CalendarWeekStrip.swift", "CoachCalendar.swift", "CoachScopeHost.swift", "HomeScreen.swift"])
+        let mounts = ["AgendaRow(", "AgendaChipBar(", "AgendaSections(", "AgendaMonthView(", "CoachAgendaHost(", "CalendarAgendaScope("]
+        let users = Self.allSources().filter { source in mounts.contains { source.text.contains($0) } }.map(\.name)
+        #expect(users == ["CalendarAgendaViews.swift", "CalendarReadOnlyHost.swift", "CalendarReadOnlyViews.swift", "CoachCalendar.swift", "CoachScopeHost.swift", "HomeScreen.swift"])
         for other in ["CalendarDayGrid.swift", "CalendarAvailabilitySheet.swift", "FindScreen.swift", "MoneyScreen.swift", "InboxScreens.swift", "TodoSection.swift", "CalendarTodoHost.swift"] {
             let text = Self.source(other)
-            for token in ["CalendarAgenda", "AgendaRow", "AgendaChip", "AgendaLook", "CalendarViewSwitch"] { #expect(!text.contains(token), "\(other) \(token)") }
+            #expect(!text.isEmpty, "\(other)")
+            for token in mounts + ["CalendarViewSwitch"] { #expect(!text.contains(token), "\(other) \(token)") }
         }
     }
 
@@ -125,7 +178,7 @@ struct CalendarAgendaWiringTests {
                       "zone: snapshot.zone", "guard let input else { throw APIError(code: \"client\""] { #expect(views.contains(token), "\(token)") }
         #expect(!views.contains("TimeZone.current") && !views.contains("TimeZone(identifier: \"America") && !views.contains("defaultTimeZone"))
         let home = Self.source("HomeScreen.swift")
-        #expect(home.contains("let zone = TimeZone.current.identifier") && home.contains("CalendarAgenda.agendaInput(today: today, zone: zone)") && !home.contains("AgendaMonthView"))
+        #expect(home.contains("let zone = TimeZone.current.identifier") && home.contains("CalendarAgenda.agendaInput(today: today, zone: zone, extraDays: extraDays)") && !home.contains("AgendaMonthView"))
     }
 
     @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func playersAndParentsGetTheReadOnlyListDayWeekMonthSwitchBackedOnlyByTheAuthorizedListAndNeverTheProviderHostOrEditing() {
@@ -142,28 +195,32 @@ struct CalendarAgendaWiringTests {
         let screen = coach.components(separatedBy: "struct CoachCalendarScreen: View {").last?.components(separatedBy: "struct CalendarWeekScreen: View {").first ?? ""
         let body = screen.components(separatedBy: "    var body: some View {\n        VStack(spacing: 0) {\n").last?.components(separatedBy: "\n        .background(EP.hero.ignoresSafeArea())").first ?? ""
         #expect(!body.isEmpty && !body.contains("CalendarTodoHost") && body.components(separatedBy: "EPSegmented(selection: selection,").count - 1 == 1 && !body.contains("CalendarViewSwitch"))
-        let order = ["EPGreenRegion {", "coachHeader", "EPSegmented(selection: selection,", "switch tab {", "case .list:", "case .month:", "case .day, .week:"].compactMap { body.range(of: $0)?.lowerBound }
+        let order = ["EPGreenRegion(", "coachHeader", "EPSegmented(selection: selection,", "switch tab {", "case .list:", "case .month:", "case .day, .week:"].compactMap { body.range(of: $0)?.lowerBound }
         #expect(order.count == 7 && order == order.sorted())
         #expect(screen.contains("if !chosen.honorsChips { choice.reset() }") && screen.contains("let target = CoachCalendarAnchor.target(from: tab, to: chosen, current: current, today: today)\n            dayDate = target\n            anchor = target"))
-        #expect(screen.contains("anchor = date\n                    dayDate = date\n                    choice.reset()\n                    stored = CalendarViewTab.day.rawValue"))
+        #expect(screen.contains("onDay: { dayDate = $0; stored = CalendarViewTab.day.rawValue }"), "a day of the week opens as that day")
+        #expect(screen.contains("CoachAgendaHost(mode: .month, choice: $choice, monthDate: $monthAnchor, monthDay: $monthDay,"), "a day of the month stays in Month and lists what is on it")
         #expect(screen.contains("CoachAgendaHost(mode: .list, choice: $choice") && screen.contains("CoachAgendaHost(mode: .month, choice: $choice"))
-        #expect(!screen.contains("AgendaChipBar") && !Self.source("CalendarDayGrid.swift").contains("Agenda") && screen.contains("private var tab: CalendarViewTab { CalendarViewTab(stored: stored) }"))
-        #expect(screen.contains("@AppStorage(CoachPrefs.calendarView) private var stored = \"day\"") && screen.contains("private var coachHeader: some View {") && screen.contains("CoachAddMenu(date:"))
+        #expect(!screen.contains("AgendaChipBar") && !Self.source("CalendarDayGrid.swift").contains("AgendaChipBar") && screen.contains("private var tab: CalendarViewTab { CalendarViewTab(stored: stored) }"))
+        #expect(screen.contains("@AppStorage(CoachPrefs.calendarView) private var stored = \"list\"") && screen.contains("private var coachHeader: some View {") && screen.contains("CoachAddMenu(date:"))
     }
 
     @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func rowsOpenOnlyTheItemsOwnRouteThroughTheNavigatorAndNeverAGuessedOrWebLink() {
         let views = Self.source("CalendarAgendaViews.swift")
-        #expect(views.contains("if let route = item.route {") && views.contains("Button { navigator.open(route, isProvider: session.account?.isProvider ?? false) } label: { content }"))
-        for token in ["NavigationLink", "AppLink.parse(item", "item.link.", "UIApplication", "openURL", "Link(destination"] { #expect(!views.contains(token), "\(token)") }
+        #expect(views.contains("if let route = effectiveRoute {") && views.contains("Button { navigator.open(route, isProvider: session.account?.isProvider ?? false) } label: { content }"))
+        for token in ["NavigationLink", "AppLink.parse(item", "UIApplication", "openURL", "Link(destination"] { #expect(!views.contains(token), "\(token)") }
+        let chosen = views.components(separatedBy: "private var effectiveRoute: AppLink? {").last?.components(separatedBy: "    var body: some View {").first ?? ""
+        #expect(chosen.contains("return item.route") && chosen.contains("if let route = item.link.agendaDayRoute() {") && chosen.components(separatedBy: "return ").count - 1 == 2, "a coach's event day, otherwise the row's own route")
+        #expect(views.components(separatedBy: "item.link.").count - 1 == 3, "whether it is an event, its day and its booking, nothing else is read from the link")
         #expect(views.contains("let link = AppLink.parse(empty.action.path)") && views.contains("if case .web = link {\n                EmptyView()"))
-        #expect(views.components(separatedBy: "navigator.open(").count - 1 == 2, "the item route and the one shared empty-state action closure")
+        #expect(views.components(separatedBy: "navigator.open(").count - 1 == 3, "a row, a row that waits for an answer, and the one shared empty-state action closure")
         #expect(views.contains("let open = { navigator.open(link, isProvider: session.account?.isProvider ?? false) }") && views.components(separatedBy: "Button(action: open)").count - 1 == 2, "both empty-state button styles call that one closure")
     }
 
     @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func monthDatesOpenTheExactDayAndTheArrowsStayInsideTheServersWindow() {
         let views = Self.source("CalendarAgendaViews.swift")
         for token in ["Button { onDate(cell.date) } label:", "\"calendar.month.cell.\\(cell.date)\"", "CalendarAgenda.inRange(previous, today: today)", "CalendarAgenda.inRange(next, today: today)",
-                      "Button { onMove(today) }", "onMove: { monthDate = $0 }", "CalendarAgenda.month(snapshot.month, today: scope.today, items: scope.visibleItems(selected), zone: snapshot.zone)"] {
+                      "onMove: { monthDate = $0 }", "onMove: { monthDay.wrappedValue = nil; monthDate = $0 }", "onDate: { tapped in monthDay.wrappedValue = tapped }", "CalendarAgenda.month(snapshot.month, today: scope.today, items: scope.visibleItems(selected), zone: snapshot.zone)"] {
             #expect(views.contains(token), "\(token)")
         }
         #expect(views.contains("cell.itemCount == 1 ? \"1 item\" : \"\\(cell.itemCount) items\"") && views.contains("parts.append(\"today\")"))
@@ -178,7 +235,8 @@ struct CalendarAgendaWiringTests {
                       "\"calendar.agenda.loading\"", "\"calendar.agenda.error\"", "\"calendar.agenda.empty\"", "session.handle(error)", "version: session.dataVersion", ".refreshable { await load(loadKey) }"] {
             #expect(views.contains(token), "\(token)")
         }
-        #expect(!views.contains("try? await") && !views.contains("catch {}") && views.components(separatedBy: "?? []").count - 1 == 1 && views.contains("notes: notes[item.id] ?? []"))
+        #expect(!views.contains("catch {}") && views.components(separatedBy: "?? []").count - 1 == 1 && views.contains("notes: notes[item.id] ?? []"))
+        #expect(views.components(separatedBy: "try? await").count - 1 == 2 && views.components(separatedBy: "let detail: BookingDetail? = try? await session.api.run(.getBooking, BookingInput(bookingId: bookingId))").count - 1 == 2, "only the note after a full class may go without its answer")
     }
 
     @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func theNextMatchAndInviteContextAndTheOldRowsOutsideTheAgendaStayReachable() {
@@ -190,13 +248,13 @@ struct CalendarAgendaWiringTests {
             #expect(home.contains(token), "\(token)")
         }
         #expect(home.components(separatedBy: "Section(header: SageHeader(\"Your bookings\"))").count - 1 == 1 && home.components(separatedBy: "Section(header: SageHeader(\"Camps and tournaments\"))").count - 1 == 1)
-        #expect(home.contains("async let bookings = session.api.run(.bookingsMine, BookingsMineInput())") && home.contains("let signups = (try? await session.api.run(.eventsMine, MineInput())) ?? []"))
+        #expect(home.contains("async let bookings: [MyBooking] = session.api.allPages(.listBookings, BookingsMineInput())") && home.contains("let signups: [MyRegistration] = (try? await session.api.allPages(.listRegistrations, MineInput())) ?? []"))
     }
 
     @Test(.enabled(if: CalendarAgendaWiringTests.appSources != nil)) func chipsViewSwitchAndRowsAreAccessibleSelectedAnnouncedAndFortyFourPointsAndStockInDark() {
         let views = Self.source("CalendarAgendaViews.swift")
         let look = Self.source("CalendarAgendaLook.swift")
-        for token in [".accessibilityAddTraits(selected == chip.key ? .isSelected : [])", ".accessibilityIdentifier(\"calendar.chip.\\(chip.key)\")", ".accessibilityLabel(\"Show\")", ".accessibilityAddTraits(selection == tab ? .isSelected : [])",
+        for token in [".accessibilityAddTraits(selected == chip.key ? .isSelected : [])", ".accessibilityIdentifier(\"calendar.chip.\\(chip.key)\")", ".accessibilityLabel(\"Show: \\(filter.label)\")", ".accessibilityAddTraits(selection == tab ? .isSelected : [])",
                       ".accessibilityIdentifier(\"calendar.view.\\(tab.rawValue)\")", ".accessibilityLabel(\"View\")", ".accessibilityIdentifier(\"calendar.view\")", ".accessibilityElement(children: .combine)",
                       ".accessibilityAddTraits(.isHeader)", "if scope.chips.count > 1 {"] { #expect(views.contains(token), "\(token)") }
         for token in ["static let target: CGFloat = 44", "static let underline: CGFloat = 2", "static let rowRadius: CGFloat = 12", "static let chipRadius: CGFloat = 8", "static let timeColumn: CGFloat = 62"] { #expect(look.contains(token), "\(token)") }

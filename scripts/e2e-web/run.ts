@@ -10,10 +10,13 @@ import { bookingJourney } from './journeys/booking'
 import { coachJourney } from './journeys/coach'
 import { chatJourney } from './journeys/chat'
 import { settingsJourney } from './journeys/settings'
+import { backJourney } from './journeys/back'
 import { gridJourney } from './journeys/grid'
 import { unclearJourney } from './journeys/unclear'
 import { accountsJourney } from './journeys/accounts'
 import { serverOffJourney } from './journeys/serveroff'
+import { joinAskJourney } from './journeys/joinask'
+import { familyMoveJourney } from './journeys/familymove'
 
 const ROOT = resolve(__dirname, '../..')
 const PORT = Number(process.env.E2E_PORT ?? 3281)
@@ -39,7 +42,7 @@ async function main(): Promise<number> {
     await new Promise(() => undefined)
     return 0
   }
-  const journeys: Journey[] = [signupJourney, campJourney, moneyJourney, bookingJourney, coachJourney, chatJourney, settingsJourney, gridJourney, unclearJourney, accountsJourney, serverOffJourney].filter((j) => !only || j.name.toLowerCase().includes(only))
+  const journeys: Journey[] = [signupJourney, campJourney, moneyJourney, bookingJourney, coachJourney, chatJourney, settingsJourney, backJourney, gridJourney, unclearJourney, accountsJourney, joinAskJourney, familyMoveJourney, serverOffJourney].filter((j) => !only || j.name.toLowerCase().includes(only))
   log(`Browser end-to-end run → ${relative(ROOT, OUT)}/`)
   const external = process.env.E2E_EXTERNAL === '1'
   const stack = external

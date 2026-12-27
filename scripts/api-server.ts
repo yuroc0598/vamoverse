@@ -15,13 +15,16 @@ export function stopGroup(child: ChildProcess): void {
   try { process.kill(-child.pid, 'SIGTERM') } catch { child.kill('SIGTERM') }
 }
 
-export function startApi(port: number, env: Record<string, string | undefined> = {}, stdio: StdioOptions = ['ignore', 'inherit', 'inherit']): Api {
+export function startApi(
+  port: number, env: Record<string, string | undefined> = {}, stdio: StdioOptions = ['ignore', 'inherit', 'inherit'], started: (pid?: number) => void = () => undefined,
+): Api {
   const listeners: ((code: number | null) => void)[] = []
   let running: ChildProcess | undefined
   let stopped = false
   const run = (word: string) => {
     if (stopped) throw new Error('Stopped while the Python server was starting.')
     running = spawn(RUN, [word], { detached: true, stdio, env: { ...process.env, ...env, API_PORT: String(port) } })
+    started(running.pid)
     return running
   }
   const alive = () => fetch(`http://127.0.0.1:${port}/api/health`).then((answer) => answer.ok, () => false)

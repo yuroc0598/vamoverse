@@ -6,9 +6,8 @@ struct SessionAttendanceScreen: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(\.dismiss) private var dismiss
-    @State private var present: Set<String> = []
+    @State private var absent: Set<String> = []
     @State private var saving = false
-    @State private var confirmingNoShow = false
 
     struct Data: Sendable {
         let view: SessionView
@@ -31,21 +30,45 @@ struct SessionAttendanceScreen: View {
         }) {
             List {
                 Section {
-                    ForEach(data.roster) { entry in
+                    if SessionAttendancePlan.recorded(data.roster) {
+                        Text(TodoAttendanceCopy.saved(came: SessionAttendancePlan.came(data.roster), total: SessionAttendancePlan.seated(data.roster).count))
+                            .font(.subheadline.weight(.medium))
+                            .accessibilityIdentifier("session.attendance.saved")
+                    } else {
+                        Text(TodoAttendanceCopy.missing)
+                            .font(.subheadline)
+                            .foregroundStyle(SagePaint.secondaryText)
+                            .accessibilityIdentifier("session.attendance.missing")
+                    }
+                }
+                .listRowInsets(EdgeInsets(top: 0, leading: 17, bottom: 0, trailing: 17))
+                .listRowSeparator(.hidden)
+                Section {
+                    ForEach(SessionAttendancePlan.seated(data.roster)) { entry in
                         attendanceRow(entry)
                             .listRowSeparator(.hidden)
                             .listRowInsets(EdgeInsets(top: 0, leading: 17, bottom: 0, trailing: 17))
                     }
                 } header: { SageCopy { VStack(alignment: .leading, spacing: 2) { Text(TodoAttendanceCopy.attendance).epText(.secondary); Text(TodoAttendanceCopy.selectAbsent).font(.subheadline).epText(.secondary) } } }
                 Section {
-                    Button { Task { await save(data, reload: reload) } } label: {
-                        Text(TodoAttendanceCopy.save).padding(.horizontal, 8).padding(.vertical, 2)
-                            .frame(maxWidth: .infinity)
+                    HStack(spacing: 12) {
+                        Button { Task { await save(data, reload: reload) } } label: {
+                            Text(TodoAttendanceCopy.save).padding(.horizontal, 8).padding(.vertical, 2)
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(EPButtonStyle(role: .primary, minHeight: 48))
+                        .frame(minHeight: 48)
+                        .disabled(saving)
+                        .accessibilityIdentifier("session.attendance.save")
+                        Button { Task { absent.removeAll(); await save(data, reload: reload) } } label: {
+                            Text("Everyone came").padding(.horizontal, 8).padding(.vertical, 2)
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(EPButtonStyle(role: .secondary, minHeight: 48))
+                        .frame(minHeight: 48)
+                        .disabled(saving)
+                        .accessibilityIdentifier("session.attendance.everyoneCame")
                     }
-                    .buttonStyle(EPButtonStyle(role: .primary, minHeight: 48))
-                    .frame(minHeight: 48)
-                    .disabled(saving)
-                    .accessibilityIdentifier("session.attendance.save")
                 }
                 .listRowInsets(EdgeInsets(top: 0, leading: 17, bottom: 0, trailing: 17))
                 .listRowSeparator(.hidden)
@@ -56,17 +79,14 @@ struct SessionAttendanceScreen: View {
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { seed(from: data) }
         .onChange(of: data.roster) { _, _ in seed(from: data) }
-        .confirmationDialog(TodoAttendanceCopy.noShowTitle, isPresented: $confirmingNoShow, titleVisibility: .visible) {
-            Button(TodoAttendanceCopy.noShowConfirm, role: .destructive) { Task { await save(data, reload: reload) } }
-        }
     }
 
     private func seed(from data: Data) {
-        present = Set(data.roster.filter { $0.status == "attended" }.map(\.bookingId))
+        absent = Set(data.roster.filter { $0.status == "no_show" }.map(\.bookingId))
     }
 
     private func attendanceRow(_ entry: RosterEntry) -> some View {
-        let checked = present.contains(entry.bookingId)
+        let checked = absent.contains(entry.bookingId)
         return Button { toggle(entry) } label: {
             HStack(spacing: 12) {
                 Image(systemName: checked ? "checkmark.square.fill" : "square")
@@ -88,20 +108,23 @@ struct SessionAttendanceScreen: View {
                     if let line = playerLine(entry) {
                         Text(line).font(.caption).foregroundStyle(SagePaint.secondaryText)
                     }
+                    if checked, let effect = entry.ifAbsent?.text {
+                        Text(effect).font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.primary)
+                    }
                 }
                 Spacer(minLength: 0)
             }
             .frame(minHeight: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(!(entry.actions?.attendance ?? false) || saving)
+        .disabled(saving)
         .accessibilityAddTraits(checked ? .isSelected : [])
         .accessibilityIdentifier("session.attendance.\(entry.bookingId)")
     }
 
     private func toggle(_ entry: RosterEntry) {
-        if present.contains(entry.bookingId) { present.remove(entry.bookingId) }
-        else { present.insert(entry.bookingId) }
+        if absent.contains(entry.bookingId) { absent.remove(entry.bookingId) }
+        else { absent.insert(entry.bookingId) }
     }
 
     private func playerLine(_ entry: RosterEntry) -> String? {
@@ -112,13 +135,10 @@ struct SessionAttendanceScreen: View {
     }
 
     private func save(_ data: Data, reload: @MainActor () async -> Void) async {
-        let writes = SessionAttendancePlan.writes(roster: data.roster, present: present)
+        let players = SessionAttendancePlan.seated(data.roster)
+        let ids = Set(players.map(\.bookingId))
+        let writes = SessionAttendancePlan.writesUngated(roster: players, present: ids.subtracting(absent))
         guard !writes.isEmpty else { return }
-        if !confirmingNoShow, writes.contains(where: { $0.outcome == "no_show" }) {
-            confirmingNoShow = true
-            return
-        }
-        confirmingNoShow = false
         saving = true
         defer { saving = false }
         var failed = false
@@ -128,6 +148,10 @@ struct SessionAttendanceScreen: View {
             }) != nil
             if !ok { failed = true; break }
         }
-        if !failed { await reload() }
+        if !failed {
+            let came = ids.count - absent.intersection(ids).count
+            toasts.success(TodoAttendanceCopy.saved(came: came, total: ids.count))
+            await reload()
+        }
     }
 }

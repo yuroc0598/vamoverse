@@ -63,6 +63,22 @@ enum PhotoSaver {
 
 enum QRUpload {
     static func jpegBase64(_ data: Data, maxSide: CGFloat = 1200) -> String? {
+        prepared(data, maxSide: maxSide).flatMap { $0.jpegData(compressionQuality: 0.8)?.base64EncodedString() }
+    }
+
+    static func pngBase64(_ data: Data, maxSide: CGFloat = 1200) -> (String, String)? {
+        guard let image = prepared(data, maxSide: maxSide) else { return nil }
+        if let png = image.pngData(), png.count * 4 / 3 < 3_500_000 { return (png.base64EncodedString(), "image/png") }
+        guard let jpeg = image.jpegData(compressionQuality: 0.8) else { return nil }
+        return (jpeg.base64EncodedString(), "image/jpeg")
+    }
+
+    static func uploadBase64(_ data: Data) -> (String, String)? {
+        if let type = QrPayload.directType(of: data) { return (data.base64EncodedString(), type) }
+        return pngBase64(data)
+    }
+
+    private static func prepared(_ data: Data, maxSide: CGFloat) -> UIImage? {
         guard let image = UIImage(data: data), image.size.width > 0, image.size.height > 0 else { return nil }
         let pixels = CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
         let ratio = min(1, maxSide / max(pixels.width, pixels.height))
@@ -70,8 +86,7 @@ enum QRUpload {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
-        let resized = UIGraphicsImageRenderer(size: target, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: target)) }
-        return resized.jpegData(compressionQuality: 0.8)?.base64EncodedString()
+        return UIGraphicsImageRenderer(size: target, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: target)) }
     }
 }
 
@@ -79,6 +94,7 @@ struct PayOptionPicker: View {
     let options: [PayOption]
     @Binding var selection: String
     var showsFee = true
+    var showsTiming = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -90,9 +106,9 @@ struct PayOptionPicker: View {
                             .foregroundStyle(on ? Color.accentColor : Color.secondary)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(Labels.shared.payMethod(option.method)).foregroundStyle(.primary)
-                            let timing = option.timingText ?? option.cardTiming.flatMap { $0 == "at_booking" ? nil : Labels.shared.cardTiming($0) }
-                            let detail = showsFee ? (timing.map { "\($0) · " } ?? "") + PayText.fee(option.processingFeeCents) : timing
+                            Text(PayWayCopy.label(option.method)).foregroundStyle(.primary)
+                            let timing = PayOptionDetail.timing(showsTiming: showsTiming, timingText: option.timingText, cardTiming: option.cardTiming)
+                            let detail = PayOptionDetail.line(showsFee: showsFee, timing: timing, feeText: PayText.fee(option.processingFeeCents))
                             if let detail, !detail.isEmpty { Text(detail).font(.caption).foregroundStyle(SagePaint.secondaryText) }
                         }
                         Spacer()
@@ -113,6 +129,7 @@ struct PayMethodsFields: View {
     @Binding var methods: [PayMethod]
     var cardTiming: Binding<String>?
     var atBookingLabel: String? = nil
+    var afterSessionLabel: String? = nil
 
     var body: some View {
         Text("How players can pay").font(.subheadline.weight(.medium))
@@ -124,6 +141,7 @@ struct PayMethodsFields: View {
                 } set: { value in
                     methods = VamoFormat.payMethodOrder.filter { $0 == choice.value ? value : methods.contains($0) }
                 })
+                .toggleStyle(VamoToggleStyle())
                 .disabled(!choice.allowed && !on)
                 .accessibilityIdentifier("methods.\(choice.value)")
                 if !choice.allowed, let message = choice.message {
@@ -133,7 +151,7 @@ struct PayMethodsFields: View {
         }
         if methods.contains("card"), let cardTiming {
             Picker("Card is charged", selection: cardTiming) {
-                ForEach(["at_booking", "after_session"], id: \.self) { Text($0 == "at_booking" ? atBookingLabel ?? Labels.shared.cardTiming($0) : Labels.shared.cardTiming($0)).tag($0) }
+                ForEach(["at_booking", "after_session"], id: \.self) { Text($0 == "at_booking" ? atBookingLabel ?? Labels.shared.cardTiming($0) : afterSessionLabel ?? Labels.shared.cardTiming($0)).tag($0) }
             }
         }
     }
@@ -153,7 +171,7 @@ struct PayByCardButton: View {
     var body: some View {
         VStack(spacing: 4) {
             Button(action: pay) { Text("Pay \(VamoFormat.money(quote.totalCents)) now").frame(maxWidth: .infinity) }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(EPProminent())
                 .accessibilityIdentifier(id)
             if quote.processingFeeCents > 0 {
                 Text("\(VamoFormat.money(quote.amountCents)) \(Labels.shared.feeLine(quote.processingFeeCents))")
@@ -171,6 +189,7 @@ struct HowToPayCard: View {
     var anotherWay: AnyView? = nil
     var inlineNotice: String? = nil
     var directPayEnabled = true
+    var item: String? = nil
     let markSent: (PayMethod) async -> Void
     @Environment(\.openURL) private var openURL
     @Environment(Toasts.self) private var toasts
@@ -182,6 +201,11 @@ struct HowToPayCard: View {
     @State private var othersExpanded = false
 
     private var amount: String { VamoFormat.money(how.amountCents) }
+    private var coachFirst: String { how.payeeName.split(separator: " ").first.map(String.init) ?? how.payeeName }
+    private var sentTitle: String {
+        guard let method = pendingSentMethod else { return SentConfirmCopy.title }
+        return SentConfirmCopy.question(amount: amount, coachFirst: coachFirst, methodLabel: moneyMethodLabel(method), item: item)
+    }
     private var order: [PayMethod] {
         let all = [how.venmo != nil ? "venmo" : nil, how.zelle != nil ? "zelle" : nil, how.cash ? "cash" : nil].compactMap { $0 }
         guard let first = how.method, all.contains(first) else { return all }
@@ -285,16 +309,27 @@ struct HowToPayCard: View {
         .sheet(isPresented: $showingVenmoQr) {
             if let qr = how.venmo?.qr { QRSheet(title: Labels.shared.pay("payWithVenmo"), qr: qr, label: VamoFormat.qrLabel(coach: how.payeeName, method: "venmo")) }
         }
-        .confirmationDialog(Labels.shared.pay("sentButton"), isPresented: $choosingSentMethod, titleVisibility: .visible) {
-            ForEach(sendable, id: \.self) { method in
-                Button(Labels.shared.payMethod(method)) { send(method, from: ClaimNoticeAnchor.primary) }
+        .overlay {
+            if choosingSentMethod {
+                EPConfirmCard.choices(
+                    title: Labels.shared.pay("sentButton"),
+                    message: nil,
+                    actions: sendable.map { method in
+                        EPConfirmAction(id: method, title: Labels.shared.payMethod(method), tone: .confirm) { send(method, from: ClaimNoticeAnchor.primary) }
+                    },
+                    cardId: "howToPay.sentMethod",
+                    backId: "howToPay.sentMethod.back",
+                    onBack: { choosingSentMethod = false }
+                )
             }
         }
-        .confirmationDialog(SentConfirmCopy.title, isPresented: Binding { pendingSentMethod != nil } set: { if !$0 { pendingSentMethod = nil } }, titleVisibility: .visible) {
-            Button(SentConfirmCopy.confirm) { confirmSent() }
-            Button(SentConfirmCopy.back, role: .cancel) {}
-        } message: {
-            Text(SentConfirmCopy.message(amount: amount, coachName: how.payeeName))
+        .fullScreenCover(isPresented: Binding { pendingSentMethod != nil } set: { if !$0 { pendingSentMethod = nil } }) {
+            if pendingSentMethod != nil {
+                SentQuestionBox(title: sentTitle, message: SentConfirmCopy.message(amount: amount, coachName: how.payeeName),
+                                options: [(id: "yes", label: SentConfirmCopy.confirm)], backTitle: SentConfirmCopy.back,
+                                onPick: { _ in confirmSent() }, onBack: { pendingSentMethod = nil })
+                .presentationBackground(.clear)
+            }
         }
     }
 
@@ -303,12 +338,12 @@ struct HowToPayCard: View {
             Button {
                 openURL(venmo.appUrl) { accepted in if !accepted { openURL(venmo.webUrl) } }
             } label: { Label(Labels.shared.pay("payWithVenmo"), systemImage: "arrow.up.forward.app").frame(maxWidth: .infinity) }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(EPProminent())
                 .controlSize(.large)
                 .accessibilityIdentifier("howToPay.venmo")
             Text("@\(venmo.handle)").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
             if venmo.qr != nil {
-                Button { showingVenmoQr = true } label: { Text(Labels.shared.pay("showQr")).tapTarget() }.accessibilityIdentifier("howToPay.showQr")
+                Button { showingVenmoQr = true } label: { Text(Labels.shared.pay("showQr")).tapTarget() }.buttonStyle(.plain).accessibilityIdentifier("howToPay.showQr")
             }
         }
     }
@@ -342,6 +377,55 @@ struct HowToPayCard: View {
         Task {
             await markSent(method)
             busy = false
+        }
+    }
+}
+
+struct PayDestinationBlocks: View {
+    let how: HowToPay
+    let method: PayMethod
+    let idPrefix: String
+    @Environment(\.openURL) private var openURL
+    @State private var showingVenmoQr = false
+
+    var body: some View {
+        if method == "venmo", let venmo = how.venmo {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(ClassPayCopy.venmoExplainer(amountText: how.amountText, coachFirst: ClassPayCopy.coachFirst(how.payeeName))).font(.subheadline)
+                Button {
+                    openURL(venmo.appUrl) { accepted in if !accepted { openURL(venmo.webUrl) } }
+                } label: { Label(Labels.shared.pay("payWithVenmo"), systemImage: "arrow.up.forward.app").frame(maxWidth: .infinity) }
+                    .buttonStyle(EPProminent())
+                    .controlSize(.large)
+                    .accessibilityIdentifier("\(idPrefix).venmo")
+                CopyRow(label: "Venmo", value: "@\(venmo.handle)", id: "venmo")
+                CopyRow(label: "Amount", value: how.amountText, id: "amount")
+                if !how.note.isEmpty {
+                    CopyRow(label: "Note", value: how.note, id: "note")
+                }
+                if venmo.qr != nil {
+                    Button { showingVenmoQr = true } label: { Text(Labels.shared.pay("showQr")).tapTarget() }.buttonStyle(.plain).accessibilityIdentifier("\(idPrefix).showQr")
+                }
+            }
+            .sheet(isPresented: $showingVenmoQr) {
+                if let qr = venmo.qr { QRSheet(title: Labels.shared.pay("payWithVenmo"), qr: qr, label: VamoFormat.qrLabel(coach: how.payeeName, method: "venmo")) }
+            }
+        } else if method == "zelle", let zelle = how.zelle {
+            VStack(alignment: .leading, spacing: 10) {
+                if let contact = zelle.contact {
+                    Text(ClassPayCopy.zelleExplainer(amountText: how.amountText, contact: contact)).font(.subheadline)
+                }
+                Text(Labels.shared.pay("payWithZelle")).font(.subheadline.weight(.semibold))
+                if let qr = zelle.qr {
+                    QRCodeView(text: qr, label: VamoFormat.qrLabel(coach: how.payeeName, method: "zelle"), fallback: "Use the Zelle details below.")
+                        .frame(maxWidth: 260).frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("\(idPrefix).zelleQr")
+                    SaveQRButton(qr: qr).frame(maxWidth: .infinity)
+                }
+                if let contact = zelle.contact { CopyRow(label: "Zelle", value: contact, id: "contact") }
+                CopyRow(label: "Amount", value: how.amountText, id: "amount")
+                Text(Labels.shared.pay("zelleHelp")).font(.caption).foregroundStyle(SagePaint.secondaryText)
+            }
         }
     }
 }

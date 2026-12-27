@@ -1,0 +1,296 @@
+{
+  "cohostCamp": {
+    "received": {
+      "action": null,
+      "bookingId": null,
+      "change": null,
+      "cohostInvite": {
+        "canAnswer": true,
+        "days": [
+          {
+            "endsAt": "2026-12-20T20:00:00.000Z",
+            "startsAt": "2026-12-20T17:00:00.000Z"
+          }
+        ],
+        "eventId": "evt_2",
+        "hostId": "eho_1",
+        "invitee": {
+          "name": "Alex Rivera",
+          "photoUrl": null,
+          "userId": "usr_4"
+        },
+        "inviter": {
+          "name": "Maria Lopez",
+          "photoUrl": null,
+          "userId": "usr_3"
+        },
+        "kind": "camp",
+        "path": "/events/evt_2",
+        "place": "Mission Hills Park",
+        "powersShort": "See sign-ups, take attendance and message everyone",
+        "powersText": "You can see the sign-ups, take attendance and message the families. Maria handles the money and can change or cancel the camp.",
+        "side": "received",
+        "state": "open",
+        "timezone": "America/Los_Angeles",
+        "title": "Winter Junior Camp"
+      },
+      "detail": null,
+      "invite": null,
+      "inviteKind": null,
+      "inviteState": null,
+      "join": null,
+      "kind": "cohost_invite",
+      "lessonRequest": null,
+      "paymentId": null,
+      "registrationId": null,
+      "secondAction": null,
+      "title": "Co-host invite"
+    },
+    "sent": {
+      "action": null,
+      "bookingId": null,
+      "change": null,
+      "cohostInvite": {
+        "canAnswer": false,
+        "days": [
+          {
+            "endsAt": "2026-12-20T20:00:00.000Z",
+            "startsAt": "2026-12-20T17:00:00.000Z"
+          }
+        ],
+        "eventId": "evt_2",
+        "hostId": "eho_1",
+        "invitee": {
+          "name": "Alex Rivera",
+          "photoUrl": null,
+          "userId": "usr_4"
+        },
+        "inviter": {
+          "name": "Maria Lopez",
+          "photoUrl": null,
+          "userId": "usr_3"
+        },
+        "kind": "camp",
+        "path": "/events/evt_2",
+        "place": "Mission Hills Park",
+        "powersShort": "See sign-ups, take attendance and message everyone",
+        "powersText": "You can see the sign-ups, take attendance and message the families. Maria handles the money and can change or cancel the camp.",
+        "side": "sent",
+        "state": "open",
+        "timezone": "America/Los_Angeles",
+        "title": "Winter Junior Camp"
+      },
+      "detail": null,
+      "invite": null,
+      "inviteKind": null,
+      "inviteState": null,
+      "join": null,
+      "kind": "cohost_invite",
+      "lessonRequest": null,
+      "paymentId": null,
+      "registrationId": null,
+      "secondAction": null,
+      "title": "Co-host invite"
+    }
+  },
+  "cohostTournament": {
+    "received": {
+      "action": null,
+      "bookingId": null,
+      "change": null,
+      "cohostInvite": {
+        "canAnswer": true,
+        "days": [
+          {
+            "endsAt": "2026-12-20T20:00:00.000Z",
+            "startsAt": "2026-12-20T17:00:00.000Z"
+          }
+        ],
+        "eventId": "evt_2",
+        "hostId": "eho_1",
+        "invitee": {
+          "name": "Alex Rivera",
+          "photoUrl": null,
+          "userId": "usr_4"
+        },
+        "inviter": {
+          "name": "Maria Lopez",
+          "photoUrl": null,
+          "userId": "usr_3"
+        },
+        "kind": "match",
+        "path": "/events/evt_2",
+        "place": "Mission Hills Park",
+        "powersShort": "See sign-ups, take attendance and message everyone",
+        "powersText": "You can see the sign-ups, run the draw, enter scores and message the players. Maria handles the money and can change or cancel the tournament.",
+        "side": "received",
+        "state": "open",
+        "timezone": "America/Los_Angeles",
+        "title": "Winter Doubles Clinic"
+      },
+      "detail": null,
+      "invite": null,
+      "inviteKind": null,
+      "inviteState": null,
+      "join": null,
+      "kind": "cohost_invite",
+      "lessonRequest": null,
+      "paymentId": null,
+      "registrationId": null,
+      "secondAction": null,
+      "title": "Co-host invite"
+    },
+    "sent": {
+      "action": null,
+      "bookingId": null,
+      "change": null,
+      "cohostInvite": {
+        "canAnswer": false,
+        "days": [
+          {
+            "endsAt": "2026-12-20T20:00:00.000Z",
+            "startsAt": "2026-12-20T17:00:00.000Z"
+          }
+        ],
+        "eventId": "evt_2",
+        "hostId": "eho_1",
+        "invitee": {
+          "name": "Alex Rivera",
+          "photoUrl": null,
+          "userId": "usr_4"
+        },
+        "inviter": {
+          "name": "Maria Lopez",
+          "photoUrl": null,
+          "userId": "usr_3"
+        },
+        "kind": "match",
+        "path": "/events/evt_2",
+        "place": "Mission Hills Park",
+        "powersShort": "See sign-ups, take attendance and message everyone",
+        "powersText": "You can see the sign-ups, run the draw, enter scores and message the players. Maria handles the money and can change or cancel the tournament.",
+        "side": "sent",
+        "state": "open",
+        "timezone": "America/Los_Angeles",
+        "title": "Winter Doubles Clinic"
+      },
+      "detail": null,
+      "invite": null,
+      "inviteKind": null,
+      "inviteState": null,
+      "join": null,
+      "kind": "cohost_invite",
+      "lessonRequest": null,
+      "paymentId": null,
+      "registrationId": null,
+      "secondAction": null,
+      "title": "Co-host invite"
+    }
+  },
+  "lessonRequest": {
+    "coach": {
+      "action": null,
+      "bookingId": null,
+      "change": null,
+      "cohostInvite": null,
+      "detail": null,
+      "invite": null,
+      "inviteKind": null,
+      "inviteState": null,
+      "join": null,
+      "kind": "lesson_request",
+      "lessonRequest": {
+        "allowed": [
+          "pick_time",
+          "add_to_waitlist",
+          "decline"
+        ],
+        "answeredBooking": null,
+        "answeredBy": null,
+        "answeredRef": null,
+        "askedBy": {
+          "name": "Maya Chen",
+          "photoUrl": null,
+          "userId": "usr_3"
+        },
+        "coach": {
+          "name": "Alex Rivera",
+          "providerId": "pro_2"
+        },
+        "endReason": null,
+        "invite": null,
+        "kind": "private",
+        "lengthMinutes": 0,
+        "player": {
+          "forChild": null,
+          "level": null,
+          "name": "Maya Chen",
+          "photoUrl": null,
+          "playerId": "ply_4"
+        },
+        "position": null,
+        "priceCents": 0,
+        "requestId": "lrq_1",
+        "requestedAt": "2026-12-01T18:00:00Z",
+        "state": "open",
+        "version": "v1",
+        "waitingCount": 0
+      },
+      "paymentId": null,
+      "registrationId": null,
+      "secondAction": null,
+      "title": "Lesson request"
+    },
+    "family": {
+      "action": null,
+      "bookingId": null,
+      "change": null,
+      "cohostInvite": null,
+      "detail": null,
+      "invite": null,
+      "inviteKind": null,
+      "inviteState": null,
+      "join": null,
+      "kind": "lesson_request",
+      "lessonRequest": {
+        "allowed": [
+          "take_back"
+        ],
+        "answeredBooking": null,
+        "answeredBy": null,
+        "answeredRef": null,
+        "askedBy": {
+          "name": "Maya Chen",
+          "photoUrl": null,
+          "userId": "usr_3"
+        },
+        "coach": {
+          "name": "Alex Rivera",
+          "providerId": "pro_2"
+        },
+        "endReason": null,
+        "invite": null,
+        "kind": "private",
+        "lengthMinutes": 0,
+        "player": {
+          "forChild": null,
+          "level": null,
+          "name": "Maya Chen",
+          "photoUrl": null,
+          "playerId": "ply_4"
+        },
+        "position": null,
+        "priceCents": 0,
+        "requestId": "lrq_1",
+        "requestedAt": "2026-12-01T18:00:00Z",
+        "state": "open",
+        "version": "v1",
+        "waitingCount": 0
+      },
+      "paymentId": null,
+      "registrationId": null,
+      "secondAction": null,
+      "title": "Lesson request"
+    }
+  }
+}

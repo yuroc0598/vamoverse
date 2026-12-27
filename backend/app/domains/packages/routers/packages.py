@@ -58,7 +58,7 @@ async def quote_package(db: Database, me: CurrentUser, package_id: PackageId) ->
     summary="Buy a pack. Card returns hosted checkout, anything else waits for the coach to confirm.",
 )
 async def buy_package(db: Database, me: CurrentUser, package_id: PackageId, wish: BuyAsk, key: Once) -> PurchaseAnswer:
-    return await sell.buy_package(db, me["userId"], me["displayName"], package_id, wish.method, key)
+    return await sell.buy_package(db, me["userId"], me["displayName"], package_id, wish.method, key, seen_cents=wish.seen_cents, seen_version=wish.version)
 
 
 @router.get("/package-purchases", summary="Your pack purchases waiting for the coach to confirm.")

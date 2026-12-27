@@ -13,8 +13,10 @@ OWED_REMINDER_SELECT = f"""
     (SELECT min(starts_at) FROM event_days d WHERE d.event_id = e.id) AS "firstStartsAt",
     {LAST_ENDS_SQL} AS "lastEndsAt",
     COALESCE(r.balance_due_cents, r.price_cents) AS "amountCents", (pr.charges_enabled AND pr.stripe_account_id IS NOT NULL AND 'card' = ANY(e.pay_methods)) AS "canPayByCard",
-    (SELECT max(sent_at) FROM payment_reminders p WHERE p.registration_id = r.id AND NOT p.skipped) AS "lastRemindedAt"
-  FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN providers pr ON pr.id = r.provider_id JOIN users u ON u.id = pr.user_id"""
+    bu.display_name AS "payerName",
+    (SELECT max(sent_at) FROM payment_reminders p WHERE p.registration_id = r.id AND NOT p.skipped) AS "lastRemindedAt",
+    (SELECT max(sent_at) FROM payment_reminders p WHERE p.registration_id = r.id AND p.kind = 'manual' AND NOT p.skipped) AS "lastManualAt"
+  FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN providers pr ON pr.id = r.provider_id JOIN users u ON u.id = pr.user_id JOIN users bu ON bu.id = r.booked_by_user_id"""
 
 
 OWED_SQL = events_repo.REG_OWED_SQL
@@ -39,11 +41,13 @@ LIST_REGISTRATIONS_SQL = (
     'p.birth_date AS "birthDate", p.birth_year AS "birthYear", p.utr_singles AS "utrSingles", p.utr_doubles AS "utrDoubles", p.ntrp, p.wtn, '
     'p.utr_profile_id AS "utrProfileId", p.tier, r.photo_consent AS "photoConsent", u.display_name AS "bookerName", r.option_id AS "optionId", '
     'o.label AS "optionLabel", r.status, r.pay_method AS "payMethod", r.payment_status AS "paymentStatus", r.price_cents AS "priceCents", '
-    f'r.balance_due_cents AS "balanceDueCents", {direct_repo.claim_columns("r")}, r.paid_external_cents AS "paidExternalCents", '
-    f'{records_repo.FEE_LEFT_SQL} AS "feeLeftCents", {refunds_repo.refund_sums_sql("registration_id", "r.id")}, '
+    f'r.balance_due_cents AS "balanceDueCents", {direct_repo.claim_columns("r")}, r.paid_external_cents AS "paidExternalCents", {direct_repo.in_hand_sql("r")}, '
+    'r.refund_full_days_before AS "refundFullDaysBefore", r.refund_late_pct AS "refundLatePct", '
+    f'{records_repo.FEE_LEFT_SQL} AS "feeLeftCents", {records_repo.KEPT_FEE_SQL}, {refunds_repo.refund_sums_sql("registration_id", "r.id")}, '
     "(SELECT COALESCE(sum(p.amount_cents - p.refund_requested_cents), 0) FROM payments p "
     "WHERE p.registration_id = r.id AND p.status IN ('succeeded','partially_refunded','refunded'))::int AS \"paidCents\", "
     '(SELECT max(pr.sent_at) FROM payment_reminders pr WHERE pr.registration_id = r.id AND NOT pr.skipped) AS "lastRemindedAt", '
+    "(SELECT max(pr.sent_at) FROM payment_reminders pr WHERE pr.registration_id = r.id AND pr.kind = 'manual' AND NOT pr.skipped) AS \"lastManualAt\", "
     'w.version AS "waiverVersion", r.waiver_agreed_at AS "waiverAgreedAt", r.waiver_signature_name AS "waiverName", '
     'r.waitlisted_at AS "waitlistedAt", r.created_at AS "createdAt", r.partner_registration_id AS "partnerRegistrationId", '
     'pr.player_name AS "partnerName", r.looking_for_partner AS "lookingForPartner", r.seed, '
@@ -53,12 +57,15 @@ LIST_REGISTRATIONS_SQL = (
     '(SELECT COALESCE(sum(p.refund_requested_cents + p.fee_refund_requested_cents), 0) FROM payments p WHERE p.registration_id = r.id)::int AS "cardBackCents", '
     '(SELECT COALESCE(sum(p.fee_refund_requested_cents), 0) FROM payments p WHERE p.registration_id = r.id)::int AS "cardFeeBackCents", '
     "(SELECT mo.label FROM event_registration_changes c JOIN event_registrations n ON n.id = c.after->>'registrationId' JOIN event_options mo ON mo.id = n.option_id "
-    "WHERE c.registration_id = r.id AND c.kind = 'move' ORDER BY c.at DESC, c.id DESC LIMIT 1) AS \"movedToLabel\" "
+    "WHERE c.registration_id = r.id AND c.kind = 'move' ORDER BY c.at DESC, c.id DESC LIMIT 1) AS \"movedToLabel\", "
+    'r.day_ids AS "dayIds", r.offer_expires_at AS "offerUntil" '
     "FROM event_registrations r JOIN event_options o ON o.id = r.option_id LEFT JOIN players p ON p.id = r.player_id "
     "LEFT JOIN event_registrations pr ON pr.id = r.partner_registration_id LEFT JOIN players pp ON pp.id = pr.player_id "
     "JOIN users u ON u.id = r.booked_by_user_id LEFT JOIN event_waivers w ON w.id = r.waiver_id "
     "WHERE r.event_id = $1 AND ($2::text IS NULL OR r.option_id = $2) AND r.status NOT IN ('expired') "
-    "ORDER BY CASE r.status WHEN 'confirmed' THEN 0 WHEN 'held' THEN 1 WHEN 'offered' THEN 1 WHEN 'waitlisted' THEN 2 ELSE 3 END, "
+    "AND ($4::text IS NULL OR ($4 = ANY("
+    f"{coverage_repo.reg_days_sql('r', 'o')}) AND (r.status IN ('confirmed','waitlisted','offered') OR {coverage_repo.opened_spot_sql()}))) "
+    "ORDER BY CASE r.status WHEN 'confirmed' THEN 0 WHEN 'held' THEN 1 WHEN 'offered' THEN 1 WHEN 'invited' THEN 1 WHEN 'waitlisted' THEN 2 ELSE 3 END, "
     "r.waitlisted_at NULLS FIRST, r.created_at, r.id"
 )
 
@@ -70,6 +77,15 @@ ATTENDANCE_MARKS_SQL = (
 
 
 HELD_UNTILS_SQL = "SELECT id, hold_expires_at AS until FROM event_registrations WHERE id = ANY($1) AND status = 'held' AND hold_expires_at > $2::timestamptz"
+
+REGISTRATION_BOOKERS_SQL = "SELECT id, booked_by_user_id AS booker FROM event_registrations WHERE id = ANY($1)"
+
+BLOCKED_BOOKERS_SQL = (
+    "SELECT DISTINCT r.booked_by_user_id AS id FROM event_registrations r WHERE r.event_id = $1"
+    " AND (EXISTS (SELECT 1 FROM user_blocks ub WHERE (ub.blocker_user_id = $2 AND ub.blocked_user_id = r.booked_by_user_id)"
+    " OR (ub.blocker_user_id = r.booked_by_user_id AND ub.blocked_user_id = $2))"
+    " OR EXISTS (SELECT 1 FROM provider_blocks pb WHERE pb.provider_id = $3 AND pb.user_id = r.booked_by_user_id))"
+)
 
 
 ATTENDANCE_FOR_SQL = (
@@ -95,10 +111,14 @@ MANAGED_PLAYER_SQL = "SELECT 1 FROM players WHERE id = $1 AND (user_id = $2 OR g
 
 HOST_ROW_SQL = "SELECT 1 FROM event_hosts WHERE event_id = $1 AND user_id = $2 AND status = 'accepted'"
 
+WAITLIST_ORDER_SQL = "SELECT id FROM event_registrations WHERE option_id = $1 AND status = 'waitlisted' ORDER BY waitlisted_at NULLS FIRST, created_at, id"
+
 
 MY_REGISTRATIONS_SQL = (
     f"SELECT {views_repo.registration_columns()}, "
-    '(SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = r.event_id) AS "lastEndsAt" '
+    '(SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = r.event_id) AS "lastEndsAt", '
+    f"(SELECT min(d.starts_at) FROM event_days d WHERE d.id = ANY({coverage_repo.reg_days_sql('r', 'o')}) AND d.status = 'scheduled') AS \"firstStartsAt\", "
+    '(SELECT e.timezone FROM events e WHERE e.id = r.event_id) AS "timezone" '
     f"{views_repo.REGISTRATION_FROM} LEFT JOIN players p ON p.id = r.player_id "
     "WHERE (r.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1) AND r.status <> 'expired' "
     "ORDER BY r.created_at DESC, r.id DESC LIMIT 100"
@@ -106,7 +126,7 @@ MY_REGISTRATIONS_SQL = (
 
 
 EVENT_REGISTRATIONS_SELECT_SQL = (
-    f"SELECT {views_repo.registration_columns()} {views_repo.REGISTRATION_FROM} LEFT JOIN players p ON p.id = r.player_id "
+    f'SELECT {views_repo.registration_columns()}, r.day_ids AS "ownDayIds", {coverage_repo.LET_IN_LATE_SQL} AS "letInLate" {views_repo.REGISTRATION_FROM} LEFT JOIN players p ON p.id = r.player_id '
     "WHERE r.event_id = $1 AND (r.booked_by_user_id = $2 OR p.user_id = $2 OR p.guardian_user_id = $2) ORDER BY r.created_at, r.id"
 )
 
@@ -123,6 +143,26 @@ PENDING_PAYMENT_SQL = "SELECT 1 FROM payments WHERE registration_id = $1 AND sta
 REFUNDED_SUM_SQL = "SELECT COALESCE(sum(refund_requested_cents + fee_refund_requested_cents), 0)::int AS n FROM payments WHERE registration_id = $1"
 
 
+ORDER_PAID_SUM_SQL = (
+    "SELECT COALESCE(sum(p.amount_cents + p.processing_fee_cents), 0)::int AS n,"
+    " COALESCE(sum(p.processing_fee_cents), 0)::int AS fee FROM payments p "
+    "JOIN event_registrations r ON r.id = p.registration_id "
+    "WHERE r.order_id = $1 AND p.status IN ('succeeded','partially_refunded','refunded','disputed')"
+)
+
+
+ORDER_REFUNDED_SUM_SQL = (
+    "SELECT COALESCE(sum(p.refund_requested_cents + p.fee_refund_requested_cents), 0)::int AS n FROM payments p "
+    "JOIN event_registrations r ON r.id = p.registration_id WHERE r.order_id = $1"
+)
+
+
+BACK_SUM_SQL = (
+    "SELECT COALESCE(sum(refund_requested_cents), 0)::int AS back, COALESCE(sum(fee_refund_requested_cents), 0)::int AS fee_back"
+    " FROM payments WHERE registration_id = $1"
+)
+
+
 DOUBLES_PAIR_SQL = (
     'SELECT r.event_id AS "eventId", r.option_id AS "optionId", r.partner_invite_code AS "partnerInviteCode", '
     'r.partner_registration_id AS "partnerRegistrationId", r.status, p.player_name AS "partnerName", r.looking_for_partner AS "lookingForPartner" '
@@ -135,7 +175,8 @@ TAKES_CARDS_SQL = "SELECT charges_enabled AND stripe_account_id IS NOT NULL AS o
 
 
 PAID_SUM_SQL = (
-    "SELECT COALESCE(sum(amount_cents + processing_fee_cents), 0)::int AS n FROM payments "
+    "SELECT COALESCE(sum(amount_cents + processing_fee_cents), 0)::int AS n,"
+    " COALESCE(sum(processing_fee_cents), 0)::int AS fee FROM payments "
     "WHERE registration_id = $1 AND status IN ('succeeded','partially_refunded','refunded','disputed')"
 )
 
@@ -188,6 +229,7 @@ LIST_OWED_SQL = (
     '(SELECT min(date)::text FROM event_days d WHERE d.event_id = e.id) AS "firstDay", '
     'COALESCE(r.balance_due_cents, r.price_cents) AS "amountCents", '
     '(SELECT max(sent_at) FROM payment_reminders p WHERE p.registration_id = r.id AND NOT p.skipped) AS "lastRemindedAt", '
+    "(SELECT max(sent_at) FROM payment_reminders p WHERE p.registration_id = r.id AND p.kind = 'manual' AND NOT p.skipped) AS \"lastManualAt\", "
     '(SELECT count(*) FROM payment_reminders p WHERE p.registration_id = r.id AND NOT p.skipped)::int AS "remindersSent" '
     "FROM event_registrations r JOIN events e ON e.id = r.event_id "
     "LEFT JOIN players pl ON pl.id = r.player_id JOIN users ub ON ub.id = r.booked_by_user_id "

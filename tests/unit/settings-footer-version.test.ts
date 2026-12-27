@@ -8,7 +8,7 @@ const lib = readFileSync('src/lib/app-version.ts', 'utf8')
 describe('web Settings footer (build 9)', () => {
   it('renders the version footer at the bottom of Settings, small secondary centered and selectable', () => {
     expect(page).toContain("import { appVersionFooter } from '@/lib/app-version'")
-    expect(page).toContain('<p className="mt-6 text-center text-xs text-muted-foreground select-text">{appVersionFooter()}</p>')
+    expect(page).toContain('<p className="pt-3 text-center text-xs text-muted-foreground select-text">{appVersionFooter()}</p>')
   })
 
   it('reads version, build and commit from staged bundle metadata with dev fallbacks', () => {

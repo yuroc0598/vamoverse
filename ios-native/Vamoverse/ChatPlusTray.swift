@@ -12,7 +12,9 @@ enum TrayPanel: Equatable {
 struct ChatPlusTray: View {
     @Binding var panel: TrayPanel
     let threadId: String
+    var peerFirst = ""
     let people: [ThreadPerson]
+    var children: Set<String> = []
     let canInvite: Bool
     let onInvitePlayers: ([String]) -> Void
     let onSendLocation: (TrayPlace) -> Void
@@ -23,9 +25,9 @@ struct ChatPlusTray: View {
             Rectangle().fill(Color(hex: 0xD9DEDC)).frame(height: 1)
             switch panel {
             case .tiles: tilesView
-            case .invite: TrayInvitePanel(people: people, onBack: { panel = .tiles }, onDone: onInvitePlayers)
-            case .location: TrayLocationPanel(threadId: threadId, onBack: { panel = .tiles }, onSend: onSendLocation)
-            case .contact: TrayContactPanel(onBack: { panel = .tiles }, onSend: onSendContact)
+            case .invite: TrayInvitePanel(people: people, children: children, onBack: { panel = .tiles }, onDone: onInvitePlayers)
+            case .location: TrayLocationPanel(threadId: threadId, peerFirst: peerFirst, onBack: { panel = .tiles }, onSend: onSendLocation)
+            case .contact: TrayContactPanel(peerFirst: peerFirst, onBack: { panel = .tiles }, onSend: onSendContact)
             }
         }
         .frame(height: 270)
@@ -36,7 +38,13 @@ struct ChatPlusTray: View {
     private var tilesView: some View {
         HStack(alignment: .top, spacing: 12) {
             if canInvite {
-                trayTile(title: "Invite", systemImage: "calendar") { panel = .invite }
+                trayTile(title: "Invite", systemImage: "calendar") {
+                    if people.count == 1, let only = people.first {
+                        onInvitePlayers([only.playerId])
+                    } else {
+                        panel = .invite
+                    }
+                }
                     .accessibilityIdentifier("chat.tray.invite")
             }
             trayTile(title: "Location", systemImage: "mappin") { panel = .location }
@@ -104,6 +112,7 @@ struct TraySend: View {
 
 private struct TrayInvitePanel: View {
     let people: [ThreadPerson]
+    let children: Set<String>
     let onBack: () -> Void
     let onDone: ([String]) -> Void
     @State private var picked: Set<String> = []
@@ -113,14 +122,14 @@ private struct TrayInvitePanel: View {
             TrayHeader(title: "Invite", onBack: onBack)
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    ForEach(Array(people.enumerated()), id: \.element.id) { index, person in
+                    ForEach(people) { person in
                         Button { toggle(person.playerId) } label: {
                             HStack(spacing: 12) {
                                 Avatar(name: person.name, photoUrl: nil, size: 32).accessibilityHidden(true)
                                 Text(person.name).font(.subheadline.weight(.medium)).foregroundStyle(EP.ink)
-                                if index == 0 {
-                                    Text("Parent").font(.caption).foregroundStyle(SagePaint.secondaryText)
-                                        .accessibilityLabel("\(person.name), parent")
+                                if let role = role(of: person) {
+                                    Text(role).font(.caption).foregroundStyle(SagePaint.secondaryText)
+                                        .accessibilityLabel("\(person.name), \(role.lowercased())")
                                 }
                                 Spacer(minLength: 8)
                                 Image(systemName: picked.contains(person.playerId) ? "checkmark.circle.fill" : "circle")
@@ -143,6 +152,12 @@ private struct TrayInvitePanel: View {
 
     private func toggle(_ id: String) {
         if picked.contains(id) { picked.remove(id) } else { picked.insert(id) }
+    }
+
+    private func role(of person: ThreadPerson) -> String? {
+        if children.contains(person.playerId) { return "Child" }
+        if !children.isEmpty { return "Parent" }
+        return nil
     }
 }
 
@@ -213,6 +228,7 @@ private final class OneShotLocation: NSObject, ObservableObject, CLLocationManag
 
 private struct TrayLocationPanel: View {
     let threadId: String
+    let peerFirst: String
     let onBack: () -> Void
     let onSend: (TrayPlace) -> Void
     @Environment(SessionStore.self) private var session
@@ -226,29 +242,28 @@ private struct TrayLocationPanel: View {
     private var rows: [TrayPlace] {
         var out: [TrayPlace] = []
         if let at = pin.coordinate {
-            out.append(TrayPlace(id: "pin", title: "My current location", sub: "Share a one-time pin", lat: at.latitude, lng: at.longitude, address: nil))
+            out.append(TrayPlace(id: "pin", title: "Your current location", sub: "Share a one-time pin", lat: at.latitude, lng: at.longitude, address: nil))
         }
         let now = Date()
-        out += (locations ?? []).map { loc in
+        let shared = locations ?? []
+        out += shared.map { loc in
             let zone = TimeZone(identifier: loc.timezone) ?? .current
             let live = loc.startsAt <= now && now <= loc.endsAt
             let time = live ? placeRange(start: loc.startsAt, end: loc.endsAt, zone: zone) : placeDay(loc.startsAt, zone: zone)
-            return TrayPlace(id: "loc:\(loc.id)", title: loc.title, sub: "\(live ? "Now" : "Upcoming") · \(time)", lat: loc.lat, lng: loc.lng, address: nil)
+            return TrayPlace(id: "loc:\(loc.id)", title: loc.title, sub: SharePlaces.locationSub(address: loc.address, session: loc.session, fallback: "\(live ? "Now" : "Upcoming") · \(time)"), lat: loc.lat, lng: loc.lng, address: nil)
         }
-        if locations?.isEmpty ?? true {
-            out += sendable.compactMap { court in
-                guard let lat = court.latitude, let lng = court.longitude else { return nil }
-                return TrayPlace(id: "court:\(court.id)", title: court.name,
-                                 sub: court.address.map { "Home court · \($0)" } ?? "Home court",
-                                 lat: lat, lng: lng, address: court.address)
-            }
+        out += SharePlaces.freshCourts(sendable, locations: shared).compactMap { court in
+            guard let lat = court.latitude, let lng = court.longitude else { return nil }
+            return TrayPlace(id: "court:\(court.id)", title: court.name,
+                             sub: SharePlaces.courtSub(address: court.address),
+                             lat: lat, lng: lng, address: court.address)
         }
         return out
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            TrayHeader(title: "Location", onBack: onBack)
+            TrayHeader(title: "Share location", onBack: onBack)
             if let picked {
                 Button { self.picked = nil } label: {
                     HStack(spacing: 8) {
@@ -273,7 +288,7 @@ private struct TrayLocationPanel: View {
                         HStack(spacing: 8) {
                             Image(systemName: "mappin").foregroundStyle(Color(hex: 0x4F7463))
                             VStack(alignment: .leading, spacing: 1) {
-                                Text("My current location").font(.subheadline.weight(.medium)).foregroundStyle(EP.ink)
+                                Text("Your current location").font(.subheadline.weight(.medium)).foregroundStyle(EP.ink)
                                 Text("Locating…").font(.caption).foregroundStyle(SagePaint.secondaryText)
                             }
                             Spacer(minLength: 8)
@@ -286,7 +301,7 @@ private struct TrayLocationPanel: View {
                         HStack(spacing: 8) {
                             Image(systemName: "mappin.slash").foregroundStyle(SagePaint.secondaryText)
                             VStack(alignment: .leading, spacing: 1) {
-                                Text("My current location").font(.subheadline.weight(.medium)).foregroundStyle(EP.ink)
+                                Text("Your current location").font(.subheadline.weight(.medium)).foregroundStyle(EP.ink)
                                 Text("Location unavailable").font(.caption).foregroundStyle(SagePaint.secondaryText)
                             }
                             Spacer(minLength: 8)
@@ -304,10 +319,9 @@ private struct TrayLocationPanel: View {
                                     Text(place.sub).font(.caption).foregroundStyle(SagePaint.secondaryText)
                                 }
                                 Spacer(minLength: 8)
-                                if picked == place {
-                                    Image(systemName: "checkmark.circle.fill").foregroundStyle(EP.green).font(.title3)
-                                        .accessibilityHidden(true)
-                                }
+                                Image(systemName: picked == place ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(picked == place ? EP.green : SagePaint.secondaryText).font(.title3)
+                                    .accessibilityHidden(true)
                             }
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             .padding(.horizontal, 16).contentShape(Rectangle())
@@ -320,9 +334,9 @@ private struct TrayLocationPanel: View {
             }
             .frame(height: picked == nil ? 158 : 96)
             if let picked {
-                TraySend(title: "Send", disabled: false, identifier: "chat.tray.location.send", axLabel: "Send location") { onSend(picked) }
+                TraySend(title: SharePlaces.sendTitle(peerFirst: peerFirst), disabled: false, identifier: "chat.tray.location.send", axLabel: "Send location") { onSend(picked) }
             } else {
-                TraySend(title: "Send", disabled: true, identifier: "chat.tray.location.send", axLabel: "Send location") {}
+                TraySend(title: SharePlaces.sendTitle(peerFirst: peerFirst), disabled: true, identifier: "chat.tray.location.send", axLabel: "Send location") {}
             }
         }
         .task { await load() }
@@ -357,6 +371,7 @@ private func placeDay(_ start: Date, zone: TimeZone) -> String {
 }
 
 private struct TrayContactPanel: View {
+    let peerFirst: String
     let onBack: () -> Void
     let onSend: (ChatContact) -> Void
     @Environment(SessionStore.self) private var session
@@ -367,14 +382,14 @@ private struct TrayContactPanel: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TrayHeader(title: "Contact", onBack: onBack)
+            TrayHeader(title: "Share contact", onBack: onBack)
             if let picked {
                 ScrollView {
                     ContactCardView(contact: SharedContact(playerId: picked.target.playerId, providerId: picked.target.providerId, name: picked.label), roleLine: contactSubtitle(picked), onViewPage: nil, compact: true)
                         .padding(.horizontal, 16)
                 }
                 .frame(height: 158)
-                TraySend(title: "Send", disabled: false, identifier: "chat.tray.contact.send", axLabel: "Send contact") { onSend(picked) }
+                TraySend(title: SharePlaces.sendTitle(peerFirst: peerFirst), disabled: false, identifier: "chat.tray.contact.send", axLabel: "Send contact") { onSend(picked) }
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {
@@ -389,6 +404,9 @@ private struct TrayContactPanel: View {
                                         }
                                     }
                                     Spacer(minLength: 8)
+                                    Image(systemName: "circle")
+                                        .foregroundStyle(SagePaint.secondaryText).font(.title3)
+                                        .accessibilityHidden(true)
                                 }
                                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                                 .padding(.horizontal, 16).contentShape(Rectangle())
@@ -400,7 +418,7 @@ private struct TrayContactPanel: View {
                     .padding(.vertical, 4)
                 }
                 .frame(height: 158)
-                TraySend(title: "Send", disabled: true, identifier: "chat.tray.contact.send", axLabel: "Send contact") {}
+                TraySend(title: SharePlaces.sendTitle(peerFirst: peerFirst), disabled: true, identifier: "chat.tray.contact.send", axLabel: "Send contact") {}
             }
         }
         .task { await load() }

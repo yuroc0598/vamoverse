@@ -134,6 +134,8 @@ struct PackEditorTests {
         draft.priceText = "100"
         draft.setLessons(3)
         #expect(draft.perLessonHint == "$33.33 per session")
+        draft.priceText = ""
+        #expect(draft.perLessonHint == "Price per session appears here.")
     }
 
     @Test func listLinesMatchTheApprovedRows() throws {
@@ -192,13 +194,37 @@ struct PackEditorTests {
         #expect(full.kinds == ["group"] && full.durationMinutes == nil && !full.active && Call<PackChangeInput, OwnPackage>.changePackage.operation == .changePackage)
     }
 
-    @Test func publicRowsReadTheSameAsTheOwnerRowsAndKeepTheFeeOutOfTheTerms() throws {
+    @Test func publicRowsShowPerLessonTermsAndKeepTheFeeOut() throws {
         let json = #"{"id":"pkg_a","name":"5 flexible lessons","credits":5,"priceCents":57500,"processingFeeCents":1800,"totalCents":59300,"validDays":365,"durationMinutes":120,"kinds":["private","group"]}"#
         let pack = try JSONDecoder().decode(CreditPackage.self, from: Data(json.utf8))
-        #expect(PackText.publicTerms(pack) == "120 min · $575 · Valid 12 months" && PackText.publicSummary(pack) == "5 lessons · Private · Group")
+        #expect(PackText.publicTerms(pack) == "120 min · use within 12 months · $115 a lesson" && PackText.publicSummary(pack) == "5 lessons · Private · Group")
         let group = try JSONDecoder().decode(CreditPackage.self, from: Data(#"{"id":"pkg_b","name":"g","credits":6,"priceCents":24000,"processingFeeCents":0,"totalCents":24000,"validDays":null,"durationMinutes":null,"kinds":["semi_private","group"]}"#.utf8))
-        #expect(PackText.publicTerms(group) == "$240 · No expiry" && PackText.publicSummary(group) == "6 lessons · Group")
+        #expect(PackText.publicTerms(group) == "$40 a lesson" && PackText.publicSummary(group) == "6 lessons · Group")
         let hitting = try JSONDecoder().decode(CreditPackage.self, from: Data(#"{"id":"pkg_c","name":"h","credits":5,"priceCents":27500,"processingFeeCents":0,"totalCents":27500,"validDays":90,"durationMinutes":90,"kinds":["hitting"]}"#.utf8))
-        #expect(PackText.publicSummary(hitting) == "5 sessions · Paid hitting")
+        #expect(PackText.publicTerms(hitting) == "90 min · use within 3 months · $55 a session" && PackText.publicSummary(hitting) == "5 sessions · Paid hitting")
+    }
+
+    @Test func kindWordsUseTheMockLabelsInCanonicalOrder() {
+        #expect(PackKinds.words(["private"]) == "Private")
+        #expect(PackKinds.words(["semi_private"]) == "Group · 2 players")
+        #expect(PackKinds.words(["group"]) == "Group")
+        #expect(PackKinds.words(["hitting"]) == "Paid hitting")
+        #expect(PackKinds.words(["hitting", "private", "group", "semi_private"]) == "Private · Group · 2 players · Group · Paid hitting")
+        #expect(PackKinds.words(["mystery"]) == "")
+    }
+
+    @Test func useWithinNamesTheEndOnlyWhenThereIsOne() {
+        #expect(PackText.useWithin(days: 180) == "use within 6 months")
+        #expect(PackText.useWithin(days: 45) == "use within 45 days")
+        #expect(PackText.useWithin(days: nil) == nil)
+    }
+
+    @Test func useByLineDatesTheEndWithAYearOnlyPastDecember() {
+        let iso = ISO8601DateFormatter()
+        let dec25 = iso.date(from: "2026-12-25T10:00:00-08:00")!
+        #expect(PackText.useByLine(kinds: ["private"], minutes: 60, validDays: 180, zone: "America/Los_Angeles", now: dec25) == "Private · 60 min each · Use by Jun 23, 2027.")
+        let jul1 = iso.date(from: "2026-07-01T10:00:00-07:00")!
+        #expect(PackText.useByLine(kinds: ["private"], minutes: 60, validDays: 30, zone: "America/Los_Angeles", now: jul1) == "Private · 60 min each · Use by Jul 31.")
+        #expect(PackText.useByLine(kinds: ["private", "group"], minutes: 60, validDays: nil, zone: "America/Los_Angeles", now: jul1) == "Private/Group · 60 min each · No expiry.")
     }
 }

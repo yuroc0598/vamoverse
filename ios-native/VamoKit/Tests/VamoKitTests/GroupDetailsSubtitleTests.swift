@@ -65,7 +65,7 @@ struct GroupDetailsSubtitleTests {
             #expect(head.contains(token), "\(token)")
         }
         let toolbar = Self.section(of: head, from: ".toolbar {", to: ".task(id: context())")
-        #expect(toolbar.components(separatedBy: "ToolbarItem(").count - 1 == 2 && !toolbar.contains("topBarLeading") && toolbar.components(separatedBy: "topBarTrailing").count - 1 == 1 && toolbar.contains("if let details, let opened = loadedFor, GroupDetailsEdit.offered(details, loaded: opened, current: context()) {") && !toolbar.contains("navigationBarBackButtonHidden"), "the principal slot plus the one capability-gated trailing Edit entry, Back stays native")
+        #expect(toolbar.components(separatedBy: "ToolbarItem(").count - 1 == 4 && !toolbar.contains("topBarLeading") && toolbar.components(separatedBy: "topBarTrailing").count - 1 == 3 && toolbar.contains("if let details, let opened = loadedFor, GroupDetailsEdit.offered(details, loaded: opened, current: context()) {") && toolbar.components(separatedBy: ".accessibilityIdentifier(\"details.edit\")").count - 1 == 3 && !toolbar.contains("navigationBarBackButtonHidden"), "the principal slot plus the one capability-gated trailing Edit entry in three compiler branches, Back stays native")
         #expect(!head.contains("dismiss"), "Back is the native one: the Details screen never dismisses itself")
         let parts = screen.components(separatedBy: "private struct GroupDetailsTitleView: View {")
         #expect(parts.count == 2)

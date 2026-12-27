@@ -29,6 +29,18 @@ struct AccountModelsTests {
         #expect(locked.mustVerifyPhone && locked.mustSetLevel && locked.next == "setPassword" && locked.canSkipLevel == false)
     }
 
+    @Test func theLevelGateStaysOpenWhileTheSetupIsOpen() throws {
+        let base = #"{"userId":"u1","email":null,"phone":null,"displayName":"Skip","isAdmin":false,"adultConfirmed":true,"onboarded":true,"playerId":"p1","providerId":null,"needsRatingOrTier":true}"#
+        let open = try VamoJSON.decoder().decode(Account.self, from: Data(base.replacingOccurrences(of: #""providerId":null"#, with: #""providerId":null,"setupOpen":true"#).utf8))
+        #expect(!open.mustSetLevel && open.setupOpen == true)
+        let closed = try VamoJSON.decoder().decode(Account.self, from: Data(base.replacingOccurrences(of: #""providerId":null"#, with: #""providerId":null,"setupOpen":false"#).utf8))
+        #expect(closed.mustSetLevel)
+        let old = try VamoJSON.decoder().decode(Account.self, from: Data(base.utf8))
+        #expect(old.mustSetLevel && old.setupOpen == nil)
+        let leveled = try VamoJSON.decoder().decode(Account.self, from: Data(base.replacingOccurrences(of: #""needsRatingOrTier":true"#, with: #""needsRatingOrTier":false,"setupOpen":true"#).utf8))
+        #expect(!leveled.mustSetLevel)
+    }
+
     @Test func decodesThePhoneCodeAnswer() throws {
         let body = #"{"phone":"+14155550100","expiresAt":"2026-11-25T20:10:00.000Z","resendAt":"2026-11-25T20:00:30.000Z","attemptsLeft":5}"#
         let sent = try VamoJSON.decoder().decode(PhoneCodeSent.self, from: Data(body.utf8))

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { resetDb } from '../helpers/db'
-import { makeProvider, makeSeries, makeUser } from '../helpers/factories'
+import { inDays, makeProvider, makeSeries, makeUser } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
@@ -11,7 +11,7 @@ describe('thread sessionId exposure', () => {
   it('carries the session id on per-date series chats and null elsewhere', async () => {
     const coach = await makeProvider('Alex Rivera')
     const { sessionIds: [sid] } = await makeSeries(coach, {
-      title: 'Saturday Clinic', capacity: 4, repeatWeekdays: [6], endDate: '2027-06-01',
+      title: 'Saturday Clinic', capacity: 4, repeatWeekdays: [6], endDate: inDays(150),
     })
     const maya = await makeUser('Maya Chen')
     await as(maya)('bookings.create', { sessionId: sid })

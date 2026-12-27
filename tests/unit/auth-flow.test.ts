@@ -32,7 +32,7 @@ describe('one-page password sign-in', () => {
     f.set('password', 'secret-pass-1')
     expect(await f.submit()).toBe(true)
     expect(x.signIn).toHaveBeenCalledWith('+14155550101', 'secret-pass-1')
-    expect(f.view().done).toEqual({ next: 'done', reload: false })
+    expect(f.view().done).toEqual({ next: 'done' })
     expect(f.view().password).toBe('')
   })
 
@@ -132,7 +132,7 @@ describe('Text me a sign-in code', () => {
     await f.submit()
     f.set('code', '123456')
     expect(await f.submit()).toBe(true)
-    expect(f.view()).toMatchObject({ done: { next: 'done', reload: false }, step: 'code' })
+    expect(f.view()).toMatchObject({ done: { next: 'done' }, step: 'code' })
     expect(x.completeSignUp).not.toHaveBeenCalled()
     expect(x.completeReset).not.toHaveBeenCalled()
   })
@@ -167,7 +167,7 @@ describe('Reset password', () => {
     f.set('newPassword', 'a-brand-new-pass-1')
     expect(await f.submit()).toBe(true)
     expect(x.completeReset).toHaveBeenCalledWith({ password: 'a-brand-new-pass-1' })
-    expect(f.view().done).toEqual({ next: 'done', reload: true })
+    expect(f.view().done).toEqual({ next: 'done' })
     expect(f.view().newPassword).toBe('')
   })
 
@@ -247,7 +247,7 @@ describe('Sign up', () => {
     f.set('name', '  Maya Chen ')
     expect(await f.submit()).toBe(true)
     expect(x.completeSignUp).toHaveBeenCalledWith({ token: 'tok', displayName: 'Maya Chen', password: 'a-brand-new-pass-1' })
-    expect(f.view().done).toEqual({ next: 'setup', reload: false })
+    expect(f.view().done).toEqual({ next: 'setup' })
   })
 
   it('a double tap on Create account sends one request', async () => {

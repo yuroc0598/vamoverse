@@ -50,9 +50,9 @@ struct GroupDetailsEditScreenTests {
     @Test(.enabled(if: GroupDetailsEditScreenTests.appSources != nil)) func saveSendsTheOneCommandThroughTheFlowAndTheReadIsTheOnlyThingThatReplacesDetails() {
         let screen = Self.source("GroupDetailsEditScreen.swift")
         #expect(Self.count(of: ".updateThreadDetails", in: screen) == 1 && Self.count(of: "GroupDetailsEdit.run(", in: screen) == 1)
-        #expect(screen.contains("save: { try await api.runBound(.updateThreadDetails, input, stillCurrent: stillCurrent) }"))
-        #expect(screen.contains("read: { try await api.runBound(.getThreadDetails, ThreadIdInput(threadId: id), stillCurrent: stillCurrent) }"))
-        #expect(screen.contains("threadId: id,") && Self.count(of: "runBound(", in: screen) == 3 && !screen.contains("session.api.run") && !screen.contains("api.run("))
+        #expect(screen.contains("save: { try await api.run(.updateThreadDetails, input, stillCurrent: stillCurrent) }"))
+        #expect(screen.contains("read: { try await api.run(.getThreadDetails, ThreadIdInput(threadId: id), stillCurrent: stillCurrent) }"))
+        #expect(screen.contains("threadId: id,") && Self.count(of: "api.run(", in: screen) == 3 && !screen.contains("session.api.run") && !screen.contains("runBound("))
         let retry = Self.section(of: screen, from: "    private func retryRead() async {", to: "\n}\n")
         #expect(!retry.isEmpty && !retry.contains("messagesUpdateGroupDetails") && !retry.contains("GroupDetailsEdit.run(") && retry.contains(".getThreadDetails"))
         #expect(retry.contains("guard let fresh = GroupDetailsEdit.verified(read, threadId: id) else { return }"))

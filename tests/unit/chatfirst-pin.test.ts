@@ -17,7 +17,7 @@ describe('chat-first launch', () => {
     expect(nav).not.toMatch(/selected = \.calendar/);
   });
   it('a pending link wins (find → find tab)', () => {
-    expect(nav).toContain('case .find: .find');
+    expect(nav).toContain('case .find, .findStart: .find');
   });
   it('pending links override after reset', () => {
     const i = tabs.indexOf('navigator.reset(isProvider: account.isProvider)\n            CalendarViewMemory.resetToList()\n            openPendingLinks()');

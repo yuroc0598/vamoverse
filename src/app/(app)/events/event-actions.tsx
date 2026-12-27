@@ -3,7 +3,9 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { TextAreaField, TextField } from '@/components/ui/field'
-import { useAction } from '@/lib/client/actions'
+import { useAction, send } from '@/lib/client/actions'
+import { ApiError } from '@/lib/api'
+import { toast } from 'sonner'
 import { answerHostInvite, deleteEvent, inviteHost, leaveEvent, publishEvent, removeHost, setWaiver } from '@/api/sdk.gen'
 import { ask } from '@/lib/client/ask'
 
@@ -18,10 +20,25 @@ export function HostInviteActions({ eventId }: { eventId: string }) {
   )
 }
 
-export function PublishButton({ eventId }: { eventId: string }) {
+export function PublishButton({ eventId, blockMessage = null }: { eventId: string; blockMessage?: string | null }) {
   const router = useRouter()
-  const publish = useAction(publishEvent, { success: 'Published' })
-  return <Button disabled={publish.pending} onClick={async () => { if (await publish.run({ path: { eventId } })) router.refresh() }}>Publish</Button>
+  const [busy, setBusy] = useState(false)
+  return <Button disabled={busy} onClick={async () => {
+    if (blockMessage) { router.push(`/events/${eventId}/edit?missing=${encodeURIComponent(blockMessage)}`); return }
+    setBusy(true)
+    try {
+      await send(publishEvent, { path: { eventId } })
+      toast.success('Published')
+      router.refresh()
+    } catch (e) {
+      if (e instanceof ApiError && e.reason === 'incomplete') {
+        const missed = Array.isArray(e.details.missing) ? (e.details.missing as unknown[]).filter((k): k is string => typeof k === 'string') : []
+        router.push(`/events/${eventId}/edit?missing=${encodeURIComponent(e.message)}${missed.length ? `&keys=${missed.join(',')}` : ''}`)
+      } else toast.error(e instanceof Error ? e.message : 'Something went wrong.')
+    } finally {
+      setBusy(false)
+    }
+  }}>Publish</Button>
 }
 
 export function DeleteEventButton({ eventId, noun }: { eventId: string; noun: string }) {

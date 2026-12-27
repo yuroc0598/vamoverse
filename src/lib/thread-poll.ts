@@ -11,6 +11,7 @@ interface Gate {
   start(): number
   accept(read: { seq: number; responseThreadId: unknown }): boolean
   deny(seq: number): boolean
+  outdate(): void
   invalidate(): boolean
   isLive(): boolean
   close(): void
@@ -35,6 +36,9 @@ function createReadGate(threadId: string): Gate {
       if (!live || denied || seq <= applied) return false
       denied = true
       return true
+    },
+    outdate() {
+      applied = started
     },
     invalidate() {
       if (!live || denied) return false
@@ -63,6 +67,7 @@ export interface ThreadPoll<M> {
 
 export interface ThreadPollHandle {
   stop: () => void
+  outdate: () => void
   invalidate: () => void
   live: () => boolean
 }
@@ -99,6 +104,7 @@ export function startThreadPolling<M>(poll: ThreadPoll<M>): ThreadPollHandle {
       gate.close()
       clearInterval(timer)
     },
+    outdate: () => gate.outdate(),
     invalidate: sessionChanged,
     live: () => gate.isLive(),
   }

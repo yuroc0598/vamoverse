@@ -6,7 +6,10 @@ from typing import TYPE_CHECKING
 from app.core import text
 from app.core.db import Db, maybe_one
 from app.domains.chat.repo import payment_remind as repo
+from app.domains.chat.service.send_texts import SEND_COPY
+from app.domains.chat.service.threads import name_of
 from app.domains.chat.service.updates import UPDATE_VALUE_MAX, post_update
+from app.domains.students.service.blocks import either_blocked, is_blocked
 from app.shared.format import format_money
 from app.shared.names import first_name
 
@@ -19,6 +22,12 @@ CONTROL = re.compile("[" + "".join(chr(c) for c in (*range(0x20), 0x7F, 0x2028, 
 def usable_text(value: str | None) -> str:
     collapsed = re.sub(r"\s+", " ", CONTROL.sub(" ", value or ""))
     return text.trim(text.cut(text.trim(collapsed), 0, UPDATE_VALUE_MAX))
+
+
+async def reminder_blocked_text(db: Db, provider_id: str, by_user_id: str, payer_user_id: str) -> str | None:
+    if not await either_blocked(db, by_user_id, payer_user_id) and not await is_blocked(db, provider_id, payer_user_id):
+        return None
+    return text.fill(SEND_COPY["reminderBlocked"], name=first_name(await name_of(db, payer_user_id)))
 
 
 async def post_registration_reminder_line(t: Db, line: RegistrationReminderLine) -> None:

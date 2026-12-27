@@ -37,3 +37,5 @@ SERIES_ROW_SQL = """SELECT o.id, o.title, o.kind, o.description, o.visibility, o
            o.price_cents AS "priceCents", o.capacity, o.audience, o.status, o.provider_id AS "providerId",
            u.display_name AS "providerName", p.slug AS "providerSlug"
          FROM offerings o JOIN providers p ON p.id = o.provider_id JOIN users u ON u.id = p.user_id WHERE o.id = $1"""
+
+FIRST_SESSION_WINDOW_SQL = 'SELECT starts_at AS "startsAt", ends_at AS "endsAt" FROM sessions WHERE id = $1'

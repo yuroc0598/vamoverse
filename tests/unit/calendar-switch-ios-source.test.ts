@@ -1,16 +1,17 @@
 import { readFileSync } from 'fs'
 import { describe, expect, it } from 'vitest'
 
-// Source pins: connected calendar rows carry Switch + Disconnect (282);
-// Switch reopens the same calendar picker as Connect.
 const app = (name: string) => readFileSync(`ios-native/Vamoverse/${name}`, 'utf8')
 const kit = (name: string) => readFileSync(`ios-native/VamoKit/Sources/VamoKit/${name}`, 'utf8')
 
 describe('calendar Switch on connected rows (282)', () => {
-  it('every connected provider row shows Switch into the picker plus Disconnect', () => {
+  it('every connected row shows Switch plus Disconnect', () => {
     const screen = app('CalendarScreen.swift')
-    expect(screen).not.toContain('if provider != .apple')
-    expect(screen).toContain('Button(CalendarSyncCopy.switch) { Task { await connect(provider) } }')
+    expect(screen).toContain('} else if provider != .apple && needsSignIn(provider) {')
+    expect(screen).toContain('Task { if provider == .apple { await connect(provider) } else { syncChoice = SyncChoice(provider: provider) } }')
+    expect(screen).toContain('Text(CalendarSyncCopy.switch).lineLimit(1)')
+    expect(screen).toContain('HStack(spacing: 12) { Spacer(minLength: 0)')
+    expect(screen).toContain('.frame(minWidth: 73, minHeight: 43)')
     expect(screen).toContain('.accessibilityIdentifier("calendar.\\(provider.rawValue).switch")')
     expect(screen).toContain('.accessibilityIdentifier("calendar.\\(provider.rawValue).disconnect")')
     expect(screen).toContain('.accessibilityIdentifier("calendar.\\(provider.rawValue).connect")')
@@ -20,5 +21,52 @@ describe('calendar Switch on connected rows (282)', () => {
     expect(copy).toContain('public static let `switch` = "Switch"')
     expect(copy).toContain('public static let disconnectTitle = "Disconnect calendar?"')
     expect(copy).toContain('public static let disconnectMessage = "Your bookings stay in Vamoverse."')
+  })
+})
+
+describe('calendar sync OAuth on the iPhone (66, 118, 119)', () => {
+  it('signs in with the system browser and opens the server choice', () => {
+    const screen = app('CalendarScreen.swift')
+    expect(screen).toContain('webAuthenticationSession.authenticate(using: auth.authorizeUrl, callbackURLScheme: "vamoverse"')
+    expect(screen).toContain('parseSyncAuthReturn(returned)')
+    expect(screen).toContain('SyncChoice(provider: provider, grant: parsed.grant, problem: parsed.problem)')
+    expect(screen).toContain('.navigationDestination(item: $syncChoice) { choice in')
+    expect(screen).toContain('SyncChoiceScreen(provider: choice.provider')
+    expect(screen).toContain('.removeSyncConnection, SyncPathInput(provider)')
+    expect(screen).toContain('EPConfirmCard(title: CalendarSyncCopy.disconnectTitle')
+    expect(screen).toContain('EPConfirmCard(title: CalendarSyncCopy.resetTitle')
+    expect(screen).toContain('session.api.run(.createCalendarFeed, NoInput())')
+    expect(screen).toContain('session.api.run(.resetCalendarFeed, NoInput())')
+    expect(screen).toContain('"calendar.link.copy"')
+    expect(screen).toContain('"calendar.link.reset"')
+    expect(screen).toContain('CalendarSyncCopy.privateTitle')
+    expect(screen).toContain('CalendarSyncCopy.signInAgain')
+    expect(screen).toContain('lineLimit(red ? 2 : 1)')
+    expect(screen).toContain('Color(hex: 0xA7202D)')
+    expect(screen).not.toContain('sheet = link')
+    expect(screen).not.toContain('CalendarSubscribeSheet')
+    expect(screen).not.toContain('connectCalendarFeed')
+    expect(screen).not.toContain('getCalendarFeeds')
+  })
+  it('calls the contract paths from VamoKit', () => {
+    const copy = kit('CalendarSync.swift')
+    expect(copy).toContain('path: "/v1/calendar/connections"')
+    expect(copy).toContain('path: "/v1/calendar/connections/{provider}/authorization"')
+    expect(copy).toContain('path: "/v1/calendar/connections/{provider}/grant"')
+    expect(copy).toContain('path: "/v1/calendar/connections/{provider}/calendars"')
+    expect(copy).toContain('path: "/v1/calendar/connections/{provider}"')
+    expect(copy).toContain('public static let chooseCalendar = "Choose a calendar"')
+    expect(copy).toContain('public static let denied = "Nothing was connected."')
+    expect(copy).toContain('public static let expired = "That took too long. Nothing was connected."')
+    expect(copy).toContain('public static let loadFailed = "Your calendars can’t be loaded right now."')
+    expect(copy).toContain('public static func signInAgain(_ name: String) -> String')
+    expect(copy).toContain('public static func goneNote(_ title: String, _ name: String) -> String')
+    expect(copy).toContain('public static func notSetupNote(_ title: String) -> String')
+    expect(copy).toContain('public static let privateTitle = "Private calendar link"')
+    expect(copy).toContain('public static let resetTitle = "Make a new link?"')
+    expect(copy).toContain('public static let resetMessage = "The old one stops working in every calendar that uses it."')
+    expect(copy).toContain('public func parseSyncAuthReturn(_ url: URL) -> SyncAuthReturn')
+    expect(copy).toContain('active = row?.state == .connected ? row?.calendarName : nil')
+    expect(copy).toContain('public final class SyncChoiceEngine')
   })
 })

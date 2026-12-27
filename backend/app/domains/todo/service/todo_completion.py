@@ -1,44 +1,35 @@
 import asyncio
-import re
 from collections.abc import Awaitable, Callable
 from typing import Any
 
 from app.core import clock
 from app.core import json as codec
-from app.core.db import Db, tx
+from app.core.db import Db, maybe_one, tx
 from app.core.log import logger
-from app.core.text import fill
 from app.domains.accounts.types import Actor
 from app.domains.calendar.types import TodoCardX, Watch
 from app.domains.todo.repo import todo_completion as repo
+from app.domains.todo.service.coach_cards import attendance_done_rows
+from app.domains.todo.service.lesson_outcomes import LESSON_NAMES, settle_lesson_done
+from app.domains.todo.service.move_done import move_ask_done_payloads, move_done_payloads
+from app.domains.todo.service.pending_cards import (
+    enqueue_pending,
+    item_times,
+    outcome_for,
+    refresh_reported_outcome,
+)
+from app.domains.todo.service.pending_synth import capture_prestate
+from app.domains.todo.service.pending_targets import lesson_card as lesson_synth_card
+from app.domains.todo.service.pending_targets import marked_session_id
 from app.domains.todo.service.todo_list import todo_cards
-from app.domains.todo.service.todo_thread import item_times
-from app.shared.names import first_name
-from app.shared.wording import CLAIMS_COPY, TODO_THREAD_COPY
-
-IGNORED_INPUT_KEYS = frozenset({"method", "ledgerSnapshot", "token", "allInSeries"})
-
-
-def _strict_equal(left: Any, right: Any) -> bool:
-    if isinstance(left, bool) or isinstance(right, bool):
-        return left is right
-    if isinstance(left, (int, float)) and isinstance(right, (int, float)):
-        return left == right
-    return type(left) is type(right) and left == right
-
-
-def same_input(action: dict[str, str | bool | None] | None, executed: dict[str, Any]) -> bool:
-    if not action:
-        return False
-    keys = [k for k in action if k not in IGNORED_INPUT_KEYS]
-    return len(keys) > 0 and all(k in executed and _strict_equal(action[k], executed[k]) for k in keys)
-
+from app.shared.wording import ATTENDANCE_COPY, CLAIMS_COPY
 
 WATCHED = frozenset(
     {
         "bookings.declineInvite",
         "bookings.acceptInvite",
         "bookings.moveAnswer",
+        "moves.cantMakeIt",
         "money.claimAnswer",
         "bookings.markPaid",
         "events.markPaid",
@@ -48,6 +39,21 @@ WATCHED = frozenset(
         "bookings.admit",
         "events.admit",
         "attendance.everyoneCame",
+        "attendance.marked",
+        "moves.answer",
+        "moves.okPlayers",
+        "money.cardPaid",
+        "bookings.markSent",
+        "events.markSent",
+        "orders.markSent",
+        "events.declineInvite",
+        "events.register",
+        "join.waitlisted",
+        "moves.coachAnswer",
+        "lesson.waitlisted",
+        "lesson.declined",
+        "lesson.removed",
+        "lesson.taken_back",
     }
 )
 
@@ -56,54 +62,13 @@ RECORD_BUDGET_MS = 2500
 STATEMENT_TIMEOUT_MS = 750
 LOCK_TIMEOUT_MS = 250
 
-_AMOUNT_RE = re.compile(r"\$[\d,]+(?:\.\d{2})?", re.ASCII)
-
-
-def amount_in(card: TodoCardX) -> str | None:
-    m = _AMOUNT_RE.search(f"{card['r6']['title']} {card['text']}")
-    return m.group(0) if m else None
-
-
-def payer_of(card: TodoCardX) -> str:
-    person = card.get("person")
-    return person["name"] if person and person.get("name") else ""
-
-
-def outcome_for(name: str, data: dict[str, Any], card: TodoCardX) -> str | None:
-    booking_path = f"/b/{data['bookingId']}" if isinstance(data.get("bookingId"), str) else None
-    if name == "bookings.acceptInvite":
-        if (card["kind"] == "invite" or card["kind"] == "invite_series") and card["path"] == booking_path:
-            return fill(TODO_THREAD_COPY["acceptedInvite"], coach=first_name((card.get("person") or {}).get("name") or "") or "your coach")
-        return None
-    action = next((a for a in card["actions"] if a["command"] == name and same_input(a["input"], data)), None)
-    if not action:
-        return None
-    if name == "bookings.declineInvite":
-        return fill(TODO_THREAD_COPY["declinedInvite"], coach=first_name((card.get("person") or {}).get("name") or "") or "your coach")
-    if name == "bookings.moveAnswer":
-        return TODO_THREAD_COPY["confirmedMove"]
-    if name == "money.claimAnswer" or name.endswith(".markPaid"):
-        amount = amount_in(card)
-        payer = first_name(payer_of(card) or "") or "them"
-        if amount:
-            return fill(TODO_THREAD_COPY["confirmedPayment"], amount=amount, payer=payer)
-        return fill(TODO_THREAD_COPY["confirmedPaymentNoAmount"], payer=payer)
-    if name in ("bookings.approve", "bookings.admit", "events.admit"):
-        return fill(TODO_THREAD_COPY["letIn"], name=first_name((card.get("person") or {}).get("name") or "") or "them")
-    if name == "bookings.decline":
-        return fill(TODO_THREAD_COPY["declinedRequest"], name=first_name((card.get("person") or {}).get("name") or "") or "them")
-    if name == "attendance.everyoneCame":
-        return TODO_THREAD_COPY["attendanceAll"]
-    return None
-
 
 def changed_by_this_run(name: str, result: Any) -> bool:
     out = result if isinstance(result, dict) else {}
     if name == "money.claimAnswer":
         return out.get("message") != CLAIMS_COPY["alreadyAnswered"]
     if name == "attendance.everyoneCame":
-        marked: int | float | None = out.get("marked")
-        return type(marked) in (int, float) and (marked or 0) > 0
+        return out.get("message") not in (ATTENDANCE_COPY["already"], ATTENDANCE_COPY["nobody"])
     return True
 
 
@@ -131,6 +96,60 @@ async def bounded_tx[T](ms: int, fn: Callable[[Db, Callable[[], bool]], Awaitabl
         live = False
 
 
+async def settle_watch(db: Db, payment_id: str) -> tuple[Watch | None, dict[str, Any]]:
+    from app.domains.accounts.service.accounts import load_actor
+
+    rows = await db.query(repo.SETTLE_PAYMENTS, [payment_id])
+    payers = {r["payerUserId"] for r in rows}
+    if len(payers) != 1:
+        return None, {}
+    [payer] = payers
+    actor = await load_actor(db, payer)
+    if actor is None:
+        return None, {}
+    data: dict[str, Any] = {
+        "payerUserId": payer,
+        "bookingIds": [r["bookingId"] for r in rows if r["bookingId"]],
+        "registrationIds": [r["registrationId"] for r in rows if r["registrationId"]],
+        "chargedCents": {},
+        "invitedBids": [],
+        "offeredBids": [],
+        "invitedRids": [],
+        "offeredRids": [],
+        "seriesOf": {},
+    }
+    for r in rows:
+        for key in ("bookingId", "registrationId"):
+            if r[key]:
+                data["chargedCents"][r[key]] = data["chargedCents"].get(r[key], 0) + (r["amountCents"] or 0)
+    if data["bookingIds"]:
+        data["invitedBids"] = [r["id"] for r in await db.query(repo.SETTLE_PRE_STATUS, [data["bookingIds"]])]
+        data["offeredBids"] = [r["id"] for r in await db.query(repo.SETTLE_PRE_OFFERED, [data["bookingIds"]])]
+        for bid in data["invitedBids"]:
+            group = await _series_group(db, bid)
+            if group:
+                data["seriesOf"][bid] = group
+    if data["registrationIds"]:
+        for r in await db.query(repo.SETTLE_REG_STATUS, [data["registrationIds"]]):
+            if r["status"] == "invited":
+                data["invitedRids"].append(r["id"])
+            elif r["status"] == "offered":
+                data["offeredRids"].append(r["id"])
+    return await watch_completion("money.cardPaid", actor), data
+
+
+async def _series_group(db: Db, booking_id: str) -> list[str] | None:
+    from app.domains.bookings.repo import invites as invites_repo
+
+    [player] = await db.query(repo.BOOKING_PLAYER, [booking_id])
+    offering = await maybe_one(db, repo.BOOKING_OFFERING, [booking_id])
+    if offering is None or not player["playerId"]:
+        return None
+    rows = await db.query(invites_repo.SERIES_IDS, [offering["offeringId"], player["playerId"], clock.business_now()])
+    ids = [r["id"] for r in rows]
+    return ids if len(ids) > 1 else None
+
+
 async def watch_completion(name: str, actor: Actor | None) -> Watch | None:
     if not actor or name not in WATCHED:
         return None
@@ -145,11 +164,26 @@ async def watch_completion(name: str, actor: Actor | None) -> Watch | None:
         return None
 
 
+async def _prestate(name: str, given: dict[str, Any]) -> dict[str, Any]:
+    try:
+        async with tx() as t:
+            return await capture_prestate(t, name, given)
+    except Exception as error:
+        logger.warn("todo.prestate_failed", {"name": name, "error": error})
+        return {}
+
+
 async def finishing_todo[T](name: str, actor: Actor, given: dict[str, Any], work: Callable[[], Awaitable[T]]) -> T:
+    prestate = await _prestate(name, given) if name in WATCHED else {}
     watch = await watch_completion(name, actor)
     result = await work()
+    if name not in WATCHED or not changed_by_this_run(name, result):
+        return result
+    executed = {**given, **prestate}
     if watch:
-        await record_completion(watch, given, result)
+        await record_completion(watch, executed, result)
+    else:
+        await enqueue_pending(actor["userId"], name, executed, None)
     return result
 
 
@@ -162,35 +196,65 @@ async def record_completion(watch: Watch, data: dict[str, Any], result: Any = No
         async def run(t: Db, live: Callable[[], bool]) -> bool:
             now_ids = {c["id"] for c in await todo_cards(t, watch["actor"])}
             rows: list[tuple[TodoCardX, str]] = []
+            payload: list[dict[str, Any]] = []
+            marked_sid: str | None = None
+            if watch["name"] in ("attendance.everyoneCame", "attendance.marked"):
+                marked_sid = await marked_session_id(t, executed)
+            if marked_sid is not None:
+                rows.extend(await attendance_done_rows(t, watch["actor"], marked_sid, watch["cards"]))
             for card in watch["cards"]:
+                if marked_sid is not None and card["kind"] == "attendance" and card["id"] == f"attendance:{marked_sid}":
+                    continue
                 if card["id"] in now_ids:
+                    continue
+                if watch["name"] == "moves.answer" and card["kind"] == "move_request":
+                    payload.extend(await move_done_payloads(t, watch["actor"], card, executed))
+                    continue
+                if watch["name"] == "moves.coachAnswer" and card["kind"] == "move_ask":
+                    payload.extend(await move_ask_done_payloads(t, watch["actor"], card, executed))
                     continue
                 outcome = outcome_for(watch["name"], executed, card)
                 if outcome:
                     rows.append((card, outcome))
-            if not rows or not live():
+            if not live():
                 return False
+            if watch["name"] in LESSON_NAMES and not rows and isinstance(executed.get("requestId"), str):
+                synth = await lesson_synth_card(t, executed["requestId"], watch["name"])
+                if synth is not None:
+                    outcome = outcome_for(watch["name"], executed, synth)
+                    if outcome:
+                        rows.append((synth, outcome))
             times = await item_times(t, [card for card, _ in rows])
             if not live():
                 return False
-            payload = [
-                {
-                    "item_id": card["id"],
-                    "kind": card["kind"],
-                    "title": card["r6"]["title"],
-                    "context": card["r6"]["context"],
-                    "detail": " · ".join(p for p in [card["text"], card.get("detail")] if p),
-                    "path": card["path"],
-                    "at": clock.iso(times.get(card["id"]) or clock.now()),
-                    "outcome": outcome,
-                }
-                for card, outcome in rows
-            ]
+            payload.extend(
+                [
+                    {
+                        "item_id": card["id"],
+                        "kind": card["kind"],
+                        "title": card["r6"]["title"],
+                        "context": card["r6"]["context"],
+                        "detail": " · ".join(p for p in [card["text"], card.get("detail")] if p),
+                        "path": card["path"],
+                        "at": clock.iso(times.get(card["id"]) or clock.now()),
+                        "outcome": outcome,
+                    }
+                    for card, outcome in rows
+                ]
+            )
+            await refresh_reported_outcome(t, watch["name"], executed)
+            if not payload:
+                return False
+            await settle_lesson_done(t, watch["name"], payload, executed)
             await t.query(repo.RECORD_COMPLETION, [watch["actor"]["userId"], codec.text(payload), watch["name"]])
             return True
 
         done = await bounded_tx(RECORD_BUDGET_MS, run)
         if done is None:
-            logger.warn("todo.record_skipped", {"name": watch["name"]})
+            await enqueue_pending(watch["actor"]["userId"], watch["name"], executed, watch["cards"])
     except Exception as error:
         logger.warn("todo.record_failed", {"name": watch["name"], "error": error})
+        try:
+            await enqueue_pending(watch["actor"]["userId"], watch["name"], executed, watch["cards"])
+        except Exception as retry_error:
+            logger.warn("todo.pending_enqueue_failed", {"name": watch["name"], "error": retry_error})

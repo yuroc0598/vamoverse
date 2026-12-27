@@ -12,7 +12,7 @@ describe('past sessions, me icons and money badges (build 83 slice D)', () => {
   it('points the Me sessions row at a calendar check and family at a heart', () => {
     expect(look).toContain('case "sessions": "calendar.badge.checkmark"')
     expect(look).toContain('static let family = "heart.circle"')
-    expect(look).toContain('case "me.addChild": "figure.and.child.holdinghands"')
+    expect(look).toContain('case "me.parentalControls": "figure.and.child.holdinghands"')
     expect(look).not.toContain('person.badge.plus')
   })
 
@@ -49,7 +49,7 @@ describe('past sessions, me icons and money badges (build 83 slice D)', () => {
   it('announces flow marks and draws the due outline as a dashed circle', () => {
     expect(past).toContain('"Pending payment · \\(kind)"')
     expect(past).toContain('dash: [5, 4]')
-    expect(past).toContain('.frame(width: 32, height: 32)')
+    expect(past).toContain('.frame(width: ring ? 32 : nil, height: ring ? 32 : 22)')
     expect(past).toContain('Circle()')
   })
 
@@ -68,7 +68,7 @@ describe('past sessions, me icons and money badges (build 83 slice D)', () => {
   it('keeps past rows amount-free with type dots, server-signal flow marks, newest-first merge and cancelled exclusion', () => {
     expect(screen).toContain('pastOfferRow')
     expect(screen).toContain('pastPlayRow')
-    expect(screen).toContain('pastKindDot')
+    expect(screen).toContain('pastKindIcon(kind: row.kind)')
     expect(screen).toContain('PastFlowMark(income: row.isOneToOne ? (row.bookingAmountCents ?? 0) > 0 : row.hasIncome, expense: false, pending: row.unsettled)')
     expect(screen).toContain('PastFlowMark(income: false, expense: item.session.priceCents > 0, pending: pastDue(item))')
     expect(screen).toContain('pastDue')
@@ -102,9 +102,9 @@ describe('past sessions, me icons and money badges (build 83 slice D)', () => {
   })
 
   it('badges ledger amounts from the server side with piggy and money-with-wings', () => {
-    expect(ledger).toContain('PastFlowMark(income: row.side == "receive", expense: row.side != "receive", pending: isPending)')
+    expect(ledger).toContain('PastFlowMark(income: row.amountCents >= 0, expense: row.amountCents < 0, pending: isPending, ring: false)')
     expect(ledger).toContain('Text(row.amountText)')
-    expect(ledger).toContain('.accessibilityLabel(Text(verbatim: isPending ? pendingAmountSpeech : row.amountText))')
+    expect(ledger).toContain('.accessibilityLabel(Text(verbatim: isPending ? pendingSpeech : row.amountText))')
     expect(ledger).toContain('MoneyIdentity(row: row, size: 32)')
     expect(past).toContain('PiggyBankIcon(size: 20)')
     expect(past).toContain('💸')

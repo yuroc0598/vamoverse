@@ -173,14 +173,15 @@ struct SignInFlowTests {
         let __h15 = flow.beginComplete(nameFilled: true, passwordFilled: true, now: Self.now); #expect(__h15 == nil, "one create per tap")
     }
 
-    @Test func anExpiredTokenAtSubmitReturnsToThePhoneWithoutSendingAnything() {
+    @Test func aFastClockStillSubmitsCreateAccount() {
         var (flow, _) = Self.atCode(.signUp)
         flow.setCode("123456")
         let ticket = flow.beginVerify()!
         let token = SignUpToken(completionToken: "tok", expiresAt: Self.now.addingTimeInterval(600))
         _ = flow.finishVerify(ticket, .success(.token(token)), now: Self.now)
-        let __h16 = flow.beginComplete(nameFilled: true, passwordFilled: true, now: Self.now.addingTimeInterval(601)); #expect(__h16 == nil)
-        #expect(flow.step == .phone && flow.message == SignInCopy.expired && flow.focus == .phone && flow.phone == "(415) 555-0101")
+        let create = flow.beginComplete(nameFilled: true, passwordFilled: true, now: Self.now.addingTimeInterval(21 * 24 * 3600))
+        #expect(create?.kind == .complete && create?.token == token)
+        #expect(flow.step == .details(token), "the server judges the token's age, never the phone clock")
     }
 
     @Test func createAccountOutcomesStayTypedAndNeverLeakAccountExistence() {
@@ -244,8 +245,9 @@ struct SignInFlowTests {
         flow = completing([Self.error("code_expired")])
         #expect(flow.intent == .signUp && flow.step == .phone && flow.message == SignInCopy.expired && flow.notice == nil, "an expired token with no lost attempt is just expired")
         flow = completing([lost])
-        let expired = flow.beginComplete(nameFilled: true, passwordFilled: true, now: Self.now.addingTimeInterval(601))
-        #expect(expired == nil && flow.intent == .login && flow.notice == SignInCopy.signUpMayExist)
+        let retry = flow.beginComplete(nameFilled: true, passwordFilled: true, now: Self.now.addingTimeInterval(601))!
+        _ = flow.finishComplete(retry, .failure(Self.error("code_expired")))
+        #expect(flow.intent == .login && flow.notice == SignInCopy.signUpMayExist)
     }
 
     @Test func changeNumberAndSwitchingDropEveryInFlightResult() {

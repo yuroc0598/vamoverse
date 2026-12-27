@@ -4,7 +4,7 @@ REG_SEAT_SQL = "('held','confirmed','offered','invited')"
 
 REG_OPEN_SQL = "('held','confirmed','waitlisted','offered','invited')"
 
-REG_OWED_SQL = "r.status = 'confirmed' AND r.payment_status IN ('due','failed')"
+REG_OWED_SQL = "r.status IN ('confirmed','late_cancelled') AND r.payment_status IN ('due','failed')"
 
 EVENT_COLUMNS = (
     'e.id, e.creator_provider_id AS "creatorProviderId", pr.user_id AS "creatorUserId", u.display_name AS "creatorName",\n'
@@ -54,7 +54,7 @@ EVENT_INSERT = (
 
 DAY_INSERT = "INSERT INTO event_days (id, event_id, date, starts_at, ends_at) VALUES ($1, $2, $3, $4, $5)"
 
-OPTION_DAYS = "SELECT id, date FROM event_days WHERE event_id = $1 ORDER BY date"
+OPTION_DAYS = "SELECT id, date FROM event_days WHERE event_id = $1 ORDER BY starts_at, id"
 
 OPTION_FORMAT = "SELECT format FROM event_options WHERE id = $1 AND event_id = $2"
 
@@ -92,12 +92,20 @@ GROUP_LOAD = (
 )
 
 KEEP_ROWS = (
-    "SELECT o.id, o.capacity, ARRAY(SELECT d.date::text FROM event_days d WHERE d.id = ANY(o.day_ids) ORDER BY d.date) AS dates,\n"
+    "SELECT o.id, o.capacity, ARRAY(SELECT d.date::text FROM event_days d WHERE d.id = ANY(o.day_ids) ORDER BY d.starts_at, d.id) AS dates,\n"
     '       NOT EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = o.event_id AND NOT (d.id = ANY(o.day_ids))) AS "allDays"\n'
     "     FROM event_options o WHERE o.event_id = $1"
 )
 
 ONLY_OPTION_IDS = "SELECT id FROM event_options WHERE event_id = $1 ORDER BY position"
+
+ONLY_GROUP_WITHOUT_PRICE = (
+    "SELECT 1 AS ok FROM event_options o WHERE o.event_id = $1 HAVING count(*) = 1 AND max(o.price_cents) = 0"
+    " AND count(o.early_price_cents) = 0 AND count(o.capacity) = 0"
+    " AND max(cardinality(o.day_ids)) = (SELECT count(*) FROM event_days WHERE event_id = $1)"
+)
+
+SCHEDULED_DAY_COUNT = "SELECT count(*)::int AS n FROM event_days WHERE event_id = $1 AND status = 'scheduled'"
 
 FALLBACK_OPTIONS = (
     'SELECT id, label, price_cents AS "priceCents", early_price_cents AS "earlyPriceCents", early_until AS "earlyUntil", capacity, NULL::text[] AS dates,\n'
@@ -108,6 +116,10 @@ FALLBACK_OPTIONS = (
 )
 
 SIGNED_UP_COUNT = f"SELECT count(*)::int AS n FROM event_registrations WHERE event_id = $1 AND status IN {REG_OPEN_SQL}"
+
+DAYS_DELETE = "DELETE FROM event_days WHERE event_id = $1"
+
+OPT_DAY_IDS = 'SELECT id, day_ids AS "dayIds" FROM event_options WHERE event_id = $1'
 
 COURT_NAME = "SELECT name FROM courts WHERE id = $1"
 
@@ -122,8 +134,10 @@ UPDATE_EVENT = (
 )
 
 TELL_GONE = (
-    f'SELECT DISTINCT ON (r.booked_by_user_id) r.id, r.booked_by_user_id AS "userId", u.display_name AS coach\n'
-    f"     FROM event_registrations r JOIN providers pr ON pr.id = r.provider_id JOIN users u ON u.id = pr.user_id\n"
+    f'SELECT DISTINCT ON (r.booked_by_user_id) r.id, r.booked_by_user_id AS "userId", u.display_name AS coach,'
+    f' r.provider_id AS "providerId", f.display_name AS family\n'
+    f"     FROM event_registrations r JOIN providers pr ON pr.id = r.provider_id JOIN users u ON u.id = pr.user_id"
+    f"     JOIN users f ON f.id = r.booked_by_user_id\n"
     f"     WHERE r.event_id = $1 AND r.pay_method = ANY($2) AND r.payment_status IN ('due','failed') AND r.sent_at IS NULL AND r.status IN {REG_OPEN_SQL}\n"
     "     ORDER BY r.booked_by_user_id, r.created_at, r.id"
 )

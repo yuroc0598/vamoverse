@@ -32,7 +32,7 @@ def test_cancel_rule_zero_fee_share_keeps_no_card_fee():
     }
     terms = cancellation_terms(booking, session, now, by_provider=False)
     assert terms["refundCents"] == 3000
-    assert terms["rule"] == "It’s less than 24 hours away. Alex charges $30 for that. You get $30 back of $60."
+    assert terms["rule"] == "It’s less than 24 hours away, so it can’t be cancelled for free. You get $30 back of $60."
     assert terms["summary"] == "Late cancellation: $30 back (50% fee)."
 
 
@@ -48,7 +48,7 @@ def test_cancel_rule_missing_fee_share_keeps_card_fee():
     }
     terms = cancellation_terms(booking, session, now, by_provider=False)
     assert terms["refundCents"] == 3000
-    assert terms["rule"] == "It’s less than 24 hours away. Alex charges $30 for that. You get $30 back of $62.11; the $2.11 card fee is kept."
+    assert terms["rule"] == "It’s less than 24 hours away, so it can’t be cancelled for free. You get $30 back of $62.11; the $2.11 card fee is kept."
     assert terms["summary"] == "Late cancellation: $30 back (50% fee). The $2.11 card fee isn’t given back."
 
 
@@ -83,3 +83,26 @@ def test_doubles_formats_and_fallback_ratings():
     wtn: Any = {"audience": "adults", "levelSystem": "wtn", "levelTiers": None, "levelMin": 20, "levelMax": 30, "capacity": 4, "discipline": None}
     mid: Any = {"guardianUserId": None, "gender": None, "wtn": 25}
     assert check_eligibility(wtn, mid) == {"ok": True, "needsApproval": False}
+
+
+def test_free_until_rule_names_the_hour_near_and_the_date_far():
+    booking: Any = {"status": "confirmed", "paymentStatus": "due", "payMethod": "cash", "priceCents": 4000, "movedByCoach": False}
+    base = {"cancelWindowHours": 24, "lateCancelFeePct": 50, "providerName": "Alex Rivera", "timezone": "America/Los_Angeles"}
+    near_start = clock.business_now() + timedelta(days=2)
+    near: Any = {**base, "startsAt": near_start}
+    near_rule = cancellation_terms(booking, near, clock.ms(clock.business_now()), by_provider=False)["rule"]
+    assert near_rule.startswith("Free to cancel until ")
+    assert " at " not in near_rule and ":00" not in near_rule
+    far_start = clock.business_now() + timedelta(days=9)
+    far: Any = {**base, "startsAt": far_start}
+    far_rule = cancellation_terms(booking, far, clock.ms(clock.business_now()), by_provider=False)["rule"]
+    assert far_rule.startswith("Free to cancel until ")
+    assert " at " in far_rule and ":00" not in far_rule
+
+
+def test_hitting_names_the_session_not_the_lesson():
+    session, now = _late_session()
+    hitting: Any = {**session, "kind": "hitting"}
+    credit: Any = {"status": "confirmed", "paymentStatus": "credit", "payMethod": None, "priceCents": 6000, "movedByCoach": False}
+    assert cancellation_terms(credit, hitting, now, by_provider=False)["rule"] == "It’s less than 24 hours away, so it uses one session from your package."
+    assert cancellation_terms(credit, session, now, by_provider=False)["rule"] == "It’s less than 24 hours away, so it uses one lesson from your package."

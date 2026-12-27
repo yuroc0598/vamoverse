@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from app.core import clock
 from app.core.db import Db
@@ -9,6 +9,7 @@ from app.domains.events.repo import lists as repo
 from app.domains.events.repo import views as views_repo
 from app.domains.events.service import events as events_svc
 from app.domains.events.service import views as views_svc
+from app.shared.names import first_name
 
 if TYPE_CHECKING:
     from app.domains.accounts.types import Actor
@@ -52,7 +53,21 @@ async def hosting_events(
                 "spotsText": spots_text,
             }
         )
-    return {"events": out, "invites": await cards(db, [r["id"] for r in invites])}
+    return {"events": out, "invites": await _invite_cards(db, invites)}
+
+
+async def _invite_cards(db: Db, invites: list[dict[str, Any]]) -> list[EventCard]:
+    cards_ = await cards(db, [r["id"] for r in invites])
+    by_id = {r["id"]: r for r in invites}
+    return [
+        {
+            **c,
+            "invitedBy": by_id[c["id"]]["invitedBy"],
+            "invitedAt": by_id[c["id"]]["invitedAt"],
+            "powersText": views_svc.cohost_powers_text(c["kind"], first_name(by_id[c["id"]]["invitedBy"] or "")),
+        }
+        for c in cards_
+    ]
 
 
 async def event_schedule(db: Db, actor: Actor, from_: datetime, to: datetime) -> list[EventDaySlot]:

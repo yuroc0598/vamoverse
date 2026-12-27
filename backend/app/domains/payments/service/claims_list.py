@@ -6,13 +6,14 @@ from app.core.text import fill
 from app.domains.bookings.service.owed import who_text
 from app.domains.payments.repo.claims_list import CLAIM_CAMPS_SQL, CLAIM_LESSONS_SQL
 from app.domains.payments.service.orders import players_text
-from app.domains.payments.service.paid_fix import outside_methods
-from app.shared.events_format import event_date_range
+from app.domains.payments.service.paid_fix import mark_paid_ways_for
+from app.shared.events_format import event_bill_title, event_date_range, lesson_days_text
 from app.shared.format import (
     format_money,
     lesson_what,
     mark_paid_confirm,
 )
+from app.shared.names import each_person
 from app.shared.time import format_date_time
 from app.shared.wording import CLAIMS_COPY, PAY_METHOD_LABELS
 
@@ -37,6 +38,9 @@ async def read_claims(db: Db, provider_id: str) -> dict[str, Any] | None:
             "sentMethod": row["method"],
             "payerLabel": row["payerLabel"],
             "payerIsPlayer": row["payerIsPlayer"],
+            "people": [(row["playerId"], row["playerName"])],
+            "lessons": [(row["startsAt"], False)],
+            "zone": row["timezone"],
             "bookingIds": [row["id"]],
             "registrationIds": [],
             "bookingId": row["id"],
@@ -51,9 +55,10 @@ async def read_claims(db: Db, provider_id: str) -> dict[str, Any] | None:
             "whenText": format_date_time(row["startsAt"], row["timezone"], {"hour": None, "minute": None}),
             "text": _said(row["cents"], row["method"]),
             "amountCents": row["cents"],
+            "owedCents": row["owedCents"],
             "markPaidConfirm": mark_paid_confirm(row["playerName"], row["cents"], lesson_what(row["title"], row["startsAt"], row["timezone"])),
-            "markPaidMethods": outside_methods(row["methods"]),
-            "markPaidMethod": next((m for m in outside_methods(row["methods"]) if m == row["method"]), None),
+            "markPaidMethods": mark_paid_ways_for(row["methods"], False, row["method"]),
+            "markPaidMethod": next((m for m in mark_paid_ways_for(row["methods"], False, row["method"]) if m == row["method"]), None),
         }
         for row in lessons
     ] + [
@@ -63,6 +68,9 @@ async def read_claims(db: Db, provider_id: str) -> dict[str, Any] | None:
             "sentMethod": row["method"],
             "payerLabel": row["payerLabel"],
             "payerIsPlayer": row["payerIsPlayer"],
+            "people": [(row["playerId"], row["playerName"])],
+            "lessons": [],
+            "zone": None,
             "bookingIds": [],
             "registrationIds": [row["id"]],
             "bookingId": None,
@@ -73,13 +81,14 @@ async def read_claims(db: Db, provider_id: str) -> dict[str, Any] | None:
             "photoUrl": row["photoUrl"],
             "payerName": row["payerName"] if row["payerName"] is not None else row["playerName"],
             "whoText": who_text(row["playerName"], row["payerName"]),
-            "title": f"{row['title']} · {row['label']}",
+            "title": event_bill_title(row["title"], row["label"], row["kind"]),
             "whenText": event_date_range(row["startDate"], row["endDate"]) if row["startDate"] and row["endDate"] else "",
             "text": _said(row["cents"], row["method"]),
             "amountCents": row["cents"],
+            "owedCents": row["owedCents"],
             "markPaidConfirm": mark_paid_confirm(row["playerName"], row["cents"], row["title"]),
-            "markPaidMethods": outside_methods(row["methods"]),
-            "markPaidMethod": next((m for m in outside_methods(row["methods"]) if m == row["method"]), None),
+            "markPaidMethods": mark_paid_ways_for(row["methods"], False, row["method"]),
+            "markPaidMethod": next((m for m in mark_paid_ways_for(row["methods"], False, row["method"]) if m == row["method"]), None),
         }
         for row in camps
     ]
@@ -106,16 +115,21 @@ def _merge_orders(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
             out.append(fresh)
             continue
         into["orderId"] = row["orderId"]
+        into["people"].extend(row["people"])
+        into["lessons"].extend(row["lessons"])
         into["bookingIds"].extend(row["bookingIds"])
         into["registrationIds"].extend(row["registrationIds"])
         into["amountCents"] += row["amountCents"]
+        into["owedCents"] += row["owedCents"]
         into["payerIsPlayer"] = into["payerIsPlayer"] and row["payerIsPlayer"]
-        into["playerName"] = f"{into['playerName']}, {row['playerName']}"
-    for row in [r for r in out if r["orderId"]]:
-        joined = row["playerName"]
-        names = joined.split(", ")
-        row["playerName"] = players_text(names)
-        row["whoText"] = who_text(row["playerName"], None if row["payerName"] == names[0] else row["payerName"])
+    for row in out:
+        people, lessons, zone = each_person(row.pop("people")), row.pop("lessons"), row.pop("zone")
+        if not row["orderId"]:
+            continue
+        row["playerName"] = players_text(people)
+        row["whoText"] = who_text(row["playerName"], None if row["payerName"] == people[0] else row["payerName"])
+        if len({at for at, _ in lessons}) > 1:
+            row["whenText"] = lesson_days_text(lessons, zone, short=True)
         row["text"] = _said(row["amountCents"], row["sentMethod"])
         row["markPaidConfirm"] = mark_paid_confirm(row["playerName"], row["amountCents"], row["title"])
         row["bookingId"] = None

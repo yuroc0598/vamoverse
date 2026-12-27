@@ -33,7 +33,7 @@ async function notice(over: Partial<{ email: string | null; phone: string; smsSt
     [user.userId, over.phone ?? OLD, email, NEW_LAST4, over.smsStatus ?? 'pending', over.emailStatus ?? (email ? 'pending' : 'skipped')])
   return user
 }
-const row = async () => (await db.query<Record<string, any>>(`SELECT * FROM phone_change_notices WHERE id = 'pcn_1'`))[0]
+const row = async () => (await db.query<Record<string, unknown>>(`SELECT * FROM phone_change_notices WHERE id = 'pcn_1'`))[0]
 const due = () => db.query(`UPDATE phone_change_notices SET next_attempt_at = now() - interval '1 second'`)
 const budgetKey = async () => (await db.query<{ count: number }>(`SELECT count FROM rate_limits WHERE key = 'sms-budget:day'`))[0]?.count ?? 0
 

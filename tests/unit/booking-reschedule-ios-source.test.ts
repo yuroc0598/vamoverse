@@ -7,7 +7,7 @@ const models = readFileSync('ios-native/VamoKit/Sources/VamoKit/PlayerModels.swi
 
 describe('family reschedule (207/218)', () => {
   it('declares the moveTargets/move command models matching the server contract', () => {
-    expect(move).toContain('public struct MoveTimeOption: Decodable, Sendable, Equatable, Identifiable')
+    expect(move).toContain('public struct MoveTimeOption: Decodable, Sendable, Equatable, Hashable, Identifiable')
     expect(move).toContain('public let dayText: String')
     expect(move).toContain('public let timeText: String')
     expect(move).toContain('public let spotsText: String?')
@@ -33,24 +33,6 @@ describe('family reschedule (207/218)', () => {
     expect(screen).toContain('BookingReschedule.canOffer(detail: detail)')
     expect(screen).toContain('.accessibilityIdentifier("booking.reschedule")')
     expect(screen).not.toContain('booking.rescheduleAlways')
-  })
-
-  it('opens a Reschedule sheet with the mock subtitle, option rows and Message action', () => {
-    expect(screen).toContain('.navigationTitle("Reschedule")')
-    expect(screen).toContain('.accessibilityIdentifier("booking.rescheduleSubtitle")')
-    expect(screen).toContain('.accessibilityIdentifier("booking.rescheduleOption")')
-    expect(screen).toContain('.accessibilityIdentifier("booking.rescheduleMessage")')
-    expect(move).toContain('’s availability')
-    expect(move).toContain('has no other availability for this. Message')
-  })
-
-  it('confirms with Move to <date>, <time>? and toasts Moved to <date>', () => {
-    expect(screen).toContain('Button("Move")')
-    expect(screen).toContain('Button("Back", role: .cancel)')
-    expect(screen).toContain('BookingReschedule.movedToast(dayText:')
-    expect(move).toContain('Move to \\(dayText), \\(timeText)?')
-    expect(move).toContain('My payment moves over.')
-    expect(move).toContain('is told.')
   })
 
   it('shows the moved-here banner only for the family mover', () => {

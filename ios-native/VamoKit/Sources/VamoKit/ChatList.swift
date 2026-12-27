@@ -8,10 +8,11 @@ public struct ChatSections: Sendable, Equatable {
 public struct ChatSeriesGroup: Sendable, Equatable, Identifiable {
     public let offeringId: String
     public let title: String
+    public let series: MessageThread?
     public let dates: [MessageThread]
     public var id: String { offeringId }
-    public var unread: Int { dates.reduce(0) { $0 + $1.unread } }
-    public var latest: MessageThread? { dates.max(by: { ($0.lastMessageAt ?? .distantPast) < ($1.lastMessageAt ?? .distantPast) }) }
+    public var unread: Int { dates.reduce(series?.unread ?? 0) { $0 + $1.unread } }
+    public var latest: MessageThread? { ([series].compactMap { $0 } + dates).max(by: { ($0.lastMessageAt ?? .distantPast) < ($1.lastMessageAt ?? .distantPast) }) }
 }
 
 public enum ChatThreadRow: Sendable, Equatable, Identifiable {
@@ -154,33 +155,39 @@ public enum ChatList {
 
     public static func chatThreadRows(_ threads: [MessageThread]) -> [ChatThreadRow] {
         var order: [String] = []
-        var buckets: [String: [MessageThread]] = [:]
-        var singles: [ChatThreadRow] = []
-        var positions: [String: Int] = [:]
-        for thread in threads {
-            guard isPerDate(thread), let offeringId = thread.offeringId else {
-                singles.append(.thread(thread))
+        var dated: [String: [(MessageThread, Int)]] = [:]
+        var series: [String: (MessageThread, Int)] = [:]
+        var singles: [(ChatThreadRow, Int)] = []
+        for (index, thread) in threads.enumerated() {
+            if let offeringId = thread.offeringId, ClassChats.isSeriesChat(thread) {
+                if series[offeringId] == nil { series[offeringId] = (thread, index) }
+                if !order.contains(offeringId) { order.append(offeringId) }
                 continue
             }
-            if buckets[offeringId] == nil { order.append(offeringId); positions[offeringId] = singles.count; singles.append(.thread(thread)) }
-            buckets[offeringId, default: []].append(thread)
+            guard isPerDate(thread), let offeringId = thread.offeringId else {
+                singles.append((.thread(thread), index))
+                continue
+            }
+            dated[offeringId, default: []].append((thread, index))
+            if !order.contains(offeringId) { order.append(offeringId) }
         }
         var rows = singles
         for offeringId in order {
-            let dates = (buckets[offeringId] ?? []).sorted {
-                switch (sessionDateKey($0.title), sessionDateKey($1.title)) {
-                case let (a?, b?): return a < b
-                case (nil, _?): return false
-                case (_?, nil): return true
-                default: return ($0.lastMessageAt ?? .distantPast) > ($1.lastMessageAt ?? .distantPast)
-                }
+            let members = dated[offeringId] ?? []
+            let dates = ClassChats.orderedDates(members.map(\.0))
+            let seriesThread = series[offeringId]?.0
+            let first = (members.map(\.1) + [series[offeringId]?.1]).compactMap { $0 }.min() ?? Int.max
+            if dates.isEmpty, let single = seriesThread {
+                rows.append((.series(ChatSeriesGroup(offeringId: offeringId, title: single.title, series: single, dates: [])), first))
+            } else if dates.count == 1, seriesThread == nil {
+                rows.append((.thread(dates[0]), members[0].1))
+            } else if !dates.isEmpty {
+                let title = seriesThread?.title ?? seriesBaseTitle(dates[0].title)
+                rows.append((.series(ChatSeriesGroup(offeringId: offeringId, title: title, series: seriesThread, dates: dates)), first))
             }
-            guard !dates.isEmpty else { continue }
-            let row: ChatThreadRow = dates.count == 1 ? .thread(dates[0]) : .series(ChatSeriesGroup(offeringId: offeringId, title: seriesBaseTitle(dates[0].title), dates: dates))
-            if let at = positions[offeringId] { rows[at] = row }
         }
-        return rows.filter {
-            if case .series(let group) = $0 { return !group.dates.isEmpty }
+        return rows.sorted { $0.1 < $1.1 }.map(\.0).filter {
+            if case .series(let group) = $0 { return !group.dates.isEmpty || group.series != nil }
             return true
         }
     }
@@ -241,12 +248,13 @@ public struct FoundPerson: Decodable, Sendable, Equatable, Identifiable {
     public let ntrp: Double?
     public let utr: Double?
     public let roleLabel: String?
+    public let showUsername: Bool?
     public let target: Target
     public var id: String { username }
 
     public var start: StartThreadInput? { target.start }
 
-    private enum Keys: String, CodingKey { case name, username, playerId, area, ntrp, utr, roleLabel, target }
+    private enum Keys: String, CodingKey { case name, username, playerId, area, ntrp, utr, roleLabel, showUsername, target }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
@@ -257,6 +265,7 @@ public struct FoundPerson: Decodable, Sendable, Equatable, Identifiable {
         ntrp = PlayerPickerModel.decodeNtrp(c, forKey: .ntrp)
         utr = PlayerPickerModel.decodeNtrp(c, forKey: .utr)
         roleLabel = try c.decodeIfPresent(String.self, forKey: .roleLabel)
+        showUsername = try c.decodeIfPresent(Bool.self, forKey: .showUsername)
         target = try c.decode(Target.self, forKey: .target)
     }
 }
@@ -395,8 +404,10 @@ extension MessageThread {
     func with(unread: Int? = nil, muted: Bool? = nil, swipeLeft: String? = nil) -> MessageThread {
         MessageThread(id: id, kind: kind, title: title, username: username, photoUrl: photoUrl, subtitle: subtitle, providerId: providerId, mode: mode,
                       muted: muted ?? self.muted, past: past, lastMessageAt: lastMessageAt, lastMessage: lastMessage, unread: unread ?? self.unread,
-                      swipeLeft: swipeLeft ?? self.swipeLeft, lastMessageMine: lastMessageMine, mentionSpans: mentionSpans, photoTiles: photoTiles, eventDates: eventDates, sessionId: sessionId, offeringId: offeringId,
-                      sessionStartsAt: sessionStartsAt, sessionEndsAt: sessionEndsAt, sessionTimezone: sessionTimezone)
+                      swipeLeft: swipeLeft ?? self.swipeLeft, lastMessageMine: lastMessageMine, mentionSpans: mentionSpans, photoTiles: photoTiles, eventDates: eventDates, needsAction: needsAction, sessionId: sessionId, offeringId: offeringId,
+                      sessionStartsAt: sessionStartsAt, sessionEndsAt: sessionEndsAt, sessionTimezone: sessionTimezone,
+                      nextOccurrenceSessionId: nextOccurrenceSessionId, viewerBookingId: viewerBookingId, viewerRegistrationId: viewerRegistrationId,
+                      pairBlocked: pairBlocked, showUsername: showUsername, people: people, pinned: pinned)
     }
 }
 
@@ -409,10 +420,11 @@ public struct ChatContact: Decodable, Sendable, Equatable, Identifiable {
     public let roleLabel: String?
     public let target: ChatTarget
     public let junior: Bool?
+    public let showUsername: Bool?
     public var id: String { username }
     public var start: StartThreadInput? { target.start }
 
-    private enum Keys: String, CodingKey { case label, username, area, ntrp, utr, roleLabel, target, junior }
+    private enum Keys: String, CodingKey { case label, username, area, ntrp, utr, roleLabel, target, junior, showUsername }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
@@ -424,6 +436,7 @@ public struct ChatContact: Decodable, Sendable, Equatable, Identifiable {
         roleLabel = try c.decodeIfPresent(String.self, forKey: .roleLabel)
         target = try c.decode(ChatTarget.self, forKey: .target)
         junior = try c.decodeIfPresent(Bool.self, forKey: .junior)
+        showUsername = try c.decodeIfPresent(Bool.self, forKey: .showUsername)
     }
 }
 
@@ -441,10 +454,27 @@ public struct ChatContacts: Decodable, Sendable, Equatable {
 
 public enum NewMessage {
     public static let emptyText = "No connections yet."
+    public static let noMatchText = "No one by that name."
 
     public static func entries(_ contacts: ChatContacts) -> [ChatContact] {
         var seen = Set<String>()
         return (contacts.coaches + contacts.students + contacts.others).filter { $0.start != nil && seen.insert($0.username).inserted }
+    }
+
+    public static func studentIds(_ contacts: ChatContacts) -> Set<String> {
+        Set(contacts.students.compactMap { $0.target.playerId })
+    }
+
+    public static func isStudent(_ person: FoundPerson, students: Set<String>) -> Bool {
+        guard let id = person.playerId else { return false }
+        return students.contains(id)
+    }
+
+    public static func startInput(_ person: FoundPerson, students: Set<String>) -> StartThreadInput? {
+        if let providerId = person.target.providerId { return StartThreadInput(providerId: providerId) }
+        if let playerId = person.playerId, students.contains(playerId) { return StartThreadInput(playerId: playerId) }
+        if let userId = person.target.userId { return StartThreadInput(userId: userId) }
+        return nil
     }
 }
 

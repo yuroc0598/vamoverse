@@ -181,7 +181,7 @@ describe('the courtless grid as rendered from that read', () => {
     expect(day.markup).not.toContain('data-span-date=')
     const week = await html(c, [D, ...Array.from({ length: 6 }, (_, i) => addDays(D, i + 1))], 'week')
     expect(week.markup).not.toContain('data-span-date=')
-    expect(week.markup).toContain('>Available<')
+    expect(week.markup).toContain('>Open<')
   })
 
   it('the with-court twin is unchanged: the Available block is a button and the grid is the full one', async () => {
@@ -225,7 +225,7 @@ describe('Make available without a court shows the existing prompt and writes no
     expect(markup).toContain(`<p id=`)
     expect(markup).toMatch(/<p id="[^"]*-court-prompt" role="status" class="[^"]*">Pick a court from Calendar settings\.<\/p>/)
     expect(markup).toMatch(/<select[^>]*disabled=""[^>]*aria-describedby="[^"]*-court-prompt"/)
-    expect(markup).toMatch(/<button[^>]*disabled=""[^>]*>Save<\/button>/)
+    expect(markup).toMatch(/<button[^>]*disabled=""[^>]*>Save[^<]*<\/button>/)
     const without = renderToStaticMarkup(createElement(EditorSheet, { ...base, courts: [{ id: 'crt_1', name: 'Acorn Park' }], shownCourt: 'crt_1', saveDisabled: false }))
     expect(without).not.toContain('Pick a court from Calendar settings.')
     expect(c.providerId).toBeTruthy()

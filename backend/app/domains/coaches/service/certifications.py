@@ -33,8 +33,8 @@ async def list_public_certifications(db: Db, provider_id: str) -> list[PublicCer
     ]
 
 
-def _refuse_incoherent(year_earned: int, expires_on: str | None) -> None:
-    if expires_on and int(expires_on[:4]) < year_earned:
+def _refuse_incoherent(year_earned: int | None, expires_on: str | None) -> None:
+    if year_earned is not None and expires_on and int(expires_on[:4]) < year_earned:
         raise AppError("invalid_input", "The expiry date is before the year earned", {"field": "expiresOn"})
 
 

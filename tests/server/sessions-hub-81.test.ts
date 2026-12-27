@@ -38,7 +38,7 @@ async function login(userId: string) {
 }
 
 const listHtml = (userId: string) =>
-  login(userId).then(async () => renderToStaticMarkup((await (SessionsPage as () => Promise<unknown>)()) as unknown as ReactElement))
+  login(userId).then(async () => renderToStaticMarkup((await (SessionsPage as (p: unknown) => Promise<unknown>)({ searchParams: Promise.resolve({}) })) as unknown as ReactElement))
 
 const detailHtml = (userId: string, params: Record<string, string>) =>
   login(userId).then(async () => renderToStaticMarkup((await (SessionDetailPage as (p: unknown) => Promise<unknown>)({ searchParams: Promise.resolve(params) })) as unknown as ReactElement))
@@ -63,8 +63,8 @@ describe('past sessions on sessions.offered (build 83 D)', () => {
     await toPast(sessionIds)
     const page = await listHtml((coach as unknown as { userId: string }).userId)
     expect(page).toContain('Past Sessions')
-    expect(page).toContain('Maya Chen')
-    expect(page).toContain('aria-label="Income"')
+    expect(page).toContain('Paid hitting with Maya')
+    expect(page).toContain('aria-label="Pending payment · Income"')
     expect(page).not.toMatch(/>\$[\d,]+</)
     expect(page).toContain('Hitting')
     expect(page).toContain(`/sessions/detail?side=offer&amp;session=${sessionIds[0]}`)
@@ -78,7 +78,7 @@ describe('past sessions on sessions.offered (build 83 D)', () => {
     await as(maya)('bookings.create', { sessionId: sessionIds[0] })
     await toPast(sessionIds)
     const page = await listHtml((coach as unknown as { userId: string }).userId)
-    expect(page.match(/aria-label="Income"/g)).toHaveLength(1)
+    expect(page.match(/aria-label="Pending payment · Income"/g)).toHaveLength(1)
   })
 
   it('group rows name the title; amounts live one tap deeper on detail', async () => {
@@ -98,8 +98,11 @@ describe('past sessions on sessions.offered (build 83 D)', () => {
     expect(page).not.toContain('Maya Chen')
     expect(page).not.toMatch(/>\$[\d,]+</)
     const offer = await detailHtml((coach as unknown as { userId: string }).userId, { side: 'offer', session: sid })
-    expect(offer).toContain('Clinic · ')
-    expect(offer).toContain('$80')
+    expect(offer).toContain('Clinic')
+    expect(offer).toContain('Received')
+    expect(offer).toContain('$40')
+    expect(offer).toContain('Per player')
+    expect(offer).toContain('$60')
   })
 
   it('one-member groups stay group rows (no single-person misattribution)', async () => {
@@ -110,9 +113,9 @@ describe('past sessions on sessions.offered (build 83 D)', () => {
     await toPast([sid])
     const page = await listHtml((coach as unknown as { userId: string }).userId)
     expect(page).toContain('Clinic')
-    expect(page).toContain('aria-label="Income"')
+    expect(page).toContain('aria-label="Pending payment · Income"')
     const offer = await detailHtml((coach as unknown as { userId: string }).userId, { side: 'offer', session: sid })
-    expect(offer).toContain('Clinic · ')
+    expect(offer).toContain('Clinic')
     expect(offer).toContain('$60')
   })
 
@@ -124,8 +127,8 @@ describe('past sessions on sessions.offered (build 83 D)', () => {
     await toPast([sid])
     const page = await listHtml((maya as unknown as { userId: string }).userId)
     expect(page).toContain('Past Sessions')
-    expect(page).toContain('Alex Rivera')
-    expect(page).toContain('aria-label="Expense"')
+    expect(page).toContain('Maya · Alex')
+    expect(page).toContain('aria-label="Pending payment · Expense"')
     expect(page).not.toMatch(/>\$[\d,]+</)
     expect(page).toContain(`booking=${booking.id}`)
   })
@@ -134,7 +137,7 @@ describe('past sessions on sessions.offered (build 83 D)', () => {
     const coach = await paidCoach()
     const uid = (coach as unknown as { userId: string }).userId
     const page = await listHtml(uid)
-    expect(page).toContain('Nothing yet.')
+    expect(page).toContain('Your lessons and events will appear here after they end.')
   })
 
   it('a populated history never shows Nothing yet', async () => {
@@ -178,8 +181,8 @@ describe('past sessions on sessions.offered (build 83 D)', () => {
     expect(play).toContain('$50')
     await db.query(`UPDATE sessions SET starts_at = now() - interval '2 days', ends_at = now() - interval '2 days' + interval '1 hour' WHERE id = $1`, [sid])
     const pastOffer = await detailHtml((coach as unknown as { userId: string }).userId, { side: 'offer', session: sid })
-    expect(pastOffer).toContain('You earned')
+    expect(pastOffer).toContain('Payment')
     const pastPlay = await detailHtml((maya as unknown as { userId: string }).userId, { side: 'play', session: sid, booking: booking.id })
-    expect(pastPlay).toContain('You paid')
+    expect(pastPlay).toContain('Price')
   })
 })

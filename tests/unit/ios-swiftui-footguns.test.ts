@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 // iOS SwiftUI footguns (build 74, permanent gate). Scans ios-native/Vamoverse/*.swift:
 // Rule A: a string/expression-title Button with a trailing action closure
 //   (Button("..."/expr) { ... }, no `label:`) followed by a .frame(width/...)
-//   WITHOUT .buttonStyle(.bordered...) or EPButtonStyle. A width frame on a plain
+//   WITHOUT .buttonStyle(.bordered...), EPButtonStyle or EPProminent. A width frame on a plain
 //   button sizes the label, not the control: the tap target and the visual disagree.
 // Rule B: a SwiftUI view (struct) that attaches .confirmationDialog( while also
 //   embedding RowActionBar( (whose choosing state presents its own .alert) or
@@ -21,7 +21,6 @@ const KNOWN_A: string[] = [
   "ios-native/Vamoverse/CrewScreen.swift :: StudentsScreen :: Button(selecting ? \"Done\" : \"Select\")",
   "ios-native/Vamoverse/EventInviteSearch.swift :: EventInviteSearch :: Button(\"Done\")",
   "ios-native/Vamoverse/EventInviteSearch.swift :: EventInviteSearch :: Button(\"Invite\")",
-  "ios-native/Vamoverse/GroupDetailsScreen.swift :: PinBarView :: Button(GroupDetailsCopy.nextPin(index: shown, count: co)",
   "ios-native/Vamoverse/InviteKidsChooser.swift :: InviteKidsChooser :: Button(\"Done\")",
   "ios-native/Vamoverse/MeScreen.swift :: PhotoButton :: Button(\"Camera unavailable\")",
   "ios-native/Vamoverse/MeScreen.swift :: PhotoButton :: Button(\"Cancel\", role: .cancel)",
@@ -29,15 +28,10 @@ const KNOWN_A: string[] = [
   "ios-native/Vamoverse/MeScreen.swift :: PhotoButton :: Button(\"Take photo\")",
   "ios-native/Vamoverse/MeScreen.swift :: PhotoButton :: Button(Labels.shared.photoCopy(\"remove\", fallback: \"Rem)",
   "ios-native/Vamoverse/OfferingScreens.swift :: OfferingForm :: Button(Labels.shared.weekdays[day])",
-  "ios-native/Vamoverse/OfferingScreens.swift :: OfferingForm :: Button(offering == nil ? (saving ? \"Publishing…\" : \"Pub)",
-  "ios-native/Vamoverse/ProviderScreen.swift :: ProviderScreen :: Button(\"Buy\")",
-  "ios-native/Vamoverse/ProviderScreen.swift :: ProviderScreen :: Button(\"Cancel\", role: .cancel)",
+  "ios-native/Vamoverse/OfferingScreens.swift :: OfferingForm :: Button(offering == nil ? (saving ? (forSomeone ? \"Sendi)",
 ]
 
-const KNOWN_B: string[] = [
-  "ios-native/Vamoverse/ManageSessionScreen.swift :: RosterList",
-  "ios-native/Vamoverse/MoneyRowActions.swift :: MoneyRowActionBar",
-]
+const KNOWN_B: string[] = []
 
 // Blank strings/comments (keeping newlines and indices) so structural matching
 // never trips over delimiter characters inside literals or comments.
@@ -154,7 +148,7 @@ function scanFile(file: string, raw: string): { a: Finding[]; b: Finding[] } {
     const chain = mods.join('\n')
     const framed = /\.frame\s*\([^)]*\b(maxWidth|minWidth|width)\b/.test(chain)
     if (!framed) continue
-    const styled = /\.buttonStyle\s*\(\s*\.bordered/.test(chain) || /EPButtonStyle/.test(chain)
+    const styled = /\.buttonStyle\s*\(\s*\.bordered/.test(chain) || /EPButtonStyle|EPProminent/.test(chain)
     if (styled) continue
     const rawArgs = raw.slice(m.index + m[0].length, argsEnd)
     const firstArg = rawArgs.trim().split('\n')[0].slice(0, 48)
@@ -208,5 +202,24 @@ describe('iOS SwiftUI footguns (build 74, permanent gate)', () => {
 
   it('Rule B: no view stacking .confirmationDialog( over a choices-capable RowActionBar', () => {
     check('B', all.filter((x) => x.rule === 'B'), KNOWN_B)
+  })
+
+  it('Rule C: a tap recognizer added by hand never takes the first tap away from a text box', () => {
+    const found: string[] = []
+    const bad: string[] = []
+    for (const name of readdirSync(DIR).filter((f) => f.endsWith('.swift'))) {
+      const src = readFileSync(`${DIR}/${name}`, 'utf8')
+      for (const m of src.matchAll(/let (\w+) = UITapGestureRecognizer\(target: ([\w.]+), action: #selector\((\w+)\./g)) {
+        const [, variable, , owner] = m
+        found.push(`${name} :: ${owner}`)
+        const start = src.search(new RegExp(`class ${owner}\\b`))
+        const body = start < 0 ? '' : src.slice(start, src.indexOf('\n}\n', start))
+        const attached = src.slice(m.index, src.indexOf('addGestureRecognizer', m.index)).includes(`${variable}.delegate = `)
+        const together = /shouldRecognizeSimultaneouslyWith[^{]*\{\s*true\s*\}/.test(body) && body.includes('UIGestureRecognizerDelegate')
+        if (!attached || !together) bad.push(`${name} :: ${owner} (delegate ${attached ? 'set' : 'missing'}, together with others ${together ? 'yes' : 'no'})`)
+      }
+    }
+    expect(found.sort()).toEqual(['Components.swift :: DismissTapDelegate', 'Components.swift :: TapRelay'])
+    expect(bad).toEqual([])
   })
 })

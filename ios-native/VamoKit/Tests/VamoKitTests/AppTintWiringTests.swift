@@ -10,9 +10,9 @@ struct AppTintWiringTests {
         return FileManager.default.fileExists(atPath: candidate.appendingPathComponent("VamoverseApp.swift").path) ? candidate : nil
     }()
 
-    private static func source(_ name: String) -> String {
-        guard let root = appSources else { return "" }
-        return (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
+    private static func source(_ name: String) throws -> String {
+        let root = try #require(appSources)
+        return try String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)
     }
 
     private static func channels(_ hex: Int) -> [Double] { [Double((hex >> 16) & 0xFF), Double((hex >> 8) & 0xFF), Double(hex & 0xFF)] }
@@ -48,12 +48,12 @@ struct AppTintWiringTests {
         #expect(CalendarPaletteSpec.accent == EmeraldPearl.green && EmeraldPearl.green == 0x4F7463)
     }
 
-    @Test(.enabled(if: AppTintWiringTests.repoRoot != nil)) func theWebPrimaryStaysTheRustTokenSoNativeAndWebDivergeDeliberately() throws {
+    @Test(.enabled(if: AppTintWiringTests.repoRoot != nil)) func theWebPrimaryStaysTheApprovedGreenAndFitsTheNativeGreen() throws {
         let root = try #require(Self.repoRoot)
         let css = try String(contentsOf: root.appendingPathComponent("src/app/globals.css"), encoding: .utf8)
-        #expect(css.contains("--primary: 15 79% 34%;") && css.contains("--ring: 15 79% 34%;"), "the Web primary is unchanged by the native palette")
-        let web = Self.hsl(15, 0.79, 0.34)
-        #expect(zip(web, Self.channels(CalendarPaletteSpec.accent)).contains { abs($0 - $1) > 20 }, "native Deep Sage is not the Web rust primary")
+        #expect(css.contains("--primary: 152 19% 38%;") && css.contains("--ring: 152 19% 38%;"), "the Web primary is the approved green")
+        let web = Self.hsl(152, 0.19, 0.38)
+        #expect(zip(web, Self.channels(EmeraldPearl.green)).allSatisfy { abs($0 - $1) < 8 }, "the Web green fits the iPhone green")
     }
 
     @Test func theAccentIsReadableOnWhiteTheGreyBandsAndTheTintWash() {
@@ -63,23 +63,23 @@ struct AppTintWiringTests {
         #expect(Self.contrast(CalendarPaletteSpec.accent, CalendarPaletteSpec.tint) >= 4.5)
     }
 
-    @Test(.enabled(if: AppTintWiringTests.appSources != nil)) func theRootAppliesOneSharedTintLightOnlyAndDarkKeepsTheAssetAccent() {
-        let app = Self.source("VamoverseApp.swift")
+    @Test(.enabled(if: AppTintWiringTests.appSources != nil)) func theRootAppliesOneSharedTintLightOnlyAndDarkKeepsTheAssetAccent() throws {
+        let app = try Self.source("VamoverseApp.swift")
         #expect(app.contains(".modifier(AppTint())"))
         #expect(!app.contains(".tint(.accentColor)") && !app.contains(".accentColor("))
         #expect(app.components(separatedBy: ".modifier(AppTint())").count - 1 == 1)
-        let tint = Self.source("AppTint.swift")
+        let tint = try Self.source("AppTint.swift")
         #expect(tint.contains("struct AppTint: ViewModifier {"))
         #expect(tint.contains("@Environment(\\.colorScheme) private var scheme"))
         #expect(tint.contains("content.tint(scheme == .light ? EP.green : Color.accentColor)"))
         #expect(!tint.contains("Color.blue") && !tint.contains("hex: 0x"))
     }
 
-    @Test(.enabled(if: AppTintWiringTests.appSources != nil)) func theTintIsSetOnceAtTheRootAndNoPerScreenCopyOfTheRootRuleExists() {
-        let root = Self.source("VamoverseApp.swift")
+    @Test(.enabled(if: AppTintWiringTests.appSources != nil)) func theTintIsSetOnceAtTheRootAndNoPerScreenCopyOfTheRootRuleExists() throws {
+        let root = try Self.source("VamoverseApp.swift")
         #expect(root.contains("RootView()"))
         for name in ["MainTabs.swift", "InboxScreens.swift", "ChatLook.swift", "ChatSearchBand.swift"] {
-            #expect(!Self.source(name).contains("AppTint"), "\(name)")
+            #expect(try !Self.source(name).contains("AppTint"), "\(name)")
         }
     }
 }

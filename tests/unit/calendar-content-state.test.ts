@@ -11,6 +11,8 @@ vi.mock('react', async (load) => ({ ...(await load<typeof import('react')>()), u
 
 const { CalendarContent } = await import('@/components/calendar-list/calendar-content')
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, refresh: () => {}, replace: () => {} }) }))
+
 const scopeOf = (r: CalendarListRead, marker = 'marker-a') => scopeOfList(r, marker)
 const MIA = 'ply_mia_hidden'
 const LEO = 'ply_leo_hidden'
@@ -18,7 +20,7 @@ let n = 0
 const item = (title: string, key: string, label: string, color: number): ListItem => ({
   id: `i${++n}`, kind: 'lesson', startsAt: new Date('2026-12-06T22:00:00Z'), endsAt: new Date('2026-12-06T23:00:00Z'), timezone: 'America/New_York', zoneNote: null, date: '2026-12-06',
   timeText: '5:00 – 6:00 PM', title, place: null, who: null, whose: { key, label, color }, pay: null, payTag: null, photoUrl: null, notPaid: null, status: null, alerts: [], clash: null, path: `/b/${n}`,
-  link: { sessionId: null, eventId: null, dayId: null, bookingId: `b${n}`, registrationId: null }, invitees: [], isInvite: false,
+  link: { sessionId: null, eventId: null, dayId: null, bookingId: `b${n}`, registrationId: null }, invitees: [], isInvite: false, pendingMove: null, cancelReason: null,
 }) as ListItem
 
 const chips = (...extra: { key: string; label: string; color: number }[]) => [{ key: 'all', label: 'All', color: null }, { key: 'me', label: 'I play', color: 1 }, ...extra]

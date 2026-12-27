@@ -15,10 +15,11 @@ vi.mock('next/headers', () => ({ headers: async () => request.headers, cookies: 
 vi.mock('next/server', async (load) => ({ ...(await load<typeof import('next/server')>()), after: () => undefined }))
 const { POST: log } = await import('@/app/api/log/route')
 
+const PREV_LOG_SINK = process.env.LOG_SINK
 beforeAll(() => { process.env.LOG_SINK = 'table' })
 afterAll(async () => {
   await flushActivity()
-  delete process.env.LOG_SINK
+  if (PREV_LOG_SINK === undefined) delete process.env.LOG_SINK; else process.env.LOG_SINK = PREV_LOG_SINK
   vi.unstubAllEnvs()
 })
 beforeEach(async () => {

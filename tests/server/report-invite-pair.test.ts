@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
+import { daysFromToday } from '@/lib/time'
 import { resetDb } from '../helpers/db'
 import { as } from '../helpers/run'
 import { inviteCode, makeProvider, makeUser } from '../helpers/factories'
@@ -26,7 +27,7 @@ async function reportedWorld() {
 async function sessionFor(alex: ProviderActor) {
   const created = await as(alex)('offerings.create', {
     kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'],
-    startDate: '2027-01-07', startTime: '19:00', durationMinutes: 60,
+    startDate: daysFromToday(12), startTime: '19:00', durationMinutes: 60,
   } as never)
   return created.sessionId as string
 }

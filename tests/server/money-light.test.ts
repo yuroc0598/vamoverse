@@ -60,7 +60,7 @@ describe('Money: r6 Emerald header and white sheet', () => {
     await signIn(payer.userId)
     const html = renderToStaticMarkup((await MoneyPage({ searchParams: Promise.resolve({}) })) as ReactElement)
     const header = /<header data-ep-header[^>]*>.*?<\/header>/.exec(html)?.[0] ?? ''
-    expect(header).toMatch(/<a aria-label="Me" data-log="money\.back" class="[^"]*text-white[^"]*" href="\/me"/)
+    expect(header).toMatch(/<a aria-label="Me" data-log="money\.back" class="[^"]*rounded-full bg-white[^"]*text-emerald-pearl-fir[^"]*" href="\/me"/)
     expect(header).toContain('>Money</h1>')
     expect((html.match(/data-log="money\.back"/g) ?? []).length).toBe(1)
     expect((html.match(/<h1/g) ?? []).length).toBe(1)
@@ -96,13 +96,13 @@ describe('Money: r6 Emerald header and white sheet', () => {
     expect(JSON.stringify(reportTree.map((n) => (n && typeof n === 'object' ? n.props?.className ?? '' : '')))).not.toContain('max-md:')
   })
 
-  it('the provider entry is a flat 55px row with a hairline, linking to the existing How you get paid page', async () => {
+  it('the provider entry is a white card of its own, linking to the existing How I get paid page', async () => {
     const html = renderToStaticMarkup((await HowIGetPaidRow()) as ReactElement)
     expect(html).toContain('href="/money/how-i-get-paid"')
     expect(html).toContain('min-h-[55px]')
-    expect(html).toContain('border-b')
-    expect(html).toContain('How you get paid')
-    expect(html).not.toContain('rounded-2xl')
-    expect(html).not.toContain('bg-white')
+    expect(html).toContain('How I get paid')
+    expect(html).toContain('rounded-2xl')
+    expect(html).toContain('bg-white')
+    expect(html).not.toContain('border-b')
   })
 })

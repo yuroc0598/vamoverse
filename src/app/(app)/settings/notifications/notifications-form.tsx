@@ -1,45 +1,63 @@
 "use client"
-import { useRouter } from 'next/navigation'
-import { CheckboxField } from '@/components/ui/field'
 import { send } from '@/lib/client/actions'
-import { getAccount, updateAccount } from '@/api/sdk.gen'
-import { classifyWrite } from '@/lib/client/autosave-failure'
-import { ACCOUNT_COPY } from '@/lib/format'
-import { AutosaveStatus, useAutosave } from '../autosave'
+import { getAccount, getNotificationPreferences, updateAccount, updateNotificationPreferences } from '@/api/sdk.gen'
+import { ACCOUNT_COPY, NOTIFICATIONS_COPY as C } from '@/lib/format'
+import { SettingSwitch } from '../setting-switch'
 
 type Channel = 'notifyEmail' | 'notifySms' | 'notifyPush'
+type Activity = 'messages' | 'groupUpdates' | 'bookings' | 'payments' | 'invites'
 
-function NotificationToggle({ channel, label, checked, disabled, hint, boundary }: { channel: Channel; label: string; checked: boolean; disabled?: boolean; hint?: string; boundary: string | null }) {
-  const router = useRouter()
-  const field = useAutosave<boolean>({
-    initial: checked,
-    restoreOnReject: true,
-    classify: classifyWrite,
-    persist: async (next) => {
-      await send(updateAccount, { body: channel === 'notifyEmail' ? { notifyEmail: next } : channel === 'notifySms' ? { notifySms: next } : { notifyPush: next }, headers: { 'X-Page-Session': boundary } })
-      router.refresh()
-    },
-    reconcile: async () => Boolean((await send(getAccount, { headers: { 'X-Page-Session': boundary } }))[channel]),
-  })
+const ACTIVITY: { key: Activity; label: string }[] = [
+  { key: 'messages', label: C.messages },
+  { key: 'groupUpdates', label: C.groups },
+  { key: 'bookings', label: C.bookings },
+  { key: 'payments', label: C.payments },
+  { key: 'invites', label: C.invites },
+]
+
+export function DeliverySwitches(props: {
+  boundary: string | null
+  hasEmail: boolean
+  notifyEmail: boolean
+  notifySms: boolean
+  notifyPush: boolean
+  hasPhone: boolean
+}) {
+  const headers = { 'X-Page-Session': props.boundary }
+  const channel = (key: Channel, next: boolean) => send(updateAccount, { body: { [key]: next }, headers }).then(() => undefined)
+  const readChannel = async (key: Channel): Promise<boolean> => Boolean((await send(getAccount, { headers }))[key])
   return (
-    <div data-log={`notifications.${channel}`}>
-      <CheckboxField label={label} hint={hint} checked={field.view.value} disabled={disabled || !boundary} aria-busy={field.view.status === 'pending' || undefined}
-        onChange={(e) => { field.edit(e.currentTarget.checked); void field.commit() }} />
-      <AutosaveStatus view={field.view} onCheck={() => void field.check()} />
-    </div>
+    <>
+      {props.hasEmail ? (
+        <li>
+          <SettingSwitch label={C.email} initial={props.notifyEmail} logKey="notifications.notifyEmail" boundary={props.boundary}
+            persist={(next) => channel('notifyEmail', next)} reconcile={() => readChannel('notifyEmail')} />
+        </li>
+      ) : (
+        <li><p className="py-2 text-[15px] text-emerald-pearl-readable">{ACCOUNT_COPY.addEmailForEmails}</p></li>
+      )}
+      <li>
+        <SettingSwitch label={C.sms} hint={props.hasPhone ? null : C.smsHint} initial={props.notifySms} logKey="notifications.notifySms" boundary={props.boundary} disabled={!props.hasPhone}
+          persist={(next) => channel('notifySms', next)} reconcile={() => readChannel('notifySms')} />
+      </li>
+      <li>
+        <SettingSwitch label={C.push} hint={C.pushHint} initial={props.notifyPush} logKey="notifications.notifyPush" boundary={props.boundary}
+          persist={(next) => channel('notifyPush', next)} reconcile={() => readChannel('notifyPush')} />
+      </li>
+    </>
   )
 }
 
-export function NotificationsForm(props: { boundary: string | null; hasEmail: boolean; notifyEmail: boolean; notifySms: boolean; notifyPush: boolean; hasPhone: boolean }) {
+export function ActivitySwitches({ boundary, activity }: { boundary: string | null; activity: Record<Activity, boolean> }) {
   return (
-    <fieldset className="space-y-2">
-      <legend className="sr-only">{ACCOUNT_COPY.notificationsTitle}</legend>
-      {props.hasEmail
-        ? <NotificationToggle key={`email:${props.boundary ?? ''}`} boundary={props.boundary} channel="notifyEmail" label="Email" checked={props.notifyEmail} />
-        : <p className="text-sm text-muted-foreground">{ACCOUNT_COPY.addEmailForEmails}</p>}
-      <NotificationToggle key={`sms:${props.boundary ?? ''}`} boundary={props.boundary} channel="notifySms" label="Text message" checked={props.notifySms} disabled={!props.hasPhone}
-        hint={props.hasPhone ? undefined : 'Sign in with your phone number to get texts.'} />
-      <NotificationToggle key={`push:${props.boundary ?? ''}`} boundary={props.boundary} channel="notifyPush" label="Push notifications" checked={props.notifyPush} hint="On iPhones with the Vamoverse app, after you allow notifications." />
-    </fieldset>
+    <>
+      {ACTIVITY.map(({ key, label }) => (
+        <li key={key}>
+          <SettingSwitch label={label} initial={activity[key]} logKey={`notifications.${key}`} boundary={boundary}
+            persist={(next) => send(updateNotificationPreferences, { body: { [key]: next } }).then(() => undefined)}
+            reconcile={async () => (await send(getNotificationPreferences, {}))[key]} />
+        </li>
+      ))}
+    </>
   )
 }

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import date, datetime
 from typing import TYPE_CHECKING, Literal
 
 from app.core import clock
@@ -15,9 +16,10 @@ from app.domains.events.service.views import eligibility_for, limits_for, list_o
 from app.domains.schedule.service.sessions import get_session
 from app.domains.students.repo import invite_targets as repo
 from app.domains.students.service.blocks import either_blocked
-from app.shared.events_format import event_date_range
+from app.shared.events_format import event_date_range, event_days_label, short_time
 from app.shared.format import format_money
-from app.shared.time import format_session_range
+from app.shared.time import format_occurrence, format_session_range
+from app.shared.time_base import parse, zone_info
 from app.shared.wording import FIND_CARD_COPY
 
 if TYPE_CHECKING:
@@ -40,7 +42,7 @@ async def invite_targets(db: Db, provider: InviteProvider, player_id: str) -> In
     }
     none: InviteTargets = {
         "player": shown,
-        "private": {"available": False, "reason": "unavailable", "lengthMinutes": None, "priceText": None},
+        "private": {"available": False, "reason": "unavailable", "lengthMinutes": None, "priceText": None, "place": None, "whenText": None},
         "groups": [],
         "events": [],
     }
@@ -55,7 +57,7 @@ async def invite_targets(db: Db, provider: InviteProvider, player_id: str) -> In
 
 
 def _no(reason: Literal["not_offered", "setup_incomplete", "unavailable"]) -> PrivateTarget:
-    return {"available": False, "reason": reason, "lengthMinutes": None, "priceText": None}
+    return {"available": False, "reason": reason, "lengthMinutes": None, "priceText": None, "place": None, "whenText": None}
 
 
 async def _private_target(db: Db, provider: InviteProvider, contact_user_id: str) -> PrivateTarget:
@@ -71,6 +73,8 @@ async def _private_target(db: Db, provider: InviteProvider, contact_user_id: str
         "reason": None,
         "lengthMinutes": row["minutes"],
         "priceText": format_money(row["rateCents"]) if row["rateCents"] > 0 else FIND_CARD_COPY["free"],
+        "place": None,
+        "whenText": None,
     }
 
 
@@ -94,6 +98,9 @@ async def _group_targets(db: Db, provider_id: str, player: Player) -> list[Group
                 "subtitle": weekly_text(r["weekdays"], r["startTime"])
                 if r["weekdays"]
                 else format_session_range(session["startsAt"], session["endsAt"], session["timezone"]),
+                "place": session["locationName"],
+                "priceText": format_money(session["priceCents"]) if session["priceCents"] > 0 else FIND_CARD_COPY["free"],
+                "whenText": format_occurrence(session["startsAt"], session["endsAt"], session["timezone"]) or "",
                 "nextSessionId": session["id"],
                 "nextStartsAt": clock.iso(session["startsAt"]),
                 "eligible": True,
@@ -102,6 +109,30 @@ async def _group_targets(db: Db, provider_id: str, player: Player) -> list[Group
         if len(out) >= MAX_GROUPS:
             break
     return out
+
+
+def _clock(at: datetime | str, time_zone: str) -> str:
+    shown = short_time(at, time_zone)
+    return "noon" if shown == "12 PM" else shown
+
+
+async def _event_days_text(db: Db, event_id: str, time_zone: str, start_date: str, end_date: str) -> str:
+    days = await db.query(repo.EVENT_SCHEDULED_DAYS_SQL, [event_id])
+    if not days:
+        return event_date_range(start_date, end_date)
+    dates = [day["date"] for day in days]
+    label = event_days_label(dates)
+    if len(dates) == 1:
+        label = f"{date.fromisoformat(dates[0]).strftime('%a')}, {label}"
+    zone = zone_info(time_zone)
+    spans = set()
+    for day in days:
+        start = parse(day["startsAt"]).astimezone(zone)
+        end = parse(day["endsAt"]).astimezone(zone)
+        spans.add((start.hour, start.minute, end.hour, end.minute))
+    if len(spans) == 1:
+        label += f" · {_clock(days[0]['startsAt'], time_zone)}–{_clock(days[0]['endsAt'], time_zone)}"
+    return label
 
 
 async def _event_targets(db: Db, provider_id: str, player: Player) -> list[EventTarget]:
@@ -116,6 +147,7 @@ async def _event_targets(db: Db, provider_id: str, player: Player) -> list[Event
             continue
         age_on_date = card["startDate"][:4] + "-12-31" if row["kind"] == "match" else card["startDate"]
         what: Literal["camp", "division"] = "division" if row["kind"] == "match" else "camp"
+        options = await list_options(db, row)
         fits = any(
             eligibility_for(
                 limits_for(row, o),
@@ -128,15 +160,21 @@ async def _event_targets(db: Db, provider_id: str, player: Player) -> list[Event
                     "what": what,
                 },
             ).get("eligible")
-            for o in await list_options(db, row)
+            for o in options
         )
         if not fits:
             continue
+        days = await _event_days_text(db, card["id"], row["timezone"], card["startDate"], card["endDate"] or card["startDate"])
+        cheapest = min(options, key=lambda o: o["currentPriceCents"], default=None)
         out.append(
             {
                 "eventId": card["id"],
                 "title": card["title"],
-                "dateText": event_date_range(card["startDate"], card["endDate"] or card["startDate"]),
+                "dateText": days,
+                "place": row["locationName"],
+                "priceText": cheapest["priceText"] if cheapest is not None else None,
+                "whenText": days,
+                "optionId": cheapest["id"] if cheapest is not None else None,
                 "eligible": True,
             }
         )

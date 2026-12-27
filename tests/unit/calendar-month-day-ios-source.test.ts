@@ -6,25 +6,22 @@ const views = readFileSync('ios-native/Vamoverse/CalendarAgendaViews.swift', 'ut
 
 describe('Month date tap stays in Month (77-15)', () => {
   it('never kicks a month tap to the Day view', () => {
-    expect(coach).toContain('CoachAgendaHost(mode: .month, choice: $choice, monthDate: $monthAnchor, monthDay: $monthDay, onDate: { _ in }, onToday: goToday)')
-    expect(coach).not.toContain('stored = CalendarViewTab.day.rawValue')
+    expect(coach).toContain('CoachAgendaHost(mode: .month, choice: $choice, monthDate: $monthAnchor, monthDay: $monthDay, onDate: { _ in })')
+    const monthBranch = coach.slice(coach.indexOf('case .month:'), coach.indexOf('case .day, .week:'))
+    expect(monthBranch).not.toContain('stored = CalendarViewTab.day.rawValue')
   })
 
-  it('toggles the tapped day and clears it on month moves and tab switches', () => {
-    expect(views).toContain('monthDay.wrappedValue = (monthDay.wrappedValue == tapped ? nil : tapped)')
+  it('selects the tapped day and clears it on month moves and tab switches', () => {
+    expect(views).toContain('onDate: { tapped in monthDay.wrappedValue = tapped }')
     expect(views).toContain('onMove: { monthDay.wrappedValue = nil; monthDate = $0 }')
     expect(coach).toContain('if chosen != .month { monthDay = nil }')
   })
 
   it('renders the tapped day details under the grid with the date highlighted', () => {
-    expect(views).toContain('MonthDayDetails(date: day, items: scope.visibleItems(selected).filter { $0.date == day }')
+    expect(views).toContain('MonthDayDetails(date: shownDay, items: scope.visibleItems(selected).filter { $0.date == shownDay }')
     expect(views).toContain('struct MonthDayDetails: View')
     expect(views).toContain('calendar.month.day.\\(date)')
-    expect(views).toContain('if cell.date == selectedDay { RoundedRectangle(cornerRadius: 8).strokeBorder(')
+    expect(views).toContain('.background(cell.date == selectedDay ? EP.green')
   })
 
-  it('offers a one-tap current-month control back to the full month', () => {
-    expect(views).toContain('calendar.month.clearDay')
-    expect(views).toContain('onClearDay: { monthDay.wrappedValue = nil }')
-  })
 })

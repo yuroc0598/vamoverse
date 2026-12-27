@@ -21,9 +21,9 @@ describe('provider nav bar stays hidden with a working Back in every state (CTO 
     expect(screen).toContain('.onAppear { branchShown = .visitor }')
   })
 
-  it('shares one dismiss-backed Back affordance in the band and the overlay', () => {
-    expect(screen).toContain('private func providerBackButton() -> some View')
-    expect(screen).toContain('HStack(spacing: 8) {\n            providerBackButton()')
+  it('shares one dismiss-backed Back affordance in the hero and the overlay', () => {
+    expect(screen).toContain('PersonBar(dismiss: outerDismiss, backId: "provider.back")')
     expect(screen).toContain('.accessibilityIdentifier("provider.back")')
+    expect(readFileSync('ios-native/Vamoverse/PersonPage.swift', 'utf8')).toContain('PersonBackButton(dismiss: dismiss)')
   })
 })

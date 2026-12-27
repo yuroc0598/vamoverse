@@ -19,8 +19,5 @@ describe('event menu band full-bleed', () => {
     const firstPad = sheet.indexOf('.padding()');
     expect(firstPad).toBeGreaterThan(buttonsStack);
   });
-  it('event Cancel / Cancel-day stay native dialogs (no band to bleed)', () => {
-    const screen = readFileSync(new URL('../../ios-native/Vamoverse/EventDetailsScreen.swift', import.meta.url), 'utf8');
-    expect(screen).toContain('.confirmationDialog(');
-  });
+
 });

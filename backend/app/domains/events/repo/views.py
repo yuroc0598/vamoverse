@@ -69,9 +69,13 @@ LIST_DAYS_SQL = (
     "(d.status = 'scheduled' AND d.starts_at > $2::timestamptz) AS \"canCancel\", "
     f"ARRAY(SELECT skill FROM event_day_focus f WHERE f.event_day_id = d.id ORDER BY {progress_repo.SKILL_ORDER_SQL}) AS skills, "
     'd.plan, d.plan_skills AS "planSkills", d.plan_note AS "planNote", '
+    'd.moved_by_coach AS "movedByCoach", d.moved_from_start AS "fromStartsAt", d.moved_from_end AS "fromEndsAt", d.moved_from_place AS "fromPlace", '
     f'{DAY_SEATS_SQL} AS "seatsTaken" '
-    "FROM event_days d WHERE d.event_id = $1 ORDER BY d.date, d.id"
+    "FROM event_days d WHERE d.event_id = $1 ORDER BY d.starts_at, d.id"
 )
+
+
+EVENT_TIMEZONE = "SELECT timezone FROM events WHERE id = $1"
 
 
 LIST_DAYS_MANY_SQL = (
@@ -80,7 +84,7 @@ LIST_DAYS_MANY_SQL = (
     f"ARRAY(SELECT skill FROM event_day_focus f WHERE f.event_day_id = d.id ORDER BY {progress_repo.SKILL_ORDER_SQL}) AS skills, "
     'd.plan, d.plan_skills AS "planSkills", d.plan_note AS "planNote", '
     f'{DAY_SEATS_SQL} AS "seatsTaken" '
-    "FROM event_days d WHERE d.event_id = ANY($1) ORDER BY d.event_id, d.date, d.id"
+    "FROM event_days d WHERE d.event_id = ANY($1) ORDER BY d.event_id, d.starts_at, d.id"
 )
 
 
@@ -127,7 +131,8 @@ REGISTRATION_SELECT_SQL = f"SELECT {registration_columns()} {REGISTRATION_FROM} 
 def find_listed_sql(*, priced: bool) -> str:
     order = "first_day.starts_at, e.id" if priced else "(SELECT min(starts_at) FROM event_days d WHERE d.event_id = e.id)"
     return (
-        "SELECT e.id, e.capacity, e.timezone FROM events e JOIN providers pr ON pr.id = e.creator_provider_id JOIN users u ON u.id = pr.user_id "
+        'SELECT e.id, e.capacity, e.timezone, e.pricing_mode AS "pricingMode", e.price_per_day_cents AS "pricePerDayCents" '
+        "FROM events e JOIN providers pr ON pr.id = e.creator_provider_id JOIN users u ON u.id = pr.user_id "
         "LEFT JOIN courts c ON c.id = e.court_id "
         "CROSS JOIN LATERAL (SELECT min(d.starts_at) AS starts_at FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled') first_day "
         "WHERE e.status = 'published' AND e.listed AND "

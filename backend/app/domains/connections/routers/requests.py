@@ -1,13 +1,22 @@
-from typing import Annotated
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Annotated
 
 from fastapi import APIRouter, Path, status
 
 from app.api.deps import CurrentUser, Database
 from app.api.once import ONCE
 from app.api.route import ApiRoute
+from app.core.db import tx
+from app.domains.bookings.service.blocks import end_everything_between
+from app.domains.bookings.service.records import add_effects, no_effects
 from app.domains.connections.schemas import ReportConnection, RequestConnection
 from app.domains.connections.service import connections as conn
 from app.domains.connections.types import AcceptResult, RequestResult, RequestsList
+from app.domains.settlement.service.settlement import run_effects
+
+if TYPE_CHECKING:
+    from app.domains.bookings.types import PairClosed
 
 router = APIRouter(prefix="/connection-requests", tags=["connection-requests"], route_class=ApiRoute)
 RequestId = Annotated[str, Path(alias="requestId", description="A request someone sent you.")]
@@ -45,7 +54,10 @@ async def decline_connection(db: Database, actor: CurrentUser, request_id: Reque
     summary="Block the person who sent you a request: the request is declined and neither of you can find or message the other.",
 )
 async def block_connection(db: Database, actor: CurrentUser, request_id: RequestId) -> None:
-    await conn.block_request(db, actor, request_id, None)
+    async with tx() as t:
+        other = await conn.block_request_in_tx(t, actor, request_id, None)
+        ended = await end_everything_between(t, actor["userId"], other)
+    await _run_block(db, ended)
 
 
 @router.post(
@@ -55,7 +67,17 @@ async def block_connection(db: Database, actor: CurrentUser, request_id: Request
     summary="Report the person who sent you a request. We save the report, decline the request and block them.",
 )
 async def report_connection(db: Database, actor: CurrentUser, request_id: RequestId, report: ReportConnection) -> None:
-    await conn.block_request(db, actor, request_id, {"reason": report.reason})
+    async with tx() as t:
+        other = await conn.block_request_in_tx(t, actor, request_id, {"reason": report.reason})
+        ended = await end_everything_between(t, actor["userId"], other)
+    await _run_block(db, ended)
+
+
+async def _run_block(db: Database, ended: PairClosed) -> None:
+    effects = add_effects(no_effects(), ended["effects"])
+    if ended["pages"]:
+        effects["checkouts"] = [*(effects.get("checkouts") or []), *ended["pages"]]
+    await run_effects(db, effects)
 
 
 @router.post(

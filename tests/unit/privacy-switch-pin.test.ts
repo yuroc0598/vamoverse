@@ -17,7 +17,7 @@ describe('privacy switches are SwitchButtons (P0)', () => {
     expect(me).toContain('"me.showNameInNewGroups"');
   });
   it('each find-by channel uses SwitchButton with its AX label', () => {
-    for (const ax of ['Who can find you by name', 'Who can find you by phone number', 'Who can find you by verified email']) {
+    for (const ax of ['Who can find you by name', 'Who can find you by phone number', 'Who can find you by email']) {
       expect(sec).toContain(`axLabel: "${ax}"`);
     }
     expect(sec).toContain('SwitchButton(on: on, action: { Task { await save(!on) } }');
@@ -26,7 +26,7 @@ describe('privacy switches are SwitchButtons (P0)', () => {
 
 describe('privacy section I/You table-v4 copy', () => {
   it('header, empty-state and helper in You-form', () => {
-    expect(sec).toContain('SageHeader("How people can find you")');
+    expect(sec).toContain('AccountSectionTitle(text: "How people can find you")');
     expect(sec).not.toContain('No one can find you right now');
     expect(sec).toContain('searching for that detail won\u2019t find you. People you already chat with or book with can still reach you.');
     expect(sec).not.toContain('How people can find me');

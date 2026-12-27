@@ -44,12 +44,15 @@ struct ViewerNameTests {
     }
 
     @Test func moneyLinkFocusesWhenAFocusRefIsPresent() {
-        #expect(ChatRowCopy.moneyLink(focus: "bkg_1") == .moneyPayment(id: "bkg_1"))
-        #expect(ChatRowCopy.moneyLink(focus: nil) == .money(month: nil))
-        #expect(ChatRowCopy.moneyLink(focus: "") == .money(month: nil))
-        #expect(AppLink.parse("/money?payment=pay_1") == .moneyPayment(id: "pay_1"))
+        #expect(ChatRowCopy.moneyLink(focus: "bkg_1", refund: false) == .moneyPayment(id: "bkg_1", refund: false))
+        #expect(ChatRowCopy.moneyLink(focus: "bkg_1", refund: true) == .moneyPayment(id: "bkg_1", refund: true))
+        #expect(ChatRowCopy.moneyLink(focus: nil, refund: false) == .money(month: nil))
+        #expect(ChatRowCopy.moneyLink(focus: "", refund: false) == .money(month: nil))
+        #expect(AppLink.parse("/money?payment=pay_1") == .moneyPayment(id: "pay_1", refund: false))
+        #expect(AppLink.parse("/money?payment=pay_1&refund=1") == .moneyPayment(id: "pay_1", refund: true))
         #expect(AppLink.parse("/money") == .money(month: nil))
-        #expect(AppLink.moneyPayment(id: "pay_1").path == "/money?payment=pay_1")
+        #expect(AppLink.moneyPayment(id: "pay_1", refund: false).path == "/money?payment=pay_1")
+        #expect(AppLink.moneyPayment(id: "pay_1", refund: true).path == "/money?payment=pay_1&refund=1")
     }
 
     @Test func chipLabelShowsTheWeekday() {

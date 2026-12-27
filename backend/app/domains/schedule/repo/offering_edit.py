@@ -35,6 +35,12 @@ def touch_future_sql(from_start: bool) -> str:
     )
 
 
+FREE_INVITES_SQL = """UPDATE bookings SET price_cents = 0, payment_status = 'none', pay_method = NULL, card_timing = NULL, updated_at = now()
+     WHERE status = 'invited' AND price_cents > 0
+       AND session_id IN (SELECT id FROM sessions WHERE offering_id = $1 AND price_cents = 0 AND starts_at > $2::timestamptz AND status = 'scheduled')
+     RETURNING id"""
+
+
 def future_sql(from_start: bool) -> str:
     return (
         'SELECT id, starts_at AS "startsAt" FROM sessions WHERE offering_id = $1 AND starts_at > $2::timestamptz'

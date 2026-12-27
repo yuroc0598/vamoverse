@@ -10,10 +10,12 @@ from app.core.db import Db, maybe_one
 from app.domains.events.repo import views as repo
 from app.domains.events.service import events as events_svc
 from app.domains.events.service import view_calc as calc
+from app.domains.events.service.eligibility import INELIGIBLE_MESSAGES
 from app.domains.events.service.eligibility import eligibility_for as eligibility_for
 from app.shared import events_format as fmt
 from app.shared import format as money
-from app.shared.wording import OPTION_SEATS_COPY
+from app.shared import time as time
+from app.shared.wording import COHOST_POWERS_COPY, OPTION_SEATS_COPY
 
 if TYPE_CHECKING:
     from app.domains.events.types import (
@@ -37,12 +39,9 @@ if TYPE_CHECKING:
         SignupState,
     )
 
-CLOSED_MESSAGES = {
-    "not_published": "Sign-ups aren’t open yet.",
-    "cancelled": "This was cancelled.",
-    "deadline_passed": "Sign-ups have closed.",
-    "started": "This has already started.",
-}
+
+def closed_message(event: EventRow, reason: str) -> str:
+    return fmt.no_days_text(event["title"]) if reason == "cancelled" else INELIGIBLE_MESSAGES[reason]
 
 
 async def host_access(db: Db, event_id: str, user_id: str) -> HostAccess | None:
@@ -125,9 +124,10 @@ async def public_hosts(db: Db, event_id: str) -> list[PublicHost]:
     return [{"name": h["name"], "slug": h["slug"]} for h in await list_hosts(db, event_id, accepted_only=True)]
 
 
-async def to_event_view(db: Db, e: EventRow, span: EventSpan | None = None) -> EventView:
+async def to_event_view(db: Db, e: EventRow, span: EventSpan | None = None, days: list[EventDayView] | None = None) -> EventView:
     if span is None:
         span = await events_svc.event_span(db, e["id"])
+    live_sessions = [(d["date"], d["startsAt"]) for d in days or [] if d["status"] == "scheduled"]
     return {
         "id": e["id"],
         "kind": e["kind"],
@@ -152,13 +152,28 @@ async def to_event_view(db: Db, e: EventRow, span: EventSpan | None = None) -> E
         "cancelReason": e["cancelReason"],
         "startDate": span["startDate"] if span else None,
         "endDate": span["endDate"] if span else None,
+        "daysLabel": fmt.event_session_label(live_sessions, e["timezone"]) if live_sessions else None,
         "pricing": {"mode": e["pricingMode"], "pricePerDayCents": e["pricePerDayCents"]},
         "bring": e["bring"],
     }
 
 
 async def list_days(db: Db, event_id: str) -> list[EventDayView]:
-    return await db.query(repo.LIST_DAYS_SQL, [event_id, clock.business_now()])
+    days = await db.query(repo.LIST_DAYS_SQL, [event_id, clock.business_now()])
+    [tz] = await db.query(repo.EVENT_TIMEZONE, [event_id])
+    counts: dict[str, int] = {}
+    for day in days:
+        counts[day["date"]] = counts.get(day["date"], 0) + 1
+    for day in days:
+        day["movedFrom"] = (
+            {"startsAt": day.pop("fromStartsAt"), "endsAt": day.pop("fromEndsAt"), "place": day.pop("fromPlace")} if day["fromStartsAt"] is not None else None
+        )
+        day["sessionLabel"] = (
+            time.format_date_time(day["startsAt"], tz["timezone"], {"weekday": None, "month": None, "day": None, "hour": "numeric", "minute": None})
+            if counts[day["date"]] > 1
+            else None
+        )
+    return days
 
 
 async def list_options(
@@ -177,6 +192,8 @@ def option_views(
     now: datetime | None = None,
 ) -> list[EventOptionView]:
     out = []
+    held = [d["date"] for d in day_list if d["status"] == "scheduled"]
+    twice = {day for day in held if held.count(day) > 1}
     for o in rows:
         terms = calc.option_terms(o, day_list, event, freed_day_ids, now)
         base = terms["base"]
@@ -190,7 +207,15 @@ def option_views(
             price_text = f"{money.format_money(current)} early bird until {fmt.short_date(early_until)} (then {money.format_money(after_price)})"
         else:
             price_text = money.format_money(current)
-        days_text = fmt.option_days_text([d["date"] for d in day_list if d["id"] in o["dayIds"] and d["status"] == "scheduled"], o["label"])
+        covered = [d for d in day_list if d["id"] in o["dayIds"] and d["status"] == "scheduled"]
+        shown_label = fmt.refresh_option_label(o["label"], len(covered))
+        days_text = fmt.option_days_text(
+            [d["date"] for d in covered],
+            shown_label,
+            sessions=[(d["date"], d["startsAt"]) for d in covered],
+            time_zone=event["timezone"],
+            shared_dates=twice,
+        )
         seats_text = fmt.option_seats_text(terms["seatsLeft"], o["waiting"])
         full = terms["seatsLeft"] <= 0
         out.append(
@@ -208,11 +233,13 @@ def option_views(
                 "seatsLeft": terms["seatsLeft"],
                 "waitlistCount": o["waiting"],
                 "full": full,
+                "dayCount": terms["dayCount"],
+                "perDayCents": terms["perDayCents"],
                 "daysText": days_text,
                 "seatsText": seats_text,
                 "summary": " · ".join(x for x in [days_text, "Free" if current <= 0 else money.format_money(current), seats_text] if x),
-                "line": " · ".join(x for x in [o["label"], days_text, price_text, seats_text] if x),
-                "publicLine": " · ".join(x for x in [o["label"], days_text, price_text, OPTION_SEATS_COPY["fullJoin"] if full else seats_text] if x),
+                "line": " · ".join(x for x in [shown_label, days_text, price_text, seats_text] if x),
+                "publicLine": " · ".join(x for x in [shown_label, days_text, price_text, OPTION_SEATS_COPY["fullJoin"] if full else seats_text] if x),
                 "division": calc.to_division(o),
             }
         )
@@ -253,7 +280,9 @@ def signup_state(e: EventRow, first_starts_at: datetime | None, now: int | None 
     if e["status"] != "published":
         return {"open": False, "reason": "not_published"}
     at = clock.ms(clock.business_now()) if now is None else now
-    if first_starts_at is None or clock.ms(first_starts_at) <= at:
+    if first_starts_at is None:
+        return {"open": False, "reason": "cancelled"}
+    if clock.ms(first_starts_at) <= at:
         return {"open": False, "reason": "started"}
     if not ignore_deadline and e["signupDeadline"] is not None and clock.ms(e["signupDeadline"]) <= at:
         return {"open": False, "reason": "deadline_passed"}
@@ -284,7 +313,7 @@ async def to_event_card(db: Db, e: EventRow, now: datetime | None = None) -> Eve
     days = await list_days(db, e["id"])
     options = await list_options(db, e, days, None, now)
     hosts = await public_hosts(db, e["id"])
-    return _card(e, span, options, hosts, now)
+    return _card(e, span, options, hosts, days, now)
 
 
 async def to_event_cards(db: Db, rows: list[EventRow], now: datetime | None = None) -> list[EventCard]:
@@ -316,16 +345,19 @@ async def _event_cards(db: Db, rows: list[EventRow], now: datetime | None = None
     out: list[tuple[EventCard, list[EventOptionView]]] = []
     for e in rows:
         options = option_views(e, days_by.get(e["id"], []), options_by.get(e["id"], []), None, now)
-        out.append((_card(e, spans.get(e["id"]), options, hosts_by.get(e["id"], []), now), options))
+        out.append((_card(e, spans.get(e["id"]), options, hosts_by.get(e["id"], []), days_by.get(e["id"], []), now), options))
     return out
 
 
-def _card(e: EventRow, span: EventSpan | None, options: list[EventOptionView], hosts: list[PublicHost], now: datetime | None) -> EventCard:
+def _card(
+    e: EventRow, span: EventSpan | None, options: list[EventOptionView], hosts: list[PublicHost], days: list[EventDayView], now: datetime | None
+) -> EventCard:
     state = signup_state(e, span["firstStartsAt"] if span else None, clock.ms(now) if now is not None else None)
     spots_left = max(o["seatsLeft"] for o in options) if options else 0
     level = calc.level_of(e)
     division_levels = [o["division"]["level"] for o in options if o["division"] and o["division"]["level"]]
     levels = division_levels if e["kind"] == "match" and division_levels else ([level] if level else [])
+    live_sessions = [(d["date"], d["startsAt"]) for d in days if d["status"] == "scheduled"]
     return {
         "id": e["id"],
         "kind": e["kind"],
@@ -335,6 +367,7 @@ def _card(e: EventRow, span: EventSpan | None, options: list[EventOptionView], h
         "timezone": e["timezone"],
         "startDate": span["startDate"] if span else None,
         "endDate": span["endDate"] if span else None,
+        "daysLabel": fmt.event_session_label(live_sessions, e["timezone"]) if live_sessions else None,
         "firstStartsAt": span["firstStartsAt"] if span else None,
         "dayCount": span["dayCount"] if span else 0,
         "locationName": e["locationName"],
@@ -350,6 +383,10 @@ def _card(e: EventRow, span: EventSpan | None, options: list[EventOptionView], h
         "signupDeadline": e["signupDeadline"],
         "open": state["open"] and spots_left > 0,
     }
+
+
+def cohost_powers_text(kind: str, inviter: str) -> str:
+    return COHOST_POWERS_COPY["match" if kind == "match" else "camp"].replace("{inviter}", inviter)
 
 
 async def signup_count(db: Db, event_id: str) -> SignupCounts:

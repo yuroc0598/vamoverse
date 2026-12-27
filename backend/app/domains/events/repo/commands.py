@@ -23,6 +23,13 @@ PUBLISH_WAITING_SQL = (
 
 FUTURE_DAY_SQL = "SELECT 1 FROM event_days WHERE event_id = $1 AND status = 'scheduled' AND starts_at > $2::timestamptz"
 
+PUBLISH_DAY_COUNT = "SELECT count(*)::int AS n FROM event_days WHERE event_id = $1 AND status = 'scheduled'"
+
+PUBLISH_OPTION_COUNT = "SELECT count(*)::int AS n FROM event_options WHERE event_id = $1"
+PUBLISH_ZERO_PRICE = "SELECT count(*)::int AS n FROM event_options WHERE event_id = $1 AND price_cents = 0"
+
+PUBLISH_TOP_PRICE = "SELECT max(price_cents)::int AS top FROM event_options WHERE event_id = $1"
+
 
 DELETE_EVENT_SQL = "DELETE FROM events WHERE id = $1"
 
@@ -56,7 +63,7 @@ REGISTRATION_ORDER_LOOKUP_SQL = 'SELECT order_id AS "orderId" FROM event_registr
 REGISTRATION_OPEN_ORDER_LOOKUP_SQL = 'SELECT order_id AS "orderId" FROM event_registrations WHERE id = $1 AND sent_at IS NULL'
 
 
-ORDER_OWING_SQL = "SELECT 1 FROM event_registrations WHERE order_id = $1 AND status = 'confirmed' AND payment_status IN ('due','failed') AND sent_at IS NULL"
+ORDER_OWING_SQL = "SELECT 1 FROM event_registrations WHERE order_id = $1 AND status IN ('confirmed','late_cancelled') AND payment_status IN ('due','failed') AND sent_at IS NULL"
 
 
 PHONE_USER_SQL = "SELECT id FROM users WHERE phone = $1 AND phone_verified_at IS NOT NULL"

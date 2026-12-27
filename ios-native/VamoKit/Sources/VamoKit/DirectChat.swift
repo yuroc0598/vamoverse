@@ -23,6 +23,7 @@ public enum DirectChat {
         guard !name.isEmpty else { return nil }
         let subtitle = thread.subtitle?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let user = thread.username?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if thread.showUsername == true, !user.isEmpty { return Identity(name: name, handle: "@\(user)") }
         let second = !subtitle.isEmpty ? subtitle : (user.isEmpty ? nil : "@\(user)")
         return Identity(name: name, handle: second)
     }
@@ -61,6 +62,7 @@ public enum DirectChat {
     public static func muteFeedback(muted: Bool) -> String? { nil }
 
     public static func restriction(_ thread: Conversation.Thread) -> String? {
+        if thread.cantSendReason == "archived" { return ClassChats.archivedNotice }
         if isOneToOne(thread), thread.pairBlocked == true { return "You reported \(thread.title). You can't message, book or invite each other." }
         guard let text = thread.cantSend, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         if isOneToOne(thread) { return text }

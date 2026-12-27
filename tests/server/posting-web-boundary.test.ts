@@ -94,7 +94,7 @@ async function openPosting(cookie: string, threadId: string) {
 }
 
 
-describe('the Web Who can send messages form is bound to the signed-in Web session', () => {
+describe('the Web Who can post form is bound to the signed-in Web session', () => {
   it('hands the form the bound session, a fresh render stamp per render, the served mode and a key that changes with the thread and session', async () => {
     const w = await world()
     const session = await webSession(w.coach.userId)

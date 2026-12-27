@@ -2,6 +2,7 @@ import os
 from collections.abc import Mapping
 from contextvars import ContextVar
 from typing import Literal
+from urllib.parse import urlsplit
 
 from app.core.text import trim
 
@@ -35,8 +36,31 @@ def is_production() -> bool:
     return raw("NODE_ENV") not in ("development", "test")
 
 
+def is_local_dev_database() -> bool:
+    if is_production():
+        return False
+    try:
+        parts = urlsplit(raw("DATABASE_URL") or "")
+    except ValueError:
+        return False
+    if (parts.hostname or "") not in ("127.0.0.1", "localhost", "::1"):
+        return False
+    try:
+        port = parts.port or 5432
+    except ValueError:
+        return False
+    return port == int(env("DEV_DB_PORT") or 5433)
+
+
 def pool_size() -> int:
-    return int(env("PG_POOL_MAX") or 5)
+    if explicit := env("PG_POOL_MAX"):
+        return int(explicit)
+    if is_production():
+        return 5
+    url = urlsplit(env("DATABASE_URL") or "")
+    if url.hostname in ("127.0.0.1", "localhost", "::1") and (url.port or 5432) == int(env("DEV_DB_PORT") or 5433):
+        return 1
+    return 5
 
 
 def app_url() -> str:

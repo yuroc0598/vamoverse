@@ -35,6 +35,27 @@ public enum ChatEventDates {
         return "\(short[a.month - 1]) \(a.day)–\(short[b.month - 1]) \(b.day)"
     }
 
+    private static func follows(_ a: Civil, _ b: Civil) -> Bool {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        guard let from = calendar.date(from: DateComponents(year: a.year, month: a.month, day: a.day)),
+              let to = calendar.date(from: DateComponents(year: b.year, month: b.month, day: b.day)) else { return false }
+        return calendar.dateComponents([.day], from: from, to: to).day == 1
+    }
+
+    public static func days(_ dates: [String]) -> String? {
+        let found = Set(dates).sorted().compactMap { text in civil(text).map { (text: text, day: $0) } }
+        guard let first = found.first, let last = found.last else { return nil }
+        if zip(found, found.dropFirst()).allSatisfy({ follows($0.day, $1.day) }) { return text(startDate: first.text, endDate: last.text) }
+        func named(_ day: Civil) -> String { "\(short[day.month - 1]) \(day.day)\(day.year == first.day.year ? "" : ", \(day.year)")" }
+        var parts = [named(first.day)]
+        for (before, item) in zip(found, found.dropFirst()) {
+            let sameMonth = before.day.month == item.day.month && before.day.year == item.day.year
+            parts.append(sameMonth && found.count > 2 ? "\(item.day.day)" : named(item.day))
+        }
+        return parts.dropLast().joined(separator: ", ") + " and " + (parts.last ?? "")
+    }
+
     public static func spoken(startDate: String, endDate: String) -> String? {
         guard let (a, b) = span(startDate, endDate) else { return nil }
         if a == b { return "\(long[a.month - 1]) \(a.day)" }

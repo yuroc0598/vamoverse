@@ -22,14 +22,24 @@ ADDRESSES: dict[str, tuple[Literal["POST", "PUT"], str]] = {
     "events.admit": ("POST", "/v1/host/registrations/{registrationId}/admit"),
     "events.changePaid": ("POST", "/v1/host/registrations/{registrationId}/change-paid"),
     "events.checkout": ("POST", "/v1/registrations/{registrationId}/checkout"),
+    "events.declineInvite": ("POST", "/v1/registrations/{registrationId}/decline"),
     "events.markNotPaid": ("POST", "/v1/host/registrations/{registrationId}/mark-not-paid"),
     "events.markPaid": ("POST", "/v1/host/registrations/{registrationId}/mark-paid"),
     "events.markSent": ("POST", "/v1/registrations/{registrationId}/mark-sent"),
     "events.payBalance": ("POST", "/v1/registrations/{registrationId}/pay-balance"),
     "events.refundSent": ("POST", "/v1/host/registrations/{registrationId}/refund-sent"),
+    "join.accept": ("POST", "/v1/coach/join-requests/{requestId}/accept"),
+    "join.decline": ("POST", "/v1/coach/join-requests/{requestId}/decline"),
+    "join.waitlisted": ("POST", "/v1/coach/join-requests/{requestId}/add-to-waitlist"),
+    "lesson.declined": ("POST", "/v1/coach/lesson-requests/{requestId}/decline"),
+    "lesson.removed": ("POST", "/v1/coach/lesson-requests/{requestId}/remove"),
+    "lesson.taken_back": ("POST", "/v1/lesson-requests/{requestId}/take-back"),
+    "lesson.waitlisted": ("POST", "/v1/coach/lesson-requests/{requestId}/add-to-waitlist"),
     "money.claimAnswer": ("POST", "/v1/coach/money/checks/{checkId}/answer"),
     "money.refundGotIt": ("POST", "/v1/money/refunds/{refundId}/got-it"),
     "money.remind": ("POST", "/v1/coach/money/reminders"),
+    "moves.coachAnswer": ("POST", "/v1/coach/move-requests/{changeId}/answer"),
+    "moves.okPlayers": ("POST", "/v1/move-requests/{changeId}/ok"),
     "orders.markPaid": ("POST", "/v1/orders/{orderId}/mark-paid"),
     "orders.markSent": ("POST", "/v1/orders/{orderId}/mark-sent"),
     "orders.payByCard": ("POST", "/v1/orders/{orderId}/pay-by-card"),
@@ -38,6 +48,7 @@ ADDRESSES: dict[str, tuple[Literal["POST", "PUT"], str]] = {
 }
 FOR_REGISTRATIONS = {"checkout.letGo": "/v1/registrations/{registrationId}/release-checkout"}
 FOR_EVENT_DAYS = {"attendance.everyoneCame": "/v1/host/events/{eventId}/days/{dayId}/everyone-came"}
+FOR_CLAIM_BILLS = {"money.claimAnswer": "/v1/coach/money/claim-answers"}
 
 
 class ActionRequest(TypedDict):
@@ -52,5 +63,7 @@ def action_request(action: str, given: Mapping[str, Any]) -> ActionRequest:
         path = FOR_REGISTRATIONS[action]
     if given.get("eventId") and action in FOR_EVENT_DAYS:
         path = FOR_EVENT_DAYS[action]
+    if (given.get("orderId") or given.get("bookingId") or given.get("registrationId")) and action in FOR_CLAIM_BILLS:
+        path = FOR_CLAIM_BILLS[action]
     places = set(re.findall(r"\{(\w+)\}", path))
     return {"method": method, "path": path.format_map(given), "body": {name: value for name, value in given.items() if name not in places}}

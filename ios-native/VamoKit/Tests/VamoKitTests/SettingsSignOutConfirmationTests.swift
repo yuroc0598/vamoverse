@@ -61,8 +61,9 @@ struct SettingsSignOutConfirmationTests {
 
     @Test(.enabled(if: SettingsSignOutConfirmationTests.appSources != nil)) func theOnlyConfirmationDialogsLeftInMeScreenBelongToTheOtherRowsAndTheSignOutRowIsNoneOfThem() {
         let me = Self.source("MeScreen.swift")
-        #expect(Self.count(of: ".confirmationDialog(", in: me) == 1)
-        #expect(me.contains(".confirmationDialog(mine ? \"My photo\" : \"\\(first)’s photo\", isPresented: $choosing, titleVisibility: .visible) {"))
+        #expect(Self.count(of: ".confirmationDialog(", in: me) == 0)
+        #expect(me.contains(".sheet(isPresented: $choosing) {"))
+        #expect(me.contains(".alert(\"Sign out?\", isPresented: $askingSignOut)") && me.contains(".alert(\"Sign out?\", isPresented: $confirmingSignOut)"))
     }
 
     @Test(.enabled(if: SettingsSignOutConfirmationTests.appSources != nil)) func theSessionSignOutPathAndTheOtherEntriesAreUntouched() {
@@ -73,7 +74,7 @@ struct SettingsSignOutConfirmationTests {
         #expect(Self.source("SettingsScreens.swift").contains("            session.signOut()\n"))
         #expect(Self.source("VamoverseApp.swift").contains("{ session.signOut() }"))
         let me = Self.source("MeScreen.swift")
-        #expect(me.contains("if let signOut = settings.signOut { rows.append(AnyView(MeRow(row: signOut, iconed: true))) }") && me.contains("if let delete = settings.delete { rows.append(AnyView(MeRow(row: delete, iconed: true))) }"))
+        #expect(me.contains("if let signOut = settings.signOut { rows.append(AnyView(SvgSignOutRow(row: signOut))) }") && me.contains("if let delete = settings.delete { rows.append(AnyView(MeRow(row: delete))) }"))
         #expect(me.contains("Button(role: .destructive) { navigator.open(AppLink.parse(path), isProvider: session.account?.isProvider ?? false) } label: {"))
     }
 }

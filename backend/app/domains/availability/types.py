@@ -6,7 +6,8 @@ from typing import TYPE_CHECKING, Any, Literal, NotRequired, TypedDict
 
 from app.core.clock import Instant, IsoInstant
 from app.core.db import Db
-from app.domains.payments.types import PayOption
+from app.domains.bookings.types import QuoteTerms
+from app.domains.payments.types import HowToPay, PayOption
 
 if TYPE_CHECKING:
     from app.domains.coaches.types import Court
@@ -194,8 +195,12 @@ class ProviderTerms(TypedDict):
     privateMinutes: int | None
     hittingMinutes: int | None
     ratePrivate: int | None
+    rateJuniorPrivate: int | None
     rateHitting: int | None
     safety: str
+    timezone: str
+    cancelWindowHours: int
+    lateCancelFeePct: int
 
 
 type Scope = Literal["once", "every_week"]
@@ -351,6 +356,12 @@ class SlotQuote(TypedDict):
     suggestedMethod: str | None
     credits: int
     bookable: bool
+    chargeAt: str | None
+    cancelWindowHours: int
+    lateCancelFeePct: int
+    termsVersion: str
+    terms: QuoteTerms
+    howToPay: HowToPay | None
 
 
 SlotOffer = TypedDict(

@@ -10,8 +10,9 @@ from app.core.text import fill
 from app.domains.accounts.types import Actor
 from app.domains.bookings.service.series_span import span_text
 from app.domains.calendar.repo import list as repo
-from app.domains.calendar.service.calendar_text import offering_kind, series_range, short_clock, short_range, time_range_text, valid_time_zone, zone_name
+from app.domains.calendar.service.calendar_text import offering_kind, series_range, short_clock, short_range, valid_time_zone
 from app.domains.calendar.service.coach_week import load_entries
+from app.domains.calendar.service.pending import attach_pending_moves, place_at, same_session_or_day
 from app.domains.calendar.service.scopes import is_hitting_only, plays_as_self
 from app.domains.calendar.types import (
     BookingItem,
@@ -19,6 +20,7 @@ from app.domains.calendar.types import (
     CalendarChip,
     CalendarEmpty,
     CalendarList,
+    CancelReasonInfo,
     Entry,
     ItemCtx,
     ListItem,
@@ -31,14 +33,14 @@ from app.domains.calendar.types import (
     TeachItem,
     Whose,
     WhoseLookup,
-    ZoneStamp,
 )
 from app.domains.payments.service.order_status import group_status_of, pending_groups
 from app.domains.payments.types import StatusGroup
 from app.shared import time as time_
 from app.shared.format import format_money
+from app.shared.format_groups import birth_first
 from app.shared.names import first_name
-from app.shared.wording import CALENDAR_LIST_COPY, CALENDAR_NOUNS
+from app.shared.wording import CALENDAR_LIST_COPY, CALENDAR_NOUNS, CANCEL_REASON_LABELS
 
 MAX_SPAN = 366
 
@@ -102,17 +104,18 @@ def status_of(status: str, coach: str, until: datetime | None, tz: str) -> Statu
         return {"key": status, "label": CALENDAR_LIST_COPY["attended"]}
     if status == "no_show":
         return {"key": status, "label": CALENDAR_LIST_COPY["noShow"]}
+    if status == "cancelled" or status == "late_cancelled":
+        return {"key": "cancelled", "label": CALENDAR_LIST_COPY["cancelled"]}
     return None
 
 
-def place_at(view_tz: str | None, tz: str, at: datetime, ends_at: datetime) -> ZoneStamp:
-    shown = view_tz or tz
-    return {
-        "timezone": tz,
-        "zoneNote": zone_name(tz) if view_tz and view_tz != tz else None,
-        "date": time_.zoned_parts(at, shown)["date"],
-        "timeText": time_range_text(at, ends_at, shown),
-    }
+def day_cancel_reason(text: str | None) -> CancelReasonInfo | None:
+    if not text:
+        return None
+    for key, label in CANCEL_REASON_LABELS.items():
+        if text == label:
+            return {"key": key, "label": label}
+    return {"key": "other", "label": text}
 
 
 def teach_item(e: Entry, who: WhoseLookup, view_tz: str | None, tz: str) -> TeachItem | None:
@@ -120,7 +123,7 @@ def teach_item(e: Entry, who: WhoseLookup, view_tz: str | None, tz: str) -> Teac
         return None
     whose = who["teach"]
     assert whose is not None
-    if e["item"]["open"] and e["offeringKind"] in ("private", "hitting") and not e["item"].get("isInvite"):
+    if e["item"]["open"] and e["offeringKind"] in ("private", "hitting") and not e["item"].get("isInvite") and not e["item"].get("wasCancelled"):
         return None
     it = e["item"]
     title = fill(CALENDAR_LIST_COPY["campDay"], title=it["title"], n=re.sub(r"\ADay (\d+) of \d+\Z", r"\1", it["dayText"])) if it["dayText"] else it["title"]
@@ -133,24 +136,28 @@ def teach_item(e: Entry, who: WhoseLookup, view_tz: str | None, tz: str) -> Teac
     }
     item: TeachItem = {
         "id": it["id"],
+        "pendingMove": it.get("pendingMove"),
         "kind": kind[it["kind"]],
         "startsAt": it["startsAt"],
         "endsAt": it["endsAt"],
         **place_at(view_tz, tz, it["startsAt"], it["endsAt"]),
         "title": title,
         "place": it["place"],
-        "who": it["who"],
+        "who": it.get("droppedWho") or it["who"],
         "whose": whose,
         "pay": None,
         "payTag": it["payTag"],
         "photoUrl": it["photoUrl"],
         "notPaid": it["notPaid"],
         "status": {"key": "cancelled", "label": CALENDAR_LIST_COPY["cancelled"]}
-        if it["cancelled"]
+        if it["cancelled"] or (it.get("wasCancelled") and not it["statusLabel"])
         else ({"key": "late_cancelled", "label": it["statusLabel"]} if it["statusLabel"] else None),
+        "cancelReason": it["cancelReason"],
         "alerts": it["alerts"],
         "clash": None,
-        "path": f"/sessions/{it['link']['sessionId']}" if it["link"]["sessionId"] else f"/events/{it['link']['eventId']}",
+        "path": f"/sessions/{it['link']['sessionId']}"
+        if it["link"]["sessionId"]
+        else f"/events/{it['link']['eventId']}{('?day=' + it['link']['dayId']) if it['link']['dayId'] else ''}",
         "link": it["link"],
         "invitees": it.get("invitees") or [],
         "isInvite": it.get("isInvite") or False,
@@ -203,10 +210,13 @@ def booking_item(b: BookingListRow, item_ctx: ItemCtx) -> BookingItem:
     mates = item_ctx["mates"]
     series_by_key = item_ctx["series_by_key"]
     whose = who["me"] if b["self"] else who["kids"].get(b["playerId"] or "") or who["me"]
+    reason_key = b["cancelReasonKey"] or b["sessionCancelReasonKey"]
     item: BookingItem = {
         "id": f"booking:{b['id']}",
+        "pendingMove": None,
         "kind": offering_kind(b["kind"]),
         "kindDetail": b["kind"],
+        "capacity": b["capacity"] if b["capacity"] != 1 else None,
         "priceCents": b["price"],
         "startsAt": b["startsAt"],
         "endsAt": b["endsAt"],
@@ -221,7 +231,11 @@ def booking_item(b: BookingListRow, item_ctx: ItemCtx) -> BookingItem:
         "notPaid": None,
         "status": {"key": "cancelled", "label": CALENDAR_LIST_COPY["cancelled"]}
         if b["cancelled"]
-        else status_of(b["status"], b["coach"], b["holdUntil"] if b["status"] == "held" else b["offerUntil"], view_tz or b["timezone"]),
+        else (
+            {"key": "off_class", "label": CALENDAR_LIST_COPY["offClass"]}
+            if b["status"] in ("cancelled", "late_cancelled") and (b["moveDeclined"] or b["removedByProvider"])
+            else status_of(b["status"], b["coach"], b["holdUntil"] if b["status"] == "held" else b["offerUntil"], view_tz or b["timezone"])
+        ),
         "alerts": [],
         "clash": None,
         "path": f"/b/{b['id']}",
@@ -231,6 +245,7 @@ def booking_item(b: BookingListRow, item_ctx: ItemCtx) -> BookingItem:
         "series": series_by_key.get(f"{b['offeringId']}|{b['playerId'] or ''}") if b["status"] in OPEN_SERIES else None,
         "whoPhotos": (mates.get(b["sessionId"]) or [])[:3],
         "whoTotal": len(mates.get(b["sessionId"]) or []),
+        "cancelReason": {"key": reason_key, "label": CANCEL_REASON_LABELS[reason_key]} if reason_key and reason_key in CANCEL_REASON_LABELS else None,
     }
     return item
 
@@ -243,6 +258,7 @@ def signup_item(r: SignupListRow, item_ctx: ItemCtx) -> SignupItem:
     coach = r["coach"] or ""
     item: SignupItem = {
         "id": f"signup:{r['id']}:{r['dayId']}",
+        "pendingMove": None,
         "kind": "tournament" if r["kind"] == "match" else "camp",
         "priceCents": r["price"],
         "startsAt": r["startsAt"],
@@ -261,7 +277,9 @@ def signup_item(r: SignupListRow, item_ctx: ItemCtx) -> SignupItem:
         "payTag": None,
         "photoUrl": r["minePhoto"],
         "notPaid": None,
-        "status": status_of(r["status"], coach, r["holdUntil"] if r["status"] == "held" else r["offerUntil"], view_tz or r["timezone"]),
+        "status": {"key": "cancelled", "label": CALENDAR_LIST_COPY["cancelled"]}
+        if r["status"] == "cancelled" or r["dayStatus"] == "cancelled"
+        else status_of(r["status"], coach, r["holdUntil"] if r["status"] == "held" else r["offerUntil"], view_tz or r["timezone"]),
         "alerts": [],
         "clash": None,
         "path": f"/r/{r['id']}",
@@ -270,11 +288,12 @@ def signup_item(r: SignupListRow, item_ctx: ItemCtx) -> SignupItem:
         "isInvite": False,
         "whoPhotos": [],
         "whoTotal": 0,
+        "cancelReason": day_cancel_reason(r["dayCancelReason"]) if r["dayStatus"] == "cancelled" else None,
     }
     return item
 
 
-def mark_clashes(items: list[ListItem], view_tz: str | None) -> None:
+def mark_clashes(items: list[ListItem], view_tz: str | None, kid_rank: dict[str, int] | None = None) -> None:
     live = [i for i in items if (i["status"] or {}).get("key") != "cancelled"]
     for item in live:
         other = next(
@@ -297,7 +316,8 @@ def mark_clashes(items: list[ListItem], view_tz: str | None) -> None:
         if other["whose"]["key"] in ("me", "teach"):
             what = fill(CALENDAR_LIST_COPY["yourThing"], noun=noun)
         else:
-            what = fill(CALENDAR_LIST_COPY["kidThing"], kid=other["whose"]["label"], noun=noun)
+            sibs = [o["whose"]["label"] for o in live if same_session_or_day(o, other) and o["whose"]["key"] not in ("me", "teach")]
+            what = fill(CALENDAR_LIST_COPY["kidThing"], kid=birth_first(other["whose"]["label"], sibs, kid_rank), noun=noun)
         item["clash"] = fill(CALENDAR_LIST_COPY["clash"], what=what, time=short_clock(other["startsAt"], view_tz or other["timezone"]))
 
 
@@ -342,8 +362,9 @@ async def calendar_list(db: Db, actor: Actor, *, from_: str, to: str, timezone: 
         items.append(booking_item(b, item_ctx))
     for r in signups:
         items.append(signup_item(r, item_ctx))
+    await attach_pending_moves(db, actor, items, view_tz)
     items.sort(key=lambda i: (clock.ms(i["startsAt"]), i["id"]))
-    mark_clashes(items, view_tz)
+    mark_clashes(items, view_tz, {k["label"]: i for i, k in enumerate(who["kids"].values())})
     return {
         "today": today,
         "chips": who["chips"],

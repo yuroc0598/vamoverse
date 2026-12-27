@@ -31,6 +31,19 @@ final class CheckoutRunner {
 
     private var tracker = CheckoutTracker()
     private var runs: [UUID: Run] = [:]
+    private var opened: Set<UUID> = []
+    private var plain: [UUID: Task<Void, Never>] = [:]
+
+    func open(_ page: HostedPage, authenticate: @escaping @MainActor (URL) async -> URL?, finish: @escaping @MainActor (URL?) -> Void) {
+        guard opened.insert(page.id).inserted else { return }
+        let id = page.id
+        let url = page.url
+        plain[id] = Task { @MainActor [weak self] in
+            let returned = await authenticate(url)
+            self?.plain[id] = nil
+            finish(returned)
+        }
+    }
 
     func hasFinished(_ id: UUID) -> Bool { tracker.hasFinished(id) }
 

@@ -121,3 +121,8 @@ PositivePrice = Annotated[int, says(lambda price: price >= 100, "Minimum is $1")
 Utr = Annotated[float | None, FROM_TEXT, rating("UTR", 1, 16.5), TYPED]
 Ntrp = Annotated[float | None, FROM_TEXT, rating("NTRP", 1, 7, 0.5), TYPED]
 Wtn = Annotated[float | None, FROM_TEXT, rating("WTN", 1, 40), TYPED]
+
+ShownQuestions = Annotated[
+    list[Annotated[str, StringConstraints(min_length=1, max_length=200)]] | None,
+    Field(max_length=500, description="What the question showed: each report with its sums. If any of it changed, nothing is recorded."),
+]

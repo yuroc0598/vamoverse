@@ -4,7 +4,11 @@ import { calendarHref, calendarState, type CalendarView } from '@/lib/calendar-v
 
 export const GAP_OPTIONS = [0, 15, 30] as const
 
-export type GapMinutes = (typeof GAP_OPTIONS)[number]
+export type GapMinutes = number
+
+export const GAP_HOURS = [0, 1, 2] as const
+export const GAP_STEPS = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55] as const
+export const GAP_MAX = 175
 
 export interface GapSnapshot {
   gapMinutes: GapMinutes
@@ -43,7 +47,8 @@ export type GapSend = (name: 'availability.setGap' | 'availability.days', body: 
 const VIEWS: readonly CalendarView[] = ['list', 'day', 'week', 'month']
 
 
-export const isGapMinutes = (value: unknown): value is GapMinutes => GAP_OPTIONS.includes(value as GapMinutes)
+export const isGapMinutes = (value: unknown): value is GapMinutes =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= GAP_MAX && value % 5 === 0
 
 
 export function calendarReturnHref(params: { view?: unknown; date?: unknown }, today: string): string {

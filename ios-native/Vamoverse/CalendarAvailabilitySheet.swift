@@ -60,6 +60,14 @@ struct AvailabilityFormView: View {
 
     @State private var courtPlace = ""
 
+    private var saveTitle: String {
+        guard let day = CalendarAgenda.weekday(form.date) else { return "Save" }
+        if form.repeatChoice == .everyWeek, day < FindCalendar.weekdayNames.count {
+            return "Save every \(FindCalendar.weekdayNames[day])"
+        }
+        return "Save \(CalendarAgenda.label(form.date)) only"
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -71,7 +79,7 @@ struct AvailabilityFormView: View {
                     FormDateTimeRow(label: "Start", selection: Binding(get: { form.start ?? frame.start }, set: { form.setStart($0) }),
                                     components: [.hourAndMinute], lowerBound: frame.start,
                                     upperBound: frame.end.addingTimeInterval(-AvailabilityInstantChoices.stepSeconds),
-                                    identifier: "calendar.form.start", labelWeight: .regular, compact: true)
+                                    identifier: "calendar.form.start", labelWeight: .regular, compact: true, timeZone: TimeZone(identifier: layout.timezone) ?? .current)
                         .environment(\.timeZone, TimeZone(identifier: layout.timezone) ?? .current)
                         .accessibilityHint(form.errors[.start]?.message ?? "")
                     if let message = form.errors[.start]?.message {
@@ -84,7 +92,7 @@ struct AvailabilityFormView: View {
                     VStack(alignment: .leading, spacing: 0) {
                     FormDateTimeRow(label: "End", selection: Binding(get: { form.end ?? AvailabilityInstantChoices.defaultEnd(start: form.start ?? frame.start, minutes: nil, dayEnd: frame.end) }, set: { form.setEnd($0) }),
                                     components: [.hourAndMinute], lowerBound: frame.start, upperBound: frame.end,
-                                    identifier: "calendar.form.end", labelWeight: .regular, compact: true)
+                                    identifier: "calendar.form.end", labelWeight: .regular, compact: true, timeZone: TimeZone(identifier: layout.timezone) ?? .current)
                         .environment(\.timeZone, TimeZone(identifier: layout.timezone) ?? .current)
                         .accessibilityHint(form.errors[.end]?.message ?? "")
                     if let message = form.errors[.end]?.message {
@@ -132,7 +140,7 @@ struct AvailabilityFormView: View {
                 }
             }
             Group {
-                Button("Save", action: save)
+                Button(saveTitle, action: save)
                     .buttonStyle(EPButtonStyle(role: .primary, minHeight: 46))
                     .frame(height: 46)
                     .disabled(form.saveBlock(layout: layout) != nil)
@@ -198,14 +206,14 @@ struct BlockFormView: View {
                     if form.repeatChoice == .everyWeek {
                         VStack(alignment: .leading, spacing: 4) {
                             if form.until == nil {
-                                Button(BlockCopy.untilLabel) { _ = form.setUntil(form.firstEligibleUntil) }
+                                Button(BlockCopy.untilLabel) { _ = form.setUntil(form.firstEligibleUntil) }.buttonStyle(.plain)
                                     .accessibilityIdentifier("calendar.block.untilAdd")
                             } else {
-                                FormDateTimeRow(label: BlockCopy.untilLabel, selection: untilDate, lowerBound: untilRange.lowerBound)
+                                FormDateTimeRow(label: BlockCopy.untilLabel, selection: untilDate, lowerBound: untilRange.lowerBound, timeZone: TimeZone(identifier: layout.timezone) ?? .current)
                                     .environment(\.timeZone, TimeZone(identifier: layout.timezone) ?? .current)
                                     .accessibilityHint(form.errors[.until]?.message ?? "")
                                     .accessibilityIdentifier("calendar.block.until")
-                                Button(BlockCopy.clearDate) { _ = form.setUntil(nil) }
+                                Button(BlockCopy.clearDate) { _ = form.setUntil(nil) }.buttonStyle(.plain)
                                     .accessibilityIdentifier("calendar.block.untilClear")
                             }
                             if let message = form.errors[.until]?.message {
@@ -315,9 +323,20 @@ struct AvailabilitySheet: View {
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
-        .confirmationDialog("Remove available time?", isPresented: $confirmingRemove, titleVisibility: .visible) {
-            Button("Just this time") { remove(.once) }
-            Button("Every week") { remove(.everyWeek) }
+        .overlay {
+            if confirmingRemove {
+                EPConfirmCard.choices(
+                    title: "Remove available time?",
+                    message: entry.map { "\(VamoFormat.date($0.start, timeZone: layout.timezone)) · \(GridTimeText.shortRange(of: $0, timeZoneId: layout.timezone))" },
+                    actions: [
+                        EPConfirmAction(id: "once", title: "Just this time") { remove(.once) },
+                        EPConfirmAction(id: "weekly", title: "Every week") { remove(.everyWeek) },
+                    ],
+                    cardId: "calendar.availableRemove.confirm",
+                    backId: "calendar.availableRemove.confirm.back",
+                    onBack: { confirmingRemove = false }
+                )
+            }
         }
     }
 }

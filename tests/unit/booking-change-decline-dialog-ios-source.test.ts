@@ -13,18 +13,18 @@ describe('decline-change dialog (gaps 1+2, mock Decline change?)', () => {
 
   it('routes the BookingScreen dialog through Decline-change copy with the detail message', () => {
     expect(booking).toContain('BookingChangeCopy.declineTitle')
-    expect(booking).toContain('Button(BookingChangeCopy.decline, role: .destructive)')
-    expect(booking).toContain('Text(declineDialogMessage)')
+    expect(booking).toContain('actionLabel: BookingChangeCopy.decline')
+    expect(booking).toContain('message: declineDialogMessage')
     expect(booking).toContain('BookingChangeCopy.declineDetail(child:')
   })
 
   it('prepares the Inbox dialog with the same detail message (fallback: generic)', () => {
     expect(inbox).toContain('await prepareChangeDecline()')
-    expect(inbox).toContain('Text(changeDeclineMessage ?? BookingChangeCopy.declineMessage)')
+    expect(inbox).toContain('message: changeDeclineMessage ?? BookingChangeCopy.declineMessage,')
   })
 
   it('opens the correct 1:1 after a confirmed booking (gap 4)', () => {
-    expect(booking).toContain('await reload(); await openCoachChat()')
+    expect(booking).toContain('await reload()\n            await openCoachChat()')
     expect(booking).toContain('private func openCoachChat() async { await message(detail.session.providerId) }')
   })
 })

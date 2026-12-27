@@ -6,56 +6,69 @@ import { describe, expect, it } from 'vitest'
 import { DayStrip } from '@/components/calendar-day/date-nav'
 import { EP } from '@/components/emerald/styles'
 
-const strip = (date: string, today: string) => renderToStaticMarkup(createElement(DayStrip, { date, today, marked: new Set<string>() }))
-const chip = (markup: string, date: string) => new RegExp(`<a [^>]*data-date="${date}"[^>]*>.*?</a>`).exec(markup)![0]
-const letter = (markup: string, date: string) => /<small class="([^"]*)">/.exec(chip(markup, date))![1].split(' ')
-const FILL = 'bg-white/[0.14]'
+const strip = (date: string) => renderToStaticMarkup(createElement(DayStrip, { date, marked: new Set<string>() }))
+const anchor = (markup: string, date: string) => new RegExp(`<a [^>]*data-date="${date}"[^>]*>.*?</a>`).exec(markup)![0]
+const chip = (markup: string, date: string) => /<a [^>]*class="([^"]*)"[^>]*>/.exec(anchor(markup, date))![1].split(' ')
+const letter = (markup: string, date: string) => /<small class="([^"]*)">/.exec(anchor(markup, date))![1].split(' ')
 
-describe('Day date strip weekday letters on the green hero', () => {
-  it('Today while another day is selected sits on the 14% white chip fill and gets the white letter class', () => {
-    const markup = strip('2026-12-09', '2026-12-07')
-    expect(chip(markup, '2026-12-07')).toContain(FILL)
-    expect(letter(markup, '2026-12-07')).toContain(EP.text.onGreen)
-    expect(letter(markup, '2026-12-07')).not.toContain(EP.text.onGreenSub)
-  })
-
-  it('the selected chip and every ordinary unselected chip keep their classes', () => {
-    const markup = strip('2026-12-09', '2026-12-07')
-    expect(letter(markup, '2026-12-09')).toContain(EP.text.link)
-    expect(chip(markup, '2026-12-09')).toContain('bg-emerald-pearl-pure-white')
-    for (const d of ['2026-12-06', '2026-12-08', '2026-12-10', '2026-12-11', '2026-12-12']) {
-      expect(letter(markup, d)).toContain(EP.text.onGreenSub)
-      expect(letter(markup, d)).not.toContain(EP.text.onGreen)
+describe('Day date strip weekday letters on the mint hero', () => {
+  it('only the picked day is filled; every other day is transparent words on the mint', () => {
+    const markup = strip('2026-12-09')
+    expect(chip(markup, '2026-12-09')).toContain('bg-[#4F7463]')
+    expect(letter(markup, '2026-12-09')).toContain('text-white')
+    for (const d of ['2026-12-06', '2026-12-07', '2026-12-08', '2026-12-10', '2026-12-11', '2026-12-12']) {
       expect(chip(markup, d)).toContain('bg-transparent')
-      expect(chip(markup, d)).not.toContain(FILL)
+      expect(chip(markup, d)).not.toContain('bg-[#4F7463]')
+      expect(chip(markup, d)).not.toContain('bg-white')
+      expect(chip(markup, d)).not.toContain('border-emerald-pearl-line')
+      expect(letter(markup, d)).toContain(EP.text.secondary)
     }
   })
 
-  it('Today selected, and a strip that does not contain Today, are unchanged', () => {
-    const selected = strip('2026-12-07', '2026-12-07')
-    expect(letter(selected, '2026-12-07')).toContain(EP.text.link)
-    expect(letter(selected, '2026-12-07')).not.toContain(EP.text.onGreen)
-    const away = strip('2026-12-16', '2026-12-07')
-    for (const d of ['2026-12-13', '2026-12-14', '2026-12-15', '2026-12-17', '2026-12-18', '2026-12-19']) expect(letter(away, d)).toContain(EP.text.onGreenSub)
-    for (const d of ['2026-12-13', '2026-12-14', '2026-12-15', '2026-12-17', '2026-12-18', '2026-12-19']) expect(chip(away, d)).not.toContain(FILL)
+  it('every other unpicked day is plain words on the mint, with or without Today in the strip', () => {
+    const markup = strip('2026-12-09')
+    for (const d of ['2026-12-06', '2026-12-08', '2026-12-10', '2026-12-11', '2026-12-12']) {
+      expect(letter(markup, d)).toContain(EP.text.secondary)
+      expect(letter(markup, d)).not.toContain('text-white')
+      expect(chip(markup, d)).toContain('bg-transparent')
+      expect(chip(markup, d)).not.toContain('bg-white')
+    }
+    const away = strip('2026-12-16')
+    for (const d of ['2026-12-13', '2026-12-14', '2026-12-15', '2026-12-17', '2026-12-18', '2026-12-19']) {
+      expect(letter(away, d)).toContain(EP.text.secondary)
+      expect(chip(away, d)).toContain('bg-transparent')
+    }
+    const selected = strip('2026-12-07')
+    expect(letter(selected, '2026-12-07')).toContain('text-white')
+    expect(chip(selected, '2026-12-07')).toContain('bg-[#4F7463]')
   })
 
-  it('calculated: white clears 4.5:1 on the retained Today chip background and on the lightest hero-plus-fill state; the old on-green-sub pair did not', () => {
+  it('each day stacks letter over number over dot in the middle, 11 px', () => {
+    const markup = strip('2026-12-09')
+    for (const d of ['2026-12-06', '2026-12-09']) {
+      const classes = chip(markup, d)
+      expect(classes).toContain('flex')
+      expect(classes).toContain('flex-col')
+      expect(classes).toContain('items-center')
+      const day = anchor(markup, d)
+      expect(day).toMatch(/<small class="[^"]*text-\[11px\][^"]*">/)
+      expect(day).toMatch(/<b class="[^"]*text-\[11px\] font-bold[^"]*">/)
+      expect(day.indexOf('<small')).toBeLessThan(day.indexOf('<b'))
+      expect(day.indexOf('<b')).toBeLessThan(day.indexOf('<i'))
+    }
+  })
+
+  it('calculated: every letter clears 4.5:1, on mint unpicked and on green picked', () => {
     const css = readFileSync(path.resolve(__dirname, '../../src/app/globals.css'), 'utf8')
     const token = (name: string) => /(\d+) (\d+) (\d+)/.exec(new RegExp(`--ep-${name}:\\s*([^;]+);`).exec(css)![1])!.slice(1).map(Number)
-    expect(/--ep-hero:\s*linear-gradient\(110deg, rgb\(var\(--ep-deep\)\), rgb\(var\(--ep-green\)\) 58%, color-mix\(in srgb, rgb\(var\(--ep-green\)\) 94%, rgb\(var\(--ep-mint\)\)\)\)/.test(css)).toBe(true)
-    expect(/--ep-on-green-sub:\s*color-mix\(in srgb, rgb\(var\(--ep-white\)\) 83%, rgb\(var\(--ep-green\)\)\)/.test(css)).toBe(true)
-    const [white, green, mint] = [token('white'), token('green'), token('mint')]
-    const mix = (a: number[], b: number[], t: number) => a.map((v, i) => v * t + b[i] * (1 - t))
+    expect(/--ep-hero:\s*205 237 222;/.test(css)).toBe(true)
+    const hex = (name: string) => new RegExp(`--ep-${name}:\\s*#([0-9a-fA-F]{6});`).exec(css)![1].match(/../g)!.map((h) => parseInt(h, 16))
+    const [white, green, hero, ink] = [token('white'), token('green'), token('hero'), token('ink')]
     const lum = (c: number[]) => c.map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 }).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0)
     const ratio = (a: number[], b: number[]) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05)
-    const sub = mix(white, green, 0.83).map(Math.round)
-    const retained = [54, 113, 98]
-    expect(ratio(sub, retained)).toBeLessThan(4.5)
-    expect(ratio(white, retained)).toBeGreaterThanOrEqual(4.5)
-    const heroEnd = mix(green, mint, 0.94)
-    const lightestFill = mix(white, heroEnd, 0.14)
-    expect(ratio(white, lightestFill)).toBeGreaterThanOrEqual(4.5)
-    expect(ratio(sub, lightestFill)).toBeLessThan(4.5)
+    expect(ratio(hex('readable'), hero)).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(ink, hero)).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(white, green)).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(green, hero)).toBeLessThan(4.5)
   })
 })

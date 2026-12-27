@@ -30,6 +30,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 const { default: InfoPage } = await import('@/app/(app)/messages/[id]/info/page')
 const { default: AnnouncePage } = await import('@/app/(app)/messages/[id]/info/announce/page')
 const { default: ThreadPage } = await import('@/app/(app)/messages/[id]/page')
+const { default: MePage } = await import('@/app/(app)/me/page')
 
 beforeEach(resetDb)
 
@@ -41,6 +42,7 @@ async function world() {
     title: 'Clinic', audience: 'all', capacity: 10, repeatWeekdays: [weekdayOf(addDays(todayIn('America/Los_Angeles'), 2))],
     endDate: addDays(todayIn('America/Los_Angeles'), 30), startTime: '18:00',
   })
+  await db.query(`UPDATE offerings SET chat_mode = 'dates'`)
   await as(maya)('bookings.create', { sessionId: series.sessionIds[0] })
   const { threadId } = await as(coach)('messages.start', { sessionId: series.sessionIds[0] })
   const send = async (who: Actor, body: string) => {
@@ -99,7 +101,7 @@ describe('group Details: facts, Announcements and the Announce entry', () => {
     expect(form).toContain('>Announce<')
     expect(form).toContain('>Message<')
     expect(form).toContain('placeholder="Announcement"')
-    expect(form).toContain('Posts and pins the announcement in Chat.')
+    expect(form).toContain('Posts and pins the announcement in Chat for everyone booked in this group.')
     expect(form).not.toContain('Everyone is notified')
   })
 })
@@ -121,13 +123,13 @@ describe('the thread: pin bar and the coach-only Pin action', () => {
     expect(two.indexOf('Bring water.')).toBeGreaterThan(-1)
   })
 
-  it('marks messages for the Pin menu only for the coach, never for a member, a system row or a 1:1', async () => {
+  it('marks messages for the menu for the coach and for members; pinning stays host-only on the server flags', async () => {
     const w = await world()
     await w.send(w.maya, 'Hello coach')
     const coach = await thread(w.coach.userId, w.threadId)
     expect(coach).toMatch(/data-cm="msg_[0-9a-f]+"/)
     const member = await thread(w.maya.userId, w.threadId)
-    expect(member).not.toContain('data-cm=')
+    expect(member).toMatch(/data-cm="msg_[0-9a-f]+"/)
     expect(member).toContain('Hello coach')
   })
 
@@ -199,8 +201,33 @@ describe('the Announcements row jump: a read-only window on the exact source mes
     const { readFileSync } = await import('fs')
     const page = readFileSync('src/app/(app)/messages/[id]/page.tsx', 'utf8')
     expect(page).toContain('ask(listMessagesAround, { path: { threadId: id, messageId: around }')
-    expect(page).toContain('orNotFound(ask(listMessages,')
+    expect(page).toContain('orChatList(ask(listMessages,')
     const conv = readFileSync('src/app/(app)/messages/[id]/conversation.tsx', 'utf8')
     expect(conv).toContain('isHidden: () => Boolean(jump) || document.hidden')
+  })
+})
+
+describe('own member row opens Me with the way back (115)', () => {
+  const me = (userId: string, from?: string) => render(userId, MePage as never, { searchParams: Promise.resolve({ from }) })
+
+  it('as Alex the own row goes to Me and the arrow returns to the list', async () => {
+    const w = await world()
+    const html = await info(w.coach.userId, w.threadId)
+    expect(html).toContain(`/me?from=%2Fmessages%2F${w.threadId}%2Finfo`)
+    expect(html.match(/\/me\?from=/g)).toHaveLength(1)
+    expect(html).toContain('Maya Chen')
+    const mine = await me(w.coach.userId, `/messages/${w.threadId}/info`)
+    expect(mine).toContain(`/messages/${w.threadId}/info`)
+    expect(mine).toContain('rounded-full bg-white')
+    const plain = await me(w.coach.userId)
+    expect(plain).not.toContain('rounded-full bg-white')
+  })
+
+  it('as Maya her own row does the same and other rows stay as they are', async () => {
+    const w = await world()
+    const html = await info(w.maya.userId, w.threadId)
+    expect(html).toContain(`/me?from=%2Fmessages%2F${w.threadId}%2Finfo`)
+    expect(html.match(/\/me\?from=/g)).toHaveLength(1)
+    expect(html).toContain('Alex Rivera')
   })
 })

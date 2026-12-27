@@ -20,11 +20,18 @@ INVITED_SQL = """SELECT b.session_id AS "sessionId", b.id AS "bookingId", b.play
      FROM bookings b LEFT JOIN players p ON p.id = b.player_id JOIN users u ON u.id = b.booked_by_user_id
      WHERE b.session_id = ANY($1::text[]) AND b.status = 'invited'"""
 
-PHONE_WAITING_SQL = """SELECT s.offering_id AS "offeringId", s.id AS "sessionId", s.starts_at AS "startsAt", i.phone, i.id AS "inviteId"
+PHONE_WAITING_SQL = """SELECT s.offering_id AS "offeringId", s.id AS "sessionId", s.starts_at AS "startsAt", i.phone, i.id AS "inviteId",
+       false AS "sessionScoped"
      FROM sessions s JOIN offering_phone_invites w ON w.offering_id = s.offering_id
      JOIN client_invites i ON i.id = w.invite_id
      WHERE s.id = ANY($1::text[]) AND w.delivered_at IS NULL AND s.status = 'scheduled'
-     ORDER BY s.offering_id, s.starts_at"""
+     UNION ALL
+     SELECT s.offering_id AS "offeringId", s.id AS "sessionId", s.starts_at AS "startsAt", i.phone, i.id AS "inviteId",
+       true AS "sessionScoped"
+     FROM sessions s JOIN session_phone_invites w ON w.session_id = s.id
+     JOIN client_invites i ON i.id = w.invite_id
+     WHERE s.id = ANY($1::text[]) AND w.delivered_at IS NULL AND s.status = 'scheduled'
+     ORDER BY "offeringId", "startsAt" """
 
 PROVIDER_TZ_SQL = "SELECT timezone AS tz FROM providers WHERE id = $1"
 
@@ -54,7 +61,11 @@ def booked_series_sql(open_sql: str) -> str:
 UPDATE_SESSION_SQL = """UPDATE sessions SET original_starts_at = CASE WHEN starts_at <> $2 THEN COALESCE(original_starts_at, starts_at) ELSE original_starts_at END, starts_at = $2, ends_at = $3, capacity = COALESCE($4, capacity), price_cents = COALESCE($5, price_cents),
        note = CASE WHEN $6::boolean THEN $7 ELSE note END, court_status = COALESCE($8, court_status),
        court_confirmation = CASE WHEN $9::boolean THEN $10 ELSE court_confirmation END,
-       court_id = CASE WHEN $11::boolean THEN $12 ELSE court_id END, detached = true, updated_at = now()
+       court_id = CASE WHEN $11::boolean THEN $12 WHEN $13::boolean AND NOT $27::boolean THEN NULL ELSE court_id END,
+       location_name = CASE WHEN $13::boolean THEN $14 WHEN $11::boolean THEN NULL ELSE location_name END, detached = true, updated_at = now(),
+       level_system = CASE WHEN $15::boolean THEN $16 ELSE level_system END, level_min = CASE WHEN $17::boolean THEN $18 ELSE level_min END,
+       level_max = CASE WHEN $19::boolean THEN $20 ELSE level_max END, level_tiers = CASE WHEN $21::boolean THEN $22 ELSE level_tiers END,
+       age_min = CASE WHEN $23::boolean THEN $24 ELSE age_min END, age_max = CASE WHEN $25::boolean THEN $26 ELSE age_max END
      WHERE id = $1"""
 
 OFFERING_STATE_SQL = 'SELECT repeat_weekdays AS "repeatWeekdays", court_id AS "courtId" FROM offerings WHERE id = $1'
@@ -70,7 +81,8 @@ CLEAR_REPEAT_SQL = "UPDATE offerings SET repeat_weekdays = NULL, updated_at = no
 
 SET_WEEKLY_SQL = "UPDATE offerings SET repeat_weekdays = $2, repeat_every_weeks = 1, start_date = $3, start_time = $4, updated_at = now() WHERE id = $1"
 
-SET_OFFERING_COURT_SQL = "UPDATE offerings SET court_id = $2, updated_at = now() WHERE id = $1"
+SET_OFFERING_COURT_SQL = "UPDATE offerings SET court_id = $2, location_name = NULL, updated_at = now() WHERE id = $1"
+SET_OFFERING_LOCATION_SQL = "UPDATE offerings SET location_name = $2, court_id = NULL, updated_at = now() WHERE id = $1"
 
 REMOVE_FUTURE_SQL = """UPDATE sessions SET status = 'cancelled', series_cancel = true, updated_at = now()
      WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > $2::timestamptz"""

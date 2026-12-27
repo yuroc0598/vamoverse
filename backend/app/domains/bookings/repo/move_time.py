@@ -3,6 +3,9 @@ from __future__ import annotations
 from app.domains.bookings.repo.status import SEAT_SQL
 from app.domains.schedule.repo.sessions import SESSION_SELECT
 
+PROVIDER_SLUG = "SELECT slug FROM providers WHERE id = $1"
+
+
 OPEN_TIMES = (
     f"{SESSION_SELECT} WHERE s.provider_id = $1 AND o.kind = $2"
     " AND s.status = 'scheduled' AND s.id <> $3 AND s.price_cents = $4"
@@ -37,7 +40,7 @@ HOSTED_SPANS = (
 MOVED_FROM = 'SELECT moved_from AS "from" FROM bookings WHERE id = $1'
 
 MOVE_BOOKING = (
-    "UPDATE bookings SET session_id = $2, offering_id = $3, moved_by_coach = false,"
+    "UPDATE bookings SET session_id = $2, offering_id = $3, moved_by_coach = false, admitted_at = NULL,"
     " moved_at = NULL, move_answered_at = NULL, move_reminded_at = NULL,"
     " moved_from = $4, updated_at = now() WHERE id = $1"
 )

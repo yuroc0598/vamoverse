@@ -30,7 +30,7 @@ struct UX61SuccessorTests {
         let start = ISO8601DateFormatter().date(from: "2026-12-01T23:00:00Z")!
         let slot = OpenAvailability.Slot(slotToken: "t", startsAt: start, endsAt: start.addingTimeInterval(3600), courtId: "c", courtName: nil, priceCents: 9000, priceText: "$90")
         let sent = InviteSent.make(player: player, kind: "private", slot: slot, zone: "America/Los_Angeles")
-        #expect(sent.heading == "Invite sent to Maya Chen" && sent.waiting == "Waiting for a response.")
+        #expect(sent.heading == "Invite sent to Maya Chen" && sent.waiting == "Waiting for Maya.")
         #expect(sent.rows.map(\.label) == ["Session", "When", "Price"] && sent.rows.map(\.value) == ["Private lesson", "Tue, Dec 1 · 3–4 PM", "$90"])
         #expect(InviteSent.make(player: player, kind: "hitting", slot: slot, zone: "America/Los_Angeles").rows[0].value == "Paid hitting" && InviteSent.done == "Done")
     }
@@ -44,8 +44,8 @@ struct UX61SuccessorTests {
     }
 
     private static func recorded(_ name: String) -> Data? {
-        guard let dir = ProcessInfo.processInfo.environment["VAMO_FIXTURES_DIR"] else { return nil }
-        return try? Data(contentsOf: URL(fileURLWithPath: dir).appendingPathComponent(name))
+        if let dir = ProcessInfo.processInfo.environment["VAMO_FIXTURES_DIR"] { return try? Data(contentsOf: URL(fileURLWithPath: dir).appendingPathComponent(name)) }
+        return try? Data(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures").appendingPathComponent(name))
     }
 
     @Test(.enabled(if: UX61SuccessorTests.recorded("lessons.history.player.preview.json") != nil), arguments: ["lessons.history.player.preview.json", "lessons.history.parent.preview.json"])
@@ -68,9 +68,9 @@ struct UX61SuccessorTests {
 
     private static func source(_ name: String) -> String { (try? String(contentsOf: directory.appendingPathComponent(name), encoding: .utf8)) ?? "" }
 
-    @Test(.enabled(if: !UX61SuccessorTests.source("InviteSentScreen.swift").isEmpty)) func theScreensWireTheFilterIdentityRowsInviteSentAndBookBeforeMessage() {
+    @Test(.enabled(if: !UX61SuccessorTests.source("InviteSentScreen.swift").isEmpty)) func theScreensWireTheFilterIdentityRowsInviteSentAndBookBeforeMessage() throws {
         let lesson = Self.source("LessonDetailScreen.swift")
-        for token in ["Avatar(name: row.name, photoUrl: nil, size: 32).accessibilityHidden(true)", "@State private var filter: LessonHistoryFilter = .all", "ForEach(LessonHistoryFilter.allCases) { option in", "ForEach(LessonHistoryFilter.detailLines(row).prefix(1), id: \\.self) { line in", "Text(\"Lesson history\").font(.headline)", "if let subtitle { Text(subtitle).font(.caption).foregroundStyle(SagePaint.secondaryText) }", "Text(\"No past lessons match this filter.\")", "Text(\"No past lessons yet.\")"] {
+        for token in ["Avatar(name: row.name, photoUrl: row.photoUrl, size: 32).accessibilityHidden(true)", "@State private var filter: LessonHistoryFilter = .all", "ForEach(LessonHistoryFilter.allCases) { option in", "ForEach(LessonHistoryFilter.detailLines(row).prefix(1), id: \\.self) { line in", "EPPageHeader(title: \"Lesson history\", back: { dismiss() }, avatar: AnyView(Avatar(name: person, photoUrl: rows.first?.photoUrl, size: 26)), subtitle: subtitle ?? person)", "Text(\"No past lessons match this filter.\")", "Text(\"No past lessons yet.\")"] {
             #expect(lesson.contains(token), "\(token)")
         }
         let invite = Self.source("InviteSheet.swift")
@@ -78,26 +78,26 @@ struct UX61SuccessorTests {
         let book = Self.source("AvailabilityBookScreen.swift")
         #expect(book.contains("sent = InviteSent.make(player: invite.player, kind: request.kind ?? \"private\", slot: slot, zone: open.timezone)") && book.contains("InviteSentScreen(sent: sent, done: { invite?.done() })") && !book.contains("toasts.success(saved.message ?? InviteOptions.pending(invite.player))"))
         let sentScreen = Self.source("InviteSentScreen.swift")
-        #expect(sentScreen.contains(".navigationTitle(\"Invite sent\")") && !sentScreen.contains("EPScreen(title:") && sentScreen.contains(".modifier(EPNavigationBar())") && sentScreen.contains(".accessibilityIdentifier(\"invite.sent.done\")"))
+        #expect(sentScreen.contains("EPPageHeader(title: \"Invite sent\"") && !sentScreen.contains("EPScreen(title:") && sentScreen.contains(".accessibilityIdentifier(\"invite.sent.done\")"))
         let provider = Self.source("ProviderScreen.swift")
-        let bookAt = provider.range(of: ".accessibilityIdentifier(\"provider.book\")")?.lowerBound
-        let messageAt = provider.range(of: ".accessibilityIdentifier(\"provider.message\")")?.lowerBound
-        let aboutAt = provider.range(of: "AboutMe.shown(provider.aboutMe)")?.lowerBound
-        #expect(bookAt != nil && messageAt != nil && aboutAt != nil && bookAt! < messageAt! && messageAt! < aboutAt!, "Book, then a full-width Message, then the intro (frames 52/53)")
-        #expect(!provider.contains(".background(Capsule().fill(EP.green))") && provider.contains(".background(Capsule().fill(Color.white))"), "Book white like Message, no filled pill (frame 144)")
+        let aboutAt = try #require(provider.range(of: "AboutMe.shown(provider.aboutMe)")?.lowerBound)
+        let bookAt = try #require(provider.range(of: ".accessibilityIdentifier(\"provider.book\")")?.lowerBound)
+        let messageAt = try #require(provider.range(of: ".accessibilityIdentifier(\"provider.message\")")?.lowerBound)
+        #expect(aboutAt < bookAt && bookAt < messageAt, "intro, then Book, then Message")
+        #expect(!provider.contains(".background(Capsule().fill(EP.green))") && provider.contains("Text(ProviderBookEntry.label)\n                        .font(.subheadline.weight(.semibold))\n                        .foregroundStyle(EP.ink)\n                        .frame(maxWidth: .infinity, minHeight: 44)\n                        .background(Color.white, in: Capsule())"), "Book white with green words, no filled pill (frame 144)")
         #expect(!provider.contains("ToolbarItem"), "no toolbar glass on the visitor band (frame 144)")
-        #expect(provider.contains("providerMessageLabel(provider.displayName)"), "frame 53 reads Message plus the coach first name")
+        #expect(provider.contains("Button { Task { await message(provider.id) } }") && provider.contains("Text(\"Message\")"), "Message is only Message")
     }
 
     @Test(.enabled(if: !UX61SuccessorTests.source("ProviderScreen.swift").isEmpty)) func thePublicPackRowsCarryNoCardFeeLine() {
         let provider = Self.source("ProviderScreen.swift")
         #expect(!provider.contains("feeLine"), "frame 52 shows no card-fee line under Buy")
-        #expect(provider.contains(".frame(width: 64, height: 64)") && provider.contains("Circle().stroke(EP.green"), "Sheet 2 mock: Buy is a white outline circle, same outline invariant as the 144 pill")
+        #expect(provider.contains("VamoFormat.money(pack.priceCents)") && provider.contains("Capsule().stroke(EP.green"), "Sheet 2 mock: Buy is a white outline pill with the fee-free price")
     }
 
-    @Test(.enabled(if: !UX61SuccessorTests.source("ProviderScreen.swift").isEmpty)) func theProviderPageShowsOfferCardsCredentialsAndSlots() {
+    @Test(.enabled(if: !UX61SuccessorTests.source("ProviderScreen.swift").isEmpty)) func theProviderPageShowsOfferRowsCredentialsAndOpenClasses() {
         let provider = Self.source("ProviderScreen.swift")
-        for token in ["visitorLabel(\"What I offer\")", "KindStyle.typeColor(kind == \"private\" ? \"lesson\" : kind)", ".accessibilityIdentifier(\"provider.offer.\\(bucket.kind)\")", "Text(cert.level ?? \"Certified\")", ".accessibilityIdentifier(\"provider.fullCalendar\")", ".accessibilityIdentifier(\"provider.slot.\\(slot.id)\")", "VamoFormat.eventDateRange(camp.startDate ?? \"\", camp.endDate ?? \"\")"] {
+        for token in ["cardTitle(\"What \\(first) offers\")", "OfferRates.title(label: price.label, minutes: price.durationMinutes)", ".accessibilityIdentifier(\"provider.offer.\\(price.label)\")", "Text(cert.label)", ".accessibilityIdentifier(\"provider.proof\")", ".accessibilityIdentifier(\"provider.certification\")", ".accessibilityIdentifier(\"provider.fullCalendar\")", ".accessibilityIdentifier(\"provider.openClass.\\(row.offeringId)\")", "\"Safety check completed\""] {
             #expect(provider.contains(token), "\(token)")
         }
     }

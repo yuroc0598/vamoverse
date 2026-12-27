@@ -5,7 +5,7 @@ import {
   postPaymentReceivedUpdate, postPaymentRemindUpdate, postPaymentSentUpdate, postRefundUpdate, postWaitlistUpdate,
 } from '@/server/modules/bookings/booking-updates'
 import { resetDb } from '../helpers/db'
-import { connectPayouts, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { connectPayouts, inDays, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
@@ -28,7 +28,7 @@ describe('the same action twice posts one update line per kind', () => {
     const noahId = (await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-03-01', guardianConsent: true, level: { tier: 'green_ball' } }))!.id
     const { sessionIds: [sessionId] } = await makeSeries(coach, {
       title: 'Private lesson', kind: 'private', capacity: 1, audience: 'all', methods: ['venmo'],
-      priceCents: 9000, startDate: '2027-03-04', startTime: '17:00',
+      priceCents: 9000, startDate: inDays(12), startTime: '17:00',
     })
     const booked = await as(dave)('bookings.create', { sessionId, playerIds: [noahId], method: 'venmo' })
     const threadId = (await as(dave)('messages.start', { providerId: coach.providerId })).threadId
@@ -98,7 +98,7 @@ describe('the same action twice posts one update line per kind', () => {
     const noahId = (await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-03-01', guardianConsent: true, level: { tier: 'green_ball' } }))!.id
     const { sessionIds: [sessionId] } = await makeSeries(coach, {
       title: 'Private lesson', kind: 'private', capacity: 1, audience: 'all', methods: ['cash'],
-      priceCents: 9000, startDate: '2027-03-04', startTime: '17:00',
+      priceCents: 9000, startDate: inDays(12), startTime: '17:00',
     })
     const booked = await as(dave)('bookings.create', { sessionId, playerIds: [noahId], method: 'cash' })
     const threadId = (await as(dave)('messages.start', { providerId: coach.providerId })).threadId

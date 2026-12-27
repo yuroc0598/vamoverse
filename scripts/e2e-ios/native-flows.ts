@@ -1426,14 +1426,14 @@ export const nativeJourneys: NativeStep[] = [
     },
   },
   {
-    name: 'A coach finds Lessons, Students · N, Packages, Prices and Cancel rules in Me, searches Students by @username, and edits the public page',
-    test: 'Journeys/test75_CoachMeHasStudentsAndPublicPageEdit',
-    check: async () => 'Me rows; Students found @mayachen; Public page → Edit holds bio, courts and certifications',
+    name: 'A coach finds Students · N in Me, searches Students by @username, and edits prices and credentials behind Edit profile',
+    test: 'Journeys/test75_CoachMeHasStudentsAndEditProfile',
+    check: async () => 'Me tiles; Students found @mayachen; Lessons and prices holds rows and Add; Credentials holds Add',
   },
   {
-    name: 'A paid hitter finds Paid hitting and Players · N in Me',
+    name: 'A paid hitter finds Players · N in Me and Hitting and prices behind Edit profile',
     test: 'Journeys/test76_HitterMeHasPaidHittingAndPlayers',
-    check: async () => 'Paid hitting page with current times and no camps; Players page',
+    check: async () => 'Players page; Hitting and prices page with Add a price',
   },
   {
     name: 'A player adds a profile photo from Photos; it is saved as a JPEG',
@@ -1483,8 +1483,8 @@ export const nativeJourneys: NativeStep[] = [
     check: async () => "Sam’s photo sheet with no Take photo or Remove photo",
   },
   {
-    name: 'A coach changes a private lesson price in a small sheet from Me → Lessons, and Prices and Cancel rules open short pages',
-    test: 'Journeys/test79_CoachChangesAPriceAndOpensShortPricePages',
+    name: 'A coach changes a private lesson price in a small sheet from Edit profile → Lessons, and the prices page opens the same sheet',
+    test: 'Journeys/test79_CoachChangesAPriceFromLessonsAndPrices',
     prepare: async (db, shared) => {
       const { rows } = await db.query<{ id: string; price: number }>(`
         SELECT o.id, o.price_cents AS price FROM offerings o JOIN providers pr ON pr.id = o.provider_id JOIN users u ON u.id = pr.user_id
@@ -1500,7 +1500,7 @@ export const nativeJourneys: NativeStep[] = [
       for (const before of shared.privatePrices ?? []) await db.query(`UPDATE offerings SET price_cents = $2 WHERE id = $1`, [before.id, before.price])
       const changed = rows.filter((r) => r.price === (shared.newPrice ?? 0) * 100)
       check(changed.length === 1, `Expected one private lesson at $${shared.newPrice}, found ${changed.length}`)
-      return `private lesson ${changed[0].id} priced $${shared.newPrice} from the sheet (then restored); Prices and Cancel rules pages saved`
+      return `private lesson ${changed[0].id} priced $${shared.newPrice} from the sheet (then restored); prices page sheet checked`
     },
   },
   {
@@ -1520,14 +1520,14 @@ export const nativeJourneys: NativeStep[] = [
     check: async (_db, shared) => `session ${shared.bookedSession} shows You’re booked instead of Full`,
   },
   {
-    name: 'A player opens My page from Me, taps the real Edit control, sees the existing Profile, and Back returns to the same My page',
-    test: 'Journeys/test81_MyPageEditOpensProfileAndBackReturns',
-    check: async () => 'mypage.edit is hittable, at least 44 pt tall and card-wide; Edit opens Profile; the navigation Back restores the same My page; no field, Start coaching or setup touched',
+    name: 'A player taps Edit profile on Me, sees the editor, and Back returns to the same Me',
+    test: 'Journeys/test81_EditProfileOpensAndBackReturns',
+    check: async () => 'me.editProfile is hittable and at least 44 pt tall; Edit profile opens; Back restores Me; no field touched',
   },
   {
-    name: 'A player opens My page from Me, taps the screen coordinate at the live Edit centre, sees the existing Profile, and Back returns to the same My page',
-    test: 'Journeys/test81a_MyPageEditOpensProfileFromACoordinateTapAtItsLiveCenter',
-    check: async () => 'a coordinate tap computed from the live mypage.edit frame opens Profile; the navigation Back restores the same My page; no field, Start coaching or setup touched',
+    name: 'A player taps the screen coordinate at the live Edit profile centre, sees the editor, and Back returns to the same Me',
+    test: 'Journeys/test81a_EditProfileOpensFromACoordinateTapAtItsLiveCenter',
+    check: async () => 'a coordinate tap computed from the live me.editProfile frame opens Edit profile; Back restores Me; no field touched',
   },
   {
     name: 'A coach sees the event details page with roster statuses and the offering form behind Edit',
@@ -1614,5 +1614,15 @@ export const nativeJourneys: NativeStep[] = [
     name: 'A player sees every agent once on the empty Connect page',
     test: 'Journeys/test92_ConnectorEmptyStateListsAllAgentsOnce',
     check: async () => 'empty text with Claude, ChatGPT and Other assistant each Connectable; no agent under both sections',
+  },
+  {
+    name: 'A player opens Edit profile and Share from Me and returns',
+    test: 'Journeys/test93_MeOpensEditProfileAndShare',
+    check: async () => 'me.header names Maya with @mayachen; Edit profile shows name and username rows; Share shows the card with four actions; Back returns to Me twice',
+  },
+  {
+    name: 'A player opens the follow lists from Me and switches tabs',
+    test: 'Journeys/test98_MeOpensFollowLists',
+    check: async () => 'me.followers opens follow.screen with three tabs; switching to Following stays on the list',
   },
 ]

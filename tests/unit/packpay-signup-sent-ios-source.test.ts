@@ -9,13 +9,12 @@ describe('Camp signup sent-report (H6)', () => {
     expect(sheet).toContain('signupNeedsSentConfirm')
     expect(sheet).toContain('pendingSignup = result')
     expect(sheet).toContain('SentConfirmCopy.signupSentTitle(amount:')
-    expect(sheet).toContain('Button(SentConfirmCopy.signupYes)')
-    expect(sheet).toContain('Button(SentConfirmCopy.signupNotYet, role: .cancel)')
+    expect(sheet).toContain('options: [(id: "yes", label: SentConfirmCopy.signupYes)], backTitle: SentConfirmCopy.signupNotYet,')
   })
 
   it('reports via orders.markSent (several) or events.markSent per registration (one)', () => {
     expect(sheet).toContain('.markOrderSent, OrderMarkSentInput(orderId: order.id, method: method)')
-    expect(sheet).toContain('.markRegistrationSent, EventMarkSentInput(registrationId: registration.id, token: nil, method: method)')
+    expect(sheet).toContain('.markRegistrationSent, EventMarkSentInput(registrationId: registration.id, token: nil, method: method, seenAmountCents:')
   })
 
   it('uses the specified copy (Yes/Not yet, signed-up + told-Alex)', () => {
@@ -28,6 +27,6 @@ describe('Camp signup sent-report (H6)', () => {
 
   it('keeps card/cash and checkout/onSignup paths untouched', () => {
     expect(sheet).toContain('method != "card", method != "cash"')
-    expect(sheet).toContain('dismiss()\n                    checkout(url)')
+    expect(sheet).toContain('await openCheckout(url)')
   })
 })

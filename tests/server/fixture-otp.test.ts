@@ -21,9 +21,9 @@ const NEW = '(415) 555-0142'
 const NEW2 = '(415) 555-0143'
 
 function stubFixture(code: string | null, ttlSeconds?: string) {
-  const port = new URL(process.env.DATABASE_URL!).port
+  const host = new URL(process.env.DATABASE_URL!).host
   vi.stubEnv('VAMO_FIXTURE_OPT_IN', 'self-play')
-  vi.stubEnv('VAMO_FIXTURE_DISPOSABLE_DB', `127.0.0.1:${port}`)
+  vi.stubEnv('VAMO_FIXTURE_DISPOSABLE_DB', host)
   vi.stubEnv('VAMO_FIXTURE_EGRESS', 'allowlisted-policy')
   vi.stubEnv('PUSH_MODE', 'off')
   vi.stubEnv('LOG_SINK', 'off')

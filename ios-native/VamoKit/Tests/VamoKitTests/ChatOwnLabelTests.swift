@@ -45,18 +45,21 @@ struct ChatOwnLabelTests {
         #expect(direct.contains("VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {"))
         #expect(direct.contains("Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(EP.ink)"))
         #expect(!direct.contains("ownFace(message, threadKind: threadKind)") && direct.contains("if !message.mine { avatar(message, threadKind: threadKind) }"), "direct threads show no own avatar")
-        #expect(direct.contains(".chatBubbleLook(mine: message.mine)") && direct.contains("bubbleContent(message)"))
+        #expect(direct.contains("ChatBubbleOrEditingLook(mine: message.mine, announcement: false") && direct.contains("bubbleContent(message)"))
+        let looks = Self.source("MessageActionMenu.swift")
+        #expect(looks.contains("content.modifier(ChatBubbleOrAnnouncementLook(mine: mine, announcement: true))"))
     }
 
     @Test(.enabled(if: ChatOwnLabelTests.appSources != nil)) func theOwnGroupBubbleRendersNoLabelAndTheIncomingAuthorLineIsInk() {
         let inbox = Self.source("InboxScreens.swift")
-        let body = Self.section(of: inbox, from: "    private func groupBubbleBody(", to: "    @ViewBuilder\n    private func groupOwnFace(")
+        let body = Self.section(of: inbox, from: "    private func groupBubbleBody(", to: "    private func directRows(")
         #expect(body.contains("bubbleContent(message)") && !body.contains("Text(") && !body.contains("ChatRowCopy") && !body.contains("message.mine"))
         let bubble = Self.section(of: inbox, from: "    private func bubble(_ message: ChatMessage, threadKind: String) -> some View {", to: "    @ViewBuilder\n    private func groupRow(")
-        #expect(bubble.contains("if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(EP.ink) }") && bubble.components(separatedBy: "Text(message.senderName)").count - 1 == 1)
-        #expect(bubble.contains("groupBubbleBody(message)") && bubble.contains(".chatBubbleOrAnnouncementLook(mine: message.mine, announcement: message.isAnnouncement)"))
-        #expect(bubble.contains("Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(EP.ink)"))
-        #expect(bubble.contains("if message.mine { groupOwnFace(message, threadKind: threadKind) }") && bubble.contains("VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {"))
+        #expect(bubble.contains("if !message.mine { Text(ClassChats.authorWithParents(name: message.senderName, parents: message.parentOf)).font(.caption).foregroundStyle(EP.ink) }") && !bubble.contains("Text(message.senderName)"))
+        #expect(ClassChats.authorWithParents(name: "Sam Okafor", parents: nil) == "Sam Okafor")
+        #expect(bubble.contains("groupBubbleBody(message)") && bubble.contains("ChatBubbleOrEditingLook(mine: message.mine, announcement: message.isAnnouncement"))
+        #expect(bubble.contains("ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())") && bubble.contains("BroadcastLine.suffix(message: message, hitter: viewerHitter)"))
+        #expect(!bubble.contains("groupOwnFace") && bubble.contains("VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {"))
     }
 
     @Test(.enabled(if: ChatOwnLabelTests.appSources != nil)) func noScreenFileStillRendersMeAndTheAnnouncementLabelIsUntouched() throws {
@@ -64,7 +67,7 @@ struct ChatOwnLabelTests {
         var kit = URL(fileURLWithPath: #filePath)
         for _ in 0..<3 { kit.deleteLastPathComponent() }
         let rows = try String(contentsOf: kit.appendingPathComponent("Sources/VamoKit/ChatRows.swift"), encoding: .utf8)
-        #expect(rows.components(separatedBy: "ChatRowCopy.me").count - 1 == 2, "only the two avatar-name fallbacks keep the word")
+        #expect(rows.components(separatedBy: "ChatRowCopy.me").count - 1 == 1, "only the avatar-name fallback keeps the word")
         #expect(Self.source("InboxScreens.swift").contains("AnnouncementLabel()"))
     }
 }

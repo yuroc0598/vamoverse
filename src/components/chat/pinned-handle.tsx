@@ -36,7 +36,7 @@ export function PinnedHandle({ title, threadId, pinnedIds, onMove, onUnpin }: {
         <GripVertical className="h-5 w-5" aria-hidden />
       </button>
       {menu && (
-        <div role="menu" aria-label={`Reorder ${title}`} className="absolute left-0 top-12 z-30 min-w-44 overflow-hidden rounded-xl border bg-white py-1 text-emerald-pearl-text-on-white shadow-lg">
+        <div role="menu" aria-label={`Reorder ${title}`} className="absolute right-0 top-12 z-30 min-w-44 overflow-hidden rounded-xl border bg-white py-1 text-emerald-pearl-text-on-white shadow-lg">
           <button type="button" role="menuitem" disabled={!up} data-log="chat.pinUp" onClick={() => { setMenu(false); if (up) onMove(threadId, up.before) }} className={cn(item, 'text-left')}>{L.moveUp}</button>
           <button type="button" role="menuitem" disabled={!down} data-log="chat.pinDown" onClick={() => { setMenu(false); if (down) onMove(threadId, down.before) }} className={cn(item, 'text-left')}>{L.moveDown}</button>
           <button type="button" role="menuitem" data-log="chat.pinUnpin" onClick={() => { setMenu(false); onUnpin(threadId) }} className={cn(item, 'text-left')}>{L.unpin}</button>

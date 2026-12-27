@@ -59,6 +59,17 @@ struct ChatProfileTapTests {
         }
     }
 
+    @Test func aPlainAdultAccountTargetOpensThePlayerPage() throws {
+        let adult = try decode(#","senderShownAs":"real","senderProfile":{"type":"account","userId":"usr_dave"}"#)
+        #expect(adult.senderProfile == .account(userId: "usr_dave"))
+        let built = message(profile: .account(userId: "usr_dave"))
+        #expect(act(built, kind: "direct") == .account(userId: "usr_dave"))
+        #expect(ChatProfileTap.isTappable(built, threadKind: "direct", loaded: scope, current: scope, actionable: true))
+        #expect(ChatProfileTap.accessibilityLabel(built, threadKind: "direct", loaded: scope, current: scope, actionable: true) == "Open profile for Alex Rivera")
+        #expect(try decode(#","senderProfile":{"type":"account"}"#).senderProfile == nil)
+        #expect(try decode(#","senderProfile":{"type":"account","userId":""}"#).senderProfile == nil)
+    }
+
     @Test func inOneToOneAndPairThreadsOnlyARealSupportedProviderTargetOpensTheProfileAndUnknownKindsStayInert() throws {
         for kind in ["direct", "pair"] {
             #expect(act(message(), kind: kind) == .provider(slug: "alex-rivera"), "\(kind)")

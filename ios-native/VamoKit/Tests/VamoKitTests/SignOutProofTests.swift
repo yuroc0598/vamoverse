@@ -146,7 +146,7 @@ struct SignOutProofTests {
         let signOut = Self.section(of: store, from: "    func signOut() {", to: "    func passwordSaved() async {")
         let remember = Self.section(of: store, from: "    private func rememberSignOutProof(", to: "    private func mintSignOutProof() async {")
         #expect(!flush.isEmpty && !signOut.isEmpty && !remember.isEmpty && !keychain.isEmpty)
-        #expect(flush.contains("APIClient(baseURL: baseURL, token: { nil }).run(.authSignOutWithProof, SignOutWithProofInput(proof: grant.proof))"))
+        #expect(flush.contains("APIClient(baseURL: baseURL, token: { nil }).run(.signOutWithProof, SignOutWithProofInput(proof: grant.proof))"))
         for forbidden in ["phase", "signInGeneration", "confirmedGeneration", "setIconBadge", "tokens.", "authRefresh", "readRefreshToken", "refresher", "account"] {
             #expect(!flush.contains(forbidden), "flush must not touch \(forbidden)")
         }
@@ -216,7 +216,7 @@ struct SignOutProofTests {
         #expect(!entry.isEmpty && !body.isEmpty && !mint.isEmpty)
         #expect(entry.contains("let previous = proofChain") && entry.contains("await previous?.value") && entry.contains("proofChain = work") && entry.contains("await work.value"))
         #expect(!entry.contains(".devicesRegister") && !entry.contains(".authSignOutProof"))
-        #expect(Self.count(of: ".devicesRegister", in: store) == 1 && Self.count(of: ".authSignOutProof", in: store) == 1)
+        #expect(Self.count(of: ".registerDevice", in: store) == 1 && Self.count(of: ".getSignOutProof", in: store) == 1)
         #expect(Self.count(of: "mintSignOutProof()", in: store) == 3)
         #expect(Self.count(of: "registerPendingDevice()", in: store) >= 3)
         #expect(body.contains("let generation = signInGeneration") && body.contains("rememberSignOutProof(registered.signOutProof, generation: generation)"))

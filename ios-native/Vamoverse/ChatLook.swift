@@ -169,7 +169,7 @@ struct ChatRequestButtonLook: ViewModifier {
         if scheme == .light {
             content.buttonStyle(TodoActionStyle(primary: primary))
         } else if primary {
-            content.buttonStyle(.borderedProminent)
+            content.buttonStyle(EPProminent())
         } else {
             content.buttonStyle(.bordered)
         }

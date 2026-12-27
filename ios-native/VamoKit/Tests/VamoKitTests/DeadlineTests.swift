@@ -41,25 +41,37 @@ struct DeadlineTests {
         #expect(result == 42)
     }
 
-    @Test func aWorkerThatIgnoresCancellationCannotHoldTheDeadlineOpen() async {
-        let hold = Hold()
-        let started = Date()
-        let result = await Deadline.race(seconds: 0.05) { () async -> Int in
-            await hold.wait()
-            return 7
+    private static func opensByItself(_ hold: Hold, after seconds: Double) -> Task<Void, Never> {
+        Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            await hold.open()
         }
-        let elapsed = Date().timeIntervalSince(started)
-        await hold.open()
-        #expect(result == nil)
-        #expect(elapsed < 2)
     }
 
-    @Test func aLateFinishAfterTheDeadlineIsIgnoredAndTheNextRaceStillWorks() async {
+    @Test(.timeLimit(.minutes(1))) func aWorkerThatIgnoresCancellationCannotHoldTheDeadlineOpen() async {
         let hold = Hold()
+        let finished = Flag()
+        let referee = Self.opensByItself(hold, after: 1)
+        let result = await Deadline.race(seconds: 0.05) { () async -> Int in
+            await hold.wait()
+            finished.set()
+            return 7
+        }
+        let stillHeld = !finished.isSet
+        referee.cancel()
+        await hold.open()
+        #expect(result == nil, "the deadline has to win against a second timer that ends the work after one second")
+        #expect(stillHeld, "the deadline answers while the work is still going on")
+    }
+
+    @Test(.timeLimit(.minutes(1))) func aLateFinishAfterTheDeadlineIsIgnoredAndTheNextRaceStillWorks() async {
+        let hold = Hold()
+        let referee = Self.opensByItself(hold, after: 1)
         let timedOut = await Deadline.race(seconds: 0.05) { () async -> Int in
             await hold.wait()
             return 7
         }
+        referee.cancel()
         await hold.open()
         try? await Task.sleep(for: .milliseconds(100))
         let next = await Deadline.race(seconds: 5) { 1 }
@@ -80,7 +92,7 @@ struct DeadlineTests {
         #expect(cancelled)
     }
 
-    @Test func aDetachedRequestKeepsRunningAfterTheBadgeDeadlineHasExpiredAndIsNeverCancelledByIt() async {
+    @Test(.timeLimit(.minutes(1))) func aDetachedRequestKeepsRunningAfterTheBadgeDeadlineHasExpiredAndIsNeverCancelledByIt() async {
         let hold = Hold()
         let finished = Flag()
         let cancelledByTheDeadline = Flag()
@@ -90,19 +102,16 @@ struct DeadlineTests {
             finished.set()
             return true
         }
-        let started = Date()
+        let referee = Self.opensByItself(hold, after: 1)
         let raced = await Deadline.race(seconds: 0.05) { await request.value }
-        let elapsed = Date().timeIntervalSince(started)
         let stillRunning = !finished.isSet
+        referee.cancel()
         await hold.open()
-        _ = await request.value
-        let completed = finished.isSet
-        let wasCancelled = cancelledByTheDeadline.isSet
-        #expect(raced == nil)
-        #expect(elapsed < 2)
+        let answer = await request.value
+        #expect(raced == nil, "the deadline has to win against a second timer that ends the request after one second")
         #expect(stillRunning)
-        #expect(completed)
-        #expect(!wasCancelled)
+        #expect(answer && finished.isSet)
+        #expect(!cancelledByTheDeadline.isSet)
     }
 
     @Test func aDetachedRequestThatFinishesInTimeLetsTheBadgeClearAtOnce() async {

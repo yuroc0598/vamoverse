@@ -31,13 +31,14 @@ async def invite_phone_to_event(db: Db, actor: Actor, event_id: str, option_id: 
     if not number:
         raise fail.bad_request("Enter a valid phone number.", {"reason": "invalid_phone"})
     event = await events_svc.require_event_row(db, event_id)
-    if event["kind"] != "camp":
+    if event["kind"] not in ("camp", "match"):
         raise fail.forbidden("Invites are for camps.", {"reason": "event_not_camp"})
     if event["creatorProviderId"] != actor["providerId"]:
-        raise fail.forbidden("Only the camp organizer can invite.", {"reason": "not_organizer"})
+        raise fail.forbidden(f"Only the {'tournament' if event['kind'] == 'match' else 'camp'} organizer can invite.", {"reason": "not_organizer"})
     option = next((o for o in await views_svc.list_options(db, event) if o["id"] == option_id), None)
     if option is None:
         raise fail.not_found("Option")
+    await phone_invites_svc.refuse_own_number(db, actor["userId"], number)
     player = await invitations_svc.player_for_verified_phone(db, number, event["audience"] == "juniors")
     if player:
         try:

@@ -32,6 +32,7 @@ async def test_a_camp_is_cancelled_and_card_and_venmo_are_sent_back(api: httpx.A
         headers=keyed(coach_headers),
         json={
             "kind": "camp",
+            "locationName": "Central Park Courts",
             "title": "Summer Camp",
             "capacity": 20,
             "schedule": {"startDate": start, "endDate": end, "startTime": "09:00", "endTime": "12:00"},

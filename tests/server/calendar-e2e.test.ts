@@ -370,7 +370,7 @@ describe('the mounted grid, rendered from the real read', () => {
     expect(html).toContain('overflow-x-auto')
     expect(html).toContain('sticky left-0')
     expect((html.match(/<section /g) ?? []).length).toBe(7)
-    expect(html.match(/min-w-0 flex-1 basis-0/g)).toHaveLength(7)
+    expect(html.match(/<section class="min-w-0 flex-1 basis-0/g)).toHaveLength(7)
     expect(html).toContain('/calendar?view=day&amp;date=2027-11-07')
     const plain = Array.from({ length: 7 }, (_, i) => addDays(D, i))
     const ui2 = await session(c, plain)

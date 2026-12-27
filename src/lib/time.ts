@@ -35,6 +35,11 @@ export function zonedParts(instant: Date, timeZone: string) {
   }
 }
 
+export function timePart24(instant: Date | string, timeZone: string): string {
+  const p = Object.fromEntries(partsFormatter(timeZone).formatToParts(new Date(instant)).map((x) => [x.type, x.value]))
+  return `${p.hour}:${p.minute}`
+}
+
 export function gmtOffsetText(seconds: number): string {
   if (seconds === 0) return 'GMT'
   const abs = Math.abs(seconds)
@@ -191,11 +196,33 @@ export function datesList(dates: (Date | string)[], timeZone: string): string {
   return parts.join(', ')
 }
 
-export function chatTime(instant: Date | string, timeZone: string, now = new Date()): string {
+export function chatTime(instant: Date | string, timeZone: string, now: Date): string {
   const at = new Date(instant)
   const day = zonedParts(at, timeZone).date
   const today = zonedParts(now, timeZone).date
   if (day === today) return formatDateTime(at, timeZone, { weekday: undefined, month: undefined, day: undefined })
   if (day > addDays(today, -7)) return formatDateTime(at, timeZone, { month: undefined, day: undefined })
   return formatDateTime(at, timeZone, { weekday: undefined, hour: undefined, minute: undefined })
+}
+
+function clockRangePart(minutes: number): { text: string; period: string } {
+  const h24 = Math.floor(minutes / 60) % 24
+  const minute = minutes % 60
+  const period = h24 < 12 ? 'AM' : 'PM'
+  const h = h24 % 12 === 0 ? 12 : h24 % 12
+  return { text: minute === 0 ? String(h) : `${h}:${String(minute).padStart(2, '0')}`, period }
+}
+
+export function timeRangeLabel(startTime: string, durationMinutes: number): string {
+  const [h, m] = startTime.split(':').map(Number)
+  const start = clockRangePart(h * 60 + m)
+  const end = clockRangePart(h * 60 + m + durationMinutes)
+  if (start.period === end.period) return `${start.text}–${end.text} ${end.period}`
+  return `${start.text} ${start.period}–${end.text} ${end.period}`
+}
+
+export function timeRangeBetween(startsAt: Date | string, endsAt: Date | string, timeZone: string): string {
+  const start = new Date(startsAt)
+  const wall = zonedParts(start, timeZone).time
+  return timeRangeLabel(wall, Math.round((new Date(endsAt).getTime() - start.getTime()) / 60000))
 }

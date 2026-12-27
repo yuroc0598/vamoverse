@@ -1,13 +1,11 @@
 "use client"
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { useRouter } from 'next/navigation'
 import { useSubmitAboveKeyboard } from '@/lib/client/keyboard'
 import { authIo } from '@/lib/client/auth-io'
 import { createAuthFlow, resendAvailableAt } from '@/lib/auth-flow'
 import { AuthScreen } from './auth-screen'
 
-export function LoginForm({ next, dev }: { next: string; dev: boolean }) {
-  const router = useRouter()
+export function LoginForm({ next, dev, ended }: { next: string; dev: boolean; ended?: boolean }) {
   useSubmitAboveKeyboard()
   const [flow] = useState(() => createAuthFlow(authIo))
   const view = useSyncExternalStore(flow.subscribe, flow.view, flow.view)
@@ -24,13 +22,8 @@ export function LoginForm({ next, dev }: { next: string; dev: boolean }) {
   useEffect(() => {
     if (!view.done) return
     const to = view.done.next === 'setup' ? `/onboarding?next=${encodeURIComponent(next)}` : next
-    if (view.done.reload) {
-      window.location.assign(to)
-      return
-    }
-    router.replace(to)
-    router.refresh()
-  }, [view.done, next, router])
+    window.location.replace(to)
+  }, [view.done, next])
 
-  return <AuthScreen flow={flow} view={view} now={now} dev={dev} />
+  return <AuthScreen flow={flow} view={view} now={now} dev={dev} ended={ended} next={next} />
 }

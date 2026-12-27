@@ -2,7 +2,7 @@ import { readFileSync } from 'fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { MobileChangeView, clock, gates, isExpired, noticeFor, waitSeconds, type MobileChangeViewProps } from '@/app/(app)/settings/profile/mobile/mobile-change-view'
+import { MobileChangeView, clock, gates, noticeFor, waitSeconds, type MobileChangeViewProps } from '@/app/(app)/settings/profile/mobile/mobile-change-view'
 import { MOBILE_CHANGE_COPY as C } from '@/lib/format'
 import { initialMobileChangeState, mobileChangeReducer, type MobileChangeProblem, type MobileChangeState } from '@/lib/mobile-change'
 import { MOBILE_PATH, mobileHref } from '@/lib/profile-leaves'
@@ -224,12 +224,11 @@ describe('gates split by what each wait covers', () => {
     const locked = atCode({ lockAt: NOW + 60_000, code: '123456' })
     expect(gates(locked, NOW)).toEqual({ number: true, verify: true, resend: true })
   })
-  it('after the server expiresAt Verify and Resend are disabled whatever else has ended', () => {
+  it('past the server expiresAt Verify and Resend stay enabled: only the server judges the code', () => {
     const state = atCode({ expiresAt: NOW + 600_000, code: '123456' })
     expect(gates(state, NOW + 599_999)).toEqual({ number: false, verify: false, resend: false })
-    expect(gates(state, NOW + 600_000)).toEqual({ number: false, verify: true, resend: true })
-    expect(isExpired(state, NOW + 600_000)).toBe(true)
-    expect(isExpired(numberStep({ expiresAt: NOW }), NOW + 1)).toBe(false)
+    expect(gates(state, NOW + 600_000)).toEqual({ number: false, verify: false, resend: false })
+    expect(gates(state, NOW + 3_600_000)).toEqual({ number: false, verify: false, resend: false })
   })
   it('a password account\'s restart shows no message and no sign-in action', () => {
     const state = numberStep({ problem: problem('restart', { reason: 'reauth_required', field: 'currentPassword' }) })
@@ -275,7 +274,8 @@ describe('wiring pins', () => {
   })
   it('never retries or resends by itself: no timers call into the flow and sign-in is an explicit action', () => {
     expect(screen).not.toMatch(/set(Interval|Timeout)\([\s\S]{0,120}flow\.(start|verify|resend|retryVerify|recheck)/)
-    expect(screen).toContain('flow.expire()')
+    expect(screen).not.toContain('flow.expire()')
+    expect(screen).not.toContain('expiresAt - Date.now()')
     expect(screen).toContain("await send(signOut, { headers: { 'X-Page-Session': boundary } })")
   })
 })
@@ -352,9 +352,9 @@ describe('session binding and unresolved results in the container', () => {
     expect(screen).toMatch(/if \(state\.uncertain !== 'verify'\) \{ toProfile\(\); return \}\s*const current = gate\.capture\(\)\s*const confirmed = await flow\.recheck\(\)\s*if \(!current\(\)\) return/)
     expect(screen).toContain("flow.state().readback === 'different'")
   })
-  it('the expiry timer is rescheduled when the attempt stops being busy or unresolved', () => {
-    expect(screen).toContain('state.busy !== null || state.uncertain !== null || state.done !== null) return')
-    expect(screen).toContain('}, [state.step, state.expiresAt, state.busy, state.uncertain, state.done, flow])')
+  it('has no expiry timer: a stale code is sent and the server answers code_expired', () => {
+    expect(screen).not.toContain('flow.expire()')
+    expect(screen).not.toContain('state.expiresAt')
   })
   it('signs out once, only after checking the response, and a password account never reaches it', () => {
     expect(screen).toMatch(/if \(signing\.current\) return\s*signing\.current = true/)

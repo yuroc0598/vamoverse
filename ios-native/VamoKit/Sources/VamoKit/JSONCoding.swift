@@ -27,6 +27,8 @@ public enum VamoJSON {
     private static let timestampWithoutFraction = Date.ISO8601FormatStyle()
     private static let calendarDate = Date.ISO8601FormatStyle().year().month().day().dateSeparator(.dash)
 
+    public static func iso8601(_ date: Date) -> String { date.formatted(timestamp) }
+
     public static func parseDate(_ text: String) -> Date? {
         if let date = try? timestamp.parse(text) { return date }
         if let date = try? timestampWithoutFraction.parse(text) { return date }

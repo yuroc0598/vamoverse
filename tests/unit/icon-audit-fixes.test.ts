@@ -9,19 +9,27 @@ describe('icon audit fixes (79-6)', () => {
     const src = read('src/app/(app)/settings/page.tsx')
     expect(src).toContain('notifications: Bell')
     expect(src).toContain('password: KeyRound')
-    expect(src).toContain('legal: FileText')
+    expect(src).toContain('terms: ScrollText')
+    expect(src).toContain('privacyPolicy: FileText')
     expect(src).toContain('delete: Trash2')
     expect(src).not.toMatch(/notifications: Settings[^a-z]/)
   })
 
-  it('paid hitting rows use the training mark and money uses the card mark (W4, W5, I2)', () => {
+  it('Me rows use history, wallet, students and whistle marks; paid hitting rows the tennis ball and lessons the racket (W4, W5, I2)', () => {
     const me = read('src/app/(app)/me/page.tsx')
-    expect(me).toContain('sessions: CalendarDays')
-    expect(me).not.toContain('GraduationCap')
-    expect(me).toContain('icon={CreditCard}')
+    expect(me).toContain('icon: History')
+    expect(me).toContain('icon: Wallet')
+    expect(me).toContain('GraduationCap')
+    expect(me).toContain('WhistleIcon')
+    expect(me).not.toContain('CalendarDays')
+    expect(me).not.toContain('CreditCard')
     const card = read('src/components/calendar-card.tsx')
-    expect(card).toContain('hitting: CircleDot')
+    expect(card).toContain('SessionKindIcon')
+    expect(card).not.toContain('CircleDot')
     expect(card).not.toContain('Zap')
+    const glyphs = read('src/components/session-kind-icon.tsx')
+    expect(glyphs).toContain('hitting: BallGlyph')
+    expect(glyphs).toContain('lesson: RacketGlyph')
   })
 
   it('the chat + menu matches the side nav glyph (I5) and no icon is hand-drawn', () => {

@@ -84,6 +84,7 @@ struct EPNavigationBar: ViewModifier {
 }
 
 struct EPSheet<Content: View>: View {
+    var fill: Color = EP.white
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -98,7 +99,7 @@ struct EPSheet<Content: View>: View {
             .listRowSeparatorTint(EP.line)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipShape(EP.sheetShape)
-            .background { EP.sheetShape.fill(EP.white).ignoresSafeArea(.container, edges: .bottom) }
+            .background { EP.sheetShape.fill(fill).ignoresSafeArea(.container, edges: .bottom) }
             .scrollDismissesKeyboard(.interactively)
             .dismissKeyboardOnTapOutside()
     }
@@ -265,9 +266,12 @@ struct EPPageHeader: View {
     var titleSize: CGFloat? = nil
     var titleWeight: Font.Weight? = nil
     var gap: CGFloat? = nil
+    var titleTap: (() -> Void)? = nil
+    var showsBack = true
 
     var body: some View {
         HStack(spacing: gap ?? (avatar == nil ? 11 : 9)) {
+            if showsBack {
             Button(action: back) {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 17, weight: .semibold))
@@ -280,25 +284,19 @@ struct EPPageHeader: View {
             .contentShape(Circle())
             .accessibilityLabel("Back")
             .accessibilityIdentifier("epPageBack")
+            }
             if let avatar {
                 avatar
                     .frame(width: 26, height: 26)
                     .clipShape(Circle())
                     .accessibilityHidden(true)
             }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.system(size: titleSize ?? 22, weight: titleWeight ?? .bold))
-                    .foregroundStyle(EP.text(.primary, on: .green))
-                    .lineLimit(1)
-                    .accessibilityIdentifier("epPageTitle")
-                if let subtitle {
-                    Text(subtitle)
-                        .font(.system(size: 13))
-                        .foregroundStyle(EP.text(.secondary, on: .green))
-                        .lineLimit(1)
-                        .accessibilityIdentifier("epPageSubtitle")
-                }
+            if let titleTap {
+                Button(action: titleTap) { titleBlock }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("epPageTitleTap")
+            } else {
+                titleBlock
             }
         }
         .padding(.leading, backLeading ?? 11)
@@ -312,6 +310,23 @@ struct EPPageHeader: View {
                 .accessibilityHidden(true)
         }
         .accessibilityElement(children: .contain)
+    }
+
+    private var titleBlock: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.system(size: titleSize ?? 22, weight: titleWeight ?? .bold))
+                .foregroundStyle(EP.text(.primary, on: .green))
+                .lineLimit(1)
+                .accessibilityIdentifier("epPageTitle")
+            if let subtitle {
+                Text(subtitle)
+                    .font(.system(size: 13))
+                    .foregroundStyle(EP.text(.secondary, on: .green))
+                    .lineLimit(1)
+                    .accessibilityIdentifier("epPageSubtitle")
+            }
+        }
     }
 }
 
@@ -401,16 +416,17 @@ struct EPTabRootScreen<Trailing: View, Controls: View, Content: View>: View {
 
 struct EPPageScreen<Header: View, Content: View>: View {
     let title: String?
+    var band: Color? = nil
     @ViewBuilder let header: () -> Header
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         VStack(spacing: 0) {
             header()
-            EPSheet { content() }
+            EPSheet(fill: band ?? EP.white) { content() }
         }
         .tint(EP.ink)
-        .background(EP.hero.ignoresSafeArea())
+        .background((band ?? EP.hero).ignoresSafeArea())
         .modifier(EPNavigationBar())
         .modifier(EPTitle(title: title))
         .toolbar(.hidden, for: .navigationBar)
@@ -418,10 +434,14 @@ struct EPPageScreen<Header: View, Content: View>: View {
     }
 }
 
-private struct EPSwipeBack: ViewModifier {
+struct EPSwipeBack: ViewModifier {
     func body(content: Content) -> some View {
         content.background(EPSwipeBackHost().allowsHitTesting(false))
     }
+}
+
+extension View {
+    func epSwipeBack() -> some View { modifier(EPSwipeBack()) }
 }
 
 private final class EPSwipeBackGate: NSObject, UIGestureRecognizerDelegate {
@@ -536,6 +556,13 @@ struct EPButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         EPButtonBody(configuration: configuration, role: role, surface: surface, fillsWidth: fillsWidth, minHeight: minHeight, hPadding: hPadding)
+    }
+}
+
+struct EPProminent: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        EPButtonBody(configuration: configuration, role: configuration.role == .destructive ? .destructive : .primary,
+                     surface: nil, fillsWidth: false, minHeight: EmeraldPearl.Geometry.buttonHeight, hPadding: 16)
     }
 }
 
@@ -805,9 +832,32 @@ struct EPToggleStyle: ToggleStyle {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("epToggle")
+    }
+}
+
+struct VamoToggleStyle: ToggleStyle {
+    var showLabel = true
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: {
+            HStack(spacing: 0) {
+                if showLabel { configuration.label }
+                Spacer(minLength: 8)
+                ZStack(alignment: configuration.isOn ? .trailing : .leading) {
+                    RoundedRectangle(cornerRadius: 15.5, style: .continuous)
+                        .fill(configuration.isOn ? EP.green : EP.line)
+                        .frame(width: 51, height: 31)
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: 25, height: 25)
+                        .padding(2)
+                }
+            }
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -1070,6 +1120,7 @@ private struct EPTabBarButton: View {
             Text(item.badge > 99 ? "99+" : "\(item.badge)")
                 .font(.caption2.bold())
                 .foregroundStyle(EP.white)
+                .fixedSize(horizontal: true, vertical: false)
                 .padding(.horizontal, 5)
                 .frame(minWidth: 18, minHeight: 18)
                 .background(Capsule().fill(EP.red))

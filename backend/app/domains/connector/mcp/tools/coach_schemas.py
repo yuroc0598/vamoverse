@@ -37,6 +37,21 @@ def checked_int(low: int | None, high: int | None) -> Any:
     return BeforeValidator(check)
 
 
+def checked_int_step(low: int | None, high: int | None, step: int) -> Any:
+    def check(value: Any) -> Any:
+        if not _is_int(value):
+            raise Refusal(CHECK)
+        if low is not None and value < low:
+            raise Refusal(CHECK)
+        if high is not None and value > high:
+            raise Refusal(CHECK)
+        if int(value) % step != 0:
+            raise Refusal(CHECK)
+        return value
+
+    return BeforeValidator(check)
+
+
 def min_length(limit: int) -> Any:
     return StringConstraints(min_length=limit)
 
@@ -276,7 +291,7 @@ class HoursBlock(Body):
 
 class AvailabilitySet(Body):
     hours: Annotated[list[HoursBlock], max_items(70)]
-    gap_minutes: Literal[0, 15, 30] = ABSENT
+    gap_minutes: Annotated[Any, checked_int_step(0, 175, 5)] = ABSENT
 
 
 class LessonCreate(Body):

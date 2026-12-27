@@ -31,6 +31,7 @@ struct CalendarListFlatRowTests {
         #expect(views.contains("private var clashColor: Color { epActive ? EP.ink : AgendaLook.clash(light) }") && !views.contains("epActive ? EP.red"))
         #expect(views.contains("if let status = item.status, epActive || !item.isCancelled {") && views.contains("Text(day.title).font(.footnote.weight(.bold)).foregroundStyle(EP.ink)"))
         #expect(views.contains("Text(CalendarAgenda.nothingToday).font(.subheadline).foregroundStyle(epActive ? EP.ink : AgendaLook.sub(scheme == .light))"))
-        #expect(!views.contains("AnyShapeStyle(EP.readable)") && views.components(separatedBy: "navigator.open(").count - 1 == 2)
+        #expect(!views.contains("AnyShapeStyle(EP.readable)") && views.components(separatedBy: "navigator.open(").count - 1 == 3)
+        #expect(views.contains("if let route = item.route {\n            Button { navigator.open(route, isProvider: session.account?.isProvider ?? false) }"))
     }
 }

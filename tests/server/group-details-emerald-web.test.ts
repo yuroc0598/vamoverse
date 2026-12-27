@@ -73,7 +73,7 @@ describe('web Group Details (r6 p. 9): Emerald page for the coach, a parent and 
       const back = anchor(html, `/messages/${w.threadId}`)
       expect(back).toMatch(/aria-label="Back to 3\.5 Doubles Clinic · /)
       expect(count(html, `href="/messages/${w.threadId}"`)).toBe(1)
-      for (const section of ['Time', 'Description', 'Announcements', 'Members · 3', 'Rain plan: indoor courts.']) expect(html, section).toContain(section)
+      for (const section of ['Time', 'Description', 'Announcements', 'players + ', 'Rain plan: indoor courts.']) expect(html, section).toContain(section)
       for (const old of ['text-clay-', 'bg-clay-', 'rounded-2xl', 'border bg-white', 'hover:bg-gray-50', '#111827']) expect(html, old).not.toContain(old)
     })
   }
@@ -100,7 +100,7 @@ describe('web Group Details (r6 p. 9): Emerald page for the coach, a parent and 
     expect(html).toContain('data-log="chatInfo.announcementJump"')
     expect(html).toContain(`href="/messages/${w.threadId}?around=`)
     expect(html).toContain('text-emerald-pearl-readable')
-    expect(html).toContain('border-emerald-pearl-jade-mint/30')
+    expect(html).toContain('border-emerald-pearl-line')
   })
 
   it('members keep their person links for the coach and their one-line rows for everyone', async () => {

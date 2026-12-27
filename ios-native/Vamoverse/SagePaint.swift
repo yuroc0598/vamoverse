@@ -17,6 +17,7 @@ enum SagePaint {
     static let page = Color.epRole(EP.white, dark: Color(.systemGroupedBackground))
     static let card = Color.epRole(EP.tintMint, dark: Color(.secondarySystemGroupedBackground))
     static let fill = Color.epRole(EP.tintMint, dark: Color(.tertiarySystemFill))
+    static let hairline = Color.epRole(EP.hairline, dark: Color(.separator))
     static let quietFill = Color.epRole(EP.tintMint, dark: Color(.secondarySystemFill))
     static let noteFill = Color.epRole(EP.tintMint, dark: Color.yellow.opacity(0.15))
     static let highlightFill = Color.epRole(EP.tintMint, dark: Color.yellow.opacity(0.12))

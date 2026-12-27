@@ -39,9 +39,9 @@ describe('capability fail-closed (off/fail/unset render 6.5)', () => {
   })
   it('camp-day rows route the day id first (no camp ses_ exists), gated on the capability', () => {
     const agenda = app('CalendarAgendaViews.swift');
-    expect(agenda).toContain('let id = item.link.dayId ?? item.link.sessionId')
-    expect(agenda).toContain('return .manageSession(id: id)')
-    expect(agenda).toContain('if session.account?.isProvider == true, capabilities.enabled(.eventDetails), item.link.eventId != nil,')
+    expect(agenda).toContain('if let route = item.link.agendaDayRoute() {')
+    expect(kit('CalendarAgenda.swift')).toContain('guard eventId != nil, let id = dayId ?? sessionId else { return nil }')
+    expect(agenda).toContain('if session.account?.isProvider == true, capabilities.enabled(.eventDetails), item.link.eventId != nil {')
   });
   it('management routes stay on the old screens in both states (6.5 parity)', () => {
     expect(nav).toContain('case .eventDay(let eventId, let dayId): EventDayScreen(eventId: eventId, dayId: dayId)')
@@ -49,6 +49,6 @@ describe('capability fail-closed (off/fail/unset render 6.5)', () => {
     expect(nav).toContain('EventSignupsScreen(eventId: id)')
   });
   it('Camp details opens the old event screen (no gate needed)', () => {
-    expect(nav).toContain('case .event(let id, let option, let partner): EventScreen(eventId: id, optionId: option, partnerCode: partner)')
+    expect(nav).toContain('case .event(let id, let option, let partner, _): EventScreen(eventId: id, optionId: option, partnerCode: partner)')
   })
 })

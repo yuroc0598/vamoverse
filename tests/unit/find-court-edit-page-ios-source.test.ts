@@ -5,24 +5,18 @@ import { describe, expect, it } from 'vitest'
 // sheet (search + preview + Add-to-home + Use), not the courts checklist.
 const app = (name: string) => readFileSync(`ios-native/Vamoverse/${name}`, 'utf8')
 
-describe('edit page find-a-court (277a)', () => {
-  it('add button presents the shared find sheet and reloads on save', () => {
-    const screen = app('MyPageEditScreen.swift')
-    expect(screen).toContain('Button { findingCourt = true }')
-    expect(screen).toContain('FindCourtSheet(scope: "mypageEdit"')
-    expect(screen).not.toContain('navigator.open(.calendarCourts, isProvider: true) } label: {')
+describe('edit profile home-courts row (277a follow-up)', () => {
+  it('row opens the shared coaching courts page', () => {
+    const screen = app('EditProfileScreen.swift')
+    expect(screen).toContain('EditProfileSwitchRow(title: "Home courts"')
+    expect(screen).toContain('navigator.open(.coachingCourts, isProvider: isProvider)')
+    expect(screen).not.toContain('FindCourtSheet(scope:')
   })
   it('find sheet is shared (not a copy) with the home-courts save path', () => {
     const picker = app('CourtPicker.swift')
     expect(picker).toContain('struct FindCourtSheet: View {')
     expect(picker).not.toContain('private struct FindCourtSheet')
     expect(picker).toContain('.addCourt')
-  })
-  it('per-court row is name-only tap-to-rename with swipe remove (item 7)', () => {
-    const screen = app('MyPageEditScreen.swift')
-    expect(screen).toContain('mypageEdit.courtRow.')
-    expect(screen).not.toContain('mypageEdit.courtEdit.')
-    expect(screen).not.toContain('mypageEdit.courtRemove.')
   })
 })
 

@@ -19,10 +19,11 @@ const rows = async (): Promise<Row[]> => {
 }
 const events = async (userId?: string) => (await rows()).filter((r) => r.kind === 'event' && (!userId || r.user_id === userId))
 
+const PREV_LOG_SINK = process.env.LOG_SINK
 beforeAll(() => { process.env.LOG_SINK = 'table' })
 afterAll(async () => {
   await flushActivity()
-  delete process.env.LOG_SINK
+  if (PREV_LOG_SINK === undefined) delete process.env.LOG_SINK; else process.env.LOG_SINK = PREV_LOG_SINK
 })
 const fresh = async () => {
   await flushActivity()

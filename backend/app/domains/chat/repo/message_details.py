@@ -1,20 +1,23 @@
 from app.domains.bookings.repo.status import OPEN_SQL
+from app.domains.chat.repo.called_off import readable_sql, reads_sql, until_sql
 from app.domains.chat.repo.notify_tier import arrival_eligible_sql, muted_sql
 from app.domains.chat.repo.threads import host_sql
-from app.domains.chat.repo.visibility import update_visible_sql
+from app.domains.chat.repo.visibility import cohost_unread_sql, update_visible_sql
 from app.domains.events.repo.coverage import reg_days_sql
 from app.domains.events.repo.events import REG_OPEN_SQL
 
 MESSAGE_COLUMNS_SQL = (
     'EXISTS (SELECT 1 FROM chat_message_mentions mmm WHERE mmm.message_id = m.id AND mmm.mentioned_user_id = $2) AS "mentionsMe", '
     'm.id, m.kind, m.body, m.audience, m.sender_user_id AS "senderUserId", m.created_at AS "createdAt", '
+    'm.conversation_id AS "conversationId", '
     "COALESCE(m.sender_user_id = $2, false) AS mine,\n"
     f'       COALESCE({host_sql("m.sender_user_id")}, false) AS host, COALESCE(sm.show_name, false) AS "showName", '
     "sm.alias, u.display_name AS name, u.username,\n"
     '       u.avatar_url AS "photoUrl", m.system_kind AS "systemKind", m.update_kind AS "updateKind", '
     'm.title AS "updateTitle", m.sent_via AS "sentVia", m.subject_type AS "subjectType", m.subject_id AS "subjectId",\n'
-    '       m.loc_lat AS "locLat", m.loc_lng AS "locLng", m.loc_label AS "locLabel", '
-    'm.contact_player_id AS "contactPlayerId", m.contact_provider_id AS "contactProviderId"'
+    '       m.update_detail AS "updateDetail", m.loc_lat AS "locLat", m.loc_lng AS "locLng", m.loc_label AS "locLabel", '
+    'm.contact_player_id AS "contactPlayerId", m.contact_provider_id AS "contactProviderId", '
+    'm.quote_of AS "quoteOf", m.edited_at AS "editedAt", m.deleted_at AS "deletedAt", m.update_refs AS "updateRefs"'
 )
 
 MESSAGE_JOINS_SQL = (
@@ -56,6 +59,7 @@ LATEST_PAYMENT = "SELECT id FROM payments WHERE booking_id = $1 ORDER BY created
 LATEST_REFUND = "SELECT id FROM payment_refunds WHERE payment_id = $1 ORDER BY refunded_at DESC LIMIT 1"
 
 MESSAGE_AUDIENCE = "SELECT audience FROM messages WHERE id = $1"
+MESSAGE_REFS = "SELECT update_refs AS refs FROM messages WHERE id = $1"
 
 INVITE_BOOKING_SESSION = "SELECT session_id AS id, status FROM bookings WHERE id = $1"
 
@@ -64,10 +68,19 @@ MOVED_UNANSWERED = (
 )
 
 BOOKING_SESSION = "SELECT session_id AS id FROM bookings WHERE id = $1"
+SESSION_KIND = "SELECT o.kind FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = $1"
 
 REG_EVENT = 'SELECT event_id AS "eventId", option_id AS "optionId" FROM event_registrations WHERE id = $1'
 
 EVENT_OF_DAY = "SELECT event_id AS id FROM event_days WHERE id = $1"
+
+OWN_SIGNUP_ON_DAY = (
+    "SELECT r.id FROM messages m JOIN event_registrations r ON r.booked_by_user_id = m.recipient_user_id"
+    " JOIN event_options o ON o.id = r.option_id JOIN event_days d ON d.id = $2 AND d.event_id = r.event_id\n"
+    f"     WHERE m.id = $1 AND d.id = ANY({reg_days_sql('r', 'o')})\n"
+    "     ORDER BY r.created_at <= m.created_at DESC, r.status IN ('held','confirmed','offered') DESC,"
+    " r.cancelled_at DESC NULLS LAST, r.created_at, r.id LIMIT 1"
+)
 
 CONTACT_PLAYERS = (
     'SELECT p.id, p.display_name AS name, u.username, p.user_id AS "userId", p.guardian_user_id AS guardian\n'
@@ -76,8 +89,15 @@ CONTACT_PLAYERS = (
 
 COACHED_PLAYERS = "SELECT player_id AS id FROM clients WHERE provider_id = $1 AND player_id = ANY($2::text[])"
 
-CONTACT_PROVIDERS = (
-    "SELECT pr.id, u.display_name AS name, pr.slug, u.username FROM providers pr JOIN users u ON u.id = pr.user_id WHERE pr.id = ANY($1::text[])"
+CONTACT_PROVIDERS = 'SELECT pr.id, u.display_name AS name, pr.slug, u.username, pr.user_id AS "userId" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE pr.id = ANY($1::text[])'
+
+BLOCKED_ANY = (
+    "SELECT blocked AS id FROM ("
+    "SELECT CASE WHEN blocker_user_id = $1 THEN blocked_user_id ELSE blocker_user_id END AS blocked FROM user_blocks "
+    "WHERE blocker_user_id = $1 AND blocked_user_id = ANY($2::text[]) OR blocked_user_id = $1 AND blocker_user_id = ANY($2::text[])"
+    " UNION SELECT pb.user_id AS blocked FROM provider_blocks pb JOIN providers pr ON pr.id = pb.provider_id "
+    "WHERE pr.user_id = $1 AND pb.user_id = ANY($2::text[]) OR pb.user_id = $1 AND pr.user_id = ANY($2::text[])"
+    ") s"
 )
 
 VIEWER_BOOKINGS = (
@@ -119,7 +139,8 @@ PHOTO_TILE_MEMBERS_SQL = (
     "     WHERE m.conversation_id = ANY($1::text[]) AND m.left_at IS NULL AND m.user_id <> $2\n"
     "       AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id = $2 AND b.blocked_user_id = u.id)"
     " OR (b.blocker_user_id = u.id AND b.blocked_user_id = $2))\n"
-    "       AND NOT EXISTS (SELECT 1 FROM provider_blocks vb WHERE vb.provider_id = c.provider_id AND vb.user_id = u.id)\n"
+    "       AND NOT EXISTS (SELECT 1 FROM provider_blocks pb JOIN providers pr2 ON pr2.id = pb.provider_id WHERE (pr2.user_id = $2 AND pb.user_id = u.id)"
+    " OR (pr2.user_id = u.id AND pb.user_id = $2))\n"
     f"     ORDER BY m.conversation_id, {host_sql('u.id')} DESC, "
     "CASE WHEN c.kind = 'adult_group' THEN md5($2 || m.conversation_id || u.id) END, m.joined_at, u.id"
 )
@@ -136,12 +157,14 @@ PREVIEWS_SQL = (
 UNREAD_SQL = (
     "SELECT COALESCE(sum(GREATEST((SELECT count(*) FROM messages m WHERE m.conversation_id = cm.conversation_id"
     " AND ((m.kind = 'text' AND m.sender_user_id <> $1)\n"
-    f"         OR (m.kind = 'update' AND {update_visible_sql('m', 'cm.user_id', 'c', 'pr')}))\n"
+    f"         OR (m.kind = 'update' AND {readable_sql('m', 'cm', 'c', 'pr')}))\n"
+    f"         AND {until_sql('m', 'cm')} AND {cohost_unread_sql('m', '$1')}\n"
     f"         AND {arrival_eligible_sql('m', 'cm')} AND m.created_at > COALESCE(cm.last_read_at, 'epoch'))::int,"
     " CASE WHEN cm.marked_unread THEN 1 ELSE 0 END)), 0)::int AS n\n"
     "     FROM conversation_members cm JOIN conversations c ON c.id = cm.conversation_id"
-    " LEFT JOIN providers pr ON pr.id = c.provider_id\n"
-    f"     WHERE cm.user_id = $1 AND cm.left_at IS NULL AND c.archived_at IS NULL AND NOT {muted_sql('cm')}"
+    " LEFT JOIN providers pr ON pr.id = c.provider_id LEFT JOIN sessions ss ON ss.id = c.session_id\n"
+    f"     WHERE cm.user_id = $1 AND {reads_sql('cm')} AND c.archived_at IS NULL AND NOT {muted_sql('cm')}"
+    " AND NOT (c.kind = 'offering' AND c.session_id IS NOT NULL AND ss.status = 'cancelled')"
 )
 
 

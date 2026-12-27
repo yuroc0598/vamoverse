@@ -46,7 +46,9 @@ def _cert_name(name: str) -> bool:
 class NewCertification(Body):
     name: Annotated[str, StringConstraints(strip_whitespace=True), says(_cert_name, "Enter the certification name")]
     level: Annotated[str | None, text_up_to(80), BLANK_IS_NONE] = None
-    year_earned: Annotated[int, says(lambda year: year >= 1950, "Enter the year you earned it"), says(_earned_this_year, "That year is in the future")]
+    year_earned: Annotated[
+        int | None, says(lambda year: year >= 1950, "Enter the year you earned it"), says(_earned_this_year, "That year is in the future")
+    ] = None
     expires_on: Annotated[str | None, text_up_to(), says(CERT_DATE, "Use a date like 2026-12-31")] = None
     proof_url: ProofUrl | None = None
 
@@ -55,7 +57,7 @@ class CertificationChanges(Body):
     name: Annotated[LeftOut[Annotated[str, StringConstraints(strip_whitespace=True)]], says(_cert_name, "Enter the certification name")] = None
     level: Annotated[str | None, text_up_to(80), BLANK_IS_NONE] = None
     year_earned: Annotated[
-        LeftOut[int], says(lambda year: year >= 1950, "Enter the year you earned it"), says(_earned_this_year, "That year is in the future")
+        int | None, says(lambda year: year >= 1950, "Enter the year you earned it"), says(_earned_this_year, "That year is in the future")
     ] = None
     expires_on: Annotated[str | None, text_up_to(), says(CERT_DATE, "Use a date like 2026-12-31")] = None
     proof_url: ProofUrl | None = None
@@ -94,7 +96,7 @@ class HourBlock(Body):
 
 class SetHours(Body):
     hours: Annotated[list[HourBlock], Field(max_length=70)]
-    gap_minutes: LeftOut[Literal[0, 15, 30]] = None
+    gap_minutes: LeftOut[Annotated[int, Field(ge=0, le=175, multiple_of=5)]] = None
 
 
 class NewTimeOff(Body):
@@ -139,8 +141,10 @@ class CoachSettingsChanges(Body):
     home_area: Annotated[str | None, text_up_to(120), BLANK_IS_NONE] = None
     timezone: Annotated[LeftOut[str], says(is_valid_time_zone, "Unknown time zone")] = None
     rate_private_cents: SessionPrice | None = None
+    rate_junior_private_cents: SessionPrice | None = None
     rate_semi_private_cents: SessionPrice | None = None
     rate_group_cents: SessionPrice | None = None
+    group_capacity: Annotated[int | None, Field(ge=2, le=40)] = None
     rate_hitting_cents: SessionPrice | None = None
     private_minutes: Annotated[int | None, Field(ge=15, le=240)] = None
     hitting_minutes: Annotated[int | None, Field(ge=15, le=240)] = None
@@ -159,3 +163,7 @@ class CoachPageChanges(Body):
     unhide_event_id: LeftOut[str] = None
     hide_offering_id: LeftOut[str] = None
     unhide_offering_id: LeftOut[str] = None
+
+
+class OfferingVisibilityBody(Body):
+    visible: bool

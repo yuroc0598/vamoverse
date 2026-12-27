@@ -26,7 +26,7 @@ describe('Reply privately is offered only for the announcement-only case, and an
 
   it('names the coach in the footer explanation, never in the action label, using the server value when there is no blocker text', () => {
     const markup = renderToStaticMarkup(React.createElement(Conversation, { ...props, initial: [], replyPrivately: { providerId: 'pro_1', coach: 'Priya' }, cantSend: null }))
-    expect(markup).toContain('Only Priya can post here. Your reply goes to them privately.')
+    expect(markup).toContain('Only Priya posts here.')
     expect(markup).toMatch(REPLY_BUTTON)
     expect(markup).not.toContain('Reply to')
     expect(markup).not.toContain('Alex')

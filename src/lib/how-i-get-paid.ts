@@ -1,3 +1,5 @@
+import { HOW_I_GET_PAID_COPY } from './format'
+
 export interface PaidMethod { method: 'venmo' | 'zelle' | 'card' | 'cash'; on: boolean; summary: string; hasQr: boolean }
 export interface PaidSource { venmoQr: string | null; zelleQr: string | null; methods: PaidMethod[] }
 
@@ -18,5 +20,14 @@ export function paidSubtitle(paid: Pick<PaidSource, 'methods'> | null, none: str
   if (!paid) return null
   const on = paid.methods.filter(supported).filter((m) => m.on).map((m) => SUBTITLE_TITLES[m.method])
   return on.length ? on.join(' · ') : none
+}
+
+export function venmoSecondLine(summary: string, handle: string | null, qr: string | null): string {
+  return handle && qr ? `${summary} · ${HOW_I_GET_PAID_COPY.qrAdded}` : summary
+}
+
+export function qrCheckLine(name: string): string | null {
+  const trimmed = name.trim()
+  return trimmed ? HOW_I_GET_PAID_COPY.qrCheck.replace('{name}', trimmed) : null
 }
 

@@ -13,7 +13,7 @@ describe('read-only grids carry the invited Pending text; List and Month paths v
   })
 
   it('wires the label through the Day and Week read-only card usages', () => {
-    expect(readOnly).toContain('ReadOnlyEntryCard(entry: entry, item: items[entry.sourceId], zone: zone, compact: false)')
+    expect(readOnly).toContain('ReadOnlyEntryCard(entry: entry, item: items[entry.sourceId], zone: zone, compact: false, clash: clash.contains(entry.id))')
     expect(readOnly).toContain('ReadOnlyEntryCard(entry: entry, item: lookup[entry.sourceId], zone: zone, compact: true)')
   })
 

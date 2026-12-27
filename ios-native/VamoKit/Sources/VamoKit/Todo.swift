@@ -19,8 +19,30 @@ public struct TodoList: Decodable, Sendable, Equatable {
         public let path: String
         public let actions: [Action]
         public let person: Person?
+        public let group: String?
+        public let dueAt: Date?
+        public let dueSoon: Bool?
+        public let days: [TodoThread.TodoDay]?
+        public let sessionKind: String?
+        public let people: [TodoThread.TodoPersonRef]?
+        public let amount: TodoThread.TodoAmount?
+        public let reason: TodoThread.TodoReason?
+        public let note: String?
+        public let allowed: [String]?
+        public let change: MoveCard?
+        public let attendance: TodoAttendanceData?
+        public let invite: InviteCard?
+        public let join: JoinCard?
+        public let lessonRequest: LessonCard?
+        public let level: String?
+        public let levelNeeds: String?
+        public let spotsLeft: Int?
+        public let sentAt: Date?
 
-        private enum Keys: String, CodingKey { case id, kind, text, detail, badge, path, actions, person }
+        private enum Keys: String, CodingKey {
+            case id, kind, text, detail, badge, path, actions, person, group, dueAt, dueSoon, days, sessionKind,
+                 people, amount, reason, note, allowed, change, attendance, invite, join, lessonRequest, level, levelNeeds, spotsLeft, sentAt
+        }
 
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: Keys.self)
@@ -32,9 +54,33 @@ public struct TodoList: Decodable, Sendable, Equatable {
             path = try c.decode(String.self, forKey: .path)
             actions = try c.decode([Action].self, forKey: .actions)
             person = (try? c.decodeIfPresent(Person.self, forKey: .person)) ?? nil
+            group = try c.decodeIfPresent(String.self, forKey: .group)
+            dueAt = try c.decodeIfPresent(Date.self, forKey: .dueAt)
+            dueSoon = try c.decodeIfPresent(Bool.self, forKey: .dueSoon)
+            days = try c.decodeIfPresent([TodoThread.TodoDay].self, forKey: .days)
+            sessionKind = try c.decodeIfPresent(String.self, forKey: .sessionKind)
+            people = try c.decodeIfPresent([TodoThread.TodoPersonRef].self, forKey: .people)
+            amount = try c.decodeIfPresent(TodoThread.TodoAmount.self, forKey: .amount)
+            reason = try c.decodeIfPresent(TodoThread.TodoReason.self, forKey: .reason)
+            note = try c.decodeIfPresent(String.self, forKey: .note)
+            allowed = try c.decodeIfPresent([String].self, forKey: .allowed)
+            change = (try? c.decodeIfPresent(MoveCard.self, forKey: .change)) ?? nil
+            attendance = (try? c.decodeIfPresent(TodoAttendanceData.self, forKey: .attendance)) ?? nil
+            invite = (try? c.decodeIfPresent(InviteCard.self, forKey: .invite)) ?? nil
+            join = (try? c.decodeIfPresent(JoinCard.self, forKey: .join)) ?? nil
+            lessonRequest = (try? c.decodeIfPresent(LessonCard.self, forKey: .lessonRequest)) ?? nil
+            level = try c.decodeIfPresent(String.self, forKey: .level)
+            levelNeeds = try c.decodeIfPresent(String.self, forKey: .levelNeeds)
+            spotsLeft = try c.decodeIfPresent(Int.self, forKey: .spotsLeft)
+            sentAt = try c.decodeIfPresent(Date.self, forKey: .sentAt)
         }
 
-        public init(id: String, kind: String, text: String, detail: String?, badge: Bool, path: String, actions: [Action], person: Person? = nil) {
+        public init(id: String, kind: String, text: String, detail: String?, badge: Bool, path: String, actions: [Action], person: Person? = nil,
+                    group: String? = nil, dueAt: Date? = nil, dueSoon: Bool? = nil, days: [TodoThread.TodoDay]? = nil,
+                    sessionKind: String? = nil, people: [TodoThread.TodoPersonRef]? = nil, amount: TodoThread.TodoAmount? = nil,
+                    reason: TodoThread.TodoReason? = nil, note: String? = nil, allowed: [String]? = nil, change: MoveCard? = nil,
+                    attendance: TodoAttendanceData? = nil, invite: InviteCard? = nil, join: JoinCard? = nil, lessonRequest: LessonCard? = nil,
+                    level: String? = nil, levelNeeds: String? = nil, spotsLeft: Int? = nil, sentAt: Date? = nil) {
             self.id = id
             self.kind = kind
             self.text = text
@@ -43,6 +89,25 @@ public struct TodoList: Decodable, Sendable, Equatable {
             self.path = path
             self.actions = actions
             self.person = person
+            self.group = group
+            self.dueAt = dueAt
+            self.dueSoon = dueSoon
+            self.days = days
+            self.sessionKind = sessionKind
+            self.people = people
+            self.amount = amount
+            self.reason = reason
+            self.note = note
+            self.allowed = allowed
+            self.change = change
+            self.attendance = attendance
+            self.invite = invite
+            self.join = join
+            self.lessonRequest = lessonRequest
+            self.level = level
+            self.levelNeeds = levelNeeds
+            self.spotsLeft = spotsLeft
+            self.sentAt = sentAt
         }
     }
     public struct ActionRequest: Decodable, Sendable, Equatable {
@@ -63,6 +128,8 @@ public struct TodoList: Decodable, Sendable, Equatable {
         public let request: ActionRequest?
         public let path: String?
         public let confirm: Confirm?
+        public let methods: [String]?
+        public let defaultMethod: String?
     }
     public let badge: Int
     public let cards: [Card]
@@ -93,9 +160,24 @@ public struct MePage: Decodable, Sendable, Equatable {
         public var id: String { key }
     }
     public let groups: [Group]
+    public let follow: FollowCounts?
+    public let setup: SetupState?
+
+    private enum Keys: String, CodingKey { case groups, follow, setup }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        groups = try c.decode([Group].self, forKey: .groups)
+        follow = (try? c.decodeIfPresent(FollowCounts.self, forKey: .follow)) ?? nil
+        setup = (try? c.decodeIfPresent(SetupState.self, forKey: .setup)) ?? nil
+    }
 }
 
-extension Call where Input == NoInput, Output == TodoList { public static var listTodo: Self { .init(.listTodo) } }
+public struct SetupState: Decodable, Sendable, Equatable {
+    public let step: String
+}
+
+extension Call where Input == TodoThreadInput, Output == TodoList { public static var listTodo: Self { .init(.listTodo) } }
 
 public struct RequestChatInput: Encodable, Sendable, Equatable {
     public let bookingId: String

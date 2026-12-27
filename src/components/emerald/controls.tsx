@@ -1,8 +1,9 @@
 import { forwardRef } from 'react'
 import Link from 'next/link'
 import { ChevronLeft, Search } from 'lucide-react'
+import { HistoryBack } from '@/components/history-back'
 import { cn } from '@/lib/utils'
-import { EP, epButton, epChip, type EpButtonProps, type EpChipProps } from './styles'
+import { EP, epButton, epChip, epMintChip, mintTap, type EpButtonProps, type EpChipProps } from './styles'
 
 export const EpButton = forwardRef<HTMLButtonElement, React.ButtonHTMLAttributes<HTMLButtonElement> & EpButtonProps>(
   function EpButton({ className, surface, variant, size, type = 'button', ...props }, ref) {
@@ -16,11 +17,19 @@ export const EpChip = forwardRef<HTMLButtonElement, React.ButtonHTMLAttributes<H
   },
 )
 
+export function EpMintChip({ label, selected, onPick, className }: { label: React.ReactNode; selected: boolean; onPick: () => void; className?: string }) {
+  return (
+    <button type="button" aria-pressed={selected} onClick={onPick} className={cn(mintTap, className)}>
+      <span className={epMintChip({ selected })}>{label}</span>
+    </button>
+  )
+}
+
 export const EpSearch = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
   function EpSearch({ className, type = 'search', ...props }, ref) {
     return (
       <div className="relative block">
-        <Search aria-hidden className="pointer-events-none absolute left-[13px] top-[13px] h-[18px] w-[18px] text-white" />
+        <Search aria-hidden className="pointer-events-none absolute left-[13px] top-[13px] h-[18px] w-[18px] text-emerald-pearl-readable" />
         <input ref={ref} type={type} className={cn(EP.searchGreen, className)} {...props} />
       </div>
     )
@@ -33,9 +42,9 @@ export function EpBadge({ children, className }: { children: React.ReactNode; cl
 
 export function EpBack({ href, label, className, ...props }: Omit<React.ComponentProps<typeof Link>, 'href' | 'aria-label' | 'children'> & { href: string; label: string }) {
   return (
-    <Link href={href} aria-label={label} className={cn(EP.back, className)} {...props}>
+    <HistoryBack href={href} label={label} className={cn(EP.back, className)} {...props}>
       <ChevronLeft aria-hidden className="h-5 w-5" />
-    </Link>
+    </HistoryBack>
   )
 }
 

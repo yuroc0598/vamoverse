@@ -1,4 +1,4 @@
-from app.domains.chat.repo.threads import NOT_BLOCKED, host_sql
+from app.domains.chat.repo.threads import host_sql
 
 REMOVED_NAME = (
     "SELECT COALESCE((SELECT p.display_name FROM clients c JOIN players p ON p.id = c.player_id\n"
@@ -9,13 +9,15 @@ REMOVED_NAME = (
 HIDDEN_PEERS = (
     "SELECT u.id FROM users u WHERE u.id = ANY($1::text[]) AND (u.deleted_at IS NOT NULL\n"
     "       OR EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id = $2 AND b.blocked_user_id = u.id) OR (b.blocker_user_id = u.id AND "
-    "b.blocked_user_id = $2)))"
+    "b.blocked_user_id = $2))\n"
+    "       OR EXISTS (SELECT 1 FROM provider_blocks pb JOIN providers pr ON pr.id = pb.provider_id WHERE (pr.user_id = $2 AND pb.user_id = u.id)"
+    " OR (pr.user_id = u.id AND pb.user_id = $2)))"
 )
 
 FAMILY_PLAYERS = (
     'SELECT p.id AS "playerId", p.display_name AS name FROM clients c JOIN players p ON p.id = c.player_id\n'
-    "     WHERE c.provider_id = $1 AND (p.user_id = $2 OR p.guardian_user_id = $2) AND (NOT $3 OR (c.status = 'active' AND p.removed_at IS NULL))\n"
-    "     ORDER BY p.guardian_user_id IS NOT NULL, p.display_name, p.id"
+    "     WHERE c.provider_id = $1 AND (p.user_id = $2 OR p.guardian_user_id = $2) AND p.removed_at IS NULL AND (NOT $3 OR c.status = 'active')\n"
+    "     ORDER BY p.guardian_user_id IS NOT NULL, COALESCE(date_part('year', p.birth_date)::int, p.birth_year), p.display_name, p.id"
 )
 
 PROFILE_PROVIDERS = (
@@ -29,6 +31,17 @@ PROFILE_PEOPLE = (
     "       WHERE c.provider_id = $1 AND c.status = 'active' AND p.removed_at IS NULL AND p.guardian_user_id IS NULL AND p.user_id = ANY($2::text[])\n"
     "         AND NOT EXISTS (SELECT 1 FROM users du WHERE du.id = p.user_id AND du.deleted_at IS NOT NULL) ORDER BY p.user_id, p.id"
 )
+
+BLOCKED_ACCOUNT_IDS = (
+    "SELECT blocked AS id FROM ("
+    "SELECT CASE WHEN blocker_user_id = $1 THEN blocked_user_id ELSE blocker_user_id END AS blocked FROM user_blocks "
+    "WHERE blocker_user_id = $1 AND blocked_user_id = ANY($2::text[]) OR blocked_user_id = $1 AND blocker_user_id = ANY($2::text[])"
+    " UNION SELECT pb.user_id AS blocked FROM provider_blocks pb JOIN providers pr ON pr.id = pb.provider_id "
+    "WHERE pr.user_id = $1 AND pb.user_id = ANY($2::text[]) OR pb.user_id = $1 AND pr.user_id = ANY($2::text[])"
+    ") s"
+)
+
+GONE_ACCOUNT_IDS = "SELECT id FROM users WHERE id = ANY($1::text[]) AND deleted_at IS NOT NULL"
 
 LEAVE_BOOKER = (
     "SELECT 1 FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN conversations c ON c.id = $1\n"
@@ -76,11 +89,26 @@ MEMBER_ROWS_SQL = (
 
 
 def parent_warning_sql(sql: str) -> str:
-    return f"SELECT 1 FROM ({sql}) q WHERE q.u = $2 AND {NOT_BLOCKED} LIMIT 1"
+    return f"SELECT 1 FROM ({sql}) q WHERE q.u = $2 LIMIT 1"
 
 
 def source_players_sql(where: str) -> str:
     return (
         'SELECT p.id AS "playerId", p.display_name AS name FROM players p\n'
-        f"    WHERE (p.user_id = $1 OR p.guardian_user_id = $1) AND {where} ORDER BY p.display_name, p.id"
+        f"    WHERE (p.user_id = $1 OR p.guardian_user_id = $1) AND {where} ORDER BY COALESCE(date_part('year', p.birth_date)::int, p.birth_year), p.display_name, p.id"
+    )
+
+
+KIDS_OF_FAMILY_ANY = (
+    'SELECT p.id AS "playerId", p.display_name AS name, p.guardian_user_id AS guardian FROM clients c JOIN players p ON p.id = c.player_id\n'
+    "     WHERE c.provider_id = $1 AND p.guardian_user_id = ANY($2::text[]) AND p.removed_at IS NULL\n"
+    "     ORDER BY p.guardian_user_id, COALESCE(date_part('year', p.birth_date)::int, p.birth_year), p.display_name, p.id"
+)
+
+
+def kids_in_class_sql(where: str) -> str:
+    return (
+        'SELECT p.id AS "playerId", p.display_name AS name, p.guardian_user_id AS guardian FROM players p\n'
+        f"    WHERE p.guardian_user_id = ANY($1::text[]) AND p.removed_at IS NULL AND {where}"
+        " ORDER BY p.guardian_user_id, COALESCE(date_part('year', p.birth_date)::int, p.birth_year), p.display_name, p.id"
     )

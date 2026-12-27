@@ -39,6 +39,27 @@ struct NewChatTests {
         #expect(NewMessage.entries(list).isEmpty)
     }
 
+    @Test func foundPeopleStartWithExactlyOneIdAndStudentsAreJoined() throws {
+        func found(_ object: String) throws -> FoundPerson {
+            try VamoJSON.decoder().decode(FoundPerson.self, from: Data(object.utf8))
+        }
+        let list = try contacts([], students: [("Dave Kim", "dave", "ply_1")])
+        let students = NewMessage.studentIds(list)
+        #expect(students == ["ply_1"])
+        let coach = try found(#"{"name":"Alex Rivera","username":"alex","playerId":null,"target":{"providerId":"pr_1","userId":"usr_1"}}"#)
+        #expect(NewMessage.isStudent(coach, students: students) == false)
+        #expect(NewMessage.startInput(coach, students: students)?.providerId == "pr_1")
+        let student = try found(#"{"name":"Dave Kim","username":"dave","playerId":"ply_1","target":{"playerId":"ply_1","userId":"usr_2"}}"#)
+        #expect(NewMessage.isStudent(student, students: students))
+        #expect(NewMessage.startInput(student, students: students)?.playerId == "ply_1")
+        let stranger = try found(#"{"name":"Priya Shah","username":"priya","playerId":"ply_9","target":{"playerId":"ply_9","userId":"usr_3"}}"#)
+        #expect(NewMessage.isStudent(stranger, students: students) == false)
+        let start = NewMessage.startInput(stranger, students: students)
+        #expect(start?.userId == "usr_3" && start?.playerId == nil && start?.providerId == nil)
+        let bare = try found(#"{"name":"No One","username":"noone","playerId":null,"target":{}}"#)
+        #expect(NewMessage.startInput(bare, students: students) == nil)
+    }
+
     @Test func startThreadInputEncodesTheNewTargetsAndOmitsTheRest() throws {
         func keys(_ input: StartThreadInput) throws -> Set<String> {
             Set((try JSONSerialization.jsonObject(with: VamoJSON.encoder().encode(input)) as? [String: Any] ?? [:]).keys)

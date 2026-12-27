@@ -64,7 +64,7 @@ struct SupportSendTests {
         #expect(help.contains("ForEach(MeLayout.helpCenter, id: \\.title)"))
         #expect(help.contains("EPSectionHeading(entry.title)"))
         #expect(help.contains("NavigationLink(value: AppLink.contactUs)"))
-        #expect(help.contains("EPRowLabel(title: ContactUsCopy.rowTitle, symbol: \"envelope\", iconStyle: .plain)"))
+        #expect(help.contains("EPRowLabel(title: ContactUsCopy.rowTitle, symbol: \"envelope\", iconStyle: .plain, emphasis: true, minHeight: EmeraldPearl.Geometry.cardRowHeight) { EPChevron() }"))
         #expect(help.components(separatedBy: "AppLink.contactUs").count - 1 == 1)
         #expect(help.contains(".accessibilityIdentifier(\"help.contactUs\")"))
         #expect(help.contains("session.api.run(.sendSupportMessage, SupportSendInput(message: message))"))

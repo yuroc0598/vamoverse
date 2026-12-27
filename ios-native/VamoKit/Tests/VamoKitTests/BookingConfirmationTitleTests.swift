@@ -130,21 +130,48 @@ struct BookingConfirmationTitleTests {
         #expect(present || !required)
     }
 
-    @Test(.enabled(if: BookingConfirmationTitleTests.appSources != nil)) func theBookingScreenRendersTheHeadlineOnlyThroughThePresenterAndNothingElseReadsTheTitle() {
-        guard let root = Self.appSources else { return }
-        let booking = (try? String(contentsOf: root.appendingPathComponent("BookingScreen.swift"), encoding: .utf8)) ?? ""
-        let session = (try? String(contentsOf: root.appendingPathComponent("SessionScreen.swift"), encoding: .utf8)) ?? ""
-        let components = (try? String(contentsOf: root.appendingPathComponent("Components.swift"), encoding: .utf8)) ?? ""
-        let rendersThroughPresenter = booking.contains("let text = BookingHeadlineText.make(detail)") && booking.contains("Text(text.title)") && booking.contains("Text(text.subtitle)")
-        let readsTitleOnlyInThePresenter = !booking.contains("confirmationTitle") && !session.contains("confirmationTitle") && !components.contains("confirmationTitle")
-        let noPlayerNameTitle = !booking.contains("playerName")
+    @Test(.enabled(if: BookingConfirmationTitleTests.appSources != nil)) func theBookingScreenRendersTheHeadlineOnlyThroughThePresenterAndNothingElseReadsTheTitle() throws {
+        let root = try #require(Self.appSources)
+        let booking = try String(contentsOf: root.appendingPathComponent("BookingScreen.swift"), encoding: .utf8)
+        let session = try String(contentsOf: root.appendingPathComponent("SessionScreen.swift"), encoding: .utf8)
+        let components = try String(contentsOf: root.appendingPathComponent("Components.swift"), encoding: .utf8)
+        let rendersThroughPresenter = booking.contains("detail.headline.title") && booking.contains("detail.headline.body".lowercased()) && booking.contains("if let title = detail.confirmationTitle")
+        let readsTitleOnlyInThePresenter = booking.components(separatedBy: "confirmationTitle").count - 1 == 1 && !session.contains("confirmationTitle") && !components.contains("confirmationTitle")
+        let confirmationBlock: String = {
+            guard let from = booking.range(of: "if let title = detail.confirmationTitle"), let to = booking.range(of: "\"booking.confirmation\"", range: from.upperBound..<booking.endIndex) else { return "" }
+            return String(booking[from.lowerBound..<to.upperBound])
+        }()
+        let noPlayerNameTitle = !confirmationBlock.isEmpty && !confirmationBlock.contains("playerName")
         let findBadgeUntouched = components.contains("case \"booked\": (Labels.shared.sessionMineCopy(state, fallback: \"You’re booked\"), \"success\")")
-        let sessionLinkUntouched = session.contains("linkCard(\"You have a booking here (\\(active.status)). View or change it →\")")
+        let sessionLinkUntouched = session.contains("SessionPeopleCard(") && session.contains("SessionPeopleCard.BookingLine(id: active.id, text: text, status:")
         print("CONFIRMATION WIRING executed: booking chars=\(booking.count)")
         #expect(rendersThroughPresenter)
         #expect(readsTitleOnlyInThePresenter)
         #expect(noPlayerNameTitle)
         #expect(findBadgeUntouched)
         #expect(sessionLinkUntouched)
+    }
+
+    @Test func theHeldSpotReadsTheServersWordsAndFallsBackWithoutThem() throws {
+        let two = try derived("bookings.get.player.json", setting: ["hold": ["expiresAt": "2026-12-20T18:07:00.000Z", "text": "Pay $62.11 by card to keep Mia and Leo’s spots (until 6:07 PM).", "payLabel": "Pay", "letGoLabel": "Let go"]])
+        #expect(two.hold?.text == "Pay $62.11 by card to keep Mia and Leo’s spots (until 6:07 PM).")
+        #expect(two.hold?.payLabel == "Pay")
+        let saves = try derived("bookings.get.player.json", setting: ["hold": ["expiresAt": "2026-12-20T18:07:00.000Z", "text": "Save a card to keep Mia’s spot (until 6:07 PM). Nothing is charged now.", "payLabel": "Save card", "letGoLabel": "Let go"]])
+        #expect(saves.hold?.payLabel == "Save card")
+        #expect(saves.hold?.text.contains("Nothing is charged now.") == true)
+        let none = try derived("bookings.get.player.json", setting: ["hold": nil])
+        #expect(none.hold == nil)
+        let missing = try FixtureTests.decode(try recordedData("bookings.get.player.json"), as: BookingDetail.self)
+        #expect(missing.hold == nil)
+    }
+
+    @Test(.enabled(if: BookingConfirmationTitleTests.appSources != nil)) func theHeldSpotShowsTheServersTextAndLabel() throws {
+        let root = try #require(Self.appSources)
+        let booking = try String(contentsOf: root.appendingPathComponent("BookingScreen.swift"), encoding: .utf8)
+        #expect(booking.contains("if let hold = detail.hold {"))
+        #expect(booking.contains("Text(hold.text)"))
+        #expect(booking.contains("pageButton(hold.payLabel, kind: .pay, id: \"booking.pay\")"))
+        #expect(booking.contains("pageButton(\"Pay to confirm\", kind: .pay, id: \"booking.pay\")"))
+        #expect(!booking.contains("paysNow"))
     }
 }

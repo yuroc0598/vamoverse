@@ -23,6 +23,48 @@ private enum FamilyAnchor {
     static let add = "add"
 }
 
+private struct FamilyHeader: View {
+    let title: String
+    let back: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button(action: back) {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Color.primary)
+                    .frame(width: 44, height: 44)
+                    .accessibilityHidden(true)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Back")
+            .accessibilityIdentifier("family.back")
+            Spacer(minLength: 0)
+            Text(title)
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(Color.primary)
+                .accessibilityIdentifier("epPageTitle")
+            Spacer(minLength: 0)
+            Color.clear.frame(width: 44, height: 44).accessibilityHidden(true)
+        }
+        .frame(maxWidth: .infinity, minHeight: 52)
+    }
+}
+
+private struct FamilyField<Content: View>: View {
+    let error: String?
+    let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            content()
+                .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+            Rectangle().fill(EP.hairline).frame(height: EmeraldPearl.Geometry.hairline)
+            if let error { Text(error).font(.caption).foregroundStyle(SagePaint.error).padding(.top, 4) }
+        }
+    }
+}
+
 private struct FamilyHub: View {
     let welcome: Bool
     let kid: String?
@@ -32,7 +74,6 @@ private struct FamilyHub: View {
     @State private var pane = Pane.index
     @State private var landed = false
     @State private var addOpener = false
-    @State private var sectionTick = 0
     @Environment(\.dismiss) private var dismiss
 
     private enum Pane: Equatable {
@@ -48,88 +89,86 @@ private struct FamilyHub: View {
 
     private var title: String {
         switch shown {
-        case .index: "Family"
-        case .add: "Add your child"
-        case .child(let id): juniors.first { $0.id == id }?.displayName ?? "Family"
+        case .index: return "Parental controls"
+        case .add: return "Add a child"
+        case .child(let id):
+            if let name = juniors.first(where: { $0.id == id }).map({ firstWord($0.displayName) }), !name.isEmpty { return name }
+            return "Parental controls"
         }
     }
 
     var body: some View {
-        content
-            .navigationTitle(title)
-            .navigationBarBackButtonHidden(shown != .index)
-            .toolbar {
-                if shown != .index {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button { goBack() } label: { Label("Family", systemImage: "chevron.left") }
-                            .accessibilityIdentifier("family.back")
-                    }
-                }
-            }
-            .task {
-                guard !landed else { return }
-                landed = true
-                if kid == FamilyAnchor.add { pane = .add; addOpener = true } else if let kid, juniors.contains(where: { $0.id == kid }) { pane = .child(kid) } else if startsOnAdd { pane = .add }
-            }
+        VStack(spacing: 0) {
+            FamilyHeader(title: title, back: { goBack() })
+            content
+        }
+        .tint(EP.ink)
+        .environment(\.colorScheme, .light)
+        .background(EP.syslineCard.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+        .task {
+            guard !landed else { return }
+            landed = true
+            if kid == FamilyAnchor.add { pane = .add; addOpener = true } else if let kid, juniors.contains(where: { $0.id == kid }) { pane = .child(kid) } else if startsOnAdd { pane = .add }
+        }
     }
 
     @ViewBuilder
     private var content: some View {
         switch shown {
         case .index:
-            List {
-                if welcome { welcomeNote }
-                if !juniors.isEmpty {
-                    Section {
-                        ForEach(juniors) { junior in
-                            Button { pane = .child(junior.id) } label: { kidRow(junior) }
-                                .accessibilityIdentifier("family.kid")
-                        }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if welcome { welcomeNote.padding(.horizontal, 16).padding(.top, 8) }
+                    if !juniors.isEmpty {
+                        WhiteCard(rows: juniors.map { junior in
+                            AnyView(Button { pane = .child(junior.id) } label: { kidRow(junior) }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("family.kid"))
+                        }, dividerLeading: 68).padding(.top, welcome ? 20 : 8)
                     }
-                }
-                Section {
-                    Button { pane = .add } label: {
+                    WhiteCard(rows: [AnyView(Button { pane = .add } label: {
                         HStack(spacing: 12) {
                             AddChildIcon()
-                            Text("Add your child")
+                            Text("Add a child").font(.body).foregroundStyle(EP.text(.primary, on: .white))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            SvgChevron()
                         }
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                        .frame(minHeight: 56, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("family.add")
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("family.add"))]).padding(.top, 20)
+                    if juniors.isEmpty {
+                        Text("Children have no login of their own. You book, pay and chat for them.")
+                            .font(.footnote)
+                            .foregroundStyle(SagePaint.secondaryText)
+                            .padding(.horizontal, 16)
+                            .padding(.top, 16)
+                    }
                 }
+                .padding(.bottom, 24)
             }
             .refreshable { await reload() }
         case .add:
-            EPPageScreen(title: nil, header: {
-                EPPageHeader(title: "Add your child", back: { goBack() })
-            }) {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        if welcome { welcomeNote }
-                        AddJuniorSection(reload: reload, added: { addOpener = false; pane = .index })
-                    }
-                    .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
-                    .padding(.vertical, 12)
-                }
-                .refreshable { await reload() }
+            VStack(alignment: .leading, spacing: 0) {
+                if welcome { welcomeNote.padding(.horizontal, 16).padding(.top, 8) }
+                AddJuniorSection(reload: reload, added: { addOpener = false; pane = .index }, siblings: juniors)
             }
         case .child(let id):
             if let junior = juniors.first(where: { $0.id == id }) {
-                EPPageScreen(title: nil, header: {
-                    EPPageHeader(title: junior.displayName, back: { pane = .index }, avatar: AnyView(Avatar(name: junior.displayName, photoUrl: junior.photoUrl, size: 26)))
-                }) {
-                    Form {
-                        JuniorSection(junior: junior, tick: sectionTick, reload: reload, removed: { pane = .index })
-                    }
-                    .refreshable { sectionTick += 1; await reload() }
+                ScrollView {
+                    JuniorSection(junior: junior, reload: reload, siblings: juniors, removed: { pane = .index })
                 }
+                .refreshable { await reload() }
             }
         }
     }
 
     private func goBack() {
-        if shown == .add && addOpener {
+        if shown == .index {
+            dismiss()
+        } else if shown == .add && addOpener {
             addOpener = false
             dismiss()
         } else {
@@ -143,16 +182,31 @@ private struct FamilyHub: View {
 
     private func kidRow(_ junior: Player) -> some View {
         HStack(spacing: 12) {
-            Avatar(name: junior.displayName, photoUrl: junior.photoUrl, size: 36)
+            Avatar(name: junior.displayName, photoUrl: junior.photoUrl, size: 40)
             VStack(alignment: .leading, spacing: 2) {
-                Text(junior.displayName).foregroundStyle(.primary)
-                if let line = levelLine(junior) { Text(line).font(.caption).foregroundStyle(SagePaint.secondaryText) }
+                Text(junior.displayName).font(.body).foregroundStyle(EP.text(.primary, on: .white))
+                if let line = kidSubtitle(junior) { Text(line).font(.subheadline).foregroundStyle(EP.text(.secondary, on: .white)) }
             }
-            Spacer()
-            Image(systemName: "chevron.right").font(.caption).foregroundStyle(SagePaint.secondaryText)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            SvgChevron()
         }
-        .frame(minHeight: 44)
+        .frame(minHeight: 56, alignment: .leading)
         .contentShape(Rectangle())
+    }
+
+    private func kidSubtitle(_ junior: Player) -> String? {
+        var parts: [String] = []
+        if let age = displayAge(junior) { parts.append("\(age)") }
+        if let level = VamoFormat.levelShortSummary(ratings: junior.ratings, tier: junior.tier) { parts.append(level) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    private func displayAge(_ junior: Player) -> Int? {
+        if let birthDate = junior.birthDate, let birth = dateFromCalendarString(birthDate) {
+            return Calendar.current.dateComponents([.year], from: birth, to: Date.now).year
+        }
+        if let birthYear = junior.birthYear { return Calendar.current.component(.year, from: Date.now) - birthYear }
+        return nil
     }
 }
 
@@ -167,78 +221,226 @@ func levelLine(_ junior: Player) -> String? {
     return words.prefix(1).uppercased() + words.dropFirst()
 }
 
+private func firstWord(_ name: String) -> String {
+    name.split(whereSeparator: \.isWhitespace).first.map(String.init) ?? ""
+}
+
 private struct JuniorSection: View {
     let junior: Player
-    var tick = 0
     let reload: @MainActor () async -> Void
+    let siblings: [Player]
     var removed: () -> Void = {}
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
+    @Environment(Navigator.self) private var navigator
+    @State private var name = ""
+    @State private var year: Int? = nil
+    @State private var gender = ""
+    @State private var loaded = false
+    @State private var saving = false
+    @State private var yearShown = false
+    @State private var genderShown = false
+    @State private var ratingShown = false
+    @State private var nameError: String? = nil
     @State private var confirmRemove = false
     @State private var removing = false
-    @State private var refused: String?
-    @State private var refusedTitle: String?
-    @State private var progress: PlayerProgress?
-    @State private var editing = false
+    @State private var refused: String? = nil
+    @State private var refusedTitle: String? = nil
 
-    private var first: String { String(junior.displayName.split(separator: " ").first ?? Substring(junior.displayName)) }
+    private var first: String { firstWord(junior.displayName).isEmpty ? junior.displayName : firstWord(junior.displayName) }
+    private var originalYear: Int? {
+        if let birthYear = junior.birthYear { return birthYear }
+        if let birthDate = junior.birthDate { return Int(birthDate.prefix(4)) }
+        return nil
+    }
+    private var years: [Int] {
+        let current = Calendar.current.component(.year, from: Date.now)
+        return Array((current - 17 ... current - 1).reversed())
+    }
+    private var genderLabel: String? {
+        switch gender {
+        case "female": "Female"
+        case "male": "Male"
+        case "nonbinary": "Non-binary"
+        default: gender.isEmpty ? nil : gender
+        }
+    }
+    private var levelText: String? { VamoFormat.levelShortSummary(ratings: junior.ratings, tier: junior.tier) }
 
     var body: some View {
-        Section {
-            HStack(spacing: 12) {
-                PhotoButton(playerId: junior.id, name: junior.displayName, photoUrl: junior.photoUrl, size: 56, saved: reload)
-                Text("Only \(first)’s coaches see this photo.").font(.caption).foregroundStyle(SagePaint.secondaryText)
-            }
+        VStack(alignment: .leading, spacing: 0) {
+            PhotoButton(playerId: junior.id, name: junior.displayName, photoUrl: junior.photoUrl, size: 96, saved: reload)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .padding(.top, 8)
+            WhiteCard(rows: [nameRow, yearRow, levelRow, genderRow], dividerLeading: 16, footer: AnyView(saveButton), topPadding: 16)
+                .padding(.top, 16)
+            WhiteCard(rows: [AnyView(removeRow)])
+                .padding(.top, 20)
         }
-        if let axes = progress?.axes, ProgressRadar.hasAnyLevel(axes) {
-            Section {
-                ProgressRadarView(axes: axes)
-            }
-        }
-        LearnerHistorySection(playerId: junior.id, person: junior.displayName, tick: tick)
-        Section {
-            Button { editing = true } label: { Text("Edit").frame(maxWidth: .infinity, minHeight: 44) }
-                .buttonStyle(EPButtonStyle(role: .outlined))
-                .accessibilityIdentifier("family.edit")
-            Button {
-                    let n = junior.upcomingCount ?? 0
-                    if n > 0 {
-                        refusedTitle = nil
-                        refused = n == 1
-                            ? Labels.shared.kidCopy("hasUpcomingOne", ["name": first], fallback: "\(first) has 1 booking coming up. Cancel it first.")
-                            : Labels.shared.kidCopy("hasUpcomingMany", ["name": first, "n": "\(n)"], fallback: "\(first) has \(n) bookings coming up. Cancel them first.")
-                    } else if junior.settling == true {
-                        refusedTitle = nil
-                        refused = Labels.shared.kidCopy("settling", ["name": first], fallback: "Payments for lessons that just ended go through within a few hours.")
-                    } else {
-                        confirmRemove = true
-                    }
-                } label: { Text("Remove").frame(maxWidth: .infinity, minHeight: 48) }
-                    .buttonStyle(EPButtonStyle(role: .destructive))
-                    .overlay(RoundedRectangle(cornerRadius: EmeraldPearl.Geometry.buttonRadius, style: .continuous).strokeBorder(EP.green, lineWidth: EmeraldPearl.Geometry.buttonBorder))
-                    .disabled(removing)
-                    .accessibilityIdentifier("family.remove")
-        }
+        .padding(.bottom, 24)
+        .onAppear(perform: fill)
+        .sheet(isPresented: $yearShown) { BirthYearSheet(years: years, selected: year) { year = $0 } }
+        .sheet(isPresented: $genderShown) { GenderSheet(selection: gender) { gender = $0 } }
+        .sheet(isPresented: $ratingShown) { RatingScreen(player: junior, reload: reload, close: { ratingShown = false }) }
         .alert("Remove \(first)?", isPresented: $confirmRemove) {
             Button("Back", role: .cancel) {}
             Button("Remove", role: .destructive) { Task { await remove() } }
         } message: {
-            Text("Past lessons stay with \(first)’s coaches.")
+            Text(removeMessage)
         }
         .alert(refusedTitle ?? Labels.shared.kidCopy("cantRemoveTitle", ["name": first], fallback: "Can’t remove \(first) yet"), isPresented: Binding { refused != nil } set: { if !$0 { refused = nil } }) {
+            Button("View \(first)’s bookings") { navigator.open(AppLink.parse("/calendar?player=\(junior.id)"), isProvider: session.account?.isProvider ?? false) }
             Button("OK", role: .cancel) {}
         } message: {
             Text(refused ?? "")
         }
-        .task { await loadKid() }
-        .navigationDestination(isPresented: $editing) { JuniorEditScreen(junior: junior, saved: reload) }
     }
 
-    @MainActor
-    private func loadKid() async {
-        let progressResult = await attempt { () async throws(APIError) -> PlayerProgress in try await session.api.run(.getProgress, ProgressInput(playerId: junior.id)) }
-        guard !Task.isCancelled else { return }
-        if case .success(let fetched) = progressResult { progress = fetched }
+    private var nameRow: AnyView {
+        AnyView(FamilyField(error: nameError) {
+            FormField("Name", text: $name, contentType: .name, capitalization: .words, identifier: "family.editName")
+        })
+    }
+
+    private var yearRow: AnyView {
+        AnyView(FamilyField(error: nil) {
+            Button { yearShown = true } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Birth year").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                    if let year { Text(verbatim: "\(year)").foregroundStyle(EP.text(.primary, on: .white)) }
+                    else { Text("Choose").foregroundStyle(EP.text(.secondary, on: .white)) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("family.birthYear")
+        })
+    }
+
+    private var levelRow: AnyView {
+        AnyView(FamilyField(error: nil) {
+            Button { ratingShown = true } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Level (optional)").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                    if let levelText { Text(levelText).foregroundStyle(EP.text(.primary, on: .white)) }
+                    else { Text("Add").foregroundStyle(EP.text(.secondary, on: .white)) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("family.level")
+        })
+    }
+
+    private var genderRow: AnyView {
+        AnyView(FamilyField(error: nil) {
+            Button { genderShown = true } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Gender").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                    if let genderLabel { Text(genderLabel).foregroundStyle(EP.text(.primary, on: .white)) }
+                    else { Text("Add").foregroundStyle(EP.text(.secondary, on: .white)) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("family.gender")
+        })
+    }
+
+    private var saveButton: AnyView {
+        AnyView(Button(action: save) {
+            Text(saving ? "Saving…" : "Save")
+        }
+        .buttonStyle(EPButtonStyle(role: .primary))
+        .disabled(saving)
+        .accessibilityIdentifier("family.save"))
+    }
+
+    private var removeRow: AnyView {
+        AnyView(Button { checkRemove() } label: {
+            Text("Remove \(first)").foregroundStyle(SagePaint.destructive).frame(maxWidth: .infinity, minHeight: 44, alignment: .center)
+        }
+        .buttonStyle(.plain)
+        .disabled(removing)
+        .accessibilityIdentifier("family.remove"))
+    }
+
+    private var removeMessage: String {
+        FamilyAskCopy.removeMessage(first: first, openRequests: junior.openRequests)
+    }
+
+    private func fill() {
+        guard !loaded else { return }
+        loaded = true
+        name = junior.displayName
+        year = originalYear
+        gender = junior.gender ?? ""
+    }
+
+    private func save() {
+        nameError = nil
+        let childName = name.trimmingCharacters(in: .whitespaces)
+        let typedFirst = firstWord(childName)
+        if childName.isEmpty {
+            nameError = "Enter the child’s name."
+            return
+        }
+        if siblings.contains(where: { $0.id != junior.id && firstWord($0.displayName).lowercased() == typedFirst.lowercased() }) {
+            nameError = "You already have a child called \(typedFirst). Use a nickname."
+            return
+        }
+        let newName = childName != junior.displayName ? childName : nil
+        var newBirthDate: String? = nil
+        var newBirthYear: Int? = nil
+        if year != originalYear, let year {
+            if let birthDate = junior.birthDate, birthDate.count >= 7 {
+                newBirthDate = "\(year)" + birthDate.dropFirst(4)
+            } else {
+                newBirthYear = year
+            }
+        }
+        let newGender = gender.isEmpty ? nil : gender
+        if newName == nil && newBirthDate == nil && newBirthYear == nil && newGender == junior.gender {
+            toasts.success("Saved.")
+            removed()
+            return
+        }
+        saving = true
+        Task {
+            defer { saving = false }
+            do throws(APIError) {
+                let input = UpdatePlayerInput(playerId: junior.id, displayName: newName, birthDate: newBirthDate, gender: newGender, ntrp: RatingScreen.numberOrEmpty(junior.ntrp), utrSingles: RatingScreen.numberOrEmpty(junior.utrSingles), utrDoubles: RatingScreen.numberOrEmpty(junior.utrDoubles), wtn: RatingScreen.numberOrEmpty(junior.wtn), utrProfileId: junior.utrProfileId, tier: junior.tier, birthYear: newBirthYear)
+                let _: Player = try await session.api.run(.updatePlayer, input)
+                toasts.success("Saved.")
+                await reload()
+                removed()
+            } catch {
+                session.handle(error)
+                if error.reason == "junior_duplicate_name" {
+                    nameError = "You already have a child called \(typedFirst). Use a nickname."
+                } else {
+                    toasts.error(error)
+                }
+            }
+        }
+    }
+
+    private func checkRemove() {
+        let n = junior.upcomingCount ?? 0
+        if n > 0 {
+            refusedTitle = nil
+            refused = n == 1
+                ? Labels.shared.kidCopy("hasUpcomingOne", ["name": first], fallback: "\(first) has 1 booking coming up. Cancel it first.")
+                : Labels.shared.kidCopy("hasUpcomingMany", ["name": first, "n": "\(n)"], fallback: "\(first) has \(n) bookings coming up. Cancel them first.")
+        } else if junior.settling == true {
+            refusedTitle = nil
+            refused = Labels.shared.kidCopy("settling", ["name": first], fallback: "Payments for lessons that just ended go through within a few hours.")
+        } else {
+            confirmRemove = true
+        }
     }
 
     private func remove() async {
@@ -253,65 +455,194 @@ private struct JuniorSection: View {
             removed()
         } catch {
             session.handle(error)
-            if error.reason == "kid_has_upcoming" { refusedTitle = error.detail("title"); refused = error.message } else { toasts.error(error) }
+            if error.reason == "kid_has_upcoming" { refusedTitle = error.detail("title"); refused = error.message }
+            else if error.reason == "kid_payments_settling" { refusedTitle = error.detail("title"); refused = error.message }
+            else { toasts.error(error) }
         }
+    }
+}
+
+struct BirthYearSheet: View {
+    let years: [Int]
+    let selected: Int?
+    let pick: (Int) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("Birth year").font(.system(size: 17, weight: .bold))
+                Spacer()
+                Button("Close") { dismiss() }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            List(years, id: \.self) { year in
+                Button {
+                    pick(year)
+                    dismiss()
+                } label: {
+                    HStack {
+                        Text(verbatim: "\(year)").foregroundStyle(Color.primary)
+                        Spacer()
+                        if year == selected { Image(systemName: "checkmark").foregroundStyle(EP.green) }
+                    }
+                }
+                .accessibilityIdentifier("family.birthYear.\(year)")
+            }
+            .listStyle(.plain)
+        }
+        .presentationDetents([.medium])
+    }
+}
+
+private struct GenderSheet: View {
+    let selection: String
+    let pick: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    private var options: [(value: String, label: String)] {
+        [("", "Prefer not to say"), ("female", "Female"), ("male", "Male"), ("nonbinary", "Non-binary")]
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("Gender").font(.system(size: 17, weight: .bold))
+                Spacer()
+                Button("Close") { dismiss() }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            List(options, id: \.value) { option in
+                Button {
+                    pick(option.value)
+                    dismiss()
+                } label: {
+                    HStack {
+                        Text(option.label).foregroundStyle(Color.primary)
+                        Spacer()
+                        if option.value == selection { Image(systemName: "checkmark").foregroundStyle(EP.green) }
+                    }
+                }
+                .accessibilityIdentifier("family.gender.\(option.value.isEmpty ? "unspecified" : option.value)")
+            }
+            .listStyle(.plain)
+        }
+        .presentationDetents([.medium])
     }
 }
 
 private struct AddJuniorSection: View {
     let reload: @MainActor () async -> Void
     var added: () -> Void = {}
+    let siblings: [Player]
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
     @State private var name = ""
-    @State private var year = ""
+    @State private var year: Int? = nil
     @State private var consent = false
     @State private var adding = false
+    @State private var yearShown = false
+    @State private var nameError: String? = nil
+    @State private var yearError: String? = nil
+    @State private var consentError: String? = nil
 
-    private var birthYear: Int? {
-        guard year.count == 4, let value = Int(year) else { return nil }
+    private var years: [Int] {
         let current = Calendar.current.component(.year, from: Date.now)
-        return (current - 17 ... current).contains(value) ? value : nil
-    }
-
-    private var valid: Bool {
-        !name.trimmingCharacters(in: .whitespaces).isEmpty && birthYear != nil && consent
+        return Array((current - 17 ... current - 1).reversed())
     }
 
     var body: some View {
-        let childName = name.trimmingCharacters(in: .whitespaces)
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Add a junior")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(EP.text(.secondary, on: .white))
-                .accessibilityAddTraits(.isHeader)
-            VStack(alignment: .leading, spacing: 12) {
-                FormField("Junior’s name", text: $name, contentType: .name, capitalization: .words, boxed: true)
-                FormField("Birth year", text: $year, keyboard: .numberPad, boxed: true)
-                    .onChange(of: year) { _, now in year = String(now.filter(\.isNumber).prefix(4)) }
-                Toggle(Labels.shared.onboardingCopy("kidConsent", ["name": childName.isEmpty ? Labels.shared.onboardingCopy("thisChild", fallback: "this child") : childName],
-                                                    fallback: "I'm \(childName.isEmpty ? "this child" : childName)’s parent or legal guardian"), isOn: $consent)
-                    .tint(EP.green)
-                    .toggleStyle(EPToggleStyle())
-                    .accessibilityIdentifier("family.consent")
+        ScrollViewReader { reader in
+            ScrollView {
+                WhiteCard(rows: [nameRow, yearRow, consentRow], dividerLeading: 16, footer: AnyView(continueButton(reader)), topPadding: 16)
+                    .padding(.top, 8)
+                    .padding(.bottom, 24)
             }
-            EPPrimaryButton(title: adding ? "Adding…" : "Continue", identifier: "family.addJunior", enabled: !adding && valid, action: add)
-            SageCopy {
-                Text("Juniors don’t get their own login. You book, pay, and receive every message for them.")
-            }
+            .refreshable { await reload() }
         }
+        .sheet(isPresented: $yearShown) { BirthYearSheet(years: years, selected: year) { year = $0 } }
     }
 
-    private func add() {
-        guard let birthYear else { return }
+    private var nameRow: AnyView {
+        AnyView(FamilyField(error: nameError) {
+            FormField("Name", text: $name, contentType: .name, capitalization: .words, identifier: "family.name")
+        }
+        .id("family.nameRow"))
+    }
+
+    private var yearRow: AnyView {
+        AnyView(FamilyField(error: yearError) {
+            Button { yearShown = true } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Birth year").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                    if let year { Text(verbatim: "\(year)").foregroundStyle(EP.text(.primary, on: .white)) }
+                    else { Text("Choose").foregroundStyle(EP.text(.secondary, on: .white)) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("family.birthYear")
+        }
+        .id("family.yearRow"))
+    }
+
+    private var consentRow: AnyView {
+        AnyView(VStack(alignment: .leading, spacing: 4) {
+            Toggle("I can manage this child’s tennis", isOn: $consent)
+                .tint(EP.green)
+                .toggleStyle(EPToggleStyle())
+                .accessibilityIdentifier("family.consent")
+                .padding(12)
+                .overlay {
+                    if consentError != nil {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(SagePaint.error, lineWidth: 1)
+                    }
+                }
+            if let consentError { Text(consentError).font(.caption).foregroundStyle(SagePaint.error) }
+        }
+        .id("family.consentRow"))
+    }
+
+    private func continueButton(_ reader: ScrollViewProxy) -> some View {
+        Button { submit(with: reader) } label: {
+            Text(adding ? "Adding…" : "Continue")
+        }
+        .buttonStyle(EPButtonStyle(role: .primary))
+        .disabled(adding)
+        .accessibilityIdentifier("family.addJunior")
+    }
+
+    private func submit(with reader: ScrollViewProxy) {
+        nameError = nil
+        yearError = nil
+        consentError = nil
+        let childName = name.trimmingCharacters(in: .whitespaces)
+        let typedFirst = firstWord(childName)
+        if childName.isEmpty {
+            nameError = "Enter the child’s name."
+        } else if siblings.contains(where: { firstWord($0.displayName).lowercased() == typedFirst.lowercased() }) {
+            nameError = "You already have a child called \(typedFirst). Use a nickname."
+        }
+        if year == nil { yearError = "Choose the birth year." }
+        if !consent { consentError = "Turn this on to add the child." }
+        if nameError != nil { reader.scrollTo("family.nameRow", anchor: .center); return }
+        if yearError != nil { reader.scrollTo("family.yearRow", anchor: .center); return }
+        if consentError != nil { reader.scrollTo("family.consentRow", anchor: .center); return }
+        guard let birthYear = year else { return }
         adding = true
         Task {
             defer { adding = false }
-            let input = AddJuniorInput(name: name.trimmingCharacters(in: .whitespaces), birthYear: birthYear, guardianConsent: consent)
-            if let newJunior: Player = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.addJunior, input) }) {
-                toasts.success("Junior added")
-                name = ""; year = ""; consent = false
+            do throws(APIError) {
+                let newJunior: Player = try await session.api.run(.addJunior, AddJuniorInput(name: childName, birthYear: birthYear, guardianConsent: consent))
+                let addedFirst = firstWord(newJunior.displayName)
+                toasts.success("\(addedFirst.isEmpty ? childName : addedFirst) added.")
+                name = ""
+                year = nil
+                consent = false
                 if navigator.resume?.backAfterAddingChild == true {
                     navigator.resume?.playerIds.append(newJunior.id)
                     navigator.resume?.backAfterAddingChild = false
@@ -320,6 +651,14 @@ private struct AddJuniorSection: View {
                 }
                 await reload()
                 added()
+            } catch {
+                session.handle(error)
+                if error.reason == "junior_duplicate_name" {
+                    nameError = "You already have a child called \(typedFirst). Use a nickname."
+                    reader.scrollTo("family.nameRow", anchor: .center)
+                } else {
+                    toasts.error(error)
+                }
             }
         }
     }

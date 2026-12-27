@@ -44,6 +44,15 @@ public enum PackKinds {
     }
 
     public static func needsDuration(_ chips: Set<PackKind>) -> Bool { chips.contains(where: \.needsDuration) }
+
+    public static func words(_ api: [String]) -> String {
+        var words: [String] = []
+        if api.contains("private") { words.append("Private") }
+        if api.contains("semi_private") { words.append("Group · 2 players") }
+        if api.contains("group") { words.append("Group") }
+        if api.contains("hitting") { words.append("Paid hitting") }
+        return words.joined(separator: " · ")
+    }
 }
 
 public enum PackProblem: Equatable, Sendable {
@@ -250,8 +259,15 @@ public struct PackDraft: Equatable, Sendable {
 
     public var unit: String { kinds == [.hitting] ? "session" : "lesson" }
 
+    public var priceLabel: String {
+        let noun = lessons == 1 ? unit : unit + "s"
+        return "Total price for \(lessons) \(noun)"
+    }
+
+    public var countLabel: String { "Number of \(unit)s" }
+
     public var perLessonHint: String {
-        guard let cents = priceCents, cents > 0, lessons > 0 else { return "Price per lesson appears here." }
+        guard let cents = priceCents, cents > 0, lessons > 0 else { return "Price per \(unit) appears here." }
         let each = Int((Double(cents) / Double(lessons)).rounded())
         return "\(VamoFormat.money(each)) per \(unit)"
     }
@@ -319,6 +335,37 @@ public enum PackText {
         }
     }
 
+    public static func useWithin(days: Int?) -> String? {
+        guard let days else { return nil }
+        switch days {
+        case 90: return "use within 3 months"
+        case 180: return "use within 6 months"
+        case 365: return "use within 12 months"
+        default: return "use within \(days) days"
+        }
+    }
+
+    public static func useByLine(kinds: [String], minutes: Int?, validDays: Int?, zone: String, now: Date = Business.now()) -> String {
+        var head: [String] = []
+        let types = PackKind.allCases.filter(PackKinds.chips(kinds).contains).map(\.label).joined(separator: "/")
+        if !types.isEmpty { head.append(types) }
+        if let minutes { head.append("\(minutes) min each") }
+        if let days = validDays {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = TimeZone(identifier: zone) ?? TimeZone.current
+            let end = calendar.date(byAdding: .day, value: days, to: now) ?? now
+            let stamp = VamoFormat.monthDay(end, timeZone: zone)
+            if calendar.component(.year, from: end) == calendar.component(.year, from: now) {
+                head.append("Use by \(stamp).")
+            } else {
+                head.append("Use by \(stamp), \(calendar.component(.year, from: end)).")
+            }
+        } else {
+            head.append("No expiry.")
+        }
+        return head.joined(separator: " · ")
+    }
+
     private static func terms(minutes: Int?, cents: Int, days: Int?) -> String {
         [minutes.map { "\($0) min" }, VamoFormat.money(cents), validity(days: days)].compactMap { $0 }.joined(separator: " · ")
     }
@@ -334,9 +381,21 @@ public enum PackText {
 
     public static func summary(_ pack: OwnPackage) -> String { summary(credits: pack.credits, kinds: pack.kinds) }
 
-    public static func publicTerms(_ pack: CreditPackage) -> String { terms(minutes: pack.durationMinutes, cents: pack.priceCents, days: pack.validDays) }
+    public static func publicTerms(_ pack: CreditPackage) -> String {
+        [pack.durationMinutes.map { "\($0) min" }, useWithin(days: pack.validDays), perLesson(priceCents: pack.priceCents, credits: pack.credits, kinds: pack.kinds)]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
+
+    public static func perLesson(priceCents: Int, credits: Int, kinds: [String]) -> String? {
+        guard credits > 0 else { return nil }
+        let each = Int((Double(priceCents) / Double(credits)).rounded())
+        let unit = PackKinds.chips(kinds) == [.hitting] ? "session" : "lesson"
+        return "\(VamoFormat.money(each)) a \(unit)"
+    }
 
     public static func publicSummary(_ pack: CreditPackage) -> String { summary(credits: pack.credits, kinds: pack.kinds) }
+
+    public static func publicSummary(_ pack: PackageQuote.Package) -> String { summary(credits: pack.credits, kinds: pack.kinds) }
 
     public static func status(isNew: Bool, savedOnce: Bool, notice: String?) -> String {
         notice ?? ((!isNew || savedOnce) ? autosaves : needsPrice)

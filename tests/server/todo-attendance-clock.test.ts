@@ -35,6 +35,7 @@ describe('todo attendance honors the fixture business clock', () => {
     expect(await seedCalendarFixture()).toBe(true)
     const [a] = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = 'alex@demo.vamoverse.app'`)
     const alex = (await loadActor(db, a.id))!
+    await db.query(`UPDATE sessions SET starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' WHERE id = (SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id JOIN providers p ON p.id = o.provider_id WHERE p.user_id = $1 AND s.status = 'scheduled' ORDER BY s.starts_at DESC LIMIT 1)`, [a.id])
 
     vi.unstubAllEnvs()
     const wall = await as(alex)('todo.list', {}) as unknown as { badge: number; cards: Card[] }

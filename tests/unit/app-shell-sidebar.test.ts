@@ -14,8 +14,8 @@ describe('the desktop sidebar stays in view and reachable', () => {
     for (const token of ['md:sticky', 'md:top-0', 'md:h-screen', 'md:self-start', 'md:overflow-y-auto', 'md:flex']) expect(side, token).toContain(token)
   })
 
-  it('keeps its r6 geometry and colours', () => {
-    for (const token of ['w-[166px]', 'shrink-0', 'flex-col', 'border-r', 'border-white/20', 'bg-emerald-pearl-deep-emerald', 'px-[10px]', 'pb-3', 'pt-[18px]', 'text-white']) expect(side, token).toContain(token)
+  it('keeps its r6 geometry and the light colours', () => {
+    for (const token of ['w-[166px]', 'shrink-0', 'flex-col', 'border-r', 'border-emerald-pearl-line', 'bg-[#F7FAF8]', 'px-[10px]', 'pb-3', 'pt-[18px]', 'text-emerald-pearl-pine']) expect(side, token).toContain(token)
   })
 
   it('is hidden below md, so no sidebar and no scroll container exist on a phone', () => {
@@ -23,20 +23,31 @@ describe('the desktop sidebar stays in view and reachable', () => {
     expect(side.filter((t) => /^(sticky|h-screen|overflow|top-0)/.test(t))).toEqual([])
   })
 
-  it('leaves the sidebar markup, the account footer and the mobile tab bar unchanged', () => {
-    expect(shell).toContain('<aside className={EP.nav.side}>')
-    expect(shell).toContain('<div className={EP.nav.sideUser}>{user.displayName}</div>')
+  it('keeps the sidebar markup, the account footer and the mobile tab bar', () => {
+    expect(shell).toContain('<aside className={cn(EP.nav.side, narrow && EP.nav.sideNarrow)}>')
+    expect(shell).toContain('<Avatar name={user.displayName} photoUrl={user.photoUrl} size={32} />')
+    expect(shell).toContain('<div className={EP.nav.sideName}>{user.displayName}</div>')
+    expect(shell).toContain('<div className={EP.nav.sideHandle}>{user.role ?? `@${user.username}`}</div>')
     expect(shell).toContain('<nav className="flex-1 space-y-[5px]" aria-label="Main">')
     expect(shell).toContain('<nav className={EP.nav.bar} ref={tabBar}')
-    expect(EP.nav.bar).toBe('fixed inset-x-0 bottom-0 z-20 grid gap-[3px] border-t border-emerald-pearl-jade-mint/30 bg-emerald-pearl-deep-emerald px-[5px] pb-[max(12px,env(safe-area-inset-bottom))] pt-1.5 text-white md:hidden')
-    expect(shell.match(/EP\.nav\.sideUser/g)).toHaveLength(1)
+    expect(EP.nav.bar).toBe('fixed inset-x-0 bottom-0 z-20 grid min-h-[66px] gap-[3px] border-t border-emerald-pearl-line bg-white px-[5px] pb-[max(12px,env(safe-area-inset-bottom))] pt-1.5 md:hidden')
+    expect(shell).not.toContain('sideSignOut')
+  })
+
+  it('narrows through the shared store: pages call setNarrowMenu, the shell subscribes with useNarrowMenu', () => {
+    expect(shell).toContain("import { useNarrowMenu } from '@/components/layout/narrow'")
+    expect(shell).toContain('const narrow = useNarrowMenu()')
+    const store = readFileSync('src/components/layout/narrow.tsx', 'utf8')
+    expect(store).toContain('export function setNarrowMenu(value: boolean): void')
+    expect(store).toContain('export function useNarrowMenu(): boolean')
+    expect(EP.nav.sideNarrow).toContain('max-[905px]:w-[65px]')
+    expect(EP.nav.sideLabelNarrow).toContain('max-[905px]:hidden')
   })
 
   it('keeps room for the focus ring: the items sit inside the 10px padding of the scroll container, wider than the 4px ring', () => {
     expect(EP.nav.side).toContain('px-[10px]')
     expect(EP.nav.sideItem).toContain('focus-visible:outline-2')
     expect(EP.nav.sideItem).toContain('focus-visible:outline-offset-2')
-    expect(EP.nav.sideSignOut).toContain('focus-visible:outline-offset-2')
     expect(EP.nav.side).toContain('pb-3')
   })
 
@@ -55,5 +66,9 @@ describe('the desktop sidebar stays in view and reachable', () => {
   it('does not touch the thread frame, which keeps its own fixed height and its one message scroller', () => {
     expect(EP_THREAD_FRAME).toContain('md:h-screen')
     expect(readFileSync('src/app/(app)/messages/[id]/conversation.tsx', 'utf8')).toContain('overflow-y-auto')
+  })
+
+  it('caps tab badges at 9+ on the sidebar and the tab bar', () => {
+    expect(shell.split("{t.badge > 9 ? '9+' : t.badge}").length - 1).toBe(2)
   })
 })

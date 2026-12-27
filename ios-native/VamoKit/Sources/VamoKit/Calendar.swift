@@ -67,6 +67,7 @@ public struct CalendarItem: Decodable, Sendable, Equatable, Hashable, Identifiab
     public let link: Link
     public var side: String? = nil
     public var state: String? = nil
+    public var pendingMove: CalendarPendingMove? = nil
 }
 
 public struct PayTag: Decodable, Sendable, Equatable, Hashable {
@@ -186,3 +187,22 @@ extension Call where Input == NoInput, Output == CoachNav { public static var ge
 extension Call where Input == DateRangeInput, Output == CalendarDays { public static var getCoachDays: Self { .init(.getCoachDays) } }
 extension Call where Input == CalendarWeeksInput, Output == CalendarWeeks { public static var getCoachWeeks: Self { .init(.getCoachWeeks) } }
 extension Call where Input == OfferingsTabInput, Output == OfferingsTab { public static var getOfferingsOverview: Self { .init(.getOfferingsOverview) } }
+
+extension CalendarItem.Link {
+    /// Day, Week and Month routing: a session opens its page, a family's
+    /// registration opens the registration, and a coach's own event day
+    /// (camp or tournament) opens Event details through the day id.
+    public func appLink() -> AppLink? {
+        if let id = sessionId { return .manageSession(id: id) }
+        if let id = registrationId { return .registration(id: id, token: nil) }
+        if eventId != nil, let dayId = dayId { return .manageSession(id: dayId) }
+        if let id = bookingId { return .booking(id: id, token: nil) }
+        return nil
+    }
+
+    /// List routing for a coach's event day: Event details through the day id.
+    public func agendaDayRoute() -> AppLink? {
+        guard eventId != nil, let id = dayId ?? sessionId else { return nil }
+        return .manageSession(id: id)
+    }
+}

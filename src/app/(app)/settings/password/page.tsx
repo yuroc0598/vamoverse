@@ -1,18 +1,13 @@
-import { SubHeader } from '@/components/hub-rows'
-import { Section } from '@/components/page'
-import { ACCOUNT_COPY, SETTINGS_PAGE_COPY } from '@/lib/format'
+import { redirect } from 'next/navigation'
+import { formatPhone, maskPhone } from '@/lib/phone'
 import { requireOnboarded } from '@/web/guards'
 import { settingsBoundary } from '../boundary'
-import { ChangePasswordForm } from './password-form'
+import { PasswordVerifyScreen } from './password-verify-screen'
 
 export default async function PasswordPage() {
   const [actor, boundary] = await Promise.all([requireOnboarded(), settingsBoundary()])
-  return (
-    <>
-      <SubHeader href="/settings" back={SETTINGS_PAGE_COPY.title} title={SETTINGS_PAGE_COPY.password} />
-      <Section title={ACCOUNT_COPY.passwordTitle}>
-        <ChangePasswordForm username={actor.phone ?? ''} boundary={boundary} />
-      </Section>
-    </>
-  )
+  const phoneText = formatPhone(actor.phone)
+  const masked = maskPhone(actor.phone)
+  if (!phoneText || !masked || !boundary) redirect('/settings')
+  return <PasswordVerifyScreen key={`${actor.userId}:${boundary}`} maskedPhone={masked} phoneText={phoneText} boundary={boundary} />
 }

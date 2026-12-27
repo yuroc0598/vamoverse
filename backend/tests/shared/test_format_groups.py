@@ -12,8 +12,13 @@ def _admit(given: dict[str, Any]) -> str:
     return app.shared.format_groups.admit_confirm_text(app.shared.format_groups.AdmitConfirm(**{to_snake(key): value for key, value in given.items()}))
 
 
+def _ask(given: dict[str, Any]) -> str:
+    return app.shared.format_groups.admit_ask_text(app.shared.format_groups.AdmitAsk(**{to_snake(key): value for key, value in given.items()}))
+
+
 CALLS = {
     "admitConfirmText": _admit,
+    "admitAskText": _ask,
     "queueText": app.shared.format_groups.queue_text,
     "moveFullText": app.shared.format_groups.move_full_text,
     "movedPayText": app.shared.format_groups.moved_pay_text,

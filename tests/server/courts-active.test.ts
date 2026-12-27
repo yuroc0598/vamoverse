@@ -47,8 +47,8 @@ describe('courts active flag (#32)', () => {
   })
 
   it('seed leaves Fremont and Central Park active and Mission Hills inactive', async () => {
-    env()
     await seed()
+    env()
     expect(await seedCalendarFixture()).toBe(true)
     const rows = await db.query<{ name: string; active: boolean }>(
       `SELECT name, active FROM courts WHERE name IN ('Fremont Tennis Center', 'Central Park Courts', 'Mission Hills Park') ORDER BY name`)

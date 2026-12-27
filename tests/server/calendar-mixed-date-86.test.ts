@@ -1,17 +1,20 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
+import { daysFromToday } from '@/lib/time'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
 
+const DAY = daysFromToday(3)
+
 describe('calendar.list item identity for a mixed date', () => {
   it('lists confirmed + invited once each with id/kind/status/path, omits cancelled', async () => {
     const coach = await makeProvider('Alex Rivera', { coaching: true })
     await verifySafety(coach)
     await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
-    const base = { title: 'Clinic', kind: 'group', capacity: 4, audience: 'all', methods: ['venmo'], priceCents: 6000, startDate: '2026-12-28', startTime: '18:00' } as const
+    const base = { title: 'Clinic', kind: 'group', capacity: 4, audience: 'all', methods: ['venmo'], priceCents: 6000, startDate: DAY, startTime: '18:00' } as const
     const { sessionIds: [s1] } = await makeSeries(coach, { ...base })
     const { sessionIds: [s2] } = await makeSeries(coach, { ...base, startTime: '19:00' })
     const maya = await makeUser('Maya Chen')
@@ -24,7 +27,7 @@ describe('calendar.list item identity for a mixed date', () => {
        SELECT $1, s.id, s.offering_id, s.provider_id, $3, $4, $5, 'invited', 'venmo', s.price_cents
        FROM sessions s WHERE s.id = $2`,
       [`bkg_invited21`, s2, maya.playerId, maya.displayName, maya.userId])
-    const list = await as(maya)('calendar.list', { from: '2026-12-28', to: '2026-12-28', timezone: 'America/Los_Angeles' }) as unknown as {
+    const list = await as(maya)('calendar.list', { from: DAY, to: DAY, timezone: 'America/Los_Angeles' }) as unknown as {
       items: { id: string; kind: string; status: { key: string } | null; payTag: string | null; path: string }[]
     }
     const slim = list.items.map((i) => ({ id: i.id, kind: i.kind, status: i.status?.key ?? null, payTag: i.payTag, path: i.path }))

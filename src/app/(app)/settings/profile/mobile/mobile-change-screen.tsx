@@ -35,11 +35,6 @@ export function MobileChangeScreen({ hasPassword, currentPhoneText, profileHref,
     return () => clearInterval(timer)
   }, [until, state.problem])
   useEffect(() => {
-    if (state.step !== 'code' || state.expiresAt === null || state.busy !== null || state.uncertain !== null || state.done !== null) return
-    const timer = setTimeout(() => { flow.expire() }, Math.max(0, state.expiresAt - Date.now()))
-    return () => clearTimeout(timer)
-  }, [state.step, state.expiresAt, state.busy, state.uncertain, state.done, flow])
-  useEffect(() => {
     const field = state.problem?.field
     const id = field === 'phone' ? FIELD_IDS.number : field === 'currentPassword' ? FIELD_IDS.password : field === 'code' ? FIELD_IDS.code : state.step === 'code' ? FIELD_IDS.code : null
     if (id && (state.problem || state.step === 'code')) document.getElementById(id)?.focus()

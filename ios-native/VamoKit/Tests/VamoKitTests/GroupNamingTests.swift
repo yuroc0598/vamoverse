@@ -72,8 +72,14 @@ struct GroupNamingTests {
     @Test(.enabled(if: GroupNamingTests.appPresent)) func noSwiftSourceHardCodesSemiPrivateWording() {
         let sources = Self.swiftSources()
         #expect(!sources.isEmpty)
+        let allowed = ["InviteOptions.Row(id: \"semi-private\", kind: .group(sessionId: sessionId), title: semiPrivateTitle, subtitle: subtitle)",
+                       "case \"semi_private\", \"semi-private\", \"group\", \"group_lesson\", \"clinic\": \"group\""]
+        for line in allowed {
+            #expect(sources.filter { $0.text.contains(line) }.count == 1, "\(line)")
+        }
         for (name, text) in sources {
-            for banned in ["Semi-private", "semi-private", "Semi private", "semi private", "Semiprivate", "semiprivate"] { #expect(!text.contains(banned), "\(name) \(banned)") }
+            let checked = allowed.reduce(text) { $0.replacingOccurrences(of: $1, with: "") }
+            for banned in ["Semi-private", "semi-private", "Semi private", "semi private", "Semiprivate", "semiprivate"] { #expect(!checked.contains(banned), "\(name) \(banned)") }
         }
     }
 

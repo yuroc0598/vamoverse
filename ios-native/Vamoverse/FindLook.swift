@@ -14,7 +14,7 @@ enum FindLook {
     static let playersLabelWidth: CGFloat = 44
     static let photoGap: CGFloat = 12
     static let tagRadius: CGFloat = 4
-    static let timeColumnWidth: CGFloat = 48
+    static let timeColumnWidth: CGFloat = 62
 }
 
 struct FindRowLook: ViewModifier {
@@ -100,11 +100,44 @@ struct FindChipFrame: ViewModifier {
     }
 }
 
+enum FindChipStyle: Sendable { case sheet, header, who }
+
+struct FindHeaderChipFrame: ViewModifier {
+    let selected: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(selected ? Color.white : Color(hex: 0x254A38))
+            .padding(.horizontal, 12)
+            .frame(height: 32)
+            .background((selected ? Color(hex: 0x456E59) : Color.white.opacity(0.74)), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .frame(minHeight: FindLook.chipTarget)
+            .contentShape(Rectangle())
+    }
+}
+
+struct FindWhoChipFrame: ViewModifier {
+    let selected: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(selected ? Color.white : EP.ink)
+            .padding(.horizontal, 12)
+            .frame(height: 32)
+            .background(selected ? Color(hex: 0x456E59) : Color.clear, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .frame(minHeight: FindLook.chipTarget)
+            .contentShape(Rectangle())
+    }
+}
+
 struct FindPill: View {
     let title: String
     let selected: Bool
     let wraps: Bool
     var avatar: AnyView? = nil
+    var style = FindChipStyle.sheet
     let action: () -> Void
 
     var body: some View {
@@ -117,7 +150,21 @@ struct FindPill: View {
                     .multilineTextAlignment(.center)
             }
         }
-        .modifier(FindChipFrame(selected: selected))
+        .buttonStyle(.plain)
+        .modifier(FindPillFrame(selected: selected, style: style))
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+private struct FindPillFrame: ViewModifier {
+    let selected: Bool
+    let style: FindChipStyle
+
+    func body(content: Content) -> some View {
+        switch style {
+        case .sheet: content.modifier(FindChipFrame(selected: selected))
+        case .header: content.modifier(FindHeaderChipFrame(selected: selected))
+        case .who: content.modifier(FindWhoChipFrame(selected: selected))
+        }
     }
 }

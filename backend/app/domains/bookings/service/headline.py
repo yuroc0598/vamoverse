@@ -5,15 +5,17 @@ from typing import TYPE_CHECKING
 
 from app.core import clock, text
 from app.core.text import fill
+from app.domains.bookings.service.booking_rule import rule_from
+from app.domains.bookings.service.cancel_words import cancelled_refund_body
 from app.domains.bookings.service.owed import cash_when, due_after_failure, pay_deadline
 from app.shared.format import format_money
 from app.shared.names import first_name
 from app.shared.pay_methods import collection_of
 from app.shared.time import format_date_time
-from app.shared.wording import BOOKING_COPY, TO_PAY_COPY
+from app.shared.wording import BOOKING_COPY, HOLD_COPY, TO_PAY_COPY
 
 if TYPE_CHECKING:
-    from app.domains.bookings.types import Booking, BookingHeadline, HeadlineAsk, OrCard
+    from app.domains.bookings.types import Booking, BookingHeadline, CancelBack, HeadlineAsk, OrCard
     from app.domains.schedule.types import SessionView
 
 NEUTRAL_BOOKED = "You’re booked"
@@ -43,14 +45,14 @@ def _cents(booking: Booking, key: str) -> float | int:
     return value if isinstance(value, (int, float)) else float("nan")
 
 
-def _window(session: SessionView) -> float:
-    return session["cancelWindowHours"] if session["cancelWindowHours"] is not None else 0
+def _window(booking: Booking, session: SessionView) -> float:
+    return rule_from(booking, session)["cancelWindowHours"]
 
 
 def _due_line(booking: Booking, session: SessionView, failed_at: datetime | None) -> str | None:
     if not session.get("startsAt"):
         return None
-    deadline = due_after_failure(pay_deadline(session, _window(session), booking["payMethod"], booking["cardTiming"]), failed_at)
+    deadline = due_after_failure(pay_deadline(session, _window(booking, session), booking["payMethod"], booking["cardTiming"]), failed_at)
     day = format_date_time(deadline, session["timezone"], {"hour": None, "minute": None})
     template = BOOKING_COPY["payByDay"] if clock.ms(deadline) > clock.ms(clock.business_now()) else BOOKING_COPY["wasDueDay"]
     return fill(template, when=day)
@@ -108,7 +110,7 @@ def _confirmed_headline(
     if booking["paymentStatus"] == "failed":
         return _declined(booking, session, card_due_cents, or_card, failed_at)
     if owes_direct:
-        deadline = pay_deadline(session, _window(session), booking["payMethod"], booking["cardTiming"])
+        deadline = pay_deadline(session, _window(booking, session), booking["payMethod"], booking["cardTiming"])
         if clock.ms(deadline) > clock.ms(clock.business_now()):
             by = format_date_time(deadline, session["timezone"])
             if booking["payMethod"] == "cash":
@@ -145,6 +147,10 @@ def _attended_headline(
     return _good("Done")
 
 
+def _saves_card(booking: Booking) -> bool:
+    return collection_of(pay_method=booking["payMethod"], card_timing=booking["cardTiming"]) != "card_now"
+
+
 def booking_headline(booking: Booking, session: SessionView, ask: HeadlineAsk) -> BookingHeadline:
     def until(d: datetime | str | None) -> str:
         return format_date_time(d, session["timezone"]) if d else "soon"
@@ -156,7 +162,7 @@ def booking_headline(booking: Booking, session: SessionView, ask: HeadlineAsk) -
     if status == "attended":
         return _attended_headline(booking, session, ask.claim_text, owes_direct, ask.card_due_cents, ask.or_card, ask.failed_at)
     if status == "held":
-        if collection_of(pay_method=booking["payMethod"], card_timing=booking["cardTiming"]) == "card_now":
+        if not (_saves_card(booking) if ask.saves_card is None else ask.saves_card):
             return _wait("Finish paying to confirm", f"Your spot is held until {until(booking.get('holdExpiresAt'))}.")
         return _wait("Save a card to confirm", f"Your spot is held until {until(booking.get('holdExpiresAt'))}.")
     if status == "offered":
@@ -184,7 +190,22 @@ def booking_headline(booking: Booking, session: SessionView, ask: HeadlineAsk) -
         return _bad("Not booked", "Check the coach’s page for other times.")
     if status == "expired":
         return _bad(
-            "This hold expired",
+            HOLD_COPY["notHeld"] if booking.get("waitlistedAt") is None else "This hold expired",
             "The spot was taken; you were refunded in full." if booking["paymentStatus"] == "refunded" else "Book again any time.",
         )
-    return _bad("Cancelled", "Refunded." if booking["paymentStatus"] == "refunded" else None)
+    return _cancelled_headline(booking, session, ask.cancel_back)
+
+
+def _cancelled_headline(booking: Booking, session: SessionView, back: CancelBack | None) -> BookingHeadline:
+    if back is None:
+        return _bad("Cancelled", "Refunded." if booking["paymentStatus"] == "refunded" else None)
+    late = booking["status"] == "late_cancelled"
+    prepaid = booking.get("packagePurchaseId") is not None
+    body = cancelled_refund_body(
+        late=late,
+        coach_name=session["providerName"],
+        back=back,
+        prepaid=prepaid,
+        prepaid_back=booking["paymentStatus"] == "refunded",
+    )
+    return _bad("Cancelled", body)

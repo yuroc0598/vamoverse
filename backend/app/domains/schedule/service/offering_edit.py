@@ -10,8 +10,10 @@ from app.core.errors import fail
 from app.core.ids import new_id
 from app.domains.accounts.service.players import get_player
 from app.domains.bookings.repo.status import OPEN_SQL
+from app.domains.bookings.service.place_moved import record_new_place, views_of
 from app.domains.bookings.service.placing import place_booking
 from app.domains.bookings.service.records import lock_session
+from app.domains.bookings.service.settling import cancel_pending_checkouts
 from app.domains.bookings.types import SeatAsk
 from app.domains.coaches.service.profile import require_provider
 from app.domains.payments.service.payhow import check_methods
@@ -47,6 +49,7 @@ if TYPE_CHECKING:
         AddedDate,
         OfferingUpdate,
         OverlapChoice,
+        SessionView,
     )
     from app.domains.settlement.types import Effects
 
@@ -122,6 +125,30 @@ async def _detach_and_regrow(t: Db, provider_id: str, offering_id: str, current:
     return len(kept)
 
 
+async def _booked_before(t: Db, offering_id: str, schedule_changed: bool) -> list[SessionView]:
+    if schedule_changed:
+        return []
+    return await views_of(t, [r["id"] for r in await t.query(repo.booked_ids_sql(OPEN_SQL), [offering_id, clock.business_now()])])
+
+
+async def _touch_future(t: Db, offering_id: str, new: Offering, from_start: datetime | None) -> list[str]:
+    await t.query(
+        repo.lock_future_sql(from_start is not None),
+        [offering_id, clock.business_now(), from_start] if from_start is not None else [offering_id, clock.business_now()],
+    )
+    await t.query(
+        repo.touch_future_sql(from_start is not None),
+        [offering_id, new["capacity"], new["priceCents"], clock.business_now(), from_start]
+        if from_start is not None
+        else [offering_id, new["capacity"], new["priceCents"], clock.business_now()],
+    )
+    pages: list[str] = []
+    if new["priceCents"] == 0:
+        for invite in await t.query(repo.FREE_INVITES_SQL, [offering_id, clock.business_now()]):
+            pages.extend(await cancel_pending_checkouts(t, invite["id"]))
+    return pages
+
+
 async def _finish_update(flow: FinishUpdate) -> OfferingUpdate:
     if flow.new["courtId"] and flow.new["courtId"] != flow.current["courtId"]:
         await post_group_court_changed_for_offering(flow.t, flow.provider_id, flow.offering_id, flow.new)
@@ -135,6 +162,7 @@ async def _finish_update(flow: FinishUpdate) -> OfferingUpdate:
         new_place = flow.new["courtId"] != flow.current["courtId"] or next_place != current_place
         for uid in await tell_place(flow.t, flow.offering_id, flow.new, new_place):
             flow.told[uid] = None
+        await record_new_place(flow.t, flow.provider_id, flow.before)
     gone_methods = [m for m in flow.current["methods"] if m != "card" and m not in flow.new["methods"]]
     if gone_methods:
         for uid in await tell_methods_gone(flow.t, flow.offering_id, gone_methods, flow.new):
@@ -173,7 +201,7 @@ async def apply_offering_update(
 
     await t.query(ADVISORY_LOCK, [provider_id])
     since = (await t.query(repo.CLOCK_SQL, []))[0]["since"]
-    skip_days = await cancelled_days(t, current)
+    skip_days, before = await cancelled_days(t, current), await _booked_before(t, offering_id, schedule_changed)
     await update_row(
         t,
         "offerings",
@@ -207,16 +235,7 @@ async def apply_offering_update(
             "end_date": new["endDate"],
         },
     )
-    await t.query(
-        repo.lock_future_sql(from_start is not None),
-        [offering_id, clock.business_now(), from_start] if from_start is not None else [offering_id, clock.business_now()],
-    )
-    await t.query(
-        repo.touch_future_sql(from_start is not None),
-        [offering_id, new["capacity"], new["priceCents"], clock.business_now(), from_start]
-        if from_start is not None
-        else [offering_id, new["capacity"], new["priceCents"], clock.business_now()],
-    )
+    effects["checkouts"] = await _touch_future(t, offering_id, new, from_start)
     kept_with_bookings = 0
     notices: list[str] = []
     told: dict[str, None] = {}
@@ -231,7 +250,7 @@ async def apply_offering_update(
     elif schedule_changed:
         kept_with_bookings = await _detach_and_regrow(t, provider_id, offering_id, current, ch, skip_days)
     return await _finish_update(
-        FinishUpdate(t, provider_id, offering_id, current, new, since, kept_with_bookings, notices, told, effects, schedule_changed, end_only)
+        FinishUpdate(t, provider_id, offering_id, current, new, before, since, kept_with_bookings, notices, told, effects, schedule_changed, end_only)
     )
 
 

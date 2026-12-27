@@ -17,6 +17,7 @@ from app.core.errors import fail
 from app.core.qr import can_draw_qr
 from app.core.unset import UNSET, Unset
 from app.domains.accounts.service.contact import normalize_phone
+from app.domains.accounts.service.setup_state import maybe_close_provider_setup
 from app.domains.payments.repo import payhow as repo
 from app.domains.payments.repo.account import LOCK_PROVIDER_SQL
 from app.domains.payments.service.pay_source import load_pay_method_source
@@ -178,7 +179,7 @@ async def _titles_using(db: Db, provider_id: str, method: str) -> TitlesUsing:
 
 
 async def check_methods(
-    db: Db, provider_id: str, price_cents: int, methods: list[PayMethod], card_timing: Literal["at_booking", "after_session"] | None = None
+    db: Db, provider_id: str, price_cents: int, methods: list[PayMethod], card_timing: Literal["at_booking", "after_session", "day_before"] | None = None
 ) -> MethodCheck:
     if price_cents <= 0:
         if methods:
@@ -256,6 +257,7 @@ async def update_pay_how(
                 bool(handle) or bool(contact) or takes_cash is True,
             ],
         )
+        await maybe_close_provider_setup(t, provider_id)
         return await get_pay_how(t, provider_id)
 
 

@@ -130,11 +130,14 @@ struct NewGroupScreen: View {
                         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(EP.line, lineWidth: 1))
                         .focused($nameFocused)
                         .submitLabel(.done)
+                        .onSubmit { create() }
                         .disabled(draft.isLocked)
                         .accessibilityLabel(AdultGroupCopy.groupNameLabel)
                         .accessibilityIdentifier("newgroup.name")
                     if draft.nameTooLong {
                         Text(AdultGroupCopy.nameTooLong).font(.caption).foregroundStyle(SagePaint.error)
+                    } else if draft.trimmedName.isEmpty {
+                        Text(AdultGroupCopy.enterName).font(.caption).foregroundStyle(SagePaint.secondaryText)
                     }
                 }
                 if let text = draft.noticeText {

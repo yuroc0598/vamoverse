@@ -11,7 +11,7 @@ from app.core.db import Db
 from app.core.errors import fail
 from app.core.text import fill, fill_all, trim
 from app.domains.bookings.repo.status import OPEN_SQL
-from app.domains.bookings.service.allocation import refresh_offer_deadlines
+from app.domains.bookings.service.allocation_holds import refresh_offer_deadlines
 from app.domains.bookings.service.cancelling import cancel_session
 from app.domains.bookings.service.links import booking_path
 from app.domains.bookings.service.moves import mark_moved_by_coach, record_moved_from
@@ -222,6 +222,7 @@ async def post_group_court_changed_for_offering(t: Db, provider_id: str, offerin
         },
         court,
         place,
+        offering_wide=True,
     )
 
 

@@ -82,7 +82,8 @@ describe('the shared shell geometry keeps today’s numbers', () => {
     expect(EP.nav.bar).toContain('border-t')
     expect(EP.nav.bar).toContain('pb-[max(12px,env(safe-area-inset-bottom))] pt-1.5')
     expect(EP.nav.bar).toContain('md:hidden')
-    expect(EP.nav.bar).not.toMatch(/(^|\s)(h|min-h|max-h)-/)
+    expect(EP.nav.bar).toContain('min-h-[66px]')
+    expect(EP.nav.bar).not.toMatch(/(^|\s)(h|max-h)-/)
   })
 })
 
@@ -91,7 +92,7 @@ describe('the thread page and its footer region', () => {
   const conversation = readFileSync('src/app/(app)/messages/[id]/conversation.tsx', 'utf8')
 
   it('mounts the thread through the Emerald frame, which takes its height from the tab bar variable', () => {
-    expect(page).toContain('<div data-ep-page className={EP_THREAD_FRAME}>')
+    expect(page).toContain("<div data-ep-page className={cn(EP_THREAD_FRAME, 'md:min-w-0 md:flex-1')}>")
     expect(EP_THREAD_FRAME).toContain('h-[calc(100dvh-var(--tab-bar-height,62px))]')
     expect(EP_THREAD_FRAME).toContain('md:h-screen')
     expect(page).not.toMatch(/13rem|100dvh/)
@@ -231,7 +232,7 @@ describe('the composer Send is the form’s one real submit control', () => {
 describe('the composer matches the frozen r6 footer, field, focus ring and Send with strictly local classes', () => {
   const source = readFileSync('src/app/(app)/messages/[id]/conversation.tsx', 'utf8')
   const formClass = /<form className="([^"]+)"/.exec(source)![1].split(' ')
-  const fieldClass = /className="(min-h-11 min-w-0 flex-1 resize-none[^"]+)" \/>/.exec(source)![1].split(' ')
+  const fieldClass = /className="(min-h-11 w-full min-w-0 resize-none[^"]+)" \/>/.exec(source)![1].split(' ')
 
   it('takes its full-bleed inset from the actual parent: the form cancels exactly the sheet’s horizontal padding and sets the 12px footer inset and 8px top', () => {
     const sheetPad = /(?:^|\s)px-(\d+)(?:\s|$)/.exec(EP_THREAD_SHEET)![1]
@@ -246,7 +247,7 @@ describe('the composer matches the frozen r6 footer, field, focus ring and Send 
   })
 
   it('draws the field as r6 does: 9px radius, 9px 14px padding, 16px text at every width, the full Mint rim, and a 2px Emerald focus ring with no offset', () => {
-    for (const token of ['rounded-[9px]', 'px-[14px]', 'py-[9px]', 'text-base', 'min-h-11', 'min-w-0', 'flex-1', 'resize-none', 'border', 'border-emerald-pearl-jade-mint', 'focus-visible:outline', 'focus-visible:outline-2', 'focus-visible:outline-offset-0', 'focus-visible:outline-emerald-pearl-emerald-green']) expect(fieldClass, token).toContain(token)
+    for (const token of ['rounded-[9px]', 'px-[14px]', 'py-[9px]', 'text-base', 'min-h-11', 'w-full', 'min-w-0', 'resize-none', 'border', 'border-emerald-pearl-jade-mint', 'focus-visible:outline', 'focus-visible:outline-2', 'focus-visible:outline-offset-0', 'focus-visible:outline-emerald-pearl-emerald-green']) expect(fieldClass, token).toContain(token)
     for (const token of ['sm:text-sm', 'rounded-xl', 'px-4', 'py-2.5', 'focus-visible:outline-offset-2', 'border-emerald-pearl-jade-mint/30']) expect(fieldClass, token).not.toContain(token)
   })
 

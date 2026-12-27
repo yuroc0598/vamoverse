@@ -1,34 +1,36 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from app.core import text
 from app.core.db import Db, maybe_one, tx
 from app.core.errors import fail
-from app.core.ids import new_id
+from app.core.ids import new_id, next_message_id
 from app.domains.chat.repo import group_actions as repo
 from app.domains.chat.service.group_details import GROUP_RECORDS_PAGE, pins_page
 from app.domains.chat.service.members import member_label
-from app.domains.chat.service.threads import one_to_one, require_coach_thread_rows
+from app.domains.chat.service.threads import as_coach, one_to_one, require_member_rows
 from app.domains.notifications.service.outbox import enqueue
 from app.shared.wording import MESSAGE_COPY
 
 if TYPE_CHECKING:
     from app.domains.accounts.types import Actor
-    from app.domains.chat.types import CoachView, PinChange, PinsPage
+    from app.domains.chat.types import PinChange, PinsPage
 
 
 def _preview(body: str) -> str:
     return f"{text.cut(body, 0, 157)}…" if text.length(body) > 160 else body
 
 
-async def _group_coach(t: Db, actor: Actor, conversation_id: str) -> CoachView:
-    convo = await require_coach_thread_rows(t, actor, conversation_id)
+async def _group_coach(t: Db, actor: Actor, conversation_id: str) -> Any:
+    convo = await require_member_rows(t, actor, conversation_id)
     if one_to_one(convo["kind"]):
         raise fail.bad_request(MESSAGE_COPY["onlyGroups"])
     if await repo.ended(t, conversation_id):
         raise fail.forbidden("This group has ended.", {"reason": "group_ended"})
-    return convo
+    if convo["kind"] == "adult_group" and actor["userId"] == convo["ownerUserId"]:
+        return convo
+    return as_coach(convo, actor)
 
 
 async def _first_pins(db: Db, actor: Actor, conversation_id: str) -> PinsPage:
@@ -38,7 +40,7 @@ async def _first_pins(db: Db, actor: Actor, conversation_id: str) -> PinsPage:
 async def announce(db: Db, actor: Actor, conversation_id: str, body: str) -> PinChange:
     async with tx() as t:
         convo = await _group_coach(t, actor, conversation_id)
-        message_id = new_id("msg")
+        message_id = next_message_id()
         announcement_id = new_id("gan")
         pin_id = new_id("gpn")
         await t.query(repo.NEW_MESSAGE, [message_id, conversation_id, actor["userId"], body])

@@ -18,7 +18,8 @@ from app.domains.calendar.service.calendar_text import (
     time_range_text,
     weekdays_text,
 )
-from app.domains.calendar.service.coach_week import daily_slots, load_entries, unpaid_by
+from app.domains.calendar.service.coach_week import load_entries, unpaid_by
+from app.domains.calendar.service.coach_week_slots import daily_slots
 from app.domains.calendar.types import HostedEvent, OfferingCard, OfferingRow, OfferingsAll, OfferingsTab, UpcomingGroup
 from app.domains.coaches.service.profile import provider_time_zone
 from app.domains.events.service.events import event_rows_by_id
@@ -231,7 +232,7 @@ async def offerings_tab(db: Db, provider_id: str, user_id: str, tab: Literal["le
     entries = [
         e
         for e in await load_entries(db, provider_id, user_id, today, time_.add_days(today, 13), time_zone)
-        if e["offeringKind"] and e["offeringKind"] in kinds and e["weekly"] == weekly and not e["item"]["cancelled"]
+        if e["offeringKind"] and e["offeringKind"] in kinds and e["weekly"] == weekly
     ][:30]
     upcoming: list[UpcomingGroup] = []
     for e in entries:
@@ -241,7 +242,7 @@ async def offerings_tab(db: Db, provider_id: str, user_id: str, tab: Literal["le
         else:
             upcoming.append({"date": e["date"], "title": day_title(e["date"], today, time_zone), "items": [e["item"]]})
     rows = await db.query(repo.OFFERINGS_TAB, [provider_id, list(kinds), weekly, today, fixture_time])
-    shown = set() if weekly else {e["offeringId"] for e in entries}
+    shown = set() if weekly else {e["offeringId"] for e in entries if not e["item"]["cancelled"]}
     offerings = await offering_cards(db, [o for o in rows if o["id"] not in shown], time_zone, provider_id)
     noun = "paid hitting times" if tab == "hitting" else "lessons"
     return {

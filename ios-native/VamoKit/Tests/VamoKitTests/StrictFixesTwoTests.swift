@@ -16,17 +16,18 @@ struct StrictFixesTwoTests {
     @Test(.enabled(if: !StrictFixesTwoTests.source("SessionScreen.swift").isEmpty)) func theSessionPlayerViewUsesSingleColumnRowsAndTheOptionsButton() {
         let screen = Self.source("SessionScreen.swift")
         #expect(!screen.isEmpty)
-        #expect(screen.contains("findRows(page.session)"))
+        #expect(screen.contains("detailRows(page.session)"))
         #expect(!screen.contains("SessionDetails(session:"))
-        #expect(screen.contains("if page.showsBookPanel {"))
-        #expect(!screen.contains("} else if page.showsBookPanel {"))
+        #expect(screen.contains("if session.account == nil, page.showsBookPanel {"))
+        #expect(screen.contains("Text(\"Sign in to book\")"))
+        #expect(screen.contains("Text(\"See booking options\")"))
     }
 
     @Test(.enabled(if: !StrictFixesTwoTests.source("SessionScreen.swift").isEmpty)) func theSessionPlayerViewHasNoCardTitleRowAndTwoColumnFacts() {
         let screen = Self.source("SessionScreen.swift")
-        #expect(screen.contains("EPPageHeader(title: \"Session details\", back: { dismiss() })"))
+        #expect(screen.contains("EPPageHeader(title: eventTitle ? \"Event details\" : \"Session details\", back: { dismiss() })"))
         #expect(screen.contains("if entry == .find {"))
-        #expect(screen.contains("findRow(label: \"What\", id: \"what\")"))
+        #expect(screen.contains("findRow(label: \"When\", id: \"when\")"))
         #expect(screen.contains("HStack(alignment: .firstTextBaseline, spacing: 12)"))
         #expect(screen.contains("VamoFormat.policyLabel(windowHours: session.cancelWindowHours"))
         #expect(screen.contains(".accessibilityIdentifier(\"session.row.policy\")"))
@@ -36,7 +37,7 @@ struct StrictFixesTwoTests {
         let screen = Self.source("PlayerProgressScreen.swift")
         #expect(!screen.isEmpty)
         #expect(!screen.contains("SageHeader(ProgressRadar.sectionTitle)"))
-        #expect(screen.contains("ProgressRadarView(axes: axes)"))
+        #expect(screen.contains("ProgressRadarView(axes: shown.axes)"))
         #expect(screen.contains("LessonHistorySection(rows:"))
     }
 
@@ -68,10 +69,12 @@ struct StrictFixesTwoTests {
 
     @Test(.enabled(if: !StrictFixesTwoTests.source("AvailabilityBookScreen.swift").isEmpty)) func theConfirmSheetIsContentHeightWithABoxedPrice() {
         let screen = Self.source("AvailabilityBookScreen.swift")
-        #expect(screen.contains(".sheet(item: $confirming)"))
-        #expect(screen.contains("NavigationStack {"))
+        #expect(screen.components(separatedBy: ": \"Book\")").count == 2, "one Book button, open: page or sheet")
+        #expect(screen.contains("private func confirmation(_ slot: OpenAvailability.Slot, _ open: OpenAvailability) -> some View {"))
         #expect(screen.contains("EPModalTitleBand(title:"))
-        #expect(screen.contains(".controlSize(.regular)"))
+        #expect(screen.contains(".buttonStyle(EPButtonStyle(role: .primary, minHeight: 47))"))
         #expect(screen.contains("EPGroupedCard {"))
+        #expect(screen.contains(".accessibilityIdentifier(\"book.price\")"))
+        #expect(screen.contains(".accessibilityIdentifier(\"book.back\")"))
     }
 }

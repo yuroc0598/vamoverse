@@ -5,7 +5,7 @@ const form = readFileSync('src/app/(app)/messages/[id]/info/posting/posting-form
 const page = readFileSync('src/app/(app)/messages/[id]/info/posting/page.tsx', 'utf8')
 const settings = readFileSync('src/app/(app)/messages/[id]/info/thread-settings.tsx', 'utf8')
 
-describe('Who can send messages screen', () => {
+describe('Who can post screen', () => {
   it('writes only through the existing setMode command with the Web session binding, starts one write synchronously, and ignores a repeat tap, a locked screen or the current choice', () => {
     expect(form).toContain("await send(setThreadMode, { path: { threadId }, body: { mode: next }, headers: { 'X-Page-Session': chatBoundary } })")
     expect(form).toContain("'X-Page-Session': chatBoundary")

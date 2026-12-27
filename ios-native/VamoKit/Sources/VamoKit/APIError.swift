@@ -5,12 +5,18 @@ public struct APIError: Error, Sendable, Equatable, LocalizedError {
     public let message: String
     public let status: Int
     public let details: JSONValue?
+    public let person: Int?
 
-    public init(code: String, message: String, status: Int, details: JSONValue? = nil) {
+    public init(code: String, message: String, status: Int, details: JSONValue? = nil, person: Int? = nil) {
         self.code = code
         self.message = message
         self.status = status
         self.details = details
+        self.person = person
+    }
+
+    public func stamped(_ person: Int?) -> APIError {
+        APIError(code: code, message: message, status: status, details: details, person: person)
     }
 
     public var errorDescription: String? { message }
@@ -61,6 +67,16 @@ public struct APIError: Error, Sendable, Equatable, LocalizedError {
 
     public func detailNumber(_ key: String) -> Int? {
         if case .number(let value)? = details?[key] { return Int(value) }
+        return nil
+    }
+
+    public func detailStrings(_ key: String) -> [String]? {
+        guard case .array(let items)? = details?[key] else { return nil }
+        return items.compactMap { if case .string(let text) = $0 { return text }; return nil }
+    }
+
+    public func detailBool(_ key: String) -> Bool? {
+        if case .bool(let value)? = details?[key] { return value }
         return nil
     }
 

@@ -7,7 +7,7 @@ from app.core.errors import AppError, fail
 from app.core.ids import new_id
 from app.core.text import fill
 from app.domains.accounts.service.contact import normalize_phone
-from app.domains.schedule.service.phone_invites import player_with_phone, text_invite
+from app.domains.schedule.service.phone_invites import player_with_phone, refuse_own_number, text_invite
 from app.domains.students.repo import text_invites as repo
 from app.domains.students.service.blocks import either_blocked, is_blocked
 from app.shared.phone import format_phone
@@ -43,6 +43,7 @@ async def text_invites(db: Db, coach: CoachRef, data: TextInvites) -> TextInvite
     seen: dict[str, str] = {}
     for i, p in enumerate(data.people):
         phone = _phone_of(p.name, p.phone, i)
+        await refuse_own_number(db, coach["userId"], phone)
         seen[phone] = p.name if p.name is not None else format_phone(phone) or phone
     people = list(seen.items())
     pending = (await db.query(repo.PENDING_COUNT_SQL, [coach["providerId"]]))[0]["n"]

@@ -1,8 +1,9 @@
 import { withFrom } from '@/lib/back'
-import type { CalendarScope } from '@/lib/calendar-scope'
+import type { CalendarScope, CalendarTypeKey } from '@/lib/calendar-scope'
 import { calendarHref, type CalendarState, type CalendarView } from '@/lib/calendar-view'
 
 const VIEWS: readonly CalendarView[] = ['list', 'day', 'week', 'month']
+const TYPES: readonly CalendarTypeKey[] = ['all', 'private', 'group', 'hitting', 'camp', 'tournament']
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const WHO_MAX = 200
 
@@ -26,10 +27,12 @@ export function validCalendarOrigin(from: string | undefined | null): string | n
   const view = params.get('view')
   const date = params.get('date')
   const who = params.get('who')?.trim()
+  const type = params.get('type')
   return calendarHref({
     ...(view && VIEWS.includes(view as CalendarView) ? { view: view as CalendarView } : {}),
     ...(date && isCivilDate(date) ? { date } : {}),
     ...(who && who.length <= WHO_MAX ? { who } : {}),
+    ...(type && TYPES.includes(type as CalendarTypeKey) ? { type } : {}),
   })
 }
 

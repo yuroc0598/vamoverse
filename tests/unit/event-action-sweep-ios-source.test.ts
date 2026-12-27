@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 const screen = readFileSync('ios-native/Vamoverse/EventDetailsScreen.swift', 'utf8')
 const sheet = readFileSync('ios-native/Vamoverse/EventPlayerMenuSheet.swift', 'utf8')
 const camp = readFileSync('ios-native/Vamoverse/EventCampActions.swift', 'utf8')
+const cancelSheet = readFileSync('ios-native/Vamoverse/SessionCancelSheet.swift', 'utf8')
 
 describe('E action request sweep (toast only on success)', () => {
   it('invite by name sends inviteToOption, toasts only on success', () => {
@@ -26,19 +27,21 @@ describe('E action request sweep (toast only on success)', () => {
   it('markPaid sends eventsMarkPaid / bookingsMarkPaid and returns success', () => {
     expect(screen).toContain('.markRegistrationPaid, MarkPaidInput(registrationId: registrationId')
     expect(screen).toContain('.markBookingPaid, BookingMarkPaidInput(bookingId: entry.bookingId')
-    expect(screen).toContain('private func markPaid(_ entry: RosterEntry) async -> Bool')
+    expect(screen).toContain('private func markPaid(_ entry: RosterEntry, method: PayMethod?) async -> Bool')
   })
   it('remove sends removeRegistration / bookingsCancel and returns success', () => {
     expect(screen).toContain('.removeRegistration, EventRemoveRegistrationInput(registrationId: registrationId')
-    expect(screen).toContain('private func remove(_ entry: RosterEntry) async -> Bool')
+    expect(screen).toContain('private func remove(_ entry: RosterEntry, version: String? = nil, reasonKey: String? = nil, note: String? = nil) async -> Bool')
   })
   it('cancelInvite sends cancelInvite / bookingsCancel and returns success', () => {
     expect(screen).toContain('.cancelRegistrationInvite, RegistrationIdInput(registrationId: registrationId)')
     expect(screen).toContain('private func cancelInvite(_ entry: RosterEntry) async -> Bool')
   })
   it('cancel day sends sessionsCancel, toasts only on success', () => {
-    expect(screen).toContain('.cancelSession, CancelSessionInput(sessionId: data.view.id')
-    expect(screen).toContain('"Session cancelled."')
+    expect(screen).toContain('SessionCancelSheet(sessionId: data.view.id, title: data.view.title')
+    expect(cancelSheet).toContain('session.api.run(.cancelSession, input, idempotencyKey:')
+    expect(cancelSheet).toContain('onDone(result.message ?? "Cancelled. \\(result.notified) notified.")')
+    expect(screen).toContain('onDone: { message in confirmingCancel = false; Task { await reload(); toasts.success(message) } }')
   })
   it('announce sends messagesAnnounce, toasts only on success', () => {
     expect(camp).toContain('.announce, AnnounceInput(threadId: threadId, body: body)')
@@ -53,8 +56,8 @@ describe('E action request sweep (toast only on success)', () => {
   })
   it('menu sheet gates every toast on the action result', () => {
     expect(sheet).toContain('guard await onRemind() else { return }')
-    expect(sheet).toContain('guard await onMarkPaid() else { return }')
+    expect(sheet).toContain('await onMarkPaid(method)')
     expect(sheet).toContain('guard await onCancelInvite() else { return }')
-    expect(sheet).toContain('guard await onRemove() else { return }')
+    expect(sheet).toContain('await onRemove(info.version, reasonKey, note.isEmpty ? nil : note)')
   })
 })

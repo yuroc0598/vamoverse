@@ -7,8 +7,9 @@ vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 const { ChatList } = await import('@/components/chat/chat-list')
 const { StartThreadButton } = await import('@/components/start-thread-button')
-const { MoveSession } = await import('@/app/(app)/sessions/[id]/session-manage')
-const { SeriesLinks } = await import('@/components/series-links')
+const { MoveButton, Roster } = await import('@/app/(app)/sessions/[id]/session-manage')
+const { ViewClassLink } = await import('@/components/series-links')
+const { PlayersListHead } = await import('@/components/class-waitlist')
 
 const thread = (over: Record<string, unknown> = {}) => ({
   id: 'cnv_1', kind: 'offering', title: '3.5 Doubles Clinic · Wed Dec 16', subtitle: '6 PM · 6 players',
@@ -20,7 +21,7 @@ describe('per-date chats render (78-2)', () => {
   it('lists a per-date chat as one unified title line with its preview and no Past box', () => {
     const m = renderToStaticMarkup(createElement(ChatList, {
       threads: [thread()] as never, requests: { incoming: [], outgoing: [] } as never,
-      timeZone: 'America/Los_Angeles', view: 'chat', chatBoundary: null,
+      timeZone: 'America/Los_Angeles', now: new Date('2026-12-24T16:00:00.000Z'), view: 'chat', chatBoundary: null,
     }))
     expect(m).toContain('3.5 Doubles Clinic · Wed Dec 16')
     expect(m).toContain('Dec 16 crew, the fee is due Tuesday night.')
@@ -32,23 +33,32 @@ describe('per-date chats render (78-2)', () => {
     expect(m).toContain('>Group chat</button>')
   })
 
-  it('links a series date to its group chat and its series details', () => {
-    const m = renderToStaticMarkup(createElement(SeriesLinks, { sessionId: 'ses_1', offeringId: 'off_1', groupChat: true }))
-    expect(m).toContain('>Group chat</button>')
+  it('links a series date to its class page as plain words', () => {
+    const m = renderToStaticMarkup(createElement(ViewClassLink, { offeringId: 'off_1' }))
     expect(m).toContain('href="/series/off_1"')
-    expect(m).toContain('Series details ›')
-    const plain = renderToStaticMarkup(createElement(SeriesLinks, { sessionId: 'ses_1', offeringId: null, groupChat: false }))
-    expect(plain).not.toContain('Group chat')
-    expect(plain).not.toContain('/series/')
+    expect(m).toContain('View class ›')
+    expect(m).not.toContain('Series details')
   })
 
-  it('moves a date with the form and no scope sheet until asked', () => {
-    const m = renderToStaticMarkup(createElement(MoveSession, {
-      sessionId: 'ses_1', date: '2026-12-16', time: '18:00', duration: 90,
-      offeringId: 'off_1', lastDate: false, scopeTitle: 'Change time on Wed, Dec 16?',
+  it('hides the empty roster line once somebody is invited', () => {
+    const empty = renderToStaticMarkup(createElement(Roster, { entries: [], timeZone: 'America/Los_Angeles' }))
+    expect(empty).toContain('No one yet.')
+    const invited = renderToStaticMarkup(createElement(Roster, { entries: [], timeZone: 'America/Los_Angeles', invitedCount: 1 }))
+    expect(invited).not.toContain('No one yet.')
+  })
+
+  it('keeps the only spot for the invitee instead of Full', () => {
+    const m = renderToStaticMarkup(createElement(PlayersListHead, { taken: 1, capacity: 1, waiting: 0, offered: 0, booked: 0, keptFor: 'Sarah' }))
+    expect(m).toContain('Kept for Sarah')
+    expect(m).not.toContain('>Full<')
+    const open = renderToStaticMarkup(createElement(PlayersListHead, { taken: 0, capacity: 1, waiting: 0, offered: 0, booked: 0, keptFor: 'Sarah' }))
+    expect(open).not.toContain('Kept for Sarah')
+  })
+
+  it('opens the move sheet from the Move button', () => {
+    const m = renderToStaticMarkup(createElement(MoveButton, {
+      target: { sessionId: 'ses_1', repeats: true, lastDate: false, sessionKind: 'group', current: { startsAt: '2026-12-16T18:00:00Z', endsAt: '2026-12-16T19:30:00Z', place: 'Courts', timezone: 'America/Los_Angeles' } },
     }))
     expect(m).toContain('>Move</button>')
-    expect(m).not.toContain('This date only')
-    expect(m).not.toContain('This and future dates')
   })
 })

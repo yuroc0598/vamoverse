@@ -13,6 +13,22 @@ private struct GridOffsetKey: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
+private struct GridOffsetTracker: ViewModifier {
+    @Binding var offset: CGFloat
+    var onOffset: ((CGFloat) -> Void)? = nil
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18, *) {
+            content.onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y }) { _, new in
+                offset = new
+                onOffset?(new)
+            }
+        } else {
+            content
+        }
+    }
+}
+
 private enum GridConstants {
     static let dayGutter: CGFloat = 44
     static let weekGutter: CGFloat = 30
@@ -48,6 +64,7 @@ struct GridEntryCard: View {
     let timeZoneId: String
     let highlighted: Bool
     var compact = false
+    var clash = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.epActive) private var epActive
 
@@ -80,6 +97,27 @@ struct GridEntryCard: View {
     }
 
     private var epTitleInk: Color { entry.cancelled ? EP.readable : ((isAvailable || isTeaching) ? EP.green : EP.ink) }
+
+    private var waiting: CalendarPendingMove? {
+        guard let move = entry.pendingMove, move.hasTimeChange else { return nil }
+        return move
+    }
+
+    private var waitingLine: String? {
+        guard let move = waiting else { return nil }
+        if compact { return PendingMoveCopy.whichWord(move.which) }
+        let label = PendingMoveCopy.whichLabel(move.which)
+        if let answer = PendingMoveCopy.answerWord(move) { return "\(label) · \(answer)" }
+        return label
+    }
+
+    private var titleText: String {
+        if isAvailable { return GridCopy.available }
+        if compact {
+            return WeekLabel.short(title: entry.visibleLabel, who: item?.who ?? entry.who, kind: item?.kind ?? "", kindDetail: item?.offeringKind, teach: true)
+        }
+        return entry.visibleLabel
+    }
 
     private var compactHidesTime: Bool {
         guard compact else { return false }
@@ -120,9 +158,15 @@ struct GridEntryCard: View {
                 }
             }
             VStack(alignment: .leading, spacing: 1) {
-                Text(isAvailable ? GridTimeText.shortRange(of: entry, timeZoneId: timeZoneId) : entry.visibleLabel).font(.caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(compact ? (compactHidesTime ? 2 : 3) : 1).minimumScaleFactor(compact ? 0.85 : 1).foregroundStyle(entry.cancelled ? EP.readable : (ink ?? epTitleInk))
-                if !compactHidesTime && !isAvailable {
+                Text(titleText).font(.caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(1).minimumScaleFactor(compact ? 0.85 : 1).foregroundStyle(entry.cancelled ? EP.readable : (ink ?? epTitleInk))
+                if !compactHidesTime {
                     Text(GridTimeText.shortRange(of: entry, timeZoneId: timeZoneId)).font(.caption2).foregroundStyle(entry.cancelled ? EP.readable : (isAvailable || isTeaching ? EP.green : EP.readable)).lineLimit(1)
+                }
+                if let waiting = waitingLine, entry.heightMinutes >= (compact ? 45 : 60) {
+                    Text(waiting).font(.caption2.weight(.semibold)).foregroundStyle(EP.readable).lineLimit(1)
+                }
+                if clash, !compact, entry.heightMinutes >= 60 {
+                    Text("Clash · tap for details").font(.caption2.weight(.semibold)).foregroundStyle(EP.readable).lineLimit(1)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -146,6 +190,16 @@ struct GridEntryCard: View {
         .overlay {
             if isPending {
                 shape.strokeBorder(entry.cancelled ? EP.readable : EP.ink, style: StrokeStyle(lineWidth: 1.5, dash: AgendaLook.dash))
+            }
+        }
+        .overlay {
+            if waiting != nil {
+                shape.strokeBorder(EP.ink, style: StrokeStyle(lineWidth: 1.5, dash: AgendaLook.dash))
+            }
+        }
+        .overlay {
+            if clash, !compact {
+                shape.strokeBorder(Color.secondary, lineWidth: 1.5)
             }
         }
         .overlay {
@@ -183,6 +237,7 @@ struct GridEntryView: View {
     let tappableAvailable: Bool
     let highlighted: GridTarget?
     var compact = false
+    var clash = false
     let focusedTarget: AccessibilityFocusState<GridTarget?>.Binding
     let onAvailableTap: (GridTarget) -> Void
     var onOpenSession: ((CalendarItem) -> Void)? = nil
@@ -193,9 +248,16 @@ struct GridEntryView: View {
         return GridTarget(kind: .available, id: fragment.fragmentId, start: entry.start, end: entry.end)
     }
 
+    static func waitingSpoken(_ move: CalendarPendingMove?) -> String {
+        guard let move, move.hasTimeChange else { return "" }
+        let label = PendingMoveCopy.whichLabel(move.which)
+        if let answer = PendingMoveCopy.answerWord(move) { return ", \(label), \(answer)" }
+        return ", \(label)"
+    }
+
     var body: some View {
-        let spoken = GridTimeText.spoken(of: entry, timeZoneId: timeZoneId)
-        let card = GridEntryCard(entry: entry, item: item, timeZoneId: timeZoneId, highlighted: availableTarget != nil && highlighted == availableTarget, compact: compact)
+        let spoken = GridTimeText.spoken(of: entry, timeZoneId: timeZoneId) + (clash ? ", Clash" : "") + Self.waitingSpoken(entry.pendingMove)
+        let card = GridEntryCard(entry: entry, item: item, timeZoneId: timeZoneId, highlighted: availableTarget != nil && highlighted == availableTarget, compact: compact, clash: clash)
         switch entry.kind {
         case .available:
             if tappableAvailable, let target = availableTarget {
@@ -214,7 +276,7 @@ struct GridEntryView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(spoken)
                     .accessibilityIdentifier("calendar.gridOpenAvailable")
-            } else if let link = item?.appLink(eventDetails: capabilities.enabled(.eventDetails)) {
+            } else if let link = item?.link.appLink() {
                 NavigationLink(value: link) { card }
                     .buttonStyle(.plain)
                     .accessibilityLabel(spoken)
@@ -281,6 +343,63 @@ struct GridMenuView: View {
     }
 }
 
+struct WeekMergedBox: View {
+    let count: Int
+    let date: String
+    let top: Int
+    let tap: () -> Void
+    @Environment(\.epActive) private var epActive
+
+    var body: some View {
+        Button(action: tap) {
+            Text("\(count) evt")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(epActive ? EP.ink : Color.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(epActive ? EP.white : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(epActive ? EP.readable : Color.secondary, lineWidth: 1.5))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("View \(count) events")
+        .accessibilityIdentifier("calendar.week.merged.\(date).\(top)")
+    }
+}
+
+struct WeekWaitingBox: View {
+    let text: String
+    let spoken: String
+    let date: String
+    let top: Int
+    let route: AppLink?
+    @Environment(\.epActive) private var epActive
+
+    var body: some View {
+        Group {
+            if let route {
+                NavigationLink(value: route) { box }
+            } else {
+                box
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(spoken)
+        .accessibilityIdentifier("calendar.week.waiting.\(date).\(top)")
+    }
+
+    private var box: some View {
+        Text(text)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(epActive ? EP.ink : Color.primary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(epActive ? EP.white : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(epActive ? EP.ink : Color.secondary, style: StrokeStyle(lineWidth: 1.5, dash: AgendaLook.dash)))
+    }
+}
+
 struct DayGridCanvas: View {
     let model: DayModelLayout
     let gutter: [Int: String]
@@ -320,6 +439,15 @@ struct DayGridCanvas: View {
                             .offset(y: nowTop)
                             .accessibilityHidden(true)
                             .accessibilityIdentifier("calendar.nowLine")
+                        Text(CalendarAgenda.clock(Business.now(), zone: model.timezone))
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(EP.green)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .frame(width: GridConstants.dayGutter, alignment: .trailing)
+                            .padding(.trailing, 6)
+                            .offset(y: nowTop - 7)
+                            .accessibilityHidden(true)
                     }
                     if menuTarget != nil, !menuActions.isEmpty {
                         dismissLayer
@@ -332,13 +460,14 @@ struct DayGridCanvas: View {
                 })
             }
             .coordinateSpace(name: "daygrid.scroll")
+            .modifier(GridOffsetTracker(offset: $viewport.offset, onOffset: onOffsetChange))
             .onAppear { anchorOnce(reader) }
             .onChange(of: layout.dayStart) { _, _ in anchorOnce(reader) }
             .onChange(of: layout.entries.isEmpty) { _, empty in
                 if !empty { anchoredDay = nil; anchorOnce(reader) }
             }
             }
-            .onPreferenceChange(GridOffsetKey.self) { viewport.offset = $0; onOffsetChange?($0) }
+            .onPreferenceChange(GridOffsetKey.self) { if #available(iOS 18, *) {} else { viewport.offset = $0; onOffsetChange?($0) } }
             .onChange(of: outer.size.height, initial: true) { _, height in viewport.height = height }
         }
         .accessibilityIdentifier("calendar.dayGrid")
@@ -392,10 +521,12 @@ struct DayGridCanvas: View {
 
     private func entryBlocks(width: CGFloat) -> some View {
         let contentWidth = max(0, width - GridConstants.dayGutter - 8)
-        return ForEach(layout.entries.filter { coachScope.keeps(kind: $0.kind, item: item($0.sourceId)) && GridLiveness.isLive(kind: $0.kind, start: $0.start, end: $0.end, timeZoneId: model.timezone, now: Business.now()) }) { entry in
+        let shown = layout.entries.filter { coachScope.keeps(kind: $0.kind, item: item($0.sourceId)) && GridLiveness.isLive(kind: $0.kind, start: $0.start, end: $0.end, timeZoneId: model.timezone, now: Business.now()) }
+        let clash = GridClash.clashingIds(in: shown)
+        return ForEach(shown) { entry in
             let frame = metrics.frame(for: entry)
             let columnWidth = contentWidth / CGFloat(max(1, entry.columnCount))
-            GridEntryView(entry: entry, item: item(entry.sourceId), timeZoneId: model.timezone, tappableAvailable: tappableAvailable, highlighted: highlighted, compact: false,
+            GridEntryView(entry: entry, item: item(entry.sourceId), timeZoneId: model.timezone, tappableAvailable: tappableAvailable, highlighted: highlighted, compact: false, clash: clash.contains(entry.id),
                           focusedTarget: focusedTarget, onAvailableTap: onAvailableTap, onOpenSession: onOpenSession)
                 .frame(width: max(0, columnWidth - 3), height: max(0, frame.height - 2), alignment: .topLeading)
                 .offset(x: GridConstants.dayGutter + 4 + columnWidth * CGFloat(entry.column), y: frame.top + 1)
@@ -440,8 +571,10 @@ struct WeekGridCanvas: View {
     var onWeekSwipe: ((Int) -> Void)? = nil
 
     @State private var viewport = GridViewport()
+    @State private var weekAnchor: String?
     @Environment(\.coachScope) private var coachScope
     @Environment(\.epActive) private var epActive
+    @Environment(CapabilitiesStore.self) private var capabilities
 
     private var gridMinutes: Int { week.windowEndMinute - week.windowStartMinute }
 
@@ -459,6 +592,15 @@ struct WeekGridCanvas: View {
     private func y(_ minutes: Int) -> CGFloat { GridConstants.weekHeader + CGFloat(minutes) / 60 * GridConstants.weekHourHeight }
 
     private func isToday(_ column: WeekColumn) -> Bool { column.day.day.frame.start <= now && now < column.day.day.frame.end }
+
+    private func anchorNow() {
+        guard week.columns.contains(where: { isToday($0) }) else { return }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: week.timezone) ?? TimeZone(identifier: "America/Los_Angeles")!
+        let minutes = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
+        guard minutes >= week.windowStartMinute && minutes < week.windowEndMinute else { return }
+        weekAnchor = "week.hour.\(week.windowStartMinute + ((minutes - week.windowStartMinute) / 60) * 60)"
+    }
 
     private func weekHeaderParts(_ date: Date) -> (dow: String, day: String) {
         var calendar = Calendar(identifier: .gregorian)
@@ -482,25 +624,35 @@ struct WeekGridCanvas: View {
     var body: some View {
         GeometryReader { outer in
             let columnWidth = max(0, (outer.size.width - GridConstants.weekGutter - 6) / 7)
-            ScrollView(.vertical) {
-                ZStack(alignment: .topLeading) {
-                    HStack(alignment: .top, spacing: 0) {
-                        gutterColumn
-                        weekPages(columnWidth: columnWidth)
-                    }
-                    if menuTarget != nil, !menuActions.isEmpty {
-                        dismissLayer
-                        menu(width: columnWidth)
-                    }
+            VStack(spacing: 0) {
+                HStack(alignment: .top, spacing: 0) {
+                    Color.clear.frame(width: GridConstants.weekGutter + 6, height: GridConstants.weekHeader)
+                    ForEach(week.columns) { column in weekDayHeader(column, width: columnWidth) }
                 }
-                .frame(height: totalHeight)
-                .background(GeometryReader { proxy in
-                    Color.clear.preference(key: GridOffsetKey.self, value: -proxy.frame(in: .named("weekgrid.scroll")).minY)
-                })
+                .accessibilityElement(children: .contain)
+                ScrollView(.vertical) {
+                    ZStack(alignment: .topLeading) {
+                        HStack(alignment: .top, spacing: 0) {
+                            gutterColumn
+                            weekPages(columnWidth: columnWidth)
+                        }
+                        if menuTarget != nil, !menuActions.isEmpty {
+                            dismissLayer
+                            menu(width: columnWidth)
+                        }
+                    }
+                    .frame(height: totalHeight)
+                    .background(GeometryReader { proxy in
+                        Color.clear.preference(key: GridOffsetKey.self, value: -proxy.frame(in: .named("weekgrid.scroll")).minY)
+                    })
+                }
+                .coordinateSpace(name: "weekgrid.scroll")
+                .modifier(GridOffsetTracker(offset: $viewport.offset))
+                .onPreferenceChange(GridOffsetKey.self) { if #available(iOS 18, *) {} else { viewport.offset = $0 } }
+                .onChange(of: outer.size.height, initial: true) { _, height in viewport.height = height }
+                .scrollPosition(id: $weekAnchor, anchor: .center)
+                .onAppear { anchorNow() }
             }
-            .coordinateSpace(name: "weekgrid.scroll")
-            .onPreferenceChange(GridOffsetKey.self) { viewport.offset = $0 }
-            .onChange(of: outer.size.height, initial: true) { _, height in viewport.height = height }
         }
         .accessibilityIdentifier("calendar.weekGrid")
     }
@@ -514,6 +666,7 @@ struct WeekGridCanvas: View {
                     .frame(width: GridConstants.weekGutter, height: GridConstants.weekHourHeight, alignment: .topTrailing)
                     .padding(.trailing, 6)
                     .accessibilityHidden(true)
+                    .id("week.hour.\(row.wallMinute)")
             }
         }
         .frame(width: GridConstants.weekGutter + 6)
@@ -523,29 +676,42 @@ struct WeekGridCanvas: View {
         }
     }
 
+    private func weekDayHeader(_ column: WeekColumn, width: CGFloat) -> some View {
+        let parts = weekHeaderParts(column.day.day.frame.start)
+        return Button { onDayTap?(column.date) } label: {
+            VStack(spacing: 0) {
+                Text(parts.dow)
+                    .font(.caption)
+                    .foregroundStyle(headerInk(column))
+                    .lineLimit(1)
+                Text(parts.day)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(headerInk(column))
+                    .lineLimit(1)
+            }
+            .frame(width: width - 6, height: GridConstants.weekHeader - 8)
+            .frame(width: width, height: GridConstants.weekHeader)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityLabel("\(parts.dow) \(parts.day)")
+        .accessibilityIdentifier("calendar.weekHeader.\(column.date)")
+    }
+
     private func columnView(_ column: WeekColumn, width: CGFloat) -> some View {
         let canChange = coachScope.editable && (column.day.controls.edit == .enabled || column.day.controls.remove == .enabled)
         let canCreate = coachScope.editable && (column.day.controls.create == .enabled || column.day.blockControl == .enabled)
-        let parts = weekHeaderParts(column.day.day.frame.start)
+        let shown = column.entries.filter { coachScope.keeps(kind: $0.entry.kind, item: item($0.entry.sourceId)) && GridLiveness.isLive(kind: $0.entry.kind, start: $0.entry.start, end: $0.entry.end, timeZoneId: week.timezone, now: Business.now()) }
+        let waitingIdx = Set(shown.indices.filter { shown[$0].entry.pendingMove?.hasTimeChange == true })
+        let steady = shown.enumerated().filter { !waitingIdx.contains($0.offset) }
+        let mergeable = steady.filter { $0.element.entry.kind == .booked || $0.element.entry.kind == .occupied }
+        let merged = WeekOverlap.merges(mergeable.map { WeekBox(top: $0.element.topMinutes, bottom: $0.element.topMinutes + $0.element.heightMinutes, count: $0.element.columnCount) })
+        let mergedShown = Set(merged.flatMap { $0 }.map { mergeable[$0].offset })
+        let waitingItems = waitingIdx.sorted().map { PendingMoveWeek.Item(index: $0, changeId: shown[$0].entry.pendingMove?.changeId ?? shown[$0].entry.id, top: shown[$0].topMinutes, bottom: shown[$0].topMinutes + shown[$0].heightMinutes) }
+        let waitingMerged = PendingMoveWeek.merges(waitingItems)
+        let waitingMergedShown = Set(waitingMerged.flatMap { $0 })
         return ZStack(alignment: .topLeading) {
-            Button { onDayTap?(column.date) } label: {
-                VStack(spacing: 0) {
-                    Text(parts.dow)
-                        .font(.caption)
-                        .foregroundStyle(headerInk(column))
-                        .lineLimit(1)
-                    Text(parts.day)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(headerInk(column))
-                        .lineLimit(1)
-                }
-                .frame(width: width - 6, height: GridConstants.weekHeader - 8)
-                .frame(width: width, height: GridConstants.weekHeader)
-            }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityLabel("\(parts.dow) \(parts.day)")
-            .accessibilityIdentifier("calendar.weekHeader.\(column.date)")
+            Color.clear.frame(width: width, height: GridConstants.weekHeader)
             ForEach(Array(week.gutter.enumerated()), id: \.offset) { index, _ in
                 Rectangle().fill(GridInk.line(epActive)).frame(width: width, height: 1)
                     .offset(y: y(index * 60))
@@ -563,13 +729,33 @@ struct WeekGridCanvas: View {
                     }
                 }
             }
-            ForEach(column.entries.filter { coachScope.keeps(kind: $0.entry.kind, item: item($0.entry.sourceId)) && GridLiveness.isLive(kind: $0.entry.kind, start: $0.entry.start, end: $0.entry.end, timeZoneId: week.timezone, now: Business.now()) }) { weekEntry in
+            ForEach(Array(shown.enumerated()).filter { !mergedShown.contains($0.offset) && !waitingMergedShown.contains($0.offset) }, id: \.element.id) { _, weekEntry in
                 let columnWidth = (width - 6) / CGFloat(max(1, weekEntry.columnCount))
                 let height = max(CGFloat(DayGridMetrics.minimumEntryHeight), CGFloat(weekEntry.heightMinutes) / 60 * GridConstants.weekHourHeight)
                 GridEntryView(entry: weekEntry.entry, item: item(weekEntry.entry.sourceId), timeZoneId: week.timezone, tappableAvailable: canChange, highlighted: highlighted, compact: true,
                               focusedTarget: focusedTarget, onAvailableTap: onAvailableTap, onOpenSession: onOpenSession)
                     .frame(width: max(0, columnWidth - 3), height: max(0, height - 2), alignment: .topLeading)
                     .offset(x: 3 + columnWidth * CGFloat(weekEntry.column), y: y(weekEntry.topMinutes) + 1)
+            }
+            ForEach(merged, id: \.self) { group in
+                let tops = group.map { mergeable[$0].element.topMinutes }
+                let bottoms = group.map { mergeable[$0].element.topMinutes + mergeable[$0].element.heightMinutes }
+                let top = tops.min() ?? 0
+                let height = max(CGFloat(DayGridMetrics.minimumEntryHeight), CGFloat((bottoms.max() ?? top) - top) / 60 * GridConstants.weekHourHeight)
+                WeekMergedBox(count: group.count, date: column.date, top: top) { onDayTap?(column.date) }
+                    .frame(width: max(0, width - 9), height: max(0, height - 2), alignment: .topLeading)
+                    .offset(x: 3, y: y(top) + 1)
+            }
+            ForEach(waitingMerged, id: \.self) { group in
+                let picks = group.map { shown[$0] }
+                let current = picks.first { $0.entry.pendingMove?.isNewTime != true } ?? picks[0]
+                let newest = picks.first { $0.entry.pendingMove?.isNewTime == true } ?? picks[picks.count - 1]
+                let top = picks.map(\.topMinutes).min() ?? 0
+                let bottom = picks.map { $0.topMinutes + $0.heightMinutes }.max() ?? top
+                let height = max(CGFloat(DayGridMetrics.minimumEntryHeight), CGFloat(bottom - top) / 60 * GridConstants.weekHourHeight)
+                WeekWaitingBox(text: waitingMergeText(current: current, newest: newest), spoken: waitingMergeSpoken(current: current, newest: newest), date: column.date, top: top, route: item(current.entry.sourceId)?.link.appLink())
+                    .frame(width: max(0, width - 9), height: max(0, height - 2), alignment: .topLeading)
+                    .offset(x: 3, y: y(top) + 1)
             }
             if isToday(column), let top = weekNowTop() {
                 Rectangle().fill(EP.sage).frame(height: 2)
@@ -581,6 +767,22 @@ struct WeekGridCanvas: View {
         }
         .frame(width: width, height: totalHeight, alignment: .topLeading)
         .accessibilityElement(children: .contain)
+    }
+
+    private func waitingMergeText(current: WeekEntry, newest: WeekEntry) -> String {
+        let found = item(current.entry.sourceId)
+        let short = WeekLabel.short(title: current.entry.visibleLabel, who: found?.who ?? current.entry.who, kind: found?.kind ?? "", kindDetail: found?.offeringKind, teach: true)
+        if newest.entry.start == current.entry.start {
+            return "\(short) to \(PendingMoveCopy.hourLabel(newest.entry.end, zone: week.timezone))"
+        }
+        return PendingMoveCopy.weekMerge(short: short, oldStart: current.entry.start, newStart: newest.entry.start, zone: week.timezone)
+    }
+
+    private func waitingMergeSpoken(current: WeekEntry, newest: WeekEntry) -> String {
+        let newBits = newest.entry.start == current.entry.start ? "ends \(CalendarAgenda.clock(newest.entry.end, zone: week.timezone))" : CalendarAgenda.clock(newest.entry.start, zone: week.timezone)
+        var text = "\(current.entry.accessibilityLabel), current time \(CalendarAgenda.clock(current.entry.start, zone: week.timezone)), new time \(newBits)"
+        if let move = current.entry.pendingMove, let answer = PendingMoveCopy.answerWord(move) { text += ", \(answer)" }
+        return text
     }
 
     private var dismissLayer: some View {

@@ -26,10 +26,16 @@ struct GroupChoiceLightLabel: View {
     let title: String
     let selected: Bool
     let hasChoice: Bool
+    var detail: String? = nil
 
     var body: some View {
         HStack(spacing: GroupSettingsLook.rowGap) {
-            Text(title)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                if let detail {
+                    Text(detail).font(.footnote).foregroundStyle(SagePaint.secondaryText)
+                }
+            }
             Spacer()
             if selected {
                 Image(systemName: "checkmark").foregroundStyle(EP.ink).accessibilityHidden(true)

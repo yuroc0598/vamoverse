@@ -13,6 +13,41 @@ function civilDay(value: string) {
   return label && year > 0 && day > 0 && day <= days ? { year, month, day, label: `${label} ${day}` } : null
 }
 
+export function chatEventDayList(dates: string[]): string | null {
+  const days = [...new Set(dates)].map(civilDay).filter((d): d is NonNullable<typeof d> => d !== null)
+  if (!days.length) return null
+  days.sort((a, b) => a.year - b.year || a.month - b.month || a.day - b.day)
+  const parts: string[] = []
+  let group: typeof days = []
+  const flush = () => {
+    if (!group.length) return
+    const head = `${MONTHS[group[0].month - 1]} `
+    const runs: string[] = []
+    let start = group[0].day
+    let prev = start
+    for (const d of group.slice(1)) {
+      if (d.day === prev + 1) prev = d.day
+      else {
+        runs.push(start === prev ? `${start}` : `${start}–${prev}`)
+        start = d.day
+        prev = d.day
+      }
+    }
+    runs.push(start === prev ? `${start}` : `${start}–${prev}`)
+    parts.push(head + runs.join(', '))
+  }
+  for (const d of days) {
+    const last = group[group.length - 1]
+    if (last && (d.year !== last.year || d.month !== last.month)) {
+      flush()
+      group = []
+    }
+    group.push(d)
+  }
+  flush()
+  return parts.join(', ')
+}
+
 export function chatEventDates({ startDate, endDate }: { startDate: string; endDate: string }): string | null {
   const start = civilDay(startDate)
   const end = civilDay(endDate)

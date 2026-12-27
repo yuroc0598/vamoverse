@@ -3,9 +3,17 @@ import Testing
 @testable import VamoKit
 
 struct CalendarMountGateTests {
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["VK_APP_SOURCES"] != nil))
+    private static let appFolder: String? = {
+        if let path = ProcessInfo.processInfo.environment["VK_APP_SOURCES"] { return path }
+        var directory = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { directory.deleteLastPathComponent() }
+        let candidate = directory.appendingPathComponent("Vamoverse", isDirectory: true)
+        return FileManager.default.fileExists(atPath: candidate.appendingPathComponent("CalendarDayGrid.swift").path) ? candidate.path : nil
+    }()
+
+    @Test(.enabled(if: CalendarMountGateTests.appFolder != nil))
     func theFoundationIsReferencedOnlyByTheGridScreenAndItsSheetAndTheOneMountIsUnconditional() throws {
-        let root = try #require(ProcessInfo.processInfo.environment["VK_APP_SOURCES"])
+        let root = try #require(Self.appFolder)
         let names = try FileManager.default.contentsOfDirectory(atPath: root).filter { $0.hasSuffix(".swift") }
         #expect(!names.isEmpty)
         let allowed: Set<String> = ["CalendarDayGrid.swift", "CalendarAvailabilitySheet.swift"]
@@ -37,9 +45,9 @@ struct CalendarMountGateTests {
         #expect(model.contains("    public func renderDay(_ date: String) -> DayModelRender {"))
     }
 
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["VK_APP_SOURCES"] != nil))
+    @Test(.enabled(if: CalendarMountGateTests.appFolder != nil))
     func noAppSourceBuildsALayoutOutsideTheModelOrUsesTheRemovedSession() throws {
-        let root = try #require(ProcessInfo.processInfo.environment["VK_APP_SOURCES"])
+        let root = try #require(Self.appFolder)
         let names = try FileManager.default.contentsOfDirectory(atPath: root).filter { $0.hasSuffix(".swift") }
         #expect(!names.isEmpty)
         for name in names {
@@ -50,7 +58,7 @@ struct CalendarMountGateTests {
 
     private func kit(_ name: String) throws -> String {
         var directory = URL(fileURLWithPath: #filePath)
-        for _ in 0..<2 { directory.deleteLastPathComponent() }
+        for _ in 0..<3 { directory.deleteLastPathComponent() }
         let candidates = [directory.appendingPathComponent("Sources/VamoKit/\(name)"), URL(fileURLWithPath: ProcessInfo.processInfo.environment["VK_KIT_SOURCES"] ?? "/nonexistent").appendingPathComponent(name)]
         for url in candidates { if let text = try? String(contentsOf: url, encoding: .utf8) { return text } }
         throw Missing()
@@ -58,7 +66,7 @@ struct CalendarMountGateTests {
 
     private static var hasKitSources: Bool {
         var directory = URL(fileURLWithPath: #filePath)
-        for _ in 0..<2 { directory.deleteLastPathComponent() }
+        for _ in 0..<3 { directory.deleteLastPathComponent() }
         let candidates = [directory.appendingPathComponent("Sources/VamoKit/CalendarDayRead.swift"), URL(fileURLWithPath: ProcessInfo.processInfo.environment["VK_KIT_SOURCES"] ?? "/nonexistent").appendingPathComponent("CalendarDayRead.swift")]
         return candidates.contains { FileManager.default.fileExists(atPath: $0.path) }
     }

@@ -5,17 +5,17 @@ const model = readFileSync('ios-native/VamoKit/Sources/VamoKit/MoneyLedger.swift
 const fixture = readFileSync(
   'ios-native/VamoKit/Tests/VamoKitTests/Fixtures/money.ledger.totals.json', 'utf8')
 
-describe('#90 Received total treats refunds separately (UI only, policy untouched)', () => {
-  it('excludes refunded-state rows from the receive sum', () => {
-    expect(model).toContain('if row.state != "refunded" { receive += row.amountCents }')
+describe('#90 Received total counts a refund the person gets (UI only, policy untouched)', () => {
+  it('counts every positive row in the receive sum', () => {
+    expect(model).toContain('if row.amountCents > 0 { receive += row.amountCents }')
   })
 
-  it('pins a paid-then-refunded ledger at Received 0 / Paid full', () => {
-    expect(fixture).toContain('"name": "a completed refund never inflates Received"')
+  it('pins a paid-then-refunded ledger at Received full / Paid full', () => {
+    expect(fixture).toContain('"name": "a completed refund received counts in Received"')
     expect(fixture).toContain('"state": "refunded"')
   })
 
   it('keeps the pay side exactly as before', () => {
-    expect(model).toContain('} else { pay -= row.amountCents }')
+    expect(model).toContain('else { pay -= row.amountCents }')
   })
 })

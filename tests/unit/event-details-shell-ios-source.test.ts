@@ -10,6 +10,14 @@ describe('event details shell (E1-E7, E17-E18)', () => {
       expect(shell).toContain(`"${id}"`);
     }
   });
+  it('Edit sits in content under the header, not in the toolbar (235)', () => {
+    expect(shell).toContain('private var showEdit: Bool { !isCancelled && (data.view.eventId != nil || !dayStarted) }')
+    expect(shell).toContain('if showEdit {')
+    expect(shell).toContain('Button("Edit") {')
+    expect(shell).toContain('editLink = .editEvent(id: eventId)')
+    expect(shell).toContain('EditSessionForm(session: data.view, roster: data.roster, reload: reload)')
+    expect(shell).not.toContain('.topBarTrailing')
+  });
   it('single invite search lives in Players (E3)', () => {
     expect(shell).toContain('playerSearch');
     expect(shell).not.toContain('searchSection');
@@ -30,8 +38,8 @@ describe('event details shell (E1-E7, E17-E18)', () => {
     expect(kit).toContain('public let priceFromCents: Int?')
     expect(shell).toContain('price = view.priceFromCents ?? view.priceCents')
     expect(shell).toContain('price = detail.priceFromCents ?? detail.event.priceFromCents ?? detail.options.map(\\.currentPriceCents).min() ?? 0')
-    expect(shell).toContain('if data.priceCents > 0 {')
-    expect(shell).toContain('factRow("Price", VamoFormat.money(data.priceCents) + " per player")')
+    expect(shell).toContain('if data.priceCents > 0, data.view.kind == "private" {')
+    expect(shell).toContain('factRow("Price", VamoFormat.money(data.priceCents))')
   });
 
   it('falls back to event registrations when the session roster is empty', () => {

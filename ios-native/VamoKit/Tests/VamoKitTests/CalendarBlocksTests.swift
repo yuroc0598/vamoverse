@@ -85,9 +85,17 @@ struct CalendarBlocksTests {
         #expect(blocks[1].note == nil && blocks[1].repeatText == nil && blocks[1].title == "Blocked" && !blocks[1].weekly)
     }
 
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["VK_APP_SOURCES"] != nil))
+    private static let appFolder: String? = {
+        if let path = ProcessInfo.processInfo.environment["VK_APP_SOURCES"] { return path }
+        var directory = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { directory.deleteLastPathComponent() }
+        let candidate = directory.appendingPathComponent("Vamoverse", isDirectory: true)
+        return FileManager.default.fileExists(atPath: candidate.appendingPathComponent("CoachCalendar.swift").path) ? candidate.path : nil
+    }()
+
+    @Test(.enabled(if: CalendarBlocksTests.appFolder != nil))
     func theCurrentCalendarScreensDoNotReadBlocksSoNothingChangesOnScreen() throws {
-        let root = try #require(ProcessInfo.processInfo.environment["VK_APP_SOURCES"])
+        let root = try #require(Self.appFolder)
         for file in ["CoachCalendar.swift", "CalendarScreen.swift", "CoachSetup.swift", "Navigator.swift"] {
             let source = try String(contentsOfFile: root + "/" + file, encoding: .utf8)
             #expect(!source.contains(".blocks") && !source.contains("CalendarBlock"), "\(file)")

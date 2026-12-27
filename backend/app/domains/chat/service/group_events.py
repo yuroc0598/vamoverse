@@ -6,14 +6,18 @@ from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 from app.core import clock as clock_core
+from app.core import text
 from app.core.db import Db, maybe_one
 from app.core.log import logger
 from app.domains.bookings.repo.status import OPEN_STATUSES
 from app.domains.chat.repo import group_events as repo
 from app.domains.chat.service.payment_remind import usable_text
+from app.domains.chat.service.threads import sync_member_rows
 from app.domains.chat.service.updates import post_update, render_update
+from app.shared.events_format import short_time
 from app.shared.names import first_name
 from app.shared.time import format_date_time, format_time, zoned_parts
+from app.shared.wording import CANCEL_REASON_LABELS
 
 if TYPE_CHECKING:
     from app.domains.chat.types import GroupEvent, GroupEventDay, GroupLine, GroupSession, PostUpdateInput
@@ -93,6 +97,12 @@ async def _event_thread_id(t: Db, event_id: str) -> str | None:
     return row["id"] if row else None
 
 
+async def close_camp_chat(t: Db, event_id: str) -> None:
+    thread_id = await _event_thread_id(t, event_id)
+    if thread_id is not None:
+        await sync_member_rows(t, thread_id, "event")
+
+
 async def post_group_lesson_moved(t: Db, session: GroupSession, from_: datetime) -> GroupLine:
     if clock_core.ms(from_) == clock_core.ms(session["startsAt"]):
         return {"status": "skipped", "reason": "unchanged"}
@@ -128,18 +138,46 @@ async def post_group_lesson_moved(t: Db, session: GroupSession, from_: datetime)
     )
 
 
+async def _lesson_detail(t: Db, session_id: str) -> str | None:
+    row: Any = await maybe_one(t, repo.SESSION_CANCEL_REASON, [session_id])
+    if not row:
+        return None
+    label = CANCEL_REASON_LABELS.get(row["key"] or "")
+    if not label:
+        return None
+    note = text.trim(row["note"] or "")
+    return f"{label} · {note}" if note else label
+
+
+async def _day_detail(t: Db, day_id: str) -> str | None:
+    row: Any = await maybe_one(t, repo.DAY_CANCEL_REASON, [day_id])
+    if not row:
+        return None
+    return text.trim(row["reason"] or "") or None
+
+
 async def post_group_lesson_cancelled(t: Db, session: GroupSession, recipients: list[str]) -> GroupLine:
     _require_recipients(recipients)
-    thread_id = await _thread_for_session(t, session["offeringId"], session["id"])
+    thread_id = await _offering_thread_id(t, session["offeringId"])
+    if thread_id is None:
+        row = await maybe_one(t, repo.SESSION_THREAD, [session["id"]])
+        thread_id = row["id"] if row else None
     if thread_id is None:
         return {"status": "skipped", "reason": "no_thread"}
+    label = day_label(session["startsAt"], session["timezone"], "long")
+    [same_date] = await t.query(repo.SESSION_COUNT_ON_DATE_SQL, [session["offeringId"], session["timezone"], session["startsAt"]])
+    if same_date["n"] > 1:
+        label += f" at {short_time(session['startsAt'], session['timezone'])}"
     params = {
         "coach": usable_text(first_name(session["providerName"] or "")),
         "title": usable_text(session["title"]),
-        "day": usable_text(day_label(session["startsAt"], session["timezone"], "long")),
+        "day": usable_text(label),
     }
     if any(not value for value in params.values()):
         return {"status": "skipped", "reason": "unusable_facts"}
+    detail = await _lesson_detail(t, session["id"])
+    if detail:
+        params["detail"] = detail
     return await _guarded(
         t,
         {
@@ -155,23 +193,28 @@ async def post_group_lesson_cancelled(t: Db, session: GroupSession, recipients: 
     )
 
 
-async def post_group_court_changed(t: Db, session: GroupSession, court: str, place: str) -> GroupLine:
-    thread_id = await _thread_for_session(t, session["offeringId"], session["id"])
+async def post_group_court_changed(t: Db, session: GroupSession, court: str, place: str, offering_wide: bool = False) -> GroupLine:
+    thread_id = await _offering_thread_id(t, session["offeringId"]) if offering_wide else await _thread_for_session(t, session["offeringId"], session["id"])
     if thread_id is None:
         return {"status": "skipped", "reason": "no_thread"}
-    await t.query(repo.COURT_LOCK, [f"court_changed:{session['id']}"])
-    rows = await t.query(repo.SESSION_RECIPIENTS, [session["id"], list(OPEN_STATUSES)])
+    lock = f"court_changed:{session['offeringId']}" if offering_wide else f"court_changed:{session['id']}"
+    await t.query(repo.COURT_LOCK, [lock])
+    if offering_wide:
+        rows = await t.query(repo.OFFERING_RECIPIENTS, [session["offeringId"], list(OPEN_STATUSES)])
+    else:
+        rows = await t.query(repo.SESSION_RECIPIENTS, [session["id"], list(OPEN_STATUSES)])
     recipients = [row["id"] for row in rows]
     _require_recipients(recipients)
     changes = ((await maybe_one(t, repo.COURT_CHANGES, [session["id"]])) or {"n": 0})["n"]
+    where = court if court.strip().lower() == place.strip().lower() else f"{court} at {place}"
+    day = "" if offering_wide else f"{day_label(session['startsAt'], session['timezone'], 'long')}’s "
     params = {
         "coach": usable_text(first_name(session["providerName"] or "")),
         "title": usable_text(session["title"]),
-        "day": usable_text(day_label(session["startsAt"], session["timezone"], "long")),
-        "court": usable_text(court),
-        "place": usable_text(place),
+        "day": day,
+        "where": usable_text(where),
     }
-    if any(not value for value in params.values()):
+    if any(not value for value in (params["coach"], params["title"], params["where"])):
         return {"status": "skipped", "reason": "unusable_facts"}
     return await _guarded(
         t,
@@ -233,13 +276,20 @@ async def post_group_camp_day_cancelled(t: Db, event: GroupEvent, day: GroupEven
     thread_id = await _event_thread_id(t, event["id"])
     if thread_id is None:
         return {"status": "skipped", "reason": "no_thread"}
+    label = day_label(day["startsAt"], event["timezone"], "long")
+    [same_date] = await t.query(repo.DAY_COUNT_ON_DATE_SQL, [event["id"], event["timezone"], day["startsAt"]])
+    if same_date["n"] > 1:
+        label += f" at {short_time(day['startsAt'], event['timezone'])}"
     params = {
         "coach": usable_text(first_name(event["creatorName"] or "")),
         "title": usable_text(event["title"]),
-        "day": usable_text(day_label(day["startsAt"], event["timezone"], "long")),
+        "day": usable_text(label),
     }
     if any(not value for value in params.values()):
         return {"status": "skipped", "reason": "unusable_facts"}
+    detail = await _day_detail(t, day["id"])
+    if detail:
+        params["detail"] = detail
     return await _guarded(
         t,
         {

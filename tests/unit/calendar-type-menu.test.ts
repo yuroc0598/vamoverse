@@ -37,7 +37,7 @@ describe('calendar type dropdown (83 A-web)', () => {
   })
   it('the list view no longer mounts a Sheet for the type filter', () => {
     const source = readFileSync('src/components/calendar-list/calendar-content.tsx', 'utf8') as string
-    expect(source).toContain('<TypeFilterMenu value={type} onChange={setType} />')
+    expect(source).toContain('<TypeFilterMenu value={type} onChange=')
     expect(source).not.toContain('typeOpen')
     expect(source).not.toContain("from '@/components/sheet'")
   })

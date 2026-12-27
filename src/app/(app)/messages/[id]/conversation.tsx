@@ -5,34 +5,54 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Avatar } from '@/components/avatar'
 import { AvatarTap } from '@/components/chat/avatar-tap'
+import { AnswerDot } from '@/components/chat/answer-dot'
+import { FollowBanner } from '@/components/chat/follow-banner'
+import { MessageEditor } from '@/components/chat/message-editor'
+import { MessageMenu, QuoteLine, ReactionBadge, type MenuMessage } from '@/components/chat/message-menu'
+import { QuotaNote } from '@/components/chat/quota-note'
 import { Button } from '@/components/ui/button'
 import { EpButton } from '@/components/emerald/controls'
 import { epButton } from '@/components/emerald/styles'
 import { MentionText } from '@/components/chat/mention-text'
-import { usePins } from '@/components/chat/pins-context'
 import { Sheet } from '@/components/sheet'
+import { broadcastChatTag, broadcastDeleteLine, broadcastEditExplainer, broadcastEditTitle, broadcastReachCount, broadcastUnreached, changedLine, firstNameOf } from '@/lib/broadcasts'
+import { readDraft, saveDraft } from '@/lib/chat-drafts'
+import { withFrom } from '@/lib/back'
+import { usePins } from '@/components/chat/pins-context'
 import { useThreadSurface } from '@/components/chat/thread-surface'
 import { ApiError } from '@/lib/api'
 import { send } from '@/lib/client/actions'
-import { listMessages, listThreadMembers, pinMessage, sendMessage, startThread, unpinMessage } from '@/api/sdk.gen'
-import { GROUP_DETAILS_COPY as PIN_COPY, MESSAGE_COPY, THREAD_COPY as C } from '@/lib/format'
+import { deleteBroadcast, editBroadcast, editMessage, getBroadcast, listMessages, listThreadMembers, pinMessage, sendMessage, startThread, unblockThread, unpinMessage } from '@/api/sdk.gen'
+import type { MessageCan } from '@/api/types.gen'
+import { sendRefusalText, type DirectFollow } from '@/lib/chat-quota'
+import { hasMenu } from '@/lib/message-actions'
+import { CHAT_LABELS as L, GROUP_DETAILS_COPY as PIN_COPY, MESSAGE_COPY, PERSON_REPORT_COPY as R, THREAD_COPY as C, THREAD_INFO_COPY as I } from '@/lib/format'
 import { pinnable } from '@/lib/group-pins'
 import { activeMention, editBindings, insertMention, matchMembers, mentionPayload, MENTION_MAX, type Binding, type DraftEdit, type Mentionable } from '@/lib/mentions'
 import { civilDay, messageTime } from '@/lib/message-time'
 import { addDays, todayIn } from '@/lib/time'
 import { groupUpdates, runSummary, type Entry } from '@/lib/update-runs'
 import { resolveTap, tapPhoto } from '@/lib/photo-tap'
+import { ask } from '@/lib/client/ask'
 import { runWhileLive } from '@/lib/surface-life'
 import { isSessionChanged, startThreadPolling, type ThreadPollHandle } from '@/lib/thread-poll'
 import { cn } from '@/lib/utils'
 import { moneyFocusHref } from '@/lib/money-focus'
-import { InviteCard, type InviteCardData, type InviteState } from '@/components/chat/invite-card'
+import { InviteCard } from '@/components/chat/invite-card'
+import { inviteOf } from '@/lib/invite-card'
+import { cohostOf } from '@/lib/cohost-invite'
+import { CohostCardView } from '@/components/chat/cohost-card'
+import { laterInviteDrawsLine } from '@/lib/invite-card-view'
+import { JoinCardView } from '@/components/join-card'
+import { joinOf } from '@/lib/join-card'
+import { LessonCardView } from '@/components/lesson-card'
+import { lessonOf } from '@/lib/lesson-card'
+import { MoveCardView } from '@/components/chat/move-card'
+import { moveCantMakeItPath, moveDetailPath, moveOf, type MoveCard } from '@/lib/move-card'
 import { ChatTray, ContactCard, LocationCard, TrayPlusButton, type SentMessage, type TrayPerson } from '@/components/chat/composer-tray'
 import type { InviteTarget } from '@/components/chat/invite-to'
-
-export interface CardLocation { lat: number; lng: number; label?: string | null; address?: string | null }
-export interface CardContact { playerId?: string | null; providerId?: string | null; name?: string | null; roleLine?: string | null; viewHref?: string | null }
-export interface Item { id: string; kind: 'text' | 'system' | 'location' | 'contact'; senderName: string; senderPhotoUrl: string | null; body: string; createdAt: string; mine: boolean; fromCoach: boolean; senderShownAs: unknown; senderProfile: unknown; updateAction?: { label: string; path: string | null } | null; update?: { kind: string; title: string; bookingId: string | null; registrationId: string | null; inviteState?: InviteState | null; card?: InviteCardData | null; inviteKind?: string | null } | null; location?: CardLocation | null; contact?: CardContact | null; mentionSpans?: unknown; isAnnouncement?: true }
+import { toItem, isAnswerable, type Item } from './to-item'
+import { Bandage, Briefcase, CloudRain, Landmark, MoreHorizontal, Thermometer, X, type LucideIcon } from 'lucide-react'
 
 const INVITE_TONE: Record<string, { label: string; fill: string; ink: string }> = {
   private: { label: 'Private', fill: '#E7F0FB', ink: '#1F5FA8' },
@@ -42,19 +62,98 @@ const INVITE_TONE: Record<string, { label: string; fill: string; ink: string }> 
   tournament: { label: 'Tournament', fill: '#F7E8F6', ink: '#93348F' },
 }
 
-const POLL_MS = 5000
-const toItem = (m: Omit<Item, 'createdAt' | 'updateAction'> & { createdAt: Date | string; update?: { kind: string; title: string; bookingId: string | null; registrationId: string | null; inviteState?: InviteState | null; card?: InviteCardData | null; inviteKind?: string | null; action: { label: string; path: string | null } | null } | null }): Item => ({
-  id: m.id, kind: m.kind, senderName: m.senderName, senderPhotoUrl: m.senderPhotoUrl, body: m.body, createdAt: new Date(m.createdAt).toISOString(), mine: m.mine, fromCoach: m.fromCoach,
-  senderShownAs: m.senderShownAs, senderProfile: m.senderProfile, updateAction: m.update?.action ?? null, update: m.update ? { kind: m.update.kind, title: m.update.title, bookingId: m.update.bookingId, registrationId: m.update.registrationId, inviteState: m.update.inviteState ?? null, card: m.update.card ?? null, inviteKind: m.update.inviteKind ?? null } : null, location: m.location ?? null, contact: m.contact ?? null, mentionSpans: m.mentionSpans, ...(m.isAnnouncement ? { isAnnouncement: true as const } : {}),
-})
+const CANCEL_DETAIL_ICONS: [string, LucideIcon][] = [
+  ['Court availability', Landmark],
+  ['Weather', CloudRain],
+  ['Sick', Thermometer],
+  ['Injury', Bandage],
+  ['Work or school', Briefcase],
+  ['Other', MoreHorizontal],
+]
 
-export function Conversation({ threadId, chatBoundary, initial, initialDraft = '', group, cantSend, replyPrivately, jump = null, zone = 'UTC', coachView = false, canInvite = false, people = [], targets = [] }: {
-  zone?: string; jump?: { anchorId: string } | null; threadId: string; chatBoundary: string | null; initial: Item[]; initialDraft?: string; group: boolean; cantSend: string | null; replyPrivately: { providerId: string; coach: string } | null; coachView?: boolean; canInvite?: boolean; people?: TrayPerson[]; targets?: InviteTarget[]
+export function cancelDetailIcon(detail: string): LucideIcon | null {
+  return CANCEL_DETAIL_ICONS.find(([label]) => detail.startsWith(label))?.[1] ?? null
+}
+
+function UpdateDetailLine({ detail }: { detail: string }) {
+  const found = CANCEL_DETAIL_ICONS.find(([label]) => detail.startsWith(label))?.[1] ?? null
+  const Icon = found
+  return (
+    <p className="mt-1 flex items-center justify-center gap-1 text-[14px] text-[#61686B]">
+      {Icon && <Icon className="h-4 w-4" aria-hidden />}
+      {detail}
+    </p>
+  )
+}
+
+const POLL_MS = 5000
+
+export function showsMoveCard(update: { kind: string }): boolean {
+  return update.kind === 'change_request'
+}
+
+export function detailPathOf(item: Pick<Item, 'updateAction'>, change: MoveCard, isCoach: boolean, fromChat: string): string | null {
+  if (item.updateAction?.path) return withFrom(item.updateAction.path, fromChat)
+  const fallback = moveDetailPath(change, { isCoach })
+  return fallback ? withFrom(fallback, fromChat) : null
+}
+
+export function cantMakeItPathOf(change: MoveCard, fromChat: string): string | null {
+  const ids = change.players.filter((p) => p.allowed.includes('cant_make_it')).map((p) => p.playerId)
+  return ids.length > 0 ? withFrom(moveCantMakeItPath(change, ids), fromChat) : null
+}
+
+export function runKeyForAnchor(entries: Entry<Item>[], anchorId: string, openRuns: ReadonlySet<string>): string | null {
+  const run = entries.find((e) => e.type === 'run' && e.items.some((m) => m.id === anchorId) && !openRuns.has(e.key))
+  return run && run.type === 'run' ? run.key : null
+}
+
+export function Conversation({ threadId, chatBoundary, initial, initialDraft = '', group, cantSend, replyPrivately, jump = null, zone = 'UTC', coachView = false, canInvite = false, people = [], targets = [], hitting = false, viewerName: _viewerName = '', peerName = null, follow = null, comingBooking = false, messagesLeft = null, peerUserId = null, placeholder = null, coachViewer = false, threadTitle = '', blocked = null, broadcastWord = 'All students', needsAction = false }: {
+  zone?: string; jump?: { anchorId: string } | null; threadId: string; chatBoundary: string | null; initial: Item[]; initialDraft?: string; group: boolean; cantSend: string | null; replyPrivately: { providerId: string; coach: string } | null; coachView?: boolean; canInvite?: boolean; people?: TrayPerson[]; targets?: InviteTarget[]; hitting?: boolean; viewerName?: string; peerName?: string | null; follow?: DirectFollow | null; comingBooking?: boolean; messagesLeft?: number | null; peerUserId?: string | null; placeholder?: string | null; coachViewer?: boolean; threadTitle?: string; blocked?: { me: boolean; reported: boolean; peerFirst: string; peerFull: string; lessons: string } | null; broadcastWord?: string; needsAction?: boolean
 }) {
   const router = useRouter()
   const [messages, setMessages] = useState(initial)
+  const firstInviteMsg = useMemo(() => {
+    const seen = new Set<string>()
+    const first = new Set<string>()
+    for (const m of messages) {
+      const id = m.update ? inviteOf(m.update)?.inviteId : undefined
+      if (id && !seen.has(id)) {
+        seen.add(id)
+        first.add(m.id)
+      }
+    }
+    return first
+  }, [messages])
+  const firstJoinMsg = useMemo(() => {
+    const seen = new Set<string>()
+    const first = new Set<string>()
+    for (const m of messages) {
+      const id = m.update ? joinOf(m.update.join)?.requestId : undefined
+      if (id && !seen.has(id)) {
+        seen.add(id)
+        first.add(m.id)
+      }
+    }
+    return first
+  }, [messages])
+  const firstMoveMsg = useMemo(() => {
+    const seen = new Set<string>()
+    const first = new Set<string>()
+    for (const m of messages) {
+      const id = m.update ? moveOf(m.update)?.changeId : undefined
+      if (id && !seen.has(id)) {
+        seen.add(id)
+        first.add(m.id)
+      }
+    }
+    return first
+  }, [messages])
+  const [left, setLeft] = useState<number | null>(messagesLeft)
+  useEffect(() => { setLeft(messagesLeft) }, [messagesLeft])
   const [openRuns, setOpenRuns] = useState<ReadonlySet<string>>(new Set())
-  const [draft, setDraft] = useState(initialDraft)
+  const [draft, setDraft] = useState(initialDraft || readDraft(threadId))
+  useEffect(() => { saveDraft(threadId, draft) }, [threadId, draft])
   const [bindings, setBindings] = useState<Binding[]>([])
   const [caret, setCaret] = useState<number | null>(null)
   const [composing, setComposing] = useState(false)
@@ -69,14 +168,21 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
   const [sending, setSending] = useState(false)
   const surface = useThreadSurface()
   const pins = usePins()
-  const [menuFor, setMenuFor] = useState<string | null>(null)
+  const [menuFor, setMenuFor] = useState<{ id: string; x: number; y: number } | null>(null)
+  const [quoteOf, setQuoteOf] = useState<{ id: string; name: string; oneLine: string } | null>(null)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [broadcastAsk, setBroadcastAsk] = useState<{ action: 'edit' | 'delete'; messageId: string; broadcastId: string; heads: number; single: string | null; body: string; stale: string[]; blocked: string[]; reach: number } | null>(null)
+  const [broadcastInitial, setBroadcastInitial] = useState<{ messageId: string; body: string } | null>(null)
+  const peerFirst = (peerName ?? '').trim().split(/\s+/)[0] ?? ''
+  const fromChat = `/messages/${threadId}`
+  const fromChatFor = (id: string) => `${fromChat}#msg-${id}`
   const [traySignal, setTraySignal] = useState(0)
   const [trayClose, setTrayClose] = useState(0)
   const focusComposer = () => {
     setTrayClose((n) => n + 1)
     requestAnimationFrame(() => bottom.current?.scrollIntoView({ block: 'nearest' }))
   }
-  const [pinning, setPinning] = useState(false)
+  const [_pinning, setPinning] = useState(false)
   const hold = useRef<{ x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null)
   const poll = useRef<ThreadPollHandle | null>(null)
   const bottom = useRef<HTMLDivElement>(null)
@@ -103,8 +209,14 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
     }
   }, [threadId, chatBoundary, router, surface, jump])
 
+  const changeOwn = (change: (list: Item[]) => Item[]) => {
+    poll.current?.outdate()
+    setMessages(change)
+  }
+
   async function submit() {
     const payload = group ? mentionPayload(draft, bindings) : { body: draft.trim() }
+    if (quoteOf) (payload as { quoteOf?: string }).quoteOf = quoteOf.id
     const handle = poll.current
     if (!payload.body || !handle || sendingNow.current || composing || (group && unverified)) return
     const current = () => poll.current === handle && handle.live()
@@ -114,15 +226,23 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
       const sent = await send(sendMessage, { path: { threadId }, body: payload, headers: { 'X-Page-Session': chatBoundary } })
       if (!current()) return
       setDraft('')
+      setQuoteOf(null)
       setBindings([])
       setDismissed(null)
       setMentionInvalid(false)
-      setMessages((list) => [...list, toItem(sent)])
+      sentOwn.current = true
+      setLeft((n) => (n === null ? n : n - 1))
+      changeOwn((list) => [...list, toItem(sent)])
     } catch (error) {
       if (isSessionChanged(error)) return handle.invalidate()
       if (!current()) return
       if (error instanceof ApiError && error.reason === 'mention_invalid') {
         setMentionInvalid(true)
+        return
+      }
+      if (error instanceof ApiError && (error.reason === 'limit_reached' || error.reason === 'blocked_pair')) {
+        toast.error(sendRefusalText(error.reason, peerFirst) ?? error.message)
+        if (error.reason === 'limit_reached') setLeft(0)
         return
       }
       toast.error(error instanceof Error ? error.message : 'Something went wrong.')
@@ -132,19 +252,6 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
     }
   }
 
-  const placed = useRef(false)
-  useEffect(() => {
-    if (jump && !placed.current) {
-      placed.current = true
-      const anchor = document.querySelector<HTMLElement>(`[data-msg="${jump.anchorId}"]`)
-      if (anchor) {
-        anchor.focus({ preventScroll: true })
-        anchor.scrollIntoView({ block: 'center' })
-        return
-      }
-    }
-    bottom.current?.scrollIntoView({ block: 'nearest' })
-  }, [messages.length, jump])
 
   useEffect(() => {
     const viewport = window.visualViewport
@@ -232,8 +339,10 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
     })
   }
 
+  const openMenu = (id: string, x: number, y: number) => setMenuFor({ id, x, y })
+
   const closeMenu = () => {
-    const id = menuFor
+    const id = menuFor?.id
     setMenuFor(null)
     if (id) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-cm="${id}"]`)?.focus())
   }
@@ -253,6 +362,98 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
     }
   }
 
+  async function refreshMessages() {
+    const latest = await send(listMessages, { path: { threadId }, query: { limit: 200 }, headers: { 'X-Page-Session': chatBoundary } }).catch(() => null)
+    if (latest) changeOwn(() => latest.messages.map(toItem))
+  }
+
+  async function saveEdit(messageId: string, text: string) {
+    const found = messages.find((m) => m.id === messageId)
+    if (found?.broadcast) { await saveBroadcastEdit(found.broadcast.id, text); return }
+    try {
+      await send(editMessage, { path: { threadId, messageId }, body: { body: text }, headers: { 'X-Page-Session': chatBoundary } })
+      setEditingId(null)
+      await refreshMessages()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Something went wrong.')
+    }
+  }
+
+  async function openBroadcastAsk(messageId: string, action: 'edit' | 'delete') {
+    const found = messages.find((m) => m.id === messageId)
+    const bid = found?.broadcast?.id
+    if (!bid) return
+    const detail = await send(getBroadcast, { path: { broadcastId: bid }, headers: { 'X-Page-Session': chatBoundary } }).catch(() => null)
+    if (!detail) { toast.error('Something went wrong.'); return }
+    const heads = detail.deliveries.length
+    const stale = detail.deliveries.filter((d) => d.state === 'sent' && !d.current).map((d) => firstNameOf(d.name))
+    const blocked = broadcastUnreached(detail.deliveries)
+    setBroadcastAsk({ action, messageId, broadcastId: bid, heads, single: heads === 1 ? detail.deliveries[0].name : null, body: detail.body, stale, blocked, reach: broadcastReachCount(detail.deliveries) })
+  }
+
+  function editAction(messageId: string) {
+    const found = messages.find((m) => m.id === messageId)
+    if (found?.broadcast) void openBroadcastAsk(messageId, 'edit')
+    else setEditingId(messageId)
+  }
+
+  async function saveBroadcastEdit(broadcastId: string, text: string) {
+    try {
+      const result = await send(editBroadcast, { path: { broadcastId }, body: { body: text }, headers: { 'X-Page-Session': chatBoundary } })
+      const updated = result.deliveries.filter((d) => d.updated)
+      const single = updated.length === 1 ? (updated[0].name ?? null) : null
+      toast.success(changedLine(result.changed, result.total, single))
+      setEditingId(null)
+      setBroadcastAsk(null)
+      setBroadcastInitial(null)
+      await refreshMessages()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Something went wrong.')
+    }
+  }
+
+  async function doBroadcastDelete(item: { messageId: string; broadcastId: string }) {
+    try {
+      await send(deleteBroadcast, { path: { broadcastId: item.broadcastId }, headers: { 'X-Page-Session': chatBoundary } })
+      toast.success('Message deleted.')
+      setBroadcastAsk(null)
+      await refreshMessages()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Something went wrong.')
+    }
+  }
+
+  function openQuote(messageId: string) {
+    const anchor = document.querySelector<HTMLElement>(`[data-msg="${messageId}"]`)
+    if (anchor) {
+      anchor.focus({ preventScroll: true })
+      anchor.scrollIntoView({ block: 'center' })
+    }
+  }
+
+  const menuCanOf = (m: Item): MessageCan | null => {
+    if (m.can) return hasMenu(m.can, m) ? m.can : null
+    if (group && pinnable(pins.canPin, m.kind, group)) return { quote: false, react: false, edit: false, delete: false, pin: true, report: false }
+    return null
+  }
+
+  const menuMessage: MenuMessage | null = (() => {
+    if (!menuFor) return null
+    const found = messages.find((m) => m.id === menuFor.id)
+    if (!found) return null
+    const can = menuCanOf(found)
+    if (!can) return null
+    const pinId = pins.pinIdFor(found.id)
+    return { id: found.id, body: found.body, mine: found.mine, can: found.broadcast?.deleted ? { ...can, edit: false } : can, reactions: found.reactions ?? [], pinned: pinId !== null, pinId, broadcastId: found.broadcast?.id ?? null }
+  })()
+
+  function quoteMessage(messageId: string) {
+    const found = messages.find((m) => m.id === messageId)
+    if (!found) return
+    setQuoteOf({ id: found.id, name: found.senderName, oneLine: found.body.split('\n')[0] ?? '' })
+    requestAnimationFrame(() => composer.current?.focus())
+  }
+
   const releaseHold = () => {
     if (hold.current) clearTimeout(hold.current.timer)
     hold.current = null
@@ -260,15 +461,19 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
   const pinHandlers = (id: string) => ({
     'data-cm': id,
     tabIndex: 0,
-    onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); setMenuFor(id) },
+    onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); openMenu(id, e.clientX, e.clientY) },
     onKeyDown: (e: React.KeyboardEvent) => {
       if (e.target !== e.currentTarget) return
-      if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); setMenuFor(id) }
+      if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+        e.preventDefault()
+        const rect = e.currentTarget.getBoundingClientRect()
+        openMenu(id, rect.left + rect.width / 2, rect.bottom)
+      }
     },
     onPointerDown: (e: React.PointerEvent) => {
       if (e.pointerType === 'mouse') return
       releaseHold()
-      hold.current = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { hold.current = null; setMenuFor(id) }, 500) }
+      hold.current = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { const h = hold.current; hold.current = null; if (h) openMenu(id, h.x, h.y) }, 500) }
     },
     onPointerMove: (e: React.PointerEvent) => {
       if (hold.current && Math.hypot(e.clientX - hold.current.x, e.clientY - hold.current.y) > 8) releaseHold()
@@ -279,13 +484,88 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
 
   async function replyToCoach() {
     if (!replyPrivately) return
+    const about = threadTitle.trim() ? `?draft=${encodeURIComponent(`About ${threadTitle.trim()}: `)}` : ''
     await runWhileLive(surface.live, () => send(startThread, { body: { providerId: replyPrivately.providerId }, headers: { 'X-Page-Session': chatBoundary } }), {
-      onSuccess: ({ threadId: direct }) => router.push(`/messages/${direct}`),
+      onSuccess: ({ threadId: direct }) => router.push(`/messages/${direct}${about}`),
       onError: (error) => toast.error(error instanceof Error ? error.message : 'Something went wrong.'),
     })
   }
 
+  const blockedLine = blocked
+    ? blocked.reported
+      ? R.reportedLine.replace('{name}', blocked.peerFull)
+      : blocked.me
+        ? R.blockedMe.replace('{name}', blocked.peerFirst).replace('{lessons}', blocked.lessons)
+        : R.blockedThem.replace('{name}', blocked.peerFirst).replace('{lessons}', blocked.lessons)
+    : ''
+
+  async function unblock() {
+    if (!blocked || !peerName) return
+    if (!(await ask(I.unblockConfirm, L.unblock, I.unblockTitle.replace('{name}', peerName)))) return
+    try {
+      await send(unblockThread, { path: { threadId }, headers: { 'X-Page-Session': chatBoundary } })
+      toast.success(I.unblocked)
+      router.refresh()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Something went wrong.')
+    }
+  }
+
   const entries = group ? messages.map((item): Entry<Item> => ({ type: 'row', item })) : groupUpdates(messages, zone, { older: jump !== null || messages.length >= 200, newer: jump !== null })
+  const anchorId = jump?.anchorId ?? null
+  const jumpedFor = useRef<string | null>(null)
+  const sentOwn = useRef(false)
+  const pendingRun = useRef<string | null>(null)
+  const anchorRunKey = anchorId ? runKeyForAnchor(entries, anchorId, openRuns) : null
+  useEffect(() => {
+    if (sentOwn.current) {
+      sentOwn.current = false
+      bottom.current?.scrollIntoView({ block: 'nearest' })
+      return
+    }
+    if (anchorId && jumpedFor.current !== anchorId) {
+      jumpedFor.current = anchorId
+      if (anchorRunKey) return
+      const anchor = document.querySelector<HTMLElement>(`[data-msg="${anchorId}"]`)
+      if (anchor) {
+        anchor.focus({ preventScroll: true })
+        anchor.scrollIntoView({ block: 'center' })
+        return
+      }
+    } else if (anchorId) {
+      return
+    }
+    bottom.current?.scrollIntoView({ block: 'nearest' })
+  }, [messages.length, anchorId, anchorRunKey])
+  useEffect(() => {
+    if (anchorRunKey && anchorId) {
+      pendingRun.current = anchorId
+      setOpenRuns((set) => new Set(set).add(anchorRunKey))
+    }
+  }, [anchorRunKey, anchorId])
+  useEffect(() => {
+    if (!pendingRun.current) return
+    const id = pendingRun.current
+    pendingRun.current = null
+    const anchor = document.querySelector<HTMLElement>(`[data-msg="${id}"]`)
+    if (anchor) {
+      anchor.focus({ preventScroll: true })
+      anchor.scrollIntoView({ block: 'center' })
+    }
+  }, [openRuns])
+  const hashJumped = useRef(false)
+  useEffect(() => () => { hashJumped.current = false }, [])
+  useEffect(() => {
+    if (hashJumped.current || anchorId) return
+    hashJumped.current = true
+    const hash = window.location.hash
+    if (!hash.startsWith('#msg-')) return
+    const anchor = document.querySelector<HTMLElement>(`[data-msg="${CSS.escape(hash.slice(5))}"]`)
+    if (anchor) {
+      anchor.focus({ preventScroll: true })
+      anchor.scrollIntoView({ block: 'center' })
+    }
+  }, [anchorId])
   const entryDay = (entry: Entry<Item>): string => entry.type === 'run' ? entry.day : civilDay(entry.item.createdAt, zone)
   const todayCivil = todayIn(zone)
   const dayHeading = (day: string): string =>
@@ -295,16 +575,110 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
   const inviteCardOf = (m: Item) => {
     const u = m.update
     if (m.kind !== 'system' || !u) return null
-    const lesson = u.kind === 'invite' && u.inviteState != null && u.bookingId
+    const change = moveOf(u)
+    if (change && showsMoveCard(u)) {
+      if (!firstMoveMsg.has(m.id)) {
+        return (
+          <li key={m.id} data-msg={m.id} className={cn('text-center text-xs text-emerald-pearl-readable', jump && m.id === jump.anchorId && 'rounded-lg outline outline-2 outline-emerald-pearl-emerald-green')} {...(jump && m.id === jump.anchorId ? { tabIndex: -1 } : {})}>
+            {m.body}
+            <time dateTime={m.createdAt} className="block text-[11px] text-emerald-pearl-readable" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
+          </li>
+        )
+      }
+      const asked = (change.askedBy === 'coach') === coachView
+      const time = <time dateTime={m.createdAt} className={cn('mt-1 block text-[11px] text-emerald-pearl-readable', asked && 'text-right')} data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
+      return (
+        <li key={m.id} data-msg={m.id} className={cn('flex', asked ? 'justify-end' : 'justify-start', jump && m.id === jump.anchorId && 'rounded-lg outline outline-2 outline-emerald-pearl-emerald-green')} {...(jump && m.id === jump.anchorId ? { tabIndex: -1 } : {})}>
+          <div className="min-w-0">
+            <MoveCardView card={change} isCoach={coachView} timeZone={zone} detailPath={detailPathOf(m, change, coachView, fromChatFor(m.id))} sheetPath={withFrom(`/moves/${change.changeId}/answers`, fromChat)} declinePath={null} cantMakeItPath={cantMakeItPathOf(change, fromChatFor(m.id))} group={group} peerName={peerName} peerUserId={peerUserId} onChanged={() => router.refresh()} />
+            {time}
+          </div>
+        </li>
+      )
+    }
+    const invite = inviteOf(u)
+    if (invite) {
+      if (!firstInviteMsg.has(m.id)) {
+        if (!laterInviteDrawsLine(invite.state)) return null
+        const linePath = m.updateAction?.path ? withFrom(m.updateAction.path, fromChatFor(m.id)) : null
+        return (
+          <li key={m.id} data-msg={m.id} className={cn('text-center text-xs text-emerald-pearl-readable', jump && m.id === jump.anchorId && 'rounded-lg outline outline-2 outline-emerald-pearl-emerald-green')} {...(jump && m.id === jump.anchorId ? { tabIndex: -1 } : {})}>
+            {m.body}
+            {linePath && <>{' · '}<Link href={linePath} data-log="chat.updateAction" className="font-semibold text-emerald-pearl-emerald-green underline">{m.updateAction?.label ?? 'View invite'}</Link></>}
+            <time dateTime={m.createdAt} className="block text-[11px] text-emerald-pearl-readable" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
+          </li>
+        )
+      }
+      const time = <time dateTime={m.createdAt} className={cn('mt-1 block text-[11px] text-emerald-pearl-readable', coachView && 'text-right')} data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
+      return (
+        <li key={m.id} data-msg={m.id} className={cn('flex', coachView ? 'justify-end' : 'justify-start', jump && m.id === jump.anchorId && 'rounded-lg outline outline-2 outline-emerald-pearl-emerald-green')} {...(jump && m.id === jump.anchorId ? { tabIndex: -1 } : {})}>
+          <div className="min-w-0">
+            <InviteCard invite={invite} isCoach={coachView} timeZone={zone} viewInvitePath={m.updateAction?.path ? withFrom(m.updateAction.path, fromChatFor(m.id)) : null} peerName={peerName} onChanged={() => router.refresh()} />
+            {time}
+          </div>
+        </li>
+      )
+    }
+    const join = joinOf(u.join)
+    if (join) {
+      if (!firstJoinMsg.has(m.id)) {
+        const linePath = m.updateAction?.path ? withFrom(m.updateAction.path, fromChat) : null
+        return (
+          <li key={m.id} data-msg={m.id} className={cn('text-center text-xs text-emerald-pearl-readable', jump && m.id === jump.anchorId && 'rounded-lg outline outline-2 outline-emerald-pearl-emerald-green')} {...(jump && m.id === jump.anchorId ? { tabIndex: -1 } : {})}>
+            {m.body}
+            {linePath && <>{' · '}<Link href={linePath} data-log="chat.updateAction" className="font-semibold text-emerald-pearl-emerald-green underline">{m.updateAction?.label ?? 'View booking'}</Link></>}
+            <time dateTime={m.createdAt} className="block text-[11px] text-emerald-pearl-readable" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
+          </li>
+        )
+      }
+      const mine = !coachView
+      const time = <time dateTime={m.createdAt} className={cn('mt-1 block text-[11px] text-emerald-pearl-readable', mine && 'text-right')} data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
+      return (
+        <li key={m.id} data-msg={m.id} className={cn('flex items-start gap-2', mine ? 'justify-end' : 'justify-start', jump && m.id === jump.anchorId && 'rounded-lg outline outline-2 outline-emerald-pearl-emerald-green')} {...(jump && m.id === jump.anchorId ? { tabIndex: -1 } : {})}>
+          {!mine && <span className="flex h-11 w-11 shrink-0 items-center justify-center"><Avatar name={join.askedBy?.name || m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} /></span>}
+          <div className="min-w-0">
+            <JoinCardView card={join} isCoach={coachView} timeZone={zone} from={`/messages/${threadId}#msg-${m.id}`} onChanged={() => router.refresh()} />
+            {time}
+          </div>
+        </li>
+      )
+    }
+    const lessonRequest = lessonOf(u.lessonRequest)
+    const cohost = u.cohostInvite ? cohostOf(u.cohostInvite) : null
+    if (cohost) {
+      const mine = cohost.side === 'sent'
+      const time = <time dateTime={m.createdAt} className={cn('mt-1 block text-[11px] text-emerald-pearl-readable', mine && 'text-right')} data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
+      return (
+        <li key={m.id} data-msg={m.id} className={cn('flex items-start gap-2', mine ? 'justify-end' : 'justify-start', jump && m.id === jump.anchorId && 'rounded-lg outline outline-2 outline-emerald-pearl-emerald-green')} {...(jump && m.id === jump.anchorId ? { tabIndex: -1 } : {})}>
+          {!mine && <span className="flex h-11 w-11 shrink-0 items-center justify-center"><Avatar name={cohost.inviter.name} photoUrl={cohost.inviter.photoUrl} size={28} /></span>}
+          <div className="min-w-0">
+            <CohostCardView card={cohost} from={fromChatFor(m.id)} />
+            {time}
+          </div>
+        </li>
+      )
+    }
+    if (lessonRequest) {
+      const mine = !coachView
+      const time = <time dateTime={m.createdAt} className={cn('mt-1 block text-[11px] text-emerald-pearl-readable', mine && 'text-right')} data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
+      return (
+        <li key={m.id} data-msg={m.id} className={cn('flex items-start gap-2', mine ? 'justify-end' : 'justify-start', jump && m.id === jump.anchorId && 'rounded-lg outline outline-2 outline-emerald-pearl-emerald-green')} {...(jump && m.id === jump.anchorId ? { tabIndex: -1 } : {})}>
+          {!mine && <span className="flex h-11 w-11 shrink-0 items-center justify-center"><Avatar name={lessonRequest.askedBy.name || lessonRequest.player.name} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} /></span>}
+          <div className="min-w-0">
+            <LessonCardView card={lessonRequest} isCoach={coachView} timeZone={zone} bare={coachView && lessonRequest.state === 'open'} fromPath={fromChatFor(m.id)} onChanged={() => router.refresh()} />
+            {time}
+          </div>
+        </li>
+      )
+    }
     const move = u.kind === 'booking_moved' && u.bookingId
-    const invite = u.kind === 'invite'
-    if (!lesson && (group || (!move && !invite))) return null
-    const path = m.updateAction?.path ?? (move && m.updateAction ? `/b/${encodeURIComponent(move)}` : null)
+    const legacy = u.kind === 'invite'
+    if (group || (!move && !legacy)) return null
+    const rawPath = m.updateAction?.path ?? (move && m.updateAction ? `/b/${encodeURIComponent(move)}` : null)
+    const path = rawPath ? withFrom(rawPath, fromChatFor(m.id)) : null
     const time = <time dateTime={m.createdAt} className="mt-1 block text-[11px] text-emerald-pearl-readable" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
-    const tone = !group && invite && u.inviteKind ? INVITE_TONE[u.inviteKind] ?? null : null
-    const card = lesson ? (
-      <InviteCard body={m.body} inviteState={u.inviteState ?? null} coachView={coachView} card={u.card ?? null} bookingId={lesson} viewPath={path} tone={tone} />
-    ) : (
+    const tone = !group && legacy && u.inviteKind ? INVITE_TONE[u.inviteKind] ?? null : null
+    const card = (
       <div className="text-left text-[12.5px] text-emerald-pearl-text-on-white">
         <p>{m.body}</p>
         {path && <Link href={path} data-log="chat.updateAction" className="mt-1 inline-flex min-h-11 items-center text-[13px] font-semibold text-emerald-pearl-emerald-green underline">{m.updateAction?.path ? m.updateAction.label : 'View booking'}</Link>}
@@ -312,7 +686,7 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
     )
     if (group) return <li key={m.id} className="text-center text-emerald-pearl-text-on-white">{card}{time}</li>
     return (
-      <li key={m.id} data-msg={m.id} className={cn('flex', coachView ? 'justify-end' : 'justify-start')}>
+      <li key={m.id} data-msg={m.id} className={cn('flex', coachView ? 'justify-end' : 'justify-start', jump && m.id === jump.anchorId && 'rounded-lg outline outline-2 outline-emerald-pearl-emerald-green')} {...(jump && m.id === jump.anchorId ? { tabIndex: -1 } : {})}>
         <div className="w-[85%] min-w-0 max-w-sm">
           <div className="rounded-[14px] border border-[#E4E8E6] bg-emerald-pearl-pearl-white px-3 pb-2 pt-3 [overflow-wrap:anywhere]"
             style={tone ? { backgroundColor: tone.fill, borderColor: tone.ink + '42' } : undefined} data-invite-kind={u.inviteKind ?? undefined}>
@@ -329,48 +703,68 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
     const con = m.contact
     if (!loc && !con) return null
     return (
-      <li key={m.id} data-msg={m.id} className={cn('flex', m.mine ? 'justify-end' : 'justify-start')}>
-        <div className="w-[85%] max-w-80">
+      <li key={m.id} data-msg={m.id} className={cn('group flex items-start gap-2', m.mine ? 'justify-end' : 'justify-start', jump && m.id === jump.anchorId && 'rounded-lg outline outline-2 outline-emerald-pearl-emerald-green')} {...(menuCanOf(m) ? pinHandlers(m.id) : {})} {...(jump && m.id === jump.anchorId ? { tabIndex: -1 } : {})}>
+        <div className="w-[85%] min-w-0 max-w-80">
+          {m.quote && <QuoteLine name={m.quote.name} oneLine={m.quote.oneLine} deleted={m.quote.deleted} mine={m.mine} onOpen={() => openQuote(m.quote?.id ?? '')} />}
           {loc ? <LocationCard lat={loc.lat} lng={loc.lng} label={loc.label ?? null} address={loc.address ?? null} />
             : <ContactCard name={con?.name ?? 'Contact'} roleLine={con?.roleLine ?? null} viewHref={con?.viewHref ?? null} />}
+          {(m.reactions?.length ?? 0) > 0 && <span className="mt-1 flex flex-wrap gap-1">{(m.reactions ?? []).map((r) => <ReactionBadge key={r.emoji} emoji={r.emoji} count={r.count} />)}</span>}
           <time dateTime={m.createdAt} className={cn('mt-0.5 block text-xs text-emerald-pearl-readable', m.mine && 'text-right')} data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
         </div>
+        {menuCanOf(m) && <button type="button" aria-label="Message actions" data-log="chat.menu" onClick={(e) => { const rect = e.currentTarget.getBoundingClientRect(); openMenu(m.id, rect.left + rect.width / 2, rect.bottom) }} className={cn('shrink-0 self-center rounded-full p-1.5 text-emerald-pearl-readable hover:bg-emerald-pearl-pearl-white', menuFor?.id === m.id ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100')}><MoreHorizontal className="h-5 w-5" aria-hidden="true" /></button>}
       </li>
     )
   }
   const rowOf = (m: Item) => (
   inviteCardOf(m) ?? cardOf(m) ?? (m.kind === 'system' && !group ? (
-            <li key={m.id} className={cn('text-center text-emerald-pearl-text-on-white', m.updateAction ? 'text-[13px]' : 'text-xs')}>
+            <li key={m.id} data-msg={m.id} className={cn('text-center text-emerald-pearl-text-on-white', m.updateAction ? 'text-[13px]' : 'text-xs', jump && m.id === jump.anchorId && 'rounded-lg outline outline-2 outline-emerald-pearl-emerald-green')} {...(jump && m.id === jump.anchorId ? { tabIndex: -1 } : {})}>
               {m.body}
+              {m.update?.detail && <UpdateDetailLine detail={m.update.detail} />}
               <time dateTime={m.createdAt} className="block text-[11px] text-emerald-pearl-readable" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
-              {m.updateAction?.path && <Link href={moneyFocusHref(m.updateAction.path, m.update?.bookingId ?? null, m.update?.registrationId ?? null) ?? m.updateAction.path} data-log="chat.updateAction" className={cn(epButton({ surface: 'sheet', variant: 'secondary' }), 'mt-1 text-[13px]')}>{m.updateAction.label}</Link>}
+              {m.updateAction?.path && <Link href={withFrom(moneyFocusHref(m.updateAction.path, m.update?.bookingId ?? null, m.update?.registrationId ?? null, m.update?.kind === 'refund') ?? m.updateAction.path, fromChatFor(m.id))} data-log="chat.updateAction" className={cn(epButton({ surface: 'sheet', variant: 'secondary' }), 'mt-1 text-[13px]')}>{m.updateAction.label}</Link>}
             </li>
           ) : m.kind === 'system' ? (
-            <li key={m.id} className="text-center text-xs text-emerald-pearl-readable">
+            <li key={m.id} data-msg={m.id} className={cn('text-center text-xs text-emerald-pearl-readable', jump && m.id === jump.anchorId && 'rounded-lg outline outline-2 outline-emerald-pearl-emerald-green')} {...(jump && m.id === jump.anchorId ? { tabIndex: -1 } : {})}>
               {m.body}
-              {m.updateAction && <>{m.updateAction.path && <Link href={moneyFocusHref(m.updateAction.path, m.update?.bookingId ?? null, m.update?.registrationId ?? null) ?? m.updateAction.path} className="inline-flex min-h-11 items-center font-semibold text-emerald-pearl-emerald-green underline">{m.updateAction.label}</Link>}</>}
+              {m.update?.detail && <UpdateDetailLine detail={m.update.detail} />}
+              {m.updateAction && <>{m.updateAction.path && <Link href={withFrom(moneyFocusHref(m.updateAction.path, m.update?.bookingId ?? null, m.update?.registrationId ?? null, m.update?.kind === 'refund') ?? m.updateAction.path, fromChatFor(m.id))} className="inline-flex min-h-11 items-center font-semibold text-emerald-pearl-emerald-green underline">{m.updateAction.label}</Link>}</>}
               <time dateTime={m.createdAt} className="block text-[11px] text-emerald-pearl-readable" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
             </li>
           ) : !group ? (
-            <li key={m.id} data-msg={m.id} className={cn('flex items-start gap-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-pearl-emerald-green', jump && m.id === jump.anchorId && 'outline outline-2 outline-emerald-pearl-emerald-green', m.mine && 'flex-row-reverse')}>
-              <AvatarTap action={resolveTap({ shownAs: m.senderShownAs, profile: m.senderProfile, mine: m.mine, row: m.kind, name: m.senderName, from: `/messages/${threadId}` })} name={m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} />
+            <li key={m.id} data-msg={m.id} className={cn('group flex items-start gap-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-pearl-emerald-green', jump && m.id === jump.anchorId && 'outline outline-2 outline-emerald-pearl-emerald-green', m.mine && 'flex-row-reverse')} {...(menuCanOf(m) ? (jump && m.id === jump.anchorId ? { ...pinHandlers(m.id), tabIndex: -1 } : pinHandlers(m.id)) : jump && m.id === jump.anchorId ? { tabIndex: -1 } : {})}>
+              {!m.mine && <AvatarTap action={resolveTap({ shownAs: m.senderShownAs, profile: m.senderProfile, mine: m.mine, row: m.kind, name: m.senderName, from: `/messages/${threadId}` })} name={m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} />}
               <span className={cn('flex min-w-0 max-w-[78%] flex-col', m.mine ? 'items-end' : 'items-start')}>
-                <span className={cn('whitespace-pre-wrap rounded-[18px] px-3 py-2 text-[15px]', m.mine ? 'bg-emerald-pearl-emerald-green text-white' : 'border border-emerald-pearl-jade-mint/30 bg-emerald-pearl-pearl-white text-emerald-pearl-text-on-white')}>
+                {editingId === m.id ? (
+                  <MessageEditor initial={broadcastInitial?.messageId === m.id ? broadcastInitial.body : m.body} against={m.body} onSave={(text) => void saveEdit(m.id, text)} onCancel={() => { setEditingId(null); setBroadcastInitial(null) }} />
+                ) : (
+                <span className={cn('whitespace-pre-wrap rounded-[18px] px-3 py-2 text-[15px] min-w-0 max-w-full', m.mine ? 'bg-emerald-pearl-emerald-green text-white' : 'bg-[#F2F4F3] text-emerald-pearl-text-on-white')}>
                   {!m.mine && <small className="mb-0.5 block text-[11px] font-semibold text-emerald-pearl-readable" data-log="chat.author">{m.senderName}</small>}
-                  <MentionText text={m.body} spans={m.mentionSpans} mine={m.mine} />
+                  {m.quote && <QuoteLine name={m.quote.name} oneLine={m.quote.oneLine} deleted={m.quote.deleted} mine={m.mine} onOpen={() => openQuote(m.quote?.id ?? '')} />}
+                  {m.deleted
+                    ? <span className={cn('italic', m.mine ? 'text-white/80' : 'text-emerald-pearl-readable')}>{m.body}</span>
+                    : <MentionText text={m.body} spans={m.mentionSpans} mine={m.mine} />}
                 </span>
-                <time dateTime={m.createdAt} className="mt-0.5 text-xs text-emerald-pearl-readable" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
+                )}
+                {(m.reactions?.length ?? 0) > 0 && <span className="mt-1 flex flex-wrap gap-1">{(m.reactions ?? []).map((r) => <ReactionBadge key={r.emoji} emoji={r.emoji} count={r.count} />)}</span>}
+                <time dateTime={m.createdAt} className="mt-0.5 text-xs text-emerald-pearl-readable" data-log="chat.time">{messageTime(m.createdAt, zone)}{m.broadcast && m.mine ? broadcastChatTag(broadcastWord, m.broadcast.current === false, m.broadcast.deleted) : null}</time>
+                {m.editedAt && !m.deleted && <span className="self-end text-[11px] text-emerald-pearl-readable">Edited</span>}
               </span>
+              {menuCanOf(m) && <button type="button" aria-label="Message actions" data-log="chat.menu" onClick={(e) => { const rect = e.currentTarget.getBoundingClientRect(); openMenu(m.id, rect.left + rect.width / 2, rect.bottom) }} className={cn('shrink-0 self-center rounded-full p-1.5 text-emerald-pearl-readable hover:bg-emerald-pearl-pearl-white', menuFor?.id === m.id ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100')}><MoreHorizontal className="h-5 w-5" aria-hidden="true" /></button>}
             </li>
           ) : (
-            <li key={m.id} data-msg={m.id} className={cn('flex gap-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-pearl-emerald-green', jump && m.id === jump.anchorId && 'outline outline-2 outline-emerald-pearl-emerald-green', m.mine ? 'items-start justify-end' : 'items-end justify-start')} {...(pinnable(pins.canPin, m.kind, group) ? pinHandlers(m.id) : jump && m.id === jump.anchorId ? { tabIndex: -1 } : {})}>
+            <li key={m.id} data-msg={m.id} className={cn('flex gap-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-pearl-emerald-green', jump && m.id === jump.anchorId && 'outline outline-2 outline-emerald-pearl-emerald-green', m.mine ? 'items-start justify-end' : 'items-end justify-start', 'group')} {...(pinnable(pins.canPin, m.kind, group) ? pinHandlers(m.id) : jump && m.id === jump.anchorId ? { tabIndex: -1 } : {})} {...(menuCanOf(m) ? (jump && m.id === jump.anchorId ? { ...pinHandlers(m.id), tabIndex: -1 } : pinHandlers(m.id)) : {})}>
               {group && !m.mine && <AvatarTap action={resolveTap({ shownAs: m.senderShownAs, profile: m.senderProfile, mine: m.mine, row: m.kind, name: m.senderName, from: `/messages/${threadId}` })} name={m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} />}
-              <span className={cn('flex max-w-[80%] flex-col', m.mine ? 'items-end' : 'items-start')}>
-                {group && !m.mine && <span className="text-xs text-emerald-pearl-readable">{m.senderName}</span>}
-                <span className={cn('whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm', m.isAnnouncement ? 'border border-l-4 border-[#e2b579] border-l-[#a65013] bg-[#fff3df] text-[#422006]' : m.mine ? 'bg-emerald-pearl-emerald-green text-white' : 'bg-emerald-pearl-pearl-white text-emerald-pearl-text-on-white')}>{m.isAnnouncement && <small className="mb-[5px] flex items-center gap-[5px] border-b border-[#ebcfa7] pb-1 text-[11px] font-[750] text-[#713f12]" data-announcement><span aria-hidden="true">📌</span> {PIN_COPY.announcementLabel}</small>}<MentionText text={m.body} spans={m.mentionSpans} mine={m.mine && !m.isAnnouncement} /></span>
-                <time dateTime={m.createdAt} className="mt-0.5 text-xs text-emerald-pearl-readable" data-log="chat.time">{messageTime(m.createdAt, zone)}</time>
+              {menuCanOf(m) && <button type="button" aria-label="Message actions" data-log="chat.menu" onClick={(e) => { const rect = e.currentTarget.getBoundingClientRect(); openMenu(m.id, rect.left + rect.width / 2, rect.bottom) }} className={cn('shrink-0 self-center rounded-full p-1.5 text-emerald-pearl-readable hover:bg-emerald-pearl-pearl-white max-md:hidden', menuFor?.id === m.id ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100')}><MoreHorizontal className="h-5 w-5" aria-hidden="true" /></button>}
+              <span className={cn('flex min-w-0 max-w-[80%] flex-col', m.mine ? 'items-end' : 'items-start')}>
+                {editingId === m.id ? (
+                  <MessageEditor initial={broadcastInitial?.messageId === m.id ? broadcastInitial.body : m.body} against={m.body} onSave={(text) => void saveEdit(m.id, text)} onCancel={() => { setEditingId(null); setBroadcastInitial(null) }} />
+                ) : (
+                <span className={cn('whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm min-w-0 max-w-full', m.isAnnouncement ? 'border border-l-4 border-[#e2b579] border-l-[#a65013] bg-[#fff3df] text-[#422006]' : m.mine ? 'bg-emerald-pearl-emerald-green text-white' : 'bg-[#F2F4F3] text-emerald-pearl-text-on-white')}>{group && !m.mine && <small className="mb-0.5 block text-[11px] text-emerald-pearl-readable" data-log="chat.author"><b className="font-bold">{m.senderName}</b>{m.parentLine ? ` · ${m.parentLine}` : null}</small>}{m.isAnnouncement && <small className="mb-[5px] flex items-center gap-[5px] border-b border-[#ebcfa7] pb-1 text-[11px] font-[750] text-[#713f12]" data-announcement><span aria-hidden="true">📌</span> {PIN_COPY.announcementLabel}</small>}{m.quote && <QuoteLine name={m.quote.name} oneLine={m.quote.oneLine} deleted={m.quote.deleted} mine={m.mine && !m.isAnnouncement} onOpen={() => openQuote(m.quote?.id ?? '')} />}{m.deleted ? <span className={cn('italic', m.mine ? 'text-white/80' : 'text-emerald-pearl-readable')}>{m.body}</span> : <MentionText text={m.body} spans={m.mentionSpans} mine={m.mine && !m.isAnnouncement} />}</span>
+                )}
+                {(m.reactions?.length ?? 0) > 0 && <span className="mt-1 flex flex-wrap gap-1">{(m.reactions ?? []).map((r) => <ReactionBadge key={r.emoji} emoji={r.emoji} count={r.count} />)}</span>}
+                <time dateTime={m.createdAt} className="mt-0.5 text-xs text-emerald-pearl-readable" data-log="chat.time">{messageTime(m.createdAt, zone)}{m.broadcast && m.mine ? broadcastChatTag(broadcastWord, m.broadcast.current === false, m.broadcast.deleted) : null}</time>
+                {m.editedAt && !m.deleted && <span className="self-end text-[11px] text-emerald-pearl-readable">Edited</span>}
               </span>
-              {m.mine && <span aria-hidden="true" data-own-portrait><Avatar name={m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} /></span>}
             </li>
           )
   ))
@@ -378,6 +772,7 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
   if (denied) return null
   return (
     <>
+      {!group && <FollowBanner follow={follow} peerFirst={peerFirst} peerUserId={peerUserId} comingBooking={comingBooking} />}
       <ol className="flex-1 space-y-3 overflow-y-auto px-1 py-3" aria-live="polite">
         {messages.length === 0 && <li className="text-center text-sm text-emerald-pearl-readable">{C.noMessages}</li>}
         {entries.map((entry, i) => {
@@ -388,7 +783,7 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
             <div className="w-full min-w-0">
               <button type="button" aria-expanded={openRuns.has(entry.key)} data-log="chat.updates" onClick={() => setOpenRuns((set) => { const next = new Set(set); if (next.has(entry.key)) next.delete(entry.key); else next.add(entry.key); return next })}
                 className="mx-auto flex min-h-11 w-[92%] items-center justify-between gap-2 rounded-[10px] bg-emerald-pearl-pearl-white px-3 py-2 text-left text-[13px] text-emerald-pearl-text-on-white">
-                <span className="min-w-0"><b className="text-emerald-pearl-text-on-white">{entry.items.length} updates</b> · {runSummary(entry.items.map((m) => m.update!.title))}</span>
+                <span className="min-w-0">{needsAction && entry.items.some((m) => isAnswerable(m)) && <AnswerDot className="mr-2 inline-block align-middle" />}<b className="text-emerald-pearl-text-on-white">{entry.items.length} updates</b> · {runSummary(entry.items.map((m) => m.update!.title))}</span>
                 <span aria-hidden>{openRuns.has(entry.key) ? '−' : '›'}</span>
               </button>
               {openRuns.has(entry.key) && <ul className="mt-2 space-y-3">{entry.items.map((m) => rowOf(m))}</ul>}
@@ -402,27 +797,56 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
         })}
         <div ref={bottom} />
       </ol>
-      <Sheet title={PIN_COPY.messageActions} open={menuFor !== null} onClose={closeMenu}>
-        {menuFor && (
-          <Button variant="outline" className="w-full" disabled={pinning} data-log="chat.pin.toggle" onClick={() => void togglePin(menuFor)}>
-            {pins.pinIdFor(menuFor) ? PIN_COPY.unpin : PIN_COPY.pin}
-          </Button>
-        )}
-      </Sheet>
+      {broadcastAsk && (
+        <Sheet title={broadcastAsk.action === 'edit' ? broadcastEditTitle(broadcastAsk.heads, broadcastAsk.single ? firstNameOf(broadcastAsk.single) : null, broadcastAsk.reach) : 'Delete this message?'} open onClose={() => setBroadcastAsk(null)}>
+          <div className="space-y-3">
+            <p className="text-sm text-emerald-pearl-readable">{broadcastAsk.action === 'edit' ? broadcastEditExplainer(broadcastWord, broadcastAsk.body, broadcastAsk.stale, broadcastAsk.blocked) : broadcastDeleteLine(broadcastAsk.heads, broadcastAsk.single, broadcastAsk.blocked)}</p>
+            <div className="flex gap-2">
+              {broadcastAsk.action === 'edit' ? (
+                <EpButton onClick={() => { setBroadcastInitial({ messageId: broadcastAsk.messageId, body: broadcastAsk.body }); setEditingId(broadcastAsk.messageId); setBroadcastAsk(null) }} data-log="chat.broadcast.editAsk">Edit</EpButton>
+              ) : (
+                <EpButton onClick={() => void doBroadcastDelete(broadcastAsk)} data-log="chat.broadcast.deleteAsk">Delete</EpButton>
+              )}
+              <EpButton variant="secondary" onClick={() => setBroadcastAsk(null)} data-log="chat.broadcast.back">Back</EpButton>
+            </div>
+          </div>
+        </Sheet>
+      )}
+      {menuFor && menuMessage && (
+        <MessageMenu threadId={threadId} chatBoundary={chatBoundary} message={menuMessage} group={group} peerFirst={peerFirst}
+          reportHref={group ? `/messages/${threadId}/settings/report` : `/messages/${threadId}/report?select=${menuMessage.id}`} at={{ x: menuFor.x, y: menuFor.y }}
+          limited={Boolean(cantSend) || (left !== null && left <= 0)}
+          onQuote={quoteMessage} onEdit={editAction} onPin={(id) => void togglePin(id)} onDeleteBroadcast={(id) => void openBroadcastAsk(id, 'delete')} broadcast={Boolean(menuMessage.broadcastId)}
+          onChanged={() => void refreshMessages()} onClose={closeMenu} />
+      )}
       {replyPrivately ? (
         <div className="mt-3 space-y-2 pb-3 text-center">
           <p className="text-sm text-emerald-pearl-readable">{cantSend ?? MESSAGE_COPY.announcement.replace('{coach}', replyPrivately.coach)}</p>
           <Button variant="outline" onClick={replyToCoach} data-log="chat.replyPrivately">{C.replyPrivately}</Button>
         </div>
+      ) : blocked ? (
+        <div className="mt-3 space-y-2 pb-3 text-center">
+          <p className="text-sm text-emerald-pearl-readable">{blockedLine}</p>
+          {blocked.me && !blocked.reported && <Button variant="outline" onClick={unblock} data-log="chat.unblock">{L.unblock}</Button>}
+        </div>
       ) : cantSend ? (
         <p className="mt-3 pb-3 text-center text-sm text-emerald-pearl-readable">{cantSend}</p>
+      ) : !group && left !== null && left <= 0 ? (
+        <div className="mt-3 pb-3"><QuotaNote messagesLeft={0} peerFirst={peerFirst} /></div>
       ) : (
       <>
+        {!group && left !== null && left > 0 && <div className="pt-2"><QuotaNote messagesLeft={left} peerFirst={peerFirst} /></div>}
+        {quoteOf && (
+          <div className="flex items-center gap-2 rounded-[10px] border border-emerald-pearl-jade-mint/60 bg-emerald-pearl-pearl-white px-3 py-2">
+            <div className="min-w-0 flex-1 text-sm text-emerald-pearl-text-on-white"><b className="block truncate font-semibold">{quoteOf.name}</b><span className="block truncate">{quoteOf.oneLine}</span></div>
+            <button type="button" aria-label="Remove quote" onClick={() => setQuoteOf(null)} data-log="chat.quote.clear" className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-emerald-pearl-readable"><X className="h-5 w-5" aria-hidden="true" /></button>
+          </div>
+        )}
         <form className="-mx-4 flex gap-2 border-t border-emerald-pearl-jade-mint/30 px-3 pb-2 pt-2 md:pb-3" onSubmit={(e) => {
           e.preventDefault()
           void submit()
         }}>
-          <TrayPlusButton onClick={() => setTraySignal((n) => n + 1)} />
+          {(!group && left !== null) ? null : <TrayPlusButton onClick={() => setTraySignal((n) => n + 1)} />}
           <label htmlFor="composer" className="sr-only">{C.message}</label>
           {group && (pickerOpen || mentionInvalid || unverified) && (
             <div className="relative -mr-2 w-0">
@@ -447,7 +871,8 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
               </div>
             </div>
           )}
-          <textarea ref={composer} id="composer" rows={1} value={draft} placeholder={C.message} readOnly={group && sending}
+          <span className="relative min-w-0 flex-1">
+          <textarea ref={composer} id="composer" rows={1} value={draft} placeholder="" readOnly={group && sending}
             aria-describedby={mentionInvalid || unverified ? 'mention-refusal' : undefined}
             {...(pickerOpen && matches.length > 0 ? { 'aria-controls': 'mention-list', 'aria-autocomplete': 'list' as const, 'aria-activedescendant': optionId(selected) } : {})}
             onChange={(e) => {
@@ -488,11 +913,13 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
               }
               if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit() }
             }}
-            className="min-h-11 min-w-0 flex-1 resize-none rounded-[9px] border border-emerald-pearl-jade-mint bg-emerald-pearl-pure-white px-[14px] py-[9px] text-base text-emerald-pearl-text-on-white placeholder:text-emerald-pearl-readable focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-emerald-pearl-emerald-green" />
+            className="min-h-11 w-full min-w-0 resize-none rounded-[9px] border border-emerald-pearl-jade-mint bg-emerald-pearl-pure-white px-[14px] py-[9px] text-base text-emerald-pearl-text-on-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-emerald-pearl-emerald-green" />
+          {draft === '' && <span aria-hidden className="pointer-events-none absolute inset-0 truncate px-[14px] py-[9px] text-base leading-6 text-emerald-pearl-readable">{placeholder ?? C.message}</span>}
+          </span>
           <EpButton type="submit" onPointerDown={(e) => { if (document.activeElement === composer.current) e.preventDefault() }} surface="sheet" variant="primary" className="min-h-11 rounded-[8px] px-3 py-[7px] text-[13px]" disabled={sending || composing || unverified || !draft.trim()} data-log="chat.send">{C.send}</EpButton>
         </form>
-        <ChatTray threadId={threadId} chatBoundary={chatBoundary} canInvite={canInvite} people={people} targets={targets} openSignal={traySignal} closeSignal={trayClose}
-          onSent={(sent: SentMessage, card) => setMessages((list) => [...list, toItem({ ...sent, kind: 'text', senderShownAs: null, senderProfile: null, mentionSpans: undefined, location: card?.location ?? null, contact: card?.contact ?? null })])} />
+        <ChatTray threadId={threadId} chatBoundary={chatBoundary} canInvite={canInvite} people={people} targets={targets} hitting={hitting} openSignal={traySignal} closeSignal={trayClose} peerFirst={group ? null : peerFirst} coachViewer={coachViewer}
+          onSent={(sent: SentMessage, card) => changeOwn((list) => [...list, toItem({ ...sent, kind: 'text', senderShownAs: null, senderProfile: null, mentionSpans: undefined, location: card?.location ?? null, contact: card?.contact ?? null })])} />
       </>
       )}
     </>

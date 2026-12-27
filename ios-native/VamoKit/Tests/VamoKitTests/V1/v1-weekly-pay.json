@@ -1,0 +1,3892 @@
+{
+  "rows": [
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Every lesson is free to cancel until it starts. Your card is charged once per lesson, as listed above."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Every lesson is free to cancel until it starts. Cancel by then and Alex pays you back."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Every lesson is free to cancel until it starts."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Every lesson is free to cancel until it starts. Your card is charged once per lesson, as listed above."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Every lesson is free to cancel until it starts. Cancel by then and Alex pays you back."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Every lesson is free to cancel until it starts."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Every lesson is free to cancel until it starts. Your card is charged once per lesson, as listed above."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Every lesson is free to cancel until it starts. Cancel by then and Alex pays you back."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Every lesson is free to cancel until it starts."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Every lesson is free to cancel until it starts. Your card is charged once per lesson, as listed above."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Every lesson is free to cancel until it starts. Cancel by then and Alex pays you back."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Every lesson is free to cancel until it starts."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Every lesson is free to cancel until it starts. Your card is charged once per lesson, as listed above."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Every lesson is free to cancel until it starts. Cancel by then and Alex pays you back."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Every lesson is free to cancel until it starts."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Every lesson is free to cancel until it starts. Your card is charged once per lesson, as listed above."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Every lesson is free to cancel until it starts. Cancel by then and Alex pays you back."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Every lesson is free to cancel until it starts."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Every lesson is free to cancel until it starts. Your card is charged once per lesson, as listed above."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Every lesson is free to cancel until it starts. Cancel by then and Alex pays you back."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Every lesson is free to cancel until it starts."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Every lesson is free to cancel until it starts. Your card is charged once per lesson, as listed above."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Every lesson is free to cancel until it starts. Cancel by then and Alex pays you back."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Every lesson is free to cancel until it starts."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Every lesson is free to cancel until it starts. Your card is charged once per lesson, as listed above."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Every lesson is free to cancel until it starts. Cancel by then and Alex pays you back."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Every lesson is free to cancel until it starts."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Every lesson is free to cancel until it starts. Your card is charged once per lesson, as listed above."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Every lesson is free to cancel until it starts. Cancel by then and Alex pays you back."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Every lesson is free to cancel until it starts."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Every lesson is free to cancel until it starts. Your card is charged once per lesson, as listed above."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Every lesson is free to cancel until it starts. Cancel by then and Alex pays you back."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Every lesson is free to cancel until it starts."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Every lesson is free to cancel until it starts. Your card is charged once per lesson, as listed above."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Every lesson is free to cancel until it starts. Cancel by then and Alex pays you back."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Every lesson is free to cancel until it starts."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Every lesson is free to cancel until it starts. Your card is charged once per lesson, as listed above."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Every lesson is free to cancel until it starts. Cancel by then and Alex pays you back."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Every lesson is free to cancel until it starts."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Every lesson is free to cancel until it starts. Your card is charged once per lesson, as listed above."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Every lesson is free to cancel until it starts. Cancel by then and Alex pays you back."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Every lesson is free to cancel until it starts."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Every lesson is free to cancel until it starts. Your card is charged once per lesson, as listed above."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Every lesson is free to cancel until it starts. Cancel by then and Alex pays you back."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Every lesson is free to cancel until it starts."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Every lesson is free to cancel until it starts. Your card is charged once per lesson, as listed above."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Every lesson is free to cancel until it starts. Cancel by then and Alex pays you back."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Every lesson is free to cancel until it starts."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Every lesson is free to cancel until it starts. Your card is charged once per lesson, as listed above."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Every lesson is free to cancel until it starts. Cancel by then and Alex pays you back."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Every lesson is free to cancel until it starts."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Every lesson is free to cancel until it starts. Your card is charged once per lesson, as listed above."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Every lesson is free to cancel until it starts. Cancel by then and Alex pays you back."
+    },
+    {
+      "windowHours": 0,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Every lesson is free to cancel until it starts."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Every lesson is free to cancel until it starts. Your card is charged once per lesson, as listed above."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Every lesson is free to cancel until it starts. Cancel by then and Alex pays you back."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Every lesson is free to cancel until it starts."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Every lesson is free to cancel until it starts. Your card is charged once per lesson, as listed above."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Every lesson is free to cancel until it starts. Cancel by then and Alex pays you back."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Every lesson is free to cancel until it starts."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Every lesson is free to cancel until it starts. Your card is charged once per lesson, as listed above."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Every lesson is free to cancel until it starts. Cancel by then and Alex pays you back."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Every lesson is free to cancel until it starts."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Every lesson is free to cancel until it starts. Your card is charged once per lesson, as listed above."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Every lesson is free to cancel until it starts. Cancel by then and Alex pays you back."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Every lesson is free to cancel until it starts."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Every lesson is free to cancel until it starts. Your card is charged once per lesson, as listed above."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Every lesson is free to cancel until it starts. Cancel by then and Alex pays you back."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Every lesson is free to cancel until it starts."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Every lesson is free to cancel until it starts. Your card is charged once per lesson, as listed above."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Every lesson is free to cancel until it starts. Cancel by then and Alex pays you back."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Every lesson is free to cancel until it starts."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Each lesson is free to cancel until 24 hours before. That is when your card is charged for it. If you cancel a lesson later, the late fee is $30, half the price. Its card fee isn’t given back."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Each lesson is free to cancel until 24 hours before. Cancel by then and Alex pays you back. If you cancel a lesson later, the late fee is $30, half the price."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Each lesson is free to cancel until 24 hours before. If you cancel a lesson later, the late fee is $30, half the price."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "The first lesson is less than 24 hours away, so it can’t be cancelled for free and is charged now. The others are free to cancel until 24 hours before. That is when your card is charged for them. If you cancel a lesson later, the late fee is $30, half the price. Its card fee isn’t given back."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "The first lesson is less than 24 hours away, so it can’t be cancelled for free. The others are free to cancel until 24 hours before. Cancel by then and Alex pays you back. If you cancel a lesson later, the late fee is $30, half the price."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "The first lesson is less than 24 hours away, so it can’t be cancelled for free. The others are free to cancel until 24 hours before. If you cancel a lesson later, the late fee is $30, half the price."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Each lesson is free to cancel until 24 hours before. That is when your card is charged for it. If you cancel a lesson later, the late fee is half its price: $30 for Dec 30, $45 for Jan 6 and $30 for Jan 13. Its card fee isn’t given back."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Each lesson is free to cancel until 24 hours before. Cancel by then and Alex pays you back. If you cancel a lesson later, the late fee is half its price: $30 for Dec 30, $45 for Jan 6 and $30 for Jan 13."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Each lesson is free to cancel until 24 hours before. If you cancel a lesson later, the late fee is half its price: $30 for Dec 30, $45 for Jan 6 and $30 for Jan 13."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "The first lesson is less than 24 hours away, so it can’t be cancelled for free and is charged now. The others are free to cancel until 24 hours before. That is when your card is charged for them. If you cancel a lesson later, the late fee is half its price: $30 for Dec 30, $45 for Jan 6 and $30 for Jan 13. Its card fee isn’t given back."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "The first lesson is less than 24 hours away, so it can’t be cancelled for free. The others are free to cancel until 24 hours before. Cancel by then and Alex pays you back. If you cancel a lesson later, the late fee is half its price: $30 for Dec 30, $45 for Jan 6 and $30 for Jan 13."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "The first lesson is less than 24 hours away, so it can’t be cancelled for free. The others are free to cancel until 24 hours before. If you cancel a lesson later, the late fee is half its price: $30 for Dec 30, $45 for Jan 6 and $30 for Jan 13."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Each lesson is free to cancel until 24 hours before. That is when your card is charged for it. If you cancel a lesson later, the late fee is half its price: $30 for Dec 30, $45 for Jan 6 and $37.50 for Jan 13. Its card fee isn’t given back."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Each lesson is free to cancel until 24 hours before. Cancel by then and Alex pays you back. If you cancel a lesson later, the late fee is half its price: $30 for Dec 30, $45 for Jan 6 and $37.50 for Jan 13."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Each lesson is free to cancel until 24 hours before. If you cancel a lesson later, the late fee is half its price: $30 for Dec 30, $45 for Jan 6 and $37.50 for Jan 13."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "The first lesson is less than 24 hours away, so it can’t be cancelled for free and is charged now. The others are free to cancel until 24 hours before. That is when your card is charged for them. If you cancel a lesson later, the late fee is half its price: $30 for Dec 30, $45 for Jan 6 and $37.50 for Jan 13. Its card fee isn’t given back."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "The first lesson is less than 24 hours away, so it can’t be cancelled for free. The others are free to cancel until 24 hours before. Cancel by then and Alex pays you back. If you cancel a lesson later, the late fee is half its price: $30 for Dec 30, $45 for Jan 6 and $37.50 for Jan 13."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "The first lesson is less than 24 hours away, so it can’t be cancelled for free. The others are free to cancel until 24 hours before. If you cancel a lesson later, the late fee is half its price: $30 for Dec 30, $45 for Jan 6 and $37.50 for Jan 13."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Each lesson is free to cancel until 24 hours before. That is when your card is charged for it. If you cancel a lesson later, the late fee is $60, the full price. Its card fee isn’t given back."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Each lesson is free to cancel until 24 hours before. Cancel by then and Alex pays you back. If you cancel a lesson later, the late fee is $60, the full price."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Each lesson is free to cancel until 24 hours before. If you cancel a lesson later, the late fee is $60, the full price."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "The first lesson is less than 24 hours away, so it can’t be cancelled for free and is charged now. The others are free to cancel until 24 hours before. That is when your card is charged for them. If you cancel a lesson later, the late fee is $60, the full price. Its card fee isn’t given back."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "The first lesson is less than 24 hours away, so it can’t be cancelled for free. The others are free to cancel until 24 hours before. Cancel by then and Alex pays you back. If you cancel a lesson later, the late fee is $60, the full price."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "The first lesson is less than 24 hours away, so it can’t be cancelled for free. The others are free to cancel until 24 hours before. If you cancel a lesson later, the late fee is $60, the full price."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Each lesson is free to cancel until 24 hours before. That is when your card is charged for it. If you cancel a lesson later, the late fee is the full price: $60 for Dec 30, $90 for Jan 6 and $60 for Jan 13. Its card fee isn’t given back."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Each lesson is free to cancel until 24 hours before. Cancel by then and Alex pays you back. If you cancel a lesson later, the late fee is the full price: $60 for Dec 30, $90 for Jan 6 and $60 for Jan 13."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Each lesson is free to cancel until 24 hours before. If you cancel a lesson later, the late fee is the full price: $60 for Dec 30, $90 for Jan 6 and $60 for Jan 13."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "The first lesson is less than 24 hours away, so it can’t be cancelled for free and is charged now. The others are free to cancel until 24 hours before. That is when your card is charged for them. If you cancel a lesson later, the late fee is the full price: $60 for Dec 30, $90 for Jan 6 and $60 for Jan 13. Its card fee isn’t given back."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "The first lesson is less than 24 hours away, so it can’t be cancelled for free. The others are free to cancel until 24 hours before. Cancel by then and Alex pays you back. If you cancel a lesson later, the late fee is the full price: $60 for Dec 30, $90 for Jan 6 and $60 for Jan 13."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "The first lesson is less than 24 hours away, so it can’t be cancelled for free. The others are free to cancel until 24 hours before. If you cancel a lesson later, the late fee is the full price: $60 for Dec 30, $90 for Jan 6 and $60 for Jan 13."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Each lesson is free to cancel until 24 hours before. That is when your card is charged for it. If you cancel a lesson later, the late fee is the full price: $60 for Dec 30, $90 for Jan 6 and $75 for Jan 13. Its card fee isn’t given back."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Each lesson is free to cancel until 24 hours before. Cancel by then and Alex pays you back. If you cancel a lesson later, the late fee is the full price: $60 for Dec 30, $90 for Jan 6 and $75 for Jan 13."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Each lesson is free to cancel until 24 hours before. If you cancel a lesson later, the late fee is the full price: $60 for Dec 30, $90 for Jan 6 and $75 for Jan 13."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "The first lesson is less than 24 hours away, so it can’t be cancelled for free and is charged now. The others are free to cancel until 24 hours before. That is when your card is charged for them. If you cancel a lesson later, the late fee is the full price: $60 for Dec 30, $90 for Jan 6 and $75 for Jan 13. Its card fee isn’t given back."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "The first lesson is less than 24 hours away, so it can’t be cancelled for free. The others are free to cancel until 24 hours before. Cancel by then and Alex pays you back. If you cancel a lesson later, the late fee is the full price: $60 for Dec 30, $90 for Jan 6 and $75 for Jan 13."
+    },
+    {
+      "windowHours": 24,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "The first lesson is less than 24 hours away, so it can’t be cancelled for free. The others are free to cancel until 24 hours before. If you cancel a lesson later, the late fee is the full price: $60 for Dec 30, $90 for Jan 6 and $75 for Jan 13."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Every lesson is free to cancel until it starts. Your card is charged once per lesson, as listed above."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Every lesson is free to cancel until it starts. Cancel by then and Alex pays you back."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Every lesson is free to cancel until it starts."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Every lesson is free to cancel until it starts. Your card is charged once per lesson, as listed above."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Every lesson is free to cancel until it starts. Cancel by then and Alex pays you back."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Every lesson is free to cancel until it starts."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Every lesson is free to cancel until it starts. Your card is charged once per lesson, as listed above."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Every lesson is free to cancel until it starts. Cancel by then and Alex pays you back."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Every lesson is free to cancel until it starts."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Every lesson is free to cancel until it starts. Your card is charged once per lesson, as listed above."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Every lesson is free to cancel until it starts. Cancel by then and Alex pays you back."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Every lesson is free to cancel until it starts."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Every lesson is free to cancel until it starts. Your card is charged once per lesson, as listed above."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Every lesson is free to cancel until it starts. Cancel by then and Alex pays you back."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Every lesson is free to cancel until it starts."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Every lesson is free to cancel until it starts. Your card is charged once per lesson, as listed above."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Every lesson is free to cancel until it starts. Cancel by then and Alex pays you back."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 0,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Every lesson is free to cancel until it starts."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Each lesson is free to cancel until 2 days before. That is when your card is charged for it. If you cancel a lesson later, the late fee is $30, half the price. Its card fee isn’t given back."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Each lesson is free to cancel until 2 days before. Cancel by then and Alex pays you back. If you cancel a lesson later, the late fee is $30, half the price."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Each lesson is free to cancel until 2 days before. If you cancel a lesson later, the late fee is $30, half the price."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "The first lesson is less than 2 days away, so it can’t be cancelled for free and is charged now. The others are free to cancel until 2 days before. That is when your card is charged for them. If you cancel a lesson later, the late fee is $30, half the price. Its card fee isn’t given back."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "The first lesson is less than 2 days away, so it can’t be cancelled for free. The others are free to cancel until 2 days before. Cancel by then and Alex pays you back. If you cancel a lesson later, the late fee is $30, half the price."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "The first lesson is less than 2 days away, so it can’t be cancelled for free. The others are free to cancel until 2 days before. If you cancel a lesson later, the late fee is $30, half the price."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Each lesson is free to cancel until 2 days before. That is when your card is charged for it. If you cancel a lesson later, the late fee is half its price: $30 for Dec 30, $45 for Jan 6 and $30 for Jan 13. Its card fee isn’t given back."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Each lesson is free to cancel until 2 days before. Cancel by then and Alex pays you back. If you cancel a lesson later, the late fee is half its price: $30 for Dec 30, $45 for Jan 6 and $30 for Jan 13."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Each lesson is free to cancel until 2 days before. If you cancel a lesson later, the late fee is half its price: $30 for Dec 30, $45 for Jan 6 and $30 for Jan 13."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "The first lesson is less than 2 days away, so it can’t be cancelled for free and is charged now. The others are free to cancel until 2 days before. That is when your card is charged for them. If you cancel a lesson later, the late fee is half its price: $30 for Dec 30, $45 for Jan 6 and $30 for Jan 13. Its card fee isn’t given back."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "The first lesson is less than 2 days away, so it can’t be cancelled for free. The others are free to cancel until 2 days before. Cancel by then and Alex pays you back. If you cancel a lesson later, the late fee is half its price: $30 for Dec 30, $45 for Jan 6 and $30 for Jan 13."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "The first lesson is less than 2 days away, so it can’t be cancelled for free. The others are free to cancel until 2 days before. If you cancel a lesson later, the late fee is half its price: $30 for Dec 30, $45 for Jan 6 and $30 for Jan 13."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Each lesson is free to cancel until 2 days before. That is when your card is charged for it. If you cancel a lesson later, the late fee is half its price: $30 for Dec 30, $45 for Jan 6 and $37.50 for Jan 13. Its card fee isn’t given back."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Each lesson is free to cancel until 2 days before. Cancel by then and Alex pays you back. If you cancel a lesson later, the late fee is half its price: $30 for Dec 30, $45 for Jan 6 and $37.50 for Jan 13."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Each lesson is free to cancel until 2 days before. If you cancel a lesson later, the late fee is half its price: $30 for Dec 30, $45 for Jan 6 and $37.50 for Jan 13."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "The first lesson is less than 2 days away, so it can’t be cancelled for free and is charged now. The others are free to cancel until 2 days before. That is when your card is charged for them. If you cancel a lesson later, the late fee is half its price: $30 for Dec 30, $45 for Jan 6 and $37.50 for Jan 13. Its card fee isn’t given back."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "The first lesson is less than 2 days away, so it can’t be cancelled for free. The others are free to cancel until 2 days before. Cancel by then and Alex pays you back. If you cancel a lesson later, the late fee is half its price: $30 for Dec 30, $45 for Jan 6 and $37.50 for Jan 13."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 50,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "The first lesson is less than 2 days away, so it can’t be cancelled for free. The others are free to cancel until 2 days before. If you cancel a lesson later, the late fee is half its price: $30 for Dec 30, $45 for Jan 6 and $37.50 for Jan 13."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Each lesson is free to cancel until 2 days before. That is when your card is charged for it. If you cancel a lesson later, the late fee is $60, the full price. Its card fee isn’t given back."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Each lesson is free to cancel until 2 days before. Cancel by then and Alex pays you back. If you cancel a lesson later, the late fee is $60, the full price."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Each lesson is free to cancel until 2 days before. If you cancel a lesson later, the late fee is $60, the full price."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "The first lesson is less than 2 days away, so it can’t be cancelled for free and is charged now. The others are free to cancel until 2 days before. That is when your card is charged for them. If you cancel a lesson later, the late fee is $60, the full price. Its card fee isn’t given back."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "The first lesson is less than 2 days away, so it can’t be cancelled for free. The others are free to cancel until 2 days before. Cancel by then and Alex pays you back. If you cancel a lesson later, the late fee is $60, the full price."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "The first lesson is less than 2 days away, so it can’t be cancelled for free. The others are free to cancel until 2 days before. If you cancel a lesson later, the late fee is $60, the full price."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Each lesson is free to cancel until 2 days before. That is when your card is charged for it. If you cancel a lesson later, the late fee is the full price: $60 for Dec 30, $90 for Jan 6 and $60 for Jan 13. Its card fee isn’t given back."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Each lesson is free to cancel until 2 days before. Cancel by then and Alex pays you back. If you cancel a lesson later, the late fee is the full price: $60 for Dec 30, $90 for Jan 6 and $60 for Jan 13."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Each lesson is free to cancel until 2 days before. If you cancel a lesson later, the late fee is the full price: $60 for Dec 30, $90 for Jan 6 and $60 for Jan 13."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "The first lesson is less than 2 days away, so it can’t be cancelled for free and is charged now. The others are free to cancel until 2 days before. That is when your card is charged for them. If you cancel a lesson later, the late fee is the full price: $60 for Dec 30, $90 for Jan 6 and $60 for Jan 13. Its card fee isn’t given back."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "The first lesson is less than 2 days away, so it can’t be cancelled for free. The others are free to cancel until 2 days before. Cancel by then and Alex pays you back. If you cancel a lesson later, the late fee is the full price: $60 for Dec 30, $90 for Jan 6 and $60 for Jan 13."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 6000
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "The first lesson is less than 2 days away, so it can’t be cancelled for free. The others are free to cancel until 2 days before. If you cancel a lesson later, the late fee is the full price: $60 for Dec 30, $90 for Jan 6 and $60 for Jan 13."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "Each lesson is free to cancel until 2 days before. That is when your card is charged for it. If you cancel a lesson later, the late fee is the full price: $60 for Dec 30, $90 for Jan 6 and $75 for Jan 13. Its card fee isn’t given back."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "Each lesson is free to cancel until 2 days before. Cancel by then and Alex pays you back. If you cancel a lesson later, the late fee is the full price: $60 for Dec 30, $90 for Jan 6 and $75 for Jan 13."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": false,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "Each lesson is free to cancel until 2 days before. If you cancel a lesson later, the late fee is the full price: $60 for Dec 30, $90 for Jan 6 and $75 for Jan 13."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "card",
+      "sentence": "The first lesson is less than 2 days away, so it can’t be cancelled for free and is charged now. The others are free to cancel until 2 days before. That is when your card is charged for them. If you cancel a lesson later, the late fee is the full price: $60 for Dec 30, $90 for Jan 6 and $75 for Jan 13. Its card fee isn’t given back."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "venmo",
+      "sentence": "The first lesson is less than 2 days away, so it can’t be cancelled for free. The others are free to cancel until 2 days before. Cancel by then and Alex pays you back. If you cancel a lesson later, the late fee is the full price: $60 for Dec 30, $90 for Jan 6 and $75 for Jan 13."
+    },
+    {
+      "windowHours": 48,
+      "priceCents": 6000,
+      "lateFeePct": 100,
+      "playerCount": 1,
+      "firstNear": true,
+      "datePrices": [
+        {
+          "startsAt": "2026-12-30T18:00:00-08:00",
+          "priceCents": 6000
+        },
+        {
+          "startsAt": "2027-01-06T18:00:00-08:00",
+          "priceCents": 9000
+        },
+        {
+          "startsAt": "2027-01-13T18:00:00-08:00",
+          "priceCents": 7500
+        }
+      ],
+      "timeZone": "America/Los_Angeles",
+      "method": "cash",
+      "sentence": "The first lesson is less than 2 days away, so it can’t be cancelled for free. The others are free to cancel until 2 days before. If you cancel a lesson later, the late fee is the full price: $60 for Dec 30, $90 for Jan 6 and $75 for Jan 13."
+    }
+  ]
+}

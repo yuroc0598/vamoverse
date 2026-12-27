@@ -1,5 +1,5 @@
 import { sql } from '../browser'
-import { pressToSave, type Journey } from './types'
+import { pressToSave, waitShown, type Journey } from './types'
 import { signin, signup } from './signup'
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -50,17 +50,10 @@ export const coachJourney: Journey = {
     }, { baseUrl: world.baseUrl, bookingId })
     if (sent.status !== 200 && sent.status !== 201) throw new Error(`mark-sent via API failed: ${sent.status} ${sent.body.slice(0, 160)}`)
     await signin(driver, world, coachPhone)
-    await driver.goto(`${world.baseUrl}/sessions/${sessionId}`)
-    const approve = driver.page.getByRole('button', { name: 'Approve' }).first()
-    if (await approve.isVisible().catch(() => false)) {
-      await approve.click()
-      await driver.page.waitForLoadState('networkidle', { timeout: 30_000 }).catch(() => undefined)
-    }
-    await driver.page.reload()
-    const gotIt = driver.page.getByRole('button', { name: /got it|mark.*paid|received/i }).first()
-    await gotIt.waitFor({ timeout: 30_000 })
-    await gotIt.dblclick()
-    await driver.page.getByRole('button', { name: 'Venmo' }).last().click().catch(() => undefined)
+    await driver.goto(`${world.baseUrl}/money`)
+    await driver.page.getByRole('button', { name: 'Got it' }).first().click()
+    await driver.page.getByRole('dialog').waitFor({ timeout: 15_000 })
+    await driver.page.getByRole('dialog').getByRole('button').first().click()
     await driver.page.waitForLoadState('networkidle', { timeout: 30_000 }).catch(() => undefined)
     let paid: { status: string; payment: string; price: number }[] = []
     for (let i = 0; i < 15 && (paid[0]?.payment !== 'paid_external'); i++) {
@@ -83,10 +76,10 @@ export const coachJourney: Journey = {
     const box = driver.page.getByRole('textbox').last()
     await box.fill('First lesson is Thursday, bring water.')
     await pressToSave(driver, /send/i, '/messages')
-    await driver.waitText('First lesson is Thursday, bring water.', { timeout: 30_000 })
+    await waitShown(driver, 'First lesson is Thursday, bring water.')
     await signin(driver, world, playerPhone)
     await driver.goto(threadUrl)
-    await driver.waitText('First lesson is Thursday, bring water.', { timeout: 30_000 })
+    await waitShown(driver, 'First lesson is Thursday, bring water.')
     const box2 = driver.page.getByRole('textbox').last()
     await box2.fill('See you there!')
     await driver.page.getByRole('button', { name: /send/i }).first().click()

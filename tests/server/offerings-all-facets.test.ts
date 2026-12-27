@@ -68,7 +68,7 @@ describe('offerings.all adds lessonType and startYear, additively, from the exis
     await db.query(`UPDATE sessions SET starts_at = '2026-12-08T00:00:00Z', ends_at = '2026-12-08T01:00:00Z' WHERE id = $1`, [sessionId])
     const { event } = await as(c)('events.create', camp('Fixture Camp', 10))
     await as(c)('events.publish', { eventId: event.id })
-    await db.query(`UPDATE event_days SET date = date - INTERVAL '400 days', starts_at = '2026-11-23T17:00:00Z', ends_at = '2026-11-23T20:00:00Z' WHERE event_id = $1`, [event.id])
+    await db.query(`UPDATE event_days SET date = date - INTERVAL '400 days', starts_at = '2026-11-23T17:00:00Z'::timestamptz + (date - (SELECT min(date) FROM event_days WHERE event_id = $1)) * INTERVAL '1 day', ends_at = '2026-11-23T20:00:00Z'::timestamptz + (date - (SELECT min(date) FROM event_days WHERE event_id = $1)) * INTERVAL '1 day' WHERE event_id = $1`, [event.id])
 
     const loopback = new URL(process.env.DATABASE_URL!).host
     try {

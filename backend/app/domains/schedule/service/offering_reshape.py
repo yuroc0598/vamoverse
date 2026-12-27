@@ -10,7 +10,7 @@ from app.core.errors import fail
 from app.core.text import fill
 from app.domains.accounts.service.players import get_player
 from app.domains.bookings.repo.status import OPEN_SQL, OPEN_STATUSES
-from app.domains.bookings.service.allocation import refresh_offer_deadlines
+from app.domains.bookings.service.allocation_holds import refresh_offer_deadlines
 from app.domains.bookings.service.booking_updates import post_booking_moved_update
 from app.domains.bookings.service.cancelling import cancel_session
 from app.domains.bookings.service.moves import mark_moved_by_coach, record_moved_from

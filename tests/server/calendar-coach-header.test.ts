@@ -114,15 +114,15 @@ describe('the single-row header', () => {
     expect(m).toContain('href="/calendar?view=day&amp;date=2026-12-05"')
   })
 
-  it('+ is the 44px white primary square on green, ⋯ the 44px outlined square, and Today the outlined 44px action; ⋯ opens only Courts', () => {
+  it('+ is the 44px white primary square on mint, ⋯ the 44px white pill, and Today the white 44px action; ⋯ opens only Courts', () => {
     const m = html('/calendar?view=week&date=2026-12-05')
     const add = /<summary class="([^"]*)" aria-label="Add">\+<\/summary>/.exec(m)
     expect(add).not.toBeNull()
     const tokens = add![1].split(' ')
     for (const token of ['w-11', 'px-0', 'min-h-11', 'bg-emerald-pearl-pure-white', 'text-emerald-pearl-emerald-green']) expect(tokens, token).toContain(token)
     expect(tokens.some((t) => t === 'bg-clay-500' || t.includes('#'))).toBe(false)
-    expect(m).toMatch(/<summary aria-label="More" class="[^"]*border-white\/45[^"]*text-white[^"]*w-11[^"]*">⋯<\/summary>/)
-    expect(m).toMatch(/<a class="[^"]*min-h-11[^"]*border-white\/45[^"]*text-white[^"]*" href="[^"]+">Today<\/a>/)
+    expect(m).toMatch(/<summary aria-label="More" class="[^"]*border-emerald-pearl-line[^"]*bg-white[^"]*text-emerald-pearl-fir[^"]*w-11[^"]*">⋯<\/summary>/)
+    expect(m).toMatch(/<a class="[^"]*min-h-11[^"]*border-emerald-pearl-line[^"]*bg-white[^"]*text-emerald-pearl-fir[^"]*" href="[^"]+">Today<\/a>/)
     expect(m).toContain('href="/calendar/courts?view=day&amp;date=2026-12-05"')
     expect(m.match(/<a [^>]*href="\/calendar\/courts[^"]*"/g)).toHaveLength(1)
     expect(m).not.toContain('/me/public-page')
@@ -154,22 +154,22 @@ describe('the single-row header', () => {
 })
 
 describe('the coach route', () => {
-  it('Day: no Today on today, Today to the same view at today’s provider-local date from any other day', async () => {
+  it('Day: Today jumps to the now-line when today is open, else to the same view at today', async () => {
     const c = await coach()
-    expect(headerProps(await page(c.userId, { view: 'day', date: TODAY })).today).toBeNull()
+    expect(headerProps(await page(c.userId, { view: 'day', date: TODAY })).today).toBe('#now')
     const other = addDays(TODAY, 3)
     expect(headerProps(await page(c.userId, { view: 'day', date: other })).today).toBe(`/calendar?view=day&date=${TODAY}&now=1`)
   })
 
-  it('Week: no Today while the shown week contains today; otherwise Today stays in the current week', async () => {
+  it('Week: Today jumps to the now-line in the current week, else stays in the current week', async () => {
     const c = await coach()
-    expect(headerProps(await page(c.userId, { view: 'week', date: TODAY })).today).toBeNull()
+    expect(headerProps(await page(c.userId, { view: 'week', date: TODAY })).today).toBe('#now')
     expect(headerProps(await page(c.userId, { view: 'week', date: addDays(TODAY, 8) })).today).toBe(`/calendar?view=week&date=${TODAY}`)
   })
 
-  it('Month: no Today in the current month; elsewhere it stays in the current month; List scrolls to today', async () => {
+  it('Month: Today is always there and stays in the current month; List scrolls to today', async () => {
     const c = await coach()
-    expect(headerProps(await page(c.userId, { view: 'month', date: TODAY })).today).toBeNull()
+    expect(headerProps(await page(c.userId, { view: 'month', date: TODAY })).today).toBe(`/calendar?view=month&date=${TODAY}`)
     expect(headerProps(await page(c.userId, { view: 'month', date: addDays(TODAY, 35) })).today).toBe(`/calendar?view=month&date=${TODAY}`)
     expect(headerProps(await page(c.userId, { view: 'list' })).today).toBe('/calendar?view=list&now=1#today')
   })
@@ -193,7 +193,7 @@ describe('the coach route', () => {
     expect(m.match(/<h2/g)).toHaveLength(1)
   })
 
-  it('the coach Month no longer repeats Today in its own bar, while a player’s Month keeps the control it has', async () => {
+  it('the coach Month no longer repeats Today in its own bar, while a player’s Month keeps Today only in the header', async () => {
     const c = await coach()
     const coachTree = await page(c.userId, { view: 'month', date: addDays(TODAY, 35) })
     const [content] = findDeep(coachTree, (el) => el.type === CalendarContent)
@@ -202,10 +202,11 @@ describe('the coach route', () => {
     const player = await makeUser('Pat Player')
     const playerTree = await page(player.userId, { view: 'month', date: addDays(TODAY, 35) })
     const [pc] = findDeep(playerTree, (el) => el.type === CalendarContent)
-    expect(pc.props.hideToday).toBeUndefined()
+    expect(pc.props.hideToday).toBe(true)
     const phtml = renderToStaticMarkup({ ...pc, props: { ...pc.props, after: undefined } } as ReactElement)
     expect(phtml.match(/>Today</g)).toHaveLength(1)
-    expect(phtml).toMatch(/href="\/calendar\?view=month&amp;date=\d{4}-\d{2}-\d{2}">Today</)
+    const actions = (pc.props as unknown as { frame: { actions: ReactElement } }).frame.actions
+    expect(renderToStaticMarkup(actions)).toMatch(/href="\/calendar\?view=month&amp;date=\d{4}-\d{2}-\d{2}">Today</)
     expect(findDeep(playerTree, (el) => el.type === CalendarActions)).toHaveLength(0)
   })
 })

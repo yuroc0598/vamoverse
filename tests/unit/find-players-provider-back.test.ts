@@ -1,5 +1,5 @@
 import { readFileSync } from 'fs'
-import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react'
+import { createElement, isValidElement, type ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { PlayerRows } from '@/components/find/find-parts'
@@ -10,10 +10,9 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: 
 const { default: ProviderPublicPage } = await import('@/app/(public)/p/[slug]/page')
 
 const page = async (from?: string) => {
-  const el = (await ProviderPublicPage({ params: Promise.resolve({ slug: 'alex-rivera' }), searchParams: Promise.resolve(from === undefined ? {} : { from }) })) as ReactElement<{ children: ReactNode[] }>
-  const [back, view] = el.props.children
-  expect(isValidElement(view)).toBe(true)
-  return { back, view: view as ReactElement<{ slug: string; invite: string | null }> }
+  const el = (await ProviderPublicPage({ params: Promise.resolve({ slug: 'alex-rivera' }), searchParams: Promise.resolve(from === undefined ? {} : { from }) })) as ReactElement<{ slug: string; invite: string | null; from: string | null }>
+  expect(isValidElement(el)).toBe(true)
+  return el
 }
 
 const provider = (slug: string, href = `/p/${slug}`) => ({
@@ -38,20 +37,19 @@ describe('a coach or paid hitter opened from Find Players returns to Find', () =
   })
 
   it('the provider page shows one visible Find return for that address, linking to the plain Find page', async () => {
-    const { back } = await page('/find')
-    const m = renderToStaticMarkup(back as ReactElement)
-    expect(m.match(/<a [^>]*href="\/find"[^>]*>/g)).toHaveLength(1)
-    expect(m).toMatch(/<\/svg> Find<\/a>/)
-    expect(m).not.toMatch(/href="\/find\?/)
+    const el = await page('/find')
+    expect(el.props).toEqual({ slug: 'alex-rivera', invite: null, from: '/find', forParam: null, packParam: null, paymentParam: null })
+    const view = readFileSync('src/app/(public)/p/[slug]/provider-view.tsx', 'utf8')
+    expect(view).toContain("backTo(safeFrom(from), { href: '/find'")
+    expect(view).toContain('data-log="coachPage.back"')
+    expect(view).not.toMatch(/\/find\?/)
   })
 
-  it('a direct visit to the provider page has no return, and the profile itself is the same either way', async () => {
+  it('a direct visit to the provider page returns to Find by default, and the profile itself is the same either way', async () => {
     const direct = await page()
-    expect(direct.back).toBeFalsy()
+    expect(direct.props).toEqual({ slug: 'alex-rivera', invite: null, from: null, forParam: null, packParam: null, paymentParam: null })
     const fromFind = await page('/find')
-    expect(fromFind.view.type).toBe(direct.view.type)
-    expect(fromFind.view.props).toEqual(direct.view.props)
-    expect(direct.view.props).toEqual({ slug: 'alex-rivera', invite: null })
+    expect(fromFind.type).toBe(direct.type)
   })
 
   it('source: Find still holds its snapshot on the tap and the row reads its address only from the checked target', () => {

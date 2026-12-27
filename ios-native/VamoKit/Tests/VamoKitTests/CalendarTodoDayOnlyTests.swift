@@ -41,8 +41,10 @@ struct CalendarTodoDayOnlyTests {
         let home = Self.source("HomeScreen.swift")
         #expect(!home.isEmpty)
         #expect(!home.contains("TodoSection") && !home.contains("showsTodo") && !home.contains(".todoList") && !home.contains("data.todo") && !home.contains("let todo"))
-        #expect(Self.count(of: "session.api.run(", in: home) == 6)
-        #expect(!home.contains(".task") && !home.contains(".onChange(") && !home.contains(".onAppear"))
+        #expect(Self.count(of: "session.api.", in: home) == 6)
+        #expect(!home.contains(".task"))
+        #expect(home.contains(".onAppear { consumePlayerLink(scope) }") && home.contains(".onChange(of: scope.signature) { consumePlayerLink(scope) }"))
+        #expect(Self.count(of: ".onAppear", in: home) == 1 && Self.count(of: ".onChange(", in: home) == 1)
         let order = ["EPSegmented(selection: $tab", "PlayerRangeHost(tab: tab", "AgendaSections(scope: scope"].compactMap { home.range(of: $0)?.lowerBound }
         #expect(order.count == 3 && order == order.sorted())
     }
@@ -52,7 +54,9 @@ struct CalendarTodoDayOnlyTests {
         let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
         #expect(!screen.isEmpty)
         #expect(!coach.contains("CalendarTodoHost") && !coach.contains("TodoSection") && !coach.contains("showsTodo"))
-        #expect(screen.contains("            EPGreenRegion {\n                VStack(alignment: .leading, spacing: 8) {\n                    coachHeader\n                        .padding(.top, 21)\n                    EPSegmented(selection: selection,"))
+        #expect(screen.contains("EPGreenRegion(content: {") && screen.contains("VStack(alignment: .leading, spacing: 16)"))
+        let hero = [".padding(.top, 21)", "EPSegmented(selection: selection"].compactMap { screen.range(of: $0)?.lowerBound }
+        #expect(hero.count == 2 && hero == hero.sorted())
         let body = Self.section(of: screen, from: "    var body: some View {\n        VStack(spacing: 0) {\n", to: "\n        .background(EP.hero.ignoresSafeArea())")
         #expect(body.contains("switch tab {") && !body.contains("if tab") && !body.contains("tab.showsTodo"))
         #expect(!Self.source("CalendarTodoHost.swift").isEmpty && !Self.source("TodoSection.swift").isEmpty)
@@ -69,7 +73,7 @@ struct CalendarTodoDayOnlyTests {
         #expect(body.contains(".onChange(of: session.dataVersion) { _, _ in Task { await load() } }") && body.contains(".onChange(of: scenePhase) { _, phase in if phase == .active { Task { await load() } } }"))
         #expect(body.contains("            if let todo = visible {\n                ScrollView {"))
         #expect(!host.contains("CalendarViewTab") && !host.contains(".day") && !host.contains("tab."))
-        #expect(Self.count(of: ".todoList", in: host) == 1 && Self.count(of: "session.clearLetIn()", in: host) == 1)
+        #expect(Self.count(of: ".listTodo,", in: host) == 1 && Self.count(of: "session.clearLetIn()", in: host) == 1)
         #expect(host.contains("return !todo.cards.isEmpty || !session.letIn.lines.isEmpty ? todo : nil"))
     }
 

@@ -38,12 +38,12 @@ struct PlayerProfileFormAutosaveWiringTests {
     @Test(.enabled(if: PlayerProfileFormAutosaveWiringTests.appSources != nil)) func everyOtherCallerKeepsItsManualSaveAndItsContinueStepUnchanged() {
         #expect(Self.source("EventSignup.swift").contains("Form { PlayerProfileForm(player: player) { addingLevel = nil; await refresh() } }"))
         #expect(Self.source("SessionScreen.swift").contains("Form { PlayerProfileForm(player: player, showName: false) { addingLevel = nil; await reload() } }"))
-        #expect(Self.source("JuniorEditScreen.swift").contains("PlayerProfileForm(player: junior, showName: true, hidesRatingPromptWhenLevelSet: true, saved: saved)"))
-        for name in ["EventSignup.swift", "SessionScreen.swift", "JuniorEditScreen.swift"] {
+        #expect(Self.source("SessionScreen.swift").contains("Form { PlayerProfileForm(player: player, showName: false) { wAddingLevel = nil; await reload() } }"))
+        for name in ["EventSignup.swift", "SessionScreen.swift"] {
             let text = Self.source(name)
             #expect(Self.count(of: "autosave: true", in: text) == 0 && Self.count(of: "autosave:", in: text) == 0, "\(name)")
         }
-        #expect(Self.count(of: "PlayerProfileForm(", in: Self.source("EventSignup.swift")) == 1 && Self.count(of: "PlayerProfileForm(", in: Self.source("SessionScreen.swift")) == 1)
+        #expect(Self.count(of: "PlayerProfileForm(", in: Self.source("EventSignup.swift")) == 1 && Self.count(of: "PlayerProfileForm(", in: Self.source("SessionScreen.swift")) == 2)
     }
 
     @Test(.enabled(if: PlayerProfileFormAutosaveWiringTests.appSources != nil)) func theManualSaveButtonAndTheManualSaveFunctionAreUnchanged() {
@@ -52,7 +52,8 @@ struct PlayerProfileFormAutosaveWiringTests {
         #expect(Self.count(of: "Button(saving ?", in: form) == 1)
         #expect(Self.count(of: ".updatePlayer", in: form) == 1 && Self.count(of: ".patchPlayer", in: form) == 1 && Self.count(of: "toasts.success(\"Profile saved\")", in: form) == 1)
         #expect(form.contains("    private func save() {\n        saving = true\n        Task {\n            defer { saving = false }\n            let input = UpdatePlayerInput(\n"))
-        #expect(form.contains("if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.updatePlayer, input) }) != nil {\n                toasts.success(\"Profile saved\")\n                await saved()\n            }"))
+        #expect(form.contains("let update: Call<UpdatePlayerInput, Player> = .updatePlayer"))
+        #expect(form.contains("if await perform(session, toasts, { () async throws(APIError") && form.contains("try await session.api.run(update, input) }) != nil {\n                toasts.success(\"Profile saved\")\n                await saved()\n            }"))
     }
 
     @Test(.enabled(if: PlayerProfileFormAutosaveWiringTests.appSources != nil)) func everyTextFieldSavesOnBlurOrDoneAndEverySelectSavesOnChangeThroughTheSameRequest() {
@@ -74,9 +75,9 @@ struct PlayerProfileFormAutosaveWiringTests {
         let form = Self.form()
         let drain = Self.section(of: form, from: "    private func drain() async {", to: "    @ViewBuilder private var autosaveStatus")
         #expect(!drain.isEmpty)
-        #expect(drain.contains("let result = try await v1Bound({ try await api.run(.patchPlayer, write.patch) }, stillCurrent: stillCurrent)"))
+        #expect(drain.contains("let result: Player = try await api.run(.patchPlayer, write.patch, stillCurrent: stillCurrent)"))
         #expect(drain.contains("while let write = autosaveState?.begin(draft: currentValues(), current: live()) {"))
-        #expect(!drain.contains("toasts") && !drain.contains("perform(") && !drain.contains("session.api.run(") && !drain.contains("api.run("))
+        #expect(!drain.contains("toasts") && !drain.contains("perform(") && !drain.contains("session.api.run(") && Self.count(of: "api.run(", in: drain) == 1)
         #expect(drain.contains("if let update = autosaveState?.succeeded(write, authoritative: PlayerProfileValues(player: result), current: currentValues(), scope: live()) { apply(update) }"))
         #expect(drain.contains("switch autosaveState?.failed(write, error: error, current: currentValues(), scope: live()) {"))
         #expect(drain.contains("                case .reverted(let update)?:\n                    if let update { apply(update) }\n                    changed = true\n"))
@@ -95,15 +96,15 @@ struct PlayerProfileFormAutosaveWiringTests {
         #expect(form.contains("    private func liveScope() -> PlayerProfileScope {\n        PlayerProfileScope.live(userId: session.account?.userId, playerId: player.id, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration)\n    }"))
         #expect(drain.contains("        let session = session\n        let playerId = player.id\n        let live: @MainActor () -> PlayerProfileScope = {\n            PlayerProfileScope.live(userId: session.account?.userId, playerId: playerId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration)\n        }\n"))
         #expect(drain.contains("        guard let started = autosaveState?.scope else { return }\n        let stillCurrent: @Sendable () async -> Bool = { await MainActor.run { started.accepts(live()) } }\n        let api = session.api\n"))
-        #expect(Self.count(of: "v1Bound(", in: drain) == 2 && Self.count(of: "stillCurrent: stillCurrent", in: drain) == 2)
+        #expect(!drain.contains("v1Bound(") && Self.count(of: "stillCurrent: stillCurrent", in: drain) == 2)
         let catchBlock = Self.section(of: drain, from: "            } catch {\n", to: "                switch autosaveState?.failed(")
         #expect(catchBlock.contains("                if error.isSuperseded {\n                    autosaveState?.notSent(write, scope: live())\n                    continue\n                }\n                guard started.accepts(live()) else { break }\n                session.handle(error)\n"))
         #expect(Self.count(of: "session.handle(error)", in: form) == 1)
         let stale = catchBlock.range(of: "guard started.accepts(live()) else { break }")?.lowerBound
         let handle = catchBlock.range(of: "session.handle(error)")?.lowerBound
         #expect(stale != nil && handle != nil && stale! < handle!)
-        #expect(drain.contains("                case .reconcile?:\n                    let fresh: [Player]? = try? await v1Bound({ () async throws(APIError) -> [Player] in try await api.allPages(.listPlayers, NoInput()) }, stillCurrent: stillCurrent)\n                    let authoritative = fresh?.first { $0.id == playerId }.map { PlayerProfileValues(player: $0) }\n                    let outcome = autosaveState?.reconciled(write, authoritative: authoritative, current: currentValues(), scope: live())\n                    if let update = outcome?.update { apply(update) }\n                    if outcome?.landed != nil { changed = true }\n"))
-        #expect(Self.count(of: ".listPlayers", in: form) == 2 && !form.contains("session.api.run(.listPlayers") && !form.contains("api.run(.listPlayers"))
+        #expect(drain.contains("                case .reconcile?:\n                    let fresh: [Player]? = try? await api.allPages(.listPlayers, NoInput(), stillCurrent: stillCurrent)\n                    let authoritative = fresh?.first { $0.id == playerId }.map { PlayerProfileValues(player: $0) }\n                    let outcome = autosaveState?.reconciled(write, authoritative: authoritative, current: currentValues(), scope: live())\n                    if let update = outcome?.update { apply(update) }\n                    if outcome?.landed != nil { changed = true }\n"))
+        #expect(Self.count(of: ".listPlayers", in: form) == 1 && !form.contains("session.api.run(.listPlayers") && !form.contains("api.run(.listPlayers"))
         #expect(!drain.contains(".updatePlayer, write.patch)") && !drain.contains("retry") && !drain.contains("again"))
     }
 

@@ -46,7 +46,7 @@ export const COACH_CALENDAR_COPY = {
 
 export const COACH_TAB_LABELS = { calendar: 'Calendar', lessons: 'Lessons', hitting: 'Paid hitting', events: 'Camps & tournaments', money: 'Money' } as const
 
-export const COACH_ADD_LABELS = { lesson: 'Add a lesson', group: 'Add a group lesson', hitting: 'Add paid hitting times', camp: 'New camp', tournament: 'New tournament' } as const
+export const COACH_ADD_LABELS = { lesson: 'Private lessons', group: 'Group lessons', hitting: 'Paid hitting', camp: 'Camps', tournament: 'Tournaments' } as const
 
 export const COACH_MENU_LABELS = { settings: 'Settings', gettingPaid: 'How you get paid', calendarSync: 'Calendar sync' } as const
 
@@ -58,12 +58,24 @@ export const CALENDAR_LIST_COPY = {
   paidHitting: 'Paid hitting',
   nothingToday: 'Nothing today.',
   nothingOnDay: 'Nothing on this day.',
+  noEventsOnDay: 'No events on this day.',
+  earlierShow: 'Show earlier sessions, including yesterday',
+  earlierHide: 'Hide earlier sessions',
+  clashTap: 'Clash · tap for details',
+  currentTime: 'Current time',
+  newTime: 'New time',
+  currentShort: 'current',
+  newShort: 'new time',
+  answerNeeded: 'Answer needed',
+  waitingFor: 'Waiting for {name}',
+  acceptedOf: '{accepted} of {total} accepted',
   backToMonth: 'Back to month',
   nothingThisWeek: 'Nothing this week.',
   play: 'I play',
   me: 'Me',
   paid: 'Paid',
   notPaid: 'Not paid',
+  paySentShort: 'Payment sent',
   payAtCourt: 'Pay at court',
   invited: 'Invited',
   requested: 'Waiting for {coach}’s OK',
@@ -82,6 +94,16 @@ export const CALENDAR_LIST_COPY = {
   findCoach: 'Find a coach',
   newCoach: 'Add your first lesson time.',
   addFirst: 'Add your first lesson time',
+  emptyTitle: 'Your bookings will appear here.',
+  findCoaches: 'Find coaches',
+  findCoachesSub: 'Compare rates and message a coach.',
+  groupLessons: 'Group lessons',
+  groupLessonsSub: 'See times, levels and open spots.',
+  upToPlayers: 'up to {n} players',
+  nPlayers: '{n} players',
+  nNotPaid: '{n} not paid',
+  onePlayer: '1 player',
+  coachX: 'Coach {name}',
   rangeTooBig: 'Ask for at most 366 days at a time.',
   showLater: 'Show later',
   accept: 'Accept',
@@ -90,3 +112,7 @@ export const CALENDAR_LIST_COPY = {
 } as const
 
 export const CALENDAR_NOUNS = { lesson: 'lesson', group: 'group lesson', hitting: 'paid hitting session', camp: 'camp', tournament: 'tournament' } as const
+
+export function compactHour(label: string): string {
+  return label.replace(/^(\d{1,2}) ([AP])M$/, (_, hour: string, half: string) => `${hour}${half.toLowerCase()}`)
+}

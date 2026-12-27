@@ -9,24 +9,22 @@ from app.core.text import fill
 from app.domains.bookings.service.request_chat import start_for_booking
 from app.domains.chat.repo import start as start_repo
 from app.domains.chat.repo import starting as repo
+from app.domains.chat.service.class_mode import ensure_series_chat
 from app.domains.chat.service.members import removed
 from app.domains.chat.service.sending import send_blocker
 from app.domains.chat.service.threads import (
-    direct_thread,
+    chat_with_family,
     event_thread,
     family_user_of,
     group_thread,
     is_repeating_offering,
     load_convo,
-    name_of,
     offering_thread,
     one_to_one_thread,
     session_thread,
     standing,
     start_for_registration,
 )
-from app.domains.connections.service.connections import is_connected, not_connected
-from app.domains.find.service.player_visibility import can_see
 from app.domains.students.service.blocks import either_blocked, is_blocked
 from app.shared.wording import MESSAGE_COPY
 
@@ -42,7 +40,7 @@ async def start_with_client(db: Db, actor: Actor, player_id: str) -> str:
         raise fail.not_found("Student")
     provider_id = actor["providerId"]
     assert provider_id is not None
-    thread_id = await direct_thread(db, provider_id, await family_user_of(db, player_id))
+    thread_id = await chat_with_family(db, provider_id, await family_user_of(db, player_id))
     if row["status"] != "active":
         created = await load_convo(db, thread_id)
         assert created is not None
@@ -65,8 +63,6 @@ async def provider_start_refusal(db: Db, actor: Actor, provider_id: str) -> Any:
     s = await standing(db, provider_id, actor["userId"])
     if removed(s):
         return fail.forbidden(fill(MESSAGE_COPY["removedStudent"], coach=provider["name"]))
-    if not await is_connected(db, actor["userId"], provider["userId"]):
-        return not_connected(provider["name"])
     return None
 
 
@@ -74,7 +70,7 @@ async def start_with_provider(db: Db, actor: Actor, provider_id: str) -> str:
     refusal = await provider_start_refusal(db, actor, provider_id)
     if refusal:
         raise refusal
-    return await direct_thread(db, provider_id, actor["userId"])
+    return await chat_with_family(db, provider_id, actor["userId"])
 
 
 async def start_with_user(db: Db, actor: Actor, user_id: str) -> str:
@@ -83,15 +79,10 @@ async def start_with_user(db: Db, actor: Actor, user_id: str) -> str:
     target: Any = await maybe_one(db, repo.ONBOARDED_USER, [user_id])
     if not target:
         raise fail.not_found("Person")
-    connected = await is_connected(db, actor["userId"], user_id)
-    if not connected and not await can_see(db, actor, user_id):
-        raise fail.not_found("Person")
     if await either_blocked(db, actor["userId"], user_id):
         raise fail.forbidden(MESSAGE_COPY["pairBlocked"], {"reason": "blocked_pair"})
     if target["providerId"] and not actor["providerId"]:
         return await start_with_provider(db, actor, target["providerId"])
-    if not connected:
-        raise not_connected(await name_of(db, user_id))
     return await one_to_one_thread(db, actor["userId"], user_id)
 
 
@@ -103,6 +94,11 @@ async def start_offering_thread(db: Db, actor: Actor, offering_id: str) -> str:
             if not isinstance(e, AppError) or e.code != "not_found":
                 raise
             if await is_repeating_offering(db, offering_id):
+                own = await maybe_one(db, repo.OFFERING_OWN_ONE, [offering_id, actor["providerId"]])
+                if own:
+                    return await ensure_series_chat(
+                        db, {"id": offering_id, "providerId": actor["providerId"], "title": own["title"], "audience": own["audience"]}
+                    )
                 raise
             found = await db.query(
                 repo.FALLBACK_BOOKING,
@@ -120,6 +116,8 @@ async def start_offering_thread(db: Db, actor: Actor, offering_id: str) -> str:
         raise fail.not_found("Group")
     if await either_blocked(db, row["coachUserId"], actor["userId"]):
         raise fail.not_found("Group")
+    if row["repeating"]:
+        return await ensure_series_chat(db, {"id": offering_id, "providerId": row["providerId"], "title": row["title"], "audience": row["audience"]})
     return await offering_thread(db, row["providerId"], offering_id)
 
 
@@ -142,6 +140,8 @@ async def start_session_thread(db: Db, actor: Actor, session_id: str) -> str:
     )
     if not member:
         raise fail.not_found("Session")
+    if s["chatMode"] == "one":
+        return await ensure_series_chat(db, {"id": s["offeringId"], "providerId": s["providerId"], "title": s["title"], "audience": s["audience"]})
     async with tx() as t:
         return await session_thread(
             t,

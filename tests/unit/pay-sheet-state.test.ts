@@ -14,22 +14,29 @@ describe('payment sheets gate on consent, show fees and totals, and hold state (
   })
 
   it('both web sheets display the method picker, the fee line and the quoted total', () => {
-    for (const source of [book, signup]) {
+    expect(book).toContain('<PayWaysPicker')
+    expect(book).toContain('options={wayOptions}')
+    const ways = readFileSync('src/components/pay-ways-picker.tsx', 'utf8')
+    expect(ways).toContain('payWayLabel(o.method)')
+    expect(ways).toContain('Card fee')
+    expect(ways).toContain('{formatMoney(pickedTotal)}')
+    for (const source of [signup]) {
       expect(source).toContain('<PayOptionPicker')
       expect(source).toContain('feeText(')
       expect(source).toContain('quote.totalText')
-      expect(source).toContain('PAY_COPY.total')
+      expect(source).toContain('EVENT_COPY.totalToPay')
     }
   })
 
   it('the quote refreshes when the player or the method changes', () => {
-    expect(book).toContain('playerIds, method]')
+    expect(book).toContain('send(quoteOrder')
+    expect(book).toContain('quoteIds, plan, livePayOptions, router, spotsLeft]')
     expect(signup).toContain('payWith]')
   })
 
   it('an empty player selection or a missing method disables the primary on both sheets', () => {
     expect(book).toContain('!playerIds.length')
-    expect(book).toContain('payOptions.length > 1 && !method')
+    expect(book).toContain('!creditPays && !method')
     expect(signup).toContain('!entries.length')
     expect(signup).toContain('payOptions.length > 1 && !payWith')
   })

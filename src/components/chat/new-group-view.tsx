@@ -1,7 +1,7 @@
 import { ChevronLeft } from 'lucide-react'
 import { Avatar } from '@/components/avatar'
 import { ADULT_GROUP_COPY as C } from '@/lib/format'
-import { ADULT_GROUP_NAME_MAX, ADULT_GROUP_SELECTION_MAX, validGroupName, type AdultGroupPerson } from '@/lib/adult-group'
+import { ADULT_GROUP_NAME_MAX, ADULT_GROUP_SELECTION_MAX, type AdultGroupPerson } from '@/lib/adult-group'
 import type { NewGroupState } from '@/lib/new-group-session'
 
 export interface NewGroupActions {
@@ -37,6 +37,7 @@ function Notices({ state }: { state: NewGroupState }) {
   return (
     <div aria-live="polite">
       {state.notice === 'selection_gone' && <p role="alert" data-testid="new-group-notice" className="px-1 py-2 text-sm text-red-700">{C.selectionGone}</p>}
+      {state.notice === 'name_missing' && <p role="alert" data-testid="new-group-name-missing" className="px-1 py-2 text-sm text-red-700">{C.nameMissing}</p>}
       {state.phase === 'refused' && <p role="alert" data-testid="new-group-refused" className="px-1 py-2 text-sm text-red-700">{C.refused}</p>}
       {state.phase === 'unavailable' && <p role="alert" data-testid="new-group-unavailable" className="px-1 py-2 text-sm text-red-700">{C.unavailable}</p>}
       {state.phase === 'uncertain' && <p role="alert" data-testid="new-group-uncertain" className="px-1 py-2 text-sm text-amber-800">{C.uncertain}</p>}
@@ -92,7 +93,6 @@ function Naming({ state, actions }: { state: NewGroupState; actions: NewGroupAct
   const people = state.people.status === 'ready' ? state.people.people.filter((p) => state.selected.includes(p.userId)) : []
   const sending = state.phase === 'sending'
   const locked = state.locked
-  const ready = validGroupName(state.name) !== null && state.phase !== 'unavailable'
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
@@ -108,7 +108,7 @@ function Naming({ state, actions }: { state: NewGroupState; actions: NewGroupAct
       <Notices state={state} />
       <form onSubmit={(e) => { e.preventDefault(); actions.create() }} className="space-y-3">
         <label htmlFor="new-group-name" className="block px-1 text-sm font-medium">{C.groupName}</label>
-        <input id="new-group-name" type="text" value={state.name} maxLength={ADULT_GROUP_NAME_MAX} readOnly={sending || locked} autoComplete="off" required
+        <input id="new-group-name" type="text" value={state.name} maxLength={ADULT_GROUP_NAME_MAX} readOnly={sending || locked} autoComplete="off" aria-required="true"
           onChange={(e) => actions.setName(e.target.value)} className="h-11 w-full rounded-xl border px-4 text-base sm:text-sm" />
         {locked ? (
           <div className="flex flex-wrap gap-2">
@@ -116,7 +116,7 @@ function Naming({ state, actions }: { state: NewGroupState; actions: NewGroupAct
             <button type="button" onClick={actions.discard} disabled={sending} data-log="newGroup.discard" className={SECONDARY}>{C.discard}</button>
           </div>
         ) : (
-          <button type="submit" disabled={!ready || sending} data-log="newGroup.create" className={PRIMARY}>{sending ? C.creating : C.create}</button>
+          <button type="submit" disabled={sending || state.phase === 'unavailable'} data-log="newGroup.create" className={PRIMARY}>{sending ? C.creating : C.create}</button>
         )}
       </form>
     </div>

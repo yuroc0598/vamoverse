@@ -22,6 +22,16 @@ struct HomeScreen: View {
     @State private var anchor: String?
     @State private var extraDays = 0
     @State private var loadingMore = false
+    @State private var earlierDays = 0
+    @State private var loadingEarlier = false
+    @State private var todayToken = 0
+
+    private func consumePlayerLink(_ scope: CalendarAgendaScope) {
+        let defaults = UserDefaults.standard
+        guard let raw = defaults.string(forKey: CoachPrefs.calendarPlayer) else { return }
+        defaults.removeObject(forKey: CoachPrefs.calendarPlayer)
+        if let local = scope.localKey(for: raw) { choice.pick(local, in: scope) }
+    }
 
     var body: some View {
         Loaded(load: load) { data, reload in
@@ -29,20 +39,36 @@ struct HomeScreen: View {
             let selected = choice.selected(in: scope)
             VStack(spacing: 0) {
                 EPGreenRegion {
-                    EPSegmented(selection: $tab, options: CalendarViewTab.allCases.map { (value: $0, label: $0.label) }, label: "View", identifier: "calendar.view",
-                                optionIdentifier: { "calendar.view.\($0.rawValue)" })
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(alignment: .center, spacing: 8) {
+                            Text("Calendar")
+                                .font(.system(size: EmeraldPearl.Geometry.pageTitleSize, weight: .bold))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .accessibilityAddTraits(.isHeader)
+                                .accessibilityIdentifier("calendar.heading")
+                            EPTodayPill(action: { todayToken += 1 })
+                        }
+                        .frame(minHeight: CoachCalendarChrome.target)
+                        EPSegmented(selection: $tab, options: CalendarViewTab.allCases.map { (value: $0, label: $0.label) }, label: "View", identifier: "calendar.view",
+                                    optionIdentifier: { "calendar.view.\($0.rawValue)" })
+                    }
                 }
                 if tab != .list {
                     PlayerRangeHost(tab: tab, anchor: anchor ?? CalendarAgenda.today(zone: data.zone) ?? "", choice: $choice,
-                                    onAnchor: { anchor = $0 }, onDay: { anchor = $0; tab = .day }, onToday: { anchor = CalendarAgenda.today(zone: data.zone) ?? anchor })
+                                    onAnchor: { anchor = $0 }, onDay: { anchor = $0; tab = .day }, todayToken: todayToken)
                 } else {
                     EPGreenRegion { AgendaChipBar(scope: scope, choice: $choice, typeFilter: $typeFilter) }
+                        .zIndex(1)
                     EPSheet {
-                        List {
-                            AgendaSections(scope: scope, selected: selected, zone: data.zone, notes: notes(data), typeFilter: typeFilter,
-                                           showLater: showLater(scope: scope, today: data.agenda.today, extraDays: extraDays), loadingMore: loadingMore,
-                                           onShowLater: { extraDays += CalendarAgenda.laterSpan; loadingMore = true; Task { @MainActor in await reload(); loadingMore = false } },
-                                           extraDays: extraDays, through: windowEnd(today: data.agenda.today, extraDays: extraDays))
+                        AgendaScrollHost(token: todayToken) {
+                            List {
+                                AgendaSections(scope: scope, selected: selected, zone: data.zone, notes: notes(data), typeFilter: typeFilter,
+                                               showLater: showLater(scope: scope, today: data.agenda.today, extraDays: extraDays), loadingMore: loadingMore,
+                                               onShowLater: { extraDays += CalendarAgenda.laterSpan; loadingMore = true; Task { @MainActor in await reload(); loadingMore = false } },
+                                               extraDays: extraDays, through: windowEnd(today: data.agenda.today, extraDays: extraDays),
+                                               showEarlier: CalendarAgenda.canShowEarlier(from: CalendarAgenda.earlierStart(today: data.agenda.today, earlierDays: earlierDays) ?? data.agenda.today, today: data.agenda.today), loadingEarlier: loadingEarlier,
+                                               onShowEarlier: { earlierDays = earlierDays > 0 ? 0 : CalendarAgenda.earlierSpan; loadingEarlier = true; Task { @MainActor in await reload(); loadingEarlier = false } },
+                                               earlierDays: earlierDays)
                 let shown = CalendarAgenda.shownLinks(items: scope.items, today: scope.today)
                 let outsideInvites = data.bookings.filter { $0.inviteGroup != nil && !shown.bookings.contains($0.booking.id) }
                 if !outsideInvites.isEmpty {
@@ -115,11 +141,14 @@ struct HomeScreen: View {
                             session.clearLetIn()
                             await reload()
                         }
+                        }
                     }
                 }
             }
             .background(EP.hero.ignoresSafeArea())
             .epNavigationBar()
+            .onAppear { consumePlayerLink(scope) }
+            .onChange(of: scope.signature) { consumePlayerLink(scope) }
         }
         .navigationTitle("Calendar")
         .navigationBarTitleDisplayMode(.inline)
@@ -151,9 +180,10 @@ struct HomeScreen: View {
 
     private func load() async throws(APIError) -> Data {
         let zone = TimeZone.current.identifier
-        guard let today = CalendarAgenda.today(zone: zone), let input = CalendarAgenda.agendaInput(today: today, zone: zone, extraDays: extraDays) else {
+        guard let today = CalendarAgenda.today(zone: zone), let base = CalendarAgenda.agendaInput(today: today, zone: zone, extraDays: extraDays) else {
             throw APIError(code: "client", message: "Can’t read this device’s time zone.", status: 0)
         }
+        let input = CalendarAgenda.widenEarlier(base, today: today, earlierDays: earlierDays)
         async let agenda = session.api.run(.getCalendar, input)
         async let bookings: [MyBooking] = session.api.allPages(.listBookings, BookingsMineInput())
         async let credits: [PackagePurchase] = session.api.allPages(.listCredits, NoInput())

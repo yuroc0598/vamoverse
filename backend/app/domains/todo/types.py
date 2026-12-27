@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Literal, TypedDict
+from typing import Any, Literal, TypedDict
 
 from app.shared.types import PayMethod
 
@@ -28,6 +28,7 @@ class TodoBooking(TypedDict):
     moved: bool
     offerUntil: datetime | None
     locationName: str | None
+    priceCents: int | None
 
 
 class TodoSignupOffer(TypedDict):
@@ -36,6 +37,7 @@ class TodoSignupOffer(TypedDict):
     timezone: str
     startsAt: datetime | None
     offerUntil: datetime | None
+    letInLate: bool
 
 
 class TodoSignupInvite(TypedDict):
@@ -47,6 +49,14 @@ class TodoSignupInvite(TypedDict):
     self: bool
     coach: str
     coachPhoto: str | None
+    priceCents: int | None
+    offerUntil: datetime | None
+    waited: bool
+    letInLate: bool
+    place: str | None
+    startsAt: datetime | None
+    endsAt: datetime | None
+    timezone: str
 
 
 class TimedRow(TypedDict):
@@ -59,6 +69,8 @@ class PayCtx:
     solo: dict[str, str] = field(default_factory=dict)
     generic: set[str] = field(default_factory=set)
     days: dict[str, str] = field(default_factory=dict)
+    day_parts: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    kinds: dict[str, str] = field(default_factory=dict)
     photos: dict[str, str | None] = field(default_factory=dict)
 
 
@@ -80,6 +92,7 @@ class TodoJoinRequest(TypedDict):
     title: str
     startsAt: datetime
     timezone: str
+    kind: str
     sessionId: str
     messageableKind: bool
 
@@ -97,7 +110,10 @@ class TodoEndedSession(TypedDict):
     id: str
     title: str
     startsAt: datetime
+    endsAt: datetime
     timezone: str
+    kind: str
+    place: str | None
 
 
 class TodoClaimRow(TypedDict):
@@ -112,6 +128,7 @@ class TodoClaimRow(TypedDict):
     registrationId: str | None
     title: str
     amountCents: int
+    owedCents: int
     markPaidMethod: str | None
     playerName: str
 

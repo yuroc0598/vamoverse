@@ -6,7 +6,7 @@ from app.api.deps import FRESH_SPOTS, CoachId, CurrentUser, Database
 from app.api.once import ONCE
 from app.api.paging import PageOf
 from app.api.route import ONLY_READS, ApiRoute
-from app.core.bodies import Complete, Page
+from app.core.bodies import Complete, Page, PastPage
 from app.core.fields import Day
 from app.domains.bookings.types import MovingIn
 from app.domains.schedule.schemas import (
@@ -71,9 +71,19 @@ async def list_coach_sessions(
     return {"items": await sessions.list_coach_sessions(db, coach, from_, to, days, offset_days)}
 
 
-@router.get("/offered-sessions", summary="The lessons you offer, upcoming or past, with what each has earned.")
-async def list_offered_sessions(db: Database, coach: CoachId, page: PageOf, scope: SessionScope = "upcoming") -> Page[OfferedSession]:
-    return page.of(await sessions.offered_sessions(db, coach, scope), lambda row: row["id"])
+@router.get("/offered-sessions", summary="The lessons you offer, upcoming or past, with what each has earned. Past takes from/to and names its months.")
+async def list_offered_sessions(
+    db: Database,
+    coach: CoachId,
+    page: PageOf,
+    scope: SessionScope = "upcoming",
+    from_: Annotated[Day | None, Query(alias="from", description="Past only: the first day, like 2026-12-31.")] = None,
+    to: Annotated[Day | None, Query(alias="to", description="Past only: the last day, like 2026-12-31.")] = None,
+) -> Page[OfferedSession] | PastPage[OfferedSession]:
+    rows = await sessions.offered_sessions(db, coach, scope, from_, to)
+    if scope != "past":
+        return page.of(rows, lambda row: row["id"])
+    return {**page.of(rows, lambda row: row["id"]), "months": await sessions.offered_past_months(db, coach)}
 
 
 @router.get("/sessions/{sessionId}", dependencies=[FRESH_SPOTS], summary="One of your lessons, with what you can still do with it.")
@@ -146,11 +156,15 @@ async def remove_empty_dates(db: Database, coach: CoachId, offering_id: Offering
     return await offering_write.remove_empty_dates_flow(db, coach, offering_id)
 
 
-@router.get("/days/{date}/cancel-preview", summary="See what cancelling a whole day would cancel, tell and refund.")
+@router.get("/days/{date}/cancel-preview", dependencies=[FRESH_SPOTS], summary="See what cancelling a whole day would cancel, tell and refund.")
 async def preview_cancel_day(db: Database, coach: CoachId, me: CurrentUser, date: DayDate) -> DayCancelPreview:
     return await day_cancel.preview_day_cancel(coach, me["userId"], date)
 
 
-@router.post("/days/{date}/cancel", dependencies=[ONCE], summary="Cancel everything you have on a day, all at once.")
+@router.post(
+    "/days/{date}/cancel", dependencies=[ONCE], summary="Cancel everything you have on a day, all at once. Show the preview first and send its version."
+)
 async def cancel_day(db: Database, coach: CoachId, me: CurrentUser, date: DayDate, data: CancelDay) -> DayCancelDone:
-    return await day_cancel.cancel_provider_day(db, coach, me["userId"], date, data.reason)
+    return await day_cancel.cancel_provider_day(
+        db, coach, me["userId"], date, data.reason, {"reasonKey": data.reason_key, "note": data.note, "version": data.version}
+    )

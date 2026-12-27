@@ -6,6 +6,8 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Literal, NotRequired, TypedDict
 
 from app.core.clock import Instant, IsoInstant
+from app.domains.bookings.types_cancel import CancelReasonKey, CoachCancelPreview, SessionCancelSummary
+from app.domains.bookings.types_move import MoveCard
 from app.domains.coaches.types import PublicProvider
 from app.domains.events.types import EventCard, MyEventState
 from app.domains.progress.types import EditableFocus
@@ -44,10 +46,17 @@ class DayCancel(TypedDict):
     told: int
     names: list[str]
     items: list[DayCancelItem]
+    sessionsText: str
     cardRefunds: CardRefunds
     directRefunds: list[DayRefund]
     text: str
     effects: Effects
+
+
+class DayCancelWhy(TypedDict, total=False):
+    reasonKey: CancelReasonKey | None
+    note: str | None
+    version: str | None
 
 
 class DayCancelPreview(TypedDict):
@@ -57,9 +66,12 @@ class DayCancelPreview(TypedDict):
     told: int
     names: list[str]
     items: list[DayCancelItem]
+    sessionsText: str
     cardRefunds: CardRefunds
     directRefunds: list[DayRefund]
     text: str
+    version: str
+    question: CoachCancelPreview
 
 
 class DayCancelDone(TypedDict):
@@ -162,7 +174,7 @@ class Offering(TypedDict):
     capacity: int
     priceCents: int
     methods: list[PayMethod]
-    cardTiming: Literal["at_booking", "after_session"] | None
+    cardTiming: Literal["at_booking", "after_session", "day_before"] | None
     acceptsCredits: bool
     levelSystem: Literal["utr", "ntrp", "wtn"] | None
     levelMin: float | None
@@ -181,6 +193,8 @@ class Offering(TypedDict):
     repeatEveryWeeks: int
     endDate: str | None
     status: Literal["active", "archived"]
+    chat: Literal["one", "dates"]
+    archiveAfterWeeks: int | None
 
 
 class ExtendCandidate(Offering):
@@ -212,7 +226,7 @@ class OfferingFields(TypedDict):
     repeatWeekdays: list[int] | None
     repeatEveryWeeks: int
     discipline: Literal["singles", "doubles", "mens_doubles", "womens_doubles", "mixed_doubles"] | None
-    cardTiming: Literal["at_booking", "after_session"] | None
+    cardTiming: Literal["at_booking", "after_session", "day_before"] | None
     acceptsCredits: bool
     visibility: Literal["invite", "public", "clients"]
 
@@ -353,11 +367,15 @@ class SessionView(TypedDict):
     levelMin: float | None
     levelMax: float | None
     levelTiers: list[Literal["red_ball", "orange_ball", "green_ball", "new", "beginner", "advanced_beginner", "intermediate", "advanced"]] | None
+    ageMin: int | None
+    ageMax: int | None
     status: Literal["cancelled", "completed", "scheduled"]
     oneTime: bool
     offeringStatus: Literal["active", "archived"]
     started: bool
     cancelReason: str | None
+    cancelReasonKey: str | None
+    cancelNote: str | None
     courtStatus: Literal["unknown", "booked", "walk_up", "needs_booking"]
     courtConfirmation: str | None
     courtId: str | None
@@ -371,6 +389,7 @@ class SessionView(TypedDict):
     waitlistCount: int
     requestedCount: int
     invitedCount: int
+    offeredCount: NotRequired[int]
     eventId: str | None
     optionId: str | None
     eventTitle: str | None
@@ -409,6 +428,8 @@ class ManagedSession(TypedDict):
     focus: EditableFocus | None
     actions: SessionActions
     changeCounts: ChangeCounts
+    moveRequest: MoveCard | None
+    clash: str | None
     id: str
     offeringId: str
     providerId: str
@@ -434,11 +455,15 @@ class ManagedSession(TypedDict):
     levelMin: float | None
     levelMax: float | None
     levelTiers: list[Literal["red_ball", "orange_ball", "green_ball", "new", "beginner", "advanced_beginner", "intermediate", "advanced"]] | None
+    ageMin: int | None
+    ageMax: int | None
     status: Literal["cancelled", "completed", "scheduled"]
     oneTime: bool
     offeringStatus: Literal["active", "archived"]
     started: bool
     cancelReason: str | None
+    cancelReasonKey: str | None
+    cancelNote: str | None
     courtStatus: Literal["unknown", "booked", "walk_up", "needs_booking"]
     courtConfirmation: str | None
     courtId: str | None
@@ -452,12 +477,14 @@ class ManagedSession(TypedDict):
     waitlistCount: int
     requestedCount: int
     invitedCount: int
+    offeredCount: NotRequired[int]
     eventId: str | None
     optionId: str | None
     eventTitle: str | None
     cancelWindowHours: float
     lateCancelFeePct: int
     noShowFeePct: int
+    cancelSummary: NotRequired[SessionCancelSummary | None]
 
 
 type MySessionState = Literal["invited", "requested", "waitlisted", "booked"]
@@ -474,6 +501,7 @@ class OfferedSession(TypedDict):
     timezone: str
     status: Literal["cancelled", "published", "completed", "scheduled"]
     totalCents: int
+    receivedCents: int
     counterpart: str | None
     bookingAmountCents: int | None
     unsettled: bool
@@ -537,8 +565,18 @@ class SessionEditResult(TypedDict):
     courtId: str | None
 
 
+class SessionLimitSave(TypedDict):
+    sessionId: str
+    capacity: int
+    booked: int
+    offeredCount: int
+    offeredTo: list[str]
+    message: str
+
+
 class AppliedSessionChange(SessionEditResult):
     notified: int
+    limitSave: NotRequired[SessionLimitSave]
 
 
 class AddedDate(TypedDict):
@@ -709,6 +747,7 @@ class FinishUpdate:
     offering_id: str
     current: Offering
     new: Offering
+    before: list[SessionView]
     since: datetime
     kept_with_bookings: int
     notices: list[str]

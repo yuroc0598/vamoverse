@@ -19,17 +19,17 @@ struct InviteKidPickerTests {
     }
 
     @Test func lockedCopyIsExact() {
-        #expect(InviteKidPickerCopy.sheetTitle == "Invite to a lesson · Who is it for?")
+        #expect(InviteKidPickerCopy.sheetTitle == "Invite to a session · Who is it for?")
         #expect(InviteKidPickerCopy.searchPlaceholder == "Search name or phone")
         #expect(InviteKidPickerCopy.helper == "You can pick more than one.")
-        #expect(InviteKidPickerCopy.done == "Done")
+        #expect(InviteKidPickerCopy.done == "Continue")
     }
 
     @Test func groupTitleNamesPickedKids() {
-        #expect(InviteKidPickerCopy.groupTitle(names: []) == "Invite to a lesson · Who is it for?")
-        #expect(InviteKidPickerCopy.groupTitle(names: ["Noah"]) == "Invite Noah to a lesson")
-        #expect(InviteKidPickerCopy.groupTitle(names: ["Noah", "Leo"]) == "Invite Noah and Leo to a lesson")
-        #expect(InviteKidPickerCopy.groupTitle(names: ["A", "B", "C"]) == "Invite A, B and C to a lesson")
+        #expect(InviteKidPickerCopy.groupTitle(names: []) == "Invite to a session · Who is it for?")
+        #expect(InviteKidPickerCopy.groupTitle(names: ["Noah"]) == "Invite Noah to a session")
+        #expect(InviteKidPickerCopy.groupTitle(names: ["Noah", "Leo"]) == "Invite Noah and Leo to a session")
+        #expect(InviteKidPickerCopy.groupTitle(names: ["A", "B", "C"]) == "Invite A, B and C to a session")
     }
 
     @Test func orderedIdsFollowKidsOrderAndHelperDoneRules() {

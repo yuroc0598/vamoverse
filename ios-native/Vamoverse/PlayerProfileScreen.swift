@@ -6,6 +6,7 @@ struct PlayerProfileScreen: View {
     let account: Account
     @Environment(SessionStore.self) private var session
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.visitorSignUp) private var visitorSignUp
     @State private var load = FindLoad<PlayerProfile>()
     @State private var coach = CoachContextStore()
     @State private var tick = 0
@@ -19,7 +20,19 @@ struct PlayerProfileScreen: View {
     var body: some View {
         let key = LoadKey(userId: userId, scope: checkoutReadScope(session), tick: tick)
         Group {
-            switch load.phase(for: key.scope) {
+            if session.account == nil {
+                VStack(spacing: 12) {
+                    Text("Sign in to see this profile.").font(.subheadline).multilineTextAlignment(.center)
+                    Button("Sign in") { visitorSignUp?.start(Resume(link: .player(userId: userId))) }
+                        .buttonStyle(EPProminent())
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("player.signIn")
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(16)
+                .accessibilityIdentifier("player.signedOut")
+            } else {
+                switch load.phase(for: key.scope) {
             case .loading:
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -34,51 +47,20 @@ struct PlayerProfileScreen: View {
                     content(profile)
                 }
             }
+            }
         }
         .task(id: key) { await fetch(key) }
         .coachProfileContext(coach, userId: userId, account: account)
     }
 
-    private func content(_ profile: PlayerProfile) -> some View {
-        EPPageScreen(title: nil, header: {
-            EPPageHeader(title: "Profile", back: { dismiss() })
-        }) {
-        ScrollView {
-            HStack(alignment: .center, spacing: 16) {
-                Avatar(name: profile.name, photoUrl: profile.photoUrl, size: 58).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(profile.name).font(.title3.weight(.bold)).accessibilityIdentifier("player.name")
-                    if !profile.username.isEmpty {
-                        Text("@\(profile.username)").font(.subheadline).foregroundStyle(CalendarMutedStyle()).accessibilityIdentifier("player.handle")
-                    }
-                    Text([profile.city, profile.ratingText, profile.roleLabel].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(CalendarMutedStyle()).accessibilityIdentifier("player.line")
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(16)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("player.profile")
-            if profile.userId != account.userId {
-                CoachProfileActions(store: coach, userId: userId)
-                ProfileConnectButton(profile: profile, clientKnown: coach.current(for: userId)?.client != nil, reloaded: { tick += 1 })
-            }
-            if let about = AboutMe.shown(profile.aboutMe) {
-                Text(about).font(.subheadline)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 10)
-                    .accessibilityIdentifier("player.aboutMe")
-            } else {
-                Text("No intro yet").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 10)
-                    .accessibilityIdentifier("player.noIntro")
-            }
-            CoachProfilePrepaid(store: coach, userId: userId)
+    @ViewBuilder private func content(_ profile: PlayerProfile) -> some View {
+        if let student = coach.current(for: profile.userId)?.client {
+            StudentScreen(playerId: student.playerId)
+                .toolbar(.hidden, for: .navigationBar)
+        } else {
+            PlayerProfileContent(profile: profile, account: account, coach: coach, outerDismiss: dismiss)
+                .toolbar(.hidden, for: .navigationBar)
         }
-        }
-        .toolbar(.hidden, for: .navigationBar)
     }
 
     private func firstName(_ name: String) -> String {
@@ -112,126 +94,126 @@ struct PlayerProfileScreen: View {
     }
 }
 
-private struct ProfileConnectButton: View {
+private struct PlayerProfileContent: View {
     let profile: PlayerProfile
-    let clientKnown: Bool
-    let reloaded: () -> Void
+    let account: Account
+    @Bindable var coach: CoachContextStore
+    let outerDismiss: DismissAction
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
     @Environment(Toasts.self) private var toasts
-    @State private var sent = false
-    @State private var sheet = false
-    @State private var note = ""
-    @State private var requests: ConnectionRequests?
-    @State private var requestsLoaded = false
-    @State private var requestsFailed = false
-    @State private var retry = 0
+    @Environment(\.dismiss) private var dismiss
+    @State private var follow: DirectFollowState?
+    @State private var familyInvite = false
 
-    private struct RequestsKey: Equatable {
-        let userId: String
-        let connection: String?
-        let retry: Int
+    init(profile: PlayerProfile, account: Account, coach: CoachContextStore, outerDismiss: DismissAction) {
+        self.profile = profile
+        self.account = account
+        self.coach = coach
+        self.outerDismiss = outerDismiss
+        _follow = State(initialValue: profile.follow)
     }
 
-    private var first: String { profile.name.split(separator: " ").first.map(String.init) ?? profile.name }
+    private var isSelf: Bool { profile.userId == account.userId }
+    private var pair: FollowPair { FollowPair(follow) }
+    private var stateOnTop: Bool { pair == .following || pair == .connected }
+
+    private var counts: PersonFollowCounts? {
+        guard let base = profile.followCounts else { return nil }
+        let was = profile.follow?.following == true ? 1 : 0
+        let now = follow?.following == true ? 1 : 0
+        return PersonFollowCounts(following: max(0, base.following + now - was), followers: max(0, base.followers + now - was))
+    }
+
+    private var chips: [String] {
+        [profile.roleLabel, profile.ratingText, profile.city].compactMap { $0 }.filter { !$0.isEmpty }
+    }
 
     var body: some View {
-        Group {
-            if profile.connection == nil && !sent {
-                Button { sheet = true } label: { Text("Add").frame(maxWidth: .infinity, minHeight: 44) }
-                    .buttonStyle(EPButtonStyle(role: .secondary))
-                    .accessibilityIdentifier("player.add")
-            } else if profile.connection == "sent" || sent {
-                Button { toasts.success("Waiting for \(first) to accept.") } label: { Text("Requested").frame(maxWidth: .infinity, minHeight: 44) }
-                    .buttonStyle(EPButtonStyle(role: .secondary))
-                    .accessibilityIdentifier("player.requested")
-            } else if profile.connection == "connected" && !clientKnown {
-                Button { Task { await message() } } label: { Text("Message").frame(maxWidth: .infinity, minHeight: 44) }
-                    .buttonStyle(EPButtonStyle(role: .secondary))
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(spacing: 0) {
+                    hero
+                    PersonSheet(minHeight: proxy.size.height) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            if let about = AboutMe.shown(profile.aboutMe) {
+                                Text(about).font(.subheadline)
+                                    .accessibilityIdentifier("player.aboutMe")
+                            }
+                            if !isSelf {
+                                CoachProfileActions(store: coach, userId: profile.userId)
+                            }
+                            if !isSelf, let players = profile.invite?.players, !players.isEmpty {
+                                Button("Invite to a session") { familyInvite = true }
+                                    .buttonStyle(EPButtonStyle(role: .primary))
+                                    .frame(maxWidth: .infinity)
+                                    .accessibilityIdentifier("player.inviteFamily")
+                            }
+                            CoachProfilePrepaid(store: coach, userId: profile.userId)
+                        }
+                    }
+                }
+            }
+            .safeAreaInset(edge: .top, spacing: 0) { topBar }
+            .epSwipeBack()
+        }
+        .background(LinearGradient(colors: [MeProfileLook.topGreen, MeProfileLook.bottomGreen], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+        .sheet(isPresented: $familyInvite) { ParentInviteSheet(userId: profile.userId) }
+    }
+
+    private var topBar: some View {
+        PersonBar(dismiss: outerDismiss, backId: "player.back") {
+            if !isSelf && stateOnTop {
+                PairFollowButton(follow: $follow, userId: profile.userId, name: profile.name, blocked: PairBlocked(profile.blocked).isBlocked, onGreen: true, compact: true, identifier: "player.followState")
+            }
+        }
+    }
+
+    private var hero: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 14) {
+                Avatar(name: profile.name, photoUrl: profile.photoUrl, size: 84, light: true)
+                    .accessibilityIdentifier("player.photo")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(profile.name).font(.system(size: 24, weight: .semibold)).foregroundStyle(Color.white)
+                        .accessibilityIdentifier("player.name")
+                    if !profile.username.isEmpty {
+                        Text("@\(profile.username)").font(.subheadline).foregroundStyle(Color.white.opacity(0.85))
+                            .accessibilityIdentifier("player.handle")
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("player.profile")
+            FollowCountsLine(counts: counts)
+            PersonChips(chips: chips)
+            if !isSelf {
+                HStack(spacing: 12) {
+                    if !stateOnTop {
+                        PairFollowButton(follow: $follow, userId: profile.userId, name: profile.name, blocked: PairBlocked(profile.blocked).isBlocked, onGreen: true, identifier: "player.follow")
+                    }
+                    Button { Task { await message() } } label: {
+                        Text("Message")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(stateOnTop ? EP.ink : Color.white)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(stateOnTop ? Color.white : Color.white.opacity(0.15), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
                     .accessibilityIdentifier("player.message")
-            } else if profile.connection == "received" {
-                if let requestId = requests?.incoming.first(where: { $0.person.userId == profile.userId })?.requestId {
-                    HStack(spacing: 8) {
-                        Button { Task { await answer(requestId, accept: true) } } label: { Text(RequestsCopy.accept).frame(maxWidth: .infinity, minHeight: 44) }
-                            .buttonStyle(EPButtonStyle(role: .primary))
-                            .accessibilityIdentifier("player.accept")
-                        Button { Task { await answer(requestId, accept: false) } } label: { Text(RequestsCopy.decline).frame(maxWidth: .infinity, minHeight: 44) }
-                            .buttonStyle(EPButtonStyle(role: .secondary))
-                            .accessibilityIdentifier("player.decline")
-                    }
-                } else if requestsFailed {
-                    VStack(spacing: 8) {
-                        Text("Couldn’t load the request.").font(.subheadline).foregroundStyle(SagePaint.secondaryText)
-                        Button { retry += 1 } label: { Text("Try again").frame(maxWidth: .infinity, minHeight: 44) }
-                            .buttonStyle(EPButtonStyle(role: .secondary))
-                            .accessibilityIdentifier("player.retryRequest")
-                    }
-                } else if requestsLoaded {
-                    Text(RequestsCopy.gone).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityIdentifier("player.requestGone")
-                } else {
-                    ProgressView()
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .accessibilityIdentifier("player.requestLoading")
                 }
             }
         }
         .padding(.horizontal, 16)
-        .task(id: RequestsKey(userId: profile.userId, connection: profile.connection, retry: retry)) {
-            if profile.connection == "received" {
-                do throws(APIError) {
-                    requests = try await session.api.run(.listConnectionRequests, NoInput())
-                } catch {
-                    if Task.isCancelled { return }
-                    session.handle(error)
-                    toasts.error(error)
-                    requestsFailed = true
-                }
-                requestsLoaded = true
-            }
-        }
-        .sheet(isPresented: $sheet) {
-            VStack(spacing: 0) {
-                EPModalTitleBand(title: "Add \(first)")
-                MultilineField(label: "Note (optional)", placeholder: "Note (optional)", text: $note)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 12)
-                    .accessibilityIdentifier("player.addNote")
-                Button { Task { await send() } } label: { Text("Send request").frame(maxWidth: .infinity, minHeight: 44) }
-                    .buttonStyle(EPButtonStyle(role: .primary))
-                    .padding(16)
-                    .accessibilityIdentifier("player.sendRequest")
-            }
-            .epSheetPresentation(height: 370)
-        }
-    }
-
-    private func send() async {
-        let trimmed = String(note.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
-        guard await perform(session, toasts, { () async throws(APIError) in
-            try await session.api.run(.requestConnection, ConnectionSendInput(userId: profile.userId, note: trimmed.isEmpty ? nil : trimmed))
-        }) != nil else { return }
-        sheet = false
-        sent = true
-        toasts.success("Request sent. You’ll be connected when \(first) accepts.")
+        .padding(.top, 8)
+        .padding(.bottom, 20)
     }
 
     private func message() async {
         if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.startThread, StartThreadInput(userId: profile.userId)) }) {
             navigator.open(.conversation(id: started.threadId), isProvider: session.account?.isProvider ?? false)
         }
-    }
-
-    private func answer(_ requestId: String, accept: Bool) async {
-        if accept {
-            if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.acceptConnection, ConnectionRequestInput(requestId: requestId)) }) {
-                toasts.success(RequestsCopy.connected(profile.name))
-                navigator.open(.conversation(id: started.threadId), isProvider: session.account?.isProvider ?? false)
-            } else { return }
-        } else {
-            guard await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.declineConnection, ConnectionRequestInput(requestId: requestId)) }) != nil else { return }
-        }
-        reloaded()
     }
 }

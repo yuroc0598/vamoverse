@@ -7,9 +7,10 @@ from tests.api.people import on_the_phone
 from tests.operations import all_routes
 
 QUEUE_NOTHING = {
-    "addThreadMembers", "changePassword", "connectCalendarFeed", "createChatGroup", "disconnectCalendarFeed", "provePassword", "removeThreadMember",
-    "renameThread", "reportThreadGroup", "resendPhoneChangeCode", "sendPasswordCode", "setReadPosition", "startPhoneChange", "updateThreadDetails",
-    "verifyPasswordCode",
+    "addThreadMembers", "changePassword", "chooseConnectionCalendar", "claimCalendarGrant", "connectCalendarFeed", "createChatGroup",
+    "disconnectCalendarConnection", "disconnectCalendarFeed", "provePassword", "removeThreadMember", "renameThread", "reportThreadGroup",
+    "resendPhoneChangeCode", "sendDeleteCode", "sendPasswordCode", "setReadPosition", "startCalendarAuthorization", "startPhoneChange",
+    "updateThreadDetails", "verifyDeleteCode", "verifyPasswordCode",
 }  # fmt: skip
 
 

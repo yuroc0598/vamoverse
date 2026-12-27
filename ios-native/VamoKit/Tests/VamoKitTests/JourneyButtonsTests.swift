@@ -104,6 +104,26 @@ struct JourneyButtonsTests {
         #expect(Operation.setAttendance.pathFields.contains("bookingId"))
     }
 
+    @Test func attendanceUngatedCountsSeatedOnly() throws {
+        let roster = try [
+            Self.rosterEntry(Self.rosterJSON(bookingId: "b1", status: "confirmed")),
+            Self.rosterEntry(Self.rosterJSON(bookingId: "b2", status: "attended")),
+            Self.rosterEntry(Self.rosterJSON(bookingId: "b3", status: "confirmed", attendance: false)),
+            Self.rosterEntry(Self.rosterJSON(bookingId: "b4", status: "invited")),
+        ]
+        #expect(SessionAttendancePlan.seated(roster).map(\.bookingId) == ["b1", "b2", "b3"])
+        #expect(SessionAttendancePlan.recorded(roster) == false)
+        #expect(SessionAttendancePlan.came(roster) == 1)
+        let writes = SessionAttendancePlan.writesUngated(roster: SessionAttendancePlan.seated(roster), present: ["b1", "b2", "b3"])
+        #expect(writes.map(\.bookingId) == ["b1", "b3"])
+        let done = try [
+            Self.rosterEntry(Self.rosterJSON(bookingId: "b1", status: "attended")),
+            Self.rosterEntry(Self.rosterJSON(bookingId: "b2", status: "no_show")),
+        ]
+        #expect(SessionAttendancePlan.recorded(done) == true)
+        #expect(SessionAttendancePlan.came(done) == 1)
+    }
+
     @Test func lessonNoteSavesToPresentChangedOnly() throws {
         let roster = try [
             Self.rosterEntry(Self.rosterJSON(bookingId: "b1", playerId: "ply_1", status: "attended")),

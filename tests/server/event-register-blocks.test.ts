@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
+import { daysFromToday } from '@/lib/time'
 import { resetDb } from '../helpers/db'
 import { inviteCode, makeProvider, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
@@ -23,7 +24,7 @@ async function camp() {
   await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
   const made = await as(coach)('events.create', {
     title: 'Winter Junior Camp', audience: 'juniors', methods: ['cash'], capacity: 10, ageMin: 8, ageMax: 14,
-    schedule: { startDate: '2026-12-21', endDate: '2026-12-23', startTime: '09:00', endTime: '12:00' },
+    schedule: { startDate: daysFromToday(21), endDate: daysFromToday(23), startTime: '09:00', endTime: '12:00' },
     refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'All three days', priceCents: 24000 }],
   } as never)
   await as(coach)('events.publish', { eventId: made.event.id })

@@ -8,7 +8,7 @@ describe('Connector C2 row and first-connect toast', () => {
   it('appends the Connect AI agents row last in General, ungated in both configs', () => {
     const rows = me.slice(me.indexOf('private var generalRows'), me.indexOf('private var coachingRows'))
     expect(rows).not.toContain('#if VAMO_FIXTURE_CLOCK')
-    expect(rows).toContain('rows.append(AnyView(SettingsNavRow(link: .aiConnect, title: ConnectorCopy.settingsRow, symbol: "sparkles", identifier: "settings.connectAgents")))')
+    expect(rows).toContain('rows.append(AnyView(SvgSettingsRow(link: .aiConnect, title: ConnectorCopy.settingsRow, strokes: SettingsIconArt.sparkles, identifier: "settings.connectAgents")))')
   })
 
   it('toasts a first-ever connect but never on the initial page load', () => {

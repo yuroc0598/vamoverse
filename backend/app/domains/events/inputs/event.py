@@ -46,8 +46,8 @@ class LevelInput(Input):
 class DivisionInput(Input):
     format: Literal["singles", "doubles"]
     gender: Literal["boys", "girls", "men", "women", "mixed", "open"]
-    age_min: Annotated[int | None, Num(whole, minimum(3), maximum(99)), Always()] = None
-    age_max: Annotated[int | None, Num(whole, minimum(3), maximum(99)), Always()] = None
+    age_min: Annotated[int | None, Num(whole, minimum(1), maximum(99)), Always()] = None
+    age_max: Annotated[int | None, Num(whole, minimum(1), maximum(99)), Always()] = None
     level: Annotated[LevelInput | None, Always()] = None
 
 
@@ -109,8 +109,8 @@ class EventInput(Input):
     location_note: Annotated[str | None, Text(trim, maximum(500), blank_to_none)] = None
     methods: Annotated[list[PayMethod], Items(maximum(4)), Always(), Field(default_factory=list)]
     capacity: Annotated[int, Num(whole, minimum(1), maximum(MAX_EVENT_CAPACITY))]
-    age_min: Annotated[int | None, Num(whole, minimum(3), maximum(99)), Always()] = None
-    age_max: Annotated[int | None, Num(whole, minimum(3), maximum(99)), Always()] = None
+    age_min: Annotated[int | None, Num(whole, minimum(1), maximum(99)), Always()] = None
+    age_max: Annotated[int | None, Num(whole, minimum(1), maximum(99)), Always()] = None
     level: Annotated[LevelInput | None, Always()] = None
     signup_deadline: Annotated[IsoInstant | None, Always()] = None
     refund: RefundInput
@@ -138,8 +138,8 @@ class EventUpdateInput(Input):
     location_note: Annotated[str | None, Text(trim, maximum(500), _null_if_blank)] = None
     methods: Opt[Annotated[list[PayMethod], Items(maximum(4))]] = None
     capacity: Opt[Annotated[int, Num(whole, minimum(1), maximum(MAX_EVENT_CAPACITY))]] = None
-    age_min: Annotated[int | None, Num(whole, minimum(3), maximum(99))] = None
-    age_max: Annotated[int | None, Num(whole, minimum(3), maximum(99))] = None
+    age_min: Annotated[int | None, Num(whole, minimum(1), maximum(99))] = None
+    age_max: Annotated[int | None, Num(whole, minimum(1), maximum(99))] = None
     level: LevelInput | None = None
     signup_deadline: IsoInstant | None = None
     refund: Opt[RefundInput] = None

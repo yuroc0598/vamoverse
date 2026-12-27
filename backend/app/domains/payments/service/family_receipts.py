@@ -19,14 +19,15 @@ async def family_receipts(db: Db, user_id: str) -> list[Receipt]:
     rows = sorted([*card, *outside], key=lambda r: r["paidAt"], reverse=True)[:100]
     out: list[Receipt] = []
     for r in rows:
-        how = PAY_METHOD_LABELS.get(r.get("method"), r.get("method"))
+        method = r.get("method")
+        how = PAY_METHOD_LABELS.get(method, method) if method else RECEIPT_COPY["notRecorded"]
         item: Receipt = {
             "id": r["key"],
             "paidAt": r["paidAt"],
             "title": f"{r['title']} · {players_text(list(dict.fromkeys(r['names'])))}",
             "amountCents": r["cents"],
             "amountText": format_money(r["cents"]),
-            "how": how if isinstance(how, str) else r.get("method"),
+            "how": how if isinstance(how, str) else RECEIPT_COPY["notRecorded"],
             "providerName": r["providerName"],
             "refundedText": fill(RECEIPT_COPY["refunded"], amount=format_money(r["refunded"])) if r["refunded"] > 0 else None,
             "link": f"/b/{r['bookingId']}" if r["bookingId"] else f"/r/{r['registrationId']}",

@@ -73,7 +73,7 @@ describe('Search in chat page', () => {
       expect(html).not.toContain('name="q"')
       expect(html).not.toMatch(/<input[^>]*\sname=/)
       expect(html).not.toMatch(/<form[^>]*(action|method)=/)
-      expect(html).toMatch(new RegExp(`<a [^>]*href="/messages/${id}"[^>]*>[^<]*(<svg.*?</svg>)?\\s*Back to chat`))
+      expect(html).toMatch(new RegExp(`<a [^>]*(href="/messages/${id}"[^>]*aria-label="[^"]+"|aria-label="[^"]+"[^>]*href="/messages/${id}")`))
       expect(html).not.toContain('No matches.')
     }
   })

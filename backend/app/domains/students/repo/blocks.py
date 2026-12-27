@@ -8,23 +8,11 @@ COACH_USER = 'SELECT user_id AS "userId" FROM providers WHERE id = $1'
 
 LOCK_PAIR = "SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))"
 
+DELETE_PAIR_FOLLOWS = "DELETE FROM follows WHERE (follower_user_id = $1 AND followed_user_id = $2) OR (follower_user_id = $2 AND followed_user_id = $1)"
+
+DELETE_PAIR_CONNECTION = "DELETE FROM connections WHERE user_a = $1 AND user_b = $2"
+
 INSERT_PROVIDER_BLOCK = "INSERT INTO provider_blocks (provider_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING"
-
-
-BLOCK_BOOKINGS_SQL = (
-    "SELECT b.id FROM bookings b JOIN sessions s ON s.id = b.session_id"
-    f" WHERE s.provider_id = $1 AND {family_match('b.booked_by_user_id', 'b.player_id')}"
-    " AND b.status IN ('waitlisted','offered','held','invited','requested')"
-    " AND s.starts_at > $3::timestamptz ORDER BY s.starts_at, b.id"
-)
-
-
-BLOCK_REGS_SQL = (
-    "SELECT r.id FROM event_registrations r JOIN events e ON e.id = r.event_id"
-    f" WHERE e.creator_provider_id = $1 AND {family_match('r.booked_by_user_id', 'r.player_id')}"
-    " AND r.status IN ('waitlisted','offered','held')"
-    " ORDER BY r.created_at, r.id"
-)
 
 
 CAN_REACH_SQL = (
@@ -37,6 +25,21 @@ EITHER_BLOCKED_SQL = (
     " UNION ALL"
     " SELECT 1 FROM provider_blocks pb JOIN providers pr ON pr.id = pb.provider_id"
     " WHERE (pr.user_id = $1 AND pb.user_id = $2) OR (pr.user_id = $2 AND pb.user_id = $1) LIMIT 1"
+)
+
+BLOCKED_PAYERS = (
+    "SELECT DISTINCT p AS payer FROM UNNEST($3::text[]) p WHERE"
+    " EXISTS (SELECT 1 FROM user_blocks WHERE (blocker_user_id = $1 AND blocked_user_id = p) OR (blocker_user_id = p AND blocked_user_id = $1))"
+    " OR EXISTS (SELECT 1 FROM provider_blocks pb JOIN providers pr ON pr.id = pb.provider_id"
+    " WHERE (pr.user_id = $1 AND pb.user_id = p) OR (pr.user_id = p AND pb.user_id = $1))"
+    " OR ($2::text IS NOT NULL AND EXISTS (SELECT 1 FROM provider_blocks WHERE provider_id = $2 AND user_id = p))"
+)
+
+BLOCKERS_SQL = (
+    "SELECT blocker_user_id AS blocker FROM user_blocks WHERE (blocker_user_id = $1 AND blocked_user_id = $2)"
+    " OR (blocker_user_id = $2 AND blocked_user_id = $1)"
+    " UNION ALL"
+    " SELECT pr.user_id FROM provider_blocks pb JOIN providers pr ON pr.id = pb.provider_id WHERE pb.provider_id = $3 AND pb.user_id = $4"
 )
 
 REPORT_PAIR_SQL = (

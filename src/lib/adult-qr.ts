@@ -38,7 +38,7 @@ export function qrLoginPath(code: string): string {
 
 export type QrState = 'none' | 'sent' | 'received' | 'connected'
 export type QrOutcome = Exclude<QrState, 'none'>
-export type QrAdult = { name: string; photoUrl: string | null; state: QrState }
+export type QrAdult = { name: string; photoUrl: string | null; state: QrState; userId?: string; follow?: { following: boolean; followedBy: boolean; connected: boolean } }
 
 const outcomes: ReadonlySet<unknown> = new Set(['sent', 'received', 'connected'])
 const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' ? value as Record<string, unknown> : {}
@@ -50,9 +50,19 @@ export function qrShareUrl(value: unknown, origin: string): string | null {
 }
 
 export function qrAdult(value: unknown): QrAdult | null {
-  const { available, name, photoUrl, state } = record(value)
+  const { available, name, photoUrl, state, userId, follow } = record(value)
   if (available !== true || typeof name !== 'string' || !name.trim() || (state !== 'none' && !outcomes.has(state))) return null
-  return { name, photoUrl: photoSrc(typeof photoUrl === 'string' ? photoUrl : null), state: state as QrState }
+  const rel = record(follow)
+  const parsed = typeof rel.following === 'boolean' && typeof rel.followedBy === 'boolean' && typeof rel.connected === 'boolean'
+    ? { following: rel.following, followedBy: rel.followedBy, connected: rel.connected }
+    : undefined
+  return {
+    name,
+    photoUrl: photoSrc(typeof photoUrl === 'string' ? photoUrl : null),
+    state: state as QrState,
+    userId: typeof userId === 'string' && userId ? userId : undefined,
+    follow: parsed,
+  }
 }
 
 export function qrOutcome(value: unknown): QrOutcome | null {

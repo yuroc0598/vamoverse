@@ -23,9 +23,15 @@ async def app_layout(db: Db, actor: Actor, at: datetime | None = None) -> AppLay
     provider: ProviderFlags | None = await maybe_one(db, repo.PROVIDER_FLAGS, [actor["providerId"]]) if actor["providerId"] else None
     badge = await chat_badge_of(db, actor, at)
     chat_badge: ChatBadge = {"unread": badge["unread"], "todo": badge["todo"], "total": badge["total"]}
+    new_followers = (await db.query(repo.NEW_FOLLOWERS, [actor["userId"]]))[0]["n"]
     keys = ("calendar", "chat", "find", "me")
     tabs: list[MeTab] = [
-        {"key": key, "label": ME_TABS_COPY[key], "path": _PATHS[key], "badge": chat_badge["total"] if key == "chat" and chat_badge["total"] else None}
+        {
+            "key": key,
+            "label": ME_TABS_COPY[key],
+            "path": _PATHS[key],
+            "badge": (chat_badge["total"] if key == "chat" else new_followers if key == "me" else 0) or None,
+        }
         for key in keys
     ]
     if provider and provider["coaching"]:

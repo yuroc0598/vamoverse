@@ -8,38 +8,37 @@ from app.core import clock
 from app.core.db import Db
 from app.core.errors import AppError, fail
 from app.core.paging import PageRequest
-from app.domains.bookings.service.owed import reminded_text
+from app.domains.accounts.service.names import reader_names
 from app.domains.calendar.service.list import fallback_zone, valid_time_zone
 from app.domains.chat.service.starting import start_with_user
 from app.domains.payments.repo.ledger import (
-    CAMP_REMINDER_SQL,
     card_payments_sql,
     card_refunds_sql,
     direct_refund_events_sql,
+    outside_purchases_sql,
     outside_receipts_sql,
     photo_payers_sql,
     photo_providers_sql,
 )
+from app.domains.payments.service.ledger_refunds import direct_refund_rows
 from app.domains.payments.service.ledger_rows import (
     Row,
     completed_rows,
-    direct_refund_rows,
-    fix_actions,
     pending_row,
-    public_row,
     sole_counterpart,
 )
 from app.domains.payments.service.message_ref import check_message_ref, issue_message_ref
 from app.domains.payments.service.order_status import pending_groups
+from app.domains.payments.service.order_status_logic import fix_actions
 from app.domains.payments.service.paid_fix import paid_fixes
-from app.domains.payments.types import CompletedMonth
+from app.domains.payments.types import CompletedMonth, LedgerRow, StatusGroup
 from app.shared.format import month_label
 from app.shared.time import zoned_parts, zoned_to_utc
 from app.shared.wording import ERROR_REASONS
 
 if TYPE_CHECKING:
-    from app.domains.accounts.types import Actor
-    from app.domains.payments.types import LedgerPage, LedgerRow, LedgerRowPage, MoneyLedger
+    from app.domains.accounts.types import Actor, ReaderName
+    from app.domains.payments.types import LedgerPage, LedgerRowPage, MoneyLedger
 
 MONTHS_PER_PAGE = 6
 EVENT_CAP = 2000
@@ -57,19 +56,21 @@ def messageable_counterpart(row: LedgerRow | Row, viewer: str) -> str | None:
     return person if person and person != viewer else None
 
 
-async def _with_camp_reminders(db: Db, rows: list[Row]) -> None:
-    camp = [r for r in rows if r["side"] == "receive" and r["kind"] == "registration" and r["state"] != "sent"]
-    if not camp:
-        return
-    found = await db.query(CAMP_REMINDER_SQL, [[r["ref"] for r in camp]])
-    by_id = {f["id"]: f for f in found}
-    for row in camp:
-        reminded = by_id.get(row["ref"])
-        row["remindedText"] = reminded_text(reminded["at"], reminded["timezone"]) if reminded and reminded["at"] else None
+async def _twin_map(db: Db, actor: Actor, rows: list[Row], events: list[dict]) -> dict[str, ReaderName]:
+    ids = list(dict.fromkeys([r.counterpart for r in rows if r.counterpart] + [x for e in events for x in (e.get("payerId"), e.get("providerUserId")) if x]))
+    return await reader_names(db, actor["userId"], ids) if ids else {}
+
+
+def _stamp_twins(rows: list[Row], twins: dict[str, ReaderName]) -> None:
+    for row in rows:
+        twin = twins.get(row.counterpart) or {}
+        row["username"] = twin.get("username")
+        row["showUsername"] = bool(twin.get("showUsername")) and bool(twin.get("username"))
 
 
 async def _with_paid_fixes(db: Db, rows: list[Row]) -> None:
-    single = [r for r in rows if r["id"].startswith("outside:") and r["side"] == "receive" and r["kind"] in ("booking", "registration")]
+    outside = [r for r in rows if r["id"].startswith("outside:") and r["side"] == "receive" and r["kind"] in ("booking", "registration")]
+    single = [r for r in outside if len(r["covers"]) == 1]
     if not single:
         return
     fixes = await paid_fixes(
@@ -83,11 +84,64 @@ async def _with_paid_fixes(db: Db, rows: list[Row]) -> None:
             row["actions"] = fix_actions(fix)
 
 
+def public_row(row: Row) -> LedgerRow:
+    out = LedgerRow(
+        id=row["id"],
+        kind=row["kind"],
+        ref=row["ref"],
+        side=row["side"],
+        amountCents=row["amountCents"],
+        amountText=row["amountText"],
+        person=row["person"],
+        personFull=row["personFull"],
+        what=row["what"],
+        photoUrl=row["photoUrl"],
+        title=row["title"],
+        whenText=row["whenText"],
+        dateText=row["dateText"],
+        forText=row["forText"],
+        at=row["at"],
+        state=row["state"],
+        label=row["label"],
+        method=row["method"],
+        remindedText=row["remindedText"],
+        actions=row["actions"],
+        destination=row["destination"],
+        lessonsLeft=row["lessonsLeft"],
+        useBy=row["useBy"],
+        chargeAt=row["chargeAt"],
+    )
+    if row.get("priceCents") is not None:
+        out["priceCents"] = row["priceCents"]
+    if row.get("username") is not None:
+        out["username"] = row["username"]
+    if row.get("showUsername") is not None:
+        out["showUsername"] = row["showUsername"]
+    if row.get("cardFailed") is not None:
+        out["cardFailed"] = row["cardFailed"]
+    if row.get("feeCents") is not None:
+        out["feeCents"] = row["feeCents"]
+    if row.get("sessionKind") is not None:
+        out["sessionKind"] = row["sessionKind"]
+    if row.get("group"):
+        out["group"] = True
+    if row.get("messageRef"):
+        out["messageRef"] = row["messageRef"]
+    out["refund"] = row["refund"]
+    out["covers"] = row["covers"]
+    out["childrenText"] = row["childrenText"]
+    return out
+
+
 async def pending_with_inventory(db: Db, actor: Actor) -> PendingInventory:
     result = await pending_groups(db, actor, None, early=True)
-    rows = [pending_row(g) for g in result["groups"]]
+    rows = [pending_row(g) for g in result["groups"] if not _setup_hold_only(g)]
     rows.sort(key=lambda r: (-clock.ms(r["at"]), r["id"]))
     return {"rows": rows, "omitted": result["omitted"]}
+
+
+def _setup_hold_only(group: StatusGroup) -> bool:
+    return bool(group["members"]) and all(m["state"] == "held" and m["heldCents"] == 0 for m in group["members"])
 
 
 async def _with_photos(db: Db, actor: Actor, rows: list[Row]) -> None:
@@ -125,26 +179,28 @@ async def _read_ledger(db: Db, actor: Actor, timezone: str | None, before: str |
     async def read_pending() -> PendingInventory:
         return {"rows": [], "omitted": 0} if before else await pending_with_inventory(db, actor)
 
-    pay, refund, outside, direct, waiting = await asyncio.gather(
+    pay, refund, outside, packs, direct, waiting = await asyncio.gather(
         db.query(card_payments_sql(cap), mine),
         db.query(card_refunds_sql(cap), mine),
         db.query(outside_receipts_sql(cap), mine),
+        db.query(outside_purchases_sql(cap), mine),
         db.query(direct_refund_events_sql(cap), [*mine, not before]),
         read_pending(),
     )
-    await _with_camp_reminders(db, waiting["rows"])
-    pending = _newest_first([*waiting["rows"], *(await direct_refund_rows(db, [e for e in direct if e["pending"]], actor, zone))])
+    twins = await _twin_map(db, actor, waiting["rows"], [*pay, *refund, *outside, *direct])
+    pending = _newest_first([*waiting["rows"], *(await direct_refund_rows(db, [e for e in direct if e["pending"]], actor, zone, twins))])
     direct_done = [e for e in direct if not e["pending"]]
-    cut = [min(clock.ms(e["at"]) for e in items) for items in (pay, refund, outside, direct_done) if len(items) > cap]
+    cut = [min(clock.ms(e["at"]) for e in items) for items in (pay, refund, outside, packs, direct_done) if len(items) > cap]
     boundary = max(cut) if cut else None
     rows = [
         *completed_rows(pay[:cap], "pay", actor, zone),
-        *completed_rows(outside[:cap], "outside", actor, zone),
+        *completed_rows([*outside[:cap], *packs[:cap]], "outside", actor, zone),
         *completed_rows(refund[:cap], "refund", actor, zone),
         *completed_rows([e for e in direct_done[:cap] if not e["ackRequired"]], "directRefund", actor, zone),
-        *(await direct_refund_rows(db, [e for e in direct_done[:cap] if e["ackRequired"]], actor, zone)),
+        *(await direct_refund_rows(db, [e for e in direct_done[:cap] if e["ackRequired"]], actor, zone, twins)),
     ]
     await _with_paid_fixes(db, rows)
+    _stamp_twins([*pending, *rows], twins)
     await _with_photos(db, actor, [*pending, *rows])
     by_month: dict[str, list[Row]] = {}
     for row in rows:

@@ -44,6 +44,8 @@ CITIES: dict[str, tuple[float, float]] = {
     "morgan hill": (37.1305, -121.6544),
     "gilroy": (37.0058, -121.5683),
     "fremont": (37.5485, -121.9886),
+    "mission hills": (37.531, -121.935),
+    "central park": (37.549, -121.965),
     "newark": (37.5297, -122.0402),
     "union city": (37.5934, -122.0438),
     "hayward": (37.6688, -122.0808),

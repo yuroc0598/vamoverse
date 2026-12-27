@@ -105,6 +105,8 @@ async def test_thread_details(api: httpx.AsyncClient) -> None:
     assert pinned.json()["unchanged"] is True
     records = (await api.get(f"/v1/threads/{thread}/records", headers=phone, params={"which": "pins"})).json()
     assert [record["id"] for record in records["items"]] != []
+    announced = (await api.get(f"/v1/threads/{thread}/records", headers=phone, params={"which": "announcements"})).json()
+    assert [(record["text"], record["pinned"]) for record in announced["items"]] == [("Practice at 6", True)]
     window = (await api.get(f"/v1/threads/{thread}/messages/{message_id}/around", headers=phone, params={"before": 5, "after": 3})).json()
     assert (window["anchorId"], window["hasOlder"], window["hasNewer"]) == (message_id, False, False)
     assert window["messages"][-1]["id"] == message_id
@@ -153,3 +155,80 @@ async def test_wrong_fields_are_named(api: httpx.AsyncClient) -> None:
     refused = await api.post("/v1/threads/groups", headers=_once(phone), json={"name": "", "userIds": [], "colour": "red"})
     assert (refused.status_code, refused.json()["error"]["code"]) == (422, "invalid_input")
     assert sorted(field["path"] for field in refused.json()["error"]["details"]["fields"]) == ["colour", "name", "userIds"]
+
+
+async def test_owner_reads_all_names_in_self_made_group(api: httpx.AsyncClient) -> None:
+    alex = await world.player("Alex Rivera")
+    maya = await world.player("Maya Chen")
+    dave = await world.player("Dave Kim")
+    await _connected(alex, maya)
+    await _connected(alex, dave)
+    made = await api.post(
+        "/v1/threads/groups", headers=_once(await on_the_phone(alex)), json={"name": "Saturday crew", "userIds": [maya["userId"], dave["userId"]]}
+    )
+    assert made.status_code == 201, made.text[:200]
+    thread = made.json()["threadId"]
+    owner_seen = (await api.get(f"/v1/threads/{thread}/members", headers=await on_the_phone(alex))).json()
+    assert sorted(m["label"] for m in owner_seen["members"]) == ["Alex Rivera", "Dave Kim", "Maya Chen"]
+    maya_seen = (await api.get(f"/v1/threads/{thread}/members", headers=await on_the_phone(maya))).json()
+    labels = {m["label"] for m in maya_seen["members"]}
+    assert "Alex Rivera" in labels and "Maya Chen" in labels and "Dave Kim" not in labels
+    said = await api.post(f"/v1/threads/{thread}/messages", headers=_once(await on_the_phone(maya)), json={"body": "see you Saturday"})
+    assert said.status_code == 201, said.text[:200]
+    owner_read = (await api.get(f"/v1/threads/{thread}/messages", headers=await on_the_phone(alex))).json()
+    [line] = [m for m in owner_read["messages"] if m["body"] == "see you Saturday"]
+    assert line["senderName"] == "Maya Chen"
+    dave_read = (await api.get(f"/v1/threads/{thread}/messages", headers=await on_the_phone(dave))).json()
+    [dave_line] = [m for m in dave_read["messages"] if m["body"] == "see you Saturday"]
+    assert dave_line["senderName"] != "Maya Chen"
+    owner_details = await api.get(f"/v1/threads/{thread}/details", headers=await on_the_phone(alex))
+    if owner_details.status_code == 200:
+        assert "Maya Chen" in str(owner_details.json()) and "Dave Kim" in str(owner_details.json())
+
+
+async def test_class_details_carry_juniors_and_family_count(api: httpx.AsyncClient) -> None:
+    from app.core import ids
+
+    teacher = await world.coach("Coach Juniors")
+    await db.db.query("UPDATE providers SET safety_status = 'verified' WHERE id = $1", [teacher["providerId"]])
+    junior = await world.lesson(teacher, title="Junior Development", audience="juniors", capacity=8)
+    [session] = await db.db.query("SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at, id LIMIT 1", [junior["offering"]["id"]])
+    dave = await world.player("Dave Kim")
+    pat = await world.player("Pat Lee")
+    kids = [
+        await db.db.query(
+            "INSERT INTO players (id, guardian_user_id, display_name, birth_date, ntrp) VALUES ($1, $2, $3, $4, 3.0) RETURNING id",
+            [ids.new_id("ply"), guardian, name, f"{2013 + n}-06-01"],
+        )
+        for n, (guardian, name) in enumerate([(dave["userId"], "Noah Kim"), (dave["userId"], "Leo Kim"), (pat["userId"], "Kim Lee")])
+    ]
+    for n, kid in enumerate(kids):
+        guardian = dave["userId"] if n < 2 else pat["userId"]
+        await db.db.query(
+            "INSERT INTO guardian_consents (id, player_id, guardian_user_id, signature_name, ip) VALUES ($1, $2, $3, $4, $5)",
+            [ids.new_id("gcn"), kid[0]["id"], guardian, "Guardian", "127.0.0.1"],
+        )
+    await world.booked(dave, session["id"], playerIds=[kids[0][0]["id"], kids[1][0]["id"]], method="cash")
+    await world.booked(pat, session["id"], playerIds=[kids[2][0]["id"]], method="cash")
+    thread = await offering_thread(db.db, teacher["providerId"], junior["offering"]["id"])
+    details = (await api.get(f"/v1/threads/{thread}/details", headers=await on_the_phone(teacher))).json()
+    assert (details["juniors"], details["familyCount"]) == (True, 2)
+    adult = await world.lesson(teacher, title="3.5 Doubles Clinic", audience="adults", capacity=8, startTime="20:00")
+    grown = await offering_thread(db.db, teacher["providerId"], adult["offering"]["id"])
+    grown_details = (await api.get(f"/v1/threads/{grown}/details", headers=await on_the_phone(teacher))).json()
+    assert (grown_details["juniors"], grown_details["familyCount"]) == (False, 0)
+
+
+async def test_contact_picker_labels_hitters(api: httpx.AsyncClient) -> None:
+    coach = await world.coach("Alex Labels")
+    hitter = await world.coach("Sam Labels")
+    parent = await world.player("Dave Labels")
+    for teacher in (coach, hitter):
+        made = await world.lesson(teacher, kind="group", capacity=8, priceCents=0, startTime="18:00")
+        [session] = await db.db.query("SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at, id LIMIT 1", [made["offering"]["id"]])
+        [player] = await db.db.query("SELECT id FROM players WHERE user_id = $1 AND removed_at IS NULL", [parent["userId"]])
+        await world.booked(parent, session["id"], playerIds=[player["id"]], method="cash")
+    await db.db.query("UPDATE providers SET offers_coaching = false, offers_hitting = true WHERE id = $1", [hitter["providerId"]])
+    contacts = (await api.get("/v1/threads/contacts", headers=await on_the_phone(parent))).json()
+    by_name = {c["label"]: c["roleLabel"] for c in contacts["coaches"]}
+    assert by_name == {"Alex Labels": "Coach", "Sam Labels": "Paid hitter"}

@@ -34,7 +34,7 @@ struct CertificationsSection: View {
             pick = known ? c.name : "Other"
             other = known ? "" : c.name
             level = c.level ?? ""
-            yearEarned = String(c.yearEarned)
+            yearEarned = c.yearEarned.map { String($0) } ?? ""
             if let date = c.expiresOn.flatMap(dateFromCalendarString) { hasExpiry = true; expiresOn = date }
             proofUrl = c.proofUrl ?? ""
         }
@@ -72,21 +72,22 @@ struct CertificationsSection: View {
                 FormField("Name", text: $draft.other, prompt: Self.copy("otherPlaceholder"))
             }
             FormField("Level (optional)", text: $draft.level, prompt: "Elite, Professional, Level 2…")
-            FormField("Year earned", text: $draft.yearEarned, prompt: "2019", keyboard: .numberPad, identifier: "certification.year")
+            FormField("Year (optional)", text: $draft.yearEarned, prompt: "2019", keyboard: .numberPad, identifier: "certification.year")
             Toggle("Expires", isOn: $draft.hasExpiry)
+                .toggleStyle(VamoToggleStyle())
             if draft.hasExpiry {
                 FormDateTimeRow(label: "Expires (optional)", selection: $draft.expiresOn)
             }
             FormField("Link to proof (optional)", text: $draft.proofUrl, prompt: "https://", keyboard: .URL, capitalization: .none, autocorrect: false)
             HStack {
                 if collapsed && !adding && draft.id == nil {
-                    Button(MyPageEditCopy.addCredential) { adding = true }
+                    Button(MyPageEditCopy.addCredential) { adding = true }.buttonStyle(.plain)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(EP.green)
                         .accessibilityIdentifier("certification.add")
                 } else {
-                    Button(draft.id == nil ? "Add certification" : "Save changes", action: save)
-                        .disabled(saving || draft.name.isEmpty || draft.year == nil)
+                    Button(draft.id == nil ? "Add certification" : "Save changes", action: save).buttonStyle(.plain)
+                        .disabled(saving || draft.name.isEmpty)
                         .accessibilityIdentifier("certification.save")
                 }
                 if draft.id != nil {
@@ -106,13 +107,12 @@ struct CertificationsSection: View {
     }
 
     private func save() {
-        guard let year = draft.year else { return }
         saving = true
         Task {
             defer { saving = false }
             let level = draft.level.trimmingCharacters(in: .whitespaces)
             let proof = draft.proofUrl.trimmingCharacters(in: .whitespaces)
-            let input = CertificationInput(id: draft.id, name: draft.name, level: level.isEmpty ? nil : level, yearEarned: year,
+            let input = CertificationInput(id: draft.id, name: draft.name, level: level.isEmpty ? nil : level, yearEarned: draft.year,
                                            expiresOn: draft.hasExpiry ? calendarDate(draft.expiresOn) : nil, proofUrl: proof.isEmpty ? nil : proof)
             if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(draft.id == nil ? .addCertification : .changeCertification, input) }) != nil {
                 toasts.success("Certification saved")

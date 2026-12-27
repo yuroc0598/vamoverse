@@ -67,7 +67,7 @@ struct TodoThreadTests {
     @Test func theApprovedMockStringsAreUnchangedAndTheCommandsAreNamedForTheServer() {
         #expect(TodoThreadCopy.title == "To do" && TodoThreadCopy.open == "Open" && TodoThreadCopy.empty == "You’re all caught up." && TodoThreadCopy.noDone == "No completed items yet.")
         #expect(TodoThreadCopy.doneToggle(count: 3) == "Done (3)")
-        #expect(Call<NoInput, TodoThread>.getTodoThread.operation.name == "getTodoThread" && Call<TodoItemInput, TodoThread.Item>.getTodoItem.operation.name == "getTodoItem")
+        #expect(Call<TodoThreadInput, TodoThread>.getTodoThread.operation.name == "getTodoThread" && Call<TodoItemInput, TodoThread.Item>.getTodoItem.operation.name == "getTodoItem")
         #expect(TodoThreadLayout.circleSize == 22)
     }
 }
@@ -117,6 +117,22 @@ struct TodoThreadRealServerTests {
     private func thread(_ text: String) throws -> TodoThread { try VamoJSON.decoder().decode(TodoThread.self, from: Data(text.utf8)) }
     private func item(_ text: String) throws -> TodoThread.Item { try VamoJSON.decoder().decode(TodoThread.Item.self, from: Data(text.utf8)) }
 
+    @Test func aMovedClassSaysTheServersSentenceAndNotTheUsualDeadline() throws {
+        func todo(_ state: String, done: Bool = false) throws -> TodoThread.Item {
+            let change = MoveCardShownTests.dave271.replacingOccurrences(of: "\"state\":\"open\"", with: "\"state\":\"\(state)\"")
+            return try item("""
+            {"id":"move:chg_1","kind":"move_ok","title":"Junior Development for Noah","context":"","detail":"","at":"2026-12-01T18:00:00.000Z",
+             "state":"\(done ? "done" : "open")","manual":false,"path":"/b/bkg_noah","actions":[],
+             "rule":"Noah keeps the spot. If the new time doesn’t work, cancelling is free until it starts.","change":\(change)}
+            """)
+        }
+        let usual = "free to cancel until Fri 3 PM."
+        #expect(try todo("applied").moveTerms(usual) == "Noah keeps the spot. If the new time doesn’t work, cancelling is free until it starts.")
+        #expect(try todo("applied", done: true).moveTerms(usual) == nil)
+        #expect(try todo("open").moveTerms(usual) == "Free to cancel until Fri 3 PM.")
+        #expect(try todo("ended").moveTerms(usual) == nil)
+    }
+
     @Test func thePlayerThreadDecodesWithAnInviteAndAPaymentAndNoDoneHistory() throws {
         let t = try thread(TodoThreadRealFixtures.playerOpen)
         #expect(t.count == 2 && t.pinned.title == "To do" && t.pinned.count == 2 && t.pinned.preview == "Pay for Cardio" && t.pinned.at != nil)
@@ -165,5 +181,16 @@ struct TodoThreadRealServerTests {
         let account = try #require(decoded)
         #expect(account.tabs?.first { $0.key == "calendar" }?.badge == nil)
         #expect(account.tabs?.first { $0.key == "chat" }?.badge == 1)
+    }
+
+    @Test func actionsKeepTheMethodChoices() throws {
+        let action = try VamoJSON.decoder().decode(TodoList.Action.self, from: Data("""
+        {"key":"iPaid","label":"I paid","style":"primary","command":"payments.markSent","methods":["venmo","zelle"],"defaultMethod":"venmo"}
+        """.utf8))
+        #expect(action.methods == ["venmo", "zelle"] && action.defaultMethod == "venmo")
+        let plain = try VamoJSON.decoder().decode(TodoList.Action.self, from: Data("""
+        {"key":"yes","label":"Got it","style":"primary"}
+        """.utf8))
+        #expect(plain.methods == nil && plain.defaultMethod == nil)
     }
 }

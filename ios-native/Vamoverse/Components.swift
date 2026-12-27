@@ -28,7 +28,7 @@ struct Loaded<T: Sendable, Content: View>: View {
                 } description: {
                     Text(error.message)
                 } actions: {
-                    Button("Try again") { Task { await reload() } }.buttonStyle(.borderedProminent)
+                    Button("Try again") { Task { await reload() } }.buttonStyle(EPProminent())
                     if error.reason == "booking_other_account" {
                         Button(role: .destructive) { session.signOut() } label: { Text("Sign out").foregroundStyle(SagePaint.destructive) }
                     }
@@ -249,6 +249,17 @@ struct FieldErrorText: View {
     }
 }
 
+struct MissingMark: View {
+    let marks: [String: String]
+    let field: String
+
+    var body: some View {
+        if let message = marks[field] {
+            Text(message).font(.caption).foregroundStyle(SagePaint.error).accessibilityIdentifier("fieldError.\(field)")
+        }
+    }
+}
+
 struct StatusBadge: View {
     let text: String
     var variant: String = "muted"
@@ -433,13 +444,23 @@ private struct CheckoutSession: ViewModifier {
     @Binding var page: HostedPage?
     let onClose: (URL?) -> Void
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
+    @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
 
     func body(content: Content) -> some View {
-        content.task(id: page?.id) {
-            guard let url = page?.url else { return }
-            let returned = try? await webAuthenticationSession.authenticate(using: url, callbackURLScheme: "vamoverse", preferredBrowserSession: .ephemeral)
-            page = nil
-            onClose(returned)
+        content.onChange(of: page?.id, initial: true) { _, id in
+            guard let current = page, current.id == id else { return }
+            let web = webAuthenticationSession
+            let sessionStore = session
+            let close = onClose
+            let binding = $page
+            navigator.checkouts.open(current, authenticate: { url in
+                try? await web.authenticate(using: url, callbackURLScheme: "vamoverse", preferredBrowserSession: .ephemeral)
+            }, finish: { returned in
+                binding.wrappedValue = nil
+                sessionStore.dataChanged()
+                close(returned)
+            })
         }
     }
 }
@@ -649,6 +670,7 @@ func paidFixActions(_ fix: PaidFix, session: SessionStore, toasts: Toasts, reloa
 struct RowActionBar: View {
     let actions: [RowAction]
     var inlineLimit = 2
+    var moneyPills = false
     private var shown: [RowAction] { actions.filter { $0.choices?.isEmpty != true } }
     @State private var pending: RowAction?
     @State private var choosing: RowAction?
@@ -661,7 +683,7 @@ struct RowActionBar: View {
                 Text(confirm.title).font(.subheadline).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("row.confirm")
                 HStack(spacing: 8) {
                     Button(confirm.yes, role: confirm.role) { inline = nil; run(action) }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(EPProminent())
                         .accessibilityIdentifier("row.confirm.yes")
                     Button("Back") { inline = nil }
                         .buttonStyle(.bordered)
@@ -709,8 +731,12 @@ struct RowActionBar: View {
                 barButton(action)
             } else {
                 switch action.emphasis {
-                case .primary: barButton(action).buttonStyle(AppActionStyle(role: .primary))
-                case .secondary: barButton(action).buttonStyle(AppActionStyle(role: .secondary))
+                case .primary:
+                    if moneyPills { barButton(action).buttonStyle(MoneyPillStyle(role: .primary)) }
+                    else { barButton(action).buttonStyle(AppActionStyle(role: .primary)) }
+                case .secondary:
+                    if moneyPills { barButton(action).buttonStyle(MoneyPillStyle(role: .secondary)) }
+                    else { barButton(action).buttonStyle(AppActionStyle(role: .secondary)) }
                 case .standard: barButton(action)
                 }
             }
@@ -746,6 +772,22 @@ struct RowActionBar: View {
             await action.run()
             busy = false
         }
+    }
+}
+
+struct MoneyPillStyle: ButtonStyle {
+    let role: AppActionStyle.Role
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(role == .primary ? Color.white : Color(hex: 0x335746))
+            .padding(.horizontal, 16)
+            .frame(minHeight: 36)
+            .background(Capsule().fill(role == .primary ? EP.green : Color(hex: 0xE8F1EC)))
+            .frame(minHeight: 44)
+            .opacity(enabled ? 1 : 0.5)
     }
 }
 
@@ -982,6 +1024,7 @@ struct MultilineField: UIViewRepresentable {
         }
         let tap = UITapGestureRecognizer(target: context.coordinator.tapRelay, action: #selector(TapRelay.handleTap))
         tap.cancelsTouchesInView = false
+        tap.delegate = context.coordinator.tapRelay
         view.addGestureRecognizer(tap)
         if doneBar {
             let bar = UIToolbar()
@@ -1098,12 +1141,14 @@ struct MultilineField: UIViewRepresentable {
     }
 }
 
-private final class TapRelay: NSObject {
+private final class TapRelay: NSObject, UIGestureRecognizerDelegate {
     var fire: (() -> Void)?
     @objc func handleTap(_ sender: UITapGestureRecognizer) {
         guard let view = sender.view as? UITextView, view.isFirstResponder else { return }
         fire?()
     }
+
+    func gestureRecognizer(_: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith _: UIGestureRecognizer) -> Bool { true }
 }
 
 struct TapToFocus: ViewModifier {
@@ -1264,9 +1309,12 @@ struct FormBoxedDate: View {
     var inCard = false
     var smallCalendar = false
     var customWheel = false
+    var timeZone: TimeZone? = nil
+    var open: Binding<Bool>? = nil
+    var showsPicker = true
 
     var body: some View {
-        FormDateTimeRow(label: label, selection: $selection, components: components, lowerBound: lowerBound, identifier: identifier, labelWeight: labelWeight, compact: compact, inCard: inCard, smallCalendar: smallCalendar, customWheel: customWheel)
+        FormDateTimeRow(label: label, selection: $selection, components: components, lowerBound: lowerBound, identifier: identifier, labelWeight: labelWeight, compact: compact, inCard: inCard, smallCalendar: smallCalendar, customWheel: customWheel, timeZone: timeZone, open: open, showsPicker: showsPicker)
     }
 }
 
@@ -1304,13 +1352,17 @@ struct ActivitySheet: UIViewControllerRepresentable {
 struct PlaceLink: View {
     let name: String?
     let address: String?
+    var fixedInk = false
 
     var body: some View {
         let shownName = MapsLink.visible(name)
         let shownAddress = MapsLink.visible(address)
         let content = VStack(alignment: .leading, spacing: 2) {
-            if let shownName { Text(shownName).underline(MapsLink.url(name: name, address: address) != nil) }
-            if let shownAddress { Text(shownAddress).foregroundStyle(SagePaint.secondaryText) }
+            if let shownName {
+                let nameText = Text(shownName).underline(MapsLink.url(name: name, address: address) != nil)
+                if fixedInk { nameText.foregroundStyle(EP.text(.primary, on: .white)) } else { nameText }
+            }
+            if let shownAddress { Text(shownAddress).foregroundStyle(fixedInk ? EP.text(.secondary, on: .white) : SagePaint.secondaryText) }
         }
         .fixedSize(horizontal: false, vertical: true)
         if let url = MapsLink.url(name: name, address: address) {

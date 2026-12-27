@@ -121,6 +121,7 @@ async function unpaidBy(db: Db, providerId: string, at?: Date | null): Promise<{
 }
 
 const notPaidText = (names: Set<string> | undefined) => (names?.size ? `${names.size} ${names.size === 1 ? 'hasn’t' : 'haven’t'} paid` : null)
+const OWN_PAID = new Set(['paid', 'paid_external', 'credit', 'refunded', 'waived'])
 
 export async function loadEntries(db: Db, providerId: string, userId: string, from: string, toInclusive: string, timeZone: string): Promise<Entry[]> {
   const start = zonedToUtc(from, '00:00', timeZone)
@@ -232,10 +233,10 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
       },
     })
   }
-  const own = await db.query<{ id: string; kind: 'booking' | 'signup'; title: string; coach: string; player: string; startsAt: Date; endsAt: Date; cancelled: boolean; place: string | null; self: boolean; guardian: boolean }>(
+  const own = await db.query<{ id: string; kind: 'booking' | 'signup'; title: string; coach: string; player: string; startsAt: Date; endsAt: Date; cancelled: boolean; place: string | null; self: boolean; guardian: boolean; payStatus: string }>(
     `SELECT b.id, 'booking' AS kind, o.title, u.display_name AS coach, b.player_name AS player, s.starts_at AS "startsAt", s.ends_at AS "endsAt",
        (s.status = 'cancelled') AS cancelled, COALESCE(c.name, o.location_name) AS place,
-       COALESCE(p.user_id = $1 OR (b.player_id IS NULL AND b.booked_by_user_id = $1), false) AS self, COALESCE(p.guardian_user_id = $1, false) AS guardian
+       COALESCE(p.user_id = $1 OR (b.player_id IS NULL AND b.booked_by_user_id = $1), false) AS self, COALESCE(p.guardian_user_id = $1, false) AS guardian, b.payment_status AS "payStatus"
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN providers pr ON pr.id = b.provider_id
      JOIN users u ON u.id = pr.user_id LEFT JOIN players p ON p.id = b.player_id LEFT JOIN courts c ON c.id = o.court_id
      WHERE (b.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1) AND pr.user_id <> $1
@@ -243,7 +244,7 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
      UNION ALL
      SELECT r.id || ':' || d.id, 'signup', e.title, (SELECT hu.display_name FROM event_hosts h JOIN users hu ON hu.id = h.user_id WHERE h.event_id = e.id AND h.role = 'creator' LIMIT 1),
        r.player_name, d.starts_at, d.ends_at, (d.status = 'cancelled' OR e.status = 'cancelled'), COALESCE(c.name, e.location_name),
-       COALESCE(p.user_id = $1 OR (r.player_id IS NULL AND r.booked_by_user_id = $1), false), COALESCE(p.guardian_user_id = $1, false)
+       COALESCE(p.user_id = $1 OR (r.player_id IS NULL AND r.booked_by_user_id = $1), false), COALESCE(p.guardian_user_id = $1, false), r.payment_status
      FROM event_registrations r JOIN event_options o ON o.id = r.option_id JOIN event_days d ON d.id = ANY(${regDaysSql('r', 'o')}) JOIN events e ON e.id = r.event_id
      LEFT JOIN players p ON p.id = r.player_id LEFT JOIN courts c ON c.id = e.court_id
      WHERE (r.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1) AND r.status = 'confirmed'
@@ -256,7 +257,7 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
       counted: false, pending: false, eventId: null, eventTitle: null, offeringKind: null, offeringId: null, weekly: false, slots: false,
       item: {
         id: `${b.kind}:${b.id}`, kind: 'booking', kindLabel: CALENDAR_KIND_LABELS.booking, offeringKind: null, title: `${b.title} · ${b.coach}`, startsAt: b.startsAt, endsAt: b.endsAt,
-        timeText: timeRangeText(b.startsAt, b.endsAt, timeZone), place: b.place, who: b.player, dayText: null, notPaid: null, payTag: null, photoUrl: null, alerts: [], open: false, cancelled: b.cancelled,
+        timeText: timeRangeText(b.startsAt, b.endsAt, timeZone), place: b.place, who: b.player, dayText: null, notPaid: b.cancelled || OWN_PAID.has(b.payStatus) ? null : notPaidText(new Set([b.player])), payTag: null, photoUrl: null, alerts: [], open: false, cancelled: b.cancelled,
         statusLabel: b.cancelled ? COACH_CALENDAR_COPY.cancelled : null,
         link: { sessionId: null, eventId: null, dayId: null, bookingId: b.kind === 'booking' ? b.id : null, registrationId },
       },
@@ -535,7 +536,7 @@ export async function offeringsTab(db: Db, providerId: string, userId: string, t
   const kinds = TAB_KINDS[tab] as readonly string[]
   const weekly = schedule === 'weekly'
   const entries = (await loadEntries(db, providerId, userId, today, addDays(today, 13), timeZone))
-    .filter((e) => e.offeringKind && kinds.includes(e.offeringKind) && e.weekly === weekly && !e.item.cancelled).slice(0, 30)
+    .filter((e) => e.offeringKind && kinds.includes(e.offeringKind) && e.weekly === weekly).slice(0, 30)
   const upcoming: { date: string; title: string; items: CalendarItem[] }[] = []
   for (const e of entries) {
     const last = upcoming.at(-1)
@@ -547,7 +548,7 @@ export async function offeringsTab(db: Db, providerId: string, userId: string, t
      FROM offerings o WHERE o.provider_id = $1 AND o.status = 'active' AND o.kind = ANY($2) AND (o.repeat_weekdays IS NOT NULL) = $3
        AND (o.repeat_weekdays IS NOT NULL OR o.start_date >= $4::date)
      ORDER BY o.start_date, o.start_time, o.id`, [providerId, kinds, weekly, today, fixtureTime])
-  const shown = new Set(weekly ? [] : entries.map((e) => e.offeringId))
+  const shown = new Set(weekly ? [] : entries.filter((e) => !e.item.cancelled).map((e) => e.offeringId))
   const offerings = await offeringCards(db, rows.filter((o) => !shown.has(o.id)), timeZone, providerId)
   const noun = tab === 'hitting' ? 'paid hitting times' : 'lessons'
   return {

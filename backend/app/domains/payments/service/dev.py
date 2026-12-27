@@ -6,6 +6,7 @@ from app.core import settings
 
 if TYPE_CHECKING:
     from app.domains.payments.types import (
+        BankMask,
         ChargeResult,
         CheckoutLookup,
         CheckoutRequest,
@@ -36,6 +37,9 @@ class DevProcessor:
     async def account_status(self, account_id: str) -> dict[str, bool]:
         return {"chargesEnabled": True, "payoutsEnabled": True}
 
+    async def bank_account(self, account_id: str) -> BankMask | None:
+        return {"last4": "6789", "bankName": "Dev Bank"}
+
     async def create_checkout(self, req: CheckoutRequest) -> CheckoutSession:
         return {
             "id": f"cs_dev_{req['paymentId']}",
@@ -53,6 +57,12 @@ class DevProcessor:
             return {"ok": False, "message": "Your card was declined."}
         return {"ok": True, "paymentIntentId": f"pi_dev_{req['paymentId']}"}
 
+    async def capture_payment(self, payment_intent_id: str, payment_id: str) -> None:
+        return None
+
+    async def release_payment(self, payment_intent_id: str, payment_id: str) -> None:
+        return None
+
     async def refund(self, payment_intent_id: str, refunded_total_cents: int, payment_id: str) -> None:
         return None
 
@@ -62,7 +72,9 @@ class DevProcessor:
     async def subscription_checkout(self, req: SubscriptionCheckout) -> str:
         return f"{settings.app_url()}/dev/simulate?action=subscribe&id={req['providerId']}"
 
-    async def billing_portal(self, customer_id: str, provider_id: str) -> str:
+    async def billing_portal(self, customer_id: str, provider_id: str, return_to: str | None = None) -> str:
+        if return_to:
+            return f"{settings.app_url()}/dev/simulate?action=manage_card&id={customer_id}"
         return f"{settings.app_url()}/dev/simulate?action=cancel_subscription&id={provider_id}"
 
     async def parse_webhook(self, raw_body: bytes | str, signature: str | None = None) -> WebhookEvent:

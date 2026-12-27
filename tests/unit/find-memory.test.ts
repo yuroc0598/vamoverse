@@ -3,7 +3,7 @@ import { clearFind, HOLD_MS, holdFind, peekFind, restoreSnapshot, type FindSnaps
 import { EMPTY_PLAYER_FILTERS, EMPTY_SESSION_FILTERS } from '@/lib/find-r4'
 
 const snap = (patch: Partial<FindSnapshot> = {}): FindSnapshot => ({
-  side: 'players', sf: { ...EMPTY_SESSION_FILTERS, q: 'fremont', what: 'camp', day: 6, time: 'evening', max: 60, anyLevel: true, audience: 'kids', childId: 'ply_noah' },
+  side: 'players', sf: { ...EMPTY_SESSION_FILTERS, q: 'fremont', what: 'camp', dateFrom: '2026-12-16', dateTo: '2026-12-16', time: 'evening', max: 60, anyLevel: true, audience: 'kids', childId: 'ply_noah' },
   pf: { q: '@sam', role: 'hitter', level: 'high', area: 'Oakland' }, scrollY: 420, ...patch,
 })
 
@@ -64,7 +64,7 @@ describe('restoreSnapshot', () => {
   it('clamps anything that is not one of the offered choices', () => {
     const r = restoreSnapshot({
       side: 'x' as never, scrollY: -5,
-      sf: { q: 'q'.repeat(300), what: 'semi' as never, day: 9, time: 'noon' as never, max: 55, anyLevel: 'yes' as never, audience: 'seniors' as never, childId: 42 as never, meOnly: 'yes' as never },
+      sf: { q: 'q'.repeat(300), what: 'semi' as never, dateFrom: '16.12.2026', dateTo: '2026-12-18', time: 'noon' as never, max: 55, anyLevel: 'yes' as never, audience: 'seniors' as never, childId: 42 as never, meOnly: 'yes' as never },
       pf: { q: 7 as never, role: 'admin' as never, level: 'mid' as never, area: 'Reno' as never },
     }, { signedIn: true })!
     expect(r.side).toBe('sessions')

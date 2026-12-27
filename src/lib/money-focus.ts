@@ -1,12 +1,12 @@
+import { ANY_REFUND, paymentDetailsPath } from '@/lib/payment-details'
+
 /**
- * Web-only Money deep link: chat update actions carry a plain `/money` path
- * (frozen server contract — old native clients match it exactly). The web
- * appends its own focus key from the update's additive ids so Money opens on
- * the exact ledger row (`ref = bookingId ?? registrationId`).
+ * Chat lines about money carry a plain `/money` path (old native clients
+ * match it exactly). The web opens the payment itself, or its refund, from
+ * the ids of the line.
  */
-export function moneyFocusHref(path: string | null, bookingId: string | null, registrationId: string | null): string | null {
-  if (!path) return null
+export function moneyFocusHref(path: string | null, bookingId: string | null, registrationId: string | null, refund = false): string | null {
   if (path !== '/money') return path
-  const ref = bookingId ?? registrationId
-  return ref ? `/money?focus=${ref}` : path
+  if (bookingId) return paymentDetailsPath('booking', bookingId, refund ? ANY_REFUND : null)
+  return registrationId ? paymentDetailsPath('registration', registrationId, refund ? ANY_REFUND : null) : path
 }

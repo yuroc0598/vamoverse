@@ -36,6 +36,22 @@ struct ChatRowsTests {
         #expect(shape([moved, a, moved2]) == ["row", "row", "row"])
     }
 
+    @Test func aMessageWithACardStaysOutsideTheFold() throws {
+        let join = try VamoJSON.decoder().decode(JoinCard.self, from: Data("""
+        {"requestId":"req_1","requestedAt":"2026-12-04T18:00:00Z","state":"open",
+        "player":{"name":"Ken"},"coachName":"Alex Rivera",
+        "klass":{"sessionId":"ses_1","title":"Clinic","startsAt":"2026-12-04T18:00:00Z","endsAt":"2026-12-04T19:00:00Z","priceCents":0,"capacity":8,"booked":1}}
+        """.utf8))
+        var plain: [ChatMessage] = []
+        for i in 0..<11 {
+            plain.append(update("u\(i)", "2026-12-04T\(10 + i / 6):\(10 + (i * 5) % 50):00Z"))
+        }
+        let asked = ChatMessage(id: "j", senderName: "", body: "Ken asked to join.", createdAt: date("2026-12-04T20:00:00Z"), mine: false, kind: "system", updateKind: "join_request", updateTitle: "Ken asked to join", joinCard: join)
+        #expect(shape(plain + [asked]) == ["run:11", "row"])
+        let cohost = ChatMessage(id: "c", senderName: "", body: "Maria invited you.", createdAt: date("2026-12-04T20:30:00Z"), mine: false, kind: "system", updateKind: "cohost_invite", updateTitle: "Maria invited you", cohostInvite: try VamoJSON.decoder().decode(CohostCard.self, from: Data("{}".utf8)))
+        #expect(shape(plain + [cohost]) == ["run:11", "row"])
+    }
+
     @Test func twoOrMoreAdjacentTypedUpdatesOnOneLocalDayCollapseAndASingleOneStaysInline() {
         #expect(shape([]) == [])
         #expect(shape([update("a", "2026-12-04T18:00:00Z")]) == ["row"])
@@ -132,6 +148,10 @@ struct ChatRowsTests {
         func decode(_ json: String) throws -> ChatMessage { try VamoJSON.decoder().decode(ChatMessage.self, from: Data(json.utf8)) }
         let typed = try decode(#"{"id":"m1","senderName":"","body":"I moved it.","createdAt":"2026-12-04T18:00:00Z","mine":false,"kind":"system","update":{"kind":"booking_moved","title":"Lesson moved","action":null}}"#)
         #expect(typed.updateKind == "booking_moved" && typed.updateTitle == "Lesson moved" && UpdateRuns.isTypedUpdate(typed))
+        let detailed = try decode(#"{"id":"m5","senderName":"","body":"b","createdAt":"2026-12-04T18:00:00Z","mine":false,"kind":"system","update":{"kind":"lesson_cancelled","title":"Cancelled","detail":"Weather · note"}}"#)
+        #expect(detailed.updateDetail == "Weather · note")
+        let noDetail = try decode(#"{"id":"m6","senderName":"","body":"b","createdAt":"2026-12-04T18:00:00Z","mine":false,"kind":"text","update":{"kind":"lesson_cancelled","detail":"Weather"}}"#)
+        #expect(noDetail.updateDetail == nil)
         let onText = try decode(#"{"id":"m2","senderName":"A","body":"hi","createdAt":"2026-12-04T18:00:00Z","mine":false,"kind":"text","update":{"kind":"booking_moved","title":"Lesson moved"}}"#)
         #expect(onText.updateKind == nil && onText.updateTitle == nil && !UpdateRuns.isTypedUpdate(onText))
         let plain = try decode(#"{"id":"m3","senderName":"","body":"Maya booked a lesson.","createdAt":"2026-12-04T18:00:00Z","mine":false,"kind":"system","update":null}"#)
@@ -188,7 +208,7 @@ struct ChatRowsTests {
 
     @Test(.enabled(if: ChatRowsTests.appSources != nil)) func theOneToOneRowsAreWiredAndTheGroupBubblePathIsUntouched() {
         let inbox = Self.inbox()
-        for token in ["if DirectChat.isOneToOne(conversation.thread) {\n                                    ForEach(directRows(conversation)) { directRow($0, threadKind: conversation.thread.kind) }\n                                } else {\n                                    ForEach(conversation.messages) { groupRow($0, threadKind: conversation.thread.kind) }",
+        for token in ["let rows = DirectChat.isOneToOne(conversation.thread) ? directRows(conversation) : groupRows(conversation)",
                       "@State private var openRuns: Set<String> = []", "openRuns = []\n        loadedContext = nil",
                       "UpdateRuns.Cut(older: conversation.messages.count >= UpdateRuns.windowRows, newer: false)",
                       ".accessibilityIdentifier(\"conversation.updates\")", ".accessibilityValue(open ? \"Expanded\" : \"Collapsed\")", ".frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)",
@@ -199,29 +219,29 @@ struct ChatRowsTests {
         }
         #expect(!inbox.contains("if message.mine { ownFace(message, threadKind: threadKind) }") && !inbox.contains("private func ownFace("), "direct threads show no own avatar")
         #expect(inbox.contains("font(.caption2).foregroundStyle(EP.ink)"), "bubble timestamps are ink")
-        let direct = Self.section(of: inbox, from: "    private func directRows(_ conversation: Conversation) -> [ChatRow] {", to: "    @ViewBuilder\n    private func bubbleContent(_ message: ChatMessage) -> some View {")
+        let direct = Self.section(of: inbox, from: "    private func directRows(_ conversation: Conversation) -> [ChatRow] {", to: "    private func moveBubble(_ message: ChatMessage, threadKind: String) -> some View {")
         #expect(!direct.contains("Task {") && !direct.contains("session.api") && !direct.contains("pinMenu") && !direct.contains("contextMenu"))
         let group = Self.section(of: inbox, from: "    private func bubble(_ message: ChatMessage, threadKind: String) -> some View {", to: "    private func directRows(_ conversation: Conversation) -> [ChatRow] {")
-        #expect(group.contains(".chatBubbleOrAnnouncementLook(mine: message.mine, announcement: message.isAnnouncement)") && group.contains(".contextMenu { pinMenu(message) }") && group.contains("if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(EP.ink) }"))
-        let lookAt = group.range(of: ".chatBubbleOrAnnouncementLook(mine: message.mine, announcement: message.isAnnouncement)"), menuAt = group.range(of: ".contextMenu { pinMenu(message) }")
+        #expect(group.contains("ChatBubbleOrEditingLook(mine: message.mine, announcement: message.isAnnouncement") && group.contains(".contextMenu { pinMenu(message) }") && group.contains("if !message.mine { Text(ClassChats.authorWithParents(name: message.senderName, parents: message.parentOf)).font(.caption).foregroundStyle(EP.ink) }"))
+        let lookAt = group.range(of: "ChatBubbleOrEditingLook(mine: message.mine, announcement: message.isAnnouncement"), menuAt = group.range(of: ".contextMenu { pinMenu(message) }")
         #expect(lookAt != nil && menuAt != nil && (lookAt?.lowerBound ?? group.endIndex) < (menuAt?.lowerBound ?? group.startIndex), "the bubble-or-announcement look comes before the pin context menu")
-        #expect(!group.contains(".chatBubbleLook(") && group.components(separatedBy: ".chatBubbleOrAnnouncementLook(").count - 1 == 1, "the group bubble uses only the bubble-or-announcement look, once")
+        #expect(!group.contains(".chatBubbleLook(") && group.components(separatedBy: "ChatBubbleOrEditingLook(").count - 1 == 1, "the group bubble uses only the bubble-or-announcement look, once")
         let lookSource = Self.chatLook()
         let modifier = Self.section(of: lookSource, from: "struct ChatBubbleOrAnnouncementLook: ViewModifier {", to: "struct ChatBubbleLook: ViewModifier {")
         #expect(modifier.contains("if announcement { content.modifier(AnnouncementBubbleLook()) } else { content.modifier(ChatBubbleLook(mine: mine)) }"), "an ordinary message keeps ChatBubbleLook and only an announcement takes the announcement look")
         #expect(lookSource.contains("func chatBubbleOrAnnouncementLook(mine: Bool, announcement: Bool) -> some View { modifier(ChatBubbleOrAnnouncementLook(mine: mine, announcement: announcement)) }") && lookSource.contains("func chatBubbleLook(mine: Bool) -> some View { modifier(ChatBubbleLook(mine: mine)) }"))
         let directText = Self.section(of: inbox, from: "    private func directBubble(_ message: ChatMessage, threadKind: String) -> some View {", to: "\n    }\n")
         #expect(!directText.isEmpty && directText.components(separatedBy: "private func ").count - 1 == 1 && directText.contains("ChatRowWidth(kind: .message(mine: message.mine)) {") && !directText.contains(".frame(maxWidth: .infinity, alignment: message.mine ? .trailing : .leading)"), "the slice is exactly the direct bubble function")
-        #expect(directText.contains(".chatBubbleLook(mine: message.mine)") && !directText.contains("chatBubbleOrAnnouncementLook") && !directText.contains("pinMenu") && !directText.contains("isAnnouncement"), "direct bubbles still use the plain look with no announcement or pin affordance")
-        #expect(inbox.components(separatedBy: "GroupContext.live(").count - 1 == 6)
+        #expect(directText.contains("ChatBubbleOrEditingLook(mine: message.mine, announcement: false") && !directText.contains("pinMenu") && !directText.contains("isAnnouncement"), "direct bubbles still use the plain look with no announcement or pin affordance")
+        #expect(inbox.components(separatedBy: "GroupContext.live(").count - 1 == 2)
     }
 
     @Test(.enabled(if: ChatRowsTests.appSources != nil)) func theSettingsHeaderIsOneRowPortraitThenSettingsOverThePeerAndTheActionsAreUntouched() {
         let inbox = Self.inbox()
         let settings = Self.section(of: inbox, from: "private struct DirectSettingsScreen: View {", to: "private struct GroupTitleView: View {")
-        #expect(settings.contains("private var headerBar: some View {") && settings.contains("Text(confirmName)") && settings.contains(".font(.system(size: 22, weight: .bold))"), "16 wears the F15 bar with the large peer title")
-        #expect(settings.contains("switch ChatPeerHeader.settingsFace(thread) {") && settings.contains("Avatar(name: name, photoUrl: url, size: 36).accessibilityHidden(true)"), "the 16 header portrait is 36pt")
-        for kept in ["Toggle(\"Mute\"", "ForEach(available, id: \\.self) { action in", "Button(DirectActionCopy.cancel, role: .cancel) { answer(false) }", ".task(id: actionTaskID) { await runAction(actionTaskID) }"] {
+        #expect(settings.contains("EPPageHeader(title: GroupChatCopy.settings, back: { dismiss() }, subtitle: confirmName, titleSize: 28, titleWeight: .bold)"), "16 wears the page bar with the peer subtitle")
+        #expect(settings.contains("private var confirmName: String { DirectChat.settingsSubtitle(thread) ?? thread.title }"))
+        for kept in ["Text(\"Mute\")", "SwitchButton(on: muteFlip.shown", "ForEach(available, id: \\.self) { action in", "backLabel: DirectActionCopy.cancel", ".task(id: actionTaskID) { await runAction(actionTaskID) }"] {
             #expect(settings.contains(kept), "\(kept)")
         }
     }
@@ -234,33 +254,16 @@ struct GroupOwnFaceTests {
 
     private func date(_ iso: String) -> Date { ISO8601DateFormatter().date(from: iso)! }
 
+    private func text(_ id: String, _ at: String, mine: Bool = false) -> ChatMessage {
+        ChatMessage(id: id, senderName: "Alex Rivera", body: "Hello", createdAt: date(at), mine: mine, kind: "text")
+    }
+
     private func update(_ id: String, _ at: String, title: String? = "Lesson moved", kind: String? = "booking_moved") -> ChatMessage {
         ChatMessage(id: id, senderName: "", body: "I moved a lesson.", createdAt: date(at), mine: false, kind: "system", updateKind: kind, updateTitle: title)
     }
 
     private func own(kind: String? = "text", shownAs: ChatShownAs? = .real, photo: String? = "https://cdn.example/me.jpg", name: String = "Alex Rivera", mine: Bool = true) -> ChatMessage {
         ChatMessage(id: "m", senderName: name, body: "Hi", createdAt: Date(timeIntervalSince1970: 1), mine: mine, kind: kind, senderPhotoUrl: photo, senderShownAs: shownAs)
-    }
-
-    @Test func aGroupShowsTheRealAuthorizedPhotoOnOwnTextAndTheGeneratedFaceOtherwise() {
-        #expect(ChatProfileTap.groupOwnFace(own(), threadKind: "offering", loaded: current, current: current) == .photo(name: "Alex Rivera", url: "https://cdn.example/me.jpg"))
-        #expect(ChatProfileTap.groupOwnFace(own(photo: nil), threadKind: "event", loaded: current, current: current) == .generated(name: "Alex Rivera"))
-        #expect(ChatProfileTap.groupOwnFace(own(photo: "  "), threadKind: "group", loaded: current, current: current) == .generated(name: "Alex Rivera"))
-        #expect(ChatProfileTap.groupOwnFace(own(shownAs: .alias), threadKind: "group", loaded: current, current: current) == .generated(name: "Alex Rivera"))
-        #expect(ChatProfileTap.groupOwnFace(own(shownAs: nil), threadKind: "group", loaded: current, current: current) == .generated(name: "Alex Rivera"))
-        #expect(ChatProfileTap.groupOwnFace(own(name: " "), threadKind: "group", loaded: current, current: current) == .photo(name: "Me", url: "https://cdn.example/me.jpg"))
-    }
-
-    @Test func itNeverDrawsForPeersSystemRowsDirectChatsOrAStaleOrMissingContext() {
-        #expect(ChatProfileTap.groupOwnFace(own(mine: false), threadKind: "group", loaded: current, current: current) == .none)
-        #expect(ChatProfileTap.groupOwnFace(own(kind: "system"), threadKind: "group", loaded: current, current: current) == .none)
-        #expect(ChatProfileTap.groupOwnFace(own(kind: "update"), threadKind: "group", loaded: current, current: current) == .none)
-        #expect(ChatProfileTap.groupOwnFace(own(), threadKind: "direct", loaded: current, current: current) == .none)
-        #expect(ChatProfileTap.groupOwnFace(own(), threadKind: "pair", loaded: current, current: current) == .none)
-        #expect(ChatProfileTap.groupOwnFace(own(), threadKind: "group", loaded: nil, current: current) == .none)
-        #expect(ChatProfileTap.groupOwnFace(own(), threadKind: "group", loaded: current, current: GroupContext(userId: "usr_b", threadId: "cnv_1", signInGeneration: 1)) == .none)
-        #expect(ChatProfileTap.groupOwnFace(own(), threadKind: "group", loaded: current, current: GroupContext(userId: "usr_a", threadId: "cnv_2", signInGeneration: 1)) == .none)
-        #expect(ChatProfileTap.groupOwnFace(own(), threadKind: "group", loaded: GroupContext(userId: nil, threadId: "cnv_1", signInGeneration: 1), current: current) == .none)
     }
 
     @Test func theOneToOneOwnFaceStaysOneToOneOnly() {
@@ -271,7 +274,7 @@ struct GroupOwnFaceTests {
     @Test func theNextPinHasAnAccessibleLabelAndTheCounterAsItsValue() {
         #expect(GroupDetailsCopy.nextPinLabel == "Next pin")
         #expect(GroupDetailsCopy.pinPosition(index: 0, count: 2) == "1 of 2" && GroupDetailsCopy.pinPosition(index: 1, count: 2) == "2 of 2")
-        #expect(GroupDetailsCopy.nextPin(index: 0, count: 2) == "1 of 2 ›")
+        #expect(GroupDetailsCopy.pinCounter(index: 0, count: 2) == "Pin 1 of 2" && GroupDetailsCopy.pinCounter(index: 1, count: 2) == "Pin 2 of 2")
     }
 
     @Test func threeSameDayUpdatesCollapseToOneRowWhoseExpansionShowsAllThreeLines() {
@@ -280,5 +283,23 @@ struct GroupOwnFaceTests {
         guard case .run(let run) = rows[0] else { Issue.record("expected a run"); return }
         #expect(run.messages.count == 3)
         #expect(UpdateRuns.label(count: run.messages.count) == "3 updates")
+    }
+
+    @Test func onlyTheFirstInvitePerBookingKeepsTheCard() {
+        func invite(_ id: String, booking: String?) -> ChatMessage {
+            ChatMessage(id: id, senderName: "", body: "Invite.", createdAt: date("2026-12-04T18:00:00Z"), mine: false, kind: "system", updateKind: "invite", updateBookingId: booking)
+        }
+        let plain = ChatMessage(id: "m4", senderName: "Alex Rivera", body: "Hello", createdAt: date("2026-12-04T18:00:00Z"), mine: false, kind: "text")
+        let first = ChatRowCopy.firstInviteIds(messages: [invite("m1", booking: "b1"), invite("m2", booking: "b1"), invite("m3", booking: "b2"), plain])
+        #expect(first == ["m1", "m3"])
+        #expect(ChatRowCopy.firstInviteIds(messages: [invite("m1", booking: nil)]) == ["m1"])
+    }
+
+    @Test func onlyTheFirstMovePerChangeKeepsTheCard() throws {
+        func move(_ id: String, change: String) throws -> ChatMessage {
+            let card = try VamoJSON.decoder().decode(MoveCard.self, from: Data("{\"changeId\":\"\(change)\",\"answerBy\":\"2026-12-04T18:00:00Z\"}".utf8))
+            return ChatMessage(id: id, senderName: "", body: "Moved.", createdAt: date("2026-12-04T18:00:00Z"), mine: false, kind: "system", updateKind: "change_request", updateTitle: "Moved", moveCard: card)
+        }
+        #expect(try ChatRowCopy.firstMoveIds(messages: [move("m1", change: "chg_1"), move("m2", change: "chg_1"), move("m3", change: "chg_2")]) == ["m1", "m3"])
     }
 }

@@ -40,7 +40,9 @@ struct InviteKidsChooser: View {
                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(EP.sage, lineWidth: 1))
                     .padding(.horizontal, 16)
                     .padding(.top, 12)
-                ForEach(Array(visible.enumerated()), id: \.element.id) { index, kid in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(Array(visible.enumerated()), id: \.element.id) { index, kid in
                     if index > 0 { Divider().padding(.horizontal, 16) }
                     Button {
                         if selection.contains(kid.id) {
@@ -50,7 +52,7 @@ struct InviteKidsChooser: View {
                         }
                     } label: {
                         HStack(spacing: 12) {
-                            Avatar(name: kid.name, photoUrl: nil, size: 32)
+                            Avatar(name: kid.name, photoUrl: kid.photoUrl, size: 32)
                             Text(kid.name).font(.subheadline.weight(.bold))
                             Spacer(minLength: 8)
                             checkbox(checked: selection.contains(kid.id))
@@ -64,6 +66,8 @@ struct InviteKidsChooser: View {
                     .accessibilityValue(selection.contains(kid.id) ? "checked" : "unchecked")
                     .accessibilityIdentifier("invite.kid.\(kid.id)")
                 }
+                    }
+                }
                 if InviteKidPickerSelection.showHelper(pickedCount: selection.count) {
                     Text(InviteKidPickerCopy.helper)
                         .font(.subheadline)
@@ -75,7 +79,7 @@ struct InviteKidsChooser: View {
                 }
                 if InviteKidPickerSelection.showDone(pickedCount: selection.count) {
                     Button(InviteKidPickerCopy.done) { onPick(picked) }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(EPProminent())
                         .frame(maxWidth: .infinity, minHeight: 48)
                         .padding(.horizontal, 16)
                         .padding(.top, 12)

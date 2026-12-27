@@ -2,6 +2,7 @@ import SwiftUI
 import VamoKit
 
 struct TextInviteSheet: View {
+    var link: String? = nil
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(\.dismiss) private var dismiss
@@ -15,6 +16,10 @@ struct TextInviteSheet: View {
         NavigationStack {
             List {
                 Section {
+                    if let link {
+                        Text(link).font(.footnote).foregroundStyle(SagePaint.secondaryText).textSelection(.enabled)
+                            .accessibilityIdentifier("share.textInvite.link")
+                    }
                     FormField("Phone", text: $phone, keyboard: .phonePad, contentType: .telephoneNumber, identifier: "share.textInvite.phone")
                     if let phoneError {
                         Text(phoneError).font(.caption).foregroundStyle(SagePaint.error)
@@ -24,11 +29,13 @@ struct TextInviteSheet: View {
                         .frame(minHeight: 44)
                         .disabled(sending || digits < 10)
                         .accessibilityIdentifier("share.textInvite.send")
-                } footer: { SageCopy {
-                    Text("They get a text with your page link and show under Not joined yet.")
-                } }
+                } header: {
+                    Text("They get a link to your profile. Anybody without an account can join from there.")
+                        .font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                        .accessibilityIdentifier("share.textInvite.about")
+                }
             }
-            .navigationTitle("Text invite")
+            .navigationTitle("Send by text")
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)
             .dismissKeyboardOnTapOutside()
@@ -46,13 +53,17 @@ struct TextInviteSheet: View {
         phoneError = nil
         defer { sending = false }
         do throws(APIError) {
-            let sent = try await session.api.run(.textInvites, TextInvitesInput(people: [.init(phone: phone.trimmingCharacters(in: .whitespaces))]))
+            let sent = try await session.api.run(.sendShareTextInvite, ShareTextInviteInput(phone: phone.trimmingCharacters(in: .whitespaces))) as ShareTextInviteSent
             session.dataChanged()
-            toasts.success(sent.message)
-            dismiss()
+            if sent.texted <= 0 {
+                phoneError = "That number couldn’t be texted."
+            } else {
+                toasts.success("Invite sent.")
+                dismiss()
+            }
         } catch {
             session.handle(error)
-            if let field = error.detail("field"), field.hasPrefix("people.") { phoneError = error.plainMessage } else { toasts.error(error) }
+            phoneError = ShareTextText.message(error)
         }
     }
 }

@@ -130,6 +130,17 @@ public struct PayOption: Codable, Sendable, Equatable, Hashable, Identifiable {
     public var id: String { method }
 }
 
+public enum PayOptionDetail {
+    public static func timing(showsTiming: Bool, timingText: String?, cardTiming: String?) -> String? {
+        guard showsTiming else { return nil }
+        return timingText ?? cardTiming.flatMap { $0 == "at_booking" ? nil : Labels.shared.cardTiming($0) }
+    }
+
+    public static func line(showsFee: Bool, timing: String?, feeText: String) -> String? {
+        showsFee ? (timing.map { "\($0) · " } ?? "") + feeText : timing
+    }
+}
+
 public struct ClaimState: Decodable, Sendable, Equatable {
     public let text: String
     public let messageLabel: String?
@@ -139,6 +150,10 @@ public struct ClaimState: Decodable, Sendable, Equatable {
 public struct ChangeMethodChoice: Decodable, Sendable, Equatable {
     public let title: String
     public let options: [PayOption]
+}
+
+extension ChangeMethodChoice {
+    public var usable: [PayOption] { options.filter { $0.method != "card" } }
 }
 
 public struct ChangeMethodInput: Encodable, Sendable {
@@ -158,6 +173,7 @@ public struct ToPay: Decodable, Sendable, Equatable {
     public struct Item: Decodable, Sendable, Equatable, Identifiable {
         public let bookingId: String?
         public let registrationId: String?
+        public let orderId: String?
         public let playerName: String
         public let title: String
         public let whenText: String
@@ -281,6 +297,20 @@ public struct HowToPay: Decodable, Sendable, Equatable {
     public var showNotReceived: Bool { sent == nil && notReceivedAt != nil }
 }
 
+public enum ClassPayCopy {
+    public static func coachFirst(_ payeeName: String) -> String {
+        payeeName.split(separator: " ").first.map(String.init) ?? payeeName
+    }
+
+    public static func venmoExplainer(amountText: String, coachFirst: String) -> String {
+        "Opens Venmo with \(amountText) to \(coachFirst) filled in. Come back and tap I’ve sent it."
+    }
+
+    public static func zelleExplainer(amountText: String, contact: String) -> String {
+        "Send \(amountText) by Zelle in your bank app to \(contact). Then tap I’ve sent it."
+    }
+}
+
 public struct OwedActions: Decodable, Sendable, Equatable {
     public let markPaid: Bool
 }
@@ -290,6 +320,7 @@ public struct SentClaim: Decodable, Sendable, Equatable, Hashable {
     public let at: Date
     public let amountCents: Int
     public let backCents: Int
+    public let checkId: String?
 }
 
 public struct RefundOptions: Decodable, Sendable, Equatable, Hashable {
@@ -346,14 +377,16 @@ public struct MarkSentInput: Encodable, Sendable {
     public let bookingId: String
     public let token: String?
     public let method: PayMethod
-    public init(bookingId: String, token: String?, method: PayMethod) { self.bookingId = bookingId; self.token = token; self.method = method }
+    public let seenAmountCents: Int?
+    public init(bookingId: String, token: String?, method: PayMethod, seenAmountCents: Int? = nil) { self.bookingId = bookingId; self.token = token; self.method = method; self.seenAmountCents = seenAmountCents }
 }
 
 public struct EventMarkSentInput: Encodable, Sendable {
     public let registrationId: String
     public let token: String?
     public let method: PayMethod
-    public init(registrationId: String, token: String?, method: PayMethod) { self.registrationId = registrationId; self.token = token; self.method = method }
+    public let seenAmountCents: Int?
+    public init(registrationId: String, token: String?, method: PayMethod, seenAmountCents: Int? = nil) { self.registrationId = registrationId; self.token = token; self.method = method; self.seenAmountCents = seenAmountCents }
 }
 
 extension Call where Input == PayHowUpdateInput, Output == PayHow { public static var updatePayMethods: Self { .init(.updatePayMethods) } }

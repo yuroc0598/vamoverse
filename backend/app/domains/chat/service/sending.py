@@ -4,17 +4,21 @@ from typing import TYPE_CHECKING, Any
 
 from app.core import clock, text
 from app.core.db import Db, maybe_one, tx
-from app.core.errors import fail
-from app.core.ids import new_id
+from app.core.errors import AppError, fail
+from app.core.ids import next_message_id
 from app.core.text import fill
 from app.core.unset import UNSET
 from app.domains.chat.repo import sending as repo
+from app.domains.chat.service.class_mode import is_date_chat_archived
 from app.domains.chat.service.members import member_label, removed, removed_name
 from app.domains.chat.service.mention_labels import mention_spans_for
 from app.domains.chat.service.mentions import check_mention_spans, invalid_mention, resolve_mention_refs
-from app.domains.chat.service.message_details import preview, resolve_contacts
+from app.domains.chat.service.message_contacts import resolve_contacts
+from app.domains.chat.service.message_details import preview
+from app.domains.chat.service.message_extras import can_for, quotes_for
 from app.domains.chat.service.notify_tier import plain_send_pushes
-from app.domains.chat.service.threads import is_host, name_of, one_to_one, require_member, standing
+from app.domains.chat.service.send_texts import SEND_COPY, block_refusal
+from app.domains.chat.service.threads import is_host, may_pin_in, name_of, one_to_one, require_member, standing
 from app.domains.chat.types import (
     BlockConvo,
     BlockState,
@@ -29,11 +33,13 @@ from app.domains.chat.types import (
     SharedContact,
     Shown,
 )
-from app.domains.connections.service.connections import is_connected
+from app.domains.connections.copy import FOLLOW_COPY
+from app.domains.connections.service.follows import count_pair_message, pair_state
 from app.domains.notifications.service.outbox import enqueue
 from app.domains.notifications.types import NotificationInput
 from app.domains.students.service.blocks import either_blocked, is_blocked
-from app.shared.wording import CONNECT_COPY, MESSAGE_COPY
+from app.shared.names import first_name
+from app.shared.wording import MESSAGE_COPY
 
 if TYPE_CHECKING:
     from app.domains.accounts.types import Actor
@@ -78,53 +84,77 @@ async def group_send_block(db: Db, actor: Actor, convo: Convo) -> GroupSendBlock
     coach_name = convo["coachName"]
     assert coach_name is not None
     provider_id = convo["providerId"]
-    assert provider_id is not None
-    if actor["userId"] != convo["providerUserId"] and await is_blocked(db, provider_id, actor["userId"]):
-        return {"message": fill(MESSAGE_COPY["cantMessage"], name=coach_name), "reason": "blocked_pair"}
+    provider_user_id = convo["providerUserId"]
+    assert provider_id is not None and provider_user_id is not None
+    if actor["userId"] != provider_user_id and await is_blocked(db, provider_id, actor["userId"]):
+        return await block_refusal(db, provider_id, actor["userId"], provider_user_id, coach_name, False)
     if convo["mode"] == "announcement" and not await is_host(db, convo, actor["userId"]):
         return {"message": fill(MESSAGE_COPY["announcement"], coach=coach_name), "reason": "announcement"}
     return None
 
 
-async def send_blocker(db: Db, actor: Actor, convo: Convo, blocks: BlockState | None = None) -> str | None:
-    if convo["archivedAt"]:
-        return MESSAGE_COPY["archivedChat"]
+async def _pair_limit(db: Db, actor: Actor, other_id: str, other_name: str, for_post: bool = False) -> GroupSendBlock | None:
+    left = (await pair_state(db, actor["userId"], other_id))["leftA"]
+    if left is None:
+        return None
+    if not actor["phoneVerified"]:
+        return {"message": fill(SEND_COPY["verifyPhone"], name=other_name), "reason": "phone_not_verified"}
+    if left == 0:
+        key = "limitRefused" if for_post else "limitReached"
+        return {"message": fill(FOLLOW_COPY[key], name=first_name(other_name)), "reason": "limit_reached"}
+    return None
+
+
+async def send_refusal(db: Db, actor: Actor, convo: Convo, blocks: BlockState | None = None, for_post: bool = False) -> GroupSendBlock | None:
+    if convo["kind"] == "offering" and convo["sessionId"]:
+        if await is_date_chat_archived(db, convo):
+            return {"message": MESSAGE_COPY["archivedChat"], "reason": "archived"}
+    elif convo["archivedAt"]:
+        return {"message": MESSAGE_COPY["archivedChat"], "reason": "archived"}
     if convo["kind"] == "pair":
         b = blocks if blocks is not None else await block_state(db, convo, actor["userId"])
         name = await name_of(db, b["other"])
         if b["mine"]:
-            return fill(MESSAGE_COPY["youBlocked"], name=name)
+            return {"message": fill(MESSAGE_COPY["youBlocked"], name=name), "reason": "blocked_pair"}
         if b["theirs"]:
-            return fill(MESSAGE_COPY["cantMessage"], name=name)
-        return None if await is_connected(db, actor["userId"], b["other"]) else fill(CONNECT_COPY["notConnected"], name=name)
+            return {"message": fill(MESSAGE_COPY["cantMessage"], name=name), "reason": "blocked_pair"}
+        return await _pair_limit(db, actor, b["other"], name, for_post)
     if convo["kind"] == "adult_group":
         if convo["mode"] == "announcement" and actor["userId"] != convo["ownerUserId"]:
-            return "Only the group admin can post in this group right now."
+            owner = convo["ownerUserId"]
+            assert owner is not None
+            return {"message": f"Only {first_name(await name_of(db, owner))} posts here.", "reason": "announcement"}
         return None
     provider_id = convo["providerId"]
     coach_name = convo["coachName"]
     assert provider_id is not None and coach_name is not None
     if convo["kind"] != "direct":
-        block = await group_send_block(db, actor, convo)
-        return block["message"] if block else None
+        return await group_send_block(db, actor, convo)
     family_user_id = convo["directUserId"]
     assert family_user_id is not None
     coach_side = actor["userId"] == convo["providerUserId"]
     b = blocks if blocks is not None else await block_state(db, convo, actor["userId"])
-    if b["mine"]:
-        return fill(MESSAGE_COPY["youBlocked"], name=await name_of(db, family_user_id) if coach_side else coach_name)
-    if b["theirs"]:
-        return fill(MESSAGE_COPY["cantMessage"], name=await name_of(db, family_user_id) if coach_side else coach_name)
+    if b["mine"] or b["theirs"]:
+        provider_user_id = convo["providerUserId"]
+        assert provider_user_id is not None
+        other_id = family_user_id if coach_side else provider_user_id
+        other_name = await name_of(db, family_user_id) if coach_side else coach_name
+        return await block_refusal(db, provider_id, actor["userId"], other_id, other_name, b["mine"])
     s = await standing(db, provider_id, family_user_id)
     if removed(s):
         if coach_side:
-            return fill(MESSAGE_COPY["removedByCoach"], name=await removed_name(db, provider_id, family_user_id))
-        return fill(MESSAGE_COPY["removedStudent"], coach=coach_name)
+            return {"message": fill(MESSAGE_COPY["removedByCoach"], name=await removed_name(db, provider_id, family_user_id)), "reason": "removed"}
+        return {"message": fill(MESSAGE_COPY["removedStudent"], coach=coach_name), "reason": "removed"}
     provider_user_id = convo["providerUserId"]
     assert provider_user_id is not None
-    if await is_connected(db, provider_user_id, family_user_id):
-        return None
-    return fill(CONNECT_COPY["notConnected"], name=await name_of(db, family_user_id) if coach_side else coach_name)
+    return await _pair_limit(
+        db, actor, family_user_id if coach_side else provider_user_id, await name_of(db, family_user_id) if coach_side else coach_name, for_post
+    )
+
+
+async def send_blocker(db: Db, actor: Actor, convo: Convo, blocks: BlockState | None = None) -> str | None:
+    refusal = await send_refusal(db, actor, convo, blocks)
+    return refusal["message"] if refusal else None
 
 
 async def _rich_content(t: Db, body: str, rich: RichSend | None) -> tuple[MessageLocation | None, SharedContact | None, str]:
@@ -209,7 +239,7 @@ async def _notify_recipients(flow: SendSpec) -> None:
         await enqueue(flow.t, note)
 
 
-async def _answer(flow: SendSpec) -> Message:
+async def _answer(flow: SendSpec, quote_of: str | None = None) -> Message:
     spans_for = await mention_spans_for(
         flow.t, flow.conversation_id, flow.actor["userId"], flow.host, [{"key": flow.msg_id, "messageId": flow.msg_id, "body": flow.body}]
     )
@@ -230,6 +260,7 @@ async def _answer(flow: SendSpec) -> Message:
             ],
         )
         contact_card = cards.get(flow.msg_id)
+    quotes = await quotes_for(flow.t, flow.convo, flow.actor["userId"], flow.host, [{"quoteOf": quote_of}]) if quote_of else {}
     message = Message(
         id=flow.msg_id,
         mentionsMe=False,
@@ -248,6 +279,18 @@ async def _answer(flow: SendSpec) -> Message:
         contact=contact_card,
         senderShownAs="real",
         senderProfile=None,
+        quote=quotes.get(quote_of) if quote_of else None,
+        editedAt=None,
+        deleted=False,
+        reactions=[],
+        can=can_for(
+            mine=True,
+            kind=flow.kind,
+            deleted=False,
+            writable=True,
+            may_pin=not one_to_one(flow.convo["kind"]) and may_pin_in(flow.convo, flow.actor["userId"]),
+        ),
+        broadcast=None,
     )
     if sent:
         message["mentionSpans"] = sent
@@ -273,28 +316,50 @@ async def send_from(db: Db, actor: Actor, conversation_id: str, sent: SendMessag
         sent.mentions,
         sent.mention_spans if "mention_spans" in sent.model_fields_set else UNSET,
         rich or None,
+        quote_of=sent.quote_of,
     )
 
 
+async def check_quote(t: Db, conversation_id: str, quote_of: str | None) -> None:
+    if quote_of is None:
+        return
+    quoted: Any = await maybe_one(t, repo.QUOTE_CANDIDATE, [quote_of, conversation_id])
+    if not quoted or quoted["kind"] not in ("text", "location", "contact") or quoted["deleted_at"] is not None:
+        raise AppError("invalid_input", "That message can’t be quoted.", {"reason": "quote_invalid"})
+
+
 async def send_message(
-    db: Db, actor: Actor, conversation_id: str, body: str, mentions: list[str] | None = None, mention_spans: Any = UNSET, rich: RichSend | None = None
+    db: Db,
+    actor: Actor,
+    conversation_id: str,
+    body: str,
+    mentions: list[str] | None = None,
+    mention_spans: Any = UNSET,
+    rich: RichSend | None = None,
+    quote_of: str | None = None,
 ) -> Message:
     convo = await require_member(db, actor, conversation_id)
-    blocker = await send_blocker(db, actor, convo)
-    if blocker:
-        raise fail.forbidden(blocker)
+    refusal = await send_refusal(db, actor, convo, None, True)
+    if refusal:
+        raise fail.forbidden(refusal["message"], {"reason": refusal["reason"]})
     kind = (
         "contact" if rich is not None and rich.get("contact") is not None else "location" if rich is not None and rich.get("location") is not None else "text"
     )
     if kind != "text" and (len(mentions or []) > 0 or mention_spans is not UNSET):
         raise invalid_mention()
-    msg_id = new_id("msg")
+    msg_id = next_message_id()
     async with tx() as t:
+        if one_to_one(convo["kind"]):
+            other_id = (await block_state(t, convo, actor["userId"]))["other"]
+            left = await count_pair_message(t, actor["userId"], other_id)
+            if left is not None and kind != "text":
+                raise fail.forbidden(fill(SEND_COPY["limitRich"], name=await name_of(t, other_id)), {"reason": "limit_rich"})
         if one_to_one(convo["kind"]) and mentions:
             raise invalid_mention()
         if one_to_one(convo["kind"]) and mention_spans is not UNSET and not (isinstance(mention_spans, list) and len(mention_spans) == 0):
             raise invalid_mention()
         loc, contact, body = await _rich_content(t, body, rich)
+        await check_quote(t, conversation_id, quote_of)
         targets = await resolve_mention_refs(t, conversation_id, convo["providerId"], actor["userId"], mentions)
         mentioned = list(dict.fromkeys(targets.values()))
         spans = check_mention_spans(body, mentions, mention_spans)
@@ -311,6 +376,7 @@ async def send_message(
                 loc["label"] if loc else None,
                 contact["playerId"] if contact else None,
                 contact["providerId"] if contact else None,
+                quote_of,
             ],
         )
         for user_id in mentioned:
@@ -331,4 +397,4 @@ async def send_message(
         assert me is not None
         spec = SendSpec(t, convo, actor, conversation_id, msg_id, kind, body, host, me, loc, contact, mentioned)
         await _notify_recipients(spec)
-        return await _answer(spec)
+        return await _answer(spec, quote_of)

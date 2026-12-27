@@ -209,7 +209,7 @@ public struct CalendarModel: Sendable, Equatable {
     static func uncoveredItems(_ items: [CalendarItem], occupied: [AvailabilityOccupied], frame: DayFrame) -> Int {
         let merged = merge(occupied.map { ($0.start, $0.end) })
         var uncovered = 0
-        for item in items where !item.cancelled {
+        for item in items where !item.cancelled && item.pendingMove?.isNewTime != true {
             guard item.endsAt > item.startsAt, item.endsAt > frame.start, item.startsAt < frame.end else { uncovered += 1; continue }
             let start = max(item.startsAt, frame.start), end = min(item.endsAt, frame.end)
             if !merged.contains(where: { $0.0 <= start && end <= $0.1 }) { uncovered += 1 }
@@ -235,13 +235,13 @@ public struct CalendarModel: Sendable, Equatable {
 
     static func sources(day: AvailabilityKnownDay, items: [CalendarItem]) -> [GridSource] {
         var sources: [GridSource] = []
-        let live = items.filter { !$0.cancelled }
+        let live = items.filter { !$0.cancelled && $0.pendingMove?.isNewTime != true }
         for (index, span) in day.occupied.enumerated() {
             let exact = live.filter { $0.startsAt == span.start && $0.endsAt == span.end }
             let matches = exact.count == 1 ? exact : live.filter { $0.startsAt >= span.start && $0.endsAt <= span.end }
             if matches.count == 1, let item = matches.first {
                 sources.append(GridSource(id: "occupied:\(index):\(item.id)", kind: .occupied, sourceId: item.id, start: span.start, end: span.end, cancelled: false, timeText: item.timeText,
-                                          visible: item.title, accessible: "\(item.title), \(item.timeText)", startOffset: span.startOffset, endOffset: span.endOffset))
+                                          visible: item.title, accessible: "\(item.title), \(item.timeText)", startOffset: span.startOffset, endOffset: span.endOffset, pendingMove: item.pendingMove))
             } else {
                 sources.append(GridSource(id: "occupied:\(index)", kind: .occupied, sourceId: "", start: span.start, end: span.end, cancelled: false, timeText: "",
                                           visible: GridCopy.busy, accessible: GridCopy.busy, startOffset: span.startOffset, endOffset: span.endOffset))
@@ -250,6 +250,10 @@ public struct CalendarModel: Sendable, Equatable {
         for busy in day.busy {
             sources.append(GridSource(id: "busy:\(busy.id):\(SafeMinutes.stableSeconds(busy.start.timeIntervalSince1970))", kind: .busy, sourceId: busy.id, start: busy.start, end: busy.end, cancelled: false,
                                       timeText: "", visible: GridCopy.busy, accessible: GridCopy.busy, startOffset: busy.startOffset, endOffset: busy.endOffset))
+        }
+        for item in items where item.pendingMove?.isNewTime == true {
+            sources.append(GridSource(id: "proposal:\(item.id)", kind: .occupied, sourceId: item.id, start: item.startsAt, end: item.endsAt, cancelled: false, timeText: item.timeText,
+                                      visible: item.title, accessible: "\(item.title), \(item.timeText)", pendingMove: item.pendingMove))
         }
         for occurrence in day.occurrences {
             for fragment in occurrence.fragments {

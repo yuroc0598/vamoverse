@@ -1,9 +1,18 @@
 import { SESSION_CHILD_COPY } from '@/lib/format'
 
-export function childBookedLabel(mineChild: unknown): string | null {
+export function childFirstName(mineChild: unknown): string | null {
   if (!mineChild || typeof mineChild !== 'object') return null
   const { firstName } = mineChild as { firstName?: unknown }
   if (typeof firstName !== 'string' || !firstName.trim()) return null
-  const name = firstName.trim()
+  return firstName.trim()
+}
+
+export function childBookedLabel(mineChild: unknown): string | null {
+  const name = childFirstName(mineChild)
+  if (!name) return null
   return SESSION_CHILD_COPY.booked.replace(/\{name\}/g, () => name)
+}
+
+export function bookedChildName(session: { mine?: string | null; mineChild?: unknown }): string | null {
+  return session.mine === 'booked' ? childFirstName(session.mineChild) : null
 }

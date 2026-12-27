@@ -9,6 +9,8 @@ SEAT_STATUSES = (
     "no_show",
 )
 
+ASKED_STATUSES = ("held", "confirmed", "offered")
+
 OPEN_STATUSES = (
     "held",
     "invited",
@@ -17,6 +19,13 @@ OPEN_STATUSES = (
     "waitlisted",
     "offered",
 )
+
+FEE_BILL_STATUSES = (
+    "late_cancelled",
+    "no_show",
+)
+
+PAY_LATER_STATUSES = ("attended", *FEE_BILL_STATUSES)
 
 
 def sql_list(statuses: tuple[str, ...]) -> str:

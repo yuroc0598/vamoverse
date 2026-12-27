@@ -1,6 +1,6 @@
 import { formatDateTime } from '@/lib/time'
 import { collectionOf } from '@/lib/pay-methods'
-import { BOOKING_COPY, TO_PAY_COPY, formatMoney } from '@/lib/format'
+import { BOOKING_COPY, HOLD_COPY, TO_PAY_COPY, formatMoney } from '@/lib/format'
 import type { Booking } from './engine'
 import { businessNow } from '../../business-clock'
 import { cashWhen, dueAfterFailure, payDeadline } from './owed'
@@ -56,7 +56,7 @@ export function bookingHeadline(booking: Booking, session: SessionView, opts: { 
     case 'waitlisted': return wait('You’re on the waitlist', opts.waitText ?? 'If a spot opens we’ll let you know right away. Nothing is charged until then.')
     case 'no_show': return bad('Marked as a no-show')
     case 'declined': return bad('Not booked', 'Check the coach’s page for other times.')
-    case 'expired': return bad('This hold expired', booking.paymentStatus === 'refunded' ? 'The spot was taken; you were refunded in full.' : 'Book again any time.')
+    case 'expired': return bad(booking.waitlistedAt ? 'This hold expired' : HOLD_COPY.notHeld, booking.paymentStatus === 'refunded' ? 'The spot was taken; you were refunded in full.' : 'Book again any time.')
     default: return bad('Cancelled', booking.paymentStatus === 'refunded' ? 'Refunded.' : null)
   }
 }

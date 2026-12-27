@@ -1,4 +1,3 @@
-import ContactsUI
 import MessageUI
 import SwiftUI
 import VamoKit
@@ -21,18 +20,19 @@ struct StudentsScreen: View {
     struct Data: Sendable {
         let clients: [Client]
         let timeZone: String
+        let hitterOnly: Bool
+        let waiting: [WaitingLessonRow]
     }
 
-    @State private var isHitterOnly = false
 
-    private var searchField: some View {
+    private func searchField(hitter: Bool) -> some View {
         HStack(spacing: 8) {
-            TextField(isHitterOnly ? "Search players or parents" : "Search students or parents", text: $search, prompt: Text(isHitterOnly ? "Search players or parents" : "Search students or parents").foregroundStyle(SagePaint.secondaryText))
+            TextField("Search", text: $search, prompt: Text("Search").foregroundStyle(SagePaint.secondaryText))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
                 .onSubmit { KeyboardDismiss.hide() }
-                .accessibilityLabel(isHitterOnly ? "Search players" : "Search students")
+                .accessibilityLabel(hitter ? "Search players" : "Search students")
                 .accessibilityIdentifier("students.search")
             if !search.isEmpty {
                 Button { search = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(SagePaint.secondaryText).frame(minWidth: 44, minHeight: 44) }
@@ -97,7 +97,10 @@ struct StudentsScreen: View {
             let api = session.api
             async let clients: Result<[Client], APIError> = attempt { () async throws(APIError) in try await api.allPages(.listClients, ClientsListInput(includeArchived: true, booked: true)) }
             async let settings = attempt { () async throws(APIError) in try await api.run(.getCoachSettings, NoInput()) }
-            return Data(clients: try await clients.get(), timeZone: try await settings.get().timezone)
+            async let waiting = attempt { () async throws(APIError) in try await api.run(.listWaitingForLessons, NoInput()) }
+            let loaded = try await settings.get()
+            let rows = (try? await waiting.get())?.items ?? []
+            return Data(clients: try await clients.get(), timeZone: loaded.timezone, hitterOnly: !loaded.offersCoaching, waiting: rows)
         }) { (data: Data, reload) in
             let chips = StudentFamilies.groupChips(data.clients)
             let kinds = StudentFamilies.offeredKinds(data.clients)
@@ -109,7 +112,7 @@ struct StudentsScreen: View {
                 return userId
             })
             EPPageScreen(title: nil, header: {
-                EPPageHeader(title: isHitterOnly ? "Players" : "Students", back: { navigator.pop() })
+                EPPageHeader(title: data.hitterOnly ? "Players" : "Students", back: { navigator.pop() })
             }) {
                 VStack(spacing: 0) {
                 VStack(spacing: 0) {
@@ -125,7 +128,7 @@ struct StudentsScreen: View {
                     .background(EP.white, in: Capsule())
                     .overlay(Capsule().strokeBorder(EP.hairline, lineWidth: 1))
                     .accessibilityIdentifier("students.select")
-                    NavigationLink(value: AppLink.invite) { Text("Invite") }
+                    NavigationLink(value: AppLink.invite) { Text("Invite to Vamoverse").lineLimit(1).padding(.horizontal, 12) }
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(EP.green)
                         .frame(minWidth: 70, minHeight: 43)
@@ -135,7 +138,7 @@ struct StudentsScreen: View {
                 }
                 .padding(.horizontal, 17)
                 .padding(.top, 12)
-                searchField
+                searchField(hitter: data.hitterOnly)
                 chipBar(chips, kinds: kinds)
                 Color.clear.frame(height: 0)
                     .background(GeometryReader { anchor in
@@ -144,21 +147,42 @@ struct StudentsScreen: View {
                 }
                 .zIndex(1)
                 List {
+                if !data.waiting.isEmpty {
+                    Section {
+                        ForEach(data.waiting) { row in WaitingLessonRowView(row: row, reload: reload) }
+                    } header: { SageCopy {
+                        Text(data.hitterOnly ? "Waiting for a session" : "Waiting for a lesson").font(.subheadline.weight(.bold)).foregroundStyle(EP.ink).textCase(nil).accessibilityIdentifier("students.waiting")
+                    } }
+                }
                 if selecting, selected.count > eligible.count {
                     Text("Some selected can't be messaged yet.").font(.footnote).foregroundStyle(SagePaint.secondaryText)
                         .accessibilityIdentifier("students.ineligible")
                 }
                 if shown.isEmpty {
-                    Text(data.clients.isEmpty ? (isHitterOnly ? "No players yet." : "No students yet.") : "No one matches.").foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("students.empty")
+                    Text(data.clients.isEmpty ? (data.hitterOnly ? "No players yet." : "No students yet.") : "No matches.").foregroundStyle(SagePaint.secondaryText).accessibilityIdentifier("students.empty")
                 }
                 ForEach(groups) { group in
                     Section {
-                        ForEach(Array(group.clients.enumerated()), id: \.element.playerId) { index, client in ClientRow(client: client, timeZone: data.timeZone, selecting: selecting, chosen: selected.contains(client.playerId), last: index == group.clients.count - 1) { toggle(client.playerId) } }
+                        ForEach(Array(group.clients.enumerated()), id: \.element.playerId) { index, client in ClientRow(client: client, timeZone: data.timeZone, hitting: data.hitterOnly, selecting: selecting, chosen: selected.contains(client.playerId), last: index == group.clients.count - 1) { toggle(client.playerId) } }
                     } header: { SageCopy {
                         if let header = group.header {
                             Text(header).font(.subheadline.weight(.bold)).foregroundStyle(EP.ink).textCase(nil).accessibilityIdentifier("students.family")
                         }
                     } }
+                }
+                if !selecting {
+                    NavigationLink(value: AppLink.importContacts) {
+                        HStack {
+                            Image(systemName: "person.2").font(.footnote.weight(.semibold)).foregroundStyle(EP.ink).accessibilityHidden(true)
+                            Text("Import contacts").font(.subheadline.weight(.semibold)).foregroundStyle(EP.ink)
+                            Spacer(minLength: 8)
+                        }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .listRowSeparator(.hidden)
+                    .accessibilityIdentifier("students.import")
                 }
             }
             .listStyle(.plain)
@@ -228,7 +252,6 @@ struct StudentsScreen: View {
             }
         }
         .onChange(of: session.signInGeneration) { _, _ in search = "" }
-        .task { isHitterOnly = (try? await session.api.run(.getCoachSettings, NoInput())).map { !$0.offersCoaching } ?? false }
     }
 
     private func toggle(_ playerId: String) {
@@ -250,7 +273,7 @@ struct InviteScreen: View {
             Data(page: try await session.api.run(.getInvitePage, NoInput()), settings: try await session.api.run(.getCoachSettings, NoInput()))
         }) { data, reload in
             EPPageScreen(title: nil, header: {
-                EPPageHeader(title: "Invite", back: { navigator.pop() })
+                EPPageHeader(title: "Invite to Vamoverse", back: { navigator.pop() })
             }) {
                 InviteContent(data: data, reload: reload)
             }
@@ -263,23 +286,13 @@ private struct InviteContent: View {
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
-    @State private var pasted = ""
-    @State private var importing = false
-    @State private var pickingContacts = false
-    @State private var result: String?
     @State private var composing: Compose?
-    @State private var preview: ImportPreview?
     @State private var phoneName = ""
     @State private var phone = ""
     @State private var phoneBoxFocused = false
     @State private var sendingPhone = false
     @State private var phoneError: String?
     @State private var resending: String?
-
-    private var saveLabel: String {
-        let n = preview?.rows.count ?? 0
-        return "Save \(n > 0 ? "\(n) " : "")invite\(n == 1 ? "" : "s")"
-    }
 
     var body: some View {
         let url = URL(string: data.page.inviteUrl) ?? session.api.baseURL.appending(path: "p/\(data.settings.slug)")
@@ -290,7 +303,7 @@ private struct InviteContent: View {
                     ShareLink(item: url, subject: Text("Book with \(data.settings.displayName)")) {
                         Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: 44)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(EPProminent())
                     .accessibilityIdentifier("invite.share")
                     Button {
                         UIPasteboard.general.url = url
@@ -335,39 +348,12 @@ private struct InviteContent: View {
                 } }
             }
 
-            Section {
-                MultilineField(label: "People", placeholder: "Maya Chen, maya@example.com\nSam Lee, (555) 010-0123", text: $pasted, lines: 3...10,
-                               identifier: "crew.import.text", capitalization: .none, autocorrect: false)
-                if let preview, !pasted.isEmpty {
-                    Text("\(preview.rows.count) ready to add\(preview.skipped.isEmpty ? "" : " · \(preview.skipped.count) line(s) need an email or phone")")
-                        .font(.caption).foregroundStyle(SagePaint.secondaryText)
-                        .accessibilityIdentifier("crew.import.preview")
-                }
-                Button(importing ? "Saving…" : saveLabel) { endEditingThen { Task { await importText() } } }.transaction { $0.animation = nil }
-                    .disabled(importing || (preview?.rows.isEmpty ?? true))
-                    .accessibilityIdentifier("crew.import.save")
-                Button { pickingContacts = true } label: { Label("Choose from Contacts", systemImage: "person.crop.circle.badge.plus") }
-            } header: { SageCopy {
-                Text("Invite several people")
-            } } footer: { SageCopy {
-                Text("Paste from a spreadsheet or your contacts: one person per line with a name and an email or mobile number.")
-            } }
         }
         .refreshable { await reload() }
         .onChange(of: phone) { _, _ in phoneError = nil }
-        .task(id: pasted) {
-            guard !pasted.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { preview = nil; return }
-            try? await Task.sleep(for: .milliseconds(350))
-            guard !Task.isCancelled else { return }
-            preview = try? await session.api.run(.previewClientInvites, PreviewImportInput(text: pasted))
-        }
-        .sheet(isPresented: $pickingContacts) {
-            ContactPicker { contacts in Task { await importContacts(contacts) } }.ignoresSafeArea()
-        }
         .sheet(item: $composing) { compose in
             ComposeSheet(compose: compose).ignoresSafeArea()
         }
-        .alert(result ?? "", isPresented: Binding { result != nil } set: { if !$0 { result = nil } }) { Button("OK") {} }
     }
 
     private func invitedText(_ invite: Invite) -> String? {
@@ -432,39 +418,6 @@ private struct InviteContent: View {
         }
     }
 
-    private struct Texted {
-        var message: String?
-        var leftover: [ImportInvitesInput.Contact] = []
-        var refused: [String] = []
-    }
-
-    private func textContacts(_ contacts: [ImportInvitesInput.Contact]) async -> Texted {
-        var out = Texted(leftover: contacts.filter { $0.phone == nil })
-        let withPhone = contacts.filter { $0.phone != nil }
-        for start in stride(from: 0, to: withPhone.count, by: 10) {
-            var batch = Array(withPhone[start..<min(start + 10, withPhone.count)])
-            while !batch.isEmpty {
-                do throws(APIError) {
-                    out.message = try await session.api.run(.textInvites, TextInvitesInput(people: batch.map { .init(name: $0.name, phone: $0.phone ?? "") })).message
-                    break
-                } catch {
-                    session.handle(error)
-                    let parts = (error.detail("field") ?? "").split(separator: ".")
-                    if parts.count >= 2, parts[0] == "people", let index = Int(parts[1]), batch.indices.contains(index) {
-                        out.refused.append(error.plainMessage)
-                        out.leftover.append(batch.remove(at: index))
-                    } else {
-                        out.refused.append(error.plainMessage)
-                        out.leftover.append(contentsOf: batch)
-                        break
-                    }
-                }
-            }
-        }
-        session.dataChanged()
-        return out
-    }
-
     private func send(_ compose: Compose) {
         if compose.canCompose { composing = compose; return }
         guard let url = compose.url else { copyLinkInstead(); return }
@@ -480,35 +433,6 @@ private struct InviteContent: View {
         if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.removeClientInvite, InviteIdInput(inviteId: invite.id)) }) != nil {
             await reload()
         }
-    }
-
-    private func importText() async {
-        importing = true
-        defer { importing = false }
-        guard let imported = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.addClientInvites, .text(pasted)) }) else { return }
-        pasted = ""
-        preview = nil
-        result = summary(imported)
-        await reload()
-    }
-
-    private func importContacts(_ picked: [ImportInvitesInput.Contact]) async {
-        guard !picked.isEmpty else { return }
-        let texted = await textContacts(picked)
-        var lines = [texted.message].compactMap { $0 }
-        lines += texted.refused
-        if !texted.leftover.isEmpty,
-           let imported = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.addClientInvites, .contacts(texted.leftover)) }) {
-            lines.append(summary(imported))
-        }
-        if !lines.isEmpty { result = lines.joined(separator: "\n") }
-        await reload()
-    }
-
-    private func summary(_ r: ImportResult) -> String {
-        let failed = r.failed.isEmpty ? "" : " Couldn’t add: \(r.failed.map { "\($0.name) (\($0.reason))" }.joined(separator: ", "))."
-        let skipped = r.skipped.isEmpty ? "" : " \(r.skipped.count) line(s) need an email or phone."
-        return "Saved \(r.added) invite\(r.added == 1 ? "" : "s").\(r.duplicates > 0 ? " \(r.duplicates) already invited." : "")\(failed)\(skipped) Send them from the list below."
     }
 }
 
@@ -528,9 +452,106 @@ private extension View {
     }
 }
 
+private struct WaitingLessonRowView: View {
+    let row: WaitingLessonRow
+    let reload: @MainActor () async -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @Environment(Navigator.self) private var navigator
+    @State private var busy = false
+    @State private var asking: LessonCard? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 12) {
+                Avatar(name: row.name, photoUrl: row.photoUrl, size: 36)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(row.name) #\(row.position) on your waitlist").font(.subheadline.weight(.semibold)).lineLimit(1)
+                    if let sub = row.sub, !sub.isEmpty {
+                        Text(sub).font(.caption).foregroundStyle(SagePaint.secondaryText).lineLimit(1)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            HStack(spacing: 8) {
+                Button("Pick a time") { Task { await pick() } }
+                    .buttonStyle(EPProminent())
+                    .disabled(busy)
+                    .accessibilityIdentifier("students.waiting.pick.\(row.requestId)")
+                Button { Task { await askRemove() } } label: {
+                    Text("Remove").font(.subheadline.weight(.semibold))
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(EP.red)
+                    .disabled(busy)
+                    .accessibilityIdentifier("students.waiting.remove.\(row.requestId)")
+            }
+        }
+        .listRowSeparator(.hidden)
+        .fullScreenCover(isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } })) {
+            if let card = asking {
+                MoveOverlay {
+                    let question = LessonCardShown.removeQuestion(card: card)
+                    MoveQuestionBox(title: question.title, titleId: "students.waiting.remove.title") {
+                        Text(question.detail).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                        MoveBoxButton(title: "Remove", style: .red) { Task { await runRemove(card: card) } }
+                            .accessibilityIdentifier("students.waiting.remove.confirm")
+                        MoveBoxButton(title: "Back", style: .green) { asking = nil }
+                            .accessibilityIdentifier("students.waiting.remove.back")
+                    }
+                }
+            }
+        }
+    }
+
+    private func pick() async {
+        guard !busy else { return }
+        busy = true
+        defer { busy = false }
+        do throws(APIError) {
+            let card: LessonCard = try await session.api.run(.getCoachLessonRequest, JoinRequestInput(requestId: row.requestId))
+            navigator.open(.newLesson(player: card.player.playerId, kind: card.kind == "hitting" ? "hitting" : "private", request: card.requestId), isProvider: true)
+        } catch {
+            session.handle(error)
+            toasts.error(error)
+        }
+    }
+
+    private func askRemove() async {
+        guard !busy else { return }
+        busy = true
+        defer { busy = false }
+        do throws(APIError) {
+            asking = try await session.api.run(.getCoachLessonRequest, JoinRequestInput(requestId: row.requestId))
+        } catch {
+            session.handle(error)
+            toasts.error(error)
+        }
+    }
+
+    private func runRemove(card: LessonCard) async {
+        asking = nil
+        guard !busy else { return }
+        busy = true
+        defer { busy = false }
+        do throws(APIError) {
+            _ = try await LessonTransport.remove(api: session.api, card: card)
+            session.dataChanged()
+            await reload()
+        } catch {
+            session.handle(error)
+            toasts.error(error)
+            await reload()
+        }
+    }
+}
+
 private struct ClientRow: View {
     let client: Client
     let timeZone: String
+    var hitting = false
     var selecting = false
     var chosen = false
     var last = false
@@ -567,10 +588,7 @@ private struct ClientRow: View {
             StudentRowAvatar(name: client.playerName, photoUrl: client.photoUrl)
             VStack(alignment: .leading, spacing: 2) {
                 Text(client.playerName).font(.subheadline.weight(.bold)).lineLimit(1)
-                if let line = StudentFamilies.profileLine(client) {
-                    Text(line).font(.caption).foregroundStyle(SagePaint.secondaryText).lineLimit(1)
-                }
-                if let fact = StudentFamilies.scheduleLine(client, timeZone: timeZone) ?? StudentFact.text(client, timeZone: timeZone) {
+                if let fact = StudentFamilies.scheduleLine(client, timeZone: timeZone, hitting: hitting) ?? StudentFact.text(client, timeZone: timeZone) {
                     Text(fact).font(.caption).foregroundStyle(SagePaint.secondaryText).lineLimit(1)
                 }
             }
@@ -598,35 +616,6 @@ private struct StudentRowAvatar: View {
             .frame(width: 30, height: 30).accessibilityHidden(true)
         } else {
             Avatar(name: name, photoUrl: photoUrl, size: 30)
-        }
-    }
-}
-
-private struct ContactPicker: UIViewControllerRepresentable {
-    let picked: ([ImportInvitesInput.Contact]) -> Void
-
-    func makeUIViewController(context: Context) -> CNContactPickerViewController {
-        let picker = CNContactPickerViewController()
-        picker.delegate = context.coordinator
-        picker.displayedPropertyKeys = [CNContactEmailAddressesKey, CNContactPhoneNumbersKey]
-        picker.predicateForEnablingContact = NSPredicate(format: "emailAddresses.@count > 0 OR phoneNumbers.@count > 0")
-        return picker
-    }
-
-    func updateUIViewController(_ controller: CNContactPickerViewController, context: Context) {}
-    func makeCoordinator() -> Coordinator { Coordinator(picked: picked) }
-
-    final class Coordinator: NSObject, CNContactPickerDelegate {
-        let picked: ([ImportInvitesInput.Contact]) -> Void
-        init(picked: @escaping ([ImportInvitesInput.Contact]) -> Void) { self.picked = picked }
-
-        func contactPicker(_ picker: CNContactPickerViewController, didSelect contacts: [CNContact]) {
-            picked(contacts.compactMap { contact in
-                let name = CNContactFormatter.string(from: contact, style: .fullName) ?? ""
-                let email = contact.emailAddresses.first.map { String($0.value) }
-                let phone = contact.phoneNumbers.first?.value.stringValue
-                return name.isEmpty || (email == nil && phone == nil) ? nil : .init(name: name, email: email, phone: phone)
-            })
         }
     }
 }

@@ -1,7 +1,7 @@
 from typing import Literal, NotRequired, TypedDict
 
 from app.core.clock import Instant
-from app.domains.payments.types import PayHow, PayOption
+from app.domains.payments.types import PayHow, PaymentStopped, PayOption
 from app.domains.students.types import PairBlockState
 
 
@@ -52,6 +52,10 @@ class PurchaseDetail(TypedDict):
     expiresAt: Instant | None
 
 
+class RecordedPurchase(PurchaseDetail):
+    validDays: int | None
+
+
 class CreditTarget(TypedDict):
     kind: Literal["private", "semi_private", "group", "hitting"]
     durationMinutes: int | None
@@ -72,6 +76,7 @@ class PendingPurchase(TypedDict):
     status: Literal["active", "canceled", "pending", "refunded"]
     durationMinutes: int | None
     expiresAt: Instant | None
+    paymentStopped: PaymentStopped | None
 
 
 class QuotedPackage(TypedDict):
@@ -86,6 +91,7 @@ class QuotedPackage(TypedDict):
 
 class PackageQuote(TypedDict):
     package: QuotedPackage
+    version: str
     payOptions: list[PayOption]
     suggestedMethod: Literal["card", "venmo", "zelle", "cash"] | None
     payHow: PayHow

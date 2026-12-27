@@ -55,7 +55,7 @@ async function render(userId: string, page: (p: never) => Promise<unknown>, id: 
 }
 const thread = (userId: string, id: string) => render(userId, ThreadPage as never, id)
 const settings = (userId: string, id: string) => render(userId, SettingsPage as never, id)
-const header = (html: string) => html.slice(0, html.indexOf('data-log="thread.more"'))
+const header = (html: string) => html.slice(html.lastIndexOf('<div data-ep-page'), html.indexOf('data-log="thread.more"'))
 
 describe('1:1 thread header', () => {
   it('has the Back chevron inside the header row, the authorized peer portrait linking to the provider page, and the title still opening Info', async () => {
@@ -63,7 +63,7 @@ describe('1:1 thread header', () => {
     const html = header(await thread(w.maya.userId, w.direct))
     expect(html).toMatch(/<a [^>]*aria-label="Chat"[^>]*data-log="thread\.back"[^>]*href="\/messages"|<a [^>]*href="\/messages"[^>]*aria-label="Chat"/)
     expect(html).not.toMatch(/-ml-1 flex min-h-11 w-fit items-center gap-0\.5/)
-    expect(html).toMatch(new RegExp(`<a [^>]*aria-label="Alex Rivera"[^>]*href="/p/${w.slug}"|<a [^>]*href="/p/${w.slug}"[^>]*aria-label="Alex Rivera"`))
+    expect(html).toMatch(new RegExp(`<a [^>]*aria-label="Open profile: Alex Rivera"[^>]*href="/p/${w.slug}"|<a [^>]*href="/p/${w.slug}"[^>]*aria-label="Open profile: Alex Rivera"`))
     expect(html).toContain(PHOTO('a'))
     expect(html).toMatch(new RegExp(`<a [^>]*data-log="chat\\.info"[^>]*href="/messages/${w.direct}/info"|<a [^>]*href="/messages/${w.direct}/info"[^>]*data-log="chat\\.info"`))
     expect(html).toContain('Alex Rivera')
@@ -77,7 +77,9 @@ describe('1:1 thread header', () => {
     expect(guardian).not.toMatch(/href="\/people\//)
     expect(guardian).not.toMatch(/href="\/p\//)
     expect(guardian).not.toContain(PHOTO('c'))
-    expect(guardian).not.toContain('Leo')
+    expect(guardian).toMatch(/Leo \d{1,2}/)
+    const parent = header(await thread(w.dana.userId, w.danaDirect))
+    expect(parent).not.toContain('Leo')
   })
 
   it('shows initials and no profile link once either side blocked the other, and never exposes the peer photo', async () => {
@@ -99,7 +101,7 @@ describe('1:1 Settings page', () => {
     const w = await world()
     for (const [who, peer] of [[w.maya, 'Alex Rivera'], [w.coach, 'Maya Chen']] as const) {
       const html = await settings(who.userId, w.direct)
-      expect(html).toContain('>Chat settings<')
+      expect(html).toContain('>Settings<')
       expect(html).toContain(peer)
       expect(html).toContain(`href="/messages/${w.direct}"`)
       expect(html).toContain('role="switch"')
@@ -129,5 +131,18 @@ describe('1:1 Settings page', () => {
     const rae = await makeUser('Rae Outsider')
     await expect(settings(rae.userId, w.direct)).rejects.toThrow()
     await expect(settings(w.dana.userId, w.direct)).rejects.toThrow()
+  })
+
+  it('shows the list beside the chat from 768px with the open chat marked', async () => {
+    const w = await world()
+    const first = await thread(w.maya.userId, w.direct)
+    const listed = first.match(/href="\/messages\/(cnv_[a-z0-9]+)"/)?.[1]
+    expect(listed).toBeTruthy()
+    const html = await thread(w.maya.userId, listed!)
+    expect(html).toContain('md:flex md:h-screen md:overflow-hidden')
+    expect(html).toContain('hidden md:block md:h-screen md:w-[42%] md:max-w-[460px]')
+    expect(html).toContain('md:border-[#D9E4DC]')
+    const row = html.slice(html.indexOf(`href="/messages/${listed}"`) - 400, html.indexOf(`href="/messages/${listed}"`))
+    expect(row).toContain('shadow-[inset_3px_0_0_#4F7463]')
   })
 })

@@ -8,6 +8,7 @@ from app.api.once import ONCE
 from app.api.route import ApiRoute
 from app.domains.chat.group_schemas import AddedMembers, ThreadName
 from app.domains.chat.service import adult_group as groups
+from app.domains.chat.service import class_members as class_chats
 from app.domains.chat.service.members import leave_group, list_members
 from app.domains.chat.types import AddMembersResult, MemberList, RenameResult, WebBinding
 
@@ -27,12 +28,17 @@ async def list_thread_members(
 
 
 @router.post("/{threadId}/members", dependencies=[SAME_PAGE, ONCE, QUEUES_NOTHING], summary="Admin: add people you know to a group.")
-async def add_thread_members(actor: CurrentUser, thread_id: ThreadId, added: AddedMembers) -> AddMembersResult:
+async def add_thread_members(db: Database, actor: CurrentUser, thread_id: ThreadId, added: AddedMembers) -> AddMembersResult:
+    if await class_chats.is_offering_chat(db, thread_id):
+        return await class_chats.add_offering_members(db, actor, {"threadId": thread_id, "userIds": added.user_ids})
     return await groups.add_group_members(actor, {"threadId": thread_id, "userIds": added.user_ids})
 
 
 @router.delete("/{threadId}/members/{memberRef}", status_code=204, dependencies=[SAME_PAGE, QUEUES_NOTHING], summary="Admin: remove one person from a group.")
-async def remove_thread_member(actor: CurrentUser, thread_id: ThreadId, member_ref: MemberRef) -> None:
+async def remove_thread_member(db: Database, actor: CurrentUser, thread_id: ThreadId, member_ref: MemberRef) -> None:
+    if await class_chats.is_offering_chat(db, thread_id):
+        await class_chats.remove_offering_member(db, actor, {"threadId": thread_id, "memberRef": member_ref})
+        return
     await groups.remove_group_member(actor, {"threadId": thread_id, "memberRef": member_ref})
 
 

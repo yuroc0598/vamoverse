@@ -28,15 +28,17 @@ extension AppLink {
 struct VisitorShell: View {
     let link: AppLink
     @Environment(Navigator.self) private var navigator
-    @State private var path: [AppLink] = []
     @State private var signingIn = false
 
     var body: some View {
-        NavigationStack(path: $path) {
+        @Bindable var navigator = navigator
+        NavigationStack(path: $navigator.visitorPath) {
             VisitorDestination(link: link)
                 .toolbar { signInButton }
                 .navigationDestination(for: AppLink.self) { VisitorDestination(link: $0).toolbar { signInButton } }
         }
+        .onAppear { navigator.visitorActive = true }
+        .onDisappear { navigator.visitorActive = false }
         .environment(\.visitorSignUp, VisitorSignUp { resume in
             navigator.resume = resume
             signingIn = true
@@ -51,11 +53,11 @@ struct VisitorShell: View {
 
     private var signInButton: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
-            if case .qrConnect = path.last ?? link {
+            if case .qrConnect = navigator.visitorPath.last ?? link {
                 EmptyView()
             } else {
                 Button(Labels.shared.authCopy("signInShort", fallback: "Sign in")) {
-                    let here = path.last ?? link
+                    let here = navigator.visitorPath.last ?? link
                     navigator.resume = Resume(link: here)
                     signingIn = true
                 }
@@ -76,9 +78,9 @@ private struct VisitorDestination: View {
         switch link {
         case .provider(let slug, let invite): ProviderScreen(slug: slug, invite: invite, account: nil)
         case .qrConnect(let code): AdultQRConnectScreen(code: code, signedIn: false)
-        case .session(let id): SessionScreen(sessionId: id)
+        case .session(let id, _): SessionScreen(sessionId: id)
         case .sessionFromFind(let id): SessionScreen(sessionId: id, entry: .find)
-        case .event(let id, _, let partner): EventScreen(eventId: id, partnerCode: partner)
+        case .event(let id, _, let partner, _): EventScreen(eventId: id, partnerCode: partner)
         case .draw(let eventId, let optionId): DrawScreen(eventId: eventId, optionId: optionId)
         default:
             ContentUnavailableView {

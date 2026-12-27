@@ -14,6 +14,7 @@ export const SESSION_SCOPE_COPY = {
   thisAndFutureDates: 'This and future dates',
   groupChat: 'Group chat',
   seriesDetails: 'Series details',
+  viewClass: 'View class',
   changeTimeOn: (label: string): string => `Change time on ${label}?`,
 } as const
 

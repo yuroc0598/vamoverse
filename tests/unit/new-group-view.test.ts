@@ -63,19 +63,24 @@ describe('Your connections', () => {
 describe('Name the group', () => {
   const naming = (patch: Partial<NewGroupState> = {}) => state({ step: 'name', selected: ['u1', 'u2'], ...patch })
 
-  it('shows the selected people, a labeled Group name, Create group disabled until the name is valid, and Back and Cancel', () => {
+  it('shows the selected people, a labeled Group name, Create group always on, and Back and Cancel', () => {
     const empty = html(naming())
     expect(empty).toContain(`>${C.nameTitle}<`)
     expect(empty).toMatch(/<label for="new-group-name"[^>]*>Group name<\/label>/)
     expect(empty).toContain('Ana Ruiz')
     expect(empty).toContain('Ben Kim')
-    expect(disabled(empty, 'Create group')).toBe(true)
+    expect(enabled(empty, 'Create group')).toBe(true)
     expect(empty).toContain('maxLength="60"')
     expect(enabled(empty, 'Back')).toBe(true)
     expect(enabled(empty, 'Cancel')).toBe(true)
     const named = html(naming({ name: ' Sunday hitters ' }))
     expect(enabled(named, 'Create group')).toBe(true)
     expect(named).toContain('value=" Sunday hitters "')
+  })
+
+  it('asks for a name when Create group is tapped empty', () => {
+    const m = html(naming({ notice: 'name_missing' }))
+    expect(m).toContain('Enter a group name.')
   })
 
   it('shows the exact definite-refusal copy while the draft stays editable', () => {

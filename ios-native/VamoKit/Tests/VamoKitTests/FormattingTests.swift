@@ -65,6 +65,21 @@ struct FormattingTests {
         for v in Self.vectors.formatMoney { #expect(VamoFormat.money(int(v.args[0])) == string(v.out), "\(v.args)") }
     }
 
+    @Test func priceFillRoundTrips() {
+        #expect(MoneyParse.dollars(6250) == "62.50")
+        #expect(MoneyParse.cents("62.50") == 6250)
+        #expect(MoneyParse.dollars(4500) == "45")
+        for cents in [1, 99, 100, 101, 6250, 10000, 12345] {
+            #expect(MoneyParse.cents(MoneyParse.dollars(cents)) == cents, "\(cents)")
+        }
+    }
+
+    @Test func zoneShortNamesTheCoast() {
+        #expect(VamoFormat.zoneShort("America/Los_Angeles") == "Pacific")
+        #expect(VamoFormat.zoneShort("America/New_York") == "Eastern")
+        #expect(VamoFormat.zoneShort("America/Chicago") == "Central")
+    }
+
     @Test func weekdayMonthDayTime() {
         let when = VamoJSON.parseDate("2026-12-10T02:00:00.000Z")!
         #expect(VamoFormat.weekdayMonthDayTime(when, timeZone: "America/Los_Angeles") == "Wed Dec 9, 6:00 PM")
@@ -73,6 +88,8 @@ struct FormattingTests {
     @Test func ratingShortOmitsTheSource() {
         #expect(VamoFormat.ratingShort(Rating(system: "ntrp", value: 3.5, source: "self_reported")) == "NTRP 3.5")
         #expect(VamoFormat.levelShortSummary(ratings: [Rating(system: "utr", value: 11.2, source: "verified")], tier: nil) == "utr 11.2")
+        #expect(VamoFormat.levelShortFirst(ratings: [Rating(system: "utr", value: 10.5, source: "verified"), Rating(system: "ntrp", value: 5, source: "self_reported")], tier: nil) == "utr 10.5")
+        #expect(VamoFormat.levelShortFirst(ratings: nil, tier: "intermediate") == Labels.shared.tier("intermediate"))
     }
 
     @Test func priceLabels() {

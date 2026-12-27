@@ -204,7 +204,7 @@ export async function seriesCancelTexts(db: Db, booking: Booking, session: Sessi
     : kind === 'outside' ? INVITE_COPY.cancelOutsideBack.replace('{coach}', coach).replace('{amount}', formatMoney(g.cents)).replace('{how}', how)
       : kind === 'package' ? INVITE_COPY.cancelPackageBack.replace('{n}', String(g.dates.length))
         : kind === 'lateCard' ? INVITE_COPY.cancelLateCard.replace('{amount}', formatMoney(g.cents))
-          : kind === 'lateAsk' ? INVITE_COPY.cancelLateAsk.replace('{coach}', coach).replace('{amount}', formatMoney(g.cents))
+          : kind === 'lateAsk' ? INVITE_COPY.cancelLateAsk.replace('{amount}', formatMoney(g.cents))
             : INVITE_COPY.cancelNothing
   const money = groups.size > 1
     ? [...groups.entries()].map(([kind, g]) => `${datesList(g.dates, session.timezone)}: ${kind === 'nothing' ? INVITE_COPY.cancelNothingPlain : text(kind, g)}`)
@@ -221,11 +221,10 @@ export async function seriesBookingIds(db: Db, booking: Booking): Promise<string
 }
 
 async function dayBeforeLine(db: Db, booking: Booking, session: SessionView, confirmed: { id: string; startsAt: Date }[]): Promise<string> {
-  const card = await defaultPaymentMethod(db, booking.bookedByUserId)
   const fee = processingFeeCents(booking.priceCents)
   const amount = cardWithFee(booking.priceCents, fee)
   const charged = await db.query<{ id: string }>(`SELECT id FROM bookings WHERE id = ANY($1) AND payment_status IN ('charging','paid')`, [confirmed.map((c) => c.id)])
   const now = confirmed.find((c) => charged.some((x) => x.id === c.id))
   if (now) return INVITE_COPY.cardNowRest.replace('{date}', formatDateTime(now.startsAt, session.timezone, { weekday: undefined, hour: undefined, minute: undefined })).replace('{amount}', formatMoney(booking.priceCents + fee)).replace('{window}', windowText(session.cancelWindowHours))
-  return INVITE_COPY.cardDayBefore.replace('{card}', card ? ` (${card.brand ? card.brand[0].toUpperCase() + card.brand.slice(1) : 'Card'} •••• ${card.last4})` : '').replace('{amount}', amount).replace('{window}', windowText(session.cancelWindowHours))
+  return INVITE_COPY.cardDayBefore.replace('{card}', '').replace('{amount}', amount).replace('{window}', windowText(session.cancelWindowHours))
 }

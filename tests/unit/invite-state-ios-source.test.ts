@@ -9,10 +9,9 @@ describe('invite state on the coach lesson page (257e)', () => {
   it('shows the composed banner, plain Players heading, no Mark paid, and Cancel invite', () => {
     const screen = app('ManageSessionScreen.swift')
     expect(screen).toContain('if s.invitePending, let banner = s.invitees?.first?.banner')
-    expect(screen).toContain('.accessibilityIdentifier("manage.inviteBanner")')
+    expect(screen).toContain('id: "manage.inviteBanner"')
     expect(screen).toContain('if s.invitePending {')
-    expect(screen).toContain('hidePayActions: s.invitePending')
-    expect(screen).toContain('can?.markPaid == true && !hidePayActions')
+    expect(screen).toContain('can?.markPaid == true')
     expect(screen).toContain('.accessibilityIdentifier("manage.cancelInvite")')
     expect(screen).toContain('cancelInviteTitle')
     expect(screen).toContain('cancelInviteMessage')

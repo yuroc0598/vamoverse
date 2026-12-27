@@ -5,38 +5,59 @@ struct LegalDocumentScreen: View {
     let document: LegalDocument
     @Environment(\.dismiss) private var dismiss
 
-    private var sections: [(label: String, text: String)] {
-        switch document.title {
-        case "Terms":
-            return [("Tour example", "No bookings or payments leave this tour. The live service terms are not shown here.")]
-        case "Privacy":
-            return [("Tour example", "Only synthetic names and activity appear in this draft. Kids are not searchable.")]
-        default:
-            return []
-        }
-    }
+    private var text: LegalText.Document? { LegalText.document(title: document.title) }
 
     var body: some View {
-        EPPageScreen(title: nil, header: {
-            EPPageHeader(title: document.title, back: { dismiss() })
-        }) {
+        VStack(spacing: 0) {
+            AccountPageHeader(title: document.displayTitle, back: { dismiss() }, backId: "legal.document.back")
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
-                        VStack(alignment: .leading, spacing: 6) {
-                            EPSectionHeading(section.label)
-                            Text(section.text)
-                                .font(.subheadline)
-                                .epText(.primary)
-                                .padding(.horizontal, EmeraldPearl.Geometry.sheetPadding)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                    }
+                if let text {
+                    WhiteCard(rows: [AnyView(legalBody(text))])
+                        .padding(.vertical, 12)
                 }
-                .padding(.vertical, 12)
             }
+            .background(EP.syslineCard.ignoresSafeArea())
         }
+        .tint(EP.ink)
+        .environment(\.colorScheme, .light)
+        .background(EP.syslineCard.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .accessibilityIdentifier("legal.document.\(document.title.lowercased())")
+    }
+
+    private func legalBody(_ text: LegalText.Document) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(text.effective)
+                .font(.footnote)
+                .epText(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            ForEach(Array(text.sections.enumerated()), id: \.offset) { _, section in
+                VStack(alignment: .leading, spacing: 6) {
+                    EPSectionHeading(section.label, uppercased: false)
+                        .padding(.horizontal, -EmeraldPearl.Geometry.sheetPadding)
+                    ForEach(Array(section.blocks.enumerated()), id: \.offset) { _, block in
+                        switch block {
+                        case .paragraph(let words):
+                            Text(words)
+                                .font(.subheadline)
+                                .epText(.primary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        case .bullets(let items):
+                            VStack(alignment: .leading, spacing: 6) {
+                                ForEach(items, id: \.self) { item in
+                                    Text("• \(item)")
+                                        .font(.subheadline)
+                                        .epText(.primary)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                            }
+                        }
+                    }
+                    if document.title == "Privacy" && section.label == "6. Who sees what" {
+                        LegalVisibilityLink()
+                    }
+                }
+            }
+        }
     }
 }

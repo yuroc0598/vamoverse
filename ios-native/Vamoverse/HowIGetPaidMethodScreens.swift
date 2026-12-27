@@ -31,9 +31,6 @@ struct HowIGetPaidRows: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(HowIGetPaid.subtitleTitle(for: row.id)).font(.subheadline.weight(.semibold)).epText(.primary)
                 Text(row.summary).font(.caption).epText(.secondary)
-                if let qr = row.qr {
-                    QRCodeView(text: qr, label: "\(row.title) QR code").frame(width: 110, height: 110).padding(.top, 4)
-                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             trailing(row)
@@ -78,6 +75,7 @@ struct HowIGetPaidRows: View {
                 .accessibilityIdentifier("getpaid.card.edit")
         case "cash":
             Toggle("Cash", isOn: Binding(get: { cashOverride ?? row.on }, set: { setCash($0) }))
+                .toggleStyle(VamoToggleStyle(showLabel: false))
                 .labelsHidden()
                 .tint(EP.green)
                 .disabled(savingCash)
@@ -144,6 +142,16 @@ private struct PayMethodEditForm: View {
 
     private var identifier: String { kind == .venmo ? "payHow.venmoHandle" : "payHow.zelleContact" }
 
+    private var checkTarget: String? {
+        switch kind {
+        case .venmo:
+            let handle = PayHowMethodEdit.normalizedHandle(text) ?? payHow.venmoHandle
+            return handle.map { "@\($0)" }
+        case .zelle:
+            return PayHowMethodEdit.normalizedContact(text) ?? payHow.zelleContact
+        }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
@@ -161,7 +169,7 @@ private struct PayMethodEditForm: View {
                     QRCodeView(text: qr, label: "\(kind.rawValue.capitalized) QR code").frame(width: 110, height: 110).accessibilityIdentifier("payHow.\(kind.rawValue).qr")
                 }
                 PhotosPicker(selection: $picked, matching: .images) {
-                    Label(uploading ? "…" : PayHowMethodEdit.uploadQR, systemImage: "qrcode")
+                    Label(uploading ? "…" : (qr == nil ? PayHowMethodEdit.uploadQR : PayHowMethodEdit.replaceQR), systemImage: "qrcode")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(EPButtonStyle(role: .outlined))
@@ -171,6 +179,10 @@ private struct PayMethodEditForm: View {
                     Button(PayHowMethodEdit.removeQR) { Task { await remove() } }
                         .buttonStyle(EPButtonStyle(role: .outlined))
                         .accessibilityIdentifier("payHow.\(kind.rawValue).remove")
+                }
+                if qr != nil, let target = checkTarget {
+                    Text("Check that this code opens \(target).").font(.caption).epText(.secondary)
+                        .accessibilityIdentifier("payHow.\(kind.rawValue).check")
                 }
                 Button(PayHowMethodEdit.save) { Task { await save() } }
                     .buttonStyle(EPButtonStyle(role: .primary, minHeight: 44))
@@ -206,7 +218,8 @@ private struct PayMethodEditForm: View {
             toasts.alert = "Couldn’t read that image. Try another one."
             return
         }
-        let input = UploadQrInput(kind: kind.rawValue, contentType: "image/jpeg", data: base64)
+        let up = QRUpload.uploadBase64(data)
+        let input = UploadQrInput(kind: kind.rawValue, contentType: up?.1 ?? "image/jpeg", data: up?.0 ?? base64)
         if let updated = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.setPayQr, input) }) {
             payHow = updated
             await store.refresh(session)

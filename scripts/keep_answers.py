@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
 KEPT = ROOT / "ios-native/VamoKit/Tests/VamoKitTests/V1/v1-answers.txt"
+REFUSED = KEPT.with_name("v1-refusals.txt")
 KNOWN_ID = r"[a-z]{2,5}_[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
 SECRET = re.compile(rf"(?<![\w-])(?!(?:{KNOWN_ID})(?![\w-]))[\w-]{{32,}}")
 
@@ -44,23 +45,39 @@ def for_the_website(call: dict[str, Any]) -> bool:
     return call["path"].startswith("/v1/auth/") and isinstance(call["answer"], dict) and call["answer"].get("session", True) is None
 
 
-def main(calls: str) -> None:
-    rules = operations()
-    answers: dict[str, dict[str, Any]] = defaultdict(dict)
-    with open(calls) as lines:
-        for line in lines:
-            call = json.loads(line)
-            if "answer" not in call or for_the_website(call):
-                continue
-            name = next(name for method, path, name in rules if method == call["method"] and path.fullmatch(call["path"]))
-            answers[name].setdefault(json.dumps(sorted(traits(call["answer"]))), call["answer"])
-    with KEPT.open("w") as out:
-        for name in sorted(answers):
-            for answer in fewest(list(answers[name].values())):
+def brings_something_fresh(refusal: dict[str, Any]) -> bool:
+    details = refusal.get("error", {}).get("details")
+    return isinstance(details, dict) and any(isinstance(part, dict) for part in details.values())
+
+
+def keep(file: Path, found: dict[str, dict[str, Any]]) -> None:
+    with file.open("w") as out:
+        for name in sorted(found):
+            for answer in fewest(list(found[name].values())):
                 text = json.dumps(answer, ensure_ascii=False, separators=(",", ":"))
                 out.write(f"{name} {SECRET.sub(lambda secret: 'a' * len(secret[0]), text)}\n")
-    print(f"{KEPT.name}: {len(answers)} operations")
+    print(f"{file.name}: {len(found)} operations")
+
+
+def main(files: list[str]) -> None:
+    rules = operations()
+    answers: dict[str, dict[str, Any]] = defaultdict(dict)
+    refusals: dict[str, dict[str, Any]] = defaultdict(dict)
+    for calls in files:
+        with open(calls) as lines:
+            for line in lines:
+                call = json.loads(line)
+                if "answer" in call and not for_the_website(call):
+                    kept, body = answers, call["answer"]
+                elif "refusal" in call and brings_something_fresh(call["refusal"]):
+                    kept, body = refusals, call["refusal"]
+                else:
+                    continue
+                name = next(name for method, path, name in rules if method == call["method"] and path.fullmatch(call["path"]))
+                kept[name].setdefault(json.dumps(sorted(traits(body))), body)
+    keep(KEPT, answers)
+    keep(REFUSED, refusals)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1:])

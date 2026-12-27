@@ -12,7 +12,9 @@ from app.core.db import db
 from app.core.errors import fail
 from app.domains.accounts.service.chat_boundary import chat_boundary_matches
 from app.domains.bookings.service.sweep import release_expired_holds
-from app.domains.todo.service.todo_completion import record_completion, watch_completion
+from app.domains.todo.service.pending_cards import enqueue_pending
+from app.domains.todo.service.pending_synth import capture_prestate
+from app.domains.todo.service.todo_completion import WATCHED, changed_by_this_run, record_completion, watch_completion
 from app.shared.wording import ERROR_REASONS
 
 if TYPE_CHECKING:
@@ -95,10 +97,19 @@ async def _execute(name: str, body: Any, context: Context) -> tuple[Any, Any]:
         raise invalid_input(error, body) from error
     if name in SHOWS_HOLDS:
         await release_expired_holds(db)
+    prestate: dict[str, Any] = {}
+    if name in WATCHED:
+        try:
+            prestate = await capture_prestate(db, name, data.plain())
+        except Exception:
+            prestate = {}
     watch = await watch_completion(name, actor)
     result = await command.run(context, data)
+    executed = {**data.plain(), **prestate}
     if watch:
-        await record_completion(watch, data.plain(), result)
+        await record_completion(watch, executed, result)
+    elif name in WATCHED and actor is not None and changed_by_this_run(name, result):
+        await enqueue_pending(actor["userId"], name, executed, None)
     return data, result
 
 

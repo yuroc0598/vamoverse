@@ -106,8 +106,21 @@ public struct CheckoutTracker: Sendable {
     }
 }
 
-public enum PaidReadback {
-    public enum State: Equatable, Sendable {
+/// Polls a just-paid booking until the server stops saying pending: X after paying still lands on "Paid".
+public enum CheckoutPoll {
+    @MainActor
+    public static func untilSettled(fetch: () async -> PaidReadback.State, attempts: Int = 4, sleep: () async -> Void) async -> PaidReadback.State {
+        var state: PaidReadback.State = .pending
+        for attempt in 0..<attempts {
+            state = await fetch()
+            if state != .pending || attempt == attempts - 1 { break }
+            await sleep()
+        }
+        return state
+    }
+}
+
+public enum PaidReadback {    public enum State: Equatable, Sendable {
         case confirmedPaid
         case pending
         case notPaid
@@ -140,7 +153,7 @@ public struct BookingPaymentLines: Equatable, Sendable {
             paid: VamoFormat.paidLine(paidCents: paidCents, refundedCents: refundedCents),
             external: paymentStatus == "paid_external" ? Labels.shared.paymentLabel(paymentStatus, method: payMethod) : nil,
             credit: paymentStatus == "credit" ? PrepaidLesson.tag : nil,
-            fee: (feeCents ?? 0) > 0 ? Labels.shared.feeLine(feeCents ?? 0) : nil)
+            fee: (feeCents ?? 0) > 0 ? Labels.shared.pay("feeLine", ["fee": VamoFormat.money(feeCents ?? 0)]) : nil)
     }
 
     public static func make(_ detail: BookingDetail) -> BookingPaymentLines {
@@ -288,6 +301,17 @@ public struct BookingHeadlineText: Equatable, Sendable {
 
     public static func make(_ detail: BookingDetail) -> BookingHeadlineText {
         let supplied = confirmationApplies(access: detail.access, status: detail.booking.status, tone: detail.headline.tone) ? detail.confirmationTitle : nil
+        if detail.booking.status == "cancelled", detail.booking.paymentStatus == "refunded", detail.booking.payMethod == "card" {
+            let total = VamoFormat.money(detail.refundedCents)
+            let base = VamoFormat.money(detail.paidCents)
+            let title: String
+            if let fee = detail.paidFeeCents, fee > 0 {
+                title = "Cancelled. \(total) went back to your card (\(base) + \(VamoFormat.money(fee)) card fee)."
+            } else {
+                title = "Cancelled. \(total) went back to your card."
+            }
+            return BookingHeadlineText(title: title, subtitle: detail.summaryText ?? "\(detail.playerName) · \(detail.session.title)")
+        }
         return make(title: detail.headline.title, body: detail.headline.body, summaryText: detail.summaryText, playerName: detail.playerName,
                     sessionTitle: detail.session.title, confirmationTitle: supplied)
     }

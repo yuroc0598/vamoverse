@@ -1,5 +1,5 @@
 import re
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, ClassVar, Literal
 
 from pydantic import BeforeValidator, Field, StringConstraints, model_validator
 
@@ -157,6 +157,7 @@ def _delete_confirmed(value: Any) -> Any:
 
 class DeleteAccountBody(Body):
     confirm: Annotated[Literal["DELETE"], BeforeValidator(_delete_confirmed)]
+    proof: Annotated[str | None, Field(description="The proof from the texted code.")] = None
 
     @model_validator(mode="before")
     @classmethod
@@ -185,6 +186,24 @@ class ChangePasswordBody(Body):
 
 class PhoneBody(Body):
     phone: Annotated[str, StringConstraints(max_length=40)]
+
+
+class ShareTextBody(Body):
+    phone: Annotated[str, StringConstraints(max_length=40)]
+
+
+class VisibilityBody(Body):
+    model_config: ClassVar = {"extra": "forbid"}
+
+    aboutMe: bool | None = None
+    city: bool | None = None
+    rating: bool | None = None
+    followCounts: bool | None = None
+    prices: bool | None = None
+    homeCourts: bool | None = None
+    credentials: bool | None = None
+    openClasses: bool | None = None
+    family: bool | None = None
 
 
 class StartPhoneChangeBody(Body):

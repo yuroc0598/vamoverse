@@ -1,63 +1,73 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Literal
 
 from app.core import clock, text
-from app.core.db import Db, maybe_one, tx
+from app.core.db import Db, maybe_one
 from app.core.errors import fail
-from app.core.isolate import for_each_isolated
 from app.domains.accounts.service.first_join import record_booking_first_join
 from app.domains.accounts.service.players import get_player
 from app.domains.bookings.repo import allocation as repo
+from app.domains.bookings.repo import commands as commands_repo
 from app.domains.bookings.repo import records as booking_repo
+from app.domains.bookings.service.booking_updates import post_confirm_update_or_system
+from app.domains.bookings.service.booking_updates_waitlist import post_admit_update
 from app.domains.bookings.service.eligibility import check_eligibility
+from app.domains.bookings.service.join_updates import announce_join
+from app.domains.bookings.service.links import booking_path
 from app.domains.bookings.service.prepaid import can_use_prepaid_for_booking, prepaid_payment_block, take_prepaid_lesson
 from app.domains.bookings.service.records import (
     HOLD_MS,
     OFFER_MS,
     as_dt,
     assert_not_started,
-    choice_of,
+    booking_lite,
+    dead_offer,
+    expired_offer_tap_message,
     get_booking,
-    invite_expiry,
     lock_booking,
-    lock_own_booking,
     lock_session,
-    no_effects,
     notify_booker,
-    notify_provider,
     one_on_one_clash,
     seat_genders,
     set_choice,
     when,
 )
-from app.domains.bookings.service.settling import cancel_pending_checkouts
-from app.domains.payments.service.core import create_checkout_payment, default_payment_method, expire_checkouts
+from app.domains.bookings.service.running_place import let_in
+from app.domains.bookings.service.series_span import span_text
+from app.domains.notifications.service.outbox import enqueue
+from app.domains.payments.service.core import create_checkout_payment, default_payment_method
 from app.domains.payments.service.direct import pay_line
-from app.domains.schedule.service.sessions import require_session
+from app.domains.schedule.service.series_notice import lessons_noun
 from app.domains.schedule.service.virtual import release_empty_virtual
+from app.shared.format import format_money
 from app.shared.names import first_name
 from app.shared.pay_methods import collection_of
 from app.shared.time import format_date_time
-from app.shared.wording import ADMIT_COPY, HOLD_COPY, ORDER_COPY
+from app.shared.wording import ADMIT_COPY, BOOKING_COPY, ORDER_COPY, TOLD_COPY
 
 if TYPE_CHECKING:
-    from app.domains.bookings.types import Admitted, Allocation, Booking, BookingStatus, GivenSpot, PaymentStatus, PlaceOrder
+    from app.domains.accounts.types import Player
+    from app.domains.bookings.types import AddedSession, Admitted, Allocation, Booking, BookingStatus, GivenSpot, PaymentStatus, PlaceOrder
     from app.domains.payments.types import NewPayment, PayChoice
     from app.domains.schedule.types import SessionView
-    from app.domains.settlement.types import Effects
 
 
 def offer_expiry(session: SessionView, now: int | None = None) -> datetime:
     if now is None:
-        now = clock.ms(clock.now())
+        now = clock.ms(clock.business_now())
     start = clock.ms(as_dt(session["startsAt"]))
     return clock.from_ms(min(start, max(now + HOLD_MS, min(now + OFFER_MS, start - 3_600_000))))
 
 
+def _charge_moment_passed(session: SessionView) -> bool:
+    window = int(session.get("cancelWindowHours", 0))
+    return clock.past_cutoff(clock.ms(clock.business_now()), clock.ms(as_dt(session["startsAt"])) - window * 3_600_000)
+
+
 async def decide_allocation(
-    t: Db, session: SessionView, choice: PayChoice, payer_user_id: str, hold_status: Literal["held", "invited", "offered"]
+    t: Db, session: SessionView, choice: PayChoice, payer_user_id: str, hold_status: Literal["held", "invited", "offered"], *, weekly: bool = False
 ) -> Allocation:
     def confirmed(payment_status: PaymentStatus) -> Allocation:
         return {"status": "confirmed", "paymentStatus": payment_status, "packagePurchaseId": None, "expiresAt": None, "checkout": None}
@@ -69,7 +79,9 @@ async def decide_allocation(
         raise fail.bad_request("Choose how you’ll pay.", {"reason": "method_required"})
     if collection == "direct":
         return confirmed("due")
-    expires_at = clock.from_ms(clock.ms(clock.now()) + HOLD_MS) if hold_status == "held" else offer_expiry(session)
+    if not weekly and choice["cardTiming"] == "day_before" and _charge_moment_passed(session):
+        collection = "card_now"
+    expires_at = clock.from_ms(clock.ms(clock.business_now()) + HOLD_MS) if hold_status == "held" else offer_expiry(session)
     if collection == "card_after" and await default_payment_method(t, payer_user_id):
         return confirmed("due")
     return {
@@ -192,14 +204,41 @@ async def _tell_families(t: Db, session: SessionView, given: list[GivenSpot]) ->
 
 
 async def _give_spot(t: Db, session: SessionView, candidate: Booking, admitted: bool = False, tell: bool = True) -> Allocation:
-    allocation = await decide_allocation(t, session, choice_of(candidate), candidate["bookedByUserId"], "offered")
+    if admitted:
+        allocation: Allocation = {
+            "status": "confirmed",
+            "paymentStatus": "none" if session["priceCents"] <= 0 else "due",
+            "packagePurchaseId": None,
+            "expiresAt": None,
+            "checkout": None,
+        }
+    else:
+        allocation = {
+            "status": "offered",
+            "paymentStatus": "none",
+            "packagePurchaseId": None,
+            "expiresAt": offer_expiry(session),
+            "checkout": None,
+        }
+    way = await let_in(t, session, candidate) if admitted else None
     await apply_allocation(t, candidate["id"], session, candidate["bookedByUserId"], allocation)
+    if allocation["status"] == "offered" and candidate["priceCents"] != session["priceCents"]:
+        await t.query(repo.SYNC_OFFER_PRICE, [candidate["id"], session["priceCents"]])
+    if allocation["status"] == "confirmed":
+        await t.query(repo.SYNC_SPOT_PRICE, [candidate["id"], session["priceCents"], session["cancelWindowHours"]])
     if tell:
-        await _tell_spot(t, session, candidate, allocation, admitted)
+        await _tell_spot(t, session, candidate, allocation, admitted, way)
     return allocation
 
 
-async def _tell_spot(t: Db, session: SessionView, candidate: Booking, allocation: Allocation, admitted: bool = False) -> None:
+async def _tell_spot(
+    t: Db,
+    session: SessionView,
+    candidate: Booking,
+    allocation: Allocation,
+    admitted: bool = False,
+    way: Literal["venmo", "zelle", "cash"] | None = None,
+) -> None:
     coach = first_name(session["providerName"])
     if not candidate["playerId"]:
         self = True
@@ -207,8 +246,6 @@ async def _tell_spot(t: Db, session: SessionView, candidate: Booking, allocation
         owner = await maybe_one(t, booking_repo.PLAYER_USER_BY_ID, [candidate["playerId"]])
         self = owner is not None and owner["userId"] == candidate["bookedByUserId"]
     if allocation["status"] == "confirmed":
-        cand_choice = choice_of(candidate)
-        owes = allocation["paymentStatus"] == "due" and collection_of(pay_method=cand_choice["payMethod"], card_timing=cand_choice["cardTiming"]) == "direct"
         title = (
             admit_notice_title(coach, first_name(candidate["playerName"]), self, session["title"])
             if admitted
@@ -219,8 +256,11 @@ async def _tell_spot(t: Db, session: SessionView, candidate: Booking, allocation
             dict(candidate),
             "waitlist.confirmed",
             title,
-            f"{candidate['playerName']} · {when(session)}.{pay_line(session['priceCents'], session['providerName'], candidate['payMethod']) if owes else ''}",
+            f"{candidate['playerName']} · {when(session)}.{pay_line(session['priceCents'], session['providerName'], way)}",
         )
+        if admitted:
+            await post_confirm_update_or_system(t, [booking_lite(candidate)], dict(session), "coach")
+            await announce_join(t, candidate["id"])
     else:
         expires_at = allocation["expiresAt"]
         assert expires_at is not None
@@ -238,11 +278,15 @@ def admit_max(kind: str) -> Literal[1] | Literal[40] | Literal[4]:
     return 40
 
 
-async def admit_booking(t: Db, provider_id: str, booking_id: str) -> Admitted:
+async def admit_booking(t: Db, provider_id: str, booking_id: str, version: str | None = None, allow_over_limit: bool = False) -> Admitted:
     owned = await maybe_one(t, repo.ADMIT_OWNED, [booking_id, provider_id])
     if owned is None:
         raise fail.not_found("Booking")
     locked = await lock_session(t, owned["sessionId"])
+    candidate_booking = await get_booking(t, booking_id)
+    if dead_offer(candidate_booking, locked["started"]):
+        assert candidate_booking is not None
+        raise fail.conflict(expired_offer_tap_message(candidate_booking["playerName"]), {"reason": "offer_expired"})
     candidate = await maybe_one(t, repo.ADMIT_CANDIDATE, [booking_id])
     if candidate is None or candidate["status"] != "waitlisted":
         raise fail.conflict(text.fill(ADMIT_COPY["notWaiting"], name=first_name(owned["playerName"])), {"reason": "not_waiting"})
@@ -250,12 +294,30 @@ async def admit_booking(t: Db, provider_id: str, booking_id: str) -> Admitted:
         raise fail.conflict("This session was cancelled.")
     assert_not_started(locked)
     taken = len(await seat_genders(t, locked["id"]))
+    if version is not None:
+        from app.domains.bookings.service import request_versions as versions
+
+        parsed = versions.parse(version)
+        if parsed is None or parsed.get("sid") != locked["id"] or parsed.get("seats") != taken or parsed.get("capacity") != locked["capacity"]:
+            raise fail.conflict(
+                "Who is on this class changed.",
+                {"reason": "players_changed", "wouldMake": taken + 1, "priceCents": locked["priceCents"]},
+            )
+        if taken >= locked["capacity"] and not allow_over_limit:
+            raise fail.conflict(
+                f"{locked['title']} is full ({taken} of {locked['capacity']}).",
+                {"reason": "class_full", "wouldMake": taken + 1, "priceCents": locked["priceCents"]},
+            )
     maximum = admit_max(locked["kind"])
     if taken >= locked["capacity"] and taken + 1 > maximum:
         raise fail.conflict(
             "A private lesson is for one player." if maximum == 1 else f"This kind of lesson is up to {maximum} players.", {"reason": "capacity_max"}
         )
+    await t.query(repo.SYNC_SPOT_PRICE, [booking_id, locked["priceCents"], locked["cancelWindowHours"]])
     allocation = await _give_spot(t, locked, candidate, True)
+    seated = await get_booking(t, booking_id)
+    assert seated is not None
+    await post_admit_update(t, seated, locked)
     name = first_name(candidate["playerName"])
     payer_row = await maybe_one(t, booking_repo.USER_NAME_BY_ID, [candidate["bookedByUserId"]])
     payer = payer_row["name"] if payer_row else candidate["playerName"]
@@ -273,80 +335,65 @@ def admit_notice_title(coach: str, kid: str, self: bool, title: str) -> str:
     return text.fill(text.fill_all(text.fill(template, coach=coach), kid=kid), title=title)
 
 
-async def refresh_offer_deadlines(t: Db, session: SessionView) -> None:
-    await t.query(repo.REFRESH_INVITED, [session["id"], invite_expiry(session)])
-    await t.query(repo.REFRESH_OFFERED, [session["id"], offer_expiry(session)])
-
-
-async def decline_request(t: Db, provider_id: str, booking_id: str) -> Booking:
-    booking = await lock_own_booking(t, provider_id, booking_id)
-    if booking["status"] != "requested":
-        raise fail.conflict("This request was already handled.")
-    session = await require_session(t, booking["sessionId"])
-    await t.query(repo.DECLINE_UPDATE, [booking_id])
-    await notify_booker(
-        t,
-        dict(booking),
-        "booking.declined",
-        f"Not this time: {session['title']}",
-        f"{session['providerName']} suggests a different session for you. Check their page for other times.",
+async def notify_added_series(db: Db, first: SessionView, player: Player, added: list[AddedSession]) -> None:
+    user_id = player.get("userId") or player.get("guardianUserId", "")
+    rows = await db.query(commands_repo.SERIES_STARTS, [[a.get("sessionId") for a in added]])
+    who = "you" if player.get("userId") == user_id else (first_name(player.get("displayName", "")))
+    spanned = span_text([{"startsAt": r.get("startsAt")} for r in rows], first.get("timezone", ""))
+    invited = sum(1 for a in added if a.get("status") == "invited")
+    title = text.fill(
+        TOLD_COPY["addedSeriesNotice"],
+        coach=first.get("providerName", ""),
+        who=who,
+        n=str(len(added)),
+        lessons=lessons_noun(first.get("kind", "private")),
+        days=spanned.get("days", ""),
+        range=spanned.get("range", ""),
     )
-    updated = await get_booking(t, booking_id)
-    assert updated is not None
-    return updated
+    body = text.trim(
+        " ".join(
+            [
+                f"{format_money(first.get('priceCents', 0))} each." if first.get("priceCents", 0) > 0 else "",
+                f"{text.fill(BOOKING_COPY['confirmAll'], n=str(invited))}." if invited else "",
+            ]
+        )
+    )
+    await enqueue(
+        db,
+        {
+            "userId": user_id,
+            "kind": "booking.invited" if invited else "booking.confirmed",
+            "title": title,
+            "body": body,
+            "link": booking_path(added[0].get("bookingId") or ""),
+            "dedupeKey": f"added-series:{first.get('offeringId')}:{player.get('id')}:{added[0].get('sessionId')}",
+        },
+    )
 
 
-async def let_go_held_booking(t: Db, user_id: str, booking_id: str) -> Effects:
-    locked = await lock_booking(t, booking_id)
-    session: SessionView = locked["session"]
-    booking: Booking = locked["booking"]
-    if booking["bookedByUserId"] != user_id:
-        raise fail.not_found("Booking")
-    if booking["status"] != "held":
-        raise fail.conflict(HOLD_COPY["notHeld"], {"reason": "not_held"})
-    released = await t.query(repo.LET_GO_EXPIRE, [booking["id"], booking.get("orderId")])
-    effects: Effects = {**no_effects(), "checkouts": []}
-    for r in released:
-        effects["checkouts"].extend(await cancel_pending_checkouts(t, r["id"]))
-    await promote_waitlist(t, session)
-    return effects
-
-
-async def expire_holds(db: Db) -> int:
-    expired = await db.query(repo.EXPIRE_SELECT)
-    status_before = {r["id"]: r["status"] for r in expired}
-    pages: list[str] = []
-
-    async def run(row: dict[str, Any]) -> None:
-        async with tx() as t:
-            session = await lock_session(t, row["sessionId"])
-            updated = await t.query(repo.EXPIRE_UPDATE, [row["id"]])
-            if not updated:
-                return
-            pages.extend(await cancel_pending_checkouts(t, row["id"]))
-            siblings = await t.query(repo.EXPIRE_SIBLINGS, [updated[0]["orderId"]]) if updated[0]["orderId"] else []
-            for sibling in siblings:
-                pages.extend(await cancel_pending_checkouts(t, sibling["id"]))
-            await notify_booker(
-                t,
-                updated[0],
-                "booking.expired",
-                f"Spot released: {session['title']}",
-                "The time to confirm ran out, so the spot went to the next player. Book again any time.",
-                f"order.expired:{updated[0]['orderId']}" if updated[0]["orderId"] else None,
-            )
-            if status_before.get(row["id"]) == "invited":
-                date = format_date_time(session["startsAt"], session["timezone"], {"hour": None, "minute": None})
-                await notify_provider(
-                    t,
-                    session,
-                    "booking.unconfirmed",
-                    f"{updated[0]['playerName']} didn’t confirm",
-                    f"{updated[0]['playerName']} didn’t confirm {session['title']} on {date}, so the spot is open again.",
-                    f"booking.unconfirmed:{row['id']}",
-                )
-            await promote_waitlist(t, session)
-
-    await for_each_isolated(expired, "bookings.expire_failed", lambda row: row["id"], run)
-    await expire_checkouts(pages)
-    return len(expired)
+async def admit_existing_waiter(
+    t: Db, session: SessionView, player: Player, version: str | None, allow_over_limit: bool, all_future: bool | None
+) -> AddedSession | None:
+    waiting = await t.query(commands_repo.EXISTING_SEAT, [session.get("id"), player.get("id")])
+    if not waiting or waiting[0].get("status") != "waitlisted":
+        return None
+    if all_future and not allow_over_limit and len(await seat_genders(t, session["id"])) >= session["capacity"]:
+        day = format_date_time(session["startsAt"], session.get("timezone", ""), {"weekday": None, "hour": None, "minute": None})
+        return {
+            "sessionId": session["id"],
+            "status": "waitlisted",
+            "bookingId": waiting[0]["id"],
+            "startsAt": clock.iso(session["startsAt"]),
+            "priceCents": session.get("priceCents"),
+            "message": f"{player.get('displayName')} is still on the waitlist for {day}.",
+        }
+    await admit_booking(t, session.get("providerId", ""), waiting[0]["id"], None if all_future else version, allow_over_limit)
+    seated = await get_booking(t, waiting[0]["id"])
+    assert seated is not None
+    return {
+        "sessionId": session["id"],
+        "status": seated.get("status"),
+        "bookingId": seated.get("id"),
+        "startsAt": clock.iso(session["startsAt"]),
+        "priceCents": session.get("priceCents"),
+    }

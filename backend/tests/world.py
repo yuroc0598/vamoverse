@@ -1,6 +1,7 @@
-from datetime import timedelta
+from datetime import date, timedelta
 from itertools import count
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from app.core import clock, db, ids
 from app.domains.accounts.family_schemas import NewJunior, OnboardingData
@@ -23,7 +24,7 @@ _numbers = count(1)
 async def _signed_up(name: str) -> Actor:
     number = next(_numbers)
     made = await ensure_actor(db.db, {"id": ids.new_id("usr"), "email": f"person{number}@example.com", "name": name})
-    await db.db.query("UPDATE users SET phone = $2, phone_verified_at = now(), password_set_at = now() WHERE id = $1", [made["userId"], f"+1415555{number:04}"])
+    await db.db.query("UPDATE users SET phone = $2, phone_verified_at = now(), password_set_at = now() WHERE id = $1", [made["userId"], f"+1628555{number:04}"])
     actor = await load_actor(db.db, made["userId"])
     assert actor is not None
     return actor
@@ -44,8 +45,27 @@ async def coach(name: str = "Alex Rivera") -> Actor:
     return actor
 
 
+_PACIFIC = ZoneInfo("America/Los_Angeles")
+
+
+def _today() -> date:
+    return clock.now().astimezone(_PACIFIC).date()
+
+
 def in_days(days: int) -> str:
-    return (clock.now() + timedelta(days=days)).date().isoformat()
+    return (_today() + timedelta(days=days)).isoformat()
+
+
+def current_year() -> int:
+    return _today().year
+
+
+def weekday_in(days: int) -> int:
+    return (_today() + timedelta(days=days)).isoweekday() % 7
+
+
+def day_name_in(days: int) -> str:
+    return ("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")[weekday_in(days)]
 
 
 async def lesson(teacher: Actor, **changes: Any) -> Any:
@@ -71,6 +91,7 @@ async def booked(person: Actor, session_id: str, **wish: Any) -> Any:
 async def camp(teacher: Actor, **changes: Any) -> Any:
     wish = {
         "kind": "camp",
+        "locationName": "Central Park Courts",
         "title": "Summer Camp",
         "capacity": 20,
         "schedule": {"startDate": in_days(2), "endDate": in_days(4), "startTime": "09:00", "endTime": "12:00"},

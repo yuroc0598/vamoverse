@@ -40,6 +40,7 @@ async function world() {
     title: 'Clinic', audience: 'all', capacity: 10, repeatWeekdays: [weekdayOf(addDays(todayIn('America/Los_Angeles'), 2))],
     endDate: addDays(todayIn('America/Los_Angeles'), 30), startTime: '18:00',
   })
+  await db.query(`UPDATE offerings SET chat_mode = 'dates'`)
   for (const who of [maya, sam]) await as(who)('bookings.create', { sessionId: series.sessionIds[0] })
   const { threadId } = await as(coach)('messages.start', { sessionId: series.sessionIds[0] })
   const direct = (await as(maya)('messages.start', { providerId: coach.providerId })).threadId

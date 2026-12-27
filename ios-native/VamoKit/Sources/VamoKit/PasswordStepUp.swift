@@ -97,8 +97,13 @@ public enum PasswordStepUp {
     public static let verifyTitle = "Verify it’s you"
     public static let codeTitle = "Enter the code"
     public static let newPasswordTitle = "New password"
-    public static let fallbackLink = "Forgot it? Text me a code"
     public static let textMeACode = "Text me a code"
+
+    public static func maskedPhone(_ text: String?) -> String? {
+        guard let text, !text.isEmpty else { return nil }
+        guard let range = text.range(of: #"\d{3}-\d{4}$"#, options: .regularExpression) else { return text }
+        return text.replacingCharacters(in: range, with: "•••-" + text.suffix(4))
+    }
     public static let passwordHint = "Use at least 8 characters. A longer password is stronger."
     public static let staySignedIn = "You’ll stay signed in here. Your other devices will be signed out."
     public static let changed = "Password updated"
@@ -216,11 +221,12 @@ public final class PasswordStepUpEngine {
     private var lastError: APIError?
     private var ticketCounter = 0
 
-    public init(api: APIClient, hasPassword: Bool, sameViewer: (@MainActor @Sendable () -> Bool)? = nil, clock: @escaping @Sendable () -> Date = { Date() }) {
+    public init(api: APIClient, hasPassword: Bool, sameViewer: (@MainActor @Sendable () -> Bool)? = nil, clock: (@Sendable () -> Date)? = nil) {
         self.api = api
         self.hasPassword = hasPassword
         self.sameViewer = sameViewer
-        self.clock = clock
+        let fallback: @Sendable () -> Date = { [api] in api.serverNow() }
+        self.clock = clock ?? fallback
     }
 
     public var now: Date { clock() }
@@ -241,7 +247,7 @@ public final class PasswordStepUpEngine {
 
     public var viewerIsCurrent: Bool { sameViewer?() ?? true }
 
-    private var proofUsable: Bool { proof.map { $0.expiresAt > now } ?? false }
+    private var proofUsable: Bool { proof != nil }
 
     public var resendWait: Int {
         let fromSent = PasswordStepUp.waitSeconds(until: sent?.resendAt, now: now)

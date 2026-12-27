@@ -11,8 +11,10 @@ describe('6.3 iOS-style date/time rows (compact pill + inline picker)', () => {
   it('builds one reusable row: label left, compact pill right, inline graphical/wheel picker', () => {
     expect(row).toContain('struct FormDateTimeRow: View {')
     expect(row).toContain('Text(label)')
-    expect(row).toContain('expanded.toggle()')
-    expect(row).toContain('if expanded {')
+    expect(row).toContain('var open: Binding<Bool>? = nil')
+    expect(row).toContain('private var isOpen: Binding<Bool> { open ?? $expanded }')
+    expect(row).toContain('isOpen.wrappedValue.toggle()')
+    expect(row).toContain('if showsPicker && isOpen.wrappedValue {')
     expect(row).toContain('.datePickerStyle(.graphical)')
     expect(row).toContain('.datePickerStyle(.wheel)')
     expect(row).toContain('FormDateValue.text(selection')
@@ -30,14 +32,15 @@ describe('6.3 iOS-style date/time rows (compact pill + inline picker)', () => {
   it('renders the quiet-hours compact pill gray with no icon (frame 172)', () => {
     expect(row).toContain('var compact = false')
     expect(row).toContain('if !compact {')
-    expect(row).toContain('.background(compact ? (expanded ? EP.tintMint : Color(hex: 0xEEF1F0)) : EP.white')
+    expect(row).toContain('.background(compact ? (isOpen.wrappedValue ? EP.tintMint : Color(hex: 0xEEF1F0)) : EP.white')
     expect(row).toContain('.padding(.horizontal, compact ? 12 : 8)')
   })
 
   it('collapses the other pill when one opens (6.3 single-open rule)', () => {
     expect(row).toContain('static let formRowExpanded = Notification.Name("VamoFormRowExpanded")')
     expect(row).toContain('private var rowID: String { identifier ?? label }')
-    expect(row).toContain('if expanded { NotificationCenter.default.post(name: .formRowExpanded, object: rowID) }')
+    expect(row).toContain('if isOpen.wrappedValue { NotificationCenter.default.post(name: .formRowExpanded, object: rowID) }')
+    expect(row).toContain('if (note.object as? String) != rowID { isOpen.wrappedValue = false }')
     expect(row).toContain('.onReceive(NotificationCenter.default.publisher(for: .formRowExpanded))')
   })
 
@@ -61,7 +64,7 @@ describe('6.3 iOS-style date/time rows (compact pill + inline picker)', () => {
   it('keeps the pill identifier contract: identifier on the button, .picker on the expanded picker', () => {
     expect(row).toContain('.accessibilityIdentifier(identifier ?? label)')
     expect(row).toContain('.accessibilityIdentifier((identifier ?? label) + ".picker")')
-    expect(row).toContain('.accessibilityAddTraits(expanded ? .isSelected : [])')
+    expect(row).toContain('.accessibilityAddTraits(isOpen.wrappedValue ? .isSelected : [])')
   })
 
   it('re-implements FormBoxedDate by delegating with an unchanged init signature', () => {
@@ -69,7 +72,7 @@ describe('6.3 iOS-style date/time rows (compact pill + inline picker)', () => {
     expect(components).toContain('var components: DatePickerComponents = [.date]')
     expect(components).toContain('var lowerBound: Date? = nil')
     expect(components).toContain('var labelWeight: Font.Weight = .semibold')
-    expect(components).toContain('FormDateTimeRow(label: label, selection: $selection, components: components, lowerBound: lowerBound, identifier: identifier, labelWeight: labelWeight, compact: compact, inCard: inCard, smallCalendar: smallCalendar, customWheel: customWheel)')
+    expect(components).toContain('FormDateTimeRow(label: label, selection: $selection, components: components, lowerBound: lowerBound, identifier: identifier, labelWeight: labelWeight, compact: compact, inCard: inCard, smallCalendar: smallCalendar, customWheel: customWheel, timeZone: timeZone, open: open, showsPicker: showsPicker)')
     const start = components.indexOf('struct FormBoxedDate: View {')
     const structBody = components.slice(start, components.indexOf('\nstruct ', start + 1))
     expect(structBody).not.toContain('.sheet(')
@@ -100,25 +103,26 @@ describe('6.3 iOS-style date/time rows (compact pill + inline picker)', () => {
     expect(family).not.toContain('DatePicker("Birth date", selection: $birthDate, in: ...Date.now')
   })
 
-  it('converts the onboarding birth-date row, keeping the kid binding and identifier', () => {
+  it('setup asks the birth year through the shared sheet, with no date picker', () => {
     const onboarding = read('OnboardingScreen.swift')
-    expect(onboarding).toContain('FormDateTimeRow(label: copy("kidBirth", "Birth date"), selection: Binding { date } set: { kid.wrappedValue.birthDate = $0 }, upperBound: .now)')
-    expect(onboarding).toContain('.accessibilityIdentifier("setup.kid.\\(index).birth")')
-    expect(onboarding).not.toContain('DatePicker(copy("kidBirth"')
+    expect(onboarding).toContain('BirthYearSheet(years: kidYears, selected: kidYear) { kidYear = $0 }')
+    expect(onboarding).toContain('.accessibilityIdentifier("setup.kid.year")')
+    expect(onboarding).not.toContain('DatePicker(')
+    expect(onboarding).not.toContain('FormDateTimeRow(')
   })
 
   it('converts the manage-session date and time rows, keeping the manage.time identifier', () => {
     const manage = read('ManageSessionScreen.swift')
-    expect(manage).toContain('FormDateTimeRow(label: "Date", selection: $start)')
-    expect(manage).toContain('FormDateTimeRow(label: "Time", selection: $start, components: [.hourAndMinute]).accessibilityIdentifier("manage.time")')
+    expect(manage).toContain('FormDateTimeRow(label: "Date", selection: $start, timeZone: TimeZone(identifier: session.timezone) ?? .current)')
+    expect(manage).toContain('FormDateTimeRow(label: "Time", selection: $start, components: [.hourAndMinute], timeZone: TimeZone(identifier: session.timezone) ?? .current).accessibilityIdentifier("manage.time")')
     expect(manage).not.toContain('DatePicker(')
   })
 
   it('converts the offering date rows, keeping the repeat-mode labels', () => {
     const offering = read('OfferingScreens.swift')
-    expect(offering).toContain('FormDateTimeRow(label: form.repeatMode == "once" ? "Date" : "Starting", selection: $form.startDate, icon: "clock")')
-    expect(offering).toContain('FormDateTimeRow(label: form.repeatMode == "slots" ? "First slot starts" : "Start time", selection: $form.startTime, components: [.hourAndMinute], icon: "clock")')
-    expect(offering).toContain('FormDateTimeRow(label: "Ends on", selection: $form.endDate, icon: "clock")')
+    expect(offering).toContain('FormDateTimeRow(label: form.repeatMode == "once" ? "Date" : "Starting", selection: $form.startDate, icon: "clock", timeZone: coachCalendar.timeZone)')
+    expect(offering).toContain('FormDateTimeRow(label: form.repeatMode == "slots" ? "First slot starts" : "Start time", selection: $form.startTime, components: [.hourAndMinute], icon: "clock", timeZone: coachCalendar.timeZone)')
+    expect(offering).toContain('FormDateTimeRow(label: "Ends on", selection: $form.endDate, icon: "clock", timeZone: coachCalendar.timeZone)')
     expect(offering).not.toContain('DatePicker(')
   })
 
@@ -127,17 +131,17 @@ describe('6.3 iOS-style date/time rows (compact pill + inline picker)', () => {
     expect(certs).toContain('FormDateTimeRow(label: "Expires (optional)", selection: $draft.expiresOn)')
     expect(certs).not.toContain('DatePicker(')
     const block = read('CalendarAvailabilitySheet.swift')
-    expect(block).toContain('FormDateTimeRow(label: BlockCopy.untilLabel, selection: untilDate, lowerBound: untilRange.lowerBound)')
+    expect(block).toContain('FormDateTimeRow(label: BlockCopy.untilLabel, selection: untilDate, lowerBound: untilRange.lowerBound, timeZone: TimeZone(identifier: layout.timezone) ?? .current)')
     expect(block).toContain('.accessibilityIdentifier("calendar.block.until")')
     expect(block).not.toContain('DatePicker(BlockCopy.untilLabel')
     const draw = read('DrawScreen.swift')
-    expect(draw).toContain('FormDateTimeRow(label: "Starts", selection: $when, components: [.date, .hourAndMinute])')
+    expect(draw).toContain('FormDateTimeRow(label: "Starts", selection: $when, components: [.date, .hourAndMinute], timeZone: TimeZone(identifier: timeZone) ?? .current)')
     expect(draw).not.toContain('DatePicker("Starts"')
   })
 
   it('leaves the other FormBoxedDate call sites untouched so existing pins keep aiming', () => {
-    expect(read('SingleLessonScreen.swift')).toContain('FormBoxedDate(label: "Date", selection: $day, identifier: "lessonForm.day", labelWeight: .regular, compact: true, inCard: true, smallCalendar: true)')
-    expect(read('EventForm.swift')).toContain('FormBoxedDate(label: "First day"')
+    expect(read('SingleLessonScreen.swift')).toContain('FormBoxedDate(label: "Date", selection: $day, identifier: "lessonForm.day", labelWeight: .regular, compact: true, inCard: true, smallCalendar: true, timeZone: TimeZone(identifier: timezone) ?? .current)')
+    expect(read('EventForm.swift')).toContain('FormDayPair(firstLabel: "First day", first: $d.startDate, lastLabel: "Last day", last: $d.endDate, lowerBoundLast: d.startDate, timeZone: zone)')
   })
 
   it('renders the lesson month grid and the native wheel behind opt-in flags (frames 157/158, fix-#13 native swap)', () => {
@@ -170,7 +174,8 @@ describe('6.3 iOS-style date/time rows (compact pill + inline picker)', () => {
     expect(rows).not.toContain('@State private var wheel')
     expect(rows).not.toContain('wheel = readWheel(selection)')
     expect(rows).toContain('ForEach([0, 15, 30, 45], id: \\.self)')
-    expect(rows.match(/minute: min\(\(\(parts\.minute \?\? 0\) \+ 7\) \/ 15, 3\) \* 15/g)).toHaveLength(1)
+    expect(readKit('FormWheelClock.swift').match(/minute: min\(\(\(parts\.minute \?\? 0\) \+ 7\) \/ 15, 3\) \* 15/g)).toHaveLength(1)
+    expect(rows).toContain('FormWheelClock.read(date, calendar: wheelCalendar)')
     expect(rows).not.toContain('private struct TimeWheel: View')
     expect(rows).not.toContain('private struct WheelColumn: View')
     expect(rows).not.toContain('scrollPosition')
@@ -205,5 +210,26 @@ describe('6.3 iOS-style date/time rows (compact pill + inline picker)', () => {
   it('forwards the line range from FormField to the multiline text view (frame 07 description height)', () => {
     expect(components).toContain('var lines: ClosedRange<Int> = 3...8')
     expect(components).toContain('MultilineField(label: label, placeholder: prompt, text: $text, lines: lines, identifier: identifier)')
+  })
+
+  it('pairs two day fields side by side with the open month full-width below (camp form)', () => {
+    const form = read('EventForm.swift')
+    expect(form).toContain('struct FormDayPair: View {')
+    expect(form).toContain('@State private var openID: String? = nil')
+    expect(form).toContain('Binding(get: { openID == id }, set: { if $0 { openID = id } else if openID == id { openID = nil } })')
+    expect(form).toContain('HStack(spacing: 16) {')
+    expect(form).toContain('open: binding(for: firstLabel), showsPicker: false')
+    expect(form).toContain('open: binding(for: lastLabel), showsPicker: false')
+    expect(form).toContain('if openID == firstLabel {')
+    expect(form).toContain('} else if openID == lastLabel {')
+    expect(form).toContain('FormDatePicker(selection: $first, rowID: firstLabel, compact: true, timeZone: timeZone)')
+    expect(form).toContain('FormDatePicker(selection: $last, lowerBound: lowerBoundLast, rowID: lastLabel, compact: true, timeZone: timeZone)')
+    expect(form).toContain('.accessibilityIdentifier(firstLabel + ".picker")')
+    expect(form).toContain('.accessibilityIdentifier(lastLabel + ".picker")')
+    expect(form).toContain('FormDayPair(firstLabel: "From day (optional)", first: $option.from, lastLabel: "To day (optional)", last: $option.to, lowerBoundLast: option.from, timeZone: zone)')
+    expect(row).toContain('struct FormDatePicker: View {')
+    expect(row).toContain('var rowID: String')
+    expect(row).toContain('var showsPicker = true')
+    expect(row).toContain('FormDatePicker(selection: $selection, components: components, lowerBound: lowerBound, upperBound: upperBound, rowID: rowID, smallCalendar: smallCalendar, customWheel: customWheel, compact: compact, timeZone: timeZone)')
   })
 })

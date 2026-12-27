@@ -5,7 +5,7 @@ import { createSession } from '@/server/auth/sessions'
 import { webCookieName } from '@/server/auth/web-session'
 import { db } from '@/server/db'
 import { AppError } from '@/web/errors'
-import { daysFromToday, todayIn } from '@/lib/time'
+import { addDays, daysFromToday, todayIn } from '@/lib/time'
 import { holdScope } from '@/lib/calendar-day-scope'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
@@ -76,9 +76,9 @@ function findDeep(node: unknown, match: (el: Node) => boolean, out: Node[] = [])
 }
 const ofType = (tree: unknown, type: unknown) => findDeep(tree, (el) => el.type === type)
 
-async function page(userId: string, params: Record<string, string>) {
+async function page(userId: string, params: Record<string, string>, extraCookie = '') {
   const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}${extraCookie}` })
   const shell = (await CalendarPage({ searchParams: Promise.resolve(params) })) as ReactElement<Record<string, unknown>>
   return (typeof shell.type === 'function' ? await (shell.type as (p: unknown) => Promise<unknown>)(shell.props) : shell) as ReactElement
 }
@@ -129,9 +129,12 @@ describe('the real Day grid with the coach’s three scopes', () => {
     expect(p.scopes).toEqual([{ key: 'all', label: 'All' }, { key: 'teach', label: 'I teach' }, { key: 'play', label: 'I play' }])
     const frame = (provider(tree).props as unknown as { frame: { actions: Node; tabs: Node; nav: Node } }).frame
     expect([frame.actions.type, frame.tabs.type]).toEqual([CalendarActions, Segments])
+    expect(frame.nav).toBeNull()
+    const body = (provider(tree).props as unknown as { children: unknown }).children
     const named = (el: Node, name: string) => typeof el.type === 'function' && (el.type as { name?: string }).name === name
-    expect(findDeep(frame.nav, (el) => named(el, 'DayStrip'))).toHaveLength(1)
-    expect(findDeep(frame.nav, (el) => named(el, 'Nav'))).toHaveLength(1)
+    expect(findDeep(body, (el) => named(el, 'DayStrip'))).toHaveLength(1)
+    expect(findDeep(body, (el) => named(el, 'Nav'))).toHaveLength(1)
+    expect(readFileSync('src/components/calendar-day/day-scope.tsx', 'utf8')).toContain('controls={<>{frame.tabs}{chips}{frame.nav}</>}')
     const items = (grid(tree).props as unknown as { sources: { items: { title: string; side: string; state: string }[] }[] }).sources[0].items
     const by = (t: string) => items.find((i) => i.title.startsWith(t))!
     expect(by('Confirmed clinic')).toMatchObject({ side: 'teach', state: 'confirmed' })
@@ -176,8 +179,23 @@ describe('the real Day grid with the coach’s three scopes', () => {
     expect(count(play, 'data-available-key=')).toBe(0)
     expect(play).toContain('Casey clinic')
     expect(play).not.toContain('Confirmed clinic')
-    expect(count(all, 'shadow-[inset_3px_0_0_#6B3FA0]')).toBe(1)
-    expect(count(play, 'shadow-[inset_3px_0_0_#6B3FA0]')).toBe(0)
+    expect(count(all, 'bg-[#E4DBF2]')).toBe(1)
+    expect(count(all, 'shadow-[inset_3px_0_0_#6B3FA0]')).toBe(0)
+    expect(count(play, 'bg-[#E4DBF2]')).toBe(0)
+  })
+
+  it('draws the same slot buttons when now moves between server and page (hydration Issue)', async () => {
+    const { alex } = await world()
+    const tree = await page(alex.userId, { view: 'week', date: D })
+    const props = provider(tree).props as unknown as { scopes: unknown; signature: string }
+    holdScope(props.signature, 'teach')
+    const at = (ms: number) => wrap(props, createElement(CalendarGrid, { ...(grid(tree).props as object), now: () => ms } as never))
+    const t0 = Date.parse(`${D}T21:59:00Z`)
+    const first = at(t0)
+    const second = at(t0 + 120_000)
+    expect(count(first, 'data-slot=')).toBeGreaterThan(0)
+    expect(count(second, 'data-slot=')).toBe(count(first, 'data-slot='))
+    expect(second.match(/data-slot="[^"]*"/g)?.sort()).toEqual(first.match(/data-slot="[^"]*"/g)?.sort())
   })
 
   it('green is only a confirmed teaching row: one in All, one in I teach, none in I play, and never the unbooked, play or family rows', async () => {
@@ -189,7 +207,7 @@ describe('the real Day grid with the coach’s three scopes', () => {
     const all = rendered(tree, 'all')
     const green = all.slice(all.lastIndexOf('<li', all.indexOf('shadow-[inset_3px_0_0_#6B3FA0]')), all.indexOf('</li>', all.indexOf('shadow-[inset_3px_0_0_#6B3FA0]')))
     expect(green).toContain('Confirmed clinic')
-    expect(green).toContain('bg-[#F0EAFA]')
+    expect(green).toContain('bg-[#E4DBF2]')
   })
 
   it('the chips are real buttons, All by default, I teach and I play on request, in the accent tokens, and a bad choice is All', async () => {
@@ -203,8 +221,8 @@ describe('the real Day grid with the coach’s three scopes', () => {
     expect(chips('play')).toMatch(/aria-pressed="true"[^>]*>I play</)
     expect(chips('kid0')).toMatch(/aria-pressed="true"[^>]*>All</)
     const m = chips('teach')
-    expect(m).toContain('border-emerald-pearl-pure-white bg-emerald-pearl-pure-white text-emerald-pearl-emerald-green')
-    expect(m).toContain('border-transparent bg-white/[0.14] text-white')
+    expect(m).toContain('border-transparent bg-emerald-pearl-emerald-green text-white')
+    expect(m).toContain('border-emerald-pearl-line bg-white text-emerald-pearl-text-on-white')
     expect(m.match(/min-h-\[39px\]/g)).toHaveLength(3)
   })
 
@@ -225,13 +243,12 @@ describe('the real Day grid with the coach’s three scopes', () => {
     expect(withScope('all')).toContain('aria-label="Add on')
   })
 
-  it('shows PlayerBookings and Cancel day only where they belong, so I play never repeats the bookings list', async () => {
+  it('has no Cancel day anywhere on the grid path and no bookings list either', async () => {
     const { alex } = await world()
     const tree = await page(alex.userId, { view: 'day', date: D })
-    const scoped = ofType(tree, ScopedNode)
-    const bookings = scoped.find((n) => (n.props.nodes as Record<string, unknown>).all && findDeep((n.props.nodes as Record<string, unknown>).all, (el) => el.type === PlayerBookings).length)!
-    expect(bookings.props.nodes).toMatchObject({ teach: null, play: null })
-    expect(ofType(tree, PlayerBookings)).toHaveLength(1)
+    expect(ofType(tree, CancelDay)).toHaveLength(0)
+    expect(JSON.stringify(tree)).not.toContain('Cancel day')
+    expect(ofType(tree, PlayerBookings)).toHaveLength(0)
   })
 })
 
@@ -251,7 +268,7 @@ describe('no chips when there is only one scope', () => {
     expect(ofType(tree, ScopedNode)).toHaveLength(0)
     expect(grid(tree).props.fallback).toBeTruthy()
     expect((grid(tree).props.fallback as ReactElement).type).not.toBe(ScopedNode)
-    expect(ofType(tree, PlayerBookings)).toHaveLength(1)
+    expect(ofType(tree, PlayerBookings)).toHaveLength(0)
   })
 
   it('a paid-hitting coach with self-play is offered Paid hitting instead of I teach', async () => {
@@ -302,7 +319,7 @@ describe('inline status and Retry', () => {
   it('a failed availability read has no date-scoped write control: no Cancel day in the fallback, while the ordinary header Add stays and ⋯ stays retired', async () => {
     const { alex } = await world()
     const normal = await page(alex.userId, { view: 'day', date: D })
-    expect(new Set(ofType(normal, CancelDay)).size).toBe(1)
+    expect(ofType(normal, CancelDay)).toHaveLength(0)
     fail.availability = true
     const tree = await page(alex.userId, { view: 'day', date: D })
     expect(ofType(tree, CancelDay)).toHaveLength(0)
@@ -364,8 +381,8 @@ describe('inline status and Retry', () => {
   })
 })
 
-describe('Today-tap Day scroll flag', () => {
-  it('sets nowMin on the Day grid only when opened by a Today tap (?now=1)', async () => {
+describe('Day opens at the current time', () => {
+  it('sets nowMin on today’s Day grid with or without a Today tap, and never on another day', async () => {
     const { alex } = await world()
     const TODAY = todayIn('America/Los_Angeles')
     const tapped = await page(alex.userId, { view: 'day', date: TODAY, now: '1' })
@@ -374,6 +391,20 @@ describe('Today-tap Day scroll flag', () => {
     expect(tappedMin!).toBeGreaterThanOrEqual(0)
     expect(tappedMin!).toBeLessThan(24 * 60)
     const manual = await page(alex.userId, { view: 'day', date: TODAY })
-    expect(gridNowMin(manual)).toBeNull()
+    expect(typeof gridNowMin(manual)).toBe('number')
+    const other = await page(alex.userId, { view: 'day', date: addDays(TODAY, 2) })
+    expect(gridNowMin(other)).toBeNull()
+  })
+})
+
+describe('the Day scope survives a Settings round-trip (222)', () => {
+  it('passes the saved scope cookie to the provider as its initial pick', async () => {
+    const { alex } = await world()
+    const TODAY = todayIn('America/Los_Angeles')
+    const tree = await page(alex.userId, { view: 'week', date: TODAY }, '; calendar_scope=teach')
+    const [boundary] = ofType(tree, DayScopeProvider)
+    expect(boundary.props.initial).toBe('teach')
+    const fresh = await page(alex.userId, { view: 'week', date: TODAY })
+    expect(ofType(fresh, DayScopeProvider)[0].props.initial).toBeNull()
   })
 })

@@ -18,9 +18,9 @@ class RecordingTransport(httpx.AsyncBaseTransport):
         answer = await self.inner.handle_async_request(request)
         if request.url.path.startswith("/v1/"):
             call: dict[str, Any] = {"method": request.method, "path": request.url.path, "status": answer.status_code}
-            body = await answer.aread() if ANSWERS and answer.is_success else b""
+            body = await answer.aread() if ANSWERS else b""
             if body and "json" in answer.headers.get("content-type", ""):
-                call["answer"] = json.loads(body)
+                call["answer" if answer.is_success else "refusal"] = json.loads(body)
             os.write(self.calls, (json.dumps(call) + "\n").encode())
         return answer
 

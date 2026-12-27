@@ -28,10 +28,11 @@ vi.mock('next/server', async (load) => ({ ...(await load<typeof import('next/ser
 const { POST: command } = await import('@/app/api/commands/[name]/route')
 const { default: ThreadPage } = await import('@/app/(app)/messages/[id]/page')
 
+const PREV_LOG_SINK = process.env.LOG_SINK
 beforeAll(() => { process.env.LOG_SINK = 'table' })
 afterAll(async () => {
   await flushActivity()
-  delete process.env.LOG_SINK
+  if (PREV_LOG_SINK === undefined) delete process.env.LOG_SINK; else process.env.LOG_SINK = PREV_LOG_SINK
 })
 beforeEach(async () => {
   await flushActivity()
@@ -388,7 +389,7 @@ describe('the Reply privately invariant (pinned, no behavior change)', () => {
     await as(w.coach)('messages.setMode', { threadId: w.threadId, mode: 'announcement' })
     const parent = await as(w.dave)('messages.read', { threadId: w.threadId })
     expect(parent.thread.replyPrivately).toEqual({ providerId: w.coach.providerId, connected: true, coach: 'Alex Rivera' })
-    expect(parent.thread.cantSend).toBe('Only Alex Rivera can post here. Your reply goes to them privately.')
+    expect(parent.thread.cantSend).toBe('Only Alex Rivera posts here.')
     const host = await as(w.coach)('messages.read', { threadId: w.threadId })
     expect(host.thread.replyPrivately).toBeNull()
     expect(host.thread.cantSend).toBeNull()
@@ -400,7 +401,8 @@ describe('the Reply privately invariant (pinned, no behavior change)', () => {
 })
 
 describe('the private Reply to the coach', () => {
-  const ANNOUNCEMENT = 'Only Alex Rivera can post here. Your reply goes to them privately.'
+  const ANNOUNCEMENT = 'Only Alex Rivera posts here.'
+  const LIVE_ANNOUNCEMENT = 'Only Alex Rivera can post here. Your reply goes to them privately.'
 
   async function announcementWorld() {
     const { as } = await import('../helpers/run')
@@ -424,7 +426,7 @@ describe('the private Reply to the coach', () => {
     expect(read.thread.replyPrivately).toEqual({ providerId: w.coach.providerId, connected: true, coach: 'Alex Rivera' })
     const props = await conversationProps(w.dave.userId, w.threadId)
     expect(props.replyPrivately).toEqual({ providerId: w.coach.providerId, coach: 'Alex' })
-    expect(props.cantSend).toBe(ANNOUNCEMENT)
+    expect(props.cantSend).toBe(LIVE_ANNOUNCEMENT)
     await expect(w.as(w.dave)('messages.start', { providerId: w.coach.providerId! })).resolves.toMatchObject({ threadId: expect.any(String) })
   })
 
@@ -439,13 +441,23 @@ describe('the private Reply to the coach', () => {
     expect((await conversationProps(w.dave.userId, w.threadId)).replyPrivately).toBeNull()
   })
 
-  it('is not offered once the Parent is no longer connected to the coach, and messages.start refuses for the same reason', async () => {
+  it('reply privately is offered without a connection too, and starting a chat works on the live API', async () => {
     const w = await announcementWorld()
     await db.query(`DELETE FROM connections WHERE (user_a = $1 AND user_b = $2) OR (user_a = $2 AND user_b = $1)`, [w.coach.userId, w.dave.userId])
-    const read = await w.as(w.dave)('messages.read', { threadId: w.threadId })
-    expect(read.thread).toMatchObject({ cantSend: ANNOUNCEMENT, replyPrivately: null })
-    expect((await conversationProps(w.dave.userId, w.threadId)).replyPrivately).toBeNull()
-    await expect(w.as(w.dave)('messages.start', { providerId: w.coach.providerId! })).rejects.toMatchObject({ code: 'forbidden', details: { reason: 'not_connected' } })
+    await db.query(`DELETE FROM follows WHERE (follower_user_id = $1 AND followed_user_id = $2) OR (follower_user_id = $2 AND followed_user_id = $1)`, [w.coach.userId, w.dave.userId])
+    const props = await conversationProps(w.dave.userId, w.threadId)
+    expect(props.replyPrivately).toEqual({ providerId: w.coach.providerId, coach: 'Alex' })
+    expect(props.cantSend).toBe(LIVE_ANNOUNCEMENT)
+    const { call, connect } = await import('@/lib/api')
+    const { startThread } = await import('@/api/sdk.gen')
+    const { internalSecret } = await import('@/web/config')
+    const api = connect(process.env.API_URL!)
+    const started = await call(startThread, { body: { providerId: w.coach.providerId! } }, api, {
+      cookie: `${webCookieName()}=${await webSession(w.dave.userId)}`,
+      'x-vamo-internal-key': internalSecret(),
+      'Idempotency-Key': `boundary-${Date.now()}`,
+    })
+    expect(started.threadId).toBeTruthy()
   })
 
   it('is not offered when the Parent blocked the coach, and messages.start refuses', async () => {

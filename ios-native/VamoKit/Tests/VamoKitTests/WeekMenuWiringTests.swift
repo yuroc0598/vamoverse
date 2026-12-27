@@ -30,13 +30,13 @@ struct WeekMenuWiringTests {
     @Test(.enabled(if: WeekMenuWiringTests.appSources != nil)) func theWeekGridIsSevenStaticColumnsWithTheMenuClampedToTheVisibleWidth() {
         let screen = Self.source()
         let week = Self.section(of: screen, from: "struct WeekGridCanvas: View {", to: "struct CalendarDayGridScreen: View {")
-        let menu = Self.section(of: week, from: "    private func menu(width: CGFloat) -> some View {", to: "\n    }\n}\n")
+        let menu = Self.section(of: week, from: "    private func menu(width: CGFloat", to: "\n    }\n}\n")
         #expect(!week.isEmpty && !menu.isEmpty)
         #expect(!week.contains("ScrollView(.horizontal"))
         #expect(week.contains("columnView(column, width: columnWidth)"))
         #expect(week.contains("Text(compactWeekGutter(row.label))"))
         #expect(week.contains("weekHeaderParts(column.day.day.frame.start)"))
-        #expect(menu.contains("visibleLeft: 0, visibleRight: Double(width)"))
+        #expect(menu.contains("visibleLeft: visibleLeft ?? 0, visibleRight: visibleRight ?? Double(width)"))
         #expect(menu.contains("GridMenuView(actions: menuActions, menuFocused: menuFocused, width: CGFloat(across.width))") && menu.contains(".offset(x: CGFloat(across.x), y: placement.y)"))
     }
 
@@ -53,7 +53,7 @@ struct WeekMenuWiringTests {
         let verticalFlipUnchanged = week.contains("let placement = AnchoredMenu.place(slotTop: slotTop, slotBottom: slotTop + Double(GridConstants.weekHourHeight), menuHeight: height,") && week.contains("visibleTop: viewport.offset, visibleBottom: viewport.offset + viewport.height)")
         let sameDefaultWidth = menuView.contains("var width: CGFloat = GridConstants.menuWidth") && menuView.contains(".frame(width: width)") && screen.contains("static let menuWidth: CGFloat = 220")
         let sameActionsAndOrder = menuView.contains("ForEach(Array(actions.enumerated()), id: \\.element.id) { position, action in") && menuView.contains(".accessibilityFocused(menuFocused)") && menuView.contains(".onAppear { menuFocused.wrappedValue = true }")
-        let oneMenuAndDismissLayer = week.components(separatedBy: "GridMenuView(").count - 1 == 1 && week.contains("dismissLayer\n                        menu(width: columnWidth)")
+        let oneMenuAndDismissLayer = week.components(separatedBy: "GridMenuView(").count - 1 == 1 && week.contains("dismissLayer\n                            menu(width: columnWidth)")
         let selectedCellUntouched = week.contains("GridSlotButton(target: target, selected: highlighted == target,")
         #expect(!week.isEmpty && !menuView.isEmpty)
         #expect(verticalFlipUnchanged)

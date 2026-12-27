@@ -25,7 +25,7 @@ extension Call where Input == MoneyMessageRowInput, Output == ThreadStarted { pu
 public struct MoneyLedgerAction: Decodable, Sendable {
     public let key: String
     public let command: String?
-    public let input: [String: String]?
+    public let input: JSONValue?
     public let methods: [String]?
     public let defaultMethod: String?
     public let confirm: String?
@@ -38,6 +38,12 @@ public struct MoneyLedgerDestination: Decodable, Sendable {
 }
 
 public struct MoneyLedgerRow: Decodable, Identifiable, Sendable {
+    public static func forLine(forText: String?, dateText: String?, whenText: String) -> String? {
+        if let forText, !forText.isEmpty { return forText }
+        guard let dateText, !dateText.isEmpty, !whenText.isEmpty, whenText != dateText else { return nil }
+        return "For \(whenText)"
+    }
+
     public let id: String
     public let kind: String
     public let ref: String
@@ -45,7 +51,9 @@ public struct MoneyLedgerRow: Decodable, Identifiable, Sendable {
     public let amountCents: Int
     public let amountText: String
     public let person: String
+    public let personFull: String?
     public let what: String?
+    public let sessionKind: String?
     public let dateText: String?
     public let photoUrl: String?
     public let title: String
@@ -58,6 +66,12 @@ public struct MoneyLedgerRow: Decodable, Identifiable, Sendable {
     public let destination: MoneyLedgerDestination?
     public let group: Bool?
     public let messageRef: String?
+    public let remindedText: String?
+    public let chargeAt: Date?
+    public let forText: String?
+    public let refund: Bool?
+    public let covers: [String]?
+    public let childrenText: String?
 }
 
 public struct MoneyLedger: Decodable, Sendable {
@@ -79,6 +93,28 @@ public struct MoneyLedger: Decodable, Sendable {
         pendingCount == pending.count && completed.allSatisfy { !$0.rows.isEmpty }
             && (nextBefore.map { $0.range(of: #"^[0-9]{4}-[0-9]{2}$"#, options: .regularExpression) != nil } ?? true)
     }
+
+    public static func isRefundRow(_ row: MoneyLedgerRow) -> Bool {
+        if let refund = row.refund { return refund }
+        return row.title.hasPrefix("Refund")
+    }
+
+    public static func shownRow(_ ledger: MoneyLedger, id: String, ref: String, refund: Bool) -> MoneyLedgerRow? {
+        let rows = ledger.pending + ledger.completed.flatMap(\.rows)
+        return rows.first { $0.id == id } ?? detailRow(ledger, ref: ref, refund: refund)
+    }
+
+    public static func detailRow(_ ledger: MoneyLedger, ref: String, refund: Bool) -> MoneyLedgerRow? {
+        let rows = ledger.pending + ledger.completed.flatMap(\.rows)
+        if refund {
+            return rows.first { $0.ref == ref && isRefundRow($0) }
+                ?? rows.first { isRefundRow($0) && $0.covers?.contains(ref) == true }
+        }
+        return rows.first { $0.ref == ref && !isRefundRow($0) }
+            ?? rows.first { !isRefundRow($0) && $0.covers?.contains(ref) == true }
+            ?? rows.first { $0.ref == ref && isRefundRow($0) }
+            ?? rows.first { isRefundRow($0) && $0.covers?.contains(ref) == true }
+    }
 }
 
 extension Call where Input == MoneyLedgerInput, Output == MoneyLedger { public static var listLedger: Self { .init(.listLedger) } }
@@ -94,21 +130,31 @@ public enum MoneyLedgerSegment: String, CaseIterable, Hashable, Sendable {
 public struct MoneyTotals: Equatable, Sendable {
     public let receiveCents: Int
     public let payCents: Int
+    public let refundedCents: Int
+    public let scheduledCents: Int
 
-    public init(receiveCents: Int, payCents: Int) {
+    public init(receiveCents: Int, payCents: Int, refundedCents: Int = 0, scheduledCents: Int = 0) {
         self.receiveCents = receiveCents
         self.payCents = payCents
+        self.refundedCents = refundedCents
+        self.scheduledCents = scheduledCents
     }
 
-    init(_ rows: [MoneyLedgerRow]) {
+    init(_ rows: [MoneyLedgerRow], pending: Bool = false) {
         var receive = 0
         var pay = 0
+        var refunded = 0
+        var scheduled = 0
         for row in rows {
-            if row.amountCents > 0 {
-                if row.state != "refunded" { receive += row.amountCents }
-            } else { pay -= row.amountCents }
+            if pending && row.side == "pay" && (row.state == "sent" || row.chargeAt != nil) {
+                if row.state != "sent" && row.amountCents < 0 { scheduled -= row.amountCents }
+                continue
+            }
+            if row.amountCents > 0 { receive += row.amountCents }
+            else { pay -= row.amountCents }
+            if row.state == "refunded" && row.amountCents < 0 { refunded -= row.amountCents }
         }
-        self.init(receiveCents: receive, payCents: pay)
+        self.init(receiveCents: receive, payCents: pay, refundedCents: refunded, scheduledCents: scheduled)
     }
 }
 
@@ -189,7 +235,7 @@ public struct MoneyLedgerRead: Sendable {
         guard first == .ready, let snapshot else { return nil }
         switch segment {
         case .pending:
-            return snapshot.pendingIncomplete ? nil : MoneyTotals(snapshot.pending)
+            return snapshot.pendingIncomplete ? nil : MoneyTotals(snapshot.pending, pending: true)
         case .completed:
             guard older == .ready, snapshot.nextBefore == nil else { return nil }
             return MoneyTotals(snapshot.completed.flatMap(\.rows))

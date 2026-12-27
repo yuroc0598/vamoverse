@@ -20,6 +20,7 @@ from app.core.activity.record import record_request
 from app.core.db import db
 from app.core.errors import AppError
 from app.core.log import logger
+from app.domains.calendar_sync.service import sync as calendar_sync
 from app.domains.notifications.service.dispatcher import deliver_pending
 
 
@@ -105,6 +106,7 @@ class ApiRoute(APIRoute):
                 raise
             else:
                 await settle_claim(request, response=response)
+                calendar_sync.after_answer(request, response)
                 if self._starts_delivery(request):
                     background.after("deliver", deliver_pending(db))
                 if not self.quiet:

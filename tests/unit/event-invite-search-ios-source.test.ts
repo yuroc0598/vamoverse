@@ -20,7 +20,7 @@ describe('event details flag + invite search + waitlist (6.6 temp)', () => {
     expect(view).toContain('.accessibilityLabel("Invite players")')
     expect(view).toContain('.accessibilityIdentifier("event.invite.search")')
     expect(view).toContain('EventInviteFilter.suggestions(clients: clients, query: query, excludedIds: excludedIds, audience: audience)')
-    expect(view).toContain('Text("Text an invite to \\(query.trimmingCharacters(in: .whitespacesAndNewlines))")')
+    expect(view).toContain('Text("Text an invite to \\(PickedPlayer.formatInvitePhone(digits))")')
     expect(view).toContain('Text("They get a link to join \\(eventTitle).")')
     expect(view).toContain('.accessibilityIdentifier("event.invite.phone")')
     expect(view).toContain('Text("No one by that name. Enter a phone number to text an invite.")')
@@ -31,7 +31,7 @@ describe('event details flag + invite search + waitlist (6.6 temp)', () => {
     expect(filter).toContain('func suggestions(')
     expect(filter).toContain('excludedIds.contains(client.playerId)')
     expect(filter).toContain('func isPhoneQuery(')
-    expect(filter).toContain('.filter(\\.isWholeNumber).count >= 7')
+    expect(filter).toContain('return digits.count >= 10')
     expect(filter).toContain('"Parent \\(client.contactName)"')
   })
 

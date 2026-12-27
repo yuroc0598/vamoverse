@@ -1,20 +1,22 @@
 "use client"
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
+import { User } from 'lucide-react'
 import { EmeraldPage } from '@/components/emerald/page'
 import { EpButton, EpSearch } from '@/components/emerald/controls'
 import { EP } from '@/components/emerald/styles'
 import { send } from '@/lib/client/actions'
 import { listPlayers, search, searchPeople } from '@/api/sdk.gen'
 import {
-  dayLabel, DAY_OPTIONS, FIND_R4_COPY as C, isGuardian, nearHeading, PLAYER_AREAS, PLAYER_LEVELS, PLAYER_ROLES,
-  PRICE_OPTIONS, priceLabel, showsLevel, timeLabel, TIME_OPTIONS, WHAT_OPTIONS,
+  FIND_R4_COPY as C, isGuardian, levelChipLabel, nearHeading, pickWho, PLAYER_AREAS, PLAYER_LEVELS, PLAYER_ROLES,
+  PRICE_OPTIONS, priceLabel, showsLevel, timeLabel, TIME_OPTIONS, visibleSessions,
   type SessionFilters, type Viewer,
 } from '@/lib/find-r4'
 import { clearFind, holdFind, peekFind, restoreSnapshot, type FindSnapshot } from '@/lib/find-memory'
 import { createFindSession, initialFindState, type FindApi, type FindSession, type Load, type SessionsData } from '@/lib/find-session'
+import type { FindStart } from '@/lib/find-start'
 import { cn } from '@/lib/utils'
-import { Chip, FilterRow, FiltersDisclosure, FindTabs, PANEL_ID, PickChip, playerFilterCount, PlayerRows, sessionFilterCount, SessionRows, tabLabelledBy } from './find-parts'
+import { Chip, DayChip, FilterRow, FiltersToggle, FindTabs, MoreMenu, PANEL_ID, PickChip, playerFilterCount, PlayerRows, sessionFilterCount, SessionRows, tabLabelledBy, WhatChips, WhoRow } from './find-parts'
 
 const browserApi: FindApi = {
   familyList: () => send(listPlayers, {}).then((answer) => answer.items),
@@ -53,7 +55,7 @@ function Results<T>({ load, empty, retry, rows, count }: { load: Load<T>; empty:
 }
 
 
-export function FindScreen({ signedIn, boundary }: { signedIn: boolean; boundary: string }) {
+export function FindScreen({ signedIn, boundary, today, start = null }: { signedIn: boolean; boundary: string; today: string; start?: FindStart | null }) {
   const router = useRouter()
   const lastRefresh = useRef(0)
   useEffect(() => {
@@ -74,18 +76,21 @@ export function FindScreen({ signedIn, boundary }: { signedIn: boolean; boundary
       document.removeEventListener('visibilitychange', onVisible)
     }
   }, [router])
-  return <FindWorkspace key={boundary} signedIn={signedIn} boundary={boundary} />
+  return <FindWorkspace key={boundary} signedIn={signedIn} boundary={boundary} today={today} start={start} />
 }
 
 const noopSubscribe = () => () => {}
 
-function FindWorkspace({ signedIn, boundary }: { signedIn: boolean; boundary: string }) {
+function FindWorkspace({ signedIn, boundary, today, start }: { signedIn: boolean; boundary: string; today: string; start: FindStart | null }) {
   const [restore] = useState<FindSnapshot | null>(() => restoreSnapshot(peekFind(boundary), { signedIn }))
+  const [opened] = useState(start)
+  const first = restore ?? opened
+  const onlyChild = restore === null && opened?.onlyChild === true
   const [session, setSession] = useState<FindSession | null>(null)
   const scrolled = useRef(false)
   useEffect(() => {
     clearFind()
-    const next = createFindSession({ signedIn, api: browserApi, restore })
+    const next = createFindSession({ signedIn, api: browserApi, restore: first, onlyChild })
     setSession(next)
     next.start()
     const onFocus = () => next.refreshFamily()
@@ -94,8 +99,8 @@ function FindWorkspace({ signedIn, boundary }: { signedIn: boolean; boundary: st
       window.removeEventListener('focus', onFocus)
       next.dispose()
     }
-  }, [signedIn, restore])
-  const initial = useMemo(() => initialFindState(signedIn, restore), [signedIn, restore])
+  }, [signedIn, first, onlyChild])
+  const initial = useMemo(() => initialFindState(signedIn, first), [signedIn, first])
   const getSnapshot = useCallback(() => (session ? session.getState() : initial), [session, initial])
   const subscribe = useMemo(() => (session ? session.subscribe : noopSubscribe), [session])
   const state = useSyncExternalStore(subscribe, getSnapshot, () => initial)
@@ -112,42 +117,39 @@ function FindWorkspace({ signedIn, boundary }: { signedIn: boolean; boundary: st
     if (restore.scrollY > 0) window.scrollTo(0, restore.scrollY)
   }, [ready, restore])
   const leave = () => holdFind(boundary, { side, sf, pf, scrollY: window.scrollY })
-  const childName = children.find((c) => c.id === sf.childId)?.name ?? ''
   // CTO: Filters start collapsed on fresh entry and on tab change. A restored
   // entry with selected values opens so nothing held is hidden.
   const [filtersOpen, setFiltersOpen] = useState(() => sessionFilterCount(initial.sf) + playerFilterCount(initial.pf) > 0)
-  const prevSide = useRef(side)
-  if (prevSide.current !== side) {
-    prevSide.current = side
-    setFiltersOpen(false)
+  const switchSide = (next: typeof side) => {
+    if (next !== side) setFiltersOpen(false)
+    session?.setSide(next)
   }
   const filterCount = side === 'sessions' ? sessionFilterCount(sf) : playerFilterCount(pf)
   const toggleFilters = () => setFiltersOpen((v) => !v)
 
+  const child = children.find((c) => c.id === sf.childId) ?? null
+  const childChip = (name: string) => (<span className="inline-flex items-center gap-1"><User className="h-3.5 w-3.5" aria-hidden />{name}</span>)
+
   const sessionFilters = (
     <>
-      <FilterRow label={C.what}>
-        {WHAT_OPTIONS.map((o) => <Chip surface="green" key={o.key} label={o.label} on={sf.what === o.key} onPick={() => setS({ what: o.key })} />)}
-      </FilterRow>
       {family === 'ready' && (
         <>
           {guardian
-            ? <FilterRow label={C.for}>{children.map((c) => <Chip surface="green" key={c.id} label={c.name} on={sf.childId === c.id} onPick={() => setS({ childId: sf.childId === c.id ? null : c.id, meOnly: false, anyLevel: false })} />)}</FilterRow>
+            ? <FilterRow label={C.for}>{children.map((c) => <Chip key={c.id} label={childChip(c.name)} on={sf.childId === c.id} onPick={() => setS(pickWho(sf, children, c.id))} />)}</FilterRow>
             : <FilterRow label={C.for}>
-                <Chip surface="green" label={C.adults} on={sf.audience === 'adults'} onPick={() => setS({ audience: sf.audience === 'adults' ? null : 'adults' })} />
-                <Chip surface="green" label={C.kids} on={sf.audience === 'kids'} onPick={() => setS({ audience: sf.audience === 'kids' ? null : 'kids' })} />
+                <Chip label={C.adults} on={sf.audience === 'adults'} onPick={() => setS({ audience: sf.audience === 'adults' ? null : 'adults' })} />
+                <Chip label={C.kids} on={sf.audience === 'kids'} onPick={() => setS({ audience: sf.audience === 'kids' ? null : 'kids' })} />
               </FilterRow>}
           {showsLevel(viewer, sf) && (
             <FilterRow label={C.level}>
-              <Chip surface="green" label={sf.meOnly || !guardian ? C.myLevel : C.childLevel.replace('{name}', childName)} on={!sf.anyLevel} onPick={() => setS({ anyLevel: false })} />
-              <Chip surface="green" label={C.any} on={sf.anyLevel} onPick={() => setS({ anyLevel: true })} />
+              <Chip label={levelChipLabel(child, sf.meOnly, guardian)} on={!sf.anyLevel} onPick={() => setS({ anyLevel: false })} />
+              <Chip label={C.allLevels} on={sf.anyLevel} onPick={() => setS({ anyLevel: true })} />
             </FilterRow>
           )}
         </>
       )}
       <FilterRow label={C.when}>
-        <PickChip label={dayLabel(sf.day)} title={C.day} on={sf.day !== null} onPick={(v) => setS({ day: v === null ? null : Number(v) })}
-          options={[{ label: C.anyDay, value: null, selected: sf.day === null }, ...DAY_OPTIONS.map((d) => ({ label: d.label, value: String(d.day), selected: sf.day === d.day }))]} />
+        <DayChip from={sf.dateFrom} to={sf.dateTo} today={today} onPick={(dateFrom, dateTo) => setS({ dateFrom, dateTo })} />
         <PickChip label={timeLabel(sf.time)} title={C.time} on={sf.time !== null} onPick={(v) => setS({ time: (v as SessionFilters['time']) ?? null })}
           options={[{ label: C.anyTime, value: null, selected: sf.time === null }, ...TIME_OPTIONS.map((t) => ({ label: t.label, value: t.key as string, selected: sf.time === t.key }))]} />
       </FilterRow>
@@ -160,30 +162,33 @@ function FindWorkspace({ signedIn, boundary }: { signedIn: boolean; boundary: st
 
   const playerFilters = (
     <>
-      <FilterRow label={C.role}>
-        <Chip surface="green" label="All" on={pf.role === null} onPick={() => setP({ role: null })} />
-        {PLAYER_ROLES.map((r) => <Chip surface="green" key={r.key} label={r.label} on={pf.role === r.key} onPick={() => setP({ role: r.key })} />)}
-      </FilterRow>
       <FilterRow label={C.level}>
-        <Chip surface="green" label={C.any} on={pf.level === null} onPick={() => setP({ level: null })} />
-        {PLAYER_LEVELS.map((l) => <Chip surface="green" key={l.key} label={l.label} on={pf.level === l.key} onPick={() => setP({ level: l.key })} />)}
+        <Chip label={C.any} on={pf.level === null} onPick={() => setP({ level: null })} />
+        {PLAYER_LEVELS.map((l) => <Chip key={l.key} label={l.label} on={pf.level === l.key} onPick={() => setP({ level: l.key })} />)}
       </FilterRow>
       <FilterRow label={C.area}>
-        <Chip surface="green" label={C.any} on={pf.area === null} onPick={() => setP({ area: null })} />
-        {PLAYER_AREAS.map((a) => <Chip surface="green" key={a} label={a} on={pf.area === a} onPick={() => setP({ area: a })} />)}
+        <Chip label={C.any} on={pf.area === null} onPick={() => setP({ area: null })} />
+        {PLAYER_AREAS.slice(0, 2).map((a) => <Chip key={a} label={a} on={pf.area === a} onPick={() => setP({ area: a })} />)}
+        {PLAYER_AREAS.length > 2 && <MoreMenu options={PLAYER_AREAS.slice(2).map((a) => ({ key: a, label: a }))} value={pf.area} onPick={(area) => setP({ area })} />}
       </FilterRow>
     </>
   )
 
+  const roleChips = (
+    <div className="flex flex-wrap gap-1.5" role="group" aria-label={C.role}>
+      <Chip label="All" on={pf.role === null} onPick={() => setP({ role: null })} />
+      {PLAYER_ROLES.map((r) => <Chip key={r.key} label={r.label} on={pf.role === r.key} onPick={() => setP({ role: r.key })} />)}
+    </div>
+  )
+
   const sessionLoad: Load<SessionsData> = family === 'failed' ? { status: 'failed' } : family === 'loading' ? { status: 'loading', data: null } : sessions
   const whoSelector = guardian && family === 'ready' ? (
-    <div className="flex flex-wrap gap-2 pb-1" role="group" aria-label={C.for}>
-      <Chip label={C.me} on={sf.meOnly} onPick={() => setS({ meOnly: !sf.meOnly, childId: null })} />
-      {children.map((c) => <Chip key={c.id} label={c.name} on={!sf.meOnly && sf.childId === c.id} onPick={() => setS({ meOnly: false, childId: sf.childId === c.id ? null : c.id, anyLevel: false })} />)}
-    </div>
+    <WhoRow kids={children} meOnly={sf.meOnly} childId={sf.childId}
+      onMe={() => setS(pickWho(sf, children, null))}
+      onChild={(id) => setS(pickWho(sf, children, id))} />
   ) : null
   const sessionList = (
-    <Results load={sessionLoad} empty={C.sessionsEmpty} retry={retry} count={(d) => d.sessions.length} rows={(d) => <SessionRows cards={d.sessions} onLeave={leave} />} />
+    <Results load={sessionLoad} empty={C.sessionsEmpty} retry={retry} count={(d) => visibleSessions(d.sessions).length} rows={(d) => <SessionRows cards={visibleSessions(d.sessions)} childIds={children.map((c) => c.id)} forPlayerId={sf.childId} onLeave={leave} />} />
   )
   const near = players.status !== 'failed' && players.data ? nearHeading(players.data) : null
   const playerList = (
@@ -195,22 +200,21 @@ function FindWorkspace({ signedIn, boundary }: { signedIn: boolean; boundary: st
 
   const controls = (
     <>
-      {side === 'sessions' ? (
-        <>
-          <SearchField id="find-sessions-q" label={C.sessionsSearch} value={sf.q} onChange={(q) => setS({ q })} onEnter={() => session?.submit()} />
-          <FiltersDisclosure open={filtersOpen} count={filterCount} onToggle={toggleFilters}>{sessionFilters}</FiltersDisclosure>
-        </>
-      ) : (
-        <>
-          <SearchField id="find-players-q" label={C.playersSearch} value={pf.q} onChange={(q) => setP({ q })} onEnter={() => session?.submit()} />
-          <FiltersDisclosure open={filtersOpen} count={filterCount} onToggle={toggleFilters}>{playerFilters}</FiltersDisclosure>
-        </>
-      )}
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          {side === 'sessions'
+            ? <SearchField id="find-sessions-q" label={C.sessionsSearch} value={sf.q} onChange={(q) => setS({ q })} onEnter={() => session?.submit()} />
+            : <SearchField id="find-players-q" label={C.playersSearch} value={pf.q} onChange={(q) => setP({ q })} onEnter={() => session?.submit()} />}
+        </div>
+        <FiltersToggle open={filtersOpen} count={filterCount} onToggle={toggleFilters} />
+      </div>
+      {side === 'sessions' ? <WhatChips value={sf.what} onPick={(what) => setS({ what })} /> : roleChips}
+      {filtersOpen && <div className="space-y-3">{side === 'sessions' ? sessionFilters : playerFilters}</div>}
     </>
   )
 
   return (
-    <EmeraldPage title={C.title} actions={signedIn ? <FindTabs side={side} onSide={(next) => session?.setSide(next)} /> : undefined} controls={controls}>
+    <EmeraldPage title={C.title} actions={signedIn ? <FindTabs side={side} onSide={switchSide} /> : undefined} controls={controls}>
       <div role={signedIn ? 'tabpanel' : undefined} id={signedIn ? PANEL_ID : undefined} aria-labelledby={signedIn ? tabLabelledBy(side) : undefined}>
         {side === 'sessions' ? <>{whoSelector}{sessionList}</> : playerList}
       </div>

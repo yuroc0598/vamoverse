@@ -10,9 +10,22 @@ export type AcceptInvite = {
      */
     allInSeries?: boolean;
     /**
-     * How you will pay, when the session offers several ways.
+     * How you will pay. An invitation that costs something needs this or useCredit.
      */
     method?: PayMethod | null;
+    /**
+     * You sent the money: book and report together. False only picks.
+     */
+    sent?: boolean | null;
+    /**
+     * Pay with a prepaid lesson when one fits.
+     */
+    useCredit?: boolean;
+};
+
+export type AcceptJoin = {
+    allowOverLimit?: boolean;
+    version: string;
 };
 
 export type AcceptResult = {
@@ -61,11 +74,13 @@ export type AccountDetails = {
 export type Action = {
     command: string | null;
     confirm: ActionConfirm | null;
+    defaultMethod?: string | null;
     input: {
-        [key: string]: string | boolean | null;
+        [key: string]: string | boolean | number | Array<string> | null;
     } | null;
     key: string;
     label: string;
+    methods?: Array<string> | null;
     path: string | null;
     request: ActionRequest | null;
     style: 'primary' | 'secondary';
@@ -82,7 +97,7 @@ export type ActionConfirm = {
     text: string;
 };
 
-export type ActionKey = 'pay' | 'iPaid' | 'gotIt' | 'notReceived' | 'iRefunded' | 'remind' | 'checkout' | 'letGo' | 'changeMethod' | 'changePaid' | 'markNotPaid';
+export type ActionKey = 'pay' | 'tryAgain' | 'iPaid' | 'gotIt' | 'notReceived' | 'iRefunded' | 'remind' | 'checkout' | 'letGo' | 'changeMethod' | 'changePaid' | 'markNotPaid';
 
 export type ActionOutcome = {
     message: string;
@@ -113,6 +128,10 @@ export type Actor = {
     playerId: string;
     providerId: string | null;
     resettingPassword?: boolean;
+    setupData: {
+        [key: string]: unknown;
+    };
+    setupOpen: boolean;
     userId: string;
     username: string;
 };
@@ -134,7 +153,9 @@ export type AddOfferingDate = {
 
 export type AddPlayer = {
     allFuture?: boolean;
+    allowOverLimit?: boolean;
     playerId: string;
+    version?: string | null;
 };
 
 export type AddPlayersResult = {
@@ -160,6 +181,16 @@ export type AddedSession = {
     sessionId: string;
     startsAt?: Date;
     status: BookingStatus | 'skipped';
+};
+
+export type AdmitPreview = {
+    priceCents: number;
+    wouldMake: number;
+};
+
+export type AdmitWaitlisted = {
+    allowOverLimit?: boolean;
+    version?: string | null;
 };
 
 export type Admitted = {
@@ -262,6 +293,7 @@ export type AppliedSessionChange = {
     courtChanged: boolean;
     courtId: string | null;
     futureSessions: number;
+    limitSave?: SessionLimitSave;
     moved: boolean;
     notified: number;
     repeat: 'once' | 'every_week';
@@ -270,6 +302,12 @@ export type AppliedSessionChange = {
 
 export type ApprovedBooking = {
     bookedByUserId: string;
+    cancelNote: string | null;
+    cancelReasonKey: string | null;
+    cancelReportedCents: number | null;
+    cancelReportedMethod: 'venmo' | 'zelle' | null;
+    cancelledAt: Date | null;
+    cancelledByUserId: string | null;
     cardTiming: 'at_booking' | 'after_session' | 'day_before' | null;
     confirmedLine: string | null;
     createdAt: Date;
@@ -287,9 +325,13 @@ export type ApprovedBooking = {
     paymentStatus: PaymentStatus;
     playerId: string | null;
     playerName: string;
+    position?: number | null;
     priceCents: number;
     processingFeeCents: number;
     providerId: string;
+    ruleCancelWindowHours?: number | null;
+    ruleLateCancelFeePct?: number | null;
+    ruleNoShowFeePct?: number | null;
     sessionId: string;
     status: BookingStatus;
     waitlistedAt: Date | null;
@@ -336,6 +378,25 @@ export type AttendanceDay = {
     timezone: string;
 };
 
+export type AttendanceFactPlayer = {
+    bookingId: string;
+    came: boolean | null;
+    ifAbsent: AttendanceIfAbsent | null;
+    name: string;
+    photoUrl: string | null;
+    playerId: string | null;
+};
+
+export type AttendanceFacts = {
+    players: Array<AttendanceFactPlayer>;
+    version: string;
+};
+
+export type AttendanceIfAbsent = {
+    back: MoneyBack;
+    text: string;
+};
+
 export type AttendanceRow = {
     junior: boolean;
     noPhotos: boolean;
@@ -352,6 +413,15 @@ export type AudienceChoice = {
     message: string | null;
     reason: string | null;
     value: string;
+};
+
+export type AuthorizationAnswer = {
+    authorizeUrl: string;
+    expiresAt: Date;
+};
+
+export type AuthorizationBody = {
+    client: 'web' | 'ios';
 };
 
 export type AvailabilityAdd = {
@@ -486,7 +556,7 @@ export type AvailabilityGap = {
     /**
      * The break you keep between lessons, in minutes.
      */
-    gapMinutes: 0 | 15 | 30;
+    gapMinutes: number;
     /**
      * For a weekly time, the first and last week the change covers. Leave it out for every week.
      */
@@ -552,6 +622,23 @@ export type AvailableAgent = {
     name: string;
 };
 
+export type BackLine = {
+    cardFeeCents: number;
+    lessons: number;
+    method: BackMethod;
+    priceCents: number;
+    way: BackWay;
+};
+
+export type BackMethod = 'cash' | 'venmo' | 'zelle' | null;
+
+export type BackSum = {
+    cents: number;
+    way: BackWay;
+};
+
+export type BackWay = 'card' | 'coach_sends' | 'if_arrived' | 'prepaid' | 'off_bill' | 'not_charged' | 'nothing';
+
 export type BookDraft = {
     date: string | null;
     players: Array<Person>;
@@ -562,8 +649,22 @@ export type BookThemIn = {
     players: Array<Person>;
 };
 
+export type BookedSession = {
+    endsAt: Date;
+    id: string;
+    priceCents: number;
+    startsAt: Date;
+    timezone: string;
+};
+
 export type Booking = {
     bookedByUserId: string;
+    cancelNote: string | null;
+    cancelReasonKey: string | null;
+    cancelReportedCents: number | null;
+    cancelReportedMethod: 'venmo' | 'zelle' | null;
+    cancelledAt: Date | null;
+    cancelledByUserId: string | null;
     cardTiming: 'at_booking' | 'after_session' | 'day_before' | null;
     createdAt: Date;
     feeShareCents?: number | null;
@@ -578,9 +679,13 @@ export type Booking = {
     paymentStatus: PaymentStatus;
     playerId: string | null;
     playerName: string;
+    position?: number | null;
     priceCents: number;
     processingFeeCents: number;
     providerId: string;
+    ruleCancelWindowHours?: number | null;
+    ruleLateCancelFeePct?: number | null;
+    ruleNoShowFeePct?: number | null;
     sessionId: string;
     status: BookingStatus;
     waitlistedAt: Date | null;
@@ -597,7 +702,9 @@ export type BookingDetail = {
     cancelAll: CancelAll | null;
     cancelConfirm: string | null;
     cancelLabel: string | null;
+    cancelQuote: CancelQuote | null;
     cancelTerms: CancellationTerms | null;
+    cancelled: CancelledInfo | null;
     change: ChangeState;
     changeMethod: PayMethodOffer | null;
     claimState: ClaimState | null;
@@ -609,14 +716,19 @@ export type BookingDetail = {
     hold: HeldNotice | null;
     howToPay: HowToPay | null;
     invite: InvitePicker | null;
+    joinCard: JoinCard | null;
     moveAsk: MoveAsk | null;
+    moveRequest: MoveCard | null;
     order: OrderSummary | null;
     orderStatus: OrderStatus | null;
     paidCents: number;
     paidFeeCents: number;
     payByCard: CardQuote | null;
+    payFor: PayFor;
     paymentReview: PaymentReview | null;
+    paymentStopped: PaymentStopped | null;
     pendingPayment: boolean;
+    plannedCharge: PlannedCharge | null;
     playerName: string;
     prepaidLessonsLeft: number;
     priceText: string | null;
@@ -631,6 +743,7 @@ export type BookingDetail = {
     suggestedMethod: 'card' | 'venmo' | 'zelle' | 'cash' | null;
     summaryText: string | null;
     tags: EditableFocus | null;
+    waitPlace: WaitPlace | null;
 };
 
 export type BookingHeadline = {
@@ -641,6 +754,8 @@ export type BookingHeadline = {
 
 export type BookingItem = {
     alerts: Array<string>;
+    cancelReason: CancelReasonInfo | null;
+    capacity: number | null;
     clash: string | null;
     date: string;
     endsAt: Date;
@@ -654,6 +769,7 @@ export type BookingItem = {
     path: string;
     pay: PayInfo | null;
     payTag: null;
+    pendingMove: PendingMove | null;
     photoUrl: string | null;
     place: string | null;
     priceCents: number;
@@ -672,6 +788,12 @@ export type BookingItem = {
 
 export type BookingMessage = {
     bookedByUserId: string;
+    cancelNote: string | null;
+    cancelReasonKey: string | null;
+    cancelReportedCents: number | null;
+    cancelReportedMethod: 'venmo' | 'zelle' | null;
+    cancelledAt: Date | null;
+    cancelledByUserId: string | null;
     cardTiming: 'at_booking' | 'after_session' | 'day_before' | null;
     createdAt: Date;
     feeShareCents?: number | null;
@@ -687,9 +809,13 @@ export type BookingMessage = {
     paymentStatus: PaymentStatus;
     playerId: string | null;
     playerName: string;
+    position?: number | null;
     priceCents: number;
     processingFeeCents: number;
     providerId: string;
+    ruleCancelWindowHours?: number | null;
+    ruleLateCancelFeePct?: number | null;
+    ruleNoShowFeePct?: number | null;
     sessionId: string;
     status: BookingStatus;
     waitlistedAt: Date | null;
@@ -699,7 +825,109 @@ export type BookingRelease = {
     registrationId?: string;
 };
 
-export type BookingStatus = 'held' | 'invited' | 'requested' | 'confirmed' | 'waitlisted' | 'offered' | 'cancelled' | 'late_cancelled' | 'no_show' | 'attended' | 'expired' | 'declined';
+export type BookingStatus = 'held' | 'invited' | 'requested' | 'confirmed' | 'waitlisted' | 'offered' | 'cancelled' | 'late_cancelled' | 'no_show' | 'attended' | 'expired' | 'declined' | 'withdrawn' | 'superseded';
+
+export type BroadcastAudience = {
+    recipients: Array<BroadcastRecipient>;
+    total: number;
+};
+
+export type BroadcastChanged = {
+    body?: string;
+    broadcastId: string;
+    changed: number;
+    deliveries: Array<BroadcastChangedDelivery>;
+    total: number;
+};
+
+export type BroadcastChangedDelivery = {
+    current: boolean;
+    name: string;
+    updated: boolean;
+    userId: string;
+};
+
+export type BroadcastChild = {
+    name: string;
+    playerId: string;
+};
+
+export type BroadcastCreated = {
+    broadcastId: string;
+    failed: Array<BroadcastPerson>;
+    gone: Array<BroadcastPerson>;
+    mode: 'private' | 'group';
+    sent: number;
+    threadId: string | null;
+};
+
+export type BroadcastDelivery = {
+    current: boolean;
+    messageId: string | null;
+    name: string;
+    reachable: boolean;
+    state: 'sent' | 'failed' | 'gone';
+    threadId: string | null;
+    userId: string;
+};
+
+export type BroadcastDetail = {
+    body: string;
+    createdAt: Date;
+    deleted: boolean;
+    deliveries: Array<BroadcastDelivery>;
+    editedAt: Date | null;
+    id: string;
+    mode: 'private' | 'group';
+    threadId: string | null;
+};
+
+export type BroadcastItem = {
+    body: string;
+    createdAt: Date;
+    deleted: boolean;
+    editedAt: Date | null;
+    failed: number;
+    gone: number;
+    id: string;
+    late: number;
+    mode: 'private' | 'group';
+    sent: number;
+    threadId: string | null;
+};
+
+export type BroadcastPerson = {
+    name: string;
+    userId: string;
+};
+
+export type BroadcastRecipient = {
+    active: boolean;
+    children: Array<BroadcastChild>;
+    connected: boolean;
+    name: string;
+    photoUrl: string | null;
+    userId: string;
+    username: string | null;
+};
+
+export type BroadcastRetried = {
+    failed: Array<BroadcastPerson>;
+    gone: Array<BroadcastPerson>;
+    sent: number;
+};
+
+export type BulkDayCancelResult = {
+    message: string;
+    results: Array<CancelledSignupDay>;
+    togetherRefundedCents: number;
+};
+
+export type BulkSignupCancelResult = {
+    message: string;
+    results: Array<CancelledSignup>;
+    togetherRefundedCents: number;
+};
 
 export type BusySpan = {
     endOffset: string | null;
@@ -718,6 +946,14 @@ export type BuyAsk = {
      * How you pay: card pays now through checkout, anything else waits for the coach to confirm. Leave it out to decide later.
      */
     method?: PayMethod | null;
+    /**
+     * The price the sheet showed, without a card fee. A changed price stops the purchase.
+     */
+    seenCents?: number | null;
+    /**
+     * The version from the quote you showed. A changed pack stops the purchase.
+     */
+    version?: string | null;
 };
 
 export type CalendarChip = {
@@ -725,6 +961,12 @@ export type CalendarChip = {
     key: string;
     label: string;
     photoUrl?: string | null;
+};
+
+export type CalendarChoice = {
+    name: string;
+    primary: boolean;
+    ref: string;
 };
 
 export type CalendarEmpty = {
@@ -746,8 +988,10 @@ export type CalendarFeed = {
 
 export type CalendarItem = {
     alerts: Array<string>;
+    cancelReason: CancelReasonInfo | null;
     cancelled: boolean;
     dayText: string | null;
+    droppedWho?: string | null;
     endsAt: Date;
     id: string;
     invitees?: Array<SessionInvitee>;
@@ -759,12 +1003,14 @@ export type CalendarItem = {
     offeringKind?: 'private' | 'semi_private' | 'group' | 'hitting' | null;
     open: boolean;
     payTag: PayTagInfo | null;
+    pendingMove?: PendingMove;
     photoUrl: string | null;
     place: string | null;
     startsAt: Date;
     statusLabel: string | null;
     timeText: string;
     title: string;
+    wasCancelled?: boolean;
     who: string | null;
 };
 
@@ -790,8 +1036,13 @@ export type CalendarSide = 'family' | 'teach' | 'play' | 'other';
 
 export type CalendarState = 'confirmed' | 'cancelled' | 'pending' | 'unbooked';
 
+export type Calendars = {
+    calendars: Array<CalendarChoice>;
+};
+
 export type CampCard = {
     booked: boolean;
+    enrolled: Array<EnrolledPlayer>;
     eventId: string | null;
     kidsOnly: boolean;
     kind: 'camp' | 'tournament';
@@ -824,41 +1075,186 @@ export type CancelAll = {
     confirm: string;
     count: number;
     label: string;
+    perPlayer: Array<CancelAllPlayer>;
+};
+
+export type CancelAllPlayer = {
+    confirm: string;
+    label: string;
+    playerIds: Array<string>;
 };
 
 export type CancelDay = {
+    note?: string | null;
     reason?: string | null;
+    reasonKey?: CancelReasonKey | null;
+    /**
+     * The version from the preview. Show the preview first and send its version.
+     */
+    version?: string | null;
 };
 
 export type CancelDayResult = {
     cancelled: number;
+    cardCents: number;
+    coachCents: number;
     message: string;
     notified: number;
+};
+
+export type CancelMoney = {
+    back: MoneyBack;
+    backByWay?: Array<BackSum>;
+    cardFeeKeptCents: number;
+    chargeAt: Date | null;
+    chargedCents?: number;
+    comesBackCents?: number;
+    feePercent: number;
+    freeBecause: 'rule' | 'no_fee' | 'coach_moved' | null;
+    freeUntil: Date | null;
+    lateFeeCents: number;
+    owedCents: number;
+    paidCents: number;
+    prepaidUsed: boolean;
+    receivedCents?: number;
+    remainingBillCents: number | null;
+    reportedCents?: number | null;
+    started: boolean;
+    windowHours: number;
 };
 
 export type CancelPreview = {
     directRefunds: Array<DirectRefund>;
     notified: number;
+    question: CoachCancelPreview;
     refundedCents: number;
     summary: string;
 };
 
+export type CancelPreviewFamily = {
+    lines: Array<CancelPreviewLine>;
+    name: string;
+};
+
+export type CancelPreviewLine = {
+    amountCents: number;
+    cardFeeCents: number | null;
+    ifArrived?: boolean;
+    lessons: number | null;
+    method: string | null;
+    orderId?: string | null;
+    priceCents: number | null;
+    way: 'card' | 'direct' | 'open' | 'card_later' | 'prepaid' | 'nothing';
+};
+
+export type CancelPreviewReported = {
+    amountCents: number;
+    name: string;
+};
+
+export type CancelPreviewSession = {
+    id: string;
+    startsAt: Date;
+    title: string;
+};
+
+export type CancelPreviewTold = {
+    count: number;
+    names: Array<string>;
+    unit: 'family' | 'player';
+};
+
+export type CancelQuote = {
+    players: Array<CancelQuotePlayer>;
+    together: CancelMoney | null;
+    version: string;
+};
+
+export type CancelQuotePlayer = {
+    bookingId: string;
+    isSelf: boolean;
+    money: CancelMoney;
+    name: string;
+    playerId: string;
+};
+
 export type CancelReason = {
+    /**
+     * An extra line with the reason.
+     */
+    note?: string | null;
     /**
      * Shown to everyone who is told.
      */
     reason?: string | null;
+    /**
+     * Why, from the list. Old clients send only reason.
+     */
+    reasonKey?: CancelReasonKey | null;
+    /**
+     * The version from the preview. Show the preview first and send its version.
+     */
+    version?: string | null;
 };
 
+export type CancelReasonInfo = {
+    key: string;
+    label: string;
+};
+
+export type CancelReasonKey = 'court_availability' | 'weather' | 'sick' | 'injury' | 'work_school' | 'other';
+
 export type CancelSession = {
+    note?: string | null;
     reason?: string | null;
+    reasonKey?: CancelReasonKey | null;
+    /**
+     * The version from the preview. Show the preview first and send its version.
+     */
+    version?: string | null;
 };
 
 export type CancelTermsFull = {
     claimBackCents: number;
+    freeUntil: Date | null;
+    lateRefundPct: number;
     outsideBackCents: number;
     refundCents: number;
+    rule: string;
     summary: string;
+};
+
+export type CancelToCheckRow = {
+    bookingId: string;
+    line: string;
+    playerName: string;
+};
+
+export type CancelToSendMark = {
+    body: string;
+    button: string;
+    command: string;
+    input: {
+        [key: string]: unknown;
+    };
+    request: ActionRequest;
+    title: string;
+};
+
+export type CancelToSendRow = {
+    amountCents: number;
+    bookingId: string;
+    line: string;
+    markSent: CancelToSendMark;
+    parentName: string;
+    playerName: string;
+    refundId: string | null;
+    way: 'venmo' | 'zelle' | 'cash';
+};
+
+export type CancelUnpaidRow = {
+    bookingId: string;
+    playerName: string;
 };
 
 export type Cancellation = {
@@ -866,6 +1262,16 @@ export type Cancellation = {
      * Cancel this booking in every future session of the series too.
      */
     allInSeries?: boolean;
+    note?: string | null;
+    /**
+     * Whose spots to cancel.
+     */
+    playerIds?: Array<string>;
+    /**
+     * Why; required when cancelling for chosen players.
+     */
+    reasonKey?: CancelReasonKey | null;
+    version?: string | null;
     /**
      * Coaches only: let an owed fee go.
      */
@@ -881,6 +1287,7 @@ export type CancellationTerms = {
     refundCents: number;
     returnCredit: boolean;
     rule: string;
+    started: boolean;
     summary: string;
 };
 
@@ -905,8 +1312,24 @@ export type CancelledEvent = {
     summary: string;
 };
 
+export type CancelledInfo = {
+    at: Date | null;
+    back: MoneyBack;
+    by: 'family' | 'coach' | null;
+    droppedChargeAt: Date | null;
+    lateFeeCents: number;
+    note: string | null;
+    paidCardFeeCents: number | null;
+    paidPriceCents: number | null;
+    reasonKey: string | null;
+    reportedCents: number | null;
+    reportedMethod: 'venmo' | 'zelle' | null;
+};
+
 export type CancelledSession = {
     cancelled: number;
+    cardCents: number;
+    coachCents: number;
     message: string;
     notified: number;
 };
@@ -917,6 +1340,7 @@ export type CancelledSignup = {
 };
 
 export type CancelledSignupDay = {
+    cancelQuote?: SignupCancelQuote;
     dayId: string;
     dayLabel: string;
     feeKeptCents: number;
@@ -943,10 +1367,15 @@ export type Capability = {
     blockedBy: Array<string>;
 };
 
-export type Card = {
-    brand: string | null;
-    id: string;
-    last4: string | null;
+export type CardManageAnswer = {
+    saved: boolean;
+    url: string;
+};
+
+export type CardPlayer = {
+    name: string;
+    photoUrl: string | null;
+    playerId: string | null;
 };
 
 export type CardQuote = {
@@ -962,7 +1391,7 @@ export type CardRefunds = {
 
 export type CardTarget = {
     id: string;
-    kind: 'session' | 'event';
+    kind: 'session' | 'event' | 'openTime';
 };
 
 export type Certification = {
@@ -972,7 +1401,7 @@ export type Certification = {
     level: string | null;
     name: string;
     proofUrl: string | null;
-    yearEarned: number;
+    yearEarned: number | null;
 };
 
 export type CertificationChanges = {
@@ -980,7 +1409,7 @@ export type CertificationChanges = {
     level?: string | null;
     name?: string;
     proofUrl?: string | null;
-    yearEarned?: number;
+    yearEarned?: number | null;
 };
 
 export type ChangeAccepted = {
@@ -1041,7 +1470,13 @@ export type CheckoutLink = {
 };
 
 export type CheckoutLinks = {
-    checkoutUrl: string;
+    checkoutUrl: string | null;
+    repriced: RepriceLine | null;
+};
+
+export type ChildCoach = {
+    name: string;
+    providerId: string;
 };
 
 export type ChosenRefund = {
@@ -1053,9 +1488,25 @@ export type ChosenRefund = {
 
 export type ClaimAnswer = {
     /**
-     * Always true: the money arrived. There is no negative answer.
+     * Answer the open check on this booking.
      */
-    got: true;
+    bookingId?: string | null;
+    /**
+     * True when the money arrived; false records that it never arrived and nothing goes back.
+     */
+    got: boolean;
+    /**
+     * Answer every open check on this bill at once.
+     */
+    orderId?: string | null;
+    /**
+     * Answer the open check on this sign-up.
+     */
+    registrationId?: string | null;
+    /**
+     * What the question showed: each report with its sums. If any of it changed, nothing is recorded.
+     */
+    shown?: Array<string> | null;
 };
 
 export type ClaimAnswered = {
@@ -1065,6 +1516,7 @@ export type ClaimAnswered = {
 export type ClaimCheckRow = {
     bookingId: string | null;
     id: string;
+    orderId?: string | null;
     payerName?: string;
     registrationId: string | null;
     sharedOrder?: boolean;
@@ -1117,7 +1569,6 @@ export type Client = {
     contactName: string;
     contactUserId: string;
     contactUsername: string;
-    familyKids: Array<string>;
     groups: Array<ClientGroup>;
     junior: boolean;
     kinds: Array<'private' | 'group' | 'hitting' | 'camp'>;
@@ -1150,6 +1601,7 @@ export type ClientContext = {
 };
 
 export type ClientGroup = {
+    kind: 'group';
     offeringId: string;
     title: string;
 };
@@ -1158,6 +1610,21 @@ export type ClientSearch = {
     booked?: boolean;
     includeArchived?: boolean;
     search?: string;
+};
+
+export type CoachCancelPreview = {
+    cardCents: number;
+    coachCents: number;
+    empty: boolean;
+    families: Array<CancelPreviewFamily>;
+    invitesClose: number;
+    invitesStay: number;
+    reasonNeeded: boolean;
+    reportedPayments: Array<CancelPreviewReported>;
+    sessions: Array<CancelPreviewSession>;
+    told: CancelPreviewTold;
+    version: string;
+    waitlistCount: number;
 };
 
 export type CoachDay = {
@@ -1184,8 +1651,10 @@ export type CoachDayBlock = {
 
 export type CoachDayItem = {
     alerts: Array<string>;
+    cancelReason: CancelReasonInfo | null;
     cancelled: boolean;
     dayText: string | null;
+    droppedWho?: string | null;
     endsAt: Date;
     id: string;
     invitees?: Array<SessionInvitee>;
@@ -1197,6 +1666,7 @@ export type CoachDayItem = {
     offeringKind?: 'private' | 'semi_private' | 'group' | 'hitting' | null;
     open: boolean;
     payTag: PayTagInfo | null;
+    pendingMove?: PendingMove;
     photoUrl: string | null;
     place: string | null;
     side: CalendarSide;
@@ -1205,6 +1675,7 @@ export type CoachDayItem = {
     statusLabel: string | null;
     timeText: string;
     title: string;
+    wasCancelled?: boolean;
     who: string | null;
 };
 
@@ -1226,17 +1697,21 @@ export type CoachEvent = {
     ageMin: number | null;
     audience: 'adults' | 'juniors' | 'all';
     dayCount: number;
+    daysLabel: string | null;
     endDate: string | null;
     firstStartsAt: Date | null;
     full: boolean;
     hosts: Array<PublicHost>;
     id: string;
+    invitedAt?: Date | null;
+    invitedBy?: string | null;
     kind: EventKind;
     levels: Array<EventLevelLimit>;
     locationName: string | null;
     methods: Array<PayMethod>;
     mine?: MyEventState | null;
     open: boolean;
+    powersText?: string | null;
     priceFromCents: number;
     signupDeadline: Date | null;
     spotsLeft: number | null;
@@ -1245,6 +1720,66 @@ export type CoachEvent = {
     timezone: string;
     title: string;
     waitlistOpen: boolean;
+};
+
+export type CoachMoveAnswer = {
+    /**
+     * Accept or decline the player's request.
+     */
+    choice: 'yes' | 'no';
+    /**
+     * The version on the card the coach saw.
+     */
+    version: string;
+};
+
+export type CoachMoveAsk = {
+    allowOverlap?: boolean;
+    ifDeclined?: 'keep' | 'cancel' | null;
+    note?: string | null;
+    reasonKey?: 'court_availability' | 'weather' | 'sick' | 'injury' | 'work_school' | 'other' | 'new_time_doesnt_work' | 'new_place_doesnt_work' | null;
+    supersedes?: string | null;
+    version: string;
+    wish: CoachMoveWish;
+};
+
+export type CoachMoveNow = {
+    allowOverlap?: boolean;
+    note?: string | null;
+    reasonKey?: 'court_availability' | 'weather' | 'sick' | 'injury' | 'work_school' | 'other' | 'new_time_doesnt_work' | 'new_place_doesnt_work' | null;
+    supersedes?: string | null;
+    version: string;
+    wish: CoachMoveWish;
+};
+
+export type CoachMovePlace = {
+    courtId?: string | null;
+    text?: string | null;
+};
+
+export type CoachMovePreview = {
+    booked: PreviewBooked;
+    clashes: Array<PreviewClash>;
+    dates: Array<PreviewDate>;
+    kind: 'one_on_one' | 'class';
+    onlyInvited: boolean;
+    reasonNeeded: boolean;
+    refusal: PreviewRefusal | null;
+    version: string;
+};
+
+export type CoachMovePreviewAsk = {
+    wish: CoachMoveWish;
+};
+
+export type CoachMoveWish = {
+    date?: string;
+    dayId?: string | null;
+    durationMinutes?: number;
+    place?: CoachMovePlace | null;
+    scope?: 'one' | 'from_then_on';
+    sessionId?: string | null;
+    startTime?: string;
 };
 
 export type CoachNav = {
@@ -1256,13 +1791,24 @@ export type CoachNav = {
     unreadNotifications: number;
 };
 
+export type CoachNextLesson = {
+    childName: string | null;
+    id: string;
+    kind: string;
+    ref: 'session' | 'day';
+    startsAt: Date;
+    title: string;
+};
+
 export type CoachOffering = {
     acceptsCredits: boolean;
     ageMax: number | null;
     ageMin: number | null;
+    archiveAfterWeeks: number | null;
     audience: 'adults' | 'juniors' | 'all';
     capacity: number;
-    cardTiming: 'at_booking' | 'after_session' | null;
+    cardTiming: 'at_booking' | 'after_session' | 'day_before' | null;
+    chat: 'one' | 'dates';
     courtId: string | null;
     description: string | null;
     discipline: 'singles' | 'doubles' | 'mens_doubles' | 'womens_doubles' | 'mixed_doubles' | null;
@@ -1306,13 +1852,16 @@ export type CoachOpenDay = {
 export type CoachPage = {
     ask: AskLink | null;
     camps: Array<CampCard>;
+    classesShown: boolean;
     courts: Array<PageCourt>;
+    follow: ProfileFollow | null;
     groups: Array<PageGroup>;
     openTimes: Array<CoachOpenDay>;
     packs: Array<Package>;
     prices: Array<PagePrice>;
     provider: PublicProvider;
     roleLabel: string;
+    userId: string;
 };
 
 export type CoachPageChanges = {
@@ -1324,6 +1873,18 @@ export type CoachPageChanges = {
     unhideEventId?: string;
     unhideOfferingId?: string;
     unhideSessionId?: string;
+};
+
+export type CoachRequestMoveNow = {
+    /**
+     * Accepted plus declined when the question opened.
+     */
+    seenAnswered: number;
+    version: string;
+};
+
+export type CoachRetract = {
+    version: string;
 };
 
 export type CoachSchedule = {
@@ -1343,6 +1904,7 @@ export type CoachSettings = {
     chargesEnabled: boolean;
     defaultStart: DefaultStart;
     displayName: string;
+    groupCapacity: number | null;
     headline: string | null;
     hittingMinutes: number | null;
     homeArea: string | null;
@@ -1359,6 +1921,7 @@ export type CoachSettings = {
     privateMinutes: number | null;
     rateGroupCents: number | null;
     rateHittingCents: number | null;
+    rateJuniorPrivateCents: number | null;
     ratePrivateCents: number | null;
     rateSemiPrivateCents: number | null;
     roleLabel: string | null;
@@ -1375,6 +1938,7 @@ export type CoachSettings = {
 export type CoachSettingsChanges = {
     bio?: string | null;
     cancelWindowHours?: number;
+    groupCapacity?: number | null;
     headline?: string | null;
     hittingMinutes?: number | null;
     homeArea?: string | null;
@@ -1386,6 +1950,7 @@ export type CoachSettingsChanges = {
     privateMinutes?: number | null;
     rateGroupCents?: number | null;
     rateHittingCents?: number | null;
+    rateJuniorPrivateCents?: number | null;
     ratePrivateCents?: number | null;
     rateSemiPrivateCents?: number | null;
     roleLabel?: string | null;
@@ -1440,15 +2005,48 @@ export type CodeSent = {
     resendAt: Date;
 };
 
+export type CohostDay = {
+    endsAt: string;
+    startsAt: string;
+};
+
+export type CohostInviteCard = {
+    canAnswer: boolean;
+    days: Array<CohostDay>;
+    eventId: string;
+    hostId: string;
+    invitee: CohostPerson;
+    inviter: CohostPerson;
+    kind: EventKind;
+    path: string;
+    place: string | null;
+    powersShort: string | null;
+    powersText: string;
+    side: 'sent' | 'received';
+    state: string;
+    timezone: string;
+    title: string;
+};
+
+export type CohostPerson = {
+    name: string;
+    photoUrl: string | null;
+    userId: string;
+};
+
 export type ComingCamp = {
     dateText: string;
     eventId: string;
+    kind: 'camp' | 'tournament';
+    over: boolean;
     registrationId: string;
     statusLabel: string;
     title: string;
 };
 
 export type ComingLesson = {
+    eventId: string | null;
+    kind: 'private' | 'group' | 'hitting' | 'camp' | 'tournament';
     sessionId: string;
     statusLabel: string;
     title: string;
@@ -1469,9 +2067,11 @@ export type ComingUpGroup = {
 
 export type ComingUpRow = {
     amountCents: number;
-    bookingId: string;
-    kind: OwedKind;
+    bookingId: string | null;
+    eventId: string | null;
+    kind: OwedKind | 'camp' | 'tournament';
     markPaidConfirm: string | null;
+    markPaidLabel?: string;
     markPaidMethod: OutsideMethod | null;
     markPaidMethods: Array<OutsideMethod>;
     paymentText: string | null;
@@ -1563,6 +2163,10 @@ export type CompleteTimeOff = {
     items: Array<TimeOff>;
 };
 
+export type CompleteWaitingRow = {
+    items: Array<WaitingRow>;
+};
+
 export type CompletedMonth = {
     month: string;
     monthText: string;
@@ -1590,13 +2194,30 @@ export type ConfirmAllSeries = {
     unitCents: number | null;
 };
 
+export type ConnectBody = {
+    calendar: string;
+};
+
 export type ConnectedFeed = {
     httpsUrl: string;
     provider: 'google' | 'outlook';
     state: 'subscribed' | 'link_ready';
 };
 
+export type ConnectionRow = {
+    available: boolean;
+    calendarName: string | null;
+    lastSyncedAt: Date | null;
+    note: string | null;
+    provider: Provider;
+    state: SyncConnectionState;
+};
+
 export type ConnectionState = 'sent' | 'received' | 'connected' | null;
+
+export type Connections = {
+    providers: Array<ConnectionRow>;
+};
 
 export type Contact = {
     area: string | null;
@@ -1695,6 +2316,18 @@ export type Courts = {
     state: 'known' | 'confirmed_empty';
 };
 
+export type CourtsList = {
+    courts: Array<ThreadCourt>;
+};
+
+export type CreateLessonRequest = {
+    coachProviderId?: string | null;
+    kind?: 'private' | 'hitting' | null;
+    playerId: string;
+    slug?: string | null;
+    version?: string | null;
+};
+
 export type CreatedOffering = {
     booked: number;
     booking: PlacedInvite | null;
@@ -1718,7 +2351,52 @@ export type DateRange = {
 };
 
 export type DatesList = {
+    archiveAfterWeeks?: number | null;
+    chat?: 'one' | 'dates';
     dates: Array<ThreadDate>;
+};
+
+export type DayCancelBulkInput = {
+    /**
+     * The camp day to cancel.
+     */
+    dayId: string;
+    /**
+     * Optional note shown with the reason.
+     */
+    note?: string | null;
+    /**
+     * Whose days to cancel. Leave out for every child of yours on this day.
+     */
+    playerIds?: Array<string>;
+    /**
+     * Why; required when cancelling for more than one child.
+     */
+    reasonKey?: CancelReasonKey | null;
+    version?: string | null;
+};
+
+export type DayCancelBulkPreviewInput = {
+    /**
+     * The camp day to cancel.
+     */
+    dayId: string;
+    /**
+     * Whose days to cancel. Leave out for every child of yours on this day.
+     */
+    playerIds?: Array<string>;
+};
+
+export type DayCancelConfirmInput = {
+    /**
+     * Optional note shown with the reason.
+     */
+    note?: string | null;
+    /**
+     * Why; required when cancelling for more than one child.
+     */
+    reasonKey?: CancelReasonKey | null;
+    version?: string | null;
 };
 
 export type DayCancelDone = {
@@ -1744,8 +2422,55 @@ export type DayCancelPreview = {
     items: Array<DayCancelItem>;
     lessons: number;
     names: Array<string>;
+    question: CoachCancelPreview;
+    sessionsText: string;
     text: string;
     told: number;
+    version: string;
+};
+
+export type DayFeeLine = {
+    cardFeeCents: number | null;
+    day: string;
+    dayId: string;
+    feeCents: number;
+    freeUntil: Date | null;
+    shareCents: number;
+};
+
+export type DayMoveAsk = {
+    allowOverlap?: boolean;
+    note?: string | null;
+    reasonKey?: 'court_availability' | 'weather' | 'sick' | 'injury' | 'work_school' | 'other' | 'new_time_doesnt_work' | 'new_place_doesnt_work' | null;
+    supersedes?: string | null;
+    version: string;
+    wish: DayMoveWish;
+};
+
+export type DayMoveNow = {
+    allowOverlap?: boolean;
+    note?: string | null;
+    reasonKey?: 'court_availability' | 'weather' | 'sick' | 'injury' | 'work_school' | 'other' | 'new_time_doesnt_work' | 'new_place_doesnt_work' | null;
+    supersedes?: string | null;
+    version: string;
+    wish: DayMoveWish;
+};
+
+export type DayMovePreviewAsk = {
+    wish: DayMoveWish;
+};
+
+export type DayMoveWish = {
+    date?: string | null;
+    endTime?: string | null;
+    place?: CoachMovePlace | null;
+    startTime?: string | null;
+};
+
+export type DayMovedFrom = {
+    endsAt: Date;
+    place: string | null;
+    startsAt: Date;
 };
 
 export type DayPlan = {
@@ -1780,6 +2505,21 @@ export type DayRefund = {
     name: string;
 };
 
+export type DayRemoveInput = {
+    /**
+     * Optional note shown with the reason.
+     */
+    note?: string | null;
+    /**
+     * Free-text reason, for older apps. reason_key wins when both are sent.
+     */
+    reason?: string | null;
+    /**
+     * Why it is cancelled. The family sees it next to the note.
+     */
+    reasonKey?: CancelReasonKey | null;
+};
+
 export type DayScope = {
     key: 'all' | 'teach' | 'play';
     label: string;
@@ -1794,11 +2534,39 @@ export type DaySlot = {
     title: string;
 };
 
+export type DeclineConfirmInput = {
+    /**
+     * The version from the decline question. Omit to skip the recheck.
+     */
+    version?: string | null;
+};
+
 export type DeclineInvite = {
     /**
      * Decline every open invite for the same player in the series.
      */
     allInSeries?: boolean;
+};
+
+export type DeclineInviteDay = {
+    dayId: string;
+    dayLabel: string;
+    startsAt: Date;
+};
+
+export type DeclineInvitePreview = {
+    days: Array<DeclineInviteDay>;
+    eventTitle: string;
+    message: string;
+    playerName: string;
+    registrationId: string;
+    spotsLine: string;
+    version: string;
+};
+
+export type DeclinedInvite = {
+    message: string;
+    registration: RegistrationView;
 };
 
 export type DefaultStart = {
@@ -1808,6 +2576,24 @@ export type DefaultStart = {
 
 export type DeleteAccountBody = {
     confirm: 'DELETE';
+    /**
+     * The proof from the texted code.
+     */
+    proof?: string | null;
+};
+
+export type DeleteBlockerRow = {
+    detail: string;
+    id: string;
+    path: string;
+    title: string;
+};
+
+export type DeleteBlockers = {
+    canDelete: boolean;
+    children: Array<string>;
+    toCancel: Array<DeleteBlockerRow>;
+    toSettle: Array<DeleteBlockerRow>;
 };
 
 export type DetailHeadline = {
@@ -1976,6 +2762,28 @@ export type DrawView = {
     timezone: string;
 };
 
+export type EditBroadcast = {
+    /**
+     * The new text for all deliveries.
+     */
+    body: string;
+};
+
+export type EditMessage = {
+    /**
+     * The new text.
+     */
+    body: string;
+    /**
+     * Where each picked member sits in the body.
+     */
+    mentionSpans?: unknown;
+    /**
+     * Roster values for the members you picked; a stale value refuses the message.
+     */
+    mentions?: Array<string>;
+};
+
 export type EditableFocus = {
     canEdit: boolean;
     skills: Array<Skill>;
@@ -1994,6 +2802,11 @@ export type EmptyDates = {
     label: string;
 };
 
+export type EnrolledPlayer = {
+    name: string;
+    playerId: string;
+};
+
 export type ErrorAnswer = {
     error: Problem;
 };
@@ -2009,16 +2822,20 @@ export type EventCard = {
     ageMin: number | null;
     audience: 'adults' | 'juniors' | 'all';
     dayCount: number;
+    daysLabel: string | null;
     endDate: string | null;
     firstStartsAt: Date | null;
     full: boolean;
     hosts: Array<PublicHost>;
     id: string;
+    invitedAt?: Date | null;
+    invitedBy?: string | null;
     kind: EventKind;
     levels: Array<EventLevelLimit>;
     locationName: string | null;
     methods: Array<PayMethod>;
     open: boolean;
+    powersText?: string | null;
     priceFromCents: number;
     signupDeadline: Date | null;
     spotsLeft: number | null;
@@ -2056,6 +2873,7 @@ export type EventChanges = {
         mode: 'per_day';
     } & PerDayPrice) | null;
     refund?: RefundRule;
+    schedule?: Schedule;
     signupDeadline?: string | null;
     /**
      * The event name.
@@ -2099,10 +2917,14 @@ export type EventDayView = {
     date: string;
     endsAt: Date;
     id: string;
+    moveRequest?: MoveCard | null;
+    movedByCoach: boolean;
+    movedFrom: DayMovedFrom | null;
     plan: string | null;
     planNote: string | null;
     planSkills: Array<string>;
     seatsTaken: number;
+    sessionLabel: string | null;
     skills: Array<'forehand' | 'backhand' | 'serve' | 'return' | 'volley' | 'footwork' | 'strategy' | 'mental'>;
     startsAt: Date;
     status: 'cancelled' | 'scheduled';
@@ -2113,16 +2935,21 @@ export type EventDetail = {
     days: Array<EventDayView>;
     event: EventView;
     hosts: Array<EventHostView>;
+    invitedBy?: string | null;
+    missing?: Array<string>;
     myRole: 'invited' | 'creator' | 'pending_host_approval' | 'cohost';
     options: Array<EventOptionView>;
     permissions: EventPermissions;
+    powersText?: string | null;
     priceFromCents: number;
     shareUrl: string;
     waiver: EventWaiver | null;
 };
 
 export type EventEveryoneCame = {
-    [key: string]: never;
+    absentPlayerIds?: Array<string> | null;
+    pastPage?: boolean;
+    version?: string | null;
 };
 
 export type EventHostView = {
@@ -2218,6 +3045,7 @@ export type EventOption = {
 export type EventOptionView = {
     capacity: number;
     currentPriceCents: number;
+    dayCount: number;
     dayIds: Array<string>;
     daysText: string;
     division: DivisionView | null;
@@ -2228,6 +3056,7 @@ export type EventOptionView = {
     id: string;
     label: string;
     line: string;
+    perDayCents: number;
     priceCents: number;
     priceText: string;
     publicLine: string;
@@ -2279,6 +3108,18 @@ export type EventQuote = {
     payOptions: Array<PayOption>;
     playerCount: number;
     suggestedMethod: PayMethod | null;
+    version: string;
+};
+
+export type EventRefunds = {
+    days: Array<RefundDayEntry>;
+    eventId: string;
+    headline: string | null;
+    refundsLine: string | null;
+    rows: Array<RefundRow>;
+    sums: RefundSums;
+    title: string;
+    wholeCancelled: boolean;
 };
 
 export type EventStatus = 'cancelled' | 'draft' | 'published' | 'completed';
@@ -2287,7 +3128,11 @@ export type EventTarget = {
     dateText: string;
     eligible: boolean;
     eventId: string;
+    optionId: string | null;
+    place: string | null;
+    priceText: string | null;
     title: string;
+    whenText: string;
 };
 
 export type EventView = {
@@ -2298,6 +3143,7 @@ export type EventView = {
     cancelReason: string | null;
     capacity: number | null;
     courtId: string | null;
+    daysLabel: string | null;
     description: string | null;
     endDate: string | null;
     id: string;
@@ -2332,6 +3178,8 @@ export type EveryWeek = {
 export type EveryoneCameAnswer = {
     marked: number;
     message: string;
+    players: Array<SavedPlayer>;
+    version: string;
 };
 
 export type Failure = {
@@ -2355,7 +3203,10 @@ export type FamilyBooked = {
     manageUrl: string;
     message: string;
     order: OrderSummary | null;
+    pendingMoveAsk: PendingMoveAsk | null;
+    reported: ReportedClaim | null;
     requested: Array<Booking>;
+    sessions: Array<BookedSession>;
     waitlisted: Array<Booking>;
 };
 
@@ -2395,8 +3246,29 @@ export type FamilyMember = {
     wtn: number | null;
 };
 
+export type FamilyMoveAsk = {
+    ifDeclined: 'keep' | 'cancel';
+    note?: string | null;
+    /**
+     * The picked court, if any.
+     */
+    place?: MoveAskPlace | null;
+    reasonKey: 'court_availability' | 'weather' | 'sick' | 'injury' | 'work_school' | 'other' | 'new_time_doesnt_work' | 'new_place_doesnt_work';
+    supersedes?: string | null;
+    /**
+     * The ref of the picked time, if any.
+     */
+    time?: string | null;
+    /**
+     * The version from move-targets.
+     */
+    version: string;
+};
+
 export type FamilyOption = {
     eligible: boolean;
+    inviteOpen: boolean;
+    inviteUntil: Date | null;
     message: string | null;
     optionId: string;
     reason: 'cancelled' | 'gender' | 'full' | 'sign_in_required' | 'phone_not_verified' | 'not_published' | 'deadline_passed' | 'started' | 'already_registered' | 'audience_adults' | 'audience_juniors' | 'too_young' | 'too_old' | 'level_below' | 'level_above' | 'rating_or_tier_missing' | 'rating_required' | 'tier_required' | 'tier_not_allowed' | 'rating_not_linked' | 'consent_missing' | 'host' | 'draw_made' | null;
@@ -2404,14 +3276,17 @@ export type FamilyOption = {
 };
 
 export type FamilyPlayer = {
+    age: number | null;
     birthDate: string | null;
     birthYear: number | null;
+    coaches: Array<ChildCoach>;
     displayName: string;
     gender: 'male' | 'female' | 'nonbinary' | null;
     guardianUserId: string | null;
     id: string;
     needsRatingOrTier: boolean;
     ntrp: number | null;
+    openRequests: Array<OpenRequest>;
     photoUrl: string | null;
     ratings: Array<Rating>;
     settling: boolean;
@@ -2432,21 +3307,27 @@ export type FindCard = {
     capacity: number | null;
     dayCount: number | null;
     endsAt: Date | null;
+    enrolled: Array<EnrolledPlayer>;
     eventId: string | null;
+    invited: boolean;
+    invitedPlayers: Array<InvitedPlayer>;
     kidsOnly: boolean;
-    kind: 'session' | 'camp' | 'tournament';
+    kind: 'session' | 'camp' | 'tournament' | 'openTime';
     lessonKind: string | null;
     levelText: string | null;
     link: string;
     needsOk: string | null;
     occurrenceText: string | null;
+    placeText: string | null;
     priceText: string;
     providerName: string;
     providerPhotoUrl: string | null;
     providerSlug: string | null;
     rangeText: string | null;
     recurrence: string | null;
+    scheduleText: string | null;
     sessionId: string | null;
+    slotToken: string | null;
     spotsLeft: number | null;
     spotsText: string | null;
     startsAt: Date | null;
@@ -2454,6 +3335,7 @@ export type FindCard = {
     timezone: string;
     title: string;
     typeText: string;
+    waitlistPosition: number | null;
     weekly: boolean;
     whenText: string;
 };
@@ -2478,6 +3360,45 @@ export type FocusView = {
     text: string | null;
 };
 
+export type FollowBody = {
+    /**
+     * The person to follow.
+     */
+    userId: string;
+};
+
+export type FollowCounts = {
+    connected: number;
+    followers: number;
+    following: number;
+    newFollowers: number;
+};
+
+export type FollowPage = {
+    items: Array<FollowedPerson>;
+    nextCursor: string | null;
+};
+
+export type FollowResult = {
+    connected: boolean;
+    created: boolean;
+    following: boolean;
+};
+
+export type FollowedPerson = {
+    city: string | null;
+    connected: boolean;
+    followedBy: boolean;
+    following: boolean;
+    isNew?: boolean;
+    name: string;
+    photoUrl: string | null;
+    roleLabel: string;
+    showUsername: boolean;
+    userId: string;
+    username: string | null;
+};
+
 export type Format = 'single_elimination' | 'round_robin';
 
 export type Found = {
@@ -2486,6 +3407,9 @@ export type Found = {
     ntrp: number | null;
     playerId: string | null;
     roleLabel: PickerRoleLabel | null;
+    secondLine: string | null;
+    secondName: string | null;
+    showUsername: boolean;
     target: ContactTarget;
     username: string;
     utr: number | null;
@@ -2574,6 +3498,10 @@ export type GetPaidMethod = {
     summary: string;
 };
 
+export type GrantBody = {
+    grant: string;
+};
+
 export type GroupAbilities = {
     announce: boolean;
     edit: boolean;
@@ -2590,6 +3518,8 @@ export type GroupDetails = {
     can: GroupAbilities;
     description: string | null;
     ended: boolean;
+    familyCount: number;
+    juniors: boolean;
     kind: 'group' | 'offering' | 'event';
     memberCount: number;
     members: Array<DetailsMember>;
@@ -2619,8 +3549,11 @@ export type GroupTarget = {
     nextSessionId: string;
     nextStartsAt: Date;
     offeringId: string;
+    place: string | null;
+    priceText: string;
     subtitle: string;
     title: string;
+    whenText: string;
 };
 
 export type HeldNotice = {
@@ -2658,6 +3591,7 @@ export type HistoryRow = {
     sessionId: string;
     timeText: string;
     title: string;
+    weekdayText: string;
     workedOnText: string | null;
 };
 
@@ -2686,16 +3620,20 @@ export type HostedEvent = {
     ageMin: number | null;
     audience: 'adults' | 'juniors' | 'all';
     dayCount: number;
+    daysLabel: string | null;
     endDate: string | null;
     firstStartsAt: Date | null;
     full: boolean;
     hosts: Array<PublicHost>;
     id: string;
+    invitedAt?: Date | null;
+    invitedBy?: string | null;
     kind: EventKind;
     levels: Array<EventLevelLimit>;
     locationName: string | null;
     methods: Array<PayMethod>;
     open: boolean;
+    powersText?: string | null;
     priceFromCents: number;
     role: string;
     roleLabel: string;
@@ -2745,6 +3683,9 @@ export type HowToPay = {
 };
 
 export type ImportPreview = {
+    already: number;
+    ready: number;
+    repeated: number;
     rows: Array<ContactRow>;
     skipped: Array<string>;
 };
@@ -2780,6 +3721,42 @@ export type InviteAccepted = {
     filledUp: number;
 };
 
+export type InviteAction = 'accept' | 'sign_up' | 'decline' | 'cancel';
+
+export type InviteCard = {
+    allowed: Array<InviteAction>;
+    answerBy: Date | null;
+    bookingId: string | null;
+    days?: Array<InviteDay>;
+    endReason: string | null;
+    endsAt: Date;
+    forPlayer: InviteCardPlayer | null;
+    inviteId: string;
+    invitedBy: string;
+    kind: InviteCardKind;
+    place: string | null;
+    priceCents: number;
+    registrationId: string | null;
+    startsAt: Date;
+    state: InviteCardState;
+    timezone: string;
+    title: string;
+};
+
+export type InviteCardKind = 'lesson' | 'group' | 'hitting' | 'camp' | 'tournament';
+
+export type InviteCardPlayer = {
+    name: string | null;
+    playerId: string;
+};
+
+export type InviteCardState = 'waiting' | 'accepted' | 'declined' | 'expired' | 'cancelled' | 'blocked' | 'event_cancelled';
+
+export type InviteDay = {
+    date: string;
+    label: string;
+};
+
 export type InviteGroup = {
     actionLabel: string;
     count: number;
@@ -2806,6 +3783,7 @@ export type InvitePicker = {
 };
 
 export type InvitePlayer = {
+    lessonRequestId?: string | null;
     playerId: string;
 };
 
@@ -2823,6 +3801,56 @@ export type InviteTargets = {
     private: PrivateTarget;
 };
 
+export type InvitedPlayer = {
+    bookingId: string;
+    holdText: string;
+    holdUntil: Date | null;
+    inviteLink: string;
+    name: string;
+    playerId: string;
+};
+
+export type JoinCard = {
+    acceptAllowed: boolean;
+    allowed: Array<string>;
+    changed: Array<JoinChange> | null;
+    changedNote: string | null;
+    coachName: string;
+    endReason: 'changed' | 'started' | 'cancelled' | 'blocked' | 'invite_sent' | 'taken_back' | 'removed' | 'expired' | null;
+    klass: JoinKlass;
+    levelNeeds: string | null;
+    overLimitWouldMake: number | null;
+    player: JoinCardPlayer;
+    position: number | null;
+    providerId: string;
+    requestId: string;
+    requestedAt: Date;
+    seen: JoinSeen;
+    state: 'open' | 'accepted' | 'waitlisted' | 'declined' | 'withdrawn' | 'ended' | 'superseded';
+    supersededBy: string | null;
+    verified: boolean;
+    version: string;
+    waitingCount: number;
+};
+
+export type JoinCardPlayer = {
+    askerName?: string;
+    askerPhotoUrl?: string | null;
+    level: string | null;
+    levelNote: string | null;
+    name: string;
+    payerIsOther?: boolean;
+    payerName?: string;
+    photoUrl: string | null;
+    playerId: string | null;
+};
+
+export type JoinChange = {
+    field: 'price' | 'time' | 'place' | 'terms';
+    new: unknown;
+    old: unknown;
+};
+
 export type JoinCoach = {
     /**
      * The coach's invite code.
@@ -2831,10 +3859,48 @@ export type JoinCoach = {
     playerId?: string;
 };
 
+export type JoinKlass = {
+    booked: number;
+    capacity: number;
+    endsAt: Date;
+    offeredHeld: number;
+    place: string | null;
+    priceCents: number;
+    sessionId: string;
+    spotsLeft: number;
+    startsAt: Date;
+    title: string;
+};
+
+export type JoinQuote = {
+    cancelState: 'free_until' | 'too_late' | 'no_fee';
+    cancelWindowHours: number;
+    capacity: number;
+    endsAt: Date;
+    freeCancelUntil: Date | null;
+    lateCancelCents: number;
+    levelNote: string | null;
+    owesIfAcceptedCents: number;
+    place: string | null;
+    priceCents: number;
+    sessionId: string;
+    spotsLeft: number;
+    startsAt: Date;
+    terms: QuoteTerms;
+    version: string;
+};
+
 export type JoinResult = {
     invitedEvents: number;
     invitedLessons: number;
     providerName: string;
+};
+
+export type JoinSeen = {
+    cancelWindowHours: number | null;
+    place: string | null;
+    priceCents: number | null;
+    startsAt: Date | null;
 };
 
 export type JumpRef = {
@@ -2856,30 +3922,102 @@ export type LedgerRow = {
     amountCents: number;
     amountText: string;
     at: Date;
+    cardFailed?: boolean;
+    chargeAt: Date | null;
+    childrenText?: string | null;
+    covers?: Array<string>;
     dateText: string;
     destination: StatusDestination | null;
+    feeCents?: number;
+    forText: string | null;
     group?: true;
     id: string;
     kind: 'booking' | 'registration' | 'purchase' | 'order' | 'payment';
     label: string;
+    lessonsLeft: number | null;
     messageRef?: string;
     method: 'card' | 'venmo' | 'zelle' | 'cash' | null;
     person: string;
+    personFull: string;
     photoUrl: string | null;
+    priceCents?: number;
     ref: string;
+    refund?: boolean;
     remindedText: string | null;
+    sessionKind?: 'lesson' | 'session' | 'camp' | null;
+    showUsername?: boolean;
     side: 'pay' | 'receive';
     state: LedgerState;
     title: string;
+    useBy: string | null;
+    username?: string | null;
     what: string;
     whenText: string;
 };
 
 export type LedgerState = 'sent' | 'due' | 'failed' | 'paid' | 'refunded';
 
+export type LessonAnsweredBooking = {
+    bookingId: string;
+    endsAt: Date;
+    startsAt: Date;
+};
+
+export type LessonAvailability = {
+    coachName: string;
+    coachProviderId: string;
+    hasOpenTimes: boolean;
+    players: Array<LessonAvailabilityPlayer>;
+    version: string;
+};
+
+export type LessonAvailabilityPlayer = {
+    alreadyAsked: boolean;
+    junior: boolean;
+    lengthMinutes: number | null;
+    name: string;
+    playerId: string;
+    priceCents: number | null;
+    requestId: string | null;
+};
+
+export type LessonCard = {
+    allowed: Array<string>;
+    answeredBooking: LessonAnsweredBooking | null;
+    answeredBy: 'invite' | 'booking' | null;
+    answeredRef: string | null;
+    askedBy: {
+        [key: string]: string | null;
+    };
+    coach: {
+        [key: string]: string;
+    };
+    endReason: 'blocked' | 'taken_back' | 'coach_declined' | 'invite_declined' | 'invite_expired' | null;
+    invite: LessonInviteRef | null;
+    kind: 'private' | 'hitting';
+    lengthMinutes: number;
+    player: {
+        [key: string]: unknown;
+    };
+    position: number | null;
+    priceCents: number | null;
+    requestId: string;
+    requestedAt: Date;
+    state: 'open' | 'waitlisted' | 'invited' | 'answered' | 'accepted' | 'declined' | 'withdrawn' | 'expired' | 'removed';
+    version: string;
+    waitingCount: number;
+};
+
 export type LessonCourt = {
     name: string | null;
     status: string;
+};
+
+export type LessonInviteRef = {
+    bookingId: string;
+    endsAt: Date;
+    place: string | null;
+    startsAt: Date;
 };
 
 export type LessonNote = {
@@ -2888,6 +4026,7 @@ export type LessonNote = {
 
 export type LessonParticipant = {
     attendance: 'confirmed' | 'no_show' | 'attended';
+    bookingId: string;
     guardianName: string | null;
     name: string;
     payment: LessonPayment;
@@ -2896,6 +4035,9 @@ export type LessonParticipant = {
 };
 
 export type LessonPayment = {
+    gotItCents?: number;
+    paidState: 'paid' | 'reported' | 'not_paid';
+    seenCents?: number;
     status: string;
     text: string;
 };
@@ -2918,6 +4060,7 @@ export type LessonSession = {
     timeText: string;
     timeZone: string;
     title: string;
+    weekdayText: string;
 };
 
 export type LessonSkills = {
@@ -2970,6 +4113,11 @@ export type Level = {
     wtn?: number | string | null;
 };
 
+export type LevelBasis = {
+    scale: 'ntrp' | 'utr' | 'wtn';
+    value: number;
+};
+
 export type LinkOut = {
     url: string;
 };
@@ -2983,13 +4131,19 @@ export type LocationsList = {
 export type ManagedSession = {
     acceptsCredits: boolean;
     actions: SessionActions;
+    ageMax: number | null;
+    ageMin: number | null;
     audience: 'adults' | 'juniors' | 'all';
     cancelConfirm: string | null;
+    cancelNote: string | null;
     cancelReason: string | null;
+    cancelReasonKey: string | null;
+    cancelSummary?: SessionCancelSummary | null;
     cancelWindowHours: number;
     capacity: number;
     cardTiming: 'at_booking' | 'after_session' | 'day_before' | null;
     changeCounts: ChangeCounts;
+    clash: string | null;
     courtBookingNote: string | null;
     courtBookingUrl: string | null;
     courtConfirmation: string | null;
@@ -3017,8 +4171,10 @@ export type ManagedSession = {
     locationName: string | null;
     locationNote: string | null;
     methods: Array<PayMethod>;
+    moveRequest: MoveCard | null;
     noShowFeePct: number;
     note: string | null;
+    offeredCount?: number;
     offeringId: string;
     offeringStatus: 'active' | 'archived';
     oneTime: boolean;
@@ -3045,7 +4201,13 @@ export type ManagedSession = {
 };
 
 export type MarkPaid = {
+    gotItCents?: number | null;
     method?: 'cash' | 'venmo' | 'zelle' | null;
+    seenCents?: number | null;
+    /**
+     * What the question showed: each report with its sums. If any of it changed, nothing is recorded.
+     */
+    shown?: Array<string> | null;
 };
 
 export type MarkPaidOffer = {
@@ -3061,10 +4223,20 @@ export type MarkSent = {
      * How you sent what you owe.
      */
     method: 'venmo' | 'zelle';
+    /**
+     * What the family saw as owed. Left out when not shown.
+     */
+    seenAmountCents?: number | null;
 };
 
 export type MarkedPaid = {
     bookedByUserId: string;
+    cancelNote: string | null;
+    cancelReasonKey: string | null;
+    cancelReportedCents: number | null;
+    cancelReportedMethod: 'venmo' | 'zelle' | null;
+    cancelledAt: Date | null;
+    cancelledByUserId: string | null;
     cardTiming: 'at_booking' | 'after_session' | 'day_before' | null;
     createdAt: Date;
     feeShareCents?: number | null;
@@ -3080,9 +4252,13 @@ export type MarkedPaid = {
     paymentStatus: PaymentStatus;
     playerId: string | null;
     playerName: string;
+    position?: number | null;
     priceCents: number;
     processingFeeCents: number;
     providerId: string;
+    ruleCancelWindowHours?: number | null;
+    ruleLateCancelFeePct?: number | null;
+    ruleNoShowFeePct?: number | null;
     sessionId: string;
     status: BookingStatus;
     undoLabel: string;
@@ -3106,7 +4282,7 @@ export type MarkedPaidSignup = {
     playerName: string;
     priceCents: number;
     processingFeeCents: number;
-    status: 'held' | 'invited' | 'confirmed' | 'waitlisted' | 'offered' | 'cancelled' | 'expired' | 'declined' | 'withdrawn';
+    status: 'held' | 'invited' | 'confirmed' | 'waitlisted' | 'offered' | 'cancelled' | 'expired' | 'declined' | 'withdrawn' | 'late_cancelled';
     undoLabel: string;
     undoUntil: Date;
     waitlistedAt: Date | null;
@@ -3154,7 +4330,9 @@ export type MeGroup = {
 };
 
 export type MePage = {
+    follow?: FollowCounts;
     groups: Array<MeGroup>;
+    setup: MeSetup | null;
 };
 
 export type MeRow = {
@@ -3165,6 +4343,10 @@ export type MeRow = {
     photoUrl?: string | null;
     share?: MeShare;
     title: string;
+};
+
+export type MeSetup = {
+    step: string;
 };
 
 export type MeShare = {
@@ -3185,10 +4367,13 @@ export type MemberEntry = {
     label: string;
     me: boolean;
     mention: string | null;
+    parentOf?: Array<Person>;
     photoUrl: string | null;
     players?: Array<Person>;
     profile: ProfileTarget | null;
     ref?: string;
+    secondName: string | null;
+    showUsername: boolean;
     shownAs: ShownAs;
     username: string | null;
 };
@@ -3226,8 +4411,12 @@ export type MenuChoice = {
 
 export type Message = {
     body: string;
+    broadcast: MessageBroadcast | null;
+    can: MessageCan;
     contact: MessageContact | null;
     createdAt: Date;
+    deleted: boolean;
+    editedAt: Date | null;
     fromCoach: boolean;
     id: string;
     isAnnouncement?: true;
@@ -3236,7 +4425,10 @@ export type Message = {
     mentionSpans?: Array<MentionSpan>;
     mentionsMe: boolean;
     mine: boolean;
+    parentOf?: Array<Person>;
     personSpans?: Array<PersonSpan>;
+    quote: MessageQuote | null;
+    reactions: Array<MessageReaction>;
     senderName: string;
     senderPhotoUrl: string | null;
     senderProfile: ProfileTarget | null;
@@ -3245,6 +4437,21 @@ export type Message = {
     sentVia: string | null;
     system: SystemLine | null;
     update: MessageUpdate | null;
+};
+
+export type MessageBroadcast = {
+    current: boolean;
+    deleted: boolean;
+    id: string;
+};
+
+export type MessageCan = {
+    delete: boolean;
+    edit: boolean;
+    pin: boolean;
+    quote: boolean;
+    react: boolean;
+    report: boolean;
 };
 
 export type MessageContact = {
@@ -3266,12 +4473,31 @@ export type MessagePin = {
     messageId: string;
 };
 
+export type MessageQuote = {
+    deleted: boolean;
+    id: string;
+    name: string;
+    oneLine: string;
+};
+
+export type MessageReaction = {
+    count: number;
+    emoji: string;
+    mine: boolean;
+};
+
 export type MessageUpdate = {
     action: UpdateButton | null;
     bookingId: string | null;
+    change: MoveCard | null;
+    cohostInvite: CohostInviteCard | null;
+    detail: string | null;
+    invite: InviteCard | null;
     inviteKind: InviteKind | null;
     inviteState: InviteState;
+    join: JoinCard | null;
     kind: string;
+    lessonRequest: unknown | null;
     paymentId: string | null;
     registrationId: string | null;
     secondAction: UpdateButton | null;
@@ -3323,7 +4549,7 @@ export type MineRegistration = {
     playerName: string;
     priceCents: number;
     processingFeeCents: number;
-    status: 'held' | 'invited' | 'confirmed' | 'waitlisted' | 'offered' | 'cancelled' | 'expired' | 'declined' | 'withdrawn';
+    status: 'held' | 'invited' | 'confirmed' | 'waitlisted' | 'offered' | 'cancelled' | 'expired' | 'declined' | 'withdrawn' | 'late_cancelled';
     statusText: string;
     waitlistedAt: Date | null;
     waiverVersion: number | null;
@@ -3331,6 +4557,7 @@ export type MineRegistration = {
 
 export type MineSessionBooking = {
     id: string;
+    pendingPayment: boolean;
     playerId: string;
     status: string;
 };
@@ -3344,6 +4571,11 @@ export type Minimum = {
 
 export type ModeResult = {
     mode: ChatMode;
+};
+
+export type MoneyBack = {
+    lines: Array<BackLine>;
+    totalCents: number;
 };
 
 export type MoneyMessage = {
@@ -3442,6 +4674,11 @@ export type MoveAnswered = {
     message: string;
 };
 
+export type MoveAnswersResult = {
+    card: MoveCard;
+    movedDates: Array<MoveDateRef>;
+};
+
 export type MoveAsk = {
     cantLabel: string;
     okLabel: string;
@@ -3452,6 +4689,11 @@ export type MoveAskCoach = {
     draft: string;
     label: string;
     target: MoveAskTarget;
+};
+
+export type MoveAskPlace = {
+    courtId?: string | null;
+    text?: string | null;
 };
 
 export type MoveAskTarget = {
@@ -3465,14 +4707,129 @@ export type MoveBooking = {
     sessionId: string;
 };
 
+export type MoveCantMakeIt = {
+    note?: string | null;
+    playerIds: Array<string>;
+    reasonKey?: 'court_availability' | 'weather' | 'sick' | 'injury' | 'work_school' | 'other' | 'new_time_doesnt_work' | 'new_place_doesnt_work' | null;
+    /**
+     * The version on the card this person saw.
+     */
+    version: string;
+};
+
+export type MoveCard = {
+    allowed: Array<'answer' | 'retract' | 'change' | 'move_now'>;
+    answerBy: Date;
+    appliedBy: 'answers' | 'move_now' | null;
+    askedBy: 'coach' | 'player';
+    askedByName: string;
+    changeId: string;
+    coachAnswer: 'pending' | 'yes' | 'no' | null;
+    counts: MoveCounts;
+    dates: Array<MoveDate>;
+    endReason: 'kept' | 'expired' | 'declined' | 'cancelled' | 'blocked' | null;
+    endedBy: MoveEndedBy | null;
+    ifDeclined: 'keep' | 'cancel' | null;
+    kind: 'one_on_one' | 'class';
+    note: string | null;
+    players: Array<MovePlayer>;
+    reason: MoveReason | null;
+    replacedBy: string | null;
+    state: 'open' | 'applied' | 'ended' | 'replaced';
+    version: string;
+};
+
+export type MoveClash = {
+    endsAt: Date;
+    startsAt: Date;
+    title: string;
+};
+
+export type MoveConflict = {
+    error: MoveProblem;
+};
+
+export type MoveConflictDetails = {
+    card?: MoveCard;
+    reason: string;
+};
+
+export type MoveCounts = {
+    accepted: number;
+    declined: number;
+    pending: number;
+    total: number;
+};
+
+export type MoveDate = {
+    bookings: Array<MoveDateBooking>;
+    changes: Array<'time' | 'place'>;
+    dayId?: string;
+    kind: 'lesson' | 'group' | 'hitting' | 'camp' | 'tournament';
+    new: MoveEndpoint;
+    old: MoveEndpoint;
+    sessionId?: string;
+    state: 'open' | 'moved' | 'stayed' | 'cancelled';
+    timezone: string;
+    title: string;
+};
+
+export type MoveDateBooking = {
+    back: MoneyBack;
+    bookingId?: string;
+    clashes: Array<MoveClash>;
+    ifAccepts: MoveIfAccepts | null;
+    ifMoves: MoveIfMoves;
+    playerId: string;
+    registrationId?: string;
+    state: 'booked' | 'off' | 'cancelled';
+};
+
+export type MoveDateRef = {
+    dayId?: string;
+    endsAt: Date;
+    place: string | null;
+    sessionId?: string;
+    startsAt: Date;
+};
+
+export type MoveEndedBy = {
+    isYou: boolean;
+    name: string;
+};
+
+export type MoveEndpoint = {
+    endsAt: Date;
+    place: string | null;
+    startsAt: Date;
+};
+
+export type MoveFamily = {
+    name: string;
+    userId: string;
+};
+
+export type MoveIfAccepts = {
+    long: string;
+    short: string;
+};
+
+export type MoveIfMoves = {
+    chargeAt: Date | null;
+    chargedAtOnce: boolean;
+    freeCancelUntil: Date;
+};
+
 export type MoveOffering = {
     acceptsCredits?: boolean;
     ageMax?: number | null;
     ageMin?: number | null;
     allowOverlap?: boolean;
+    archiveAfterWeeks?: 0 | 1 | 2 | 4 | 8 | null;
     audience?: 'adults' | 'juniors' | 'all';
     capacity?: number;
-    cardTiming?: 'at_booking' | 'after_session' | null;
+    cardTiming?: 'at_booking' | 'after_session' | 'day_before' | null;
+    chat?: 'one' | 'dates';
     courtId?: string | null;
     description?: string | null;
     discipline?: 'singles' | 'doubles' | 'mens_doubles' | 'womens_doubles' | 'mixed_doubles' | null;
@@ -3499,6 +4856,27 @@ export type MoveOffering = {
     visibility?: 'public' | 'clients' | 'invite';
 };
 
+export type MoveOk = {
+    playerIds: Array<string>;
+    /**
+     * The version on the card this person saw.
+     */
+    version: string;
+};
+
+export type MovePlace = {
+    courtId: string;
+    name: string;
+};
+
+export type MovePlayer = {
+    allowed: Array<'answer' | 'ok' | 'cant_make_it'>;
+    answer: 'pending' | 'yes' | 'no' | 'told' | 'seen' | 'cant' | null;
+    family: MoveFamily | null;
+    name: string;
+    playerId: string;
+};
+
 export type MovePreview = {
     affected: Array<AffectedBooking>;
     changeText: string | null;
@@ -3506,7 +4884,48 @@ export type MovePreview = {
     text: string;
 };
 
+export type MoveProblem = {
+    code: string;
+    details: MoveConflictDetails;
+    message: string;
+};
+
+export type MoveReason = {
+    key: 'court_availability' | 'weather' | 'sick' | 'injury' | 'work_school' | 'other' | 'new_time_doesnt_work' | 'new_place_doesnt_work';
+    label: string;
+};
+
+export type MoveRequestAnswer = {
+    /**
+     * Yes moves along when the class does; no takes this player off at no charge if it moves.
+     */
+    choice: 'yes' | 'no';
+    playerId: string;
+};
+
+export type MoveRequestAnswers = {
+    answers: Array<MoveRequestAnswer>;
+    /**
+     * The version on the card this person saw.
+     */
+    version: string;
+};
+
+export type MoveRequestOutcome = {
+    card: MoveCard | null;
+    movedDates: Array<MoveDateRef>;
+};
+
+export type MoveRetract = {
+    /**
+     * The version on the card this person saw.
+     */
+    version: string;
+};
+
 export type MoveSession = {
+    ageMax?: number | null;
+    ageMin?: number | null;
     allowOverlap?: boolean;
     capacity?: number;
     courtConfirmation?: string | null;
@@ -3514,11 +4933,17 @@ export type MoveSession = {
     courtStatus?: 'unknown' | 'walk_up' | 'booked' | 'needs_booking';
     date?: string;
     durationMinutes?: number;
+    levelMax?: number | null;
+    levelMin?: number | null;
+    levelSystem?: 'utr' | 'ntrp' | 'wtn' | null;
+    levelTiers?: Array<'red_ball' | 'orange_ball' | 'green_ball' | 'new' | 'beginner' | 'advanced_beginner' | 'intermediate' | 'advanced'> | null;
+    locationName?: string | null;
     note?: string | null;
     priceCents?: number;
     removeEmpty?: boolean;
     repeat?: 'once' | 'every_week';
     startTime?: string;
+    version?: string | null;
 };
 
 export type MoveTarget = {
@@ -3541,15 +4966,28 @@ export type MoveTargets = {
     allowed: boolean;
     askCoach: MoveAskCoach;
     cancelTerms: CancellationTerms | null;
+    current: MoveTargetsCurrent;
     deadlineText: string | null;
+    places: Array<MovePlace>;
     reason: string | null;
+    reasonCode: string | null;
     times: Array<MoveTime>;
+    version: string;
+};
+
+export type MoveTargetsCurrent = {
+    chargeAt: Date | null;
+    freeCancelUntil: Date;
 };
 
 export type MoveTime = {
+    chargeAt: Date | null;
+    chargedAtOnce: boolean;
     dayText: string;
+    freeCancelUntil: Date;
     place: string | null;
     priceText: string;
+    ref: string;
     sessionId: string;
     spotsText: string | null;
     startsAt: Date;
@@ -3629,10 +5067,14 @@ export type MyBooking = {
     paymentStatus: PaymentStatus;
     playerId: string | null;
     playerName: string;
+    position: number | null;
     priceCents: number;
     priceText: string | null;
     processingFeeCents: number;
     providerId: string;
+    ruleCancelWindowHours?: number | null;
+    ruleLateCancelFeePct?: number | null;
+    ruleNoShowFeePct?: number | null;
     session: SessionView;
     sessionId: string;
     status: BookingStatus;
@@ -3640,12 +5082,27 @@ export type MyBooking = {
 };
 
 export type MyCoach = {
+    bookPath: string;
     headline: string | null;
+    messagePath: string | null;
     name: string;
+    nextLesson: CoachNextLesson | null;
     offersCoaching: boolean;
     offersHitting: boolean;
+    packs: Array<MyCoachPack>;
+    photoUrl: string | null;
+    prepaidLeft: number;
     providerId: string;
+    roleLabel: string;
     slug: string;
+};
+
+export type MyCoachPack = {
+    expiresAt: Date | null;
+    id: string;
+    label: string;
+    left: number;
+    of: number;
 };
 
 export type MyEventState = 'invited' | 'waitlisted' | 'signedUp';
@@ -3669,8 +5126,12 @@ export type MyPageState = {
 
 export type MyPageUpcomingSession = {
     acceptsCredits: boolean;
+    ageMax: number | null;
+    ageMin: number | null;
     audience: 'adults' | 'juniors' | 'all';
+    cancelNote: string | null;
     cancelReason: string | null;
+    cancelReasonKey: string | null;
     cancelWindowHours: number;
     capacity: number;
     cardTiming: 'at_booking' | 'after_session' | 'day_before' | null;
@@ -3699,6 +5160,7 @@ export type MyPageUpcomingSession = {
     methods: Array<PayMethod>;
     noShowFeePct: number;
     note: string | null;
+    offeredCount?: number;
     offeringId: string;
     offeringStatus: 'active' | 'archived';
     oneTime: boolean;
@@ -3741,19 +5203,53 @@ export type NewBooking = {
      * Book the same weekday until this date.
      */
     repeat?: EveryWeek | null;
+    repeatVersion?: string | null;
     /**
      * Ask the coach to approve joining.
      */
     requestPlayerIds?: Array<string>;
+    /**
+     * The total the sheet showed; a changed total stops the booking.
+     */
+    seenTotalCents?: number | null;
+    /**
+     * True books and reports the payment together; false or absent books without reporting.
+     */
+    sent?: boolean | null;
     sessionId: string;
+    supersedesRequestId?: string | null;
     /**
      * Pay with a prepaid lesson when one fits.
      */
     useCredit?: boolean;
+    version?: string | null;
     /**
      * Join the waitlist instead of booking.
      */
     waitlistPlayerIds?: Array<string>;
+};
+
+export type NewBroadcast = {
+    /**
+     * The message text, one for all.
+     */
+    body: string;
+    /**
+     * Take these people off.
+     */
+    excludedUserIds?: Array<string> | null;
+    /**
+     * Add these people.
+     */
+    includedUserIds?: Array<string> | null;
+    /**
+     * Private chats, or one new group.
+     */
+    mode: 'private' | 'group';
+    /**
+     * The new group name (group only).
+     */
+    name?: string | null;
 };
 
 export type NewCertification = {
@@ -3761,7 +5257,7 @@ export type NewCertification = {
     level?: string | null;
     name: string;
     proofUrl?: string | null;
-    yearEarned: number;
+    yearEarned?: number | null;
 };
 
 export type NewChatGroup = {
@@ -3807,9 +5303,9 @@ export type NewEvent = {
      */
     bring?: string | null;
     /**
-     * Seats for the whole event.
+     * Seats for the whole event. Leave out in a draft.
      */
-    capacity: number;
+    capacity?: number | null;
     /**
      * One of your courts. Leave out to type a place name instead.
      */
@@ -3843,8 +5339,14 @@ export type NewEvent = {
     } & FullPrice) | ({
         mode: 'per_day';
     } & PerDayPrice) | null;
-    refund: RefundRule;
-    schedule: Schedule;
+    /**
+     * Refund rule. Leave out in a draft.
+     */
+    refund?: RefundRule | null;
+    /**
+     * Days and times. Leave out in a draft.
+     */
+    schedule?: Schedule | null;
     /**
      * Last moment to sign up, as an ISO instant.
      */
@@ -3900,7 +5402,7 @@ export type NewGroupResult = {
 export type NewJunior = {
     birthDate?: string;
     /**
-     * The birth year, at most 18 years ago. Give this or birthDate.
+     * The birth year, 1 to 17 years ago. Give this or birthDate.
      */
     birthYear?: number;
     /**
@@ -3934,9 +5436,11 @@ export type NewOffering = {
     ageMax?: number | null;
     ageMin?: number | null;
     allowOverlap?: boolean;
+    archiveAfterWeeks?: 0 | 1 | 2 | 4 | 8 | null;
     audience?: 'adults' | 'juniors' | 'all';
     capacity: number;
-    cardTiming?: 'at_booking' | 'after_session' | null;
+    cardTiming?: 'at_booking' | 'after_session' | 'day_before' | null;
+    chat?: 'one' | 'dates';
     courtId?: string | null;
     description?: string | null;
     discipline?: 'singles' | 'doubles' | 'mens_doubles' | 'womens_doubles' | 'mixed_doubles' | null;
@@ -3950,6 +5454,7 @@ export type NewOffering = {
     forPlayerId?: string | null;
     holidays?: 'skip' | 'keep' | null;
     kind: 'private' | 'semi_private' | 'group' | 'hitting';
+    lessonRequestId?: string | null;
     levelMax?: number | null;
     levelMin?: number | null;
     levelSystem?: 'utr' | 'ntrp' | 'wtn' | null;
@@ -4025,6 +5530,7 @@ export type NewRegistration = {
      * Yourself or a junior you manage. Only for signing up one player.
      */
     playerId?: string;
+    version?: string | null;
     /**
      * The signed waiver, when the event asks for one.
      */
@@ -4065,9 +5571,15 @@ export type NotPaidRow = {
     amountCents: number;
     bookingId: string | null;
     markPaidConfirm: string;
+    markPaidLabel?: string;
     markPaidMethod: OutsideMethod | null;
     markPaidMethods: Array<OutsideMethod>;
+    path: string | null;
+    playerName: string;
+    receivedConfirm?: string | null;
     registrationId: string | null;
+    reportedText: string | null;
+    sentMethod?: string | null;
     title: string;
     whenText: string;
 };
@@ -4149,6 +5661,7 @@ export type OfferedSession = {
     id: string;
     kind: 'private' | 'semi_private' | 'group' | 'hitting' | 'camp' | 'tournament';
     offeringId: string | null;
+    receivedCents: number;
     startsAt: Date;
     status: 'cancelled' | 'published' | 'completed' | 'scheduled';
     timezone: string;
@@ -4161,9 +5674,11 @@ export type Offering = {
     acceptsCredits: boolean;
     ageMax: number | null;
     ageMin: number | null;
+    archiveAfterWeeks: number | null;
     audience: 'adults' | 'juniors' | 'all';
     capacity: number;
-    cardTiming: 'at_booking' | 'after_session' | null;
+    cardTiming: 'at_booking' | 'after_session' | 'day_before' | null;
+    chat: 'one' | 'dates';
     courtId: string | null;
     description: string | null;
     discipline: 'singles' | 'doubles' | 'mens_doubles' | 'womens_doubles' | 'mixed_doubles' | null;
@@ -4251,8 +5766,12 @@ export type OfferingListRow = OfferingListItem | EventListItem;
 
 export type OfferingSession = {
     acceptsCredits: boolean;
+    ageMax: number | null;
+    ageMin: number | null;
     audience: 'adults' | 'juniors' | 'all';
+    cancelNote: string | null;
     cancelReason: string | null;
+    cancelReasonKey: string | null;
     cancelWindowHours: number;
     capacity: number;
     cardTiming: 'at_booking' | 'after_session' | 'day_before' | null;
@@ -4280,6 +5799,7 @@ export type OfferingSession = {
     methods: Array<PayMethod>;
     noShowFeePct: number;
     note: string | null;
+    offeredCount?: number;
     offeringId: string;
     offeringStatus: 'active' | 'archived';
     oneTime: boolean;
@@ -4301,6 +5821,15 @@ export type OfferingSession = {
     visibility: 'invite' | 'public' | 'clients';
     waitlistCount: number;
     whoText: string | null;
+};
+
+export type OfferingVisibility = {
+    offeringId: string;
+    visible: boolean;
+};
+
+export type OfferingVisibilityBody = {
+    visible: boolean;
 };
 
 export type OfferingsAll = {
@@ -4369,7 +5898,7 @@ export type OnboardingData = {
 export type OnboardingKid = {
     birthDate?: string;
     /**
-     * The birth year, at most 18 years ago. Give this or birthDate.
+     * The birth year, 1 to 17 years ago. Give this or birthDate.
      */
     birthYear?: number;
     /**
@@ -4423,6 +5952,11 @@ export type OpenProvider = {
     slug: string;
 };
 
+export type OpenRequest = {
+    coachName: string;
+    providerId: string;
+};
+
 export type OpenSlot = {
     courtId: string | null;
     courtName: string | null;
@@ -4446,6 +5980,10 @@ export type OpenTimeBooking = {
      * The slotToken of the open time you picked.
      */
     slotToken: string;
+    /**
+     * The termsVersion from the quote you showed.
+     */
+    termsVersion?: string | null;
     /**
      * Pay with a prepaid lesson when one fits.
      */
@@ -4483,22 +6021,70 @@ export type OrderPaid = {
      * How the family paid. Leave it out when the money is still on its way.
      */
     method?: 'cash' | 'venmo' | 'zelle' | null;
+    seenCents?: number | null;
+    /**
+     * What the question showed: each report with its sums. If any of it changed, nothing is recorded.
+     */
+    shown?: Array<string> | null;
+};
+
+export type OrderPayment = {
+    amountCents: number;
+    cardFeeCents: number | null;
+    dateText: string;
+    eventId: string | null;
+    eventKind: 'camp' | 'clinic' | 'tournament' | null;
+    fromName: string;
+    lateFeeCents: number;
+    leftToPayCents: number;
+    lines: Array<OrderPaymentLine>;
+    messageTarget: OrderPaymentTarget;
+    method: string | null;
+    orderStatus: string | null;
+    players: Array<string>;
+    playersText: string;
+    providerId: string;
+    status: 'paid' | 'due' | 'failed' | 'sent';
+    title: string;
+    toName: string;
+};
+
+export type OrderPaymentLine = {
+    amountCents: number;
+    backText: string | null;
+    billed: boolean;
+    cancelled: boolean;
+    lateBilled: boolean;
+    lateFeeCents: number;
+    place: string | null;
+    playersText: string;
+    whenText: string;
+};
+
+export type OrderPaymentTarget = {
+    id: string;
+    kind: 'booking' | 'registration';
 };
 
 export type OrderStatus = {
     amountCents: number;
+    chargeAt: Date | null;
     held: boolean;
     label: string;
     method: 'card' | 'venmo' | 'zelle' | 'cash' | null;
     person: string;
+    personFull: string;
     ref: string;
     scope: 'booking' | 'registration' | 'purchase' | 'order';
+    showUsername?: boolean;
     side: 'pay' | 'receive';
     state: 'sent' | 'due' | 'failed';
+    username?: string | null;
 };
 
 export type OrderSummary = {
     id: string;
+    paymentStopped: PaymentStopped | null;
     playersText: string;
     text: string;
     totalCents: number;
@@ -4570,6 +6156,27 @@ export type OwedRow = {
     whoText: string;
 };
 
+export type OwnRegistration = {
+    createdAt: Date;
+    daysText: string | null;
+    eventId: string;
+    holdExpiresAt: Date | null;
+    id: string;
+    offerExpiresAt: Date | null;
+    optionId: string;
+    optionLabel: string;
+    payMethod: 'card' | 'venmo' | 'zelle' | 'cash' | null;
+    paymentStatus: string;
+    photoConsent: boolean;
+    playerId: string | null;
+    playerName: string;
+    priceCents: number;
+    processingFeeCents: number;
+    status: 'held' | 'invited' | 'confirmed' | 'waitlisted' | 'offered' | 'cancelled' | 'expired' | 'declined' | 'withdrawn' | 'late_cancelled';
+    waitlistedAt: Date | null;
+    waiverVersion: number | null;
+};
+
 export type Package = {
     active: boolean;
     credits: number;
@@ -4636,6 +6243,7 @@ export type PackageQuote = {
     payHow: PayHow;
     payOptions: Array<PayOption>;
     suggestedMethod: 'card' | 'venmo' | 'zelle' | 'cash' | null;
+    version: string;
 };
 
 export type PageCourt = {
@@ -4645,21 +6253,34 @@ export type PageCourt = {
 };
 
 export type PageGroup = {
+    booked: boolean;
+    durationMinutes: number;
+    enrolled: Array<EnrolledPlayer>;
+    invited: boolean;
+    invitedPlayers: Array<InvitedPlayer>;
     levelText: string | null;
     nextSessionId: string | null;
     offeringId: string;
+    placeText: string | null;
     priceText: string;
     subtitle: string;
     title: string;
+    waitlistPosition: number | null;
 };
 
 export type PagePrice = {
+    durationMinutes: number | null;
     label: string;
     priceText: string;
 };
 
 export type PageAnnouncementItem = {
     items: Array<AnnouncementItem>;
+    nextCursor: string | null;
+};
+
+export type PageBroadcastItem = {
+    items: Array<BroadcastItem>;
     nextCursor: string | null;
 };
 
@@ -4742,6 +6363,11 @@ export type PaidMethod = {
      * How it was paid. Leave out when unknown.
      */
     method?: 'cash' | 'venmo' | 'zelle' | null;
+    seenCents?: number | null;
+    /**
+     * What the question showed: each report with its sums. If any of it changed, nothing is recorded.
+     */
+    shown?: Array<string> | null;
 };
 
 export type PaidRow = {
@@ -4770,7 +6396,7 @@ export type PaidSignup = {
     playerName: string;
     priceCents: number;
     processingFeeCents: number;
-    status: 'held' | 'invited' | 'confirmed' | 'waitlisted' | 'offered' | 'cancelled' | 'expired' | 'declined' | 'withdrawn';
+    status: 'held' | 'invited' | 'confirmed' | 'waitlisted' | 'offered' | 'cancelled' | 'expired' | 'declined' | 'withdrawn' | 'late_cancelled';
     waitlistedAt: Date | null;
     waiverVersion: number | null;
 };
@@ -4841,6 +6467,35 @@ export type PastInvitation = {
     status: 'accepted' | 'declined';
 };
 
+export type PastMonth = {
+    count: number;
+    month: number;
+    year: number;
+};
+
+export type PastPageMineRegistration = {
+    items: Array<MineRegistration>;
+    months: Array<PastMonth>;
+    nextCursor: string | null;
+};
+
+export type PastPageMyBooking = {
+    items: Array<MyBooking>;
+    months: Array<PastMonth>;
+    nextCursor: string | null;
+};
+
+export type PastPageOfferedSession = {
+    items: Array<OfferedSession>;
+    months: Array<PastMonth>;
+    nextCursor: string | null;
+};
+
+export type PayFor = {
+    ids: Array<string>;
+    playersText: string;
+};
+
 export type PayHow = {
     methodChoices: Array<MethodChoice>;
     takesCash: boolean;
@@ -4897,16 +6552,29 @@ export type PayOption = {
     totalCents: number;
 };
 
+export type PayPart = {
+    amountCents: number;
+    cardFeeCents: number | null;
+    child: string;
+    day: string;
+    dayId: string;
+    lateFeeCents: number;
+};
+
 export type PayTagInfo = {
-    kind: 'paid' | 'prepaid';
+    kind: 'paid' | 'prepaid' | 'check';
     text: string;
 };
 
 export type PaymentList = {
-    card: Card | null;
+    cardSaved: boolean;
     nextCursor: string | null;
     payments: Array<PaymentRecord>;
     receipts: Array<Receipt>;
+};
+
+export type PaymentPurpose = {
+    sessions: Array<PurposeSession>;
 };
 
 export type PaymentRecord = {
@@ -4945,7 +6613,19 @@ export type PaymentReview = {
 
 export type PaymentStatus = 'none' | 'due' | 'failed' | 'paid' | 'refunded' | 'disputed' | 'waived' | 'charging' | 'paid_external' | 'credit';
 
+export type PaymentStopped = {
+    at: Date;
+    lines: Array<string>;
+    newRefundCents: number;
+    newTotalCents: number;
+    oldRefundCents: number;
+    oldTotalCents: number;
+    reason: string;
+};
+
 export type PayoutStatus = {
+    bankLast4: string | null;
+    bankName: string | null;
     chargesEnabled: boolean;
     payoutsEnabled: boolean;
 };
@@ -4953,6 +6633,24 @@ export type PayoutStatus = {
 export type PendingAction = {
     actions: Array<ActionCard>;
     id: string;
+};
+
+export type PendingMove = {
+    answerBy: Date | null;
+    changeId: string;
+    changes: Array<'time' | 'place'>;
+    counts: MoveCounts | null;
+    newEndsAt: Date | null;
+    newPlace: string | null;
+    newStartsAt: Date | null;
+    version: string;
+    waitingFor: string | null;
+    which: 'current' | 'new';
+    yourTurn: boolean;
+};
+
+export type PendingMoveAsk = {
+    changeId: string;
 };
 
 export type PendingPurchase = {
@@ -4966,6 +6664,7 @@ export type PendingPurchase = {
     ownerUserId: string;
     packageId: string;
     payMethod: string | null;
+    paymentStopped: PaymentStopped | null;
     priceCents: number;
     providerId: string;
     providerName: string;
@@ -4981,6 +6680,7 @@ export type PendingSafety = {
 };
 
 export type PeoplePage = {
+    levelBasis: LevelBasis | null;
     nearApplied?: boolean;
     nearCity?: string | null;
     nextCursor: string | null;
@@ -4998,9 +6698,17 @@ export type PeopleQuery = {
      */
     area?: string;
     /**
-     * Only lower-rated or only higher-rated players than you.
+     * Lower-rated, higher-rated, or your own level.
      */
-    level?: 'low' | 'high';
+    level?: 'low' | 'high' | 'mine';
+    /**
+     * With level mine: the scale to match on. Needs levelValue too.
+     */
+    levelScale?: 'ntrp' | 'utr';
+    /**
+     * With level mine: the rating to match on. Needs levelScale too.
+     */
+    levelValue?: number;
     /**
      * How many to show.
      */
@@ -5032,6 +6740,13 @@ export type Person = {
     playerId: string;
 };
 
+export type PersonChild = {
+    line: string;
+    name: string;
+    photoUrl: string | null;
+    playerId: string;
+};
+
 export type PersonComingRow = {
     eventId: string | null;
     sessionId: string | null;
@@ -5056,6 +6771,15 @@ export type PersonHistoryRow = {
     text: string;
     title: string;
     whenText: string;
+};
+
+export type PersonInvite = {
+    players: Array<PersonInvitePlayer>;
+};
+
+export type PersonInvitePlayer = {
+    name: string;
+    playerId: string;
 };
 
 export type PersonPage = {
@@ -5134,7 +6858,7 @@ export type PhotoResult = {
     photoUrl: string | null;
 };
 
-export type PickerRoleLabel = 'Parent' | 'Coach' | 'Player' | 'Student';
+export type PickerRoleLabel = 'Parent' | 'Coach' | 'Player' | 'Student' | 'Paid hitter';
 
 export type PinChange = {
     announcementId: string | null;
@@ -5181,6 +6905,7 @@ export type PlacedRegistration = {
     order: OrderSummary | null;
     registration: RegistrationView;
     registrations: Array<RegistrationView>;
+    repriced: RepriceLine | null;
 };
 
 export type PlanAnswer = {
@@ -5198,6 +6923,13 @@ export type PlanInfo = {
     label: string;
     monthlyCents: number;
     summary: string;
+};
+
+export type PlannedCharge = {
+    amountCents: number;
+    chargeAt: Date;
+    processingFeeCents: number;
+    totalCents: number;
 };
 
 export type Player = {
@@ -5221,6 +6953,10 @@ export type PlayerChanges = {
      * The birth date, like 2015-06-09. Juniors need one. Empty clears it for adults.
      */
     birthDate?: string | null;
+    /**
+     * The birth year, 1 to 17 years ago for a junior. Give this or birthDate.
+     */
+    birthYear?: number;
     /**
      * The name shown to others.
      */
@@ -5265,8 +7001,13 @@ export type PlayerInviteToEvent = {
 export type PlayerProfile = {
     aboutMe: string | null;
     blocked: PairBlockState;
+    childCount: number | null;
+    children: Array<PersonChild> | null;
     city: string | null;
     connection: ConnectionState;
+    follow: ProfileFollow;
+    followCounts: ProfileFollowCounts | null;
+    invite: PersonInvite | null;
     name: string;
     photoUrl: string | null;
     ratingText: string | null;
@@ -5354,13 +7095,73 @@ export type Prerequisite = {
 
 export type Preview = {
     available: boolean;
+    follow?: PreviewFollow;
     name?: string;
     photoUrl?: string | null;
     state?: string;
+    userId?: string;
+};
+
+export type PreviewBooked = {
+    countAs: 'families' | 'players';
+    families: number;
+    names: Array<string>;
+    players: number;
+};
+
+export type PreviewClash = {
+    date: string;
+    endsAt: Date;
+    startsAt: Date;
+    title: string;
+};
+
+export type PreviewConflict = {
+    error: PreviewProblem;
+};
+
+export type PreviewConflictDetails = {
+    preview: CoachMovePreview;
+    reason: string;
+};
+
+export type PreviewDate = {
+    booked: number;
+    dayId?: string;
+    kind: 'lesson' | 'group' | 'hitting' | 'camp' | 'tournament';
+    new: PreviewEndpoint;
+    old: PreviewEndpoint;
+    sessionId?: string;
+    title: string;
+};
+
+export type PreviewEndpoint = {
+    endsAt: Date;
+    place: string | null;
+    startsAt: Date;
+};
+
+export type PreviewFollow = {
+    connected: boolean;
+    followedBy: boolean;
+    following: boolean;
 };
 
 export type PreviewInvites = {
     text: string;
+};
+
+export type PreviewProblem = {
+    code: string;
+    details: PreviewConflictDetails;
+    message: string;
+};
+
+export type PreviewRefusal = {
+    endsAt: Date | null;
+    reason: string;
+    startsAt: Date | null;
+    title: string | null;
 };
 
 export type PricingMode = 'options' | 'full' | 'per_day';
@@ -5396,8 +7197,10 @@ export type PrivacyChanges = {
 export type PrivateTarget = {
     available: boolean;
     lengthMinutes: number | null;
+    place: string | null;
     priceText: string | null;
     reason: 'unavailable' | 'not_offered' | 'setup_incomplete' | null;
+    whenText: string | null;
 };
 
 export type Problem = {
@@ -5406,15 +7209,28 @@ export type Problem = {
     message: string;
 };
 
+export type ProfileFollow = {
+    connected: boolean;
+    followedBy: boolean;
+    following: boolean;
+};
+
+export type ProfileFollowCounts = {
+    followers: number;
+    following: number;
+};
+
 export type ProfileTarget = {
     playerId?: string;
     slug?: string;
-    type?: 'provider' | 'person';
+    type?: 'provider' | 'person' | 'account';
+    userId?: string;
 };
 
 export type Progress = {
     axes: Array<ProgressAxis>;
     canSetLevel: boolean;
+    summary: ProgressSummary | null;
     tiers: Array<ProgressTier>;
     title: string;
 };
@@ -5431,6 +7247,11 @@ export type ProgressAxis = {
     tierLabel: string;
 };
 
+export type ProgressSummary = {
+    needsWork: string;
+    strongest: string;
+};
+
 export type ProgressTier = {
     label: string;
     tier: number;
@@ -5444,6 +7265,8 @@ export type ProofIssued = {
 export type ProofOfSignOut = {
     signOutProof: SignOutProof | null;
 };
+
+export type Provider = 'google' | 'outlook';
 
 export type ProviderFeedState = {
     provider: 'google' | 'outlook';
@@ -5459,6 +7282,7 @@ export type ProviderSettings = {
     cancelWindowHours: number;
     chargesEnabled: boolean;
     displayName: string;
+    groupCapacity: number | null;
     headline: string | null;
     hittingMinutes: number | null;
     homeArea: string | null;
@@ -5474,6 +7298,7 @@ export type ProviderSettings = {
     privateMinutes: number | null;
     rateGroupCents: number | null;
     rateHittingCents: number | null;
+    rateJuniorPrivateCents: number | null;
     ratePrivateCents: number | null;
     rateSemiPrivateCents: number | null;
     roleLabel: string | null;
@@ -5491,7 +7316,13 @@ export type PublicCertification = {
     level: string | null;
     name: string;
     proofUrl: string | null;
-    yearEarned: number;
+    yearEarned: number | null;
+};
+
+export type PublicCoach = {
+    bio: string | null;
+    headline: string | null;
+    slug: string;
 };
 
 export type PublicContact = {
@@ -5511,7 +7342,7 @@ export type PublicEvent = {
     event: EventView;
     family: Array<SignupPlayer>;
     hosts: Array<PublicHost>;
-    myRegistrations: Array<RegistrationView>;
+    myRegistrations: Array<OwnRegistration>;
     open: boolean;
     options: Array<PublicOption>;
     partnerInvite: PartnerInvite | null;
@@ -5529,6 +7360,7 @@ export type PublicHost = {
 export type PublicOption = {
     capacity: number;
     currentPriceCents: number;
+    dayCount: number;
     dayIds: Array<string>;
     daysText: string;
     division: DivisionView | null;
@@ -5540,6 +7372,7 @@ export type PublicOption = {
     label: string;
     line: string;
     payOptions: Array<PayOption>;
+    perDayCents: number;
     priceCents: number;
     priceText: string;
     publicLine: string;
@@ -5565,6 +7398,18 @@ export type PublicPackage = {
     validDays: number | null;
 };
 
+export type PublicPerson = {
+    aboutMe: string | null;
+    city: string | null;
+    coach: PublicCoach | null;
+    name: string;
+    photoUrl: string | null;
+    ratingText: string | null;
+    role: string;
+    roleLabel: string;
+    username: string | null;
+};
+
 export type PublicProvider = {
     aboutMe: string | null;
     acceptsPayments: boolean;
@@ -5574,14 +7419,17 @@ export type PublicProvider = {
     certifications: Array<PublicCertification>;
     displayName: string;
     headline: string | null;
+    hittingMinutes: number | null;
     homeArea: string | null;
     id: string;
     lateCancelFeePct: number;
     noShowFeePct: number;
     offersCoaching: boolean;
     offersHitting: boolean;
+    privateMinutes: number | null;
     rateGroupCents: number | null;
     rateHittingCents: number | null;
+    rateJuniorPrivateCents: number | null;
     ratePrivateCents: number | null;
     rateSemiPrivateCents: number | null;
     ratings: Array<Rating>;
@@ -5595,8 +7443,12 @@ export type PublicProvider = {
 
 export type PublicSession = {
     acceptsCredits: boolean;
+    ageMax: number | null;
+    ageMin: number | null;
     audience: 'adults' | 'juniors' | 'all';
+    cancelNote: string | null;
     cancelReason: string | null;
+    cancelReasonKey: string | null;
     cancelWindowHours: number;
     capacity: number;
     cardTiming: 'at_booking' | 'after_session' | 'day_before' | null;
@@ -5626,6 +7478,7 @@ export type PublicSession = {
     mineChild?: MineChild | null;
     noShowFeePct: number;
     note: string | null;
+    offeredCount?: number;
     offeringId: string;
     offeringStatus: 'active' | 'archived';
     oneTime: boolean;
@@ -5684,6 +7537,19 @@ export type PurchaseRef = {
     id: string;
 };
 
+export type PurposeChild = {
+    playerId: string | null;
+};
+
+export type PurposeSession = {
+    amountCents: number;
+    children: Array<PurposeChild>;
+    day: string;
+    id: string;
+    place: string | null;
+    startsAt: string;
+};
+
 export type QrCode = {
     /**
      * The code from the shared link.
@@ -5707,11 +7573,14 @@ export type QrUpload = {
 export type Quote = {
     ask: FamilyAsk | null;
     feeText: string | null;
+    howToPay: HowToPay | null;
     lines: Array<QuoteLine>;
     notes: Array<string>;
+    onceIn: QuoteOnceIn | null;
     players: Array<QuotePlayer>;
     playersText: string;
     repeatText: string | null;
+    repeatVersion: string | null;
     totalCents: number;
     totalText: string;
 };
@@ -5732,11 +7601,35 @@ export type QuoteLine = {
     label: string;
 };
 
+export type QuoteOnceIn = {
+    lines: Array<QuoteOnceInLine>;
+    playerIds: Array<string | null>;
+    totalCents: number;
+    totalText: string;
+};
+
+export type QuoteOnceInLine = {
+    amountText: string;
+    label: string;
+};
+
 export type QuotePlayer = {
+    dates: Array<QuotePlayerDate>;
     lessons: number;
     name: string;
     playerId: string | null;
     reason: string | null;
+    status: string;
+};
+
+export type QuotePlayerDate = {
+    bookingId: string | null;
+    cardTiming?: string;
+    chargeAt?: string | null;
+    feeCents?: number;
+    priceCents: number;
+    sessionId: string | null;
+    startsAt: string | null;
     status: string;
 };
 
@@ -5752,6 +7645,15 @@ export type QuoteRepeat = {
      * The last day the repeat runs.
      */
     untilDate: string;
+};
+
+export type QuoteTerms = {
+    cancelWindowHours: number;
+    chargeAt: Date | null;
+    lateCancelFeePct: number;
+    sentences: {
+        [key: string]: string;
+    };
 };
 
 export type QuoteWish = {
@@ -5787,8 +7689,10 @@ export type QuotedEvent = {
 };
 
 export type QuotedOption = {
+    dayCount: number;
     id: string;
     label: string;
+    perDayCents: number;
     priceCents: number;
 };
 
@@ -5811,6 +7715,18 @@ export type Rating = {
 export type RatingSource = 'utr_profile_linked' | 'self_reported';
 
 export type RatingSystem = 'ntrp' | 'wtn' | 'utr_singles' | 'utr_doubles';
+
+export type ReactionAnswer = {
+    messageId: string;
+    reactions: Array<MessageReaction>;
+};
+
+export type ReactionForm = {
+    /**
+     * One of the six reactions.
+     */
+    emoji: string;
+};
 
 export type ReadPosition = {
     /**
@@ -5879,11 +7795,30 @@ export type RefundAcknowledged = {
     acknowledged: boolean;
 };
 
+export type RefundDayEntry = {
+    dayId: string | null;
+    dayLabel: string | null;
+    headline: string;
+    perCamperCents: number | null;
+    reason: string | null;
+};
+
 export type RefundDue = {
     amountCents: number;
     confirm: string;
     method: DirectMethod;
     payeeName: string;
+};
+
+export type RefundMarkSent = {
+    body: string;
+    button: string;
+    command: string;
+    input: {
+        [key: string]: unknown;
+    };
+    request: ActionRequest;
+    title: string;
 };
 
 export type RefundMarked = {
@@ -5905,6 +7840,22 @@ export type RefundPolicy = {
     lateRefundPct: number;
 };
 
+export type RefundRow = {
+    amountCents: number;
+    feeCents: number;
+    line: string;
+    markSent: RefundMarkSent | null;
+    owesCents: number;
+    parentName: string;
+    photoUrl: string | null;
+    playerName: string;
+    refundId: string | null;
+    registrationId: string;
+    sentAt: Date | null;
+    state: 'refunded' | 'to_send' | 'sent' | 'nothing';
+    way: 'card' | 'venmo' | 'zelle' | 'cash' | 'none';
+};
+
 export type RefundRule = {
     /**
      * Days before the start that still get a full refund.
@@ -5922,6 +7873,11 @@ export type RefundSent = {
     method: DirectMethod;
     payeeName: string;
     text: string;
+};
+
+export type RefundSums = {
+    autoBackCents: number;
+    toSendCents: number;
 };
 
 export type RegistrationAccess = 'host' | 'owner';
@@ -5945,12 +7901,15 @@ export type RegistrationDetail = {
     access: RegistrationAccess;
     balanceDueCents: number;
     calendarUrl: string | null;
+    canJoinWaitlist: boolean;
     canPayBalance: boolean;
+    cancelQuote: SignupCancelQuote | null;
     cancelTerms: CancelTermsFull | null;
     claimState: ClaimState | null;
     days: Array<EventDayView>;
     event: EventView;
     groupLine: string;
+    groupPlayers: string;
     headline: DetailHeadline;
     hold: HeldNotice | null;
     hosts: Array<PublicHost>;
@@ -5960,18 +7919,26 @@ export type RegistrationDetail = {
     notice: string | null;
     order: OrderSummary | null;
     orderStatus: OrderStatus | null;
+    ownLine: string | null;
     paidCents: number;
     partnerLink: string | null;
     partnerName: string | null;
     partnerPhotoUrl: string | null;
+    parts: Array<PayPart>;
     payByCard: CardQuote | null;
+    payFor: PayFor;
+    paymentStopped: PaymentStopped | null;
     pendingPayment: boolean;
+    perDayCents: number | null;
     photoConsent: boolean;
     playerPhotoUrl: string | null;
+    purpose: PaymentPurpose | null;
     refundDirect: RefundDue | null;
     refundSent: RefundSent | null;
     refundedCents: number;
     registration: RegistrationView;
+    waitlistCount: number;
+    waitlistPosition: number | null;
 };
 
 export type RegistrationMoveTargets = {
@@ -5983,7 +7950,7 @@ export type RegistrationRelease = {
 };
 
 export type RegistrationReminder = {
-    nextAllowedAt: Date;
+    nextAllowedAt: Date | null;
     remindedAt: Date;
 };
 
@@ -6000,7 +7967,9 @@ export type RegistrationRowView = {
     canRemind: boolean;
     closed: boolean;
     createdAt: Date;
+    dayLabels: Array<string>;
     freedText: string | null;
+    gotItCents: number;
     junior: boolean;
     lastRemindedAt: Date | null;
     lookingForPartner: boolean;
@@ -6031,8 +8000,9 @@ export type RegistrationRowView = {
     registrationId: string;
     remindedText: string | null;
     seed: number | null;
+    seenCents: number;
     sentClaim: SentClaim | null;
-    status: 'held' | 'invited' | 'confirmed' | 'waitlisted' | 'offered' | 'cancelled' | 'expired' | 'declined' | 'withdrawn';
+    status: 'held' | 'invited' | 'confirmed' | 'waitlisted' | 'offered' | 'cancelled' | 'expired' | 'declined' | 'withdrawn' | 'late_cancelled';
     statusLabel: string;
     tier: 'red_ball' | 'orange_ball' | 'green_ball' | 'new' | 'beginner' | 'advanced_beginner' | 'intermediate' | 'advanced' | null;
     waitlistedAt: Date | null;
@@ -6060,18 +8030,36 @@ export type RegistrationView = {
     playerName: string;
     priceCents: number;
     processingFeeCents: number;
-    status: 'held' | 'invited' | 'confirmed' | 'waitlisted' | 'offered' | 'cancelled' | 'expired' | 'declined' | 'withdrawn';
+    status: 'held' | 'invited' | 'confirmed' | 'waitlisted' | 'offered' | 'cancelled' | 'expired' | 'declined' | 'withdrawn' | 'late_cancelled';
     waitlistedAt: Date | null;
     waiverVersion: number | null;
 };
 
 export type ReminderSent = {
-    nextAllowedAt: Date;
+    nextAllowedAt: Date | null;
     remindedAt: Date;
 };
 
 export type RemovalAnswer = {
     removed: boolean;
+};
+
+export type RemovePreview = {
+    offeredName: string | null;
+    playerName: string;
+    reasonNeeded: boolean;
+    refund: RemovePreviewRefund;
+    sessionTitle: string;
+    startsAt: Date;
+    version: string;
+};
+
+export type RemovePreviewRefund = {
+    cardFeeCents: number;
+    method: string | null;
+    priceCents: number;
+    totalCents: number;
+    way: string;
 };
 
 export type RemovedEmptyDates = {
@@ -6083,6 +8071,18 @@ export type RemovedSignup = {
     message: string;
     refundedCents: number;
     registration: RegistrationView;
+};
+
+export type RemovedSignupDay = {
+    dayId: string;
+    dayLabel: string;
+    message: string;
+    priceAfterCents: number;
+    refundedCents: number;
+    registration: RegistrationView;
+    remainingDays: number;
+    shareCents: number;
+    wholeRemoved: boolean;
 };
 
 export type RenameGroup = {
@@ -6104,6 +8104,17 @@ export type ReportConnection = {
      * What was wrong (at most 500 characters).
      */
     reason?: string;
+};
+
+export type ReportedClaim = {
+    method: string;
+    totalCents: number;
+};
+
+export type RepriceLine = {
+    line: string;
+    nowCents: number;
+    wasCents: number;
 };
 
 export type RequestConnection = {
@@ -6182,11 +8193,19 @@ export type RosterEntry = {
     actions: RosterActions;
     admitConfirm: string | null;
     admitLabel: string | null;
+    admitPreview: AdmitPreview | null;
+    admitTitle: string | null;
+    allowed: Array<'admit' | 'remove' | 'remind' | 'mark_paid'>;
     bookingId: string;
     canRemind: boolean;
+    cancelMoneyText: string | null;
+    cancelNote: string | null;
+    cancelReasonKey: string | null;
     change: 'pending' | 'accepted' | 'declined' | null;
     contactName: string;
+    gotItCents: number;
     guardianName: string | null;
+    heldUntil: Date | null;
     junior: boolean;
     lastRemindedAt: Date | null;
     markPaidConfirm: string | null;
@@ -6195,6 +8214,7 @@ export type RosterEntry = {
     markPaidMethods: Array<OutsideMethod>;
     noShowConfirm: string | null;
     owedCents: number;
+    paid: 'paid' | 'reported' | 'not_paid' | null;
     paidFix: PaidFix | null;
     payMethod: 'card' | 'venmo' | 'zelle' | 'cash' | null;
     paymentStatus: PaymentStatus;
@@ -6202,21 +8222,28 @@ export type RosterEntry = {
     photoUrl: string | null;
     playerId: string | null;
     playerName: string;
+    position: number | null;
     priceCents: number;
     ratings: Array<Rating>;
     refundDirect: RefundDue | null;
     refundSent: RefundSent | null;
+    remindConfirm: string | null;
     remindedText: string | null;
     removeConfirm: string | null;
+    removeTitle: string | null;
+    seenCents: number;
     sentClaim: SentClaim | null;
+    state: 'booked' | 'waiting' | 'offered' | 'invited' | null;
     status: BookingStatus;
     tier: 'red_ball' | 'orange_ball' | 'green_ball' | 'new' | 'beginner' | 'advanced_beginner' | 'intermediate' | 'advanced' | null;
+    version: string;
     waitlistedAt: Date | null;
     whoText: string;
 };
 
 export type RosterLine = {
     attendance: string;
+    bookingId: string;
     guardianName: string | null;
     name: string;
     payment: LessonPayment;
@@ -6256,6 +8283,11 @@ export type SavedHour = {
     endTime: string;
     startTime: string;
     weekday: number;
+};
+
+export type SavedPlayer = {
+    came: boolean;
+    playerId: string | null;
 };
 
 export type SavedWaiver = {
@@ -6327,6 +8359,7 @@ export type SearchedPerson = {
     ratingText: string | null;
     role: PlayerRole;
     roleLabel: string;
+    showUsername?: boolean;
     slug: string | null;
     target: PlayerTarget;
     userId: string;
@@ -6373,6 +8406,10 @@ export type SendMessage = {
      * Roster values for the members you picked; a stale value refuses the message.
      */
     mentions?: Array<string>;
+    /**
+     * A message in this chat to quote.
+     */
+    quoteOf?: string;
 };
 
 export type SendSignInCode = {
@@ -6384,6 +8421,7 @@ export type SentClaim = {
     amountCents: number;
     at: Date;
     backCents: number;
+    checkId: string | null;
     method: PayMethod;
 };
 
@@ -6442,9 +8480,11 @@ export type SeriesListItem = {
     acceptsCredits: boolean;
     ageMax: number | null;
     ageMin: number | null;
+    archiveAfterWeeks: number | null;
     audience: 'adults' | 'juniors' | 'all';
     capacity: number;
-    cardTiming: 'at_booking' | 'after_session' | null;
+    cardTiming: 'at_booking' | 'after_session' | 'day_before' | null;
+    chat: 'one' | 'dates';
     courtId: string | null;
     description: string | null;
     discipline: 'singles' | 'doubles' | 'mens_doubles' | 'womens_doubles' | 'mixed_doubles' | null;
@@ -6498,8 +8538,12 @@ export type SeriesRow = {
 
 export type SeriesSession = {
     acceptsCredits: boolean;
+    ageMax: number | null;
+    ageMin: number | null;
     audience: 'adults' | 'juniors' | 'all';
+    cancelNote: string | null;
     cancelReason: string | null;
+    cancelReasonKey: string | null;
     cancelWindowHours: number;
     capacity: number;
     cardTiming: 'at_booking' | 'after_session' | 'day_before' | null;
@@ -6528,6 +8572,7 @@ export type SeriesSession = {
     mine: MySessionState | null;
     noShowFeePct: number;
     note: string | null;
+    offeredCount?: number;
     offeringId: string;
     offeringStatus: 'active' | 'archived';
     oneTime: boolean;
@@ -6583,6 +8628,10 @@ export type SessionAccount = {
     playerId: string;
     providerId: string | null;
     resettingPassword?: boolean;
+    setupData: {
+        [key: string]: unknown;
+    };
+    setupOpen: boolean;
     tabs: Array<MeTab>;
     userId: string;
     username: string;
@@ -6597,6 +8646,26 @@ export type SessionActions = {
     rainOut: boolean;
 };
 
+export type SessionCancelSummary = {
+    cancelledAt: Date | null;
+    cancelledBy: string;
+    cardBackCents: number;
+    cardFeeBackCents: number;
+    headline: string;
+    note: string | null;
+    reason: string | null;
+    reasonKey: string | null;
+    sums: SessionCancelSums;
+    toCheck: Array<CancelToCheckRow>;
+    toSend: Array<CancelToSendRow>;
+    unpaid: Array<CancelUnpaidRow>;
+};
+
+export type SessionCancelSums = {
+    autoBackCents: number;
+    toSendCents: number;
+};
+
 export type SessionDetails = {
     bookable: boolean;
     bookings: Array<MineSessionBooking>;
@@ -6604,6 +8673,9 @@ export type SessionDetails = {
     credits: number;
     family: Array<FamilyMember>;
     focus: FocusView | null;
+    howToPay: HowToPay | null;
+    invited: boolean;
+    invitedPlayers: Array<InvitedPlayer>;
     isOwner: boolean;
     session: SessionWithOptions;
     signedOutNote: string | null;
@@ -6611,7 +8683,9 @@ export type SessionDetails = {
 };
 
 export type SessionEveryoneCame = {
-    [key: string]: never;
+    absentPlayerIds?: Array<string> | null;
+    pastPage?: boolean;
+    version?: string | null;
 };
 
 export type SessionInvite = {
@@ -6628,6 +8702,15 @@ export type SessionInvitee = {
     phone: string | null;
 };
 
+export type SessionLimitSave = {
+    booked: number;
+    capacity: number;
+    message: string;
+    offeredCount: number;
+    offeredTo: Array<string>;
+    sessionId: string;
+};
+
 export type SessionPhoneInvite = {
     inviteId: string;
     seriesScoped: boolean;
@@ -6635,8 +8718,12 @@ export type SessionPhoneInvite = {
 
 export type SessionView = {
     acceptsCredits: boolean;
+    ageMax: number | null;
+    ageMin: number | null;
     audience: 'adults' | 'juniors' | 'all';
+    cancelNote: string | null;
     cancelReason: string | null;
+    cancelReasonKey: string | null;
     cancelWindowHours: number;
     capacity: number;
     cardTiming: 'at_booking' | 'after_session' | 'day_before' | null;
@@ -6664,6 +8751,7 @@ export type SessionView = {
     methods: Array<PayMethod>;
     noShowFeePct: number;
     note: string | null;
+    offeredCount?: number;
     offeringId: string;
     offeringStatus: 'active' | 'archived';
     oneTime: boolean;
@@ -6687,8 +8775,12 @@ export type SessionView = {
 
 export type SessionWithOptions = {
     acceptsCredits: boolean;
+    ageMax: number | null;
+    ageMin: number | null;
     audience: 'adults' | 'juniors' | 'all';
+    cancelNote: string | null;
     cancelReason: string | null;
+    cancelReasonKey: string | null;
     cancelWindowHours: number;
     capacity: number;
     cardTiming: 'at_booking' | 'after_session' | 'day_before' | null;
@@ -6716,6 +8808,7 @@ export type SessionWithOptions = {
     methods: Array<PayMethod>;
     noShowFeePct: number;
     note: string | null;
+    offeredCount?: number;
     offeringId: string;
     offeringStatus: 'active' | 'archived';
     oneTime: boolean;
@@ -6750,7 +8843,7 @@ export type SetBy = {
 };
 
 export type SetHours = {
-    gapMinutes?: 0 | 15 | 30;
+    gapMinutes?: number;
     hours: Array<HourBlock>;
 };
 
@@ -6789,6 +8882,34 @@ export type SetupItem = {
     title: string;
 };
 
+export type SetupLater = {
+    /**
+     * Tick to confirm you are 18 or older.
+     */
+    adult: boolean;
+    city?: string | null;
+    /**
+     * Your name, shown to others.
+     */
+    displayName?: string;
+    /**
+     * Why you play: tournaments, team, fitness, people.
+     */
+    goals?: Array<'Compete in tournaments' | 'Join a team' | 'Get fit' | 'Meet people to play with'>;
+    /**
+     * One per child you book for, each with a guardian tick.
+     */
+    kids?: Array<OnboardingKid>;
+    /**
+     * Your rating or level, if known.
+     */
+    level?: Level;
+    /**
+     * What you do: parent, player, coach, hitter. Empty means a player without a level.
+     */
+    roles?: Array<'parent' | 'player' | 'coach' | 'hitter'>;
+};
+
 export type SetupOption = {
     href: string;
     label: string;
@@ -6807,6 +8928,34 @@ export type ShareLink = {
     label: string;
     text: string;
     url: string;
+};
+
+export type ShareTextBody = {
+    phone: string;
+};
+
+export type ShareTextInvite = {
+    email: string | null;
+    id: string;
+    name: string | null;
+    phone: string | null;
+    phoneText: string | null;
+    sentAt: Date | null;
+    status: 'sent' | 'notSent';
+};
+
+export type ShareTextList = {
+    invites: Array<ShareTextInvite>;
+};
+
+export type ShareTextResent = {
+    texted: number;
+};
+
+export type ShareTextSent = {
+    phoneText: string | null;
+    shareTextId: string;
+    texted: number;
 };
 
 export type ShowNameState = {
@@ -6854,7 +9003,59 @@ export type SignUpToken = {
     expiresAt: Date;
 };
 
+export type SignupCancelBulkInput = {
+    /**
+     * The camp to cancel sign-ups in.
+     */
+    eventId: string;
+    /**
+     * Optional note shown with the reason.
+     */
+    note?: string | null;
+    /**
+     * Whose sign-ups to cancel. Leave out for every sign-up of yours in this camp.
+     */
+    playerIds?: Array<string>;
+    /**
+     * Why; required when cancelling for more than one child.
+     */
+    reasonKey?: CancelReasonKey | null;
+    version?: string | null;
+};
+
+export type SignupCancelBulkPreviewInput = {
+    /**
+     * The camp to cancel sign-ups in.
+     */
+    eventId: string;
+    /**
+     * Whose sign-ups to cancel. Leave out for every sign-up of yours in this camp.
+     */
+    playerIds?: Array<string>;
+};
+
+export type SignupCancelInput = {
+    version?: string | null;
+};
+
+export type SignupCancelPlayer = {
+    days: Array<EventDayView>;
+    feeLines: Array<DayFeeLine>;
+    isSelf: boolean;
+    money: CancelMoney;
+    name: string;
+    playerId: string;
+    registrationId: string;
+};
+
+export type SignupCancelQuote = {
+    players: Array<SignupCancelPlayer>;
+    together: CancelMoney | null;
+    version: string;
+};
+
 export type SignupDayCancellation = {
+    cancelQuote?: SignupCancelQuote;
     dayId: string;
     dayLabel: string;
     feeKeptCents: number;
@@ -6885,10 +9086,15 @@ export type SignupEntry = {
      * The player signing up: yourself or a junior you manage.
      */
     playerId: string;
+    /**
+     * The version from that option's quote. Omit to skip the recheck.
+     */
+    version?: string | null;
 };
 
 export type SignupItem = {
     alerts: Array<string>;
+    cancelReason: CancelReasonInfo | null;
     clash: string | null;
     date: string;
     endsAt: Date;
@@ -6901,6 +9107,7 @@ export type SignupItem = {
     path: string;
     pay: PayInfo | null;
     payTag: null;
+    pendingMove: PendingMove | null;
     photoUrl: string | null;
     place: string | null;
     priceCents: number;
@@ -6917,10 +9124,12 @@ export type SignupItem = {
 };
 
 export type SignupPlayer = {
+    age: number | null;
     attend: 'signed_up' | 'pick' | 'hidden';
     attendText: string | null;
     birthDate: string | null;
     birthYear: number | null;
+    coaches: Array<ChildCoach>;
     displayName: string;
     gender: 'male' | 'female' | 'nonbinary' | null;
     guardianUserId: string | null;
@@ -6928,6 +9137,7 @@ export type SignupPlayer = {
     lastPhotoConsent: boolean | null;
     needsRatingOrTier: boolean;
     ntrp: number | null;
+    openRequests: Array<OpenRequest>;
     options: Array<FamilyOption>;
     path: string | null;
     photoUrl: string | null;
@@ -6953,10 +9163,16 @@ export type Skill = 'forehand' | 'backhand' | 'serve' | 'return' | 'volley' | 'f
 
 export type SlotQuote = {
     bookable: boolean;
+    cancelWindowHours: number;
+    chargeAt: string | null;
     credits: number;
+    howToPay: HowToPay | null;
+    lateCancelFeePct: number;
     payOptions: Array<PayOption>;
     priceCents: number;
     suggestedMethod: string | null;
+    terms: QuoteTerms;
+    termsVersion: string;
 };
 
 export type SlotQuoteAsk = {
@@ -7037,8 +9253,12 @@ export type Started = {
 };
 
 export type StatusAction = {
+    command?: string;
     confirm?: string | null;
     defaultMethod?: string | null;
+    input?: {
+        [key: string]: unknown;
+    };
     key: ActionKey;
     methods?: Array<string>;
     request: ActionRequest;
@@ -7050,7 +9270,7 @@ export type StatusDestination = {
 };
 
 export type StatusInfo = {
-    key: 'cancelled' | 'late_cancelled' | 'invited' | 'requested' | 'waitlisted' | 'offered' | 'held' | 'attended' | 'no_show';
+    key: 'cancelled' | 'late_cancelled' | 'off_class' | 'invited' | 'requested' | 'waitlisted' | 'offered' | 'held' | 'attended' | 'no_show';
     label: string;
 };
 
@@ -7065,8 +9285,21 @@ export type StopPreview = {
     title: string;
 };
 
+export type StudentAddableChat = {
+    threadId: string;
+    title: string;
+};
+
+export type StudentChat = {
+    kind: string;
+    threadId: string;
+    title: string;
+};
+
 export type StudentPage = {
+    addableGroupChats: Array<StudentAddableChat>;
     age: number | null;
+    ageText: string | null;
     area: string | null;
     blocked: PairBlockState;
     camps: Array<ComingCamp>;
@@ -7075,7 +9308,7 @@ export type StudentPage = {
     contactName: string;
     contactUserId: string;
     contactUsername: string;
-    familyKids: Array<string>;
+    groupChats: Array<StudentChat>;
     groups: Array<ClientGroup>;
     history: Array<HistoryRow>;
     junior: boolean;
@@ -7106,7 +9339,10 @@ export type StudentPage = {
 
 export type Submit = {
     available?: boolean;
+    connected?: boolean;
+    following?: boolean;
     state?: ConnectionState;
+    userId?: string;
 };
 
 export type SuggestUsernameBody = {
@@ -7143,8 +9379,78 @@ export type SupportMessageIn = {
     message: string;
 };
 
+export type SyncConnectionState = 'not_connected' | 'choose_calendar' | 'connected' | 'needs_permission' | 'calendar_gone';
+
 export type SystemLine = {
-    kind: 'booked' | 'joined' | 'connected';
+    kind: 'booked' | 'joined' | 'connected' | 'chat_mode';
+};
+
+export type TakeOffer = {
+    method?: 'card' | 'venmo' | 'zelle' | 'cash' | null;
+    sent?: boolean | null;
+    useCredit?: boolean;
+    version: string;
+};
+
+export type TakeOfferNext = {
+    booking: Booking;
+    checkoutUrl: string | null;
+    next: 'confirmed' | 'checkout' | 'mark_sent';
+};
+
+export type TakeoffDayPreview = {
+    back: MoneyBack;
+    dayId: string;
+    dayLabel: string;
+    refundedCents: number;
+    shareCents: number;
+};
+
+export type TakeoffDayResult = {
+    back: MoneyBack;
+    dayId: string;
+    dayLabel: string;
+    refundedCents: number;
+    shareCents: number;
+};
+
+export type TakeoffDaysInput = {
+    /**
+     * The camp days to take the player off.
+     */
+    dayIds: Array<string>;
+    /**
+     * Optional note shown with the reason.
+     */
+    note?: string | null;
+    /**
+     * Free-text reason, for older apps. reason_key wins when both are sent.
+     */
+    reason?: string | null;
+    /**
+     * Why it is cancelled. The family sees it next to the note.
+     */
+    reasonKey?: CancelReasonKey | null;
+    version?: string | null;
+};
+
+export type TakeoffDaysPreview = {
+    days: Array<TakeoffDayPreview>;
+    version: string;
+};
+
+export type TakeoffDaysPreviewInput = {
+    /**
+     * The camp days to take the player off.
+     */
+    dayIds: Array<string>;
+};
+
+export type TakeoffDaysResult = {
+    message: string;
+    registration: RegistrationView;
+    results: Array<TakeoffDayResult>;
+    wholeRemoved: boolean;
 };
 
 export type TargetPlayer = {
@@ -7156,6 +9462,7 @@ export type TargetPlayer = {
 
 export type TeachItem = {
     alerts: Array<string>;
+    cancelReason: CancelReasonInfo | null;
     clash: string | null;
     date: string;
     endsAt: Date;
@@ -7168,6 +9475,7 @@ export type TeachItem = {
     path: string;
     pay: null;
     payTag: PayTagInfo | null;
+    pendingMove: PendingMove | null;
     photoUrl: string | null;
     place: string | null;
     startsAt: Date;
@@ -7198,6 +9506,7 @@ export type TextInvites = {
 export type Thread = {
     canBlock: boolean;
     dates?: Array<ThreadDate>;
+    datesCount: number | null;
     eventDates?: EventDateSpan;
     eventId: string | null;
     iBlocked: boolean;
@@ -7206,6 +9515,7 @@ export type Thread = {
     lastMessage: string | null;
     lastMessageAt: Date | null;
     lastMessageMine: boolean;
+    lastMessageSender: string | null;
     mentionSpans?: Array<MentionSpan>;
     mode: 'chat' | 'announcement' | null;
     muteChoice: MuteChoice;
@@ -7222,10 +9532,12 @@ export type Thread = {
     pinned: boolean;
     pins?: Array<ThreadPin>;
     providerId: string | null;
+    secondName: string | null;
     sessionEndsAt: Date | null;
     sessionId: string | null;
     sessionStartsAt: Date | null;
     sessionTimezone: string | null;
+    showUsername: boolean;
     subtitle: string | null;
     swipeLeft: 'mute' | 'delete' | 'unmute';
     title: string;
@@ -7235,15 +9547,27 @@ export type Thread = {
     viewerRegistrationId: string | null;
 };
 
+export type ThreadCourt = {
+    address: string | null;
+    id: string;
+    latitude: number | null;
+    longitude: number | null;
+    name: string;
+};
+
 export type ThreadDate = {
+    archived: boolean;
     date: string;
     dayId: string | null;
     endsAt: Date | null;
+    past: boolean;
+    players: number;
     preview: string | null;
     sessionId: string | null;
     startsAt: Date | null;
     threadId: string | null;
     timezone: string;
+    unread: number;
 };
 
 export type ThreadEventAction = {
@@ -7259,7 +9583,7 @@ export type ThreadEventRecap = {
     id: string;
     inviteKind?: 'private' | 'group' | 'hitting' | 'camp' | 'tournament' | null;
     inviteState?: 'cancelled' | 'expired' | 'declined' | 'accepted' | 'waiting' | null;
-    kind: 'booking_confirmed' | 'booking_moved' | 'booking_cancelled' | 'invite' | 'payment_remind' | 'payment_sent' | 'payment_received' | 'dispute' | 'refund' | 'waitlist' | 'lesson_moved' | 'court_changed' | 'lesson_cancelled' | 'camp_day_cancelled' | 'camp_day_plan';
+    kind: 'booking_confirmed' | 'booking_moved' | 'booking_cancelled' | 'invite' | 'payment_remind' | 'payment_sent' | 'payment_received' | 'dispute' | 'refund' | 'waitlist' | 'lesson_moved' | 'court_changed' | 'lesson_cancelled' | 'camp_day_cancelled' | 'camp_day_plan' | 'change_request' | 'change_answer' | 'camp_cancelled' | 'change_ended' | 'booking_cancelled_family' | 'pack_bought' | 'pack_bought_cash' | 'waitlist_left' | 'join_request' | 'invite_cancelled' | 'admitted' | 'invite_declined' | 'cohost_invite' | 'lesson_request' | 'invite_reminder' | 'pay_method_gone' | 'camp_took_off' | 'camp_signed_up';
     paymentId?: string | null;
     personSpans?: Array<PersonSpan>;
     registrationId: string | null;
@@ -7273,13 +9597,21 @@ export type ThreadEvents = {
     todayCount: number;
 };
 
+export type ThreadFollow = {
+    connected: boolean;
+    followedBy: boolean;
+    following: boolean;
+};
+
 export type ThreadKind = 'direct' | 'group' | 'offering' | 'event' | 'pair' | 'adult_group';
 
 export type ThreadLocation = {
+    address: string | null;
     endsAt: Date;
     id: string;
     lat: number;
     lng: number;
+    session: string | null;
     startsAt: Date;
     timezone: string;
     title: string;
@@ -7303,6 +9635,7 @@ export type ThreadPeer = {
     photoUrl: string | null;
     profile: ProfileTarget | null;
     shownAs: 'real';
+    userId: string;
 };
 
 export type ThreadPeerChild = {
@@ -7357,12 +9690,16 @@ export type ThreadView = {
     canBlock: boolean;
     canReportGroup: boolean;
     cantSend: string | null;
+    cantSendReason: string | null;
     coach: boolean;
+    comingBooking: boolean | null;
     dates: Array<ThreadDate>;
     eventId: string | null;
+    follow: ThreadFollow | null;
     iBlocked: boolean;
     id: string;
     kind: ThreadKind;
+    messagesLeft: number | null;
     mode: 'chat' | 'announcement' | null;
     muteChoice: MuteChoice;
     muteUntil: Date | null;
@@ -7373,12 +9710,15 @@ export type ThreadView = {
     offeringId: string | null;
     optionId: string | null;
     pairBlocked?: boolean;
+    parentOf?: Array<Person>;
     past: boolean;
     peer: ThreadPeer | null;
     people: Array<Person>;
     pinned: boolean;
     pins: Array<ThreadPin>;
+    players: number | null;
     replyPrivately: ReplyPrivate | null;
+    sessionId: string | null;
     subtitle: string | null;
     title: string;
     username: string | null;
@@ -7415,19 +9755,26 @@ export type TimedPayOption = {
 export type ToPay = {
     count: number;
     items: Array<ToPayItem>;
+    scheduledCents: number;
     title: string;
     totalCents: number;
 };
 
 export type ToPayItem = {
+    acceptedMethods: Array<string>;
     amountCents: number;
     amountText: string;
     atCourt: boolean;
     bookingId: string | null;
     cardFailed: boolean;
+    cardSetup: boolean;
+    chargeAt: Date | null;
     coachName: string;
+    coachUsername?: string | null;
+    dueAt: Date | null;
     dueText: string | null;
     feeKind: 'no_show' | 'late_cancel' | null;
+    held: boolean;
     howText: string | null;
     link: string;
     method: string | null;
@@ -7436,6 +9783,10 @@ export type ToPayItem = {
     orderId: string | null;
     playerName: string;
     registrationId: string | null;
+    reported: boolean;
+    scheduled: boolean;
+    showUsername?: boolean;
+    timeZone: string | null;
     title: string;
     waiting: boolean;
     whenText: string;
@@ -7476,18 +9827,73 @@ export type TodoHistory = {
 
 export type TodoItem = {
     actions: Array<Action>;
+    allowed?: Array<string>;
+    amount?: TodoItemAmount | null;
     at: Date;
+    attendance?: unknown | null;
+    change?: unknown | null;
     completedAt: Date | null;
     context: string;
+    days?: Array<TodoItemDay>;
     detail: string;
+    dueAt?: Date | null;
+    dueKind?: 'answer' | 'pay' | 'spot_held' | 'held' | null;
+    dueSoon?: boolean;
+    group?: 'reply' | 'pay' | 'confirm' | 'tasks' | 'done' | null;
+    held?: boolean;
     id: string;
+    invite?: unknown | null;
+    join?: unknown | null;
     kind: string;
+    lessonRequest?: unknown | null;
+    level?: string | null;
+    levelNeeds?: string | null;
     manual: false;
+    note?: string | null;
     outcome: string | null;
     path: string;
+    payee?: TodoItemPayee | null;
     pending: string | null;
+    people?: Array<TodoItemPerson>;
+    reason?: TodoItemReason | null;
+    rule?: string | null;
+    sentAt?: Date | null;
+    sessionKind?: string | null;
+    spotsLeft?: number | null;
     state: 'done' | 'open';
+    timeZone?: string | null;
     title: string;
+    titleFor?: string | null;
+    titleMain?: string | null;
+    waitingCount?: number | null;
+};
+
+export type TodoItemAmount = {
+    cents?: number | null;
+    text: string;
+};
+
+export type TodoItemDay = {
+    changed: boolean;
+    date: string;
+    label: string;
+    newPlace?: string;
+    oldPlace?: string;
+};
+
+export type TodoItemPayee = {
+    name: string;
+    photoUrl: string | null;
+};
+
+export type TodoItemPerson = {
+    name: string;
+    playerId: string;
+};
+
+export type TodoItemReason = {
+    key: string;
+    label: string;
 };
 
 export type TodoList = {
@@ -7553,9 +9959,11 @@ export type UpdateOffering = {
     ageMax?: number | null;
     ageMin?: number | null;
     allowOverlap?: boolean;
+    archiveAfterWeeks?: 0 | 1 | 2 | 4 | 8 | null;
     audience?: 'adults' | 'juniors' | 'all';
     capacity?: number;
-    cardTiming?: 'at_booking' | 'after_session' | null;
+    cardTiming?: 'at_booking' | 'after_session' | 'day_before' | null;
+    chat?: 'one' | 'dates';
     courtId?: string | null;
     description?: string | null;
     discipline?: 'singles' | 'doubles' | 'mens_doubles' | 'womens_doubles' | 'mixed_doubles' | null;
@@ -7582,6 +9990,8 @@ export type UpdateOffering = {
 };
 
 export type UpdateSession = {
+    ageMax?: number | null;
+    ageMin?: number | null;
     allowOverlap?: boolean;
     capacity?: number;
     courtConfirmation?: string | null;
@@ -7589,11 +9999,17 @@ export type UpdateSession = {
     courtStatus?: 'unknown' | 'walk_up' | 'booked' | 'needs_booking';
     date?: string;
     durationMinutes?: number;
+    levelMax?: number | null;
+    levelMin?: number | null;
+    levelSystem?: 'utr' | 'ntrp' | 'wtn' | null;
+    levelTiers?: Array<'red_ball' | 'orange_ball' | 'green_ball' | 'new' | 'beginner' | 'advanced_beginner' | 'intermediate' | 'advanced'> | null;
+    locationName?: string | null;
     note?: string | null;
     priceCents?: number;
     removeEmpty?: boolean;
     repeat?: 'once' | 'every_week';
     startTime?: string;
+    version?: string | null;
 };
 
 export type UpdatedEvent = {
@@ -7601,10 +10017,13 @@ export type UpdatedEvent = {
     days: Array<EventDayView>;
     event: EventView;
     hosts: Array<EventHostView>;
+    invitedBy?: string | null;
+    missing?: Array<string>;
     myRole: 'invited' | 'creator' | 'pending_host_approval' | 'cohost';
     notified: number;
     options: Array<EventOptionView>;
     permissions: EventPermissions;
+    powersText?: string | null;
     priceFromCents: number;
     shareUrl: string;
     waiver: EventWaiver | null;
@@ -7660,6 +10079,10 @@ export type VerifySignInCode = {
     phone: string;
 };
 
+export type Versioned = {
+    version: string;
+};
+
 export type ViewerStatus = {
     eligible: boolean;
     isHost: boolean;
@@ -7667,6 +10090,63 @@ export type ViewerStatus = {
     phoneVerified: boolean;
     reason: string | null;
     signedIn: boolean;
+};
+
+export type VisibilityBody = {
+    aboutMe?: boolean | null;
+    city?: boolean | null;
+    credentials?: boolean | null;
+    family?: boolean | null;
+    followCounts?: boolean | null;
+    homeCourts?: boolean | null;
+    openClasses?: boolean | null;
+    prices?: boolean | null;
+    rating?: boolean | null;
+};
+
+export type VisibilitySettings = {
+    switches: Array<VisibilitySwitch>;
+};
+
+export type VisibilitySwitch = {
+    key: string;
+    note: string | null;
+    visible: boolean;
+};
+
+export type WaitPlace = {
+    allowed: Array<'take' | 'give_up' | 'leave'>;
+    bookingId: string;
+    cancelState: 'free_until' | 'too_late' | 'no_fee';
+    cancelWindowHours: number;
+    endReason: 'expired' | 'left' | 'removed' | 'started' | 'cancelled' | 'taken_back' | 'declined' | 'asked_again' | null;
+    endsAt: Date;
+    freeCancelUntil: Date | null;
+    lateCancelCents: number;
+    offerExpiresAt: Date | null;
+    payOptions: Array<PayOption> | null;
+    place: string | null;
+    player: CardPlayer;
+    position: number | null;
+    prepaidLeft: number;
+    priceCents: number;
+    sessionId: string;
+    startsAt: Date;
+    state: 'waiting' | 'offered' | 'ended';
+    supersededBy: string | null;
+    title: string;
+    version: string;
+    waitingCount: number;
+};
+
+export type WaitingRow = {
+    allowed: Array<string>;
+    name: string;
+    photoUrl: string | null;
+    playerId: string;
+    position: number;
+    requestId: string;
+    sub: string;
 };
 
 export type WaiverConsent = {
@@ -8886,6 +11366,14 @@ export type ListBookingsData = {
     path?: never;
     query?: {
         scope?: 'upcoming' | 'past';
+        /**
+         * Past only: the first day, like 2026-12-31.
+         */
+        from?: string | null;
+        /**
+         * Past only: the last day, like 2026-12-31.
+         */
+        to?: string | null;
         limit?: number;
         cursor?: string | null;
     };
@@ -8925,7 +11413,7 @@ export type ListBookingsResponses = {
     /**
      * Successful Response
      */
-    200: PageMyBooking;
+    200: PageMyBooking | PastPageMyBooking;
 };
 
 export type ListBookingsResponse = ListBookingsResponses[keyof ListBookingsResponses];
@@ -9433,6 +11921,173 @@ export type DeclineInviteResponses = {
 
 export type DeclineInviteResponse = DeclineInviteResponses[keyof DeclineInviteResponses];
 
+export type DeclineOfferData = {
+    body: Versioned;
+    headers: {
+        /**
+         * The secret part of a link from a message.
+         */
+        'X-Link-Token'?: string | null;
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        bookingId: string;
+    };
+    query?: never;
+    url: '/v1/bookings/{bookingId}/decline-offer';
+};
+
+export type DeclineOfferErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type DeclineOfferError = DeclineOfferErrors[keyof DeclineOfferErrors];
+
+export type DeclineOfferResponses = {
+    /**
+     * Successful Response
+     */
+    200: WaitPlace;
+};
+
+export type DeclineOfferResponse = DeclineOfferResponses[keyof DeclineOfferResponses];
+
+export type GetJoinRequestData = {
+    body?: never;
+    headers?: {
+        /**
+         * The secret part of a link from a message.
+         */
+        'X-Link-Token'?: string | null;
+    };
+    path: {
+        bookingId: string;
+    };
+    query?: never;
+    url: '/v1/bookings/{bookingId}/join-request';
+};
+
+export type GetJoinRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type GetJoinRequestError = GetJoinRequestErrors[keyof GetJoinRequestErrors];
+
+export type GetJoinRequestResponses = {
+    /**
+     * Successful Response
+     */
+    200: JoinCard;
+};
+
+export type GetJoinRequestResponse = GetJoinRequestResponses[keyof GetJoinRequestResponses];
+
+export type LeaveWaitlistData = {
+    body: Versioned;
+    headers: {
+        /**
+         * The secret part of a link from a message.
+         */
+        'X-Link-Token'?: string | null;
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        bookingId: string;
+    };
+    query?: never;
+    url: '/v1/bookings/{bookingId}/leave-waitlist';
+};
+
+export type LeaveWaitlistErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type LeaveWaitlistError = LeaveWaitlistErrors[keyof LeaveWaitlistErrors];
+
+export type LeaveWaitlistResponses = {
+    /**
+     * Successful Response
+     */
+    200: WaitPlace;
+};
+
+export type LeaveWaitlistResponse = LeaveWaitlistResponses[keyof LeaveWaitlistResponses];
+
 export type MarkBookingSentData = {
     body: MarkSent;
     headers: {
@@ -9546,6 +12201,59 @@ export type MoveBookingResponses = {
 };
 
 export type MoveBookingResponse = MoveBookingResponses[keyof MoveBookingResponses];
+
+export type CreateBookingMoveRequestData = {
+    body: FamilyMoveAsk;
+    headers: {
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        bookingId: string;
+    };
+    query?: never;
+    url: '/v1/bookings/{bookingId}/move-requests';
+};
+
+export type CreateBookingMoveRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: MoveConflict;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type CreateBookingMoveRequestError = CreateBookingMoveRequestErrors[keyof CreateBookingMoveRequestErrors];
+
+export type CreateBookingMoveRequestResponses = {
+    /**
+     * Successful Response
+     */
+    200: MoveCard;
+};
+
+export type CreateBookingMoveRequestResponse = CreateBookingMoveRequestResponses[keyof CreateBookingMoveRequestResponses];
 
 export type ListBookingMoveTargetsData = {
     body?: never;
@@ -9816,6 +12524,120 @@ export type SetBookingSkillsResponses = {
 
 export type SetBookingSkillsResponse = SetBookingSkillsResponses[keyof SetBookingSkillsResponses];
 
+export type TakeBackRequestData = {
+    body: Versioned;
+    headers: {
+        /**
+         * The secret part of a link from a message.
+         */
+        'X-Link-Token'?: string | null;
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        bookingId: string;
+    };
+    query?: never;
+    url: '/v1/bookings/{bookingId}/take-back';
+};
+
+export type TakeBackRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type TakeBackRequestError = TakeBackRequestErrors[keyof TakeBackRequestErrors];
+
+export type TakeBackRequestResponses = {
+    /**
+     * Successful Response
+     */
+    200: JoinCard;
+};
+
+export type TakeBackRequestResponse = TakeBackRequestResponses[keyof TakeBackRequestResponses];
+
+export type TakeOfferData = {
+    body: TakeOffer;
+    headers: {
+        /**
+         * The secret part of a link from a message.
+         */
+        'X-Link-Token'?: string | null;
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        bookingId: string;
+    };
+    query?: never;
+    url: '/v1/bookings/{bookingId}/take-offer';
+};
+
+export type TakeOfferErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type TakeOfferError = TakeOfferErrors[keyof TakeOfferErrors];
+
+export type TakeOfferResponses = {
+    /**
+     * Successful Response
+     */
+    200: TakeOfferNext;
+};
+
+export type TakeOfferResponse = TakeOfferResponses[keyof TakeOfferResponses];
+
 export type UsePrepaidLessonData = {
     body?: never;
     headers: {
@@ -9872,6 +12694,59 @@ export type UsePrepaidLessonResponses = {
 };
 
 export type UsePrepaidLessonResponse = UsePrepaidLessonResponses[keyof UsePrepaidLessonResponses];
+
+export type GetWaitPlaceData = {
+    body?: never;
+    headers?: {
+        /**
+         * The secret part of a link from a message.
+         */
+        'X-Link-Token'?: string | null;
+    };
+    path: {
+        bookingId: string;
+    };
+    query?: never;
+    url: '/v1/bookings/{bookingId}/wait-place';
+};
+
+export type GetWaitPlaceErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type GetWaitPlaceError = GetWaitPlaceErrors[keyof GetWaitPlaceErrors];
+
+export type GetWaitPlaceResponses = {
+    /**
+     * Successful Response
+     */
+    200: WaitPlace;
+};
+
+export type GetWaitPlaceResponse = GetWaitPlaceResponses[keyof GetWaitPlaceResponses];
 
 export type GetCalendarData = {
     body?: never;
@@ -9930,6 +12805,301 @@ export type GetCalendarResponses = {
 };
 
 export type GetCalendarResponse = GetCalendarResponses[keyof GetCalendarResponses];
+
+export type GetCalendarConnectionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/calendar/connections';
+};
+
+export type GetCalendarConnectionsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type GetCalendarConnectionsError = GetCalendarConnectionsErrors[keyof GetCalendarConnectionsErrors];
+
+export type GetCalendarConnectionsResponses = {
+    /**
+     * Successful Response
+     */
+    200: Connections;
+};
+
+export type GetCalendarConnectionsResponse = GetCalendarConnectionsResponses[keyof GetCalendarConnectionsResponses];
+
+export type DisconnectCalendarConnectionData = {
+    body?: never;
+    path: {
+        /**
+         * Which calendar: google or outlook.
+         */
+        provider: 'google' | 'outlook';
+    };
+    query?: never;
+    url: '/v1/calendar/connections/{provider}';
+};
+
+export type DisconnectCalendarConnectionErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type DisconnectCalendarConnectionError = DisconnectCalendarConnectionErrors[keyof DisconnectCalendarConnectionErrors];
+
+export type DisconnectCalendarConnectionResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConnectionRow;
+};
+
+export type DisconnectCalendarConnectionResponse = DisconnectCalendarConnectionResponses[keyof DisconnectCalendarConnectionResponses];
+
+export type ChooseConnectionCalendarData = {
+    body: ConnectBody;
+    path: {
+        /**
+         * Which calendar: google or outlook.
+         */
+        provider: 'google' | 'outlook';
+    };
+    query?: never;
+    url: '/v1/calendar/connections/{provider}';
+};
+
+export type ChooseConnectionCalendarErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type ChooseConnectionCalendarError = ChooseConnectionCalendarErrors[keyof ChooseConnectionCalendarErrors];
+
+export type ChooseConnectionCalendarResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConnectionRow;
+};
+
+export type ChooseConnectionCalendarResponse = ChooseConnectionCalendarResponses[keyof ChooseConnectionCalendarResponses];
+
+export type StartCalendarAuthorizationData = {
+    body: AuthorizationBody;
+    path: {
+        /**
+         * Which calendar: google or outlook.
+         */
+        provider: 'google' | 'outlook';
+    };
+    query?: never;
+    url: '/v1/calendar/connections/{provider}/authorization';
+};
+
+export type StartCalendarAuthorizationErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type StartCalendarAuthorizationError = StartCalendarAuthorizationErrors[keyof StartCalendarAuthorizationErrors];
+
+export type StartCalendarAuthorizationResponses = {
+    /**
+     * Successful Response
+     */
+    200: AuthorizationAnswer;
+};
+
+export type StartCalendarAuthorizationResponse = StartCalendarAuthorizationResponses[keyof StartCalendarAuthorizationResponses];
+
+export type ListConnectionCalendarsData = {
+    body?: never;
+    path: {
+        /**
+         * Which calendar: google or outlook.
+         */
+        provider: 'google' | 'outlook';
+    };
+    query?: never;
+    url: '/v1/calendar/connections/{provider}/calendars';
+};
+
+export type ListConnectionCalendarsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type ListConnectionCalendarsError = ListConnectionCalendarsErrors[keyof ListConnectionCalendarsErrors];
+
+export type ListConnectionCalendarsResponses = {
+    /**
+     * Successful Response
+     */
+    200: Calendars;
+};
+
+export type ListConnectionCalendarsResponse = ListConnectionCalendarsResponses[keyof ListConnectionCalendarsResponses];
+
+export type ClaimCalendarGrantData = {
+    body: GrantBody;
+    path: {
+        /**
+         * Which calendar: google or outlook.
+         */
+        provider: 'google' | 'outlook';
+    };
+    query?: never;
+    url: '/v1/calendar/connections/{provider}/grant';
+};
+
+export type ClaimCalendarGrantErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type ClaimCalendarGrantError = ClaimCalendarGrantErrors[keyof ClaimCalendarGrantErrors];
+
+export type ClaimCalendarGrantResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConnectionRow;
+};
+
+export type ClaimCalendarGrantResponse = ClaimCalendarGrantResponses[keyof ClaimCalendarGrantResponses];
 
 export type CreateCalendarFeedData = {
     body?: never;
@@ -10445,7 +13615,7 @@ export type RemoveAvailabilityResponses = {
 export type RemoveAvailabilityResponse = RemoveAvailabilityResponses[keyof RemoveAvailabilityResponses];
 
 export type AdmitBookingData = {
-    body?: never;
+    body?: AdmitWaitlisted | null;
     headers: {
         /**
          * One new key per wish. Send the same key again to repeat a lost request safely.
@@ -10498,7 +13668,7 @@ export type AdmitBookingResponses = {
 export type AdmitBookingResponse = AdmitBookingResponses[keyof AdmitBookingResponses];
 
 export type ApproveBookingData = {
-    body?: never;
+    body?: AdmitWaitlisted | null;
     headers: {
         /**
          * One new key per wish. Send the same key again to repeat a lost request safely.
@@ -10862,6 +14032,106 @@ export type MarkBookingRefundSentResponses = {
 
 export type MarkBookingRefundSentResponse = MarkBookingRefundSentResponses[keyof MarkBookingRefundSentResponses];
 
+export type RemoveFromWaitlistData = {
+    body: Versioned;
+    headers: {
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        bookingId: string;
+    };
+    query?: never;
+    url: '/v1/coach/bookings/{bookingId}/remove-from-waitlist';
+};
+
+export type RemoveFromWaitlistErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type RemoveFromWaitlistError = RemoveFromWaitlistErrors[keyof RemoveFromWaitlistErrors];
+
+export type RemoveFromWaitlistResponses = {
+    /**
+     * Successful Response
+     */
+    200: WaitPlace;
+};
+
+export type RemoveFromWaitlistResponse = RemoveFromWaitlistResponses[keyof RemoveFromWaitlistResponses];
+
+export type RemoveBookingPreviewData = {
+    body?: never;
+    path: {
+        bookingId: string;
+    };
+    query?: never;
+    url: '/v1/coach/bookings/{bookingId}/remove-preview';
+};
+
+export type RemoveBookingPreviewErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type RemoveBookingPreviewError = RemoveBookingPreviewErrors[keyof RemoveBookingPreviewErrors];
+
+export type RemoveBookingPreviewResponses = {
+    /**
+     * Successful Response
+     */
+    200: RemovePreview;
+};
+
+export type RemoveBookingPreviewResponse = RemoveBookingPreviewResponses[keyof RemoveBookingPreviewResponses];
+
 export type UndoMarkBookingPaidData = {
     body?: never;
     headers: {
@@ -10967,6 +14237,356 @@ export type WaiveBookingFeeResponses = {
 };
 
 export type WaiveBookingFeeResponse = WaiveBookingFeeResponses[keyof WaiveBookingFeeResponses];
+
+export type ListBroadcastsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        limit?: number;
+        cursor?: string | null;
+    };
+    url: '/v1/coach/broadcasts';
+};
+
+export type ListBroadcastsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type ListBroadcastsError = ListBroadcastsErrors[keyof ListBroadcastsErrors];
+
+export type ListBroadcastsResponses = {
+    /**
+     * Successful Response
+     */
+    200: PageBroadcastItem;
+};
+
+export type ListBroadcastsResponse = ListBroadcastsResponses[keyof ListBroadcastsResponses];
+
+export type CreateBroadcastData = {
+    body: NewBroadcast;
+    headers: {
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/coach/broadcasts';
+};
+
+export type CreateBroadcastErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type CreateBroadcastError = CreateBroadcastErrors[keyof CreateBroadcastErrors];
+
+export type CreateBroadcastResponses = {
+    /**
+     * Successful Response
+     */
+    201: BroadcastCreated;
+};
+
+export type CreateBroadcastResponse = CreateBroadcastResponses[keyof CreateBroadcastResponses];
+
+export type BroadcastAudienceData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/coach/broadcasts/audience';
+};
+
+export type BroadcastAudienceErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type BroadcastAudienceError = BroadcastAudienceErrors[keyof BroadcastAudienceErrors];
+
+export type BroadcastAudienceResponses = {
+    /**
+     * Successful Response
+     */
+    200: BroadcastAudience;
+};
+
+export type BroadcastAudienceResponse = BroadcastAudienceResponses[keyof BroadcastAudienceResponses];
+
+export type DeleteBroadcastData = {
+    body?: never;
+    path: {
+        /**
+         * One of your broadcasts.
+         */
+        broadcastId: string;
+    };
+    query?: never;
+    url: '/v1/coach/broadcasts/{broadcastId}';
+};
+
+export type DeleteBroadcastErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type DeleteBroadcastError = DeleteBroadcastErrors[keyof DeleteBroadcastErrors];
+
+export type DeleteBroadcastResponses = {
+    /**
+     * Successful Response
+     */
+    200: BroadcastChanged;
+};
+
+export type DeleteBroadcastResponse = DeleteBroadcastResponses[keyof DeleteBroadcastResponses];
+
+export type GetBroadcastData = {
+    body?: never;
+    path: {
+        /**
+         * One of your broadcasts.
+         */
+        broadcastId: string;
+    };
+    query?: never;
+    url: '/v1/coach/broadcasts/{broadcastId}';
+};
+
+export type GetBroadcastErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type GetBroadcastError = GetBroadcastErrors[keyof GetBroadcastErrors];
+
+export type GetBroadcastResponses = {
+    /**
+     * Successful Response
+     */
+    200: BroadcastDetail;
+};
+
+export type GetBroadcastResponse = GetBroadcastResponses[keyof GetBroadcastResponses];
+
+export type EditBroadcastData = {
+    body: EditBroadcast;
+    path: {
+        /**
+         * One of your broadcasts.
+         */
+        broadcastId: string;
+    };
+    query?: never;
+    url: '/v1/coach/broadcasts/{broadcastId}';
+};
+
+export type EditBroadcastErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type EditBroadcastError = EditBroadcastErrors[keyof EditBroadcastErrors];
+
+export type EditBroadcastResponses = {
+    /**
+     * Successful Response
+     */
+    200: BroadcastChanged;
+};
+
+export type EditBroadcastResponse = EditBroadcastResponses[keyof EditBroadcastResponses];
+
+export type RetryBroadcastData = {
+    body?: never;
+    headers: {
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        /**
+         * One of your broadcasts.
+         */
+        broadcastId: string;
+    };
+    query?: never;
+    url: '/v1/coach/broadcasts/{broadcastId}/retry';
+};
+
+export type RetryBroadcastErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type RetryBroadcastError = RetryBroadcastErrors[keyof RetryBroadcastErrors];
+
+export type RetryBroadcastResponses = {
+    /**
+     * Successful Response
+     */
+    200: BroadcastRetried;
+};
+
+export type RetryBroadcastResponse = RetryBroadcastResponses[keyof RetryBroadcastResponses];
 
 export type GetCoachDaysData = {
     body?: never;
@@ -12179,6 +15799,53 @@ export type CancelLessonsOnDayResponses = {
 
 export type CancelLessonsOnDayResponse = CancelLessonsOnDayResponses[keyof CancelLessonsOnDayResponses];
 
+export type PreviewCancelLessonsDayData = {
+    body?: never;
+    path: {
+        date: string;
+    };
+    query?: never;
+    url: '/v1/coach/days/{date}/cancel-lessons-preview';
+};
+
+export type PreviewCancelLessonsDayErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type PreviewCancelLessonsDayError = PreviewCancelLessonsDayErrors[keyof PreviewCancelLessonsDayErrors];
+
+export type PreviewCancelLessonsDayResponses = {
+    /**
+     * Successful Response
+     */
+    200: CoachCancelPreview;
+};
+
+export type PreviewCancelLessonsDayResponse = PreviewCancelLessonsDayResponses[keyof PreviewCancelLessonsDayResponses];
+
 export type PreviewCancelDayData = {
     body?: never;
     path: {
@@ -12663,6 +16330,212 @@ export type SendInvitesResponses = {
 
 export type SendInvitesResponse = SendInvitesResponses[keyof SendInvitesResponses];
 
+export type GetCoachJoinRequestData = {
+    body?: never;
+    path: {
+        requestId: string;
+    };
+    query?: never;
+    url: '/v1/coach/join-requests/{requestId}';
+};
+
+export type GetCoachJoinRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type GetCoachJoinRequestError = GetCoachJoinRequestErrors[keyof GetCoachJoinRequestErrors];
+
+export type GetCoachJoinRequestResponses = {
+    /**
+     * Successful Response
+     */
+    200: JoinCard;
+};
+
+export type GetCoachJoinRequestResponse = GetCoachJoinRequestResponses[keyof GetCoachJoinRequestResponses];
+
+export type AcceptJoinRequestData = {
+    body: AcceptJoin;
+    headers: {
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        requestId: string;
+    };
+    query?: never;
+    url: '/v1/coach/join-requests/{requestId}/accept';
+};
+
+export type AcceptJoinRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type AcceptJoinRequestError = AcceptJoinRequestErrors[keyof AcceptJoinRequestErrors];
+
+export type AcceptJoinRequestResponses = {
+    /**
+     * Successful Response
+     */
+    200: JoinCard;
+};
+
+export type AcceptJoinRequestResponse = AcceptJoinRequestResponses[keyof AcceptJoinRequestResponses];
+
+export type WaitlistJoinRequestData = {
+    body: Versioned;
+    headers: {
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        requestId: string;
+    };
+    query?: never;
+    url: '/v1/coach/join-requests/{requestId}/add-to-waitlist';
+};
+
+export type WaitlistJoinRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type WaitlistJoinRequestError = WaitlistJoinRequestErrors[keyof WaitlistJoinRequestErrors];
+
+export type WaitlistJoinRequestResponses = {
+    /**
+     * Successful Response
+     */
+    200: JoinCard;
+};
+
+export type WaitlistJoinRequestResponse = WaitlistJoinRequestResponses[keyof WaitlistJoinRequestResponses];
+
+export type DeclineJoinRequestData = {
+    body: Versioned;
+    headers: {
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        requestId: string;
+    };
+    query?: never;
+    url: '/v1/coach/join-requests/{requestId}/decline';
+};
+
+export type DeclineJoinRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type DeclineJoinRequestError = DeclineJoinRequestErrors[keyof DeclineJoinRequestErrors];
+
+export type DeclineJoinRequestResponses = {
+    /**
+     * Successful Response
+     */
+    200: JoinCard;
+};
+
+export type DeclineJoinRequestResponse = DeclineJoinRequestResponses[keyof DeclineJoinRequestResponses];
+
 export type SetLessonGapData = {
     body: AvailabilityGap;
     headers?: {
@@ -12713,6 +16586,257 @@ export type SetLessonGapResponses = {
 };
 
 export type SetLessonGapResponse = SetLessonGapResponses[keyof SetLessonGapResponses];
+
+export type ListWaitingForLessonsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/coach/lesson-requests';
+};
+
+export type ListWaitingForLessonsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type ListWaitingForLessonsError = ListWaitingForLessonsErrors[keyof ListWaitingForLessonsErrors];
+
+export type ListWaitingForLessonsResponses = {
+    /**
+     * Successful Response
+     */
+    200: CompleteWaitingRow;
+};
+
+export type ListWaitingForLessonsResponse = ListWaitingForLessonsResponses[keyof ListWaitingForLessonsResponses];
+
+export type GetCoachLessonRequestData = {
+    body?: never;
+    path: {
+        requestId: string;
+    };
+    query?: never;
+    url: '/v1/coach/lesson-requests/{requestId}';
+};
+
+export type GetCoachLessonRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type GetCoachLessonRequestError = GetCoachLessonRequestErrors[keyof GetCoachLessonRequestErrors];
+
+export type GetCoachLessonRequestResponses = {
+    /**
+     * Successful Response
+     */
+    200: LessonCard;
+};
+
+export type GetCoachLessonRequestResponse = GetCoachLessonRequestResponses[keyof GetCoachLessonRequestResponses];
+
+export type WaitlistLessonRequestData = {
+    body: Versioned;
+    headers: {
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        requestId: string;
+    };
+    query?: never;
+    url: '/v1/coach/lesson-requests/{requestId}/add-to-waitlist';
+};
+
+export type WaitlistLessonRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type WaitlistLessonRequestError = WaitlistLessonRequestErrors[keyof WaitlistLessonRequestErrors];
+
+export type WaitlistLessonRequestResponses = {
+    /**
+     * Successful Response
+     */
+    200: LessonCard;
+};
+
+export type WaitlistLessonRequestResponse = WaitlistLessonRequestResponses[keyof WaitlistLessonRequestResponses];
+
+export type DeclineLessonRequestData = {
+    body: Versioned;
+    headers: {
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        requestId: string;
+    };
+    query?: never;
+    url: '/v1/coach/lesson-requests/{requestId}/decline';
+};
+
+export type DeclineLessonRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type DeclineLessonRequestError = DeclineLessonRequestErrors[keyof DeclineLessonRequestErrors];
+
+export type DeclineLessonRequestResponses = {
+    /**
+     * Successful Response
+     */
+    200: LessonCard;
+};
+
+export type DeclineLessonRequestResponse = DeclineLessonRequestResponses[keyof DeclineLessonRequestResponses];
+
+export type RemoveLessonRequestData = {
+    body: Versioned;
+    headers: {
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        requestId: string;
+    };
+    query?: never;
+    url: '/v1/coach/lesson-requests/{requestId}/remove';
+};
+
+export type RemoveLessonRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type RemoveLessonRequestError = RemoveLessonRequestErrors[keyof RemoveLessonRequestErrors];
+
+export type RemoveLessonRequestResponses = {
+    /**
+     * Successful Response
+     */
+    200: LessonCard;
+};
+
+export type RemoveLessonRequestResponse = RemoveLessonRequestResponses[keyof RemoveLessonRequestResponses];
 
 export type AnswerPaymentCheckData = {
     body: ClaimAnswer;
@@ -12769,6 +16893,57 @@ export type AnswerPaymentCheckResponses = {
 };
 
 export type AnswerPaymentCheckResponse = AnswerPaymentCheckResponses[keyof AnswerPaymentCheckResponses];
+
+export type AnswerPaymentClaimsData = {
+    body: ClaimAnswer;
+    headers: {
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/coach/money/claim-answers';
+};
+
+export type AnswerPaymentClaimsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type AnswerPaymentClaimsError = AnswerPaymentClaimsErrors[keyof AnswerPaymentClaimsErrors];
+
+export type AnswerPaymentClaimsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ClaimAnswered;
+};
+
+export type AnswerPaymentClaimsResponse = AnswerPaymentClaimsResponses[keyof AnswerPaymentClaimsResponses];
 
 export type GetMoneyMonthData = {
     body?: never;
@@ -12971,6 +17146,359 @@ export type GetMoneySummaryResponses = {
 
 export type GetMoneySummaryResponse = GetMoneySummaryResponses[keyof GetMoneySummaryResponses];
 
+export type MoveCoachNowData = {
+    body: CoachMoveNow;
+    headers: {
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/coach/move-now';
+};
+
+export type MoveCoachNowErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: PreviewConflict;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type MoveCoachNowError = MoveCoachNowErrors[keyof MoveCoachNowErrors];
+
+export type MoveCoachNowResponses = {
+    /**
+     * Successful Response
+     */
+    200: MoveRequestOutcome;
+};
+
+export type MoveCoachNowResponse = MoveCoachNowResponses[keyof MoveCoachNowResponses];
+
+export type PreviewCoachMoveData = {
+    body: CoachMovePreviewAsk;
+    path?: never;
+    query?: never;
+    url: '/v1/coach/move-preview';
+};
+
+export type PreviewCoachMoveErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type PreviewCoachMoveError = PreviewCoachMoveErrors[keyof PreviewCoachMoveErrors];
+
+export type PreviewCoachMoveResponses = {
+    /**
+     * Successful Response
+     */
+    200: CoachMovePreview;
+};
+
+export type PreviewCoachMoveResponse = PreviewCoachMoveResponses[keyof PreviewCoachMoveResponses];
+
+export type CreateCoachMoveRequestData = {
+    body: CoachMoveAsk;
+    headers: {
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/coach/move-requests';
+};
+
+export type CreateCoachMoveRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: PreviewConflict;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type CreateCoachMoveRequestError = CreateCoachMoveRequestErrors[keyof CreateCoachMoveRequestErrors];
+
+export type CreateCoachMoveRequestResponses = {
+    /**
+     * Successful Response
+     */
+    200: MoveRequestOutcome;
+};
+
+export type CreateCoachMoveRequestResponse = CreateCoachMoveRequestResponses[keyof CreateCoachMoveRequestResponses];
+
+export type GetCoachMoveRequestData = {
+    body?: never;
+    path: {
+        changeId: string;
+    };
+    query?: never;
+    url: '/v1/coach/move-requests/{changeId}';
+};
+
+export type GetCoachMoveRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type GetCoachMoveRequestError = GetCoachMoveRequestErrors[keyof GetCoachMoveRequestErrors];
+
+export type GetCoachMoveRequestResponses = {
+    /**
+     * Successful Response
+     */
+    200: MoveCard;
+};
+
+export type GetCoachMoveRequestResponse = GetCoachMoveRequestResponses[keyof GetCoachMoveRequestResponses];
+
+export type AnswerCoachMoveRequestData = {
+    body: CoachMoveAnswer;
+    headers: {
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        changeId: string;
+    };
+    query?: never;
+    url: '/v1/coach/move-requests/{changeId}/answer';
+};
+
+export type AnswerCoachMoveRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: MoveConflict;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type AnswerCoachMoveRequestError = AnswerCoachMoveRequestErrors[keyof AnswerCoachMoveRequestErrors];
+
+export type AnswerCoachMoveRequestResponses = {
+    /**
+     * Successful Response
+     */
+    200: MoveAnswersResult;
+};
+
+export type AnswerCoachMoveRequestResponse = AnswerCoachMoveRequestResponses[keyof AnswerCoachMoveRequestResponses];
+
+export type MoveNowOpenRequestData = {
+    body: CoachRequestMoveNow;
+    headers: {
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        changeId: string;
+    };
+    query?: never;
+    url: '/v1/coach/move-requests/{changeId}/move-now';
+};
+
+export type MoveNowOpenRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: MoveConflict;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type MoveNowOpenRequestError = MoveNowOpenRequestErrors[keyof MoveNowOpenRequestErrors];
+
+export type MoveNowOpenRequestResponses = {
+    /**
+     * Successful Response
+     */
+    200: MoveRequestOutcome;
+};
+
+export type MoveNowOpenRequestResponse = MoveNowOpenRequestResponses[keyof MoveNowOpenRequestResponses];
+
+export type RetractCoachMoveRequestData = {
+    body: CoachRetract;
+    headers: {
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        changeId: string;
+    };
+    query?: never;
+    url: '/v1/coach/move-requests/{changeId}/retract';
+};
+
+export type RetractCoachMoveRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: MoveConflict;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type RetractCoachMoveRequestError = RetractCoachMoveRequestErrors[keyof RetractCoachMoveRequestErrors];
+
+export type RetractCoachMoveRequestResponses = {
+    /**
+     * Successful Response
+     */
+    200: MoveCard;
+};
+
+export type RetractCoachMoveRequestResponse = RetractCoachMoveRequestResponses[keyof RetractCoachMoveRequestResponses];
+
 export type GetCoachNavData = {
     body?: never;
     path?: never;
@@ -13021,6 +17549,14 @@ export type ListOfferedSessionsData = {
     path?: never;
     query?: {
         scope?: 'upcoming' | 'past';
+        /**
+         * Past only: the first day, like 2026-12-31.
+         */
+        from?: string | null;
+        /**
+         * Past only: the last day, like 2026-12-31.
+         */
+        to?: string | null;
         limit?: number;
         cursor?: string | null;
     };
@@ -13060,7 +17596,7 @@ export type ListOfferedSessionsResponses = {
     /**
      * Successful Response
      */
-    200: PageOfferedSession;
+    200: PageOfferedSession | PastPageOfferedSession;
 };
 
 export type ListOfferedSessionsResponse = ListOfferedSessionsResponses[keyof ListOfferedSessionsResponses];
@@ -13666,6 +18202,56 @@ export type PreviewStopOfferingResponses = {
 };
 
 export type PreviewStopOfferingResponse = PreviewStopOfferingResponses[keyof PreviewStopOfferingResponses];
+
+export type SetOpenClassVisibilityData = {
+    body: OfferingVisibilityBody;
+    path: {
+        /**
+         * One of your classes.
+         */
+        offeringId: string;
+    };
+    query?: never;
+    url: '/v1/coach/open-classes/{offeringId}/visibility';
+};
+
+export type SetOpenClassVisibilityErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type SetOpenClassVisibilityError = SetOpenClassVisibilityErrors[keyof SetOpenClassVisibilityErrors];
+
+export type SetOpenClassVisibilityResponses = {
+    /**
+     * Successful Response
+     */
+    200: OfferingVisibility;
+};
+
+export type SetOpenClassVisibilityResponse = SetOpenClassVisibilityResponses[keyof SetOpenClassVisibilityResponses];
 
 export type MarkPurchaseNotReceivedData = {
     body?: never;
@@ -14300,6 +18886,51 @@ export type ConnectPayoutsResponses = {
 
 export type ConnectPayoutsResponse = ConnectPayoutsResponses[keyof ConnectPayoutsResponses];
 
+export type DisconnectPayoutsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/coach/payouts/disconnect';
+};
+
+export type DisconnectPayoutsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type DisconnectPayoutsError = DisconnectPayoutsErrors[keyof DisconnectPayoutsErrors];
+
+export type DisconnectPayoutsResponses = {
+    /**
+     * Successful Response
+     */
+    200: PayoutStatus;
+};
+
+export type DisconnectPayoutsResponse = DisconnectPayoutsResponses[keyof DisconnectPayoutsResponses];
+
 export type RefreshPayoutsData = {
     body?: never;
     path?: never;
@@ -14788,6 +19419,53 @@ export type UpdateSessionResponses = {
 
 export type UpdateSessionResponse = UpdateSessionResponses[keyof UpdateSessionResponses];
 
+export type GetSessionAttendanceData = {
+    body?: never;
+    path: {
+        sessionId: string;
+    };
+    query?: never;
+    url: '/v1/coach/sessions/{sessionId}/attendance';
+};
+
+export type GetSessionAttendanceErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type GetSessionAttendanceError = GetSessionAttendanceErrors[keyof GetSessionAttendanceErrors];
+
+export type GetSessionAttendanceResponses = {
+    /**
+     * Successful Response
+     */
+    200: AttendanceFacts;
+};
+
+export type GetSessionAttendanceResponse = GetSessionAttendanceResponses[keyof GetSessionAttendanceResponses];
+
 export type CancelSessionData = {
     body: CancelSession;
     headers: {
@@ -14840,6 +19518,53 @@ export type CancelSessionResponses = {
 };
 
 export type CancelSessionResponse = CancelSessionResponses[keyof CancelSessionResponses];
+
+export type CancelSessionPreviewData = {
+    body?: never;
+    path: {
+        sessionId: string;
+    };
+    query?: never;
+    url: '/v1/coach/sessions/{sessionId}/cancel-preview';
+};
+
+export type CancelSessionPreviewErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type CancelSessionPreviewError = CancelSessionPreviewErrors[keyof CancelSessionPreviewErrors];
+
+export type CancelSessionPreviewResponses = {
+    /**
+     * Successful Response
+     */
+    200: CoachCancelPreview;
+};
+
+export type CancelSessionPreviewResponse = CancelSessionPreviewResponses[keyof CancelSessionPreviewResponses];
 
 export type MarkEveryoneCameData = {
     body: SessionEveryoneCame;
@@ -17156,6 +21881,293 @@ export type RegisterForEventResponses = {
 
 export type RegisterForEventResponse = RegisterForEventResponses[keyof RegisterForEventResponses];
 
+export type FollowPersonData = {
+    body: FollowBody;
+    headers: {
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/follows';
+};
+
+export type FollowPersonErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type FollowPersonError = FollowPersonErrors[keyof FollowPersonErrors];
+
+export type FollowPersonResponses = {
+    /**
+     * Successful Response
+     */
+    200: FollowResult;
+};
+
+export type FollowPersonResponse = FollowPersonResponses[keyof FollowPersonResponses];
+
+export type ListConnectedData = {
+    body?: never;
+    path?: never;
+    query?: {
+        limit?: number;
+        cursor?: string | null;
+    };
+    url: '/v1/follows/connected';
+};
+
+export type ListConnectedErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type ListConnectedError = ListConnectedErrors[keyof ListConnectedErrors];
+
+export type ListConnectedResponses = {
+    /**
+     * Successful Response
+     */
+    200: FollowPage;
+};
+
+export type ListConnectedResponse = ListConnectedResponses[keyof ListConnectedResponses];
+
+export type ListFollowersData = {
+    body?: never;
+    path?: never;
+    query?: {
+        limit?: number;
+        cursor?: string | null;
+    };
+    url: '/v1/follows/followers';
+};
+
+export type ListFollowersErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type ListFollowersError = ListFollowersErrors[keyof ListFollowersErrors];
+
+export type ListFollowersResponses = {
+    /**
+     * Successful Response
+     */
+    200: FollowPage;
+};
+
+export type ListFollowersResponse = ListFollowersResponses[keyof ListFollowersResponses];
+
+export type MarkFollowersSeenData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/follows/followers/seen';
+};
+
+export type MarkFollowersSeenErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type MarkFollowersSeenError = MarkFollowersSeenErrors[keyof MarkFollowersSeenErrors];
+
+export type MarkFollowersSeenResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type MarkFollowersSeenResponse = MarkFollowersSeenResponses[keyof MarkFollowersSeenResponses];
+
+export type ListFollowingData = {
+    body?: never;
+    path?: never;
+    query?: {
+        limit?: number;
+        cursor?: string | null;
+    };
+    url: '/v1/follows/following';
+};
+
+export type ListFollowingErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type ListFollowingError = ListFollowingErrors[keyof ListFollowingErrors];
+
+export type ListFollowingResponses = {
+    /**
+     * Successful Response
+     */
+    200: FollowPage;
+};
+
+export type ListFollowingResponse = ListFollowingResponses[keyof ListFollowingResponses];
+
+export type UnfollowPersonData = {
+    body?: never;
+    path: {
+        userId: string;
+    };
+    query?: never;
+    url: '/v1/follows/{userId}';
+};
+
+export type UnfollowPersonErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type UnfollowPersonError = UnfollowPersonErrors[keyof UnfollowPersonErrors];
+
+export type UnfollowPersonResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type UnfollowPersonResponse = UnfollowPersonResponses[keyof UnfollowPersonResponses];
+
 export type GetEventDefaultsData = {
     body?: never;
     path?: never;
@@ -17953,6 +22965,170 @@ export type MarkEveryoneCameToEventResponses = {
 
 export type MarkEveryoneCameToEventResponse = MarkEveryoneCameToEventResponses[keyof MarkEveryoneCameToEventResponses];
 
+export type MoveDayNowData = {
+    body: DayMoveNow;
+    headers: {
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        eventId: string;
+        dayId: string;
+    };
+    query?: never;
+    url: '/v1/host/events/{eventId}/days/{dayId}/move-now';
+};
+
+export type MoveDayNowErrors = {
+    /**
+     * Bad Request
+     */
+    400: MoveConflict;
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: MoveConflict;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type MoveDayNowError = MoveDayNowErrors[keyof MoveDayNowErrors];
+
+export type MoveDayNowResponses = {
+    /**
+     * Successful Response
+     */
+    200: MoveRequestOutcome;
+};
+
+export type MoveDayNowResponse = MoveDayNowResponses[keyof MoveDayNowResponses];
+
+export type PreviewDayMoveData = {
+    body: DayMovePreviewAsk;
+    path: {
+        eventId: string;
+        dayId: string;
+    };
+    query?: never;
+    url: '/v1/host/events/{eventId}/days/{dayId}/move-preview';
+};
+
+export type PreviewDayMoveErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: PreviewConflict;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type PreviewDayMoveError = PreviewDayMoveErrors[keyof PreviewDayMoveErrors];
+
+export type PreviewDayMoveResponses = {
+    /**
+     * Successful Response
+     */
+    200: CoachMovePreview;
+};
+
+export type PreviewDayMoveResponse = PreviewDayMoveResponses[keyof PreviewDayMoveResponses];
+
+export type RequestDayMoveData = {
+    body: DayMoveAsk;
+    headers: {
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        eventId: string;
+        dayId: string;
+    };
+    query?: never;
+    url: '/v1/host/events/{eventId}/days/{dayId}/move-requests';
+};
+
+export type RequestDayMoveErrors = {
+    /**
+     * Bad Request
+     */
+    400: MoveConflict;
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: MoveConflict;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type RequestDayMoveError = RequestDayMoveErrors[keyof RequestDayMoveErrors];
+
+export type RequestDayMoveResponses = {
+    /**
+     * Successful Response
+     */
+    200: MoveRequestOutcome;
+};
+
+export type RequestDayMoveResponse = RequestDayMoveResponses[keyof RequestDayMoveResponses];
+
 export type SetDayPlanData = {
     body: LessonSkills;
     path: {
@@ -18531,6 +23707,53 @@ export type PublishEventResponses = {
 
 export type PublishEventResponse = PublishEventResponses[keyof PublishEventResponses];
 
+export type GetEventRefundsData = {
+    body?: never;
+    path: {
+        eventId: string;
+    };
+    query?: never;
+    url: '/v1/host/events/{eventId}/refunds';
+};
+
+export type GetEventRefundsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type GetEventRefundsError = GetEventRefundsErrors[keyof GetEventRefundsErrors];
+
+export type GetEventRefundsResponses = {
+    /**
+     * Successful Response
+     */
+    200: EventRefunds;
+};
+
+export type GetEventRefundsResponse = GetEventRefundsResponses[keyof GetEventRefundsResponses];
+
 export type ListEventRegistrationsData = {
     body?: never;
     path: {
@@ -18538,6 +23761,7 @@ export type ListEventRegistrationsData = {
     };
     query?: {
         optionId?: string | null;
+        dayId?: string | null;
         limit?: number;
         cursor?: string | null;
     };
@@ -19072,6 +24296,106 @@ export type ChangeRegistrationPaidResponses = {
 
 export type ChangeRegistrationPaidResponse = ChangeRegistrationPaidResponses[keyof ChangeRegistrationPaidResponses];
 
+export type TakeoffRegistrationDaysData = {
+    body: TakeoffDaysInput;
+    headers: {
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        registrationId: string;
+    };
+    query?: never;
+    url: '/v1/host/registrations/{registrationId}/days/takeoff';
+};
+
+export type TakeoffRegistrationDaysErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type TakeoffRegistrationDaysError = TakeoffRegistrationDaysErrors[keyof TakeoffRegistrationDaysErrors];
+
+export type TakeoffRegistrationDaysResponses = {
+    /**
+     * Successful Response
+     */
+    200: TakeoffDaysResult;
+};
+
+export type TakeoffRegistrationDaysResponse = TakeoffRegistrationDaysResponses[keyof TakeoffRegistrationDaysResponses];
+
+export type PreviewTakeoffDaysData = {
+    body: TakeoffDaysPreviewInput;
+    path: {
+        registrationId: string;
+    };
+    query?: never;
+    url: '/v1/host/registrations/{registrationId}/days/takeoff-preview';
+};
+
+export type PreviewTakeoffDaysErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type PreviewTakeoffDaysError = PreviewTakeoffDaysErrors[keyof PreviewTakeoffDaysErrors];
+
+export type PreviewTakeoffDaysResponses = {
+    /**
+     * Successful Response
+     */
+    200: TakeoffDaysPreview;
+};
+
+export type PreviewTakeoffDaysResponse = PreviewTakeoffDaysResponses[keyof PreviewTakeoffDaysResponses];
+
 export type SetEventAttendanceData = {
     body: SetAttendance;
     path: {
@@ -19119,6 +24443,60 @@ export type SetEventAttendanceResponses = {
 };
 
 export type SetEventAttendanceResponse = SetEventAttendanceResponses[keyof SetEventAttendanceResponses];
+
+export type RemoveRegistrationDayData = {
+    body: DayRemoveInput;
+    headers: {
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        registrationId: string;
+        dayId: string;
+    };
+    query?: never;
+    url: '/v1/host/registrations/{registrationId}/days/{dayId}/remove';
+};
+
+export type RemoveRegistrationDayErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type RemoveRegistrationDayError = RemoveRegistrationDayErrors[keyof RemoveRegistrationDayErrors];
+
+export type RemoveRegistrationDayResponses = {
+    /**
+     * Successful Response
+     */
+    200: RemovedSignupDay;
+};
+
+export type RemoveRegistrationDayResponse = RemoveRegistrationDayResponses[keyof RemoveRegistrationDayResponses];
 
 export type MarkRegistrationNotPaidData = {
     body?: never;
@@ -19803,6 +25181,205 @@ export type WithdrawRegistrationResponses = {
 
 export type WithdrawRegistrationResponse = WithdrawRegistrationResponses[keyof WithdrawRegistrationResponses];
 
+export type CreateLessonRequestData = {
+    body: CreateLessonRequest;
+    headers: {
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/lesson-requests';
+};
+
+export type CreateLessonRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type CreateLessonRequestError = CreateLessonRequestErrors[keyof CreateLessonRequestErrors];
+
+export type CreateLessonRequestResponses = {
+    /**
+     * Successful Response
+     */
+    201: LessonCard;
+};
+
+export type CreateLessonRequestResponse = CreateLessonRequestResponses[keyof CreateLessonRequestResponses];
+
+export type GetLessonAvailabilityData = {
+    body?: never;
+    path?: never;
+    query?: {
+        coachProviderId?: string | null;
+        slug?: string | null;
+    };
+    url: '/v1/lesson-requests/availability';
+};
+
+export type GetLessonAvailabilityErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type GetLessonAvailabilityError = GetLessonAvailabilityErrors[keyof GetLessonAvailabilityErrors];
+
+export type GetLessonAvailabilityResponses = {
+    /**
+     * Successful Response
+     */
+    200: LessonAvailability;
+};
+
+export type GetLessonAvailabilityResponse = GetLessonAvailabilityResponses[keyof GetLessonAvailabilityResponses];
+
+export type GetLessonRequestData = {
+    body?: never;
+    path: {
+        requestId: string;
+    };
+    query?: never;
+    url: '/v1/lesson-requests/{requestId}';
+};
+
+export type GetLessonRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type GetLessonRequestError = GetLessonRequestErrors[keyof GetLessonRequestErrors];
+
+export type GetLessonRequestResponses = {
+    /**
+     * Successful Response
+     */
+    200: LessonCard;
+};
+
+export type GetLessonRequestResponse = GetLessonRequestResponses[keyof GetLessonRequestResponses];
+
+export type TakeBackLessonRequestData = {
+    body: Versioned;
+    headers: {
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        requestId: string;
+    };
+    query?: never;
+    url: '/v1/lesson-requests/{requestId}/take-back';
+};
+
+export type TakeBackLessonRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type TakeBackLessonRequestError = TakeBackLessonRequestErrors[keyof TakeBackLessonRequestErrors];
+
+export type TakeBackLessonRequestResponses = {
+    /**
+     * Successful Response
+     */
+    200: LessonCard;
+};
+
+export type TakeBackLessonRequestResponse = TakeBackLessonRequestResponses[keyof TakeBackLessonRequestResponses];
+
 export type ListLevelsData = {
     body?: never;
     path?: never;
@@ -20042,6 +25619,141 @@ export type DeleteAccountResponses = {
 };
 
 export type DeleteAccountResponse = DeleteAccountResponses[keyof DeleteAccountResponses];
+
+export type ListDeleteBlockersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/me/account/delete/blockers';
+};
+
+export type ListDeleteBlockersErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type ListDeleteBlockersError = ListDeleteBlockersErrors[keyof ListDeleteBlockersErrors];
+
+export type ListDeleteBlockersResponses = {
+    /**
+     * Successful Response
+     */
+    200: DeleteBlockers;
+};
+
+export type ListDeleteBlockersResponse = ListDeleteBlockersResponses[keyof ListDeleteBlockersResponses];
+
+export type SendDeleteCodeData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/me/account/delete/codes';
+};
+
+export type SendDeleteCodeErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type SendDeleteCodeError = SendDeleteCodeErrors[keyof SendDeleteCodeErrors];
+
+export type SendDeleteCodeResponses = {
+    /**
+     * Successful Response
+     */
+    200: PasswordCodeSent;
+};
+
+export type SendDeleteCodeResponse = SendDeleteCodeResponses[keyof SendDeleteCodeResponses];
+
+export type VerifyDeleteCodeData = {
+    body: PasswordCodeBody;
+    path?: never;
+    query?: never;
+    url: '/v1/me/account/delete/codes/verify';
+};
+
+export type VerifyDeleteCodeErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type VerifyDeleteCodeError = VerifyDeleteCodeErrors[keyof VerifyDeleteCodeErrors];
+
+export type VerifyDeleteCodeResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProofIssued;
+};
+
+export type VerifyDeleteCodeResponse = VerifyDeleteCodeResponses[keyof VerifyDeleteCodeResponses];
 
 export type ListMyCoachesData = {
     body?: never;
@@ -20648,6 +26360,51 @@ export type ProvePasswordResponses = {
 
 export type ProvePasswordResponse = ProvePasswordResponses[keyof ProvePasswordResponses];
 
+export type ManagePaymentMethodsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/me/payment-methods/manage';
+};
+
+export type ManagePaymentMethodsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type ManagePaymentMethodsError = ManagePaymentMethodsErrors[keyof ManagePaymentMethodsErrors];
+
+export type ManagePaymentMethodsResponses = {
+    /**
+     * Successful Response
+     */
+    200: CardManageAnswer;
+};
+
+export type ManagePaymentMethodsResponse = ManagePaymentMethodsResponses[keyof ManagePaymentMethodsResponses];
+
 export type StartPhoneChangeData = {
     body: StartPhoneChangeBody;
     path?: never;
@@ -20975,6 +26732,147 @@ export type UpdatePrivacyResponses = {
 
 export type UpdatePrivacyResponse = UpdatePrivacyResponses[keyof UpdatePrivacyResponses];
 
+export type GetProfileVisibilityData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/me/profile-visibility';
+};
+
+export type GetProfileVisibilityErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type GetProfileVisibilityError = GetProfileVisibilityErrors[keyof GetProfileVisibilityErrors];
+
+export type GetProfileVisibilityResponses = {
+    /**
+     * Successful Response
+     */
+    200: VisibilitySettings;
+};
+
+export type GetProfileVisibilityResponse = GetProfileVisibilityResponses[keyof GetProfileVisibilityResponses];
+
+export type UpdateProfileVisibilityData = {
+    body: VisibilityBody;
+    path?: never;
+    query?: never;
+    url: '/v1/me/profile-visibility';
+};
+
+export type UpdateProfileVisibilityErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type UpdateProfileVisibilityError = UpdateProfileVisibilityErrors[keyof UpdateProfileVisibilityErrors];
+
+export type UpdateProfileVisibilityResponses = {
+    /**
+     * Successful Response
+     */
+    200: VisibilitySettings;
+};
+
+export type UpdateProfileVisibilityResponse = UpdateProfileVisibilityResponses[keyof UpdateProfileVisibilityResponses];
+
+export type SetupLaterData = {
+    body: SetupLater;
+    headers: {
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/me/setup/later';
+};
+
+export type SetupLaterErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type SetupLaterError = SetupLaterErrors[keyof SetupLaterErrors];
+
+export type SetupLaterResponses = {
+    /**
+     * Successful Response
+     */
+    200: OnboardingResult;
+};
+
+export type SetupLaterResponse = SetupLaterResponses[keyof SetupLaterResponses];
+
 export type SuggestUsernameData = {
     body: SuggestUsernameBody;
     path?: never;
@@ -21183,6 +27081,283 @@ export type ConfirmRefundResponses = {
 };
 
 export type ConfirmRefundResponse = ConfirmRefundResponses[keyof ConfirmRefundResponses];
+
+export type GetMoveRequestData = {
+    body?: never;
+    headers?: {
+        /**
+         * The secret part of a link from a message.
+         */
+        'X-Link-Token'?: string | null;
+    };
+    path: {
+        changeId: string;
+    };
+    query?: never;
+    url: '/v1/move-requests/{changeId}';
+};
+
+export type GetMoveRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type GetMoveRequestError = GetMoveRequestErrors[keyof GetMoveRequestErrors];
+
+export type GetMoveRequestResponses = {
+    /**
+     * Successful Response
+     */
+    200: MoveCard;
+};
+
+export type GetMoveRequestResponse = GetMoveRequestResponses[keyof GetMoveRequestResponses];
+
+export type AnswerMoveRequestData = {
+    body: MoveRequestAnswers;
+    headers: {
+        /**
+         * The secret part of a link from a message.
+         */
+        'X-Link-Token'?: string | null;
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        changeId: string;
+    };
+    query?: never;
+    url: '/v1/move-requests/{changeId}/answers';
+};
+
+export type AnswerMoveRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: MoveConflict;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type AnswerMoveRequestError = AnswerMoveRequestErrors[keyof AnswerMoveRequestErrors];
+
+export type AnswerMoveRequestResponses = {
+    /**
+     * Successful Response
+     */
+    200: MoveAnswersResult;
+};
+
+export type AnswerMoveRequestResponse = AnswerMoveRequestResponses[keyof AnswerMoveRequestResponses];
+
+export type CantMakeItMoveRequestData = {
+    body: MoveCantMakeIt;
+    headers: {
+        /**
+         * The secret part of a link from a message.
+         */
+        'X-Link-Token'?: string | null;
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        changeId: string;
+    };
+    query?: never;
+    url: '/v1/move-requests/{changeId}/cant-make-it';
+};
+
+export type CantMakeItMoveRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: MoveConflict;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type CantMakeItMoveRequestError = CantMakeItMoveRequestErrors[keyof CantMakeItMoveRequestErrors];
+
+export type CantMakeItMoveRequestResponses = {
+    /**
+     * Successful Response
+     */
+    200: MoveCard;
+};
+
+export type CantMakeItMoveRequestResponse = CantMakeItMoveRequestResponses[keyof CantMakeItMoveRequestResponses];
+
+export type OkMoveRequestData = {
+    body: MoveOk;
+    headers: {
+        /**
+         * The secret part of a link from a message.
+         */
+        'X-Link-Token'?: string | null;
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        changeId: string;
+    };
+    query?: never;
+    url: '/v1/move-requests/{changeId}/ok';
+};
+
+export type OkMoveRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: MoveConflict;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type OkMoveRequestError = OkMoveRequestErrors[keyof OkMoveRequestErrors];
+
+export type OkMoveRequestResponses = {
+    /**
+     * Successful Response
+     */
+    200: MoveCard;
+};
+
+export type OkMoveRequestResponse = OkMoveRequestResponses[keyof OkMoveRequestResponses];
+
+export type RetractMoveRequestData = {
+    body: MoveRetract;
+    headers: {
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        changeId: string;
+    };
+    query?: never;
+    url: '/v1/move-requests/{changeId}/retract';
+};
+
+export type RetractMoveRequestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: MoveConflict;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type RetractMoveRequestError = RetractMoveRequestErrors[keyof RetractMoveRequestErrors];
+
+export type RetractMoveRequestResponses = {
+    /**
+     * Successful Response
+     */
+    200: MoveCard;
+};
+
+export type RetractMoveRequestResponse = RetractMoveRequestResponses[keyof RetractMoveRequestResponses];
 
 export type ListNotificationsData = {
     body?: never;
@@ -21584,6 +27759,53 @@ export type PayOrderByCardResponses = {
 };
 
 export type PayOrderByCardResponse = PayOrderByCardResponses[keyof PayOrderByCardResponses];
+
+export type GetOrderPaymentData = {
+    body?: never;
+    path: {
+        orderId: string;
+    };
+    query?: never;
+    url: '/v1/orders/{orderId}/payment';
+};
+
+export type GetOrderPaymentErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type GetOrderPaymentError = GetOrderPaymentErrors[keyof GetOrderPaymentErrors];
+
+export type GetOrderPaymentResponses = {
+    /**
+     * Successful Response
+     */
+    200: OrderPayment;
+};
+
+export type GetOrderPaymentResponse = GetOrderPaymentResponses[keyof GetOrderPaymentResponses];
 
 export type ListPackagePurchasesData = {
     body?: never;
@@ -22317,6 +28539,56 @@ export type GetProgressResponses = {
 
 export type GetProgressResponse = GetProgressResponses[keyof GetProgressResponses];
 
+export type GetPublicPersonData = {
+    body?: never;
+    path: {
+        /**
+         * A profile address from a link, code or text.
+         */
+        code: string;
+    };
+    query?: never;
+    url: '/v1/public/people/{code}';
+};
+
+export type GetPublicPersonErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type GetPublicPersonError = GetPublicPersonErrors[keyof GetPublicPersonErrors];
+
+export type GetPublicPersonResponses = {
+    /**
+     * Successful Response
+     */
+    200: PublicPerson;
+};
+
+export type GetPublicPersonResponse = GetPublicPersonResponses[keyof GetPublicPersonResponses];
+
 export type GetMyQrData = {
     body?: never;
     headers?: {
@@ -22524,6 +28796,14 @@ export type ListRegistrationsData = {
     path?: never;
     query?: {
         scope?: 'upcoming' | 'past';
+        /**
+         * Past only: the first day, like 2026-12-31.
+         */
+        from?: string | null;
+        /**
+         * Past only: the last day, like 2026-12-31.
+         */
+        to?: string | null;
         limit?: number;
         cursor?: string | null;
     };
@@ -22563,10 +28843,222 @@ export type ListRegistrationsResponses = {
     /**
      * Successful Response
      */
-    200: PageMineRegistration;
+    200: PageMineRegistration | PastPageMineRegistration;
 };
 
 export type ListRegistrationsResponse = ListRegistrationsResponses[keyof ListRegistrationsResponses];
+
+export type CancelRegistrationsData = {
+    body: SignupCancelBulkInput;
+    headers: {
+        /**
+         * The secret part of a link from a message.
+         */
+        'X-Link-Token'?: string | null;
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/registrations/cancel';
+};
+
+export type CancelRegistrationsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type CancelRegistrationsError = CancelRegistrationsErrors[keyof CancelRegistrationsErrors];
+
+export type CancelRegistrationsResponses = {
+    /**
+     * Successful Response
+     */
+    200: BulkSignupCancelResult;
+};
+
+export type CancelRegistrationsResponse = CancelRegistrationsResponses[keyof CancelRegistrationsResponses];
+
+export type PreviewCancelRegistrationsData = {
+    body: SignupCancelBulkPreviewInput;
+    headers?: {
+        /**
+         * The secret part of a link from a message.
+         */
+        'X-Link-Token'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/registrations/cancel-preview';
+};
+
+export type PreviewCancelRegistrationsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type PreviewCancelRegistrationsError = PreviewCancelRegistrationsErrors[keyof PreviewCancelRegistrationsErrors];
+
+export type PreviewCancelRegistrationsResponses = {
+    /**
+     * Successful Response
+     */
+    200: SignupCancelQuote;
+};
+
+export type PreviewCancelRegistrationsResponse = PreviewCancelRegistrationsResponses[keyof PreviewCancelRegistrationsResponses];
+
+export type CancelRegistrationDaysData = {
+    body: DayCancelBulkInput;
+    headers: {
+        /**
+         * The secret part of a link from a message.
+         */
+        'X-Link-Token'?: string | null;
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/registrations/days/cancel';
+};
+
+export type CancelRegistrationDaysErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type CancelRegistrationDaysError = CancelRegistrationDaysErrors[keyof CancelRegistrationDaysErrors];
+
+export type CancelRegistrationDaysResponses = {
+    /**
+     * Successful Response
+     */
+    200: BulkDayCancelResult;
+};
+
+export type CancelRegistrationDaysResponse = CancelRegistrationDaysResponses[keyof CancelRegistrationDaysResponses];
+
+export type PreviewCancelRegistrationDaysData = {
+    body: DayCancelBulkPreviewInput;
+    headers?: {
+        /**
+         * The secret part of a link from a message.
+         */
+        'X-Link-Token'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/registrations/days/cancel-preview';
+};
+
+export type PreviewCancelRegistrationDaysErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type PreviewCancelRegistrationDaysError = PreviewCancelRegistrationDaysErrors[keyof PreviewCancelRegistrationDaysErrors];
+
+export type PreviewCancelRegistrationDaysResponses = {
+    /**
+     * Successful Response
+     */
+    200: SignupCancelQuote;
+};
+
+export type PreviewCancelRegistrationDaysResponse = PreviewCancelRegistrationDaysResponses[keyof PreviewCancelRegistrationDaysResponses];
 
 export type GetRegistrationData = {
     body?: never;
@@ -22622,7 +29114,7 @@ export type GetRegistrationResponses = {
 export type GetRegistrationResponse = GetRegistrationResponses[keyof GetRegistrationResponses];
 
 export type CancelRegistrationData = {
-    body?: never;
+    body?: SignupCancelInput | null;
     headers: {
         /**
          * The secret part of a link from a message.
@@ -22736,7 +29228,7 @@ export type OpenRegistrationCheckoutResponses = {
 export type OpenRegistrationCheckoutResponse = OpenRegistrationCheckoutResponses[keyof OpenRegistrationCheckoutResponses];
 
 export type CancelRegistrationDayData = {
-    body?: never;
+    body?: DayCancelConfirmInput | null;
     headers: {
         /**
          * The secret part of a link from a message.
@@ -22846,6 +29338,169 @@ export type PreviewCancelRegistrationDayResponses = {
 };
 
 export type PreviewCancelRegistrationDayResponse = PreviewCancelRegistrationDayResponses[keyof PreviewCancelRegistrationDayResponses];
+
+export type DeclineRegistrationInviteData = {
+    body?: DeclineConfirmInput | null;
+    headers: {
+        /**
+         * The secret part of a link from a message.
+         */
+        'X-Link-Token'?: string | null;
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        registrationId: string;
+    };
+    query?: never;
+    url: '/v1/registrations/{registrationId}/decline';
+};
+
+export type DeclineRegistrationInviteErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type DeclineRegistrationInviteError = DeclineRegistrationInviteErrors[keyof DeclineRegistrationInviteErrors];
+
+export type DeclineRegistrationInviteResponses = {
+    /**
+     * Successful Response
+     */
+    200: DeclinedInvite;
+};
+
+export type DeclineRegistrationInviteResponse = DeclineRegistrationInviteResponses[keyof DeclineRegistrationInviteResponses];
+
+export type PreviewDeclineRegistrationInviteData = {
+    body?: never;
+    headers?: {
+        /**
+         * The secret part of a link from a message.
+         */
+        'X-Link-Token'?: string | null;
+    };
+    path: {
+        registrationId: string;
+    };
+    query?: never;
+    url: '/v1/registrations/{registrationId}/decline-preview';
+};
+
+export type PreviewDeclineRegistrationInviteErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type PreviewDeclineRegistrationInviteError = PreviewDeclineRegistrationInviteErrors[keyof PreviewDeclineRegistrationInviteErrors];
+
+export type PreviewDeclineRegistrationInviteResponses = {
+    /**
+     * Successful Response
+     */
+    200: DeclineInvitePreview;
+};
+
+export type PreviewDeclineRegistrationInviteResponse = PreviewDeclineRegistrationInviteResponses[keyof PreviewDeclineRegistrationInviteResponses];
+
+export type JoinRegistrationWaitlistData = {
+    body?: never;
+    headers: {
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        registrationId: string;
+    };
+    query?: never;
+    url: '/v1/registrations/{registrationId}/join-waitlist';
+};
+
+export type JoinRegistrationWaitlistErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type JoinRegistrationWaitlistError = JoinRegistrationWaitlistErrors[keyof JoinRegistrationWaitlistErrors];
+
+export type JoinRegistrationWaitlistResponses = {
+    /**
+     * Successful Response
+     */
+    200: RegistrationView;
+};
+
+export type JoinRegistrationWaitlistResponse = JoinRegistrationWaitlistResponses[keyof JoinRegistrationWaitlistResponses];
 
 export type MarkRegistrationSentData = {
     body: MarkSent;
@@ -23225,6 +29880,55 @@ export type GetSessionResponses = {
 
 export type GetSessionResponse = GetSessionResponses[keyof GetSessionResponses];
 
+export type GetJoinQuoteData = {
+    body?: never;
+    path: {
+        sessionId: string;
+    };
+    query: {
+        playerId: string;
+    };
+    url: '/v1/sessions/{sessionId}/join-quote';
+};
+
+export type GetJoinQuoteErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type GetJoinQuoteError = GetJoinQuoteErrors[keyof GetJoinQuoteErrors];
+
+export type GetJoinQuoteResponses = {
+    /**
+     * Successful Response
+     */
+    200: JoinQuote;
+};
+
+export type GetJoinQuoteResponse = GetJoinQuoteResponses[keyof GetJoinQuoteResponses];
+
 export type GetLessonData = {
     body?: never;
     path: {
@@ -23272,6 +29976,208 @@ export type GetLessonResponses = {
 };
 
 export type GetLessonResponse = GetLessonResponses[keyof GetLessonResponses];
+
+export type ListShareTextsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/share/text-invites';
+};
+
+export type ListShareTextsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type ListShareTextsError = ListShareTextsErrors[keyof ListShareTextsErrors];
+
+export type ListShareTextsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ShareTextList;
+};
+
+export type ListShareTextsResponse = ListShareTextsResponses[keyof ListShareTextsResponses];
+
+export type SendShareTextData = {
+    body: ShareTextBody;
+    headers: {
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/share/text-invites';
+};
+
+export type SendShareTextErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type SendShareTextError = SendShareTextErrors[keyof SendShareTextErrors];
+
+export type SendShareTextResponses = {
+    /**
+     * Successful Response
+     */
+    201: ShareTextSent;
+};
+
+export type SendShareTextResponse = SendShareTextResponses[keyof SendShareTextResponses];
+
+export type RemoveShareTextData = {
+    body?: never;
+    path: {
+        /**
+         * A number on your Not joined yet list.
+         */
+        inviteId: string;
+    };
+    query?: never;
+    url: '/v1/share/text-invites/{inviteId}';
+};
+
+export type RemoveShareTextErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type RemoveShareTextError = RemoveShareTextErrors[keyof RemoveShareTextErrors];
+
+export type RemoveShareTextResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type RemoveShareTextResponse = RemoveShareTextResponses[keyof RemoveShareTextResponses];
+
+export type ResendShareTextData = {
+    body?: never;
+    headers: {
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        /**
+         * A number on your Not joined yet list.
+         */
+        inviteId: string;
+    };
+    query?: never;
+    url: '/v1/share/text-invites/{inviteId}/resend';
+};
+
+export type ResendShareTextErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type ResendShareTextError = ResendShareTextErrors[keyof ResendShareTextErrors];
+
+export type ResendShareTextResponses = {
+    /**
+     * Successful Response
+     */
+    200: ShareTextResent;
+};
+
+export type ResendShareTextResponse = ResendShareTextResponses[keyof ResendShareTextResponses];
 
 export type SendSupportMessageData = {
     body: SupportMessageIn;
@@ -23773,7 +30679,7 @@ export type BlockThreadResponses = {
 
 export type BlockThreadResponse = BlockThreadResponses[keyof BlockThreadResponses];
 
-export type ListThreadDatesData = {
+export type ListThreadCourtsData = {
     body?: never;
     path: {
         /**
@@ -23782,6 +30688,61 @@ export type ListThreadDatesData = {
         threadId: string;
     };
     query?: never;
+    url: '/v1/threads/{threadId}/courts';
+};
+
+export type ListThreadCourtsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type ListThreadCourtsError = ListThreadCourtsErrors[keyof ListThreadCourtsErrors];
+
+export type ListThreadCourtsResponses = {
+    /**
+     * Successful Response
+     */
+    200: CourtsList;
+};
+
+export type ListThreadCourtsResponse = ListThreadCourtsResponses[keyof ListThreadCourtsResponses];
+
+export type ListThreadDatesData = {
+    body?: never;
+    path: {
+        /**
+         * One of your conversations.
+         */
+        threadId: string;
+    };
+    query?: {
+        /**
+         * Read the archived date chats.
+         */
+        archived?: boolean;
+    };
     url: '/v1/threads/{threadId}/dates';
 };
 
@@ -24127,6 +31088,114 @@ export type HideThreadDateResponses = {
 };
 
 export type HideThreadDateResponse = HideThreadDateResponses[keyof HideThreadDateResponses];
+
+export type RestoreThreadSessionData = {
+    body?: never;
+    path: {
+        /**
+         * One of your conversations.
+         */
+        threadId: string;
+        /**
+         * One scheduled session of this series.
+         */
+        sessionId: string;
+    };
+    query?: never;
+    url: '/v1/threads/{threadId}/hidden-sessions/{sessionId}';
+};
+
+export type RestoreThreadSessionErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type RestoreThreadSessionError = RestoreThreadSessionErrors[keyof RestoreThreadSessionErrors];
+
+export type RestoreThreadSessionResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type RestoreThreadSessionResponse = RestoreThreadSessionResponses[keyof RestoreThreadSessionResponses];
+
+export type HideThreadSessionData = {
+    body?: never;
+    path: {
+        /**
+         * One of your conversations.
+         */
+        threadId: string;
+        /**
+         * One scheduled session of this series.
+         */
+        sessionId: string;
+    };
+    query?: never;
+    url: '/v1/threads/{threadId}/hidden-sessions/{sessionId}';
+};
+
+export type HideThreadSessionErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type HideThreadSessionError = HideThreadSessionErrors[keyof HideThreadSessionErrors];
+
+export type HideThreadSessionResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type HideThreadSessionResponse = HideThreadSessionResponses[keyof HideThreadSessionResponses];
 
 export type HideThreadData = {
     body?: never;
@@ -24570,6 +31639,134 @@ export type SendMessageResponses = {
 
 export type SendMessageResponse = SendMessageResponses[keyof SendMessageResponses];
 
+export type DeleteMessageData = {
+    body?: never;
+    headers: {
+        /**
+         * The website sends the sign-in its page was drawn for.
+         */
+        'X-Page-Session'?: string | null;
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        /**
+         * One of your conversations.
+         */
+        threadId: string;
+        /**
+         * A message of this conversation.
+         */
+        messageId: string;
+    };
+    query?: never;
+    url: '/v1/threads/{threadId}/messages/{messageId}';
+};
+
+export type DeleteMessageErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type DeleteMessageError = DeleteMessageErrors[keyof DeleteMessageErrors];
+
+export type DeleteMessageResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type DeleteMessageResponse = DeleteMessageResponses[keyof DeleteMessageResponses];
+
+export type EditMessageData = {
+    body: EditMessage;
+    headers: {
+        /**
+         * The website sends the sign-in its page was drawn for.
+         */
+        'X-Page-Session'?: string | null;
+        /**
+         * One new key per wish. Send the same key again to repeat a lost request safely.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        /**
+         * One of your conversations.
+         */
+        threadId: string;
+        /**
+         * A message of this conversation.
+         */
+        messageId: string;
+    };
+    query?: never;
+    url: '/v1/threads/{threadId}/messages/{messageId}';
+};
+
+export type EditMessageErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type EditMessageError = EditMessageErrors[keyof EditMessageErrors];
+
+export type EditMessageResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type EditMessageResponse = EditMessageResponses[keyof EditMessageResponses];
+
 export type ListMessagesAroundData = {
     body?: never;
     headers?: {
@@ -24626,6 +31823,126 @@ export type ListMessagesAroundResponses = {
 };
 
 export type ListMessagesAroundResponse = ListMessagesAroundResponses[keyof ListMessagesAroundResponses];
+
+export type DeleteReactionData = {
+    body?: never;
+    headers?: {
+        /**
+         * The website sends the sign-in its page was drawn for.
+         */
+        'X-Page-Session'?: string | null;
+    };
+    path: {
+        /**
+         * One of your conversations.
+         */
+        threadId: string;
+        /**
+         * A message of this conversation.
+         */
+        messageId: string;
+    };
+    query?: never;
+    url: '/v1/threads/{threadId}/messages/{messageId}/reaction';
+};
+
+export type DeleteReactionErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type DeleteReactionError = DeleteReactionErrors[keyof DeleteReactionErrors];
+
+export type DeleteReactionResponses = {
+    /**
+     * Successful Response
+     */
+    200: ReactionAnswer;
+};
+
+export type DeleteReactionResponse = DeleteReactionResponses[keyof DeleteReactionResponses];
+
+export type PutReactionData = {
+    body: ReactionForm;
+    headers?: {
+        /**
+         * The website sends the sign-in its page was drawn for.
+         */
+        'X-Page-Session'?: string | null;
+    };
+    path: {
+        /**
+         * One of your conversations.
+         */
+        threadId: string;
+        /**
+         * A message of this conversation.
+         */
+        messageId: string;
+    };
+    query?: never;
+    url: '/v1/threads/{threadId}/messages/{messageId}/reaction';
+};
+
+export type PutReactionErrors = {
+    /**
+     * Unauthorized
+     */
+    401: ErrorAnswer;
+    /**
+     * Forbidden
+     */
+    403: ErrorAnswer;
+    /**
+     * Not Found
+     */
+    404: ErrorAnswer;
+    /**
+     * Conflict
+     */
+    409: ErrorAnswer;
+    /**
+     * Unprocessable Entity
+     */
+    422: ErrorAnswer;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorAnswer;
+};
+
+export type PutReactionError = PutReactionErrors[keyof PutReactionErrors];
+
+export type PutReactionResponses = {
+    /**
+     * Successful Response
+     */
+    200: ReactionAnswer;
+};
+
+export type PutReactionResponse = PutReactionResponses[keyof PutReactionResponses];
 
 export type SetThreadModeData = {
     body: ThreadMode;
@@ -25458,7 +32775,12 @@ export type MarkThreadUnreadResponse = MarkThreadUnreadResponses[keyof MarkThrea
 export type ListTodoData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Also return finished items.
+         */
+        includeDone?: boolean;
+    };
     url: '/v1/todo';
 };
 
@@ -25508,7 +32830,12 @@ export type GetTodoItemData = {
          */
         itemId: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * Also return finished items.
+         */
+        includeDone?: boolean;
+    };
     url: '/v1/todo/items/{itemId}';
 };
 
@@ -25553,7 +32880,12 @@ export type GetTodoItemResponse = GetTodoItemResponses[keyof GetTodoItemResponse
 export type GetTodoThreadData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Also return finished items.
+         */
+        includeDone?: boolean;
+    };
     url: '/v1/todo/thread';
 };
 

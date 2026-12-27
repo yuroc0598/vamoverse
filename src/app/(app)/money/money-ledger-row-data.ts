@@ -1,12 +1,13 @@
 import type { ActionRequest, LedgerRow, StatusAction } from '@/api/types.gen'
 
 const labels: Record<string, string> = {
-  pay: 'Pay by card',
+  pay: 'Pay',
+  tryAgain: 'Try again',
   iPaid: 'I paid',
   gotIt: 'Got it',
-  iRefunded: 'I refunded',
+  iRefunded: 'Record refund',
   remind: 'Remind',
-  checkout: 'Pay by card',
+  checkout: 'Pay',
   letGo: 'Let go',
   changeMethod: 'Change method',
   changePaid: 'Change method',
@@ -21,7 +22,13 @@ export function ledgerActionLabel(action: LedgerAction): string | undefined {
 }
 
 export function ledgerActionIsPrimary(action: LedgerAction): boolean {
-  return ledgerActionLabel(action) !== undefined && ['gotIt', 'pay', 'checkout', 'iRefunded'].includes(action.key)
+  return ledgerActionLabel(action) !== undefined && ['gotIt', 'pay', 'tryAgain', 'checkout', 'iRefunded'].includes(action.key)
+}
+
+export const CARD_FAILED_LINE = "Card didn't go through"
+
+export function refundGotItDirect(action: LedgerAction): boolean {
+  return action.key === 'gotIt' && (action as unknown as { command?: string }).command === 'money.refundGotIt'
 }
 
 export function ledgerActionRequest(action: LedgerAction, method?: string): ActionRequest | null {
@@ -30,8 +37,14 @@ export function ledgerActionRequest(action: LedgerAction, method?: string): Acti
   return method === undefined ? action.request : { ...action.request, body: { ...action.request.body, method } }
 }
 
+export function reportPresetOf(method: string | null | undefined, methods: string[] | null | undefined): string | null {
+  if (method !== 'venmo' && method !== 'zelle' && method !== 'cash') return null
+  return !methods || methods.includes(method) ? method : null
+}
+
 export function compactLedgerLabel(label: string): string {
   if (label === 'Waiting for payment') return 'Waiting'
+  if (label === 'Received') return 'Paid'
   return /^Refunded to /u.test(label) ? 'Refunded' : label
 }
 

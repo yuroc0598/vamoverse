@@ -9,7 +9,8 @@ OFFERING_COLUMNS = """o.id, o.provider_id AS "providerId", o.kind, o.title, o.de
   o.court_id AS "courtId", o.location_name AS "locationName", o.location_note AS "locationNote", o.timezone,
   o.start_date AS "startDate", to_char(o.start_time, 'HH24:MI') AS "startTime", o.duration_minutes AS "durationMinutes",
   o.slots_per_day AS "slotsPerDay", o.repeat_weekdays AS "repeatWeekdays", o.repeat_every_weeks AS "repeatEveryWeeks",
-  o.end_date AS "endDate", o.status"""
+  o.end_date AS "endDate", o.status, o.chat_mode AS chat, o.archive_after_weeks AS "archiveAfterWeeks"
+"""
 
 ADVISORY_LOCK = "SELECT pg_advisory_xact_lock(hashtext($1))"
 

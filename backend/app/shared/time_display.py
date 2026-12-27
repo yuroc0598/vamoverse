@@ -10,7 +10,7 @@ from app.shared.time_base import add_days, ambiguous_offset_text, parse, try_par
 
 
 def _date_text(at: datetime, weekday: str | None, year: str | None, month: str | None, day: str | None) -> str:
-    names, months = (_LONG_WEEKDAYS if weekday == "long" else SHORT_WEEKDAYS), (_LONG_MONTHS if month == "long" else SHORT_MONTHS)
+    names, months = (LONG_WEEKDAYS if weekday == "long" else SHORT_WEEKDAYS), (_LONG_MONTHS if month == "long" else SHORT_MONTHS)
     month_text = (f"{at.month:02d}" if month == "2-digit" else months[at.month - 1]) if month else ""
     day_text = (f"{at.day:02d}" if day == "2-digit" else str(at.day)) if day else ""
     year_text = str(at.year) if year else ""
@@ -81,6 +81,18 @@ def _compact(hour: str, minute: str) -> str:
     return hour if minute == "00" else hour + ":" + minute
 
 
+def clock_range(starts_at: datetime | str, ends_at: datetime | str, time_zone: str) -> str:
+    start = try_parse(starts_at)
+    end = try_parse(ends_at)
+    assert start is not None and end is not None
+    zone = zone_info(time_zone)
+    s_hour, s_minute, s_period = _clock_parts(start.astimezone(zone))
+    e_hour, e_minute, e_period = _clock_parts(end.astimezone(zone))
+    if s_period == e_period:
+        return f"{_compact(s_hour, s_minute)}\u2013{_compact(e_hour, e_minute)} {e_period}"
+    return f"{_compact(s_hour, s_minute)} {s_period}\u2013{_compact(e_hour, e_minute)} {e_period}"
+
+
 def format_occurrence(starts_at: datetime | str, ends_at: datetime | str | None, time_zone: str) -> str | None:
     if ends_at is None:
         return None
@@ -144,7 +156,7 @@ def chat_time(instant: datetime | str, time_zone: str, now: datetime | None = No
 
 SHORT_WEEKDAYS = ("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
 
-_LONG_WEEKDAYS = ("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
+LONG_WEEKDAYS = ("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
 
 SHORT_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 

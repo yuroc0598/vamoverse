@@ -99,10 +99,9 @@ describe('the Settings row', () => {
   })
 
   it('leaves the 1:1 Report and the group Leave exactly as they were', () => {
-    expect(settings).toContain("if (!group) actions.push(<li key=\"report\"><button type=\"button\" className={cn(destructive, 'gap-3')} disabled={pending} data-log=\"chatInfo.report\"")
-    expect(settings).toContain("send(reportThread, { path: { threadId }, body: {}, headers: session })")
-    expect(settings).toContain("else if (group && canLeave) actions.push(<li key=\"leave\">")
-    expect(settings).toContain("send(leaveThread, { path: { threadId }, headers: session })")
+    expect(settings).toContain("if (!group) actions.push(<li key=\"report\"")
+    expect(settings).toContain("href={`/messages/${threadId}/report`}")
+    expect(settings).not.toContain('else if (group && canLeave)')
     expect(settings).toContain('if (adult.controls.leave) actions.push(<li key="leave"><AdultLeave scope={adult.scope} /></li>)')
   })
 })

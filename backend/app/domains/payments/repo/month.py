@@ -1,7 +1,9 @@
-DESCRIPTION_SQL = """COALESCE(
+from app.domains.packages.repo.purchase_terms import PAID_AT, PAID_PRICE, sold_name
+
+DESCRIPTION_SQL = f"""COALESCE(
   CASE WHEN p.purpose IN ('late_cancel_fee','no_show_fee') THEN o.title || ' · ' || CASE p.purpose WHEN 'late_cancel_fee' THEN 'late-cancel fee' ELSE 'no-show fee' END
        ELSE o.title END,
-  pk.name, ev.title, initcap(replace(p.purpose, '_', ' ')))"""
+  {sold_name("pk")}, ev.title, initcap(replace(p.purpose, '_', ' ')))"""
 
 PAYMENT_JOINS = """JOIN users u ON u.id = p.payer_user_id
   LEFT JOIN bookings b ON b.id = p.booking_id LEFT JOIN offerings o ON o.id = b.offering_id LEFT JOIN sessions s ON s.id = b.session_id
@@ -33,6 +35,12 @@ MONEY_ROWS_SQL = f"""SELECT p.paid_at AS at, 'payment' AS type, p.id AS "payment
        JOIN users u ON u.id = COALESCE(b.booked_by_user_id, er.booked_by_user_id) LEFT JOIN players pl ON pl.id = COALESCE(b.player_id, er.player_id)
      WHERE rc.provider_id = $1 AND rc.received_at >= $2 AND rc.received_at < $3 AND rc.reverses_id IS NULL
        AND NOT EXISTS (SELECT 1 FROM outside_receipts x WHERE x.reverses_id = rc.id)
+     UNION ALL
+     SELECT {PAID_AT}, 'paid_outside', pp.id, 'pack', {sold_name()}, NULL::timestamptz, u.display_name,
+       {PAID_PRICE}, 0, 0, {PAID_PRICE}, pp.pay_method, u.display_name, NULL::text
+     FROM package_purchases pp JOIN packages k ON k.id = pp.package_id JOIN users u ON u.id = pp.owner_user_id
+     WHERE pp.provider_id = $1 AND pp.status = 'active' AND {PAID_AT} >= $2 AND {PAID_AT} < $3
+       AND pp.pay_method IN ('cash', 'venmo', 'zelle')
      UNION ALL
      SELECT d.sent_at, 'sent_back', NULL, CASE WHEN d.booking_id IS NULL THEN 'event' ELSE 'booking' END,
        COALESCE(o.title, ev.title), s.starts_at, u.display_name, -d.amount_cents, 0, 0, -d.amount_cents, d.method, COALESCE(b.player_name, er.player_name, u.display_name), CASE WHEN pl.guardian_user_id IS NOT NULL THEN u.display_name END

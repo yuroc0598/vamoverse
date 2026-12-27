@@ -14,8 +14,20 @@ async function gateAccount(actor: SessionAccount): Promise<void> {
   if (!actor.phoneVerified || actor.next === 'setPassword') redirect(`/login?step=password&next=${encodeURIComponent(await currentPath())}`)
 }
 
+export function levelGateApplies(needsRatingOrTier: boolean, setupOpen: boolean | undefined, path: string): boolean {
+  if (!needsRatingOrTier) return false
+  if (setupOpen && !/^\/(s|series|b)\//.test(path) && !/^\/p\/[^/]+\/book([/?#]|$)/.test(path)) return false
+  return true
+}
+
+export function appFrameApplies(actor: SessionAccount | null): actor is SessionAccount {
+  return Boolean(actor && actor.onboarded && (!actor.needsRatingOrTier || actor.setupOpen) && actor.phoneVerified && actor.next === 'done')
+}
+
 async function gateLevel(actor: SessionAccount): Promise<void> {
-  if (actor.onboarded && actor.needsRatingOrTier) redirect(`/level?next=${encodeURIComponent(await currentPath())}`)
+  if (!actor.onboarded) return
+  const path = await currentPath()
+  if (levelGateApplies(actor.needsRatingOrTier, actor.setupOpen, path)) redirect(`/level?next=${encodeURIComponent(path)}`)
 }
 
 export async function currentVisitor(): Promise<SessionAccount | null> {
@@ -38,7 +50,7 @@ export async function requireSignedIn(): Promise<SessionAccount> {
 export async function requireOnboarded(): Promise<SessionAccount> {
   const actor = await requireSignedIn()
   if (!actor.onboarded) redirect(`/onboarding?next=${encodeURIComponent(await currentPath())}`)
-  if (actor.needsRatingOrTier) redirect(`/level?next=${encodeURIComponent(await currentPath())}`)
+  await gateLevel(actor)
   return actor
 }
 
@@ -55,6 +67,25 @@ export async function orNotFound<T>(promise: Promise<T>): Promise<T> {
     return await promise
   } catch (error) {
     if (error instanceof AppError && NOT_THERE.has(error.code)) notFound()
+    throw error
+  }
+}
+
+export async function orChatList<T>(promise: Promise<T>): Promise<T> {
+  try {
+    return await promise
+  } catch (error) {
+    if (error instanceof AppError && (error.code === 'forbidden' || error.code === 'not_found')) redirect('/messages')
+    if (error instanceof AppError && NOT_THERE.has(error.code)) notFound()
+    throw error
+  }
+}
+
+export async function orNull<T>(promise: Promise<T>): Promise<T | null> {
+  try {
+    return await promise
+  } catch (error) {
+    if (error instanceof AppError && NOT_THERE.has(error.code)) return null
     throw error
   }
 }

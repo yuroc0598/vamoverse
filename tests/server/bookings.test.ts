@@ -169,7 +169,7 @@ describe('pay after the session', () => {
     // The card is still bad, so the fee charge declines too: Maya owes the $50 policy fee, not $100.
     await db.query(`UPDATE payment_methods SET id = id || '0002' WHERE user_id = $1`, [maya.userId])
     const cancelled = await as(maya)('bookings.cancel', { bookingId: created.booking.id })
-    expect(cancelled.summary).toBe('Late cancellation fee: $50 (+ $1.81 card fee).')
+    expect(cancelled.summary).toBe('You still owe $50.')
     expect(await status(created.booking.id)).toEqual({ status: 'late_cancelled', payment_status: 'failed' })
     const [row] = await db.query<{ bal: number }>(`SELECT balance_due_cents AS bal FROM bookings WHERE id = $1`, [created.booking.id])
     expect(row.bal).toBe(5000)
@@ -192,7 +192,7 @@ describe('pay after the session', () => {
     const c = await as(maya)('bookings.create', { sessionId: sessionIds[2] })
 
     const lateCancel = await as(maya)('bookings.cancel', { bookingId: b.booking.id })
-    expect(lateCancel.summary).toBe('Late cancellation fee: $40 (+ $1.51 card fee).')
+    expect(lateCancel.summary).toBe('You still owe $40.')
     expect(await db.query(`SELECT amount_cents, status FROM payments WHERE booking_id = $1 AND purpose = 'late_cancel_fee'`, [b.booking.id])).toEqual([{ amount_cents: 4000, status: 'succeeded' }])
 
     await startSession(sessionIds[0])

@@ -17,9 +17,9 @@ import { PRICE_SHEET_COPY as C } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { EP_ROW_LINK, EpDetailLines } from './ep-rows'
 
-interface Props { offeringId: string; title: string; lines: DetailLine[]; cancelWindowHours: number; origin?: string }
+interface Props { offeringId: string; title: string; lines: DetailLine[]; cancelWindowHours: number; origin?: string; icon?: React.ReactNode }
 
-export function PriceSheetRow({ offeringId, title, lines, cancelWindowHours, origin }: Props) {
+export function PriceSheetRow({ offeringId, title, lines, cancelWindowHours, origin, icon }: Props) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [loaded, setLoaded] = useState<{ priceCents: number; durationMinutes: number } | null>(null)
@@ -63,6 +63,7 @@ export function PriceSheetRow({ offeringId, title, lines, cancelWindowHours, ori
   return (
     <li className={EP.row}>
       <button type="button" onClick={start} data-log="lessons.openPrice" className={EP_ROW_LINK}>
+        {icon}
         <span className="min-w-0 flex-1">
           <span className={cn('block text-sm font-bold', EP.text.title)}>{title}</span>
           <EpDetailLines lines={lines} />

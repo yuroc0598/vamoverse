@@ -72,13 +72,15 @@ function findDeep(node: unknown, type: unknown, out: Node[] = []): Node[] {
   return out
 }
 
-async function page(userId: string, params: Record<string, string>, token?: string) {
-  const s = token ? { token } : await createSession(db, userId, 'web')
+async function page(userId: string, params: Record<string, string>, token?: string) {  const s = token ? { token } : await createSession(db, userId, 'web')
   request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
   const shell = (await CalendarPage({ searchParams: Promise.resolve(params) })) as ReactElement<Record<string, unknown>>
   const tree = typeof shell.type === 'function' ? await (shell.type as (p: unknown) => Promise<unknown>)(shell.props) : shell
   return tree as ReactElement
 }
+
+const noType = (key: string, value: unknown) => (key === 'type' ? undefined : value)
+const flatProps = (props: unknown) => JSON.stringify(props, noType)
 
 describe('the real Calendar route', () => {
   it('mounts the grid for a coach whose server reports writes allowed, with the existing list as its fallback', async () => {
@@ -123,9 +125,9 @@ describe('the real Calendar route', () => {
   it('never shows To do on any Calendar view, for a player or a coach, with the tabs full width and the bookings list last', async () => {
     const types: [string, unknown][] = [['coachHeader', CalendarActions], ['tabs', Segments], ['content', CalendarContent], ['grid', CalendarGrid], ['bookings', PlayerBookings]]
     const player = await makeUser('Pat Player')
-    expect(order(await page(player.userId, {}), types)).toEqual(['content', 'tabs', 'bookings'])
+    expect(order(await page(player.userId, {}), types)).toEqual(['content', 'tabs'])
     for (const view of ['list', 'day', 'week', 'month']) expect(order(await page(player.userId, { view, date: D }), types)).not.toContain('todo')
-    expect(order(await page(player.userId, { view: 'day', date: D }), types)).toEqual(['content', 'tabs', 'bookings'])
+    expect(order(await page(player.userId, { view: 'day', date: D }), types)).toEqual(['content', 'tabs'])
     const c = await makeProvider('Coach')
     await db.query(`UPDATE providers SET private_minutes = 60, timezone = 'America/Los_Angeles' WHERE id = $1`, [c.providerId])
     for (const view of ['list', 'month']) expect(order(await page(c.userId, { view }), types)).toEqual(['content', 'coachHeader', 'tabs'])
@@ -133,7 +135,7 @@ describe('the real Calendar route', () => {
     expect(order(await page(c.userId, { view: 'week', date: D }), types).slice(0, 2)).toEqual(['coachHeader', 'tabs'])
     const day = order(await page(c.userId, { view: 'day', date: D }), types)
     expect(day.slice(0, 2)).toEqual(['coachHeader', 'tabs'])
-    expect(day.at(-1)).toBe('bookings')
+    expect(day.at(-1)).toBe('grid')
     for (const tree of [await page(player.userId, {}), await page(c.userId, { view: 'week', date: D })]) expect(findDeep(tree, Segments)[0].props).toMatchObject({ light: true, full: true })
     const coachHeader = findDeep(await page(c.userId, { view: 'list' }), CalendarActions)[0].props as unknown as { today: string | null; moreItems: unknown[]; addItems: unknown[] }
     expect(coachHeader.moreItems).toEqual([])
@@ -152,7 +154,7 @@ describe('the real Calendar route', () => {
     expect(props.scope.items).toEqual([])
     expect(props.scope.chips).toEqual([])
     expect(props.scope.empty?.text).toBe('Nothing booked yet.')
-    expect(findDeep(tree, PlayerBookings)[0].props).toMatchObject({ extrasOnly: true })
+    expect(findDeep(tree, PlayerBookings)).toHaveLength(0)
     const options = (findDeep(tree, Segments)[0].props as unknown as { options: { label: string; href: string; active: boolean }[] }).options
     expect(options.map((o) => [o.label, o.active])).toEqual([['List', true], ['Day', false], ['Week', false], ['Month', false]])
     expect(options[0].href).toBe('/calendar?view=list')
@@ -173,14 +175,14 @@ describe('the real Calendar route', () => {
     const tree = await page(dave.userId, {})
     const [content] = findDeep(tree, CalendarContent)
     const props = content.props as unknown as { scope: { chips: { key: string; label: string }[]; items: { whose: { key: string } }[]; signature: string } }
-    expect(props.scope.chips.map((c) => [c.key, c.label])).toEqual([['all', 'All'], ['kid0', 'Leo'], ['kid1', 'Mia']])
+    expect(props.scope.chips.map((c) => [c.key, c.label])).toEqual([['all', 'All'], ['kid0', 'Mia'], ['kid1', 'Leo']])
     expect(props.scope.items.map((i) => i.whose.key).sort()).toEqual(['kid0', 'kid1'])
-    const text = JSON.stringify(content.props)
+    const text = flatProps(content.props)
     for (const id of [mia, leo]) expect(text).not.toContain(id)
     expect(JSON.stringify(props.scope.signature)).not.toContain(mia)
     expect(JSON.stringify((findDeep(tree, Segments)[0].props as unknown as { options: unknown[] }).options)).not.toContain(mia)
     const withParam = await page(dave.userId, { who: mia })
-    expect(JSON.stringify(findDeep(withParam, CalendarContent)[0].props)).not.toContain(mia)
+    expect(flatProps(findDeep(withParam, CalendarContent)[0].props)).not.toContain(mia)
   })
 
   it('renders a player’s Day, Week and Month from calendar.list for exactly that date range, with tab links that carry only a view and a date', async () => {
@@ -197,10 +199,21 @@ describe('the real Calendar route', () => {
     expect(day.options.map((o) => o.href).join(' ')).not.toContain('who=')
     expect(day.options.map((o) => o.href).join(' ')).not.toContain('kid-secret')
     expect(day.options[2].href).toBe(`/calendar?view=week&date=${D}`)
+    expect(day.options[3].href).toBe(`/calendar?view=month&date=${D}`)
     expect((await read({ view: 'week', date: D })).props).toMatchObject({ mode: 'week', date: D })
     expect((await read({ view: 'month', date: D })).props).toMatchObject({ mode: 'month', date: D })
     expect((await read({ view: 'month', date: D })).options.map((o) => [o.label, o.active])).toEqual([['List', false], ['Day', false], ['Week', false], ['Month', true]])
     expect((await read({})).props.mode).toBe('list')
+  })
+
+  it('reads the list type filter from the address so the way back restores it (walk)', async () => {
+    const player = await makeUser('Quinn Quiet')
+    const tree = await page(player.userId, { view: 'list', type: 'tournament' })
+    const props = findDeep(tree, CalendarContent)[0].props as unknown as { initialType: string; laterHref: string | null }
+    expect(props.initialType).toBe('tournament')
+    const plain = await page(player.userId, { view: 'list' })
+    const plainProps = findDeep(plain, CalendarContent)[0].props as unknown as { initialType: string }
+    expect(plainProps.initialType).toBe('all')
   })
 
   it('maps a sole child to an opaque key with no chips and no identifier, and keeps the reset signature per web session and managed scope', async () => {

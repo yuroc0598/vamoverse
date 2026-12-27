@@ -101,7 +101,7 @@ enum AppConfig {
 
 enum Features {
     static let assistant = false
-    static let draws = false
+    static let draws = true
     static let proPlan = false
     static let coHosts = true
 }

@@ -17,6 +17,7 @@ async def test_a_coach_plans_camp_days(api: httpx.AsyncClient, database: db.Db) 
         headers=keyed(coach_headers),
         json={
             "kind": "camp",
+            "locationName": "Central Park Courts",
             "title": "Summer Doubles Camp",
             "capacity": 4,
             "schedule": {"startDate": start, "endTime": "12:00", "endDate": end, "startTime": "09:00"},

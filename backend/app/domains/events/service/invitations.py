@@ -10,9 +10,11 @@ from app.core.ids import new_id
 from app.domains.accounts.service.players import get_player
 from app.domains.app_info.flags import report_v3_enabled
 from app.domains.bookings.service.owed import reminded_today_error
+from app.domains.chat.service.invite_lines import post_camp_invite_cancelled_line
 from app.domains.chat.service.updates import post_update
 from app.domains.connections.service.connections import require_connected_player
 from app.domains.events.repo import invitations as repo
+from app.domains.events.repo.pairing import DRAW_EXISTS
 from app.domains.events.repo.signing_up import TELL_PAYER
 from app.domains.events.service.events import event_span, require_event_row
 from app.domains.events.service.registration_records import lock_registration, notify_booker, require_registration
@@ -51,11 +53,12 @@ INVITE_REMIND_GAP_MS = 24 * 3_600_000
 
 async def invite_to_option(t: Db, actor: InviteActor, data: InviteToOptionInput, *, join_invite: JoinInvite | None = None) -> SentInvite:
     event = await require_event_row(t, data["eventId"], for_update=True)
-    if event["kind"] != "camp":
+    if event["kind"] not in ("camp", "match"):
         raise fail.forbidden("Invites are for camps.", {"reason": "event_not_camp"})
+    noun = "tournament" if event["kind"] == "match" else "camp"
     if join_invite is None:
         if event["creatorProviderId"] != actor["providerId"]:
-            raise fail.forbidden("Only the camp organizer can invite.", {"reason": "not_organizer"})
+            raise fail.forbidden(f"Only the {noun} organizer can invite.", {"reason": "not_organizer"})
         join_provider_id = None
     else:
         if not await maybe_one(t, repo.JOIN_LINK, [data["optionId"], join_invite["inviteId"]]):
@@ -67,6 +70,8 @@ async def invite_to_option(t: Db, actor: InviteActor, data: InviteToOptionInput,
     option = next((o for o in options if o["id"] == data["optionId"]), None)
     if option is None:
         raise fail.not_found("Option")
+    if event["kind"] == "match" and await maybe_one(t, DRAW_EXISTS, [option["id"]]):
+        raise fail.forbidden("The draw is made, so divisions are set.", {"reason": "draw_made"})
     player = await get_player(t, data["playerId"])
     if player is None:
         raise fail.not_found("Player")
@@ -84,7 +89,7 @@ async def invite_to_option(t: Db, actor: InviteActor, data: InviteToOptionInput,
             "seats_left": option["seatsLeft"],
             "is_open": True,
             "already_registered": False,
-            "what": "camp",
+            "what": "division" if event["kind"] == "match" else "camp",
         },
     )
     if not eligibility["eligible"]:
@@ -157,7 +162,7 @@ async def _send_invite(
                 "family": first_name(names["family"]),
                 "item": f"{event['title']} for {names['kid']}" if names["is_junior"] else event["title"],
                 "coach": first_name(names["coach"]),
-                "headline": "Camp invite",
+                "headline": "Tournament invite" if event["kind"] == "match" else "Camp invite",
                 "who": "you",
             },
             "subject": {"type": "registration", "id": reg_id},
@@ -217,7 +222,7 @@ async def deliver_waiting_events(t: Db, provider_id: str, user_id: str, invite_i
     for w in waiting:
         try:
             event = await require_event_row(t, w["eventId"])
-            if event["creatorProviderId"] != provider_id or event["kind"] != "camp":
+            if event["creatorProviderId"] != provider_id or event["kind"] not in ("camp", "match"):
                 await mark_event_invite_delivered(t, w["optionId"], w["inviteId"])
                 continue
             span = await event_span(t, event["id"])
@@ -258,7 +263,7 @@ async def deliver_waiting_events(t: Db, provider_id: str, user_id: str, invite_i
 async def remind_invite(t: Db, actor: Actor, registration_id: str) -> InviteMessage:
     event = await require_event_row(t, (await require_registration(t, registration_id))["eventId"])
     if event["creatorProviderId"] != actor["providerId"]:
-        raise fail.forbidden("Only the camp organizer can remind.", {"reason": "not_organizer"})
+        raise fail.forbidden(f"Only the {'tournament' if event['kind'] == 'match' else 'camp'} organizer can remind.", {"reason": "not_organizer"})
     locked = await lock_registration(t, registration_id)
     reg = locked["reg"]
     if reg["status"] != "invited":
@@ -287,7 +292,7 @@ async def cancel_invite(t: Db, actor: Actor, *, registration_id: str | None = No
             raise fail.not_found("Invite")
         event = await require_event_row(t, link["eventId"], for_update=True)
         if event["creatorProviderId"] != actor["providerId"]:
-            raise fail.forbidden("Only the camp organizer can cancel invites.", {"reason": "not_organizer"})
+            raise fail.forbidden(f"Only the {'tournament' if event['kind'] == 'match' else 'camp'} organizer can cancel invites.", {"reason": "not_organizer"})
         await t.query(repo.CANCEL_DELETE_LINKS, [invite_id])
         leftover = await maybe_one(t, repo.CANCEL_LEFTOVER, [invite_id])
         if not leftover:
@@ -297,7 +302,7 @@ async def cancel_invite(t: Db, actor: Actor, *, registration_id: str | None = No
     assert registration_id is not None
     event = await require_event_row(t, (await require_registration(t, registration_id))["eventId"], for_update=True)
     if event["creatorProviderId"] != actor["providerId"]:
-        raise fail.forbidden("Only the camp organizer can cancel invites.", {"reason": "not_organizer"})
+        raise fail.forbidden(f"Only the {'tournament' if event['kind'] == 'match' else 'camp'} organizer can cancel invites.", {"reason": "not_organizer"})
     locked = await lock_registration(t, registration_id)
     reg = locked["reg"]
     if reg["status"] != "invited":
@@ -306,6 +311,10 @@ async def cancel_invite(t: Db, actor: Actor, *, registration_id: str | None = No
     await t.query(
         repo.CANCEL_CHANGE_INSERT, [new_id("erc"), registration_id, actor["userId"], codec.text({"status": "invited"}), codec.text({"status": "withdrawn"})]
     )
+    from app.domains.todo.service.invite_endings import write_invite_ended
+
+    await write_invite_ended(t, "cancel", registration_id=registration_id)
+    await post_camp_invite_cancelled_line(t, registration_id)
     await notify_booker(
         t,
         reg,

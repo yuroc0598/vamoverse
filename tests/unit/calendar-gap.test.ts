@@ -27,9 +27,10 @@ describe('the Time between lessons return and entry links', () => {
 })
 
 describe('the gap snapshot is one coherent pair', () => {
-  it('needs a 0, 15 or 30 gap and a whole non-negative revision together', () => {
+  it('needs a 0 to 175 step-5 gap and a whole non-negative revision together', () => {
     expect(snapshotOf({ gapMinutes: 15, revision: 7, days: [] })).toEqual({ gapMinutes: 15, revision: 7 })
-    for (const bad of [null, undefined, 'x', {}, { gapMinutes: 10, revision: 1 }, { gapMinutes: 15 }, { revision: 1 }, { gapMinutes: 15, revision: -1 }, { gapMinutes: 15, revision: 1.5 }, { gapMinutes: 15, revision: 2 ** 53 }, { gapMinutes: 15, revision: Number.MAX_SAFE_INTEGER + 2 }, { gapMinutes: 15, revision: Number.NaN }, { gapMinutes: '15', revision: 1 }]) expect(snapshotOf(bad)).toBeNull()
+    expect(snapshotOf({ gapMinutes: 95, revision: 7, days: [] })).toEqual({ gapMinutes: 95, revision: 7 })
+    for (const bad of [null, undefined, 'x', {}, { gapMinutes: 7, revision: 1 }, { gapMinutes: 180, revision: 1 }, { gapMinutes: -5, revision: 1 }, { gapMinutes: 12.5, revision: 1 }, { gapMinutes: 15 }, { revision: 1 }, { gapMinutes: 15, revision: -1 }, { gapMinutes: 15, revision: 1.5 }, { gapMinutes: 15, revision: 2 ** 53 }, { gapMinutes: 15, revision: Number.MAX_SAFE_INTEGER + 2 }, { gapMinutes: 15, revision: Number.NaN }, { gapMinutes: '15', revision: 1 }]) expect(snapshotOf(bad)).toBeNull()
   })
 })
 

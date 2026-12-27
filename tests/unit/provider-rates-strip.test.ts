@@ -61,6 +61,8 @@ describe('provider page date strip', () => {
     expect(m).toContain('role="tablist"')
     expect(m.match(/role="tab"/g)).toHaveLength(3)
     expect(m).toContain('aria-selected="true"')
+    expect(m).toContain('bg-[#4F7463]')
+    expect(m).not.toContain('bg-gray-900')
     expect(m).toContain('/s/s1')
     expect(m).toContain('/s/s2')
     expect(m).toContain('/s/s3')
@@ -72,14 +74,11 @@ describe('provider page date strip', () => {
     expect(m).toContain('/s/s1')
   })
 
-  it('source: rates carry per player below the amount on the right, fed by public group rates', () => {
+  it('source: rates carry per player on one line with the amount on the right, fed by the coach page prices', () => {
     const view = readFileSync('src/app/(public)/p/[slug]/provider-view.tsx', 'utf8')
-    expect(view).toContain('rateGroupCents')
-    expect(view).toContain('rateSemiPrivateCents')
-    expect(view).toContain('per player')
-    expect(view).toMatch(/text-right[\s\S]{0,200}per player/)
-    const profile = readFileSync('src/server/modules/providers/profile.ts', 'utf8')
-    expect(profile).toContain('rate_group_cents AS "rateGroupCents"')
-    expect(profile).toContain('rate_semi_private_cents AS "rateSemiPrivateCents"')
+    expect(view).toContain('page.prices')
+    expect(view).toContain('C.perPlayer')
+    expect(view).toMatch(/\{r\.text\}\{r\.perPlayer \? ` \$\{C\.perPlayer\}/)
+    expect(view).not.toContain('searchPeople')
   })
 })

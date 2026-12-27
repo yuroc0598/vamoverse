@@ -47,7 +47,7 @@ struct CalendarTodoHostTests {
         let loadBody = Self.section(of: host, from: "    private func load() async {", to: "\n    }\n}\n")
         let sharedSection = Self.count(of: "TodoSection(list: todo, reload: load, coachLayout: true)", in: host) == 1 && Self.count(of: "TodoSection(", in: host) == 1
         let hostIsTheOnlyNewSite = !Self.source("CalendarDayGrid.swift").contains("TodoSection(") && !Self.source("CalendarAvailabilitySheet.swift").contains("TodoSection(")
-        let sameCommand = host.contains("try? await session.api.run(.todoList)") && Self.count(of: ".todoList", in: host) == 1
+        let sameCommand = host.contains("try? await session.api.run(.listTodo, TodoThreadInput())") && Self.count(of: ".listTodo,", in: host) == 1
         let loadsOnAppearDataChangeAndForeground = host.contains(".task { await load() }") && host.contains(".onChange(of: session.dataVersion) { _, _ in Task { await load() } }") && host.contains(".onChange(of: scenePhase) { _, phase in if phase == .active { Task { await load() } } }")
         let readsAreGatedByScopeAndCoalesced = loadBody.contains("while let ticket = gate.begin(current: scope) {") && loadBody.contains("if !gate.finish(ticket, result: fetched, current: scope) { break }") && host.contains("@State private var gate = TodoReadGate<TodoList>()")
         let scopeIsTheUserAndTheSignInGeneration = host.contains("let confirmed = session.account != nil && session.confirmedGeneration == session.signInGeneration") && host.contains("TodoReadScope(userId: confirmed ? session.account?.userId : nil, generation: session.signInGeneration)")
@@ -55,7 +55,7 @@ struct CalendarTodoHostTests {
         let listComesOnlyFromTheGate = host.contains("guard let todo = gate.value(for: scope) else { return nil }") && host.contains("if let todo = visible {") && !host.contains("= gate.value,") && !host.contains("gate.value else") && !host.contains("@State private var todo")
         let clearsOnlyInsideTheExplicitRefresh = Self.count(of: "session.clearLetIn()", in: host) == 1 && refresh.contains("session.clearLetIn()\n                    await load()")
         let backgroundReloadsNeverClear = !loadBody.contains("clearLetIn") && !Self.section(of: body, from: ".task { await load() }", to: "if let todo = visible").contains("clearLetIn")
-        let noDirectAssignmentAfterTheAwait = !host.contains("todo = fresh") && !host.contains("= try? await session.api.run(.todoList), fresh")
+        let noDirectAssignmentAfterTheAwait = !host.contains("todo = fresh") && !host.contains("= try? await session.api.run(.listTodo, TodoThreadInput()), fresh")
         let shownOnlyWithCardsOrAHeldLine = host.contains("return !todo.cards.isEmpty || !session.letIn.lines.isEmpty")
         let boundedHeight = host.contains("private static let tallest: CGFloat = 280") && host.contains(".frame(height: contentHeight > 0 ? min(contentHeight, Self.tallest) : Self.tallest)")
         let noNewCopy = !host.contains("Text(") && !host.contains("Label(") && !host.contains("Button(")

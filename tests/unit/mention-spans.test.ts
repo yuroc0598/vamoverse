@@ -143,12 +143,12 @@ describe('rendering', () => {
 
   it('renders highlights as escaped plain text marks and never exposes identity fields', () => {
     const html = renderToStaticMarkup(React.createElement(MentionText, { text, spans: spans.map((s) => ({ ...s, ref: 'secret-ref', userId: 'u_1', name: 'Real Name' })) }))
-    expect(html).toContain('<mark class="rounded-[3px] px-0.5 bg-[#fff1db] text-[#7c2d12]">@Me</mark>')
+    expect(html).toContain('<mark class="rounded-[3px] px-0.5 bg-[#FFFFFF] text-[#61686B]">@Me</mark>')
     expect(html).toContain('&lt;img src=x onerror=1&gt;')
     expect(html).toContain('&lt;b&gt;x&lt;/b&gt;')
     expect(html).not.toMatch(/<(img|b)[ >]/)
     expect(html).not.toMatch(/secret-ref|u_1|Real Name/)
-    expect(renderToStaticMarkup(React.createElement(MentionText, { text, spans, mine: true }))).toContain('bg-[#ffeddc] text-[#712a11]')
+    expect(renderToStaticMarkup(React.createElement(MentionText, { text, spans, mine: true }))).toContain('bg-[#E8F6EF] text-[#1D2124]')
   })
 
   it('shows plain @member without a mark when there is no supplied projection', () => {
@@ -189,7 +189,7 @@ describe('rendering', () => {
   it('source: send forwards the whole payload and the thread page maps each message’s own projection', () => {
     const conv = readFileSync('src/app/(app)/messages/[id]/conversation.tsx', 'utf8')
     expect(conv).toContain('send(sendMessage, { path: { threadId }, body: payload,')
-    expect(conv).toContain('mentionSpans: m.mentionSpans')
-    expect(readFileSync('src/app/(app)/messages/[id]/page.tsx', 'utf8')).toContain('mentionSpans: m.mentionSpans')
+    expect(readFileSync('src/app/(app)/messages/[id]/to-item.ts', 'utf8')).toContain('mentionSpans: m.mentionSpans')
+    expect(readFileSync('src/app/(app)/messages/[id]/page.tsx', 'utf8')).toContain('initial={messages.map((m) => toItem(m))}')
   })
 })

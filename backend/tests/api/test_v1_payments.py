@@ -7,7 +7,6 @@ import httpx
 import zxingcpp
 from PIL import Image
 
-from app.core import clock
 from app.core import db as _db
 from app.domains.payments.service.order_reminder import remind_to_pay
 from tests import world
@@ -69,7 +68,7 @@ async def test_money_lists_and_messages(api: httpx.AsyncClient) -> None:
     player = _new(await on_the_phone(await world.player()))
     mine = await api.get("/v1/payments", headers=player)
     assert mine.status_code == 200
-    assert set(mine.json()) == {"receipts", "payments", "card", "nextCursor"}
+    assert set(mine.json()) == {"receipts", "payments", "cardSaved", "nextCursor"}
     assert (await api.get("/v1/payments/to-pay", headers=player)).status_code == 200
     ledger = await api.get("/v1/money/ledger", headers=player)
     assert ledger.status_code == 200
@@ -104,6 +103,137 @@ async def test_coach_money_and_setup(api: httpx.AsyncClient) -> None:
     assert (await api.post("/v1/coach/money/reminders", headers=coach, json={})).status_code == 422
 
 
+async def test_coach_row_actions_carry_got_it_and_remind_confirms(api: httpx.AsyncClient) -> None:
+    teacher = await world.coach()
+    person = await world.player()
+    group = await world.lesson(teacher, priceCents=5000, methods=["cash"])
+    [session] = await _db.db.query("SELECT id FROM sessions WHERE offering_id = $1", [group["offering"]["id"]])
+    made = await api.post("/v1/bookings", headers={**await on_the_phone(person), "Idempotency-Key": uuid4().hex}, json={"sessionId": session["id"]})
+    assert made.status_code == 201, made.text[:200]
+    await _db.db.query("UPDATE sessions SET starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' WHERE id = $1", [session["id"]])
+    ledger = (await api.get("/v1/money/ledger", headers=await on_the_phone(teacher))).json()
+    [row] = [r for r in ledger["pending"] if r["ref"] == made.json()["booking"]["id"]]
+    actions = {a["key"]: a for a in row["actions"]}
+    assert actions["gotIt"]["confirm"].startswith("Received $50 from Maya in cash for Clinic, ")
+    assert actions["remind"]["confirm"] == "Remind Maya about $50 for Clinic?"
+
+
+async def _unpaid_booking(api: httpx.AsyncClient, teacher: dict, person: dict, method: str, methods: list[str]) -> tuple[str, str]:
+    group = await world.lesson(teacher, priceCents=5000, methods=methods)
+    [session] = await _db.db.query("SELECT id FROM sessions WHERE offering_id = $1", [group["offering"]["id"]])
+    made = await api.post(
+        "/v1/bookings", headers={**await on_the_phone(person), "Idempotency-Key": uuid4().hex}, json={"sessionId": session["id"], "method": method}
+    )
+    assert made.status_code == 201, made.text[:200]
+    return made.json()["booking"]["id"], session["id"]
+
+
+async def _coach_row_actions(api: httpx.AsyncClient, teacher: dict, booking_id: str) -> list[dict]:
+    ledger = (await api.get("/v1/money/ledger", headers=await on_the_phone(teacher))).json()
+    [row] = [r for r in ledger["pending"] if r["ref"] == booking_id]
+    return row["actions"]
+
+
+async def test_pre_lesson_bill_offers_remind(api: httpx.AsyncClient) -> None:
+    teacher = await world.coach()
+    await _db.db.query("UPDATE providers SET venmo_handle = 'alex-tennis' WHERE id = $1", [teacher["providerId"]])
+    person = await world.player()
+    booking_id, _ = await _unpaid_booking(api, teacher, person, "venmo", ["venmo", "cash"])
+    assert "remind" in [a["key"] for a in await _coach_row_actions(api, teacher, booking_id)]
+
+
+async def test_cash_bill_remind_only_after_session(api: httpx.AsyncClient) -> None:
+    teacher = await world.coach()
+    person = await world.player()
+    booking_id, session_id = await _unpaid_booking(api, teacher, person, "cash", ["cash"])
+    assert "remind" not in [a["key"] for a in await _coach_row_actions(api, teacher, booking_id)]
+    await _db.db.query("UPDATE sessions SET starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' WHERE id = $1", [session_id])
+    assert "remind" in [a["key"] for a in await _coach_row_actions(api, teacher, booking_id)]
+
+
+async def test_second_manual_reminder_names_the_payer(api: httpx.AsyncClient) -> None:
+    teacher = await world.coach()
+    person = await world.player()
+    booking_id, session_id = await _unpaid_booking(api, teacher, person, "cash", ["cash"])
+    await _db.db.query("UPDATE sessions SET starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' WHERE id = $1", [session_id])
+    coach = _new(await on_the_phone(teacher))
+    first = await api.post("/v1/coach/money/reminders", headers=coach, json={"bookingId": booking_id})
+    assert (first.status_code, first.json()["nextAllowedAt"]) == (200, None)
+    ledger = (await api.get("/v1/money/ledger", headers=await on_the_phone(teacher))).json()
+    [row] = [r for r in ledger["pending"] if r["ref"] == booking_id]
+    assert (row["remindedText"], "remind" in [a["key"] for a in row["actions"]]) == ("Reminded · just now", False)
+    again = await api.post("/v1/coach/money/reminders", headers=_new(await on_the_phone(teacher)), json={"bookingId": booking_id})
+    assert refusal(again) == (409, "conflict", "already_reminded")
+    assert again.json()["error"]["message"] == "You already reminded Maya about this payment."
+
+
+async def test_auto_reminder_does_not_consume_the_manual_one(api: httpx.AsyncClient) -> None:
+    teacher = await world.coach()
+    person = await world.player()
+    booking_id, session_id = await _unpaid_booking(api, teacher, person, "cash", ["cash"])
+    await _db.db.query("UPDATE sessions SET starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' WHERE id = $1", [session_id])
+    await _db.db.query("INSERT INTO payment_reminders (id, booking_id, kind, step) VALUES ('prm_auto_1', $1, 'auto', 1)", [booking_id])
+    assert "remind" in [a["key"] for a in await _coach_row_actions(api, teacher, booking_id)]
+    sent = await api.post("/v1/coach/money/reminders", headers=_new(await on_the_phone(teacher)), json={"bookingId": booking_id})
+    assert sent.status_code == 200
+
+
+async def test_planned_card_charge_is_a_scheduled_payer_row(api: httpx.AsyncClient) -> None:
+    teacher = await world.coach()
+    await _db.db.query(
+        "UPDATE providers SET stripe_account_id = 'acct_sched', charges_enabled = true, payouts_enabled = true WHERE id = $1", [teacher["providerId"]]
+    )
+    person = await world.player()
+    await _db.db.query(
+        "INSERT INTO payment_methods (id, user_id, processor, brand, last4, is_default) VALUES ('pm_sched', $1, 'dev', 'visa', '4242', true)",
+        [person["userId"]],
+    )
+    group = await world.lesson(teacher, kind="private", capacity=1, priceCents=9000, methods=["card"], card_timing="after_session", audience="adults")
+    [session] = await _db.db.query("SELECT id FROM sessions WHERE offering_id = $1", [group["offering"]["id"]])
+    made = await api.post(
+        "/v1/bookings", headers={**await on_the_phone(person), "Idempotency-Key": uuid4().hex}, json={"sessionId": session["id"], "method": "card"}
+    )
+    assert made.status_code == 201, made.text[:200]
+    booking_id = made.json()["booking"]["id"]
+    mine = (await api.get("/v1/money/ledger", headers=await on_the_phone(person))).json()
+    [row] = [r for r in mine["pending"] if r["ref"] == booking_id]
+    assert (row["amountCents"], row["priceCents"], row["feeCents"]) == (-9300, 9000, 300)
+    assert row["chargeAt"] is not None
+    assert "pay" not in [a["key"] for a in row["actions"]] and "iPaid" not in [a["key"] for a in row["actions"]]
+    theirs = (await api.get("/v1/money/ledger", headers=await on_the_phone(teacher))).json()
+    [crow] = [r for r in theirs["pending"] if r["ref"] == booking_id]
+    assert (crow["amountCents"], crow["priceCents"], crow["feeCents"]) == (9000, 9000, 300)
+    assert crow["chargeAt"] is not None and crow["actions"] == []
+    topay = (await api.get("/v1/payments/to-pay", headers=await on_the_phone(person))).json()
+    assert (topay["totalCents"], topay["count"], topay["scheduledCents"]) == (0, 0, 9300)
+    assert topay["title"] == "To pay · $93 more is scheduled"
+    [item] = [i for i in topay["items"] if i.get("bookingId") == booking_id]
+    assert (item["amountCents"], item["scheduled"]) == (9300, True) and item["chargeAt"] is not None
+
+
+async def test_blocked_coach_cannot_remind(api: httpx.AsyncClient) -> None:
+    teacher = await world.coach()
+    person = await world.player()
+    booking_id, session_id = await _unpaid_booking(api, teacher, person, "cash", ["cash"])
+    await _db.db.query("UPDATE sessions SET starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' WHERE id = $1", [session_id])
+    await _db.db.query("INSERT INTO user_blocks (blocker_user_id, blocked_user_id) VALUES ($1, $2)", [teacher["userId"], person["userId"]])
+    refused = await api.post("/v1/coach/money/reminders", headers=_new(await on_the_phone(teacher)), json={"bookingId": booking_id})
+    assert refusal(refused) == (403, "forbidden", "blocked")
+    assert refused.json()["error"]["message"] == "You can't send Maya a reminder. Nothing was sent."
+
+
+async def test_blocked_coach_cannot_remind_order(api: httpx.AsyncClient) -> None:
+    teacher = await world.coach()
+    await _db.db.query("UPDATE providers SET safety_status = 'verified' WHERE id = $1", [teacher["providerId"]])
+    person, parent_id, junior_id = await _family_with_two_players()
+    group = await world.lesson(teacher, priceCents=5000, methods=["cash"], audience="all")
+    [session] = await _db.db.query("SELECT id FROM sessions WHERE offering_id = $1", [group["offering"]["id"]])
+    booking = await world.booked(person, session["id"], playerIds=[parent_id, junior_id])
+    await _db.db.query("INSERT INTO user_blocks (blocker_user_id, blocked_user_id) VALUES ($1, $2)", [teacher["userId"], person["userId"]])
+    refused = await api.post("/v1/coach/money/reminders", headers=_new(await on_the_phone(teacher)), json={"orderId": booking["order"]["id"]})
+    assert refusal(refused) == (403, "forbidden", "blocked")
+
+
 async def test_coach_reminds_from_either_side(api: httpx.AsyncClient) -> None:
     teacher = await world.coach()
     person = await world.player()
@@ -122,12 +252,12 @@ async def test_coach_reminds_from_either_side(api: httpx.AsyncClient) -> None:
     old = await remind_to_pay(teacher, booking_id=bids[1])
     assert set(old) == {"remindedAt", "nextAllowedAt"}
     again = await api.post("/v1/coach/money/reminders", headers=_new(await on_the_phone(teacher)), json={"bookingId": bids[0]})
-    assert refusal(again)[0:2] == (409, "conflict")
+    assert refusal(again) == (409, "conflict", "already_reminded")
 
 
 async def _family_with_two_players() -> tuple[dict, str, str]:
     parent = await world.player("Parent Person")
-    junior = await world.junior(parent, "Junior Person", clock.now().year - 10)
+    junior = await world.junior(parent, "Junior Person", world.current_year() - 10)
     await _db.db.query("UPDATE players SET ntrp = 3.0 WHERE id = $1", [junior["id"]])
     [mine] = await _db.db.query("SELECT id FROM players WHERE user_id = $1 AND removed_at IS NULL", [parent["userId"]])
     return parent, mine["id"], junior["id"]

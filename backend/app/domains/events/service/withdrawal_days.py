@@ -1,29 +1,38 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from app.core import clock, text
 from app.core import json as codec
 from app.core.db import Db, maybe_one
 from app.core.errors import fail
 from app.core.ids import new_id
-from app.core.numbers import round_half_up
-from app.domains.chat.service.group_events import post_group_camp_day_cancelled
+from app.domains.chat.service.group_events import close_camp_chat, post_group_camp_day_cancelled
+from app.domains.chat.service.updates import post_update
 from app.domains.events.repo import withdrawals as repo
-from app.domains.events.service.pairing import on_entry_closing
-from app.domains.events.service.refunds import (
+from app.domains.events.service import cancel_question as question_svc
+from app.domains.events.service import day_asks as day_asks_svc
+from app.domains.events.service import day_outcomes as outcomes_svc
+from app.domains.events.service import spot_fees as spot_fees_svc
+from app.domains.events.service.closing import close_unbooked_without_days
+from app.domains.events.service.money_back import (
     ask_back,
-    claim_back_at,
-    close_with_refund,
     direct_method_of,
     money_back_on_close,
     owes_back,
+    question_at_closing,
+    tell_organizer_to_pay_back,
+)
+from app.domains.events.service.pairing import on_entry_closing
+from app.domains.events.service.refunds import (
+    advance_refund_first_day,
+    claim_back_at,
+    day_share_cents,
     refund_up_to,
     refunds_line,
     settle_to_price,
     status_after_closing,
-    tell_organizer_to_pay_back,
 )
 from app.domains.events.service.registration_records import (
     cancel_pending_checkouts,
@@ -32,51 +41,30 @@ from app.domains.events.service.registration_records import (
     no_effects,
     notify_booker,
     notify_hosts,
-    refuse_selected_day_cancellation,
 )
+from app.domains.events.service.views import list_options
 from app.domains.events.service.waitlist import promote_event_waitlist
-from app.domains.events.types import RegistrationClosing
 from app.domains.notifications.service.outbox import enqueue
-from app.domains.payments.service.direct import CLEAR_CLAIM, claim_coach_text, claim_left, claim_preview_text, sent_claim_of
-from app.shared.format import format_money, refund_result_text
+from app.domains.payments.service.direct import claim_coach_text, claim_frees, claim_preview_text, sent_claim_of
+from app.domains.todo.service.invite_endings import write_invite_ended
+from app.shared.events_format import no_days_text, short_time
+from app.shared.format import format_money
 from app.shared.pay_methods import direct_method_or_cash
 from app.shared.time import format_date_time
-from app.shared.wording import EVENT_KIND_LABELS
+from app.shared.wording import CHAT_UPDATE_COPY, EVENT_KIND_LABELS
 
 if TYPE_CHECKING:
-    from app.domains.events.types import DayCancelOutcome, DirectRefund, EventCancelOutcome, EventRow, Refund, RegistrationRow, RemovedOutcome
+    from app.domains.chat.types import PostUpdateInput
+    from app.domains.events.types import (
+        CancelRegRow,
+        ConfirmedReg,
+        DayCancelOutcome,
+        DirectRefund,
+        EventCancelOutcome,
+        EventRow,
+        RegistrationRow,
+    )
     from app.domains.settlement.types import Effects
-
-
-async def remove_registration(t: Db, registration_id: str, refund: Refund, by_user_id: str) -> RemovedOutcome:
-    locked = await lock_registration(t, registration_id)
-    event, reg = locked["event"], locked["reg"]
-    if reg["status"] not in ("held", "confirmed", "waitlisted", "offered", "withdrawn", "invited"):
-        raise fail.conflict("This sign-up is already closed.", {"reason": "already_closed"})
-    effects = no_effects()
-    closing = RegistrationClosing(event, reg, by_user_id)
-    closed = await close_with_refund(t, closing, refund, f"{reg['playerName']} was removed.", f"{registration_id}:removed", effects, "Removed")
-    money = (
-        f"{format_money(closed['refundedCents'])} is on its way back to you.{closed['askBack']}"
-        if closed["refundedCents"]
-        else (text.trim(closed["askBack"]) if closed["askBack"] else "No refund.")
-    )
-    await notify_booker(t, reg, "event.removed", f"{reg['playerName']} was removed from {event['title']}", money, f"event.removed:{registration_id}")
-    if reg["status"] in ("held", "confirmed", "offered", "invited"):
-        await promote_event_waitlist(t, event)
-    payer_row = await maybe_one(t, repo.REMOVE_PAYER, [reg["bookedByUserId"]])
-    payer = payer_row["name"] if payer_row and payer_row["name"] is not None else reg["playerName"]
-    message = refund_result_text(
-        {
-            "name": reg["playerName"],
-            "cardBackCents": closed["refundedCents"],
-            "baseCents": closed["baseCents"],
-            "directBackCents": closed["directBackCents"],
-            "payer": payer,
-            "method": reg["payMethod"],
-        }
-    )
-    return {"reg": await get_registration(t, registration_id), "refundedCents": closed["refundedCents"], "message": message, "effects": effects}
 
 
 async def withdraw_registration(t: Db, registration_id: str, by_user_id: str, reason: str | None) -> RegistrationRow:
@@ -124,34 +112,45 @@ async def cancel_event_day(t: Db, event: EventRow, day_id: str, reason: str | No
         raise fail.conflict("That day is already cancelled.", {"reason": "day_cancelled"})
     if clock.ms(day["startsAt"]) <= clock.ms(clock.business_now()):
         raise fail.conflict("That day has already started.", {"reason": "started"})
-    await refuse_selected_day_cancellation(t, [day_id])
     await t.query(repo.DAY_CANCEL_UPDATE, [day_id, reason])
     regs = await t.query(repo.DAY_REGS, [event["id"], day_id])
     effects = no_effects()
+    await day_asks_svc.settle_asks(t, effects, event["id"], [day_id], day_cancelled=True, by_user_id=event["creatorUserId"])
     day_label = format_date_time(day["startsAt"], event["timezone"], {"hour": None, "minute": None})
+    [same_date] = await t.query(repo.DAY_COUNT_ON_DATE_SQL, [event["id"], event["timezone"], day["startsAt"]])
+    if same_date["n"] > 1:
+        day_label += f" at {short_time(day['startsAt'], event['timezone'])}"
     when = f"{day_label}{f' ({reason})' if reason else ''}"
     active_rows = await t.query(repo.ACTIVE_DAYS, [event["id"], day_id])
     active_days = {row["id"] for row in active_rows}
     totals = {"refunded_cents": 0, "owed_reduced_cents": 0}
     direct_refunds: list[DirectRefund] = []
+    rows: list[CancelRegRow] = []
+    await post_group_camp_day_cancelled(
+        t,
+        {"id": event["id"], "kind": event["kind"], "title": event["title"], "timezone": event["timezone"], "creatorName": event["creatorName"]},
+        {"id": day_id, "startsAt": day["startsAt"]},
+        [r["bookedByUserId"] for r in regs],
+    )
     cancelled = CancelledDay(day_id, day_label, when, active_days)
     for reg in regs:
-        await _settle_day_reg(t, event, reg, cancelled, effects, totals, direct_refunds)
+        await _settle_day_reg(t, event, reg, cancelled, effects, totals, direct_refunds, rows)
+        if reg["status"] == "confirmed" and len(active_days) > 1 and not [d for d in reg["dayIds"] if d != day_id and d in active_days]:
+            await question_at_closing(t, reg, 0, True)
+            await t.query(repo.CLOSE_WITHOUT_DAYS, [reg["id"], event["creatorUserId"]])
+            await on_entry_closing(t, reg["id"])
+    await close_camp_chat(t, event["id"])
+    waitlisted = await close_unbooked_without_days(t, event)
+    invites_closed, invites_stayed = await _settle_day_invites(t, event, day_id, day_label, when, [row["id"] for row in active_rows if row["id"] != day_id])
     await notify_hosts(
         t,
         event,
         "event.day_cancelled",
         f"{event['title']}: {day_label} is cancelled",
         reason if reason is not None else "Cancelled by the organizer.",
-        link=f"/events/{event['id']}",
+        link=f"/events/{event['id']}?day={day_id}",
         dedupe=f"event.day_cancelled:{day_id}",
         co_hosts_only=True,
-    )
-    await post_group_camp_day_cancelled(
-        t,
-        {"id": event["id"], "kind": event["kind"], "title": event["title"], "timezone": event["timezone"], "creatorName": event["creatorName"]},
-        {"id": day_id, "startsAt": day["startsAt"]},
-        [r["bookedByUserId"] for r in regs],
     )
     return {
         "notified": len(regs),
@@ -160,6 +159,10 @@ async def cancel_event_day(t: Db, event: EventRow, day_id: str, reason: str | No
         "directRefunds": direct_refunds,
         "refundsLine": refunds_line(totals["refunded_cents"], direct_refunds),
         "effects": effects,
+        "rows": rows,
+        "invitesClosed": invites_closed,
+        "invitesStay": invites_stayed,
+        "waitlisted": waitlisted,
     }
 
 
@@ -171,22 +174,92 @@ class CancelledDay:
     active_days: set[str]
 
 
+async def _close_invite_event_cancelled(t: Db, event: EventRow, reg_id: str, booker: ConfirmedReg) -> None:
+    title = event["title"]
+    await t.query(repo.INVITE_CLOSE, [reg_id])
+    await write_invite_ended(t, "event_cancelled", registration_id=reg_id)
+    await notify_booker(t, booker, "event.invite_cancelled", f"{title}: invite closed", no_days_text(title), f"event.invite_closed:{reg_id}")
+
+
+async def _settle_day_invites(t: Db, event: EventRow, day_id: str, day_label: str, when: str, days_left: list[str]) -> tuple[int, int]:
+    invited = await t.query(repo.DAY_INVITED_REGS, [event["id"]])
+    if not invited:
+        return 0, 0
+    closed = 0
+    stayed = 0
+    options = {option["id"]: option for option in await list_options(t, event)}
+    for invite in invited:
+        option = options.get(invite["optionId"])
+        if option is None or day_id not in option["dayIds"]:
+            continue
+        who: ConfirmedReg = {
+            "id": invite["id"],
+            "bookedByUserId": invite["bookedByUserId"],
+            "playerName": invite["playerName"],
+            "photoConsent": invite["photoConsent"],
+        }
+        if not days_left:
+            await _close_invite_event_cancelled(t, event, invite["id"], who)
+            closed += 1
+            if "camp_cancelled" in CHAT_UPDATE_COPY:
+                await post_update(
+                    t,
+                    cast(
+                        "PostUpdateInput",
+                        {
+                            "kind": "camp_cancelled",
+                            "eventKey": f"camp_cancelled:{invite['id']}:{event['id']}",
+                            "actor": "coach",
+                            "target": {"direct": {"providerId": event["creatorProviderId"], "familyUserId": invite["bookedByUserId"]}},
+                            "params": {"camp": event["title"]},
+                            "subject": {"type": "registration", "id": invite["id"]},
+                        },
+                    ),
+                )
+            continue
+        await t.query(repo.INVITE_REPRICE, [invite["id"], option["currentPriceCents"]])
+        await notify_booker(
+            t,
+            who,
+            "event.day_cancelled",
+            f"{event['title']}: {day_label} is cancelled",
+            f"{invite['playerName']} · {when}. The invite now covers {option['daysText']} at {format_money(option['currentPriceCents'])}.",
+            f"event.day_cancelled:{day_id}:{invite['id']}",
+        )
+        stayed += 1
+    return closed, stayed
+
+
 async def _settle_day_reg(
-    t: Db, event: EventRow, reg: RegistrationRow, day: CancelledDay, effects: Effects, totals: dict[str, int], direct_refunds: list[DirectRefund]
+    t: Db,
+    event: EventRow,
+    reg: RegistrationRow,
+    day: CancelledDay,
+    effects: Effects,
+    totals: dict[str, int],
+    direct_refunds: list[DirectRefund],
+    rows: list[CancelRegRow],
 ) -> None:
     day_id, day_label, when, active_days = day.day_id, day.day_label, day.when, day.active_days
+    await advance_refund_first_day(t, event["id"], reg["id"], day_id)
     active = len([d for d in reg["dayIds"] if d in active_days])
-    share = round_half_up(reg["priceCents"] / max(1, active))
+    share = await day_share_cents(t, reg, active)
     owed_before = (
         (reg["balanceDueCents"] if reg["balanceDueCents"] is not None else reg["priceCents"] - reg["paidCents"])
         if reg["paymentStatus"] in ("due", "failed")
         else 0
     )
     claim = sent_claim_of(reg)
-    settled = await settle_to_price(t, reg, max(0, reg["priceCents"] - share), effects)
-    claim_back = max(0, claim_left(claim) - settled["balanceDueCents"]) if claim else 0
+    day_fee = await spot_fees_svc.stored_day_fee(t, reg["id"], day_id)
+    settled = await settle_to_price(t, reg, max(0, reg["priceCents"] - share), effects, fee_cents=day_fee, day_id=day_id)
+    claim_back = claim_frees(claim, settled["balanceDueCents"])
+    await outcomes_svc.record(
+        t, reg["id"], "coach", [{"dayId": day_id, "late": False, "fee": 0, "card": settled["refundedCents"], "outside": settled["outsideBackCents"]}]
+    )
     totals["refunded_cents"] += settled["refundedCents"]
     totals["owed_reduced_cents"] += max(0, owed_before - settled["balanceDueCents"])
+    reduction = max(0, owed_before - settled["balanceDueCents"]) if reg["status"] == "confirmed" else share
+    rows.append(question_svc.day_reg_row(reg, reduction, settled["refundedCents"], settled["outsideBackCents"], claim_back, day_fee or 0, claim))
     organizer = event["creatorName"]
     if settled["refundedCents"]:
         money = f" {format_money(settled['refundedCents'])} is on its way back to you."
@@ -208,12 +281,13 @@ async def _settle_day_reg(
                 "method": direct_method_of(reg, None),
             }
         )
-    await owes_back(t, reg, settled["outsideBackCents"], claim, claim_back, f"{day_label} cancelled")
+    await owes_back(t, reg, settled["outsideBackCents"], claim, claim_back, f"{day_label} cancelled", day_id=day_id)
+    if claim:
+        await t.query(repo.DAY_SENT_BACK_BUMP, [reg["id"], claim_back])
     if claim and claim_back:
         direct_refunds.append(
             {"registrationId": reg["id"], "playerName": reg["playerName"], "amountCents": claim_back, "method": direct_method_or_cash(claim["method"])}
         )
-        await t.query(repo.DAY_SENT_BACK_BUMP, [reg["id"], claim_back])
         await enqueue(
             t,
             {
@@ -242,27 +316,48 @@ async def cancel_whole_event(t: Db, event: EventRow, reason: str | None) -> Even
     await t.query(repo.WHOLE_DAYS_UPDATE, [event["id"], reason, clock.business_now()])
     regs = await t.query(repo.WHOLE_REGS, [event["id"]])
     effects = no_effects()
-    refunded_cents = 0
+    await day_asks_svc.settle_asks(t, effects, event["id"], None, day_cancelled=True, by_user_id=event["creatorUserId"])
+    refunded_cents, waitlisted = 0, 0
     direct_refunds: list[DirectRefund] = []
+    rows: list[CancelRegRow] = []
     for reg in regs:
+        if reg["status"] == "waitlisted":
+            waitlisted += 1
+        if reg["status"] == "invited":
+            await _close_invite_event_cancelled(t, event, reg["id"], reg)
+            continue
+        if reg["status"] == "offered":
+            from app.domains.todo.service.offer_endings import write_offer_ended
+
+            await write_offer_ended(t, "cancelled", registration_id=reg["id"])
         claim = sent_claim_of(reg)
-        back = await refund_up_to(t, reg["id"], reg["paidCents"], effects, True)
+        back = await refund_up_to(t, reg["id"], reg["paidCents"], effects, True, await spot_fees_svc.whole_fee_left(t, reg["id"]))
         refunded_cents += back["backCents"]
         effects["checkouts"] = [*(effects.get("checkouts") or []), *await cancel_pending_checkouts(t, reg["id"])]
         claim_back = claim_back_at(claim, 100)
-        direct = reg["paidExternalCents"] + claim_back["backCents"]
+        owed = (
+            (reg["balanceDueCents"] if reg["balanceDueCents"] is not None else reg["priceCents"] - reg["paidCents"])
+            if reg["paymentStatus"] in ("due", "failed")
+            else 0
+        )
+        if reg["status"] != "waitlisted":
+            rows.append(question_svc.whole_reg_row(reg, back["backCents"], claim, claim_back["backCents"], owed))
+        direct = reg["inHandCents"] + claim_back["backCents"]
         if direct:
             direct_refunds.append({"registrationId": reg["id"], "playerName": reg["playerName"], "amountCents": direct, "method": direct_method_of(reg, claim)})
         await owes_back(
             t,
             reg,
-            reg["paidExternalCents"],
+            reg["inHandCents"],
             claim,
             claim_back["backCents"],
             f"{EVENT_KIND_LABELS.get(event['kind'], 'Event')} cancelled",
         )
-        await t.query(repo.whole_reg_update(CLEAR_CLAIM), [reg["id"], status_after_closing(reg, back["cents"])])
-        outside = await money_back_on_close(t, event, reg, reg["paidExternalCents"], claim_back, "it was cancelled.", f"{reg['id']}:event")
+        await question_at_closing(t, reg, 100, True)
+        await t.query(repo.whole_reg_update(), [reg["id"], status_after_closing(reg, back["cents"])])
+        if claim and claim_back["backCents"]:
+            await t.query(repo.DAY_SENT_BACK_BUMP, [reg["id"], claim_back["backCents"]])
+        outside = await money_back_on_close(t, event, reg, reg["inHandCents"], claim_back, "it was cancelled.", f"{reg['id']}:event")
         card_msg = f" {format_money(back['backCents'])} is on its way back to you." if back["backCents"] else ""
         prefix = f"{reason}. " if reason else ""
         await notify_booker(
@@ -289,4 +384,8 @@ async def cancel_whole_event(t: Db, event: EventRow, reason: str | None) -> Even
         "directRefunds": direct_refunds,
         "refundsLine": refunds_line(refunded_cents, direct_refunds),
         "effects": effects,
+        "rows": rows,
+        "invitesClosed": 0,
+        "invitesStay": 0,
+        "waitlisted": waitlisted,
     }

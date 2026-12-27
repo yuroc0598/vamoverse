@@ -24,6 +24,39 @@ public struct SlotQuote: Decodable, Sendable, Equatable {
     public let suggestedMethod: PayMethod?
     public let credits: Int
     public let bookable: Bool
+    public let howToPay: HowToPay?
+    public let terms: JoinQuoteTerms?
+    public let termsVersion: String?
+}
+
+/// 409 terms_changed on bookTime: the coach changed the late fee or window mid-page.
+public struct TermsChangedConflict: Decodable, Sendable, Equatable {
+    public let lines: [String]
+    public let termsVersion: String?
+}
+
+public enum SlotCancelCopy: Sendable {
+    public static func sentence(sentences: [String: String]?, method: String?, kidFirstName: String?) -> String? {
+        guard let method, let server = sentences?[method] else { return nil }
+        if let kid = kidFirstName {
+            return "\(server) \(kid) has no login. Only you can change or cancel this booking."
+        }
+        return server
+    }
+}
+
+public enum BookFollowUp: Sendable, Equatable {
+    case link(AppLink)
+    case checkout(url: URL, bookingId: String, link: AppLink, viewer: String?)
+
+    public static func decide(checkoutUrl: URL?, link: AppLink, viewer: String?) -> BookFollowUp {
+        if let url = checkoutUrl, case .booking(let bookingId, _) = link { return .checkout(url: url, bookingId: bookingId, link: link, viewer: viewer) }
+        return .link(link)
+    }
+
+    public static func flush(confirming: OpenAvailability.Slot?, pending: BookFollowUp?) -> BookFollowUp? {
+        confirming == nil ? pending : nil
+    }
 }
 
 public struct BookTimeInput: Encodable, Sendable, Equatable {
@@ -32,9 +65,10 @@ public struct BookTimeInput: Encodable, Sendable, Equatable {
     public let useCredit: Bool?
     public let method: PayMethod?
     public let requestId: String?
+    public let termsVersion: String?
 
-    public init(slotToken: String, playerId: String? = nil, useCredit: Bool? = nil, method: PayMethod? = nil, requestId: String? = nil) {
-        self.slotToken = slotToken; self.playerId = playerId; self.useCredit = useCredit; self.method = method; self.requestId = requestId
+    public init(slotToken: String, playerId: String? = nil, useCredit: Bool? = nil, method: PayMethod? = nil, requestId: String? = nil, termsVersion: String? = nil) {
+        self.slotToken = slotToken; self.playerId = playerId; self.useCredit = useCredit; self.method = method; self.requestId = requestId; self.termsVersion = termsVersion
     }
 }
 
@@ -146,6 +180,11 @@ public enum AvailabilityBook {
 
     public static func slots(_ open: OpenAvailability, on date: String) -> [OpenAvailability.Slot] {
         (open.days.first { $0.date == date }?.slots ?? []).sorted { $0.startsAt < $1.startsAt }
+    }
+
+    public static func sameSlot(as slot: OpenAvailability.Slot, in open: OpenAvailability) -> OpenAvailability.Slot? {
+        guard open.canBook.ok else { return slot }
+        return open.days.flatMap(\.slots).first { $0.startsAt == slot.startsAt && $0.endsAt == slot.endsAt && $0.courtId == slot.courtId }
     }
 
     /// Render-time today rule: cached payloads keep past slots, so today drops

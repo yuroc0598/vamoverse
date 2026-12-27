@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { confirmedTeaching, dayToneOf, dismissForScope, heldScope, holdScope, inScope, reconcileScope, scopedModel, surfaceOpen, writesAllowed, type Surface } from '@/lib/calendar-day-scope'
+import type { PendingMoveInfo } from '@/lib/calendar-scope'
 import type { DayModel, GridItem } from '@/lib/calendar-grid/model'
 
 const chips = [{ key: 'all' as const, label: 'All' }, { key: 'teach' as const, label: 'I teach' }, { key: 'play' as const, label: 'I play' }]
@@ -72,8 +73,8 @@ describe('scopedModel only changes what is displayed', () => {
 describe('the booked tone', () => {
 
   it('paints a confirmed, live teaching row in its type fill (UX-1 RED: replaces the green face)', () => {
-    expect(dayToneOf(item('a'))).toBe('bg-[#E7F0FB] shadow-[inset_3px_0_0_#1F5FA8]')
-    expect(dayToneOf(item('g', { kind: 'group' }))).toBe('bg-[#F0EAFA] shadow-[inset_3px_0_0_#6B3FA0]')
+    expect(dayToneOf(item('a'))).toBe('bg-[#D5E3F4] shadow-[inset_3px_0_0_#1F5FA8]')
+    expect(dayToneOf(item('g', { kind: 'group' }))).toBe('bg-[#E4DBF2] shadow-[inset_3px_0_0_#6B3FA0]')
     expect(dayToneOf(item('h', { kind: 'hitting' }))).toBe('bg-[#FBF1DA] shadow-[inset_3px_0_0_#8A5A00]')
     expect(dayToneOf(item('c', { kind: 'camp' }))).toBe('bg-[#DFF3F2] shadow-[inset_3px_0_0_#0B6E73]')
     expect(dayToneOf(item('t', { kind: 'tournament' }))).toBe('bg-[#F7E8F6] shadow-[inset_3px_0_0_#93348F]')
@@ -81,11 +82,28 @@ describe('the booked tone', () => {
     expect(confirmedTeaching(item('hosted', { kind: 'event' }))).toBe(true)
   })
 
-  it('never paints held, invited, offered, unbooked, cancelled, Busy, self-play, family or other rows', () => {
+  it('never paints held, invited, offered, unbooked, cancelled, Busy, family or other rows', () => {
     for (const patch of [
-      { state: 'pending' }, { state: 'unbooked' }, { state: 'cancelled' }, { cancelled: true }, { kind: 'busy' as const },
-      { side: 'play' }, { side: 'family' }, { side: 'other' }, { side: null }, { state: null }, { side: undefined, state: undefined },
+      { state: 'unbooked' }, { state: 'cancelled' }, { cancelled: true }, { kind: 'busy' as const },
+      { side: 'family' }, { side: 'other' }, { side: null }, { state: null }, { side: undefined, state: undefined },
     ] as Partial<GridItem>[]) expect(dayToneOf(item('x', patch)), JSON.stringify(patch)).toBeNull()
+  })
+
+  it('paints pending rows and self-play rows in lesson blue', () => {
+    expect(dayToneOf(item('p', { state: 'pending' }))).toBe('bg-[#D5E3F4] shadow-[inset_3px_0_0_#1F5FA8]')
+    expect(dayToneOf(item('s', { side: 'play' }))).toBe('bg-[#D5E3F4] shadow-[inset_3px_0_0_#1F5FA8]')
+    expect(dayToneOf(item('sg', { side: 'play', kind: 'group' }))).toBe('bg-[#D5E3F4] shadow-[inset_3px_0_0_#1F5FA8]')
+  })
+
+  it('draws a waiting time move dashed in the colour of its kind', () => {
+    const move: PendingMoveInfo = { changeId: 'chg1', which: 'current', changes: ['time'], waitingFor: null, counts: null }
+    expect(dayToneOf(item('w', { pendingMove: move }))).toBe('border border-dashed border-[#1F5FA8] bg-[#D5E3F4]')
+    expect(dayToneOf(item('wg', { kind: 'group', pendingMove: move }))).toBe('border border-dashed border-[#6B3FA0] bg-[#E4DBF2]')
+  })
+
+  it('in Week the boxes keep their fill but lose the left edge', () => {
+    expect(dayToneOf(item('a'), false)).toBe('bg-[#D5E3F4]')
+    expect(dayToneOf(item('g', { kind: 'group' }), false)).toBe('bg-[#E4DBF2]')
   })
 })
 

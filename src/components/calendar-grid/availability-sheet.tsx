@@ -1,66 +1,33 @@
 'use client'
 
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { CALENDAR_DRAFT_COPY as COPY } from '@/lib/calendar-grid/copy'
 import { BLOCK_NOTE_MAX, earliestUntil, offsetChoices, repeatSummary, type BlockDraft, type Draft, type FieldIssue } from '@/lib/calendar-grid/form'
 import type { DayFrame } from '@/lib/calendar-grid/frame'
+import { EpButton } from '@/components/emerald/controls'
+import { Sheet } from '@/components/sheet'
 import { cn } from '@/lib/utils'
 
-const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
-
-function Sheet({ title, onClose, children, titleId }: { title: string; onClose: () => void; children: ReactNode; titleId: string }) {
-  const panel = useRef<HTMLDivElement>(null)
-  const heading = useRef<HTMLHeadingElement>(null)
-  useEffect(() => {
-    const first = panel.current?.querySelector<HTMLElement>('[data-initial-focus]')
-    ;(first ?? heading.current)?.focus()
-  }, [])
-  return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/30 p-0 sm:items-center sm:p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
-      <div
-        ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId}
-        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl"
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') { event.stopPropagation(); onClose(); return }
-          if (event.key !== 'Tab' || !panel.current) return
-          const items = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)]
-          if (!items.length) return
-          const first = items[0]
-          const last = items[items.length - 1]
-          if (event.shiftKey && (document.activeElement === first || document.activeElement === heading.current)) { event.preventDefault(); last.focus() }
-          else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
-        }}
-      >
-        <h3 id={titleId} ref={heading} tabIndex={-1} className="mb-1 text-lg font-semibold outline-none">{title}</h3>
-        {children}
-      </div>
-    </div>
-  )
-}
-
-const BUTTON = 'flex min-h-11 w-full items-center justify-center rounded-xl border px-4 text-sm font-semibold hover:bg-gray-50'
-
 export function ViewSheet({ dateText, range, weekly, onEdit, onRemove, onClose }: { dateText: string; range: string; weekly: boolean; onEdit: () => void; onRemove: () => void; onClose: () => void }) {
-  const titleId = useId()
   return (
-    <Sheet title={COPY.available} titleId={titleId} onClose={onClose}>
+    <Sheet title={COPY.available} open onClose={onClose}>
       <p className="text-sm text-muted-foreground">{dateText} · {range}</p>
       {weekly && <p className="text-sm text-muted-foreground">{COPY.everyWeek}</p>}
       <div className="mt-4 space-y-2">
-        <button type="button" data-initial-focus className={BUTTON} onClick={onEdit}>{COPY.editTime}</button>
-        <button type="button" className={BUTTON} onClick={onRemove}>{COPY.remove}</button>
+        <EpButton surface="sheet" variant="choice" size="question" data-initial-focus onClick={onEdit}>{COPY.editTime}</EpButton>
+        <EpButton surface="sheet" variant="choiceRed" size="question" onClick={onRemove}>{COPY.remove}</EpButton>
       </div>
     </Sheet>
   )
 }
 
-export function RemoveSheet({ onJustThis, onEveryWeek, onClose }: { onJustThis: () => void; onEveryWeek: () => void; onClose: () => void }) {
-  const titleId = useId()
+export function RemoveSheet({ dateText, range, onJustThis, onEveryWeek, onClose }: { dateText: string | null; range: string | null; onJustThis: () => void; onEveryWeek: () => void; onClose: () => void }) {
   return (
-    <Sheet title={COPY.removeTitle} titleId={titleId} onClose={onClose}>
+    <Sheet title={COPY.removeTitle} open onClose={onClose}>
+      {dateText && range && <p className="text-sm text-muted-foreground">{dateText} · {range}</p>}
       <div className="mt-4 space-y-2">
-        <button type="button" data-initial-focus className={BUTTON} onClick={onJustThis}>{COPY.justThisTime}</button>
-        <button type="button" className={BUTTON} onClick={onEveryWeek}>{COPY.everyWeek}</button>
+        <EpButton surface="sheet" variant="choice" size="question" data-initial-focus onClick={onJustThis}>{COPY.justThisTime}</EpButton>
+        <EpButton surface="sheet" variant="choice" size="question" onClick={onEveryWeek}>{COPY.everyWeekAll}</EpButton>
       </div>
     </Sheet>
   )
@@ -113,14 +80,15 @@ export interface EditorProps {
 }
 
 export function EditorSheet({ draft, frame, dateText, courts, shownCourt, issue, banner, courtPrompt = null, saveDisabled, busy, onDraft, onSubmit, onClose }: EditorProps) {
-  const titleId = useId()
   const base = useId()
   const at = (field: 'start' | 'end' | 'court' | 'recurrence'): FieldIssue | null => (issue && issue.field === field ? issue : null)
   const formLevel = issue && issue.field === 'none' ? issue.text : banner
   const weeklyLocked = draft.mode === 'edit' && draft.target?.ruleRecurrence === 'once'
   const wallChange = (key: 'startWall' | 'endWall', passKey: 'startPass' | 'endPass') => (wall: string) => onDraft({ ...draft, [key]: wall, [passKey]: null })
+  const weekday = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long' }).format(new Date(`${frame.date}T00:00:00Z`))
+  const saveLabel = draft.recurrence === 'weekly' ? COPY.saveEvery.replace('{weekday}', weekday) : COPY.saveOnce.replace('{date}', dateText)
   return (
-    <Sheet title={draft.mode === 'edit' ? COPY.editTime : COPY.makeAvailable} titleId={titleId} onClose={onClose}>
+    <Sheet title={draft.mode === 'edit' ? COPY.editTime : COPY.makeAvailable} open onClose={onClose}>
       <form noValidate onSubmit={(event) => { event.preventDefault(); onSubmit() }}>
         <p className="text-sm text-muted-foreground">{dateText}</p>
         {formLevel && <p role="alert" className="mt-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{formLevel}</p>}
@@ -152,8 +120,8 @@ export function EditorSheet({ draft, frame, dateText, courts, shownCourt, issue,
           </div>
           {at('recurrence') && <p id={`${base}-recurrence-error`} role="alert" className="mt-1 text-sm text-red-700">{at('recurrence')!.text}</p>}
         </fieldset>
-        <button type="submit" disabled={saveDisabled} aria-disabled={busy || undefined} className="mt-4 flex min-h-11 w-full items-center justify-center rounded-xl bg-court-500 px-4 text-sm font-semibold text-white disabled:opacity-50 aria-disabled:opacity-50">{COPY.save}</button>
-        {draft.mode !== 'edit' && <button type="button" onClick={onClose} className="mt-2 flex min-h-11 w-full items-center justify-center rounded-xl border px-4 text-sm font-semibold hover:bg-gray-50">{COPY.cancel}</button>}
+        <EpButton type="submit" surface="sheet" variant="primary" size="question" className="mt-4" disabled={saveDisabled} aria-disabled={busy || undefined}>{saveLabel}</EpButton>
+        {draft.mode !== 'edit' && <EpButton type="button" surface="sheet" variant="choice" size="question" className="mt-2" onClick={onClose}>{COPY.cancel}</EpButton>}
       </form>
     </Sheet>
   )
@@ -205,14 +173,13 @@ export interface BlockSheetProps {
 }
 
 export function BlockSheet({ draft, frame, dateText, issue, banner, busy, onDraft, onSubmit, onClose }: BlockSheetProps) {
-  const titleId = useId()
   const base = useId()
   const at = (field: 'start' | 'end' | 'recurrence' | 'until' | 'note'): FieldIssue | null => (issue && issue.field === field ? issue : null)
   const formLevel = issue && (issue.field === 'none' || issue.field === 'court') ? issue.text : banner
   const wallChange = (key: 'startWall' | 'endWall', passKey: 'startPass' | 'endPass') => (wall: string) => onDraft({ ...draft, [key]: wall, [passKey]: null })
   const weekly = draft.recurrence === 'weekly'
   return (
-    <Sheet title={COPY.blockThisTime} titleId={titleId} onClose={onClose}>
+    <Sheet title={COPY.blockThisTime} open onClose={onClose}>
       <form noValidate onSubmit={(event) => { event.preventDefault(); onSubmit() }}>
         <p className="text-sm text-muted-foreground">{COPY.blockSub.replace('{date}', dateText)}</p>
         {formLevel && <p role="alert" className="mt-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{formLevel}</p>}
@@ -250,7 +217,7 @@ export function BlockSheet({ draft, frame, dateText, issue, banner, busy, onDraf
           />
           {at('note') && <p role="alert" className="mt-1 text-sm text-red-700">{at('note')!.text}</p>}
         </div>
-        <button type="submit" aria-disabled={busy || undefined} className="mt-4 flex min-h-11 w-full items-center justify-center rounded-xl bg-court-500 px-4 text-sm font-semibold text-white aria-disabled:opacity-50">{COPY.blockButton}</button>
+        <EpButton type="submit" surface="sheet" variant="primary" size="question" className="mt-4" aria-disabled={busy || undefined}>{COPY.blockButton}</EpButton>
       </form>
     </Sheet>
   )

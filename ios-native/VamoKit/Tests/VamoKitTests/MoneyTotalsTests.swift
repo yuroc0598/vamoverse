@@ -95,4 +95,47 @@ struct MoneyTotalsTests {
         #expect(MoneyLedgerSegment.pending.totalLabels == (receive: "To receive", pay: "To pay"))
         #expect(MoneyLedgerSegment.completed.totalLabels == (receive: "Received", pay: "Paid"))
     }
+
+    @Test func completedTotalsSplitRefundsTheCoachSentBack() throws {
+        let page = try VamoJSON.decoder().decode(MoneyLedger.self, from: Data("""
+            {"timezone":"America/Los_Angeles","pendingCount":0,"pendingIncomplete":false,"pending":[],
+             "completed":[{"month":"2026-11","monthText":"November 2026","rows":[
+              {"id":"c1","kind":"booking","ref":"ref-c1","side":"receive","amountCents":4000,"amountText":"+$40",
+               "person":"Tina","title":"3.5 Doubles Clinic","whenText":"Wed, Nov 25","at":"2026-11-25T20:00:00.000Z",
+               "state":"paid","label":"Received","actions":[]},
+              {"id":"c2","kind":"booking","ref":"ref-c2","side":"receive","amountCents":-3500,"amountText":"−$35",
+               "person":"Dave","title":"Leo’s private lesson","whenText":"Mon, Nov 30","at":"2026-11-30T20:00:00.000Z",
+               "state":"refunded","label":"Refunded","remindedText":null,"actions":[]}]}],
+             "nextBefore":null}
+            """.utf8))
+        var ledger = MoneyLedgerRead()
+        let started = ledger.begin(before: nil)
+        ledger.finish(try #require(started), before: nil, page: page)
+        #expect(ledger.totals(.completed) == MoneyTotals(receiveCents: 4000, payCents: 3500, refundedCents: 3500))
+        #expect(page.completed[0].rows[1].remindedText == nil)
+    }
+
+    @Test func pendingToPayLeavesReportedAndScheduledBillsListedButUncounted() throws {
+        let page = try VamoJSON.decoder().decode(MoneyLedger.self, from: Data("""
+            {"timezone":"America/Los_Angeles","pendingCount":4,"pendingIncomplete":false,"pending":[
+              {"id":"p1","kind":"booking","ref":"ref-p1","side":"pay","amountCents":-3500,"amountText":"−$35",
+               "person":"Alex","title":"Leo’s private lesson","whenText":"Thu, Dec 3","at":"2026-12-03T20:00:00.000Z",
+               "state":"sent","label":"You paid $35 · waiting for Alex","method":"venmo","actions":[]},
+              {"id":"p2","kind":"booking","ref":"ref-p2","side":"pay","amountCents":-2500,"amountText":"−$25",
+               "person":"Alex","title":"Cardio Tennis","whenText":"Fri, Dec 4","at":"2026-12-04T20:00:00.000Z",
+               "state":"due","label":"To pay","method":"card","actions":[]},
+              {"id":"p3","kind":"booking","ref":"ref-p3","side":"pay","amountCents":-9300,"amountText":"−$93",
+               "person":"Alex","title":"Winter Junior Camp · Noah and Leo","whenText":"Dec 21 and Dec 23","at":"2026-12-14T20:00:00.000Z",
+               "state":"due","label":"To pay","method":"card","chargeAt":"2026-12-20T07:00:00.000Z","actions":[]},
+              {"id":"p4","kind":"booking","ref":"ref-p4","side":"receive","amountCents":6000,"amountText":"+$60",
+               "person":"Dave","title":"Leo’s lesson","whenText":"Sat, Dec 5","at":"2026-12-05T20:00:00.000Z",
+               "state":"sent","label":"Dave says they paid $60","method":"venmo","actions":[]}],
+             "completed":[],"nextBefore":null}
+            """.utf8))
+        var ledger = MoneyLedgerRead()
+        let started = ledger.begin(before: nil)
+        ledger.finish(try #require(started), before: nil, page: page)
+        #expect(ledger.totals(.pending) == MoneyTotals(receiveCents: 6000, payCents: 2500, scheduledCents: 9300))
+        #expect(page.pending.map(\.id) == ["p1", "p2", "p3", "p4"])
+    }
 }

@@ -21,13 +21,13 @@ describe('chat + tray (79-7)', () => {
     expect(m).toContain('data-log="chat.tray.open"')
   })
 
-  it('tiles show Invite, Location and Contact; Invite hides without canInvite', () => {
+  it('tiles show Invite to a session, Location and Contact; Invite hides without canInvite', () => {
     const m = renderToStaticMarkup(createElement(ChatTray, { ...base, canInvite: true, openSignal: 1 }))
-    expect(m).toContain('>Invite</span>')
+    expect(m).toContain('>Invite to a session</span>')
     expect(m).toContain('>Location</span>')
     expect(m).toContain('>Contact</span>')
     const plain = renderToStaticMarkup(createElement(ChatTray, { ...base, canInvite: false, openSignal: 1 }))
-    expect(plain).not.toContain('>Invite</span>')
+    expect(plain).not.toContain('>Invite to a session</span>')
     expect(plain).toContain('>Location</span>')
   })
 
@@ -42,9 +42,17 @@ describe('chat + tray (79-7)', () => {
 
   it('offers a one-time pin before venues load and waits for a selection before sending', () => {
     const m = renderToStaticMarkup(createElement(ChatTray, { ...base, canInvite: true, openSignal: 1, initialPanel: 'location' }))
-    expect(m).toContain('My current location')
+    expect(m).toContain('Your current location')
     expect(m).toContain('aria-pressed="false"')
     expect(m).toMatch(/<button(?=[^>]*disabled)(?=[^>]*chat\.tray\.location\.send)[^>]*>/)
+  })
+
+  it('the send button names who gets a place or a contact', () => {
+    const named = renderToStaticMarkup(createElement(ChatTray, { ...base, canInvite: true, openSignal: 1, initialPanel: 'location', peerFirst: 'Alex' }))
+    expect(named).toContain('Send to Alex')
+    const plain = renderToStaticMarkup(createElement(ChatTray, { ...base, canInvite: true, openSignal: 1, initialPanel: 'location' }))
+    expect(plain).toContain('>Send</button>')
+    expect(plain).not.toContain('Send to')
   })
 
   it('location card shows label, address and a Maps link with the coordinates', () => {

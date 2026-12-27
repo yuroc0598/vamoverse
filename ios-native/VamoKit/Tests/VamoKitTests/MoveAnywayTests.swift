@@ -21,9 +21,9 @@ struct MoveAnywayTests {
 
     @Test(.enabled(if: !MoveAnywayTests.source("CoachMoveSheet.swift").isEmpty)) func moveSheetRetriesSendAllowOverlapOnBothCommits() {
         let sheet = Self.source("CoachMoveSheet.swift")
-        #expect(sheet.components(separatedBy: "if overlap { input.allowOverlap = true }").count == 3)
-        #expect(sheet.contains("api.run(.sessionsMove, input)"))
-        #expect(sheet.contains("api.run(.offeringsMoveDates, input)"))
+        #expect(sheet.components(separatedBy: "allowOverlap: preview.clashes.isEmpty ? nil : true").count == 3)
+        #expect(sheet.contains("api.run(.dayMoveNow, input"))
+        #expect(sheet.contains("api.run(.coachMoveNow, input"))
     }
 
     @Test(.enabled(if: !MoveAnywayTests.source("OfferingScreens.swift").isEmpty)) func seriesFormRetriesResendTheSameOperation() {
@@ -36,8 +36,8 @@ struct MoveAnywayTests {
 
     @Test(.enabled(if: !MoveAnywayTests.source("CoachMoveSheet.swift").isEmpty)) func secondCallSuccessToasts() {
         let sheet = Self.source("CoachMoveSheet.swift")
-        #expect(sheet.contains("toasts.success(movedText(result.notified, result.message))"))
+        #expect(sheet.contains("onDone(sentToast(preview: preview, moveNow: moveNow, result: result))"))
         let manage = Self.source("ManageSessionScreen.swift")
-        #expect(manage.contains("toasts.success(message)"))
+        #expect(manage.contains("onDone: { toast in") && manage.contains("toasts.success(toast)"))
     }
 }

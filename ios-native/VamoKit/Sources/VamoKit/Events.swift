@@ -24,6 +24,7 @@ public struct EventCard: Codable, Sendable, Equatable, Identifiable, Hashable {
     public let timezone: String
     public let startDate: String?
     public let endDate: String?
+    public let daysLabel: String?
     public let firstStartsAt: Date?
     public let dayCount: Int
     public let locationName: String?
@@ -40,6 +41,14 @@ public struct EventCard: Codable, Sendable, Equatable, Identifiable, Hashable {
     public let signupDeadline: Date?
     public let open: Bool
     public let role: String?
+    public let invitedBy: String?
+    public let powersText: String?
+}
+
+public struct DayMovedFrom: Codable, Sendable, Equatable, Hashable {
+    public let startsAt: Date
+    public let endsAt: Date
+    public let place: String?
 }
 
 public struct EventDayView: Codable, Sendable, Equatable, Identifiable, Hashable {
@@ -54,6 +63,25 @@ public struct EventDayView: Codable, Sendable, Equatable, Identifiable, Hashable
     public let plan: String?
     public let planSkills: [String]?
     public let planNote: String?
+    public let movedByCoach: Bool?
+    public let movedFrom: DayMovedFrom?
+    public let sessionLabel: String?
+
+    public var cancelledLine: String? {
+        guard let reason = cancelReason, !reason.isEmpty else { return nil }
+        return "Cancelled because of \(reason.prefix(1).lowercased())\(reason.dropFirst())."
+    }
+}
+
+public enum EventSpots {
+    public static func unlimited(eventCapacity: Int?, groupCapacity: Int?) -> Bool {
+        eventCapacity == nil && groupCapacity == nil
+    }
+    public static func withoutSeats(_ line: String) -> String {
+        var parts = line.components(separatedBy: " · ")
+        if parts.count > 1 { parts.removeLast() }
+        return parts.joined(separator: " · ")
+    }
 }
 
 public struct EventOptionView: Codable, Sendable, Equatable, Identifiable, Hashable {
@@ -96,6 +124,7 @@ public struct EventView: Codable, Sendable, Equatable, Hashable {
     public let locationName: String?
     public let locationAddress: String?
     public let locationNote: String?
+    public let bring: String?
     public let methods: [PayMethod]
     public let capacity: Int?
     public let ageMin: Int?
@@ -109,6 +138,13 @@ public struct EventView: Codable, Sendable, Equatable, Hashable {
     public let cancelReason: String?
     public let startDate: String?
     public let endDate: String?
+    public let daysLabel: String?
+    public let pricing: Pricing?
+
+    public struct Pricing: Codable, Sendable, Equatable, Hashable {
+        public let mode: String
+        public let pricePerDayCents: Int?
+    }
 }
 
 public struct EventHostView: Codable, Sendable, Equatable, Identifiable, Hashable {
@@ -165,6 +201,8 @@ public struct EventDetail: Codable, Sendable, Equatable {
     public let permissions: EventPermissions
     public let counts: Counts
     public let shareUrl: URL
+    public let invitedBy: String?
+    public let powersText: String?
 }
 
 public struct HostingList: Codable, Sendable, Equatable {
@@ -242,6 +280,20 @@ public struct EventEligibility: Codable, Sendable, Equatable, Hashable {
     public let waitlist: Bool
     public let reason: String?
     public let message: String?
+    public let inviteOpen: Bool
+    public let inviteUntil: Date?
+
+    private enum Keys: String, CodingKey { case optionId, eligible, waitlist, reason, message, inviteOpen, inviteUntil }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        optionId = try c.decode(String.self, forKey: .optionId)
+        eligible = try c.decode(Bool.self, forKey: .eligible)
+        waitlist = try c.decode(Bool.self, forKey: .waitlist)
+        reason = try c.decodeIfPresent(String.self, forKey: .reason)
+        message = try c.decodeIfPresent(String.self, forKey: .message)
+        inviteOpen = try c.decodeIfPresent(Bool.self, forKey: .inviteOpen) ?? false
+        inviteUntil = try c.decodeIfPresent(Date.self, forKey: .inviteUntil)
+    }
 }
 
 public struct RegistrationView: Codable, Sendable, Equatable, Identifiable, Hashable {
@@ -249,6 +301,7 @@ public struct RegistrationView: Codable, Sendable, Equatable, Identifiable, Hash
     public let eventId: String
     public let optionId: String
     public let optionLabel: String
+    public let daysText: String?
     public let playerId: String?
     public let playerName: String
     public let photoUrl: String?
@@ -264,6 +317,77 @@ public struct RegistrationView: Codable, Sendable, Equatable, Identifiable, Hash
     public let waitlistedAt: Date?
     public let waiverVersion: Int?
     public let createdAt: Date
+}
+
+public struct DeclineInviteDay: Codable, Sendable, Equatable, Hashable {
+    public let dayId: String
+    public let dayLabel: String
+    public let startsAt: Date
+}
+
+public struct DeclineInvitePreview: Codable, Sendable, Equatable {
+    public let registrationId: String
+    public let playerName: String
+    public let eventTitle: String
+    public let days: [DeclineInviteDay]
+    public let spotsLine: String
+    public let message: String
+    public let version: String
+}
+
+public struct DeclinedInvite: Codable, Sendable, Equatable {
+    public let registration: RegistrationView
+    public let message: String
+}
+
+public enum DeclineInviteCopy {
+    public static func first(_ name: String) -> String {
+        name.split(separator: " ").first.map(String.init) ?? name
+    }
+    public static func title(playerName: String, days: Int) -> String {
+        let who = first(playerName) + "'s"
+        if days <= 1 { return "Decline \(who) invite?" }
+        if days == 2 { return "Decline \(who) invite for both days?" }
+        return "Decline \(who) invite for all \(days) days?"
+    }
+    public static func dayLabels(_ labels: [String]) -> String {
+        if labels.count == 2 { return labels.joined(separator: " and ") }
+        if labels.count > 2 { return labels.dropLast().joined(separator: ", ") + " and " + (labels.last ?? "") }
+        return labels.first ?? ""
+    }
+    public static func middle(eventTitle: String, labels: [String], time: String?) -> String {
+        [eventTitle, dayLabels(labels), time].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+    public static func bottom(hostFirst: String, days: Int, spotsLine: String) -> String {
+        if days <= 1 { return "\(hostFirst) is told, and someone else can have the spot. Nothing is charged." }
+        return "\(hostFirst) is told. \(spotsLine) Nothing is charged."
+    }
+    public static func changed(removed: [String], now: [String], price: String?) -> String {
+        "\(dayLabels(removed)) \(removed.count == 1 ? "was" : "were") cancelled. The invite is now for \(dayLabels(now))\(price.map { ", \($0)" } ?? ""). Nothing was declined."
+    }
+    public static func timeRange(start: Date, end: Date, timeZone: String) -> String {
+        VamoFormat.hourRange(start: start, end: end, timeZone: timeZone)
+            .replacingOccurrences(of: "12 PM", with: "noon")
+            .replacingOccurrences(of: "12 AM", with: "midnight")
+    }
+}
+
+public enum SignUpAnotherCopy {
+    public static func candidates(family: [EventPublic.FamilyMember], signedUp: Set<String>, optionId: String) -> [EventPublic.FamilyMember] {
+        family.filter { member in
+            member.junior && !signedUp.contains(member.playerId)
+                && (member.options.first { $0.optionId == optionId }.map { $0.eligible || $0.waitlist } ?? false)
+        }
+    }
+    public static func droppedOut(registrations: [RegistrationView], playerId: String) -> Bool {
+        let mine = registrations.filter { $0.playerId == playerId }
+        return mine.contains { $0.status == "cancelled" || $0.status == "late_cancelled" } && !mine.contains { ["held", "confirmed", "waitlisted", "offered"].contains($0.status) }
+    }
+    public static func label(candidates: [EventPublic.FamilyMember], rejoin: Bool) -> String? {
+        if candidates.isEmpty { return nil }
+        if candidates.count == 1 && rejoin { return "Sign up \(DeclineInviteCopy.first(candidates[0].displayName))" }
+        return "Sign up another child"
+    }
 }
 
 public struct EventPublic: Decodable, Sendable, Equatable {
@@ -391,6 +515,15 @@ public struct EventInput: Encodable, Sendable {
             self.dates = dates; self.capacity = capacity; self.division = division
         }
 
+        public static func savedCampPrice(typedCents: Int, priceFull: Bool, groupDays: Int) -> Int {
+            priceFull ? typedCents : typedCents * max(1, groupDays)
+        }
+
+        public static func effectiveCampPrice(typedCents: Int, priceFull: Bool, groupDays: Int, savedCents: Int?, edited: Bool) -> Int {
+            if !edited, let saved = savedCents { return saved }
+            return savedCampPrice(typedCents: typedCents, priceFull: priceFull, groupDays: groupDays)
+        }
+
         private enum Keys: String, CodingKey { case id, label, priceCents, earlyPriceCents, earlyUntil, dates, capacity, division }
 
         public func encode(to encoder: Encoder) throws {
@@ -421,6 +554,20 @@ public struct EventInput: Encodable, Sendable {
         }
     }
 
+    public struct Pricing: Encodable, Sendable, Equatable {
+        public var mode: String
+        public var priceCents: Int
+        public init(mode: String, priceCents: Int) { self.mode = mode; self.priceCents = priceCents }
+
+        private enum Keys: String, CodingKey { case mode, priceCents, pricePerDayCents }
+
+        public func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: Keys.self)
+            try c.encode(mode, forKey: .mode)
+            try c.encode(priceCents, forKey: mode == "per_day" ? .pricePerDayCents : .priceCents)
+        }
+    }
+
     public var eventId: String?
     public var kind: String?
     public var title: String
@@ -429,6 +576,7 @@ public struct EventInput: Encodable, Sendable {
     public var courtId: String?
     public var locationName: String?
     public var locationNote: String?
+    public var bring: String?
     public var schedule: Schedule?
     public var methods: [PayMethod]
     public var capacity: Int
@@ -440,19 +588,23 @@ public struct EventInput: Encodable, Sendable {
     public var listed: Bool
     public var options: [Option]
     public var waiverBody: String?
+    public var pricing: Pricing?
+    public var keepsPrice = false
 
     public init(eventId: String? = nil, kind: String? = nil, title: String, description: String?, audience: String, courtId: String?, locationName: String?,
-                locationNote: String?, schedule: Schedule?, methods: [PayMethod], capacity: Int, ageMin: Int?, ageMax: Int?, level: Level?,
-                signupDeadline: String?, refund: Refund, listed: Bool, options: [Option], waiverBody: String?) {
+                locationNote: String?, bring: String? = nil, schedule: Schedule?, methods: [PayMethod], capacity: Int, ageMin: Int?, ageMax: Int?, level: Level?,
+                signupDeadline: String?, refund: Refund, listed: Bool, options: [Option], waiverBody: String?, pricing: Pricing? = nil, keepsPrice: Bool = false) {
         self.eventId = eventId; self.kind = kind; self.title = title; self.description = description; self.audience = audience
-        self.courtId = courtId; self.locationName = locationName; self.locationNote = locationNote; self.schedule = schedule
+        self.courtId = courtId; self.locationName = locationName; self.locationNote = locationNote; self.bring = bring; self.schedule = schedule
         self.methods = methods; self.capacity = capacity; self.ageMin = ageMin; self.ageMax = ageMax; self.level = level
         self.signupDeadline = signupDeadline; self.refund = refund; self.listed = listed; self.options = options; self.waiverBody = waiverBody
+        self.pricing = pricing
+        self.keepsPrice = keepsPrice
     }
 
     private enum Keys: String, CodingKey {
-        case eventId, kind, title, description, audience, courtId, locationName, locationNote, schedule, methods, capacity, ageMin, ageMax, level, signupDeadline
-        case refund, listed, options, waiverBody
+        case eventId, kind, title, description, audience, courtId, locationName, locationNote, bring, schedule, methods, capacity, ageMin, ageMax, level, signupDeadline
+        case refund, listed, options, waiverBody, pricing
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -469,6 +621,7 @@ public struct EventInput: Encodable, Sendable {
         try clearable(courtId, .courtId)
         try clearable(locationName, .locationName)
         try clearable(locationNote, .locationNote)
+        try clearable(bring, .bring)
         try c.encodeIfPresent(schedule, forKey: .schedule)
         try c.encode(methods, forKey: .methods)
         try c.encode(capacity, forKey: .capacity)
@@ -478,8 +631,9 @@ public struct EventInput: Encodable, Sendable {
         try clearable(signupDeadline, .signupDeadline)
         try c.encode(refund, forKey: .refund)
         try c.encode(listed, forKey: .listed)
-        try c.encode(options, forKey: .options)
+        if pricing == nil && !keepsPrice { try c.encode(options, forKey: .options) }
         try c.encodeIfPresent(waiverBody, forKey: .waiverBody)
+        try c.encodeIfPresent(pricing, forKey: .pricing)
     }
 }
 
@@ -525,13 +679,23 @@ public struct EventDayInput: Encodable, Sendable {
     public let eventId: String
     public let dayId: String
     public let reason: String?
-    public init(eventId: String, dayId: String, reason: String? = nil) { self.eventId = eventId; self.dayId = dayId; self.reason = reason }
+    public let reasonKey: String?
+    public let note: String?
+    public let version: String?
+    public init(eventId: String, dayId: String, reason: String? = nil, reasonKey: String? = nil, note: String? = nil, version: String? = nil) {
+        self.eventId = eventId; self.dayId = dayId; self.reason = reason; self.reasonKey = reasonKey; self.note = note; self.version = version
+    }
 }
 
 public struct CancelEventInput: Encodable, Sendable {
     public let eventId: String
     public let reason: String?
-    public init(eventId: String, reason: String?) { self.eventId = eventId; self.reason = reason }
+    public let reasonKey: String?
+    public let note: String?
+    public let version: String?
+    public init(eventId: String, reason: String? = nil, reasonKey: String? = nil, note: String? = nil, version: String? = nil) {
+        self.eventId = eventId; self.reason = reason; self.reasonKey = reasonKey; self.note = note; self.version = version
+    }
 }
 
 public struct EventCancelled: Decodable, Sendable, Equatable {
@@ -578,8 +742,8 @@ extension Call where Input == DenyHostInput, Output == Ignored { public static v
 extension Call where Input == SetWaiverInput, Output == Ignored { public static var setWaiver: Self { .init(.setWaiver) } }
 extension Call where Input == EventDayInput, Output == EventCancelled { public static var cancelEventDay: Self { .init(.cancelEventDay) } }
 extension Call where Input == CancelEventInput, Output == EventCancelled { public static var cancelEvent: Self { .init(.cancelEvent) } }
-extension Call where Input == EventDayInput, Output == EventCancelled { public static var previewCancelEventDay: Self { .init(.previewCancelEventDay) } }
-extension Call where Input == EventIdInput, Output == EventCancelled { public static var previewCancelEvent: Self { .init(.previewCancelEvent) } }
+extension Call where Input == EventDayInput, Output == CampCancelPreview { public static var previewCancelEventDay: Self { .init(.previewCancelEventDay) } }
+extension Call where Input == EventIdInput, Output == CampCancelPreview { public static var previewCancelEvent: Self { .init(.previewCancelEvent) } }
 
 extension VamoFormat {
     private static let shortMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -644,7 +808,11 @@ public struct Registered: Decodable, Sendable, Equatable {
 public struct RegistrationInput: Encodable, Sendable {
     public let registrationId: String
     public let token: String?
-    public init(registrationId: String, token: String? = nil) { self.registrationId = registrationId; self.token = token }
+    public let playerIds: [String]?
+    public let version: String?
+    public let reasonKey: String?
+    public let note: String?
+    public init(registrationId: String, token: String? = nil, playerIds: [String]? = nil, version: String? = nil, reasonKey: String? = nil, note: String? = nil) { self.registrationId = registrationId; self.token = token; self.playerIds = playerIds; self.version = version; self.reasonKey = reasonKey; self.note = note }
 }
 
 public struct EventsQuoteInput: Encodable, Sendable, Equatable {
@@ -686,19 +854,34 @@ public struct EventQuote: Decodable, Sendable, Equatable {
 
 extension Call where Input == EventsQuoteInput, Output == EventQuote { public static var quoteEvent: Self { .init(.quoteEvent) } }
 
+public struct RegistrationBillPart: Decodable, Sendable, Equatable, Hashable {
+    public let child: String
+    public let day: String
+    public let dayId: String
+    public let amountCents: Int
+    public let lateFeeCents: Int
+}
+
 public struct RegistrationDetail: Decodable, Sendable, Equatable {
     public struct CancelTerms: Decodable, Sendable, Equatable {
         public let refundCents: Int
         public let claimBackCents: Int
         public let summary: String
+        public let freeUntil: Date?
+        public let lateRefundPct: Int?
     }
     public struct Headline: Decodable, Sendable, Equatable {
         public let title: String
         public let tone: String
     }
+    public struct PaymentStopped: Decodable, Sendable, Equatable {
+        public let reason: String?
+        public let lines: [String]?
+    }
     public let registration: RegistrationView
     public let order: OrderSummary?
     public let groupLine: String?
+    public let ownLine: String?
     public let claimState: ClaimState?
     public let event: EventView
     public let hosts: [EventHostName]
@@ -724,6 +907,12 @@ public struct RegistrationDetail: Decodable, Sendable, Equatable {
     public let partnerPhotoUrl: String?
     public let lookingForPartner: Bool?
     public let movedTo: MovedTo?
+    public let cancelQuote: CancelQuote?
+    public let paymentStopped: PaymentStopped?
+    public let waitlistPosition: Int?
+    public let canJoinWaitlist: Bool?
+    public let parts: [RegistrationBillPart]?
+    public let payFor: PayFor?
 
     public struct MovedTo: Decodable, Sendable, Equatable {
         public let registrationId: String
@@ -754,11 +943,14 @@ public struct MyRegistration: Decodable, Sendable, Equatable, Identifiable {
 
 public struct MineInput: Encodable, Sendable {
     public let scope: String
-    public init(scope: String = "upcoming") { self.scope = scope }
+    public let from: String?
+    public let to: String?
+    public init(scope: String = "upcoming", from: String? = nil, to: String? = nil) { self.scope = scope; self.from = from; self.to = to }
 }
 
 public struct RegistrationCancelled: Decodable, Sendable, Equatable {
     public let summary: String
+    public let message: String?
 }
 
 public struct RegistrationRow: Decodable, Sendable, Equatable, Identifiable {
@@ -797,6 +989,8 @@ public struct RegistrationRow: Decodable, Sendable, Equatable, Identifiable {
     public let paymentStatus: String
     public let priceCents: Int
     public let owedCents: Int
+    public let gotItCents: Int?
+    public let seenCents: Int?
     public let lastRemindedAt: Date?
     public let remindedText: String?
     public let statusLabel: String?
@@ -916,14 +1110,32 @@ public struct RegistrationMoneyResult: Decodable, Sendable, Equatable {
 extension Call where Input == RegisterInput, Output == Registered { public static var registerForEvent: Self { .init(.registerForEvent) } }
 extension Call where Input == RegistrationInput, Output == RegistrationDetail { public static var getRegistration: Self { .init(.getRegistration) } }
 extension Call where Input == RegistrationInput, Output == CheckoutLink { public static var payRegistrationBalance: Self { .init(.payRegistrationBalance) } }
-extension Call where Input == RegistrationInput, Output == CheckoutLink { public static var openRegistrationCheckout: Self { .init(.openRegistrationCheckout) } }
+extension Call where Input == RegistrationInput, Output == SpotCheckout { public static var openRegistrationCheckout: Self { .init(.openRegistrationCheckout) } }
 extension Call where Input == RegistrationInput, Output == RegistrationCancelled { public static var cancelRegistration: Self { .init(.cancelRegistration) } }
+extension Call where Input == RegistrationInput, Output == RegistrationView { public static var joinRegistrationWaitlist: Self { .init(.joinRegistrationWaitlist) } }
+extension Call where Input == RegistrationInput, Output == DeclineInvitePreview { public static var previewDeclineRegistrationInvite: Self { .init(.previewDeclineRegistrationInvite) } }
+extension Call where Input == RegistrationInput, Output == DeclinedInvite { public static var declineRegistrationInvite: Self { .init(.declineRegistrationInvite) } }
+
+public enum SpotStop: Sendable {
+    public static func ids(error: APIError, fallback: [String] = []) -> [String]? {
+        if error.reason == "event_full", let found = error.detailStrings("registrationIds"), !found.isEmpty { return found }
+        if error.reason == "not_payable", error.detailBool("canJoin") == true, let id = error.detail("registrationId") { return [id] }
+        if error.reason == "event_full" || (error.reason == "not_payable" && error.detailBool("canJoin") == true) {
+            return fallback.isEmpty ? nil : fallback
+        }
+        return nil
+    }
+}
 
 public struct SignupDayCancelInput: Encodable, Sendable, Equatable {
     public let registrationId: String
     public let dayId: String
     public let token: String?
-    public init(registrationId: String, dayId: String, token: String? = nil) { self.registrationId = registrationId; self.dayId = dayId; self.token = token }
+    public let playerIds: [String]?
+    public let version: String?
+    public let reasonKey: String?
+    public let note: String?
+    public init(registrationId: String, dayId: String, token: String? = nil, playerIds: [String]? = nil, version: String? = nil, reasonKey: String? = nil, note: String? = nil) { self.registrationId = registrationId; self.dayId = dayId; self.token = token; self.playerIds = playerIds; self.version = version; self.reasonKey = reasonKey; self.note = note }
 }
 
 public struct SignupDayCancel: Decodable, Sendable, Equatable {
@@ -938,9 +1150,11 @@ public struct SignupDayCancel: Decodable, Sendable, Equatable {
     public let rule: String
     public let refundLine: String
     public let summary: String
+    public let message: String?
+    public let cancelQuote: CancelQuote?
     public let registration: RegistrationView?
 
-    private enum Keys: String, CodingKey { case dayId, dayLabel, shareCents, feeKeptCents, refundedCents, priceAfterCents, remainingDays, wholeCancelled, rule, refundLine, summary, registration }
+    private enum Keys: String, CodingKey { case dayId, dayLabel, shareCents, feeKeptCents, refundedCents, priceAfterCents, remainingDays, wholeCancelled, rule, refundLine, summary, message, cancelQuote, registration }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
@@ -955,12 +1169,62 @@ public struct SignupDayCancel: Decodable, Sendable, Equatable {
         rule = (try? c.decodeIfPresent(String.self, forKey: .rule)) ?? ""
         refundLine = (try? c.decodeIfPresent(String.self, forKey: .refundLine)) ?? ""
         summary = (try? c.decodeIfPresent(String.self, forKey: .summary)) ?? ""
+        message = try? c.decodeIfPresent(String.self, forKey: .message)
+        cancelQuote = try? c.decodeIfPresent(CancelQuote.self, forKey: .cancelQuote)
         registration = (try? c.decodeIfPresent(RegistrationView.self, forKey: .registration)) ?? nil
     }
 }
 
 extension Call where Input == SignupDayCancelInput, Output == SignupDayCancel { public static var cancelRegistrationDay: Self { .init(.cancelRegistrationDay) } }
 extension Call where Input == SignupDayCancelInput, Output == SignupDayCancel { public static var previewCancelRegistrationDay: Self { .init(.previewCancelRegistrationDay) } }
+
+public struct DayCancelBulkInput: Encodable, Sendable, Equatable {
+    public let dayId: String
+    public let token: String?
+    public let playerIds: [String]?
+    public let version: String?
+    public let reasonKey: String?
+    public let note: String?
+    public init(dayId: String, token: String? = nil, playerIds: [String]? = nil, version: String? = nil, reasonKey: String? = nil, note: String? = nil) { self.dayId = dayId; self.token = token; self.playerIds = playerIds; self.version = version; self.reasonKey = reasonKey; self.note = note }
+}
+
+public struct BulkDayCancelResult: Decodable, Sendable, Equatable {
+    public let togetherRefundedCents: Int
+    public let message: String
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        togetherRefundedCents = (try? c.decodeIfPresent(Int.self, forKey: .togetherRefundedCents)) ?? 0
+        message = (try? c.decodeIfPresent(String.self, forKey: .message)) ?? ""
+    }
+    private enum Keys: String, CodingKey { case togetherRefundedCents, message }
+}
+
+extension Call where Input == DayCancelBulkInput, Output == BulkDayCancelResult { public static var cancelRegistrationDays: Self { .init(.cancelRegistrationDays) } }
+extension Call where Input == DayCancelBulkInput, Output == CancelQuote { public static var previewCancelRegistrationDays: Self { .init(.previewCancelRegistrationDays) } }
+
+public struct SignupCancelBulkInput: Encodable, Sendable, Equatable {
+    public let eventId: String
+    public let token: String?
+    public let playerIds: [String]?
+    public let version: String?
+    public let reasonKey: String?
+    public let note: String?
+    public init(eventId: String, token: String? = nil, playerIds: [String]? = nil, version: String? = nil, reasonKey: String? = nil, note: String? = nil) { self.eventId = eventId; self.token = token; self.playerIds = playerIds; self.version = version; self.reasonKey = reasonKey; self.note = note }
+}
+
+public struct BulkSignupCancelResult: Decodable, Sendable, Equatable {
+    public let togetherRefundedCents: Int
+    public let message: String
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        togetherRefundedCents = (try? c.decodeIfPresent(Int.self, forKey: .togetherRefundedCents)) ?? 0
+        message = (try? c.decodeIfPresent(String.self, forKey: .message)) ?? ""
+    }
+    private enum Keys: String, CodingKey { case togetherRefundedCents, message }
+}
+
+extension Call where Input == SignupCancelBulkInput, Output == BulkSignupCancelResult { public static var cancelRegistrations: Self { .init(.cancelRegistrations) } }
+extension Call where Input == SignupCancelBulkInput, Output == CancelQuote { public static var previewCancelRegistrations: Self { .init(.previewCancelRegistrations) } }
 extension Call where Input == MineInput, Output == [MyRegistration] { public static var listRegistrations: Self { .init(.listRegistrations) } }
 extension Call where Input == RegistrationsInput, Output == [RegistrationRow] { public static var listEventRegistrations: Self { .init(.listEventRegistrations) } }
 extension Call where Input == EventIdInput, Output == CSVExport { public static var exportEventRegistrations: Self { .init(.exportEventRegistrations) } }

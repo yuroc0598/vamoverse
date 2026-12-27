@@ -23,21 +23,19 @@ public enum PlayersRole: CaseIterable, Sendable, Equatable {
 }
 
 public enum PlayersLevel: CaseIterable, Sendable, Equatable {
-    case any, low, high
+    case any, mine
 
     public var label: String {
         switch self {
-        case .any: "Any"
-        case .low: "Up to 3.5"
-        case .high: "4.0+"
+        case .any: "All levels"
+        case .mine: "My level"
         }
     }
 
     public var apiValue: String? {
         switch self {
         case .any: nil
-        case .low: "low"
-        case .high: "high"
+        case .mine: "mine"
         }
     }
 }
@@ -62,19 +60,29 @@ public enum PlayersArea: CaseIterable, Sendable, Equatable {
     }
 }
 
+public enum PlayersMyLevel: Equatable, Sendable {
+    case selfRating
+    case child(String)
+    case pick(scale: String, value: Double)
+}
+
 public struct PlayersSearchInput: Encodable, Sendable, Equatable {
     public let query: String
     public let adultOnly: Bool
     public let role: String?
     public let level: String?
+    public let levelScale: String?
+    public let levelValue: Double?
     public let area: String?
     public let nearMiles: Double?
 
-    public init(query: String, adultOnly: Bool = true, role: String? = nil, level: String? = nil, area: String? = nil, nearMiles: Double? = nil) {
+    public init(query: String, adultOnly: Bool = true, role: String? = nil, level: String? = nil, levelScale: String? = nil, levelValue: Double? = nil, area: String? = nil, nearMiles: Double? = nil) {
         self.query = query
         self.adultOnly = adultOnly
         self.role = role
         self.level = level
+        self.levelScale = levelScale
+        self.levelValue = levelValue
         self.area = area
         self.nearMiles = nearMiles
     }
@@ -83,6 +91,7 @@ public struct PlayersSearchInput: Encodable, Sendable, Equatable {
 public struct PlayersFilters: Equatable, Sendable {
     public var role = PlayersRole.all
     public var level = PlayersLevel.any
+    public var myLevel: PlayersMyLevel?
     public var area = PlayersArea.any
 
     public init() {}
@@ -93,9 +102,22 @@ public struct PlayersFilters: Equatable, Sendable {
 
     public func isBareDefault(query: String) -> Bool { !hasFilters && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
-    public func input(query: String) -> PlayersSearchInput {
-        PlayersSearchInput(query: String(query.trimmingCharacters(in: .whitespacesAndNewlines).prefix(FindSearchInput.maxQueryLength)), adultOnly: true, role: role.apiValue, level: level.apiValue, area: area.apiValue,
-                           nearMiles: isBareDefault(query: query) ? PlayersText.nearRadiusMiles : nil)
+    public func pair(viewer: FindViewer) -> (scale: String, value: Double)? {
+        switch myLevel {
+        case .child(let id):
+            guard let rating = viewer.children.first(where: { $0.id == id })?.basis.preferred else { return nil }
+            return (rating.scale, rating.value)
+        case .pick(let scale, let value):
+            return (scale, value)
+        case .selfRating, nil:
+            return nil
+        }
+    }
+
+    public func input(query: String, viewer: FindViewer = FindViewer(children: [])) -> PlayersSearchInput {
+        let pair = level == .mine ? pair(viewer: viewer) : nil
+        return PlayersSearchInput(query: String(query.trimmingCharacters(in: .whitespacesAndNewlines).prefix(FindSearchInput.maxQueryLength)), adultOnly: true, role: role.apiValue, level: level.apiValue, levelScale: pair?.scale, levelValue: pair?.value, area: area.apiValue,
+                                  nearMiles: isBareDefault(query: query) ? PlayersText.nearRadiusMiles : nil)
     }
 }
 
@@ -203,6 +225,21 @@ public struct PlayerProfileInput: Encodable, Sendable, Equatable {
     public init(userId: String) { self.userId = userId }
 }
 
+public struct PersonInvitePlayer: Decodable, Sendable, Equatable {
+    public let playerId: String
+    public let name: String
+}
+
+public struct PersonChild: Decodable, Sendable, Equatable {
+    public let playerId: String
+    public let name: String?
+    public let photoUrl: String?
+}
+
+public struct PersonInvite: Decodable, Sendable, Equatable {
+    public let players: [PersonInvitePlayer]
+}
+
 public struct PlayerProfile: Decodable, Sendable, Equatable {
     public let userId: String
     public let name: String
@@ -215,8 +252,12 @@ public struct PlayerProfile: Decodable, Sendable, Equatable {
     public let aboutMe: String?
     public let connection: String?
     public let blocked: String?
+    public let follow: DirectFollowState?
+    public let followCounts: PersonFollowCounts?
+    public let invite: PersonInvite?
+    public let children: [PersonChild]?
 
-    private enum Keys: String, CodingKey { case userId, name, username, photoUrl, roleLabel, city, ratingText, target, aboutMe, connection, blocked }
+    private enum Keys: String, CodingKey { case userId, name, username, photoUrl, roleLabel, city, ratingText, target, aboutMe, connection, blocked, follow, followCounts, invite, children }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
@@ -231,9 +272,13 @@ public struct PlayerProfile: Decodable, Sendable, Equatable {
         aboutMe = try c.decodeIfPresent(String.self, forKey: .aboutMe)
         connection = (try? c.decodeIfPresent(String.self, forKey: .connection)) ?? nil
         blocked = (try? c.decodeIfPresent(String.self, forKey: .blocked)) ?? nil
+        follow = (try? c.decodeIfPresent(DirectFollowState.self, forKey: .follow)) ?? nil
+        followCounts = (try? c.decodeIfPresent(PersonFollowCounts.self, forKey: .followCounts)) ?? nil
+        invite = (try? c.decodeIfPresent(PersonInvite.self, forKey: .invite)) ?? nil
+        children = (try? c.decodeIfPresent([PersonChild].self, forKey: .children)) ?? nil
     }
 
-    public init(userId: String, name: String, username: String, photoUrl: String?, roleLabel: String, city: String?, ratingText: String?, target: PlayerTarget?, aboutMe: String? = nil, connection: String? = nil, blocked: String? = nil) {
+    public init(userId: String, name: String, username: String, photoUrl: String?, roleLabel: String, city: String?, ratingText: String?, target: PlayerTarget?, aboutMe: String? = nil, connection: String? = nil, blocked: String? = nil, follow: DirectFollowState? = nil, followCounts: PersonFollowCounts? = nil, invite: PersonInvite? = nil, children: [PersonChild]? = nil) {
         self.userId = userId
         self.name = name
         self.username = username
@@ -245,6 +290,10 @@ public struct PlayerProfile: Decodable, Sendable, Equatable {
         self.aboutMe = aboutMe
         self.connection = connection
         self.blocked = blocked
+        self.follow = follow
+        self.followCounts = followCounts
+        self.invite = invite
+        self.children = children
     }
 
     public var providerSlug: String? {
@@ -268,18 +317,25 @@ public enum PlayerProfileText {
     }
 }
 
+public struct FindLevelBasis: Decodable, Sendable, Equatable {
+    public let scale: String
+    public let value: Double
+}
+
 public struct PlayersSearchResult: Decodable, Sendable, Equatable {
     public let results: [FindPlayerResult]
     public let nearApplied: Bool?
     public let nearCity: String?
+    public let levelBasis: FindLevelBasis?
 
-    private enum Keys: String, CodingKey { case results, nearApplied, nearCity }
+    private enum Keys: String, CodingKey { case results, nearApplied, nearCity, levelBasis }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
         results = try c.decode([FindPlayerResult].self, forKey: .results)
         nearApplied = (try? c.decodeIfPresent(Bool.self, forKey: .nearApplied)) ?? nil
         nearCity = (try? c.decodeIfPresent(String.self, forKey: .nearCity)) ?? nil
+        levelBasis = (try? c.decodeIfPresent(FindLevelBasis.self, forKey: .levelBasis)) ?? nil
     }
 }
 

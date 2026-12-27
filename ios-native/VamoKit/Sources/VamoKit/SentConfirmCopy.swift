@@ -1,16 +1,31 @@
+import Foundation
+
 public enum SentConfirmCopy {
     public static let title = "Report a payment?"
-    public static let confirm = "Report payment"
+    public static let confirm = "Report payment sent"
     public static let back = "Back"
-    public static let methodConfirmYes = "Yes, I sent it"
     public static let methodCancel = "Cancel"
+    public static let noMoneyMoves = "No money moves here. Only report what you already sent."
+    public static let nothingOwed = "Nothing is owed any more. Nothing was reported."
 
     public static func message(amount: String, coachName: String) -> String {
-        "Confirm that you sent \(amount) outside Vamoverse. \(coachName) still needs to confirm receipt."
+        noMoneyMoves
     }
 
-    public static func methodConfirmTitle(amount: String, coachFirst: String, method: String) -> String {
-        "Did you already send \(amount) to \(coachFirst) by \(method)?"
+    public static func question(amount: String, coachFirst: String, methodLabel: String?, item: String?) -> String {
+        var text = "Report \(amount) sent"
+        if let methodLabel, !methodLabel.isEmpty {
+            text += " by \(methodLabel)"
+        }
+        text += " to \(coachFirst)"
+        if let item = item?.trimmingCharacters(in: .whitespacesAndNewlines), !item.isEmpty {
+            text += " for \(item)"
+        }
+        return text + "?"
+    }
+
+    public static func changedAmount(_ newAmount: String) -> String {
+        "The amount changed to \(newAmount). Nothing was reported. Review it again."
     }
 
     public static func paidBy(_ method: String) -> String { "I already paid by \(method)" }

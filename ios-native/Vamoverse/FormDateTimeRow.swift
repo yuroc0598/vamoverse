@@ -18,12 +18,17 @@ struct FormDateTimeRow: View {
     var inCard = false
     var smallCalendar = false
     var customWheel = false
+    var timeZone: TimeZone? = nil
+    var open: Binding<Bool>? = nil
+    var showsPicker = true
     @State private var expanded = false
+
+    private var isOpen: Binding<Bool> { open ?? $expanded }
 
     private var showsDate: Bool { components.contains(.date) }
     private var showsTime: Bool { components.contains(.hourAndMinute) }
     private var symbol: String { showsDate && !showsTime ? "calendar" : "clock" }
-    private var valueText: String { FormDateValue.text(selection, showsDate: showsDate, showsTime: showsTime) }
+    private var valueText: String { FormDateValue.text(selection, showsDate: showsDate, showsTime: showsTime, timeZone: timeZone ?? .current) }
     private var rowID: String { identifier ?? label }
 
     var body: some View {
@@ -41,8 +46,8 @@ struct FormDateTimeRow: View {
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button {
-                    expanded.toggle()
-                    if expanded { NotificationCenter.default.post(name: .formRowExpanded, object: rowID) }
+                    isOpen.wrappedValue.toggle()
+                    if isOpen.wrappedValue { NotificationCenter.default.post(name: .formRowExpanded, object: rowID) }
                 } label: {
                     HStack(spacing: 6) {
                         Text(valueText)
@@ -60,7 +65,7 @@ struct FormDateTimeRow: View {
                     .padding(.horizontal, compact ? 12 : 8)
                     .padding(.vertical, 4)
                     .frame(minHeight: compact ? 32 : 44)
-                    .background(compact ? (expanded ? EP.tintMint : Color(hex: 0xEEF1F0)) : EP.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .background(compact ? (isOpen.wrappedValue ? EP.tintMint : Color(hex: 0xEEF1F0)) : EP.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .overlay {
                         if !compact {
                             RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(EP.hairline, lineWidth: 1)
@@ -70,14 +75,14 @@ struct FormDateTimeRow: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(label)
                 .accessibilityIdentifier(identifier ?? label)
-                .accessibilityAddTraits(expanded ? .isSelected : [])
+                .accessibilityAddTraits(isOpen.wrappedValue ? .isSelected : [])
                 .onReceive(NotificationCenter.default.publisher(for: .formRowExpanded)) { note in
-                    if (note.object as? String) != rowID { expanded = false }
+                    if (note.object as? String) != rowID { isOpen.wrappedValue = false }
                 }
             }
             .frame(minHeight: 48)
             .padding(.horizontal, inCard ? 13 : 0)
-            if expanded {
+            if showsPicker && isOpen.wrappedValue {
                 if inCard {
                     Rectangle().fill(EP.hairline).frame(height: EmeraldPearl.Geometry.hairline)
                         .accessibilityHidden(true)
@@ -89,47 +94,70 @@ struct FormDateTimeRow: View {
     }
 
     @ViewBuilder private var picker: some View {
+        FormDatePicker(selection: $selection, components: components, lowerBound: lowerBound, upperBound: upperBound, rowID: rowID, smallCalendar: smallCalendar, customWheel: customWheel, compact: compact, timeZone: timeZone)
+    }
+}
+
+struct FormDatePicker: View {
+    @Binding var selection: Date
+    var components: DatePickerComponents = [.date]
+    var lowerBound: Date? = nil
+    var upperBound: Date? = nil
+    var rowID: String
+    var smallCalendar = false
+    var customWheel = false
+    var compact = false
+    var timeZone: TimeZone? = nil
+
+    private var showsDate: Bool { components.contains(.date) }
+    private var showsTime: Bool { components.contains(.hourAndMinute) }
+
+    var body: some View {
         if showsDate {
             if smallCalendar {
-                MonthGrid(selection: $selection, lowerBound: lowerBound, identifier: rowID)
+                MonthGrid(selection: $selection, lowerBound: lowerBound, identifier: rowID, timeZone: timeZone)
             } else {
-                datePicker.datePickerStyle(.graphical)
+                zoned(datePicker).datePickerStyle(.graphical)
             }
         }
         if showsTime {
             if customWheel || compact {
                 compactTimeWheel
             } else {
-                timePicker.datePickerStyle(.wheel).labelsHidden()
+                zoned(timePicker).datePickerStyle(.wheel).labelsHidden()
             }
         }
     }
 
-    private struct WheelTime { var hour: Int; var minute: Int; var period: Int }
-    @Environment(\.timeZone) private var timeZone
+    private typealias WheelTime = FormWheelTime
+    @Environment(\.timeZone) private var environmentTimeZone
+    @Environment(\.calendar) private var environmentCalendar
 
-    private var wheelCalendar: Calendar {
-        var calendar = Calendar.current
+    private var zonedEnvironmentCalendar: Calendar? {
+        guard let timeZone else { return nil }
+        var calendar = environmentCalendar
         calendar.timeZone = timeZone
         return calendar
     }
 
+    @ViewBuilder private func zoned<Content: View>(_ content: Content) -> some View {
+        if let timeZone, let calendar = zonedEnvironmentCalendar {
+            content.environment(\.timeZone, timeZone).environment(\.calendar, calendar)
+        } else {
+            content
+        }
+    }
+
+    private var wheelCalendar: Calendar {
+        FormMonthGrid.zoned(timeZone: timeZone ?? environmentTimeZone)
+    }
+
     private func readWheel(_ date: Date) -> WheelTime {
-        let parts = wheelCalendar.dateComponents([.hour, .minute], from: date)
-        let hour24 = parts.hour ?? 9
-        var hour12 = hour24 % 12
-        if hour12 == 0 { hour12 = 12 }
-        return WheelTime(hour: hour12, minute: min(((parts.minute ?? 0) + 7) / 15, 3) * 15, period: hour24 < 12 ? 0 : 1)
+        FormWheelClock.read(date, calendar: wheelCalendar)
     }
 
     private func writeWheel(_ value: WheelTime) {
-        var parts = wheelCalendar.dateComponents([.year, .month, .day], from: selection)
-        parts.hour = (value.hour % 12) + value.period * 12
-        parts.minute = value.minute
-        parts.second = 0
-        guard let date = wheelCalendar.date(from: parts) else { return }
-        if let lowerBound, date < lowerBound { selection = lowerBound; return }
-        if let upperBound, date > upperBound { selection = upperBound; return }
+        guard let date = FormWheelClock.write(value, keepingDayFrom: selection, calendar: wheelCalendar, lowerBound: lowerBound, upperBound: upperBound) else { return }
         selection = date
     }
 
@@ -203,63 +231,46 @@ struct FormDateTimeRow: View {
         @Binding var selection: Date
         var lowerBound: Date? = nil
         var identifier: String
+        var timeZone: TimeZone? = nil
         @State private var visibleMonth: Date
 
-        init(selection: Binding<Date>, lowerBound: Date? = nil, identifier: String) {
+        init(selection: Binding<Date>, lowerBound: Date? = nil, identifier: String, timeZone: TimeZone? = nil) {
             _selection = selection
             self.lowerBound = lowerBound
             self.identifier = identifier
-            let calendar = Calendar.current
-            let comps = calendar.dateComponents([.year, .month], from: selection.wrappedValue)
-            _visibleMonth = State(initialValue: calendar.date(from: comps) ?? selection.wrappedValue)
+            self.timeZone = timeZone
+            _visibleMonth = State(initialValue: FormMonthGrid.monthStart(selection.wrappedValue, calendar: FormMonthGrid.zoned(timeZone: timeZone)))
         }
 
         private static let initials = ["S", "M", "T", "W", "T", "F", "S"]
-        private static var monthFormatter: DateFormatter {
-            let formatter = DateFormatter()
-            formatter.calendar = Calendar(identifier: .gregorian)
-            formatter.locale = Locale.current
-            formatter.dateFormat = "MMMM yyyy"
-            return formatter
+
+        private var calendar: Calendar { FormMonthGrid.zoned(timeZone: timeZone) }
+
+        private func monthTitle(_ date: Date) -> String {
+            FormMonthGrid.monthTitle(date, timeZone: calendar.timeZone)
         }
 
         private var weeks: [[Date?]] {
-            let calendar = Calendar.current
-            guard let start = calendar.date(from: calendar.dateComponents([.year, .month], from: visibleMonth)),
-                  let range = calendar.range(of: .day, in: .month, for: start) else { return [] }
-            let leading = calendar.component(.weekday, from: start) - 1
-            var cells: [Date?] = Array(repeating: nil, count: leading)
-            for day in range { cells.append(calendar.date(byAdding: .day, value: day - 1, to: start)) }
-            while cells.count % 7 != 0 { cells.append(nil) }
-            return stride(from: 0, to: cells.count, by: 7).map { Array(cells[$0..<min($0 + 7, cells.count)]) }
+            FormMonthGrid.weeks(visibleMonth: visibleMonth, calendar: calendar)
         }
 
         private func pick(_ day: Date) {
-            let calendar = Calendar.current
-            var comps = calendar.dateComponents([.year, .month, .day], from: day)
-            let time = calendar.dateComponents([.hour, .minute, .second], from: selection)
-            comps.hour = time.hour
-            comps.minute = time.minute
-            comps.second = time.second
-            if let at = calendar.date(from: comps) { selection = at }
+            if let at = FormMonthGrid.pick(day: day, keepingTimeFrom: selection, calendar: calendar) { selection = at }
         }
 
         private func disabled(_ day: Date) -> Bool {
-            guard let lowerBound else { return false }
-            let calendar = Calendar.current
-            let edge = calendar.startOfDay(for: lowerBound)
-            return calendar.startOfDay(for: day) < edge
+            FormMonthGrid.isDisabled(day: day, lowerBound: lowerBound, calendar: calendar)
         }
 
         var body: some View {
             VStack(spacing: 0) {
                 HStack(spacing: 0) {
-                    Text(Self.monthFormatter.string(from: visibleMonth))
+                    Text(monthTitle(visibleMonth))
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(EP.text(.primary, on: .white))
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Button {
-                        if let prev = Calendar.current.date(byAdding: .month, value: -1, to: visibleMonth) { visibleMonth = prev }
+                        visibleMonth = FormMonthGrid.shift(visibleMonth, byMonths: -1, calendar: calendar)
                     } label: {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 13, weight: .semibold))
@@ -271,7 +282,7 @@ struct FormDateTimeRow: View {
                     .accessibilityLabel("Previous month")
                     .accessibilityIdentifier(identifier + ".prevMonth")
                     Button {
-                        if let next = Calendar.current.date(byAdding: .month, value: 1, to: visibleMonth) { visibleMonth = next }
+                        visibleMonth = FormMonthGrid.shift(visibleMonth, byMonths: 1, calendar: calendar)
                     } label: {
                         Image(systemName: "chevron.right")
                             .font(.system(size: 13, weight: .semibold))
@@ -298,9 +309,9 @@ struct FormDateTimeRow: View {
                     HStack(spacing: 0) {
                         ForEach(0..<7, id: \.self) { col in
                             if let day = weeks[row][col] {
-                                let selected = Calendar.current.isDate(day, inSameDayAs: selection)
+                                let selected = FormMonthGrid.isSelected(day: day, selection: selection, calendar: calendar)
                                 Button { pick(day) } label: {
-                                    Text("\(Calendar.current.component(.day, from: day))")
+                                    Text("\(FormMonthGrid.dayNumber(day, calendar: calendar))")
                                         .font(.system(size: 16, weight: selected ? .semibold : .regular))
                                         .foregroundStyle(selected ? Color.white : EP.text(.primary, on: .white))
                                         .frame(maxWidth: .infinity, minHeight: 42)
@@ -312,7 +323,7 @@ struct FormDateTimeRow: View {
                                 .buttonStyle(.plain)
                                 .disabled(disabled(day))
                                 .opacity(disabled(day) ? 0.35 : 1)
-                                .accessibilityLabel(Self.monthFormatter.string(from: day))
+                                .accessibilityLabel(monthTitle(day))
                                 .accessibilityAddTraits(selected ? .isSelected : [])
                             } else {
                                 Color.clear.frame(maxWidth: .infinity, minHeight: 42)
@@ -325,7 +336,5 @@ struct FormDateTimeRow: View {
             .accessibilityIdentifier(identifier + ".calendar")
         }
     }
-
-
 
 }

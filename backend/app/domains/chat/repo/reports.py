@@ -19,9 +19,9 @@ LEGACY_V3_REPORT = """INSERT INTO message_reports (id, provider_id, conversation
 
 V3_REPORT = """INSERT INTO message_reports (id, provider_id, conversation_id, reporter_user_id, reported_user_id, reason, status) VALUES ($1, $2, $3, $4, $5, $6, 'pending')"""
 
-EVIDENCE_ROWS = """SELECT id, sender_user_id AS sender FROM messages WHERE conversation_id = $1 AND id = ANY($2::text[])"""
+EVIDENCE_ROWS = """SELECT id, body, sender_user_id AS sender FROM messages WHERE conversation_id = $1 AND id = ANY($2::text[])"""
 
-ADD_EVIDENCE = """INSERT INTO message_report_evidence (report_id, message_id) VALUES ($1, $2) ON CONFLICT DO NOTHING"""
+ADD_EVIDENCE = """INSERT INTO message_report_evidence (report_id, message_id, body) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING"""
 
 
 def group_report_eligible_from(kind: ThreadKind, now: str) -> str:

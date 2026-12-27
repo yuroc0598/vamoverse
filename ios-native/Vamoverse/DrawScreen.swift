@@ -44,7 +44,7 @@ struct DrawScreen: View {
         List {
             Section {
                 Text(option?.label ?? "").font(.title3.bold())
-                Text(Labels.shared.drawStatus("none") + (option?.division.map { " · \($0.entries) entries" } ?? "")).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                Text(Labels.shared.drawStatus("none") + (option?.division.map { " · \($0.entries) " + ($0.entries == 1 ? "entry" : "entries") } ?? "")).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
                 if let unpaired = option?.division?.unpaired, unpaired > 0 { Text(Labels.shared.draw("unpaired")).font(.subheadline).foregroundStyle(SagePaint.attention) }
             }
             if detail.permissions.canRunDraw == true { controls(hasRounds: false, status: "none", reload) }
@@ -72,7 +72,7 @@ struct DrawScreen: View {
                 Button(Labels.shared.draw("publish")) {
                     Task { await run(reload, "Draw published; players were told") { () async throws(APIError) in _ = try await session.api.run(.publishDraw, OptionIdInput(optionId: optionId)) } }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(EPProminent())
                 .accessibilityIdentifier("draw.publish")
             }
         } header: { SageCopy {
@@ -136,6 +136,17 @@ struct DrawScreen: View {
     }
 }
 
+private enum MatchStatusText {
+    static func label(_ status: String) -> String {
+        switch status {
+        case "pending": "Time and court to be set"
+        case "scheduled": "Scheduled"
+        case "completed": "Played"
+        default: "Time and court to be set"
+        }
+    }
+}
+
 private struct MatchRow: View {
     let match: MatchView
     let timeZone: String
@@ -151,6 +162,9 @@ private struct MatchRow: View {
                 if let label = match.scoreLabel { Text(label).font(.caption.weight(.medium)) }
                 if let when = match.startsAt { Text(VamoFormat.dateTime(when, timeZone: timeZone)).font(.caption).foregroundStyle(SagePaint.secondaryText) }
                 if let court = match.courtLabel { Text(court).font(.caption).foregroundStyle(SagePaint.secondaryText) }
+                if match.scoreLabel == nil && match.startsAt == nil {
+                    Text(MatchStatusText.label(match.status)).font(.caption).foregroundStyle(SagePaint.secondaryText)
+                }
             }
             if canScore && match.a?.isBye != true && match.b?.isBye != true && match.a != nil && match.b != nil {
                 HStack {
@@ -189,7 +203,8 @@ private struct ScheduleMatchSheet: View {
         NavigationStack {
             Form {
                 Toggle("Set a time", isOn: $hasTime)
-                if hasTime { FormDateTimeRow(label: "Starts", selection: $when, components: [.date, .hourAndMinute]).environment(\.timeZone, TimeZone(identifier: timeZone) ?? .current) }
+                    .toggleStyle(VamoToggleStyle())
+                if hasTime { FormDateTimeRow(label: "Starts", selection: $when, components: [.date, .hourAndMinute], timeZone: TimeZone(identifier: timeZone) ?? .current).environment(\.timeZone, TimeZone(identifier: timeZone) ?? .current) }
                 FormField("Court (optional)", text: $court, prompt: "Court 3", capitalization: .none, autocorrect: false)
             }
             .sagePush()
@@ -259,6 +274,7 @@ private struct ResultSheet: View {
                         }
                         Button("Add a set") { sets.append(("", "", "")) }
                         Toggle("Match tiebreak", isOn: $matchTiebreak)
+                            .toggleStyle(VamoToggleStyle())
                         if matchTiebreak {
                             HStack {
                                 KeypadField(label: "A", placeholder: "A", text: $mtbA, alignment: .natural, keyboard: .numberPad)

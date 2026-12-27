@@ -46,8 +46,16 @@ struct DirectSettingsLookTests {
         return directory.appendingPathComponent("Vamoverse", isDirectory: true)
     }()
 
-    private static func source(_ name: String) -> String {
-        (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
+    private static let appSources: URL? = {
+        var directory = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { directory.deleteLastPathComponent() }
+        let candidate = directory.appendingPathComponent("Vamoverse", isDirectory: true)
+        return FileManager.default.fileExists(atPath: candidate.appendingPathComponent("InboxScreens.swift").path) ? candidate : nil
+    }()
+
+    private static func source(_ name: String) throws -> String {
+        let root = try #require(appSources)
+        return try String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)
     }
 
     private static func section(of text: String, from start: String, to end: String) -> String {
@@ -55,8 +63,8 @@ struct DirectSettingsLookTests {
         return String(text[from.lowerBound..<to.lowerBound])
     }
 
-    @Test(.enabled(if: !DirectSettingsLookTests.source("ChatLook.swift").isEmpty)) func theLooksApplyOnlyInLightAndDarkReturnsTheContentUnchanged() {
-        let look = Self.source("ChatLook.swift")
+    @Test(.enabled(if: DirectSettingsLookTests.appSources != nil)) func theLooksApplyOnlyInLightAndDarkReturnsTheContentUnchanged() throws {
+        let look = try Self.source("ChatLook.swift")
         let list = Self.section(of: look, from: "struct DirectSettingsListLook: ViewModifier {", to: "struct DirectSettingsRowLook: ViewModifier {")
         #expect(list.contains("if scheme == .light {\n            content\n                .listStyle(.plain)\n                .scrollContentBackground(.hidden)\n                .background(ep ? Color.clear : CalendarPalette.quiet)\n                .listRowSeparatorTint(ep ? EP.line : CalendarPalette.line)\n        } else {\n            content\n        }"))
         let row = Self.section(of: look, from: "struct DirectSettingsRowLook: ViewModifier {", to: "struct DirectSettingsLabelStyle: LabelStyle {")
@@ -72,20 +80,20 @@ struct DirectSettingsLookTests {
         #expect(label.contains("if scheme == .light { content.labelStyle(DirectSettingsLabelStyle()) } else { content }"))
         for forbidden in ["Button", "onTapGesture", "session", "navigator", "shadow", "cornerRadius", "RoundedRectangle"] { #expect(!(list + row + style + label).contains(forbidden), "\(forbidden)") }
         for name in ["GroupDetailsScreen.swift", "ChatSearchScreen.swift", "MainTabs.swift", "MeScreen.swift", "FamilyScreen.swift"] {
-            let text = Self.source(name)
+            let text = try Self.source(name)
             for token in ["directSettingsRow", "directSettingsList", "directSettingsLabel", "DirectSettingsSpec"] { #expect(!text.contains(token), "\(name) \(token)") }
         }
     }
 
-    @Test(.enabled(if: !DirectSettingsLookTests.source("InboxScreens.swift").isEmpty)) func theRowsKeepEveryControlBindingIdRoleAndOrderAndOnlyGainTheLightModifiers() {
-        let inbox = Self.source("InboxScreens.swift")
+    @Test(.enabled(if: DirectSettingsLookTests.appSources != nil)) func theRowsKeepEveryControlBindingIdRoleAndOrderAndOnlyGainTheLightModifiers() throws {
+        let inbox = try Self.source("InboxScreens.swift")
         let direct = Self.section(of: inbox, from: "private struct DirectSettingsScreen: View {", to: "private struct GroupTitleView: View {")
         #expect(direct.contains("SwitchButton(on: muteFlip.shown") && direct.contains(".accessibilityIdentifier(\"direct.settings.mute\")"), "Mute is an icon row with a switch button")
-        #expect(direct.contains("Image(systemName: \"bell.slash\").font(.system(size: 20))"), "Mute carries the 20pt bell icon")
-        #expect(direct.contains("Image(systemName: action == .report ? \"flag\" : \"checkmark.shield\").font(.system(size: 20))"), "Block and Report carry the 20pt shield/flag icons")
+        #expect(direct.contains("Image(systemName: muted ? \"bell.slash.fill\" : \"bell\").font(.system(size: 20))"), "Mute carries the 20pt bell that shows its state")
+        #expect(direct.contains("Image(systemName: action == .report ? \"flag\" : \"slash.circle\").font(.system(size: 20))"), "Block and Report carry the 20pt block and flag icons")
         #expect(direct.contains("ForEach(available, id: \\.self) { action in") && direct.contains(".buttonStyle(.borderless)"), "actions are borderless whole-row buttons with no machine gate")
         #expect(!direct.contains(".disabled(machine.activeID") && !direct.contains("directSettingsRow(icon:"), "no machine gate, no legacy row wrapper")
-        #expect(direct.contains("@Environment(Toasts.self) private var toasts\n    @State private var machine = MuteMachine()") && !direct.contains("@Environment(\\.colorScheme)"), "the screen sits in the always-light foundation shell, so the icon variant is the light one and no outer scheme is read")
+        #expect(direct.contains("@State private var muteFlip = OptimisticToggle(shown: false)") && direct.contains("muteFlip.resolve(ok: false, want: wanted)") && !direct.contains("@Environment(\\.colorScheme)"), "the switch flips at once and goes back when the server says no; no outer scheme is read")
         #expect(!direct.contains("Button { showSearch = true }") && !direct.contains("Text(ChatSearchCopy.title)") && !direct.contains(".accessibilityIdentifier(\"direct.settings.search\")"), "no Search in 1:1 Settings: Mute / Block / Report only")
         #expect(!direct.contains(".navigationDestination(isPresented: $showSearch)") && !direct.contains("ChatSearchScreen"), "no search destination from Settings")
         #expect(!direct.contains("searchPosition"), "no search edge position")

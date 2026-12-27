@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { Section } from '@/components/page'
-import { FEE_COPY, MONEY_COPY, MONEY_LINE_LABELS, formatMoney, monthLabel } from '@/lib/format'
+import { FEE_COPY, MONEY_COPY, MONEY_LINE_LABELS, formatMoney, monthLabel, monthRowsText } from '@/lib/format'
 import { formatDateTime, todayIn } from '@/lib/time'
 import { ask } from '@/web/ask'
 import { getCoachSettings, getMoneyMonth, getMoneySummary, listSoldCredits } from '@/api/sdk.gen'
@@ -63,11 +63,11 @@ export async function YouGetPaid({ month, title }: { month: string | undefined; 
         ))}
       </div>
       {selected ? (
-        <Section title={monthLabel(selected)} description={`${report.monthText}${report.disputedCents ? ` · ${MONEY_LINE_LABELS.disputed} ${formatMoney(report.disputedCents)}` : ''}${report.processingFeesCents ? ` · ${FEE_COPY.paidByPlayers} ${formatMoney(report.processingFeesCents)}` : ''}`}>
+        <Section title={monthLabel(selected)} description={`${report.monthText} · ${monthRowsText(report.rows.length)}${report.disputedCents ? ` · ${MONEY_LINE_LABELS.disputed} ${formatMoney(report.disputedCents)}` : ''}${report.processingFeesCents ? ` · ${FEE_COPY.paidByPlayers} ${formatMoney(report.processingFeesCents)}` : ''}`}>
           <MoneyRowList rows={report.rows} timeZone={tz} empty="No money moved this month." />
         </Section>
       ) : (
-        <Section title={MONEY_LINE_LABELS.last30Days} description={money.paidOutsideCents ? `${MONEY_LINE_LABELS.paidOutside} ${formatMoney(money.paidOutsideCents)}` : undefined}>
+        <Section title={MONEY_LINE_LABELS.last30Days} description={`${money.paidOutsideCents ? `${MONEY_LINE_LABELS.paidOutside} ${formatMoney(money.paidOutsideCents)} · ` : ''}${monthRowsText(money.rows.length)}`}>
           <MoneyRowList rows={money.rows} timeZone={tz} empty="No money moved in the last 30 days." />
         </Section>
       )}

@@ -4,12 +4,12 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { send } from '@/lib/client/actions'
-import { removeClientInvite, textInvites } from '@/api/sdk.gen'
+import { removeClientInvite, resendShareText, textInvites } from '@/api/sdk.gen'
 import { INVITE_PAGE_COPY as C } from '@/lib/format'
 
-interface Props { id: string; name: string; phone: string | null; phoneText: string | null; email: string | null; whenText: string; subject: string; message: string }
+interface Props { id: string; name: string; phone: string | null; phoneText: string | null; email: string | null; whenText: string; subject: string; message: string; sent: boolean; sendId: string }
 
-export function NotJoinedRow({ id, name, phone, phoneText, email, whenText, subject, message }: Props) {
+export function NotJoinedRow({ id, name, phone, phoneText, email, whenText, subject, message, sent, sendId }: Props) {
   const router = useRouter()
   const [pending, setPending] = useState<'resend' | 'remove' | null>(null)
   const contact = name === phoneText ? null : phoneText ?? email
@@ -35,11 +35,13 @@ export function NotJoinedRow({ id, name, phone, phoneText, email, whenText, subj
       <div className="flex shrink-0 items-center gap-1">
         {phone && (
           <Button variant="outline" size="sm" className="h-11 min-w-11" disabled={pending !== null} data-log="invite.resend"
-            onClick={() => run('resend', async () => (await send(textInvites, { body: { people: [{ phone, ...(contact ? { name } : {}) }] } })).message)}>{C.resend}</Button>
+            onClick={() => run('resend', async () => sent
+              ? (await send(textInvites, { body: { people: [{ phone, ...(contact ? { name } : {}) }] } })).message
+              : (await send(resendShareText, { path: { inviteId: sendId } }), null))}>{sent ? C.resend : C.send}</Button>
         )}
         {!phone && email && (
           <Button variant="outline" size="sm" className="h-11 min-w-11" data-log="invite.resendEmail"
-            onClick={() => { window.location.href = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}` }}>{C.resend}</Button>
+            onClick={() => { window.location.href = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}` }}>{sent ? C.resend : C.send}</Button>
         )}
         <button type="button" className="flex h-11 min-w-11 items-center justify-center px-2 text-sm text-muted-foreground hover:text-foreground" disabled={pending !== null} data-log="invite.remove"
           onClick={() => run('remove', async () => { await send(removeClientInvite, { path: { inviteId: id } }); return null })}>{C.remove}</button>

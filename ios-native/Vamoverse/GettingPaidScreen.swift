@@ -21,7 +21,7 @@ struct GettingPaidList: View {
         Loaded(load: { () async throws(APIError) in try await session.api.run(.getCoachSettings, NoInput()) }) { settings, reload in
             GettingPaidForm(payHow: settings.payHow, chargesEnabled: settings.chargesEnabled) {
                 Section {
-                    NavigationLink(value: AppLink.payouts(returned: false)) { Label(Features.proPlan ? "Card payments & plan" : "Card payments", systemImage: "creditcard") }
+                    NavigationLink(value: AppLink.payouts(returned: false)) { Label(Features.proPlan ? "Card payments and plan" : "Card payments", systemImage: "creditcard") }
                 }
             }
         }
@@ -113,7 +113,8 @@ private struct GettingPaidForm<Extra: View>: View {
             toasts.alert = "Couldn’t read that image. Try another one."
             return
         }
-        let input = UploadQrInput(kind: kind, contentType: "image/jpeg", data: base64)
+        let up = QRUpload.uploadBase64(data)
+        let input = UploadQrInput(kind: kind, contentType: up?.1 ?? "image/jpeg", data: up?.0 ?? base64)
         if let updated = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.setPayQr, input) }) {
             payHow = updated
             toasts.success(Labels.shared.payHow("qrSaved"))

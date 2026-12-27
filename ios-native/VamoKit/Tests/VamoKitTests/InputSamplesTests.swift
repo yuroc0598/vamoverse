@@ -15,6 +15,8 @@ struct InputSamplesTests {
     static let samples: [Sample] = [
         Sample(.createBooking, CreateBookingInput(sessionId: "ses_1", playerIds: ["ply_1"], useCredit: true, requestId: "8f1d4c52-0d3e-4a59-9a43-2f4d8a6c7b10")),
         Sample(.createBooking, CreateBookingInput(sessionId: "ses_1", playerIds: ["ply_1", "ply_2"], useCredit: false, method: "venmo", requestId: "8f1d4c52-0d3e-4a59-9a43-2f4d8a6c7b11")),
+        Sample(.createBooking, CreateBookingInput(sessionId: "ses_1", playerIds: ["ply_1"], useCredit: false, requestId: "8f1d4c52-0d3e-4a59-9a43-2f4d8a6c7b12", waitlistPlayerIds: ["ply_1"], repeat: RepeatInput(untilDate: "2026-12-23"))),
+        Sample(.quoteOrder, OrderQuoteInput(sessionId: "ses_1", playerIds: ["ply_1"], repeat: RepeatInput(untilDate: "2026-12-23"))),
         Sample(.quoteOrder, OrderQuoteInput(sessionId: "ses_1", playerIds: ["ply_1", "ply_2"], method: "card")),
         Sample(.quoteOrder, OrderQuoteInput(eventId: "evt_1", entries: [OrderEntry(playerId: "ply_1", optionId: "eop_1")], method: "venmo")),
         Sample(.quoteOrder, OrderQuoteInput(sessionId: "ses_1")),
@@ -60,7 +62,8 @@ struct InputSamplesTests {
         Sample(.textInvites, TextInvitesInput(people: [.init(name: "Tess Park", phone: "+14155550142"), .init(name: "Ray Lee", phone: "415 555 0143")])),
         Sample(.joinCoach, JoinInput(code: "k7d2q9", playerId: "ply_1")),
         Sample(.buyPackage, PackageBuyInput(packageId: "pkg_1")),
-        Sample(.buyPackage, PackageBuyInput(packageId: "pkg_1", method: "venmo")),
+        Sample(.buyPackage, PackageBuyInput(packageId: "pkg_1", method: "venmo", seenCents: 50000)),
+        Sample(.buyPackage, PackageBuyInput(packageId: "pkg_1", method: "venmo", seenCents: 50000, version: "8f14e45fceea167a")),
         Sample(.sendMessage, SendMessageInput(threadId: "cnv_1", body: "Hi")),
         Sample(.startThread, StartThreadInput(providerId: "pro_1")),
         Sample(.startThread, StartThreadInput(offeringId: "off_1")),
@@ -87,6 +90,8 @@ struct InputSamplesTests {
         Sample(.removePayQr, QrKindInput(kind: "venmo")),
         Sample(.markBookingSent, MarkSentInput(bookingId: "bkg_1", token: nil, method: "venmo")),
         Sample(.markRegistrationSent, EventMarkSentInput(registrationId: "reg_1", token: "tok", method: "zelle")),
+        Sample(.markBookingSent, MarkSentInput(bookingId: "bkg_1", token: nil, method: "venmo", seenAmountCents: 6000)),
+        Sample(.markRegistrationSent, EventMarkSentInput(registrationId: "reg_1", token: "tok", method: "zelle", seenAmountCents: 30000)),
         Sample(.markBookingRefundSent, BookingRefundSentInput(bookingId: "bkg_1")),
         Sample(.listCoachSessions, SessionsListInput(days: 14, offsetDays: 28)),
         Sample(.updateSession, UpdateSessionInput(sessionId: "ses_1", date: "2026-12-01", startTime: "16:30", durationMinutes: 60, capacity: 1, note: nil, courtStatus: "booked", courtConfirmation: "A12")),
@@ -97,7 +102,7 @@ struct InputSamplesTests {
         Sample(.addPlayerToSession, AddPlayerInput(sessionId: "ses_1", playerId: "ply_1", allFuture: false)),
         Sample(.setAttendance, AttendanceInput(bookingId: "bkg_1", outcome: "no_show")),
         Sample(.approveBooking, BookingInput(bookingId: "bkg_1")),
-        Sample(.markBookingPaid, BookingMarkPaidInput(bookingId: "bkg_1", method: "venmo")),
+        Sample(.markBookingPaid, BookingMarkPaidInput(bookingId: "bkg_1", method: "venmo", seenCents: 9000)),
         Sample(.getClient, PlayerIdInput(playerId: "ply_1")),
         Sample(.createOffering, OfferingInput(kind: "group", title: "Clinic", description: nil, discipline: "doubles", audience: "adults", capacity: 8, priceCents: 4000,
                                                methods: ["card", "venmo"], cardTiming: "at_booking", acceptsCredits: true, levelSystem: "ntrp", levelMin: 3, levelMax: 4, visibility: "public", courtId: nil,
@@ -194,6 +199,10 @@ struct InputSamplesTests {
         Sample(.openRegistrationCheckout, RegistrationInput(registrationId: "reg_1")),
         Sample(.payRegistrationBalance, RegistrationInput(registrationId: "reg_1")),
         Sample(.cancelRegistration, RegistrationInput(registrationId: "reg_1")),
+        Sample(.cancelRegistration, RegistrationInput(registrationId: "reg_1", version: "v3")),
+        Sample(.cancelRegistrationDay, SignupDayCancelInput(registrationId: "reg_1", dayId: "day_2")),
+        Sample(.cancelRegistrationDay, SignupDayCancelInput(registrationId: "reg_1", dayId: "day_2", version: "v3", reasonKey: "schedule", note: "Out of town")),
+        Sample(.previewCancelRegistrationDay, SignupDayCancelInput(registrationId: "reg_1", dayId: "day_2")),
         Sample(.listRegistrations, MineInput()),
         Sample(.listEventRegistrations, RegistrationsInput(eventId: "evt_1")),
         Sample(.exportEventRegistrations, EventIdInput(eventId: "evt_1")),
@@ -319,8 +328,26 @@ struct InputSamplesTests {
         }
     }
 
-    @Test func messageSendsOmitAbsentInputs() throws {
-        func json(_ input: SendMessageInput) throws -> [String: Any] {
+    @Test func markPaidSendsTheSeenSum() throws {
+        func json(_ input: BookingMarkPaidInput) throws -> [String: Any] {
+            try JSONSerialization.jsonObject(with: VamoJSON.encoder().encode(input)) as! [String: Any]
+        }
+        let shown = try json(BookingMarkPaidInput(bookingId: "bkg_1", method: "venmo", seenCents: 9000))
+        #expect(shown["seenCents"] as? Int == 9000)
+        let hidden = try json(BookingMarkPaidInput(bookingId: "bkg_1", method: "venmo"))
+        #expect(hidden["seenCents"] == nil)
+        #expect(!hidden.values.contains { $0 is NSNull })
+    }
+
+    @Test func markPaidAnswerWithoutSeenStillReads() throws {
+        let result = try VamoJSON.decoder().decode(MarkPaidResult.self, from: Data("""
+        {"message":"Marked as received."}
+        """.utf8))
+        #expect(result.message == "Marked as received.")
+        #expect(result.booking == nil)
+    }
+
+    @Test func messageSendsOmitAbsentInputs() throws {        func json(_ input: SendMessageInput) throws -> [String: Any] {
             try JSONSerialization.jsonObject(with: VamoJSON.encoder().encode(input)) as! [String: Any]
         }
         let plain = try json(SendMessageInput(threadId: "cnv_1", body: "hi"))
@@ -374,8 +401,10 @@ struct InputSamplesTests {
         let fixture = Bundle.module.url(forResource: "Fixtures", withExtension: nil)!.appending(path: "provider.settings.coach.json")
         let settings: ProviderSettings = try APIClient.decode(try Data(contentsOf: fixture), status: 200, label: "fixture")
         let json = try JSONSerialization.jsonObject(with: try VamoJSON.encoder().encode(ProviderUpdateInput(settings))) as! [String: Any]
-        #expect(json.keys.count == 15)
+        #expect(json.keys.count == 18)
         #expect(json["rateHittingCents"] is NSNull)
+        #expect(json["privateMinutes"] as? Int == 60)
+        #expect(json["groupCapacity"] == nil)
         if let dir = ProcessInfo.processInfo.environment["VAMO_INPUT_SAMPLES"] {
             try VamoJSON.encoder().encode(ProviderUpdateInput(settings)).write(to: URL(fileURLWithPath: dir).appending(path: "provider.update.0.json"))
         }

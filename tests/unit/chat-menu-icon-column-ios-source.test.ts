@@ -5,7 +5,7 @@ const inbox = readFileSync('ios-native/Vamoverse/InboxScreens.swift', 'utf8')
 
 describe('chat menu leading-icon column (fixed 16pt)', () => {
   it('routes every menu row through one label with a fixed icon frame', () => {
-    expect(inbox).toContain('private struct ChatMenuRowLabel: View')
+    expect(inbox).toContain('struct ChatMenuRowLabel: View')
     expect(inbox).toContain('HStack(spacing: 10)')
     expect(inbox).toContain('Image(systemName: systemImage).frame(width: 16)')
     expect(inbox).toContain('.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)')

@@ -20,4 +20,16 @@ describe('parseContacts', () => {
     ])
     expect(skipped).toEqual(['Just A Name'])
   })
+  it('counts only 10 digits, or +1 and 10 digits, as a ready phone', () => {
+    const { rows, skipped } = parseContacts([
+      'Sam Lee, 415555010012345',
+      'Ann Fox, (415) 555-0199',
+      'Bob Ray, +1 415 555 0199',
+    ].join('\n'))
+    expect(rows).toEqual([
+      { name: 'Ann Fox', email: null, phone: '(415) 555-0199' },
+      { name: 'Bob Ray', email: null, phone: '+1 415 555 0199' },
+    ])
+    expect(skipped).toEqual(['Sam Lee, 415555010012345'])
+  })
 })

@@ -1,108 +1,124 @@
 "use client"
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { CalendarX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAction } from '@/lib/client/actions'
 import { CANT_MAKE_IT_COPY, MOVE_COPY } from '@/lib/format'
+import { MOVE_ASK_COPY, MOVE_CANCEL_COPY, firstName, menuRuleLine } from '@/lib/move-format'
+import { getBookingMoveTargets, type CancelQuote, type MoveCard, type MoveTargetsV4 } from '@/lib/moves-api'
+import { mayComeOff } from '@/lib/move-cancel'
 import type { CancelAll } from '@/api/types.gen'
 import { ConfirmCancel } from '@/components/confirm-cancel'
-import { acceptLessonChange, cancelBooking, declineLessonChange, listBookingMoveTargets, moveBooking, startThread } from '@/api/sdk.gen'
-import type { ListBookingMoveTargetsResponse } from '@/api/types.gen'
+import { CancelWithQuote } from './cancel-with-quote'
+import { AskMoveSheet } from './ask-move-sheet'
+import { acceptLessonChange, cancelBooking, declineLessonChange, startThread } from '@/api/sdk.gen'
 
-type Targets = ListBookingMoveTargetsResponse
-type Time = Targets['times'][number]
+const GROUP_KINDS = ['group', 'semi_private', 'camp', 'tournament']
+
+function withRequestLine(sentence: string | null, requestEnds: boolean): string | null {
+  if (!requestEnds) return sentence
+  if (!sentence) return MOVE_CANCEL_COPY.requestEndsToo
+  return `${sentence} ${MOVE_CANCEL_COPY.requestEndsToo}`
+}
 
 export interface CancelProps { cancelRule: string | null; cancelSummary: string | null; cancelLabel: string | null; cancelConfirm: string | null; cancelAll: CancelAll | null }
 
-export function CantMakeIt({ bookingId, token, cancel: terms }: { bookingId: string; token: string | null; cancel: CancelProps }) {
+export function CantMakeIt({ bookingId, token, cancel: terms, canCancel = true, quote = null, sessionTitle = '', sessionKind = '', currentPlace = '', chargeCents = null, startsAt = '', endsAt = '', timeZone = 'America/Los_Angeles', coachName = '', openRequest = null, nowDay = null, asking = false }: {
+  bookingId: string; token: string | null; cancel: CancelProps; canCancel?: boolean
+  quote?: CancelQuote | null; sessionTitle?: string; sessionKind?: string; currentPlace?: string; chargeCents?: number | null
+  startsAt?: string; endsAt?: string; timeZone?: string; coachName?: string; openRequest?: MoveCard | null; nowDay?: string | null; asking?: boolean
+}) {
+  const requestEnds = openRequest?.state === 'open'
+  const familyAsked = openRequest?.state === 'open' && openRequest.askedBy === 'player'
   const router = useRouter()
-  const load = useAction(listBookingMoveTargets)
-  const move = useAction(moveBooking)
-  const start = useAction(startThread)
+  const { run: loadTargets } = useAction(getBookingMoveTargets)
   const cancel = useAction(cancelBooking)
-  const [targets, setTargets] = useState<Targets | null>(null)
-  const [step, setStep] = useState<'menu' | 'pick' | Time | null>(null)
-  const [confirming, setConfirming] = useState(false)
+  const message = useAction(startThread)
+  const [targets, setTargets] = useState<MoveTargetsV4 | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [step, setStep] = useState<'ask' | null>(null)
+  const [, setConfirming] = useState(false)
+  const [quoteOpen, setQuoteOpen] = useState(asking)
 
-  async function open() {
-    const result = await load.run({ path: { bookingId }, headers: { 'X-Link-Token': token } })
-    if (!result) return
-    setTargets(result)
-    setStep('menu')
-  }
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      const result = await loadTargets({ path: { bookingId }, headers: { 'X-Link-Token': token } })
+      if (cancelled) return
+      if (result) setTargets(result)
+      else setFailed(true)
+    })()
+    return () => { cancelled = true }
+  }, [bookingId, token, loadTargets])
 
-  async function askCoach(t: Targets) {
-    const thread = await start.run({ body: t.askCoach.target })
-    if (thread) router.push(`/messages/${thread.threadId}?draft=${encodeURIComponent(t.askCoach.draft)}`)
-  }
-
-  if (!step || !targets) {
-    return <Button variant="outline" className="w-full" disabled={load.pending} onClick={open}>{CANT_MAKE_IT_COPY.open}</Button>
-  }
-
-  const ask = <Button variant="outline" className="w-full" disabled={start.pending} onClick={() => askCoach(targets)}>{targets.askCoach.label}</Button>
-
-  if (step === 'pick') {
+  if (step === 'ask' && targets) {
     return (
-      <div className="space-y-3 rounded-xl border bg-white p-4">
-        <div>
-          <p className="font-semibold">{CANT_MAKE_IT_COPY.pickTime}</p>
-          {targets.deadlineText && <p className="text-sm text-muted-foreground">{targets.deadlineText}</p>}
-        </div>
-        {targets.times.length ? (
-          <div className="space-y-4">
-            {[...new Set(targets.times.map((t) => t.dayText))].map((day) => (
-              <div key={day}>
-                <h3 className="mb-1 text-xs font-semibold uppercase text-muted-foreground">{day}</h3>
-                <ul className="space-y-2">
-                  {targets.times.filter((t) => t.dayText === day).map((t) => (
-                    <li key={t.sessionId}>
-                      <button type="button" onClick={() => setStep(t)} className="min-h-11 w-full rounded-xl border p-3 text-left text-sm hover:border-clay-500">
-                        <span className="block font-medium">{t.timeText}</span>
-                        <span className="block text-muted-foreground">{[t.place, t.priceText, t.spotsText].filter(Boolean).join(' · ')}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        ) : <><p className="text-sm text-muted-foreground">{CANT_MAKE_IT_COPY.noTimes}</p>{ask}</>}
-        <Button variant="ghost" className="w-full" onClick={() => setStep('menu')}>{CANT_MAKE_IT_COPY.back}</Button>
+      <div className="space-y-3">
+        <AskMoveSheet bookingId={bookingId} token={token} initial={targets} coachFirst={firstName(coachName)} sessionKind={sessionKind}
+          currentStartsAt={startsAt} currentEndsAt={endsAt} currentPlace={currentPlace} timeZone={timeZone} chargeCents={chargeCents} nowDay={nowDay}
+          onDone={() => setStep(null)} onBack={() => setStep(null)} />
       </div>
     )
   }
 
-  if (typeof step === 'object') {
-    return (
-      <div className="space-y-3 rounded-xl border bg-white p-4">
-        <p className="font-semibold">{CANT_MAKE_IT_COPY.moveTo.replace('{when}', `${step.dayText} · ${step.timeText}`)}</p>
-        {step.place && <p className="text-sm text-muted-foreground">{step.place}</p>}
-        <div className="grid gap-2 sm:grid-cols-2">
-          <Button disabled={move.pending} onClick={async () => {
-            const result = await move.run({ path: { bookingId }, body: { sessionId: step.sessionId }, headers: { 'X-Link-Token': token } })
-            if (!result) return
-            toast.success(result.message)
-            setStep(null)
-            router.refresh()
-          }}>{CANT_MAKE_IT_COPY.save}</Button>
-          <Button variant="outline" onClick={() => setStep('pick')}>{CANT_MAKE_IT_COPY.back}</Button>
-        </div>
-      </div>
-    )
-  }
-
+  const groupKind = GROUP_KINDS.includes(sessionKind)
+  const v4 = targets !== null && typeof (targets as MoveTargetsV4).version === 'string' && Array.isArray((targets as unknown as { places?: unknown }).places)
+  const allowed = targets?.allowed ?? false
+  const reason = targets?.reason ?? null
+  const startedQuote = Boolean(quote && quote.players.length > 0 && quote.players.every((p) => p.money.started))
+  const freeToCancel = quote ? Boolean(quote.players[0]?.money.freeBecause) : allowed
+  const showReschedule = !groupKind && !requestEnds && v4 && allowed && freeToCancel && !startedQuote
+  const askCoach = !groupKind && !showReschedule && !startedQuote && v4 ? targets?.askCoach ?? null : null
+  const menuMoney = quote?.players[0]?.money ?? null
+  const sameRules = quote ? quote.players.every((p) => p.money.freeBecause === quote.players[0].money.freeBecause && p.money.freeUntil === quote.players[0].money.freeUntil) : true
+  const rule = menuMoney && sameRules ? menuRuleLine(menuMoney, firstName(coachName), timeZone, sessionKind, nowDay) : null
+  const showCancelSection = (canCancel || startedQuote) && !quoteOpen
+  const free = openRequest ? mayComeOff(openRequest) : []
+  const cancelsOnTheMove = Boolean(quote?.players.length && quote.players.every((p) => free.some((one) => one.playerId === p.playerId)))
   return (
-    <div className="space-y-3 rounded-xl border bg-white p-4">
-      {targets.allowed ? <Button className="w-full" onClick={() => setStep('pick')}>{CANT_MAKE_IT_COPY.reschedule}</Button> : targets.reason && <p className="text-sm">{targets.reason}</p>}
-      {ask}
-      <div className="space-y-2 border-t pt-3">
-        <ConfirmCancel onAsking={setConfirming} sentence={terms.cancelRule ?? terms.cancelConfirm ?? terms.cancelSummary} pending={cancel.pending} onConfirm={async () => { if (await cancel.run({ path: { bookingId }, body: {}, headers: { 'X-Link-Token': token } })) { toast.success(terms.cancelSummary ?? CANT_MAKE_IT_COPY.cancelled); router.refresh() } }} />
-        {terms.cancelAll && <ConfirmCancel onAsking={setConfirming} variant="ghost" label={terms.cancelAll.label} sentence={terms.cancelAll.confirm} pending={cancel.pending}
-          onConfirm={async () => { if (await cancel.run({ path: { bookingId }, body: { allInSeries: true }, headers: { 'X-Link-Token': token } })) { toast.success(CANT_MAKE_IT_COPY.cancelled); router.refresh() } }} />}
-      </div>
-      {!confirming && <Button variant="ghost" className="w-full" onClick={() => setStep(null)}>{CANT_MAKE_IT_COPY.back}</Button>}
+    <div className="space-y-3">
+      <p className="flex items-center gap-2 text-base font-semibold"><CalendarX className="h-5 w-5 shrink-0" aria-hidden />Can’t make it?</p>
+      {rule && <p className="text-sm">{rule}</p>}
+      {!allowed && reason && !startedQuote && <p className="text-sm">{reason}</p>}
+      {!targets && !failed && <p className="text-sm text-muted-foreground">Loading…</p>}
+      {showCancelSection && (
+        <div className="grid grid-cols-2 gap-2">
+          {showReschedule && (
+            <button type="button" onClick={() => setStep('ask')} className="h-[46px] rounded-[13px] text-sm font-semibold" style={{ backgroundColor: '#F1F6F3', color: '#335C4A' }}>
+              {MOVE_ASK_COPY.reschedule}
+            </button>
+          )}
+          {!showReschedule && askCoach && (
+            <button type="button" disabled={message.pending} onClick={async () => {
+              const thread = await message.run({ body: askCoach.target })
+              if (thread) router.push(`/messages/${thread.threadId}?draft=${encodeURIComponent(askCoach.draft)}`)
+            }} className="h-[46px] rounded-[13px] text-sm font-semibold" style={{ backgroundColor: '#F1F6F3', color: '#335C4A' }}>
+              {askCoach.label}
+            </button>
+          )}
+          {openRequest && cancelsOnTheMove ? (
+            <Link href={`/moves/${openRequest.changeId}/cant-make-it?from=${encodeURIComponent(`/b/${bookingId}`)}`} className={`flex h-[46px] items-center justify-center rounded-[13px] border border-gray-300 bg-white text-sm font-semibold text-red-700 ${(showReschedule || askCoach) ? '' : 'col-start-1'}`}>
+              {MOVE_CANCEL_COPY.cancel}
+            </Link>
+          ) : (
+            <button type="button" onClick={() => setQuoteOpen(true)} className={`h-[46px] rounded-[13px] border border-gray-300 bg-white text-sm font-semibold text-red-700 ${(showReschedule || askCoach) ? '' : 'col-start-1'}`}>
+              {MOVE_CANCEL_COPY.cancel}
+            </button>
+          )}
+        </div>
+      )}
+      {(canCancel || startedQuote) && quoteOpen && (
+        <div id="cancel" className="space-y-2 border-t pt-3">
+          {quote
+            ? <CancelWithQuote bookingId={bookingId} token={token} initial={quote} sessionTitle={sessionTitle} sessionKind={sessionKind} startsAt={startsAt} endsAt={endsAt} timeZone={timeZone} coachFirst={firstName(coachName)} cancelAll={terms.cancelAll} requestAskedBy={openRequest?.state === 'open' ? openRequest.askedBy : null} askCoach={targets?.askCoach ?? null} open={true} onOpenChange={setQuoteOpen} nowDay={nowDay} />
+            : <><ConfirmCancel onAsking={setConfirming} sentence={withRequestLine(terms.cancelRule ?? terms.cancelConfirm ?? terms.cancelSummary, familyAsked)} pending={cancel.pending} onConfirm={async () => { if (await cancel.run({ path: { bookingId }, body: {}, headers: { 'X-Link-Token': token } })) { toast.success(terms.cancelSummary ?? CANT_MAKE_IT_COPY.cancelled); router.refresh() } }} />
+          {terms.cancelAll && <ConfirmCancel onAsking={setConfirming} variant="ghost" label={terms.cancelAll.label} sentence={withRequestLine(terms.cancelAll.confirm, familyAsked)} pending={cancel.pending}
+            onConfirm={async () => { if (await cancel.run({ path: { bookingId }, body: { allInSeries: true }, headers: { 'X-Link-Token': token } })) { toast.success(CANT_MAKE_IT_COPY.cancelled); router.refresh() } }} />}</>}
+        </div>
+      )}
     </div>
   )
 }

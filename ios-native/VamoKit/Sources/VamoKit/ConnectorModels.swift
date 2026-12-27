@@ -34,11 +34,11 @@ public struct ConnectorGrantList: Decodable, Sendable {
     public let grants: [ConnectorGrant]
     public init(grants: [ConnectorGrant] = []) { self.grants = grants }
 
-    private enum Keys: String, CodingKey { case grants }
+    private enum Keys: String, CodingKey { case items }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
-        grants = (try? c.decodeIfPresent([ConnectorGrant].self, forKey: .grants)) ?? []
+        grants = try c.decode([ConnectorGrant].self, forKey: .items)
     }
 }
 
@@ -71,11 +71,11 @@ public struct ConnectorClientList: Decodable, Sendable {
     public let clients: [ConnectorClientEntry]
     public init(clients: [ConnectorClientEntry] = []) { self.clients = clients }
 
-    private enum Keys: String, CodingKey { case clients }
+    private enum Keys: String, CodingKey { case items }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
-        clients = (try? c.decodeIfPresent([ConnectorClientEntry].self, forKey: .clients)) ?? []
+        clients = try c.decode([ConnectorClientEntry].self, forKey: .items)
     }
 }
 

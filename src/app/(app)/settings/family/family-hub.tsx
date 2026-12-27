@@ -1,18 +1,18 @@
-"use client"
+'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ChevronLeft, ChevronRight, UserPlus } from 'lucide-react'
-import { Avatar } from '@/components/avatar'
-import { HUB_ICON, HUB_ROW, HubBlock, HubItem, SubHeader } from '@/components/hub-rows'
 import { familyBackLabel, familyBackTarget, resolveFamilyAnchor, settleFamilyView, type FamilyView } from '@/lib/family-hub'
-import { ME_COPY, ME_TABS_COPY, SETTINGS_PAGE_COPY } from '@/lib/format'
+import { ME_COPY, PARENTAL_CONTROLS_COPY as C, SETTINGS_PAGE_COPY } from '@/lib/format'
+import { AddChildForm } from './add-child-form'
+import { JuniorLevelForm } from './junior-level-form'
+import { KidEditor } from './kid-editor'
+import { birthYears, kidFirstNameOf, kidRowText, type Junior } from './kid-values'
+import { ParentalCard, ParentalHeader, ParentalWrap } from './parental-chrome'
+import { ParentalList } from './parental-list'
 
-export interface FamilyKid { id: string; name: string; photoUrl: string | null; level: string | null; detail: React.ReactNode }
-
-const BACK = 'flex h-11 w-9 shrink-0 items-center justify-center text-clay-600 hover:text-clay-700'
-
-export function FamilyHub({ kids, add, welcome, returnTo }: { kids: FamilyKid[]; add: React.ReactNode; welcome: boolean; returnTo: string | null }) {
+export function FamilyHub({ kids, next, welcome, returnTo }: { kids: Junior[]; next: string | null; welcome: boolean; returnTo: string | null }) {
   const router = useRouter()
+  const [years] = useState<number[]>(() => birthYears())
   const [chosen, setChosen] = useState<FamilyView>({ kind: 'index' })
   const pushed = useRef(false)
   const directAdd = useRef(false)
@@ -41,12 +41,12 @@ export function FamilyHub({ kids, add, welcome, returnTo }: { kids: FamilyKid[];
     }
   }, [])
 
-  const open = useCallback((next: FamilyView) => {
+  const open = useCallback((nextView: FamilyView) => {
     window.history.pushState({ vamoFamily: true }, '')
     pushed.current = true
     directAdd.current = false
     setOrigin({ pushed: true, directAdd: false })
-    setChosen(next)
+    setChosen(nextView)
     window.scrollTo(0, 0)
   }, [])
   const close = useCallback(() => {
@@ -57,50 +57,54 @@ export function FamilyHub({ kids, add, welcome, returnTo }: { kids: FamilyKid[];
     else if (target.kind === 'history') window.history.back()
     else setChosen({ kind: 'index' })
   }, [view, returnTo, router])
+  const toIndex = useCallback(() => {
+    setChosen({ kind: 'index' })
+    window.scrollTo(0, 0)
+  }, [])
 
-  const kid = view.kind === 'child' ? kids.find((k) => k.id === view.id) : null
-  if (view.kind !== 'index') {
-    const title = kid ? kid.name : ME_COPY.addChild
-    const backLabel = familyBackLabel({ view, pushed: origin.pushed, directAdd: origin.directAdd, returnTo }, { profile: SETTINGS_PAGE_COPY.profile, family: ME_COPY.family })
+  const names = kids.map((kid) => ({ id: kid.id, displayName: kid.displayName }))
+  if (view.kind === 'add') {
+    const backLabel = familyBackLabel({ view, pushed: origin.pushed, directAdd: origin.directAdd, returnTo }, { profile: SETTINGS_PAGE_COPY.profile, family: C.title })
     return (
-      <div className="space-y-3">
-        <div className="flex items-center gap-2">
-          <button type="button" aria-label={backLabel} data-log="family.back" onClick={close} className={BACK}><ChevronLeft className="h-6 w-6" aria-hidden /></button>
-          <h1 className="px-1 text-[clamp(1.5rem,3.4vw,2.15rem)] font-[760] leading-[1.12] tracking-[-0.045em]">{title}</h1>
-        </div>
-        {kid ? kid.detail : add}
-      </div>
+      <ParentalWrap>
+        <ParentalHeader onBack={close} backLabel={backLabel} title={C.addChild} />
+        <AddChildForm kids={names} years={years} next={next} onDone={toIndex} />
+      </ParentalWrap>
+    )
+  }
+  if (view.kind === 'child') {
+    const kid = kids.find((found) => found.id === view.id)
+    if (!kid) return null
+    return (
+      <ParentalWrap>
+        <ParentalHeader onBack={close} backLabel={C.title} title={kidFirstNameOf(kid.displayName)} />
+        <KidEditor kid={kid} siblings={names} years={years} onBack={toIndex} onRemoved={toIndex} onOpenLevel={() => open({ kind: 'level', id: kid.id })} />
+      </ParentalWrap>
+    )
+  }
+  if (view.kind === 'level') {
+    const kid = kids.find((found) => found.id === view.id)
+    if (!kid) return null
+    const first = kidFirstNameOf(kid.displayName)
+    return (
+      <ParentalWrap>
+        <ParentalHeader onBack={() => setChosen({ kind: 'child', id: kid.id })} backLabel={first} title={`${first}’s level`} />
+        <ParentalCard>
+          <p className="py-2 text-sm text-[#646B6F]">Helps coaches place this child in the right group. Everything here is optional.</p>
+          <JuniorLevelForm player={kid} />
+        </ParentalCard>
+      </ParentalWrap>
     )
   }
   return (
-    <div className="space-y-3">
-      <SubHeader href="/me" back={ME_TABS_COPY.me} title={ME_COPY.family} />
-      {welcome && <p className="rounded-xl bg-green-50 p-4 text-sm text-green-900">You’re in. Add your juniors so you can book for them.</p>}
-      {kids.length > 0 && (
-        <HubBlock label={ME_COPY.family}>
-          {kids.map((k) => (
-            <HubItem key={k.id}>
-              <button type="button" data-log="family.open" onClick={() => open({ kind: 'child', id: k.id })} className={`${HUB_ROW} font-normal`}>
-                <Avatar name={k.name} photoUrl={k.photoUrl} size={36} shape="square" />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-semibold leading-[1.3]">{k.name}</span>
-                  {k.level && <span className="block truncate text-[13px] text-[#66676c]">{k.level}</span>}
-                </span>
-                <ChevronRight className="h-4 w-4 shrink-0 text-[#a8a9ae]" aria-hidden />
-              </button>
-            </HubItem>
-          ))}
-        </HubBlock>
-      )}
-      <HubBlock>
-        <HubItem>
-          <button type="button" data-log="family.add" onClick={() => open({ kind: 'add' })} className={HUB_ROW}>
-            <UserPlus className={HUB_ICON} aria-hidden />
-            <span className="min-w-0 flex-1">{ME_COPY.addChild}</span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-[#a8a9ae]" aria-hidden />
-          </button>
-        </HubItem>
-      </HubBlock>
-    </div>
+    <ParentalWrap>
+      <ParentalHeader backHref="/settings" backLabel={ME_COPY.settings} title={C.title} />
+      {welcome && <p className="rounded-xl bg-green-50 p-4 text-sm text-green-900">{C.welcome}</p>}
+      <ParentalList
+        kids={kids.map((kid) => ({ id: kid.id, name: kid.displayName, sub: kidRowText(kid), photoUrl: kid.photoUrl }))}
+        onOpenKid={(id) => open({ kind: 'child', id })}
+        onAdd={() => open({ kind: 'add' })}
+      />
+    </ParentalWrap>
   )
 }

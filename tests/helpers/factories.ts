@@ -2,7 +2,8 @@ import { db } from '@/server/db'
 import { newId } from '@/server/ids'
 import { ensureActor, loadActor, type Actor } from '@/server/modules/users/accounts'
 import type { ProviderActor } from '@/server/commands/define'
-import { daysFromToday } from '@/lib/time'
+import { addDays, DEFAULT_TIME_ZONE, todayIn } from '@/lib/time'
+import { businessNow } from '@/server/business-clock'
 import { simulate } from '@/server/modules/payments/simulator'
 import { applyAccountStatus } from '@/server/modules/payments/settlement'
 import { as } from './run'
@@ -97,7 +98,7 @@ export async function verifySafety(provider: ProviderActor): Promise<void> {
   await db.query(`UPDATE providers SET safety_status = 'verified' WHERE id = $1`, [provider.providerId])
 }
 
-export const inDays = (days: number): string => daysFromToday(days)
+export const inDays = (days: number): string => addDays(todayIn(DEFAULT_TIME_ZONE, businessNow()), days)
 
 export async function answerClaimChecks(coach: ProviderActor): Promise<number> {
   const open = await db.query<{ id: string }>(`SELECT id FROM claim_checks WHERE provider_id = $1 AND answered_at IS NULL ORDER BY created_at`, [coach.providerId])

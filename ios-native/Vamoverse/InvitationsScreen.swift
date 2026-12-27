@@ -21,7 +21,7 @@ struct InvitationsScreen: View {
                         } description: {
                             Text(failure)
                         } actions: {
-                            Button("Try again") { Task { await model.load(session) } }.buttonStyle(.borderedProminent)
+                            Button("Try again") { Task { await model.load(session) } }.buttonStyle(EPProminent())
                         }
                     } else {
                         ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)

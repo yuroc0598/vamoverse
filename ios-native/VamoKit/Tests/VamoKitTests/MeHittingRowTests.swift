@@ -26,12 +26,11 @@ struct MeHittingRowTests {
         #expect(!MeLayout.hittingStandsAlone(visibleKeys: ["money"]))
     }
 
-    @Test(.enabled(if: MeHittingRowTests.appSources != nil)) func theRootDerivesTheRowFromTheVisibleKeysAndNotFromTheRole() {
-        let me = Self.source("MeScreen.swift")
-        #expect(me.contains("MeLayout.hittingStandsAlone(visibleKeys: layout.rootBlocks.flatMap(\\.rows).map(\\.key).filter { !Self.leftOffRoot.contains($0) })"))
-        #expect(me.contains("MeRow(row: row, hub: true, hittingAlone: hittingAlone)") && me.contains("if row.key == \"hitting\" && hittingAlone {"))
-        let look = Self.source("MeLook.swift")
-        #expect(look.contains("case \"lessons\": \"tennis.racket\"") && look.contains("case \"hitting\": \"figure.tennis\"") && look.contains("static let lessons = \"tennis.racket\""))
-        #expect(!me.contains("row.key == \"hitting\" ? \"Lessons\" : row.title"), "no broad role-based rename")
+    @Test(.enabled(if: MeHittingRowTests.appSources != nil)) func theMePageShowsPlayersAndHittingPricesForHittingOnlyFromTheServerAnswer() {
+        let profile = Self.source("MeProfile.swift")
+        #expect(profile.contains("let hittingOnly = extras?.settings.map { !$0.offersCoaching } ?? false"))
+        #expect(profile.contains("let title = hittingOnly ? \"Players\" : \"Students\""))
+        #expect(profile.contains("hittingOnly ? \"No players yet\" : \"No students yet\""))
+        #expect(Self.source("EditProfileScreen.swift").contains("data.settings?.offersCoaching == true ? \"Lessons and prices\" : \"Hitting and prices\""))
     }
 }

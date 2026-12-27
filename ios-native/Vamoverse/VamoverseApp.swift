@@ -49,6 +49,7 @@ struct RootView: View {
     @Environment(Toasts.self) private var toasts
     @Environment(CapabilitiesStore.self) private var capabilities
     @Environment(\.scenePhase) private var scenePhase
+    @State private var appleSync = AppleCalendarStore()
 
     var body: some View {
         Group {
@@ -71,7 +72,7 @@ struct RootView: View {
                 } description: {
                     Text(error.message)
                 } actions: {
-                    Button("Try again") { Task { await session.start() } }.buttonStyle(.borderedProminent)
+                    Button("Try again") { Task { await session.start() } }.buttonStyle(EPProminent())
                     if session.hasCredentials {
                         Button(Labels.shared.authCopy("signInAgain", fallback: "Sign in again")) { session.signOut() }
                             .accessibilityIdentifier("unavailable.signIn")
@@ -96,10 +97,14 @@ struct RootView: View {
             if phase == .active, session.account != nil { Task { await session.reload() } }
             if phase == .active { Task { await session.flushSignOutProofs() } }
             if phase == .active { Task { await capabilities.refresh(api: session.api) } }
+            if phase == .active, let id = session.account?.userId { Task { await appleSync.syncIfBound(api: session.api, userId: id) } }
             if phase == .active { Activity.foreground() } else if phase == .background { Activity.background() }
         }
         .onChange(of: activityScreen.key, initial: true) { _, _ in Activity.screen(activityScreen.link, tab: activityScreen.tab) }
+        .onChange(of: session.dataVersion) { _, _ in if let id = session.account?.userId { Task { await appleSync.syncIfBound(api: session.api, userId: id) } } }
         .onOpenURL(perform: open)
+        .onChange(of: session.signedOutNotice) { _, _ in keepPlaceOnExpiry(); renameSignOutNotice() }
+        .onChange(of: navigator.pending) { _, _ in renameSignOutNotice() }
         .onChange(of: session.account?.userId) { _, id in
             if id != nil, let link = navigator.resume?.link { navigator.pending = link }
             if id != nil { Task { await capabilities.refresh(api: session.api) } }
@@ -129,6 +134,21 @@ struct RootView: View {
         }
         if case .qrConnect? = place.link { return ("qrConnect", nil, "qrConnect") }
         return ("\(place.tab)|\(place.link?.path ?? "")", place.link, place.tab)
+    }
+
+    private func keepPlaceOnExpiry() {
+        guard session.signedOutExpired, navigator.pending == nil, let here = navigator.placeToReturn else { return }
+        navigator.pending = here
+    }
+
+    private func renameSignOutNotice() {
+        guard session.signedOutExpired,
+              let pending = navigator.pending,
+              !pending.isVisitorPage,
+              let notice = session.signedOutNotice else { return }
+        let wanted = pending.isChat ? SignInCopy.signInAgainChat : SignInCopy.signInAgainPage
+        guard notice != wanted else { return }
+        session.settleSignedOut(notice: wanted, phone: session.retainedPhone)
     }
 
     private func open(_ url: URL) {

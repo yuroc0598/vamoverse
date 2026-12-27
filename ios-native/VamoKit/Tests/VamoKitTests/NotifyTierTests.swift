@@ -78,13 +78,16 @@ struct NotifyTierTests {
         #expect(muted.map(\.selected) == [false, false, false, true])
         let all = NotifyOptions.tierRows(NotifySetting(tier: .all, muted: false))
         #expect(all.map(\.selected) == [true, false, false, false])
+        #expect(all.map(\.detail) == ["Every message in this group.", "Only messages that tag you.", "Only announcements and schedule changes.", nil])
     }
 
     @Test func theMuteRowsUseTheFrozenR4DurationsInOrderAndEachMapsToItsContractedValue() {
         let rows = NotifyOptions.muteRows()
         #expect(rows.map(\.label) == ["1 hour", "8 hours", "1 week", "Always"])
         #expect(rows.map(\.choice) == [.mute(.oneHour), .mute(.eightHours), .mute(.oneWeek), .mute(.always)])
+        #expect(rows.allSatisfy { $0.detail == "Nothing from this chat." })
         #expect(NotifyCopy.title == "Notifications" && NotifyCopy.saved == "Saved." && NotifyCopy.mute == "Mute")
+        #expect(NotifyCopy.bookingsNote == "Your own bookings still follow your main notification settings.")
     }
 
     @Test func theServerResultIsAuthoritativeAndAnOlderOrSupersededReadNeverOverwritesIt() {

@@ -343,7 +343,7 @@ describe('calendar.days keeps everything else exactly as it was', () => {
     expect(Object.keys(result).sort()).toEqual(['days', 'scopes', 'timezone', 'title', 'today'])
     const day = result.days[0]
     expect(Object.keys(day).sort()).toEqual(['addStart', 'blocks', 'canAdd', 'date', 'emptyText', 'isToday', 'items', 'title'])
-    expect(Object.keys(day.items[0]).sort()).toEqual(ITEM_KEYS)
+    expect(Object.keys(day.items[0]).sort()).toEqual(ITEM_KEYS.filter((k) => k !== 'offeringKind'))
     expect(day.blocks).toHaveLength(1)
     expect(Object.keys(day.blocks[0]).sort()).toEqual(['endsAt', 'hasNote', 'id', 'repeatText', 'startsAt', 'timeText', 'title', 'weekly'])
     expect(JSON.stringify(result)).not.toContain('private note')

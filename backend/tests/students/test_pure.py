@@ -24,7 +24,7 @@ def test_family_sql():
 def test_booked_sql():
     assert booked("c.provider_id", "p.id") == (
         "(\n  EXISTS (SELECT 1 FROM bookings bk WHERE bk.provider_id = c.provider_id AND bk.player_id = p.id"
-        " AND bk.status NOT IN ('held','invited','expired','declined','requested'))"
+        " AND bk.status NOT IN ('held','invited','expired','declined','requested','withdrawn','superseded'))"
         "\n  OR EXISTS (SELECT 1 FROM event_registrations er WHERE er.provider_id = c.provider_id AND er.player_id = p.id"
         " AND er.status NOT IN ('held','expired','declined')))"
     )

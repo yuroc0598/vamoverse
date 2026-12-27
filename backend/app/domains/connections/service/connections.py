@@ -4,13 +4,15 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 from app.core import clock, text
-from app.core.db import Db, maybe_one, tx
+from app.core.db import Db, in_transaction, maybe_one, tx
 from app.core.errors import AppError, fail
-from app.core.ids import new_id
+from app.core.ids import new_id, next_message_id
 from app.core.ratelimit import enforce_rate_limit
+from app.domains.accounts.service.visibility import display_area, readable_lines_many
 from app.domains.chat.service.threads import one_to_one_thread
 from app.domains.connections.repo import connections as repo
-from app.domains.find.service.player_visibility import can_see
+from app.domains.connections.repo import follows as follows_repo
+from app.domains.connections.service import follows as follow_service
 from app.domains.notifications.service.outbox import enqueue
 from app.domains.students.service.blocks import block_user, either_blocked, lock_block_pair
 from app.shared.names import first_name
@@ -22,6 +24,7 @@ if TYPE_CHECKING:
         AcceptResult,
         BlockReport,
         ConnectionState,
+        FollowSource,
         HideResult,
         IncomingRequest,
         IncomingRequestRow,
@@ -37,6 +40,8 @@ if TYPE_CHECKING:
 
 LIVE_DAYS = 30
 
+_FOLLOW_SOURCE: dict[Source, FollowSource] = {"invite": "booking", "request": "request", "booking": "booking", "phone_invite": "booking", "follow": "tap"}
+
 
 def _ordered(a: str, b: str) -> tuple[str, str]:
     return (a, b) if a < b else (b, a)
@@ -46,14 +51,24 @@ def _live_cutoff() -> datetime:
     return clock.business_now() - timedelta(days=LIVE_DAYS)
 
 
+async def _connect_rows(t: Db, a: str, b: str, source: Source) -> dict[str, bool]:
+    first, second = _ordered(a, b)
+    rows = await t.query(repo.INSERT_CONNECTION_SQL, [first, second, source])
+    await follow_service.follow_pair(t, a, b, _FOLLOW_SOURCE[source])
+    if rows:
+        await t.query(repo.ACCEPT_REQUESTS_SQL, [first, second])
+    return {"created": bool(rows)}
+
+
 async def _connect(db: Db, a: str, b: str, source: Source) -> dict[str, bool]:
     if a == b:
         return {"created": False}
-    first, second = _ordered(a, b)
-    rows = await db.query(repo.INSERT_CONNECTION_SQL, [first, second, source])
-    if rows:
-        await db.query(repo.ACCEPT_REQUESTS_SQL, [first, second])
-    return {"created": bool(rows)}
+    if in_transaction(db):
+        await follow_service.lock_pair(db, a, b)
+        return await _connect_rows(db, a, b, source)
+    async with tx() as t:
+        await follow_service.lock_pair(t, a, b)
+        return await _connect_rows(t, a, b, source)
 
 
 async def is_connected(db: Db, a: str, b: str) -> bool:
@@ -108,7 +123,8 @@ async def request_connection(db: Db, actor: Actor, user_id: str, note: str | Non
         raise fail.not_found("Person")
     if await is_connected(db, actor["userId"], user_id):
         raise fail.conflict(text.fill(CONNECT_COPY["already"], name=target["name"]), {"reason": "connected"})
-    if not await can_see(db, actor, user_id):
+    await follow_service.require_followable(db, user_id)
+    if await either_blocked(db, actor["userId"], user_id):
         raise fail.not_found("Person")
     opened = await _open_request_between(db, actor["userId"], user_id)
     if opened is not None and not opened["mine"]:
@@ -130,9 +146,14 @@ async def request_connection(db: Db, actor: Actor, user_id: str, note: str | Non
 async def _request_in_tx(actor: Actor, user_id: str, note: str | None) -> str | None:
     async with tx() as t:
         await lock_block_pair(t, actor["userId"], user_id)
-        if not await can_see(t, actor, user_id):
+        await follow_service.lock_pair(t, actor["userId"], user_id)
+        if await either_blocked(t, actor["userId"], user_id):
             raise fail.not_found("Person")
-        return await insert_connection_request(t, actor, user_id, note)
+        await follow_service.require_followable(t, user_id)
+        request_id = await insert_connection_request(t, actor, user_id, note)
+        if request_id is not None:
+            await t.query(follows_repo.INSERT_FOLLOW_SQL, [actor["userId"], user_id, "request"])
+        return request_id
 
 
 async def enforce_connection_request_limit(db: Db, user_id: str) -> None:
@@ -182,7 +203,7 @@ async def accept_request(_db: Db, actor: Actor, request_id: str) -> AcceptResult
         thread_id = await one_to_one_thread(t, actor["userId"], r["fromUserId"])
         if not await maybe_one(t, repo.THREAD_MESSAGES_SQL, [thread_id]):
             body = text.fill(CONNECT_COPY["sysConnected"], a=first_name(r["fromName"]), b=first_name(actor["displayName"]))
-            await t.query(repo.INSERT_CONNECTED_MESSAGE_SQL, [new_id("msg"), thread_id, body])
+            await t.query(repo.INSERT_CONNECTED_MESSAGE_SQL, [next_message_id(), thread_id, body])
             await t.query(repo.TOUCH_CONVERSATION_SQL, [thread_id])
         await enqueue(
             t,
@@ -204,50 +225,59 @@ async def decline_request(_db: Db, actor: Actor, request_id: str) -> None:
         await t.query(repo.DECLINE_ONE_SQL, [r["id"]])
 
 
-async def block_request(_db: Db, actor: Actor, request_id: str, report: BlockReport | None) -> None:
+async def block_request_in_tx(t: Db, actor: Actor, request_id: str, report: BlockReport | None) -> str:
+    r = await _incoming(t, actor, request_id, lock_pair=True)
+    await t.query(repo.DECLINE_ONE_SQL, [r["id"]])
+    if report is not None:
+        await t.query(repo.INSERT_REPORT_SQL, [new_id("rpt"), actor["userId"], r["fromUserId"], report["reason"] or None])
+    await block_user(t, actor["userId"], r["fromUserId"])
+    return r["fromUserId"]
+
+
+async def block_request(db: Db, actor: Actor, request_id: str, report: BlockReport | None) -> str:
     async with tx() as t:
-        r = await _incoming(t, actor, request_id, lock_pair=True)
-        await t.query(repo.DECLINE_ONE_SQL, [r["id"]])
-        if report is not None:
-            await t.query(repo.INSERT_REPORT_SQL, [new_id("rpt"), actor["userId"], r["fromUserId"], report["reason"] or None])
-        await block_user(t, actor["userId"], r["fromUserId"])
+        return await block_request_in_tx(t, actor, request_id, report)
 
 
-def _person(raw: PersonRow) -> RequestPerson:
+def _person(raw: PersonRow, lines: dict[str, bool] | None) -> RequestPerson:
     return {
         "userId": raw["userId"],
         "name": raw["name"],
         "username": raw["username"],
         "photoUrl": raw["photoUrl"],
-        "city": raw["city"],
+        "city": display_area(lines, raw["city"]),
         "roleLabel": PLAYERS_COPY["roles"][raw["role"]],
     }
 
 
 async def list_requests(db: Db, actor: Actor) -> RequestsList:
     cutoff = _live_cutoff()
+    incoming_rows = await db.query(repo.INCOMING_REQUESTS_SQL, [actor["userId"], cutoff])
+    outgoing_rows = await db.query(repo.OUTGOING_REQUESTS_SQL, [actor["userId"], cutoff])
+    seen = await readable_lines_many(db, actor["userId"], [r["person"]["userId"] for r in (*incoming_rows, *outgoing_rows)])
     incoming: list[IncomingRequest] = [
-        {"requestId": r["requestId"], "person": _person(r["person"]), "note": r["note"], "sentAt": r["sentAt"]}
-        for r in await db.query(repo.INCOMING_REQUESTS_SQL, [actor["userId"], cutoff])
+        {"requestId": r["requestId"], "person": _person(r["person"], seen.get(r["person"]["userId"])), "note": r["note"], "sentAt": r["sentAt"]}
+        for r in incoming_rows
     ]
     outgoing: list[OutgoingRequest] = [
-        {"requestId": r["requestId"], "person": _person(r["person"]), "sentAt": r["sentAt"]}
-        for r in await db.query(repo.OUTGOING_REQUESTS_SQL, [actor["userId"], cutoff])
+        {"requestId": r["requestId"], "person": _person(r["person"], seen.get(r["person"]["userId"])), "sentAt": r["sentAt"]} for r in outgoing_rows
     ]
     return {"incoming": incoming, "outgoing": outgoing, "past": await _list_past_invitations(db, actor)}
 
 
 async def _list_past_invitations(db: Db, actor: Actor) -> list[PastInvitation]:
+    rows = await db.query(repo.PAST_INVITATIONS_SQL, [actor["userId"]])
+    seen = await readable_lines_many(db, actor["userId"], [r["person"]["userId"] for r in rows])
     return [
         {
             "requestId": r["requestId"],
-            "person": _person(r["person"]),
+            "person": _person(r["person"], seen.get(r["person"]["userId"])),
             "note": r["note"],
             "status": r["status"],
             "direction": r["direction"],
             "decidedAt": r["decidedAt"],
         }
-        for r in await db.query(repo.PAST_INVITATIONS_SQL, [actor["userId"]])
+        for r in rows
     ]
 
 

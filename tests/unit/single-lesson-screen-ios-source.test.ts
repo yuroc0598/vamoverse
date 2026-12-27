@@ -12,12 +12,13 @@ describe('05/105 single-lesson screen (#28)', () => {
       'EPPageScreen(title: nil, header:',
       'EPPageHeader(title: "New lesson", back: { dismiss() }, bandHeight: 60, backSize: 41, backLeading: 11, titleSize: 20, titleWeight: .semibold, gap: 12)',
       '.toolbar(.hidden, for: .navigationBar)',
-      'EPSegmented(selection: $kind, options: [("private", "Private"), ("group", "Group")], label: "Type", identifier: "lessonForm.kind", buttonHeight: 44)',
+      'EPSegmented(selection: $kind, options: initialKind == "hitting" || kind == "hitting" ? [("private", "Private"), ("group", "Group"), ("hitting", "Hitting")]',
+      ': [("private", "Private"), ("group", "Group")], label: "Type", identifier: "lessonForm.kind", buttonHeight: 44)',
       'PlayerPickerField(title: "For", placeholder: "Search a player",',
       'if isGroup {',
       'PlayerPickerField(title: "For", placeholder: "Search players",',
-      'FormBoxedDate(label: "Date", selection: $day, identifier: "lessonForm.day", labelWeight: .regular, compact: true, inCard: true, smallCalendar: true)',
-      'FormBoxedDate(label: "Starts", selection: $starts, components: .hourAndMinute, identifier: "lessonForm.starts", labelWeight: .regular, compact: true, inCard: true, customWheel: true)',
+      'FormBoxedDate(label: "Date", selection: $day, identifier: "lessonForm.day", labelWeight: .regular, compact: true, inCard: true, smallCalendar: true, timeZone: TimeZone(identifier: timezone) ?? .current)',
+      'FormBoxedDate(label: "Starts", selection: $starts, components: .hourAndMinute, identifier: "lessonForm.starts", labelWeight: .regular, compact: true, inCard: true, customWheel: true, timeZone: TimeZone(identifier: timezone) ?? .current)',
       'FormLengthRow(selection: $length, identifier: "lessonForm.length", labelWeight: .regular, inCard: true)',
       'Toggle("Repeat weekly", isOn: $repeatWeekly)',
       '.toggleStyle(EPToggleStyle())',
@@ -51,9 +52,10 @@ describe('05/105 single-lesson screen (#28)', () => {
     expect(screen).toContain('private func clearErrors()')
     expect(screen).toContain('pastStart = false')
     expect(screen).toContain('inviteNameMissing = false')
-    for (const st of ['day', 'starts', 'length', 'repeatWeekly', 'kind', 'price', 'playerId', 'invitePhone', 'inviteName', 'groupPlayers', 'players', 'courtId', 'locationName', 'levelSystem', 'ageLo', 'ageHi']) {
+    for (const st of ['day', 'starts', 'length', 'repeatWeekly', 'price', 'playerId', 'invitePhone', 'inviteName', 'groupPlayers', 'players', 'courtId', 'locationName', 'levelSystem', 'ageLo', 'ageHi']) {
       expect(screen).toContain(`.onChange(of: ${st}) { clearErrors() }`)
     }
+    expect(screen).toContain('.onChange(of: kind) { clearErrors(); refillPrice() }')
   })
 
   it('clears the publish banner from the form-owned state every picker writes to', () => {
@@ -75,7 +77,7 @@ describe('05/105 single-lesson screen (#28)', () => {
     expect(screen).toContain('.onChange(of: day) { clearErrors() }')
     expect(screen).toContain('.onChange(of: starts) { clearErrors() }')
     expect(screen).toContain('.onChange(of: length) { clearErrors() }')
-    expect(screen).toContain('.onChange(of: kind) { clearErrors() }')
+    expect(screen).toContain('.onChange(of: kind) { clearErrors(); refillPrice() }')
     expect(screen).toContain('.onChange(of: price) { clearErrors() }')
     expect(screen).toContain('.onChange(of: playerId) { clearErrors() }')
     expect(screen).toContain('.onChange(of: invitePhone) { clearErrors() }')
@@ -96,8 +98,8 @@ describe('05/105 single-lesson screen (#28)', () => {
     expect(screen).toContain('courtId: courtId.isEmpty ? nil : courtId')
     expect(screen).toContain('CourtPicker(courtId: $courtId, place: $locationName, courts: courts.map(CourtOption.init), scope: "lessonForm.where", labelCaps: false)')
     expect(screen).toContain('locationName: courtId.isEmpty && !locationName.isEmpty ? locationName : nil')
-    expect(screen).toContain('FormBoxedDate(label: "Date", selection: $day, identifier: "lessonForm.day", labelWeight: .regular, compact: true, inCard: true, smallCalendar: true)')
-    expect(screen).toContain('FormBoxedDate(label: "Starts", selection: $starts, components: .hourAndMinute, identifier: "lessonForm.starts", labelWeight: .regular, compact: true, inCard: true, customWheel: true)')
+    expect(screen).toContain('FormBoxedDate(label: "Date", selection: $day, identifier: "lessonForm.day", labelWeight: .regular, compact: true, inCard: true, smallCalendar: true, timeZone: TimeZone(identifier: timezone) ?? .current)')
+    expect(screen).toContain('FormBoxedDate(label: "Starts", selection: $starts, components: .hourAndMinute, identifier: "lessonForm.starts", labelWeight: .regular, compact: true, inCard: true, customWheel: true, timeZone: TimeZone(identifier: timezone) ?? .current)')
     expect(screen.match(/boxed: true/g)?.length).toBe(3)
     expect(screen).not.toContain('FormField("From"')
     expect(screen).not.toContain('FormField("To"')

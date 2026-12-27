@@ -3,6 +3,7 @@ import { isDenial, resolveTap, tapPhoto } from '@/lib/photo-tap'
 
 const from = '/messages/cnv_1'
 const PID = 'ply_0123456789abcdef0123456789abcdef'
+const UID = 'usr_0123456789abcdef0123456789abcdef'
 const base = { shownAs: 'real', profile: null, mine: false, row: 'text', name: 'Maya Chen', from } as const
 
 describe('resolveTap: real people', () => {
@@ -19,6 +20,12 @@ describe('resolveTap: real people', () => {
     for (const slug of ['a/b?x=1', 'ab', 'Alex-Rivera', '-alex', 'alex rivera', 'x'.repeat(41), '../p/x']) expect(resolveTap({ ...base, profile: { type: 'provider', slug } })).toEqual({ kind: 'inert' })
     for (const playerId of ['ply_abc', 'usr_0123456789abcdef0123456789abcdef', 'ply_0123456789ABCDEF0123456789ABCDEF', 'ply_0123456789abcdef0123456789abcdef/x', '../ply_0123456789abcdef0123456789abcdef']) expect(resolveTap({ ...base, profile: { type: 'person', playerId } })).toEqual({ kind: 'inert' })
     expect(resolveTap({ ...base, profile: { type: 'provider', slug: 'pro-coach' } })).toEqual({ kind: 'link', href: '/p/pro-coach' })
+  })
+
+  it('opens the account page, with the thread as the way back, for a plain adult target', () => {
+    expect(resolveTap({ ...base, profile: { type: 'account', userId: UID } })).toEqual({ kind: 'link', href: `/players/${UID}?from=%2Fmessages%2Fcnv_1` })
+    for (const userId of ['usr_abc', 'ply_0123456789abcdef0123456789abcdef', 'usr_0123456789ABCDEF0123456789ABCDEF', '../usr_0123456789abcdef0123456789abcdef']) expect(resolveTap({ ...base, profile: { type: 'account', userId } })).toEqual({ kind: 'inert' })
+    expect(resolveTap({ ...base, profile: { type: 'account' } })).toEqual({ kind: 'inert' })
   })
 })
 

@@ -14,17 +14,22 @@ import { withFrom } from '@/lib/back'
 import { lessonsHref, parseTypeFilter, parseYearFilter, pastYears } from '@/lib/lesson-filters'
 import { hubToolHref, type HubOrigin } from '@/lib/hub-return'
 import { PriceSheetRow } from './price-sheet-row'
+import { SessionKindChip } from '@/components/session-kind-icon'
+import type { CalendarKind } from '@/lib/calendar-format'
 
 type Item = OfferingsAll['current'][number]
 
 const SHEET_KINDS = new Set(['private', 'semi_private', 'hitting'])
 
+const kindOf = (item: Item): CalendarKind => item.type === 'event' ? (item.kind === 'match' ? 'tournament' : 'camp') : item.kind === 'private' ? 'lesson' : item.kind === 'hitting' ? 'hitting' : 'group_lesson'
+
 function Row({ item, cancelWindowHours, origin }: { item: Item; cancelWindowHours: number; origin?: string }) {
   const lines = item.type === 'offering' ? [...item.factLines.map(wrapLine), wrapLine(item.cancelLine), item.statusLabel] : [item.summary, wrapLine(item.cancelLine), item.statusLabel]
   const title = item.type === 'offering' ? item.displayTitle : item.title
-  if (item.type === 'offering' && SHEET_KINDS.has(item.kind)) return <PriceSheetRow offeringId={item.id} title={title} lines={lines} cancelWindowHours={cancelWindowHours} origin={origin} />
+  const icon = <SessionKindChip kind={kindOf(item)} className="h-7 w-7" />
+  if (item.type === 'offering' && SHEET_KINDS.has(item.kind)) return <PriceSheetRow icon={icon} offeringId={item.id} title={title} lines={lines} cancelWindowHours={cancelWindowHours} origin={origin} />
   const href = item.type === 'event' ? `/events/${item.id}` : `/offerings/${item.id}`
-  return <EpListRow href={origin ? withFrom(href, origin) : href} title={title} lines={lines} bold />
+  return <EpListRow href={origin ? withFrom(href, origin) : href} title={title} lines={lines} bold icon={icon} />
 }
 
 export async function OfferingsListPage({ kind, params }: { kind: 'lessons' | 'hitting'; params?: { type?: unknown; year?: unknown } }) {
@@ -58,7 +63,7 @@ export async function OfferingsListPage({ kind, params }: { kind: 'lessons' | 'h
       {past.length > 0 && (hitting
         ? <EpSection title={ME_LISTS_COPY.past}>{past.map((i) => <Row key={`${i.type}:${i.id}`} item={i} cancelWindowHours={settings.cancelWindowHours} />)}</EpSection>
         : <PastLessons title={ME_LISTS_COPY.past} rows={past.map((i) => ({ key: `${i.type}:${i.id}`, startYear: i.startYear, node: <Row item={i} cancelWindowHours={settings.cancelWindowHours} origin={origin} /> }))} type={type} year={year} />)}
-      <Link href={hitting ? '/offerings/new?kind=hitting' : '/offerings/new'} className={cn(epButton({ surface: 'sheet', variant: 'secondary' }), 'w-full')}>
+      <Link href={`${hitting ? '/offerings/new?kind=hitting&' : '/offerings/new?kind=private&'}from=${encodeURIComponent(origin ?? (hitting ? '/hitting' : '/lessons'))}`} className={cn(epButton({ surface: 'sheet', variant: 'secondary' }), 'w-full')}>
         {hitting ? ME_LISTS_COPY.addHitting : ME_LISTS_COPY.addLesson}
       </Link>
     </EmeraldPage>

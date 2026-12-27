@@ -31,4 +31,9 @@ struct PaymentsTests {
         let choice = try VamoJSON.decoder().decode(MethodChoice.self, from: Data(#"{"value":"venmo","allowed":false,"reason":"venmo_not_set_up","message":"Add your Venmo username first."}"#.utf8))
         #expect(!choice.allowed && choice.id == "venmo")
     }
+
+    @Test func remindedDecodesWhenTheServerSendsNoNextDate() throws {
+        let reminded = try VamoJSON.decoder().decode(Reminded.self, from: Data(#"{"remindedAt":"2026-12-24T08:00:00.000Z","nextAllowedAt":null}"#.utf8))
+        #expect(reminded.nextAllowedAt == nil)
+    }
 }

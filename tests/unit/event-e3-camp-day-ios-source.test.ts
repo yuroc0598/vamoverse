@@ -18,8 +18,8 @@ describe('family booking page shows the occurrence plan read-only', () => {
 describe('E3 camp day page', () => {
   it('routes camp-day rows to the event-details page when the capability is on', () => {
     expect(agenda).toContain('effectiveRoute');
-    expect(agenda).toMatch(/capabilities\.enabled\(.eventDetails\).*dayId.*manageSession/s);
-    expect(agenda).toContain('let id = item.link.dayId ?? item.link.sessionId');
+    expect(agenda).toContain('if let route = item.link.agendaDayRoute() {');
+    expect(agenda).toContain('if session.account?.isProvider == true, capabilities.enabled(.eventDetails), item.link.eventId != nil {');
     expect(manage).toMatch(/capabilities\.enabled\(.eventDetails\) \? AppLink\.manageSession\(id: day\.id\)/);
   });
   it('renders the 2x2 button grid with red cancels', () => {

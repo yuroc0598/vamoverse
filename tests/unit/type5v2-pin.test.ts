@@ -47,6 +47,6 @@ describe('type filter', () => {
     expect(home).toContain('@State private var loadingMore = false')
     expect(home).toContain('showLater: showLater(scope: scope, today: data.agenda.today, extraDays: extraDays), loadingMore: loadingMore,')
     expect(home).toContain('onShowLater: { extraDays += CalendarAgenda.laterSpan;')
-    expect(home).toContain('extraDays: extraDays, through: windowEnd(today: data.agenda.today, extraDays: extraDays))')
+    expect(home).toContain('extraDays: extraDays, through: windowEnd(today: data.agenda.today, extraDays: extraDays),')
   })
 })

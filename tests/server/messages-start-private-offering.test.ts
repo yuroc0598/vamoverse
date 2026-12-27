@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { resetDb } from '../helpers/db'
 import { db } from '@/server/db'
+import { daysFromToday } from '@/lib/time'
 import { makeProvider, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
 
@@ -15,7 +16,7 @@ describe('messages.start with a private offeringId', () => {
     await as(alex)('connections.accept', { requestId })
     const created = await as(alex)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'],
-      startDate: '2027-01-11', startTime: '10:00', durationMinutes: 60, forPlayerId: maya.playerId,
+      startDate: daysFromToday(16), startTime: '10:00', durationMinutes: 60, forPlayerId: maya.playerId,
     } as never) as unknown as { offering: { id: string } }
     const booking = await db.query<{ id: string }>(`SELECT id FROM bookings WHERE offering_id = $1`, [created.offering.id])
     await as(maya)('bookings.acceptInvite', { bookingId: booking[0].id, method: 'cash' })
@@ -29,7 +30,7 @@ describe('messages.start with a private offeringId', () => {
     await verifySafety(alex)
     const created = await as(alex)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'],
-      startDate: '2027-01-11', startTime: '10:00', durationMinutes: 60,
+      startDate: daysFromToday(16), startTime: '10:00', durationMinutes: 60,
     } as never) as unknown as { offering: { id: string } }
     await expect(as(alex)('messages.start', { offeringId: created.offering.id })).rejects.toMatchObject({ code: 'not_found' })
   })

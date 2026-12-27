@@ -34,6 +34,15 @@ struct AppLinkTests {
         #expect(AppLink.parse("/notifications") == .notifications)
     }
 
+    @Test func setupStepLinksOpenTheWizardAtThatStep() {
+        #expect(AppLink.parse("/settings/business?welcome=1&for=hitter&step=pay") == .business(welcome: true, offering: "hitter", step: "pay"))
+        #expect(AppLink.parse("/settings/business?for=coach&step=hours") == .business(welcome: false, offering: "coach", step: "hours"))
+        #expect(AppLink.business(welcome: true, offering: "hitter", step: "pay").path == "/settings/business?welcome=1&for=hitter&step=pay")
+        #expect(AppLink.business(welcome: false).path == "/settings/business")
+        #expect(AppLink.parse("/settings/business?for=hitter&step=offer&edit=1") == .business(welcome: false, offering: "hitter", step: "offer", edit: true))
+        #expect(AppLink.business(welcome: false, offering: "hitter", step: "offer", edit: true).path == "/settings/business?for=hitter&step=offer&edit=1")
+    }
+
     @Test func providerScreensAndWebOnlyPaths() {
         #expect(AppLink.parse("/sessions/ses_1") == .manageSession(id: "ses_1"))
         #expect(AppLink.parse("/settings/payouts?returned=1") == .payouts(returned: true))
@@ -42,6 +51,8 @@ struct AppLinkTests {
         #expect(AppLink.parse("/lessons/new") == .newLesson())
         #expect(AppLink.newLesson(date: "2026-12-07", time: "18:00").path == "/lessons/new?date=2026-12-07&time=18:00")
         #expect(AppLink.newOffering(kind: "hitting", date: "2026-12-05").path == "/offerings/new?kind=hitting&date=2026-12-05" && AppLink.newEvent(kind: "match").path == "/events/new?kind=match")
+        #expect(AppLink.parse("/offerings/new?for=pl_1&kind=private&request=lrq_1") == .newOffering(kind: "private", forPlayer: "pl_1", request: "lrq_1"))
+        #expect(AppLink.newOffering(kind: "private", forPlayer: "pl_1", request: "lrq_1").path == "/offerings/new?kind=private&for=pl_1&request=lrq_1")
         #expect(AppLink.parse("/money") == .money())
         #expect(AppLink.parse("/admin") == .web(path: "/admin"))
         #expect(AppLink.parse("/nope/1") == .web(path: "/nope/1"))
@@ -75,12 +86,13 @@ struct AppLinkTests {
             .manageEvent(id: "evt_1", tab: "signups"), .manageEvent(id: "evt_1"), .eventAttendance(eventId: "evt_1", dayId: "evd_1"),
             .event(id: "evt_1"), .event(id: "evt_1", option: "eop_1", partner: "abc"), .draw(eventId: "evt_1", optionId: "eop_1"),
             .registration(id: "reg_1", token: "t1"), .registration(id: "reg_1", token: nil),
+            .registration(id: "reg_1", token: nil, day: "evd_2"), .registration(id: "reg_1", token: "t1", day: "evd_2"),
         ]
         #expect(links.map(\.path) == [
             "/money?month=2026-10", "/money", "/settings/calendar", "/events", "/events/new", "/events/evt_1/edit",
             "/events/evt_1?tab=signups", "/events/evt_1", "/events/evt_1/days/evd_1",
             "/e/evt_1", "/e/evt_1?option=eop_1&partner=abc", "/e/evt_1/draws/eop_1",
-            "/r/reg_1?t=t1", "/r/reg_1",
+            "/r/reg_1?t=t1", "/r/reg_1", "/r/reg_1?day=evd_2", "/r/reg_1?t=t1&day=evd_2",
         ])
         let screens: [(String, [String: String], [String: String], AppLink?)] = [
             ("money", [:], ["month": "2026-10"], .money(month: "2026-10")),
@@ -106,6 +118,8 @@ struct AppLinkTests {
             ("event", ["id": "evt_1"], ["option": "eop_1"], .event(id: "evt_1", option: "eop_1")),
             ("eventDraw", ["id": "evt_1", "optionId": "eop_1"], [:], .draw(eventId: "evt_1", optionId: "eop_1")),
             ("registration", ["id": "reg_1"], ["t": "t1", "paid": "1"], .registration(id: "reg_1", token: "t1")),
+            ("registration", ["id": "reg_1"], ["day": "evd_2"], .registration(id: "reg_1", token: nil, day: "evd_2")),
+            ("registration", ["id": "reg_1"], ["day": ""], .registration(id: "reg_1", token: nil)),
         ]
         for (screen, params, query, expected) in screens {
             #expect(AppLink.destination(screen: screen, params: params, query: query) == expected, "\(screen)")
@@ -147,5 +161,10 @@ struct AppLinkTests {
     @Test func theLevelAndVerificationScreensReachAWorkingDestination() {
         #expect(AppLink.destination(screen: "levelGate", params: [:], query: [:]) == .account)
         #expect(AppLink.destination(screen: "verifyPhone", params: [:], query: [:]) == .account)
+    }
+
+    @Test func onlyChatLinksCountAsChat() {
+        #expect(AppLink.messages.isChat && AppLink.conversation(id: "cnv_1").isChat)
+        #expect(!AppLink.find.isChat && !AppLink.settings.isChat && !AppLink.session(id: "ses_1").isChat)
     }
 }

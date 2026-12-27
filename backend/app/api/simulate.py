@@ -9,7 +9,7 @@ from app.domains.settlement.service.simulator import simulate
 
 router = APIRouter(route_class=MethodsRoute)
 
-ACTIONS = ("checkout", "connect", "subscribe", "cancel_subscription")
+ACTIONS = ("checkout", "connect", "subscribe", "cancel_subscription", "manage_card")
 
 
 @router.post("/api/dev/simulate")

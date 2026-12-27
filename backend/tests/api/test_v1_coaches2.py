@@ -24,6 +24,16 @@ async def test_a_coach_keeps_settings(api: httpx.AsyncClient) -> None:
     assert (neither.status_code, neither.json()["error"]["message"]) == (400, "Offer coaching, paid hitting, or both.")
 
 
+async def test_a_coach_sets_group_size(api: httpx.AsyncClient) -> None:
+    coach = await _coach_headers("Robin Groups")
+    assert (await api.get(SETTINGS, headers=coach)).json()["groupCapacity"] is None
+    sized = (await api.patch(SETTINGS, headers=coach, json={"rateGroupCents": 2500, "groupCapacity": 8})).json()
+    assert (sized["rateGroupCents"], sized["groupCapacity"]) == (2500, 8)
+    assert (await api.get(SETTINGS, headers=coach)).json()["groupCapacity"] == 8
+    assert (await api.patch(SETTINGS, headers=coach, json={"groupCapacity": 1})).status_code == 422
+    assert (await api.patch(SETTINGS, headers=coach, json={"groupCapacity": 41})).status_code == 422
+
+
 async def test_a_player_sets_up_coaching(api: httpx.AsyncClient) -> None:
     player = await on_the_phone(await world.player("Sam New"))
     refused = await api.put("/v1/me/coaching", headers=player, json={"offersCoaching": False, "offersHitting": False})

@@ -42,7 +42,13 @@ struct EventDayScreen: View {
                 Text(VamoFormat.sessionRange(start: day.startsAt, end: day.endsAt, timeZone: e.timezone))
                     .font(.subheadline)
                     .accessibilityIdentifier("eventday.range")
-                if day.status == "cancelled" { StatusBadge(text: "Cancelled", variant: "error") }
+                if day.status == "cancelled" {
+                    StatusBadge(text: "Cancelled", variant: "error")
+                    if let line = day.cancelledLine {
+                        Text(line).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
+                            .accessibilityIdentifier("eventday.cancelReason")
+                    }
+                }
             }
             if coach {
                 Section(header: SageHeader("DAY PLAN")) {

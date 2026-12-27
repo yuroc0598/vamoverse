@@ -111,6 +111,7 @@ describe('connection request + Maya–Alex direct thread', () => {
       registrationId: remind.registrationId,
       // Build 72: invite card state (null except booking-subject invites).
       inviteState: null,
+      inviteKind: null,
       // Leg-D(3): registration reminders resolve to their payment_reminders row.
       paymentId: await reminderIdFor(events.recap[0].id),
       personSpans: [

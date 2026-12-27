@@ -28,10 +28,27 @@ struct PayHowMethodEditTests {
         #expect(cleared?["venmoHandle"] is NSNull, "removing the handle sends null")
     }
 
+    @Test func untouchedPayStepSendsTheShownMethodExactlyOnce() throws {
+        let fresh = try payHow(venmo: nil, zelle: nil)
+        #expect(PayHowMethodInput.nextSaves(venmoOn: false, venmo: nil, zelleOn: false, zelle: nil, cashOn: true, cashInitial: true, payHow: fresh) == [.cash(true)])
+        let venmoSaved = try payHow(zelle: nil)
+        #expect(PayHowMethodInput.nextSaves(venmoOn: true, venmo: "alex-rivera-tennis", zelleOn: false, zelle: nil, cashOn: false, cashInitial: false, payHow: venmoSaved) == [.venmo("alex-rivera-tennis")])
+        let zelleSaved = try payHow(venmo: nil)
+        #expect(PayHowMethodInput.nextSaves(venmoOn: false, venmo: nil, zelleOn: true, zelle: "alex@riveratennis.com", cashOn: false, cashInitial: false, payHow: zelleSaved) == [.zelle("alex@riveratennis.com")])
+        #expect(PayHowMethodInput.nextSaves(venmoOn: false, venmo: nil, zelleOn: false, zelle: nil, cashOn: false, cashInitial: false, payHow: fresh) == [])
+    }
+
+    @Test func cardIntentAloneIsNotAWayToGetPaid() {
+        #expect(!PayHowMethodInput.hasPayableWay(venmoOn: false, zelleOn: false, cardOn: true, cashOn: false, chargesEnabled: false))
+        #expect(PayHowMethodInput.hasPayableWay(venmoOn: false, zelleOn: false, cardOn: true, cashOn: false, chargesEnabled: true))
+        #expect(PayHowMethodInput.hasPayableWay(venmoOn: false, zelleOn: false, cardOn: false, cashOn: true, chargesEnabled: false))
+        #expect(!PayHowMethodInput.hasPayableWay(venmoOn: false, zelleOn: false, cardOn: false, cashOn: false, chargesEnabled: false))
+    }
+
     @Test func theApprovedTitlesAndLabelsAreUsed() {
         #expect(PayHowMethodEdit.title(.venmo) == "Edit Venmo" && PayHowMethodEdit.title(.zelle) == "Edit Zelle")
         #expect(PayHowMethodEdit.fieldLabel(.venmo) == "@handle")
-        #expect(PayHowMethodEdit.uploadQR == "Upload QR code" && PayHowMethodEdit.removeQR == "Remove QR" && PayHowMethodEdit.save == "Save")
+        #expect(PayHowMethodEdit.uploadQR == "Upload QR code" && PayHowMethodEdit.removeQR == "Remove QR code" && PayHowMethodEdit.save == "Save")
     }
 
     @Test func aHandleLosesItsAtSignAndBlankIsNil() {
@@ -64,9 +81,9 @@ struct PayHowMethodEditTests {
         return FileManager.default.fileExists(atPath: candidate.appendingPathComponent("MeScreen.swift").path) ? candidate : nil
     }()
 
-    private static func source(_ name: String) -> String {
-        guard let root = appSources else { return "" }
-        return (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
+    private static func source(_ name: String) throws -> String {
+        let root = try #require(appSources)
+        return try String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)
     }
 
     @Test func theAppSourceAnchorIsPresentWhenTheVerificationRunRequiresIt() {
@@ -74,14 +91,14 @@ struct PayHowMethodEditTests {
         #expect(Self.appSources != nil || !required)
     }
 
-    @Test(.enabled(if: PayHowMethodEditTests.appSources != nil)) func howIGetPaidListsEachMethodWithItsOwnEditAndAJustCashToggleThatSendsOnlyCash() {
-        let screens = Self.source("HowIGetPaidMethodScreens.swift")
-        let main = Self.source("HowIGetPaidScreen.swift")
-        #expect(main.contains("EPPageHeader(title: \"How you get paid\", back: { dismiss() })") && main.contains("HowIGetPaidRows(paid: paid, store: store)"))
+    @Test(.enabled(if: PayHowMethodEditTests.appSources != nil)) func howIGetPaidListsEachMethodWithItsOwnEditAndAJustCashToggleThatSendsOnlyCash() throws {
+        let screens = try Self.source("HowIGetPaidMethodScreens.swift")
+        let main = try Self.source("HowIGetPaidScreen.swift")
+        #expect(main.contains("EPPageHeader(title: \"How I get paid\", back: { dismiss() })") && main.contains("HowIGetPaidRows(paid: paid, store: store)"))
         #expect(!main.contains("getpaid.edit"), "the shared Edit methods row is replaced by one Edit per method")
         #expect(screens.contains("Text(HowIGetPaid.subtitleTitle(for: row.id))"))
         #expect(screens.contains("case \"venmo\", \"zelle\":") && screens.contains("case \"card\":") && screens.contains("case \"cash\":"))
-        #expect(screens.contains("NavigationLink(value: AppLink.payouts(returned: false)) { Text(PayHowMethodEdit.editButton) }"))
+        #expect(screens.contains("NavigationLink(value: AppLink.payouts(returned: false))") && screens.contains("Text(PayHowMethodEdit.editButton)"))
         #expect(screens.contains("session.api.run(.updatePayMethods, PayHowMethodInput(.cash(on)))"))
         #expect(screens.components(separatedBy: "PayHowMethodInput(.cash(").count - 1 == 1)
         #expect(screens.contains("await store.refresh(session)\n            cashOverride = nil"), "the toggle shows the server answer afterwards")
@@ -90,6 +107,6 @@ struct PayHowMethodEditTests {
         #expect(screens.contains(".disabled(!PayHowMethodEdit.changed(kind, text: text, payHow: payHow) || saving)"))
         #expect(screens.contains("Button(PayHowMethodEdit.removeQR)") && screens.contains("PhotosPicker(selection: $picked, matching: .images)"))
         #expect(screens.contains("session.api.run(.setPayQr, input)") && screens.contains("session.api.run(.removePayQr, input)"))
-        #expect(screens.components(separatedBy: ".frame(width: 110, height: 110)").count - 1 == 2, "list and edit QR match the locked size")
+        #expect(screens.components(separatedBy: ".frame(width: 110, height: 110)").count - 1 == 1, "only the editor shows QR at the locked size")
     }
 }

@@ -1,6 +1,7 @@
 import httpx
 
-from app.core import db
+from app.core import clock, db
+from tests import world
 from tests.stories.conftest import fresh_phone, keyed, onboard_coach, onboard_player, signup
 
 
@@ -48,14 +49,14 @@ async def _session_for(
 
 async def test_a_junior_grows_up_and_joins_the_adults(api: httpx.AsyncClient, database: db.Db) -> None:
     coach_headers, court_id = await _reviewed_juniors_coach(api)
-    kids_session = await _session_for(api, database, coach_headers, court_id, "Kids Clinic", "2027-01-10", {"audience": "all"})
-    adults_session = await _session_for(api, database, coach_headers, court_id, "Adults Night", "2027-02-01", {})
+    kids_session = await _session_for(api, database, coach_headers, court_id, "Kids Clinic", world.in_days(10), {"audience": "all"})
+    adults_session = await _session_for(api, database, coach_headers, court_id, "Adults Night", world.in_days(32), {})
 
     mom_headers = await onboard_player(api, await signup(api, fresh_phone(), "Maya Chen"), "Maya Chen")
     made = await api.post(
         "/v1/players",
         headers=keyed(mom_headers),
-        json={"displayName": "Zoe Chen", "birthYear": 2008, "gender": "female", "guardianConsent": True, "level": {"tier": "red_ball"}},
+        json={"displayName": "Zoe Chen", "birthYear": clock.now().year - 17, "gender": "female", "guardianConsent": True, "level": {"tier": "red_ball"}},
     )
     assert made.is_success, made.text[:200]
     zoe = made.json()["id"]

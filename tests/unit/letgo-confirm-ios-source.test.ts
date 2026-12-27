@@ -19,10 +19,11 @@ describe('Held-spot release confirm (77-7)', () => {
 
   it('routes ledger Let-go through one dialog, never straight to run', () => {
     expect(ledger).toContain('confirmingLetGo = action')
-    expect(ledger).toContain('.confirmationDialog(LetGoCopy.title,')
-    expect(ledger).toContain('Button(LetGoCopy.confirm, role: .destructive)')
-    expect(ledger).toContain('Button(LetGoCopy.keep, role: .cancel)')
+    expect(ledger).toContain('.confirmCardCover(isPresented: Binding { confirmingLetGo != nil }')
+    expect(ledger).toContain('actionLabel: LetGoCopy.confirm')
+    expect(ledger).toContain('backLabel: LetGoCopy.keep')
     expect(ledger).toContain('LetGoCopy.message(player: letGoPlayer, camp: letGoCamp')
+    expect(ledger).not.toContain('.confirmationDialog(LetGoCopy.title,')
   })
 
   it('shows the held amount only when one exists, as an absolute value', () => {

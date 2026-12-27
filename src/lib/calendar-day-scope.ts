@@ -1,5 +1,6 @@
 import type { DayModel, GridItem } from './calendar-grid/model'
-import { TYPE_EDGE, TYPE_FILL } from './calendar-type-color'
+import { movesTime } from './calendar-scope'
+import { GRID_FILL as GRID, TYPE_DASHED, TYPE_EDGE } from './calendar-type-color'
 
 export type DayScopeKey = 'all' | 'teach' | 'play'
 
@@ -22,17 +23,24 @@ export function scopedModel(model: DayModel, scope: DayScopeKey): DayModel {
 export const confirmedTeaching = (item: GridItem): boolean => item.kind !== 'busy' && !item.cancelled && item.side === 'teach' && item.state === 'confirmed'
 
 const GRID_FILL: Partial<Record<GridItem['kind'], string>> = {
-  lesson: TYPE_FILL.lesson, group: TYPE_FILL.group, hitting: TYPE_FILL.hitting, camp: TYPE_FILL.camp, tournament: TYPE_FILL.tournament,
+  lesson: GRID.lesson, group: GRID.group, hitting: GRID.hitting, camp: GRID.camp, tournament: GRID.tournament,
 }
 const GRID_EDGE: Partial<Record<GridItem['kind'], string>> = {
   lesson: TYPE_EDGE.lesson, group: TYPE_EDGE.group, hitting: TYPE_EDGE.hitting, camp: TYPE_EDGE.camp, tournament: TYPE_EDGE.tournament,
 }
+const GRID_DASHED: Partial<Record<GridItem['kind'], string>> = {
+  lesson: TYPE_DASHED.lesson, group: TYPE_DASHED.group, hitting: TYPE_DASHED.hitting, camp: TYPE_DASHED.camp, tournament: TYPE_DASHED.tournament,
+}
 
-export const dayToneOf = (item: GridItem): string | null => {
-  if (!confirmedTeaching(item)) return null
-  const fill = GRID_FILL[item.kind]
+export const dayToneOf = (item: GridItem, edge = true): string | null => {
+  if (item.kind === 'busy' || item.cancelled) return null
+  if (item.side !== 'teach' && item.side !== 'play') return null
+  if (item.state !== 'confirmed' && item.state !== 'pending') return null
+  const play = item.side === 'play'
+  const fill = play ? GRID.lesson : GRID_FILL[item.kind]
   if (!fill) return null
-  return `${fill} ${GRID_EDGE[item.kind] ?? ''}`.trim()
+  if (movesTime(item.pendingMove)) return `${GRID_DASHED[play ? 'lesson' : item.kind] ?? 'border border-dashed'} ${fill}`
+  return `${fill} ${edge ? (play ? TYPE_EDGE.lesson : GRID_EDGE[item.kind] ?? '') : ''}`.trim()
 }
 
 const held: { signature: string; key: DayScopeKey }[] = []

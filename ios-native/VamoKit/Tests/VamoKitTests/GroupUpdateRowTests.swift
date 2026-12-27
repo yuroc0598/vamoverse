@@ -56,14 +56,14 @@ struct GroupUpdateRowTests {
 
     @Test(.enabled(if: GroupUpdateRowTests.appSources != nil)) func onlyTheGroupBranchDispatchesAndTheNeutralLineIsInertTextPlusTime() {
         let inbox = Self.inbox()
-        #expect(inbox.contains("if DirectChat.isOneToOne(conversation.thread) {\n                                    ForEach(directRows(conversation)) { directRow($0, threadKind: conversation.thread.kind) }\n                                } else {\n                                    ForEach(conversation.messages) { groupRow($0, threadKind: conversation.thread.kind) }"))
+        #expect(inbox.contains("let rows = DirectChat.isOneToOne(conversation.thread) ? directRows(conversation) : groupRows(conversation)"))
         let dispatch = Self.section(of: inbox, from: "    private func groupRow(", to: "    private func groupNeutralLine(")
-        #expect(dispatch.contains("switch GroupRowStyle.of(kind: message.kind) {\n        case .neutralLine: groupNeutralLine(message)\n        case .bubble: bubble(message, threadKind: threadKind)\n        }"))
+        #expect(dispatch.contains("if message.moveCard != nil, firstMoves.contains(message.id)") && dispatch.contains("} else if message.inviteCard != nil {") && dispatch.contains("switch GroupRowStyle.of(kind: message.kind) {"))
+        #expect(dispatch.contains("case .neutralLine: groupNeutralLine(message)") && dispatch.contains("case .bubble: bubble(message, threadKind: threadKind)"))
         let line = Self.section(of: inbox, from: "    private func groupNeutralLine(", to: "    @ViewBuilder\n    private func groupBubbleBody(")
-        #expect(line.contains("Text(message.displayText).font(.footnote).multilineTextAlignment(.center).foregroundStyle(ChatMutedStyle())"))
-        #expect(line.contains("Text(ChatMessageTime.text(message.createdAt, now: Date(), calendar: ChatMessageTime.calendar())).font(.caption2).foregroundStyle(ChatMutedStyle())"))
-        #expect(line.contains(".frame(maxWidth: .infinity)\n        .accessibilityElement(children: .combine)"))
-        for token in ["Button", "Avatar", "contextMenu", "pinMenu", "AnnouncementLabel", "chatBubble", "senderName", "ChatRowCopy", "Image(", "navigationDestination", "updateAction", "directSystemLine", "background(", "overlay("] {
+        #expect(line.contains("Text(viewerLine(message, viewerId: viewerId))") && line.contains("updateTimeNote(message)") && line.contains("updateDetailNote(message)"))
+        #expect(line.contains("Button { activateUpdate(message.id, expecting: link, rendered: rendered) }") && line.contains(".accessibilityIdentifier(\"conversation.update.action\")"))
+        for token in ["Avatar", "contextMenu", "pinMenu", "AnnouncementLabel", "chatBubble", "senderName", "Image(", "navigationDestination", "directSystemLine", "background(", "overlay("] {
             #expect(!line.contains(token), "\(token)")
         }
     }
@@ -71,10 +71,16 @@ struct GroupUpdateRowTests {
     @Test(.enabled(if: GroupUpdateRowTests.appSources != nil)) func theBubblePathTheDirectRowsAndTheirSystemLineAreUnchanged() {
         let inbox = Self.inbox()
         let bubble = Self.section(of: inbox, from: "    private func bubble(_ message: ChatMessage, threadKind: String) -> some View {", to: "    @ViewBuilder\n    private func groupRow(")
-        for token in ["if ChatProfileTap.showsAvatar(message, threadKind: threadKind) { avatar(message, threadKind: threadKind) }", "if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(EP.ink) }",
-                      "groupBubbleBody(message)", ".chatBubbleOrAnnouncementLook(mine: message.mine, announcement: message.isAnnouncement)", ".contextMenu { pinMenu(message) }",
-                      "if message.mine { groupOwnFace(message, threadKind: threadKind) }"] {
+        for token in ["if ChatProfileTap.showsAvatar(message, threadKind: threadKind) { avatar(message, threadKind: threadKind) }", "if !message.mine { Text(ClassChats.authorWithParents(name: message.senderName, parents: message.parentOf)).font(.caption).foregroundStyle(EP.ink) }",
+                      "groupBubbleBody(message)", "ChatBubbleOrEditingLook(mine: message.mine, announcement: message.isAnnouncement", ".contextMenu { pinMenu(message) }"] {
             #expect(bubble.contains(token), "\(token)")
         }
+        #expect(!bubble.contains("groupOwnFace"), "no photo beside your own messages")
+    }
+
+    @Test(.enabled(if: GroupUpdateRowTests.appSources != nil)) func theUpdateLinesRenderTheServerDetailBelowTheSentence() {
+        let inbox = Self.inbox()
+        #expect(inbox.contains("private func updateDetailNote(_ message: ChatMessage) -> some View {"))
+        #expect(inbox.components(separatedBy: "updateDetailNote(message)").count - 1 == 7, "every update line renders it")
     }
 }

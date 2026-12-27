@@ -1,27 +1,40 @@
 "use client"
 import Link from 'next/link'
 import { useState } from 'react'
-import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
+import { ChevronRight, GraduationCap, Search, Users, X } from 'lucide-react'
 import { Avatar } from '@/components/avatar'
-import { ME_LISTS_COPY, ME_TABS_COPY } from '@/lib/format'
+import { ME_LISTS_COPY } from '@/lib/format'
 import { cn } from '@/lib/utils'
-
-const STUDENT_ROW = 'flex min-h-[60px] w-full items-center gap-3 px-1 py-2 text-left hover:bg-[#f9f9fa] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-court-500'
-
-const HITTER_ROW = 'flex min-h-[60px] w-full items-center gap-3 pl-[14px] pr-1 py-2 text-left hover:bg-[#f9f9fa] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-court-500'
+import { useRouter } from 'next/navigation'
+import { WaitingList, type WaitingPerson } from './waiting-list'
 
 interface Person { playerId: string; name: string; contactName: string; searchUsername: string; fact: string | null; photoUrl: string | null; kinds: string[] }
 
-const KIND_ORDER = ['private', 'group', 'camp', 'hitting'] as const
-const KIND_LABEL: Record<(typeof KIND_ORDER)[number], string> = {
-  private: ME_LISTS_COPY.kindPrivate, group: ME_LISTS_COPY.kindGroup, camp: ME_LISTS_COPY.kindCamp, hitting: ME_LISTS_COPY.kindHitting,
-}
+const COACH_TABS = [
+  { key: 'private', label: ME_LISTS_COPY.kindPrivate },
+  { key: 'group', label: ME_LISTS_COPY.kindGroup },
+  { key: 'camp', label: ME_LISTS_COPY.kindCamp },
+  { key: 'hitting', label: ME_LISTS_COPY.kindHitting },
+]
 
-export function StudentList({ title, hitter, people }: { title: string; hitter: boolean; people: Person[] }) {
-  const [q, setQ] = useState('')
+const HITTER_TABS = [
+  { key: 'hitting', label: ME_LISTS_COPY.kindHitting },
+]
+
+export function StudentList({ title, hitter, people, waiting = [], initialQ = '' }: { title: string; hitter: boolean; people: Person[]; waiting?: WaitingPerson[]; initialQ?: string }) {
+  const router = useRouter()
+  const [q, setQ] = useState(initialQ)
+  const search = (value: string) => {
+    setQ(value)
+    const trimmed = value.trim()
+    router.replace(trimmed ? `/students?q=${encodeURIComponent(trimmed)}` : '/students', { scroll: false })
+  }
+  const from = q.trim() ? `/students?q=${encodeURIComponent(q.trim())}` : '/students'
   const [kind, setKind] = useState<string>('all')
-  const offered = KIND_ORDER.filter((k) => people.some((p) => p.kinds.includes(k)))
-  const active = kind === 'all' || !offered.includes(kind as (typeof KIND_ORDER)[number]) ? 'all' : kind
+  const offered = new Set(people.flatMap((p) => p.kinds))
+  const kinds = (hitter ? HITTER_TABS : COACH_TABS).filter((t) => hitter || offered.has(t.key))
+  const tabs = [{ key: 'all', label: ME_LISTS_COPY.allTypes }, ...kinds]
+  const active = tabs.some((t) => t.key === kind) ? kind : 'all'
   const query = q.trim().toLowerCase()
   const at = query.startsWith('@')
   const bare = query.replace(/^@/, '')
@@ -29,47 +42,66 @@ export function StudentList({ title, hitter, people }: { title: string; hitter: 
     ? p.searchUsername.toLowerCase().startsWith(bare)
     : p.name.toLowerCase().includes(bare) || p.contactName.toLowerCase().includes(bare) || p.searchUsername.toLowerCase().startsWith(bare))))
   return (
-    <div className="mx-auto max-w-2xl space-y-3">
-      <div className="flex min-h-11 items-center gap-1.5">
-        <Link href="/me" aria-label={ME_TABS_COPY.me} data-log="students.back" className="flex h-11 w-9 shrink-0 items-center justify-center text-clay-600 hover:text-clay-700">
-          <ChevronLeft className="h-6 w-6" aria-hidden />
-        </Link>
-        <h1 className="min-w-0 truncate text-[17px] font-bold">{title}</h1>
-      </div>
-      {offered.length > 0 && (
-        <div className="flex max-w-[402px] gap-2 overflow-x-auto" role="group" aria-label="Filter by type">
-          {(['all', ...offered] as const).map((k) => (
-            <button key={k} type="button" aria-pressed={active === k} onClick={() => setKind(k)}
-              className={cn('flex h-11 shrink-0 items-center rounded-[10px] border px-3 text-sm font-semibold', active === k ? 'border-transparent bg-emerald-pearl-emerald-green text-white' : 'border-emerald-pearl-jade-mint/30 bg-white text-emerald-pearl-text-on-white')}>
-              {k === 'all' ? ME_LISTS_COPY.allTypes : KIND_LABEL[k]}
-            </button>
-          ))}
-        </div>
-      )}
-      <div role="search" className="flex min-h-11 items-center gap-2 rounded-[7px] bg-[#f3f4f6] px-2.5 text-[#565960]">
-        <Search className="h-[17px] w-[17px] shrink-0" aria-hidden />
+    <div className="mx-auto w-full max-w-2xl space-y-3">
+      {active === 'all' && <WaitingList people={waiting} hitter={hitter} />}
+      {people.length > 0 && (
+      <div role="search" className="flex h-11 items-center gap-2 rounded-xl border border-[#E4E8E6] bg-white px-3">
+        <Search className="h-[18px] w-[18px] shrink-0 text-[#61686B]" aria-hidden />
         <label htmlFor="people-search" className="sr-only">{hitter ? ME_LISTS_COPY.searchPlayers : ME_LISTS_COPY.searchStudents}</label>
-        <input id="people-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={ME_LISTS_COPY.search}
+        <input id="people-search" type="search" value={q} onChange={(e) => search(e.target.value)} placeholder={ME_LISTS_COPY.search}
           autoCapitalize="none" autoCorrect="off" spellCheck={false}
-          className="min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-[#565960] sm:text-sm" />
+          className="min-w-0 flex-1 bg-transparent text-base text-emerald-pearl-text-on-white outline-none placeholder:text-[#61686B] [&::-webkit-search-cancel-button]:hidden" />
+        {q && (
+          <button type="button" aria-label={ME_LISTS_COPY.clear} onClick={() => search('')} className="flex h-11 w-8 shrink-0 items-center justify-center text-[#61686B]">
+            <X className="h-[18px] w-[18px]" aria-hidden />
+          </button>
+        )}
       </div>
-      {!people.length && <p className="px-1 text-sm text-muted-foreground">{hitter ? ME_LISTS_COPY.noPlayersYet : ME_LISTS_COPY.noStudentsYet}</p>}
-      {people.length > 0 && !hits.length && <p className="px-1 text-sm text-muted-foreground">{ME_LISTS_COPY.noMatch}</p>}
-      {hits.length > 0 && (
-        <ul aria-label={title} className="bg-white [&>li]:relative [&>li:not(:last-child)]:after:pointer-events-none [&>li:not(:last-child)]:after:absolute [&>li:not(:last-child)]:after:bottom-0 [&>li:not(:last-child)]:after:left-[62px] [&>li:not(:last-child)]:after:right-0 [&>li:not(:last-child)]:after:h-px [&>li:not(:last-child)]:after:bg-[#ededee]">
-          {hits.map((p) => (
-            <li key={p.playerId}>
-              <Link href={`/people/${p.playerId}?from=%2Fstudents`} className={hitter ? HITTER_ROW : STUDENT_ROW}>
-                <Avatar name={p.name} photoUrl={p.photoUrl} size={36} shape={hitter ? 'square' : 'round'} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-semibold">{p.name}</span>
-                  {p.fact && <span className="block truncate text-[13px] text-[#565960]">{p.fact}</span>}
-                </span>
-                <ChevronRight className="h-4 w-4 shrink-0 text-[#a8a9ae]" aria-hidden />
-              </Link>
-            </li>
-          ))}
-        </ul>
+      )}
+      {people.length > 0 && hits.length === 0 && <p className="px-1 text-sm text-[#61686B]">{ME_LISTS_COPY.noMatch}</p>}
+      {people.length === 0 && <p className="px-1 text-sm text-[#61686B]">{hitter ? ME_LISTS_COPY.noPlayersYet : ME_LISTS_COPY.noStudentsYet}</p>}
+      {(people.length === 0 || hits.length > 0) && (
+        <>
+          {hits.length > 0 && (
+            <div className="flex rounded-xl bg-white p-1" role="group" aria-label="Filter by type">
+              {tabs.map((t) => (
+                <button key={t.key} type="button" aria-pressed={active === t.key} onClick={() => setKind(t.key)}
+                  className={cn('flex min-h-11 flex-1 items-center justify-center rounded-lg px-2 text-sm font-semibold', active === t.key ? 'bg-emerald-pearl-emerald-green text-white' : 'text-[#61686B]')}>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {hits.length > 0 && (
+            <Link href="/messages/students" className="flex min-h-[60px] items-center gap-3 rounded-2xl bg-white px-4">
+              {hitter
+                ? <Users className="h-5 w-5 shrink-0 text-emerald-pearl-text-on-white" aria-hidden />
+                : <GraduationCap className="h-5 w-5 shrink-0 text-emerald-pearl-text-on-white" aria-hidden />}
+              <span className="text-[17px] text-emerald-pearl-text-on-white">{hitter ? ME_LISTS_COPY.messageAllPlayers : ME_LISTS_COPY.messageAllStudents}</span>
+            </Link>
+          )}
+          {hits.length > 0 && (
+            <ul aria-label={title} className="rounded-2xl bg-white px-4">
+              {hits.map((p) => (
+                <li key={p.playerId} className="border-b border-[#ECEEEE] last:border-b-0">
+                  <Link href={`/people/${p.playerId}?from=${encodeURIComponent(from)}`} className="flex min-h-[60px] items-center gap-3 py-2">
+                    <Avatar name={p.name} photoUrl={p.photoUrl} size={36} shape="round" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[17px] text-[#1D2124]">{p.name}</span>
+                      {p.fact && <span className="block truncate text-sm text-[#646B6F]">{p.fact}</span>}
+                    </span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-[#a8a9ae]" aria-hidden />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Link href="/students/import" className="flex min-h-[60px] items-center gap-3 rounded-2xl bg-white px-4">
+            <Users className="h-5 w-5 shrink-0 text-emerald-pearl-text-on-white" aria-hidden />
+            <span className="min-w-0 flex-1 text-[17px] text-emerald-pearl-text-on-white">{ME_LISTS_COPY.importContacts}</span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-[#a8a9ae]" aria-hidden />
+          </Link>
+        </>
       )}
     </div>
   )

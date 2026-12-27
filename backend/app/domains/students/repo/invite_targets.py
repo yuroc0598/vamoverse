@@ -31,3 +31,8 @@ SAME_GENDER_SQL = (
 )
 
 OPEN_REG_SQL = f"SELECT 1 FROM event_registrations r WHERE r.event_id = $1 AND r.player_id = $2 AND r.status IN {REG_OPEN_SQL}"
+
+EVENT_SCHEDULED_DAYS_SQL = (
+    'SELECT date::text AS "date", starts_at AS "startsAt", ends_at AS "endsAt" FROM event_days'
+    " WHERE event_id = $1 AND status = 'scheduled' ORDER BY starts_at"
+)

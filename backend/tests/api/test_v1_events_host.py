@@ -23,6 +23,7 @@ def _new(person: dict[str, str]) -> dict[str, str]:
 def _camp() -> dict[str, object]:
     return {
         "kind": "camp",
+        "locationName": "Central Park Courts",
         "title": "Summer Camp",
         "capacity": 20,
         "schedule": {"startDate": world.in_days(2), "endDate": world.in_days(4), "startTime": "09:00", "endTime": "12:00"},
@@ -58,7 +59,7 @@ async def test_host_runs_a_camp(api: httpx.AsyncClient) -> None:
     preview = (await api.get(f"{EVENTS}/{event_id}/cancel-preview", headers=coach)).json()
     assert preview["notified"] == 0
     cancelled = (await api.post(f"{EVENTS}/{event_id}/cancel", headers=_new(coach), json={})).json()
-    assert cancelled["summary"].startswith("Event cancelled;")
+    assert cancelled["summary"] == "Cancelled. Everyone is told."
 
 
 async def test_host_clears_age_range_with_null(api: httpx.AsyncClient) -> None:
@@ -139,6 +140,7 @@ async def _paid_camp(api: httpx.AsyncClient, coach: dict[str, str], coach_actor:
         headers=_new(coach),
         json={
             "kind": "camp",
+            "locationName": "Central Park Courts",
             "title": "Paid Camp",
             "capacity": 20,
             "schedule": {"startDate": world.in_days(2), "endDate": world.in_days(4), "startTime": "09:00", "endTime": "12:00"},
@@ -175,7 +177,7 @@ async def test_host_cancels_a_paid_camp(api: httpx.AsyncClient) -> None:
     assert cancelled["notified"] == 2
     assert cancelled["refundedCents"] == 0
     assert [(item["amountCents"], item["method"]) for item in cancelled["directRefunds"]] == [(1000, "cash"), (1000, "cash")]
-    assert cancelled["summary"] == "Event cancelled; 2 told. You send back: Paid Ana $10 in cash, Paid Bo $10 in cash."
+    assert cancelled["summary"] == "Cancelled. Everyone is told."
     rows = await db.db.query("SELECT status, price_cents, balance_due_cents FROM event_registrations WHERE id = ANY($1)", [camp["regs"]])
     assert [(row["status"], row["price_cents"], row["balance_due_cents"]) for row in rows] == [("cancelled", 1000, None), ("cancelled", 1000, None)]
 
@@ -184,11 +186,12 @@ async def test_host_cancels_one_paid_day(api: httpx.AsyncClient) -> None:
     coach_actor = await world.coach()
     coach = await on_the_phone(coach_actor)
     camp = await _paid_camp(api, coach, coach_actor)
-    done = (await api.post(f"{EVENTS}/{camp['eventId']}/days/{camp['dayIds'][0]}/cancel", headers=_new(coach), json={})).json()
+    done = (await api.post(f"{EVENTS}/{camp['eventId']}/days/{camp['dayIds'][0]}/cancel", headers=_new(coach), json={"reason": "Rain"})).json()
     assert done["notified"] == 2
     assert done["refundedCents"] == 0
     assert done["owedReducedCents"] == 0
     assert [(item["amountCents"], item["method"]) for item in done["directRefunds"]] == [(333, "cash"), (333, "cash")]
+    assert done["summary"] == "Cancelled. Everyone is told."
     day = await db.db.query("SELECT status FROM event_days WHERE id = $1", [camp["dayIds"][0]])
     assert day[0]["status"] == "cancelled"
     regs = await db.db.query("SELECT price_cents FROM event_registrations WHERE id = ANY($1)", [camp["regs"]])
@@ -273,3 +276,36 @@ async def test_schedule_match_answers_204(api: httpx.AsyncClient) -> None:
     [mine] = (await api.get("/v1/registrations", headers=await on_the_phone(players[0]))).json()["items"]
     assert mine["nextMatch"]["id"] == match_id
     assert {"sets", "matchTiebreak", "winner", "scoreLabel"} <= mine["nextMatch"].keys()
+
+
+async def test_host_cancels_a_match_says_only_cancelled(api: httpx.AsyncClient) -> None:
+    actor = await world.coach()
+    coach = await on_the_phone(actor)
+    assert actor["providerId"] is not None
+    made = await host_events_svc.create_event(
+        db.db,
+        actor["providerId"],
+        actor,
+        NewEvent.model_validate(
+            {
+                "kind": "match",
+                "title": "Club Champs",
+                "capacity": 20,
+                "schedule": {"startDate": world.in_days(2), "endDate": world.in_days(4), "startTime": "09:00", "endTime": "12:00"},
+                "refund": {"fullRefundDaysBefore": 7, "lateRefundPct": 0},
+                "methods": [],
+                "options": [{"label": "Open", "priceCents": 0, "capacity": 8, "division": {"format": "singles", "gender": "open"}}],
+            }
+        ),
+    )
+    event_id = made["event"]["id"]
+    await host_events_svc.publish_event(db.db, actor, event_id)
+    [row] = await db.db.query("SELECT id FROM event_options WHERE event_id = $1", [event_id])
+    for name in ("Quinn A", "Quinn B"):
+        player = await world.player(name)
+        await register_family(
+            db.db, player, event_id, NewRegistration(player_id=player["playerId"], option_id=row["id"], photo_consent=True), f"champ-{player['userId']}", None
+        )
+    cancelled = (await api.post(f"{EVENTS}/{event_id}/cancel", headers=_new(coach), json={"reason": "Rain"})).json()
+    assert cancelled["summary"] == "Cancelled. Everyone is told."
+    assert cancelled["notified"] == 2

@@ -9,6 +9,7 @@ import { closeDb, db } from '@/server/db'
 import { loadActor, type Actor } from '@/server/modules/users/accounts'
 import type { ProviderActor } from '@/server/commands/define'
 import { addDays } from '@/lib/time'
+import { commaNamesOf } from '@/lib/calendar-row'
 import { holdScope } from '@/lib/calendar-day-scope'
 import { SELF_PLAY_FIXTURE_TITLE, seed, seedSelfPlayFixture } from '../../scripts/seed-data'
 import { selfPlayViolations, type FixtureEnv } from '../../scripts/fixture-guard'
@@ -113,7 +114,7 @@ const refuses = async (patch: FixtureEnv, message: RegExp) => {
 
 const count = (text: string, needle: string) => text.split(needle).length - 1
 
-interface Day { date: string; items: { id: string; title: string; side: string; state: string; cancelled: boolean; startsAt: string; endsAt: string; kind: string }[] }
+interface Day { date: string; items: { id: string; title: string; side: string; state: string; cancelled: boolean; startsAt: string; endsAt: string; kind: string; who: string | null }[] }
 let alex: ProviderActor, sam: ProviderActor
 let before: { scopes: unknown[]; weeks: Day[][]; offerings: number; alexOfferings: string[] }
 
@@ -204,13 +205,13 @@ describe('the opt-in self-play fixture', () => {
     expect(teachAfter).toEqual(teachBefore)
   })
 
-  it('on the rendered coach Calendar: the chips appear, confirmed teaching rows carry their type fill, and the self-play row is never filled', async () => {
+  it('on the rendered coach Calendar: the chips appear, confirmed teaching rows carry their type fill, and the self-play row carries lesson blue', async () => {
     const tree = await page(alex.userId, { view: 'week', date })
     const provider = findDeep(tree, (el) => el.type === DayScopeProvider)[0].props as unknown as { scopes: { key: string; label: string }[]; signature: string }
     expect(provider.scopes.map((s) => s.label)).toEqual(['All', 'I teach', 'I play'])
     const gridProps = findDeep(tree, (el) => el.type === CalendarGrid)[0].props
     const week = await weekOf(weekStart(date))
-    const taught = week.days.flatMap((d) => d.items).filter((i) => i.side === 'teach' && i.state === 'confirmed' && !i.cancelled)
+    const taught = week.days.flatMap((d) => d.items).filter((i) => i.side === 'teach' && (i.state === 'confirmed' || i.state === 'pending') && !i.cancelled)
     const markup = (scope: string) => {
       holdScope(provider.signature, scope as never)
       return renderToStaticMarkup(createElement(DayScopeProvider as never, { scopes: provider.scopes, signature: provider.signature, children: createElement(CalendarGrid as never, gridProps as never) } as never))
@@ -218,12 +219,16 @@ describe('the opt-in self-play fixture', () => {
     const all = markup('all')
     const teach = markup('teach')
     const play = markup('play')
-    const fillOf: Record<string, string> = { lesson: 'bg-[#E7F0FB]', group_lesson: 'bg-[#F0EAFA]', hitting: 'bg-[#FBF1DA]', camp: 'bg-[#DFF3F2]', tournament: 'bg-[#F7E8F6]' }
+    const fillOf: Record<string, string> = { lesson: 'bg-[#D5E3F4]', group_lesson: 'bg-[#E4DBF2]', hitting: 'bg-[#FBF1DA]', camp: 'bg-[#DFF3F2]', tournament: 'bg-[#F7E8F6]' }
+    const played = week.days.flatMap((d) => d.items).filter((i) => i.side === 'play' && i.state === 'confirmed' && !i.cancelled)
+    expect(played).toHaveLength(1)
+    const gridKind = (i: { side: string | null; kind: string; who: string | null }) => i.side === 'teach' && i.kind === 'lesson' && commaNamesOf(i.who).length >= 2 ? 'group_lesson' : i.kind
     for (const [kind, fill] of Object.entries(fillOf)) {
-      const n = taught.filter((i) => i.kind === kind).length
-      expect(count(all, fill), kind).toBe(n)
+      const n = taught.filter((i) => gridKind(i) === kind).length
+      const selfBlue = kind === 'lesson' ? played.length : 0
+      expect(count(all, fill), kind).toBe(n + selfBlue)
       expect(count(teach, fill), kind).toBe(n)
-      expect(count(play, fill), kind).toBe(0)
+      expect(count(play, fill), kind).toBe(kind === 'lesson' ? played.length : 0)
     }
     expect(count(all, 'bg-[#dcefe3]')).toBe(0)
     expect(count(teach, 'bg-[#dcefe3]')).toBe(0)

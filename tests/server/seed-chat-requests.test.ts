@@ -185,6 +185,8 @@ describe('chat requests audit fixture: refusal without repair or replay', () => 
     await db.query(`CREATE TRIGGER touch_alex_t AFTER UPDATE ON players FOR EACH ROW EXECUTE FUNCTION touch_alex()`)
     await expect(seedChatRequestsFixture()).rejects.toThrow(/changed more than Lee’s own level/)
     expect(await one(`SELECT count(*)::int AS n FROM connection_requests`)).toBe(0)
+    await db.query(`DROP TRIGGER IF EXISTS touch_alex_t ON players`)
+    await db.query(`DROP FUNCTION IF EXISTS touch_alex()`)
   }, 60_000)
 
   it('refuses two requests that exist with a different note as not exactly this fixture', async () => {
@@ -230,6 +232,7 @@ describe('chat requests audit fixture: refusal without repair or replay', () => 
     await db.query(`CREATE TRIGGER skip_push_t BEFORE INSERT ON notifications FOR EACH ROW EXECUTE FUNCTION skip_push()`)
     await expect(seedChatRequestsFixture()).rejects.toThrow(/do not read back exactly/)
     await db.query(`DROP TRIGGER skip_push_t ON notifications`)
+    await db.query(`DROP FUNCTION IF EXISTS skip_push()`)
     const written = await totals()
     await expect(seedChatRequestsFixture()).rejects.toThrow(/not exactly this fixture|read back exactly/)
     expect(await totals()).toEqual(written)
@@ -243,6 +246,7 @@ describe('chat requests audit fixture: refusal without repair or replay', () => 
     await expect(seedChatRequestsFixture()).rejects.toThrow()
     expect(await one(`SELECT count(*)::int AS n FROM connection_requests`)).toBe(1)
     await db.query(`DROP TRIGGER block_maya_t ON connection_requests`)
+    await db.query(`DROP FUNCTION IF EXISTS block_maya()`)
     const partial = await totals()
     await expect(seedChatRequestsFixture()).rejects.toThrow(/not exactly this fixture/)
     expect(await totals()).toEqual(partial)

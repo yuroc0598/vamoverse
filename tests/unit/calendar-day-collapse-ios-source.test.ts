@@ -6,7 +6,8 @@ const grid = readFileSync('ios-native/Vamoverse/CalendarDayGrid.swift', 'utf8')
 describe('day header secondary collapse on deep scroll', () => {
   it('canvas reports its scroll offset', () => {
     expect(grid).toContain('var onOffsetChange: ((CGFloat) -> Void)? = nil')
-    expect(grid).toContain('.onPreferenceChange(GridOffsetKey.self) { viewport.offset = $0; onOffsetChange?($0) }')
+    expect(grid).toContain('onScrollGeometryChange(for: CGFloat.self')
+    expect(grid).toContain('.onPreferenceChange(GridOffsetKey.self) { if #available(iOS 18, *) {} else')
   })
 
   it('screen collapses week strip + status line past the offset, keeping title nav', () => {

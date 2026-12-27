@@ -49,6 +49,18 @@ describe('thread polling: out-of-order and overlapping reads', () => {
     p.stop()
   })
 
+  it('an answer that was asked for before my own message is not shown over it (088)', async () => {
+    const p = setup()
+    await tick()
+    p.handle.outdate()
+    p.pending[0].resolve(reply('cnv_1', 'before')); await flush()
+    expect(p.seen).toEqual([])
+    await tick()
+    p.pending[1].resolve(reply('cnv_1', 'before', 'mine')); await flush()
+    expect(p.seen).toEqual([['before', 'mine']])
+    p.stop()
+  })
+
   it('applies replies that arrive in order', async () => {
     const p = setup()
     await tick(); await tick()

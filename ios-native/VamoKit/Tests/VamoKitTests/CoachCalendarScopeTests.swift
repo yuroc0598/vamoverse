@@ -246,12 +246,12 @@ struct CoachCalendarScopeTests {
     @Test(.enabled(if: CoachCalendarScopeTests.appSources != nil)) func theScopeSitsDirectlyBelowTheTabsTakesEverythingFromTheDaysReadAndHasNoSecondRead() {
         let coach = Self.source("CoachCalendar.swift")
         let screen = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
-        #expect(screen.contains("EPSegmented(selection: selection, options: CalendarViewTab.allCases.map { (value: $0, label: $0.label) }, label: \"View\", identifier: \"calendar.view\",") && screen.contains("            switch tab {"))
+        #expect(screen.contains("EPSegmented(selection: selection, options: CalendarViewTab.allCases.map { (value: $0, label: $0.label) },") && screen.contains("            switch tab {"))
         #expect(screen.contains("CoachScopeHost(sides: sides, choice: $gridChoice) { projection in") && screen.contains(".environment(\\.coachScope, projection)") && screen.contains(".id(gridIdentity)"))
         #expect(screen.contains("@State private var sides = CoachSidesRead.loading") && screen.contains("@State private var gridChoice = CalendarChipChoice()") && screen.contains("onSides: { read in if read != .loading { sides = read } })"))
         #expect(screen.contains("if !chosen.honorsChips { choice.reset() }"))
         let host = Self.source("CoachScopeHost.swift")
-        #expect(host.contains("CoachScopeBuilder.resolve(read: sides, viewer: checkoutScope(session) ?? \"\", choice: choice)") && host.contains("if let scope = resolved.scope, scope.chips.count > 1 {\n                EPGreenRegion { AgendaChipBar(scope: scope, choice: $choice) }") && host.contains("content(resolved.projection)"))
+        #expect(host.contains("CoachScopeBuilder.resolve(read: sides, viewer: checkoutScope(session) ?? \"\", choice: choice)") && host.contains("if let scope = resolved.scope, scope.chips.count > 1 {\n                EPGreenRegion(content: { AgendaChipBar(scope: scope, choice: $choice, minHeight: 34) }, bottomPadding: 6)") && host.contains("content(resolved.projection)"))
         for source in [host, coach, Self.source("CalendarDayGrid.swift")] {
             let withoutStyle = source.replacingOccurrences(of: ".calendarListStyle()", with: "")
             #expect(!withoutStyle.contains("calendarList") && !withoutStyle.contains("CalendarListResult") && !withoutStyle.contains("CalendarListInput") && !withoutStyle.contains("CalendarAgendaScope(base") && !withoutStyle.contains("CalendarAgendaScope(data"))
@@ -267,7 +267,7 @@ struct CoachCalendarScopeTests {
         #expect(grid.contains("candidates: coachScope.editable ? candidates(layout) : [], tappableAvailable: coachScope.editable && changeEnabled(layout),"))
         #expect(grid.contains("let canChange = coachScope.editable && (column.day.controls.edit == .enabled || column.day.controls.remove == .enabled)"))
         #expect(grid.contains("let canCreate = coachScope.editable && (column.day.controls.create == .enabled || column.day.blockControl == .enabled)"))
-        #expect(grid.contains("layout.entries.filter { coachScope.keeps(kind: $0.kind, item: item($0.sourceId)) }") && grid.contains("column.entries.filter { coachScope.keeps(kind: $0.entry.kind, item: item($0.entry.sourceId)) }"))
+        #expect(grid.contains("layout.entries.filter { coachScope.keeps(kind: $0.kind, item: item($0.sourceId)) && GridLiveness.isLive(") && grid.contains("column.entries.filter { coachScope.keeps(kind: $0.entry.kind, item: item($0.entry.sourceId)) && GridLiveness.isLive("))
         #expect(grid.components(separatedBy: "coachScope.keepsItem(").count - 1 == 2)
     }
 
@@ -276,9 +276,10 @@ struct CoachCalendarScopeTests {
         let card = Self.section(of: grid, from: "struct GridEntryCard: View {", to: "struct GridEntryView: View {")
         #expect(card.contains("private var isTeaching: Bool { !entry.cancelled && CoachScopeProjection.isConfirmedTeaching(kind: entry.kind, item: item) }"))
         #expect(card.contains("Color(hex: CoachCalendarChrome.teachInk)") && card.contains("Color(hex: CoachCalendarChrome.teachFill)"))
-        #expect(card.contains("isAvailable ? availableFill : (isTeaching ? teachFill : tint.opacity(0.2))") && card.contains("fill(isTeaching ? teachInk : tint)"))
+        #expect(card.contains("isAvailable ? availableFill : (isTeaching ? teachFill : tint.opacity(0.2))") && card.contains("fill(item.flatMap { KindStyle.typeColor($0.kind) } ?? (isTeaching ? teachInk : tint))"))
         #expect(!card.contains("confirmed != false") && !card.contains("coachScope"))
         #expect(card.contains("case .busy: .gray") && card.contains("case .occupied:") && card.contains("case .booked:") && card.contains("Color(hex: CalendarAvailableLook.fill)"))
-        #expect(!grid.contains("Agenda"))
+        #expect(grid.contains("AgendaLook.dash") && grid.contains("CalendarAgenda.clock"))
+        #expect(!grid.contains("AgendaRow") && !grid.contains("AgendaChip") && !grid.contains("AgendaMonthView") && !grid.contains("CalendarAgenda.agenda"))
     }
 }

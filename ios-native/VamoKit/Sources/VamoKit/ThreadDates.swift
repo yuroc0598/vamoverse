@@ -9,14 +9,24 @@ public struct ThreadDate: Decodable, Sendable, Equatable, Identifiable {
     public let sessionId: String?
     public let dayId: String?
     public let threadId: String?
+    public let archived: Bool?
+    public let past: Bool?
+    public let preview: String?
+    public let startsAt: Date?
+    public let endsAt: Date?
+    public let timezone: String?
+    public let unread: Int?
+    public let players: Int?
 
     public var id: String { date }
 
-    public init(date: String, sessionId: String? = nil, dayId: String? = nil, threadId: String? = nil) {
+    public init(date: String, sessionId: String? = nil, dayId: String? = nil, threadId: String? = nil, archived: Bool? = nil, past: Bool? = nil, preview: String? = nil, startsAt: Date? = nil, endsAt: Date? = nil, timezone: String? = nil, unread: Int? = nil, players: Int? = nil) {
         self.date = date; self.sessionId = sessionId; self.dayId = dayId; self.threadId = threadId
+        self.archived = archived; self.past = past; self.preview = preview
+        self.startsAt = startsAt; self.endsAt = endsAt; self.timezone = timezone; self.unread = unread; self.players = players
     }
 
-    private enum Keys: String, CodingKey { case date, sessionId, dayId, threadId }
+    private enum Keys: String, CodingKey { case date, sessionId, dayId, threadId, archived, past, preview, startsAt, endsAt, timezone, unread, players }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
@@ -24,6 +34,14 @@ public struct ThreadDate: Decodable, Sendable, Equatable, Identifiable {
         sessionId = (try? c.decodeIfPresent(String.self, forKey: .sessionId)) ?? nil
         dayId = (try? c.decodeIfPresent(String.self, forKey: .dayId)) ?? nil
         threadId = (try? c.decodeIfPresent(String.self, forKey: .threadId)) ?? nil
+        archived = (try? c.decodeIfPresent(Bool.self, forKey: .archived)) ?? nil
+        past = (try? c.decodeIfPresent(Bool.self, forKey: .past)) ?? nil
+        preview = (try? c.decodeIfPresent(String.self, forKey: .preview)) ?? nil
+        startsAt = (try? c.decodeIfPresent(Date.self, forKey: .startsAt)) ?? nil
+        endsAt = (try? c.decodeIfPresent(Date.self, forKey: .endsAt)) ?? nil
+        timezone = (try? c.decodeIfPresent(String.self, forKey: .timezone)) ?? nil
+        unread = (try? c.decodeIfPresent(Int.self, forKey: .unread)) ?? nil
+        players = (try? c.decodeIfPresent(Int.self, forKey: .players)) ?? nil
     }
 }
 
@@ -50,14 +68,20 @@ public struct ThreadPin: Decodable, Sendable, Equatable, Identifiable {
 
 public struct ThreadDatesResult: Decodable, Sendable, Equatable {
     public let dates: [ThreadDate]
+    public let chat: String?
+    public let archiveAfterWeeks: Int?
 
-    public init(dates: [ThreadDate]) { self.dates = dates }
+    public init(dates: [ThreadDate], chat: String? = nil, archiveAfterWeeks: Int? = nil) {
+        self.dates = dates; self.chat = chat; self.archiveAfterWeeks = archiveAfterWeeks
+    }
 
-    private enum Keys: String, CodingKey { case dates }
+    private enum Keys: String, CodingKey { case dates, chat, archiveAfterWeeks }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
         dates = (try? c.decodeIfPresent([ThreadDate].self, forKey: .dates)) ?? []
+        chat = (try? c.decodeIfPresent(String.self, forKey: .chat)) ?? nil
+        archiveAfterWeeks = (try? c.decodeIfPresent(Int.self, forKey: .archiveAfterWeeks)) ?? nil
     }
 }
 
@@ -86,6 +110,7 @@ extension Call where Input == ThreadDateInput, Output == Ignored { public static
 
 public enum ThreadDateCopy {
     public static let allDates = "All dates"
+    public static let noMessages = "No messages yet"
     public static let removeItem = "Remove this chat…"
     public static let removeConfirm = "Remove for me"
     public static let cancel = "Cancel"
@@ -106,7 +131,7 @@ public enum ThreadDates {
     /// the series' own per-date threads; nil on the series root or when the
     /// thread carries no dates.
     public static func viewed(in dates: [ThreadDate], threadId: String) -> ThreadDate? {
-        dates.first { $0.threadId == threadId }
+        dates.first { $0.threadId == threadId && $0.dayId == nil }
     }
 
     /// Rows for the series root: every upcoming date, current thread excluded

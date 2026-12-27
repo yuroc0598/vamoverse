@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import base64
+import json
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
@@ -15,9 +17,13 @@ from app.domains.bookings.service import eligibility as elig_svc
 from app.domains.bookings.service import records, terms
 from app.domains.bookings.service.access import require_player_side
 from app.domains.bookings.service.allocation import promote_waitlist
+from app.domains.bookings.service.booking_rule import rule_from
+from app.domains.bookings.service.move_money import if_moves_for
+from app.domains.bookings.service.move_refs import free_ref, time_ref
 from app.domains.calendar.service import calendar_text as cal_text
 from app.domains.coaches.service import hours as hours_svc
 from app.domains.coaches.service import profile as profile_svc
+from app.domains.coaches.service.courts import list_courts
 from app.domains.payments.service import direct as pay_direct
 from app.domains.schedule.service.sessions import require_session
 from app.domains.students.service import blocks as blocks_svc
@@ -28,7 +34,8 @@ from app.shared.wording import MESSAGE_COPY, PICK_TIME_COPY
 
 if TYPE_CHECKING:
     from app.domains.accounts.types import Actor, Player
-    from app.domains.bookings.types import Booking, BusySpan, MoveAskCoach, MovedBooking, MoveTargets, MoveTime
+    from app.domains.availability.schemas import Role
+    from app.domains.bookings.types import Booking, BusySpan, MoveAskCoach, MovedBooking, MovePlace, MoveTargets, MoveTargetsCurrent, MoveTime
     from app.domains.schedule.types import SessionView
 
 LOOK_AHEAD_DAYS = 60
@@ -39,11 +46,25 @@ def _deadline_of(booking: Booking, session: SessionView) -> datetime:
     start_ms = clock.ms(session["startsAt"])
     if booking.get("movedByCoach"):
         return clock.from_ms(start_ms)
-    return clock.from_ms(start_ms - session.get("cancelWindowHours", 0) * 3_600_000)
+    return clock.from_ms(start_ms - rule_from(booking, session)["cancelWindowHours"] * 3_600_000)
 
 
 def _too_late(booking: Booking, session: SessionView) -> bool:
-    return clock.ms(_deadline_of(booking, session)) <= clock.ms(clock.business_now())
+    return clock.past_cutoff(clock.ms(clock.business_now()), clock.ms(_deadline_of(booking, session)))
+
+
+def _noun(session: SessionView) -> str:
+    return "session" if session.get("kind") == "hitting" else "lesson"
+
+
+def ask_deadline(booking: Booking, session: SessionView) -> int:
+    rule = rule_from(booking, session)
+    cutoff = clock.ms(session["startsAt"]) - rule["cancelWindowHours"] * 3_600_000
+    if clock.ms(clock.business_now()) < cutoff:
+        return cutoff
+    if rule["lateCancelFeePct"] == 0:
+        return clock.ms(session["startsAt"])
+    return cutoff
 
 
 async def _can_see(db: Db, session: SessionView, user_id: str) -> bool:
@@ -122,7 +143,94 @@ async def _open_times(db: Db, booking: Booking, session_from: SessionView, playe
     return out
 
 
-async def move_targets(db: Db, booking: Booking, session: SessionView) -> MoveTargets:
+def targets_version(booking: Booking, session: SessionView) -> str:
+    snapshot = {
+        "b": booking.get("id"),
+        "s": session.get("id"),
+        "t": clock.ms(session["startsAt"]),
+        "p": booking.get("priceCents"),
+        "ps": booking.get("paymentStatus"),
+    }
+    return base64.urlsafe_b64encode(json.dumps(snapshot).encode()).decode()
+
+
+async def _free_times(db: Db, actor: Actor | None, booking: Booking, session: SessionView) -> list[MoveTime]:
+    from app.domains.availability.service.open import open_availability
+
+    if session.get("kind") == "private":
+        role: Role = "private"
+    elif session.get("kind") == "hitting":
+        role = "hitting"
+    else:
+        return []
+    if actor is None:
+        return []
+    [provider] = await db.query(repo.PROVIDER_SLUG, [booking.get("providerId")])
+    found = await open_availability(db, actor, provider["slug"], role, None, 42, booking.get("playerId"))
+    length = clock.ms(session["endsAt"]) - clock.ms(session["startsAt"])
+    slots = sorted((slot for day in found["days"] for slot in day["slots"]), key=lambda slot: clock.ms(records.as_dt(slot["startsAt"])))
+    times: list[MoveTime] = []
+    for pos, slot in enumerate(slots):
+        starts = records.as_dt(slot["startsAt"])
+        ends = clock.from_ms(clock.ms(starts) + length)
+        covered = clock.ms(records.as_dt(slot["endsAt"]))
+        for nxt in slots[pos + 1 :]:
+            if nxt.get("courtName") != slot.get("courtName") or clock.ms(records.as_dt(nxt["startsAt"])) > covered:
+                break
+            covered = max(covered, clock.ms(records.as_dt(nxt["endsAt"])))
+            if covered >= clock.ms(ends):
+                break
+        if covered < clock.ms(ends):
+            continue
+        if clock.ms(starts) < clock.ms(session["endsAt"]) and clock.ms(session["startsAt"]) < clock.ms(ends):
+            continue
+        charge = await if_moves_for(db, booking, session, starts)
+        times.append(
+            {
+                "sessionId": "",
+                "ref": free_ref(starts, ends),
+                "startsAt": starts,
+                "dayText": time.format_date_time(starts, found["timezone"], {"hour": None, "minute": None}),
+                "timeText": cal_text.time_range_text(starts, ends, found["timezone"]),
+                "place": slot["courtName"],
+                "priceText": format.format_money(booking.get("priceCents", 0)),
+                "spotsText": None,
+                "freeCancelUntil": charge["freeCancelUntil"],
+                "chargeAt": charge["chargeAt"],
+                "chargedAtOnce": charge["chargedAtOnce"],
+            }
+        )
+    return times
+
+
+async def _target_times(db: Db, actor: Actor | None, booking: Booking, session: SessionView, player: Player | None) -> list[MoveTime]:
+    if session.get("kind") != "group":
+        free = await _free_times(db, actor, booking, session)
+        if free:
+            return free
+    times: list[MoveTime] = []
+    for s in await _open_times(db, booking, session, player):
+        charge = await if_moves_for(db, booking, s, s["startsAt"])
+        spots = s.get("capacity", 0) - s.get("seatsTaken", 0)
+        times.append(
+            {
+                "sessionId": s["id"],
+                "ref": time_ref(s["id"], s["startsAt"]),
+                "startsAt": s["startsAt"],
+                "dayText": time.format_date_time(s["startsAt"], s["timezone"], {"hour": None, "minute": None}),
+                "timeText": cal_text.time_range_text(s["startsAt"], s["endsAt"], s["timezone"]),
+                "place": s.get("locationName"),
+                "priceText": format.format_money(s.get("priceCents", 0)),
+                "spotsText": text.fill(PICK_TIME_COPY["spots"], n=str(spots), spots="spot" if spots == 1 else "spots") if s.get("capacity", 0) > 1 else None,
+                "freeCancelUntil": charge["freeCancelUntil"],
+                "chargeAt": charge["chargeAt"],
+                "chargedAtOnce": charge["chargedAtOnce"],
+            }
+        )
+    return times
+
+
+async def move_targets(db: Db, booking: Booking, session: SessionView, actor: Actor | None = None) -> MoveTargets:
     coach = first_name(session.get("providerName", ""))
     when = time.format_date_time(session["startsAt"], session["timezone"])
     player = await players_svc.get_player(db, booking["playerId"]) if booking["playerId"] else None
@@ -132,23 +240,49 @@ async def move_targets(db: Db, booking: Booking, session: SessionView) -> MoveTa
         "target": {"providerId": session.get("providerId")},
         "draft": text.fill(PICK_TIME_COPY["draft"], coach=coach, who=who, when=when),
     }
+    current = await if_moves_for(db, booking, session, session["startsAt"])
+    current_terms: MoveTargetsCurrent = {"freeCancelUntil": current["freeCancelUntil"], "chargeAt": current["chargeAt"]}
+    courts = await list_courts(db, session.get("providerId", ""))
+    places: list[MovePlace] = [{"courtId": c["id"], "name": c["name"]} for c in courts]
+    version = targets_version(booking, session)
     if booking.get("status") != "confirmed":
         return {
             "allowed": False,
-            "reason": PICK_TIME_COPY["notBooked"],
+            "reason": text.fill(PICK_TIME_COPY["notBooked"], noun=_noun(session)),
+            "reasonCode": "not_booked",
             "deadlineText": None,
+            "version": version,
+            "current": current_terms,
+            "places": places,
             "times": [],
             "askCoach": ask_coach,
             "cancelTerms": None,
         }
-    if _too_late(booking, session):
+    if clock.ms(clock.business_now()) >= clock.ms(records.as_dt(session["startsAt"])):
+        return {
+            "allowed": False,
+            "reason": text.fill(PICK_TIME_COPY["started"], coach=coach),
+            "reasonCode": "session_started",
+            "deadlineText": None,
+            "version": version,
+            "current": current_terms,
+            "places": places,
+            "times": [],
+            "askCoach": ask_coach,
+            "cancelTerms": None,
+        }
+    if clock.past_cutoff(clock.ms(clock.business_now()), ask_deadline(booking, session)):
         _claim_raw = await pay_direct.claim_for(db, "bookings", booking["id"])
         claim = pay_direct.sent_claim_of(_claim_raw) if _claim_raw else None
         money = await terms.booking_card(db, booking["id"])
         return {
             "allowed": False,
-            "reason": text.fill(PICK_TIME_COPY["tooLate"], coach=coach),
+            "reason": text.fill(PICK_TIME_COPY["tooLate"], noun=_noun(session), coach=coach),
+            "reasonCode": "too_late",
             "deadlineText": None,
+            "version": version,
+            "current": current_terms,
+            "places": places,
             "times": [],
             "askCoach": ask_coach,
             "cancelTerms": terms.cancellation_terms(
@@ -158,29 +292,20 @@ async def move_targets(db: Db, booking: Booking, session: SessionView) -> MoveTa
                 by_provider=False,
                 claim=claim,
                 card_fee_cents=money.get("cardFeeCents"),
+                card_cents=money.get("cardCents", 0),
             ),
         }
-    times: list[MoveTime] = [
-        {
-            "sessionId": s["id"],
-            "startsAt": s["startsAt"],
-            "dayText": time.format_date_time(s["startsAt"], s["timezone"], {"hour": None, "minute": None}),
-            "timeText": cal_text.time_range_text(s["startsAt"], s["endsAt"], s["timezone"]),
-            "place": s.get("locationName"),
-            "priceText": format.format_money(s.get("priceCents", 0)),
-            "spotsText": (
-                text.fill(PICK_TIME_COPY["spots"], n=str(s["capacity"] - s["seatsTaken"]), spots="spot" if s["capacity"] - s["seatsTaken"] == 1 else "spots")
-                if s.get("capacity", 0) > 1
-                else None
-            ),
-        }
-        for s in await _open_times(db, booking, session, player)
-    ]
+    times = await _target_times(db, actor, booking, session, player)
+
     return {
         "allowed": True,
         "reason": None,
+        "reasonCode": None,
         "cancelTerms": None,
         "deadlineText": text.fill(PICK_TIME_COPY["until"], when=time.format_date_time(_deadline_of(booking, session), session["timezone"])),
+        "version": version,
+        "current": current_terms,
+        "places": places,
         "times": times,
         "askCoach": ask_coach,
     }
@@ -221,10 +346,10 @@ async def move_to_time(t: Db, booking_id: str, session_id: str) -> MovedBooking:
             {"reason": "wrong_class"},
         )
     if booking.get("status") != "confirmed":
-        raise fail.conflict(PICK_TIME_COPY["notBooked"], {"reason": "not_booked"})
+        raise fail.conflict(text.fill(PICK_TIME_COPY["notBooked"], noun=_noun(session_from)), {"reason": "not_booked"})
     if _too_late(booking, session_from):
         raise fail.conflict(
-            text.fill(PICK_TIME_COPY["tooLate"], coach=first_name(session_from.get("providerName", ""))),
+            text.fill(PICK_TIME_COPY["tooLate"], noun=_noun(session_from), coach=first_name(session_from.get("providerName", ""))),
             {"reason": "past_deadline"},
         )
     player = await players_svc.get_player(t, booking["playerId"]) if booking["playerId"] else None
@@ -253,7 +378,7 @@ async def move_to_time(t: Db, booking_id: str, session_id: str) -> MovedBooking:
 
 async def list_move_targets(db: Db, actor: Actor, booking_id: str, link: str | None) -> MoveTargets:
     booking = await require_player_side(db, actor, booking_id, link, "pick another time")
-    return await move_targets(db, booking, await require_session(db, booking.get("sessionId", "")))
+    return await move_targets(db, booking, await require_session(db, booking.get("sessionId", "")), actor)
 
 
 async def move_booking(db: Db, actor: Actor, booking_id: str, session_id: str, link: str | None) -> MovedBooking:

@@ -46,11 +46,38 @@ public enum StudentFact {
         return client.lastSessionAt.map { last($0, timeZone: timeZone) }
     }
 
-    public static func last(_ date: Date, timeZone: String) -> String {
-        "Last lesson: \(VamoFormat.monthDay(date, timeZone: timeZone))"
+    public static func last(_ date: Date, timeZone: String, hitting: Bool = false) -> String {
+        "\(hitting ? "Last session" : "Last lesson"): \(VamoFormat.monthDay(date, timeZone: timeZone))"
     }
 
     public static let noUpcoming = "No upcoming lessons."
+
+    public static let noSessionsYet = "No sessions yet."
+}
+
+public enum ImportCountLine {
+    public static func line(ready: Int, repeated: Int, already: Int, missing: Int) -> String {
+        var parts = ["\(ready) ready"]
+        if repeated > 0 { parts.append("\(repeated) repeated") }
+        if missing > 0 { parts.append("\(missing) missing a name, or a valid number or email") }
+        if already > 0 { parts.append("\(already) already invited") }
+        return parts.joined(separator: " · ")
+    }
+
+    public static func saveLabel(ready: Int) -> String {
+        ready > 0 ? "Save \(ready) invite\(ready == 1 ? "" : "s")" : "Save invites"
+    }
+
+    public static func savedToast(added: Int) -> String {
+        "Saved \(added) invite\(added == 1 ? "" : "s"). Send them when you’re ready."
+    }
+
+    public static func failureText(_ r: ImportResult) -> String {
+        if !r.failed.isEmpty { return "Couldn’t add: \(r.failed.map { "\($0.name) (\($0.reason))" }.joined(separator: ", "))." }
+        if !r.skipped.isEmpty { return "\(r.skipped.count) line(s) need an email or phone." }
+        if r.duplicates > 0 { return "\(r.duplicates) already invited." }
+        return "Nothing to save."
+    }
 }
 
 public enum StudentSearch {

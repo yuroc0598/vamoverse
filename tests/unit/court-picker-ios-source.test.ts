@@ -56,7 +56,7 @@ describe('court picker everywhere (#court-picker)', () => {
       'RoundedRectangle(cornerRadius: 12)',
       'Image(systemName: addHome ? "checkmark.square.fill" : "square")',
       '@State private var addHome = true',
-      '"Add to your home courts"',
+      '"Add to my home courts"',
       '"Use this court"',
       '"Find a court"',
       '"Tap a court to preview it."',
@@ -107,8 +107,8 @@ describe('court picker everywhere (#court-picker)', () => {
     expect(availability).toContain('FormDateTimeRow(label: "End"')
     expect(availability).toContain('identifier: "calendar.form.start"')
     expect(availability).toContain('identifier: "calendar.form.end"')
-    expect(availability).toContain('identifier: "calendar.form.start", labelWeight: .regular, compact: true)')
-    expect(availability).toContain('identifier: "calendar.form.end", labelWeight: .regular, compact: true)')
+    expect(availability).toContain('identifier: "calendar.form.start", labelWeight: .regular, compact: true, timeZone: TimeZone(identifier: layout.timezone) ?? .current)')
+    expect(availability).toContain('identifier: "calendar.form.end", labelWeight: .regular, compact: true, timeZone: TimeZone(identifier: layout.timezone) ?? .current)')
   })
 
   it('renders the make-available sheet on white with the date rows carded, a sentence-case Court label and a filled Save (frame 167)', () => {

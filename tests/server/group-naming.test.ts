@@ -41,9 +41,11 @@ describe('Group replaces the retired Semi-private wording', () => {
 
   it('has no Semi-private wording in any source string, script or generated catalog', () => {
     const offenders: string[] = []
+    const DATA_MATCHERS = ['src/server/modules/payments/order-status.ts:19']
     for (const file of [...sources('src'), ...sources('scripts')]) {
-      readFileSync(file, 'utf8').split('\n').forEach((line, i) => { if (TERM.test(line)) offenders.push(`${file}:${i + 1}`) })
+      readFileSync(file, 'utf8').split('\n').forEach((line, i) => { if (TERM.test(line) && !DATA_MATCHERS.includes(`${file}:${i + 1}`)) offenders.push(`${file}:${i + 1}`) })
     }
+    for (const m of DATA_MATCHERS) expect(readFileSync(m.split(':')[0], 'utf8').split('\n')[Number(m.split(':')[1]) - 1]).toMatch(TERM)
     for (const file of ['docs/api/strings.json', 'docs/api/commands.json', 'ios-native/VamoKit/Sources/VamoKit/Resources/strings.json']) {
       if (TERM.test(readFileSync(file, 'utf8'))) offenders.push(file)
     }

@@ -1,7 +1,9 @@
+import asyncio
 import atexit
 import os
 import re
 import tempfile
+import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
@@ -168,8 +170,69 @@ def current() -> Database:
     return database
 
 
+TAKE = """INSERT INTO worker_leases (job, holder, expires_at) VALUES ($1, $2, now() + make_interval(secs => $3))
+    ON CONFLICT (job) DO UPDATE SET holder = excluded.holder, expires_at = excluded.expires_at
+    WHERE worker_leases.expires_at < now() RETURNING holder"""
+
+RENEW = "UPDATE worker_leases SET expires_at = now() + make_interval(secs => $3) WHERE job = $1 AND holder = $2"
+
+RELEASE = "DELETE FROM worker_leases WHERE job = $1 AND holder = $2"
+
+MINE = "SELECT 1 AS ok FROM worker_leases WHERE job = $1 AND holder = $2 AND expires_at > now()"
+
+_held: ContextVar[tuple[str, str] | None] = ContextVar("lease_held", default=None)
+
+
+class LeaseLost(Exception):
+    pass
+
+
+async def mine() -> bool:
+    held = _held.get()
+    if held is None:
+        return True
+    job, holder = held
+    return bool(await db.query(MINE, [job, holder]))
+
+
+async def _beating(job: str, holder: str, lease_s: float, stop: asyncio.Event) -> None:
+    try:
+        while True:
+            try:
+                await asyncio.wait_for(stop.wait(), lease_s / 3)
+                return
+            except TimeoutError:
+                await db.query(RENEW, [job, holder, lease_s])
+    except asyncio.CancelledError:
+        pass
+
+
+@asynccontextmanager
+async def leased_runner(key: int, lease_s: float = 60) -> AsyncIterator[bool]:
+    job = str(key)
+    holder = uuid.uuid4().hex
+    rows = await db.query(TAKE, [job, holder, lease_s])
+    if not rows or rows[0]["holder"] != holder:
+        yield False
+        return
+    stop = asyncio.Event()
+    beat = asyncio.ensure_future(_beating(job, holder, lease_s, stop))
+    token = _held.set((job, holder))
+    try:
+        yield True
+    finally:
+        _held.reset(token)
+        stop.set()
+        await beat
+        await db.query(RELEASE, [job, holder])
+
+
 @asynccontextmanager
 async def only_runner(key: int) -> AsyncIterator[bool]:
+    if settings.is_local_dev_database():
+        async with leased_runner(key) as free:
+            yield free
+        return
     conn = await AsyncConnection.connect(conninfo(os.environ["DATABASE_URL"]), **CONNECTION)
     async with conn, conn.transaction():
         rows = await _run(conn, "SELECT pg_try_advisory_xact_lock($1) AS free", [key])

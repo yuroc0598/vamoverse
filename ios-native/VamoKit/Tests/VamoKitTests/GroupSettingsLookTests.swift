@@ -73,11 +73,11 @@ struct GroupSettingsLookTests {
 
     @Test(.enabled(if: GroupSettingsLookTests.appSources != nil)) func postingKeepsItsChoicesOrderTraitIdentifierDisabledStateAndHandlerAndOnlyGainsTheLightLook() {
         let inbox = Self.source("InboxScreens.swift")
-        let posting = Self.section(of: inbox, from: "private struct PostingScreen: View {", to: "private struct NotificationsScreen: View {")
+        let posting = Self.section(of: inbox, from: "private struct PostingScreen: View {", to: "struct NotificationsScreen: View {")
         #expect(!posting.isEmpty)
         for token in ["ForEach([(\"chat\", GroupChatCopy.everyone), (\"announcement\", GroupChatCopy.onlyMe)], id: \\.0) { value, title in", "Button { tap(value) } label: {",
                       ".disabled(busy)", ".accessibilityIdentifier(\"group.settings.mode.\\(value)\")", ".accessibilityAddTraits(shown == value ? .isSelected : [])",
-                      "GroupSettingsShell(title: GroupChatCopy.whoCanSend, groupTitle: nil) { listBody }", ".onChange(of: allowed) { _, stillAllowed in if !stillAllowed { dismiss() } }",
+                      "GroupSettingsShell(title: GroupChatCopy.whoCanPost, groupTitle: nil) { listBody }", ".onChange(of: allowed) { _, stillAllowed in if !stillAllowed { dismiss() } }",
                       "GroupChoiceLightLabel(title: title, selected: shown == value, hasChoice: true)", ".buttonStyle(.plain)", ".modifier(GroupChoiceRowLook(selected: shown == value))",
                       "private func tap(_ value: String) {",
                       "guard mayDispatch(value) else { return }", "await choose(value, opened)"] {
@@ -96,7 +96,7 @@ struct GroupSettingsLookTests {
                       "ForEach(Array(options.enumerated()), id: \\.element.id) { index, option in",
                       "Button { select(option) } label: {", ".disabled(pending)", ".accessibilityIdentifier(\"group.notify.\\(option.id)\")",
                       ".background(EP.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))", ".strokeBorder(EP.hairline, lineWidth: 1)", "Rectangle().fill(EP.hairline).frame(height: 1)",
-                      ".accessibilityAddTraits(option.selected ? .isSelected : [])", "GroupChoiceLightLabel(title: option.label, selected: option.selected, hasChoice: option.choice != nil)",
+                      ".accessibilityAddTraits(option.selected ? .isSelected : [])", "GroupChoiceLightLabel(title: option.label, selected: option.selected, hasChoice: option.choice != nil, detail: option.detail)",
                       ".buttonStyle(.plain)", ".modifier(GroupChoiceRowLook(selected: option.selected))",
                       "guard let choice = option.choice else {", "choosingMute.toggle()", "guard !option.selected, !pending else { return }", ".onAppear { choosingMute = notify.value?.tier == .mute }",
                       "GroupSettingsShell(title: NotifyCopy.title, groupTitle: nil) { listBody }", "let result = try await session.api.run(.updateThreadNotifications, NotifyInput(threadId: threadId, choice: choice))"] {
@@ -110,17 +110,17 @@ struct GroupSettingsLookTests {
         let settings = Self.section(of: inbox, from: "private struct GroupSettingsScreen: View {", to: "private struct PostingScreen: View {")
         #expect(!settings.isEmpty)
         for token in ["if let setting, NotifyOptions.available(oneToOne: false, setting: setting) {", "GroupSettingsRowLabel(title: NotifyCopy.title, summary: NotifyOptions.summary(setting))",
-                      ".accessibilityIdentifier(\"group.settings.notifications\")", "Toggle(\"Mute\", isOn: Binding(get: { muted }, set: { tap($0) }))", ".accessibilityIdentifier(\"group.settings.mute\")",
-                      "if thread.coach == true, denied { recoveryRows }", "if thread.coach == false { memberRows }", "if PostingGate.capable(canSetMode: GroupChat.canSetMode(thread), accepted: accepted), !denied { postingRow }",
-                      "GroupSettingsRowLabel(title: GroupChatCopy.whoCanSend, summary: shownMode.map { GroupChatCopy.postingValue($0) })", ".accessibilityIdentifier(\"group.settings.posting\")",
-                      "GroupSettingsShell(title: GroupChatCopy.settings, groupTitle: thread.title) { listBody }",
-                      "Toggle(GroupChatCopy.showName, isOn: Binding(get: { shown }, set: { tapShowName($0, loaded) }))", ".accessibilityIdentifier(\"group.settings.showName\")",
+                      ".accessibilityIdentifier(\"group.settings.notifications\")", "SwitchButton(on: muteFlip.shown, action: { setMute(!muteFlip.shown) }, label: \"Mute\")", ".accessibilityIdentifier(\"group.settings.mute\")",
+                      "if thread.coach == true, denied { recoveryRows }", "if thread.coach == false { showNameRow }", "if thread.coach == false { memberTail }", "SageHeader(\"Just for you\")", "SageHeader(\"For the whole group\")", "ClassChatModeSection(mode: mode, weeks:", "if PostingGate.capable(canSetMode: GroupChat.canSetMode(thread), accepted: accepted), !denied { postingRow }",
+                      "GroupSettingsRowLabel(title: GroupChatCopy.whoCanPost, summary: shownMode.map { GroupChatCopy.postingValue($0) })", ".accessibilityIdentifier(\"group.settings.posting\")",
+                      "GroupSettingsShell(title: GroupChatCopy.settings, groupTitle: ClassChats.settingsTitle(thread: thread, chatMode: chatInfo?.chat)) { listBody }",
+                      "SwitchButton(on: showFlip.shown, action: { flipShowName(!showFlip.shown, loaded) }, label: GroupChatCopy.showName)", ".accessibilityIdentifier(\"group.settings.showName\")",
                       ".accessibilityIdentifier(\"group.settings.leave\")", ".accessibilityIdentifier(\"group.settings.leaveNote\")", ".accessibilityIdentifier(\"group.settings.membershipFailed\")",
                       ".accessibilityIdentifier(\"group.settings.recoveryFailed\")", ".accessibilityIdentifier(\"group.settings.loading\")", ".accessibilityIdentifier(\"group.settings.recovering\")"] {
             #expect(settings.contains(token), "\(token)")
         }
-        #expect(!settings.contains("navigationTitle") && !inbox.contains("GroupSettingsSubtitleLook") && inbox.components(separatedBy: "GroupSettingsShell(").count - 1 == 3, "one Emerald shell per screen: Settings, Who can send and Notifications")
-        #expect(settings.components(separatedBy: "GroupContext.live(").count - 1 == 2 && inbox.components(separatedBy: "GroupContext.live(").count - 1 == 6)
+        #expect(!settings.contains("navigationTitle") && !inbox.contains("GroupSettingsSubtitleLook") && inbox.components(separatedBy: "GroupSettingsShell(").count - 1 == 3, "one Emerald shell per screen: Settings, Who can post and Notifications")
+        #expect(settings.components(separatedBy: "GroupContext.live(").count - 1 == 0 && inbox.components(separatedBy: "GroupContext.live(").count - 1 == 2)
         for token in ["Add people", "Remove people", "Edit"] { #expect(!settings.contains(token), "\(token)") }
         let direct = Self.section(of: inbox, from: "private struct DirectSettingsScreen: View {", to: "private struct GroupTitleView: View {")
         #expect(!direct.isEmpty)
@@ -154,7 +154,8 @@ struct GroupSettingsLookTests {
         }
         #expect(views.contains("} else {\n            content\n        }"))
         #expect(Self.filesContaining("GroupChoiceLightLabel") == ["GroupSettingsLookViews.swift", "InboxScreens.swift"])
-        #expect(Self.filesContaining("GroupSettingsRowLabel") == ["GroupSettingsLookViews.swift", "InboxScreens.swift"])
+        #expect(Self.filesContaining("GroupSettingsRowLabel") == ["GroupDetailsScreen.swift", "GroupSettingsLookViews.swift", "InboxScreens.swift"])
+        #expect(Self.source("GroupDetailsScreen.swift").components(separatedBy: "GroupSettingsRowLabel").count - 1 == 1 && Self.source("GroupDetailsScreen.swift").contains("LocalPushLabel { GroupSettingsRowLabel(title: NotifyCopy.title, summary: NotifyOptions.summary(setting)) }"))
         #expect(Self.filesContaining("GroupSettingsLook.") == ["GroupSettingsLookViews.swift"])
         #expect(!Self.source("GroupDetailsScreen.swift").contains("GroupSettingsLook") && !Self.source("GroupDetailsScreen.swift").contains("GroupChoice"))
     }

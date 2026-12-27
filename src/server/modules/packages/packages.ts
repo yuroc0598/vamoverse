@@ -40,7 +40,7 @@ const PACKAGE_COLUMNS = `k.id, k.provider_id AS "providerId", k.name, k.credits,
   k.valid_days AS "validDays", k.duration_minutes AS "durationMinutes", k.kinds, k.active, k.deleted_at AS "deletedAt"`
 
 const PURCHASE_COLS = `pp.id, pp.package_id AS "packageId", pp.provider_id AS "providerId", u.display_name AS "providerName",
-  pp.owner_user_id AS "ownerUserId", k.name, pp.kinds, pp.credits_total AS "creditsTotal", pp.credits_used AS "creditsUsed",
+  pp.owner_user_id AS "ownerUserId", COALESCE(pp.name, k.name) AS name, pp.kinds, pp.credits_total AS "creditsTotal", pp.credits_used AS "creditsUsed",
   pp.status, pp.duration_minutes AS "durationMinutes", pp.expires_at AS "expiresAt"`;
 const PURCHASE_FROM = `FROM package_purchases pp JOIN packages k ON k.id = pp.package_id
   JOIN providers pr ON pr.id = pp.provider_id JOIN users u ON u.id = pr.user_id`;
@@ -130,9 +130,10 @@ export async function createPurchase(db: Db, pkg: Package, ownerUserId: string, 
   }
   const id = newId('pkp')
   const inserted = await db.query<{ id: string }>(
-    `INSERT INTO package_purchases (id, package_id, provider_id, owner_user_id, kinds, credits_total, duration_minutes, request_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (owner_user_id, request_id) WHERE request_id IS NOT NULL DO NOTHING RETURNING id`,
-    [id, pkg.id, pkg.providerId, ownerUserId, pkg.kinds, pkg.credits, pkg.durationMinutes, requestId ?? null])
+    `INSERT INTO package_purchases (id, package_id, provider_id, owner_user_id, kinds, credits_total, duration_minutes, request_id,
+       name, price_cents, valid_days, terms_kept)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, true) ON CONFLICT (owner_user_id, request_id) WHERE request_id IS NOT NULL DO NOTHING RETURNING id`,
+    [id, pkg.id, pkg.providerId, ownerUserId, pkg.kinds, pkg.credits, pkg.durationMinutes, requestId ?? null, pkg.name, pkg.priceCents, pkg.validDays])
   if (inserted[0]) return inserted[0].id
   return (await maybeOne<{ id: string }>(db,
     `SELECT id FROM package_purchases WHERE owner_user_id = $1 AND request_id = $2`, [ownerUserId, requestId!]))!.id
@@ -140,8 +141,9 @@ export async function createPurchase(db: Db, pkg: Package, ownerUserId: string, 
 
 export async function activatePurchase(db: Db, purchaseId: string): Promise<void> {
   await db.query(
-    `UPDATE package_purchases pp SET status = 'active',
-       expires_at = CASE WHEN k.valid_days IS NULL THEN NULL ELSE now() + make_interval(days => k.valid_days) END
+    `UPDATE package_purchases pp SET status = 'active', confirmed_at = now(), name = COALESCE(pp.name, k.name), price_cents = COALESCE(pp.price_cents, k.price_cents),
+       valid_days = CASE WHEN pp.terms_kept THEN pp.valid_days ELSE k.valid_days END, terms_kept = true,
+       expires_at = now() + make_interval(days => CASE WHEN pp.terms_kept THEN pp.valid_days ELSE k.valid_days END)
      FROM packages k WHERE pp.id = $1 AND k.id = pp.package_id AND pp.status = 'pending'`, [purchaseId])
 }
 
@@ -157,9 +159,9 @@ export interface PurchaseDetail extends PackagePurchase {
 export async function getPurchase(db: Db, purchaseId: string): Promise<PurchaseDetail | null> {
   return maybeOne<PurchaseDetail>(db,
     `SELECT pp.id, pp.package_id AS "packageId", pp.provider_id AS "providerId", u.display_name AS "providerName",
-       pp.owner_user_id AS "ownerUserId", k.name, pp.kinds, pp.credits_total AS "creditsTotal", pp.credits_used AS "creditsUsed",
+       pp.owner_user_id AS "ownerUserId", COALESCE(pp.name, k.name) AS name, pp.kinds, pp.credits_total AS "creditsTotal", pp.credits_used AS "creditsUsed",
        pp.status, pp.duration_minutes AS "durationMinutes", pp.expires_at AS "expiresAt",
-       pp.pay_method AS "payMethod", k.price_cents AS "priceCents"
+       pp.pay_method AS "payMethod", COALESCE(pp.price_cents, k.price_cents) AS "priceCents"
      FROM package_purchases pp JOIN packages k ON k.id = pp.package_id
        JOIN providers pr ON pr.id = pp.provider_id JOIN users u ON u.id = pr.user_id
      WHERE pp.id = $1`, [purchaseId])
@@ -211,7 +213,7 @@ export interface PendingPurchase extends PackagePurchase {
  *  (Home pending-pack row). Pending only; active credits live in clients. */
 export async function pendingPurchases(db: Db, ownerUserId: string): Promise<PendingPurchase[]> {
   return db.query<PendingPurchase>(
-    `SELECT ${PURCHASE_COLS}, k.price_cents AS "priceCents", pp.pay_method AS "payMethod" ${PURCHASE_FROM}
+    `SELECT ${PURCHASE_COLS}, COALESCE(pp.price_cents, k.price_cents) AS "priceCents", pp.pay_method AS "payMethod" ${PURCHASE_FROM}
      WHERE pp.status = 'pending' AND pp.owner_user_id = $1
      ORDER BY pp.created_at DESC, pp.id DESC LIMIT 50`, [ownerUserId])
 }

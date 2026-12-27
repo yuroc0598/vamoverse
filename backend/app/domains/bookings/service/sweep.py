@@ -6,7 +6,7 @@ from app.core import clock
 from app.core.db import Db
 from app.core.log import logger
 from app.domains.bookings.repo import sweep as repo
-from app.domains.bookings.service.allocation import expire_holds
+from app.domains.bookings.service.allocation_holds import expire_holds
 from app.domains.events.service.waitlist import expire_registration_holds
 
 

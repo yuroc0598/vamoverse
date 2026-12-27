@@ -44,10 +44,12 @@ async def test_an_account_is_deleted_with_open_bookings(api: httpx.AsyncClient, 
     payment = re.search(r"id=(pay_[0-9a-f]+)", booked.json()["checkoutUrl"]).group(1)
     await api.post("/api/dev/simulate", json={"action": "checkout", "id": payment})
 
-    refused = await api.post("/v1/me/account/delete", headers=keyed(player_headers), json={"confirm": "DELETE"})
+    await api.post("/v1/me/account/delete/codes", headers=keyed(player_headers))
+    proof = (await api.post("/v1/me/account/delete/codes/verify", headers=keyed(player_headers), json={"code": "000000"})).json()["proof"]
+    refused = await api.post("/v1/me/account/delete", headers=keyed(player_headers), json={"confirm": "DELETE", "proof": proof})
     assert refused.status_code == 409, refused.text[:300]
     undone = await api.post(f"/v1/bookings/{booking_id}/cancel", headers=keyed(player_headers), json={})
     assert undone.status_code == 200, undone.text[:300]
-    deleted = await api.post("/v1/me/account/delete", headers=keyed(player_headers), json={"confirm": "DELETE"})
+    deleted = await api.post("/v1/me/account/delete", headers=keyed(player_headers), json={"confirm": "DELETE", "proof": proof})
     assert deleted.status_code == 200, deleted.text[:300]
     assert (await api.get("/v1/me", headers=player_headers)).status_code == 401

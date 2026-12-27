@@ -1,0 +1,1 @@
+ALTER TABLE event_day_kept_fees ENABLE ROW LEVEL SECURITY;

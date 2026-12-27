@@ -42,7 +42,7 @@ const mePage = async (userId: string) => { await signIn(userId); return renderTo
 const hrefs = (html: string) => [...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1])
 const START_PATH = '/settings/business?welcome=1'
 
-const STATIC_ROWS = ['/settings/profile', '/settings/notifications', '/settings/password', '/settings/privacy', '/settings/calendar', '/help', '/settings/legal', '/settings/delete']
+const STATIC_ROWS = ['/settings/notifications', '/settings/password', '/settings/privacy', '/settings/calendar', '/help', '/terms?from=settings', '/privacy?from=settings', '/settings/delete']
 
 async function parentWithChild() {
   const dave = await makeUser('Dave Kim')
@@ -64,8 +64,8 @@ describe('Settings no longer lists the legacy Start coaching row', () => {
     expect(html).not.toContain('lucide-rocket')
     for (const href of STATIC_ROWS) expect(hrefs(html)).toContain(href)
     expect(html.indexOf('>Notifications<')).toBeLessThan(html.indexOf('>Calendar sync<'))
-    expect(html.indexOf('>Account<')).toBeLessThan(html.indexOf('>General<'))
-    expect(html.indexOf('>General<')).toBeLessThan(html.indexOf('>Sign out<'))
+    expect(html.indexOf('aria-label="security"')).toBeLessThan(html.indexOf('aria-label="services"'))
+    expect(html.indexOf('aria-label="services"')).toBeLessThan(html.indexOf('>Sign out<'))
     expect(html.indexOf('>Sign out<')).toBeLessThan(html.indexOf('>Delete account<'))
   })
 
@@ -88,9 +88,14 @@ describe('the other Start coaching entries are untouched', () => {
     expect(html).toContain('>Start coaching<')
   })
 
-  it('the Me page still leaves Start coaching to My page and the setup route is still a real app route', async () => {
+  it('the Me page carries Start coaching for eligible adults under Money, and the setup route is still a real app route', async () => {
     const maya = await makeUser('Maya Chen')
-    expect(await mePage(maya.userId)).not.toContain(START_PATH)
+    const me = await mePage(maya.userId)
+    expect(me).toContain('data-log="me.startCoaching"')
+    expect(me).toContain(`href="${START_PATH}"`)
+    expect(me).toContain('>Start coaching<')
+    expect(me.indexOf('>Money<')).toBeLessThan(me.indexOf('>Start coaching<'))
+    expect(await mePage((await makeProvider('Alex Rivera')).userId)).not.toContain('me.startCoaching')
     expect(matchAppRoute('/settings/business')).not.toBeNull()
   })
 

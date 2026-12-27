@@ -13,6 +13,7 @@ from app.domains.chat.repo import threads as repo
 from app.domains.chat.repo.threads import member_current_sql, qualifying_sql
 from app.domains.chat.service.aliases import assign_aliases
 from app.domains.chat.types import CoachView, Convo, GroupInsert, GroupReportAccess, MemberView, SessionThread, Standing, ThreadKind, ThreadPin, ThreadSpec
+from app.domains.students.service.blocks import either_blocked
 from app.shared.time_base import zone_info
 from app.shared.time_display import SHORT_MONTHS, SHORT_WEEKDAYS
 from app.shared.wording import MESSAGE_COPY
@@ -23,6 +24,16 @@ if TYPE_CHECKING:
 
 def one_to_one(kind: ThreadKind) -> bool:
     return kind == "direct" or kind == "pair"
+
+
+def may_pin_in(convo: Convo, user_id: str) -> bool:
+    return user_id == convo["providerUserId"] or (convo["kind"] == "adult_group" and user_id == convo["ownerUserId"])
+
+
+async def kids_visible(db: Db, viewer_user_id: str, peer_user_id: str | None) -> bool:
+    if not peer_user_id or peer_user_id == viewer_user_id:
+        return False
+    return not await either_blocked(db, viewer_user_id, peer_user_id)
 
 
 async def sync_member_rows(db: Db, conversation_id: str, kind: ThreadKind) -> None:
@@ -43,13 +54,23 @@ async def sync_members(db: Db, conversation_id: str, kind: ThreadKind) -> None:
     if in_transaction(db):
         raise RuntimeError("syncMembers assigns aliases on its own connection and takes only the pool; inside a transaction use syncMemberRows")
     await sync_member_rows(db, conversation_id, kind)
-    await assign_aliases(conversation_id)
+    await assign_aliases(conversation_id, db)
 
 
 async def load_convo(db: Db, conversation_id: str) -> Convo | None:
     row: Any = await maybe_one(db, repo.LOAD_CONVO_SQL, [conversation_id])
     if not row:
         return None
+    return _convo_of(row)
+
+
+async def load_convos(db: Db, conversation_ids: list[str]) -> list[Convo]:
+    if not conversation_ids:
+        return []
+    return [_convo_of(row) for row in await db.query(repo.LOAD_CONVOS_SQL, [conversation_ids])]
+
+
+def _convo_of(row: Any) -> Convo:
     pair_a = row.pop("pairA")
     pair_b = row.pop("pairB")
     return Convo(
@@ -82,22 +103,24 @@ async def name_of(db: Db, user_id: str) -> str:
     return row["name"] if row else ""
 
 
-async def member_after_sync(sync: Callable[[Db, str, ThreadKind], Awaitable[None]], db: Db, actor: Actor, conversation_id: str) -> MemberView:
+async def member_after_sync(
+    sync: Callable[[Db, str, ThreadKind], Awaitable[None]], db: Db, actor: Actor, conversation_id: str, state: str = repo.MEMBER_STATE_SQL
+) -> MemberView:
     convo = await load_convo(db, conversation_id)
     if not convo or (convo["archivedAt"] and not (convo["kind"] == "offering" and convo["sessionId"])):
         raise fail.not_found("Conversation")
     await sync(db, convo["id"], convo["kind"])
-    member: Any = await maybe_one(db, repo.MEMBER_STATE_SQL, [conversation_id, actor["userId"]])
+    member: Any = await maybe_one(db, state, [conversation_id, actor["userId"]])
     if not member:
         raise fail.not_found("Conversation")
-    view: MemberView = {
+    return {
         **convo,
+        "archivedAt": member.get("endedAt") or convo["archivedAt"],
         "muted": member["muted"],
         "notifyTier": member["notifyTier"],
         "muteUntil": member["muteUntil"],
         "muteChoice": member["muteChoice"],
     }
-    return view
 
 
 async def require_member(db: Db, actor: Actor, conversation_id: str) -> MemberView:
@@ -132,6 +155,10 @@ async def is_host(db: Db, convo: Convo, user_id: str) -> bool:
     return bool(await maybe_one(db, repo.EVENT_HOST, [convo["eventId"], user_id]))
 
 
+def sees_all_names(convo: Convo, viewer_host: bool, user_id: str) -> bool:
+    return viewer_host or (convo["kind"] == "adult_group" and convo["ownerUserId"] == user_id)
+
+
 async def standing(db: Db, provider_id: str, user_id: str) -> Standing:
     row: Any = await maybe_one(db, repo.STANDING_SQL, [provider_id, user_id, clock.business_now()])
     return row
@@ -150,27 +177,38 @@ async def ensure_group_threads(db: Db, user_id: str) -> None:
             await event_thread(db, m["eventId"])
 
 
-async def direct_thread(db: Db, provider_id: str, family_user_id: str) -> str:
+async def direct_thread(db: Db, provider_id: str, family_user_id: str) -> str | None:
     async def find() -> str | None:
         row: Any = await maybe_one(db, repo.DIRECT_FIND, [provider_id, family_user_id])
         return row["id"] if row else None
 
-    names: Any = await maybe_one(
-        db,
-        repo.DIRECT_NAMES,
-        [provider_id, family_user_id],
-    )
-    if not await find():
+    async def members_of(thread_id: str, provider_user_id: str) -> str:
+        await db.query(repo.UPSERT_MEMBERS, [thread_id, provider_user_id, family_user_id])
+        return thread_id
+
+    names: Any = await maybe_one(db, repo.DIRECT_NAMES, [provider_id, family_user_id])
+    if names["providerUserId"] == family_user_id:
+        return None
+    found = await find()
+    if found and await maybe_one(db, repo.DIRECT_HAS_MESSAGES, [found]):
+        return await members_of(found, names["providerUserId"])
+    peers = await db.query(repo.PROVIDERS_OF, [names["providerUserId"], family_user_id])
+    if len(peers) == 2:
+        return await pair_thread(db, names["providerUserId"], family_user_id)
+    if not found:
         await db.query(
             repo.INSERT_DIRECT,
             [new_id("cnv"), provider_id, family_user_id, names["title"]],
         )
     thread_id = await find()
     assert thread_id is not None
-    await db.query(
-        repo.UPSERT_MEMBERS,
-        [thread_id, names["providerUserId"], family_user_id],
-    )
+    return await members_of(thread_id, names["providerUserId"])
+
+
+async def chat_with_family(db: Db, provider_id: str, family_user_id: str) -> str:
+    thread_id = await direct_thread(db, provider_id, family_user_id)
+    if thread_id is None:
+        raise fail.bad_request(MESSAGE_COPY["ownPage"])
     return thread_id
 
 
@@ -196,7 +234,7 @@ async def pair_thread(db: Db, a: str, b: str) -> str:
 async def one_to_one_thread(db: Db, a: str, b: str) -> str:
     rows = await db.query(repo.PROVIDERS_OF, [a, b])
     if len(rows) == 1:
-        return await direct_thread(db, rows[0]["providerId"], b if rows[0]["userId"] == a else a)
+        return await chat_with_family(db, rows[0]["providerId"], b if rows[0]["userId"] == a else a)
     return await pair_thread(db, a, b)
 
 
@@ -208,7 +246,7 @@ async def start_for_registration(db: Db, actor: Actor, registration_id: str) -> 
     )
     if not reg or reg["providerId"] != actor["providerId"]:
         raise fail.not_found("Sign-up")
-    return await direct_thread(db, reg["providerId"], reg["bookerId"])
+    return await chat_with_family(db, reg["providerId"], reg["bookerId"])
 
 
 async def group_convo(db: Db, insert: GroupInsert) -> str:
@@ -217,6 +255,10 @@ async def group_convo(db: Db, insert: GroupInsert) -> str:
         [new_id("cnv"), insert["providerId"], insert["kind"], insert["value"], insert["title"], insert["mode"]],
     )
     row: Any = await maybe_one(db, repo.group_find_sql(insert["column"]), [insert["value"], insert["kind"]])
+    if in_transaction(db):
+        await sync_member_rows(db, row["id"], insert["kind"])
+        await settle_aliases(row["id"], db)
+        return row["id"]
     await sync_members(db, row["id"], insert["kind"])
     return row["id"]
 
@@ -231,9 +273,9 @@ async def create_thread_rows_in_tx(t: Db, spec: ThreadSpec) -> str:
     return row["id"]
 
 
-async def settle_aliases(conversation_id: str) -> None:
+async def settle_aliases(conversation_id: str, handle: Db | None = None) -> None:
     try:
-        await assign_aliases(conversation_id)
+        await assign_aliases(conversation_id, handle)
     except Exception as error:
         logger.warn("chat.alias_settle_failed", {"conversationId": conversation_id, "error": error})
 
@@ -345,10 +387,6 @@ def as_coach(convo: Convo, actor: Actor) -> CoachView:
 
 async def require_coach_thread(db: Db, actor: Actor, conversation_id: str) -> CoachView:
     return as_coach(await require_member(db, actor, conversation_id), actor)
-
-
-async def require_coach_thread_rows(db: Db, actor: Actor, conversation_id: str) -> CoachView:
-    return as_coach(await require_member_rows(db, actor, conversation_id), actor)
 
 
 async def user_block_target(db: Db, actor: Actor, conversation_id: str) -> str | None:

@@ -41,6 +41,7 @@ async def _setup(api: httpx.AsyncClient) -> dict:
         NewEvent.model_validate(
             {
                 "kind": "camp",
+                "locationName": "Central Park Courts",
                 "title": "Camp",
                 "audience": "all",
                 "capacity": 20,
