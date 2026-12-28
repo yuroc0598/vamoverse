@@ -3,7 +3,7 @@ from datetime import date, timedelta
 
 import httpx
 
-from app.core import db
+from app.core import clock, db
 from app.shared.format_money import format_money
 from app.shared.time_display import format_date_time
 from tests import world
@@ -700,7 +700,8 @@ async def test_date_text_paid_on_and_pay_by(api: httpx.AsyncClient) -> None:
     shown = await api.get(f"/v1/orders/{order_id}/payment", headers=dave)
     assert shown.status_code == 200, shown.text[:400]
     assert shown.json()["status"] == "due"
-    assert shown.json()["dateText"] == format_date_time(mine[0]["dueAt"], zone["timezone"], {"hour": None, "minute": None})
+    assert mine[0]["dueAt"] < clock.now()
+    assert shown.json()["dateText"] == format_date_time(clock.now(), zone["timezone"], {"hour": None, "minute": None})
     await _pay_order_by_card(api, dave, order_id)
     paid_shown = await api.get(f"/v1/orders/{order_id}/payment", headers=dave)
     assert paid_shown.status_code == 200, paid_shown.text[:400]

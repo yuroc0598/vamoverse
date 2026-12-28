@@ -70,6 +70,7 @@ from app.domains.bookings.service.terms import booking_card_cents
 from app.domains.bookings.types import SeatAsk
 from app.domains.schedule.service.sessions import require_session
 from app.domains.students.service.joining import add_client
+from app.shared.due_day import due_day
 from app.shared.format import format_money, name_list
 from app.shared.names import first_name
 from app.shared.time import format_date_time, format_time
@@ -183,9 +184,8 @@ async def approve_request(t: Db, provider_id: str, booking_id: str, version: str
     await post_confirm_update_or_system(t, [booking_lite(booking)], dict(session), "coach")
     coach = first_name(session["providerName"])
     window = rule_from(booking, session)["cancelWindowHours"]
-    deadline = pay_deadline(session, window, way)
-    now = clock.business_now()
-    pay_by = format_date_time(deadline if clock.ms(deadline) > clock.ms(now) else now, session["timezone"], {"hour": None, "minute": None})
+    due = due_day(pay_deadline(session, window, way), clock.business_now(), session["timezone"])
+    pay_by = format_date_time(due, session["timezone"], {"hour": None, "minute": None})
     pay_by_amount = text.fill(ADMIT_COPY["payBy"], amount=format_money(booking["priceCents"]), when=pay_by)
     body = f"{when(session)}. {text.fill(ADMIT_COPY['letIn'], coach=coach)}{f' {pay_by_amount}' if allocation['paymentStatus'] == 'due' else ''}"
     await notify_booker(t, dict(booking), "booking.approved", f"Approved for {session['title']}", body)

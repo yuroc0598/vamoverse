@@ -16,6 +16,7 @@ from app.domains.events.service.perms import require_perms
 from app.domains.payments.repo import order_payment as repo
 from app.domains.payments.service.order_status import _pending_members
 from app.domains.payments.service.orders import get_order, group_people, group_title, players_text
+from app.shared.due_day import due_day
 from app.shared.format_money import format_money
 from app.shared.names import each_person, first_name
 from app.shared.time import format_date_time
@@ -277,6 +278,12 @@ async def _method(db: Db, order: OrderRow, rows: list[dict[str, Any]], ids: list
     return order["payMethod"] or next((row["payMethod"] for row in rows if row["payMethod"]), None)
 
 
+def _due_at(order: OrderRow, row: dict[str, Any]) -> datetime:
+    if order["kind"] == "booking" and (row["paymentStatus"] == "failed" or row["failedAt"] is not None):
+        return row["dueAt"]
+    return due_day(row["dueAt"], row["owedSince"], row["timezone"], row["startsAt"] if row["payMethod"] == "cash" else None)
+
+
 async def _date_text(db: Db, order: OrderRow, rows: list[dict[str, Any]], ids: list[str], zone: str, status: str, open_ids: set[str]) -> str:
     received = await _received(db, order, ids)
     if status == "paid":
@@ -284,7 +291,7 @@ async def _date_text(db: Db, order: OrderRow, rows: list[dict[str, Any]], ids: l
             return _day_text(received[-1][0], zone)
         earliest = await _earliest_line_day(db, order, rows)
         return _day_text(earliest, zone) if earliest is not None else ""
-    due = sorted(row["dueAt"] for row in rows if row["id"] in open_ids and row["dueAt"] is not None)
+    due = sorted(_due_at(order, row) for row in rows if row["id"] in open_ids and row["dueAt"] is not None)
     if due:
         return _day_text(due[0], zone)
     earliest = await _earliest_line_day(db, order, rows)

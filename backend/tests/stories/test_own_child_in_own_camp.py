@@ -119,7 +119,7 @@ async def test_move_now_tells_each_other_family_once_and_keeps_every_sign_up(api
         private, everyone = await _read(person)
         assert len(private) == 1 and len(everyone) == 1
         assert private[0].startswith("Alex moved your ") and "from 9 AM–12 PM to 1–4 PM on " in private[0]
-        assert await _open(api, person) == ["move_ok", "pay"]
+        assert sorted(await _open(api, person)) == ["move_ok", "pay"]
     assert await db.db.query(ALONE) == []
     assert await _open(api, at["coach"]) == ["pay"]
     assert await db.db.query(SIGN_UPS, [at["event"]]) == before

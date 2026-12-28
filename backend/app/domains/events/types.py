@@ -782,6 +782,7 @@ class RegistrationRow(TypedDict):
     offerExpiresAt: NotRequired[Instant | None]
     waitlistedAt: NotRequired[Instant | None]
     admittedAt: NotRequired[Instant | None]
+    owedSince: Instant
     waiverId: NotRequired[str | None]
     orderId: NotRequired[str | None]
 

@@ -1,15 +1,14 @@
 from __future__ import annotations
 
-from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from app.core import clock
 from app.core.db import Db
 from app.domains.events.repo import events as events_repo
 from app.domains.events.repo import sent as sent_repo
-from app.domains.events.service import refunds as refunds_svc
 from app.domains.events.service import registration_records as records_svc
 from app.domains.events.service import views as views_svc
+from app.domains.events.service.pay_day import pay_day
 from app.domains.payments.service.orders import players_text
 from app.shared import events_format as fmt
 
@@ -80,11 +79,9 @@ async def bill_pay_days(db: Db, event: EventRow, reg: RegistrationRow, order_id:
         held = [live[i] for i in (sib["dayIds"] or option_ids.get(sib["optionId"]) or []) if i in live]
         if held:
             firsts.append(min(held, key=clock.ms))
-        first = await refunds_svc.refund_first_starts_at(db, event, sib)
-        if first is None:
-            continue
-        days, _ = refunds_svc.refund_settings_for(event, sib)
-        dues.append(first - timedelta(days=days))
+        due = await pay_day(db, event, sib)
+        if due is not None:
+            dues.append(due)
     if not firsts or not dues:
         return None
     return min(firsts, key=clock.ms), min(dues, key=clock.ms)

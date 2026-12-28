@@ -1,4 +1,4 @@
-from app.domains.events.repo.coverage import reg_days_sql
+from app.domains.events.repo.coverage import OWED_SINCE_SQL, reg_days_sql
 from app.domains.events.repo.views import REGISTRATION_COLUMNS, REGISTRATION_FROM
 from app.domains.payments.repo.direct import in_hand_sql
 
@@ -25,7 +25,8 @@ ROW_COLUMNS = (
     f'  {FEE_LEFT_SQL} AS "feeLeftCents", {KEPT_FEE_SQL},\n'
     '  r.refund_full_days_before AS "refundFullDaysBefore", r.refund_late_pct AS "refundLatePct", r.refund_first_day_id AS "refundFirstDayId",\n'
     '  r.per_day_cents AS "perDayCents", r.hold_expires_at AS "holdExpiresAt", r.offer_expires_at AS "offerExpiresAt",\n'
-    '  r.waitlisted_at AS "waitlistedAt", r.admitted_at AS "admittedAt", r.waiver_id AS "waiverId", r.order_id AS "orderId"'
+    f'  r.waitlisted_at AS "waitlistedAt", r.admitted_at AS "admittedAt", {OWED_SINCE_SQL} AS "owedSince",\n'
+    '  r.waiver_id AS "waiverId", r.order_id AS "orderId"'
 )
 
 

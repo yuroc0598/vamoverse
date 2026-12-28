@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 from app.core import clock
@@ -84,8 +83,8 @@ def apply_earlier_due(item: GroupedPayRow, r: ToPayRow) -> None:
 
 async def refund_dues(db: Db, rows: list[ToPayRow]) -> None:
     from app.domains.events.service import events as events_svc
-    from app.domains.events.service import refunds as refunds_svc
     from app.domains.events.service import registration_records as records_svc
+    from app.domains.events.service.pay_day import pay_day
 
     events: dict[str, Any] = {}
     for r in rows:
@@ -99,10 +98,8 @@ async def refund_dues(db: Db, rows: list[ToPayRow]) -> None:
         event = events[reg["eventId"]]
         if event is None:
             continue
-        first = await refunds_svc.refund_first_starts_at(db, event, reg)
-        if first is None:
+        due = await pay_day(db, event, reg)
+        if due is None:
             continue
-        days, _ = refunds_svc.refund_settings_for(event, reg)
-        due = first - timedelta(days=days)
         r["due"] = {**r["due"], "dueAt": due}
         r["dueAt"] = due

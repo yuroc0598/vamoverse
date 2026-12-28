@@ -1,6 +1,7 @@
 from app.domains.bookings.repo.move_requests import CHANGE_COLUMNS
 from app.domains.bookings.repo.owed import pay_deadline_sql
-from app.domains.payments.repo.to_pay import camp_due_sql
+from app.domains.events.repo.coverage import OWED_SINCE_SQL
+from app.domains.payments.repo.to_pay import camp_due_sql, camp_first_sql
 
 ORDER_BOOKINGS = f"""SELECT b.id, b.player_id AS "playerId", b.player_name AS "playerName", b.price_cents AS "priceCents",
        b.fee_share_cents AS "feeShareCents", b.status, b.payment_status AS "paymentStatus", b.pay_method AS "payMethod",
@@ -8,6 +9,7 @@ ORDER_BOOKINGS = f"""SELECT b.id, b.player_id AS "playerId", b.player_name AS "p
        b.session_id AS "sessionId", pl.guardian_user_id IS NOT NULL AS "isKid", b.order_id AS "orderId",
        b.sent_method AS "sentMethod",
        {pay_deadline_sql("make_interval(hours => COALESCE(b.cancel_window_hours, pr.cancel_window_hours))")} AS "dueAt",
+       COALESCE(b.owed_since, b.created_at) AS "owedSince", b.charge_failed_at AS "failedAt",
        s.starts_at AS "startsAt", s.ends_at AS "endsAt", s.status AS "sessionStatus", o.title AS "offeringTitle", o.timezone,
        COALESCE(s.location_name, sc.name, c.name, o.location_name) AS place
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN providers pr ON pr.id = b.provider_id
@@ -21,7 +23,7 @@ ORDER_REGS = f"""SELECT r.id, r.player_id AS "playerId", r.player_name AS "playe
        r.day_ids AS "dayIds", r.billed_day_ids AS "billedDayIds", r.billed_day_starts AS "billedDayStarts", o.day_ids AS "optionDayIds",
        r.billed_late_day_ids AS "billedLateDayIds",
        e.title AS "eventTitle", e.timezone, e.kind AS "eventKind", r.sent_method AS "sentMethod",
-       {camp_due_sql()} AS "dueAt",
+       {camp_due_sql()} AS "dueAt", {OWED_SINCE_SQL} AS "owedSince", {camp_first_sql()} AS "startsAt",
        COALESCE(e.location_name, c.name) AS place
      FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN event_options o ON o.id = r.option_id
        LEFT JOIN players pl ON pl.id = r.player_id LEFT JOIN courts c ON c.id = e.court_id

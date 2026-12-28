@@ -47,7 +47,7 @@ REQ_ACCEPTED_MARK = "UPDATE bookings SET request_end_reason = 'accepted', update
 
 OFFER_TAKE_CONFIRM = (
     "UPDATE bookings SET status = 'confirmed', payment_status = $2, hold_expires_at = NULL, offer_expires_at = NULL, "
-    "request_end_reason = 'accepted', updated_at = now() WHERE id = $1"
+    "request_end_reason = 'accepted', owed_since = COALESCE(owed_since, now()), updated_at = now() WHERE id = $1"
 )
 OFFER_TAKE_DUE = "UPDATE bookings SET payment_status = 'due', updated_at = now() WHERE id = $1 AND status = 'offered'"
 SNAPSHOT_REQUEST = (

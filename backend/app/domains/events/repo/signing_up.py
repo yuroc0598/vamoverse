@@ -15,7 +15,7 @@ CLAIM_UPDATE = (
     "         hold_expires_at = $6, waitlisted_at = $7, photo_consent = $8, waiver_id = $9, waiver_signature_name = $10,\n"
     "         waiver_agreed_by_user_id = $11, waiver_agreed_at = $12, waiver_ip = $13, offer_expires_at = NULL,\n"
     "         refund_full_days_before = $14, refund_late_pct = $15, refund_first_day_id = $16, per_day_cents = $17, day_ids = $18::text[],\n"
-    "         order_id = $19, fee_share_cents = $20, order_position = $21, updated_at = now()\n"
+    "         order_id = $19, fee_share_cents = $20, order_position = $21, owed_since = CASE WHEN $2 = 'confirmed' THEN now() END, updated_at = now()\n"
     "       WHERE id = $1 AND status = 'invited' RETURNING id"
 )
 
@@ -24,7 +24,7 @@ CLAIM_TIMED_UPDATE = (
     "         hold_expires_at = $6, waitlisted_at = $7, photo_consent = $8, waiver_id = $9, waiver_signature_name = $10,\n"
     "         waiver_agreed_by_user_id = $11, waiver_agreed_at = $12, waiver_ip = $13,\n"
     "         refund_full_days_before = $14, refund_late_pct = $15, refund_first_day_id = $16, per_day_cents = $17, day_ids = $18::text[],\n"
-    "         order_id = $19, fee_share_cents = $20, order_position = $21, updated_at = now()\n"
+    "         order_id = $19, fee_share_cents = $20, order_position = $21, owed_since = CASE WHEN $2 = 'confirmed' THEN now() END, updated_at = now()\n"
     "       WHERE id = $1 AND status = 'invited' AND offer_expires_at > $22::timestamptz RETURNING id"
 )
 
