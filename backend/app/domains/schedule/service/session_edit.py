@@ -338,6 +338,6 @@ async def preview_session_move(db: Db, provider_id: str, session_id: str, change
             if before is not None and after is not None and clock.ms(before["startsAt"]) != clock.ms(after["startsAt"])
             else None
         )
-        return move_preview(booked, [], change)
+        return move_preview(booked, (), change)
 
     return await dry_run(_run)

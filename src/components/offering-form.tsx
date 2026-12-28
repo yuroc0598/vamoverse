@@ -150,11 +150,11 @@ export function OfferingForm({ settings, courts, offering, today, start, initial
         result = await send(updateOffering, input)
       } catch (error) {
         if (error instanceof ApiError && error.reason === 'move_needed') {
-          const preview = await sendWithQuestions(previewMoveOffering, input).finally(() => setPublishing(false))
-          if (preview) setMoving({ text: preview.text, input, form })
-          return
-        }
-        result = await sendWithQuestions(updateOffering, input)
+          const preview = await sendWithQuestions(previewMoveOffering, input)
+          if (preview?.affected.length) setMoving({ text: preview.text, input, form })
+          if (!preview || preview.affected.length) return
+          result = await sendWithQuestions(moveOffering, input)
+        } else result = await sendWithQuestions(updateOffering, input)
       } finally {
         setPublishing(false)
       }
@@ -338,6 +338,7 @@ export function OfferingForm({ settings, courts, offering, today, start, initial
               const done = await sendWithQuestions(moveOffering, moving.input).finally(() => setPublishing(false))
               if (!done) return
               toast.success(done.message)
+              if (done.notice) toast(done.notice)
               setMoving(null)
               router.refresh()
             }}>{COACH_LESSON_COPY.save}</Button>

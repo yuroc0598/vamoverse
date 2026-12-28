@@ -19,6 +19,8 @@ from app.domains.bookings.service.records import lock_session
 from app.domains.chat.service.group_events import post_group_court_changed
 from app.domains.notifications.service.outbox import enqueue
 from app.domains.schedule.repo import offering_edit as repo
+from app.domains.schedule.repo.commands import CANCEL_SERIES_SQL
+from app.domains.schedule.service.offering_dates import place_dates, stuck_line
 from app.domains.schedule.service.offerings import generate_sessions, get_offering, to_spec
 from app.domains.schedule.service.overlap import check_overlaps
 from app.domains.schedule.service.recurrence import GENERATION_HORIZON_DAYS, expand
@@ -38,7 +40,7 @@ from app.shared.names import first_name
 from app.shared.wording import PAY_METHOD_LABELS, SERIES_MOVE_COPY
 
 if TYPE_CHECKING:
-    from app.domains.schedule.types import Family, Occurrence, Offering, OverlapChoice, PublicSeriesMove
+    from app.domains.schedule.types import Family, Occurrence, Offering, OverlapChoice, PlacedDate, PublicSeriesMove, SeriesDate
     from app.domains.settlement.types import Effects
 
 _WITH = "with"
@@ -46,71 +48,58 @@ _WITH = "with"
 METHOD_HOW: dict[str, str] = {"card": "by card", "venmo": "by Venmo", "zelle": "by Zelle", "cash": "in cash"}
 
 
-def _week_of(date: str) -> str:
-    return ttime.add_days(date, -((ttime.weekday_of(date) + 6) % 7))
+def _day_in(at: datetime, tz: str) -> str:
+    return str(ttime.zoned_parts(at, tz)["date"])
 
 
-async def _load_move(
-    t: Db, current: Offering, new: Offering, skip_days: set[str]
-) -> tuple[list[dict[str, Any]], list[Occurrence], list[Family], dict[str, str]]:
-    tz = current["timezone"]
-    booked = await t.query(repo.booked_for_move_sql(OPEN_SQL), [current["id"], clock.business_now()])
-    today = ttime.today_in(tz, clock.business_now())
-    occurrences = [
-        o
-        for o in expand(to_spec(new), today, ttime.add_days(today, GENERATION_HORIZON_DAYS))
-        if clock.ms(o["startsAt"]) > clock.ms(clock.business_now()) and ttime.zoned_parts(o["startsAt"], tz)["date"] not in skip_days
+async def _load_move(t: Db, current: Offering, new: Offering) -> tuple[list[SeriesDate], list[Occurrence], list[Family], dict[str, str]]:
+    dates = await t.query(repo.dates_sql(OPEN_SQL), [current["id"], clock.business_now()])
+    today = ttime.today_in(current["timezone"], clock.business_now())
+    coming = [
+        slot
+        for slot in expand(to_spec(new), today, ttime.add_days(today, GENERATION_HORIZON_DAYS))
+        if clock.ms(slot["startsAt"]) > clock.ms(clock.business_now())
     ]
-    if not occurrences:
-        raise fail.bad_request("That schedule has no upcoming dates. Check the start date, days, and end date.", {"reason": "no_upcoming_dates"})
-    families = await families_of(t, [b["id"] for b in booked])
-    session_of = {r["bookingId"]: r["sessionId"] for r in await t.query(repo.SESSION_OF_SQL, [[b["id"] for b in booked]])}
-    return booked, occurrences, families, session_of
+    booked = [date["id"] for date in dates if date["booked"]]
+    session_of = {r["bookingId"]: r["sessionId"] for r in await t.query(repo.SESSION_OF_SQL, [booked])}
+    return dates, coming, await families_of(t, booked), session_of
 
 
-async def _shift_booked(
-    t: Db, provider_id: str, current: Offering, new: Offering, occurrences: list[Occurrence], booked: list[dict[str, Any]], choice: OverlapChoice
-) -> tuple[dict[str, datetime], list[str], Effects]:
-    tz = current["timezone"]
+async def _take_out(t: Db, provider_id: str, gone: list[SeriesDate]) -> tuple[list[str], Effects]:
     effects: Effects = {"refunds": [], "charges": []}
-    await t.query(repo.PRUNE_UNBOOKED_SQL, [current["id"], clock.business_now()])
-    old_days = sorted(current["repeatWeekdays"] or [])
-    used: set[int] = set()
-    moved: dict[str, datetime] = {}
-    cancelled: list[str] = []
-    for b in booked:
-        day = str(ttime.zoned_parts(b["startsAt"], tz)["date"])
-        week = (
-            [o for o in occurrences if _week_of(str(ttime.zoned_parts(o["startsAt"], tz)["date"])) == _week_of(day)]
-            if new["repeatWeekdays"]
-            else occurrences[:1]
-        )
-        weekday = ttime.weekday_of(day)
-        position = max(0, old_days.index(weekday) if weekday in old_days else -1)
-        candidates = [week[position] if position < len(week) else None, *week]
-        target = next((o for o in candidates if o is not None and clock.ms(o["startsAt"]) not in used), None)
-        if not target:
-            cancelled.append(b["id"])
-            continue
-        used.add(clock.ms(target["startsAt"]))
-        if clock.ms(target["startsAt"]) == clock.ms(b["startsAt"]):
-            await t.query(repo.UPDATE_ENDS_SQL, [b["id"], target["endsAt"]])
-            if clock.ms(target["endsAt"]) != clock.ms(b["endsAt"]):
-                moved[b["id"]] = target["startsAt"]
-            continue
-        await t.query(repo.UPDATE_MOVED_SQL, [b["id"], target["startsAt"], target["endsAt"]])
-        moved[b["id"]] = target["startsAt"]
+    cancelled = [date["id"] for date in gone if date["booked"]]
     for id in cancelled:
         res = await cancel_session(t, provider_id, id, None, quiet=True, by_series=True)
         effects["refunds"].extend(res["effects"]["refunds"])
         effects["charges"].extend(res["effects"]["charges"])
+    empty = [date["id"] for date in gone if not date["booked"]]
+    await t.query(repo.DROP_UNBOOKED_SQL, [empty])
+    await t.query(CANCEL_SERIES_SQL, [empty])
+    return cancelled, effects
+
+
+async def _shift_dates(t: Db, provider_id: str, dates: list[SeriesDate], placed: dict[str, PlacedDate], choice: OverlapChoice) -> dict[str, datetime]:
+    before = {date["id"]: date for date in dates}
+    moving = [id for id, date in placed.items() if clock.ms(date["startsAt"]) != clock.ms(before[id]["startsAt"])]
+    longer = [id for id, date in placed.items() if clock.ms(date["endsAt"]) != clock.ms(before[id]["endsAt"])]
+    await t.query(repo.OUT_OF_THE_WAY_SQL, [moving])
+    for id in dict.fromkeys([*moving, *longer]):
+        date = placed[id]
+        await t.query(repo.PLACE_DATE_SQL, [id, date["startsAt"], date["endsAt"], date["originalStartsAt"], date["detached"]])
+    moved = {id: date["startsAt"] for id, date in placed.items() if before[id]["booked"] and id in {*moving, *longer}}
     if moved:
         await check_overlaps(t, provider_id, list(moved.keys()), choice)
-    await record_moved_from(t, {b["id"]: b["startsAt"] for b in booked if b["id"] in moved and clock.ms(b["startsAt"]) != clock.ms(moved[b["id"]])})
+    await record_moved_from(t, {id: before[id]["startsAt"] for id in moved if id in moving})
     await mark_moved_by_coach(t, list(moved.keys()))
     for id in moved:
         await refresh_offer_deadlines(t, await lock_session(t, id))
-    return moved, cancelled, effects
+    return moved
+
+
+def _new_dates(dates: list[datetime], new: Offering, tz: str) -> str:
+    if any(str(ttime.zoned_parts(at, tz)["time"]) != new["startTime"][:5] for at in dates):
+        return fmt.name_list([ttime.format_date_time(at, tz) for at in dates])
+    return ttime.format_date_time(dates[0], tz, {"hour": None, "minute": None}) if len(dates) == 1 else ttime.dates_list([*dates], tz)
 
 
 async def _tell_move(
@@ -118,17 +107,17 @@ async def _tell_move(
     current: Offering,
     new: Offering,
     families: list[Family],
-    booked: list[dict[str, Any]],
+    dates: list[SeriesDate],
     session_of: dict[str, str],
     moved: dict[str, datetime],
     cancelled: list[str],
-) -> list[str]:
+) -> dict[str, bool]:
     tz = current["timezone"]
 
     def _fmt(at: datetime) -> str:
         return ttime.format_date_time(at, tz, {"hour": None, "minute": None})
 
-    told: list[str] = []
+    told: dict[str, bool] = {}
     for f in families:
         mine = [session_of[id] for id in f["bookingIds"] if session_of.get(id)]
         moved_mine: list[Any] = [moved[id] for id in mine if id in moved]
@@ -138,14 +127,15 @@ async def _tell_move(
         if new["repeatWeekdays"]:
             head = fill(SERIES_MOVE_COPY["weeklyTitle"], days=days_text(new["repeatWeekdays"], True), time=clock_text(new["startTime"]))
         else:
-            head = fill(SERIES_MOVE_COPY["onceTitle"], when=ttime.format_date_time(moved_mine[0] if moved_mine else clock.now(), tz))
-        cancelled_dates: list[Any] = [b["startsAt"] for b in booked if any(session_of.get(id) == b["id"] for id in cancelled_mine)]
+            its_date = ttime.zoned_to_utc(new["startDate"], new["startTime"][:5], tz)
+            head = fill(SERIES_MOVE_COPY["onceTitle"], when=ttime.format_date_time(moved_mine[0] if moved_mine else its_date, tz))
+        cancelled_dates: list[Any] = [b["startsAt"] for b in dates if any(session_of.get(id) == b["id"] for id in cancelled_mine)]
         body = " ".join(
             [
                 x
                 for x in [
-                    fill(SERIES_MOVE_COPY["newDates"], dates=_fmt(moved_mine[0]) if len(moved_mine) == 1 else ttime.dates_list(moved_mine, tz))
-                    if new["repeatWeekdays"] and moved_mine
+                    fill(SERIES_MOVE_COPY["newDates"], dates=_new_dates(moved_mine, new, tz))
+                    if moved_mine and (new["repeatWeekdays"] or len(moved_mine) > 1)
                     else "",
                     fill(SERIES_MOVE_COPY["cancelledOne"], date=_fmt(cancelled_dates[0]))
                     if len(cancelled_dates) == 1
@@ -171,22 +161,33 @@ async def _tell_move(
             _body,
             f"{current['id']}:move:{codec.text(new['repeatWeekdays'])}:{new['startTime']}:{new['startDate']}",
         )
-        told.append(f["userId"])
+        told[f["userId"]] = bool(moved_mine)
     return told
 
 
 async def move_public_series(t: Db, provider_id: str, current: Offering, new: Offering, skip_days: set[str], choice: OverlapChoice) -> PublicSeriesMove:
-    tz = current["timezone"]
-    booked, occurrences, families, session_of = await _load_move(t, current, new, skip_days)
-    moved, cancelled, effects = await _shift_booked(t, provider_id, current, new, occurrences, booked, choice)
+    tz, now = current["timezone"], clock.business_now()
+    dates, coming, families, session_of = await _load_move(t, current, new)
+    placed, stuck = place_dates(current, new, [slot for slot in coming if _day_in(slot["startsAt"], tz) not in skip_days], dates, now)
+    if not coming and (not dates or len(placed) < len(dates)):
+        raise fail.bad_request("That schedule has no upcoming dates. Check the start date, days, and end date.", {"reason": "no_upcoming_dates"})
+    cancelled, effects = await _take_out(t, provider_id, [date for date in dates if date["id"] not in placed])
+    moved = await _shift_dates(t, provider_id, dates, placed, choice)
     regenerated = await get_offering(t, current["id"])
     assert regenerated is not None
-    today = ttime.today_in(tz, clock.business_now())
-    await generate_sessions(t, regenerated, today, ttime.add_days(today, GENERATION_HORIZON_DAYS), skip_days)
-    fresh = [r["id"] for r in await t.query(repo.FRESH_UNBOOKED_SQL, [current["id"], clock.business_now()])]
-    skipped_fresh = await check_overlaps(t, provider_id, fresh, cast("OverlapChoice", {**choice, "events": True}))
-    told = await _tell_move(t, current, new, families, booked, session_of, moved, cancelled)
-    return {"effects": effects, "told": told, "fresh": [id for id in fresh if id not in skipped_fresh]}
+    today = ttime.today_in(tz, now)
+    kept_days = {_day_in(date["startsAt"], tz) for date in placed.values()}
+    await generate_sessions(t, regenerated, today, ttime.add_days(today, GENERATION_HORIZON_DAYS), skip_days | kept_days)
+    idle = await t.query(repo.idle_sql(OPEN_SQL), [current["id"], now])
+    skipped = await check_overlaps(t, provider_id, [date["id"] for date in idle], cast("OverlapChoice", {**choice, "events": True}))
+    await t.query(CANCEL_SERIES_SQL, [skipped])
+    told = await _tell_move(t, current, new, families, dates, session_of, moved, cancelled)
+    return {
+        "effects": effects,
+        "told": told,
+        "fresh": [date["id"] for date in idle if not date["hadBookings"] and date["id"] not in skipped],
+        "notices": [stuck_line(date["startsAt"], stuck[date["id"]], now, tz) for date in dates if date["id"] in stuck],
+    }
 
 
 async def place_text(t: Db, o: Mapping[str, Any]) -> str:

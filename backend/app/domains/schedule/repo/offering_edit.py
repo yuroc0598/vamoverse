@@ -43,7 +43,7 @@ FREE_INVITES_SQL = """UPDATE bookings SET price_cents = 0, payment_status = 'non
 
 def future_sql(from_start: bool) -> str:
     return (
-        'SELECT id, starts_at AS "startsAt" FROM sessions WHERE offering_id = $1 AND starts_at > $2::timestamptz'
+        'SELECT id, starts_at AS "startsAt", ends_at AS "endsAt" FROM sessions WHERE offering_id = $1 AND starts_at > $2::timestamptz'
         + (" AND starts_at >= $3::timestamptz" if from_start else "")
         + " AND status = 'scheduled' ORDER BY starts_at"
     )
@@ -51,9 +51,10 @@ def future_sql(from_start: bool) -> str:
 
 TAKEN_SQL = "SELECT 1 FROM sessions WHERE offering_id = $1 AND starts_at = $2 AND id <> $3 AND status <> 'cancelled'"
 
-UPDATE_MOVED_SQL = "UPDATE sessions SET starts_at = $2, ends_at = $3, detached = false, updated_at = now() WHERE id = $1"
+OUT_OF_THE_WAY_SQL = """UPDATE sessions SET starts_at = starts_at + interval '36500 days', ends_at = ends_at + interval '36500 days'
+     WHERE id = ANY($1)"""
 
-UPDATE_ENDS_SQL = "UPDATE sessions SET ends_at = $2, detached = false, updated_at = now() WHERE id = $1"
+UPDATE_MOVED_SQL = "UPDATE sessions SET starts_at = $2, ends_at = $3, detached = false, updated_at = now() WHERE id = $1"
 
 OLD_IDS_SQL = "SELECT id FROM sessions WHERE offering_id = $1 AND starts_at > $2::timestamptz AND status = 'scheduled' ORDER BY starts_at"
 
@@ -97,20 +98,32 @@ PRUNE_DETACHED_SQL = """DELETE FROM sessions WHERE offering_id = $1 AND starts_a
 
 FRESH_SQL = "SELECT id FROM sessions WHERE offering_id = $1 AND starts_at > $2::timestamptz AND status = 'scheduled' AND NOT detached ORDER BY starts_at"
 
-BOOKED_FOR_MOVE_SQL = """SELECT s.id, s.starts_at AS "startsAt", s.ends_at AS "endsAt" FROM sessions s WHERE s.offering_id = $1 AND s.starts_at > $2::timestamptz AND s.status = 'scheduled'
-       AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status IN """
+DATES_SQL = """SELECT s.id, s.starts_at AS "startsAt", s.ends_at AS "endsAt", s.original_starts_at AS "originalStartsAt", s.detached,
+       EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status IN """
 
 
-def booked_for_move_sql(open_sql: str) -> str:
-    return BOOKED_FOR_MOVE_SQL + open_sql + ") ORDER BY s.starts_at"
+def dates_sql(open_sql: str) -> str:
+    return (
+        DATES_SQL
+        + open_sql
+        + ") AS booked FROM sessions s WHERE s.offering_id = $1 AND s.starts_at > $2::timestamptz AND s.status = 'scheduled' ORDER BY s.starts_at"
+    )
 
 
 SESSION_OF_SQL = 'SELECT id AS "bookingId", session_id AS "sessionId" FROM bookings WHERE session_id = ANY($1)'
 
-PRUNE_UNBOOKED_SQL = """DELETE FROM sessions WHERE offering_id = $1 AND starts_at > $2::timestamptz AND status = 'scheduled'
-       AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = sessions.id)"""
+DROP_UNBOOKED_SQL = "DELETE FROM sessions WHERE id = ANY($1) AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = sessions.id)"
 
-FRESH_UNBOOKED_SQL = "SELECT id FROM sessions s WHERE s.offering_id = $1 AND s.starts_at > $2::timestamptz AND s.status = 'scheduled' AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id) ORDER BY starts_at"
+PLACE_DATE_SQL = "UPDATE sessions SET starts_at = $2, ends_at = $3, original_starts_at = $4, detached = $5, updated_at = now() WHERE id = $1"
+
+IDLE_SQL = """SELECT s.id, EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id) AS "hadBookings" FROM sessions s
+     WHERE s.offering_id = $1 AND s.starts_at > $2::timestamptz AND s.status = 'scheduled'
+       AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status IN """
+
+
+def idle_sql(open_sql: str) -> str:
+    return IDLE_SQL + open_sql + ") ORDER BY s.starts_at"
+
 
 FIRST_BOOKED_SESSION_SQL = """SELECT s.id, s.starts_at AS "startsAt" FROM sessions s WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.starts_at > $2::timestamptz
        AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status IN """

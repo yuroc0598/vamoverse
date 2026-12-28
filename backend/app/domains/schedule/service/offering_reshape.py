@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from app.core import clock
@@ -20,6 +20,7 @@ from app.domains.bookings.types import SeatAsk
 from app.domains.chat.service.group_events import post_group_lesson_moved
 from app.domains.schedule.repo import offering_edit as repo
 from app.domains.schedule.repo.offerings import GENERATED_IDS_SQL
+from app.domains.schedule.service.offering_dates import on_day, stuck_line
 from app.domains.schedule.service.offering_move import move_public_series
 from app.domains.schedule.service.offerings import generate_sessions, get_offering, students_of
 from app.domains.schedule.service.overlap import check_holidays, check_overlaps
@@ -55,15 +56,6 @@ def _tag(value: str | None) -> str:
     return "null" if value is None else value
 
 
-def _stays_today(was: datetime, now_at: datetime, tz: str) -> str:
-    return f"Today’s lesson stays at {ttime.format_time(was, tz)} because {ttime.format_time(now_at, tz)} has already passed."
-
-
-def _stays_taken(was: datetime, now_at: datetime, tz: str) -> str:
-    day = ttime.format_date_time(was, tz, {"weekday": None, "hour": None, "minute": None})
-    return f"{day} stays at {ttime.format_time(was, tz)} because {ttime.format_time(now_at, tz)} is already taken that day."
-
-
 def _moved_title(who: dict[str, Any], new: Offering, days: str, from_: str | None) -> str:
     at = clock_text(new["startTime"])
     tail = f", from {from_}" if from_ else ""
@@ -87,14 +79,13 @@ async def _move_booked(flow: MoveBooked) -> None:
     moved_from: dict[str, datetime] = {}
     for f in future:
         day = str(ttime.zoned_parts(f["startsAt"], flow.current["timezone"])["date"])
-        starts_at = ttime.zoned_to_utc(day, flow.new["startTime"][:5], flow.current["timezone"])
-        if clock.ms(starts_at) <= clock.ms(clock.business_now()):
-            flow.notices.append(_stays_today(f["startsAt"], starts_at, flow.current["timezone"]))
+        starts_at, ends_at = on_day(flow.current, flow.new, f["startsAt"], f["endsAt"], day)
+        if clock.ms(starts_at) <= clock.ms(clock.business_now()) or (
+            clock.ms(starts_at) != clock.ms(f["startsAt"]) and await maybe_one(flow.t, repo.TAKEN_SQL, [flow.offering_id, starts_at, f["id"]])
+        ):
+            flow.notices.append(stuck_line(f["startsAt"], starts_at, clock.business_now(), flow.current["timezone"]))
             continue
-        if clock.ms(starts_at) != clock.ms(f["startsAt"]) and await maybe_one(flow.t, repo.TAKEN_SQL, [flow.offering_id, starts_at, f["id"]]):
-            flow.notices.append(_stays_taken(f["startsAt"], starts_at, flow.current["timezone"]))
-            continue
-        await flow.t.query(repo.UPDATE_MOVED_SQL, [f["id"], starts_at, starts_at + timedelta(milliseconds=flow.new["durationMinutes"] * 60_000)])
+        await flow.t.query(repo.UPDATE_MOVED_SQL, [f["id"], starts_at, ends_at])
         moved.append(f["id"])
         moved_from[f["id"]] = f["startsAt"]
     await check_overlaps(flow.t, flow.provider_id, moved, flow.ch)
@@ -122,7 +113,7 @@ async def _move_booked(flow: MoveBooked) -> None:
         f"Same days, new time. {SERIES_MOVE_COPY['cantMake']}",
         f"{flow.offering_id}:{flow.new['startTime']}:{_tag(from_)}",
     ):
-        flow.told[uid] = None
+        flow.told[uid] = True
 
 
 async def _end_only(flow: EndOnly) -> None:
@@ -132,7 +123,7 @@ async def _end_only(flow: EndOnly) -> None:
         after = [r["id"] for r in await flow.t.query(repo.CUTOFF_IDS_SQL, [flow.offering_id, cutoff, clock.business_now()])]
         families = await families_of(flow.t, after)
         for f in families:
-            flow.told[f["userId"]] = None
+            flow.told[f["userId"]] = False
         for id in after:
             res = await cancel_session(flow.t, flow.provider_id, id, None, quiet=True, by_series=True)
             flow.collect(res["effects"])
@@ -184,7 +175,7 @@ async def _end_only(flow: EndOnly) -> None:
             fill(BOOKING_COPY["confirmAll"], n=len(added)) + ".",
             f"{flow.offering_id}:end:{_tag(flow.new['endDate'])}",
         ):
-            flow.told[uid] = None
+            flow.told[uid] = False
 
 
 def _end_title(g: Family, days: str, new: Offering, end: str) -> str:
@@ -206,8 +197,8 @@ async def _adopt_fresh(flow: AdoptFresh) -> None:
     students = await students_of(flow.t, flow.offering_id) if flow.current["visibility"] == "invite" else []
     moved = await move_public_series(flow.t, flow.provider_id, flow.current, flow.new, flow.skip_days, flow.ch)
     flow.collect(moved["effects"])
-    for uid in moved["told"]:
-        flow.told[uid] = None
+    flow.notices.extend(moved["notices"])
+    flow.told.update(moved["told"])
     if not students or not moved["fresh"]:
         return
     for s in students:
@@ -228,7 +219,7 @@ async def _adopt_fresh(flow: AdoptFresh) -> None:
         fill(BOOKING_COPY["confirmAll"], n=len(moved["fresh"])) + ".",
         f"{flow.offering_id}:added:{codec.text(flow.new['repeatWeekdays'])}:{flow.new['startTime']}",
     ):
-        flow.told[uid] = None
+        flow.told.setdefault(uid, False)
 
 
 async def _rebuild_invite(flow: RebuildInvite) -> None:
@@ -275,4 +266,4 @@ async def _rebuild_invite(flow: RebuildInvite) -> None:
             f"{flow.offering_id}:{codec.text(flow.new['repeatWeekdays'])}:{flow.new['startTime']}:{_tag(from_)}",
             _extra,
         ):
-            flow.told[uid] = None
+            flow.told[uid] = True
