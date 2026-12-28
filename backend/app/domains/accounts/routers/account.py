@@ -1,9 +1,9 @@
 from fastapi import APIRouter, Request, status
 
 from app.api.caller import CallerDep, forget_caller
-from app.api.deps import QUEUES_NOTHING, SAME_PAGE_IF_SENT, Account, AccountDuringReset, CurrentUser, Database, PageSession, VerifiedAccount
+from app.api.deps import QUEUES_NOTHING, SAME_PAGE_IF_SENT, Account, AccountDuringReset, CurrentUser, Database, PageSession, VerifiedAccount, tracks
 from app.api.route import ONLY_READS, ApiRoute
-from app.core.activity.record import safely_forget, safely_who_to_forget
+from app.core.activity.record import leaving_with
 from app.domains.accounts.routers import service_call
 from app.domains.accounts.schemas import (
     AccountChanges,
@@ -52,13 +52,15 @@ async def update_account(
     return await service_call(accounts_service.update_account(db, actor, who.auth_kind, who.auth_session_key, sent, form))
 
 
-@router.post("/account/delete", summary="Permanently delete your account and your juniors’ data. Needs the proof from the texted code.")
+@router.post(
+    "/account/delete",
+    dependencies=[tracks("account.deleted")],
+    summary="Permanently delete your account and your juniors’ data. Needs the proof from the texted code.",
+)
 async def delete_account(request: Request, db: Database, who: CallerDep, actor: Account, form: DeleteAccountBody) -> AccountDeleted:
-    forget = await safely_who_to_forget(db, "account.delete", actor, form.given())
+    request.state.leaving = await leaving_with(db, actor)
     await service_call(accounts_service.delete_account(db, actor, who.auth_session_key, form.proof))
     forget_caller(request)
-    if forget:
-        await safely_forget(db, forget)
     return {"deleted": True}
 
 
@@ -88,12 +90,20 @@ async def suggest_username(db: Database, actor: VerifiedAccount, form: SuggestUs
     return {"username": await service_call(usernames_service.suggest_username(db, form.name, actor["userId"]))}
 
 
-@router.put("/level", summary="Answer the level step: your rating(s) or a level (tier), or that you don’t play.")
+@router.put(
+    "/level",
+    dependencies=[tracks("level.set", keep=["playsTennis"])],
+    summary="Answer the level step: your rating(s) or a level (tier), or that you don’t play.",
+)
 async def set_my_level(db: Database, actor: VerifiedAccount, form: MyLevel) -> Actor:
     return await service_call(accounts_service.set_account_level(db, actor, form.plays_tennis, form.level))
 
 
-@router.put("/password", summary="Signed in: set your first password, or change it with your current one (not needed right after a reset code).")
+@router.put(
+    "/password",
+    dependencies=[tracks("password.set")],
+    summary="Signed in: set your first password, or change it with your current one (not needed right after a reset code).",
+)
 async def set_password(db: Database, who: CallerDep, actor: AccountDuringReset, form: SetPasswordBody, _: None = SAME_PAGE_IF_SENT) -> PasswordNext:
     return {"next": (await service_call(sign_in_service.set_password(db, actor, form.password, who.token, form.current_password)))["next"]}
 

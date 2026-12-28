@@ -8,8 +8,6 @@ from app.core.errors import AppError
 from app.core.log import logger, on_logged
 from app.shared.activity import clean_props, is_event_name
 
-FORGETS = frozenset({"account.delete", "family.removeJunior"})
-
 PRUNE_ACTIVITY = "WITH gone AS (DELETE FROM activity_log WHERE ts < now() - make_interval(days => $1) RETURNING 1) SELECT count(*)::int AS n FROM gone"
 WHO_KIDS = "SELECT id FROM players WHERE guardian_user_id = $1"
 FORGET_DELETE = """DELETE FROM activity_log
@@ -69,16 +67,13 @@ def record_event(row: dict[str, Any]) -> None:
     enqueue_activity({"ts": clock.now(), "kind": kind, **rest, "props": clean_props(props, trusted_keys=True)})
 
 
-async def _who_to_forget(db: Db, name: str, actor: Any, body: Any) -> dict[str, Any] | None:
-    if name not in FORGETS or not actor:
+async def leaving_with(db: Db, actor: Any) -> dict[str, Any] | None:
+    try:
+        kids = await db.query(WHO_KIDS, [actor["userId"]])
+    except Exception as error:
+        logger.warn("activity.forget_lookup_failed", {"error": error})
         return None
-    if name == "family.removeJunior":
-        player_id = body.get("playerId") if isinstance(body, dict) else None
-        return {"userId": None, "playerIds": [player_id]} if isinstance(player_id, str) else None
-    user_id = actor.get("userId") if isinstance(actor, dict) else getattr(actor, "userId", None)
-    player_id = actor.get("playerId") if isinstance(actor, dict) else getattr(actor, "playerId", None)
-    kids = await db.query(WHO_KIDS, [user_id])
-    return {"userId": user_id, "playerIds": [player_id, *(k["id"] for k in kids)]}
+    return {"userId": actor["userId"], "playerIds": [actor["playerId"], *(kid["id"] for kid in kids)]}
 
 
 def _mentions(props: Any, ids: set[str]) -> bool:
@@ -104,14 +99,6 @@ async def _forget_activity(db: Db, who: dict[str, Any]) -> None:
     )
     await settle_activity()
     await db.query(FORGET_DELETE, [user_id, ids, sorted(sessions)])
-
-
-async def safely_who_to_forget(db: Db, name: str, actor: Any, body: Any) -> dict[str, Any] | None:
-    try:
-        return await _who_to_forget(db, name, actor, body)
-    except Exception as error:
-        logger.warn("activity.forget_lookup_failed", {"name": name, "error": error})
-        return None
 
 
 async def safely_forget(db: Db, who: dict[str, Any]) -> None:

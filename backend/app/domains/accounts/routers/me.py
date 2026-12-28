@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.caller import CallerDep
-from app.api.deps import Account, CurrentUser, Database, VerifiedAccount
+from app.api.deps import Account, CurrentUser, Database, VerifiedAccount, tracks
 from app.api.once import ONCE
 from app.api.route import ApiRoute
 from app.domains.accounts.family_schemas import OnboardingData, PrivacyChanges, SetupLater
@@ -55,7 +55,10 @@ async def update_notification_preferences(db: Database, actor: Account, changes:
 
 @router.post(
     "/onboarding",
-    dependencies=[ONCE],
+    dependencies=[
+        ONCE,
+        tracks("signup.completed", keep=["adult", "playsTennis", "booksForKids", "offersCoaching", "offersHitting"], count="kids"),
+    ],
     summary="Finish sign-up on one page: name, username, adult tick, play, kids, coach or hitting. Returns the kids added and where to go next.",
 )
 async def complete_onboarding(db: Database, actor: VerifiedAccount, who: CallerDep, wish: OnboardingData) -> OnboardingResult:
