@@ -12,9 +12,7 @@ export function appUrl(): string {
 
 export const apiUrl = () => (env('API_URL') || 'http://127.0.0.1:8000').replace(/\/$/, '')
 
-export const isRemoteBackend = () => env('API_URL') !== undefined
-
-export function secret(name: 'AUTH_SECRET' | 'CRON_SECRET' | 'LINK_SECRET' | 'MCP_DRAFT_SECRET' | 'INTERNAL_SECRET'): string {
+export function secret(name: 'LINK_SECRET' | 'INTERNAL_SECRET'): string {
   const value = env(name)
   if (value) return value
   if (isProduction()) throw new Error(`${name} is required in production`)
@@ -23,19 +21,9 @@ export function secret(name: 'AUTH_SECRET' | 'CRON_SECRET' | 'LINK_SECRET' | 'MC
 
 export const internalSecret = () => secret('INTERNAL_SECRET')
 
-const REQUIRED_IN_PRODUCTION = [
-  'API_URL', 'DATABASE_URL', 'APP_URL', 'AUTH_SECRET', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_PRO_PRICE_ID', 'CRON_SECRET', 'LINK_SECRET',
-  'RESEND_API_KEY', 'EMAIL_FROM',
-  'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_FROM',
-]
+const REQUIRED_IN_PRODUCTION = ['API_URL', 'APP_URL', 'INTERNAL_SECRET', 'LINK_SECRET']
 
-export function missingProductionConfig(): string[] {
-  if (!isProduction()) return []
-  const required = process.env.API_URL?.trim()
-    ? [...REQUIRED_IN_PRODUCTION.filter((name) => name !== 'DATABASE_URL'), 'INTERNAL_SECRET']
-    : REQUIRED_IN_PRODUCTION
-  return required.filter((name) => !env(name))
-}
+export const missingProductionConfig = (): string[] => (isProduction() ? REQUIRED_IN_PRODUCTION.filter((name) => !env(name)) : [])
 
 export const devPaymentsEnabled = (): boolean => !isProduction() && !env('STRIPE_SECRET_KEY')
 

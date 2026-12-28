@@ -78,12 +78,6 @@ const TEST_ENV: Record<string, string> = {
   EMAIL_FROM: 'parity@example.com',
 }
 
-const WEB_ONLY_ENV: Record<string, string> = {
-  TWILIO_ACCOUNT_SID: 'parity',
-  TWILIO_AUTH_TOKEN: 'parity',
-  TWILIO_FROM: 'parity',
-}
-
 export async function startStack({ port, apiPort, pgPort, dbName, logDir }: Options): Promise<Stack> {
   const py = await resolvePy()
   const givenDb = process.env.E2E_DATABASE_URL
@@ -159,7 +153,7 @@ export async function startStack({ port, apiPort, pgPort, dbName, logDir }: Opti
     const web: ChildProcess = spawn('npx', ['next', 'start', '-p', String(port), '-H', '127.0.0.1'], {
       cwd: ROOT, detached: true, stdio: ['ignore', webLog, webLog],
       env: {
-        ...process.env, ...TEST_ENV, ...WEB_ONLY_ENV, DATABASE_URL: undefined, TEST_DATABASE_URL: undefined, API_URL: apiUrl,
+        ...process.env, ...TEST_ENV, DATABASE_URL: undefined, TEST_DATABASE_URL: undefined, API_URL: apiUrl,
         APP_URL: baseUrl, NEXT_PUBLIC_APP_URL: baseUrl, PORT: String(port),
       },
     })

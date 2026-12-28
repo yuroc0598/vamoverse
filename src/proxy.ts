@@ -1,5 +1,4 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { isRemoteBackend } from '@/web/config'
 import { webCookieName, webCookieOptions } from '@/web/cookies'
 import { signedVisitor, VISITOR_HEADER } from '@/web/visitor'
 import { isUuid } from '@/lib/activity'
@@ -11,8 +10,7 @@ export async function proxy(request: NextRequest) {
   const headers = new Headers(request.headers)
   headers.set('x-request-id', requestId)
   headers.delete('x-vamo-internal-key')
-  if (isRemoteBackend()) headers.set(VISITOR_HEADER, signedVisitor(request.headers))
-  else headers.delete(VISITOR_HEADER)
+  headers.set(VISITOR_HEADER, signedVisitor(request.headers))
   const { pathname, search, searchParams } = request.nextUrl
   const qr = isQrPath(pathname)
   const code = qr ? qrCodeAt(pathname) : null

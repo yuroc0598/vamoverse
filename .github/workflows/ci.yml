@@ -60,9 +60,6 @@ jobs:
         env:
           LOG_SINK: "off"
       - run: npm run build
-        env:
-          AUTH_SECRET: ci-throwaway-0123456789abcdef0123456789abcdef0123456789abcdef
-          MCP_DRAFT_SECRET: ci-throwaway-0123456789abcdef0123456789abcdef0123456789abcdef
       - run: npm audit --audit-level=high
 
   backend:
