@@ -261,17 +261,6 @@ def _platform_fee_share(platform_fee: int, amount: int, refunded_cents: int) -> 
     return round_half_up(platform_fee * refunded_cents / amount) if amount else 0
 
 
-async def void_payment_refund(t: Db, payment_id: str, cents: int) -> bool:
-    found = await maybe_one(t, repo.SETTLE_INTENT, [payment_id])
-    intent = found["intent"] if found else None
-    await t.query(repo.ADVISORY_LOCK, [f"payment-refund:{intent if intent is not None else payment_id}"])
-    current = await maybe_one(t, repo.REFUND_ROW_BY_ID, [payment_id])
-    if current is None or current["refunded"] + current["feeRefunded"] > 0:
-        return False
-    await t.query(repo.VOID_REFUND_SUBTRACT, [payment_id, cents])
-    return True
-
-
 async def record_refund(t: Db, payment_id: str, price_total: int, fee_total: int, source: Literal["app", "processor"]) -> int:
     row = await maybe_one(t, repo.RECORD_REFUND_ROW, [payment_id])
     if row is None:
@@ -389,9 +378,4 @@ async def charge_pending_off_session(db: Db, on_outcome: ChargeOutcomeHandler, p
 
 async def move_scheduled_charge(t: Db, *, booking_id: str, new_charge_at: datetime) -> int:
     rows = await t.query(repo.MOVE_SCHEDULED_CHARGE, [booking_id, new_charge_at])
-    return len(rows)
-
-
-async def drop_scheduled_charge(t: Db, *, booking_id: str) -> int:
-    rows = await t.query(repo.DROP_SCHEDULED_CHARGE, [booking_id])
     return len(rows)

@@ -1050,18 +1050,6 @@ class PairClosed(TypedDict):
     closed: PairClosedCounts
 
 
-class ChildRequestsClosedCounts(TypedDict):
-    bookings: int
-    lessonRequests: int
-
-
-class ChildRequestsClosed(TypedDict):
-    pages: list[str]
-    closed: ChildRequestsClosedCounts
-    bookingIds: list[str]
-    lessonRequestIds: list[str]
-
-
 class CancelQuotePlayer(TypedDict):
     playerId: str
     name: str
@@ -1761,102 +1749,7 @@ class PreviewConflict(TypedDict):
     error: PreviewProblem
 
 
-class BookedPlayer(TypedDict):
-    bookingId: str
-    playerId: str | None
-    playerName: str
-    junior: bool
-    status: BookingStatus
-    playerUserId: NotRequired[str | None]
-    guardianUserId: NotRequired[str | None]
-    guardianName: NotRequired[str | None]
-
-
-class SessionBooked(TypedDict):
-    sessionId: str
-    players: list[BookedPlayer]
-
-
-class RegisteredPlayer(TypedDict):
-    registrationId: str
-    playerId: str | None
-    playerName: str
-    junior: bool
-    status: str
-    playerUserId: NotRequired[str | None]
-    guardianUserId: NotRequired[str | None]
-    guardianName: NotRequired[str | None]
-
-
-class EventBooked(TypedDict):
-    eventId: str
-    players: list[RegisteredPlayer]
-
-
-class AttendancePlayer(TypedDict):
-    playerId: str | None
-    name: str
-    came: bool | None
-
-
-class SessionAttendance(TypedDict):
-    sessionId: str
-    changeable: bool
-    players: list[AttendancePlayer]
-
-
-class TodoFieldItem(TypedDict):
-    cardKind: Literal["move", "join", "lesson", "offer", "attendance", "bill"]
-    card: dict[str, Any]
-
-
-class TodoDay(TypedDict):
-    date: str
-    label: str
-    changed: bool
-
-
-class TodoPerson(TypedDict):
-    playerId: str | None
-    name: str
-
-
-class TodoAmount(TypedDict):
-    text: str
-    cents: int
-
-
-class TodoReason(TypedDict):
-    key: str
-    label: str
-
-
-class TodoPayee(TypedDict):
-    name: str
-    photoUrl: str | None
-
-
 TodoSessionKind = Literal["lesson", "group", "hitting", "camp", "tournament"]
-
-
-class TodoFields(TypedDict):
-    group: Literal["reply", "pay", "confirm", "tasks", "done"]
-    dueAt: str | None
-    dueSoon: bool
-    timeZone: str | None
-    days: list[TodoDay]
-    sessionKind: TodoSessionKind | None
-    people: list[TodoPerson]
-    amount: TodoAmount | None
-    reason: TodoReason | None
-    note: str | None
-    allowed: list[str]
-    change: dict[str, Any]
-    level: str | None
-    levelNeeds: str | None
-    spotsLeft: int | None
-    sentAt: str | None
-    payee: TodoPayee | None
 
 
 class CoachNextSession(TypedDict):
@@ -1889,12 +1782,6 @@ class KnownChild(TypedDict):
     firstName: str
 
 
-class FamilyInvite(TypedDict):
-    playerId: str
-    bookingId: str
-    status: str
-
-
 class AttendanceIfAbsent(TypedDict):
     text: str
     back: MoneyBack
@@ -1917,41 +1804,3 @@ class AttendanceFacts(TypedDict):
 class SavedPlayer(TypedDict):
     playerId: str | None
     came: bool
-
-
-class StudentFactSession(TypedDict):
-    sessionId: str
-    bookingId: str
-    kind: Literal["private", "group", "hitting"]
-    title: str
-    startsAt: Instant
-    endsAt: Instant
-    timezone: str
-    status: str
-
-
-class StudentFactPack(TypedDict):
-    id: str
-    kinds: list[str]
-    durationMinutes: int | None
-    total: int
-    used: int
-    expiresAt: Instant | None
-
-
-class StudentFactPayment(TypedDict):
-    bookingId: str | None
-    registrationId: str | None
-    kind: Literal["booking", "registration"]
-    day: str
-    amountCents: int
-    childNames: list[str]
-    reportedBy: str | None
-    sentCents: int | None
-    sentMethod: str | None
-
-
-class StudentFacts(TypedDict):
-    sessions: list[StudentFactSession]
-    packs: list[StudentFactPack]
-    payments: list[StudentFactPayment]

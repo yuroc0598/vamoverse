@@ -1931,30 +1931,6 @@ class EventRefunds(TypedDict):
     sums: RefundSums
 
 
-class SignupQuoteChild(TypedDict):
-    playerId: str
-    name: str
-
-
-class SignupQuoteDay(TypedDict):
-    dayId: str
-    startsAt: Instant
-    status: str
-
-
-class SignupCurrentQuote(TypedDict):
-    registrationId: str
-    status: str
-    version: str
-    amountCents: int
-    priceCents: int
-    fullDaysBefore: int
-    latePct: int
-    freeUntil: Instant | None
-    days: list[SignupQuoteDay]
-    children: list[SignupQuoteChild]
-
-
 class AdmittedSignup(TypedDict):
     message: str
 

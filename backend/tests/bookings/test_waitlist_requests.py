@@ -617,26 +617,6 @@ async def test_pick_time_checks(database: db.Db) -> None:
         await offers_svc.validate_pick_time(t, teacher["providerId"], start, start + timedelta(minutes=30), True)
 
 
-async def test_find_line_state(database: db.Db) -> None:
-    teacher = await _coach()
-    group = await world.lesson(teacher, capacity=1, priceCents=4000, methods=["card", "venmo"])
-    session_id = await _session_id(group["offering"]["id"])
-    seat = await world.player("Seat Sam")
-    waiter = await world.player("Wait Wendy")
-    await world.booked(seat, session_id, method="venmo")
-    made = await world.booked(waiter, session_id, method="card")
-    [seat_player] = await db.db.query("SELECT id FROM players WHERE user_id = $1 AND removed_at IS NULL", [seat["userId"]])
-    [wait_player] = await db.db.query("SELECT id FROM players WHERE user_id = $1 AND removed_at IS NULL", [waiter["userId"]])
-    assert (await offers_svc.find_line_state(db.db, session_id, seat_player["id"]))["state"] == "booked"
-    waiting = await offers_svc.find_line_state(db.db, session_id, wait_player["id"])
-    assert waiting["state"] == "waiting"
-    assert waiting["position"] == 1
-    assert made["booking"]["status"] == "waitlisted"
-    stranger = await world.player("Stranger Sue")
-    [stranger_player] = await db.db.query("SELECT id FROM players WHERE user_id = $1 AND removed_at IS NULL", [stranger["userId"]])
-    assert (await offers_svc.find_line_state(db.db, session_id, stranger_player["id"]))["state"] == "open"
-
-
 async def test_versioned_limit_save_through_session_edit(database: db.Db) -> None:
     from app.domains.schedule.schemas import UpdateSession
     from app.domains.schedule.service import session_edit as session_edit_svc
@@ -789,37 +769,6 @@ async def test_close_lesson_request_as_taken_back(database: db.Db) -> None:
     assert done["endReason"] == "taken_back"
     async with tx() as t:
         assert await lesson_svc.close_lesson_request_as_taken_back(t, card["requestId"]) is False
-
-
-async def test_offer_money_quote(database: db.Db) -> None:
-    teacher = await _coach()
-    group = await world.lesson(teacher, capacity=1, priceCents=4000, methods=["card", "venmo"])
-    session_id = await _session_id(group["offering"]["id"])
-    await world.booked(await world.player("Seat Sam"), session_id, method="venmo")
-    booking_id = await _offered(teacher, await world.player("Offer Olive"), session_id)
-    async with tx() as t:
-        await db.db.query("UPDATE bookings SET status = 'cancelled' WHERE session_id = $1 AND status = 'confirmed'", [session_id])
-        await promote_waitlist(t, await require_session(t, session_id))
-    [booking] = await db.db.query("SELECT provider_id, booked_by_user_id FROM bookings WHERE id = $1", [booking_id])
-    from app.domains.payments.service.core import create_checkout_payment
-
-    async with tx() as t:
-        payment_id = await create_checkout_payment(
-            t,
-            {
-                "providerId": booking["provider_id"],
-                "payerUserId": booking["booked_by_user_id"],
-                "purpose": "booking",
-                "amountCents": 4000,
-                "bookingId": booking_id,
-            },
-        )
-    quote = await offers_svc.offer_money_quote(db.db, payment_id)
-    assert quote is not None
-    assert quote["totalCents"] > 4000
-    assert quote["deadlineMs"] is not None
-    await db.db.query("UPDATE bookings SET offer_expires_at = now() - interval '1 minute' WHERE id = $1", [booking_id])
-    assert await offers_svc.offer_money_quote(db.db, payment_id) is None
 
 
 async def test_offer_syncs_current_price(database: db.Db) -> None:

@@ -94,10 +94,6 @@ REFUND_ROW = f"""SELECT id, payment_intent_id AS intent, refund_requested_cents 
 
 REFUND_ROW_BY_ID = f"{REFUND_ROW} WHERE id = $1"
 
-VOID_REFUND_SUBTRACT = """UPDATE payments SET refund_requested_cents = GREATEST(refunded_cents, refund_requested_cents - $2),
-  fee_refund_requested_cents = GREATEST(fee_refunded_cents,
-    fee_refund_requested_cents - round(processing_fee_cents::numeric * LEAST($2, amount_cents) / amount_cents)::int),
-  updated_at = now() WHERE id = $1"""
 
 REFUND_ROW_BY_INTENT = f"{REFUND_ROW} WHERE payment_intent_id = $1"
 
@@ -159,7 +155,4 @@ APPLY_OUTCOME_UPDATE = """UPDATE payments SET status = $2, paid_at = CASE WHEN $
          WHERE id = $1 AND status = 'pending' RETURNING id"""
 
 MOVE_SCHEDULED_CHARGE = """UPDATE payments SET charge_at = $2, updated_at = now()
-     WHERE booking_id = $1 AND purpose = 'booking' AND mode = 'off_session' AND status IN ('pending','failed') RETURNING id"""
-
-DROP_SCHEDULED_CHARGE = """UPDATE payments SET status = 'canceled', updated_at = now()
      WHERE booking_id = $1 AND purpose = 'booking' AND mode = 'off_session' AND status IN ('pending','failed') RETURNING id"""

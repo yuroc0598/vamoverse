@@ -12,11 +12,6 @@ SERIES_FIND_ANY = "SELECT offering_id, id FROM conversations WHERE kind = 'offer
 
 DATE_THREADS_ANY = "SELECT offering_id, id FROM conversations WHERE kind = 'offering' AND offering_id = ANY($1::text[]) AND session_id IS NOT NULL"
 
-OFFERINGS_WITHOUT_SERIES = (
-    'SELECT o.id, o.provider_id AS "providerId", o.title, o.audience FROM offerings o\n'
-    "       WHERE o.kind IN ('group', 'semi_private') AND o.status = 'active'\n"
-    "       AND NOT EXISTS (SELECT 1 FROM conversations c WHERE c.kind = 'offering' AND c.offering_id = o.id AND c.session_id IS NULL)"
-)
 
 COMING_SESSIONS = (
     'SELECT s.id, s.starts_at AS "startsAt", s.ends_at AS "endsAt", s.status, o.timezone, o.title, o.audience, o.provider_id AS "providerId"\n'

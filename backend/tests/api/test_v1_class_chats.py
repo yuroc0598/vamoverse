@@ -394,25 +394,6 @@ async def test_locations_carry_address_and_session(api: httpx.AsyncClient) -> No
     assert pin["session"].endswith(", 6 PM")
 
 
-async def test_backfill_series_chats_rerunnable(api: httpx.AsyncClient) -> None:
-    from app.domains.chat.service.class_mode import backfill_series_chats
-
-    coach = await world.coach()
-    made = await _series(coach)
-    offering_id = made["offering"]["id"]
-    series = (await _threads(offering_id))["series"]
-    assert series is not None
-    await db.db.query("DELETE FROM conversations WHERE id = $1", [series])
-    assert await backfill_series_chats(db.db) == 1
-    [row] = await db.db.query(
-        "SELECT id, last_message_at AS \"lastMessageAt\" FROM conversations WHERE kind = 'offering' AND offering_id = $1 AND session_id IS NULL",
-        [offering_id],
-    )
-    assert row["lastMessageAt"] is None
-    assert await backfill_series_chats(db.db) == 0
-    assert len(await db.db.query("SELECT id FROM conversations WHERE kind = 'offering' AND offering_id = $1 AND session_id IS NULL", [offering_id])) == 1
-
-
 async def test_series_chat_wins_over_existing_date_chats(api: httpx.AsyncClient) -> None:
     from app.domains.chat.repo import threads as threads_repo
     from app.domains.chat.service import class_mode

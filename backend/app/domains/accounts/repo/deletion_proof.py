@@ -17,8 +17,6 @@ DELETE_PENDING = "DELETE FROM account_deletion_proofs WHERE user_id = $1 AND sta
 
 BUMP_ATTEMPTS = "UPDATE account_deletion_proofs SET attempts = $2 WHERE user_id = $1"
 
-PRE_PROOF = """SELECT p.proof_hash AS "proofHash", p.session_id AS "sessionId", p.state, p.used_at AS "usedAt"
-     FROM account_deletion_proofs p WHERE p.user_id = $1"""
 
 MARK_USED = "UPDATE account_deletion_proofs SET state = 'used', used_at = now(), code_hash = NULL WHERE user_id = $1"
 

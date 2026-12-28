@@ -3,7 +3,7 @@ from datetime import timedelta
 
 from app.core import clock, db
 from app.core.ids import new_id, next_message_id
-from app.domains.chat.service.class_mode import backfill_series_chats
+from app.domains.chat.service.class_mode import ensure_series_chat
 from app.domains.chat.service.threads import direct_thread
 from tests import world
 
@@ -275,7 +275,10 @@ async def seed(database: db.Db, batch: int = 0) -> dict:
     )
     packages = [{"id": new_id("pkg"), "provider_id": provider, "name": f"Pack {n}", "credits": 10, "price_cents": 15000, "kinds": ["group"]} for n in range(2)]
     await bulk(database, "packages", packages)
-    await backfill_series_chats(database)
+    classes = await database.query("SELECT id, provider_id AS \"providerId\", title, audience FROM offerings WHERE kind IN ('group', 'semi_private')")
+    async with db.tx() as t:
+        for offering in classes:
+            await ensure_series_chat(t, offering, stamp=False)
     return {
         "coach": coach,
         "parent": parent,

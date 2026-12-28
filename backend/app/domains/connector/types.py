@@ -38,9 +38,6 @@ class ToolCall(TypedDict):
     scopes: list[McpScope]
 
 
-type DraftVerdict = dict[str, Any]
-
-
 class ConsentDecision(TypedDict):
     clientId: str
     scope: NotRequired[str]

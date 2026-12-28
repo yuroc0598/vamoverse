@@ -97,8 +97,6 @@ ROSTER_WAIT = """SELECT b.id, b.offer_expires_at AS "offerExpiresAt",
            AND w.status = 'waitlisted' AND (w.waitlisted_at, w.created_at, w.id) < (b.waitlisted_at, b.created_at, b.id)) END AS "position"
        FROM bookings b WHERE b.session_id = $1 AND b.status IN ('waitlisted','offered','invited')"""
 
-FIND_STATE = """SELECT b.id, b.status, b.offer_expires_at AS "offerExpiresAt", b.hold_expires_at AS "holdExpiresAt"
-       FROM bookings b WHERE b.session_id = $1 AND b.player_id = $2 AND b.status = ANY($3) ORDER BY b.created_at DESC LIMIT 1"""
 
 PICK_OVERLAP = f"""SELECT o.title, s.starts_at AS "startsAt", s.ends_at AS "endsAt" FROM sessions s
        JOIN offerings o ON o.id = s.offering_id
@@ -106,7 +104,6 @@ PICK_OVERLAP = f"""SELECT o.title, s.starts_at AS "startsAt", s.ends_at AS "ends
        WHERE s.provider_id = $1 AND s.status = 'scheduled' AND s.starts_at < $3 AND s.ends_at > $2
        ORDER BY s.starts_at, s.id LIMIT 1"""
 
-PAYMENT_BOOKING = 'SELECT booking_id AS "bookingId" FROM payments WHERE id = $1'
 
 OPEN_CLASS_REQUEST = "SELECT id FROM bookings WHERE session_id = $1 AND player_id = $2 AND status = 'requested' ORDER BY created_at DESC LIMIT 1"
 

@@ -20,7 +20,6 @@ PAIR_OPEN_LESSON_REQUESTS = """SELECT l.id FROM lesson_requests l JOIN providers
        OR (pr.user_id = $2 AND (l.booked_by_user_id = $1 OR l.player_id IN (SELECT id FROM players WHERE user_id = $1 OR guardian_user_id = $1)))
      ) FOR UPDATE OF l"""
 
-CHILD_OPEN_BOOKINGS = "SELECT id, status FROM bookings WHERE player_id = $1 AND status = ANY($2) FOR UPDATE"
 
 CHILD_OPEN_LESSON_REQUESTS = "SELECT id FROM lesson_requests WHERE player_id = $1 AND status = ANY($2) FOR UPDATE"
 
