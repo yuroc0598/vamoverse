@@ -34,7 +34,7 @@ describe('the gap snapshot is one coherent pair', () => {
   })
 })
 
-describe('what one availability.setGap answer means', () => {
+describe('what an answer to saving the gap means', () => {
   it('a changed value saves only when the answer says changed, carries that value and advances the revision', () => {
     expect(gapOutcome(ok({ unchanged: false, gapMinutes: 15, revision: 5 }), sent, 15)).toEqual({ kind: 'saved', snapshot: { gapMinutes: 15, revision: 5 } })
     for (const data of [
@@ -127,16 +127,16 @@ describe('the Time between lessons wiring', () => {
   const controller = readFileSync('src/lib/calendar-gap.ts', 'utf8')
 
   it('wires the controller, with controlled radios and no retry, auto-pop or optimistic state in the component', () => {
-    expect(choice).toContain('new GapController(initial, today, chatBoundary, sendGap, setView)')
+    expect(choice).toContain('new GapController(initial, today, chatBoundary, gapCalls, setView)')
     expect(choice).toContain('const selected = snapshot.gapMinutes === minutes')
     expect(choice).toContain('checked={selected}')
     expect(choice).toContain('<fieldset disabled={locked}')
     expect(choice).toContain('controller.close()')
     for (const banned of ['useRouter', 'router.', 'history.back', 'setInterval', 'setTimeout', 'while (', 'for (', 'retry', 'toast']) expect(choice).not.toContain(banned)
-    expect(controller.match(/this\.dispatch\('availability\.setGap'/g)).toHaveLength(1)
+    expect(controller.match(/this\.calls\.save\(/g)).toHaveLength(1)
   })
 
-  it('reads the pair from one availability.days day for the signed-in provider and returns by a validated Calendar link', () => {
+  it('reads the pair from one day of open times for the signed-in provider and returns by a validated Calendar link', () => {
     expect(page).toContain('await requireProviderPage()')
     expect(page.match(/listAvailability/g)).toHaveLength(2)
     expect(page).toContain('ask(listAvailability, { query: { from: nav.today, to: nav.today } })')
