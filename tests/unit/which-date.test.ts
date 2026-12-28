@@ -356,6 +356,8 @@ describe('your dates (flow 8)', () => {
     expect(yourDateRight('booked', 'Alex', null)).toBe('Already booked')
     expect(yourDateRight('waitlist', 'Alex', 3)).toBe('On the waitlist · #3')
     expect(yourDateRight('asked', 'Alex', null)).toBe('Asked · waiting for Alex')
+    expect(yourDateRight('opened', 'Alex', null)).toBe('A spot opened')
+    expect(yourDateRight('opened', 'Alex', null, 'Thu, Dec 31 at 9 AM')).toBe('A spot opened · held until Thu, Dec 31 at 9 AM')
   })
   it('picks the first date anyone can still take', () => {
     const dates = [{ id: 'nov30' }, { id: 'dec7' }]

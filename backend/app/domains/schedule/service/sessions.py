@@ -34,7 +34,7 @@ if TYPE_CHECKING:
         SessionView,
     )
 
-STATE_RANK: dict[str, int] = {"booked": 0, "invited": 1, "waitlisted": 2, "requested": 3}
+STATE_RANK: dict[str, int] = {"offered": 0, "booked": 1, "invited": 2, "waitlisted": 3, "requested": 4}
 
 
 async def get_session(db: Db, session_id: str) -> SessionView | None:
@@ -109,12 +109,8 @@ async def my_session_states(db: Db, user_id: str, session_ids: list[str]) -> dic
     for r in rows:
         if r["status"] in ("confirmed", "held"):
             state: MySessionState = "booked"
-        elif r["status"] == "invited":
-            state = "invited"
-        elif r["status"] == "requested":
-            state = "requested"
         else:
-            state = "waitlisted"
+            state = r["status"]
         had = states.get(r["sessionId"])
         if had is None or STATE_RANK[state] < STATE_RANK[had]:
             states[r["sessionId"]] = state
@@ -130,9 +126,10 @@ async def mine_child_names(db: Db, user_id: str, session_ids: list[str]) -> dict
     for r in rows:
         by_session.setdefault(r["sessionId"], []).append(r)
     for session_id, own in by_session.items():
-        only = own[0] if len(own) == 1 else None
+        offered = [r for r in own if r["status"] == "offered"]
+        only = offered[0] if offered else own[0] if len(own) == 1 else None
         child = first_name(only["name"]) if only and only["name"] else None
-        if only and only["status"] in ("confirmed", "held") and only["guardian"] is True and only["removed"] is False and child:
+        if only and only["status"] in ("confirmed", "held", "offered") and only["guardian"] is True and only["removed"] is False and child:
             names[session_id] = {"firstName": child}
     return names
 

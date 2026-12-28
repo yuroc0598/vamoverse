@@ -521,10 +521,10 @@ export function yourDateStateOf(status: string): YourDateState | null {
   return null
 }
 
-export function yourDateRight(state: YourDateState, coachFirst: string, position: number | null): string {
+export function yourDateRight(state: YourDateState, coachFirst: string, position: number | null, heldUntil: string | null = null): string {
   if (state === 'booked') return 'Already booked'
   if (state === 'waitlist') return position != null ? `On the waitlist · #${position}` : 'On the waitlist'
-  if (state === 'opened') return 'A spot opened'
+  if (state === 'opened') return heldUntil ? `A spot opened · held until ${heldUntil}` : 'A spot opened'
   if (state === 'asked') return `Asked · waiting for ${coachFirst}`
   return 'Invited'
 }

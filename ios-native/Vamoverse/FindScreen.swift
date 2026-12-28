@@ -749,7 +749,7 @@ private struct FindSessionRow: View {
 
     var body: some View {
         let shown = FindCardText.lines(card)
-        FindRowBody(name: card.providerName, photoUrl: card.providerPhotoUrl, title: shown.title, tag: nil, lines: lines(shown), time: FindCardText.timeLines(card), status: FindCardText.invitedStatus(card, selfPlayerId: selfPlayerId) ?? FindCardText.status(card, juniors: juniors, forChild: forChild, forSelf: forSelf), picture: AnyView(FindSessionPicture(card: card)))
+        FindRowBody(name: card.providerName, photoUrl: card.providerPhotoUrl, title: shown.title, tag: nil, lines: lines(shown), time: FindCardText.timeLines(card), status: FindCardText.offeredStatus(card, selfPlayerId: selfPlayerId) ?? FindCardText.invitedStatus(card, selfPlayerId: selfPlayerId) ?? FindCardText.status(card, juniors: juniors, forChild: forChild, forSelf: forSelf), picture: AnyView(FindSessionPicture(card: card)))
     }
 
     private func lines(_ shown: FindCardText.Lines) -> [(String, Bool)] {

@@ -136,7 +136,7 @@ export function SessionRows({ cards, childIds = [], forPlayerId = null, onLeave 
               <div className={cn('text-[13px] font-bold', EP.text.title)}>{row.title}</div>
               {row.lines.map((line) => <div key={line} className="text-[13px] text-[#61686B]">{line}</div>)}
             </div>
-            <div className="shrink-0 text-right text-[13px] font-[650] text-[#61686B]">{row.status}</div>
+            <div className="max-w-[124px] shrink-0 text-balance text-right text-[13px] font-[650] text-[#61686B]">{row.status}</div>
           </>
         )
         return (

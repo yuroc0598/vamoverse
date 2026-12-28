@@ -486,7 +486,7 @@ class ManagedSession(TypedDict):
     cancelSummary: NotRequired[SessionCancelSummary | None]
 
 
-type MySessionState = Literal["invited", "requested", "waitlisted", "booked"]
+type MySessionState = Literal["offered", "invited", "requested", "waitlisted", "booked"]
 
 
 class OfferedSession(TypedDict):

@@ -298,6 +298,7 @@ public struct FindSessionCard: Decodable, Sendable, Equatable, Identifiable {
     public let levelText: String?
     public let kidsOnly: Bool
     public let booked: Bool
+    public let offeredPlayers: [FindEnrolledPlayer]
     public let invited: Bool
     public let invitedPlayers: [InvitedPlayer]
     public let spotsText: String?
@@ -324,7 +325,7 @@ public struct FindSessionCard: Decodable, Sendable, Equatable, Identifiable {
     public let slotToken: String?
 
     private enum Keys: String, CodingKey {
-        case kind, sessionId, eventId, title, providerName, whenText, levelText, kidsOnly, booked, invited, invitedPlayers, spotsText, priceText, needsOk, link
+        case kind, sessionId, eventId, title, providerName, whenText, levelText, kidsOnly, booked, offeredPlayers, invited, invitedPlayers, spotsText, priceText, needsOk, link
         case lessonKind, typeText, providerSlug, providerPhotoUrl, rangeText, capacity, weekly, dayCount, availability, occurrenceText, target
         case startsAt, endsAt, timezone, enrolled, scheduleText, waitlistPosition, slotToken
     }
@@ -340,6 +341,7 @@ public struct FindSessionCard: Decodable, Sendable, Equatable, Identifiable {
         levelText = try c.decodeIfPresent(String.self, forKey: .levelText)
         kidsOnly = try c.decode(Bool.self, forKey: .kidsOnly)
         booked = (try? c.decodeIfPresent(Bool.self, forKey: .booked)) ?? false
+        offeredPlayers = (try? c.decodeIfPresent([FindEnrolledPlayer].self, forKey: .offeredPlayers)) ?? []
         invited = (try? c.decodeIfPresent(Bool.self, forKey: .invited)) ?? false
         invitedPlayers = (try? c.decodeIfPresent([InvitedPlayer].self, forKey: .invitedPlayers)) ?? []
         spotsText = try c.decodeIfPresent(String.self, forKey: .spotsText)
@@ -493,6 +495,12 @@ public enum FindCardText {
         case 2: "\(names[0]) and \(names[1])"
         default: "\(names.dropLast().joined(separator: ", ")) and \(names[names.count - 1])"
         }
+    }
+
+    public static func offeredStatus(_ card: FindSessionCard, selfPlayerId: String?) -> String? {
+        var seen: Set<String> = []
+        let spots = card.offeredPlayers.filter { seen.insert($0.playerId).inserted }
+        return SeriesWords.state(for: spots.map { .init(playerId: $0.playerId, playerName: $0.name, status: "offered") }, myPlayerId: selfPlayerId)
     }
 
     public static func invitedStatus(_ card: FindSessionCard, selfPlayerId: String?) -> String? {

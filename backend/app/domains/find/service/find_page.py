@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
@@ -12,7 +13,8 @@ from app.domains.connections.service.follows import pair_state
 from app.domains.events.service.lists import event_cards
 from app.domains.find.repo import find as repo
 from app.domains.find.repo import players as players_repo
-from app.domains.find.service.cards import as_camp_card, event_card, invited_entry, price_text, role_label
+from app.domains.find.service.cards import as_camp_card, event_card, price_text, role_label
+from app.domains.find.service.family_spots import FamilySpots, add_event_spots, family_spots
 from app.domains.find.types import AskLink
 from app.domains.packages.service.packages import list_packages
 from app.domains.students.service.blocks import pair_block_state
@@ -24,7 +26,7 @@ from app.shared.wording import FIND_CARD_COPY
 if TYPE_CHECKING:
     from app.domains.accounts.types import Actor
     from app.domains.events.types import EventCard
-    from app.domains.find.types import CoachOpenDay, CoachPage, DaySlot, EnrolledPlayer, InvitedPlayer, PageCourt, PageGroup, PagePrice
+    from app.domains.find.types import CoachOpenDay, CoachPage, DaySlot, PageCourt, PageGroup, PagePrice
 
 
 async def _listed_only(db: Db, cards: list[EventCard]) -> list[EventCard]:
@@ -80,40 +82,33 @@ def _class_subtitle(weekdays: list[int], start_time: str, duration_minutes: int)
     return f"{'/'.join(WEEKDAY_PLURAL[d] for d in weekdays)} {span}"
 
 
-async def _group_booking_state(
-    db: Db, actor: Actor | None, sessions: list[dict[str, Any]]
-) -> tuple[set[str], dict[str, list[EnrolledPlayer]], dict[str, int], dict[str, list[InvitedPlayer]]]:
-    booked: set[str] = set()
-    enrolled: dict[str, list[EnrolledPlayer]] = {}
-    waitlist: dict[str, int] = {}
-    invited: dict[str, list[InvitedPlayer]] = {}
+async def _own_spots(db: Db, actor: Actor | None, session_ids: list[str], event_ids: list[str]) -> FamilySpots:
     if not actor:
-        return booked, enrolled, waitlist, invited
-    fam = await db.query(repo.FAMILY_SQL, [actor["userId"]])
-    fam_ids = [pl["id"] for pl in fam]
+        return await family_spots(db, [], [], None)
+    family = [pl["id"] for pl in await db.query(repo.FAMILY_SQL, [actor["userId"]])]
     me = await maybe_one(db, players_repo.SELF_PLAYER_SQL, [actor["userId"]])
-    s_ids = list(dict.fromkeys(s["id"] for s in sessions))
-    if fam_ids and s_ids:
-        for r in await db.query(repo.BOOKED_SESSIONS_SQL, [s_ids, fam_ids]):
-            booked.add(r["id"])
-        for r in await db.query(repo.ENROLLED_SESSIONS_SQL, [s_ids, fam_ids]):
-            enrolled.setdefault(r["id"], []).append({"playerId": r["playerId"], "name": r["name"]})
-        for r in await db.query(repo.INVITED_SESSIONS_SQL, [s_ids, fam_ids]):
-            invited.setdefault(r["id"], []).append(invited_entry(r["playerId"], r["name"], r["bookingId"], r["offerExpiresAt"], r["startsAt"], r["timezone"]))
-        if me:
-            for r in await db.query(repo.WAITLIST_POSITIONS_SQL, [s_ids, me["playerId"]]):
-                waitlist[r["id"]] = r["pos"]
-    return booked, enrolled, waitlist, invited
+    spots = await family_spots(db, family, session_ids, me["playerId"] if me else None)
+    await add_event_spots(db, spots, family, event_ids)
+    return spots
 
 
-async def _camps_of_family(db: Db, actor: Actor | None, camp_ids: list[str]) -> dict[str, list[EnrolledPlayer]]:
-    signed_up: dict[str, list[EnrolledPlayer]] = {}
-    if not actor or not camp_ids:
-        return signed_up
-    fam_ids = [pl["id"] for pl in await db.query(repo.FAMILY_SQL, [actor["userId"]])]
-    for r in await db.query(repo.ENROLLED_EVENTS_SQL, [camp_ids, fam_ids]) if fam_ids else []:
-        signed_up.setdefault(r["id"], []).append({"playerId": r["playerId"], "name": r["name"]})
-    return signed_up
+def _page_group(g: dict[str, Any], session_ids: list[str], spots: FamilySpots, lines: Mapping[str, bool]) -> PageGroup:
+    return {
+        "offeringId": g["offeringId"],
+        "title": g["title"],
+        "subtitle": _class_subtitle(g["weekdays"], g["startTime"], g["durationMinutes"]),
+        "levelText": level_limit_label(g["levelSystem"], g["levelMin"], g["levelMax"], g["levelTiers"]),
+        "priceText": price_text(g["priceCents"]),
+        "durationMinutes": g["durationMinutes"],
+        "nextSessionId": g["nextSessionId"],
+        "placeText": class_place(lines, g["locationName"]),
+        "booked": any(i in spots.booked for i in session_ids),
+        "enrolled": list({p["playerId"]: p for i in session_ids for p in spots.enrolled.get(i, [])}.values()),
+        "offeredPlayers": [p for i in session_ids for p in spots.offered.get(i, [])],
+        "invited": any(spots.invited.get(i) for i in session_ids),
+        "invitedPlayers": list({p["bookingId"]: p for i in session_ids for p in spots.invited.get(i, [])}.values()),
+        "waitlistPosition": spots.waitlist.get(g["nextSessionId"] or ""),
+    }
 
 
 async def find_page(db: Db, actor: Actor | None, slug: str, at: datetime | None = None) -> CoachPage:
@@ -148,25 +143,10 @@ async def find_page(db: Db, actor: Actor | None, slug: str, at: datetime | None 
     shown = [s for s in sessions if is_self or (lines["openClasses"] and s["offeringId"] not in hidden)]
     days = _open_days(shown)
     groups = await db.query(repo.groups_sql(at), window_params)
-    booked, enrolled, waitlist, group_invited = await _group_booking_state(db, actor, sessions)
-    page_groups: list[PageGroup] = [
-        {
-            "offeringId": g["offeringId"],
-            "title": g["title"],
-            "subtitle": _class_subtitle(g["weekdays"], g["startTime"], g["durationMinutes"]),
-            "levelText": level_limit_label(g["levelSystem"], g["levelMin"], g["levelMax"], g["levelTiers"]),
-            "priceText": price_text(g["priceCents"]),
-            "durationMinutes": g["durationMinutes"],
-            "nextSessionId": g["nextSessionId"],
-            "placeText": class_place(lines, g["locationName"]),
-            "booked": any(s["id"] in booked for s in sessions if s["offeringId"] == g["offeringId"]),
-            "enrolled": list({p["playerId"]: p for s in sessions if s["offeringId"] == g["offeringId"] for p in enrolled.get(s["id"], [])}.values()),
-            "invited": any(group_invited.get(s["id"]) for s in sessions if s["offeringId"] == g["offeringId"]),
-            "invitedPlayers": list(
-                {p["bookingId"]: p for s in sessions if s["offeringId"] == g["offeringId"] for p in group_invited.get(s["id"], [])}.values()
-            ),
-            "waitlistPosition": waitlist.get(g["nextSessionId"] or ""),
-        }
+    listed = await _listed_only(db, await event_cards(db, provider["id"])) if is_self or lines["openClasses"] else []
+    spots = await _own_spots(db, actor, list(dict.fromkeys(s["id"] for s in sessions)), [e["id"] for e in listed])
+    page_groups = [
+        _page_group(g, [s["id"] for s in sessions if s["offeringId"] == g["offeringId"]], spots, lines)
         for g in groups
         if is_self or (lines["openClasses"] and g["offeringId"] not in hidden)
     ]
@@ -174,13 +154,11 @@ async def find_page(db: Db, actor: Actor | None, slug: str, at: datetime | None 
     if not is_self and blocked == "none":
         ask = AskLink(providerId=provider["id"])
     camps = []
-    listed = await _listed_only(db, await event_cards(db, provider["id"])) if is_self or lines["openClasses"] else []
-    camp_enrolled = await _camps_of_family(db, actor, [e["id"] for e in listed])
     for e in listed:
         card = as_camp_card(event_card(e, False))
-        present = camp_enrolled.get(e["id"], [])
-        card["booked"] = bool(present)
-        card["enrolled"] = present
+        card["enrolled"] = spots.enrolled.get(e["id"], [])
+        card["booked"] = bool(card["enrolled"])
+        card["offeredPlayers"] = spots.offered.get(e["id"], [])
         camps.append(card)
     return {
         "provider": provider,

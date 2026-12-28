@@ -20,13 +20,13 @@ from app.domains.find.service.cards import (
     as_person,
     event_card,
     group_class_raws,
-    invited_entry,
     next_open_when,
     role_label,
     schedule_line,
     session_raws,
     type_text,
 )
+from app.domains.find.service.family_spots import FamilySpots, add_event_spots, family_spots
 from app.domains.find.service.fit import event_fit, fit, fits_when
 from app.domains.find.service.slot_search import merge_slot_rows
 from app.domains.students.service.groups import rating_text
@@ -39,7 +39,7 @@ if TYPE_CHECKING:
     from app.domains.accounts.types import Actor, Player
     from app.domains.events.types import EventCard
     from app.domains.find.schemas import FindQuery
-    from app.domains.find.types import CoachRow, EnrolledPlayer, FindCard, FindLevel, FindResult, FoundPerson, InvitedPlayer, RawCard, UsableSession
+    from app.domains.find.types import CoachRow, FindCard, FindLevel, FindResult, FoundPerson, RawCard, UsableSession
     from app.domains.schedule.types import SessionView
 
 FIND_DEFAULT_DAYS = 14
@@ -199,50 +199,27 @@ async def _append_event_raws(
     return host_info
 
 
-async def _booked_ids(
-    db: Db, actor: Actor | None, player: Player | None, shown: list[RawCard]
-) -> tuple[set[str], dict[str, list[EnrolledPlayer]], dict[str, int], dict[str, list[InvitedPlayer]]]:
-    booked: set[str] = set()
-    enrolled: dict[str, list[EnrolledPlayer]] = {}
-    waitlist_positions: dict[str, int] = {}
-    invited: dict[str, list[InvitedPlayer]] = {}
-    if actor:
-        fam = await db.query(repo.FAMILY_SQL, [actor["userId"]])
-        fam_ids = [pl["id"] for pl in fam]
-        if fam_ids:
-            first_ids = [r["card"]["sessionId"] for r in shown if r["card"]["sessionId"]]
-            grouped_ids = [e["sessionId"] for r in shown for e in (r.get("scheduleEntries") or [])]
-            s_ids = list(dict.fromkeys(first_ids + grouped_ids))
-            e_ids = list(dict.fromkeys(r["card"]["eventId"] for r in shown if r["card"]["eventId"]))
-            if s_ids:
-                for r in await db.query(repo.BOOKED_SESSIONS_SQL, [s_ids, fam_ids]):
-                    booked.add(r["id"])
-                for r in await db.query(repo.ENROLLED_SESSIONS_SQL, [s_ids, fam_ids]):
-                    enrolled.setdefault(r["id"], []).append({"playerId": r["playerId"], "name": r["name"]})
-                for r in await db.query(repo.INVITED_SESSIONS_SQL, [s_ids, fam_ids]):
-                    invited.setdefault(r["id"], []).append(
-                        invited_entry(r["playerId"], r["name"], r["bookingId"], r["offerExpiresAt"], r["startsAt"], r["timezone"])
-                    )
-                if player:
-                    for r in await db.query(repo.WAITLIST_POSITIONS_SQL, [s_ids, player["id"]]):
-                        waitlist_positions[r["id"]] = r["pos"]
-            if e_ids:
-                for r in await db.query(repo.BOOKED_EVENTS_SQL, [e_ids, fam_ids]):
-                    booked.add(r["id"])
-                for r in await db.query(repo.ENROLLED_EVENTS_SQL, [e_ids, fam_ids]):
-                    enrolled.setdefault(r["id"], []).append({"playerId": r["playerId"], "name": r["name"]})
-    return booked, enrolled, waitlist_positions, invited
+async def _family_spots(db: Db, actor: Actor | None, player: Player | None, shown: list[RawCard]) -> FamilySpots:
+    family = [pl["id"] for pl in await db.query(repo.FAMILY_SQL, [actor["userId"]])] if actor else []
+    first_ids = [r["card"]["sessionId"] for r in shown if r["card"]["sessionId"]]
+    grouped_ids = [e["sessionId"] for r in shown for e in (r.get("scheduleEntries") or [])]
+    spots = await family_spots(db, family, list(dict.fromkeys(first_ids + grouped_ids)), player["id"] if player else None)
+    event_ids = list(dict.fromkeys(r["card"]["eventId"] for r in shown if r["card"]["eventId"]))
+    await add_event_spots(db, spots, family, event_ids)
+    return spots
+
+
+def _shown_ids(raw: RawCard) -> list[str]:
+    ids = [e["sessionId"] for e in raw.get("scheduleEntries") or []] or [raw["card"]["sessionId"], raw["card"]["eventId"]]
+    return [id for id in ids if id]
 
 
 def _assemble_cards(
     shown: list[RawCard],
     offerings: dict[str, dict[str, Any]],
     photos: dict[str, str | None],
-    booked: set[str],
-    enrolled: dict[str, list[EnrolledPlayer]],
     host_info: dict[str, dict[str, Any]],
-    waitlist_positions: dict[str, int],
-    invited: dict[str, list[InvitedPlayer]],
+    spots: FamilySpots,
 ) -> list[FindCard]:
     session_cards = []
     for r in shown:
@@ -250,11 +227,11 @@ def _assemble_cards(
         weekly = bool(o and o.get("weekdays"))
         entries = r.get("scheduleEntries") or []
         if entries:
-            r, is_booked, present, present_invited = anchor_grouped(r, booked, enrolled, invited)
+            r, is_booked, present, present_invited = anchor_grouped(r, spots.booked, spots.enrolled, spots.invited)
         else:
-            is_booked = r["card"]["sessionId"] in booked if r["card"]["sessionId"] else r["card"]["eventId"] in booked if r["card"]["eventId"] else False
-            present = enrolled.get(r["card"]["sessionId"] or "", []) + enrolled.get(r["card"]["eventId"] or "", [])
-            present_invited = invited.get(r["card"]["sessionId"] or "", [])
+            is_booked = (r["card"]["sessionId"] or r["card"]["eventId"]) in spots.booked
+            present = spots.enrolled.get(r["card"]["sessionId"] or "", []) + spots.enrolled.get(r["card"]["eventId"] or "", [])
+            present_invited = spots.invited.get(r["card"]["sessionId"] or "", [])
         card = {k: v for k, v in r["card"].items() if k != "startsAt"}
         starts_at = r["card"]["startsAt"]
         dates = [e["startsAt"] for e in entries] or None
@@ -263,6 +240,7 @@ def _assemble_cards(
                 **card,
                 "booked": is_booked,
                 "enrolled": present,
+                "offeredPlayers": [spot for id in _shown_ids(r) for spot in spots.offered.get(id, [])],
                 "invited": bool(present_invited),
                 "invitedPlayers": present_invited,
                 "lessonKind": r["lessonKind"],
@@ -279,7 +257,7 @@ def _assemble_cards(
                 "rangeText": r["rangeText"],
                 "occurrenceText": format_occurrence(starts_at, r["endsAt"], r["timezone"]) if starts_at else None,
                 "scheduleText": schedule_line(dates, starts_at, r["endsAt"], r["timezone"], weekly) if dates else None,
-                "waitlistPosition": waitlist_positions.get(r["card"]["sessionId"] or ""),
+                "waitlistPosition": spots.waitlist.get(r["card"]["sessionId"] or ""),
                 "capacity": r["capacity"],
                 "spotsLeft": r["spotsLeft"],
                 "availability": r["availability"],
@@ -372,10 +350,10 @@ async def find_search(db: Db, actor: Actor | None, data: FindQuery, page: PageRe
         else []
     )
     photos = {p["id"]: p["photoUrl"] for p in photo_rows}
-    booked, enrolled, waitlist_positions, invited = await _booked_ids(db, actor, player, shown)
+    spots = await _family_spots(db, actor, player, shown)
     level: FindLevel | None = {"forName": player["displayName"], "text": rating_text(player)} if player else None
     people = [as_person(c) for c in (await _people_cards(db, actor, data, usable, what, narrowed, at, person_rows))[:50]]
-    sessions = [as_find_card(c) for c in _assemble_cards(shown, offerings, photos, booked, enrolled, host_info, waitlist_positions, invited)]
+    sessions = [as_find_card(c) for c in _assemble_cards(shown, offerings, photos, host_info, spots)]
     if page is None:
         return {
             "level": level,

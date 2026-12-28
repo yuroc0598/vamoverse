@@ -81,14 +81,17 @@ COACH_BUSY_SQL = "SELECT 1 FROM sessions s WHERE s.id = $1 AND "
 PUBLIC_SQL = """WHERE s.provider_id = $1 AND s.status = 'scheduled' AND o.status = 'active' AND o.visibility = 'public'
        AND s.starts_at > $3::timestamptz AND s.starts_at < $3::timestamptz + make_interval(days => $2)"""
 
-MY_STATES_SQL = """SELECT b.session_id AS "sessionId", b.status FROM bookings b LEFT JOIN players p ON p.id = b.player_id
-     WHERE b.session_id = ANY($1::text[]) AND b.status IN ('held','confirmed','invited','waitlisted','offered','requested')
+MINE_NOW_SQL = "(b.status IN ('held','confirmed','invited','waitlisted','requested') OR (b.status = 'offered' AND b.offer_expires_at > now()))"
+
+MY_STATES_SQL = f"""SELECT b.session_id AS "sessionId", b.status FROM bookings b LEFT JOIN players p ON p.id = b.player_id
+     WHERE b.session_id = ANY($1::text[]) AND {MINE_NOW_SQL}
        AND (b.booked_by_user_id = $2 OR p.user_id = $2 OR p.guardian_user_id = $2)"""
 
-MINE_NAMES_SQL = """SELECT b.session_id AS "sessionId", b.status, p.display_name AS name, (p.guardian_user_id = $2) AS guardian, (p.removed_at IS NOT NULL) AS removed
+MINE_NAMES_SQL = f"""SELECT b.session_id AS "sessionId", b.status, p.display_name AS name, (p.guardian_user_id = $2) AS guardian, (p.removed_at IS NOT NULL) AS removed
      FROM bookings b LEFT JOIN players p ON p.id = b.player_id
-     WHERE b.session_id = ANY($1::text[]) AND b.status IN ('held','confirmed','invited','waitlisted','offered','requested')
-       AND (b.booked_by_user_id = $2 OR p.user_id = $2 OR p.guardian_user_id = $2)"""
+     WHERE b.session_id = ANY($1::text[]) AND {MINE_NOW_SQL}
+       AND (b.booked_by_user_id = $2 OR p.user_id = $2 OR p.guardian_user_id = $2)
+     ORDER BY b.waitlisted_at, b.created_at, b.id"""
 
 OFFERED_DAY = "(s.starts_at AT TIME ZONE o.timezone)::date"
 

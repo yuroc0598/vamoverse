@@ -717,6 +717,7 @@
       "settling": "Payments for lessons that just ended go through within a few hours."
     },
     "sessionMineCopy": {
+      "offered": "A spot opened for you",
       "booked": "You’re booked",
       "invited": "You’re invited",
       "waitlisted": "You’re on the waitlist",

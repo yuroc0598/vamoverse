@@ -588,6 +588,7 @@ private struct ProviderContent: View {
     }
 
     private func classStatus(_ session: SessionView) -> String {
+        if session.mine == "offered", let opened = SeriesWords.legacy(mine: session.mine, child: session.mineChild?.child?.firstName) { return opened }
         if session.mine == "booked" {
             if let name = session.mineChild?.child?.firstName.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
                 return "\(name) is in"

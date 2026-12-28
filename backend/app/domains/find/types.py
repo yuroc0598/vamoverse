@@ -203,6 +203,14 @@ class InvitedPlayer(TypedDict):
     holdText: str
 
 
+class OfferedPlayer(TypedDict):
+    playerId: str
+    name: str
+    bookingId: str | None
+    registrationId: str | None
+    heldUntil: Instant
+
+
 class CardBase(TypedDict):
     kind: str
     sessionId: str | None
@@ -299,6 +307,7 @@ class FindCard(TypedDict):
     whenText: str
     booked: bool
     enrolled: list[EnrolledPlayer]
+    offeredPlayers: list[OfferedPlayer]
     invited: bool
     invitedPlayers: list[InvitedPlayer]
     levelText: str | None
@@ -401,6 +410,7 @@ class PageGroup(TypedDict):
     placeText: str | None
     booked: bool
     enrolled: list[EnrolledPlayer]
+    offeredPlayers: list[OfferedPlayer]
     invited: bool
     invitedPlayers: list[InvitedPlayer]
     waitlistPosition: int | None
@@ -415,6 +425,7 @@ class CampCard(TypedDict):
     whenText: str
     booked: bool
     enrolled: list[EnrolledPlayer]
+    offeredPlayers: list[OfferedPlayer]
     levelText: str | None
     kidsOnly: bool
     spotsText: str | None

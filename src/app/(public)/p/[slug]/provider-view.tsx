@@ -14,7 +14,7 @@ import { businessNow } from '@/web/config'
 import { ask } from '@/web/ask'
 import { getCoach, getCoachSchedule, getPerson, listCredits, listLedger, listMyCoaches, listPackagePurchases, listPlayers, quotePackage } from '@/api/sdk.gen'
 import type { CoachPage, PublicSession } from '@/api/types.gen'
-import { bookedChildName, childBookedLabel } from '@/lib/session-child'
+import { bookedChildName, childBookedLabel, mineOpenedLabel, spotOpenedLabel } from '@/lib/session-child'
 import { JoinCrewButton } from './provider-actions'
 import { BookByDate } from './book-by-date'
 import { PackBuyButton } from './pack-buy'
@@ -37,6 +37,8 @@ type Mine = keyof typeof SESSION_MINE_COPY
 function mineBadge(s: PublicSession) {
   const mine: Mine | null = s.mine ?? null
   if (!mine) return undefined
+  const opened = mineOpenedLabel(s)
+  if (opened) return <Badge variant="muted">{opened}</Badge>
   const child = mine === 'booked' ? childBookedLabel(s.mineChild) : null
   return <Badge variant={mine === 'booked' ? 'success' : 'muted'}>{child ?? SESSION_MINE_COPY[mine]}</Badge>
 }
@@ -49,7 +51,10 @@ function classDay(next: PublicSession): string {
   return `${get('year')}-${get('month')}-${get('day')}`
 }
 
-function campWho(camp: { kind: 'camp' | 'tournament'; enrolled: { playerId: string; name: string }[] }, selfId: string | null): string | null {
+type Listed = { playerId: string; name: string }
+
+function campWho(camp: { kind: 'camp' | 'tournament'; enrolled: Listed[]; offeredPlayers: Listed[] }, selfId: string | null): string | null {
+  if (camp.offeredPlayers.length > 0) return spotOpenedLabel(camp.offeredPlayers.filter((p) => p.playerId !== selfId).map((p) => p.name.trim().split(/\s+/)[0] || p.name))
   if (camp.enrolled.length === 0) return null
   if (camp.enrolled.length === 1 && selfId !== null && camp.enrolled[0].playerId === selfId) return C.youIn
   const firsts = camp.enrolled.map((p) => p.name.trim().split(/\s+/)[0] || p.name)
@@ -60,6 +65,8 @@ function campWho(camp: { kind: 'camp' | 'tournament'; enrolled: { playerId: stri
 }
 
 function classTail(next: PublicSession): string {
+  const opened = mineOpenedLabel(next)
+  if (opened) return opened
   if (next.mine === 'booked') {
     const first = bookedChildName(next)
     return first ? C.childIn.replace('{name}', first) : C.booked

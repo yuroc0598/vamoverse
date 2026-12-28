@@ -168,6 +168,14 @@ struct FindSearchTests {
         #expect(FindCardText.status(both) == "On the waitlist · #2")
     }
 
+    @Test func aSpotThatOpenedNamesWhomItIsHeldForAndEachOfThemOnce() {
+        let mine = Self.card(#","offeredPlayers":[{"playerId":"pl_dave","name":"Dave Kim","bookingId":"bkg_1","heldUntil":"2026-12-05T17:00:00.000Z"}]"#)
+        #expect(FindCardText.offeredStatus(mine, selfPlayerId: "pl_dave") == "A spot opened for you")
+        let children = Self.card(#","offeredPlayers":[{"playerId":"pl_noah","name":"Noah Kim"},{"playerId":"pl_leo","name":"Leo Kim"},{"playerId":"pl_noah","name":"Noah Kim"}]"#)
+        #expect(FindCardText.offeredStatus(children, selfPlayerId: "pl_dave") == "A spot opened for Noah and Leo")
+        #expect(FindCardText.offeredStatus(Self.card(), selfPlayerId: "pl_dave") == nil)
+    }
+
     @Test func theClassLineBeatsThePerDateLines() {
         #expect(FindCardText.whenText(Self.card(#","scheduleText":"Tue and Thu 4–5:30 PM","occurrenceText":"Sat, Dec 5","rangeText":"Dec 5 – Dec 12""#)) == "Tue and Thu 4–5:30 PM")
         #expect(FindCardText.whenText(Self.card(#","occurrenceText":"Sat, Dec 5""#)) == "Sat, Dec 5")

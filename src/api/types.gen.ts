@@ -1049,6 +1049,7 @@ export type CampCard = {
     levelText: string | null;
     link: string;
     needsOk: string | null;
+    offeredPlayers: Array<OfferedPlayer>;
     priceText: string;
     providerName: string;
     sessionId: null;
@@ -3318,6 +3319,7 @@ export type FindCard = {
     link: string;
     needsOk: string | null;
     occurrenceText: string | null;
+    offeredPlayers: Array<OfferedPlayer>;
     placeText: string | null;
     priceText: string;
     providerName: string;
@@ -5182,7 +5184,7 @@ export type MyPageUpcomingSession = {
     waitlistCount: number;
 };
 
-export type MySessionState = 'invited' | 'requested' | 'waitlisted' | 'booked';
+export type MySessionState = 'offered' | 'invited' | 'requested' | 'waitlisted' | 'booked';
 
 export type NavTab = {
     badge: number | null;
@@ -5651,6 +5653,14 @@ export type OccurrenceSource = {
     startOffset: string | null;
     startTime: string;
     startsAt: Date;
+};
+
+export type OfferedPlayer = {
+    bookingId: string | null;
+    heldUntil: Date;
+    name: string;
+    playerId: string;
+    registrationId: string | null;
 };
 
 export type OfferedSession = {
@@ -6260,6 +6270,7 @@ export type PageGroup = {
     invitedPlayers: Array<InvitedPlayer>;
     levelText: string | null;
     nextSessionId: string | null;
+    offeredPlayers: Array<OfferedPlayer>;
     offeringId: string;
     placeText: string | null;
     priceText: string;

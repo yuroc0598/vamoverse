@@ -47,6 +47,10 @@ public enum WaitPlaceLogic {
         return "A spot opened for \(who). It’s held until \(heldUntil(ends, timeZone: timeZone))."
     }
 
+    public static func openedLine(until: Date, timeZone: String) -> String {
+        "A spot opened · held until \(heldUntil(until, timeZone: timeZone))"
+    }
+
     public static func takeLabel(priceCents: Int) -> String {
         "Take the spot · \(VamoFormat.money(priceCents))"
     }

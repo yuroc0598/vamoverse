@@ -672,6 +672,7 @@ export const PRICES_COPY = {
 } as const
 
 export const SESSION_MINE_COPY = {
+  offered: 'A spot opened for you',
   booked: 'You’re booked',
   invited: 'You’re invited',
   waitlisted: 'You’re on the waitlist',
@@ -680,6 +681,7 @@ export const SESSION_MINE_COPY = {
 
 export const SESSION_CHILD_COPY = {
   booked: '{name} booked',
+  offered: 'A spot opened for {names}',
 } as const
 
 export const EVENT_MINE_COPY = {
