@@ -4,7 +4,6 @@ from app.core import numbers, text
 from app.core.activity import timeline as activity_timeline
 from app.core.log import redact
 from app.core.text import trim
-from app.shared import time as time_lib
 from app.shared import time_display as time_display_lib
 from app.shared.activity import clean_props
 from app.shared.format_lessons import window_text
@@ -48,12 +47,6 @@ def test_window_text_uses_plain_numbers() -> None:
 
     assert window_text(48.0) == "2 days before"
     assert window_text(36.5) == "36.5 hours before"
-
-
-def test_later_date_passes_through_rolling_days() -> None:
-    assert time_lib.later_date("2025-02-30", "2025-01-01") == "2025-02-30"
-    assert time_lib.later_date("2026-02-28", "2026-01-01") == "2026-02-28"
-    assert time_lib.later_date("2026-13-01", "2026-01-01") is None
 
 
 def test_timeline_booleans_print_like_javascript() -> None:

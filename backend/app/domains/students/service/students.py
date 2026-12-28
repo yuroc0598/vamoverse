@@ -8,7 +8,6 @@ from app.domains.bookings.service.next_with_coaches import next_with_coaches
 from app.domains.students.repo import students as repo
 from app.domains.students.schemas import ClientChanges
 from app.domains.students.service.client_list import list_clients
-from app.domains.students.service.student_page import PREPAID_KIND_NAMES, WEEKDAY_PLURAL, get_student, prepaid_label, student_prepaid, time_span
 from app.shared.names import first_name
 from app.shared.wording import FIND_CARD_COPY
 
@@ -17,18 +16,12 @@ if TYPE_CHECKING:
     from app.domains.students.types import MyCoach
 
 __all__ = [
-    "PREPAID_KIND_NAMES",
-    "WEEKDAY_PLURAL",
-    "get_student",
     "is_client_of",
     "is_client_user",
     "leave_crew",
     "list_clients",
     "list_my_coaches",
-    "prepaid_label",
     "remove_client",
-    "student_prepaid",
-    "time_span",
     "update_client",
 ]
 

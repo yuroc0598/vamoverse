@@ -42,15 +42,6 @@ def _counts_sql(include_hitting: bool = False) -> str:
     {hitting}) SELECT skill, count(*)::int AS n FROM worked GROUP BY skill"""
 
 
-COUNTS_SQL: str
-
-
-def __getattr__(name: str) -> str:
-    if name == "COUNTS_SQL":
-        return _counts_sql()
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-
-
 async def effective_focus(db: Db, session_ids: list[str]) -> list[dict[str, Any]]:
     return await db.query(EFFECTIVE_FOCUS_SQL, [session_ids])
 

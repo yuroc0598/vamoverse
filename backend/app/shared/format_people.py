@@ -6,7 +6,7 @@ from app.core.text import fill
 from app.shared.format_groups import name_list
 from app.shared.format_money import format_money
 from app.shared.time import format_date_time
-from app.shared.wording import MONEY_COPY, PAY_COPY, STUDENT_COPY, THREAD_COPY, TOLD_COPY
+from app.shared.wording import MONEY_COPY, PAY_COPY, STUDENT_COPY, TOLD_COPY
 
 
 def not_paid_amount(cents: int) -> str:
@@ -65,7 +65,3 @@ def upcoming_text(c: dict[str, int]) -> str:
 def told_who(names: list[str]) -> dict[str, str]:
     who = TOLD_COPY["families"].replace("{n}", str(len(names))) if len(names) > 2 else name_list(names)
     return {"who": who, "was": "was" if len(names) == 1 else "were"}
-
-
-def thread_details_label(event_id: str | None) -> str:
-    return THREAD_COPY["eventDetails"] if event_id else THREAD_COPY["lessonDetails"]

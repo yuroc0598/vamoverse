@@ -9,7 +9,7 @@ from app.core import db
 from app.domains.payments.service import core as pay_core
 from app.domains.payments.service.orders import fee_shares
 from app.domains.payments.service.processor import get_processor
-from app.domains.payments.service.quotes import MoneyQuoteInputs, build_money_quote
+from app.domains.payments.service.quote_core import MoneyQuoteInputs, build_money_quote
 from app.domains.settlement.service.settlement import apply_processor_event
 from tests import world
 

@@ -5,7 +5,7 @@ import pytest
 from app.core import db
 from app.domains.bookings.service.cancel_quote import build_cancel_quote, quote_version
 from app.domains.bookings.service.records import require_booking
-from app.domains.payments.service.quotes import money_quote_version
+from app.domains.payments.service.quote_core import money_quote_version
 from app.domains.schedule.service.sessions import require_session
 from tests import world
 

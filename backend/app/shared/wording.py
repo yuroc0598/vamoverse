@@ -138,10 +138,6 @@ PHOTO_COPY = {
     "tooBig": "That photo is too big. Pick one under 10 MB.",
 }
 
-THREAD_COPY = {
-    "eventDetails": "Event details",
-    "lessonDetails": "Lesson details",
-}
 
 PLAYERS_COPY = {
     "roles": {"coach": "Coach", "hitter": "Paid hitter", "both": "Coach · Paid hitter", "player": "Player"},
@@ -1456,7 +1452,6 @@ PROGRESS_COPY = {
 
 RATING_SYSTEM_LABELS = {"utr_singles": "UTR", "utr_doubles": "UTR doubles", "ntrp": "NTRP", "wtn": "WTN"}
 
-RATING_SOURCE_LABELS = {"utr_profile_linked": "UTR profile linked", "self_reported": "self-reported"}
 
 LEDGER_COPY = {
     "toPay": "To pay",
