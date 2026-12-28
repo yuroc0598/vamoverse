@@ -2,15 +2,24 @@ from typing import Any
 
 import httpx
 import pytest
+from fastapi.dependencies.models import Dependant
 
+from app.api.deps import SAME_PAGE, SAME_PAGE_IF_SENT
 from app.core import db
 from app.domains.accounts.service.accounts import load_actor
 from app.domains.accounts.types import Actor
 from tests import world
 from tests.api.people import on_the_phone, refusal
-from tests.operations import OPERATIONS, REFUSED, Operation
+from tests.operations import OPERATIONS, REFUSED, Operation, all_routes
 
 POLICY = (401, 403)
+SAME_PAGE_CHECKS = {
+    SAME_PAGE.dependency: """addThreadMembers announce connectByQr createChatGroup deleteMessage deleteReaction editMessage getMyQr
+        listChatGroupPeople listMessages listMessagesAround openSearchHit putReaction removeThreadMember renameThread resolveQr
+        searchMessages sendMessage setLessonGap setReadPosition setThreadMode""",
+    SAME_PAGE_IF_SENT.dependency: """getAccount leaveThread listAvailability removeMyPhoto removePlayerPhoto setMyPhoto setPassword
+        setPlayerPhoto updateAccount""",
+}
 
 
 async def _changed(person: Actor, sql: str) -> Actor:
@@ -42,3 +51,12 @@ async def _now(api: httpx.AsyncClient, operation: Operation, actor: Actor | None
 async def test_the_same_people_are_let_in(api: httpx.AsyncClient, operation: Operation) -> None:
     for who, actor in (await _everyone()).items():
         assert await _now(api, operation, actor) == REFUSED[operation.who].get(who), who
+
+
+def _asks(dependant: Dependant) -> set[Any]:
+    return {asked for part in dependant.dependencies for asked in ({part.call} | _asks(part))}
+
+
+@pytest.mark.parametrize(("check", "names"), SAME_PAGE_CHECKS.items(), ids=["must be sent", "checked if sent"])
+def test_these_addresses_and_no_others_check_which_sign_in_their_page_was_drawn_for(check: Any, names: str) -> None:
+    assert {name for name, route in all_routes().items() if check in _asks(route.dependant)} == set(names.split())

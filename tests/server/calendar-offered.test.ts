@@ -164,6 +164,6 @@ describe('what the default-on grid and the session detail actually show', () => 
     expect(visible).toContain('Open session')
     expect(visible).toContain('Lee Park · Spot offered')
     expect(html).toMatch(/aria-label="Open session · Lee Park · Spot offered ·/)
-    expect(html.match(/aria-label="[^"]*Spot offered[^"]*"/g)!.every((label) => label.split('Spot offered').length === 2))
+    expect(html.match(/aria-label="[^"]*Spot offered[^"]*"/g)!.every((label) => label.split('Spot offered').length === 2)).toBe(true)
   })
 })

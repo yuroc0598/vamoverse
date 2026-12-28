@@ -142,10 +142,10 @@ describe('Details and Settings on the real server', () => {
 
   it('Leave: an ordinary member loses the pages, and when the admin leaves the longest-standing member becomes admin with the controls', async () => {
     const w = await world()
-    expect(await as(w.maya)(leaveThread, { path: { threadId: w.threadId } }))
+    await as(w.maya)(leaveThread, { path: { threadId: w.threadId } })
     await expect(info(w.maya, w.threadId)).rejects.toBeTruthy()
     await expect(settings(w.maya, w.threadId)).rejects.toBeTruthy()
-    expect(await as(w.admin)(leaveThread, { path: { threadId: w.threadId } }))
+    await as(w.admin)(leaveThread, { path: { threadId: w.threadId } })
     await expect(info(w.admin, w.threadId)).rejects.toBeTruthy()
     const next = await info(w.noah, w.threadId)
     expect(occurrences(next, ` · ${A.admin}<`)).toBe(1)
