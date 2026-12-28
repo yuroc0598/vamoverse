@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { resetDb } from '../helpers/db'
-import { applyProcessorEvent } from '@/server/modules/payments/settlement'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db, resetDb } from '../helpers/db'
+import { seed } from '../helpers/seed'
 import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout } from '../helpers/factories'
+import { createBooking, updatePayMethods } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
@@ -33,8 +33,8 @@ const { default: SessionDetailPage } = await import('@/app/(app)/sessions/detail
 beforeEach(resetDb)
 
 async function login(userId: string) {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
 }
 
 const listHtml = (userId: string) =>
@@ -50,7 +50,7 @@ const toPast = (ids: string[]) =>
 async function paidCoach() {
   const coach = await makeProvider('Alex Rivera', { hitting: true })
   await connectPayouts(coach)
-  await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
+  await as(coach)(updatePayMethods, { body: { venmoHandle: 'alex-tennis' } })
   return coach
 }
 
@@ -59,7 +59,7 @@ describe('past sessions on sessions.offered (build 83 D)', () => {
     const coach = await paidCoach()
     const { sessionIds } = await makeSeries(coach, { kind: 'hitting', title: 'Hitting', capacity: 4, priceCents: 5000, methods: ['venmo'], cardTiming: 'after_session', repeatWeekdays: [2, 4] })
     const maya = await makeUser('Maya Chen')
-    await as(maya)('bookings.create', { sessionId: sessionIds[0] })
+    await as(maya)(createBooking, { body: { sessionId: sessionIds[0] } })
     await toPast(sessionIds)
     const page = await listHtml((coach as unknown as { userId: string }).userId)
     expect(page).toContain('Past Sessions')
@@ -75,7 +75,7 @@ describe('past sessions on sessions.offered (build 83 D)', () => {
     const coach = await paidCoach()
     const { sessionIds } = await makeSeries(coach, { kind: 'hitting', title: 'Hitting', capacity: 4, priceCents: 5000, methods: ['venmo'], cardTiming: 'after_session', repeatWeekdays: [2, 4] })
     const maya = await makeUser('Maya Chen')
-    await as(maya)('bookings.create', { sessionId: sessionIds[0] })
+    await as(maya)(createBooking, { body: { sessionId: sessionIds[0] } })
     await toPast(sessionIds)
     const page = await listHtml((coach as unknown as { userId: string }).userId)
     expect(page.match(/aria-label="Pending payment · Income"/g)).toHaveLength(1)
@@ -86,12 +86,12 @@ describe('past sessions on sessions.offered (build 83 D)', () => {
     const { sessionIds: [sid] } = await makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 6000, methods: ['card', 'venmo'], cardTiming: 'at_booking' })
     const maya = await makeUser('Maya Chen')
     const leo = await makeUser('Leo Park')
-    const a = await as(maya)('bookings.create', { sessionId: sid, method: 'card' })
+    const a = await as(maya)(createBooking, { body: { sessionId: sid, method: 'card' } })
     await payCheckout(a.checkoutUrl)
-    const b = await as(leo)('bookings.create', { sessionId: sid, method: 'venmo' })
+    const b = await as(leo)(createBooking, { body: { sessionId: sid, method: 'venmo' } })
     await db.query(`UPDATE bookings SET price_cents = 4000, balance_due_cents = 4000 WHERE id = $1`, [b.booking.id])
     const [pay] = await db.query<{ id: string; intent: string }>(`SELECT id, payment_intent_id AS intent FROM payments WHERE booking_id = $1`, [a.booking.id])
-    await applyProcessorEvent(db, 'evt_refund_1', { type: 'payment.refunded', paymentIntentId: pay.intent, refundedCents: 2000 }, 'dev')
+    await seed('settle', { id: 'evt_refund_1', event: { type: 'payment.refunded', paymentIntentId: pay.intent, refundedCents: 2000 } })
     await toPast([sid])
     const page = await listHtml((coach as unknown as { userId: string }).userId)
     expect(page).toContain('Clinic')
@@ -109,7 +109,7 @@ describe('past sessions on sessions.offered (build 83 D)', () => {
     const coach = await paidCoach()
     const { sessionIds: [sid] } = await makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 6000, methods: ['venmo'], cardTiming: 'after_session' })
     const maya = await makeUser('Maya Chen')
-    await as(maya)('bookings.create', { sessionId: sid })
+    await as(maya)(createBooking, { body: { sessionId: sid } })
     await toPast([sid])
     const page = await listHtml((coach as unknown as { userId: string }).userId)
     expect(page).toContain('Clinic')
@@ -123,7 +123,7 @@ describe('past sessions on sessions.offered (build 83 D)', () => {
     const coach = await paidCoach()
     const { sessionIds: [sid] } = await makeSeries(coach, { kind: 'hitting', title: 'Hitting', capacity: 1, priceCents: 5000, methods: ['venmo'], cardTiming: 'after_session' })
     const maya = await makeUser('Maya Chen')
-    const { booking } = await as(maya)('bookings.create', { sessionId: sid }) as unknown as { booking: { id: string } }
+    const { booking } = await as(maya)(createBooking, { body: { sessionId: sid } }) as unknown as { booking: { id: string } }
     await toPast([sid])
     const page = await listHtml((maya as unknown as { userId: string }).userId)
     expect(page).toContain('Past Sessions')
@@ -144,7 +144,7 @@ describe('past sessions on sessions.offered (build 83 D)', () => {
     const coach = await paidCoach()
     const { sessionIds } = await makeSeries(coach, { kind: 'hitting', title: 'Hitting', capacity: 1, priceCents: 5000, methods: ['venmo'], cardTiming: 'after_session' })
     const maya = await makeUser('Maya Chen')
-    await as(maya)('bookings.create', { sessionId: sessionIds[0] })
+    await as(maya)(createBooking, { body: { sessionId: sessionIds[0] } })
     await toPast(sessionIds)
     const page = await listHtml((coach as unknown as { userId: string }).userId)
     expect(page).not.toContain('Nothing yet.')
@@ -154,7 +154,7 @@ describe('past sessions on sessions.offered (build 83 D)', () => {
     const coach = await paidCoach()
     const { sessionIds: [sid] } = await makeSeries(coach, { kind: 'hitting', title: 'Hitting', capacity: 1, priceCents: 5000, methods: ['venmo'], cardTiming: 'after_session' })
     const maya = await makeUser('Maya Chen')
-    await as(maya)('bookings.create', { sessionId: sid })
+    await as(maya)(createBooking, { body: { sessionId: sid } })
     await toPast([sid])
     const uid = (coach as unknown as { userId: string }).userId
     const page = await listHtml(uid)
@@ -169,7 +169,7 @@ describe('past sessions on sessions.offered (build 83 D)', () => {
     const coach = await paidCoach()
     const { sessionIds: [sid] } = await makeSeries(coach, { kind: 'hitting', title: 'Hitting', capacity: 1, priceCents: 5000, methods: ['venmo'], cardTiming: 'after_session' })
     const maya = await makeUser('Maya Chen')
-    const { booking } = await as(maya)('bookings.create', { sessionId: sid }) as unknown as { booking: { id: string } }
+    const { booking } = await as(maya)(createBooking, { body: { sessionId: sid } }) as unknown as { booking: { id: string } }
     const offer = await detailHtml((coach as unknown as { userId: string }).userId, { side: 'offer', session: sid })
     expect(offer).toContain('Session details')
     expect(offer).toContain('Maya Chen')

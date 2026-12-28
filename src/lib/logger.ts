@@ -52,9 +52,6 @@ function emit(level: LogLevel, event: string, context?: Record<string, unknown>)
 }
 
 export const logger = {
-  debug: (event: string, context?: Record<string, unknown>) => emit('debug', event, context),
-  info: (event: string, context?: Record<string, unknown>) => emit('info', event, context),
-  warn: (event: string, context?: Record<string, unknown>) => emit('warn', event, context),
   error: (event: string, context?: Record<string, unknown>) => emit('error', event, context),
 }
 

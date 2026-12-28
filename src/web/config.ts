@@ -37,18 +37,9 @@ export function missingProductionConfig(): string[] {
   return required.filter((name) => !env(name))
 }
 
-export type PaymentsMode = 'stripe' | 'dev'
-export function paymentsMode(): PaymentsMode {
-  if (env('STRIPE_SECRET_KEY')) return 'stripe'
-  if (isProduction()) throw new Error('Stripe is not configured')
-  return 'dev'
-}
-
 export const devPaymentsEnabled = (): boolean => !isProduction() && !env('STRIPE_SECRET_KEY')
 
 export const devCodes = (): boolean => !isProduction() && smsMode() !== 'twilio'
-
-export const emailMode = (): 'resend' | 'log' => (env('RESEND_API_KEY') ? 'resend' : 'log')
 
 export const smsMode = (): 'twilio' | 'log' | 'off' =>
   env('TWILIO_ACCOUNT_SID') && env('TWILIO_AUTH_TOKEN') && env('TWILIO_FROM') ? 'twilio' : isProduction() ? 'off' : 'log'

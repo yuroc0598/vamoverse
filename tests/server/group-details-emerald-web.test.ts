@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
 import { addDays, todayIn, weekdayOf } from '@/lib/time'
-import { resetDb } from '../helpers/db'
+import { db, resetDb } from '../helpers/db'
 import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { addJunior, createBooking, startThread, announce } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
@@ -36,26 +36,27 @@ async function world() {
   const coach = await makeProvider('Alex Rivera')
   await verifySafety(coach)
   const [maya, dave] = await Promise.all([makeUser('Maya Chen'), makeUser('Dave Parent')])
-  const leo = await as(dave)('family.addJunior', { displayName: 'Leo', birthDate: yearsAgo(11), gender: 'male', guardianConsent: true, level: { tier: 'green_ball' } })
+  const leo = await as(dave)(addJunior, { body: { displayName: 'Leo', birthDate: yearsAgo(11), gender: 'male', guardianConsent: true, level: { tier: 'green_ball' } } })
   const series = await makeSeries(coach, {
     title: '3.5 Doubles Clinic', audience: 'all', capacity: 10, repeatWeekdays: [weekdayOf(addDays(todayIn('America/Los_Angeles'), 2))],
     endDate: addDays(todayIn('America/Los_Angeles'), 30), startTime: '18:30',
   })
-  await as(maya)('bookings.create', { sessionId: series.sessionIds[0] })
-  await as(dave)('bookings.create', { sessionId: series.sessionIds[0], playerIds: [leo.id] })
-  const { threadId } = await as(coach)('messages.start', { sessionId: series.sessionIds[0] })
-  await as(coach)('messages.announce', { threadId, body: 'Rain plan: indoor courts.' })
+  await db.query(`UPDATE offerings SET chat_mode = 'dates'`)
+  await as(maya)(createBooking, { body: { sessionId: series.sessionIds[0] } })
+  await as(dave)(createBooking, { body: { sessionId: series.sessionIds[0], playerIds: [leo.id] } })
+  const { threadId } = await as(coach)(startThread, { body: { sessionId: series.sessionIds[0] } })
+  await as(coach)(announce, { path: { threadId: threadId }, body: { body: 'Rain plan: indoor courts.' } })
   return { coach, maya, dave, threadId }
 }
 
 async function render(userId: string, page: (p: never) => Promise<unknown>, threadId: string): Promise<string> {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   return renderToStaticMarkup((await page({ params: Promise.resolve({ id: threadId }) } as never)) as ReactElement)
 }
 
 const info = (userId: string, threadId: string) => render(userId, InfoPage as never, threadId)
-const announce = (userId: string, threadId: string) => render(userId, AnnouncePage as never, threadId)
+const announcePage = (userId: string, threadId: string) => render(userId, AnnouncePage as never, threadId)
 const count = (html: string, needle: string) => html.split(needle).length - 1
 const anchor = (html: string, href: string) => new RegExp(`<a [^>]*href="${href.replace(/[/?]/g, '\\$&')}"[^>]*>`).exec(html)?.[0] ?? ''
 
@@ -123,7 +124,7 @@ describe('web Group Details (r6 p. 9): Emerald page for the coach, a parent and 
 describe('web Announce screen (r6 p. 9, Announce opener)', () => {
   it('is an Emerald page titled Announce whose Back returns to the same Details; the form is on the white sheet', async () => {
     const w = await world()
-    const html = await announce(w.coach.userId, w.threadId)
+    const html = await announcePage(w.coach.userId, w.threadId)
     expect(count(html, 'data-ep-page')).toBe(1)
     expect(count(html, '<h1')).toBe(1)
     expect(html).toContain('>Announce</h1>')
@@ -137,8 +138,8 @@ describe('web Announce screen (r6 p. 9, Announce opener)', () => {
 
   it('a player and a parent still get not found', async () => {
     const w = await world()
-    await expect(announce(w.maya.userId, w.threadId)).rejects.toThrow(/NOT_FOUND/)
-    await expect(announce(w.dave.userId, w.threadId)).rejects.toThrow(/NOT_FOUND/)
+    await expect(announcePage(w.maya.userId, w.threadId)).rejects.toThrow(/NOT_FOUND/)
+    await expect(announcePage(w.dave.userId, w.threadId)).rejects.toThrow(/NOT_FOUND/)
   })
 })
 
@@ -146,7 +147,7 @@ describe('a direct 1:1 Details is outside this lane and unchanged', () => {
   it('keeps its pre-Emerald stack', async () => {
     const coach = await makeProvider('Alex Rivera')
     const maya = await makeUser('Maya Chen')
-    const { threadId } = await as(coach)('messages.start', { playerId: maya.playerId! }).catch(() => ({ threadId: '' }))
+    const { threadId } = await as(coach)(startThread, { body: { playerId: maya.playerId! } }).catch(() => ({ threadId: '' }))
     if (!threadId) return
     const html = await info(coach.userId, threadId)
     expect(html).not.toContain('data-ep-page')

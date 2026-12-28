@@ -9,7 +9,6 @@ describe('record refund asks first (107)', () => {
     expect(recordRefundBody({ whenText: 'Thu, Dec 3', kind: 'booking', methodLabel: 'Venmo' })).toBe(
       'For the Dec 3 lesson payment, by Venmo. Only record money you already sent.')
     expect(REFUND_COPY.record).toBe('Record sent')
-    expect(REFUND_COPY.back).toBe('Back')
   })
 
   it('says session payment when the bill is not a lesson', () => {

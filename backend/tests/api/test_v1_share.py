@@ -91,11 +91,8 @@ async def test_qr_code_is_stable_and_coaches_have_one(api: httpx.AsyncClient) ->
 
 
 async def test_old_sealed_codes_still_resolve(api: httpx.AsyncClient) -> None:
-    from app.domains.connections.service.qr_code import seal_adult_qr
-
     owner = await world.player("Old Owner")
     scanner = await on_the_phone(await world.player("New Scanner"))
-    code = seal_adult_qr(owner["userId"])
-    assert code is not None
+    code = world.printed_qr(owner["userId"])
     answer = await api.post("/v1/qr/resolve", headers=scanner, json={"code": code})
     assert (answer.json()["available"], answer.json()["name"]) == (True, owner["displayName"])

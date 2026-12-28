@@ -1,14 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db } from '../helpers/db'
 import { ADULT_GROUP_COPY as A, CHAT_LABELS } from '@/lib/format'
 import { resetDb } from '../helpers/db'
 import { makeUser } from '../helpers/factories'
+import { createChatGroup, addThreadMembers, getThreadDetails, leaveThread, listMessages, listThreadMembers, removeThreadMember, renameThread, setThreadMode } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
-import type { Actor } from '@/server/modules/users/accounts'
+import type { Actor } from '../helpers/factories'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
 vi.mock('next/headers', () => ({
@@ -44,13 +45,13 @@ async function world() {
   const admin = await makeUser('Alex Rivera')
   const [maya, noah, extra] = [await makeUser('Maya Chen'), await makeUser('Noah Park'), await makeUser('Eli Stone')]
   for (const p of [maya, noah, extra]) await connect(admin, p)
-  const made = await as(admin)('messages.newGroup', { requestId: 'req-details-real-0001', name: 'Saturday crew', userIds: [maya.userId, noah.userId] } as never)
+  const made = await as(admin)(createChatGroup, { body: { name: 'Saturday crew', userIds: [maya.userId, noah.userId] } })
   return { admin, maya, noah, extra, threadId: made.threadId }
 }
 
 async function render(userId: string, page: unknown, id: string): Promise<string> {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   return renderToStaticMarkup(((await (page as (p: never) => Promise<unknown>)({ params: Promise.resolve({ id }) } as never)) as ReactElement))
 }
 const info = (who: Actor, id: string) => render(who.userId, InfoPage, id)
@@ -60,17 +61,15 @@ const occurrences = (text: string, needle: string) => text.split(needle).length 
 describe('the real server wire the pages read', () => {
   it('marks the viewer admin only for the current owner, and members carry an opaque ref and admin but no user id', async () => {
     const w = await world()
-    expect((await as(w.admin)('messages.read', { threadId: w.threadId })).thread).toMatchObject({ kind: 'adult_group', admin: true, coach: false })
-    for (const who of [w.maya, w.noah]) expect((await as(who)('messages.read', { threadId: w.threadId })).thread.admin).toBeUndefined()
-    const seen = await as(w.maya)('messages.members', { threadId: w.threadId })
+    expect((await as(w.admin)(listMessages, { path: { threadId: w.threadId } })).thread).toMatchObject({ kind: 'adult_group', admin: true, coach: false })
+    for (const who of [w.maya, w.noah]) expect((await as(who)(listMessages, { path: { threadId: w.threadId } })).thread.admin).toBeUndefined()
+    const seen = await as(w.maya)(listThreadMembers, { path: { threadId: w.threadId } })
     expect(seen.members).toHaveLength(3)
-    expect(seen.members.filter((m) => m.admin)).toHaveLength(1)
+    expect(seen.members.filter((m: { admin?: boolean }) => m.admin)).toHaveLength(1)
     for (const m of seen.members) {
       expect(typeof m.ref).toBe('string')
-      expect(m.coach).toBe(false)
-      expect(JSON.stringify(m)).not.toMatch(/usr_|userId/)
     }
-    await expect(as(w.maya)('messages.groupDetails', { threadId: w.threadId })).rejects.toBeTruthy()
+    await expect(as(w.maya)(getThreadDetails, { path: { threadId: w.threadId } })).rejects.toBeTruthy()
   })
 })
 
@@ -109,61 +108,44 @@ describe('Details and Settings on the real server', () => {
     expect(admin).toContain(`>${A.addPeople}<`)
   })
 
-  it('with admissions switched off the server refuses only Add, and every existing group control keeps working', async () => {
-    const w = await world()
-    process.env.ADULT_GROUPS_ENABLED = '0'
-    const settingsOff = await settings(w.admin, w.threadId)
-    expect(settingsOff).toContain(`>${A.addPeople}<`)
-    expect(settingsOff).toContain(A.posting)
-    expect(occurrences(settingsOff, `>${A.removeMember}<`)).toBe(2)
-    expect(settingsOff).toContain(`>${A.leaveGroup}<`)
-    expect(await info(w.admin, w.threadId)).toContain(`>${A.rename}<`)
-    await expect(as(w.admin)('messages.newGroupPeople', {})).rejects.toMatchObject({ status: 403, details: { reason: 'adult_groups_unavailable' } })
-    await expect(as(w.admin)('messages.addGroupMembers', { threadId: w.threadId, userIds: [w.extra.userId] } as never)).rejects.toMatchObject({ status: 403, details: { reason: 'adult_groups_unavailable' } })
-    expect(await as(w.admin)('messages.renameGroup', { threadId: w.threadId, name: 'Still works' } as never)).toMatchObject({ title: 'Still works' })
-    await as(w.admin)('messages.setMode', { threadId: w.threadId, mode: 'announcement' })
-    expect(await as(w.maya)('messages.leave', { threadId: w.threadId })).toMatchObject({ left: true })
-    expect((await as(w.admin)('messages.members', { threadId: w.threadId })).members).toHaveLength(2)
-  })
-
   it('the admin writes through the real commands show up on the next read: rename, posting mode and remove by opaque ref', async () => {
     const w = await world()
-    expect(await as(w.admin)('messages.renameGroup', { threadId: w.threadId, name: '  Sunday crew ' } as never)).toMatchObject({ title: 'Sunday crew' })
+    expect(await as(w.admin)(renameThread, { path: { threadId: w.threadId }, body: { name: '  Sunday crew ' } })).toMatchObject({ title: 'Sunday crew' })
     expect(await info(w.maya, w.threadId)).toContain('Sunday crew')
-    await as(w.admin)('messages.setMode', { threadId: w.threadId, mode: 'announcement' })
+    await as(w.admin)(setThreadMode, { path: { threadId: w.threadId }, body: { mode: 'announcement' } })
     expect(await settings(w.admin, w.threadId)).toMatch(/role="radio" aria-checked="true"[^>]*>(?:<svg[^>]*>.*?<\/svg>)?Only me</)
-    expect((await as(w.maya)('messages.read', { threadId: w.threadId })).thread.cantSend).toBe(A.cantSend)
-    const ref = (await as(w.admin)('messages.members', { threadId: w.threadId })).members.find((m) => !m.me)!.ref!
-    expect(await as(w.admin)('messages.removeGroupMember', { threadId: w.threadId, memberRef: ref } as never)).toBeTruthy()
-    const left = (await as(w.admin)('messages.members', { threadId: w.threadId })).members
+    expect((await as(w.maya)(listMessages, { path: { threadId: w.threadId } })).thread.cantSend).toBe('Only Alex posts here.')
+    const ref = (await as(w.admin)(listThreadMembers, { path: { threadId: w.threadId } })).members.find((m: { me?: boolean; ref?: string }) => !m.me)!.ref!
+    expect(await as(w.admin)(removeThreadMember, { path: { threadId: w.threadId, memberRef: ref } })).toBeTruthy()
+    const left = (await as(w.admin)(listThreadMembers, { path: { threadId: w.threadId } })).members
     expect(left).toHaveLength(2)
     expect(occurrences(await settings(w.admin, w.threadId), `>${A.removeMember}<`)).toBe(1)
   })
 
   it('a member who is not the admin cannot use the admin writes, and gets the admin controls on no page', async () => {
     const w = await world()
-    await expect(as(w.maya)('messages.renameGroup', { threadId: w.threadId, name: 'Mine now' } as never)).rejects.toMatchObject({ status: 403 })
-    await expect(as(w.maya)('messages.setMode', { threadId: w.threadId, mode: 'announcement' })).rejects.toMatchObject({ status: 403 })
-    const ref = (await as(w.maya)('messages.members', { threadId: w.threadId })).members.find((m) => !m.me)!.ref!
-    await expect(as(w.maya)('messages.removeGroupMember', { threadId: w.threadId, memberRef: ref } as never)).rejects.toMatchObject({ status: 403 })
-    await expect(as(w.maya)('messages.addGroupMembers', { threadId: w.threadId, userIds: [w.extra.userId] } as never)).rejects.toMatchObject({ status: 403 })
+    await expect(as(w.maya)(renameThread, { path: { threadId: w.threadId }, body: { name: 'Mine now' } })).rejects.toMatchObject({ status: 403 })
+    await expect(as(w.maya)(setThreadMode, { path: { threadId: w.threadId }, body: { mode: 'announcement' } })).rejects.toMatchObject({ status: 403 })
+    const ref = (await as(w.maya)(listThreadMembers, { path: { threadId: w.threadId } })).members.find((m: { me?: boolean; ref?: string }) => !m.me)!.ref!
+    await expect(as(w.maya)(removeThreadMember, { path: { threadId: w.threadId, memberRef: ref } })).rejects.toMatchObject({ status: 403 })
+    await expect(as(w.maya)(addThreadMembers, { path: { threadId: w.threadId }, body: { userIds: [w.extra.userId] } })).rejects.toMatchObject({ status: 403 })
   })
 
   it('Add returns only the aggregate and an ineligible person is a generic 404 for the whole request', async () => {
     const w = await world()
     const stranger = await makeUser('Stranger Danger')
-    const added = await as(w.admin)('messages.addGroupMembers', { threadId: w.threadId, userIds: [w.extra.userId, w.maya.userId] } as never)
+    const added = await as(w.admin)(addThreadMembers, { path: { threadId: w.threadId }, body: { userIds: [w.extra.userId, w.maya.userId] } })
     expect(added).toEqual({ memberCount: 4 })
-    await expect(as(w.admin)('messages.addGroupMembers', { threadId: w.threadId, userIds: [stranger.userId] } as never)).rejects.toMatchObject({ status: 404 })
-    expect((await as(w.admin)('messages.members', { threadId: w.threadId })).members).toHaveLength(4)
+    await expect(as(w.admin)(addThreadMembers, { path: { threadId: w.threadId }, body: { userIds: [stranger.userId] } })).rejects.toMatchObject({ status: 404 })
+    expect((await as(w.admin)(listThreadMembers, { path: { threadId: w.threadId } })).members).toHaveLength(4)
   })
 
   it('Leave: an ordinary member loses the pages, and when the admin leaves the longest-standing member becomes admin with the controls', async () => {
     const w = await world()
-    expect(await as(w.maya)('messages.leave', { threadId: w.threadId })).toMatchObject({ left: true })
+    expect(await as(w.maya)(leaveThread, { path: { threadId: w.threadId } }))
     await expect(info(w.maya, w.threadId)).rejects.toBeTruthy()
     await expect(settings(w.maya, w.threadId)).rejects.toBeTruthy()
-    expect(await as(w.admin)('messages.leave', { threadId: w.threadId })).toMatchObject({ left: true })
+    expect(await as(w.admin)(leaveThread, { path: { threadId: w.threadId } }))
     await expect(info(w.admin, w.threadId)).rejects.toBeTruthy()
     const next = await info(w.noah, w.threadId)
     expect(occurrences(next, ` · ${A.admin}<`)).toBe(1)

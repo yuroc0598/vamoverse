@@ -42,7 +42,6 @@ from app.shared.wording import ERROR_REASONS, ME_TABS_COPY
 
 if TYPE_CHECKING:
     from app.domains.accounts.family_schemas import Level
-    from app.domains.accounts.inputs import LevelInput
     from app.domains.accounts.schemas import AccountChanges
     from app.domains.accounts.types import AccountDetails, Actor, DeleteBlockerRow, DeleteBlockers, Identity
 
@@ -385,7 +384,7 @@ async def update_account(db: Db, actor: Actor, auth_kind: str | None, auth_sessi
     return fresh
 
 
-async def set_account_level(db: Db, actor: Actor, plays_tennis: bool, level: LevelInput | Level | None) -> Actor:
+async def set_account_level(db: Db, actor: Actor, plays_tennis: bool, level: Level | None) -> Actor:
     if not plays_tennis and not actor["canSkipLevel"]:
         raise fail.bad_request("You’ve booked as a player before, so add your rating or level.", {"reason": "cannot_skip_level"})
     async with tx() as t:

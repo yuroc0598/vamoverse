@@ -3,23 +3,8 @@ import { readFileSync } from 'fs'
 import { ApiError } from '@/lib/api'
 import type { OpenTimes } from '@/api/types.gen'
 import {
-  OPEN_TIMES_COPY,
-  conflictNextDate,
-  hasAnySlots,
-  kindTitle,
-  liveSlots,
-  matchPick,
-  nextAvailable,
-  openHeading,
-  openSlots,
-  openStrip,
-  openTimeOf,
-  resolveOpenRole,
-  slotCancelSentence,
-  slotHowToPay,
-  slotPrepaidSentence,
-  slotRow,
-  weekdayOf,
+  OPEN_TIMES_COPY, conflictNextDate, hasAnySlots, liveSlots, matchPick, nextAvailable, openHeading, openSlots, openStrip, openTimeOf, resolveOpenRole,
+  slotCancelSentence, slotHowToPay, slotPrepaidSentence, slotRow, weekdayOf,
 } from '@/lib/open-times'
 
 const slot = (startsAt: string, endsAt: string, priceText = '$90') => ({
@@ -51,12 +36,6 @@ describe('open-times builders (2, 10, 101, 102, 180)', () => {
     expect(resolveOpenRole(true, false)).toBe('private')
     expect(resolveOpenRole(false, true)).toBe('hitting')
     expect(resolveOpenRole(false, false)).toBeNull()
-  })
-
-  it('names the kind Paid hitting for hitting, Private lesson otherwise', () => {
-    expect(kindTitle('hitting')).toBe('Paid hitting')
-    expect(kindTitle('private')).toBe('Private lesson')
-    expect(kindTitle(null)).toBe('Private lesson')
   })
 
   it('builds a 42-day strip from today with Today first', () => {

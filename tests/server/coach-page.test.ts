@@ -1,10 +1,11 @@
+import { daysFromToday } from '../helpers/days'
+import { updateCoachSettings, addCourt, addCertification, addPackage, addJunior, listPlayers, createBooking, createEvent, publishEvent, getHostedEvent, registerForEvent, updatePayMethods, buyPackage, markPurchasePaid } from '@/api/sdk.gen'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { resetDb } from '../helpers/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db, resetDb } from '../helpers/db'
 import { connectPayouts, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
 
@@ -31,8 +32,8 @@ beforeEach(resetDb)
 
 async function view(viewerId: string | null, slug: string, props: Record<string, unknown> = {}): Promise<string> {
   if (viewerId) {
-    const s = await createSession(db, viewerId, 'web')
-    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const s = await webSession(viewerId)
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   } else request.headers = new Headers({ host: 'localhost:3000' })
   return renderToStaticMarkup((await ProviderView({ slug, invite: null, from: null, ...props })) as ReactElement)
 }
@@ -45,10 +46,10 @@ async function slugOf(providerId: string): Promise<string> {
 async function seedCoach() {
   const coach = await makeProvider('Alex Rivera')
   await connectPayouts(coach)
-  await as(coach)('provider.update', { bio: 'Former college player.', homeArea: 'Fremont', ratePrivateCents: 9000, privateMinutes: 60, rateSemiPrivateCents: 5500, rateGroupCents: 4500 } as never)
-  await as(coach)('courts.save', { name: 'Fremont Tennis Center' } as never)
-  await as(coach)('certifications.save', { name: 'USPTA', level: 'Elite', yearEarned: 2019, proofUrl: 'https://example.com/proof' } as never)
-  await as(coach)('packages.save', { name: '10 private lessons', credits: 10, priceCents: 80000, validDays: 180, durationMinutes: 60, kinds: ['private'] } as never)
+  await as(coach)(updateCoachSettings, { body: { bio: 'Former college player.', homeArea: 'Fremont', ratePrivateCents: 9000, privateMinutes: 60, rateSemiPrivateCents: 5500, rateGroupCents: 4500 } })
+  await as(coach)(addCourt, { body: { name: 'Fremont Tennis Center' } })
+  await as(coach)(addCertification, { body: { name: 'USPTA', level: 'Elite', yearEarned: 2019, proofUrl: 'https://example.com/proof' } })
+  await as(coach)(addPackage, { body: { name: '10 private lessons', credits: 10, priceCents: 80000, validDays: 180, durationMinutes: 60, kinds: ['private'] } })
   const group = await makeSeries(coach, { kind: 'group', title: 'Adult Advanced Group', capacity: 8, priceCents: 4500, methods: ['card'], repeatWeekdays: [6] })
   return { coach, group, slug: await slugOf(coach.providerId) }
 }
@@ -57,8 +58,8 @@ describe('a coach page', () => {
   it('passes a valid for= child id to the booking links and drops any other id', async () => {
     const { slug } = await seedCoach()
     const dave = await makeUser('Dave Kim')
-    await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } as never)
-    const noah = (await as(dave)('family.list', {})).find((p) => p.guardianUserId)!
+    await as(dave)(addJunior, { body: { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } })
+    const noah = (await as(dave)(listPlayers)).items.find((p) => p.guardianUserId)!
     const withFor = await view(dave.userId, slug, { forParam: noah.id })
     expect(withFor).toMatch(/\/s\/ses_[\w]+\?date=\d{4}-\d{2}-\d{2}&amp;for=ply_[\w]+/)
     expect(withFor).toMatch(/\/s\/ses_[\w]+\?for=ply_[\w]+/)
@@ -72,7 +73,7 @@ describe('a coach page', () => {
   it('shows the rating with the short system name and wraps long names', async () => {
     const { coach, slug } = await seedCoach()
     await db.query(`UPDATE players SET utr_singles = 9.4 WHERE user_id = $1`, [coach.userId])
-    await as(coach)('courts.save', { name: 'Court 4 · Fremont Tennis Center, Central Park' } as never)
+    await as(coach)(addCourt, { body: { name: 'Court 4 · Fremont Tennis Center, Central Park' } })
     const html = await view((await makeUser('Maya Chen')).userId, slug)
     expect(html).toContain('UTR 9.4')
     expect(html).not.toContain('UTR_SINGLES')
@@ -85,8 +86,8 @@ describe('a coach page', () => {
   it('points Book, courts, offers and Full calendar at the book page with for', async () => {
     const { slug } = await seedCoach()
     const dave = await makeUser('Dave Kim')
-    await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } as never)
-    const noah = (await as(dave)('family.list', {})).find((p) => p.guardianUserId)!
+    await as(dave)(addJunior, { body: { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } })
+    const noah = (await as(dave)(listPlayers)).items.find((p) => p.guardianUserId)!
     const html = await view(dave.userId, slug, { forParam: noah.id })
     expect(html).toContain(`href="/p/${slug}/book?for=${noah.id}"`)
     const plain = await view(dave.userId, slug)
@@ -193,9 +194,9 @@ describe('a coach page', () => {
     await verifySafety(coach)
     const { sessionIds: [juniorSession] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 8, methods: ['card'], priceCents: 4500, repeatWeekdays: [6] })
     const dave = await makeUser('Dave Kim')
-    await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } as never)
-    const noah = (await as(dave)('family.list', {})).find((p) => p.guardianUserId)!
-    await as(dave)('bookings.create', { sessionId: juniorSession, playerIds: [noah.id] })
+    await as(dave)(addJunior, { body: { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } })
+    const noah = (await as(dave)(listPlayers)).items.find((p) => p.guardianUserId)!
+    await as(dave)(createBooking, { body: { sessionId: juniorSession, playerIds: [noah.id] } })
     const html = await view(dave.userId, slug)
     expect(html).toContain('Noah is in')
   })
@@ -204,13 +205,8 @@ describe('a coach page', () => {
     const { coach, slug } = await seedCoach()
     const { verifySafety } = await import('../helpers/factories')
     await verifySafety(coach)
-    const { daysFromToday } = await import('@/lib/time')
-    const detail = await as(coach)('events.create', {
-      title: 'Summer Junior Camp', audience: 'juniors', methods: ['card'], capacity: 20,
-      schedule: { startDate: daysFromToday(14), endDate: daysFromToday(16), startTime: '09:00', endTime: '15:00' },
-      refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'Mon–Wed', priceCents: 25500 }],
-    } as never) as { event: { id: string } }
-    await as(coach)('events.publish', { eventId: detail.event.id })
+    const detail = await as(coach)(createEvent, { body: { locationName: 'Rally Park', title: 'Summer Junior Camp', audience: 'juniors', methods: ['card'], capacity: 20, schedule: { startDate: daysFromToday(14), endDate: daysFromToday(16), startTime: '09:00', endTime: '15:00' }, refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'Mon–Wed', priceCents: 25500 }] } }) as { event: { id: string } }
+    await as(coach)(publishEvent, { path: { eventId: detail.event.id } })
     await db.query(`UPDATE events SET listed = true WHERE id = $1`, [detail.event.id])
     const html = await view((await makeUser('Maya Chen')).userId, slug)
     expect(html).toContain('Summer Junior Camp')
@@ -224,34 +220,29 @@ describe('a coach page', () => {
     const { coach, slug } = await seedCoach()
     const { verifySafety } = await import('../helpers/factories')
     await verifySafety(coach)
-    const { daysFromToday } = await import('@/lib/time')
-    const detail = await as(coach)('events.create', {
-      title: 'Summer Junior Camp', audience: 'all', methods: ['card'], capacity: 20,
-      schedule: { startDate: daysFromToday(14), endDate: daysFromToday(16), startTime: '09:00', endTime: '15:00' },
-      refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'Mon–Wed', priceCents: 25500 }],
-    } as never) as { event: { id: string } }
-    await as(coach)('events.publish', { eventId: detail.event.id })
+    const detail = await as(coach)(createEvent, { body: { locationName: 'Rally Park', title: 'Summer Junior Camp', audience: 'all', methods: ['card'], capacity: 20, schedule: { startDate: daysFromToday(14), endDate: daysFromToday(16), startTime: '09:00', endTime: '15:00' }, refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'Mon–Wed', priceCents: 25500 }] } }) as { event: { id: string } }
+    await as(coach)(publishEvent, { path: { eventId: detail.event.id } })
     await db.query(`UPDATE events SET listed = true WHERE id = $1`, [detail.event.id])
-    const optionId = (await as(coach)('events.get', { eventId: detail.event.id })).options[0].id
+    const optionId = (await as(coach)(getHostedEvent, { path: { eventId: detail.event.id } })).options[0].id
     const maya = await makeUser('Maya Chen')
-    await as(maya)('family.addJunior', { displayName: 'Lily Chen', birthDate: '2018-03-10', guardianConsent: true, level: { tier: 'red_ball' } } as never)
-    const lily = (await as(maya)('family.list', {})).find((p) => p.guardianUserId)!
-    await as(maya)('events.register', { eventId: detail.event.id, photoConsent: true, method: 'card', requestId: 'req-camp-lily', entries: [{ playerId: lily.id, optionId }] })
+    await as(maya)(addJunior, { body: { displayName: 'Lily Chen', birthDate: '2018-03-10', guardianConsent: true, level: { tier: 'red_ball' } } })
+    const lily = (await as(maya)(listPlayers)).items.find((p) => p.guardianUserId)!
+    await as(maya)(registerForEvent, { path: { eventId: detail.event.id }, body: { photoConsent: true, method: 'card', entries: [{ playerId: lily.id, optionId }] } })
     const html = await view(maya.userId, slug)
     expect(html).toContain('Lily is in')
     const sam = await makeProvider('Sam Lee', { coaching: false, hitting: true })
-    const mine = (await as(sam)('family.list', {})).find((p) => !p.guardianUserId)!
-    await as(sam)('events.register', { eventId: detail.event.id, photoConsent: true, method: 'card', requestId: 'req-camp-sam', entries: [{ playerId: mine.id, optionId }] })
+    const mine = (await as(sam)(listPlayers)).items.find((p) => !p.guardianUserId)!
+    await as(sam)(registerForEvent, { path: { eventId: detail.event.id }, body: { photoConsent: true, method: 'card', entries: [{ playerId: mine.id, optionId }] } })
     const self = await view(sam.userId, slug)
     expect(self).toContain('You’re in')
   })
 
   it('reopens the pack sheet with a notice after the payment page was closed', async () => {
     const { coach, slug } = await seedCoach()
-    await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
+    await as(coach)(updatePayMethods, { body: { venmoHandle: 'alex-tennis' } })
     const [pack] = await db.query<{ id: string }>(`SELECT id FROM packages WHERE provider_id = $1`, [coach.providerId])
     const maya = await makeUser('Maya Chen')
-    const bought = await as(maya)('packages.buy', { packageId: pack.id, method: 'venmo' }) as { purchase: { id: string } }
+    const bought = await as(maya)(buyPackage, { path: { packageId: pack.id }, body: { method: 'venmo' } }) as { purchase: { id: string } }
     const html = await view(maya.userId, slug, { packParam: bought.purchase.id, paymentParam: 'cancelled' })
     expect(html).toContain('Payment not finished. Nothing was charged.')
     expect(html).toContain('10 private lessons with Alex')
@@ -259,10 +250,10 @@ describe('a coach page', () => {
 
   it('keeps checking a pending pack with no pay button', async () => {
     const { coach, slug } = await seedCoach()
-    await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
+    await as(coach)(updatePayMethods, { body: { venmoHandle: 'alex-tennis' } })
     const [pack] = await db.query<{ id: string }>(`SELECT id FROM packages WHERE provider_id = $1`, [coach.providerId])
     const maya = await makeUser('Maya Chen')
-    const bought = await as(maya)('packages.buy', { packageId: pack.id, method: 'venmo' }) as { purchase: { id: string } }
+    const bought = await as(maya)(buyPackage, { path: { packageId: pack.id }, body: { method: 'venmo' } }) as { purchase: { id: string } }
     const html = await view(maya.userId, slug, { packParam: bought.purchase.id })
     expect(html).toContain('Checking your payment.')
     expect(html).toContain('10 private lessons with Alex')
@@ -271,11 +262,11 @@ describe('a coach page', () => {
 
   it('names the bought pack with lessons left once the coach confirmed', async () => {
     const { coach, slug } = await seedCoach()
-    await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
+    await as(coach)(updatePayMethods, { body: { venmoHandle: 'alex-tennis' } })
     const [pack] = await db.query<{ id: string }>(`SELECT id FROM packages WHERE provider_id = $1`, [coach.providerId])
     const maya = await makeUser('Maya Chen')
-    const bought = await as(maya)('packages.buy', { packageId: pack.id, method: 'venmo' }) as { purchase: { id: string } }
-    await as(coach)('packages.markPaid', { purchaseId: bought.purchase.id })
+    const bought = await as(maya)(buyPackage, { path: { packageId: pack.id }, body: { method: 'venmo' } }) as { purchase: { id: string } }
+    await as(coach)(markPurchasePaid, { path: { purchaseId: bought.purchase.id } })
     await db.query(`INSERT INTO payments (id, provider_id, payer_user_id, purpose, package_purchase_id, amount_cents, mode, status, processor, paid_at, idempotency_key) VALUES ('pay_packtest1', $1, $2, 'package', $3, 80000, 'checkout', 'succeeded', 'stripe', now() - interval '1 minute', 'idem-packtest-1')`, [coach.providerId, maya.userId, bought.purchase.id])
     const html = await view(maya.userId, slug, { packParam: bought.purchase.id })
     expect(html).toContain('bought. You have 10 left.')
@@ -291,7 +282,7 @@ describe('a coach page', () => {
   })
 
   it('shows a hitter the hitting titles and the footer line', async () => {    const sam = await makeProvider('Sam Okafor', { coaching: false, hitting: true })
-    await as(sam)('courts.save', { name: 'Central Park Courts' } as never)
+    await as(sam)(addCourt, { body: { name: 'Central Park Courts' } })
     const html = await view((await makeUser('Maya Chen')).userId, await slugOf(sam.providerId))
     expect(html).toContain('Where Sam hits')
     expect(html).toContain('Paid hitting is rallies and point play')
@@ -306,13 +297,8 @@ describe('open classes off hides the part but keeps Full calendar (115)', () => 
   async function seedCamp(coach: { userId: string; providerId: string }, title: string) {
     const { verifySafety } = await import('../helpers/factories')
     await verifySafety(coach as never)
-    const { daysFromToday } = await import('@/lib/time')
-    const detail = await as(coach as never)('events.create', {
-      title, audience: 'juniors', methods: ['card'], capacity: 20,
-      schedule: { startDate: daysFromToday(14), endDate: daysFromToday(16), startTime: '09:00', endTime: '15:00' },
-      refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'Mon–Wed', priceCents: 25500 }],
-    } as never) as { event: { id: string } }
-    await as(coach as never)('events.publish', { eventId: detail.event.id })
+    const detail = await as(coach as never)(createEvent, { body: { locationName: 'Rally Park', title, audience: 'juniors', methods: ['card'], capacity: 20, schedule: { startDate: daysFromToday(14), endDate: daysFromToday(16), startTime: '09:00', endTime: '15:00' }, refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'Mon–Wed', priceCents: 25500 }] } }) as { event: { id: string } }
+    await as(coach as never)(publishEvent, { path: { eventId: detail.event.id } })
     await db.query(`UPDATE events SET listed = true WHERE id = $1`, [detail.event.id])
   }
 

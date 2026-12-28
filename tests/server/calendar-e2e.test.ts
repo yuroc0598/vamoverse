@@ -3,15 +3,16 @@ import { ApiError } from '@/lib/api'
 import type { AppError } from '@/web/errors'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { db } from '@/server/db'
+import { db } from '../helpers/db'
 import { randomUUID } from 'crypto'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
 import { ask } from '@/web/ask'
-import { addAvailability, blockTime, editAvailability, listAvailability, removeAvailability } from '@/api/sdk.gen'
+import { addAvailability, blockTime, editAvailability, listAvailability, removeAvailability, addTimeOff, addCourt, listCourts, removeCourt } from '@/api/sdk.gen'
 import type { AvailabilityWrite } from '@/api/types.gen'
-import { addDays, daysFromToday, zonedToUtc } from '@/lib/time'
-import type { ProviderActor } from '@/server/commands/define'
+import { addDays, zonedToUtc } from '@/lib/time'
+import { daysFromToday } from '../helpers/days'
+import type { ProviderActor } from '../helpers/factories'
 import { CalendarGrid } from '@/components/calendar-grid/calendar-grid'
 import { outcomeOf, type AddInput, type BlockInput, type EditInput, type RemoveInput, type WriteOutcome, type Writer } from '@/lib/calendar-grid/availability-client'
 import { planRemove, planWrite, seedFromHeld, settleWrite, type LiveRead, type Settle } from '@/lib/calendar-grid/controller'
@@ -42,13 +43,13 @@ const iso = (date: string, time: string) => zonedToUtc(date, time, LA).toISOStri
 async function coach(opts: { minutes?: number | null } = {}) {
   const c = await makeProvider('Coach')
   await db.query(`UPDATE providers SET private_minutes = $2, timezone = $3 WHERE id = $1`, [c.providerId, opts.minutes === undefined ? 60 : opts.minutes, LA])
-  const court = await as(c)('courts.save', { name: 'Acorn Park' })
+  const court = await as(c)(addCourt, { body: { name: 'Acorn Park' } })
   return { c, court }
 }
 
 async function writerFor(c: ProviderActor, spy: { operation: unknown; wish: unknown }[] = []): Promise<Writer> {
-  const s = await createSession(db, c.userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(c.userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   const call = async (operation: Parameters<typeof ask>[0], wish: never): Promise<WriteOutcome> => {
     const keyed = { ...(wish as object), headers: { 'Idempotency-Key': randomUUID() } }
     spy.push({ operation, wish: keyed })
@@ -191,7 +192,7 @@ describe('make available, end to end', () => {
 
   it('an explicit court is stored and shown; the picker choice survives the round trip', async () => {
     const { c } = await coach()
-    const other = await as(c)('courts.save', { name: 'Zed Club' })
+    const other = await as(c)(addCourt, { body: { name: 'Zed Club' } })
     const ui = await session(c)
     const draft = await ui.slotDraft(D, 10, { courtId: other.id, courtTouched: true })
     await ui.submit(draft)
@@ -268,7 +269,7 @@ describe('inline refusals keep the form, the selection and the data', () => {
     const ui = await session(c)
     const draft = await ui.slotDraft(D, 9)
     const stale = ui.read.revision!
-    await as(c)('availability.add', { date: D, startsAt: iso(D, '14:00'), endsAt: iso(D, '15:00'), recurrence: 'once', court: { mode: 'default' }, revision: stale } as never)
+    await as(c)(addAvailability, { body: { date: D, startsAt: iso(D, '14:00'), endsAt: iso(D, '15:00'), recurrence: 'once', court: { mode: 'default' }, revision: stale } })
     const first = await ui.submit(draft)
     expect(first.outcome).toMatchObject({ ok: false, reason: 'stale_revision', field: 'none', status: 409 })
     expect(first.settled).toMatchObject({ mode: 'make', draft, issue: null, selection: 'keep' })
@@ -285,7 +286,7 @@ describe('inline refusals keep the form, the selection and the data', () => {
     const ui = await session(c)
     await ui.submit(await ui.slotDraft(D, 9, { endWall: '13:00' }))
     const target = await ui.fragmentDraft(D, 0, { startWall: '09:30', endWall: '12:00' })
-    await as(c)('timeOff.add', { date: D, startTime: '12:00', endTime: '13:00', weekly: false } as never)
+    await as(c)(addTimeOff, { body: { date: D, startTime: '12:00', endTime: '13:00', weekly: false } })
     const first = await ui.submit(target.draft, target.fragment.court)
     expect(first.outcome).toMatchObject({ ok: false, reason: 'stale_fragment', status: 409 })
     expect(first.settled).toMatchObject({ mode: null, draft: null, held: target.draft, selection: 'hold', clearTarget: true })
@@ -301,16 +302,16 @@ describe('inline refusals keep the form, the selection and the data', () => {
 
   it('a deleted explicit court stays unresolved: no write is planned until a court is chosen, and nothing silently defaults', async () => {
     const { c } = await coach()
-    const other = await as(c)('courts.save', { name: 'Zed Club' })
+    const other = await as(c)(addCourt, { body: { name: 'Zed Club' } })
     const ui = await session(c)
     await ui.submit(await ui.slotDraft(D, 9, { courtId: other.id, courtTouched: true }))
-    await as(c)('courts.delete', { courtId: other.id })
+    await as(c)(removeCourt, { path: { courtId: other.id } })
     await ui.reconcile()
     const target = await ui.fragmentDraft(D, 0, { endWall: '11:00' })
     expect(target.fragment.court).toMatchObject({ intent: 'explicit', state: 'unavailable', id: null })
     const blocked = await ui.submit(target.draft, target.fragment.court)
     expect(blocked.blocked).toEqual({ kind: 'blocked', issue: null })
-    const chosen = await (await as(c)('courts.list', {})).at(0)!
+    const chosen = (await as(c)(listCourts, { query: {} })).items.at(0)!
     const fixed = await ui.submit({ ...target.draft, courtId: chosen.id, courtTouched: true }, target.fragment.court)
     expect(fixed.settled?.toast).toBe('Saved.')
     expect((await ui.day(D)).fragments[Object.keys((await ui.day(D)).fragments)[0]].court).toMatchObject({ intent: 'explicit', state: 'resolved', id: chosen.id })
@@ -345,7 +346,7 @@ describe('the mounted grid, rendered from the real read', () => {
 
   it('Day shows hourly slots with one tab stop, the Available block as a button with its name, and never the Busy note', async () => {
     const { c } = await coach()
-    await as(c)('timeOff.add', { date: D, startTime: '15:00', endTime: '16:00', weekly: false, note: 'Dentist-secret' } as never)
+    await as(c)(addTimeOff, { body: { date: D, startTime: '15:00', endTime: '16:00', weekly: false, note: 'Dentist-secret' } })
     const ui = await session(c)
     await ui.submit(await ui.slotDraft(D, 9))
     const html = renderToStaticMarkup(createElement(CalendarGrid, props(ui, await sourcesFor(c, [D]), 'day')))

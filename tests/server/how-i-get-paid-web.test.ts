@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
+import { webCookieName } from '@/web/cookies'
+import { webSession } from '../helpers/web'
 import { resetDb } from '../helpers/db'
 import { makeProvider } from '../helpers/factories'
+import { connectPayouts } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
@@ -25,9 +25,9 @@ const open = async (params: { returned?: string }) => renderToStaticMarkup((awai
 describe('How I get paid, after the coach set up payouts at Stripe', () => {
   it('asks Stripe again when the coach comes back, and says cards work now', async () => {
     const coach = await makeProvider('Alex Rivera')
-    await as(coach)('payouts.connect', {})
-    const session = await createSession(db, coach.userId, 'web')
-    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${session.token}` })
+    await as(coach)(connectPayouts)
+    const session = await webSession(coach.userId)
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${session.cookie}` })
     expect(await open({})).toContain('Payouts not connected')
     expect(await open({ returned: '1' })).toContain('Payouts connected')
     expect(await open({})).toContain('Payouts connected')

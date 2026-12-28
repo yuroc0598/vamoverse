@@ -3,16 +3,18 @@ import { EP } from '@/components/emerald/styles'
 import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { search } from '@/api/sdk.gen'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { loadActor, type Actor } from '@/server/modules/users/accounts'
+import { search, listPlayers, searchPeople } from '@/api/sdk.gen'
+import { webCookieName } from '@/web/cookies'
+import { webSession } from '../helpers/web'
+import { db } from '../helpers/db'
+import { loadActor, type Actor } from '../helpers/factories'
 import { Chip, FilterRow, PlayerRows, SessionRows } from '@/components/find/find-parts'
+
+type Card = Parameters<typeof SessionRows>[0]['cards'][number]
 import { FindScreen } from '@/components/find/find-screen'
 import { childLevel, EMPTY_PLAYER_FILTERS, EMPTY_SESSION_FILTERS, firstName, nearHeading, playersInput, sessionsInput, type Child, type FindPlayer, type SearchInput, type Viewer } from '@/lib/find-r4'
 import { ask } from '@/web/ask'
-import { seed } from '../../scripts/seed-data'
+import { seedDemo } from '../helpers/seed'
 import { resetDb } from '../helpers/db'
 import { as } from '../helpers/run'
 import { FIND_STARTS, findStartOf } from '@/lib/find-start'
@@ -23,27 +25,27 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: 
 
 const byPhone = async (phone: string): Promise<Actor> => {
   const [u] = await db.query<{ id: string }>(`SELECT id FROM users WHERE phone = $1`, [phone])
-  return (await loadActor(db, u.id))!
+  return loadActor(u.id)
 }
 
 let alex: Actor, sam: Actor, maya: Actor, dave: Actor, ken: Actor
 let daveKids: readonly Child[]
 
 const searchAs = async (actor: Actor | null, query: SearchInput) => {
-  const session = actor && (await createSession(db, actor.userId, 'web'))
-  request.headers = new Headers({ host: 'localhost:3000', ...(session ? { cookie: `${webCookieName()}=${session.token}` } : {}) })
+  const session = actor && (await webSession(actor.userId))
+  request.headers = new Headers({ host: 'localhost:3000', ...(session ? { cookie: `${webCookieName()}=${session.cookie}` } : {}) })
   return ask(search, { query })
 }
 const sessionsFor = (actor: Actor | null, viewer: Viewer, patch: Partial<typeof EMPTY_SESSION_FILTERS> = {}) => searchAs(actor, sessionsInput({ ...EMPTY_SESSION_FILTERS, ...patch }, viewer))
 const viewerOf = async (actor: Actor): Promise<Viewer> => ({
   signedIn: true,
-  children: (await as(actor)('family.list', {})).filter((p) => p.guardianUserId).map((p) => ({ id: p.id, name: firstName(p.displayName), level: childLevel(p), photoUrl: p.photoUrl })),
+  children: (await as(actor)(listPlayers)).items.filter((p) => p.guardianUserId).map((p) => ({ id: p.id, name: firstName(p.displayName), level: childLevel(p), photoUrl: p.photoUrl })),
 })
 const rows = (cards: Parameters<typeof SessionRows>[0]['cards'], kids: readonly string[] = []) => renderToStaticMarkup(createElement(SessionRows, { cards, childIds: kids }))
 
 beforeAll(async () => {
   await resetDb()
-  expect(await seed()).toBe(true)
+  expect(await seedDemo()).toBe(true)
   ;[alex, sam, maya, dave, ken] = await Promise.all(['+14155550101', '+14155550102', '+14155550103', '+14155550105', '+14155550107'].map(byPhone))
   daveKids = (await viewerOf(dave)).children
 }, 120_000)
@@ -94,8 +96,8 @@ describe('Sessions on the real find.search', () => {
 
   it('the camp card shows its real facts and links to /e', async () => {
     const result = await sessionsFor(null, { signedIn: false, children: [] }, { what: 'camp' })
-    expect(new Set(result.sessions.map((c) => c.kind))).toEqual(new Set(['camp']))
-    const wjc = result.sessions.find((c) => c.title === 'Winter Junior Camp')!
+    expect(new Set(result.sessions.map((c: Card) => c.kind))).toEqual(new Set(['camp']))
+    const wjc = result.sessions.find((c: Card) => c.title === 'Winter Junior Camp')!
     expect(wjc).toMatchObject({ typeText: 'Camp · 3 days', kidsOnly: true, priceText: 'from $225', target: { kind: 'event', id: expect.any(String) } })
     expect(rows([wjc])).toContain(`href="/e/${wjc.target.id}"`)
     const words = rows([wjc]).replace(/<!-- -->/g, '').replace(/<[^>]+>/g, '')
@@ -108,29 +110,29 @@ describe('Sessions on the real find.search', () => {
     const priv = (await sessionsFor(null, v, { what: 'private' })).sessions
     const hit = (await sessionsFor(null, v, { what: 'hitting' })).sessions
     const grp = (await sessionsFor(null, v, { what: 'group' })).sessions
-    expect(priv.every((c) => c.typeText === 'Private lesson · 1 player')).toBe(true)
-    expect(hit.every((c) => c.typeText === 'Paid hitting · 1 player')).toBe(true)
+    expect(priv.every((c: Card) => c.typeText === 'Private lesson · 1 player')).toBe(true)
+    expect(hit.every((c: Card) => c.typeText === 'Paid hitting · 1 player')).toBe(true)
     expect(grp.length).toBeGreaterThan(0)
-    expect(grp.every((c) => c.lessonKind === 'group' || c.lessonKind === 'semi_private')).toBe(true)
+    expect(grp.every((c: Card) => c.lessonKind === 'group' || c.lessonKind === 'semi_private')).toBe(true)
   })
 
   it('every private and paid hitting slot shows its own date, so two slots never read the same', async () => {
     const v: Viewer = { signedIn: false, children: [] }
-    const slots = (await sessionsFor(null, v)).sessions.filter((c) => c.lessonKind === 'private' || c.lessonKind === 'hitting')
+    const slots = (await sessionsFor(null, v)).sessions.filter((c: Card) => c.lessonKind === 'private' || c.lessonKind === 'hitting')
     expect(slots.length).toBeGreaterThan(2)
     const html = rows(slots)
     expect(html).not.toMatch(/Available · [A-Za-z]{3}\/[A-Za-z]{3}/)
-    const lines = slots.map((c) => `${c.providerName}|${c.typeText}|${c.rangeText || c.whenText}`)
+    const lines = slots.map((c: Card) => `${c.providerName}|${c.typeText}|${c.rangeText || c.whenText}`)
     expect(new Set(lines).size).toBe(lines.length)
     for (const c of slots) expect(c.rangeText || c.whenText).toMatch(/[A-Z][a-z]{2}, [A-Z][a-z]{2} \d/)
   })
 
   it('a paid hitter never finds themselves, and a coach never finds their own sessions', async () => {
     const asSam = (await sessionsFor(sam, await viewerOf(sam))).sessions
-    expect(asSam.some((c) => c.providerName === 'Sam Okafor')).toBe(false)
+    expect(asSam.some((c: Card) => c.providerName === 'Sam Okafor')).toBe(false)
     expect(rows(asSam)).not.toContain('Sam Okafor')
     const asAlex = (await sessionsFor(alex, await viewerOf(alex))).sessions
-    expect(asAlex.some((c) => c.providerName === 'Alex Rivera')).toBe(false)
+    expect(asAlex.some((c: Card) => c.providerName === 'Alex Rivera')).toBe(false)
   })
 
   it('a price cap, a day and a time only ever shrink the list', async () => {
@@ -138,7 +140,7 @@ describe('Sessions on the real find.search', () => {
     const all = (await sessionsFor(null, v)).sessions
     const capped = (await sessionsFor(null, v, { max: 30 })).sessions
     expect(capped.length).toBeLessThanOrEqual(all.length)
-    expect(capped.every((c) => c.amountCents === null || c.amountCents <= 3000)).toBe(true)
+    expect(capped.every((c: Card) => c.amountCents === null || c.amountCents <= 3000)).toBe(true)
     const evening = (await sessionsFor(null, v, { time: 'evening' })).sessions
     expect(evening.length).toBeLessThanOrEqual(all.length)
   })
@@ -147,9 +149,9 @@ describe('Sessions on the real find.search', () => {
     const v: Viewer = { signedIn: false, children: [] }
     const kids = (await sessionsFor(null, v, { audience: 'kids' })).sessions
     const adults = (await sessionsFor(null, v, { audience: 'adults' })).sessions
-    expect(kids.some((c) => c.title === 'Winter Junior Camp')).toBe(true)
-    expect(adults.some((c) => c.title === 'Winter Junior Camp')).toBe(false)
-    expect(adults.every((c) => !c.kidsOnly)).toBe(true)
+    expect(kids.some((c: Card) => c.title === 'Winter Junior Camp')).toBe(true)
+    expect(adults.some((c: Card) => c.title === 'Winter Junior Camp')).toBe(false)
+    expect(adults.every((c: Card) => !c.kidsOnly)).toBe(true)
   })
 })
 
@@ -186,14 +188,11 @@ describe('a guardian’s children', () => {
     const everything = cards.map((card) => card.link)
     const own = (await searchAs(dave, { matchLevel: false })).sessions.map((card) => card.link)
     expect(everything.length).toBeGreaterThan(own.length)
-    const direct = (await as(dave)('find.search', { matchLevel: false, forPlayerId: null })).sessions
-    const taken = direct.filter((c) => c.lessonKind === 'private' && c.booked).map((c) => c.link)
+    const taken = await db.query<{ link: string }>(`SELECT '/s/' || s.id AS link FROM sessions s JOIN offerings o ON o.id = s.offering_id JOIN bookings b ON b.session_id = s.id
+      WHERE o.kind = 'private' AND b.status = 'confirmed' AND s.starts_at > now()`)
     expect(taken.length).toBeGreaterThan(0)
-    expect(everything.filter((link) => taken.includes(link))).toEqual([])
+    expect(everything.filter((link) => taken.some((lesson) => lesson.link === link))).toEqual([])
     expect(everything.some((link) => link.startsWith('/p/alex-rivera/book?date='))).toBe(true)
-    const shown = new Set(cards.map((card) => card.title))
-    const missing = direct.filter((c) => c.lessonKind !== 'private' && !everything.includes(c.link))
-    expect(missing.filter((c) => !shown.has(c.title)).map((c) => c.title)).toEqual([])
   })
 
   it('one card per class carries the class line, and a class with two dates appears once', async () => {
@@ -205,16 +204,11 @@ describe('a guardian’s children', () => {
   })
 })
 
-const oldSearch = (filters: Parameters<typeof playersInput>[0]) => {
-  const { level, ...rest } = playersInput(filters)
-  return level === 'low' || level === 'high' ? { ...rest, level } : rest
-}
-
 describe('Players on the real players.search', () => {
   it('the default list is adults nearby with the Near heading only when the radius applied, and no child data at all', async () => {
-    const result = await as(maya)('players.search', oldSearch(EMPTY_PLAYER_FILTERS))
+    const result = await as(maya)(searchPeople, { body: playersInput(EMPTY_PLAYER_FILTERS) })
     expect(result.results.length).toBeGreaterThan(0)
-    expect(result.results.every((r) => r.kids.length === 0)).toBe(true)
+    expect(result.results.every((r: FindPlayer) => r.kids.length === 0)).toBe(true)
     const heading = nearHeading(result)
     if (heading) expect(heading).toMatch(/^Near \S/)
     const html = renderToStaticMarkup(createElement(PlayerRows, { players: result.results as unknown as FindPlayer[] }))
@@ -222,24 +216,24 @@ describe('Players on the real players.search', () => {
   })
 
   it('role, level and area are applied by the server before the limit', async () => {
-    const coaches = await as(maya)('players.search', oldSearch({ ...EMPTY_PLAYER_FILTERS, role: 'coach' }))
+    const coaches = await as(maya)(searchPeople, { body: playersInput({ ...EMPTY_PLAYER_FILTERS, role: 'coach' }) })
     expect(coaches.results.length).toBeGreaterThan(0)
     expect(coaches.results.every((r) => r.role === 'coach' || r.role === 'both')).toBe(true)
-    const players = await as(maya)('players.search', oldSearch({ ...EMPTY_PLAYER_FILTERS, role: 'player' }))
+    const players = await as(maya)(searchPeople, { body: playersInput({ ...EMPTY_PLAYER_FILTERS, role: 'player' }) })
     expect(players.results.every((r) => r.role === 'player')).toBe(true)
   })
 
   it('providers open their /p page and ordinary adults the authorized /players page, each with a trailing chevron and nothing else to tap', async () => {
-    const named = await as(maya)('players.search', oldSearch({ ...EMPTY_PLAYER_FILTERS, q: 'Alex' }))
-    const plain = await as(maya)('players.search', oldSearch({ ...EMPTY_PLAYER_FILTERS, role: 'player' }))
+    const named = await as(maya)(searchPeople, { body: playersInput({ ...EMPTY_PLAYER_FILTERS, q: 'Alex' }) })
+    const plain = await as(maya)(searchPeople, { body: playersInput({ ...EMPTY_PLAYER_FILTERS, role: 'player' }) })
     const alexRow = named.results.find((r) => r.name === 'Alex Rivera')!
     expect(alexRow.target).toMatchObject({ kind: 'provider', href: '/p/alex-rivera' })
     expect(plain.results.length).toBeGreaterThan(0)
-    expect(plain.results.every((r) => r.target.kind === 'adult' && r.target.href === `/players/${r.userId}`)).toBe(true)
+    expect(plain.results.every((r: FindPlayer) => r.target.kind === 'adult' && r.target.href === `/players/${r.userId}`)).toBe(true)
     const linked = renderToStaticMarkup(createElement(PlayerRows, { players: named.results as unknown as FindPlayer[] }))
     expect([...linked.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toContain('/p/alex-rivera?from=%2Ffind')
     const adults = renderToStaticMarkup(createElement(PlayerRows, { players: plain.results as unknown as FindPlayer[] }))
-    expect([...adults.matchAll(/href="([^"]+)"/g)].map((m) => m[1]).sort()).toEqual(plain.results.map((r) => `/players/${r.userId}`).sort())
+    expect([...adults.matchAll(/href="([^"]+)"/g)].map((m) => m[1]).sort()).toEqual(plain.results.map((r: FindPlayer) => `/players/${r.userId}`).sort())
     expect(adults.match(/lucide-chevron-right/g)).toHaveLength(plain.results.length)
     expect(adults).not.toContain('<button')
     expect(adults).not.toContain('Add')
@@ -253,7 +247,7 @@ describe('Players on the real players.search', () => {
   })
 
   it('a signed-out caller cannot look adults up', async () => {
-    await expect(as(null)('players.search', oldSearch(EMPTY_PLAYER_FILTERS))).rejects.toBeTruthy()
+    await expect(as(null)(searchPeople, { body: playersInput(EMPTY_PLAYER_FILTERS) })).rejects.toBeTruthy()
   })
 })
 

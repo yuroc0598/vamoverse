@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactElement, ReactNode } from 'react'
-import { chatBoundaryOf } from '@/server/auth/chat-boundary'
-import { createSession, sessionForToken } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
+import { webCookieName } from '@/web/cookies'
+import { pageFetch, webSession } from '../helpers/web'
+
 import { addDays, todayIn, weekdayOf } from '@/lib/time'
 import { resetDb } from '../helpers/db'
 vi.stubEnv('NEXT_PUBLIC_API_BASE_URL', process.env.API_URL ?? 'http://127.0.0.1:1')
 import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { createBooking, startThread, listMessages } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers(), after: vi.fn() }))
@@ -33,7 +33,6 @@ const { default: SettingsPage } = await import('@/app/(app)/messages/[id]/settin
 const { send } = await import('@/lib/client/actions')
 const { setThreadMode } = await import('@/api/sdk.gen')
 const { ApiError } = await import('@/lib/api')
-const liveFetch = globalThis.fetch
 
 
 beforeEach(async () => {
@@ -50,30 +49,14 @@ async function world() {
     title: '3.5 Doubles Clinic', audience: 'all', capacity: 10, repeatWeekdays: [weekdayOf(addDays(todayIn('America/Los_Angeles'), 2))],
     endDate: addDays(todayIn('America/Los_Angeles'), 30), startTime: '18:00',
   })
-  await as(maya)('bookings.create', { sessionId: series.sessionIds[0] })
-  const { threadId } = await as(coach)('messages.start', { sessionId: series.sessionIds[0] })
+  await as(maya)(createBooking, { body: { sessionId: series.sessionIds[0] } })
+  const { threadId } = await as(coach)(startThread, { body: { sessionId: series.sessionIds[0] } })
   return { coach, maya, threadId }
-}
-
-async function webSession(userId: string) {
-  const { token } = await createSession(db, userId, 'web')
-  const found = (await sessionForToken(db, token))!
-  return { cookie: token, boundary: chatBoundaryOf(found.id) }
 }
 
 function browser(cookie: string) {
   request.headers = new Headers({ host: 'localhost:3000', origin: 'http://localhost:3000', cookie: `${webCookieName()}=${cookie}` })
-  vi.stubGlobal('fetch', async (input: unknown, init?: { body?: unknown }) => {
-    const req = input instanceof Request ? input : new Request(String(input), init as never)
-    const url = new URL(req.url, 'http://localhost:3000')
-    const sent = new Headers(req.headers)
-    sent.set('cookie', `${webCookieName()}=${cookie}`)
-    sent.set('host', 'localhost:3000')
-    sent.set('sec-fetch-site', 'same-origin')
-    return liveFetch(`${process.env.API_URL}${url.pathname}${url.search}`, {
-      method: req.method, headers: sent, body: req.method === 'GET' || req.method === 'HEAD' ? undefined : await req.text(),
-    })
-  })
+  vi.stubGlobal('fetch', pageFetch(`${webCookieName()}=${cookie}`))
 }
 type FormProps = { threadId: string; mode: unknown; chatBoundary: string | null; stamp: string }
 
@@ -115,7 +98,7 @@ describe('the Web Who can post form is bound to the signed-in Web session', () =
     const form = await openPosting(session.cookie, w.threadId)
     const result = await send(setThreadMode, { path: { threadId: w.threadId }, body: { mode: 'announcement' }, headers: { 'X-Page-Session': form.props.chatBoundary } })
     expect(result).toMatchObject({ mode: 'announcement' })
-    expect((await as(w.coach)('messages.read', { threadId: w.threadId })).thread.mode).toBe('announcement')
+    expect((await as(w.coach)(listMessages, { path: { threadId: w.threadId } })).thread.mode).toBe('announcement')
   })
 
   it('refuses a stale or missing session binding with the session-changed 401 and leaves the mode alone', async () => {
@@ -128,7 +111,7 @@ describe('the Web Who can post form is bound to the signed-in Web session', () =
       expect(error).toBeInstanceOf(ApiError)
       expect(error).toMatchObject({ status: 401, details: { reason: 'session_changed' } })
     }
-    expect((await as(w.coach)('messages.read', { threadId: w.threadId })).thread.mode).toBe('chat')
+    expect((await as(w.coach)(listMessages, { path: { threadId: w.threadId } })).thread.mode).toBe('chat')
   })
 
   it('keeps the coach-only refusal for a bound member and leaves the mode alone', async () => {
@@ -136,7 +119,7 @@ describe('the Web Who can post form is bound to the signed-in Web session', () =
     const member = await webSession(w.maya.userId)
     browser(member.cookie)
     await expect(send(setThreadMode, { path: { threadId: w.threadId }, body: { mode: 'announcement' }, headers: { 'X-Page-Session': member.boundary } })).rejects.toMatchObject({ status: 403 })
-    expect((await as(w.coach)('messages.read', { threadId: w.threadId })).thread.mode).toBe('chat')
+    expect((await as(w.coach)(listMessages, { path: { threadId: w.threadId } })).thread.mode).toBe('chat')
   })
 
   it('keeps the Settings page free of any write and any mark-read link prefetch toward the posting screen', async () => {

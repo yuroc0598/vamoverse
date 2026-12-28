@@ -1,12 +1,10 @@
 from __future__ import annotations
 
-import re
 from datetime import timedelta
-from typing import TYPE_CHECKING, Any, Literal, TypeGuard
+from typing import TYPE_CHECKING, Literal, TypeGuard
 from urllib.parse import urlsplit
 
 from app.core import clock
-from app.core import text as core_text
 from app.core.db import Db
 from app.core.errors import fail
 from app.domains.connector.mcp.audit import log_mcp_audit
@@ -34,10 +32,6 @@ _FAMILY_HOSTS: dict[str, tuple[str, ...]] = {
     "chatgpt": ("chatgpt.com",),
     "other": (),
 }
-
-RESERVED_CLIENT_NAME_RE = re.compile(r"claude|anthropic|chatgpt|openai", re.IGNORECASE)
-
-_FAMILY_HOST_SET = frozenset({"claude.ai", "chatgpt.com"})
 
 
 def host_of(uri: str) -> str | None:
@@ -142,14 +136,6 @@ async def delete_preapprovals(db: Db, user_id: str, family: Literal["other", "cl
         await db.query(repo.DELETE_FAMILY_SQL, [user_id, family])
     else:
         await db.query(repo.DELETE_ALL_SQL, [user_id])
-
-
-def client_name_allowed(name: str | None, redirect_uris: Any) -> bool:
-    if not name or not RESERVED_CLIENT_NAME_RE.search(core_text.trim(name)):
-        return True
-    if not isinstance(redirect_uris, list) or not redirect_uris:
-        return False
-    return all(isinstance(u, str) and (host_of(u) or "") in _FAMILY_HOST_SET for u in redirect_uris)
 
 
 async def family_for_client(db: Db, client_id: str) -> PreapprovalFamily | None:

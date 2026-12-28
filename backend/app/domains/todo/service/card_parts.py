@@ -21,7 +21,6 @@ T = TODO_LIST_COPY
 ActionData = dict[str, str | bool | int | list[str] | None]
 WEEKDAY = ("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
 _MONTH = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-_WS = r"[\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]"
 
 
 _PAY_TOKEN = re.compile(r"\{(coach|fee|amount|what|date)\}")

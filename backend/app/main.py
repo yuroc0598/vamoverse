@@ -10,7 +10,6 @@ from app.api.errors import handle_errors
 from app.api.http import visitor_of_website
 from app.api.load import load_routers
 from app.api.methods import MethodsRoute
-from app.commands.load import load_commands
 from app.core import background, db, settings
 from app.domains.calendar_sync.service import sync as calendar_sync
 from app.migrate import first_missing
@@ -21,7 +20,6 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     missing = settings.missing_production_config()
     if missing:
         raise RuntimeError(f"Missing settings: {', '.join(missing)}")
-    load_commands()
     async with db.opened(settings.pool_size()):
         ticking = asyncio.create_task(calendar_sync.tick_forever())
         yield

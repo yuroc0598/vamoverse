@@ -28,7 +28,6 @@ if TYPE_CHECKING:
 CONSENT_FAILED = "Consent did not complete. Start again from your assistant app."
 
 _ALNUM = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
-_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
 _ENVELOPE_KEYS = frozenset({signed_query.SIGNATURE_PARAM, signed_query.EXPIRY_PARAM, signed_query.SIGNED_AT_PARAM, signed_query.CLEARED_PARAM})
 
@@ -49,10 +48,6 @@ def _signed_issued_at(raw_query: str) -> float | None:
 
 def _random(length: int) -> str:
     return "".join(secrets.choice(_ALNUM) for _ in range(length))
-
-
-def _random_letters(length: int) -> str:
-    return "".join(secrets.choice(_LETTERS) for _ in range(length))
 
 
 def effective_scopes(decision: ConsentDecision, registered: Sequence[str]) -> list[str]:

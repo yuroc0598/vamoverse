@@ -2,14 +2,14 @@ import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { resetDb } from '../helpers/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db, resetDb } from '../helpers/db'
 import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { createBooking, startThread, updateAccount } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
-import { newId } from '@/server/ids'
-import { postUpdate } from '@/server/modules/messaging/updates'
+import { seed } from '../helpers/seed'
+
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
 vi.mock('next/headers', () => ({
@@ -36,24 +36,24 @@ async function world() {
   await verifySafety(coach)
   const maya = await makeUser('Maya Chen')
   const series = await makeSeries(coach, { title: 'Clinic', audience: 'all', capacity: 10 })
-  await as(maya)('bookings.create', { sessionId: series.sessionIds[0] })
-  const direct = (await as(maya)('messages.start', { providerId: coach.providerId })).threadId
+  await as(maya)(createBooking, { body: { sessionId: series.sessionIds[0] } })
+  const direct = (await as(maya)(startThread, { body: { providerId: coach.providerId } })).threadId
   await db.query(`DELETE FROM messages WHERE conversation_id = $1`, [direct])
   return { coach, maya, direct, series }
 }
 type W = Awaited<ReturnType<typeof world>>
 
-const human = (w: W, at: string, body: string) =>
-  db.query(`INSERT INTO messages (id, conversation_id, sender_user_id, body, created_at) VALUES ($1, $2, $3, $4, $5)`, [newId('msg'), w.direct, w.coach.userId, body, at])
+const human = async (w: W, at: string, body: string) =>
+  db.query(`INSERT INTO messages (id, conversation_id, sender_user_id, body, created_at) VALUES ($1, $2, $3, $4, $5)`, [(await seed('newId', { prefix: 'msg' })) as string, w.direct, w.coach.userId, body, at])
 const update = async (w: W, key: string, at: string) => {
-  await postUpdate(db, { kind: 'booking_moved', eventKey: `booking_moved:${key}:t1`, actor: 'coach', target: { direct: { providerId: w.coach.providerId, familyUserId: w.maya.userId } },
-    params: { item: `Lesson ${key}`, coach: 'Alex', from: '5 PM', to: '6 PM', day: 'Thu, Dec 3', date: ' Thu, Dec 3', mine: 'Your lesson' }, subject: { type: 'booking', id: key } })
+  await seed('postUpdate', { update: { kind: 'booking_moved', eventKey: `booking_moved:${key}:t1`, actor: 'coach', target: { direct: { providerId: w.coach.providerId, familyUserId: w.maya.userId } },
+    params: { item: `Lesson ${key}`, coach: 'Alex', from: '5 PM', to: '6 PM', day: 'Thu, Dec 3', date: ' Thu, Dec 3', mine: 'Your lesson' }, subject: { type: 'booking', id: key } }})
   await db.query(`UPDATE messages SET created_at = $2 WHERE conversation_id = $3 AND event_key = $1`, [`booking_moved:${key}:t1`, at, w.direct])
 }
 
 async function render(userId: string, id: string): Promise<string> {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   return renderToStaticMarkup((await (ThreadPage as never as (p: unknown) => Promise<ReactElement>)({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) })) as ReactElement)
 }
 const strips = (html: string) => [...html.matchAll(/data-log="chat\.updates"[^>]*>(.*?)<\/button>/g)].map((m) => m[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim())
@@ -118,10 +118,10 @@ describe('typed update runs in a 1:1', () => {
   })
   it('shows the real time under inline legacy and typed system rows, keeps the payment action, and expanded rows reuse the same row', async () => {
     const w = await world()
-    await as(w.maya)('account.update', { timezone: 'America/Los_Angeles' })
-    await db.query(`INSERT INTO messages (id, conversation_id, body, kind, system_kind, created_at) VALUES ($1, $2, 'Maya booked a lesson.', 'system', 'booked', '2025-06-10T18:00:00Z')`, [newId('msg'), w.direct])
-    await postUpdate(db, { kind: 'payment_remind', eventKey: 'payment_remind:ord_1:r1', actor: 'coach', target: { direct: { providerId: w.coach.providerId, familyUserId: w.maya.userId } },
-      params: { family: 'Maya', item: 'Clinic', coach: 'Alex', amount: '$40' }, subject: { type: 'order', id: 'ord_1' } })
+    await as(w.maya)(updateAccount, { body: { timezone: 'America/Los_Angeles' } })
+    await db.query(`INSERT INTO messages (id, conversation_id, body, kind, system_kind, created_at) VALUES ($1, $2, 'Maya booked a lesson.', 'system', 'booked', '2025-06-10T18:00:00Z')`, [(await seed('newId', { prefix: 'msg' })) as string, w.direct])
+    await seed('postUpdate', { update: { kind: 'payment_remind', eventKey: 'payment_remind:ord_1:r1', actor: 'coach', target: { direct: { providerId: w.coach.providerId, familyUserId: w.maya.userId } },
+      params: { family: 'Maya', item: 'Clinic', coach: 'Alex', amount: '$40' }, subject: { type: 'order', id: 'ord_1' } }})
     await db.query(`UPDATE messages SET created_at = '2025-06-11T19:00:00Z' WHERE conversation_id = $1 AND event_key = 'payment_remind:ord_1:r1'`, [w.direct])
     const html = await render(w.maya.userId, w.direct)
     const legacy = html.slice(html.indexOf('Maya booked a lesson.'), html.indexOf('</li>', html.indexOf('Maya booked a lesson.')))
@@ -154,12 +154,12 @@ describe('typed update runs in a 1:1', () => {
 
   it('leaves a group thread without the Updates strip, even for adjacent same-day updates, and shows each update row’s own real stored time', async () => {
     const w = await world()
-    await as(w.maya)('account.update', { timezone: 'America/Los_Angeles' })
-    const group = (await as(w.coach)('messages.start', { offeringId: w.series.offering.id })).threadId
+    await as(w.maya)(updateAccount, { body: { timezone: 'America/Los_Angeles' } })
+    const group = (await as(w.coach)(startThread, { body: { offeringId: w.series.offering.id } })).threadId
     await db.query(`DELETE FROM messages WHERE conversation_id = $1`, [group])
     for (const [i, at] of ['2025-06-10T19:00:00Z', '2025-06-10T19:30:00Z'].entries()) {
-      await postUpdate(db, { kind: 'lesson_moved', eventKey: `lesson_moved:ses_${i}:t1`, actor: 'coach', target: { conversationId: group }, recipients: 'all',
-        params: { coach: 'Alex', title: 'Clinic', day: 'Wed', from: '3:30 PM', to: '4:30 PM' }, subject: { type: 'session', id: `ses_${i}` } })
+      await seed('postUpdate', { update: { kind: 'lesson_moved', eventKey: `lesson_moved:ses_${i}:t1`, actor: 'coach', target: { conversationId: group }, recipients: 'all',
+        params: { coach: 'Alex', title: 'Clinic', day: 'Wed', from: '3:30 PM', to: '4:30 PM' }, subject: { type: 'session', id: `ses_${i}` } }})
       await db.query(`UPDATE messages SET created_at = $2 WHERE conversation_id = $3 AND event_key = $1`, [`lesson_moved:ses_${i}:t1`, at, group])
     }
     const html = await render(w.maya.userId, group)

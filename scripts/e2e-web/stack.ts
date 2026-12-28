@@ -144,7 +144,7 @@ export async function startStack({ port, apiPort, pgPort, dbName, logDir }: Opti
       await sh(join(pgbin, 'createdb'), ['-h', '127.0.0.1', '-p', String(pgPort), '-U', 'postgres', dbName])
     }
     const migrateEnv = { ...TEST_ENV, DATABASE_URL: databaseUrl }
-    await sh('npx', ['tsx', 'scripts/migrate.ts'], { ...process.env, ...migrateEnv })
+    await sh(py, ['-m', 'app.migrate'], { ...process.env, ...migrateEnv, PYTHONPATH: join(ROOT, 'backend') })
     const api: ChildProcess = spawn(py, ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', String(apiPort)], {
       cwd: join(ROOT, 'backend'), detached: true, stdio: ['ignore', apiLog, apiLog],
       env: { ...process.env, ...TEST_ENV, DATABASE_URL: databaseUrl },

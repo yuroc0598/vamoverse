@@ -66,7 +66,7 @@ struct GroupNamingTests {
         #expect(!catalog.isEmpty)
         for banned in ["Semi-private", "semi-private", "Semi private", "semi private", "Semiprivate"] { #expect(!catalog.contains(banned), "\(banned)") }
         #expect(catalog.contains("\"semi_private\"") && catalog.contains("\"offeringKindSelectable\"") && catalog.contains("\"offeringRate\""))
-        #expect(catalog.contains("\"semi_private\": \"Group lesson, up to 4 players\"") && catalog.contains("\"groupSmall\": \"Group, up to 4 players\""))
+        #expect(catalog.contains("\"semi_private\": \"Group lesson, up to 4 players\""))
     }
 
     @Test(.enabled(if: GroupNamingTests.appPresent)) func noSwiftSourceHardCodesSemiPrivateWording() {

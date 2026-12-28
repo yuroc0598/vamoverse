@@ -2,12 +2,14 @@ import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { addDays, daysFromToday } from '@/lib/time'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db } from '../helpers/db'
+import { addDays } from '@/lib/time'
+import { daysFromToday } from '../helpers/days'
 import { resetDb } from '../helpers/db'
 import { connectPayouts, makeProvider, makeSeries, verifySafety } from '../helpers/factories'
+import { updatePayMethods, createEvent, publishEvent } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
@@ -34,8 +36,8 @@ const { BackLink } = await import('@/components/back-to-me')
 beforeEach(resetDb)
 
 async function sign(userId: string) {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
 }
 async function elementOf(page: (props: never) => Promise<unknown>, userId: string, search: Record<string, string> = {}): Promise<ReactElement<Record<string, unknown>>> {
   await sign(userId)
@@ -73,7 +75,7 @@ async function world() {
   const coach = await makeProvider('Alex Rivera')
   await connectPayouts(coach)
   await verifySafety(coach)
-  await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
+  await as(coach)(updatePayMethods, { body: { venmoHandle: 'alex-tennis' } })
   const priv = await makeSeries(coach, { kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['venmo'], repeatWeekdays: null, startDate: daysFromToday(3) })
   const group = await makeSeries(coach, { kind: 'group', title: 'Saturday Clinic', capacity: 4, priceCents: 3000, methods: ['venmo'], repeatWeekdays: null, startDate: daysFromToday(4) })
   const camp = (title: string, kind: 'camp' | 'match', offset: number) => {
@@ -83,8 +85,8 @@ async function world() {
       : { kind, title, audience: 'all', methods: ['venmo'], capacity: 8, schedule: { startDate, endDate: startDate, startTime: '09:00', endTime: '12:00' }, refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'Open singles', priceCents: 3000, capacity: 8, division: { format: 'singles', gender: 'open' } }] }
   }
   for (const [title, kind, offset] of [['Winter Camp', 'camp', 10], ['Club Open', 'match', 12]] as const) {
-    const made = await as(coach)('events.create', camp(title, kind, offset) as never)
-    await as(coach)('events.publish', { eventId: made.event.id })
+    const made = await as(coach)(createEvent, { body: { locationName: 'Rally Park', ...camp(title, kind, offset) } as never })
+    await as(coach)(publishEvent, { path: { eventId: made.event.id } })
   }
   const oldA = await makeSeries(coach, { kind: 'group', title: 'Old Clinic 2025', capacity: 4, priceCents: 3000, methods: ['venmo'], repeatWeekdays: null, startDate: daysFromToday(5) })
   const oldB = await makeSeries(coach, { kind: 'private', title: 'Old Private 2026', capacity: 1, priceCents: 5000, methods: ['venmo'], repeatWeekdays: null, startDate: daysFromToday(6) })

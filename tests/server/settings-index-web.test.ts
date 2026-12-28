@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
 import { existsSync } from 'node:fs'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeUser } from '../helpers/factories'
+import { addJunior } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
@@ -32,8 +32,8 @@ const { default: SettingsPage } = await import('@/app/(app)/settings/page')
 beforeEach(resetDb)
 
 async function html(userId: string, page: unknown = SettingsPage): Promise<string> {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   return renderToStaticMarkup((await (page as (p: unknown) => Promise<unknown>)({ searchParams: Promise.resolve({}) })) as ReactElement)
 }
 
@@ -41,7 +41,7 @@ const ROLES = {
   coach: () => makeProvider('Alex Rivera'),
   parent: async () => {
     const dave = await makeUser('Dave Kim')
-    await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: `${new Date().getUTCFullYear() - 10}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } } as never)
+    await as(dave)(addJunior, { body: { displayName: 'Noah Kim', birthDate: `${new Date().getUTCFullYear() - 10}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } } })
     return dave
   },
   player: () => makeUser('Maya Chen'),

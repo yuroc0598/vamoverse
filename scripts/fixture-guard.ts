@@ -7,7 +7,7 @@ const LIVE_KEYS = [
   'ANTHROPIC_API_KEY', 'APNS_KEY_ID', 'APNS_PRIVATE_KEY',
 ]
 
-export const EGRESS_CONTRACT = 'allowlisted-policy'
+const EGRESS_CONTRACT = 'allowlisted-policy'
 
 const ENVIRONMENTS = new Set(['development', 'test'])
 
@@ -34,9 +34,4 @@ export function selfPlayViolations(env: FixtureEnv): string[] {
   if (env.PUSH_MODE !== 'off') out.push('PUSH_MODE=off is required')
   if (env.LOG_SINK !== 'off') out.push('LOG_SINK=off must be supplied')
   return out
-}
-
-export function assertSelfPlayEnv(env: FixtureEnv): void {
-  const violations = selfPlayViolations(env)
-  if (violations.length) throw new Error(`Self-play fixture refused, nothing written: ${violations.join('; ')}.`)
 }

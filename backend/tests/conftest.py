@@ -10,7 +10,6 @@ from psycopg import AsyncConnection
 
 os.environ["NODE_ENV"] = "test"
 
-from app.commands.load import load_commands
 from app.core import clock, db, settings
 from app.migrate import MIGRATIONS, migrate, read_files
 
@@ -55,7 +54,6 @@ async def _migrated() -> AsyncIterator[None]:
         os.environ["DATABASE_URL"] = urlunsplit(urlsplit(server)._replace(path=f"/{name}"))
         async with db.opened(10):
             await migrate(read_files(MIGRATIONS))
-            load_commands()
             yield
         await admin.execute(f"DROP DATABASE {name} WITH (FORCE)".encode())
 

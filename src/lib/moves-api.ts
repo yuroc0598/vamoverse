@@ -1,14 +1,12 @@
 import type { Client, Options as BaseOptions, RequestResult, TDataShape } from '@/api/client'
 import { client } from '@/api/client.gen'
-import type { Cancelled, CancelledSession, CancelMoney as GeneratedCancelMoney, CancelQuote as GeneratedCancelQuote, ErrorAnswer, MoveAskCoach } from '@/api/types.gen'
+import type { Cancelled, CancelMoney as GeneratedCancelMoney, CancelQuote as GeneratedCancelQuote, ErrorAnswer, MoveAskCoach } from '@/api/types.gen'
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = BaseOptions<TData, ThrowOnError, TResponse> & {
   client?: Client
 }
 
 const security = [{ scheme: 'bearer', type: 'http' }, { in: 'cookie', name: '__Host-vamo_session', type: 'apiKey' }] as const
-
-export type MoveReasonKey = 'court_availability' | 'weather' | 'sick' | 'injury' | 'work_school' | 'other' | 'new_time_doesnt_work' | 'new_place_doesnt_work'
 export type MoveState = 'open' | 'applied' | 'ended' | 'replaced'
 export type MoveAppliedBy = 'answers' | 'move_now' | null
 export type MoveEndReason = 'kept' | 'expired' | 'declined' | 'cancelled' | 'blocked' | null
@@ -586,67 +584,6 @@ export const answerCoachMoveRequest = <ThrowOnError extends boolean = true>(opti
   responseStyle: 'data',
   security: [...security],
   url: '/v1/coach/move-requests/{changeId}/answer',
-  ...options,
-  headers: {
-    'Content-Type': 'application/json',
-    ...options.headers,
-  },
-})
-
-export type GetCoachMoveRequestData = {
-  body?: never
-  headers?: never
-  path: {
-    changeId: string
-  }
-  query?: never
-  url: '/v1/coach/move-requests/{changeId}'
-}
-
-export type GetCoachMoveRequestResponses = {
-  200: MoveCard
-}
-
-export type GetCoachMoveRequestErrors = {
-  404: ErrorAnswer
-}
-
-export const getCoachMoveRequest = <ThrowOnError extends boolean = true>(options: Options<GetCoachMoveRequestData, ThrowOnError>): RequestResult<GetCoachMoveRequestResponses, GetCoachMoveRequestErrors, ThrowOnError, 'data'> => (options.client ?? client).get<GetCoachMoveRequestResponses, GetCoachMoveRequestErrors, ThrowOnError, 'data'>({
-  responseStyle: 'data',
-  security: [...security],
-  url: '/v1/coach/move-requests/{changeId}',
-  ...options,
-})
-
-export type CancelCoachSessionData = {
-  body: {
-    reason?: string | null
-    reasonKey?: string
-    note?: string | null
-  }
-  headers: {
-    'Idempotency-Key': string
-  }
-  path: {
-    sessionId: string
-  }
-  query?: never
-  url: '/v1/coach/sessions/{sessionId}/cancel'
-}
-
-export type CancelCoachSessionResponses = {
-  200: CancelledSession
-}
-
-export type CancelCoachSessionErrors = {
-  409: MoveConflictAnswer
-  422: ErrorAnswer
-}
-
-export const cancelCoachSession = <ThrowOnError extends boolean = true>(options: Options<CancelCoachSessionData, ThrowOnError>): RequestResult<CancelCoachSessionResponses, CancelCoachSessionErrors, ThrowOnError, 'data'> => (options.client ?? client).post<CancelCoachSessionResponses, CancelCoachSessionErrors, ThrowOnError, 'data'>({
-  responseStyle: 'data',
-  security: [...security],
-  url: '/v1/coach/sessions/{sessionId}/cancel',
   ...options,
   headers: {
     'Content-Type': 'application/json',

@@ -1,4 +1,4 @@
-from app.domains.find.service.player_visibility import email_of, phone_digits_of, phone_of, player_target, role_of
+from app.domains.find.service.player_visibility import email_of, phone_of, player_target, role_of
 
 
 def test_email_of() -> None:
@@ -7,13 +7,6 @@ def test_email_of() -> None:
     assert email_of("bad") is None
     assert email_of("@b.com") is None
     assert email_of("a@b") is None
-
-
-def test_phone_digits_of() -> None:
-    assert phone_digits_of("415") == "415"
-    assert phone_digits_of("(415) 555-1234") == "4155551234"
-    assert phone_digits_of("41") is None
-    assert phone_digits_of("abc") is None
 
 
 def test_phone_of_rejects() -> None:

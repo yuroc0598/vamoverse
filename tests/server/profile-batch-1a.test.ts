@@ -1,10 +1,10 @@
+import { addPackage, addCertification, setProgressLevel, createBooking, setLessonSkills, setLessonNote, addJunior, listPlayers } from '@/api/sdk.gen'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { resetDb } from '../helpers/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db, resetDb } from '../helpers/db'
 import { makeProvider, makeSeries, makeUser, startSession } from '../helpers/factories'
 import { as } from '../helpers/run'
 
@@ -36,8 +36,8 @@ const { default: MePage } = await import('@/app/(app)/me/page')
 beforeEach(resetDb)
 
 async function signIn(userId: string) {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
 }
 async function render(userId: string, component: unknown, props: Record<string, unknown> = {}): Promise<string> {
   await signIn(userId)
@@ -48,7 +48,7 @@ describe('Lessons and prices', () => {
   it('lists one row per set rate with Save-behind sheets, packs, and All lessons and packs', async () => {
     const coach = await makeProvider('Alex Rivera')
     await db.query(`UPDATE providers SET private_minutes = 60, rate_private_cents = 9000, rate_semi_private_cents = 5500 WHERE id = $1`, [coach.providerId])
-    await as(coach)('packages.save', { name: '10 private lessons', credits: 10, priceCents: 80000, durationMinutes: 60, kinds: ['private'] })
+    await as(coach)(addPackage, { body: { name: '10 private lessons', credits: 10, priceCents: 80000, durationMinutes: 60, kinds: ['private'] } })
     const html = await render(coach.userId, PricesPage)
     expect(html).toMatch(/<h1[^>]*>Lessons and prices<\/h1>/)
     expect(html).toContain('>Private 60 min<')
@@ -99,7 +99,7 @@ describe('Lessons and prices', () => {
     for (const label of ['>Name<', '>Lesson type<', '>Number of lessons<', '>Valid for<', '>Show on my profile<']) expect(fresh, label).toContain(label)
     expect(fresh).toContain('Off hides it from sale; buyers keep their credits.')
     expect(fresh).toContain('>Save<')
-    const pkg = await as(coach)('packages.save', { name: '10 private lessons', credits: 10, priceCents: 80000, durationMinutes: 60, kinds: ['private'] }) as { id: string }
+    const pkg = await as(coach)(addPackage, { body: { name: '10 private lessons', credits: 10, priceCents: 80000, durationMinutes: 60, kinds: ['private'] } }) as { id: string }
     const edit = await render(coach.userId, EditPackPage, { params: Promise.resolve({ id: pkg.id }) })
     expect(edit).toMatch(/<h1[^>]*>Edit pack<\/h1>/)
     expect(edit).toContain('value="10 private lessons"')
@@ -111,7 +111,7 @@ describe('Lessons and prices', () => {
 describe('Credentials and Open classes', () => {
   it('lists credentials with Add a credential and keeps the fields in the sheet', async () => {
     const coach = await makeProvider('Alex Rivera')
-    await as(coach)('certifications.save', { name: 'USPTA', level: 'Elite', yearEarned: 2019, proofUrl: 'https://example.com/proof' })
+    await as(coach)(addCertification, { body: { name: 'USPTA', level: 'Elite', yearEarned: 2019, proofUrl: 'https://example.com/proof' } })
     const html = await render(coach.userId, CredentialsPage)
     expect(html).toMatch(/<h1[^>]*>Credentials<\/h1>/)
     expect(html).toContain('USPTA · Elite · 2019')
@@ -153,7 +153,7 @@ describe('Progress', () => {
     const maya = await makeUser('Maya Chen')
     await db.query(`INSERT INTO clients (provider_id, player_id, status, source) VALUES ($1, $2, 'active', 'booking')`, [coach.providerId, maya.playerId])
     for (const [skill, tier] of [['forehand', 4], ['mental', 2]] as const) {
-      await as(coach)('progress.setLevel', { playerId: maya.playerId, skill, tier })
+      await as(coach)(setProgressLevel, { path: { playerId: maya.playerId, skill }, body: { tier } })
     }
     const html = await render(maya.userId, ProgressPage)
     expect(html).toMatch(/<h1[^>]*>Progress<\/h1>/)
@@ -171,12 +171,12 @@ describe('Progress', () => {
     const coach = await makeProvider('Alex Rivera')
     const maya = await makeUser('Maya Chen')
     const group = await makeSeries(coach, { title: 'Saturday Clinic', startTime: '10:00' })
-    const booked = await as(maya)('bookings.create', { sessionId: group.sessionIds[0] })
+    const booked = await as(maya)(createBooking, { body: { sessionId: group.sessionIds[0] } })
     await startSession(group.sessionIds[0], 72)
-    await as(coach)('lessons.setWorkedOn', { sessionId: group.sessionIds[0], playerId: maya.playerId, skills: ['volley', 'footwork'] })
-    await as(coach)('lessons.saveNote', { sessionId: group.sessionIds[0], playerId: maya.playerId, note: 'Split step before every ball.\nNext week: second serve.' })
+    await as(coach)(setLessonSkills, { path: { sessionId: group.sessionIds[0], playerId: maya.playerId }, body: { skills: ['volley', 'footwork'] } })
+    await as(coach)(setLessonNote, { path: { sessionId: group.sessionIds[0], playerId: maya.playerId }, body: { note: 'Split step before every ball.\nNext week: second serve.' } })
     const solo = await makeSeries(coach, { kind: 'private', capacity: 1, methods: [], priceCents: 0, title: 'Private' })
-    await as(maya)('bookings.create', { sessionId: solo.sessionIds[0] })
+    await as(maya)(createBooking, { body: { sessionId: solo.sessionIds[0] } })
     await startSession(solo.sessionIds[0], 30)
     const html = await render(maya.userId, ProgressPage)
     expect(html).toContain('>History<')
@@ -193,18 +193,18 @@ describe('Progress', () => {
   it('asks a parent to pick the child first, then switches name, sentence, chart and history together', async () => {
     const coach = await makeProvider('Alex Rivera')
     const dave = await makeUser('Dave Kim')
-    await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } as never)
-    await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: '2018-04-12', guardianConsent: true, level: { tier: 'green_ball' } } as never)
-    const kids = (await as(dave)('family.list', {})).filter((p) => p.guardianUserId)
+    await as(dave)(addJunior, { body: { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } })
+    await as(dave)(addJunior, { body: { displayName: 'Leo Kim', birthDate: '2018-04-12', guardianConsent: true, level: { tier: 'green_ball' } } })
+    const kids = (await as(dave)(listPlayers)).items.filter((p) => p.guardianUserId)
     const noah = kids.find((p) => p.displayName === 'Noah Kim')!
     const leo = kids.find((p) => p.displayName === 'Leo Kim')!
     for (const kid of [noah, leo]) {
       await db.query(`INSERT INTO clients (provider_id, player_id, status, source) VALUES ($1, $2, 'active', 'booking')`, [coach.providerId, kid.id])
     }
-    await as(coach)('progress.setLevel', { playerId: noah.id, skill: 'forehand', tier: 4 })
-    await as(coach)('progress.setLevel', { playerId: noah.id, skill: 'mental', tier: 2 })
-    await as(coach)('progress.setLevel', { playerId: leo.id, skill: 'serve', tier: 5 })
-    await as(coach)('progress.setLevel', { playerId: leo.id, skill: 'return', tier: 1 })
+    await as(coach)(setProgressLevel, { path: { playerId: noah.id, skill: 'forehand' }, body: { tier: 4 } })
+    await as(coach)(setProgressLevel, { path: { playerId: noah.id, skill: 'mental' }, body: { tier: 2 } })
+    await as(coach)(setProgressLevel, { path: { playerId: leo.id, skill: 'serve' }, body: { tier: 5 } })
+    await as(coach)(setProgressLevel, { path: { playerId: leo.id, skill: 'return' }, body: { tier: 1 } })
     const sheet = await render(dave.userId, ProgressPage)
     expect(sheet).toContain('role="dialog"')
     expect(sheet).toContain('>Noah Kim<')
@@ -226,12 +226,12 @@ describe('Progress', () => {
   it('adds the playing parent as the last sheet row and a Me button, and skips both without own lessons', async () => {
     const coach = await makeProvider('Alex Rivera')
     const dave = await makeUser('Dave Kim')
-    await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } as never)
+    await as(dave)(addJunior, { body: { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } })
     const before = await render(dave.userId, ProgressPage)
     expect(before).not.toContain('>Dave Kim<')
     expect(before).not.toContain('>Me<')
     const series = await makeSeries(coach, { kind: 'private', capacity: 1, methods: [], priceCents: 0, title: 'Private' })
-    await as(dave)('bookings.create', { sessionId: series.sessionIds[0] })
+    await as(dave)(createBooking, { body: { sessionId: series.sessionIds[0] } })
     await startSession(series.sessionIds[0], 30)
     const sheet = await render(dave.userId, ProgressPage)
     expect(sheet).toContain('>Dave Kim<')
@@ -245,7 +245,7 @@ describe('Progress', () => {
   it('shows the no-levels line when lessons exist but no levels yet', async () => {    const coach = await makeProvider('Alex Rivera')
     const maya = await makeUser('Maya Chen')
     const series = await makeSeries(coach, { kind: 'private', capacity: 1, methods: [], priceCents: 0, title: 'Private' })
-    await as(maya)('bookings.create', { sessionId: series.sessionIds[0] })
+    await as(maya)(createBooking, { body: { sessionId: series.sessionIds[0] } })
     await startSession(series.sessionIds[0], 30)
     const html = await render(maya.userId, ProgressPage)
     expect(html).toContain('No levels yet. The coach adds them after a lesson.')
@@ -265,7 +265,7 @@ describe('Progress', () => {
     const maya = await makeUser('Maya Chen')
     await db.query(`INSERT INTO clients (provider_id, player_id, status, source) VALUES ($1, $2, 'active', 'booking')`, [coach.providerId, maya.playerId])
     for (const [skill, tier] of [['forehand', 4], ['backhand', 4], ['serve', 1], ['return', 1]] as const) {
-      await as(coach)('progress.setLevel', { playerId: maya.playerId, skill, tier })
+      await as(coach)(setProgressLevel, { path: { playerId: maya.playerId, skill }, body: { tier } })
     }
     const tied = await render(maya.userId, ProgressPage)
     expect(tied).toContain('<strong')
@@ -275,7 +275,7 @@ describe('Progress', () => {
     const sam = await makeUser('Sam Lee')
     await db.query(`INSERT INTO clients (provider_id, player_id, status, source) VALUES ($1, $2, 'active', 'booking')`, [coach.providerId, sam.playerId])
     for (const [skill, tier] of [['forehand', 2], ['backhand', 2], ['serve', 2]] as const) {
-      await as(coach)('progress.setLevel', { playerId: sam.playerId, skill, tier })
+      await as(coach)(setProgressLevel, { path: { playerId: sam.playerId, skill }, body: { tier } })
     }
     expect(await render(sam.userId, ProgressPage)).not.toContain('Strongest:')
   })
@@ -286,9 +286,9 @@ describe('Me tiles', () => {
     const coach = await makeProvider('Alex Rivera')
     const maya = await makeUser('Maya Chen')
     const upcoming = await makeSeries(coach, { kind: 'private', capacity: 1, methods: [], title: 'Up', startTime: '10:00' })
-    await as(maya)('bookings.create', { sessionId: upcoming.sessionIds[0] })
+    await as(maya)(createBooking, { body: { sessionId: upcoming.sessionIds[0] } })
     const done = await makeSeries(coach, { kind: 'private', capacity: 1, methods: [], title: 'Done', startTime: '14:00' })
-    await as(maya)('bookings.create', { sessionId: done.sessionIds[0] })
+    await as(maya)(createBooking, { body: { sessionId: done.sessionIds[0] } })
     await startSession(done.sessionIds[0], 48)
     await db.query(`UPDATE bookings SET status = 'attended' WHERE session_id = $1`, [done.sessionIds[0]])
     const player = await render(maya.userId, MePage)
@@ -304,7 +304,7 @@ describe('Students search', () => {
     const coach = await makeProvider('Alex Rivera')
     const amy = await makeUser('Amy Park')
     const series = await makeSeries(coach, { kind: 'private', capacity: 1, methods: [], title: 'Lesson' })
-    await as(amy)('bookings.create', { sessionId: series.sessionIds[0] })
+    await as(amy)(createBooking, { body: { sessionId: series.sessionIds[0] } })
     const miss = await render(coach.userId, StudentsPage, { searchParams: Promise.resolve({ q: 'zzz-no-match' }) })
     expect(miss).toContain('value="zzz-no-match"')
     expect(miss).toContain('No matches.')

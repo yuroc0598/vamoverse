@@ -420,7 +420,7 @@ describe('source pins', () => {
     expect(card).toContain('useAction(markBookingSent, { quiet })')
     expect(card).toContain('useAction(markOrderSent, { quiet })')
     expect(files.filter((f) => readFileSync(f, 'utf8').includes(LINE))).toEqual(['src/lib/format.ts'])
-    expect(files.filter((f) => !f.startsWith('src/server/') && /card_checkout_pending/.test(readFileSync(f, 'utf8'))).sort()).toEqual(['src/components/how-to-pay.tsx'])
+    expect(files.filter((f) => /card_checkout_pending/.test(readFileSync(f, 'utf8'))).sort()).toEqual(['src/components/how-to-pay.tsx'])
   })
 })
 

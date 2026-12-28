@@ -122,16 +122,6 @@ hitter_tool_roles: dict[str, list[str]] = {
     "hitter_message_send": ["hitter"],
 }
 
-hitter_tool_commands: dict[str, str] = {
-    "hitter_sessions": "sessions.list",
-    "hitter_availability": "availability.days",
-    "hitter_hours_set": "hours.set",
-    "hitter_time_add": "availability.add",
-    "hitter_time_block": "availability.block",
-    "hitter_messages": "messages.threads",
-    "hitter_message_draft": "messages.read",
-    "hitter_message_send": "messages.send",
-}
 
 _HITTER_RUNNERS: dict[str, Any] = {
     "hitter_sessions": hitter_sessions,

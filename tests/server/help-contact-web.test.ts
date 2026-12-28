@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeUser } from '../helpers/factories'
 
@@ -29,7 +28,7 @@ const { default: SettingsPage } = await import('@/app/(app)/settings/page')
 beforeEach(resetDb)
 
 async function render(page: () => Promise<unknown>, userId: string | null): Promise<string> {
-  const jar = userId ? `${webCookieName()}=${(await createSession(db, userId, 'web')).token}` : ''
+  const jar = userId ? `${webCookieName()}=${(await webSession(userId)).cookie}` : ''
   request.headers = new Headers({ host: 'localhost:3000', ...(jar ? { cookie: jar } : {}) })
   return renderToStaticMarkup((await page()) as ReactElement)
 }

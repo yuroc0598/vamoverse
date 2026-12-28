@@ -17,7 +17,6 @@ CALLS = {
     "isScreenName": app.shared.activity.is_screen_name,
     "isId": app.shared.activity.is_id,
     "cleanProps": _clean_props,
-    "screenOf": app.shared.activity.screen_of,
 }
 
 

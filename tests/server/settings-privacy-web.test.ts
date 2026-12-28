@@ -1,38 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeUser } from '../helpers/factories'
+import { getAccount } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
-import { chatBoundaryOf } from '@/server/auth/chat-boundary'
-import { resolveAuth } from '@/server/auth/session'
+import { chatBoundaryOf } from '@/web/boundaries'
+import { resolveAuth } from '@/web/session'
 
 const request = vi.hoisted(() => ({ headers: new Headers(), mode: 'pass' as 'pass' | 'value' | 'missing', flag: undefined as unknown, failAccount: false, failMe: false }))
-vi.mock('@/server/commands/run', async (original) => {
-  const real = await original<typeof import('@/server/commands/run')>()
-  return {
-    ...real,
-    runAs: (actor: Parameters<typeof real.runAs>[0]) => {
-      const run = real.runAs(actor) as (n: string, i: unknown) => Promise<unknown>
-      return ((name: string, input: unknown) => {
-        if (name === 'account.get' && request.failAccount) return Promise.reject(new Error('offline'))
-        if (name === 'me.get' && request.failMe) return Promise.reject(new Error('offline'))
-        if (name === 'account.get') {
-          return run(name, input).then((a) => {
-            if (request.mode === 'pass') return a
-            const { showNameInNewGroups: _real, ...rest } = a as Record<string, unknown>
-            void _real
-            return request.mode === 'missing' ? rest : { ...rest, showNameInNewGroups: request.flag }
-          })
-        }
-        return run(name, input)
-      }) as typeof real.runAs extends (a: never) => infer R ? R : never
-    },
-  }
-})
 vi.mock('next/headers', () => ({
   headers: async () => request.headers,
   cookies: async () => {
@@ -74,8 +52,8 @@ const serve = (flag: unknown) => { request.mode = 'value'; request.flag = flag }
 const omit = () => { request.mode = 'missing'; request.flag = undefined }
 
 async function render(userId: string, page: () => Promise<unknown>): Promise<string> {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   return renderToStaticMarkup((await page()) as ReactElement)
 }
 const settings = (userId: string) => render(userId, SettingsPage as () => Promise<unknown>)
@@ -165,7 +143,7 @@ describe('Settings → Privacy', () => {
 
   it('follows the real account read untouched: Off when the server says false, nothing when the server has no such field', async () => {
     const maya = await makeUser('Maya Chen')
-    const real = (await as(maya)('account.get', {})) as unknown as Record<string, unknown>
+    const real = (await as(maya)(getAccount)) as unknown as Record<string, unknown>
     request.mode = 'pass'
     const html = await privacy(maya.userId)
     if (typeof real.showNameInNewGroups === 'boolean') {
@@ -225,8 +203,8 @@ describe('Settings → Privacy', () => {
   it('hands the switches the rendered cookie-session boundary and omits them for a bearer request, which has none', async () => {
     const maya = await makeUser('Maya Chen')
     serve(true)
-    const s = await createSession(db, maya.userId, 'web')
-    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const s = await webSession(maya.userId)
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
     const auth = await resolveAuth()
     expect(auth).toMatchObject({ kind: 'web', via: 'cookie' })
     const tree = elements((await PrivacyPage()) as ReactElement)
@@ -235,7 +213,7 @@ describe('Settings → Privacy', () => {
     expect(group).toHaveLength(1)
     expect(by).toHaveLength(1)
     expect(group[0].props).toMatchObject({ boundary: chatBoundaryOf((auth as { authSessionKey: string }).authSessionKey), initial: true })
-    request.headers = new Headers({ host: 'localhost:3000', authorization: `Bearer ${s.token}` })
+    request.headers = new Headers({ host: 'localhost:3000', authorization: `Bearer ${s.cookie}` })
     const bearer = renderToStaticMarkup((await PrivacyPage()) as ReactElement)
     expect(bearer).not.toContain('privacy.showNameInNewGroups')
     expect(bearer).not.toContain('privacy.findByPhone')

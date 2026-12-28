@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { readFileSync } from 'fs'
-import { activeMention, editBindings, insertMention, mentionPayload, mentionSegments, projectedSpans } from '@/lib/mentions'
+import { activeMention, editBindings, insertMention, mentionPayload, mentionSegments } from '@/lib/mentions'
 import { MentionText } from '@/components/chat/mention-text'
 import { PinsProvider } from '@/components/chat/pins-context'
 import { PinBar } from '@/components/chat/pin-bar'
@@ -128,12 +128,6 @@ describe('displaying projected spans', () => {
     expect(mentionSegments(typed, [{ start: 0, end: 8, label: 'Sam Lee' }])).toEqual([{ text: typed, mention: false }])
     expect(mentionSegments('🎾@member', [{ start: 1, end: 8, label: 'Sam' }])).toEqual([{ text: '🎾@member', mention: false }])
     expect(mentionSegments('🎾@member', [{ start: 2, end: 9, label: 'Sam' }])).toEqual([{ text: '🎾', mention: false }, { text: '@Sam', mention: true }])
-  })
-
-  it('reads the projection only from the item it was supplied on', () => {
-    expect(projectedSpans({ mentionSpans: [1] })).toEqual([1])
-    expect(projectedSpans({ body: 'x' })).toBeUndefined()
-    expect(projectedSpans(null)).toBeUndefined()
   })
 })
 

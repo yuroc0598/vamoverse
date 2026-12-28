@@ -3,8 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import { BookPanel } from '@/app/(public)/s/[id]/book-panel'
 import { BookingPaymentChoices } from '@/app/(public)/b/[id]/booking-actions'
-import type { PayOption } from '@/server/modules/payments/payhow'
-import type { SessionWithOptions } from '@/api/types.gen'
+import type { PayOption, SessionWithOptions } from '@/api/types.gen'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),

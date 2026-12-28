@@ -50,7 +50,6 @@ describe('275 cancel for one of two children', () => {
     expect(cancelledSpotsLine(['Noah'], ['Leo'], 'Alex')).toBe('Noah’s spot cancelled. Leo is still booked. Alex is told.')
   })
   it('requires a reason and keeps the series cancel under it', () => {
-    expect(MOVE_CANCEL_COPY.chooseReason).toBe('Choose a reason first.')
     expect(cancelQuote).toContain('reasonKey')
     expect(cancelQuote).toContain('allInSeries: true')
   })

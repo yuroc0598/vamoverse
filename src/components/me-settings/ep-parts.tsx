@@ -1,12 +1,8 @@
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
-import { EpBack, EpSectionHeading } from '@/components/emerald/controls'
+import { EpSectionHeading } from '@/components/emerald/controls'
 import { EP } from '@/components/emerald/styles'
 import { cn } from '@/lib/utils'
-
-export function EpBackLink({ href, label, dataLog = 'me.subBack' }: { href: string; label: string; dataLog?: string }) {
-  return <EpBack href={href} label={label} data-log={dataLog} />
-}
 
 export const EP_ROW = cn(EP.row, EP.settingsRow, 'w-full text-left text-[15px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-pearl-emerald-green', EP.text.title)
 export const EP_ROW_ICON = cn('h-[18px] w-[18px] shrink-0', EP.text.link)

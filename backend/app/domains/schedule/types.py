@@ -296,12 +296,6 @@ class Occurrence(TypedDict):
     endsAt: Instant
 
 
-class MoveSession(TypedDict):
-    id: str
-    startsAt: datetime
-    endsAt: datetime
-
-
 class CreatedResult[T](TypedDict):
     offering: Offering
     sessionsCreated: int
@@ -318,19 +312,6 @@ class CreatedSessions(TypedDict):
 
 class CreatedExtra(CreatedSessions):
     threadId: str | None
-
-
-class HeldInvite(TypedDict):
-    inviteId: str
-    fresh: bool
-
-
-class InviteTarget(TypedDict):
-    key: str
-    title: str
-    detail: str
-    kind: str
-    target: dict[str, str]
 
 
 class Family(TypedDict):

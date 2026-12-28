@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db } from '../helpers/db'
 import { MY_PAGE_ORIGIN } from '@/lib/my-page'
 import { resetDb } from '../helpers/db'
 import { makeUser } from '../helpers/factories'
@@ -31,8 +31,8 @@ const { default: MobilePage } = await import('@/app/(app)/settings/profile/mobil
 beforeEach(resetDb)
 
 async function open(userId: string, searchParams: Record<string, string> = {}): Promise<string> {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   return renderToStaticMarkup((await MobilePage({ searchParams: Promise.resolve(searchParams) })) as ReactElement)
 }
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ')

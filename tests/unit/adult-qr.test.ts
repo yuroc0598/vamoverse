@@ -3,7 +3,7 @@ import { NextRequest } from 'next/server'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { QrConnectContent } from '@/app/q/[code]/qr-connect-panel'
-import { isQrContinuation, qrAdult, qrCodeAt, qrLoginPath, qrOutcome, qrShareUrl } from '@/lib/adult-qr'
+import { isQrContinuation, qrAdult, qrCodeAt, qrLoginPath } from '@/lib/adult-qr'
 import { familyHref } from '@/lib/client/here'
 import nextConfig from '../../next.config.js'
 import { screenOf } from '@/lib/activity'
@@ -13,7 +13,6 @@ import { send } from '@/lib/client/actions'
 import { qrCommand } from '@/lib/client/adult-qr'
 import { safeNext, withPlayers } from '@/lib/navigation'
 import { proxy } from '@/proxy'
-import { claimedPaths } from '@/server/universal-links'
 
 const code = 'abc_Synthetic-QR'
 const path = `/q/${code}`
@@ -35,15 +34,7 @@ describe('adult QR clients', () => {
     expect(login.pathname).toBe('/login')
     expect(safeNext(login.searchParams.get('next'))).toBe(path)
     for (const bad of ['/q', '/q/', '/q/one/two', '/q/%61', '/q/x?code=y', '/q/x\n', `/q/${'x'.repeat(257)}`]) expect(qrCodeAt(bad)).toBeNull()
-    expect(claimedPaths()).toContain('/q/*')
     expect(screenOf(path)).toEqual({ screen: 'qrConnect', props: {} })
-  })
-
-  it('builds only the exact returned same-origin share path for eligible self', () => {
-    expect(qrShareUrl({ eligible: true, code, path }, origin)).toBe(`${origin}${path}`)
-    for (const data of [{ eligible: false, code, path }, { eligible: true, code, path: '/q/other' }, { eligible: true, code, path: `//other.example${path}` }]) {
-      expect(qrShareUrl(data, origin)).toBeNull()
-    }
   })
 
   it('exposes only name, an allowed photo, and the authorized directional state', () => {
@@ -57,9 +48,6 @@ describe('adult QR clients', () => {
     expect(qrAdult({ available: true, name: 'Synthetic Adult', photoUrl: null, state: 'none', userId: 'usr_1', follow: { following: false, followedBy: true, connected: false } }))
       .toEqual({ name: 'Synthetic Adult', photoUrl: null, state: 'none', userId: 'usr_1', follow: { following: false, followedBy: true, connected: false } })
     expect(qrAdult({ available: true, name: 'Synthetic Adult', photoUrl: null, state: 'none', userId: 'usr_1', follow: { following: 'yes' } })).toMatchObject({ userId: 'usr_1', follow: undefined })
-    expect(qrOutcome({ available: false, state: 'sent' })).toBeNull()
-    expect(qrOutcome({ state: 'none' })).toBeNull()
-    expect(qrOutcome({ state: 'received' })).toBe('received')
   })
 
   it('renders the person with Follow and no Connect UI', () => {

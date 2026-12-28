@@ -1,6 +1,6 @@
 import { afterAll } from 'vitest'
-import { closeDb } from '@/server/db'
+import { stopSeed } from '../helpers/seed'
 
 afterAll(async () => {
-  await closeDb()
+  await stopSeed()
 })

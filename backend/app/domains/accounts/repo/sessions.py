@@ -50,5 +50,3 @@ PRUNE_SESSIONS = """DELETE FROM auth_sessions WHERE revoked_at < now() - interva
 PRUNE_CODES = "DELETE FROM auth_codes WHERE expires_at < now() - interval '1 day'"
 
 PRUNE_PASSWORD_PROOFS = "DELETE FROM password_change_proofs WHERE expires_at < now() - interval '1 day'"
-
-ADVISORY_LOCK = "SELECT pg_advisory_xact_lock(hashtext($1))"

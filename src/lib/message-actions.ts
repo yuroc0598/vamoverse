@@ -1,7 +1,5 @@
 export const REACTION_EMOJI = ['👍', '❤️', '😂', '👏', '🎾', '😮'] as const
 
-export type ReactionEmoji = (typeof REACTION_EMOJI)[number]
-
 export type { MessageCan, MessageQuote, MessageReaction } from '@/api/types.gen'
 import type { MessageCan } from '@/api/types.gen'
 

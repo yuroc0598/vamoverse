@@ -2,7 +2,6 @@ from typing import Any
 
 from app.core import clock
 from app.core.activity.config import activity_retention_days, activity_sink
-from app.core.activity.events import command_event
 from app.core.activity.sink import drop_pending_activity, enqueue_activity, pending_activity, settle_activity
 from app.core.db import Db
 from app.core.errors import AppError
@@ -43,30 +42,6 @@ def _base(trace: Any) -> dict[str, Any]:
     }
 
 
-def record_command_ok(name: str, trace: Any, ms: float, data: Any, result: Any) -> None:
-    if activity_sink() == "off":
-        return
-    forget = name == "account.delete"
-    who = {"userId": None, "sessionId": None} if forget else {}
-    ts = clock.now()
-    action_id = _trace_value(trace, "action_id")
-    enqueue_activity(
-        {
-            "ts": ts,
-            **_base(trace),
-            **who,
-            "kind": "command",
-            "name": name,
-            "ok": True,
-            "durationMs": ms,
-            "props": {"action": action_id} if action_id and not forget else {},
-        }
-    )
-    event = command_event(name, data, result)
-    if event is not None:
-        enqueue_activity({"ts": ts, **_base(trace), **who, "kind": "event", "name": event["name"], "ok": True, "props": event["props"] if not forget else {}})
-
-
 def _refused(error: Exception, trace: Any) -> dict[str, Any]:
     app = error if isinstance(error, AppError) else None
     details = app.details or {} if app else {}
@@ -83,14 +58,6 @@ def record_request(name: str, trace: Any, ms: float, *, error: Exception | None 
     enqueue_activity({**row, "kind": "command", "name": name, "durationMs": ms, **outcome})
     if event:
         enqueue_activity({**row, "kind": "event", "name": event["name"], "ok": True, "props": event["props"]})
-
-
-def record_command_failed(name: str, trace: Any, ms: float, error: Any) -> None:
-    if activity_sink() == "off":
-        return
-    enqueue_activity(
-        {"ts": clock.now(), **_base(trace), "kind": "command", "name": name if is_event_name(name) else "unknown", "durationMs": ms, **_refused(error, trace)}
-    )
 
 
 def record_event(row: dict[str, Any]) -> None:

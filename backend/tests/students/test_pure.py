@@ -1,7 +1,6 @@
 from datetime import UTC, datetime
 
 from app.core import settings
-from app.domains.students.repo.blocks import family_match
 from app.domains.students.repo.picker_display import (
     picker_guardian_sql,
     picker_provider_sql,
@@ -10,15 +9,9 @@ from app.domains.students.repo.picker_display import (
     picker_self_level_sql,
 )
 from app.domains.students.repo.students import booked
-from app.domains.students.service.importing import invite_url, preview_invite_text
+from app.domains.students.service.importing import invite_url
 from app.domains.students.service.picker_display import picker_rating_numbers
 from app.domains.students.service.student_page import prepaid_label, time_span
-
-
-def test_family_sql():
-    assert family_match("b.booked_by_user_id", "b.player_id") == (
-        "(b.booked_by_user_id = $2 OR b.player_id IN (SELECT id FROM players WHERE user_id = $2 OR guardian_user_id = $2))"
-    )
 
 
 def test_booked_sql():
@@ -75,10 +68,3 @@ def test_invite_url():
         assert invite_url("coach-slug", "abc123") == "https://example.com/p/coach-slug?invite=abc123"
     finally:
         settings.override(None)
-
-
-def test_preview_invite_text():
-    preview = preview_invite_text("Maya Chen, maya@example.com\nbad line\nSam Lee, +15550100123")
-    assert preview["rows"][0] == {"name": "Maya Chen", "email": "maya@example.com", "phone": None}
-    assert preview["skipped"] == ["bad line"]
-    assert len(preview["rows"]) <= 500

@@ -7,11 +7,6 @@ import { AppError, ServerDownError } from './errors'
 
 export type SessionKind = 'app' | 'web'
 
-export function bearerToken(authorization: string | null): string | undefined {
-  const match = authorization?.match(/^Bearer(?:\s+(.*))?$/i)
-  return match ? (match[1] ?? '').trim() : undefined
-}
-
 export interface Auth { actor: SessionAccount; kind: SessionKind; via: 'cookie' | 'bearer'; authSessionKey: string }
 
 async function internal<T>(path: string, init: { method: string; body?: unknown; cookie?: string }): Promise<T | null> {

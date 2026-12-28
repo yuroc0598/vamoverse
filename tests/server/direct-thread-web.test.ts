@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { resetDb } from '../helpers/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db, resetDb } from '../helpers/db'
 import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { addJunior, createBooking, startThread, blockThread, muteThread } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
@@ -37,20 +37,20 @@ async function world() {
   const [maya, dana] = await Promise.all([makeUser('Maya Chen'), makeUser('Dana Cruz')])
   await db.query(`UPDATE users SET avatar_url = $2 WHERE id = $1`, [coach.userId, PHOTO('a')])
   await db.query(`UPDATE users SET avatar_url = $2 WHERE id = $1`, [maya.userId, PHOTO('b')])
-  const kid = await as(dana)('family.addJunior', { displayName: 'Leo Cruz', birthDate: '2014-03-03', guardianConsent: true, level: { tier: 'green_ball' } })
+  const kid = await as(dana)(addJunior, { body: { displayName: 'Leo Cruz', birthDate: '2014-03-03', guardianConsent: true, level: { tier: 'green_ball' } } })
   await db.query(`UPDATE players SET avatar_url = $2 WHERE id = $1`, [kid!.id, PHOTO('c')])
   const series = await makeSeries(coach, { title: 'Clinic', audience: 'all', capacity: 10 })
-  await as(maya)('bookings.create', { sessionId: series.sessionIds[0] })
-  await as(dana)('bookings.create', { sessionId: series.sessionIds[0], playerIds: [kid!.id] })
-  const direct = (await as(maya)('messages.start', { providerId: coach.providerId })).threadId
-  const danaDirect = (await as(dana)('messages.start', { providerId: coach.providerId })).threadId
+  await as(maya)(createBooking, { body: { sessionId: series.sessionIds[0] } })
+  await as(dana)(createBooking, { body: { sessionId: series.sessionIds[0], playerIds: [kid!.id] } })
+  const direct = (await as(maya)(startThread, { body: { providerId: coach.providerId } })).threadId
+  const danaDirect = (await as(dana)(startThread, { body: { providerId: coach.providerId } })).threadId
   const slug = (await db.query<{ slug: string }>(`SELECT slug FROM providers WHERE user_id = $1`, [coach.userId]))[0].slug
   return { coach, maya, dana, kid: kid!, direct, danaDirect, slug }
 }
 
 async function render(userId: string, page: (p: never) => Promise<unknown>, id: string): Promise<string> {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   return renderToStaticMarkup((await page({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) } as never)) as ReactElement)
 }
 const thread = (userId: string, id: string) => render(userId, ThreadPage as never, id)
@@ -84,7 +84,7 @@ describe('1:1 thread header', () => {
 
   it('shows initials and no profile link once either side blocked the other, and never exposes the peer photo', async () => {
     const w = await world()
-    await as(w.coach)('messages.block', { threadId: w.direct })
+    await as(w.coach)(blockThread, { path: { threadId: w.direct } })
     const maya = header(await thread(w.maya.userId, w.direct))
     const coach = header(await thread(w.coach.userId, w.direct))
     for (const [html, name, photo] of [[maya, 'Alex Rivera', PHOTO('a')], [coach, 'Maya Chen', PHOTO('b')]] as const) {
@@ -117,10 +117,10 @@ describe('1:1 Settings page', () => {
 
   it('shows the current state: the switch reflects Mute, and Block reads Unblock for the person who blocked', async () => {
     const w = await world()
-    await as(w.maya)('messages.mute', { threadId: w.direct, muted: true })
+    await as(w.maya)(muteThread, { path: { threadId: w.direct }, body: { muted: true } })
     expect(await settings(w.maya.userId, w.direct)).toMatch(/role="switch" aria-checked="true"[^>]*data-log="chatInfo\.mute"|data-log="chatInfo\.mute"[^>]*aria-checked="true"|aria-checked="true"[^>]*chatInfo\.mute/)
     expect(await settings(w.coach.userId, w.direct)).toMatch(/aria-checked="false"/)
-    await as(w.coach)('messages.block', { threadId: w.direct })
+    await as(w.coach)(blockThread, { path: { threadId: w.direct } })
     const blocker = await settings(w.coach.userId, w.direct)
     expect(blocker).toContain('data-log="chatInfo.unblock"')
     expect(blocker).not.toContain('data-log="chatInfo.block"')

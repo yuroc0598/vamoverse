@@ -1,14 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement, type ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db } from '../helpers/db'
 import { AppError } from '@/web/errors'
-import { addDays, daysFromToday, todayIn } from '@/lib/time'
+import { addDays, todayIn } from '@/lib/time'
+import { daysFromToday } from '../helpers/days'
 import { holdScope } from '@/lib/calendar-day-scope'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { addJunior, createBooking, addCourt, updatePlayer } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 import { readFileSync } from 'fs'
 
@@ -49,9 +51,7 @@ const { default: CalendarPage } = await import('@/app/(app)/calendar/page')
 const { CalendarGrid } = await import('@/components/calendar-grid/calendar-grid')
 const { DayScopeProvider, ScopedNode } = await import('@/components/calendar-day/day-scope')
 const { CalendarStatus } = await import('@/components/calendar-day/calendar-status')
-const { CancelDay } = await import('@/components/cancel-day')
 const { CalendarActions, Segments } = await import('@/components/calendar-card')
-const { PlayerBookings } = await import('@/components/player-bookings')
 
 beforeEach(async () => {
   fail.days = null
@@ -77,8 +77,8 @@ function findDeep(node: unknown, match: (el: Node) => boolean, out: Node[] = [])
 const ofType = (tree: unknown, type: unknown) => findDeep(tree, (el) => el.type === type)
 
 async function page(userId: string, params: Record<string, string>, extraCookie = '') {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}${extraCookie}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}${extraCookie}` })
   const shell = (await CalendarPage({ searchParams: Promise.resolve(params) })) as ReactElement<Record<string, unknown>>
   return (typeof shell.type === 'function' ? await (shell.type as (p: unknown) => Promise<unknown>)(shell.props) : shell) as ReactElement
 }
@@ -87,22 +87,22 @@ async function world(options: { selfPlay?: boolean; hittingOnly?: boolean } = {}
   const alex = await makeProvider('Alex Rivera', options.hittingOnly ? { coaching: false, hitting: true } : {})
   await verifySafety(alex)
   await db.query(`UPDATE providers SET ${options.hittingOnly ? 'hitting_minutes = 60, private_minutes = NULL' : 'private_minutes = 60'}, timezone = 'America/Los_Angeles' WHERE id = $1`, [alex.providerId])
-  await as(alex)('courts.save', { name: 'Acorn Park' })
+  await as(alex)(addCourt, { body: { name: 'Acorn Park' } })
   const student = await makeUser('Sam Student')
   const kind = options.hittingOnly ? { kind: 'hitting' } : {}
   const mine = await makeSeries(alex, { ...kind, title: 'Confirmed clinic', audience: 'all', capacity: 4, startDate: D, startTime: '10:00', repeatWeekdays: null })
-  await as(student)('bookings.create', { sessionId: mine.sessionIds[0] })
+  await as(student)(createBooking, { body: { sessionId: mine.sessionIds[0] } })
   await makeSeries(alex, { ...kind, title: 'Open clinic', audience: 'all', capacity: 4, startDate: D, startTime: '12:00', repeatWeekdays: null })
   if (options.selfPlay === false) return { alex }
-  await as(alex)('players.update', { playerId: alex.playerId, ntrp: 3.5 })
+  await as(alex)(updatePlayer, { path: { playerId: alex.playerId }, body: { ntrp: 3.5 } })
   const casey = await makeProvider('Casey Coach')
   await verifySafety(casey)
   const play = await makeSeries(casey, { title: 'Casey clinic', audience: 'all', capacity: 4, startDate: D, startTime: '14:00', repeatWeekdays: null })
-  await as(alex)('bookings.create', { sessionId: play.sessionIds[0] })
+  await as(alex)(createBooking, { body: { sessionId: play.sessionIds[0] } })
   const kidSession = await makeSeries(casey, { title: 'Kids hour', audience: 'all', capacity: 4, startDate: D, startTime: '16:00', repeatWeekdays: null })
   const y = new Date().getUTCFullYear()
-  const kid = (await as(alex)('family.addJunior', { displayName: 'Kai Rivera', birthDate: `${y - 10}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
-  await as(alex)('bookings.create', { sessionId: kidSession.sessionIds[0], playerIds: [kid] })
+  const kid = (await as(alex)(addJunior, { body: { displayName: 'Kai Rivera', birthDate: `${y - 10}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } } }))!.id
+  await as(alex)(createBooking, { body: { sessionId: kidSession.sessionIds[0], playerIds: [kid] } })
   return { alex, kid }
 }
 
@@ -246,9 +246,7 @@ describe('the real Day grid with the coach’s three scopes', () => {
   it('has no Cancel day anywhere on the grid path and no bookings list either', async () => {
     const { alex } = await world()
     const tree = await page(alex.userId, { view: 'day', date: D })
-    expect(ofType(tree, CancelDay)).toHaveLength(0)
     expect(JSON.stringify(tree)).not.toContain('Cancel day')
-    expect(ofType(tree, PlayerBookings)).toHaveLength(0)
   })
 })
 
@@ -268,7 +266,6 @@ describe('no chips when there is only one scope', () => {
     expect(ofType(tree, ScopedNode)).toHaveLength(0)
     expect(grid(tree).props.fallback).toBeTruthy()
     expect((grid(tree).props.fallback as ReactElement).type).not.toBe(ScopedNode)
-    expect(ofType(tree, PlayerBookings)).toHaveLength(0)
   })
 
   it('a paid-hitting coach with self-play is offered Paid hitting instead of I teach', async () => {
@@ -318,11 +315,8 @@ describe('inline status and Retry', () => {
 
   it('a failed availability read has no date-scoped write control: no Cancel day in the fallback, while the ordinary header Add stays and ⋯ stays retired', async () => {
     const { alex } = await world()
-    const normal = await page(alex.userId, { view: 'day', date: D })
-    expect(ofType(normal, CancelDay)).toHaveLength(0)
     fail.availability = true
     const tree = await page(alex.userId, { view: 'day', date: D })
-    expect(ofType(tree, CancelDay)).toHaveLength(0)
     expect(ofType(tree, CalendarStatus).map((s) => s.props.message)).toEqual(['Couldn’t load availability.'])
     const header = ofType(tree, CalendarActions)[0].props as unknown as { addItems: unknown[]; moreItems: { label: string }[] }
     expect(header.addItems.length).toBeGreaterThan(0)
@@ -373,7 +367,7 @@ describe('inline status and Retry', () => {
     const { alex } = await world()
     const other = await makeProvider('Bea Other')
     await db.query(`UPDATE providers SET private_minutes = 60, timezone = 'America/Los_Angeles' WHERE id = $1`, [other.providerId])
-    await as(other)('courts.save', { name: 'Elm Park' })
+    await as(other)(addCourt, { body: { name: 'Elm Park' } })
     const mine = JSON.stringify(await page(alex.userId, { view: 'day', date: D }))
     const theirs = JSON.stringify(await page(other.userId, { view: 'day', date: D }))
     expect(mine).toContain('Confirmed clinic')

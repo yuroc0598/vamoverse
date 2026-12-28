@@ -80,40 +80,6 @@ def ip_family(ip: str) -> int:
     return 0
 
 
-def is_public_ip(ip: str) -> bool:
-    family = ip_family(ip)
-    if family == 4:
-        first, second = (int(part) for part in ip.split(".")[:2])
-        if first == 10:
-            return False
-        if first == 172 and 16 <= second <= 31:
-            return False
-        if first == 192 and second == 168:
-            return False
-        if first == 127:
-            return False
-        if first == 169 and second == 254:
-            return False
-        if first == 0:
-            return False
-        return not first >= 224
-    if family == 6:
-        lower = ip.lower()
-        if lower == "::1" or lower == "::":
-            return False
-        if lower.startswith(("fc", "fd")):
-            return False
-        if lower.startswith(("fe80", "fe90", "fea", "feb")):
-            return False
-        if lower.startswith("ff"):
-            return False
-        if lower == "::ffff:127.0.0.1":
-            return False
-        match = re.fullmatch(r"::ffff:(\d+\.\d+\.\d+\.\d+)", lower)
-        return not (match and not is_public_ip(match.group(1)))
-    return False
-
-
 def is_loopback_host(host: str) -> bool:
     cleaned = host.lower()
     if cleaned.startswith("[") and cleaned.endswith("]"):

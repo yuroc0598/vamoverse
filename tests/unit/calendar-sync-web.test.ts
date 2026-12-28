@@ -2,7 +2,49 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { CALENDAR_COPY } from '@/lib/format'
 import { ApiError } from '@/lib/api'
-import { claimOnce, connectedLabel, goneNote, notSetupNote, signInAgain, stubSyncSource, SYNC_COPY, type SyncProvider, type SyncTicket } from '@/lib/calendar-sync'
+import {
+  claimOnce, connectedLabel, goneNote, notSetupNote, signInAgain, SYNC_COPY, type ProviderConnection, type SyncCalendar, type SyncProvider, type SyncSource, type SyncTicket,
+} from '@/lib/calendar-sync'
+
+const stubRow = (provider: SyncProvider, available: boolean): ProviderConnection => ({
+  provider,
+  available,
+  state: 'not_connected',
+  calendarName: null,
+  lastSyncedAt: null,
+  note: null,
+})
+
+function stubSyncSource(seed?: { available?: boolean; rows?: Partial<Record<SyncProvider, ProviderConnection>> }): SyncSource {
+  const available = seed?.available ?? true
+  const rows: Record<SyncProvider, ProviderConnection> = {
+    google: { ...stubRow('google', available), ...seed?.rows?.google, provider: 'google', available },
+    outlook: { ...stubRow('outlook', available), ...seed?.rows?.outlook, provider: 'outlook', available },
+  }
+  const lists: Record<SyncProvider, SyncCalendar[]> = {
+    google: [{ ref: 'personal', name: 'Personal', primary: true }, { ref: 'tennis', name: 'Tennis', primary: false }],
+    outlook: [{ ref: 'personal', name: 'Personal', primary: true }, { ref: 'tennis', name: 'Tennis', primary: false }],
+  }
+  const row = (provider: SyncProvider) => ({ ...rows[provider] })
+  return {
+    connections: async () => ({ providers: [row('google'), row('outlook')] }),
+    authorize: async () => ({ authorizeUrl: 'https://consent.example/allow', expiresAt: new Date(Date.now() + 600000).toISOString() }),
+    claim: async (provider) => {
+      rows[provider] = { ...rows[provider], state: 'choose_calendar' }
+      return row(provider)
+    },
+    calendars: async (provider) => lists[provider].map((calendar) => ({ ...calendar })),
+    choose: async (provider, ref) => {
+      const found = lists[provider].find((calendar) => calendar.ref === ref) ?? lists[provider][0]
+      rows[provider] = { ...rows[provider], state: 'connected', calendarName: found.name, lastSyncedAt: new Date().toISOString() }
+      return row(provider)
+    },
+    remove: async (provider) => {
+      rows[provider] = { ...rows[provider], state: 'not_connected', calendarName: null, lastSyncedAt: null }
+      return row(provider)
+    },
+  }
+}
 
 const sync = readFileSync('src/app/(app)/settings/calendar/calendar-sync.tsx', 'utf8')
 const detail = readFileSync('src/components/calendar-sync/provider-detail.tsx', 'utf8')

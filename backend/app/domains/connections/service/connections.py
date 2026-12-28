@@ -234,11 +234,6 @@ async def block_request_in_tx(t: Db, actor: Actor, request_id: str, report: Bloc
     return r["fromUserId"]
 
 
-async def block_request(db: Db, actor: Actor, request_id: str, report: BlockReport | None) -> str:
-    async with tx() as t:
-        return await block_request_in_tx(t, actor, request_id, report)
-
-
 def _person(raw: PersonRow, lines: dict[str, bool] | None) -> RequestPerson:
     return {
         "userId": raw["userId"],

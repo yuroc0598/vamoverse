@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
 import { resetDb } from '../helpers/db'
 import { inviteCode, makeProvider, makeUser } from '../helpers/factories'
+import { joinCoach } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
@@ -29,8 +29,8 @@ const { default: PersonPage } = await import('@/app/(app)/people/[playerId]/page
 beforeEach(resetDb)
 
 async function backOf(provider: { userId: string }, playerId: string, from?: string): Promise<{ href: string; label: string }> {
-  const s = await createSession(db, provider.userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(provider.userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   const html = renderToStaticMarkup((await PersonPage({ params: Promise.resolve({ playerId }), searchParams: Promise.resolve(from ? { from } : {}) })) as ReactElement)
   const tag = /<a[^>]*aria-label="[^"]*"[^>]*>/.exec(html)![0]
   const href = /href="([^"]+)"/.exec(tag)![1].replace(/&amp;/g, '&')
@@ -41,7 +41,7 @@ async function backOf(provider: { userId: string }, playerId: string, from?: str
 
 async function clientOf(provider: Awaited<ReturnType<typeof makeProvider>>, name: string) {
   const person = await makeUser(name)
-  await as(person)('clients.join', { code: await inviteCode(provider) })
+  await as(person)(joinCoach, { body: { code: await inviteCode(provider) } })
   return person.playerId
 }
 

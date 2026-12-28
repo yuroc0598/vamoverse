@@ -168,8 +168,6 @@ export const epMintChip = cva(
   },
 )
 
-export type EpMintChipProps = VariantProps<typeof epMintChip>
-
 export const mintTap = 'flex min-h-11 min-w-11 items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#254A38]'
 export type EpHeaderSize = keyof Pick<typeof EP.header, 'list' | 'default' | 'calendar' | 'todo' | 'thread'>
 export type EpTitleSize = keyof typeof EP.title

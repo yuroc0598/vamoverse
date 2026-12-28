@@ -1,11 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
 import { resetDb } from '../helpers/db'
 import { inDays, makeProvider, makeSeries, makeUser } from '../helpers/factories'
+import { webSession } from '../helpers/web'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
 vi.mock('next/headers', () => ({
@@ -32,8 +30,8 @@ async function series(visibility: string) {
   const coach = await makeProvider('Alex Rivera')
   const { offering } = await makeSeries(coach, { title: 'Evening clinic', visibility, startDate: inDays(3), allowOverlap: true })
   const stranger = await makeUser('Pat Lee')
-  const session = await createSession(db, stranger.userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${session.token}` })
+  const session = await webSession(stranger.userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${session.cookieName}=${session.cookie}` })
   return offering.id as string
 }
 

@@ -1,13 +1,13 @@
+import { updatePayMethods, createEvent, publishEvent } from '@/api/sdk.gen'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
 import { resetDb } from '../helpers/db'
 import { as } from '../helpers/run'
 import { connectPayouts, makeProvider, verifySafety } from '../helpers/factories'
-import { daysFromToday } from '@/lib/time'
+import { daysFromToday } from '../helpers/days'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
 vi.mock('next/headers', () => ({
@@ -33,20 +33,15 @@ async function makeCamp(bring?: string | null) {
   const coach = await makeProvider('Alex Rivera')
   await connectPayouts(coach)
   await verifySafety(coach)
-  await as(coach)('payHow.update', { venmoHandle: 'alex-tennis', takesCash: true } as never)
-  const made = await as(coach)('events.create', {
-    title: 'Winter Junior Camp', audience: 'juniors', methods: ['venmo'], capacity: 10, ageMin: 8, ageMax: 14,
-    bring: bring ?? null, locationNote: 'Meet at gate 4.',
-    schedule: { startDate: daysFromToday(2), endDate: daysFromToday(4), startTime: '09:00', endTime: '12:00' },
-    refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'All days', priceCents: 24000 }],
-  } as never)
-  await as(coach)('events.publish', { eventId: made.event.id })
+  await as(coach)(updatePayMethods, { body: { venmoHandle: 'alex-tennis', takesCash: true } })
+  const made = await as(coach)(createEvent, { body: { locationName: 'Rally Park', title: 'Winter Junior Camp', audience: 'juniors', methods: ['venmo'], capacity: 10, ageMin: 8, ageMax: 14, bring: bring ?? null, locationNote: 'Meet at gate 4.', schedule: { startDate: daysFromToday(2), endDate: daysFromToday(4), startTime: '09:00', endTime: '12:00' }, refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'All days', priceCents: 24000 }] } })
+  await as(coach)(publishEvent, { path: { eventId: made.event.id } })
   return { coach, eventId: made.event.id as string }
 }
 
 async function coachHtml(eventId: string, userId: string): Promise<string> {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   return renderToStaticMarkup((await (ManageEventPage as (props: never) => Promise<ReactElement>)({ params: Promise.resolve({ id: eventId }), searchParams: Promise.resolve({}) } as never)))
 }
 
@@ -73,12 +68,8 @@ it('shows no section without a text, and none on a tournament', async () => {
   const { coach, eventId } = await makeCamp(null)
   expect(await coachHtml(eventId, coach.userId)).not.toContain('What to bring')
   expect(await familyHtml(eventId)).not.toContain('What to bring')
-  const made = await as(coach)('events.create', {
-    title: 'Winter Doubles', audience: 'adults', methods: ['venmo'], capacity: 16, kind: 'match',
-    schedule: { startDate: daysFromToday(2), endDate: daysFromToday(2), startTime: '09:00', endTime: '12:00' },
-    refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'Open singles', priceCents: 4000, capacity: 8, division: { format: 'singles', gender: 'open' } }],
-  } as never)
-  await as(coach)('events.publish', { eventId: made.event.id })
+  const made = await as(coach)(createEvent, { body: { locationName: 'Rally Park', title: 'Winter Doubles', audience: 'adults', methods: ['venmo'], capacity: 16, kind: 'match', schedule: { startDate: daysFromToday(2), endDate: daysFromToday(2), startTime: '09:00', endTime: '12:00' }, refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'Open singles', priceCents: 4000, capacity: 8, division: { format: 'singles', gender: 'open' } }] } })
+  await as(coach)(publishEvent, { path: { eventId: made.event.id } })
   expect(await coachHtml(made.event.id, coach.userId)).not.toContain('What to bring')
   expect(await familyHtml(made.event.id)).not.toContain('What to bring')
 })

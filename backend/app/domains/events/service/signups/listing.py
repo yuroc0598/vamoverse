@@ -47,7 +47,6 @@ from app.shared.wording import (
 if TYPE_CHECKING:
     from app.domains.payments.types import OutsideMethod, PaidFix, SentClaim
 
-MANUAL_GAP_MS = 24 * 3_600_000
 
 CLOSED_STATUSES = ("cancelled", "withdrawn", "expired", "declined")
 

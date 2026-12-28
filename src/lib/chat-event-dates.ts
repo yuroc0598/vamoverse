@@ -47,12 +47,3 @@ export function chatEventDayList(dates: string[]): string | null {
   flush()
   return parts.join(', ')
 }
-
-export function chatEventDates({ startDate, endDate }: { startDate: string; endDate: string }): string | null {
-  const start = civilDay(startDate)
-  const end = civilDay(endDate)
-  if (!start || !end || startDate > endDate) return null
-  if (startDate === endDate) return start.label
-  if (start.year !== end.year) return `${start.label}, ${start.year}–${end.label}, ${end.year}`
-  return `${start.label}–${start.month === end.month ? end.day : end.label}`
-}

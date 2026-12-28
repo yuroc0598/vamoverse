@@ -1,7 +1,6 @@
 import re
-from collections.abc import Iterable, Sequence
 from typing import Any
-from urllib.parse import quote, quote_plus
+from urllib.parse import quote
 
 import pyuca
 
@@ -16,14 +15,6 @@ _collator: Any = None
 
 def trim(s: str) -> str:
     return s.strip(SPACE)
-
-
-def is_blank(s: str) -> bool:
-    return trim(s) == ""
-
-
-def collapse_space(s: str) -> str:
-    return SPACES.sub(" ", s)
 
 
 def split_words(s: str) -> list[str]:
@@ -77,11 +68,6 @@ def sort_key(s: str) -> tuple[int, ...]:
     return collator.sort_key(s)
 
 
-def compare(a: str, b: str) -> int:
-    left, right = sort_key(a), sort_key(b)
-    return (left > right) - (left < right)
-
-
 def shown(value: object) -> str:
     if value is None or isinstance(value, bool):
         return WORDS[value]
@@ -105,11 +91,3 @@ def count_text(forms: str, n: int) -> str:
 
 def encode_uri_component(s: str) -> str:
     return quote(s, safe="!*'()")
-
-
-def _form(s: str) -> str:
-    return quote_plus(well_formed(s), safe="*").replace("~", "%7E")
-
-
-def query_string(pairs: Iterable[Sequence[str]]) -> str:
-    return "&".join(f"{_form(name)}={_form(value)}" for name, value in pairs)

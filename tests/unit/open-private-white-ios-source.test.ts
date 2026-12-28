@@ -2,7 +2,7 @@ import { readFileSync } from 'fs'
 import { describe, expect, it } from 'vitest'
 
 const grid = readFileSync('ios-native/Vamoverse/CalendarDayGrid.swift', 'utf8')
-const coach = readFileSync('src/server/modules/calendar/coach.ts', 'utf8')
+const coach = readFileSync('backend/app/domains/calendar/service/coach_week.py', 'utf8')
 
 describe('open private cells take the white available style while booked cells keep their fill (UX-2 #20)', () => {
   it('keys the style off private kind, never all open', () => {
@@ -11,8 +11,8 @@ describe('open private cells take the white available style while booked cells k
   })
 
   it('transports the offering kind as optional on private-open items only', () => {
-    expect(coach).toContain('offeringKind?: OfferingKind | null')
-    expect(coach).toContain("...(open && s.kind === 'private' ? { offeringKind: s.kind } : {})")
+    expect(coach).toContain('"offeringKind": None')
+    expect(coach).toContain('if is_open and s["kind"] == "private":')
   })
 
   it('paints private-open cells white with the available dashed border and no booked strip', () => {

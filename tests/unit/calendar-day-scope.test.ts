@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { confirmedTeaching, dayToneOf, dismissForScope, heldScope, holdScope, inScope, reconcileScope, scopedModel, surfaceOpen, writesAllowed, type Surface } from '@/lib/calendar-day-scope'
+import { dayToneOf, dismissForScope, heldScope, holdScope, inScope, reconcileScope, scopedModel, surfaceOpen, writesAllowed, type Surface } from '@/lib/calendar-day-scope'
 import type { PendingMoveInfo } from '@/lib/calendar-scope'
 import type { DayModel, GridItem } from '@/lib/calendar-grid/model'
 
@@ -79,7 +79,6 @@ describe('the booked tone', () => {
     expect(dayToneOf(item('c', { kind: 'camp' }))).toBe('bg-[#DFF3F2] shadow-[inset_3px_0_0_#0B6E73]')
     expect(dayToneOf(item('t', { kind: 'tournament' }))).toBe('bg-[#F7E8F6] shadow-[inset_3px_0_0_#93348F]')
     expect(dayToneOf(item('b', { kind: 'booking' }))).toBeNull()
-    expect(confirmedTeaching(item('hosted', { kind: 'event' }))).toBe(true)
   })
 
   it('never paints held, invited, offered, unbooked, cancelled, Busy, family or other rows', () => {

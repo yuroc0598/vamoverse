@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { resetDb } from '../helpers/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db, resetDb } from '../helpers/db'
 import { makeProvider } from '../helpers/factories'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
@@ -29,8 +28,8 @@ beforeEach(resetDb)
 
 async function coach(opts: { coaching?: boolean; hitting?: boolean } = {}) {
   const actor = await makeProvider('Coach Casey', { coaching: opts.coaching ?? true, hitting: opts.hitting ?? false })
-  const s = await createSession(db, actor.userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(actor.userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   return actor
 }
 

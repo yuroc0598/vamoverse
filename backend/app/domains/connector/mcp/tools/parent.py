@@ -27,18 +27,6 @@ if TYPE_CHECKING:
     from app.domains.accounts.types import Actor, FamilyPlayer
     from app.domains.connector.types import VerifiedToken
 
-PARENT_TOOL_COMMANDS: dict[str, str] = {
-    "parent_children": "family.list",
-    "parent_child_lessons": "bookings.mine",
-    "parent_book_for_child": "bookings.bookTime|bookings.create",
-    "parent_cancel_for_child": "bookings.cancel",
-    "parent_coach_threads": "messages.threads",
-    "parent_message_start": "messages.start",
-    "parent_message_draft": "",
-    "parent_message_send": "messages.send",
-    "parent_balance": "payments.toPay",
-}
-
 
 async def _managed_child(dbh: Db, actor: Actor, player_id: str) -> Any:
     try:

@@ -1,7 +1,10 @@
+import base64
 from datetime import date, timedelta
 from itertools import count
 from typing import Any
 from zoneinfo import ZoneInfo
+
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from app.core import clock, db, ids
 from app.domains.accounts.family_schemas import NewJunior, OnboardingData
@@ -11,6 +14,8 @@ from app.domains.accounts.service.onboarding import complete_onboarding
 from app.domains.accounts.types import Actor
 from app.domains.bookings.schemas import NewBooking
 from app.domains.bookings.service.booking import book
+from app.domains.connections.service import qr_code
+from app.domains.connections.service.connections import block_request_in_tx, request_connection
 from app.domains.events.schemas import NewEvent
 from app.domains.events.service.family import register_family
 from app.domains.events.service.host_events import create_event, publish_event
@@ -66,6 +71,18 @@ def weekday_in(days: int) -> int:
 
 def day_name_in(days: int) -> str:
     return ("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")[weekday_in(days)]
+
+
+def printed_qr(user_id: str) -> str:
+    nonce = b"0123456789ab"
+    sealed = AESGCM(qr_code._key()).encrypt(nonce, user_id.encode(), b"vamo-adult-qr-v1")
+    return "q1_" + base64.urlsafe_b64encode(nonce + sealed).rstrip(b"=").decode()
+
+
+async def block(blocker: Actor, blocked: Actor) -> None:
+    asked = await request_connection(db.db, blocked, blocker["userId"], None)
+    async with db.tx() as t:
+        await block_request_in_tx(t, blocker, asked["requestId"], None)
 
 
 async def lesson(teacher: Actor, **changes: Any) -> Any:

@@ -30,11 +30,6 @@ QUEUE_SET_STATUS = "UPDATE bookings SET payment_status = $2, updated_at = now() 
 WAIVE_PAYMENTS = """UPDATE payments SET status = 'canceled', updated_at = now()
      WHERE booking_id = $1 AND purpose IN ('late_cancel_fee','no_show_fee') AND status IN ('pending','failed')"""
 
-MARK_EXTERN_OWED = (
-    'SELECT COALESCE(balance_due_cents, price_cents) AS cents, COALESCE(sent_method, pay_method) AS method, sent_at AS "claimAt" FROM bookings WHERE id = $1'
-)
-
-MARK_EXTERN_METHOD = "UPDATE bookings SET pay_method = $2, card_timing = NULL WHERE id = $1"
 
 UNMARK_SELECT = 'SELECT mark_paid_undo AS undo, paid_external_at AS "paidExternalAt", sent_at AS "sentAt" FROM bookings WHERE id = $1'
 

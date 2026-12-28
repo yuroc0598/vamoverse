@@ -1,15 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db } from '../helpers/db'
 import { addDays, todayIn, weekdayOf } from '@/lib/time'
-import type { Actor } from '@/server/modules/users/accounts'
+import type { Actor } from '../helpers/factories'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { createBooking, startThread, announce, getThreadDetails, muteThread, pinMessage, sendMessage, unpinMessage } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
-import { unreadCount } from '@/server/modules/messaging/messages'
+import { seed } from '../helpers/seed'
+const unreadCount = async (userId: string): Promise<number> => (await seed('unreadCount', { userId })) as number
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
 vi.mock('next/headers', () => ({
@@ -43,18 +45,19 @@ async function world() {
     endDate: addDays(todayIn('America/Los_Angeles'), 30), startTime: '18:00',
   })
   await db.query(`UPDATE offerings SET chat_mode = 'dates'`)
-  await as(maya)('bookings.create', { sessionId: series.sessionIds[0] })
-  const { threadId } = await as(coach)('messages.start', { sessionId: series.sessionIds[0] })
+  await as(maya)(createBooking, { body: { sessionId: series.sessionIds[0] } })
+  await db.query(`DELETE FROM messages WHERE kind <> 'text'`)
+  const { threadId } = await as(coach)(startThread, { body: { sessionId: series.sessionIds[0] } })
   const send = async (who: Actor, body: string) => {
-    await as(who)('messages.send', { threadId, body })
+    await as(who)(sendMessage, { path: { threadId: threadId }, body: { body: body } })
     return (await db.query<{ id: string }>(`SELECT id FROM messages WHERE conversation_id = $1 AND body = $2 ORDER BY created_at DESC LIMIT 1`, [threadId, body]))[0].id
   }
   return { coach, maya, rae, threadId, send }
 }
 
 async function render(userId: string, page: (p: never) => Promise<unknown>, props: Record<string, unknown>): Promise<string> {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   const shell = (await page(props as never)) as ReactElement<Record<string, unknown>>
   return renderToStaticMarkup(shell)
 }
@@ -81,12 +84,12 @@ describe('group Details: facts, Announcements and the Announce entry', () => {
 
   it('lists an announcement newest first with the author and Pinned only while it is pinned', async () => {
     const w = await world()
-    await as(w.coach)('messages.announce', { threadId: w.threadId, body: 'Rain plan: indoor courts.' })
+    await as(w.coach)(announce, { path: { threadId: w.threadId }, body: { body: 'Rain plan: indoor courts.' } })
     const pinned = await info(w.maya.userId, w.threadId)
     expect(pinned).toContain('Rain plan: indoor courts.')
     expect(pinned).toContain(' · Pinned<')
-    const { pins } = await as(w.coach)('messages.groupDetails', { threadId: w.threadId })
-    await as(w.coach)('messages.unpin', { threadId: w.threadId, pinId: pins.items[0].id })
+    const { pins } = await as(w.coach)(getThreadDetails, { path: { threadId: w.threadId } })
+    await as(w.coach)(unpinMessage, { path: { threadId: w.threadId, pinId: pins.items[0].id } })
     const after = await info(w.maya.userId, w.threadId)
     expect(after).toContain('Rain plan: indoor courts.')
     expect(after).not.toContain('Pinned<')
@@ -111,12 +114,12 @@ describe('the thread: pin bar and the coach-only Pin action', () => {
     const w = await world()
     expect(await thread(w.coach.userId, w.threadId)).not.toContain('data-log="chat.pin.open"')
     const first = await w.send(w.maya, 'Heads up')
-    await as(w.coach)('messages.pin', { threadId: w.threadId, messageId: first })
+    await as(w.coach)(pinMessage, { path: { threadId: w.threadId }, body: { messageId: first } })
     const one = await thread(w.maya.userId, w.threadId)
     expect(one).toContain('data-log="chat.pin.open"')
     expect(one).toContain('Heads up')
     expect(one).not.toContain('aria-label="Next pin"')
-    await as(w.coach)('messages.announce', { threadId: w.threadId, body: 'Bring water.' })
+    await as(w.coach)(announce, { path: { threadId: w.threadId }, body: { body: 'Bring water.' } })
     const two = await thread(w.maya.userId, w.threadId)
     expect(two).toContain('aria-label="Next pin"')
     expect(two).toContain('1 of 2 ›')
@@ -135,8 +138,8 @@ describe('the thread: pin bar and the coach-only Pin action', () => {
 
   it('a muted viewer still sees the pin bar and the announcement', async () => {
     const w = await world()
-    await as(w.maya)('messages.mute', { threadId: w.threadId, muted: true })
-    await as(w.coach)('messages.announce', { threadId: w.threadId, body: 'Rain plan.' })
+    await as(w.maya)(muteThread, { path: { threadId: w.threadId }, body: { muted: true } })
+    await as(w.coach)(announce, { path: { threadId: w.threadId }, body: { body: 'Rain plan.' } })
     expect(await thread(w.maya.userId, w.threadId)).toContain('Rain plan.')
     expect(await info(w.maya.userId, w.threadId)).toContain('Rain plan.')
   })
@@ -157,7 +160,7 @@ describe('the thread: pin bar and the coach-only Pin action', () => {
 describe('the Announcements row jump: a read-only window on the exact source message', () => {
   async function announced() {
     const w = await world()
-    const announced = await as(w.coach)('messages.announce', { threadId: w.threadId, body: 'Rain plan: indoor courts.' })
+    const announced = await as(w.coach)(announce, { path: { threadId: w.threadId }, body: { body: 'Rain plan: indoor courts.' } })
     await w.send(w.coach, 'Later news')
     return { ...w, messageId: announced.messageId! }
   }
@@ -172,7 +175,7 @@ describe('the Announcements row jump: a read-only window on the exact source mes
 
   it('opens the window around the message with the anchor marked, a working composer, and does NOT mark the thread read', async () => {
     const w = await announced()
-    const before = await unreadCount(db, w.maya.userId)
+    const before = await unreadCount(w.maya.userId)
     expect(before).toBeGreaterThan(0)
     const jump = await thread(w.maya.userId, w.threadId, { around: w.messageId })
     expect(jump).toContain(`data-msg="${w.messageId}"`)
@@ -180,9 +183,9 @@ describe('the Announcements row jump: a read-only window on the exact source mes
     expect(jump).toContain('Later news')
     expect(jump).toContain('id="composer"')
     expect(jump).toMatch(new RegExp(`data-msg="${w.messageId}"[^>]*tabindex="-1"|tabindex="-1"[^>]*data-msg="${w.messageId}"`))
-    expect(await unreadCount(db, w.maya.userId)).toBe(before)
+    expect(await unreadCount(w.maya.userId)).toBe(before)
     await thread(w.maya.userId, w.threadId)
-    expect(await unreadCount(db, w.maya.userId)).toBe(0)
+    expect(await unreadCount(w.maya.userId)).toBe(0)
   })
 
   it('a message the viewer cannot see falls back to the ordinary thread, a stranger gets nothing, and a 1:1 ignores the jump', async () => {
@@ -192,7 +195,7 @@ describe('the Announcements row jump: a read-only window on the exact source mes
     expect(foreign).not.toContain('data-msg="msg_xxxx"')
     expect(foreign).toContain('Later news')
     await expect(thread(w.rae.userId, w.threadId, { around: w.messageId })).rejects.toThrow()
-    const direct = (await as(w.maya)('messages.start', { providerId: w.coach.providerId })).threadId
+    const direct = (await as(w.maya)(startThread, { body: { providerId: w.coach.providerId } })).threadId
     const plain = await thread(w.maya.userId, direct, { around: w.messageId })
     expect(plain).toContain('id="composer"')
   })

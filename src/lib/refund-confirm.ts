@@ -2,7 +2,6 @@ import { unsignedAmount } from '@/lib/sent-confirm'
 
 export const REFUND_COPY = {
   record: 'Record sent',
-  back: 'Back',
 } as const
 
 export function recordRefundTitle({ amountText, firstName }: { amountText: string; firstName: string }): string {

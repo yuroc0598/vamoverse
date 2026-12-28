@@ -2,13 +2,17 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { addDays, todayIn, weekdayOf } from '@/lib/time'
-import { db } from '@/server/db'
-import { mentionRef } from '@/server/modules/messaging/mentions'
+import { db } from '../helpers/db'
+import { createHmac } from 'node:crypto'
+
+const mentionRef = (conversationId: string, senderUserId: string, targetUserId: string): string =>
+  createHmac('sha256', process.env.LINK_SECRET || 'development-only-link_secret').update(`chat-mention:v1:${conversationId}:${senderUserId}:${targetUserId}`).digest('base64url').slice(0, 22)
 import { MentionText } from '@/components/chat/mention-text'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { createBooking, startThread, listMessages, searchMessages, sendMessage } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
-import type { Actor } from '@/server/modules/users/accounts'
+import type { Actor } from '../helpers/factories'
 
 beforeEach(resetDb)
 
@@ -20,14 +24,14 @@ async function world() {
     title: 'Clinic', audience: 'all', capacity: 10, repeatWeekdays: [weekdayOf(addDays(todayIn('America/Los_Angeles'), 2))],
     endDate: addDays(todayIn('America/Los_Angeles'), 30), startTime: '18:00',
   })
-  for (const who of [maya, sam, olive, dana]) await as(who)('bookings.create', { sessionId: series.sessionIds[0] })
-  const { threadId } = await as(coach)('messages.start', { sessionId: series.sessionIds[0] })
-  const direct = (await as(maya)('messages.start', { providerId: coach.providerId })).threadId
+  for (const who of [maya, sam, olive, dana]) await as(who)(createBooking, { body: { sessionId: series.sessionIds[0] } })
+  const { threadId } = await as(coach)(startThread, { body: { sessionId: series.sessionIds[0] } })
+  const direct = (await as(maya)(startThread, { body: { providerId: coach.providerId } })).threadId
   const ref = (from: Actor, to: Actor) => mentionRef(threadId, from.userId, to.userId)
   const send = (who: Actor, body: string, mentions?: string[], mentionSpans?: unknown, to = threadId) =>
-    as(who)('messages.send', { threadId: to, body, ...(mentions ? { mentions } : {}), ...(mentionSpans !== undefined ? { mentionSpans } : {}) })
-  const find = (who: Actor, q: string, to = threadId) => as(who)('messages.searchThread', { threadId: to, q } as never)
-  const readSpans = async (who: Actor, id: string) => (await as(who)('messages.read', { threadId })).messages.find((m) => m.id === id)?.mentionSpans
+    as(who)(sendMessage, { path: { threadId: to }, body: { body, ...(mentions ? { mentions } : {}), ...(mentionSpans !== undefined ? { mentionSpans } : {}) } })
+  const find = (who: Actor, q: string, to = threadId) => as(who)(searchMessages, { path: { threadId: to }, body: { q: q } })
+  const readSpans = async (who: Actor, id: string) => (await as(who)(listMessages, { path: { threadId: threadId } })).messages.find((m: { id: string }) => m.id === id)?.mentionSpans
   const span = (body: string, nth: number, r: string) => {
     let i = -1
     for (let n = 0; n <= nth; n++) i = body.indexOf('@member', i + 1)
@@ -63,7 +67,7 @@ describe('thread search results show the viewer-authorized mention label', () =>
     expect(asDana.items[0].mentionSpans).toEqual(await w.readSpans(w.dana, sent.id))
     const text = JSON.stringify(asDana)
     for (const secret of ['Chen', 'Quinn', w.maya.userId, w.olive.userId, w.ref(w.sam, w.maya), w.ref(w.sam, w.olive)]) expect(text).not.toContain(secret)
-    const asCoach = (await w.find(w.coach, 'Hi')).items[0].mentionSpans!.map((s) => s.label)
+    const asCoach = (await w.find(w.coach, 'Hi')).items[0].mentionSpans!.map((s: { label: string }) => s.label)
     expect(asCoach).toEqual(['Maya Chen', 'Olive Quinn'])
   })
 
@@ -71,8 +75,8 @@ describe('thread search results show the viewer-authorized mention label', () =>
     const w = await world()
     const body = 'Hi @member and @member'
     await w.send(w.sam, body, [w.ref(w.sam, w.maya), w.ref(w.sam, w.olive)], [w.span(body, 0, w.ref(w.sam, w.maya)), w.span(body, 1, w.ref(w.sam, w.olive))])
-    expect((await w.find(w.maya, 'Hi')).items[0].mentionSpans!.map((s) => s.label)[0]).toBe('Me')
-    expect((await w.find(w.olive, 'Hi')).items[0].mentionSpans!.map((s) => s.label)[1]).toBe('Me')
+    expect((await w.find(w.maya, 'Hi')).items[0].mentionSpans!.map((s: { label: string }) => s.label)[0]).toBe('Me')
+    expect((await w.find(w.olive, 'Hi')).items[0].mentionSpans!.map((s: { label: string }) => s.label)[1]).toBe('Me')
   })
 })
 
@@ -84,7 +88,7 @@ describe('neutral cases stay neutral', () => {
     await w.send(w.sam, 'empty @member', undefined, [])
     for (const who of [w.coach, w.maya, w.dana]) {
       const items = (await w.find(who, '@member')).items
-      expect(items.map((i) => i.text).sort()).toEqual(['empty @member', 'legacy @member', 'typed @Maya.Chen @member'])
+      expect(items.map((i: { text: string }) => i.text).sort()).toEqual(['empty @member', 'legacy @member', 'typed @Maya.Chen @member'])
       for (const item of items) expect(item).not.toHaveProperty('mentionSpans')
     }
   })
@@ -173,7 +177,7 @@ describe('matching, access and writes are unchanged', () => {
     const screen = readFileSync('src/app/(app)/messages/[id]/search/search-screen.tsx', 'utf8')
     expect(screen).toContain('<MentionText text={h.text} spans={h.mentionSpans} />')
     expect(screen).not.toContain('{h.text}</span>')
-    const search = readFileSync('src/server/modules/messaging/thread-search.ts', 'utf8')
+    const search = readFileSync('backend/app/domains/chat/repo/thread_search.py', 'utf8')
     expect(search).toContain('strpos(lower(m.body), lower($3)) > 0')
     expect(search).not.toMatch(/label.*strpos|strpos.*label/)
   })

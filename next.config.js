@@ -22,8 +22,7 @@ const nextConfig = {
     unoptimized: false,
   },
   async rewrites() {
-    const api = (process.env.API_URL || '').replace(/\/$/, '')
-    if (!api) return []
+    const api = (process.env.API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
     return {
       beforeFiles: [
         { source: '/api/:path*', destination: `${api}/api/:path*` },
@@ -53,7 +52,7 @@ const nextConfig = {
               "style-src 'self' 'unsafe-inline'",
               "img-src 'self' data: blob: https:",
               "font-src 'self' data:",
-              "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.stripe.com",
+              "connect-src 'self' https://*.stripe.com",
               "frame-ancestors 'none'",
             ].join('; '),
           },

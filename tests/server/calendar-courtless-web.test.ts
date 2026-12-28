@@ -2,11 +2,12 @@ import { readFileSync } from 'fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement, type ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { daysFromToday, weekdayOf, zonedToUtc, addDays } from '@/lib/time'
-import type { ProviderActor } from '@/server/commands/define'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db } from '../helpers/db'
+import { weekdayOf, zonedToUtc, addDays } from '@/lib/time'
+import { daysFromToday } from '../helpers/days'
+import type { ProviderActor } from '../helpers/factories'
 import { CALENDAR_DRAFT_COPY as COPY } from '@/lib/calendar-grid/copy'
 import { draftForSlot } from '@/lib/calendar-grid/form'
 import { dayFrame } from '@/lib/calendar-grid/frame'
@@ -17,6 +18,7 @@ import type { Writer } from '@/lib/calendar-grid/availability-client'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
 import { sourcesFor } from '../helpers/calendar-sources'
+import { createBooking, setHours, addAvailability, addTimeOff, addCourt, listAvailability, removeCourt } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
@@ -51,13 +53,13 @@ async function coachWith(opts: { coaching?: boolean; hitting?: boolean; privateM
   await db.query(`UPDATE providers SET private_minutes = $2, hitting_minutes = $3, timezone = $4 WHERE id = $1`,
     [c.providerId, opts.privateMinutes === undefined ? 60 : opts.privateMinutes, opts.hittingMinutes === undefined ? 45 : opts.hittingMinutes, LA])
   await verifySafety(c)
-  const court = opts.court ? await as(c)('courts.save', { name: 'Acorn Park' }) : null
+  const court = opts.court ? await as(c)(addCourt, { body: { name: 'Acorn Park' } }) : null
   return { c, court }
 }
 
-const hours = (c: ProviderActor, rows: { weekday: number; startTime: string; endTime: string; courtId?: string }[]) => as(c)('hours.set', { hours: rows })
+const hours = (c: ProviderActor, rows: { weekday: number; startTime: string; endTime: string; courtId?: string }[]) => as(c)(setHours, { body: { hours: rows } })
 const readOf = async (c: ProviderActor, dates: string[], role?: 'private' | 'hitting'): Promise<LiveRead> =>
-  (await as(c)('availability.days', { from: dates[0], to: dates[dates.length - 1], ...(role ? { role } : {}) })) as unknown as LiveRead
+  (await as(c)(listAvailability, { query: { from: dates[0], to: dates[dates.length - 1], ...(role ? { role } : {}) } })) as unknown as LiveRead
 
 function spyWriter(): { writer: Writer; calls: string[] } {
   const calls: string[] = []
@@ -90,10 +92,10 @@ describe('the real server read for a coach with hours and no court', () => {
     expect(r.prerequisite).toBeNull()
     for (const key of ['create', 'edit', 'remove'] as const) expect(r.capabilities[key]).toEqual({ allowed: false, blockedBy: ['courts_none_listed'] })
     expect(r.capabilities.block).toEqual({ allowed: true, blockedBy: [] })
-    const day = r.days[0] as unknown as { state: string; writable: boolean; blockable: boolean; occurrences: { court: unknown; fragments: { bookable: boolean; startsAt: string }[] }[] }
+    const day = r.days[0] as unknown as { state: string; writable: boolean; blockable: boolean; occurrences: { court: unknown; fragments: { bookable: boolean; startsAt: string | Date }[] }[] }
     expect(day).toMatchObject({ state: 'known', writable: false, blockable: true })
     expect(day.occurrences[0].court).toEqual({ intent: 'default', state: 'none_listed', id: null, name: null })
-    expect(day.occurrences[0].fragments.map((f) => [f.startsAt, f.bookable])).toEqual([[iso(D, '09:00'), false]])
+    expect(day.occurrences[0].fragments.map((f) => [new Date(f.startsAt).toISOString(), f.bookable])).toEqual([[iso(D, '09:00'), false]])
     const meta = metaOf(r, [D])
     expect(meta.capabilities.create.allowed && meta.capabilities.edit.allowed && meta.capabilities.remove.allowed).toBe(false)
     expect(gridPermissions(meta)).toMatchObject({ mode: 'courtless', mountable: true, make: true, save: false, editSpans: false, block: true, prompt: true })
@@ -127,9 +129,9 @@ describe('the real server read for a coach with hours and no court', () => {
 
   it('a rule whose explicit court is gone, with another court listed, stays the full grid and is not courtless', async () => {
     const { c } = await coachWith({ court: true })
-    const beta = await as(c)('courts.save', { name: 'Beta Club' })
+    const beta = await as(c)(addCourt, { body: { name: 'Beta Club' } })
     await hours(c, [{ weekday: weekdayOf(D), startTime: '09:00', endTime: '12:00', courtId: beta.id }])
-    await as(c)('courts.delete', { courtId: beta.id })
+    await as(c)(removeCourt, { path: { courtId: beta.id } })
     const r = await readOf(c, [D])
     const day = r.days[0] as unknown as { occurrences: { court: { state: string } }[] }
     expect(day.occurrences[0].court.state).toBe('unavailable')
@@ -156,8 +158,8 @@ describe('the courtless grid as rendered from that read', () => {
     await hours(w.c, [{ weekday: weekdayOf(D), startTime: '09:00', endTime: '12:00' }])
     const student = await makeUser('Sam Student')
     const series = await makeSeries(w.c, { title: 'Booked lesson', audience: 'all', capacity: 1, startDate: D, startTime: '14:00', repeatWeekdays: null })
-    await as(student)('bookings.create', { sessionId: series.sessionIds[0] })
-    await as(w.c)('timeOff.add', { date: D, startTime: '16:00', endTime: '17:00', weekly: false, note: 'Dentist-secret' } as never)
+    await as(student)(createBooking, { body: { sessionId: series.sessionIds[0] } })
+    await as(w.c)(addTimeOff, { body: { date: D, startTime: '16:00', endTime: '17:00', weekly: false, note: 'Dentist-secret' } })
     return w
   }
 
@@ -209,7 +211,7 @@ describe('Make available without a court shows the existing prompt and writes no
   it('the prompt is the server’s own refusal text, word for word', async () => {
     const { c } = await coachWith()
     const r = await readOf(c, [D])
-    const refused = await as(c)('availability.add', { date: D, startsAt: iso(D, '09:00'), endsAt: iso(D, '12:00'), recurrence: 'once', court: { mode: 'default' }, revision: r.revision } as never).catch((e) => e as { message: string; details: { reason: string; field: string } })
+    const refused = await as(c)(addAvailability, { body: { date: D, startsAt: iso(D, '09:00'), endsAt: iso(D, '12:00'), recurrence: 'once', court: { mode: 'default' }, revision: r.revision } }).catch((e) => e as { message: string; details: { reason: string; field: string } })
     expect((refused as { details: unknown }).details).toMatchObject({ reason: 'courts_none_listed', field: 'court' })
     expect((refused as { message: string }).message).toBe(COPY.pickCourt)
     expect(COPY.pickCourt).toBe('Pick a court from Calendar settings.')
@@ -257,8 +259,8 @@ describe('Make available without a court shows the existing prompt and writes no
 
 describe('the real Calendar route mounts the grid for a courtless coach and keeps every other gate', () => {
   async function page(userId: string, params: Record<string, string>) {
-    const s = await createSession(db, userId, 'web')
-    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const s = await webSession(userId)
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
     const shell = (await CalendarPage({ searchParams: Promise.resolve(params) })) as ReactElement<Record<string, unknown>>
     return (typeof shell.type === 'function' ? await (shell.type as (p: unknown) => Promise<unknown>)(shell.props) : shell) as ReactElement
   }

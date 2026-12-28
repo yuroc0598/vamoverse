@@ -19,7 +19,7 @@ const item = (id: string, over: Partial<Item> = {}): Item => ({
   pending: null, manual: false, path: `/b/${id}`,
   actions: [
     { key: 'accept', label: 'Accept', style: 'primary', command: null, input: null, request: null, path: `/b/${id}`, confirm: null },
-    { key: 'decline', label: 'Decline', style: 'secondary', command: 'bookings.declineInvite', input: { bookingId: id }, request: { method: 'POST', path: `/v1/bookings/${id}/decline-invite`, body: {} }, path: null, confirm: { text: 'Decline this invite?', confirmLabel: 'Decline' } },
+    { key: 'decline', label: 'Decline', style: 'secondary', command: 'declineInvite', input: { bookingId: id }, request: { method: 'POST', path: `/v1/bookings/${id}/decline-invite`, body: {} }, path: null, confirm: { text: 'Decline this invite?', confirmLabel: 'Decline' } },
   ], ...over,
 } as Item)
 const doneItem = (id: string): Item => item(id, { state: 'done', outcome: `Outcome ${id}`, completedAt: new Date('2026-12-02T18:00:00.000Z'), actions: [] })

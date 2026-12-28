@@ -308,33 +308,6 @@ async def test_date_chat_archived_helpers(api: httpx.AsyncClient) -> None:
     assert await class_mode.is_date_chat_archived(db.db, convo, clock.business_now()) is True
 
 
-async def test_old_command_lists_coming_dates(api: httpx.AsyncClient) -> None:
-    from datetime import timedelta
-
-    from app.core import clock
-    from app.core.context import Context
-    from app.domains.chat.commands.messages import thread_dates_cmd
-    from app.domains.chat.inputs import ThreadInput
-    from app.domains.chat.service import class_mode
-
-    coach = await world.coach()
-    made = await _series(coach)
-    offering_id = made["offering"]["id"]
-    await _modes(offering_id, "dates", 2)
-    sessions = await _sessions(offering_id)
-    await class_mode.handle_offering_published(db.db, {"kind": "offering.published", "offeringId": offering_id})
-    series = (await _threads(offering_id))["series"]
-    assert series is not None
-    moment = clock.business_now()
-    await db.db.query(
-        "UPDATE sessions SET starts_at = $2, ends_at = $3 WHERE id = $1",
-        [sessions[0]["id"], moment - timedelta(days=20), moment - timedelta(days=20) + timedelta(hours=1)],
-    )
-    seen = await thread_dates_cmd(Context(db.db, coach), ThreadInput(threadId=series))
-    assert [row["sessionId"] for row in seen["dates"]] == [s["id"] for s in sessions[1:]]
-    assert {row["archived"] for row in seen["dates"]} == {False}
-
-
 async def test_offering_create_wires_chat_choice(api: httpx.AsyncClient) -> None:
     coach = await world.coach()
     made = await _series(coach, chat="dates", archive_after_weeks=4)

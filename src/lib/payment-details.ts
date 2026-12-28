@@ -107,13 +107,6 @@ export function classBillRows(lines: OrderPaymentLine[]): CampBillRow[] {
   return rows
 }
 
-export function orderLineValue(line: OrderPaymentLine): string {
-  if (line.cancelled) return line.backText ?? 'Cancelled'
-  const parts = [line.place, line.playersText].filter((part): part is string => Boolean(part))
-  parts.push(formatMoney(Math.abs(line.amountCents)))
-  return parts.join(' · ')
-}
-
 export function detailsDaysText(dates: { startsAt: Date; status?: string }[], timeZone: string): string {
   const kept = dates.filter((d) => d.status === undefined || d.status === 'scheduled')
   const byDay = new Map<string, string[]>()

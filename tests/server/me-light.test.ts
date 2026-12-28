@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { resetDb } from '../helpers/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db, resetDb } from '../helpers/db'
+import { addJunior, getOfferingsOverview, listOfferings, updateAccount, listPlayers } from '@/api/sdk.gen'
 import { forceBooking, inDays, makeProvider, makeSeries, makeUser, moveSessionSoon, startSession } from '../helpers/factories'
 import { as } from '../helpers/run'
 
@@ -29,8 +29,8 @@ const plain = (markup: string) => markup.replace(/<\/span> <span class="inline-b
 beforeEach(resetDb)
 
 async function html(userId: string): Promise<string> {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   return renderToStaticMarkup((await MePage()) as ReactElement)
 }
 
@@ -60,7 +60,7 @@ describe('Me: green header, tiles and cards', () => {
     expect(m).not.toContain('lucide-camera')
     expect(m).not.toContain('data-log="me.photo"')
     const maya = await makeUser('Maya Chen')
-    await as(maya)('account.update', { aboutMe: 'Plays weekends.' })
+    await as(maya)(updateAccount, { body: { aboutMe: 'Plays weekends.' } })
     const player = await html(maya.userId)
     expect(player).toContain('>Player<')
     expect(player).toContain('Plays weekends.')
@@ -72,7 +72,7 @@ describe('Me: green header, tiles and cards', () => {
 
   it('a parent gets no role label and the children on the Progress tile, with no Family row on Me', async () => {
     const dave = await makeUser('Dave Kim')
-    await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } as never)
+    await as(dave)(addJunior, { body: { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } })
     const m = await html(dave.userId)
     expect(m).not.toContain('>Player<')
     expect(m).not.toContain('>Parent<')
@@ -86,8 +86,8 @@ describe('Me: green header, tiles and cards', () => {
     const coach = await makeProvider('Alex Rivera')
     expect(await html(coach.userId)).toContain('lucide-history')
     expect(await html(coach.userId)).not.toContain('lucide-calendar-days')
-    const s = await createSession(db, coach.userId, 'web')
-    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const s = await webSession(coach.userId)
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
     const { default: ProfilePage } = await import('@/app/(app)/settings/profile/page')
     const profile = renderToStaticMarkup((await ProfilePage({ searchParams: Promise.resolve({}) })) as ReactElement)
     expect(profile).toMatch(/<h1[^>]*>Edit profile<\/h1>/)
@@ -142,7 +142,7 @@ describe('Me: green header, tiles and cards', () => {
     expect(tilesOf(player)).toEqual([['me.coaches', 'Coaches', 'Find a coach'], ['me.progress', 'Progress', 'No lessons yet']])
     expect(rows(player)).toEqual([['/sessions', 'me.pastSessions'], ['/money', 'me.money'], ['/settings/business?welcome=1', 'me.startCoaching'], ['/settings', 'me.settings']])
     const dave = await makeUser('Dave Kim')
-    await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } as never)
+    await as(dave)(addJunior, { body: { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } })
     expect(tilesOf(await html(dave.userId))).toEqual([['me.coaches', 'Coaches', 'Find a coach'], ['me.progress', 'Progress', 'Noah']])
     expect(rows(await html(dave.userId))).toEqual([['/sessions', 'me.pastSessions'], ['/money', 'me.money'], ['/settings/business?welcome=1', 'me.startCoaching'], ['/settings', 'me.settings']])
   })
@@ -166,8 +166,8 @@ describe('Me: green header, tiles and cards', () => {
   it("a parent's Coaches tile counts the children's coaches with the family's next lesson", async () => {
     const coach = await makeProvider('Alex Rivera')
     const dave = await makeUser('Dave Kim')
-    await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } as never)
-    const noah = (await as(dave)('family.list', {})).find((p) => p.guardianUserId)!
+    await as(dave)(addJunior, { body: { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } })
+    const noah = (await as(dave)(listPlayers)).items.find((p) => p.guardianUserId)!
     await db.query(`INSERT INTO clients (provider_id, player_id, status, source) VALUES ($1, $2, 'active', 'booking')`, [coach.providerId, noah.id])
     const { sessionIds: [sid] } = await makeSeries(coach, { kind: 'private', capacity: 1, methods: [], priceCents: 0 })
     await moveSessionSoon(sid, 26)
@@ -200,7 +200,7 @@ describe('Me: green header, tiles and cards', () => {
     await forceBooking(sid, { playerId: maya.playerId, displayName: 'Maya Chen', userId: maya.userId } as never)
     expect(href(await html(maya.userId))).toBe('/progress')
     const dave = await makeUser('Dave Kim')
-    await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } as never)
+    await as(dave)(addJunior, { body: { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } })
     expect(href(await html(dave.userId))).toBe('/progress')
   })
 
@@ -210,8 +210,8 @@ describe('Me: green header, tiles and cards', () => {
     const { default: LessonsPage } = await import('@/app/(app)/lessons/page')
     const { default: HittingPage } = await import('@/app/(app)/hitting/page')
     const render = async (userId: string, Page: (props: unknown) => Promise<ReactElement>) => {
-      const s = await createSession(db, userId, 'web')
-      request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+      const s = await webSession(userId)
+      request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
       const element = (await Page({ searchParams: Promise.resolve({}) })) as ReactElement<Record<string, unknown>>
       return plain(renderToStaticMarkup(await (element.type as (props: unknown) => Promise<ReactElement>)(element.props)))
     }
@@ -231,8 +231,8 @@ describe('Me: green header, tiles and cards', () => {
     const hitter = await makeProvider('Sam Okafor', { coaching: false, hitting: true })
     await makeSeries(hitter, { kind: 'hitting', title: 'Paid hitting', capacity: 1, priceCents: 6000, methods: ['cash'], durationMinutes: 60 })
     const { default: HittingPage } = await import('@/app/(app)/hitting/page')
-    const s = await createSession(db, hitter.userId, 'web')
-    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const s = await webSession(hitter.userId)
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
     const element = (await HittingPage()) as ReactElement<Record<string, unknown>>
     const m = plain(renderToStaticMarkup(await (element.type as (props: unknown) => Promise<ReactElement>)(element.props)))
     expect(m).toContain('>Paid hitting</span>')
@@ -246,8 +246,8 @@ describe('Me: green header, tiles and cards', () => {
     await makeSeries(hitter, { kind: 'hitting', title: 'Paid hitting', capacity: 1, priceCents: 6000, methods: ['cash'], durationMinutes: 60, startTime: '07:00', slotsPerDay: 2, repeatWeekdays: [0, 6] })
     await makeSeries(hitter, { kind: 'hitting', title: 'Paid hitting', capacity: 1, priceCents: 6000, methods: ['cash'], durationMinutes: 60, startTime: '12:00' })
     const { default: HittingPage } = await import('@/app/(app)/hitting/page')
-    const s = await createSession(db, hitter.userId, 'web')
-    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const s = await webSession(hitter.userId)
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
     const element = (await HittingPage()) as ReactElement<Record<string, unknown>>
     const m = plain(renderToStaticMarkup(await (element.type as (props: unknown) => Promise<ReactElement>)(element.props)))
     expect(m).toContain('>60 min · $60 · Sun/Sat 7–9 AM<')
@@ -261,8 +261,8 @@ describe('Me: green header, tiles and cards', () => {
     const coach = await makeProvider('Alex Rivera')
     await makeSeries(coach, { kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], durationMinutes: 60, startTime: '16:00', slotsPerDay: 3, repeatWeekdays: [2, 4] })
     const { default: LessonsPage } = await import('@/app/(app)/lessons/page')
-    const s = await createSession(db, coach.userId, 'web')
-    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const s = await webSession(coach.userId)
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
     const element = (await LessonsPage({ searchParams: Promise.resolve({}) })) as ReactElement<Record<string, unknown>>
     const m = plain(renderToStaticMarkup(await (element.type as (props: unknown) => Promise<ReactElement>)(element.props)))
     expect(m).toContain('>60 min · $90<')
@@ -277,8 +277,8 @@ describe('Me: green header, tiles and cards', () => {
     await makeSeries(coach, { kind: 'private', title: 'Leo’s private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], durationMinutes: 60 })
     await makeSeries(coach, { kind: 'group', title: 'Junior Development', capacity: 6, priceCents: 3500, methods: ['cash'], durationMinutes: 75, audience: 'juniors', repeatWeekdays: [3] })
     const { default: LessonsPage } = await import('@/app/(app)/lessons/page')
-    const s = await createSession(db, coach.userId, 'web')
-    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const s = await webSession(coach.userId)
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
     const element = (await LessonsPage({ searchParams: Promise.resolve({}) })) as ReactElement<Record<string, unknown>>
     const raw = renderToStaticMarkup(await (element.type as (props: unknown) => Promise<ReactElement>)(element.props))
     const m = plain(raw)
@@ -318,40 +318,40 @@ describe('Me: green header, tiles and cards', () => {
     const canonical = await makeSeries(coach, { ...base, kind: 'private', title: 'Private lesson', startDate: inDays(5) })
     const canonicalToo = await makeSeries(coach, { ...base, kind: 'private', title: 'Private lesson', startDate: inDays(7) })
     const junior = await makeSeries(coach, { kind: 'group', title: 'Junior Development', capacity: 6, priceCents: 3500, methods: ['cash'], durationMinutes: 75, audience: 'juniors', repeatWeekdays: [3], startDate: inDays(6) })
-    const { current, past } = await as(coach)('offerings.all', { kind: 'lessons' })
+    const { current, past } = await as(coach)(listOfferings, { query: { kind: 'lessons' } })
     const ids = current.map((i) => i.id)
     expect(ids.slice(0, 2)).toEqual([canonical.offering.id, canonicalToo.offering.id])
     expect(ids.slice(2)).toEqual([clinic, named, juniorsDefault, assignedDefault, junior].map((x) => x.offering.id))
     expect(current.length + past.length).toBe(7)
     expect(current.every((i) => !('canonicalPrivate' in i))).toBe(true)
     expect(Object.keys(current[0]).sort()).toEqual(Object.keys(current[1]).sort())
-    const tab = await as(coach)('offerings.tab', { kind: 'lessons', schedule: 'weekly' })
+    const tab = await as(coach)(getOfferingsOverview, { query: { kind: 'lessons', schedule: 'weekly' } })
     expect(tab.offerings.every((i) => !('canonicalPrivate' in i))).toBe(true)
     const byId = (id: string) => current.find((i) => i.id === id)!
     expect(byId(canonical.offering.id)).toMatchObject({ displayTitle: 'Private' })
     expect(byId(juniorsDefault.offering.id)).toMatchObject({ displayTitle: 'Private' })
     expect(byId(assignedDefault.offering.id)).toMatchObject({ displayTitle: 'Private' })
     const typed = await makeSeries(coach, { ...base, kind: 'private', title: 'Private', startDate: inDays(1), startTime: '17:00' })
-    const again = (await as(coach)('offerings.all', { kind: 'lessons' })).current.map((i) => i.id)
+    const again = (await as(coach)(listOfferings, { query: { kind: 'lessons' } })).current.map((i: { id: string }) => i.id)
     expect(again, 'a custom title literally Private keeps its chronological place, not the default-title priority').toEqual([...ids.slice(0, 2), typed.offering.id, ...ids.slice(2)])
     const hitter = await makeProvider('Sam Okafor', { coaching: false, hitting: true })
     const h1 = await makeSeries(hitter, { kind: 'hitting', title: 'Paid hitting', capacity: 1, priceCents: 6000, methods: ['cash'], durationMinutes: 60, startDate: inDays(1) })
     const h2 = await makeSeries(hitter, { kind: 'hitting', title: 'Paid hitting', capacity: 1, priceCents: 6000, methods: ['cash'], durationMinutes: 60, startDate: inDays(3) })
-    const hitting = (await as(hitter)('offerings.all', { kind: 'hitting' })).current.map((i) => i.id)
+    const hitting = (await as(hitter)(listOfferings, { query: { kind: 'hitting' } })).current.map((i: { id: string }) => i.id)
     expect(hitting).toEqual([h1.offering.id, h2.offering.id])
   })
 
   it('a parent reaches children through Settings, not Me; the Family hub lists only their children, with no child identifier in any link', async () => {
     const dave = await makeUser('Dave Kim')
-    const added = await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } as never) as { id: string }
+    const added = await as(dave)(addJunior, { body: { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } })
     const m = await html(dave.userId)
     expect(m).not.toContain('href="/settings/family"')
     expect(m).not.toContain('>Family<')
     expect(m).not.toContain('Noah Kim')
     const { default: FamilyPage } = await import('@/app/(app)/settings/family/page')
     const family = async (userId: string, searchParams: Record<string, string> = {}) => {
-      const s = await createSession(db, userId, 'web')
-      request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+      const s = await webSession(userId)
+      request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
       return renderToStaticMarkup((await FamilyPage({ searchParams: Promise.resolve(searchParams) })) as ReactElement)
     }
     const index = await family(dave.userId)
@@ -373,10 +373,10 @@ describe('Me: green header, tiles and cards', () => {
     const dave = await makeUser('Dave Kim')
     const { default: FamilyPage } = await import('@/app/(app)/settings/family/page')
     const keyFor = async () => {
-      const s = await createSession(db, dave.userId, 'web')
-      request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+      const s = await webSession(dave.userId)
+      request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
       const element = (await FamilyPage({ searchParams: Promise.resolve({}) })) as ReactElement
-      return { key: String(element.key), markup: renderToStaticMarkup(element), token: s.token }
+      return { key: String(element.key), markup: renderToStaticMarkup(element), token: s.cookie }
     }
     const first = await keyFor()
     const second = await keyFor()
@@ -389,8 +389,8 @@ describe('Me: green header, tiles and cards', () => {
   it('Family accepts only the fixed Profile opener as a return and never echoes anything else', async () => {
     const dave = await makeUser('Dave Kim')
     const { default: FamilyPage } = await import('@/app/(app)/settings/family/page')
-    const s = await createSession(db, dave.userId, 'web')
-    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const s = await webSession(dave.userId)
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
     const returnFor = async (from: unknown) => ((await FamilyPage({ searchParams: Promise.resolve({ from } as never) })) as ReactElement<{ returnTo: string | null }>).props.returnTo
     expect(await returnFor('profile')).toBe('/settings/profile')
     for (const bad of [undefined, 'https://evil.example/x', '/settings/profile', ['profile']]) expect(await returnFor(bad)).toBeNull()
@@ -400,19 +400,16 @@ describe('Me: green header, tiles and cards', () => {
 
   it('Family return targets are normalised: a foreign next is dropped, a local one kept', async () => {
     const dave = await makeUser('Dave Kim')
-    await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } as never)
-    const s = await createSession(db, dave.userId, 'web')
-    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    await as(dave)(addJunior, { body: { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } })
+    const s = await webSession(dave.userId)
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
     const { default: FamilyPage } = await import('@/app/(app)/settings/family/page')
     const render = async (next: string) => renderToStaticMarkup((await FamilyPage({ searchParams: Promise.resolve({ next }) })) as ReactElement)
     expect(await render('https://evil.example/x')).not.toContain('evil.example')
   })
 
-  it('the other Avatar and PhotoButton users keep their round default', async () => {
+  it('the family page keeps the round faces', async () => {
     const { readFileSync } = await import('fs')
-    const detail = readFileSync('src/app/(app)/settings/family/page.tsx', 'utf8')
-    expect(detail).not.toContain('shape="square"')
-    const photo = readFileSync('src/components/photo-sheet.tsx', 'utf8')
-    expect(photo).toContain("shape = 'round'")
+    expect(readFileSync('src/app/(app)/settings/family/page.tsx', 'utf8')).not.toContain('shape="square"')
   })
 })

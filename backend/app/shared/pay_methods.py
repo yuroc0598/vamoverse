@@ -8,7 +8,6 @@ PayMethod = Literal["card", "venmo", "zelle", "cash"]
 CardTiming = Literal["at_booking", "after_session", "day_before"]
 Collection = Literal["none", "card_now", "card_after", "direct"]
 DirectMethod = Literal["venmo", "zelle", "cash"]
-SentMethod = Literal["venmo", "zelle"]
 
 
 def collection_of(*, pay_method: PayMethod | None, card_timing: CardTiming | None = None) -> Collection:

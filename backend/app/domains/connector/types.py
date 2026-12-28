@@ -162,19 +162,6 @@ class GateOpts(TypedDict):
     roles: list[McpRole]
 
 
-class DraftInput(TypedDict):
-    threadId: str
-    body: str
-
-
-class SendInput(TypedDict):
-    draftToken: str
-    mentions: NotRequired[list[str]]
-    mentionSpans: NotRequired[Any]
-    threadId: str
-    body: str
-
-
 class PreapprovalMatch(TypedDict):
     family: Literal["other", "claude", "chatgpt"]
     scopes: list[Literal["read", "write"]]

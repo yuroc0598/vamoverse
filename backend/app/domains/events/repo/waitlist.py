@@ -55,9 +55,6 @@ EXPIRE_ONE = (
     " OR (status = 'invited' AND offer_expires_at < $2::timestamptz)) RETURNING id"
 )
 
-EXPIRE_SIBLINGS = (
-    "UPDATE event_registrations SET status = 'expired', hold_expires_at = NULL, updated_at = now() WHERE order_id = $1 AND status = 'held' RETURNING id"
-)
 
 HELD_SIBLINGS = "SELECT id FROM event_registrations WHERE order_id = $1 AND status = 'held' AND id <> $2"
 

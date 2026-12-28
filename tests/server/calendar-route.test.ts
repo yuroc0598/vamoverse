@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { daysFromToday } from '@/lib/time'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db } from '../helpers/db'
+import { daysFromToday } from '../helpers/days'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { addJunior, createBooking, addCourt } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
@@ -28,7 +29,6 @@ const { default: CalendarPage } = await import('@/app/(app)/calendar/page')
 const { CalendarGrid } = await import('@/components/calendar-grid/calendar-grid')
 const { CalendarContent } = await import('@/components/calendar-list/calendar-content')
 const { CalendarActions, Segments } = await import('@/components/calendar-card')
-const { PlayerBookings } = await import('@/components/player-bookings')
 
 beforeEach(resetDb)
 
@@ -72,8 +72,9 @@ function findDeep(node: unknown, type: unknown, out: Node[] = []): Node[] {
   return out
 }
 
-async function page(userId: string, params: Record<string, string>, token?: string) {  const s = token ? { token } : await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+async function page(userId: string, params: Record<string, string>, token?: string) {
+  const s = token ? { cookie: token } : await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   const shell = (await CalendarPage({ searchParams: Promise.resolve(params) })) as ReactElement<Record<string, unknown>>
   const tree = typeof shell.type === 'function' ? await (shell.type as (p: unknown) => Promise<unknown>)(shell.props) : shell
   return tree as ReactElement
@@ -86,7 +87,7 @@ describe('the real Calendar route', () => {
   it('mounts the grid for a coach whose server reports writes allowed, with the existing list as its fallback', async () => {
     const c = await makeProvider('Coach')
     await db.query(`UPDATE providers SET private_minutes = 60, timezone = 'America/Los_Angeles' WHERE id = $1`, [c.providerId])
-    await as(c)('courts.save', { name: 'Acorn Park' })
+    await as(c)(addCourt, { body: { name: 'Acorn Park' } })
     const day = await page(c.userId, { view: 'day', date: D })
     const [grid] = find(day, CalendarGrid)
     expect(grid).toBeDefined()
@@ -116,14 +117,14 @@ describe('the real Calendar route', () => {
   it('a hitting-only coach is read with the inferred role and still gets the grid', async () => {
     const c = await makeProvider('Hitter')
     await db.query(`UPDATE providers SET offers_coaching = false, offers_hitting = true, hitting_minutes = 45, private_minutes = NULL, timezone = 'America/Los_Angeles' WHERE id = $1`, [c.providerId])
-    await as(c)('courts.save', { name: 'Acorn Park' })
+    await as(c)(addCourt, { body: { name: 'Acorn Park' } })
     const [grid] = find(await page(c.userId, { view: 'day', date: D }), CalendarGrid)
     expect(grid).toBeDefined()
     expect((grid.props as unknown as { read: { role: string } }).read.role).toBe('hitting')
   })
 
   it('never shows To do on any Calendar view, for a player or a coach, with the tabs full width and the bookings list last', async () => {
-    const types: [string, unknown][] = [['coachHeader', CalendarActions], ['tabs', Segments], ['content', CalendarContent], ['grid', CalendarGrid], ['bookings', PlayerBookings]]
+    const types: [string, unknown][] = [['coachHeader', CalendarActions], ['tabs', Segments], ['content', CalendarContent], ['grid', CalendarGrid]]
     const player = await makeUser('Pat Player')
     expect(order(await page(player.userId, {}), types)).toEqual(['content', 'tabs'])
     for (const view of ['list', 'day', 'week', 'month']) expect(order(await page(player.userId, { view, date: D }), types)).not.toContain('todo')
@@ -154,7 +155,6 @@ describe('the real Calendar route', () => {
     expect(props.scope.items).toEqual([])
     expect(props.scope.chips).toEqual([])
     expect(props.scope.empty?.text).toBe('Nothing booked yet.')
-    expect(findDeep(tree, PlayerBookings)).toHaveLength(0)
     const options = (findDeep(tree, Segments)[0].props as unknown as { options: { label: string; href: string; active: boolean }[] }).options
     expect(options.map((o) => [o.label, o.active])).toEqual([['List', true], ['Day', false], ['Week', false], ['Month', false]])
     expect(options[0].href).toBe('/calendar?view=list')
@@ -166,11 +166,11 @@ describe('the real Calendar route', () => {
     await verifySafety(coach)
     const dave = await makeUser('Dave Kim')
     const y = new Date().getUTCFullYear()
-    const mia = (await as(dave)('family.addJunior', { displayName: 'Mia Kim', birthDate: `${y - 11}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
-    const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${y - 9}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
+    const mia = (await as(dave)(addJunior, { body: { displayName: 'Mia Kim', birthDate: `${y - 11}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } } }))!.id
+    const leo = (await as(dave)(addJunior, { body: { displayName: 'Leo Kim', birthDate: `${y - 9}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } } }))!.id
     for (const [kid, hour] of [[mia, '17:30'], [leo, '18:45']] as const) {
       const { sessionIds } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'all', capacity: 4, methods: ['cash'], priceCents: 2500, startDate: daysFromToday(5), startTime: hour, repeatWeekdays: null })
-      await as(dave)('bookings.create', { sessionId: sessionIds[0], playerIds: [kid], method: 'cash', requestId: `req-${kid}` })
+      await as(dave)(createBooking, { body: { sessionId: sessionIds[0], playerIds: [kid], method: 'cash' } })
     }
     const tree = await page(dave.userId, {})
     const [content] = findDeep(tree, CalendarContent)
@@ -221,11 +221,11 @@ describe('the real Calendar route', () => {
     await verifySafety(coach)
     const dave = await makeUser('Dave Kim')
     const y = new Date().getUTCFullYear()
-    const mia = (await as(dave)('family.addJunior', { displayName: 'Mia Kim', birthDate: `${y - 11}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
+    const mia = (await as(dave)(addJunior, { body: { displayName: 'Mia Kim', birthDate: `${y - 11}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } } }))!.id
     const { sessionIds } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'all', capacity: 4, methods: ['cash'], priceCents: 2500, startDate: daysFromToday(5), startTime: '17:30', repeatWeekdays: null })
-    await as(dave)('bookings.create', { sessionId: sessionIds[0], playerIds: [mia], method: 'cash', requestId: 'req-sole' })
+    await as(dave)(createBooking, { body: { sessionId: sessionIds[0], playerIds: [mia], method: 'cash' } })
     const scopeOf = (tree: unknown) => (findDeep(tree, CalendarContent)[0].props as unknown as { scope: { chips: unknown[]; items: { whose: { key: string } }[]; signature: string } }).scope
-    const token = (await createSession(db, dave.userId, 'web')).token
+    const token = (await webSession(dave.userId)).cookie
     const first = scopeOf(await page(dave.userId, {}, token))
     expect(first.chips).toEqual([])
     expect(first.items.map((i) => i.whose.key)).toEqual(['kid0'])

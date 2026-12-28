@@ -11,7 +11,6 @@ export const MOVE_REQUEST_COPY = {
   decline: 'Decline',
   goBack: 'Go back',
   close: 'Close',
-  reviewDates: 'Review {count} dates',
   oneAnswerCovers: 'One answer covers all {count} dates.',
   cancelTitle: 'Cancel {kid}’s {noun}?',
   cancelChose: '{coach} chose to cancel if the new {what} doesn’t work.',
@@ -429,10 +428,7 @@ export const MOVE_CANCEL_COPY = {
   cancelSpot: 'Cancel spot',
   cancelSpots: 'Cancel spots',
   cancelWithNoRefund: 'Cancel with no refund',
-  chooseReason: 'Choose a reason first.',
   requestEndsToo: 'Your request ends too.',
-  reason: 'Reason',
-  addNote: 'Add a note (optional)',
   cancelled: 'Cancelled',
   requestEnded: 'This request already ended.',
 } as const
@@ -765,22 +761,15 @@ export function seesThisLine(first: string): string {
   return `${first} sees this.`
 }
 
-export function toldPlayers(card: MoveCard): string[] {
-  return card.players.filter((p) => p.answer === 'told' && p.allowed.includes('ok')).map((p) => p.playerId)
-}
-
 export const MOVE_COACH_COPY = {
   move: 'Move',
   moveNow: 'Move now',
-  askFirst: 'Ask first',
   updateInvite: 'Update invite',
   justDay: 'Just {day}',
   allFromThenOn: 'All from then on',
   newDay: 'New day',
   newTime: 'New time',
   where: 'Where',
-  reason: 'Reason',
-  addNote: 'Add a note (optional)',
   changeRequest: 'Change request',
   keepTime: 'Keep current time',
   keepPlace: 'Keep current place',
@@ -790,7 +779,6 @@ export const MOVE_COACH_COPY = {
   accepted: 'Accepted',
   declined: 'Declined',
   back: 'Back',
-  close: 'Close',
   moveAnyway: 'Move anyway',
   askAnyway: 'Ask anyway',
   acceptChange: 'Accept change',
@@ -902,16 +890,10 @@ export function coachKeptLine(card: MoveCard): string {
   return `You kept ${oldOneText(first)}.`
 }
 
-export function coachCancelButton(day: string, sessionKind: string): string {
-  const noun = sessionKind === 'private' ? 'lesson' : 'session'
-  return `Cancel ${day} ${noun}`
-}
-
 export const MOVE_ASK_COPY = {
   reschedule: 'Reschedule',
   sameTimePlace: 'Same time, another place',
   back: 'Back',
-  close: 'Close',
 } as const
 
 export function rescheduleLead(coachFirst: string): string {

@@ -3,15 +3,16 @@ import { ApiError } from '@/lib/api'
 import type { AppError } from '@/web/errors'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { db } from '@/server/db'
+import { db } from '../helpers/db'
 import { randomUUID } from 'crypto'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
 import { ask } from '@/web/ask'
-import { addAvailability, blockTime, editAvailability, listAvailability, removeAvailability } from '@/api/sdk.gen'
+import { addAvailability, blockTime, editAvailability, listAvailability, removeAvailability, listTimeOff, addCourt, getCoachDays, listCoaches, listSessions } from '@/api/sdk.gen'
 import type { AvailabilityWrite } from '@/api/types.gen'
-import { addDays, daysFromToday, zonedToUtc } from '@/lib/time'
-import type { ProviderActor } from '@/server/commands/define'
+import { addDays, zonedToUtc } from '@/lib/time'
+import { daysFromToday } from '../helpers/days'
+import type { ProviderActor } from '../helpers/factories'
 import { CalendarGrid } from '@/components/calendar-grid/calendar-grid'
 import { outcomeOf, type AddInput, type BlockInput, type EditInput, type RemoveInput, type WriteOutcome, type Writer } from '@/lib/calendar-grid/availability-client'
 import { planBlock, settleBlock, type LiveRead } from '@/lib/calendar-grid/controller'
@@ -43,13 +44,13 @@ const iso = (date: string, time: string) => zonedToUtc(date, time, LA).toISOStri
 async function coach(opts: { minutes?: number | null } = {}) {
   const c = await makeProvider('Coach')
   await db.query(`UPDATE providers SET private_minutes = $2, timezone = $3 WHERE id = $1`, [c.providerId, opts.minutes === undefined ? 60 : opts.minutes, LA])
-  await as(c)('courts.save', { name: 'Acorn Park' })
+  await as(c)(addCourt, { body: { name: 'Acorn Park' } })
   return c
 }
 
 async function writerFor(c: ProviderActor, spy: { operation: unknown; wish: unknown }[] = []): Promise<Writer> {
-  const s = await createSession(db, c.userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(c.userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   const call = async (operation: Parameters<typeof ask>[0], wish: never): Promise<WriteOutcome> => {
     const keyed = { ...(wish as object), headers: { 'Idempotency-Key': randomUUID() } }
     spy.push({ operation, wish: keyed })
@@ -139,20 +140,20 @@ describe('Block this time: Once, through the real handler', () => {
     expect(html).toContain('Busy')
     expect(html).not.toContain(NOTE)
     expect(html).not.toContain('data-slot="' + D + 'T540-600"')
-    expect(JSON.stringify(await as(c)('calendar.days', { from: D, to: D }))).not.toContain(NOTE)
+    expect(JSON.stringify(await as(c)(getCoachDays, { query: { from: D, to: D } }))).not.toContain(NOTE)
   })
 
   it('the note stays in the owner’s own time-off list only', async () => {
     const c = await coach()
     const ui = await session(c)
     await ui.block(await ui.draftAt(D, 9, { note: NOTE }))
-    const mine = JSON.stringify(await as(c)('timeOff.list', {}))
+    const mine = JSON.stringify(await as(c)(listTimeOff))
     expect(mine).toContain(NOTE)
     const other = await coach()
-    expect(JSON.stringify(await as(other)('timeOff.list', {}))).not.toContain(NOTE)
-    const otherDays = JSON.stringify(await as(other)('availability.days', { from: D, to: D }))
+    expect(JSON.stringify(await as(other)(listTimeOff))).not.toContain(NOTE)
+    const otherDays = JSON.stringify(await as(other)(listAvailability, { query: { from: D, to: D } }))
     expect(otherDays).not.toContain(NOTE)
-    expect(JSON.stringify(await as(other)('calendar.days', { from: D, to: D }))).not.toContain(NOTE)
+    expect(JSON.stringify(await as(other)(getCoachDays, { query: { from: D, to: D } }))).not.toContain(NOTE)
   })
 
   it('anonymous and public reads carry neither the note nor the block', async () => {
@@ -160,11 +161,11 @@ describe('Block this time: Once, through the real handler', () => {
     await verifySafety(c)
     const ui = await session(c)
     await ui.block(await ui.draftAt(D, 9, { note: NOTE }))
-    await expect(as(null)('availability.days', { from: D, to: D } as never)).rejects.toBeDefined()
-    const find = JSON.stringify([await as(null)('find.providers', { type: 'any' } as never).catch(() => []), await as(null)('find.sessions', { type: 'any' } as never).catch(() => [])])
+    await expect(as(null)(listAvailability, { query: { from: D, to: D } })).rejects.toBeDefined()
+    const find = JSON.stringify([await as(null)(listCoaches, { query: { type: 'any' } }).catch(() => []), await as(null)(listSessions, { query: { type: 'any' } }).catch(() => [])])
     expect(find).not.toContain(NOTE)
     const player = await makeUser('Pat Player')
-    expect(JSON.stringify(await as(player)('find.providers', { type: 'any' } as never).catch(() => []))).not.toContain(NOTE)
+    expect(JSON.stringify(await as(player)(listCoaches, { query: { type: 'any' } }).catch(() => []))).not.toContain(NOTE)
   })
 
   it('the second block over the same time is refused as a conflict, never a duplicate, and does not retry by itself', async () => {
@@ -214,7 +215,7 @@ describe('Block this time: refusals keep the draft and name the right field', ()
     const c = await coach()
     const ui = await session(c)
     const draft = await ui.draftAt(D, 9)
-    await as(c)('availability.add', { date: D, startsAt: iso(D, '14:00'), endsAt: iso(D, '15:00'), recurrence: 'once', court: { mode: 'default' }, revision: ui.read.revision } as never)
+    await as(c)(addAvailability, { body: { date: D, startsAt: iso(D, '14:00'), endsAt: iso(D, '15:00'), recurrence: 'once', court: { mode: 'default' }, revision: ui.read.revision } })
     const first = await ui.block(draft)
     expect(first.outcome).toMatchObject({ ok: false, reason: 'stale_revision', field: 'none', status: 409 })
     expect(first.settled).toMatchObject({ mode: 'block', selection: 'keep', issue: null })

@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
 import { matchAppRoute } from '@/lib/app-routes'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { resetDb } from '../helpers/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db, resetDb } from '../helpers/db'
 import { makeProvider, makeUser } from '../helpers/factories'
+import { addJunior } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
@@ -32,13 +32,13 @@ const { default: MePage } = await import('@/app/(app)/me/page')
 beforeEach(resetDb)
 
 async function signIn(userId: string) {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
 }
 const myPage = async (userId: string) => { await signIn(userId); return renderToStaticMarkup((await MyPage()) as ReactElement) }
 const profile = async (userId: string, from?: string) => { await signIn(userId); return renderToStaticMarkup((await ProfilePage({ searchParams: Promise.resolve(from ? { from } : {}) })) as ReactElement) }
 const redirectOf = async (run: () => Promise<unknown>) => run().then(() => null, (e: { target?: string }) => e.target ?? 'error')
-const junior = (dave: Awaited<ReturnType<typeof makeUser>>) => as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: `${new Date().getUTCFullYear() - 10}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } } as never)
+const junior = (dave: Awaited<ReturnType<typeof makeUser>>) => as(dave)(addJunior, { body: { displayName: 'Noah Kim', birthDate: `${new Date().getUTCFullYear() - 10}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } } })
 
 describe('My page: a self-only screen for a non-provider', () => {
   it('shows only the viewer’s own avatar, name, handle and real rating, with Back to Me and Edit into the existing Profile', async () => {

@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { resetDb } from '../helpers/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db, resetDb } from '../helpers/db'
 import { inDays, makeProvider, makeSeries, makeUser, startSession } from '../helpers/factories'
+import { createBooking } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
@@ -29,8 +29,8 @@ const { default: StudentsPage } = await import('@/app/(app)/students/page')
 beforeEach(resetDb)
 
 async function page(userId: string): Promise<string> {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   return renderToStaticMarkup((await StudentsPage()) as ReactElement)
 }
 
@@ -41,13 +41,13 @@ describe('Students page', () => {
   it('lists one authorized roster: earliest upcoming first, then most recent past, with Next and Last lesson facts', async () => {
     const coach = await makeProvider('Alex Rivera')
     const [zed, amy, cal, bea] = await Promise.all([makeUser('Zed Stone'), makeUser('Amy Park'), makeUser('Cal Ito'), makeUser('Bea Ray')])
-    await as(zed)('bookings.create', { sessionId: await privateLesson(coach, 4) })
-    await as(amy)('bookings.create', { sessionId: await privateLesson(coach, 1) })
+    await as(zed)(createBooking, { body: { sessionId: await privateLesson(coach, 4) } })
+    await as(amy)(createBooking, { body: { sessionId: await privateLesson(coach, 1) } })
     const calSession = await privateLesson(coach, 3)
-    await as(cal)('bookings.create', { sessionId: calSession })
+    await as(cal)(createBooking, { body: { sessionId: calSession } })
     await startSession(calSession, 48)
     const beaSession = await privateLesson(coach, 3)
-    await as(bea)('bookings.create', { sessionId: beaSession })
+    await as(bea)(createBooking, { body: { sessionId: beaSession } })
     await startSession(beaSession, 120)
     await db.query(`UPDATE bookings SET status = 'attended' WHERE session_id = ANY($1)`, [[calSession, beaSession]])
 

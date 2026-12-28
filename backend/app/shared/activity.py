@@ -2,11 +2,9 @@ from __future__ import annotations
 
 import math
 import re
-from typing import TypedDict
 
 from app.core.numbers import to_text
 from app.core.text import length
-from app.shared.app_routes import match_app_route
 
 PropValue = str | int | float | bool | list[str | int | float | bool]
 Props = dict[str, PropValue]
@@ -26,11 +24,6 @@ _BLOCKED_KEYS = re.compile(
 _MAX_BYTES = 1024
 _MAX_ITEMS = 20
 _CLIENT_NUMBER_LIMIT = 99999
-
-
-class ScreenOf(TypedDict):
-    screen: str
-    props: Props
 
 
 def is_uuid(value: object) -> bool:
@@ -107,16 +100,3 @@ def clean_props(raw: object, *, client: bool = False, trusted_keys: bool = False
         used += size
         out[key] = clean
     return out
-
-
-def screen_of(path: str) -> ScreenOf:
-    match = match_app_route(path)
-    screen = match["route"].get("screen") if match is not None else None
-    if match is None or not is_screen_name(screen):
-        return {"screen": "other", "props": {}}
-    props: Props = {}
-    for key, value in match["params"].items():
-        if _KEY.match(key) and not _BLOCKED_KEYS.match(key) and is_id(value):
-            props[key] = value
-    assert isinstance(screen, str)
-    return {"screen": screen, "props": props}

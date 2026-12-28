@@ -4,12 +4,6 @@ import type { Answer, Operation, Wish } from '@/lib/api'
 import { deleteOverviewOf } from '@/lib/delete-overview'
 import type { DeleteVerifyIo } from '@/lib/delete-verify'
 
-export const DELETE_VERIFY_OPERATIONS = {
-  send: sendDeleteCode,
-  verify: verifyDeleteCode,
-  remove: deleteAccount,
-} as const
-
 export type Post = <F extends Operation>(operation: F, wish: Wish<F>) => Promise<Answer<F>>
 
 const live: Post = (operation, wish) => send(operation, wish)

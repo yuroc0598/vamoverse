@@ -18,7 +18,6 @@ if TYPE_CHECKING:
         Actor,
         BirthDateSource,
         FamilyPlayer,
-        LevelKey,
         LevelPatch,
         Player,
         ProfileKey,
@@ -29,7 +28,6 @@ if TYPE_CHECKING:
         TierOption,
     )
 
-_LEVEL_KEYS: tuple[LevelKey, ...] = ("utrSingles", "utrDoubles", "ntrp", "wtn", "utrProfileId", "tier")
 
 LEVEL_SNAKE = {"utrSingles": "utr_singles", "utrDoubles": "utr_doubles", "ntrp": "ntrp", "wtn": "wtn", "utrProfileId": "utr_profile_id", "tier": "tier"}
 

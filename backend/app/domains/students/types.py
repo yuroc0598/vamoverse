@@ -606,15 +606,6 @@ class InviteProvider(TypedDict):
     userId: str
 
 
-class Level(TypedDict):
-    utrSingles: int | None
-    utrDoubles: int | None
-    ntrp: float | None
-    wtn: float | None
-    utrProfileId: str | None
-    tier: Literal["red_ball", "orange_ball", "green_ball", "new", "beginner", "advanced_beginner", "intermediate", "advanced"] | None
-
-
 type PickerRoleLabel = Literal["Parent", "Coach", "Player", "Student", "Paid hitter"]
 
 

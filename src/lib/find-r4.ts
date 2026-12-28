@@ -58,7 +58,6 @@ export const FIND_R4_COPY = {
   dayHintRange: '{range} · Apply this date range.',
   applyDates: 'Apply dates',
   time: 'Time',
-  close: 'Close',
   searching: 'Searching…',
   failed: 'Something went wrong.',
   tryAgain: 'Try again',
@@ -355,10 +354,6 @@ export function enrolledInLabel(card: Pick<FindCard, 'booked' | 'enrolled'>, chi
   if (names.length === 1) return FIND_R4_COPY.enrolledIn.replace('{name}', names[0].name)
   const joined = names.length === 2 ? `${names[0].name} and ${names[1].name}` : `${names.slice(0, -1).map((n) => n.name).join(', ')} and ${names[names.length - 1].name}`
   return FIND_R4_COPY.enrolledTogether.replace('{names}', joined)
-}
-
-export function cameFromFind(from: unknown): boolean {
-  return from === FIND_ORIGIN
 }
 
 const SAFE_SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/

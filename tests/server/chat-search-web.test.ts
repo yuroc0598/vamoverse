@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { resetDb } from '../helpers/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db, resetDb } from '../helpers/db'
 import { makeProvider, makeUser, verifySafety } from '../helpers/factories'
 import { groupOf } from '../helpers/chat-group'
+import { startThread, sendMessage } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
@@ -35,14 +35,14 @@ async function world() {
   await verifySafety(coach)
   const [maya, rae] = await Promise.all([makeUser('Maya Chen'), makeUser('Rae Outsider')])
   const threadId = await groupOf(coach, 'Clinic', [maya])
-  const direct = (await as(maya)('messages.start', { providerId: coach.providerId })).threadId
+  const direct = (await as(maya)(startThread, { body: { providerId: coach.providerId } })).threadId
   return { coach, maya, rae, threadId, direct }
 }
 
 async function render(userId: string | null, page: (p: never) => Promise<unknown>, props: Record<string, unknown>): Promise<string> {
   if (userId) {
-    const s = await createSession(db, userId, 'web')
-    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const s = await webSession(userId)
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   } else request.headers = new Headers({ host: 'localhost:3000' })
   return renderToStaticMarkup((await page(props as never)) as ReactElement)
 }
@@ -87,11 +87,12 @@ describe('Search in chat page', () => {
 describe('opening a search hit on the chat page', () => {
   it('opens the exact message in a group or 1:1 without reading state, writes or a different window', async () => {
     const w = await world()
-    await as(w.coach)('messages.send', { threadId: w.threadId, body: 'group needle' })
-    await as(w.maya)('messages.send', { threadId: w.direct, body: 'direct needle' })
+    await as(w.coach)(sendMessage, { path: { threadId: w.threadId }, body: { body: 'group needle' } })
+    await as(w.maya)(sendMessage, { path: { threadId: w.direct }, body: { body: 'direct needle' } })
     await db.query(`INSERT INTO messages (id, conversation_id, sender_user_id, body, created_at)
       SELECT 'msg_n' || g, $1, $2, 'later ' || g, now() + g * interval '1 second' FROM generate_series(1, 230) g`, [w.direct, w.maya.userId])
     for (const [who, id, body] of [[w.maya, w.threadId, 'group needle'], [w.coach, w.direct, 'direct needle']] as const) {
+      await thread(who.userId, id)
       await db.query(`UPDATE conversation_members SET last_read_at = now() - interval '1 day', marked_unread = true WHERE conversation_id = $1 AND user_id = $2`, [id, who.userId])
       const before = await snapshot()
       const html = await thread(who.userId, id, { hit: await idOf(body) })
@@ -103,10 +104,10 @@ describe('opening a search hit on the chat page', () => {
 
   it('shows the unavailable page with Back to chat for a stale, foreign or text-matched id, and never opens the normal chat', async () => {
     const w = await world()
-    await as(w.coach)('messages.send', { threadId: w.threadId, body: 'first needle' })
-    await as(w.coach)('messages.send', { threadId: w.threadId, body: 'second needle' })
+    await as(w.coach)(sendMessage, { path: { threadId: w.threadId }, body: { body: 'first needle' } })
+    await as(w.coach)(sendMessage, { path: { threadId: w.threadId }, body: { body: 'second needle' } })
     const first = await idOf('first needle')
-    await as(w.maya)('messages.send', { threadId: w.direct, body: 'direct only' })
+    await as(w.maya)(sendMessage, { path: { threadId: w.direct }, body: { body: 'direct only' } })
     const foreign = await idOf('direct only')
     await db.query(`DELETE FROM messages WHERE id = $1`, [first])
     await db.query(`UPDATE conversation_members SET last_read_at = now() - interval '1 day', marked_unread = true WHERE conversation_id = $1 AND user_id = $2`, [w.threadId, w.maya.userId])
@@ -126,7 +127,7 @@ describe('opening a search hit on the chat page', () => {
 
   it('leaves the announcement and pin jump as it was: a stale around id still opens the normal chat', async () => {
     const w = await world()
-    await as(w.coach)('messages.send', { threadId: w.threadId, body: 'normal view' })
+    await as(w.coach)(sendMessage, { path: { threadId: w.threadId }, body: { body: 'normal view' } })
     const html = await thread(w.maya.userId, w.threadId, { around: 'msg_missing' })
     expect(html).toContain('normal view')
     expect(html).not.toContain('isn’t available')

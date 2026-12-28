@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
 import { addDays, todayIn, weekdayOf } from '@/lib/time'
-import { resetDb } from '../helpers/db'
+import { db, resetDb } from '../helpers/db'
 import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { createBooking, startThread, listThreadMembers, setThreadMode, listThreadDates } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
@@ -44,16 +44,17 @@ async function world() {
     title: 'Clinic', audience: 'all', capacity: 10, repeatWeekdays: [weekdayOf(addDays(todayIn('America/Los_Angeles'), 2))],
     endDate: addDays(todayIn('America/Los_Angeles'), 30), startTime: '18:00',
   })
-  await as(maya)('bookings.create', { sessionId: series.sessionIds[0] })
-  const { threadId } = await as(coach)('messages.start', { sessionId: series.sessionIds[0] })
-  const direct = (await as(maya)('messages.start', { providerId: coach.providerId })).threadId
+  await db.query(`UPDATE offerings SET chat_mode = 'dates'`)
+  await as(maya)(createBooking, { body: { sessionId: series.sessionIds[0] } })
+  const { threadId } = await as(coach)(startThread, { body: { sessionId: series.sessionIds[0] } })
+  const direct = (await as(maya)(startThread, { body: { providerId: coach.providerId } })).threadId
   return { coach, maya, rae, threadId, direct }
 }
 
 async function render(userId: string | null, page: (p: never) => Promise<unknown>, props: Record<string, unknown>): Promise<string> {
   if (userId) {
-    const s = await createSession(db, userId, 'web')
-    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const s = await webSession(userId)
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   } else request.headers = new Headers({ host: 'localhost:3000' })
   return renderToStaticMarkup((await page(props as never)) as ReactElement)
 }
@@ -140,7 +141,7 @@ describe('Settings (group): Notifications, Show name, Who can post, Leave', () =
   it('a member sees Notifications, Show name and no Leave; Leave lives in the chat menu, none of the Details content', async () => {
     const w = await world()
     const html = await settings(w.maya.userId, w.threadId)
-    const members = await as(w.maya)('messages.members', { threadId: w.threadId })
+    const members = await as(w.maya)(listThreadMembers, { path: { threadId: w.threadId } })
     expect(html).toContain('>Settings<')
     expect(html).toContain(`href="/messages/${w.threadId}/info/notifications"`)
     expect(html).toContain('data-log="chatInfo.pinTop"')
@@ -179,7 +180,7 @@ describe('Settings (group): Notifications, Show name, Who can post, Leave', () =
     expect(page.indexOf('data-log="chatInfo.mode.chat"')).toBeLessThan(page.indexOf('data-log="chatInfo.mode.announcement"'))
     expect(page).toMatch(/role="radio" aria-checked="true"[^>]*data-log="chatInfo\.mode\.chat"[^>]*>.*?<svg[^>]*lucide-check[^>]*>.*?<span>Everyone<\/span><\/button>/)
     expect(page).toMatch(/role="radio" aria-checked="false"[^>]*data-log="chatInfo\.mode\.announcement"[^>]*><span[^>]*><\/span><span>Only you<\/span><\/button>/)
-    await as(w.coach)('messages.setMode', { threadId: w.threadId, mode: 'announcement' })
+    await as(w.coach)(setThreadMode, { path: { threadId: w.threadId }, body: { mode: 'announcement' } })
     const after = await posting(w.coach.userId, w.threadId)
     expect(after).toMatch(/aria-checked="true"[^>]*data-log="chatInfo\.mode\.announcement"[^>]*>.*?<svg[^>]*lucide-check[^>]*>.*?<span>Only you<\/span><\/button>/)
     expect(after).toMatch(/aria-checked="false"[^>]*data-log="chatInfo\.mode\.chat"[^>]*><span[^>]*><\/span><span>Everyone<\/span><\/button>/)
@@ -281,7 +282,7 @@ describe('Settings (group): the Report row and its reason route', () => {
     expect(link).not.toContain('border-emerald-pearl-alert-red')
     expect(html.match(/chatInfo\.reportGroup/g)).toHaveLength(1)
     expect(html).toMatch(/data-log="chatInfo\.reportGroup"[^>]*>Report<\/a>/)
-    const members = await as(w.maya)('messages.members', { threadId: w.threadId })
+    const members = await as(w.maya)(listThreadMembers, { path: { threadId: w.threadId } })
     const leave = html.indexOf('data-log="chatInfo.leave"')
     if (members.canLeave) expect(html.indexOf('data-log="chatInfo.reportGroup"')).toBeLessThan(leave)
   })
@@ -290,11 +291,11 @@ describe('Settings (group): the Report row and its reason route', () => {
     const w = await world()
     const host = await settings(w.coach.userId, w.threadId)
     expect(host).not.toContain('chatInfo.reportGroup')
-    expect((await as(w.coach)('messages.members', { threadId: w.threadId })).canReportGroup).toBe(false)
+    expect((await as(w.coach)(listThreadMembers, { path: { threadId: w.threadId } })).canReportGroup).toBe(false)
     const direct = await settings(w.maya.userId, w.direct)
     expect(direct).toContain('data-log="chatInfo.report"')
     expect(direct).not.toContain('chatInfo.reportGroup')
-    expect((await as(w.maya)('messages.members', { threadId: w.direct })).canReportGroup).toBe(false)
+    expect((await as(w.maya)(listThreadMembers, { path: { threadId: w.direct } })).canReportGroup).toBe(false)
   })
 
   it('the reason route for a member shows Spam, Harassment and Something else with a Back to Settings and no free text', async () => {
@@ -320,7 +321,7 @@ describe('Settings (group): the Report row and its reason route', () => {
 describe('date chat top', () => {
   it('shows the bare class title with date, start time and one count word, never both', async () => {
     const w = await world()
-    const dates = ((await as(w.coach)('messages.threadDates', { threadId: w.threadId })) as unknown as { dates: { date: string }[] }).dates
+    const dates = ((await as(w.coach)(listThreadDates, { path: { threadId: w.threadId } })) as unknown as { dates: { date: string }[] }).dates
     expect(dates.length).toBeGreaterThan(0)
     const html = await render(w.coach.userId, ThreadPage as never, { params: Promise.resolve({ id: w.threadId }), searchParams: Promise.resolve({ date: dates[0].date }) })
     const pane = html.slice(html.lastIndexOf('<div data-ep-page'))

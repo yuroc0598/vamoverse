@@ -283,23 +283,6 @@ class CoachRow(TypedDict):
     photoUrl: str | None
 
 
-class PersonRow(TypedDict):
-    providerId: str
-    slug: str
-    name: str
-    photoUrl: str | None
-    offersCoaching: bool
-    offersHitting: bool
-    area: str | None
-    rates: list[int | None]
-    utrSingles: float | None
-    utrDoubles: float | None
-    ntrp: float | None
-    wtn: float | None
-    utrProfileId: str | None
-    tier: str | None
-
-
 class CityDistances(TypedDict):
     keys: list[str]
     miles: list[float]

@@ -782,22 +782,6 @@ class MemberTapEntry(TypedDict):
     tap: MemberTap | None
 
 
-class IdRow(TypedDict):
-    id: str
-
-
-class CountRow(TypedDict):
-    n: int
-
-
-class SentContact(TypedDict):
-    id: str
-    kind: Literal["update", "system", "text", "location", "contact"]
-    body: str
-    contactPlayerId: str | None
-    contactProviderId: str | None
-
-
 class MeRow(TypedDict):
     alias: str | None
     showName: bool

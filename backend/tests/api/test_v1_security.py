@@ -1,11 +1,15 @@
+import importlib
+from datetime import timedelta
 from uuid import uuid4
 
 import httpx
 
-from app.core import db
+import app.main as _main
+from app.core import clock, db
+from app.core import settings as _settings
+from app.domains.accounts.service.sessions import create_session as make_session
 from app.domains.chat.schemas import StartThread
 from app.domains.chat.service.starting import start_thread
-from app.domains.connections.service.connections import block_request, request_connection
 from app.domains.events.schemas import NewEvent
 from app.domains.events.service import host_events as host_events_svc
 from app.domains.events.service.family import register_family
@@ -26,8 +30,7 @@ async def _setup(api: httpx.AsyncClient) -> dict:
     await db.db.query("UPDATE players SET tier = 'intermediate' WHERE id = $1", [junior["id"]])
     stranger = await world.player("Uri Uninvited")
     blocked = await world.player("Blake Blocked")
-    asked = await request_connection(db.db, blocked, teacher["userId"], None)
-    await block_request(db.db, teacher, asked["requestId"], None)
+    await world.block(teacher, blocked)
     other = await world.coach("Otto Other")
     group = await world.lesson(teacher, kind="group", capacity=4, priceCents=4000, methods=["cash"], audience="all")
     [sess] = await db.db.query("SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at, id LIMIT 1", [group["offering"]["id"]])
@@ -99,11 +102,10 @@ async def test_stranger_blocked_other_see_nothing(api: httpx.AsyncClient) -> Non
 async def test_outsider_mutations_denied(api: httpx.AsyncClient) -> None:
     env = await _setup(api)
     teacher = env["teacher"]
-    from tests.api.people import on_the_phone as _phone
 
-    stranger_h = await _phone(env["stranger"])
-    blocked_h = await _phone(env["blocked"])
-    other_h = await _phone(env["other"])
+    stranger_h = await on_the_phone(env["stranger"])
+    blocked_h = await on_the_phone(env["blocked"])
+    other_h = await on_the_phone(env["other"])
     thread = await start_thread(db.db, env["parent"], StartThread(provider_id=teacher["providerId"]))
     thread_id = thread["threadId"]
     probes = [
@@ -123,10 +125,6 @@ async def test_outsider_mutations_denied(api: httpx.AsyncClient) -> None:
 
 
 async def test_reset_session_reads_nothing(api: httpx.AsyncClient) -> None:
-    from datetime import timedelta
-
-    from app.core import clock
-    from app.domains.accounts.service.sessions import create_session as make_session
 
     person = await world.player("Rita Reset")
     session = await make_session(db.db, person["userId"], "app", password_reset_until=clock.now() + timedelta(minutes=15), primary_proof=None)
@@ -152,19 +150,12 @@ async def test_same_idempotency_key_is_per_person(api: httpx.AsyncClient) -> Non
 
 
 async def test_docs_closed_in_production() -> None:
-    import importlib
-
-    import httpx as _httpx
-
-    from app.core import settings as _settings
 
     _settings.override({"NODE_ENV": "production"})
     try:
-        import app.main as _main
-
         reloaded = importlib.reload(_main)
-        transport = _httpx.ASGITransport(app=reloaded.app, raise_app_exceptions=False)
-        async with _httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        transport = httpx.ASGITransport(app=reloaded.app, raise_app_exceptions=False)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             assert (await client.get("/docs")).status_code == 404
             assert (await client.get("/openapi.json")).status_code == 404
     finally:

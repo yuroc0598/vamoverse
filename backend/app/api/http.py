@@ -1,7 +1,7 @@
 import hashlib
 import hmac
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from typing import Any, NamedTuple
 from urllib.parse import urlsplit
 from uuid import uuid4
@@ -104,12 +104,3 @@ def require_dev_request(request: Request) -> None:
 def head_response(response: Response) -> Response:
     headers = {key: value for key, value in response.headers.items() if key.lower() != "content-length"}
     return Response(None, response.status_code, headers)
-
-
-def mark_private(response: Response, vary: Iterable[str]) -> None:
-    have = [part for part in (trim(part) for part in response.headers.get("cache-control", "").split(",")) if part]
-    known = {part.lower().split("=")[0] for part in have}
-    response.headers["Cache-Control"] = ", ".join(have + [part for part in ("private", "no-store") if part not in known])
-    varies = [part for part in (trim(part) for part in response.headers.get("vary", "").split(",")) if part]
-    seen = {part.lower() for part in varies}
-    response.headers["Vary"] = ", ".join(varies + [name for name in vary if name.lower() not in seen])

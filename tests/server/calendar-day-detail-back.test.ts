@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { daysFromToday } from '@/lib/time'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db } from '../helpers/db'
+import { daysFromToday } from '../helpers/days'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeSeries } from '../helpers/factories'
+import { addCourt } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
@@ -49,8 +50,8 @@ function findDeep(node: unknown, type: unknown, out: Node[] = []): Node[] {
 }
 
 const sign = async (userId: string) => {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
 }
 async function calendar(userId: string, params: Record<string, string>) {
   await sign(userId)
@@ -75,7 +76,7 @@ const backOf = (tree: unknown) => {
 async function coachWithLesson() {
   const coach = await makeProvider('Alex Rivera')
   await db.query(`UPDATE providers SET private_minutes = 60, timezone = 'America/Los_Angeles' WHERE id = $1`, [coach.providerId])
-  await as(coach)('courts.save', { name: 'Acorn Park' })
+  await as(coach)(addCourt, { body: { name: 'Acorn Park' } })
   const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 0, methods: [], repeatWeekdays: null, startDate: D })
   return { coach, sessionId }
 }
@@ -128,7 +129,7 @@ describe('the Series details row (193)', () => {
   it('links a series to its offering and stays quiet on a single date', async () => {
     const coach = await makeProvider('Alex Rivera')
     await db.query(`UPDATE providers SET private_minutes = 60, timezone = 'America/Los_Angeles' WHERE id = $1`, [coach.providerId])
-    await as(coach)('courts.save', { name: 'Acorn Park' })
+    await as(coach)(addCourt, { body: { name: 'Acorn Park' } })
     const series = await makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 0, methods: [], repeatWeekdays: [3], startDate: D })
     expect(series.sessionIds.length).toBeGreaterThan(1)
     const seriesHtml = await bodyHtml(coach.userId, series.sessionIds[0]!)

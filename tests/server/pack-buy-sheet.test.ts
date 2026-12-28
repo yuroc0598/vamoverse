@@ -1,14 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { resetDb } from '../helpers/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db, resetDb } from '../helpers/db'
 import { connectPayouts, makeProvider, makeUser } from '../helpers/factories'
 import { as } from '../helpers/run'
 import { ask } from '@/web/ask'
 import { apiUrl, internalSecret } from '@/web/config'
 import { call, connect } from '@/lib/api'
-import { buyPackage, quotePackage } from '@/api/sdk.gen'
+import { buyPackage, quotePackage, addPackage } from '@/api/sdk.gen'
 import { packSheetProps } from '@/lib/pay-quote'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
@@ -27,10 +26,10 @@ describe('pack Buy opens the pay sheet (13, 103)', () => {
   it('quotes the pack and adapts it to the sheet with card and report lines', async () => {
     const coach = await makeProvider('Alex Rivera')
     await connectPayouts(coach)
-    const pkg = await as(coach)('packages.save', { name: '10 private lessons', credits: 10, priceCents: 80000, validDays: 180, durationMinutes: 60, kinds: ['private'] }) as { id: string }
+    const pkg = await as(coach)(addPackage, { body: { name: '10 private lessons', credits: 10, priceCents: 80000, validDays: 180, durationMinutes: 60, kinds: ['private'] } }) as { id: string }
     const maya = await makeUser('Maya Chen')
-    const s = await createSession(db, maya.userId, 'web')
-    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const s = await webSession(maya.userId)
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
     const quote = await ask(quotePackage, { path: { packageId: pkg.id } })
     expect(quote.package.id).toBe(pkg.id)
     expect(quote.payOptions.length).toBeGreaterThan(0)
@@ -55,10 +54,10 @@ describe('pack Buy opens the pay sheet (13, 103)', () => {
     const coach = await makeProvider('Alex Rivera')
     await connectPayouts(coach)
     await db.query("UPDATE providers SET venmo_handle = 'alexcoach' WHERE user_id = $1", [coach.userId])
-    const pkg = await as(coach)('packages.save', { name: '10 private lessons', credits: 10, priceCents: 50000, validDays: 180, durationMinutes: 60, kinds: ['private'] }) as { id: string }
+    const pkg = await as(coach)(addPackage, { body: { name: '10 private lessons', credits: 10, priceCents: 50000, validDays: 180, durationMinutes: 60, kinds: ['private'] } }) as { id: string }
     const maya = await makeUser('Maya Chen')
-    const s = await createSession(db, maya.userId, 'web')
-    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const s = await webSession(maya.userId)
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
     const shown = packSheetProps(await ask(quotePackage, { path: { packageId: pkg.id } }), { coachFirst: 'Alex' })
     await db.query('UPDATE packages SET price_cents = 60000 WHERE id = $1', [pkg.id])
     const server = connect(apiUrl())
@@ -74,10 +73,10 @@ describe('pack Buy opens the pay sheet (13, 103)', () => {
     const coach = await makeProvider('Alex Rivera')
     await connectPayouts(coach)
     await db.query("UPDATE providers SET venmo_handle = 'alexcoach' WHERE user_id = $1", [coach.userId])
-    const pkg = await as(coach)('packages.save', { name: '10 private lessons', credits: 10, priceCents: 50000, validDays: 180, durationMinutes: 60, kinds: ['private'] }) as { id: string }
+    const pkg = await as(coach)(addPackage, { body: { name: '10 private lessons', credits: 10, priceCents: 50000, validDays: 180, durationMinutes: 60, kinds: ['private'] } }) as { id: string }
     const maya = await makeUser('Maya Chen')
-    const s = await createSession(db, maya.userId, 'web')
-    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const s = await webSession(maya.userId)
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
     const open = async () => packSheetProps(await ask(quotePackage, { path: { packageId: pkg.id } }), { coachFirst: 'Alex' })
     const server = connect(apiUrl())
     const headers = (key: string) => ({ ...Object.fromEntries(request.headers), origin: 'http://localhost:3000', 'x-vamo-internal-key': internalSecret(), 'Idempotency-Key': key })

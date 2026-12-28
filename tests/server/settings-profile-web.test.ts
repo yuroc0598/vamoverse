@@ -2,16 +2,16 @@ import { readFileSync } from 'fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { resetDb } from '../helpers/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db, resetDb } from '../helpers/db'
 import { makeProvider, makeUser } from '../helpers/factories'
+import { updateAccount, updatePlayer, addJunior } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 import { accountInput } from '@/lib/profile-fields'
 import { PHOTO_SHEET_COPY } from '@/lib/format'
 import { playerDraftPatch } from '@/lib/player-draft'
-import { chatBoundaryOf } from '@/server/auth/chat-boundary'
+import { chatBoundaryOf } from '@/web/boundaries'
 import { emptyLevel, levelPayload } from '@/components/level-fields'
 import { classifyWrite } from '@/lib/client/autosave-failure'
 import { ApiError } from '@/lib/api'
@@ -46,13 +46,13 @@ const { default: DeletePage } = await import('@/app/(app)/settings/delete/page')
 beforeEach(resetDb)
 
 async function page(userId: string, component: unknown, searchParams: Record<string, string | string[]> = {}): Promise<string> {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   return renderToStaticMarkup((await (component as (p: unknown) => Promise<unknown>)({ searchParams: Promise.resolve(searchParams) })) as ReactElement)
 }
 async function leaf(userId: string, field: string, searchParams: Record<string, string | string[]> = {}): Promise<string> {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   return renderToStaticMarkup((await LeafPage({ params: Promise.resolve({ field }), searchParams: Promise.resolve(searchParams) })) as ReactElement)
 }
 const inputs = (html: string) => [...html.matchAll(/<input\b[^>]*>/g)].map((m) => m[0])
@@ -62,7 +62,7 @@ const read = (path: string) => readFileSync(path, 'utf8')
 describe('Edit profile is one page with no Save', () => {
   it('shows the large photo first, then Name, Username, About me, City, Rating, Mobile read-only and Email once each as rows with their current values', async () => {
     const maya = await makeUser('Maya Chen')
-    await as(maya)('account.update', { email: 'maya@example.com', city: 'Fremont', aboutMe: 'Plays weekends.' })
+    await as(maya)(updateAccount, { body: { email: 'maya@example.com', city: 'Fremont', aboutMe: 'Plays weekends.' } })
     const html = await page(maya.userId, ProfilePage)
     expect(html).toMatch(/<h1[^>]*>Edit profile<\/h1>/)
     expect(html).toContain('data-ep-page')
@@ -92,11 +92,11 @@ describe('Edit profile is one page with no Save', () => {
     expect(bare).not.toContain('>Not set<')
     expect(bare).toMatch(/data-log="profile\.family"[^>]*>.*?Add</s)
     const solo = await makeUser('Solo Parent')
-    await as(solo)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } as never)
+    await as(solo)(addJunior, { body: { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } })
     expect(await page(solo.userId, ProfilePage)).toMatch(/data-log="profile\.family"[^>]*>.*?1 child</s)
     const dave = await makeUser('Dave Kim')
-    await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } as never)
-    await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: '2018-03-11', guardianConsent: true, level: { tier: 'green_ball' } } as never)
+    await as(dave)(addJunior, { body: { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } })
+    await as(dave)(addJunior, { body: { displayName: 'Leo Kim', birthDate: '2018-03-11', guardianConsent: true, level: { tier: 'green_ball' } } })
     const family = await page(dave.userId, ProfilePage)
     expect(family).toMatch(/data-log="profile\.family"[^>]*>.*?2 children</s)
     expect(family).not.toContain('Add your child')
@@ -118,7 +118,7 @@ describe('Edit profile is one page with no Save', () => {
     expect(anchor(none, 'profile.city')).toBeTruthy()
     expect(/data-log="profile\.city"[^>]*>.*?Add</s.test(none)).toBe(true)
     expect(await leaf(maya.userId, 'city')).toMatch(/data-log="profile\.city"[^>]*value=""|value=""[^>]*data-log="profile\.city"/)
-    await as(maya)('account.update', { city: '  Fremont  ' })
+    await as(maya)(updateAccount, { body: { city: '  Fremont  ' } })
     expect(await page(maya.userId, ProfilePage)).toContain('>Fremont<')
     expect(await leaf(maya.userId, 'city')).toContain('value="Fremont"')
   })
@@ -188,7 +188,7 @@ describe('Edit profile is one page with no Save', () => {
 
   it('keeps the leaf values, labels and hints: username shows its @, email shows its hint, about shows the intro, name and city are plain', async () => {
     const maya = await makeUser('Maya Chen')
-    await as(maya)('account.update', { email: 'maya@example.com', aboutMe: 'Plays weekends.' })
+    await as(maya)(updateAccount, { body: { email: 'maya@example.com', aboutMe: 'Plays weekends.' } })
     const username = await leaf(maya.userId, 'username')
     expect(username).toContain('>@<')
     expect(username).toMatch(/<label[^>]*>Username<\/label>/)
@@ -202,7 +202,7 @@ describe('Edit profile is one page with no Save', () => {
 
   it('about counts to 500 and saves while typing with Saved; the other fields stay blur-only with Updated', async () => {
     const maya = await makeUser('Maya Chen')
-    await as(maya)('account.update', { aboutMe: 'Plays weekends.' })
+    await as(maya)(updateAccount, { body: { aboutMe: 'Plays weekends.' } })
     const about = await leaf(maya.userId, 'about')
     expect(about).toContain('15 / 500')
     expect(about).toContain('maxLength="500"')
@@ -375,9 +375,7 @@ describe('Settings → Profile → Player profile autosaves with no Save', () =>
     expect(html).toMatch(/aria-label="Profile"[^>]*href="\/settings\/profile"|href="\/settings\/profile"[^>]*aria-label="Profile"/)
   })
 
-  it('leaves the junior and signup continuation form untouched, with its Save', () => {
-    const form = read('src/components/player-profile-form.tsx')
-    expect(form).toContain("{save.pending ? 'Saving…' : 'Save'}")
+  it('leaves the page for the juniors untouched', () => {
     expect(read('src/app/(app)/settings/family/page.tsx')).toContain('<FamilyHub key={auth ? chatBoundaryOf(auth.authSessionKey) : \'signed-out\'} kids={juniors}')
     expect(read('src/app/(app)/settings/profile/player/player-profile-autosave.tsx')).not.toContain('PlayerProfileForm')
   })
@@ -412,7 +410,7 @@ describe('Settings destinations are real standalone routes, with no fragments to
 describe('Settings → Notifications autosaves inside Notifications only', () => {
   it('shows the three channel switches with no Save, the email switch only with an email', async () => {
     const maya = await makeUser('Maya Chen')
-    await as(maya)('account.update', { email: null })
+    await as(maya)(updateAccount, { body: { email: null } })
     const without = await page(maya.userId, NotificationsPage)
     expect(without).toMatch(/<h1[^>]*>Notifications<\/h1>/)
     expect(without).toContain('Text message')
@@ -420,7 +418,7 @@ describe('Settings → Notifications autosaves inside Notifications only', () =>
     expect(without).not.toContain('data-log="notifications.notifyEmail"')
     expect(without).toContain('Add an email in Profile')
     expect(buttons(without).filter((b) => /^save$/i.test(b))).toEqual([])
-    await as(maya)('account.update', { email: 'maya@example.com' })
+    await as(maya)(updateAccount, { body: { email: 'maya@example.com' } })
     const withEmail = await page(maya.userId, NotificationsPage)
     expect(withEmail).toContain('data-log="notifications.notifyEmail"')
     expect(withEmail).not.toContain('Add an email in Profile')
@@ -428,7 +426,7 @@ describe('Settings → Notifications autosaves inside Notifications only', () =>
 
   it('shows the real stored values as switched on', async () => {
     const maya = await makeUser('Maya Chen')
-    await as(maya)('account.update', { email: 'maya@example.com', notifyEmail: true, notifySms: false, notifyPush: true })
+    await as(maya)(updateAccount, { body: { email: 'maya@example.com', notifyEmail: true, notifySms: false, notifyPush: true } })
     const html = await page(maya.userId, NotificationsPage)
     const box = (channel: string) => new RegExp(`data-log="notifications\\.${channel}"[^>]*>.*?<button([^>]*)>`, 's').exec(html)?.[1] ?? ''
     expect(box('notifyEmail')).toContain('aria-checked="true"')
@@ -567,32 +565,32 @@ describe('Password and Delete are their own pages with their explicit safeguards
 describe('what the autosave sends is accepted by the real commands', () => {
   it('name, username and email each write only their own field', async () => {
     const maya = await makeUser('Maya Chen')
-    await as(maya)('account.update', accountInput.name('  Maya C  '))
-    await as(maya)('account.update', accountInput.username(' @Maya_C '))
-    await as(maya)('account.update', accountInput.email(' maya@example.com '))
+    await as(maya)(updateAccount, { body: accountInput.name('  Maya C  ') })
+    await as(maya)(updateAccount, { body: accountInput.username(' @Maya_C ') })
+    await as(maya)(updateAccount, { body: accountInput.email(' maya@example.com ') })
     const [row] = await db.query<{ name: string; username: string; email: string | null }>(`SELECT display_name AS name, username, email FROM users WHERE id = $1`, [maya.userId])
     expect(row).toEqual({ name: 'Maya C', username: 'maya_c', email: 'maya@example.com' })
-    await as(maya)('account.update', accountInput.email('  '))
+    await as(maya)(updateAccount, { body: accountInput.email('  ') })
     const [cleared] = await db.query<{ email: string | null }>(`SELECT email FROM users WHERE id = $1`, [maya.userId])
     expect(cleared.email).toBeNull()
   })
 
   it('about writes only the intro, and blank clears it', async () => {
     const maya = await makeUser('Maya Chen')
-    await as(maya)('account.update', accountInput.about('  Plays weekends.  '))
+    await as(maya)(updateAccount, { body: accountInput.about('  Plays weekends.  ') })
     expect((await db.query<{ about: string | null }>(`SELECT about_me AS about FROM users WHERE id = $1`, [maya.userId]))[0].about).toBe('Plays weekends.')
-    await as(maya)('account.update', accountInput.about('   '))
+    await as(maya)(updateAccount, { body: accountInput.about('   ') })
     expect((await db.query<{ about: string | null }>(`SELECT about_me AS about FROM users WHERE id = $1`, [maya.userId]))[0].about).toBeNull()
   })
 
   it('city writes only city, blank clears it, and more than 80 characters is a rejection the field keeps editable', async () => {
     const maya = await makeUser('Maya Chen')
-    await as(maya)('account.update', accountInput.city('  Fremont '))
+    await as(maya)(updateAccount, { body: accountInput.city('  Fremont ') })
     expect((await db.query<{ city: string | null }>(`SELECT city FROM users WHERE id = $1`, [maya.userId]))[0].city).toBe('Fremont')
-    await as(maya)('account.update', accountInput.city('   '))
+    await as(maya)(updateAccount, { body: accountInput.city('   ') })
     expect((await db.query<{ city: string | null }>(`SELECT city FROM users WHERE id = $1`, [maya.userId]))[0].city).toBeNull()
-    await as(maya)('account.update', accountInput.city('Fremont'))
-    const error = await as(maya)('account.update', { city: 'x'.repeat(81) }).then(() => null, (e: unknown) => e as { status: number; message: string; code: string })
+    await as(maya)(updateAccount, { body: accountInput.city('Fremont') })
+    const error = await as(maya)(updateAccount, { body: { city: 'x'.repeat(81) } }).then(() => null, (e: unknown) => e as { status: number; message: string; code: string })
     expect(error).not.toBeNull()
     expect(classifyWrite(new ApiError(error!.message, error!.status, error!.code, {})).kind).toBe('rejected')
     expect((await db.query<{ city: string | null }>(`SELECT city FROM users WHERE id = $1`, [maya.userId]))[0].city).toBe('Fremont')
@@ -601,10 +599,10 @@ describe('what the autosave sends is accepted by the real commands', () => {
   it('a taken, reserved or malformed username is refused by the server with a rejection the field keeps editable, and writes nothing', async () => {
     const maya = await makeUser('Maya Chen')
     const sam = await makeUser('Sam Lee')
-    await as(sam)('account.update', { username: 'samlee' })
+    await as(sam)(updateAccount, { body: { username: 'samlee' } })
     const before = (await db.query<{ username: string }>(`SELECT username FROM users WHERE id = $1`, [maya.userId]))[0].username
     for (const bad of ['samlee', 'admin', 'a b']) {
-      const error = await as(maya)('account.update', { username: bad }).then(() => null, (e: unknown) => e as { status: number; message: string; code: string })
+      const error = await as(maya)(updateAccount, { body: { username: bad } }).then(() => null, (e: unknown) => e as { status: number; message: string; code: string })
       expect(error, bad).not.toBeNull()
       const failure = classifyWrite(new ApiError(error!.message, error!.status, error!.code, {}))
       expect(failure.kind, bad).toBe('rejected')
@@ -615,8 +613,8 @@ describe('what the autosave sends is accepted by the real commands', () => {
 
   it('each channel toggle writes only its own flag', async () => {
     const maya = await makeUser('Maya Chen')
-    await as(maya)('account.update', { email: 'maya@example.com', notifyEmail: true, notifySms: true, notifyPush: true })
-    await as(maya)('account.update', { notifySms: false })
+    await as(maya)(updateAccount, { body: { email: 'maya@example.com', notifyEmail: true, notifySms: true, notifyPush: true } })
+    await as(maya)(updateAccount, { body: { notifySms: false } })
     const [row] = await db.query<{ e: boolean; s: boolean; p: boolean }>(`SELECT notify_email AS e, notify_sms AS s, notify_push AS p FROM users WHERE id = $1`, [maya.userId])
     expect(row).toEqual({ e: true, s: false, p: true })
   })
@@ -627,10 +625,10 @@ describe('what the autosave sends is accepted by the real commands', () => {
     const draft = { gender: 'female', level: { ...emptyLevel(), ntrp: ' 3.5 ' } }
     const patch = playerDraftPatch(empty, draft, levelPayload)
     expect(patch).toEqual({ gender: 'female', ntrp: '3.5' })
-    await as(maya)('players.update', { playerId: maya.playerId!, ...patch } as never)
+    await as(maya)(updatePlayer, { path: { playerId: maya.playerId! }, body: patch })
     const [row] = await db.query<{ gender: string | null; ntrp: string | null }>(`SELECT gender, ntrp::text FROM players WHERE id = $1`, [maya.playerId])
     expect(row).toEqual({ gender: 'female', ntrp: '3.5' })
-    const error = await as(maya)('players.update', { playerId: maya.playerId!, ...playerDraftPatch(draft, { ...draft, level: { ...draft.level, ntrp: '9' } }, levelPayload) } as never)
+    const error = await as(maya)(updatePlayer, { path: { playerId: maya.playerId! }, body: { ...playerDraftPatch(draft, { ...draft, level: { ...draft.level, ntrp: '9' } }, levelPayload) } })
       .then(() => null, (e: unknown) => e as { status: number; message: string; code: string })
     expect(error).not.toBeNull()
     expect(classifyWrite(new ApiError(error!.message, error!.status, error!.code, {})).kind).toBe('rejected')
@@ -692,10 +690,9 @@ describe('the autosave wiring', () => {
     expect(() => read('src/app/(app)/me/name-edit-sheet.tsx')).toThrow()
   })
 
-  it('uses the photo sheet for the account and keeps the sheet for juniors', () => {
+  it('uses the photo sheet for the account', () => {
     const sheet = read('src/components/photo-sheet.tsx')
     expect(sheet).toContain('export function AccountPhoto')
-    expect(sheet).toContain('export function PhotoButton')
     const account = sheet.slice(sheet.indexOf('export function AccountPhoto'))
     expect(account).toContain('<Sheet')
     expect(account).toContain('capture')
@@ -705,18 +702,15 @@ describe('the autosave wiring', () => {
     expect(account).toContain('send(getAccount')
     expect(account.indexOf("choose(C.removeMineBody")).toBeGreaterThan(-1)
     expect(account.indexOf("choose(C.removeMineBody")).toBeLessThan(account.indexOf('await flow.remove()'))
-    const kid = sheet.slice(sheet.indexOf('export function PhotoButton'), sheet.indexOf('export function AccountPhoto'))
-    expect(kid).toContain('<Sheet')
-    expect(kid).toContain('send(setPlayerPhoto, { path: { playerId }')
   })
 })
 
 async function tree(userId: string, kind: 'web' | 'app' | 'web-bearer', component: unknown): Promise<{ element: ReactElement; key: string }> {
-  const s = await createSession(db, userId, kind === 'app' ? 'app' : 'web')
-  const key = (await db.query<{ id: string }>(`SELECT id FROM auth_sessions WHERE access_hash = encode(sha256(convert_to($1, 'UTF8')), 'hex')`, [s.token]))[0].id
+  const s = await webSession(userId, kind === 'app' ? 'app' : 'web')
+  const key = (await db.query<{ id: string }>(`SELECT id FROM auth_sessions WHERE access_hash = encode(sha256(convert_to($1, 'UTF8')), 'hex')`, [s.cookie]))[0].id
   request.headers = kind === 'web'
-    ? new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
-    : new Headers({ host: 'localhost:3000', authorization: `Bearer ${s.token}` })
+    ? new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
+    : new Headers({ host: 'localhost:3000', authorization: `Bearer ${s.cookie}` })
   return { element: (await (component as (p: unknown) => Promise<unknown>)({ searchParams: Promise.resolve({}) })) as ReactElement, key }
 }
 const flat = (node: unknown, out: ReactElement[] = []): ReactElement[] => {
@@ -755,7 +749,7 @@ describe('Profile and Notifications controls are bound to the session that rende
 
   it('without a boundary Profile shows read-only values: no inputs, no photo picker, no Remove', async () => {
     const maya = await makeUser('Maya Chen')
-    await as(maya)('account.update', { email: 'maya@example.com', city: 'Fremont' })
+    await as(maya)(updateAccount, { body: { email: 'maya@example.com', city: 'Fremont' } })
     const { element } = await tree(maya.userId, 'app', ProfilePage)
     const html = renderToStaticMarkup(element)
     expect(html).toContain('Maya Chen')
@@ -788,9 +782,8 @@ describe('Profile and Notifications controls are bound to the session that rende
     expect(privacy).toContain('<FindBySwitches key={boundary ??')
   })
 
-  it('the Privacy page reads its own boundary and the child photo button is untouched', () => {
+  it('the Privacy page reads its own boundary', () => {
     expect(read('src/app/(app)/settings/privacy/page.tsx')).toContain('settingsBoundary()')
-    expect(read('src/components/photo-sheet.tsx')).toContain('send(setPlayerPhoto, { path: { playerId }')
   })
 
   it('the player profile writes only changed fields for its own player and reads its own player back', () => {

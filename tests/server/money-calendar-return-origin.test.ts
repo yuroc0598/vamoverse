@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement, type ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { addDays, daysFromToday } from '@/lib/time'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db } from '../helpers/db'
+import { addDays } from '@/lib/time'
+import { daysFromToday } from '../helpers/days'
 import { resetDb } from '../helpers/db'
 import { connectPayouts, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { createBooking, updatePayMethods, createEvent, getHostedEvent, listLedger, publishEvent, registerForEvent } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
@@ -52,8 +54,8 @@ function findDeep(node: unknown, type: unknown, out: Node[] = []): Node[] {
   return out
 }
 const sign = async (userId: string) => {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
 }
 async function detail(page: (props: never) => Promise<unknown>, userId: string, id: string, search: Record<string, string>) {
   await sign(userId)
@@ -83,19 +85,19 @@ async function world() {
   const coach = await makeProvider('Alex Rivera')
   await connectPayouts(coach)
   await verifySafety(coach)
-  await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
+  await as(coach)(updatePayMethods, { body: { venmoHandle: 'alex-tennis' } })
   const startDate = daysFromToday(10)
-  const made = await as(coach)('events.create', {
+  const made = await as(coach)(createEvent, { body: { locationName: 'Rally Park',
     kind: 'camp', title: 'Junior Camp', audience: 'all', methods: ['venmo'], capacity: 10,
     schedule: { startDate, endDate: addDays(startDate, 2), startTime: '09:00', endTime: '12:00' }, refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'Whole camp', priceCents: 24000 }],
-  } as never)
-  await as(coach)('events.publish', { eventId: made.event.id })
+  } })
+  await as(coach)(publishEvent, { path: { eventId: made.event.id } })
   const eventId = made.event.id as string
-  const optionId = (await as(coach)('events.get', { eventId })).options[0].id
+  const optionId = (await as(coach)(getHostedEvent, { path: { eventId: eventId } })).options[0].id
   const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 6000, methods: ['venmo'], repeatWeekdays: null, startDate: daysFromToday(3) })
   const maya = await makeUser('Maya Chen')
-  const signed = await as(maya)('events.register', { eventId, photoConsent: true, method: 'venmo', requestId: 'req-money-return', entries: [{ playerId: maya.playerId, optionId }] })
-  const { booking } = await as(maya)('bookings.create', { sessionId, method: 'venmo' })
+  const signed = await as(maya)(registerForEvent, { path: { eventId: eventId }, body: { photoConsent: true, method: 'venmo', entries: [{ playerId: maya.playerId, optionId }] } })
+  const { booking } = await as(maya)(createBooking, { body: { sessionId, method: 'venmo' } })
   return { coach, maya, eventId, sessionId, registrationId: signed.registrations[0].id as string, bookingId: booking.id as string, startDate }
 }
 
@@ -104,13 +106,13 @@ const MONEY = { href: '/money?view=completed', label: 'Money' }
 describe('Money rows carry the Money view into each detail they open', () => {
   it('links the real coach destinations (camp and lesson) and the payer’s booking and registration with the originating segment, and keeps the old plain link without one', async () => {
     const w = await world()
-    const coachRows = (await as(w.coach)('money.ledger', { timezone: 'America/Los_Angeles', before: null })).pending
+    const coachRows = (await as(w.coach)(listLedger, { query: { timezone: 'America/Los_Angeles', before: undefined } })).pending
     const paths = new Set(coachRows.flatMap((r) => (r.destination ? [r.destination.path] : [])))
     const [day] = await db.query<{ id: string }>(
       `SELECT id FROM event_days WHERE event_id = $1 ORDER BY starts_at LIMIT 1`, [w.eventId])
     expect([...paths].some((p) => p === `/events/${w.eventId}/days/${day.id}`)).toBe(true)
     expect([...paths].some((p) => p === `/sessions/${w.sessionId}`)).toBe(true)
-    const mayaRows = (await as(w.maya)('money.ledger', { timezone: 'America/Los_Angeles', before: null })).pending
+    const mayaRows = (await as(w.maya)(listLedger, { query: { timezone: 'America/Los_Angeles', before: undefined } })).pending
     const mayaPaths = mayaRows.flatMap((r) => (r.destination ? [r.destination.path] : []))
     expect(mayaPaths).toContain(`/b/${w.bookingId}`)
     expect(mayaPaths).toContain(`/r/${w.registrationId}`)

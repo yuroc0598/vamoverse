@@ -3,7 +3,6 @@ import { connect } from '@/lib/api'
 import { activityHeaders, newId } from './activity'
 import { sendOnce } from './wishes'
 import type { LessonCard, TakeOfferAnswer } from '@/lib/waitlist-types'
-import type { JoinCard as CoachJoinCard } from '@/api/types.gen'
 
 const browser = connect(process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '') ?? '')
 
@@ -39,10 +38,6 @@ export function leaveWaitlist(bookingId: string, version: string, token?: string
   return callWaitlist(`/v1/bookings/${bookingId}/leave-waitlist`, { version }, token)
 }
 
-export function takeBackJoin(bookingId: string, version: string, token?: string | null): Promise<{ message: string }> {
-  return callWaitlist(`/v1/bookings/${bookingId}/take-back`, { version }, token)
-}
-
 export function takeBackLesson(requestId: string, version: string, token?: string | null): Promise<{ message: string }> {
   return callWaitlist(`/v1/lesson-requests/${requestId}/take-back`, { version }, token)
 }
@@ -65,16 +60,4 @@ export function removeFromWaitlist(bookingId: string, version?: string | null): 
 
 export function admitFromWaitlist(bookingId: string, version?: string | null, allowOverLimit?: boolean): Promise<{ message: string }> {
   return callWaitlist(`/v1/coach/bookings/${bookingId}/admit`, { ...(version ? { version } : {}), ...(allowOverLimit ? { allowOverLimit } : {}) })
-}
-
-export function acceptJoinRequest(requestId: string, version: string, allowOverLimit?: boolean): Promise<CoachJoinCard> {
-  return callWaitlist(`/v1/coach/join-requests/${requestId}/accept`, { version, ...(allowOverLimit ? { allowOverLimit } : {}) })
-}
-
-export function waitlistJoinRequest(requestId: string, version: string): Promise<CoachJoinCard> {
-  return callWaitlist(`/v1/coach/join-requests/${requestId}/add-to-waitlist`, { version })
-}
-
-export function declineJoinRequest(requestId: string, version: string): Promise<CoachJoinCard> {
-  return callWaitlist(`/v1/coach/join-requests/${requestId}/decline`, { version })
 }

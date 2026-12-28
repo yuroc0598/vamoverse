@@ -125,14 +125,6 @@ class DrawStanding(TypedDict):
     rank: int
 
 
-class Division(TypedDict):
-    id: str
-    eventId: str
-    label: str
-    format: Literal["singles", "doubles"] | None
-    levelSystem: Literal["utr", "ntrp", "wtn"] | None
-
-
 class MatchRow(TypedDict):
     id: str
     optionId: str
@@ -792,16 +784,6 @@ class RegistrationRow(TypedDict):
     admittedAt: NotRequired[Instant | None]
     waiverId: NotRequired[str | None]
     orderId: NotRequired[str | None]
-
-
-class RegisterInput(TypedDict):
-    eventId: str
-    optionId: str
-    playerId: str
-    photoConsent: bool
-    waiver: NotRequired[dict[str, Any] | None]
-    partner: NotRequired[dict[str, Any] | None]
-    method: NotRequired[Literal["card", "venmo", "zelle", "cash"] | None]
 
 
 class InviteToOptionInput(TypedDict):
@@ -1513,22 +1495,6 @@ class HostingList(TypedDict):
 class HostingResult(TypedDict):
     events: list[HostedEvent]
     invites: list[EventCard]
-
-
-class DeletedResult(TypedDict):
-    deleted: bool
-
-
-class RemovedResult(TypedDict):
-    removed: bool
-
-
-class DeclinedResult(TypedDict):
-    declined: bool
-
-
-class LeftResult(TypedDict):
-    left: bool
 
 
 class UpdatedEvent(EventDetail):

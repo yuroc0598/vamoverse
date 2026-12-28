@@ -88,8 +88,6 @@ class SignOutWithProof(Body):
     proof: Annotated[str, StringConstraints(max_length=200)]
 
 
-Tier = Literal["red_ball", "orange_ball", "green_ball", "new", "beginner", "advanced_beginner", "intermediate", "advanced"]
-
 UsernameInput = Annotated[
     str,
     BeforeValidator(lambda value: trim(value).removeprefix("@").lower() if isinstance(value, str) else value),

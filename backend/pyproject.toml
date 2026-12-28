@@ -51,15 +51,8 @@ max-args = 8
 
 [tool.ruff.lint.per-file-ignores]
 "app/**/routers/*.py" = ["PLR0913"]
-"app/domains/*/commands*" = ["E501", "ARG001"]
-"app/domains/*/commands/*" = ["E501", "ARG001"]
-"app/domains/*/qr_commands.py" = ["ARG001"]
 "app/domains/*/repo/*" = ["E501"]
-"app/domains/payments/service/stripe.py" = ["ARG002"]
 "app/core/fields.py" = ["E501"]
-"app/core/db.py" = ["N818"]
-"app/core/errors.py" = ["N801"]
-"app/core/log.py" = ["N801"]
 
 [tool.pyright]
 include = ["app"]

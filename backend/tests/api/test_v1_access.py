@@ -2,16 +2,13 @@ from typing import Any
 
 import httpx
 import pytest
-from fastapi.dependencies.models import Dependant
 
-from app.api.deps import SAME_PAGE, SAME_PAGE_IF_SENT
-from app.commands.registry import COMMANDS
 from app.core import db
 from app.domains.accounts.service.accounts import load_actor
 from app.domains.accounts.types import Actor
 from tests import world
 from tests.api.people import on_the_phone, refusal
-from tests.operations import OPERATIONS, REFUSED, Operation, all_routes
+from tests.operations import OPERATIONS, REFUSED, Operation
 
 POLICY = (401, 403)
 
@@ -45,19 +42,3 @@ async def _now(api: httpx.AsyncClient, operation: Operation, actor: Actor | None
 async def test_the_same_people_are_let_in(api: httpx.AsyncClient, operation: Operation) -> None:
     for who, actor in (await _everyone()).items():
         assert await _now(api, operation, actor) == REFUSED[operation.who].get(who), who
-
-
-def _asks(dependant: Dependant) -> set[Any]:
-    return {asked for part in dependant.dependencies for asked in ({part.call} | _asks(part))}
-
-
-def test_the_page_a_request_comes_from_is_checked_as_before() -> None:
-    checks = {"web-session": SAME_PAGE.dependency, "web-session-if-sent": SAME_PAGE_IF_SENT.dependency}
-    routes = all_routes()
-    for operation in OPERATIONS:
-        if operation.command == "-":
-            continue
-        asks = _asks(routes[operation.name].dependant)
-        found = {kind for kind, check in checks.items() if check in asks}
-        command = COMMANDS[operation.command]
-        assert found == {"web-session" if "qr" in command.tags else command.chat_boundary} - {None}, operation.name

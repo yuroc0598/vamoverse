@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api'
 import { finishPhoneChange, getAccount, resendPhoneChangeCode, startPhoneChange } from '@/api/sdk.gen'
-import { MOBILE_CHANGE_OPERATIONS, createMobileChangeIo, type Post } from '@/lib/client/mobile-change-io'
+import { createMobileChangeIo, type Post } from '@/lib/client/mobile-change-io'
 import { createMobileChangeFlow as createFlow, type MobileChangeIo, type MobileChangeOptions } from '@/lib/mobile-change'
 
 const FIXTURE_NOW = Date.parse('2026-12-08T10:00:00.000Z')
@@ -12,10 +12,6 @@ const posted = (reply: (operation: unknown, wish: unknown) => unknown = () => SE
   vi.fn(async (operation: unknown, wish: unknown) => reply(operation, wish)) as unknown as Post & { mock: { calls: [unknown, unknown][] } }
 
 describe('the Change mobile transport sends exactly the contract’s operations and wishes', () => {
-  it('names the three contract operations and the account read, and nothing else', () => {
-    expect(MOBILE_CHANGE_OPERATIONS).toEqual({ start: startPhoneChange, verify: finishPhoneChange, resend: resendPhoneChangeCode, read: getAccount })
-  })
-
   it('start sends only the number, or the number and current password; never a boundary or a flag', async () => {
     const post = posted()
     const io = createMobileChangeIo(post)

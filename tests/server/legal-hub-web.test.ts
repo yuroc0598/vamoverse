@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
 import { resetDb } from '../helpers/db'
 import { makeUser } from '../helpers/factories'
 
@@ -29,7 +28,7 @@ beforeEach(resetDb)
 describe('the Terms & privacy hub', () => {
   it('opens Terms and Privacy marked as coming from this page and keeps its own Back to Settings', async () => {
     const user = await makeUser('Maya Chen')
-    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${(await createSession(db, user.userId, 'web')).token}` })
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${(await webSession(user.userId)).cookie}` })
     const m = renderToStaticMarkup((await LegalPage()) as ReactElement)
     expect(m.match(/href="\/terms\?from=legal"/g)).toHaveLength(1)
     expect(m.match(/href="\/privacy\?from=legal"/g)).toHaveLength(1)
@@ -42,7 +41,7 @@ describe('the Terms & privacy hub', () => {
 
   it('renders the r6 Emerald page: header with Back to Settings, one white sheet and two document rows', async () => {
     const user = await makeUser('Maya Chen')
-    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${(await createSession(db, user.userId, 'web')).token}` })
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${(await webSession(user.userId)).cookie}` })
     const m = renderToStaticMarkup((await LegalPage()) as ReactElement)
     expect(m.match(/data-ep-page/g)).toHaveLength(1)
     expect(m.match(/data-ep-sheet/g)).toHaveLength(1)

@@ -5,15 +5,10 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 const ROOT = join(__dirname, '..', '..', 'src')
-const DIRS = ['app', 'components', 'lib', 'server']
+const DIRS = ['app', 'components', 'lib', 'web']
 const SKIP_FILES = new Set([
   'app/(app)/money/how-i-get-paid/card/page.tsx',
   'lib/card-payouts.ts',
-  'server/modules/notifications/phone-change-notices.ts',
-  'server/modules/payments/core.ts',
-  'server/modules/payments/processor.ts',
-  'server/modules/payments/stripe.ts',
-  'server/modules/payments/simulator.ts',
 ])
 const LINE_ALLOW = /bank|phone|paidToAccount/i
 const FORBIDDEN: RegExp[] = [/last4/i, /cardBrand/i, /card_brand/i, /cardLast4/i, /card_last4/i, /••••/, /card\.brand/i, /brand\?\?\s*'Card'/, /brand\.slice/i, /brand\[0\]/i]

@@ -1,10 +1,10 @@
+import { updateAccount, addJunior, updateCoachSettings, addCourt, addCertification, getAccount } from '@/api/sdk.gen'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { resetDb } from '../helpers/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db, resetDb } from '../helpers/db'
 import { connectPayouts, forceBooking, makeProvider, makeSeries, makeUser, moveSessionSoon } from '../helpers/factories'
 import { as } from '../helpers/run'
 
@@ -32,8 +32,8 @@ const { ProviderView } = await import('@/app/(public)/p/[slug]/provider-view')
 beforeEach(resetDb)
 
 async function signIn(userId: string) {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
 }
 
 async function editProfile(userId: string): Promise<string> {
@@ -63,7 +63,7 @@ async function setLine(ownerId: string, line: string, visible: boolean) {
 
 async function seedMaya() {
   const maya = await makeUser('Maya Chen')
-  await as(maya)('account.update', { city: 'Fremont', aboutMe: '3.5 player, always up for doubles.' } as never)
+  await as(maya)(updateAccount, { body: { city: 'Fremont', aboutMe: '3.5 player, always up for doubles.' } })
   await db.query(`UPDATE players SET ntrp = 3.5 WHERE id = $1`, [maya.playerId])
   return maya
 }
@@ -81,7 +81,7 @@ describe('profile switches (115, 297)', () => {
 
   it('a parent’s Family line counts the children and starts switched off', async () => {
     const dave = await makeUser('Dave Kim')
-    await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } as never)
+    await as(dave)(addJunior, { body: { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } })
     const html = await editProfile(dave.userId)
     expect(html).toContain('1 child')
     expect(html).toContain('data-log="profile.switch.family"')
@@ -131,7 +131,7 @@ describe('profile switches (115, 297)', () => {
 
   it('family on shows the count without names, and the names stay on your own Me', async () => {
     const dave = await makeUser('Dave Kim')
-    await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } as never)
+    await as(dave)(addJunior, { body: { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } })
     const stranger = await makeUser('Priya Nair')
     expect(await person(stranger.userId, dave.userId)).not.toContain('1 child')
     await setLine(dave.userId, 'family', true)
@@ -144,9 +144,9 @@ describe('profile switches (115, 297)', () => {
   it('each coach switch drops only its own card from the coach page', async () => {
     const alex = await makeProvider('Alex Rivera')
     await connectPayouts(alex)
-    await as(alex)('provider.update', { ratePrivateCents: 9000 } as never)
-    await as(alex)('courts.save', { name: 'Fremont Tennis Center' } as never)
-    await as(alex)('certifications.save', { name: 'USPTA', yearEarned: 2019 } as never)
+    await as(alex)(updateCoachSettings, { body: { ratePrivateCents: 9000 } })
+    await as(alex)(addCourt, { body: { name: 'Fremont Tennis Center' } })
+    await as(alex)(addCertification, { body: { name: 'USPTA', yearEarned: 2019 } })
     await makeSeries(alex, { kind: 'group', title: 'Adult Advanced Group', capacity: 8, priceCents: 4500, methods: ['card'], repeatWeekdays: [6] })
     const [row] = await db.query<{ slug: string }>(`SELECT slug FROM providers WHERE id = $1`, [alex.providerId])
     const stranger = await makeUser('Priya Nair')
@@ -181,8 +181,8 @@ describe('name, username and details (256, 258)', () => {
     const maya = await seedMaya()
     const alex = await makeProvider('Alex Rivera')
     const [taken] = await db.query<{ username: string }>(`SELECT username FROM users WHERE id = $1`, [alex.userId])
-    await expect(as(maya)('account.update', { username: taken.username } as never)).rejects.toThrow(`@${taken.username} is taken. Try another.`)
-    await expect(as(maya)('account.update', { username: 'admin' } as never)).rejects.toThrow('That username isn’t available. Try another.')
+    await expect(as(maya)(updateAccount, { body: { username: taken.username } })).rejects.toThrow(`@${taken.username} is taken. Try another.`)
+    await expect(as(maya)(updateAccount, { body: { username: 'admin' } })).rejects.toThrow('That username isn’t available. Try another.')
     const { usernameProblem } = await import('@/lib/profile-fields')
     const { USERNAME_COPY } = await import('@/lib/format')
     expect(usernameProblem('a b')).toBe(USERNAME_COPY.invalid)
@@ -192,11 +192,11 @@ describe('name, username and details (256, 258)', () => {
 
   it('city saves, stays, and may be emptied, with Updated under the field', async () => {
     const maya = await seedMaya()
-    await as(maya)('account.update', { city: 'Oakland' } as never)
-    const account = await as(maya)('account.get', {} as never) as { city: string | null }
+    await as(maya)(updateAccount, { body: { city: 'Oakland' } })
+    const account = await as(maya)(getAccount) as { city: string | null }
     expect(account.city).toBe('Oakland')
-    await as(maya)('account.update', { city: null } as never)
-    const cleared = await as(maya)('account.get', {} as never) as { city: string | null }
+    await as(maya)(updateAccount, { body: { city: null } })
+    const cleared = await as(maya)(getAccount) as { city: string | null }
     expect(cleared.city).toBeNull()
     const { readFileSync } = await import('fs')
     expect(readFileSync('src/app/(app)/settings/profile/autosave-text.tsx', 'utf8')).toContain('savedText={savedWord}')

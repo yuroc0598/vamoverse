@@ -1,10 +1,10 @@
+import { addJunior, listPlayers, addPackage } from '@/api/sdk.gen'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { createSession } from '@/server/auth/sessions'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { resetDb } from '../helpers/db'
+import { webSession } from '../helpers/web'
+import { webCookieName } from '@/web/cookies'
+import { db, resetDb } from '../helpers/db'
 import { forceBooking, makeProvider, makeSeries, makeUser, moveSessionSoon } from '../helpers/factories'
 import { as } from '../helpers/run'
 
@@ -29,8 +29,8 @@ const { default: CoachesPage } = await import('@/app/(app)/coaches/page')
 beforeEach(resetDb)
 
 async function page(userId: string): Promise<string> {
-  const s = await createSession(db, userId, 'web')
-  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  const s = await webSession(userId)
+  request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.cookie}` })
   return renderToStaticMarkup((await CoachesPage()) as ReactElement)
 }
 
@@ -59,8 +59,8 @@ describe('Coaches (287)', () => {
   it('names the child for a parent and the prepaid lessons for the player herself', async () => {
     const coach = await makeProvider('Alex Rivera')
     const dave = await makeUser('Dave Kim')
-    await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } as never)
-    const noah = (await as(dave)('family.list', {})).find((p) => p.guardianUserId)!
+    await as(dave)(addJunior, { body: { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } })
+    const noah = (await as(dave)(listPlayers)).items.find((p) => p.guardianUserId)!
     await db.query(`INSERT INTO clients (provider_id, player_id, status, source) VALUES ($1, $2, 'active', 'booking')`, [coach.providerId, noah.id])
     const { sessionIds: [sid] } = await makeSeries(coach, { kind: 'private', capacity: 1, methods: [], priceCents: 0 })
     await moveSessionSoon(sid, 26)
@@ -71,7 +71,7 @@ describe('Coaches (287)', () => {
     const { sessionIds: [sid2] } = await makeSeries(coach, { kind: 'private', capacity: 1, methods: [], priceCents: 0 })
     await moveSessionSoon(sid2, 30)
     await forceBooking(sid2, { playerId: maya.playerId, displayName: 'Maya Chen', userId: maya.userId } as never)
-    const pkg = await as(coach)('packages.save', { name: '10 private lessons', credits: 10, priceCents: 80000, durationMinutes: 60, kinds: ['private'] }) as { id: string }
+    const pkg = await as(coach)(addPackage, { body: { name: '10 private lessons', credits: 10, priceCents: 80000, durationMinutes: 60, kinds: ['private'] } }) as { id: string }
     await db.query(`INSERT INTO package_purchases (id, package_id, provider_id, owner_user_id, kinds, credits_total, credits_used, status) VALUES ('ppu_test0001', $1, $2, $3, '{private}', 10, 4, 'active')`, [pkg.id, coach.providerId, maya.userId])
     const mine = await page(maya.userId)
     expect(mine).toMatch(/Next: [^<]* · <span[^>]*>6 prepaid left<\//)

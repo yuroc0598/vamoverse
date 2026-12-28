@@ -1,13 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactElement } from 'react'
-import { chatBoundaryOf } from '@/server/auth/chat-boundary'
-import { payScopeOf } from '@/server/auth/pay-scope'
-import { createSession } from '@/server/auth/sessions'
-import { authForToken } from '@/server/auth/token-actor'
-import { webCookieName } from '@/server/auth/web-session'
-import { db } from '@/server/db'
-import { resetDb } from '../helpers/db'
+import { chatBoundaryOf } from '@/web/boundaries'
+import { payScopeOf } from '@/web/boundaries'
+import { webSession } from '../helpers/web'
+import { db, resetDb } from '../helpers/db'
 import { connectPayouts, makeProvider, makeSeries, makeUser, openPayWindow } from '../helpers/factories'
+import { createBooking, updatePayMethods } from '@/api/sdk.gen'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
@@ -38,23 +36,22 @@ const SHAPE = /^[A-Za-z0-9_-]{22}$/
 async function directBooking(user?: Awaited<ReturnType<typeof makeUser>>, title = 'Private lesson', startTime = '18:00') {
   const coach = await makeProvider()
   await connectPayouts(coach)
-  await as(coach)('payHow.update', { venmoHandle: 'alex-rivera-tennis', zelleContact: 'alex@example.com' })
+  await as(coach)(updatePayMethods, { body: { venmoHandle: 'alex-rivera-tennis', zelleContact: 'alex@example.com' } })
   const { sessionIds: [sessionId] } = await makeSeries(coach, { title, kind: 'private', capacity: 1, priceCents: 6000, methods: ['card', 'venmo'], startTime })
   const player = user ?? await makeUser('Ravi Patel')
-  const { booking, manageUrl } = await as(player)('bookings.create', { sessionId, method: 'venmo' })
+  const { booking, manageUrl } = await as(player)(createBooking, { body: { sessionId, method: 'venmo' } })
   await openPayWindow(sessionId)
   return { player, bookingId: booking.id, token: new URL(manageUrl, 'http://x').searchParams.get('t')!, coach, sessionId }
 }
 
-const webSession = async (userId: string) => {
-  const session = await createSession(db, userId, 'web')
-  const auth = (await authForToken(db, session.token))!
-  return { cookie: `${webCookieName()}=${session.token}`, token: session.token, key: auth.authSessionKey, userId }
+const sessionFor = async (userId: string) => {
+  const session = await webSession(userId)
+  return { cookie: `${session.cookieName}=${session.cookie}`, token: session.cookie, key: session.sessionId, userId }
 }
 
 const appSession = async (userId: string) => {
-  const session = await createSession(db, userId, 'app')
-  return { bearer: `Bearer ${session.token}`, token: session.token }
+  const session = await webSession(userId, 'app')
+  return { bearer: `Bearer ${session.cookie}`, token: session.cookie }
 }
 
 type Node = ReactElement<{ children?: unknown }>
@@ -139,7 +136,7 @@ describe('nobody is asked for money before they have the spot', () => {
 
   it.each(['offered', 'invited'])('a place that is only %s has no way to pay on its page, and once it is taken it has', async (status) => {
     const w = await directBooking()
-    const s = await webSession(w.player.userId)
+    const s = await sessionFor(w.player.userId)
     await db.query(`UPDATE bookings SET status = $2, payment_status = 'none', pay_method = NULL, offer_expires_at = now() + interval '1 day' WHERE id = $1`, [w.bookingId, status])
     const before = await pageOf(s.cookie, w.bookingId, w.token)
     expect(findCards(before)).toEqual([])
@@ -155,7 +152,7 @@ describe('nobody is asked for money before they have the spot', () => {
 describe('the booking page derives the marker from the same verified web auth resolution', () => {
   it('gives the card a marker bound to the web session, the actor and the authorized booking', async () => {
     const w = await directBooking()
-    const s = await webSession(w.player.userId)
+    const s = await sessionFor(w.player.userId)
     const card = await cardOf({ cookie: s.cookie }, w.bookingId, w.token)
     expect(card).not.toBeNull()
     expect(card!.payScope).toBe(payScopeOf(s.key, w.player.userId, w.bookingId))
@@ -164,7 +161,7 @@ describe('the booking page derives the marker from the same verified web auth re
 
   it('the same session gives the same marker on every render, including after its expiry is extended in place', async () => {
     const w = await directBooking()
-    const s = await webSession(w.player.userId)
+    const s = await sessionFor(w.player.userId)
     const first = (await cardOf({ cookie: s.cookie }, w.bookingId, w.token))!.payScope
     await db.query(`UPDATE auth_sessions SET access_expires_at = access_expires_at + interval '1 day', last_used_at = now() WHERE id = $1`, [s.key])
     const second = (await cardOf({ cookie: s.cookie }, w.bookingId, w.token))!.payScope
@@ -173,8 +170,8 @@ describe('the booking page derives the marker from the same verified web auth re
 
   it('a replacement session for the SAME account on the SAME booking with identical page data gets a different marker', async () => {
     const w = await directBooking()
-    const first = await webSession(w.player.userId)
-    const replacement = await webSession(w.player.userId)
+    const first = await sessionFor(w.player.userId)
+    const replacement = await sessionFor(w.player.userId)
     expect(replacement.key).not.toBe(first.key)
     const a = (await cardOf({ cookie: first.cookie }, w.bookingId, w.token))!
     const b = (await cardOf({ cookie: replacement.cookie }, w.bookingId, w.token))!
@@ -186,19 +183,19 @@ describe('the booking page derives the marker from the same verified web auth re
   it('another actor never gets a card for this booking at all, so there is no marker to reuse', async () => {
     const w = await directBooking()
     const other = await makeUser('Someone Else')
-    const s = await webSession(other.userId)
+    const s = await sessionFor(other.userId)
     expect(await cardOf({ cookie: s.cookie }, w.bookingId, w.token)).toBeNull()
   })
 
   it('another booking for the same session gets another marker, and another account with its own booking gets another again', async () => {
     const w = await directBooking()
     const second = await directBooking(w.player, 'Second lesson', '19:00')
-    const s = await webSession(w.player.userId)
+    const s = await sessionFor(w.player.userId)
     const first = (await cardOf({ cookie: s.cookie }, w.bookingId, w.token))!.payScope
     const next = (await cardOf({ cookie: s.cookie }, second.bookingId, second.token))!.payScope
     expect(first).not.toBe(next)
     const stranger = await directBooking()
-    const t = await webSession(stranger.player.userId)
+    const t = await sessionFor(stranger.player.userId)
     const theirs = (await cardOf({ cookie: t.cookie }, stranger.bookingId, stranger.token))!.payScope
     expect([first, next, theirs].every((m) => typeof m === 'string' && SHAPE.test(m))).toBe(true)
     expect(new Set([first, next, theirs]).size).toBe(3)
@@ -220,7 +217,7 @@ describe('the booking page derives the marker from the same verified web auth re
 
   it('the card props carry only the opaque marker: no session id, user id, cookie or bearer token appears next to it', async () => {
     const w = await directBooking()
-    const s = await webSession(w.player.userId)
+    const s = await sessionFor(w.player.userId)
     const card = (await cardOf({ cookie: s.cookie }, w.bookingId, w.token))!
     const serialized = JSON.stringify(card.props)
     for (const secret of [s.key, s.userId, s.token, s.cookie]) expect(serialized).not.toContain(secret)
@@ -242,9 +239,8 @@ describe('source pins: server-only derivation, never accepted back, never a URL 
     }
     walk('src')
     const users = (needle: RegExp) => files.filter((f) => needle.test(readFileSync(f, 'utf8'))).sort()
-    expect(users(/payScopeOf/)).toEqual(['src/app/(public)/b/[id]/booking-details.tsx', 'src/server/auth/pay-scope.ts', 'src/web/boundaries.ts'])
-    expect(users(/pay-scope/).filter((f) => f.startsWith('src/server') || f.startsWith('src/app/api'))).toEqual(['src/server/auth/pay-scope.ts'])
-    expect(users(/payScope/)).toEqual(['src/app/(public)/b/[id]/booking-details.tsx', 'src/components/how-to-pay.tsx', 'src/server/auth/pay-scope.ts', 'src/web/boundaries.ts'])
+    expect(users(/payScopeOf/)).toEqual(['src/app/(public)/b/[id]/booking-details.tsx', 'src/web/boundaries.ts'])
+    expect(users(/payScope/)).toEqual(['src/app/(public)/b/[id]/booking-details.tsx', 'src/components/how-to-pay.tsx', 'src/web/boundaries.ts'])
     const page = readFileSync('src/app/(public)/b/[id]/booking-details.tsx', 'utf8')
     expect(page).toContain("auth?.kind === 'web' ? payScopeOf(auth.authSessionKey, auth.actor.userId, booking.id) : null")
     expect(page).not.toMatch(/href=\{[^}]*payScope|data-[a-z-]*=\{payScope|searchParams.*payScope/)
@@ -265,9 +261,7 @@ describe('source pins: server-only derivation, never accepted back, never a URL 
     }
     walk('src')
     expect(uses.map((u) => u.file).sort()).toEqual([
-      'src/server/auth/calendar-scope.ts', 'src/server/auth/chat-boundary.ts', 'src/server/auth/find-boundary.ts', 'src/server/auth/pay-scope.ts',
-      'src/server/modules/bookings/links.ts', 'src/server/modules/events/links.ts', 'src/server/modules/messaging/adult-group-ref.ts', 'src/server/modules/messaging/mentions.ts',
-      'src/web/boundaries.ts', 'src/web/boundaries.ts', 'src/web/boundaries.ts', 'src/web/boundaries.ts', 'src/web/links.ts', 'src/web/links.ts',
+      'src/web/boundaries.ts', 'src/web/boundaries.ts', 'src/web/boundaries.ts', 'src/web/boundaries.ts', 'src/web/links.ts',
     ])
     const pay = JSON.stringify(['pay-card', 1, 'k', 'u', 'b'])
     const calendar = JSON.stringify(['calendar-scope', 1, 'k', 'u', []])
@@ -275,17 +269,17 @@ describe('source pins: server-only derivation, never accepted back, never a URL 
     for (const a of inputs) for (const b of inputs) if (a !== b) {
       expect(a.startsWith(b.slice(0, Math.min(b.length, 8)))).toBe(false)
     }
-    expect(uses.find((u) => u.file.endsWith('pay-scope.ts'))!.arg).toContain("'pay-card'")
+    expect(uses.find((u) => u.file.endsWith('boundaries.ts') && u.arg.includes('pay-card'))!.arg).toContain("'pay-card'")
     expect(pay.startsWith('["pay-card",1,')).toBe(true)
-    expect(uses.find((u) => u.file.endsWith('calendar-scope.ts'))!.arg).toContain("'calendar-scope'")
-    expect(uses.find((u) => u.file.endsWith('mentions.ts'))!.arg).toContain('chat-mention:v1:')
+    expect(uses.find((u) => u.file.endsWith('boundaries.ts') && u.arg.includes('calendar-scope'))!.arg).toContain("'calendar-scope'")
+    expect(uses.some((u) => u.arg.includes('chat-mention:v1:'))).toBe(false)
   })
 
-  it('in-place rotation: rotateSession updates the same row, so the stable internal id is unchanged by renewal', async () => {
+  it('in-place rotation: rotate_session updates the same row, so the stable internal id is unchanged by renewal', async () => {
     const { readFileSync } = await import('fs')
-    const src = readFileSync('src/server/auth/sessions.ts', 'utf8')
-    const rotate = src.slice(src.indexOf('export async function rotateSession'), src.indexOf('export async function takePasswordReset'))
-    expect(rotate).toMatch(/UPDATE auth_sessions SET access_hash/)
+    const src = readFileSync('backend/app/domains/accounts/service/sessions.py', 'utf8')
+    const rotate = src.slice(src.indexOf('async def rotate_session'), src.indexOf('async def resetting_password'))
+    expect(rotate).toMatch(/ROTATE_UPDATE/)
     expect(rotate).not.toMatch(/INSERT INTO auth_sessions/)
   })
 })
