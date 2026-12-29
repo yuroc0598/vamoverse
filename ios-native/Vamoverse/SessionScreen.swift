@@ -1157,8 +1157,8 @@ private struct InviteReviewCard: View {
             if let line = FindCardText.invitedHoldLine(players: players, selfPlayerId: selfPlayerId), !line.isEmpty {
                 Text(line).font(.subheadline).foregroundStyle(SagePaint.secondaryText)
             }
-            if let first = players.first {
-                Button("Review invite") { navigator.open(.booking(id: first.bookingId, token: nil), isProvider: false) }
+            if let bookingId = players.first?.bookingId {
+                Button("Review invite") { navigator.open(.booking(id: bookingId, token: nil), isProvider: false) }
                     .buttonStyle(EPProminent())
                     .controlSize(.large)
                     .accessibilityIdentifier("book.reviewInvite")

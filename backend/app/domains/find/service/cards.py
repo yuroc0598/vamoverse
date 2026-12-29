@@ -138,7 +138,7 @@ def anchor_grouped(
                 union.append(e)
     invites: list[InvitedPlayer] = []
     if invited:
-        seen_invites: set[str] = set()
+        seen_invites: set[str | None] = set()
         for i in ids:
             for e in invited.get(i, []):
                 if e["bookingId"] not in seen_invites:
@@ -147,21 +147,26 @@ def anchor_grouped(
     return swapped, any(i in booked for i in ids), union, invites
 
 
+def hold_text(until: datetime, timezone: str) -> str:
+    day = format_date_time(until, timezone, {"hour": None, "minute": None})
+    at = format_time(until, timezone).replace(":00 ", " ")
+    return core_text.fill(BOOKING_COPY["confirmBy"], when=f"{day} at {at}") + "."
+
+
 def invited_entry(player_id: str, name: str, booking_id: str, offer_expires_at: datetime | None, starts_at: datetime, timezone: str) -> InvitedPlayer:
     hold = offer_expires_at
     if hold is None:
         from app.domains.bookings.service.records import invite_expiry
 
         hold = invite_expiry({"startsAt": starts_at})  # type: ignore[typeddict-item]
-    day = format_date_time(hold, timezone, {"hour": None, "minute": None})
-    at = format_time(hold, timezone).replace(":00 ", " ")
     return {
         "playerId": player_id,
         "name": name,
         "bookingId": booking_id,
+        "registrationId": None,
         "inviteLink": f"/b/{booking_id}",
         "holdUntil": hold,
-        "holdText": core_text.fill(BOOKING_COPY["confirmBy"], when=f"{day} at {at}") + ".",
+        "holdText": hold_text(hold, timezone),
     }
 
 
@@ -359,6 +364,8 @@ def as_camp_card(card: CardBase) -> CampCard:
         "booked": card["booked"],
         "enrolled": [],
         "offeredPlayers": [],
+        "invited": False,
+        "invitedPlayers": [],
         "levelText": card["levelText"],
         "kidsOnly": card["kidsOnly"],
         "spotsText": card["spotsText"],

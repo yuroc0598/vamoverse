@@ -479,6 +479,19 @@ struct FindSearchTests {
         #expect(FindRoute.session(booked) == .sessionFromFind(id: "s1"))
     }
 
+    @Test func aFullCampSaysInvitedToTheChildAndTheAdultWithAnInvite() {
+        func camp(_ playerId: String, _ name: String) -> FindSessionCard {
+            Self.parse(FindSessionCard.self, #"{"kind":"camp","sessionId":null,"eventId":"evt_1","title":"Serve Camp","providerName":"p","whenText":"w","levelText":null,"kidsOnly":false,"booked":false,"offeredPlayers":[],"invited":true,"invitedPlayers":[{"playerId":"\#(playerId)","name":"\#(name)","bookingId":null,"registrationId":"reg_1","inviteLink":"/r/reg_1","holdUntil":"2027-01-17T17:00:00.000Z","holdText":"Confirm by Sun, Jan 17 at 9 AM."}],"spotsText":"Full · waitlist","priceText":"Free","needsOk":null,"link":"/e/evt_1"}"#)
+        }
+        let maya = camp("pl_me", "Maya Chen")
+        #expect(maya.invitedPlayers.first?.registrationId == "reg_1")
+        #expect(FindCardText.invitedStatus(maya, selfPlayerId: "pl_me") == "Invited")
+        #expect(FindCardText.invitedLine(maya, selfPlayerId: "pl_me") == "Confirm by Sun, Jan 17 at 9 AM.")
+        let leo = camp("pl_leo", "Leo Kim")
+        #expect(FindCardText.invitedStatus(leo, selfPlayerId: "pl_me") == "Leo is invited")
+        #expect(FindCardText.invitedLine(leo, selfPlayerId: "pl_me") == "Leo · Confirm by Sun, Jan 17 at 9 AM.")
+    }
+
     @Test func aRealOpenTimeRowOpensTheBookScreenWithDayAndTime() throws {
         let card = try Self.decode(FindSessionCard.self, #"""
         {"kind": "openTime", "sessionId": null, "eventId": null, "slotToken": "eyJwIjoicHJvX2Q5MGFjMWMwMDIyMzQyZjY4Y2UyNmE4ZDhkMzM2ZmU5IiwiciI6InByaXZhdGUiLCJzIjoiMjAyNi0xMi0wOVQyMzowMDowMC4wMDBaIiwiZSI6IjIwMjYtMTItMTBUMDA6MDA6MDAuMDAwWiIsImMiOiJ4ZGR1cDFBNlNlMWNyaDlRbXh5SG9pIiwiJCI6ODAwMCwibSI6NjAsIngiOjE3OTgxNDA3NTA5Nzh9.6NsocHCchIrUbXUFQz0WdYbohwOLFwXF6lyqnWa6e08", "title": "Alex Rivera", "providerName": "Alex Rivera", "placeText": "Find Court", "whenText": "Wed, Dec 9, 3:00 PM", "booked": false, "enrolled": [], "invited": false, "invitedPlayers": [], "levelText": null, "kidsOnly": false, "spotsText": "Available", "priceText": "$80", "needsOk": null, "link": "/p/alex-rivera/book?date=2026-12-09&startsAt=2026-12-09T23:00:00.000Z", "lessonKind": "private", "typeText": "Private lesson \u00b7 1 player", "providerSlug": "alex-rivera", "providerPhotoUrl": null, "startsAt": "2026-12-09T23:00:00.000Z", "endsAt": "2026-12-10T00:00:00.000Z", "timezone": "America/Los_Angeles", "rangeText": "Wed, Dec 9 \u00b7 3:00 PM \u2013 4:00 PM", "occurrenceText": "Wed, Dec 9 \u00b7 3\u20134 PM", "scheduleText": null, "waitlistPosition": null, "capacity": 1, "spotsLeft": 1, "availability": "open", "weekly": false, "recurrence": null, "dayCount": null, "amountCents": 8000, "amountIsFrom": false, "target": {"kind": "openTime", "id": "eyJwIjoicHJvX2Q5MGFjMWMwMDIyMzQyZjY4Y2UyNmE4ZDhkMzM2ZmU5IiwiciI6InByaXZhdGUiLCJzIjoiMjAyNi0xMi0wOVQyMzowMDowMC4wMDBaIiwiZSI6IjIwMjYtMTItMTBUMDA6MDA6MDAuMDAwWiIsImMiOiJ4ZGR1cDFBNlNlMWNyaDlRbXh5SG9pIiwiJCI6ODAwMCwibSI6NjAsIngiOjE3OTgxNDA3NTA5Nzh9.6NsocHCchIrUbXUFQz0WdYbohwOLFwXF6lyqnWa6e08"}}

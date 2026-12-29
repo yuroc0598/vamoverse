@@ -58,9 +58,9 @@ MY_EVENT_REGS_SQL = (
 
 
 MY_EVENT_INVITED_SQL = (
-    'SELECT e.id AS "eventId" FROM unnest($1::text[]) AS e(id) '
-    "WHERE EXISTS (SELECT 1 FROM notifications n WHERE n.user_id = $2 AND n.kind = 'invite.event' "
-    "AND (n.link = '/e/' || e.id OR n.link LIKE '/e/' || e.id || '?%'))"
+    'SELECT DISTINCT r.event_id AS "eventId" FROM event_registrations r LEFT JOIN players p ON p.id = r.player_id '
+    f"WHERE r.event_id = ANY($1::text[]) AND r.status = 'invited' AND NOT {coverage_repo.opened_spot_sql()} AND r.offer_expires_at > now() "
+    "AND (r.booked_by_user_id = $2 OR p.user_id = $2 OR p.guardian_user_id = $2)"
 )
 
 

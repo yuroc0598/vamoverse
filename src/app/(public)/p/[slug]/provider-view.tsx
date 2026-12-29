@@ -13,7 +13,8 @@ import { orNotFound, currentVisitor } from '@/web/guards'
 import { businessNow } from '@/web/config'
 import { ask } from '@/web/ask'
 import { getCoach, getCoachSchedule, getPerson, listCredits, listLedger, listMyCoaches, listPackagePurchases, listPlayers, quotePackage } from '@/api/sdk.gen'
-import type { CoachPage, PublicSession } from '@/api/types.gen'
+import type { CoachPage, InvitedPlayer, PublicSession } from '@/api/types.gen'
+import { invitedStatus } from '@/lib/find-r4'
 import { bookedChildName, childBookedLabel, mineOpenedLabel, spotOpenedLabel } from '@/lib/session-child'
 import { JoinCrewButton } from './provider-actions'
 import { BookByDate } from './book-by-date'
@@ -53,8 +54,9 @@ function classDay(next: PublicSession): string {
 
 type Listed = { playerId: string; name: string }
 
-function campWho(camp: { kind: 'camp' | 'tournament'; enrolled: Listed[]; offeredPlayers: Listed[] }, selfId: string | null): string | null {
+function campWho(camp: { kind: 'camp' | 'tournament'; enrolled: Listed[]; offeredPlayers: Listed[]; invitedPlayers: InvitedPlayer[] }, selfId: string | null): string | null {
   if (camp.offeredPlayers.length > 0) return spotOpenedLabel(camp.offeredPlayers.filter((p) => p.playerId !== selfId).map((p) => p.name.trim().split(/\s+/)[0] || p.name))
+  if (camp.invitedPlayers.length > 0) return invitedStatus(camp, camp.invitedPlayers.map((p) => p.playerId).filter((id) => id !== selfId))
   if (camp.enrolled.length === 0) return null
   if (camp.enrolled.length === 1 && selfId !== null && camp.enrolled[0].playerId === selfId) return C.youIn
   const firsts = camp.enrolled.map((p) => p.name.trim().split(/\s+/)[0] || p.name)

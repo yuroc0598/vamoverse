@@ -159,6 +159,8 @@ async def find_page(db: Db, actor: Actor | None, slug: str, at: datetime | None 
         card["enrolled"] = spots.enrolled.get(e["id"], [])
         card["booked"] = bool(card["enrolled"])
         card["offeredPlayers"] = spots.offered.get(e["id"], [])
+        card["invitedPlayers"] = spots.invited.get(e["id"], [])
+        card["invited"] = bool(card["invitedPlayers"])
         camps.append(card)
     return {
         "provider": provider,

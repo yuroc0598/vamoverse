@@ -231,7 +231,7 @@ def _assemble_cards(
         else:
             is_booked = (r["card"]["sessionId"] or r["card"]["eventId"]) in spots.booked
             present = spots.enrolled.get(r["card"]["sessionId"] or "", []) + spots.enrolled.get(r["card"]["eventId"] or "", [])
-            present_invited = spots.invited.get(r["card"]["sessionId"] or "", [])
+            present_invited = [spot for id in _shown_ids(r) for spot in spots.invited.get(id, [])]
         card = {k: v for k, v in r["card"].items() if k != "startsAt"}
         starts_at = r["card"]["startsAt"]
         dates = [e["startsAt"] for e in entries] or None

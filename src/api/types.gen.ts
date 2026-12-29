@@ -1044,6 +1044,8 @@ export type CampCard = {
     booked: boolean;
     enrolled: Array<EnrolledPlayer>;
     eventId: string | null;
+    invited: boolean;
+    invitedPlayers: Array<InvitedPlayer>;
     kidsOnly: boolean;
     kind: 'camp' | 'tournament';
     levelText: string | null;
@@ -3804,12 +3806,13 @@ export type InviteTargets = {
 };
 
 export type InvitedPlayer = {
-    bookingId: string;
+    bookingId: string | null;
     holdText: string;
     holdUntil: Date | null;
     inviteLink: string;
     name: string;
     playerId: string;
+    registrationId: string | null;
 };
 
 export type JoinCard = {

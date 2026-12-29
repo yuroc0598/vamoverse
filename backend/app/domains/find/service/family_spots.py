@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from app.core.db import Db, Row
 from app.domains.find.repo import find as repo
-from app.domains.find.service.cards import invited_entry
+from app.domains.find.service.cards import hold_text, invited_entry
 
 if TYPE_CHECKING:
     from app.domains.find.types import EnrolledPlayer, InvitedPlayer, OfferedPlayer
@@ -21,6 +21,18 @@ class FamilySpots(NamedTuple):
 
 def _held(row: Row, booking_id: str | None, registration_id: str | None, until: datetime) -> OfferedPlayer:
     return {"playerId": row["playerId"], "name": row["name"], "bookingId": booking_id, "registrationId": registration_id, "heldUntil": until}
+
+
+def _invited_to_event(row: Row) -> InvitedPlayer:
+    return {
+        "playerId": row["playerId"],
+        "name": row["name"],
+        "bookingId": None,
+        "registrationId": row["registrationId"],
+        "inviteLink": f"/r/{row['registrationId']}",
+        "holdUntil": row["heldUntil"],
+        "holdText": hold_text(row["heldUntil"], row["timezone"]),
+    }
 
 
 async def family_spots(db: Db, family: list[str], session_ids: list[str], waiting: str | None) -> FamilySpots:
@@ -48,4 +60,7 @@ async def add_event_spots(db: Db, spots: FamilySpots, family: list[str], event_i
     for r in await db.query(repo.ENROLLED_EVENTS_SQL, [event_ids, family]):
         spots.enrolled.setdefault(r["id"], []).append({"playerId": r["playerId"], "name": r["name"]})
     for r in await db.query(repo.HELD_EVENT_SPOTS_SQL, [event_ids, family]):
-        spots.offered.setdefault(r["id"], []).append(_held(r, None, r["registrationId"], r["heldUntil"]))
+        if r["opened"]:
+            spots.offered.setdefault(r["id"], []).append(_held(r, None, r["registrationId"], r["heldUntil"]))
+        else:
+            spots.invited.setdefault(r["id"], []).append(_invited_to_event(r))
