@@ -68,7 +68,7 @@ export function OfferingForm({ settings, courts, offering, today, start, initial
     ageMin: offering?.ageMin ?? null,
     ageMax: offering?.ageMax ?? null,
     visibility: offering?.visibility ?? 'public',
-    courtId: offering?.courtId ?? courts[0]?.id ?? '',
+    courtId: offering ? offering.courtId ?? '' : courts[0]?.id ?? '',
     locationName: offering?.locationName ?? '',
     locationNote: offering?.locationNote ?? '',
     playerId: lessonRequest ? lessonRequest.playerId : students.some((x) => x.id === initialPlayerId) ? initialPlayerId : '',
